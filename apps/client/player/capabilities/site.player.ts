@@ -2,6 +2,11 @@ import {
   hasRegionalSequence,
   regionalSequenceCatalog,
 } from "../../composition/site/regional-sequence-contract";
+import {
+  joinedFloorCatalog,
+  loadJoinedFloor,
+} from "../../composition/site/floor-recipient.edition";
+import type { JoinedFloorDisplayProof } from "../../composition/site/floor-recipient";
 import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
 import { sidewalkFenceCatalog } from "../../composition/site/sidewalk-fixtures.edition";
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
@@ -383,6 +388,18 @@ type SiteViewportOptions = {
     ...args: Parameters<typeof restoreRecordedGradeDisplay>
   ) => Promise<Awaited<ReturnType<typeof restoreRecordedGradeDisplay>> | NativeRouteAttachment>;
   readonly retainedFault?: string;
+  readonly joinedFloor?: {
+    readonly read: (
+      journal: WorldJournal,
+      signal: AbortSignal,
+      readback: {
+        readonly detail: "near";
+        readonly maxBytes: number;
+        readonly signal: AbortSignal;
+      },
+    ) => Promise<JoinedFloorDisplayProof>;
+    readonly current: (proof: JoinedFloorDisplayProof) => boolean;
+  };
   readonly companions?: true | CompanionRead;
 };
 
@@ -399,7 +416,15 @@ const sitePresentation: {
     { canvas, step, status, inspect, trace: reportDecision },
     telemetry,
     signal,
-    { committedRoad, liveAmendment, retained, retainedFault, siteLayout, companions } = {},
+    {
+      committedRoad,
+      liveAmendment,
+      retained,
+      retainedFault,
+      siteLayout,
+      companions,
+      joinedFloor,
+    } = {},
   ) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
@@ -497,6 +522,7 @@ const sitePresentation: {
       const ownsWriter =
         !retained &&
         !companions &&
+        !joinedFloor &&
         (source.kind === "fresh" ||
           (source.continueLiveEdits === true && !source.journal.head().parent));
       if (ownsWriter) {
@@ -602,7 +628,18 @@ const sitePresentation: {
         throw new PlayerPlanningFault(
           "The saved Site and its placed stock could not be completely verified.",
         );
+      // The post-birth joined reader verifies the actual complete before-Site
+      // and the incoming support edge. The ordinary Site reader must never
+      // be asked to drop that edge or accept a different independent actor.
+      const floorActor = joinedFloor
+        ? await joinedFloor.read(journal, controls.signal, {
+            detail: "near",
+            maxBytes: worker.siteOutputBytes,
+            signal: controls.signal,
+          })
+        : undefined;
       const recovered =
+        floorActor?.site ??
         companion?.site ??
         (await host.restoreSite(
           journal,
@@ -636,7 +673,7 @@ const sitePresentation: {
           plan,
           telemetry,
           trace,
-          signal,
+          floorActor ? controls.signal : signal,
           "near",
           kit.metadata.lock,
           spring?.receiver,
@@ -647,7 +684,7 @@ const sitePresentation: {
       initial = undefined;
       releaseInitial();
       releaseInitial = undefined;
-      const opticalOnly = !!(committedRoad || attachment);
+      const opticalOnly = !!(committedRoad || attachment || floorActor);
       const amendment = liveAmendment
         ? await liveAmendment(
             journal,
@@ -673,34 +710,40 @@ const sitePresentation: {
       const display = await openSiteView(canvas, geometry, {
         ...(committedRoad && { committedRoad }),
         ...(attachment && { retainedCurrent: attachment.current }),
-        ...(!attachment && {
-          frontier: {
-            // A build host may evaluate optical cuts without changing any
-            // request, installation lock, saved viewpoint or collision source.
-            rasterCuts: import.meta.env["VITE_SITE_RASTER_CUTS"] === "1",
-            kit,
-            telemetry,
-            trace,
-            status,
-            borrowFrontier: compute.acquireBrowserCompute,
-            catalog: kit.metadata.lock,
-            seed: String(bound.seed),
-            request,
-            ...(companion && { companions: companion }),
-            ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
-            current() {
-              if (released || signal.aborted || (spring && !spring.current())) return false;
-              const h = journal.head();
-              return (
-                h.world === bound.world &&
-                h.timeline === bound.timeline &&
-                h.catalog === bound.catalog &&
-                h.revision === bound.revision &&
-                h.writerEpoch === bound.writerEpoch
-              );
+        ...(floorActor &&
+          joinedFloor && {
+            retainedCurrent: () => joinedFloor.current(floorActor),
+            floorActor,
+          }),
+        ...(!attachment &&
+          !floorActor && {
+            frontier: {
+              // A build host may evaluate optical cuts without changing any
+              // request, installation lock, saved viewpoint or collision source.
+              rasterCuts: import.meta.env["VITE_SITE_RASTER_CUTS"] === "1",
+              kit,
+              telemetry,
+              trace,
+              status,
+              borrowFrontier: compute.acquireBrowserCompute,
+              catalog: kit.metadata.lock,
+              seed: String(bound.seed),
+              request,
+              ...(companion && { companions: companion }),
+              ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
+              current() {
+                if (released || signal.aborted || (spring && !spring.current())) return false;
+                const h = journal.head();
+                return (
+                  h.world === bound.world &&
+                  h.timeline === bound.timeline &&
+                  h.catalog === bound.catalog &&
+                  h.revision === bound.revision &&
+                  h.writerEpoch === bound.writerEpoch
+                );
+              },
             },
-          },
-        }),
+          }),
         signal,
         seed: journal.head().seed,
         plan,
@@ -718,6 +761,10 @@ const sitePresentation: {
       if (signal.aborted) {
         display.dispose();
         signal.throwIfAborted();
+      }
+      if (floorActor && joinedFloor && !joinedFloor.current(floorActor)) {
+        display.dispose();
+        throw new PlayerPlanningFault("The verified furnishing is no longer current.");
       }
       if (attachment && !attachment.current()) {
         display.dispose();
@@ -737,7 +784,13 @@ const sitePresentation: {
         edges,
         request,
         !opticalOnly,
+        floorActor && {
+          actor: floorActor.asset.owner,
+          edge: floorActor.edge,
+          contacts: floorActor.contacts,
+        },
       );
+      if (floorActor) display.frame(floorActor.asset.owner);
       const legacyRegionAuthor = kit.metadata.lock === regionalContinuationCatalog;
       const sequenceRegionAuthor = hasRegionalSequence(kit.metadata);
       if (
@@ -985,7 +1038,7 @@ const sitePresentation: {
         view: "perspective",
         visualReady: "true",
         collisionReady: "false",
-        pieces: String(plan.placed.length),
+        pieces: String(plan.placed.length + (floorActor ? 1 : 0)),
         draws: String(display.stats.draws),
         triangles: String(display.stats.triangles),
       });
@@ -1027,6 +1080,19 @@ const sitePresentation: {
                 : "") +
               " Open Free flight and press G to explore."
             : local;
+      if (floorActor) {
+        status.textContent =
+          "Joined furnishing · " +
+          String(floorActor.contacts.length) +
+          " verified floor contacts · Visual inspection only. Collision is not active.";
+        status.dataset.joinedFloorOwner = floorActor.asset.owner;
+        status.dataset.joinedFloorDonor = floorActor.edge.from;
+        status.dataset.joinedFloorContacts = String(floorActor.contacts.length);
+      } else {
+        delete status.dataset.joinedFloorOwner;
+        delete status.dataset.joinedFloorDonor;
+        delete status.dataset.joinedFloorContacts;
+      }
       if (companion?.members.length)
         status.textContent +=
           " · " +
@@ -1549,6 +1615,91 @@ function companionRecipient(catalog: string, load: CompanionLink): PlayerCapabil
   return recipient;
 }
 
+// Only the exact fresh caller owns a live amendment. Continue borrows the
+// independent verifier but never revives that caller's authority.
+const liveJoinedFloors = new WeakMap<WorldJournal, AbortSignal>();
+const joinedFloorRecipient: PlayerCapability = {
+  ...site,
+  ...siteAuthoring(() => siteForLock(joinedFloorCatalog)),
+  async open(source, controls, telemetry, signal) {
+    const [{ kit, link }, reader] = await Promise.all([
+      loadJoinedFloor(),
+      import("../../composition/site/floor-recipient"),
+    ]);
+    const original = source.kind === "restored" ? source.journal : undefined;
+    const head = original?.head();
+    const cold = source.kind === "restored" && !source.continueLiveEdits && !!head?.parent;
+    const live =
+      source.kind === "fresh" ||
+      (source.continueLiveEdits === true &&
+        !head?.parent &&
+        liveJoinedFloors.get(source.journal) === signal);
+    if ((!cold && !live) || (head && head.catalog !== joinedFloorCatalog))
+      throw new PlayerPlanningFault("This view does not own the joined floor edition.");
+    const owners = original?.read().byType(link.output, undefined, 2) ?? [];
+    if (owners.length > 1)
+      throw new PlayerPlanningFault(
+        "More than one joined furnishing cannot be verified in this view.",
+      );
+    const owner = owners[0];
+    const display = await sitePresentation.open.call(
+      joinedFloorRecipient,
+      source,
+      controls,
+      telemetry,
+      signal,
+      owner
+        ? {
+            joinedFloor: {
+              current: reader.joinedFloorDisplayCurrent,
+              async read(journal, stop, readback) {
+                const proof =
+                  owner.status === "live" &&
+                  (await reader.restoreJoinedFloorRecipient(
+                    journal,
+                    kit,
+                    link,
+                    owner.id,
+                    stop,
+                    readback,
+                  ));
+                if (!proof)
+                  throw new PlayerPlanningFault(
+                    "The saved furnishing, support link or native floor could not be verified.",
+                  );
+                return proof;
+              },
+            },
+          }
+        : live
+          ? {
+              siteLayout: (nativeKit, operation, ports) => ({
+                catalog: joinedFloorCatalog,
+                open(journal, trace) {
+                  if (nativeKit !== kit) throw Error("Foreign joined floor installation");
+                  return reader.joinedFloorGeneration(journal, kit, link, {
+                    ...trace,
+                    ...(operation && { operation }),
+                    ...(ports && { ports }),
+                    explicitReview: true,
+                  });
+                },
+              }),
+              async liveAmendment(journal, _worker, _trace, _attachment, gateway, lifetime) {
+                if (!gateway || !lifetime) return;
+                const { joinedFloorAmendment } = await import("../joined-floor-amendment");
+                return joinedFloorAmendment(journal, gateway, signal, lifetime, (command, stop) =>
+                  reader.reviewJoinedFloorRecipient(journal, kit, link, command, stop),
+                );
+              },
+            }
+          : {},
+    );
+    if (source.kind === "fresh") liveJoinedFloors.set(display.journal, signal);
+    return display;
+  },
+};
+
 /** An imported sketch can be edited, generated and reopened in its exact
  * original edition. This is not a replacement for the 1.9 tool or a prompt
  * alias. Keep the same recipient identity across rebind and Continue. */
@@ -1690,6 +1841,7 @@ export const registration = {
     ],
   },
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
+    if (lock === joinedFloorCatalog) return [joinedFloorRecipient];
     const imported = lock ? importedSiteSketch(lock) : undefined;
     if (lock && (lock === sampledRoomsCatalog || imported)) {
       const previous = importedSketches.get(lock);

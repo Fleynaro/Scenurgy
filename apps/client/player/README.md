@@ -272,6 +272,33 @@ On an eligible fresh **Standard** survey, open **Add a connected parcel**, choos
 
 A successful command advances the same World and timeline. The player verifies a replacement view before reopening flight, saving to the original slot or offering another review. The next review can target an entrance committed by an earlier addition. **Retry display only** reopens the committed revision. **Continue** opens a read-only fork of the saved owners and connections. Each addition is limited to the existing survey and leaves its terrain policy in force.
 
+
+### Add an independently supplied furnishing (opt-in)
+
+Load [Joined Workroom](examples/joined-workroom.json) with **Open preset file**, then
+generate the workroom. It selects one exact optional installation, not the
+Standard menu or a different save reader. In the live view open **Add a supported
+furnishing**. Paste one ordinary `World.Generate` JSON command for the World,
+timeline and revision shown in the editor. Keep the current catalog lock, context
+and seed. This edition accepts an existing `workable:Interior` role with the room's
+actual `worldRef` and a new `interior:Seating` role. Give it three hard
+requirements: directed `site:servedBy(room, seat)`, `site:inside(seat, body)` and
+`interior:keepUseClear(seat, aisle)`. Body and aisle are absolute metre volumes
+inside the command scope, starting on the same measured floor. An obstructed
+aisle, absent point of support or stale revision cannot publish.
+
+**Review** checks the actual provider mesh, all required foot contacts, and the
+remaining native aisle without writing. **Apply** runs the same World coordinator
+and publishes the new actor, its binding and the incoming link together. The
+completed view shows the independently reconstructed furnishing in the original
+room and exposes the verified relation and contact IDs under **World details**.
+**Save checkpoint → Continue** rechecks both original providers and the link
+against the event and receipt prefixes. A recovered archive never gets authoring
+authority. This projection is optical only: the chair and base room draw, but
+walking, exterior flight, and physical activation are disabled in this view.
+See [the focused Player test](../../../tests/integration/player/p20-joined-floor-player.test.ts)
+for a complete reviewed request and cold proof.
+
 ## Free flight and selection
 
 Generate a world, **Continue** a checkpoint or open **Explore terrain demo**. Select **Free flight** above the loaded viewport. The [fullscreen controller](flight-mode.ts) expands the scene and inspector together, using the whole browser window if native fullscreen is unavailable. The [camera](../rendering/flight/README.md) starts at the current view. It passes through geometry and can leave the visible area. Flying does not move an actor. If **Extend terrain** is present, press **G** or tap the button to request adjoining terrain as you fly.

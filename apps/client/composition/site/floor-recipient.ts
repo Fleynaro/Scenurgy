@@ -4,6 +4,8 @@ import {
   sealAssetRecipe,
   validatePreparedAsset,
   type ProviderData,
+  type BuiltAsset,
+  type AssetBounds,
   type ProviderInput,
 } from "@scenurgy/asset-sdk";
 import {
@@ -12,6 +14,8 @@ import {
   GenerationGateway,
   parseLocalId,
   type DurableId,
+  type GenerationIR,
+  type LocalId,
 } from "@scenurgy/contracts";
 import {
   measureStaticPlacement,
@@ -20,6 +24,7 @@ import {
   type GenerationCoordinatorOptions,
   type GenerationExecution,
   type GenerationSnapshot,
+  type InstalledLayoutRegistry,
   type GenerationUnresolved,
   type PlacedFloorUseLease,
 } from "@scenurgy/generation";
@@ -55,6 +60,7 @@ type Operation = ReturnType<AssetRegistry["open"]>;
 interface Prepared {
   readonly proposal: Proposal;
   readonly asset: AssetBinding;
+  readonly site: Awaited<ReturnType<typeof restoreSite>>;
   readonly edge: RelationRecord;
   readonly receiver: Operation;
   readonly job: ProviderInput<ProviderData>;
@@ -140,6 +146,7 @@ function subjects(
  * @param intent - Exact accepted command identity hash. @param kit - Same Site edition.
  * @param link - Declared receiver. @param registry - Pinned native SDK caller.
  * @param signal - Fenced attempt or historical verification lifetime.
+ * @param readback - Optional usual native render receipt for the already verified original Site.
  * @param live - True only while the authoritative World can issue its live floor read.
  * @returns Prepared native receiver and complete exact candidate, or no evidence. */
 async function prepare(
@@ -153,11 +160,12 @@ async function prepare(
   registry: AssetRegistry,
   signal: AbortSignal,
   live: boolean,
+  readback?: Parameters<typeof restoreSite>[4],
 ): Promise<Prepared | GenerationUnresolved> {
   const subjectsOn = subjects(request, snapshot, kit, link, intent);
   if (!subjectsOn) return refuse("RejectedAssignment");
   const { donor, id, edge } = subjectsOn;
-  const seen = await restoreSite(source, undefined, kit);
+  const seen = await restoreSite(source, undefined, kit, undefined, readback);
   if (!current(source, snapshot)) return refuse("Stale");
   const floor = siteFloorForReceiver(seen, kit, donor, id, request.ir.scope);
   if (!floor) return refuse("IncompleteContext");
@@ -271,24 +279,38 @@ async function prepare(
       { kind: "Relation.Add", edge },
     ],
   };
-  return { asset, edge, dependency, job, receiver, proposal, ...(lease && { lease }) };
+  return { asset, edge, site: seen, dependency, job, receiver, proposal, ...(lease && { lease }) };
 }
 
 /** @param journal - Original World writer. @param kit - Pinned opted-in Site.
- * @param link - Genuine independent SDK operation. @param trace - Common coordinator diagnostics.
+ * @param link - Genuine independent SDK operation. @param controls - Common coordinator
+ * diagnostics and optional live Player worker/review policy.
  * @returns Existing World.Generate coordinator with a bounded, optional exact
  * registered branch. Ordinary genesis still uses its ordinary Site path. */
 export function joinedFloorGeneration(
   journal: WorldJournal,
   kit: SiteInstallation,
   link: FloorRecipientLink,
-  trace: Pick<GenerationCoordinatorOptions, "trace" | "observe"> = {},
+  controls: Pick<GenerationCoordinatorOptions, "trace" | "observe"> & {
+    readonly operation?: Parameters<typeof siteGeneration>[1];
+    readonly ports?: Pick<
+      NonNullable<Parameters<typeof siteGeneration>[2]>,
+      "inspect" | "course" | "walkApproach"
+    >;
+    readonly explicitReview?: true;
+  } = {},
 ) {
   const registry = installed(kit, link);
   const staged = new WeakMap<Attempt, Prepared>();
-  return siteGeneration(journal, undefined, {
-    ...trace,
+  const { operation, ports, explicitReview, ...options } = controls;
+  return siteGeneration(journal, operation, {
+    ...options,
+    ...ports,
     installation: kit,
+    ...(explicitReview && {
+      requireGenerationReview: (ticket) => wantsFloorRecipient(ticket.ir, link),
+      finalizeUnpublishedReview: (ticket) => wantsFloorRecipient(ticket.ir, link),
+    }),
     compose(base): GenerationExecution {
       return {
         specialist: "site:joinedFloorRecipient",
@@ -378,9 +400,116 @@ export function joinedFloorGeneration(
   });
 }
 
+/** Verified actual render data and contact labels, not a native runtime body. */
+export interface JoinedFloorDisplayProof {
+  readonly asset: AssetBinding;
+  readonly edge: RelationRecord;
+  readonly contacts: readonly LocalId[];
+  readonly geometry: BuiltAsset;
+  readonly bounds: AssetBounds;
+  readonly site: Awaited<ReturnType<typeof restoreSite>>;
+}
+
+const displays = new WeakMap<JoinedFloorDisplayProof, () => boolean>();
+
+/** @param proof - Exact reader-issued display, not a saved object with similar fields.
+ * @returns Whether the original verified actor and Site may still be displayed. */
+export const joinedFloorDisplayCurrent = (proof: JoinedFloorDisplayProof) =>
+  displays.get(proof)?.() === true;
+
+/** @param checked - Reprepared exact independent recipient and its native floor evidence.
+ * @param signal - Current proof lifetime. @returns Actual support contacts and CPU-owned mesh. */
+async function measurePrepared(checked: Prepared, signal: AbortSignal) {
+  const binding = checked.asset;
+  const prepared = validatePreparedAsset(binding.recipe);
+  const built = await checked.receiver.build(
+    { prepared, level: 0, token: checked.job.token, budget: checked.job.budget },
+    { signal },
+  );
+  if (
+    built.kind !== "Witness" ||
+    !prepared.construction.supports.some((p) => p.required && p.mode === "requiresSupport")
+  )
+    return;
+  const measured = measureStaticPlacement(
+    prepared,
+    built.value,
+    {
+      frame: binding.frame,
+      pose: binding.pose,
+      scope: checked.dependency.scope,
+      floor: checked.dependency.evidence.floor,
+    },
+    { signal },
+  );
+  if (measured.kind !== "Witness") return;
+  return { geometry: built.value, bounds: measured.bounds, contacts: measured.contacts };
+}
+
+export type JoinedFloorReview = NonNullable<Parameters<InstalledLayoutRegistry["handle"]>[3]> & {
+  readonly ir: GenerationIR;
+  readonly edge: RelationRecord;
+  readonly contacts: readonly LocalId[];
+};
+
+/** @param journal - Exact live opted-in Player World, not a recovered fork.
+ * @param kit - Same trusted catalog. @param link - Installed sender/receiver contract.
+ * @param command - Original plain JSON with independently checked World identity.
+ * @param signal - Review lifetime, no World mutation.
+ * @returns Same ordinary review envelope plus the measured recipient contact/edge. */
+export async function reviewJoinedFloorRecipient(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  link: FloorRecipientLink,
+  command: string,
+  signal: AbortSignal,
+): Promise<JoinedFloorReview | undefined> {
+  const snap = journal.snapshot();
+  const stillCurrent = () => journal.head() === snap.head && current(journal, snap);
+  signal.throwIfAborted();
+  if (snap.head.parent || snap.head.catalog !== kit.metadata.lock || command.length > 16_384)
+    return;
+  const admitted = await new GenerationGateway(kit.metadata, siteAuthority(snap.head, kit)).admit(
+    command,
+  );
+  if (admitted.kind !== "Admitted" || journal.receipt(admitted.ir.commandId) || !stillCurrent())
+    return;
+  const request = floorRecipientRequest(admitted.ir, link);
+  if (!request || !subjects(request, snap, kit, link, admitted.hash)) return;
+  const reconstructed = await new GenerationGateway(
+    kit.metadata,
+    siteAuthority(snap.head, kit),
+  ).admit(request.wire);
+  if (reconstructed.kind !== "Admitted" || reconstructed.hash !== admitted.hash) return;
+  const checked = await prepare(
+    journal,
+    journal,
+    snap,
+    request,
+    admitted.hash,
+    kit,
+    link,
+    installed(kit, link),
+    signal,
+    false,
+  );
+  if ("kind" in checked) return;
+  const actual = await measurePrepared(checked, signal);
+  signal.throwIfAborted();
+  if (!actual || !stillCurrent()) return;
+  return Object.freeze({
+    ...snap,
+    hash: admitted.hash,
+    ir: admitted.ir,
+    edge: Object.freeze(checked.edge),
+    contacts: Object.freeze([...actual.contacts]),
+  });
+}
+
 /** @param journal - Fully recovered original World. @param kit - Same installed lock.
  * @param link - Same independent receiver contract. @param id - Published actor.
  * @param signal - Cold verification lifetime.
+ * @param readback - Optional ordinary near readback of the verified retained Site.
  * @returns The restored actor and exact joined relation after rechecking both
  * independent geometries. No retained site edge is ignored; the full recent
  * batch must equal the three proven events over the original checked Site. */
@@ -390,7 +519,8 @@ export async function restoreJoinedFloorRecipient(
   link: FloorRecipientLink,
   id: DurableId,
   signal: AbortSignal,
-) {
+  readback?: Parameters<typeof restoreSite>[4],
+): Promise<JoinedFloorDisplayProof | undefined> {
   signal.throwIfAborted();
   const full = journal.snapshot();
   const birth = journal.birthBatch(id);
@@ -436,6 +566,7 @@ export async function restoreJoinedFloorRecipient(
     installed(kit, link),
     signal,
     false,
+    readback,
   );
   if (
     "kind" in checked ||
@@ -444,39 +575,25 @@ export async function restoreJoinedFloorRecipient(
     canonicalJson(checked.asset) !== canonicalJson(binding)
   )
     return;
-  const prepared = validatePreparedAsset(binding.recipe);
-  const built = await checked.receiver.build(
-    {
-      prepared,
-      level: 0,
-      token: checked.job.token,
-      budget: checked.job.budget,
-    },
-    { signal },
-  );
+  const actual = await measurePrepared(checked, signal);
   if (
-    built.kind !== "Witness" ||
-    !prepared.construction.supports.some((p) => p.required && p.mode === "requiresSupport")
-  )
-    return;
-  const measured = measureStaticPlacement(
-    prepared,
-    built.value,
-    {
-      frame: binding.frame,
-      pose: binding.pose,
-      scope: checked.dependency.scope,
-      floor: checked.dependency.evidence.floor,
-    },
-    { signal },
-  );
-  if (
-    measured.kind !== "Witness" ||
+    !actual ||
     !full.view
       .relations(checked.edge.from, supportRelation, "out", undefined, 100)
-      .some((actual) => actual.to === id) ||
+      .some((edge) => edge.to === id) ||
     !current(journal, full)
   )
     return;
-  return { asset: binding, edge: checked.edge, contacts: measured.contacts, geometry: built.value };
+  const proof = Object.freeze({
+    asset: binding,
+    edge: Object.freeze(checked.edge),
+    site: checked.site,
+    ...actual,
+    contacts: Object.freeze([...actual.contacts]),
+  });
+  displays.set(
+    proof,
+    () => !signal.aborted && journal.head() === full.head && current(journal, full),
+  );
+  return proof;
 }

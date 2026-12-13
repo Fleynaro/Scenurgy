@@ -1,3 +1,4 @@
+import type { JoinedFloorDisplayProof } from "../../composition/site/floor-recipient";
 import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import { openFrontier, type SiteFrontierHost } from "./frontier-range";
 import { shouldPresent } from "../presentation";
@@ -149,6 +150,8 @@ export async function openSiteView(
     readonly committedRoad?: CommittedRoadDisplay;
     /** A read-only projection over one authenticated archived head. */
     readonly retainedCurrent?: () => boolean;
+    /** Exact native retained actor; never a native walking/streaming input. */
+    readonly floorActor?: JoinedFloorDisplayProof;
     readonly stock?: SiteStockRegistry;
     readonly onPick?: (hit: SitePartRange | null, point?: SitePoint) => void;
     /** Preserve the original canonical seed independently of the narrower local survey draw. */
@@ -156,7 +159,9 @@ export async function openSiteView(
     readonly observe?: FlightObserver & NonNullable<AtmosphereOptions["observe"]>;
   } = {},
 ): Promise<SiteView> {
-  const { signal, onPick, committedRoad, retainedCurrent } = options;
+  const { signal, onPick, committedRoad, retainedCurrent, floorActor } = options;
+  if (floorActor && (!retainedCurrent || !options.plan || committedRoad || options.frontier))
+    throw Error("Joined floor actor requires an isolated optical view");
   const check = () => {
     signal?.throwIfAborted();
     if (retainedCurrent && !retainedCurrent()) throw Error("Expired retained Site display");
@@ -310,6 +315,16 @@ export async function openSiteView(
         startUpload = performance.now();
       }
     }
+    const retainedActor =
+      floorActor && options.plan
+        ? (await import("./retained-floor-actor")).mountRetainedFloorActor(
+            world,
+            options.plan,
+            floorActor,
+          )
+        : undefined;
+    for (const mesh of retainedActor?.meshes ?? []) shadows.addShadowCaster(mesh);
+    triangles += retainedActor?.triangles ?? 0;
     if (committedRoad) {
       const { frontier, plan } = options;
       if (!frontier || !plan) throw Error("Missing committed road survey");
@@ -367,7 +382,7 @@ export async function openSiteView(
     camera.inertia = 0.68;
     camera.panningSensibility = 170 / Math.max(1, span / 12);
     camera.attachControl(canvas, false);
-    let current = recoveredRoad?.focus ?? geometry.bounds,
+    let current = retainedActor?.bounds ?? recoveredRoad?.focus ?? geometry.bounds,
       angle: SiteViewAngle = "perspective",
       lastW = 0,
       lastH = 0,
@@ -439,6 +454,8 @@ export async function openSiteView(
     const picked = (mesh: AbstractMesh | null, face: number) => {
       if (retainedCurrent && !retainedCurrent()) return null;
       retireExpiredRoad();
+      const part = mesh && retainedActor?.part(mesh, face);
+      if (part) return part;
       const batch = mesh ? batches.get(mesh) : undefined;
       const run = batch && sitePartAtFace(batch, face);
       return run ? providerRun(run) : null;
@@ -453,7 +470,11 @@ export async function openSiteView(
         disposed
       )
         return null;
-      const hit = world.pick(clientX - bounds.left, clientY - bounds.top, (m) => batches.has(m));
+      const hit = world.pick(
+        clientX - bounds.left,
+        clientY - bounds.top,
+        (m) => batches.has(m) || !!retainedActor?.has(m),
+      );
       return picked(hit.pickedMesh, hit.faceId);
     };
     world.onPointerObservable.add((event) => {
@@ -488,7 +509,7 @@ export async function openSiteView(
     world.render();
     let submitted = performance.now();
     engine.runRenderLoop(() => {
-      if (retainedCurrent && !retainedCurrent()) {
+      if ((retainedCurrent && !retainedCurrent()) || (retainedActor && !retainedActor.current())) {
         dispose();
         return;
       }
@@ -598,7 +619,10 @@ export async function openSiteView(
       flight,
       ...(walk?.road && { road: walk.road }),
       ...(extension && { viewpoint: extension.viewpoint }),
-      stats: { draws: batches.size + glazing.extra, triangles },
+      stats: {
+        draws: batches.size + glazing.extra + (retainedActor?.meshes.length ?? 0),
+        triangles,
+      },
       dispose,
       pick,
       enterWalk: () => walk?.enter() ?? Promise.resolve(false),
@@ -618,7 +642,9 @@ export async function openSiteView(
       frame: (id) => {
         retireExpiredRoad();
         const target =
-          recoveredRoad?.bounds(id) ?? geometry.owners.find((o) => o.id === id)?.bounds;
+          id === floorActor?.asset.owner && retainedActor?.current()
+            ? retainedActor.bounds
+            : (recoveredRoad?.bounds(id) ?? geometry.owners.find((o) => o.id === id)?.bounds);
         if (!target) return false;
         walk?.exit();
         current = target;

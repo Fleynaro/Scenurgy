@@ -12,6 +12,7 @@ import type { PlayerControls } from "./capabilities/contract";
  * @param edges - Committed links, including explicit shared services.
  * @param request - Verified population and terrain demands retained with the ground.
  * @param signal - Attempt lifetime. @param allowWalk - False for an optical-only inspection.
+ * @param optical - An exact immutable archived relation and contacts for display, not runtime truth.
  * @returns Holder for picked geometry and idempotent teardown.
  * A camera change never mutates World. First-person mode becomes available only after
  * the retained plan supplies native contacts and the traversal adapter accepts its spawn. */
@@ -24,6 +25,11 @@ export function siteNavigation(
   edges: readonly RelationRecord[],
   request?: SiteRequest,
   allowWalk = true,
+  optical?: {
+    readonly actor: string;
+    readonly edge: RelationRecord;
+    readonly contacts: readonly string[];
+  },
 ) {
   const { status, step, canvas } = controls;
   const original = step.textContent;
@@ -49,6 +55,7 @@ export function siteNavigation(
   target.add(new Option("Whole site", ""));
   for (const item of plan.placed)
     target.add(new Option(item.id + " · " + item.form + " (" + item.at.join(", ") + ")", item.id));
+  if (optical) target.add(new Option("Joined furnishing", optical.actor));
   const targetLabel = document.createElement("label");
   targetLabel.append("Camera target ", target);
   const details = document.createElement("details"),
@@ -63,6 +70,14 @@ export function siteNavigation(
     String(display.stats.draws) +
     " draw batches";
   details.append(summary, stats);
+  if (optical) {
+    const incoming = document.createElement("p");
+    incoming.textContent =
+      optical.edge.relation + ": " + optical.edge.from + " → " + optical.edge.to;
+    const bearing = document.createElement("p");
+    bearing.textContent = "Measured floor contacts: " + optical.contacts.join(", ");
+    details.append(incoming, bearing);
+  }
   // The explanation uses verified owner IDs, never guesses a relation from
   // proximity. Setting textContent also keeps all Director names inert.
   const reasons = document.createElement("ul");
