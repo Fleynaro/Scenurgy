@@ -1,6 +1,6 @@
 import type { DriveInput } from "./physics-contract";
 
-export type Action = "forward" | "reverse" | "left" | "right" | "brake";
+export type Action = "forward" | "reverse" | "left" | "right" | "brake" | "sprint";
 
 const keys = new Map<string, Action>([
   ["KeyW", "forward"],
@@ -12,6 +12,8 @@ const keys = new Map<string, Action>([
   ["KeyD", "right"],
   ["ArrowRight", "right"],
   ["Space", "brake"],
+  ["ShiftLeft", "sprint"],
+  ["ShiftRight", "sprint"],
 ]);
 
 /** Physical and touch controls have independent lifetimes. In particular,
@@ -46,6 +48,9 @@ export class Pedals {
     for (const code of this.down) if (keys.get(code) === action) return true;
     return false;
   }
+  get sprinting() {
+    return this.held("sprint");
+  }
   /** @returns One reusable input snapshot shared by a frame's fixed ticks.
    * Looking along +Z in the right-handed renderer, screen-right is −X.
    * Positive yaw moves +Z towards +X, hence A requests positive yaw. */
@@ -71,6 +76,7 @@ export function bindControls(
     paused(): boolean;
     reset(): void;
     cycleCamera(): void;
+    interact?(): void;
   },
 ) {
   function keyboard(e: KeyboardEvent) {
@@ -92,6 +98,7 @@ export function bindControls(
     if (!held || e.repeat) return;
     if (e.code === "KeyR") actions.reset();
     else if (e.code === "KeyC") actions.cycleCamera();
+    else if (e.code === "KeyE" && actions.interact) actions.interact();
     else return;
     e.preventDefault();
   }

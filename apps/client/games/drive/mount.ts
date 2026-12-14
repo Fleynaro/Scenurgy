@@ -8,6 +8,7 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { compileSeatedContact } from "@scenurgy/animations-pack/kinematics";
 import { compileDirectMechanismRig } from "@scenurgy/asset-runtime/mechanisms";
+import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
 import type { GalleryMesh, MotionVec } from "@scenurgy/asset-sdk";
 import { compileVehicleDrive, type VehicleDriveSample } from "@scenurgy/vehicles-pack/motion";
 import { applyMechanismTransform, ownerOf } from "../../gallery/interactions/player";
@@ -57,6 +58,10 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
   let lastSteering = 0;
   let eye: MotionVec | undefined;
   let face: ((active: boolean) => void) | undefined;
+  let driver: Mesh | undefined;
+  const leaf = model.mechanisms.controls.find((control) => control.id === vehicle.boardingDoor);
+  const doorKey = leaf && mechanismAddressKey(leaf);
+  let door = 0;
   const previous = new Map<string, number>();
 
   /** @param source - Rigid calibrated batch or a skinned occupant. @param name - Occurrence ID.
@@ -139,6 +144,7 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
         if (!view || !draw || mesh.subMeshes.length !== 1) throw Error("Missing cockpit partition");
         eye = seated.eye(view.eye);
         const full = draw.indexCount;
+        driver = mesh;
         face = (active) => {
           draw.indexCount = active ? view.bodyIndices : full;
         };
@@ -187,6 +193,15 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
     eye,
     /** @param active - Hide only the inside of the driver's head at the eye point. */
     cockpit: face,
+    driverVisible(visible: boolean) {
+      driver?.setEnabled(visible);
+    },
+    setDoor(amount: number) {
+      if (doorKey === undefined || amount === door) return;
+      door = amount;
+      previous.set(doorKey, amount);
+      articulate(previous);
+    },
     /** @param state - Absolute telemetry so waiting on a page never causes hidden phase drift. */
     sample(state: VehicleDriveSample & { readonly damage?: WheelWear }) {
       const steering = state.steering ?? 0;

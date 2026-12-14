@@ -6,10 +6,10 @@ const scales = [1, 0.84, 0.7, 0.56] as const;
  * to avoid an alternating good/bad framebuffer on borderline devices.
  * Geometry, physics, HUD text, shadow content and world requests never change. */
 export class RenderScale {
-  private tier = 0;
   private late = 0;
   private early = 0;
   private mode: ResolutionMode = "auto";
+  constructor(private tier: number = 0) {}
   /** @param mode - A percentage of the bounded viewport, or adaptive.
    * Always discard old pressure samples on a policy transition. */
   select(mode: ResolutionMode) {

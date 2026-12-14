@@ -8,17 +8,28 @@ import { drive } from "./drive/session";
 import type { Action } from "./drive/controls";
 import type { DriveGraphicsControls } from "./drive/graphics";
 import type { DriveRequest } from "./launch";
+import { cityGarage } from "./city/garage";
+import { citySpawn } from "./city/walk";
+import type { CityMode } from "./city/runtime";
 
 export interface DriveOptions extends DriveRequest {
   readonly signal: AbortSignal;
+  readonly city?: boolean;
   readonly onStatus: (message: string) => void;
-  readonly onFrame: (info: { speedKmh: number; camera: string; paused: boolean }) => void;
+  readonly onFrame: (info: {
+    speedKmh: number;
+    camera: string;
+    paused: boolean;
+    mode?: CityMode;
+    prompt?: string;
+  }) => void;
 }
 export interface DriveHandle extends DriveGraphicsControls {
   pause(paused: boolean): void;
   reset(): void;
   cycleCamera(): void;
   press(input: Action, held: boolean): void;
+  interact?(): void;
   dispose(): void;
 }
 
@@ -57,6 +68,10 @@ export async function startDrive(
       "ready",
       "vehicleModel",
       "occupants",
+      "cityMode",
+      "parkedCars",
+      "cityCar",
+      "boardingDoor",
       "page",
       "instances",
       "retained",
@@ -98,7 +113,7 @@ export async function startDrive(
   }
   try {
     const [vehicle, frame] = await Promise.all([
-      assemble(options, signal),
+      assemble({ ...options, boarding: options.city === true }, signal),
       gateway.generate(request, notify),
     ]);
     signal.throwIfAborted();
@@ -114,22 +129,37 @@ export async function startDrive(
       throw Error(
         "No clear, dry starting point for this vehicle. Move the page or choose another world.",
       );
+    const stock = options.city ? cityGarage(vehicle) : [vehicle];
+    const street = options.city
+      ? citySpawn(
+          ground,
+          spawn,
+          stock.map((entry) => entry.rig),
+        )
+      : undefined;
+    if (options.city && !street) throw Error("No safe parking group near the starting point.");
+    const positions = street?.cars ?? [spawn];
     notify("Preparing suspension and contact surfaces…");
     const events: { deliver: (hit: DriveImpact) => void } = { deliver: () => undefined };
-    const physics = await DrivePhysics.create(vehicle.rig, spawn, (hit) => {
-      events.deliver(hit);
-    });
-    // A native WASM initialization cannot be preempted. Discard a late
-    // backend before allocating the canvas, never into the next visit.
-    if (signal.aborted) {
-      physics.dispose();
-      signal.throwIfAborted();
+    const fleet = [];
+    for (let i = 0; i < positions.length; i++) {
+      const parked = positions[i]!;
+      const entry = stock[i]!;
+      const physics = await DrivePhysics.create(entry.rig, parked, (hit) => events.deliver(hit));
+      if (signal.aborted) {
+        physics.dispose();
+        signal.throwIfAborted();
+      }
+      cleanup.push(() => physics.dispose());
+      fleet.push({ vehicle: entry, physics, spawn: parked });
     }
-    cleanup.push(() => {
-      physics.dispose();
-    });
     notify("Preparing the driving view…");
-    const { runtime, initial } = await createDriveStage(canvas, frame, signal);
+    const { runtime, initial } = await createDriveStage(
+      canvas,
+      frame,
+      signal,
+      options.city ? { materials: "standard", startingScaleTier: 2 } : {},
+    );
     if (signal.aborted) {
       runtime.dispose();
       signal.throwIfAborted();
@@ -142,10 +172,10 @@ export async function startDrive(
         canvas,
         signal,
         ground,
-        physics,
+        fleet,
+        ...(street && { walker: street.walker }),
         gateway,
         runtime,
-        vehicle,
         request,
         events,
         dispose,

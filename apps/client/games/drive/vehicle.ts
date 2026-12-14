@@ -25,6 +25,7 @@ import {
 export interface DriveVehicle {
   readonly model: GalleryModel;
   readonly rig: VehicleChassis;
+  readonly boardingDoor?: string;
   readonly crew: readonly { readonly seat: SeatPort; readonly actor: Performer }[];
 }
 
@@ -45,6 +46,7 @@ export async function buildDriveVehicle(
   geometryQuality: GalleryGeometryQuality,
   passengers: number | undefined = undefined,
   model: RoadModel = defaultRoadModel,
+  boarding = false,
 ): Promise<DriveVehicle> {
   if (!supportsDrive(model)) throw RangeError("Invalid driving vehicle");
   const stock = roadModels[model];
@@ -81,13 +83,26 @@ export async function buildDriveVehicle(
   // Closed doors and dormant lamps keep their surfaces, materials and exact
   // part ranges but need no extra transform draws or per-frame hinge solve.
   // Never remove controls from the provider or mutate the user's Models build.
+  const seat = rig.seats.find(isDriverSeat);
+  const boardingDoor =
+    boarding && model === "vehicles/modern-car"
+      ? (Number(seat?.support[0]) > 0 ? "right" : "left") + "FrontDoor"
+      : undefined;
+  if (
+    boarding &&
+    !source.mechanisms.controls.some((c) => c.id === boardingDoor && c.outputs.length)
+  )
+    throw Error("The city garage requires an installed driver-side door.");
   const linked = new Set(source.motionParents?.flatMap(({ part, parent }) => [part, parent]));
   const drawing = bindMechanisms({
     meshes: source.meshes,
     mechanisms: {
       schemaVersion: 1,
       controls: source.mechanisms.controls.filter(
-        (control) => "drive" in control || control.outputs.some(({ part }) => linked.has(part)),
+        (control) =>
+          "drive" in control ||
+          control.id === boardingDoor ||
+          control.outputs.some(({ part }) => linked.has(part)),
       ),
     },
     ...(source.motionParents && { motionParents: source.motionParents }),
@@ -102,5 +117,5 @@ export async function buildDriveVehicle(
     const actor = await performer(false, 2);
     for (const seat of places) crew.push({ seat, actor });
   }
-  return { model: drawing, rig, crew };
+  return { model: drawing, rig, crew, ...(boardingDoor && { boardingDoor }) };
 }

@@ -13,6 +13,7 @@ import "./games.css";
 type Loader = () => Promise<{ entry: (game: GameDescriptor) => ReactNode }>;
 const entries = new Map<string, Loader>([
   ["drive", () => import("./DriveSetup")],
+  ["city", () => import("./CitySetup")],
   ["space", () => import("./SpaceSetup")],
 ]);
 
@@ -84,9 +85,7 @@ async function open() {
   } catch (e) {
     if (!ended)
       root.render(
-        <Catalogue
-          error={e instanceof Error ? e.message : "Could not open this game."}
-        />,
+        <Catalogue error={e instanceof Error ? e.message : "Could not open this game."} />,
       );
   }
 }

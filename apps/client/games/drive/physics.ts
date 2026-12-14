@@ -203,6 +203,15 @@ export class DrivePhysics {
     this.chassis.setAngularVelocity(this.linear);
   }
 
+  /** Freeze the current parked pose without repairing or losing wheel phase. */
+  park(): void {
+    if (this.retired) throw Error("Drive physics is disposed");
+    this.linear.setAll(0);
+    this.chassis.setLinearVelocity(this.linear);
+    this.chassis.setAngularVelocity(this.linear);
+    this.current = this.previous = { ...this.current, speed: 0 };
+  }
+
   /** @param id - Stable occurrence key.
    * @returns Whether this prop is gone, including after a reset or page swap. */
   hasBroken(id: string): boolean {

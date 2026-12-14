@@ -23,6 +23,10 @@ export async function createDriveStage(
   canvas: HTMLCanvasElement,
   frame: FrameData,
   signal: AbortSignal,
+  setup: {
+    readonly materials?: DisplayOptions["materials"];
+    readonly startingScaleTier?: number;
+  } = {},
 ) {
   signal.throwIfAborted();
   const engine = new Engine(canvas, false, { stencil: false, preserveDrawingBuffer: false });
@@ -41,7 +45,7 @@ export async function createDriveStage(
     // the static world and refresh on shifts, never on every wheel tick.
     let settings: DisplayOptions = {
       // HD is the first tier with view-dependent depth on supported panes.
-      materials: "hd",
+      materials: setup.materials ?? "hd",
       resolution: "auto",
     };
     const quality = (tier: DisplayOptions["materials"]) =>
@@ -56,7 +60,8 @@ export async function createDriveStage(
     // on a handset must not also multiply its pixel workload.
     const pixelScale = () => quality(canvas.clientWidth <= 700 ? "eco" : "standard").scale;
     const q = quality(settings.materials);
-    engine.setHardwareScalingLevel(1 / pixelScale());
+    const renderScale = new RenderScale(setup.startingScaleTier);
+    engine.setHardwareScalingLevel(1 / (pixelScale() * renderScale.value));
     engine.resize();
     const stage = createStage(scene);
     const { sky } = frame;
@@ -104,7 +109,6 @@ export async function createDriveStage(
       canvas.dataset.uploadPeakMs = (stream.stats?.longestMs ?? upload.longestMs).toFixed(2);
     }
     publish(frame, current);
-    const renderScale = new RenderScale();
     function updateResolution() {
       engine.setHardwareScalingLevel(1 / (pixelScale() * renderScale.value));
       engine.resize();

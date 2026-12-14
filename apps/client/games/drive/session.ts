@@ -11,10 +11,11 @@ import { bindControls, Pedals } from "./controls";
 import type { ResidentGround } from "./ground";
 import { Knockdowns } from "./impacts";
 import { mountDriveVehicle } from "./mount";
-import type { DriveImpact, DrivePhysics } from "./physics";
+import type { DriveImpact } from "./physics";
 import type { createDriveStage } from "./stage";
 import { rollingWindow } from "./stream";
-import type { DriveVehicle } from "./vehicle";
+import { streetPlay, type FleetCar, type MountedDrive } from "../city/runtime";
+import type { WalkPose } from "../city/walk";
 
 interface Session {
   canvas: HTMLCanvasElement;
@@ -22,9 +23,9 @@ interface Session {
   signal: AbortSignal;
   request: WindowRequest;
   ground: ResidentGround;
-  physics: DrivePhysics;
+  fleet: readonly FleetCar[];
+  walker?: WalkPose;
   events: { deliver(hit: DriveImpact): void };
-  vehicle: DriveVehicle;
   gateway: VectorGateway;
   notify: (message: string) => void;
   onFrame: DriveOptions["onFrame"];
@@ -36,16 +37,20 @@ interface Session {
  * @param initial - Handed to residency, never held as a reset destination.
  * @returns The controls on first successful presentation. */
 export function drive(session: Session, initial: WindowLease): Promise<DriveHandle> {
-  const { runtime, ground, physics, vehicle, gateway, canvas, signal, notify, own } = session;
+  const { runtime, ground, gateway, canvas, signal, notify, own } = session;
   const { scene, engine, camera, queue, stream } = runtime;
-  const body = new TransformNode("Drive rig", scene);
-  const rotation = Quaternion.Identity();
-  body.rotationQuaternion = rotation;
-  const car = mountDriveVehicle(scene, body, vehicle);
-  own(() => {
-    car.dispose();
+  const fleet: readonly MountedDrive[] = session.fleet.map((entry, i) => {
+    const body = new TransformNode("Drive rig " + i, scene);
+    body.rotationQuaternion = Quaternion.Identity();
+    const car = mountDriveVehicle(scene, body, entry.vehicle);
+    own(() => {
+      car.dispose();
+      body.dispose();
+    });
+    const eyes = new DriveCamera(camera, entry.vehicle.rig, car.eye);
+    return { ...entry, body, car, eyes };
   });
-  const eyes = new DriveCamera(camera, vehicle.rig, car.eye);
+  if (!fleet.length) throw Error("No vehicle available.");
   const props = new Knockdowns(initial, runtime.shadow);
   const region = rollingWindow(
     {
@@ -70,6 +75,14 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   });
   const clock = new FixedClock();
   const pedals = new Pedals();
+  const city = session.walker
+    ? streetPlay(scene, camera, ground, fleet, session.walker, pedals, notify)
+    : undefined;
+  if (city) own(city.dispose);
+  const current = () => fleet[city?.active ?? 0]!;
+  const view = () => city?.eye() ?? current().eyes;
+  const position = () => city?.position() ?? current().physics.sample();
+  if (city) canvas.dataset.parkedCars = String(fleet.length);
   let paused = false,
     started = false,
     dirty = true,
@@ -88,14 +101,26 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     frameMs = 0,
     driveMs = 0,
     epoch = 0;
-  const look = bindLook(canvas, eyes, () => started && !paused && !signal.aborted);
+  const look = bindLook(
+    canvas,
+    {
+      hold: (active) => view().hold(active),
+      turn: (x, y) => view().turn(x, y),
+      zoom: (delta) => view().zoom(delta),
+      reset: () => view().reset(),
+    },
+    () => started && !paused && !signal.aborted,
+  );
   own(() => {
     look.dispose();
   });
   let damageHits = 0;
+  let lastCar = current();
+  const damageByCar = new Map<MountedDrive, number>();
   // The station map changes only on collision. Do not stringify it per
   // frame or sample a deformed mesh to infer mechanical state.
   function reportDamage(lastHit: string) {
+    const { physics, car } = current();
     const d = physics.sample().damage;
     const data = canvas.dataset;
     data.vehicleDamage = (d?.total ?? 0).toFixed(5);
@@ -112,12 +137,14 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   session.events.deliver = (hit) => {
     ++impacts;
     if (hit.vehicle) {
+      const { car } = current();
       const stamp = hit.vehicle;
       ++damageHits;
+      damageByCar.set(current(), damageHits);
       car.dent(stamp);
       reportDamage([stamp.x, stamp.y, stamp.z, stamp.severity].map((n) => n.toFixed(5)).join(","));
     }
-    eyes.bump(hit.speed);
+    view().bump(hit.speed);
     if (hit.broken) {
       ground.release(hit.id);
       props.hit(hit);
@@ -126,13 +153,14 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   function hud(at: number, force = false) {
     if (signal.aborted || !started || (!force && at - lastHUD < 100)) return;
     lastHUD = at;
-    const p = physics.sample(),
+    const p = position(),
+      eyes = view(),
       data = canvas.dataset,
       speedKmh = Math.abs(p.speed) * 3.6;
     data.speedKmh = speedKmh.toFixed(2);
     data.position = [p.x, p.y, p.z].map((v) => v.toFixed(4)).join(",");
     data.heading = p.yaw.toFixed(5);
-    data.camera = eyes.name;
+    data.camera = city && city.mode !== "driving" ? "On foot" : eyes.name;
     data.view = eyes.view;
     data.follow = held ? "hold" : region.status;
     data.fps = fps.toFixed(1);
@@ -141,7 +169,20 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     data.droppedSeconds = clock.droppedSeconds.toFixed(3);
     data.impacts = String(impacts);
     data.fallen = String(props.count);
-    session.onFrame({ speedKmh, camera: eyes.name, paused });
+    const prompt = city?.prompt();
+    if (city) {
+      data.cityMode = city.mode;
+      data.cityCar = String(city.mode === "walking" ? (city.nearDoor ?? -1) : city.active);
+      data.occupants = String(city.occupancy);
+      data.boardingDoor = city.door.toFixed(4);
+    }
+    session.onFrame({
+      speedKmh,
+      camera: data.camera,
+      paused,
+      ...(city && { mode: city.mode }),
+      ...(prompt && { prompt }),
+    });
   }
   function stopTime() {
     look.cancel();
@@ -171,7 +212,9 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     },
     cycleCamera() {
       if (signal.aborted) return;
+      if (city && city.mode !== "driving") return;
       look.cancel();
+      const { eyes, car } = current();
       eyes.cycle();
       car.cockpit(eyes.name === "Cockpit");
       dirty = true;
@@ -179,6 +222,18 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     },
     reset() {
       if (signal.aborted) return;
+      if (city) {
+        city.reset();
+        damageHits = 0;
+        damageByCar.clear();
+        reportDamage("");
+        stopTime();
+        held = false;
+        notify("");
+        hud(performance.now(), true);
+        return;
+      }
+      const { vehicle, physics, eyes, car } = current();
       const spawn = ground.spawn(
         vehicle.rig.halfWidth,
         vehicle.rig.halfLength,
@@ -199,6 +254,16 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
       notify("");
       hud(performance.now(), true);
     },
+    ...(city && {
+      interact() {
+        if (!started || paused || region.updating || signal.aborted) return;
+        if (city.interact()) {
+          look.cancel();
+          dirty = true;
+          hud(performance.now(), true);
+        }
+      },
+    }),
     press(input, down) {
       if (!signal.aborted && (!paused || !down)) pedals.press(input, down);
     },
@@ -214,7 +279,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   own(bindControls(canvas, pedals, { ...handle, paused: () => paused }));
   const tick = { blocked: false };
   const step = (dt: number) => {
-    tick.blocked = !physics.step(dt, pedals.read(), ground);
+    tick.blocked = !(city ? city.step(dt) : current().physics.step(dt, pedals.read(), ground));
     return !tick.blocked;
   };
   return new Promise<DriveHandle>((resolve, reject) => {
@@ -244,6 +309,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
         if (started && !paused) {
           const begin = performance.now();
           const count = clock.advance(elapsed, step);
+          city?.advanceAnimation(elapsed);
           const { blocked } = tick;
           tick.blocked = false;
           driveMs = performance.now() - begin;
@@ -252,7 +318,13 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
             held = blocked;
             notify(held ? "Waiting for safe ground · R to reset" : "");
           }
-          region.follow(physics.sample(), submit);
+          const selected = current();
+          if (city && selected !== lastCar) {
+            lastCar = selected;
+            damageHits = damageByCar.get(selected) ?? 0;
+            reportDamage("");
+          }
+          region.follow(position(), submit);
           hud(at);
         }
         if (!submit) {
@@ -265,16 +337,33 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
           adapt = false;
         }
         dirty = false;
-        const p = physics.sample(held || paused ? 1 : Math.max(0, Math.min(1, clock.alpha)));
-        const [ox, oz] = region.origin;
-        body.position.set(p.x - ox, p.y, p.z - oz);
-        Quaternion.RotationYawPitchRollToRef(p.yaw, p.pitch, p.roll, rotation);
-        car.sample(p);
-        // Advance debris in the same committed origin as the car and ground.
-        // Loading holds and pauses do not advance its age off-screen.
-        car.frameDamage(ox, oz, visualElapsed, ground);
+        const alpha = held || paused ? 1 : Math.max(0, Math.min(1, clock.alpha));
+        const origin = region.origin;
+        const [ox, oz] = origin;
+        const selected = current();
+        const riding = !city || city.mode === "driving";
+        const focus = riding ? selected.physics.sample(alpha) : position();
+        for (const item of fleet) {
+          const p = riding && item === selected ? focus : item.physics.sample();
+          item.body.position.set(p.x - ox, p.y, p.z - oz);
+          Quaternion.RotationYawPitchRollToRef(
+            p.yaw,
+            p.pitch,
+            p.roll,
+            item.body.rotationQuaternion!,
+          );
+          item.car.sample(p);
+          // Advance debris in the same committed origin as the car and ground.
+          item.car.frameDamage(ox, oz, visualElapsed, ground);
+        }
+        city?.draw(origin);
         props.tick(visualElapsed);
-        eyes.frame(p, region.origin, ground, visualElapsed);
+        view().frame(
+          city?.viewPose(focus) ?? focus,
+          origin,
+          city?.presentation() ?? ground,
+          visualElapsed,
+        );
         visualElapsed = 0;
         runtime.draw();
         queue.submit(at);

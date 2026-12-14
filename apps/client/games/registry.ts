@@ -48,7 +48,24 @@ export const spaceGame: GameDescriptor = {
   ],
 };
 
-export const games: readonly GameDescriptor[] = [driveGame, spaceGame];
+export const cityGame: GameDescriptor = {
+  id: "city",
+  title: "City sandbox",
+  description: "Walk through the city, pick a parked car near your start and take it for a drive.",
+  href: "/games.html?game=city",
+  controls: [
+    "W A S D / arrows · Walk",
+    "Shift · Run",
+    "E · Enter or exit the car",
+    "W A S D / Space · Drive or handbrake",
+    "Mouse / drag · Look around",
+    "C · Change driving view",
+    "R · Return to the start",
+    "Esc · Pause",
+  ],
+};
+
+export const games: readonly GameDescriptor[] = [driveGame, cityGame, spaceGame];
 
 /**
  * @param search - Query portion of the Games URL, never a script or module path.

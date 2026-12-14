@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import type { DriveRequest } from "./launch";
 import type { GameDescriptor } from "./registry";
+import type { CityMode } from "./city/runtime";
 
 import { requestDriveLock, releaseDriveLock } from "./drive/lock";
 import type { startDrive } from "./host";
@@ -16,10 +17,25 @@ const touchKeys: readonly [Pedal, string, string][] = [
   ["reverse", "Brake or reverse", "−"],
   ["forward", "Accelerate", "+"],
 ];
+const footKeys: readonly [Pedal, string, string][] = [
+  ["left", "Walk left", "←"],
+  ["right", "Walk right", "→"],
+  ["reverse", "Walk backwards", "↓"],
+  ["forward", "Walk forwards", "↑"],
+  ["sprint", "Run", "Run"],
+];
 
 /** Hold and release through pointer capture; a second finger may steer
  * without releasing the throttle. A cancelled gesture cannot latch input. */
-function Touch({ handle, focus }: { handle: Handle; focus: () => void }) {
+function Touch({
+  handle,
+  focus,
+  walking,
+}: {
+  handle: Handle;
+  focus: () => void;
+  walking: boolean;
+}) {
   const active = useRef(new Map<number, Pedal>());
   useEffect(() => {
     const held = active.current;
@@ -32,10 +48,14 @@ function Touch({ handle, focus }: { handle: Handle; focus: () => void }) {
       window.removeEventListener("blur", releaseAll);
       releaseAll();
     };
-  }, [handle]);
+  }, [handle, walking]);
   return (
-    <div className="game-touch" aria-label="Driving controls" role="group">
-      {touchKeys.map(([key, label, text]) => (
+    <div
+      className="game-touch"
+      aria-label={walking ? "Walking controls" : "Driving controls"}
+      role="group"
+    >
+      {(walking ? footKeys : touchKeys).map(([key, label, text]) => (
         <button
           key={key}
           aria-label={label}
@@ -94,6 +114,9 @@ export function DriveSession({
   const [error, report] = useState("");
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [mode, setMode] = useState<CityMode>();
+  const [prompt, setPrompt] = useState<string>();
+  const city = game.id === "city";
   const focus = () => canvas.current?.focus({ preventScroll: true });
   useEffect(() => {
     const target = canvas.current;
@@ -108,6 +131,7 @@ export function DriveSession({
         signal.throwIfAborted();
         const ready = await startDrive(target, {
           ...request,
+          city,
           signal,
           onStatus: (message) => {
             if (!signal.aborted) progress(message);
@@ -117,6 +141,8 @@ export function DriveSession({
             if (speed.current) speed.current.textContent = String(Math.round(data.speedKmh));
             if (camera.current) camera.current.textContent = data.camera;
             setPaused(data.paused);
+            setMode(data.mode);
+            setPrompt(data.prompt);
           },
         });
         if (signal.aborted) {
@@ -140,7 +166,7 @@ export function DriveSession({
       stop.abort();
       running?.dispose();
     };
-  }, [request]);
+  }, [request, city]);
   useEffect(() => {
     if (!handle) return;
     function escape(e: KeyboardEvent) {
@@ -187,6 +213,18 @@ export function DriveSession({
             >
               <Icon name="camera" size={17} /> Camera
             </button>
+            {city && (
+              <button
+                className="city-interact"
+                disabled={busy || paused || !prompt}
+                onClick={() => {
+                  handle.interact?.();
+                  focus();
+                }}
+              >
+                {mode === "driving" ? "Exit car" : "Enter car"}
+              </button>
+            )}
             <button
               disabled={busy}
               onClick={() => {
@@ -214,6 +252,11 @@ export function DriveSession({
           <span ref={speed}>0</span> km/h
         </strong>
         <span ref={camera} />
+        {prompt && !paused && (
+          <span className="city-prompt" role="status">
+            {prompt}
+          </span>
+        )}
       </div>
       {error ? (
         <p className="drive-note" role="alert">
@@ -239,7 +282,9 @@ export function DriveSession({
       <p id="drive-hints" hidden={paused}>
         {game.controls.join(" · ")}
       </p>
-      {handle && !paused && <Touch handle={handle} focus={focus} />}
+      {handle && !paused && (
+        <Touch handle={handle} focus={focus} walking={city && mode !== "driving"} />
+      )}
     </main>
   );
 }

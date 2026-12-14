@@ -73,6 +73,17 @@ export class DriveCamera {
     this.outsideRotation = camera.rotationQuaternion;
     if (eye?.every(Number.isFinite)) this.eye = Vector3.FromArray(eye);
   }
+  heading(base: number) {
+    return base + this.bearing;
+  }
+  chase() {
+    this.mode = 0;
+    this.camera.minZ = this.outsideNear;
+    this.camera.rotationQuaternion = this.outsideRotation;
+    this.camera.updateUpVectorFromRotation = false;
+    this.camera.upVector.set(0, 1, 0);
+    this.reset();
+  }
   get name() {
     return modes[this.mode];
   }

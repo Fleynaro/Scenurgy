@@ -7,6 +7,7 @@ export async function assemble(request: Assembly, signal: AbortSignal) {
     () => new Worker(new URL("./vehicle.worker.ts", import.meta.url), { type: "module" }),
     {
       values: request.values,
+      ...(request.boarding && { boarding: true }),
       geometryQuality: request.geometryQuality,
       ...(request.model !== undefined && { model: request.model }),
       ...(request.passengers !== undefined && { passengers: request.passengers }),

@@ -165,3 +165,25 @@ pauses. Clicking Continue can capture it again. Use **F** for the arcade visual
 pulse. No real-world equipment or handling behavior is simulated.
 
 [See the actual flight and cockpit captures](space/README.md).
+
+## City sandbox
+
+Open **Games → City sandbox** for the pedestrian version of Test drive.
+The generated city uses the same streamed terrain and collider leases.
+At most three cars are parked within 18 m of the initial road position; other pages
+do not spawn traffic. If space is tight the garage uses fewer bays rather
+than overlapping obstacles. It starts with Standard materials and adaptive
+resolution to keep the initial city view responsive. HD is available in Pause → Graphics.
+
+Use **WASD** or the arrows to walk, **Shift** to run, and mouse look or drag
+to aim the camera. Approach the driver-side door and press **E**. The
+character opens it, turns and sits before the driving controls activate.
+Stop and press **E** again to leave. If a wall, a neighbouring car or a
+drop blocks the door, move the car before exiting. Press **R** to reset
+the local group. The standard Test drive and its other vehicle classes
+are unchanged.
+
+Stopped cars stay where you leave them, with separate driving state and
+visible damage. The one active car uses the existing Havok suspension
+and controls; the others act as stationary obstacles, not simulated
+traffic. There is no traffic AI, citywide vehicle placement or multiplayer.

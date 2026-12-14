@@ -574,3 +574,22 @@
 .space-emitter:disabled {
   opacity: 1;
 }
+
+.game-card[data-game="city"] {
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+}
+
+.city-setup p {
+  max-width: 45rem;
+  color: var(--muted);
+}
+
+.city-setup button.game-go {
+  margin-top: 12px;
+}
+
+.city-prompt {
+  display: block;
+  margin-top: 10px;
+  color: var(--ink);
+}
