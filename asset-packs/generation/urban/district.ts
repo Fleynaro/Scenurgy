@@ -1,0 +1,271 @@
+import type { Area, Bounds, PageInput, Surface, XZ } from "../contracts";
+import { boundsOf, dice, pointInPolygon } from "../core";
+import { expand, touches } from "../core/spatial";
+import { collectorWidth, raisedCrossing, type Crossing } from "./interchange";
+import {
+  address,
+  corners,
+  distance,
+  hits,
+  interpolate,
+  offset,
+  relative,
+  sweep,
+  within,
+} from "./metric";
+import type { RoadPiece, StreetLink, Sweep } from "./types";
+
+export type SurveyInput = Pick<PageInput, "bounds" | "map" | "reservations">;
+export const roadY = 5.08;
+/** A linear demand before the junctions are physically trimmed. */
+export interface Run extends Sweep {
+  readonly id: string;
+  readonly source: string;
+  readonly width: number;
+  readonly use?: StreetLink["use"];
+  readonly hard?: boolean;
+  readonly socket?: boolean;
+  readonly district?: District;
+}
+/** The frame is intrinsic to the whole polygon; no page-local random state. */
+export interface District {
+  readonly zone: Area;
+  readonly center: XZ;
+  readonly yaw: number;
+  readonly radius: number;
+  readonly density: number;
+  readonly pitch: number;
+  readonly crossing?: Crossing;
+  readonly at: (i: number, j: number) => XZ;
+}
+
+/** @param zone - Possibly concave city. @returns A stable internal seed.
+ * Use the widest centre-line interval if the AABB centre lies in a notch. */
+function pole(zone: Area): XZ {
+  const box = boundsOf(zone.points);
+  const c = interpolate(box.min, box.max, 0.5);
+  if (pointInPolygon(c, zone.points)) return c;
+  const cuts: number[] = [];
+  let prev = zone.points.at(-1);
+  for (const p of zone.points) {
+    if (prev && prev.z > c.z !== p.z > c.z)
+      cuts.push(prev.x + ((p.x - prev.x) * (c.z - prev.z)) / (p.z - prev.z));
+    prev = p;
+  }
+  cuts.sort((a, b) => a - b);
+  let best = 0,
+    anchor = c;
+  for (let i = 1; i < cuts.length; i += 2) {
+    const lo = cuts[i - 1],
+      hi = cuts[i];
+    if (lo !== undefined && hi !== undefined && hi - lo > best) {
+      best = hi - lo;
+      anchor = { x: (lo + hi) / 2, z: c.z };
+    }
+  }
+  return anchor;
+}
+
+/** @param input - Page interest and exact obstacles. @param surface - Global land profile.
+ * @param zone - One city or small settlement. @param roads - Existing corridors.
+ * @returns One signed block lattice with smooth collector bends, axial and
+ * local jitter. Warp is bounded so the inverse query needs only two extra
+ * index steps, whether the city measures 200 m or two thousand kilometres. */
+function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly Run[]): District {
+  const rand = (tag: string) => dice(input.map.seed, address(zone.id, tag));
+  const center = pole(zone),
+    box = boundsOf(zone.points);
+  const size = Math.min(box.max.x - box.min.x, box.max.z - box.min.z);
+  const radius = Math.max(1, size * 0.5);
+  const yaw = (rand("bearing") - 0.5) * 1.32;
+  const density =
+    zone.context?.density ?? input.map.context?.density ?? (zone.role === "city" ? 0.9 : 0.55);
+  const historical = (zone.context?.era ?? input.map.context?.era) === "medieval";
+  const large = zone.role === "city" && !historical && size >= 230;
+  const pitch = large
+    ? 79 + rand("pitch") * 5
+    : Math.max(30, Math.min(size * 0.3, 47 + rand("pitch") * 6));
+  const candidate: Crossing = {
+    across: pitch,
+    along: 111 + rand("depth") * 4,
+    rise: 6.4 + rand("height") * 0.08,
+    turn: 8 + rand("deflection") * 7,
+  };
+  // All eight outward sockets must actually fit. Do not let another owner's
+  // mandatory placement or an authored street vanish under the expressway.
+  const span = 2 * (candidate.along + pitch + 11);
+  const boundary = corners(center, yaw, 6 * pitch + 24, span);
+  const reserve = boundsOf(boundary);
+  const crossing =
+    large &&
+    density >= 0.58 &&
+    size >= 480 &&
+    boundary.every((p, i) => within(zone.points, p, boundary[(i + 1) % 4] ?? p, 1)) &&
+    !input.reservations.some((r) => touches(r.bounds, reserve)) &&
+    !roads.some((run) => hits(reserve, run)) &&
+    surface.wetDistance(center) > Math.hypot(pitch * 3 + 12, span * 0.5)
+      ? candidate
+      : undefined;
+  function at(i: number, j: number) {
+    // At the interchange the last station before each socket is tangent to
+    // its axis. Beyond that transition, locally perturbed block corners
+    // share the same address in all four incident cells.
+    const x = i * pitch;
+    const z = j * pitch + (crossing ? Math.sign(j) * (crossing.along - pitch) : 0);
+    const amp =
+      crossing && ((Math.abs(i) <= 3 && Math.abs(j) <= 1) || (Math.abs(i) <= 1 && Math.abs(j) <= 2))
+        ? 0
+        : Math.min(1, Math.hypot(i, j)) * pitch;
+    const phase = rand("wave") * 6.28;
+    return offset(
+      center,
+      yaw,
+      x +
+        amp *
+          (0.127 * Math.sin(j * 0.71 + phase) +
+            0.084 * (rand("x:" + String(i) + ":" + String(j)) - 0.5)),
+      z +
+        amp *
+          (0.105 * Math.cos(i * 0.91 + phase) +
+            0.083 * (rand("z:" + String(i) + ":" + String(j)) - 0.5)),
+    );
+  }
+  return { zone, center, yaw, radius, density, pitch, at, ...(crossing && { crossing }) };
+}
+
+/** @param d - Signed grid. @param bounds - Requested area. @param margin - Local padding.
+ * @param visit - Called once for each potentially intersecting address. */
+export function cells(
+  d: District,
+  bounds: Bounds,
+  margin: number,
+  visit: (i: number, j: number) => void,
+) {
+  const { min, max } = expand(bounds, margin);
+  const b = boundsOf(
+    [min, max, { x: min.x, z: max.z }, { x: max.x, z: min.z }].map((p) =>
+      relative(d.center, d.yaw, p),
+    ),
+  );
+  const spare = d.crossing ? 1.7 : 1.2;
+  for (
+    let i = Math.ceil(b.min.x / d.pitch - spare);
+    i <= Math.floor(b.max.x / d.pitch + spare);
+    i++
+  )
+    for (
+      let j = Math.ceil(b.min.z / d.pitch - spare);
+      j <= Math.floor(b.max.z / d.pitch + spare);
+      j++
+    )
+      visit(i, j);
+}
+
+/** @param d - Local frame. @param i - Signed east index. @param j - Signed north index.
+ * @returns Whether a joint is already represented by the interchange geometry. */
+function internal(d: District, i: number, j: number) {
+  return !!d.crossing && ((j === 0 && Math.abs(i) <= 2) || (i === 0 && Math.abs(j) <= 1));
+}
+
+/** @param surface - World land. @param run - Inferred collector or local road.
+ * @returns Straight at-grade streets require a dry roadbed across the entire
+ * cross-section. Wet cuts belong to the bridge-producing network instead. */
+function dry(surface: Surface, run: Run) {
+  const length = distance(run.a, run.b),
+    margin = run.radius + 14.8;
+  if (surface.wetDistance(interpolate(run.a, run.b, 0.5)) > margin + length / 2) return true;
+  const n = Math.ceil(length / 8);
+  for (let i = 0; i <= n; i++)
+    if (surface.wetDistance(interpolate(run.a, run.b, i / n)) < margin + 4) return false;
+  return true;
+}
+
+/**
+ * @param input - Bounded active map. @param surface - Same datum and shore as terrain.
+ * @param roads - Explicit zone-crossing streets. @returns Nearby local street
+ * spans, stable block coordinates and the optional multi-level crossings.
+ */
+export function districts(input: SurveyInput, surface: Surface, roads: readonly Run[]) {
+  const towns: District[] = [],
+    runs: Run[] = [],
+    exchanges: RoadPiece[] = [];
+  const demand = expand(input.bounds, 265);
+  const zones = input.map.features
+    .filter(
+      (f): f is Area =>
+        f.kind === "area" &&
+        (f.role === "city" || f.role === "settlement") &&
+        touches(boundsOf(f.points), demand),
+    )
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.id < b.id ? -1 : 1));
+  if (zones.length > 16) throw new RangeError("Too many active settlement envelopes");
+  for (const zone of zones) {
+    const d = frame(input, surface, zone, roads);
+    const { at, center, yaw, crossing } = d;
+    if (crossing && distance(center, interpolate(input.bounds.min, input.bounds.max, 0.5)) < 420) {
+      const route = raisedCrossing(crossing);
+      exchanges.push({
+        id: address(zone.id, "exchange"),
+        source: zone.id,
+        classId: "interchange",
+        at: { ...center, y: roadY },
+        yaw,
+        route,
+      });
+      for (const link of route.links) {
+        const node = route.nodes[link.to];
+        if (!node || node.y !== 0 || link.use === "ramp" || (link.deck && link.use !== "trunk"))
+          continue;
+        if (!node.x && Math.abs(node.z) <= crossing.along) continue;
+        const a = offset(center, yaw, node.x, node.z);
+        const i = node.z === 0 ? 3 * Math.sign(node.x) : Math.sign(node.x);
+        const j = node.x === 0 ? 2 * Math.sign(node.z) : Math.sign(node.z);
+        const b = at(i, j);
+        runs.push({
+          id: address(zone.id, "portal", link.to),
+          source: zone.id,
+          ...sweep(a, b, link.width / 2),
+          width: link.width,
+          ...(link.use && { use: link.use }),
+          socket: true,
+          district: d,
+        });
+      }
+    }
+    cells(d, input.bounds, 240, (i, j) => {
+      if (internal(d, i, j)) return;
+      const a = at(i, j);
+      for (const horizontal of [true, false]) {
+        const m = i + Number(horizontal),
+          n = j + Number(!horizontal);
+        if (internal(d, m, n)) continue;
+        // Narrow settlement streets and secondary service lanes carry
+        // different stock from arterial collectors, not just thinner paint.
+        const major = (horizontal ? j : i) % 4 === 0;
+        const width = d.pitch < 60 ? (major ? 6.4 : 4.8) : major ? collectorWidth : 8.8;
+        const b = at(m, n);
+        const run = {
+          source: zone.id,
+          id: address(zone.id, "edge", i, j, horizontal ? "east" : "north"),
+          ...sweep(a, b, width / 2),
+          width,
+          district: d,
+        };
+        if (!touches(run.bounds, demand) || !within(zone.points, a, b, width / 2 + 0.6)) continue;
+        if (
+          towns.some(
+            (t) =>
+              pointInPolygon(interpolate(a, b, 0.5), t.zone.points) ||
+              pointInPolygon(a, t.zone.points) ||
+              pointInPolygon(b, t.zone.points),
+          )
+        )
+          continue;
+        if (input.reservations.some((r) => hits(r.bounds, sweep(a, b, width / 2 + 1)))) continue;
+        if (dry(surface, run)) runs.push(run);
+      }
+    });
+    towns.push(d);
+  }
+  return { towns, runs, exchanges };
+}

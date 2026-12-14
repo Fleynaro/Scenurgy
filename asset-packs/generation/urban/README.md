@@ -47,3 +47,23 @@ Run `npm exec vitest run tests/unit/vector-urban.test.ts`. The
 optical triangles, test the through routes with and without the ramps,
 vary LOD and dimensions, and sweep 101 different widths. This verifies
 a bounded physical building block, not yet a connected city or World save.
+
+## Bounded routing
+
+[District frames](district.ts) evaluate signed block coordinates around the
+requested page. A warped collector is made of shared knots; all four adjacent
+blocks evaluate exactly the same corner. [Stroke stitching](strokes.ts)
+takes the actual prescribed road ends into compatible street hubs and gives
+them precedence over free service lanes. [Network assembly](network.ts)
+trims incident arms against a metric angular setback, owns each remaining
+interval by its midpoint and analytically skips all intervals outside the
+active window. Native decks continue through both dry approaches. The
+signed distance of the hydraulic centreline, not the expanded shoulder box,
+distinguishes crossings from roads near a bank.
+
+[buildUrban](build.ts) returns native instances through the
+[registered adapter](provider.ts), short ground reservations and non-recursive
+owner demand. The service is not a traffic simulator. It declines crowding
+that cannot fit the trimmed mouths; area and arm budgets prevent unbounded
+work. The tests cover wet versus bank-parallel courses and identical stations
+on overlapping signed pages of a two-million-metre stroke.

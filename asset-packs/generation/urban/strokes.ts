@@ -1,0 +1,198 @@
+import type { Issue, Line, Surface, XZ } from "../contracts";
+import { inBounds, pointInPolygon, segmentDistance } from "../core";
+import { expand, touches } from "../core/spatial";
+import type { District, Run, SurveyInput } from "./district";
+import {
+  address,
+  crosses,
+  cut,
+  distance,
+  heading,
+  hits,
+  interpolate,
+  sweep,
+  within,
+} from "./metric";
+
+/** Coalesce numerical copies of a computed intersection. A micrometre is
+ * three orders of magnitude finer than the Director's admitted precision. */
+export const station = (p: XZ) =>
+  String(Math.round(p.x * 1e6)) + ":" + String(Math.round(p.z * 1e6));
+export const turn = (a: number, b: number) =>
+  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+/** @param line - Admitted polyline. @returns Only genuinely necessary knots.
+ * Half a millimetre of quantization noise is allowed for triangulated joins;
+ * never replace an intentional corner by the chord across a bend. */
+function knots(line: Line) {
+  const points: XZ[] = [];
+  for (const p of line.points) {
+    const a = points.at(-2),
+      b = points.at(-1);
+    if (a && b && segmentDistance(b, a, p) < 0.0005) points.pop();
+    points.push(p);
+  }
+  return points;
+}
+
+/** @param input - Bounded map. @returns Complete source segments, not one
+ * record per page travelled. Long spans are subdivided analytically later. */
+export function strokes(input: SurveyInput) {
+  const demand = expand(input.bounds, 384);
+  const runs: Run[] = [];
+  for (const line of input.map.features) {
+    if (line.kind !== "line" || line.role !== "road") continue;
+    const points = knots(line),
+      width = line.width ?? 7;
+    for (const [i, a] of points.entries()) {
+      const b = points[i + 1];
+      if (!b) continue;
+      const band = sweep(a, b, width * 0.5);
+      if (!hits(demand, band)) continue;
+      runs.push({ source: line.id, id: address(line.id, i), ...band, width, hard: true });
+      if (runs.length > 256) throw new RangeError("Too many road spans near one demand");
+    }
+  }
+  return runs;
+}
+
+/** @param a - One end of an incoming road. @param b - Earlier station.
+ * @param town - Destination selected by geometry, not source identity.
+ * @param streets - Candidate locations which already connect to another street.
+ * @param input - Existing hard ground reservations. @param road - Incoming width.
+ * @param surface - Shared frontage grading profile.
+ * @returns A service approach to the nearest compatible hub. A small turn is
+ * cheaper than a large one. Avoid bridges for optional last-mile branches. */
+function approach(
+  a: XZ,
+  b: XZ,
+  town: District,
+  streets: readonly Run[],
+  input: SurveyInput,
+  road: Run,
+  surface: Surface,
+) {
+  const angle = heading(b, a);
+  const nodes = new Map<string, XZ>();
+  for (const r of streets) {
+    if (r.district !== town || r.socket) continue;
+    nodes.set(station(r.a), r.a);
+    nodes.set(station(r.b), r.b);
+  }
+  if (nodes.has(station(a))) return;
+  const candidates = [...nodes.values()]
+    .map((p) => {
+      const len = distance(p, a),
+        bend = turn(angle, heading(a, p));
+      return { p, len, bend, score: len * (1 + bend * 0.88) };
+    })
+    .filter(({ len, bend }) => len >= Math.max(21, road.width * 1.55) && len < 135 && bend < 1.99)
+    .sort((a, b) => a.score - b.score || a.p.x - b.p.x || a.p.z - b.p.z);
+  for (const { p } of candidates) {
+    const corridor = sweep(a, p, road.radius);
+    if (input.reservations.some((r) => hits(r.bounds, corridor))) continue;
+    if (!within(town.zone.points, a, p, 0.05)) continue;
+    if (surface.wetDistance(interpolate(a, p, 0.5)) < road.radius + 7) continue;
+    const adj = streets.filter(
+      (r) =>
+        r.district === town &&
+        (r.a === p || r.b === p || station(r.a) === station(p) || station(r.b) === station(p)),
+    );
+    const surviving = adj.some((r) => {
+      const q = station(r.a) === station(p) ? r.b : r.a;
+      return turn(heading(p, a), heading(p, q)) > 1.2 && !crosses(road, r);
+    });
+    if (surviving) return { ...road, ...corridor, id: address(road.id, "approach", station(a)) };
+  }
+  return undefined;
+}
+
+/** @param base - Uncut drawing. @param towns - Occupied zones. @param streets - Generated grid.
+ * @param input - Active spatial envelope. @param surface - Shared terrain query.
+ * @returns The path extended into a real street graph plus retained secondary
+ * streets. When an inferred arm conflicts it yields to the authored strip;
+ * never draw two surfaces through one another to simulate an intersection. */
+export function stitch(
+  base: readonly Run[],
+  towns: readonly District[],
+  streets: readonly Run[],
+  input: SurveyInput,
+  surface: Surface,
+) {
+  const linked = [...base];
+  const ends = new Map<string, number>();
+  for (const run of base)
+    for (const p of [run.a, run.b]) ends.set(station(p), (ends.get(station(p)) ?? 0) + 1);
+  const area = expand(input.bounds, 205);
+  for (const run of base) {
+    for (const [a, b] of [
+      [run.a, run.b],
+      [run.b, run.a],
+    ] as const) {
+      if (ends.get(station(a)) !== 1 || !inBounds(area, a)) continue;
+      const town = towns.find((t) => pointInPolygon(a, t.zone.points));
+      if (!town) continue;
+      const fit = approach(a, b, town, streets, input, run, surface);
+      if (fit) linked.push(fit);
+    }
+  }
+  // The generated arms are snapped only at the chosen hub. A competing
+  // nearly parallel arm would fold its inner sidewalk through the junction.
+  const kept = streets.filter((s) =>
+    linked.every((r) => {
+      if (!touches(s.bounds, expand(r.bounds, 3))) return true;
+      for (const p of [s.a, s.b]) {
+        const joint = station(p);
+        if (joint !== station(r.a) && joint !== station(r.b)) continue;
+        const a = joint === station(r.a) ? r.b : r.a,
+          b = p === s.a ? s.b : s.a;
+        return turn(heading(p, a), heading(p, b)) > 1.01;
+      }
+      return !crosses(s, sweep(r.a, r.b, r.radius + 2.5));
+    }),
+  );
+  return { linked, kept };
+}
+
+/** @param input - Visible page. @param paths - Precise, full-length corridors.
+ * @param issues - Source-attributed mandatory failures. @returns Split
+ * intervals at true same-grade joints. Distinct IDs cannot hide coincident
+ * lanes; no link is made merely because two expanded boxes touch. */
+export function subdivide(input: SurveyInput, paths: readonly Run[], issues: Issue[]) {
+  const spans: Run[] = [];
+  for (const r of paths) {
+    const cuts = [0, 1];
+    const len = distance(r.a, r.b);
+    for (const other of paths) {
+      if (other === r || !touches(r.bounds, other.bounds)) continue;
+      const hit = cut(r.a, r.b, other.a, other.b);
+      if (hit) {
+        if (hit.t > 1e-7 && hit.t < 1 - 1e-7) cuts.push(hit.t);
+      } else if (
+        r.id < other.id &&
+        crosses(r, other) &&
+        ![r.a, r.b].some((p) => [other.a, other.b].some((q) => station(p) === station(q))) &&
+        hits(input.bounds, r) &&
+        hits(input.bounds, other)
+      ) {
+        issues.push({
+          code: "conflict",
+          message: "Overlapping road courses: " + r.source + " and " + other.source,
+          source: r.source,
+          bounds: r.bounds,
+        });
+      }
+    }
+    cuts.sort((a, b) => a - b);
+    for (const [i, t] of cuts.entries()) {
+      const u = cuts[i + 1];
+      if (u === undefined || (u - t) * len < 1e-6) continue;
+      const a = interpolate(r.a, r.b, t),
+        b = interpolate(r.a, r.b, u);
+      const strip = sweep(a, b, r.radius);
+      if (hits(expand(input.bounds, 210), strip))
+        spans.push({ ...r, ...strip, id: address(r.id, station(a), station(b)) });
+    }
+  }
+  return spans;
+}

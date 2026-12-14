@@ -95,3 +95,100 @@ describe("native street graph", () => {
     expect(() => projectStreet(route, {}, 2)).toThrow(/grade/u);
   });
 });
+
+import { streets } from "@scenurgy/generation-pack/urban";
+import { surfaceFor } from "@scenurgy/generation-pack/terrain";
+import type { VectorMap, XZ } from "@scenurgy/generation-pack/authoring";
+
+/** @param map - Active source. @param page - Signed request.
+ * @returns Same bounded graph used by the actual page owner. */
+function survey(map: VectorMap, page: XZ) {
+  const min = { x: page.x * 128, z: page.z * 128 };
+  const bounds = { min, max: { x: min.x + 128, z: min.z + 128 } };
+  return streets({ map, bounds, reservations: [] }, surfaceFor(map));
+}
+
+describe("signed road demand", () => {
+  it("inserts a native physical deck only where the continuous centreline crosses water", () => {
+    const map: VectorMap = {
+      version: 1,
+      seed: 597,
+      mode: "exterior",
+      features: [
+        {
+          kind: "line",
+          id: "arm",
+          role: "road",
+          width: 8,
+          points: [
+            { x: -118, z: -30 },
+            { x: 119, z: 36 },
+          ],
+        },
+        {
+          kind: "line",
+          id: "wet",
+          role: "river",
+          width: 16,
+          points: [
+            { x: -40, z: -240 },
+            { x: 5, z: 5 },
+            { x: 10, z: 175 },
+          ],
+        },
+      ],
+    };
+    const road = survey(map, { x: 0, z: 0 });
+    expect(road.issues).toEqual([]);
+    const deck = road.pieces.find((p) => p.classId === "bridge");
+    if (!deck) throw new Error("Missing deck");
+    const model = projectStreet(deck.route, {}, 2);
+    expect(model.meshes.some((m) => m.surfaces?.some((f) => f.part.includes("girder")))).toBe(true);
+    expect(sample(model.meshes, 0.5, 0.3).some((y) => Math.abs(y) < 0.0001)).toBe(true);
+    const approach = road.pieces.find((p) => p.classId === "road");
+    expect(approach?.yaw).toBeCloseTo(deck.yaw, 8);
+    const bank = survey(
+      {
+        ...map,
+        features: [
+          ...map.features.slice(1),
+          {
+            kind: "line",
+            id: "along",
+            role: "road",
+            points: [
+              { x: 48, z: -240 },
+              { x: 48, z: 175 },
+            ],
+          },
+        ],
+      },
+      { x: 0, z: 0 },
+    );
+    expect(bank.pieces.some((p) => p.classId === "bridge")).toBe(false);
+  });
+  it("uses a bounded set of true arclength stations, even at distant signed coordinates", () => {
+    const map: VectorMap = {
+      version: 1,
+      seed: 389,
+      mode: "exterior",
+      features: [
+        {
+          kind: "line",
+          id: "rail",
+          role: "road",
+          points: [
+            { x: -1000000, z: 8 },
+            { x: 1000000, z: 8 },
+          ],
+        },
+      ],
+    };
+    const a = survey(map, { x: -1300, z: 0 }),
+      b = survey(map, { x: -1301, z: 0 });
+    expect(a.pieces.length).toBeLessThanOrEqual(5);
+    const overlap = a.pieces.filter((p) => b.pieces.some((q) => q.id === p.id));
+    expect(overlap.length).toBeGreaterThan(0);
+    for (const part of overlap) expect(b.pieces.find((q) => q.id === part.id)).toEqual(part);
+  });
+});
