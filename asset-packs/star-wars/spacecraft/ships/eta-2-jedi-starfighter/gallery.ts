@@ -1,3 +1,5 @@
+import { boardCanopy, galleryArticulation } from "../../shared/articulation";
+import { canopyFrame } from "./cockpit";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryField } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { levels } from "../../shared/carrier-gallery";
@@ -159,6 +161,9 @@ export const eta2Gallery = {
     const p = decodeActis(airframe),
       k = p.length / 5.47,
       level = levels.findIndex((v) => v.value === lod);
+    const motion = galleryArticulation([
+      boardCanopy("lid", "Canopy", mul(canopyFrame(p).pivot, k), [1, 0, 0], p.canopy, 68, -1),
+    ]);
     const aircraft = await buildGalleryProvider(
       await actisInspectionManifest(),
       linkActis,
@@ -167,7 +172,9 @@ export const eta2Gallery = {
       202,
       finishes(p),
       { min: [-3.2, 0, -3.3], max: [3.2, 4, 3.3] },
+      "standard",
+      motion.capture,
     );
-    return withAstromech(aircraft, resident, mul(wellLip(p), k), k, level);
+    return withAstromech(motion.publish(aircraft), resident, mul(wellLip(p), k), k, level);
   },
 } satisfies GalleryBuilder;

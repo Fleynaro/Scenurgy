@@ -54,3 +54,16 @@ node node_modules/vite-node/vite-node.mjs --config vitest.config.ts tools/galler
 ```
 
 New keys fail as **Needs review**; removed keys fail as **No longer registered**. The check also validates classifications, known families, sorted keys, reasons for passive/unresolved entries and discovery warnings. Add or update the audit record after reviewing the descriptor and the real emitted structure. The checker intentionally does not count candidates as implementations; validate each claimed runtime capability separately with a moving-occurrence fixture and focused browser/runtime tests.
+
+### Verified Gallery pilot families
+
+The **Council lift** operates independently in the standalone gallery and as
+`council-lift/travel` in the connected Jedi Temple. Preview travel keeps both
+landing thresholds closed; open parked inspection is still static and there
+is no dynamic passenger transfer. The **boarding cohort** reuses exact
+construction ancestry and the existing builder hinges: T-65 X-wing, BTL-A4
+Y-wing, Delta-7, Eta-2, Naboo N-1 and both ARC-170 cockpits. The fitted
+Firespray's telescoping boarding leaves expose the real hold; shell-only
+previews don't advertise boarding. These controls move already generated
+meshes, not their World collision or navigation, and are not coverage for
+every candidate listed above.

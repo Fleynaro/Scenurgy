@@ -1,3 +1,4 @@
+import { boardCanopy, galleryArticulation } from "../../shared/articulation";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import {
@@ -169,6 +170,20 @@ export const arc170Gallery = {
     const p = decodeArc170Parameters(aircraft),
       f = frame(p),
       level = levels.findIndex((e) => e.value === lod);
+    const motion = galleryArticulation(
+      f.stations.map((station, i) =>
+        boardCanopy(
+          station.id + ".hood",
+          i === 0 ? "Pilot canopy" : "Navigator canopy",
+          mul(station.pivot, f.k),
+          [0, 0, 1],
+          i === 0 ? p.canopy : p.aftCanopy,
+          104,
+          1,
+          station.id + "-canopy",
+        ),
+      ),
+    );
     const ship = await buildGalleryProvider(
       await arc170InspectionManifest(),
       linkArc170,
@@ -176,7 +191,10 @@ export const arc170Gallery = {
       level,
       416,
       arc170Finishes(p),
+      undefined,
+      "standard",
+      motion.capture,
     );
-    return withAstromech(ship, resident, mul(f.lip, f.k), f.k, level);
+    return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
   },
 } satisfies GalleryBuilder;

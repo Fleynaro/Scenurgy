@@ -1,3 +1,4 @@
+import { boardCanopy, galleryArticulation } from "../../shared/articulation";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import {
@@ -170,6 +171,9 @@ export const delta7Gallery = {
     const p = decodeDelta7Parameters(aircraft),
       f = frame(p),
       level = levels.findIndex((e) => e.value === lod);
+    const motion = galleryArticulation([
+      boardCanopy("canopy", "Canopy", mul(f.hinge, f.k), [0, 0, 1], p.canopy, 100, -1),
+    ]);
     const ship = await buildGalleryProvider(
       await delta7InspectionManifest(),
       linkDelta7,
@@ -177,7 +181,10 @@ export const delta7Gallery = {
       level,
       407,
       delta7Finishes(p),
+      undefined,
+      "standard",
+      motion.capture,
     );
-    return withAstromech(ship, resident, mul(f.lip, f.k), f.k, level);
+    return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
   },
 } satisfies GalleryBuilder;

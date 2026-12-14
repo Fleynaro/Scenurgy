@@ -1,3 +1,4 @@
+import { boardCanopy, galleryArticulation } from "../../shared/articulation";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import {
@@ -154,6 +155,9 @@ export const yWingGallery = {
     const p = decodeYWingParameters(aircraft),
       f = frame(p),
       level = levels.findIndex((e) => e.value === lod);
+    const motion = galleryArticulation([
+      boardCanopy("canopy", "Canopy", mul(f.hinge, f.k), [1, 0, 0], p.canopy, 80, -1),
+    ]);
     const ship = await buildGalleryProvider(
       await yWingInspectionManifest(),
       linkYWing,
@@ -161,7 +165,10 @@ export const yWingGallery = {
       level,
       416,
       yWingFinishes(p),
+      undefined,
+      "standard",
+      motion.capture,
     );
-    return withAstromech(ship, resident, mul(f.lip, f.k), f.k, level);
+    return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
   },
 } satisfies GalleryBuilder;

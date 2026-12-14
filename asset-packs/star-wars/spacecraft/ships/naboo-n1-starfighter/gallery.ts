@@ -1,3 +1,4 @@
+import { boardCanopy, galleryArticulation } from "../../shared/articulation";
 import type { GalleryBuilder, GalleryPreset } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { levels } from "../../shared/carrier-gallery";
@@ -114,6 +115,9 @@ export const nabooN1Gallery: GalleryBuilder = {
     const p = decodeN1Refit(body),
       f = refitFrame(p),
       level = levels.findIndex((e) => e.value === lod);
+    const motion = galleryArticulation([
+      boardCanopy("canopy", "Canopy", mul([0, f.sill, f.hinge], f.scale), [1, 0, 0], p.opening, 84),
+    ]);
     const ship = await buildGalleryProvider(
       await n1InspectionManifest(),
       linkN1Refit,
@@ -121,8 +125,11 @@ export const nabooN1Gallery: GalleryBuilder = {
       level,
       1,
       refitFinishes(p),
+      undefined,
+      "standard",
+      motion.capture,
     );
-    return withAstromech(ship, resident, mul(f.lip, f.scale), f.scale, level);
+    return withAstromech(motion.publish(ship), resident, mul(f.lip, f.scale), f.scale, level);
   },
 };
 export default nabooN1Gallery;
