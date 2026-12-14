@@ -6,6 +6,18 @@ Choose **Star Wars → Vehicles → T-65 X-wing starfighter** in Models. Start f
 
 ## Articulation and access
 
+| Folded · engines dark | Deployed · full engine light |
+| --- | --- |
+| ![Folded S-foils and dark lenses](live-closed.jpg) | ![Deployed S-foils and powered lenses](live-open.jpg) |
+
+In **Interactions**, move **S-foils** and **Engine power** independently.
+Each engine follows its wing; the brightness slider controls its lens, not
+the cockpit. The parked model omits live deployment to keep its feet on
+the deck. Both Babylon frames use Red Five without a resident, **Near**,
+**Ultra** geometry, **HD** materials and the same camera. The controls
+operate after construction: 20,648 triangles and 42 model draws at both
+endpoints. [Quality and live pose check](../../../../../tests/integration/assets/cockpit-quality.test.ts)
+
 ![Hangar: folded wings, extended landing feet, raised canopy and idle drives](parked.jpg)
 
 With **S-foils · deployment** at zero the upper and lower leaves lie parallel. The four leaves rotate through `±spread × opening / 100` about root bearings 48 mm apart. Each intake, nacelle, stripe and wingtip follows its own rigid leaf, not a separate visual interpolation. The base plane is stable in flight. With `gear` on, the solver raises the keel above the requested minimum stance if the widest deployed tip or engine would cross the deck. The rear struts follow the lower nacelles; all three soles remain horizontal.

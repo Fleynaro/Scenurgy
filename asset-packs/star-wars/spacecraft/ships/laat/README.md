@@ -28,6 +28,14 @@ The [flight-deck drawing](fuselage.ts) turns the two upper hull strips down into
 
 ### Live boarding panels and power
 
+| Boarding panels closed | Both sides open |
+| --- | --- |
+| ![Three leaves covering the bay](live-closed.jpg) | ![Open deck with fixed rails and overhead grips](live-open.jpg) |
+
+Babylon, **Republic transport**, **Near**, **HD**, same camera below
+the wing. These are post-build control endpoints, not separate presets.
+The view through the far side is intentional: both tracks are open.
+
 Each side has its own three-leaf train in **Interactions**. The slider
 moves the leaves by one, two and three widths in parallel, stacking them
 behind the rear jamb without moving the exposed rails. Changing
