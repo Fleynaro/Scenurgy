@@ -18,19 +18,3 @@
   width: 100%;
   resize: vertical;
 }
-
-.level-interaction-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  align-items: center;
-  margin-block: 0.25rem;
-}
-
-.level-interaction-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-  margin-block: 0.3rem;
-}

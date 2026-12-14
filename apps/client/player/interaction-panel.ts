@@ -1,3 +1,4 @@
+import "./interaction-panel.css";
 import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
 import type { MechanismControl, MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { parseDurableId } from "@scenurgy/contracts";
@@ -12,8 +13,8 @@ import {
   interactionPageSize,
   visibleInteractionUpdates,
 } from "./interaction-list";
-import { controlAddress } from "./runtime";
-import type { LevelMotion } from "./runtime";
+import { controlAddress } from "./mechanism-motion";
+import type { WorldMechanismMotion } from "./mechanism-motion";
 
 /** User controls submit a scoped World command. The shared clock samples the
  * accepted sparse track; widgets never move a Babylon draw or collider directly. */
@@ -24,33 +25,31 @@ export function mountInteractionPanel(
   recipe: string,
   mechanisms: MechanismManifest,
   provider: InstalledMechanismCapability,
-  motion: LevelMotion,
-  checkpointWritable: boolean,
+  motion: WorldMechanismMotion,
+  sessionWritable: boolean,
   live: () => boolean,
   clear: (control: MechanismControl) => boolean,
   signal: AbortSignal,
+  title: string,
 ) {
   const panel = document.createElement("fieldset");
   const legend = document.createElement("legend");
-  legend.textContent = "Level interactions";
+  legend.textContent = title;
   panel.append(legend);
   const index = indexInteractionList(mechanisms.controls);
   let matching = index(""),
     page = 0;
   const rows = document.createElement("div");
-  rows.className = "level-interaction-rows";
+  rows.className = "world-interaction-rows";
   const refresh = visibleInteractionUpdates<{ sample(): boolean }>((row) => row.sample());
   const installed = new InstalledWorldMechanisms([provider]);
-  const writable = () =>
-    !signal.aborted && live() && (!journal.head().parent || checkpointWritable);
+  const writable = () => !signal.aborted && live() && sessionWritable;
   const known = new Map(
     mechanisms.controls.map((control) => [mechanismAddressKey(control), control]),
   );
   const access = new WorldAccess(
     journal,
-    async () => {
-      throw Error("This control cannot issue generation commands.");
-    },
+    () => Promise.reject(Error("This control cannot issue generation commands.")),
     {
       installed,
       tick: motion.tick,
@@ -114,7 +113,7 @@ export function mountInteractionPanel(
 
   function mountRow({ control, label, key }: ReturnType<typeof index>[number]) {
     const row = document.createElement("div");
-    row.className = "level-interaction-row";
+    row.className = "world-interaction-row";
     row.dataset.mechanism = key;
     const title = document.createElement("span");
     title.textContent = label + ": " + control.label;
@@ -197,10 +196,10 @@ export function mountInteractionPanel(
   next.textContent = "Next interactions";
   count.setAttribute("aria-live", "polite");
   const navigation = document.createElement("div");
-  navigation.className = "level-interaction-navigation";
+  navigation.className = "world-interaction-navigation";
   const search = document.createElement("input");
   search.type = "search";
-  search.setAttribute("aria-label", "Find level interactions");
+  search.setAttribute("aria-label", "Find " + title.toLowerCase());
   search.placeholder = "Find by occurrence or control";
   search.maxLength = 160;
   navigation.append(search, previous, next, count);
@@ -214,21 +213,21 @@ export function mountInteractionPanel(
     previous.disabled = page === 0;
     next.disabled = start + current.length >= matching.length;
     count.value = current.length
-      ? `${start + 1}–${start + current.length} of ${matching.length} interactions`
+      ? `${String(start + 1)}–${String(start + current.length)} of ${String(matching.length)} interactions`
       : "No matching interactions";
   }
   previous.addEventListener("click", () => {
     if (!previous.disabled) {
       page--;
       showPage();
-      (previous.disabled ? next : previous).focus();
+      (page === 0 ? next : previous).focus();
     }
   });
   next.addEventListener("click", () => {
     if (!next.disabled) {
       page++;
       showPage();
-      (next.disabled ? previous : next).focus();
+      ((page + 1) * interactionPageSize >= matching.length ? previous : next).focus();
     }
   });
   search.addEventListener("input", () => {

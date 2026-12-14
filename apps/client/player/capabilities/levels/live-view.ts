@@ -5,7 +5,8 @@ import type { AssetBounds } from "@scenurgy/asset-sdk";
 import { createGroundedView, groundedActorHalfExtents } from "../../grounded-view";
 import { mountLevelOptics } from "./interaction-optics";
 import { mountPassageClearance } from "./passage-clearance";
-import { mountInteractionPanel } from "./interaction-panel";
+import { mountInspectionClock } from "../../mechanism-motion";
+import { mountInteractionPanel } from "../../interaction-panel";
 import { levelMotion, levelStaticPins, mountLevelMovers, supportsMovingContact } from "./runtime";
 import type { ReceivedLevels } from "./receive";
 import type { createLevelView } from "./view";
@@ -151,33 +152,22 @@ export async function mountLiveLevel(
       manifest,
       provider,
       motion,
-      source.kind === "restored" && source.checkpointWritable === true,
+      source.kind === "fresh" || source.checkpointWritable === true,
       current,
       (control) => {
         const actor = grounded?.occupantCentre();
         return !actor || movers?.clearForActor(control, actor, groundedActorHalfExtents) === true;
       },
       signal,
+      "Level interactions",
     );
     if (status.dataset.collisionReady !== "true") {
       // Walk admission (e.g. an iris aperture or over-budget contacts) can
       // decline while the authoritative, saved visual projection still works.
-      const interval = 1000 / 60;
-      let previous = performance.now(),
-        debt = 0;
-      const token = view.scene.onBeforeRenderObservable.add(() => {
-        if (!current()) return;
-        const now = performance.now();
-        debt = document.hidden ? 0 : Math.min(interval * 3, debt + Math.max(0, now - previous));
-        previous = now;
-        while (debt >= interval) {
-          view.project(motion.advance());
-          debt -= interval;
-        }
+      disposeFallback = mountInspectionClock(view.scene, motion, current, view.project, () => {
         panel?.update();
         refresh();
       });
-      disposeFallback = () => view.scene.onBeforeRenderObservable.remove(token);
       status.textContent =
         "Level available for inspection. Walking is unavailable for these contacts.";
     }

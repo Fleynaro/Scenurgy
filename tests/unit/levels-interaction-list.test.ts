@@ -4,7 +4,7 @@ import {
   interactionPage,
   interactionPageSize,
   visibleInteractionUpdates,
-} from "../../apps/client/player/capabilities/levels/interaction-list";
+} from "../../apps/client/player/interaction-list";
 import type { MechanismControl } from "@scenurgy/asset-sdk/mechanisms";
 
 it("finds all exact occurrences in a 4096-control manifest with a bounded mounted page", () => {

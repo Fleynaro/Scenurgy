@@ -1,17 +1,13 @@
 import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import type { Scene } from "@babylonjs/core/scene";
-import {
-  createMechanismState,
-  MECHANISM_TICKS_PER_SECOND,
-} from "@scenurgy/asset-runtime/mechanisms";
-import type { MechanismPose, MechanismSnapshot } from "@scenurgy/asset-runtime/mechanisms";
+import { MECHANISM_TICKS_PER_SECOND } from "@scenurgy/asset-runtime/mechanisms";
+import type { MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
 import type { MechanismControl, MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import type { AssetBounds, AssetConstruction, LocalPose } from "@scenurgy/asset-sdk";
 import { canonicalHash, parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, LocalId, Vec3 } from "@scenurgy/contracts";
 import { sealNumericMeshBuffer } from "@scenurgy/generation";
-import type { SimulationBookmark } from "@scenurgy/player-sdk";
-import type { WorldJournal, WorldMechanismAddress } from "@scenurgy/world";
+import type { WorldMechanismMotion } from "../../mechanism-motion";
 import { activateMechanismContacts } from "../../../physics/mechanism-contacts";
 import type { AttachedContacts } from "../../../physics/static-contacts";
 
@@ -61,89 +57,7 @@ export async function levelStaticPins(
   };
 }
 
-export function controlAddress(owner: DurableId, control: MechanismControl): WorldMechanismAddress {
-  return { owner, occurrencePath: control.path ?? [], controlId: control.id };
-}
-
-/** Compile the exact saved command segments; the renderer never accepts an
- * input directly. Restore defaults to the latest command start when a legacy
- * local bookmark lacks a clock, never to an invented completed stroke. */
-export function levelMotion(
-  journal: WorldJournal,
-  owner: DurableId,
-  recipe: string,
-  witness: string,
-  manifest: MechanismManifest,
-  saved?: SimulationBookmark,
-) {
-  let current = journal.read();
-  const tracks = () =>
-    manifest.controls.flatMap((control) => {
-      const track = current.mechanism(controlAddress(owner, control));
-      if (!track) return [];
-      if (track.recipe !== recipe)
-        throw Error("The saved control belongs to another level recipe.");
-      return [
-        {
-          id: control.id,
-          ...(control.path && { path: control.path }),
-          tick: track.startTick,
-          from: track.from,
-          target: track.to,
-        },
-      ];
-    });
-  let changes = tracks();
-  const lastCommand = changes.reduce((n, change) => Math.max(n, change.tick), 0);
-  const revision = journal.head().revision;
-  const bookmark =
-    saved?.witness === witness && saved.revision === revision && saved.tick >= lastCommand
-      ? saved
-      : undefined;
-  let tick = bookmark?.tick ?? lastCommand;
-  let state = compile();
-  function compile() {
-    return createMechanismState(manifest, {
-      schemaVersion: 1,
-      tick,
-      changes,
-    } satisfies MechanismSnapshot);
-  }
-  function refresh() {
-    const next = journal.read();
-    if (next === current) return;
-    current = next;
-    changes = tracks();
-    state = compile();
-  }
-  return {
-    tick: () => tick,
-    at(control: MechanismControl) {
-      refresh();
-      return state.read(control, tick);
-    },
-    poses() {
-      refresh();
-      return state.poses(tick);
-    },
-    moving() {
-      refresh();
-      return manifest.controls.some((control) => state.read(control, tick).moving);
-    },
-    advance() {
-      refresh();
-      if (tick < 2 ** 31) tick++;
-      return state.poses(tick);
-    },
-    snapshot: (): SimulationBookmark => ({
-      schemaVersion: 1,
-      witness,
-      revision: journal.head().revision,
-      tick,
-    }),
-  };
-}
-
+export { controlAddress, worldMechanismMotion as levelMotion } from "../../mechanism-motion";
 /** If one controlled aperture has no supported native contact, do not
  * accidentally lend walkability to the rest of the detached assembly. */
 export function supportsMovingContact(
@@ -162,7 +76,7 @@ export function supportsMovingContact(
   );
 }
 
-export type LevelMotion = ReturnType<typeof levelMotion>;
+export type LevelMotion = WorldMechanismMotion;
 
 /** One clock owns native targets and rendering; no frame delta touches the
  * kinematic lease in between. Rematerialized static leaves are matched by
