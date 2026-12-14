@@ -149,3 +149,24 @@ it.each(["near", "mid", "far"] as const)(
     expect(over.lightControls).toBeUndefined();
   },
 );
+
+it("keeps real practical actions bound to the stage the renderer can actually install", () => {
+  const model = desk.build({ ...desk.presets[0]?.values, lod: 0 });
+  const stage = model.stage;
+  const control = model.lightControls?.[0];
+  const light = stage?.lights?.[0];
+  if (!stage || !control || !light) throw Error("Missing practical");
+  // Both malformed coordinates and unrelated stage fallback used to leave
+  // an active control with no corresponding Babylon light.
+  for (const invalid of [
+    { ...stage, lights: [{ ...light, at: [1e10, 0, 0] as const }] },
+    { ...stage, lights: [{ ...light, at: new Array(3) as [number, number, number] }] },
+    { ...stage, intensity: -1 },
+    { ...stage, lights: [light, { ...light, id: "other", intensity: -1 }] },
+  ]) {
+    expect(admittedStage(invalid)).toBeUndefined();
+    expect(() => bindMechanisms({ ...model, stage: invalid })).toThrow(/practical/iu);
+  }
+  const ambiguous = { ...control, outputs: [] };
+  expect(() => bindMechanisms({ ...model, lightControls: [ambiguous] })).toThrow(/practical/iu);
+});

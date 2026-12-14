@@ -9,6 +9,8 @@ import {
   type MechanismOutput,
 } from "@scenurgy/asset-sdk/mechanisms";
 
+import { admittedStage } from "../rendering/quality";
+
 type Range = NonNullable<GalleryMesh["surfaces"]>[number];
 
 /** @param source - One immutable paint batch.
@@ -131,7 +133,18 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
       if (offset !== mesh.indices.length) throw Error("Incomplete mechanism surface partition.");
     } else owners.add(mesh.part);
   }
-  if (model.mechanisms) validateMechanismManifest(model.mechanisms, owners);
+  if (model.mechanisms) {
+    validateMechanismManifest(model.mechanisms, owners);
+    // Extra provider fields are legal in a portable mechanical manifest,
+    // but must not route a rigid control into the Gallery-only light path.
+    if (model.mechanisms.controls.some((c) => "kind" in c && c.kind === "light"))
+      throw Error("Ambiguous mechanical and practical control.");
+  }
+  // Optional stage hints normally fall back silently. A declared practical
+  // depends on that stage: accepting a fallback would leave a glowing lens
+  // with no installed light. Use the exact viewer admission rule here too.
+  if (model.lightControls?.length && !admittedStage(model.stage))
+    throw Error("The practical light control requires an admitted Gallery stage.");
   validateGalleryLightControls(model, owners);
   const moving = model.mechanisms ? domains(model.mechanisms) : new Map<string, string>();
   // Emission ranges get their own material owner, not a fictitious transform.

@@ -41,7 +41,7 @@ export function validateGalleryLightControls(model: GalleryModel, owners: Readon
     if (
       !Array.isArray(light.at) ||
       light.at.length !== 3 ||
-      !light.at.every(Number.isFinite) ||
+      [0, 1, 2].some((i) => !Number.isFinite(light.at[i]) || Math.abs(Number(light.at[i])) > 1e9) ||
       !Number.isInteger(light.color) ||
       light.color <= 0 ||
       light.color > 0xffffff ||
@@ -63,6 +63,8 @@ export function validateGalleryLightControls(model: GalleryModel, owners: Readon
     if (
       !c ||
       c.kind !== "light" ||
+      "outputs" in c ||
+      "stops" in c ||
       !isMechanismAddress(c) ||
       typeof c.label !== "string" ||
       !c.label.trim() ||
@@ -72,6 +74,9 @@ export function validateGalleryLightControls(model: GalleryModel, owners: Readon
       c.durationTicks < 1 ||
       c.durationTicks > 600 ||
       !lights.has(c.light) ||
+      typeof c.lens !== "string" ||
+      !c.lens.trim() ||
+      c.lens.length > 512 ||
       !owners.has(c.lens) ||
       moved.has(c.lens) ||
       !Number.isFinite(c.ratedEmission) ||

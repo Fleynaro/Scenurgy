@@ -281,3 +281,11 @@ it("keeps fractional landings exact, holds between them and invalidates a change
   continued.advance(1);
   expect(continued.atRest()).toBe(true);
 });
+
+it("never routes a motion control with a stray light discriminator into renderer effects", () => {
+  // TS structural typing can admit extra properties on a reused provider
+  // object. Never let this packet bypass the checked motion timeline.
+  const mislabeled = { ...west, kind: "light" };
+  const ambiguous = { ...manifest, controls: [mislabeled, east] };
+  expect(() => bindMechanisms({ ...source, mechanisms: ambiguous })).toThrow(/ambiguous/iu);
+});
