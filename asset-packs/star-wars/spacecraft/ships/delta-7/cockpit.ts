@@ -1,3 +1,6 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { panelFrame } from "../../shared/instrument-face";
+import { pressRim } from "./fascia";
 import type { Vec3 } from "@scenurgy/contracts";
 import { add, mid, mul, sub, front, across } from "../../shared/sheet-metal";
 import { block, pipe, sides, type Frame, type Put } from "./frame";
@@ -97,9 +100,15 @@ function bubble(p: Delta7Controls, f: Frame, put: Put) {
 
 /** @param p - Pitch-independent furnishings and panel illumination.
  * @param f - Seat, eye and sill datums. @param put - Deferred geometry.
+ * @param quality - Optional fine presswork for the pilot station.
  * The central tub is never filled by another exterior loft. Its high side
  * return is also the external angular ivory cheek under the glazing. */
-export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
+export function pilotTub(
+  p: Delta7Controls,
+  f: Frame,
+  put: Put,
+  quality: GalleryGeometryQuality = "standard",
+) {
   const { at, seat } = f;
   const coat = p.inverse ? "accent" : "ivory",
     mark = p.inverse ? "ivory" : "accent";
@@ -309,7 +318,13 @@ export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
   }
   // Sloped dashboard. Every lens, bezel and switch shares this local
   // basis so rotating the fascia does not bury the faceplates in metal.
-  const pitch = -0.553,
+  const precise = quality === "ultra",
+    sculpt = precise || quality === "high",
+    light = quality === "eco";
+  // A taller rim on the original forward-raked slab occluded the
+  // lower scales from the authored eye. The furnished replacement
+  // tilts upward around the same centre; every switch follows it.
+  const pitch = sculpt ? 0.38 : -0.553,
     c = Math.cos(pitch),
     v = Math.sin(pitch);
   const panel = (x: number, y: number, z: number) =>
@@ -324,6 +339,16 @@ export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
     [0.782, 0.351, 0.128],
     2,
     pitch,
+    sculpt
+      ? (m) => {
+          // One stamped rail per bank, never one draw for each screw.
+          for (const x of [-0.235, 0, 0.235]) {
+            pressRim(m, panel(x, 0.022, -0.078), panel(x, 0.022, -0.098), precise);
+            m.box(panel(x, -0.111, -0.073), [0.209, 0.041, 0.019], pitch);
+            m.box(panel(x, 0.14, -0.069), [0.204, 0.018, 0.012], pitch);
+          }
+        }
+      : undefined,
   );
   block(
     put,
@@ -349,6 +374,26 @@ export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
       [0.216, 0.189, 0.021],
       1,
       pitch,
+      sculpt
+        ? (m) => {
+            const face = panelFrame(panel(x, 0.022, -0.0815), panel(x, 0.022, -0.086));
+            // The dark outer seal contains the centre dial or adjacent bars.
+            // The two inset faces sit behind the illuminated tracks.
+            for (const side of sides) {
+              face.strip(m, side * 0.1, 0, 0.001, 0.002, 0.144);
+              for (const end of sides) {
+                const from = face.at(side * 0.102, end * 0.08, 0.014);
+                m.tube(
+                  from,
+                  face.at(side * 0.102, end * 0.08, 0.021),
+                  0.0037,
+                  0.003,
+                  precise ? 10 : 6,
+                );
+              }
+            }
+          }
+        : undefined,
     );
     if (i === 1) {
       // A raised concentric navigation dial. The crossbars and discrete
@@ -362,7 +407,34 @@ export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
         "display",
         (m) => {
           for (const r of [0.024, 0.046, 0.074])
-            m.ring(panel(0, 0.022, -0.085), y, across, r, r - 0.003, m.n(36, 22, 10));
+            m.ring(
+              panel(0, 0.022, -0.085),
+              y,
+              across,
+              r,
+              r - 0.003,
+              m.n(precise ? 64 : sculpt ? 48 : light ? 14 : 36, 22, 10),
+            );
+          if (sculpt) {
+            const { strip } = panelFrame(panel(0, 0.022, -0.085), panel(0, 0.022, -0.09));
+            // Keep the twelve separate addressable lamp heads clear.
+            for (let j = 0; j < 12; j++) {
+              const a = (Math.PI * j) / 6;
+              for (const tick of precise ? [1, 2, 3] : [2]) {
+                const angle = a + (tick * Math.PI) / 24;
+                strip(
+                  m,
+                  0.064 * Math.cos(angle),
+                  0.064 * Math.sin(angle),
+                  0,
+                  tick === 2 ? 0.01 : 0.005,
+                  0.0015,
+                  angle,
+                );
+              }
+              m.ring(panel(0, 0.022, -0.085), y, across, 0.037, 0.035, precise ? 4 : 2, a, 0.365);
+            }
+          }
         },
         1,
       );
@@ -390,6 +462,21 @@ export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
         [0.006, 0.107, 0.007],
         0,
         pitch,
+        sculpt
+          ? (m) => {
+              // The plated pivot projects beyond the pointer before the
+              // cap begins; no coplanar discs or painted specular highlights.
+              m.tube(
+                panel(0.006, 0.022, -0.089),
+                panel(0.006, 0.022, -0.097),
+                0.009,
+                0.006,
+                precise ? 18 : 10,
+              );
+              m.ring(panel(0, 0.022, -0.091), y, across, 0.083, 0.077, precise ? 56 : 28);
+              m.ring(panel(0.006, 0.022, -0.0973), y, across, 0.003, 0, precise ? 14 : 8);
+            }
+          : undefined,
       );
     } else {
       for (let j = 0; j < 8; j++) {
@@ -404,6 +491,25 @@ export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
           [0.012, t * 0.122, 0.005],
           1,
           pitch,
+          sculpt
+            ? (m) => {
+                // Meter head and lower datum share the original lamp's stock.
+                const centre = x + 0.071 - 0.02 * j;
+                m.box(
+                  panel(centre, -0.038 + t * 0.122 + 0.005, -0.084),
+                  [0.012, 0.003, 0.004],
+                  pitch,
+                );
+                m.box(panel(centre, -0.046, -0.084), [0.011, 0.003, 0.004], pitch);
+                if (precise)
+                  for (let i = 0; i < 4; i++)
+                    m.box(
+                      panel(centre + 0.009, -0.034 + i * 0.027, -0.083),
+                      [0.002, 0.004, 0.004],
+                      pitch,
+                    );
+              }
+            : undefined,
         );
         block(
           put,
@@ -415,6 +521,14 @@ export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
           [0.009, 0.011, 0.008],
           0,
           pitch,
+          precise
+            ? (m) => {
+                const centre = x + 0.071 - 0.02 * j;
+                m.box(panel(centre, 0.092, -0.089), [0.005, 0.007, 0.005], pitch);
+                for (const k of [-1, 1])
+                  m.box(panel(centre + k * 0.003, -0.138, -0.066), [0.002, 0.007, 0.005], pitch);
+              }
+            : undefined,
         );
       }
     }
@@ -430,6 +544,19 @@ export function pilotTub(p: Delta7Controls, f: Frame, put: Put) {
         [0.032, 0.024, 0.032],
         1,
         pitch,
+        sculpt
+          ? (m) => {
+              const y = -0.111;
+              m.box(panel(xj, y, -0.093), [0.029, 0.02, 0.005], pitch);
+              const count = precise ? 5 : 2;
+              for (let k = 0; k < count; k++)
+                m.box(
+                  panel(xj + 0.005 * (k - (count - 1) / 2), y, -0.096),
+                  [0.0017, 0.012, 0.002],
+                  pitch,
+                );
+            }
+          : undefined,
       );
     }
   }

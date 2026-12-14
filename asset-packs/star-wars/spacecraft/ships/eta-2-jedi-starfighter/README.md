@@ -12,6 +12,16 @@ Open **Models → Star Wars → Eta-2 Jedi Starfighter**. The [same card](galler
 | **Deck · canopy closed**                    | **Red livery · canopy raised**                                    |
 | ![Anakin preset in the deck studio](hd.jpg) | ![R4 in the red fighter, canopy at 53 degrees](red.jpg)           |
 
+## Pilot eye: Twin binnacles
+
+Both side consoles carry a tapered pod behind the paired yokes, leaving a clear central sightline. Ultra adds grip rings, fasteners, console indicators and finer readout marks. The two scales and grip trim remain solid when the optional lamps are disabled.
+
+Select **Near** with the pilot station fitted. Geometry **Eco / Standard / High / Ultra** costs 7,364 / 7,388 / 8,444 / 10,820 triangles in the [same camera recipe](flight-deck-review.json) (first preset without the optional astromech). The original 11 preview batches serve all four tiers. Material quality stays at **HD** in both Babylon captures. Mid, Far and the empty tub skip the added presswork. The registered airframe recipe and live controls are unchanged.
+
+| Geometry Standard                                            | Geometry Ultra                                              |
+| ------------------------------------------------------------ | ----------------------------------------------------------- |
+| ![Standard geometry from the pilot seat](actis-standard.jpg) | ![Ultra geometry from the same pilot seat](actis-ultra.jpg) |
+
 ## Boarding and service access
 
 ![Raised three-pane lid, upholstered seat and recessed controls](cockpit.jpg)

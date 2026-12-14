@@ -1,3 +1,5 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { dial, panelFrame } from "../../shared/instrument-face";
 import type { Vec3 } from "@scenurgy/contracts";
 import {
   up,
@@ -238,12 +240,30 @@ function seat(p: Refit, f: Frame, put: Place) {
 /** Mechanical bezels around inset cobalt dials. Text is intentionally not
  * baked into a tiny atlas: the scale is drawn with physical index marks
  * that disappear below their useful screen size. */
-function dials(p: Refit, f: Frame, put: Place) {
+function dials(p: Refit, f: Frame, put: Place, quality: GalleryGeometryQuality) {
+  const fine = quality === "ultra",
+    sculpt = fine || quality === "high",
+    reduced = quality === "eco";
   const bank: Vec3 = [0, 1.342, 0.648],
     k = f.width / 0.485;
   put("panel", "console", "tub", bank, "steel", (s) => {
     s.box(bank, [0.815 * k, 0.309, 0.116]);
     s.box([0, 1.527, 0.642], [0.25 * k, 0.112, 0.11]);
+    if (sculpt) {
+      // Bright turned shoulders and a recessed lower rail around the
+      // blue dial bank. All dimensions follow the canopy's clear width.
+      for (const sign of sides) {
+        s.box([sign * 0.392 * k, 1.35, 0.58], [0.012 * k, 0.262, 0.029]);
+        s.box([sign * 0.258 * k, 1.48, 0.58], [0.29 * k, 0.009, 0.03]);
+      }
+      s.box([0, 1.213, 0.58], [0.796 * k, 0.011, 0.03]);
+      if (fine)
+        for (const sign of sides)
+          for (const y of [1.23, 1.466]) {
+            const bolt: Vec3 = [sign * 0.378 * k, y, 0.579];
+            s.tube(bolt, add(bolt, [0, 0, -0.008]), 0.006, 0.005, 10);
+          }
+    }
   });
   put("panel.fascia", "console", "panel", [0, 1.35, 0.589], "inset", (s) => {
     s.box([0, 1.35, 0.583], [0.786 * k, 0.262, 0.012]);
@@ -255,13 +275,56 @@ function dials(p: Refit, f: Frame, put: Place) {
       id = "panel." + tag,
       r = ((side ? 0.129 : 0.093) * k * p.readout) / 100,
       hub: Vec3 = [side * 0.236 * k, side ? 1.358 : 1.5, 0.572];
+    // Keep the four original picks. The metal lip sits in front of
+    // the cobalt wafer, with a separate non-emitting black mask and
+    // enamel marks. The raised crown embeds 3 mm into the fascia.
+    const start = add(hub, [0, 0, 0.008]),
+      end = add(start, [0, 0, -0.038]),
+      face = sculpt
+        ? dial(
+            start,
+            end,
+            r,
+            side < 0 ? 0.68 : side > 0 ? 0.32 : 0.47,
+            fine ? 48 : 40,
+            side < 0 ? "needle" : side > 0 ? "levels" : "ladder",
+          )
+        : undefined;
     put(id, "bezel", "panel", hub, "silver", (s) => {
-      const n = s.n(40, 20, 10);
+      if (face) {
+        face.casing(s);
+        if (fine) {
+          const collar = add(start, [0, 0, -0.014]);
+          s.tube(collar, add(collar, [0, 0, -0.003]), r * 1.016, r * 1.016, 48, false);
+          for (const dz of [0, -0.003])
+            s.ring(
+              add(collar, [0, 0, dz]),
+              across,
+              dz === 0 ? up : mul(up, -1),
+              r * 1.016,
+              r * 0.996,
+              48,
+            );
+        }
+        return;
+      }
+      const n = s.n(reduced ? 16 : 40, 20, 10);
       s.tube(hub, add(hub, shaft), r, r * 0.98, n, false);
       s.ring(add(hub, shaft), across, mul(up, -1), r * 0.98, r * 0.857, n);
     });
     put(id + ".glass", "screen", id, add(hub, shaft), "display", (s) => {
-      s.ring(add(hub, [0, 0, -0.019]), across, mul(up, -1), r * 0.844, 0, s.n(40, 20, 10));
+      if (face) {
+        face.plate(s);
+        return;
+      }
+      s.ring(
+        add(hub, [0, 0, -0.019]),
+        across,
+        mul(up, -1),
+        r * 0.844,
+        0,
+        s.n(reduced ? 16 : 40, 20, 10),
+      );
     });
     put(
       id + ".dial",
@@ -270,7 +333,15 @@ function dials(p: Refit, f: Frame, put: Place) {
       add(hub, shaft),
       "inset",
       (s) => {
-        const n = s.n(40, 20, 10);
+        if (face) {
+          face.scale(s);
+          // A dark centre improves contrast without painting a shadow.
+          // It sits between the lamp plate and the indices in local depth.
+          const { at, u, v } = panelFrame(start, end);
+          s.ring(at(0, 0, 0.038 * 0.842), u, v, r * 0.509, 0, fine ? 40 : 20);
+          return;
+        }
+        const n = s.n(reduced ? 16 : 40, 20, 10);
         s.ring(add(hub, [0, 0, -0.02]), across, mul(up, -1), r * 0.842, r * 0.717, n);
         s.ring(
           add(hub, [0, 0, -0.021]),
@@ -292,7 +363,33 @@ function dials(p: Refit, f: Frame, put: Place) {
       add(hub, shaft),
       "ticks",
       (s) => {
+        if (face) {
+          face.light(s);
+          if (fine) {
+            const { u, v, at } = panelFrame(start, end);
+            // Paired luminous gaps in the inner track remain as cobalt
+            // negative space, not a reflection painted into the silver.
+            for (const sign of sides)
+              s.ring(
+                at(0, 0, 0.038 * 0.877),
+                u,
+                v,
+                r * 0.739,
+                r * 0.716,
+                9,
+                sign * 1.571 - 0.53,
+                1.06,
+              );
+          }
+          return;
+        }
         const at = add(hub, [0, 0, -0.022]);
+        if (reduced) {
+          for (let j = 0; j < 8; j++)
+            s.ring(at, across, mul(up, -1), r * 0.815, r * 0.688, 1, (j * tau) / 8, 0.081);
+          s.ring(at, across, mul(up, -1), r * 0.14, 0, 8);
+          return;
+        }
         for (let j = 0; j < 24; j++) {
           const angle = (tau * j) / 24;
           s.ring(at, across, mul(up, -1), r * 0.818, (j % 3 ? 0.762 : 0.693) * r, 1, angle, 0.047);
@@ -347,13 +444,13 @@ function dials(p: Refit, f: Frame, put: Place) {
       "steel",
       (s) => {
         const axis = sub(high, low);
-        for (let i = 1; i < 6; i++)
+        for (let i = 1; i < 6; i += reduced ? 2 : 1)
           s.tube(
             add(low, mul(axis, i * 0.144)),
             add(low, mul(axis, i * 0.144 + 0.026)),
             0.031 + i * 0.0012,
             0.031 + i * 0.0012,
-            9,
+            fine ? 22 : sculpt ? 14 : 9,
             false,
           );
       },
@@ -467,11 +564,17 @@ function dials(p: Refit, f: Frame, put: Place) {
   }
 }
 /** @param p - Pilot and instrument controls. @param f - Shared lip and hood.
+ * @param quality - Near instrument materialization tier.
  * @param put - Register semantic parts before geometry allocation. */
-export function cabin(p: Refit, f: Frame, put: Place) {
+export function cabin(
+  p: Refit,
+  f: Frame,
+  put: Place,
+  quality: GalleryGeometryQuality = "standard",
+) {
   canopy(p, f, put);
   if (p.interior) {
     seat(p, f, put);
-    dials(p, f, put);
+    dials(p, f, put, quality);
   }
 }

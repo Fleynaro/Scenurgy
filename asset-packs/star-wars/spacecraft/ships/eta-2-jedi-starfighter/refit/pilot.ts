@@ -1,3 +1,5 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { dial, panelFrame } from "../../../shared/instrument-face";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Eta2Controls } from "../parameters";
 import { add, mul, up, type Put } from "../surfaces";
@@ -15,10 +17,18 @@ export function pilotFrame(fit: Refinement) {
 }
 
 /** @param p - Interior cut switches. @param fit - Independent mechanical settings.
+ * @param quality - Near instrument density; never moves a seat or hinge.
  * @param put - Occurrence sink. The fixed floor and the moving seat are different
  * components; translating the seat must not drag the fuselage panels with it. */
-export function pilotDeck(p: Eta2Controls, fit: Refinement, put: Put) {
+export function pilotDeck(
+  p: Eta2Controls,
+  fit: Refinement,
+  put: Put,
+  quality: GalleryGeometryQuality = "standard",
+) {
   const { slide, seat } = pilotFrame(fit);
+  const fine = quality === "ultra",
+    sculpt = fine || quality === "high";
   put("well", "well", "capsule", [0, 0.634, -0.809], "shadow", (s) => {
     s.box([0, 0.61, -0.902], [0.816, 0.048, 1.223]);
     s.box([0, 1.019, -1.59], [0.908, 0.862, 0.082]);
@@ -105,6 +115,21 @@ export function pilotDeck(p: Eta2Controls, fit: Refinement, put: Put) {
       grip: Vec3 = [(k * fit.gripSpacing) / 2000, 1.02, -0.563],
       foot: Vec3 = [k * 0.129, 0.72, -0.351],
       bank: Vec3 = [k * 0.428, 1.012, -0.787];
+    // Each press is borne by the inboard edge of its own console.
+    // A clear corridor runs between the badges, beside the octagonal
+    // windshield. No emissive surface is introduced if lamps are absent.
+    const centre: Vec3 = [k * 0.304, 1.127, -0.372];
+    const face = panelFrame(centre, add(centre, [-k * 0.012, 0.018, -0.032]));
+    const readout = sculpt
+      ? dial(
+          centre,
+          face.at(0, 0, 0.022),
+          0.078,
+          k < 0 ? 0.74 : 0.34,
+          fine ? 32 : 16,
+          k < 0 ? "ladder" : "levels",
+        )
+      : undefined;
     put(
       id,
       "console",
@@ -114,6 +139,20 @@ export function pilotDeck(p: Eta2Controls, fit: Refinement, put: Put) {
       (s) => {
         s.box(bank, [0.162, 0.129, 0.746]);
         s.box(add(bank, [k * 0.036, 0.123, -0.105]), [0.098, 0.114, 0.511]);
+        if (readout) {
+          const heel = face.at(0, 0, -0.048);
+          s.tube(add(bank, [-k * 0.022, 0, 0.297]), heel, 0.042, 0.034, fine ? 18 : 10);
+          s.tube(heel, centre, 0.045, 0.081, fine ? 32 : 16);
+          readout.casing(s);
+          // Machined indices belong to the housing, not to the
+          // optional emitter. They still catch ambient light when off.
+          readout.scale(s);
+          for (let i = 0; i < 3; i++) {
+            const z = 0.24 - 0.214 * i;
+            for (const side of [-1, 1])
+              s.box(add(bank, [-k * 0.022, 0.079, z + side * 0.082]), [0.104, 0.009, 0.008]);
+          }
+        }
       },
       1,
     );
@@ -126,6 +165,14 @@ export function pilotDeck(p: Eta2Controls, fit: Refinement, put: Put) {
       (s) => {
         for (let i = 0; i < 3; i++)
           s.box(add(bank, [-k * 0.022, 0.068, 0.24 - 0.214 * i]), [0.103, 0.019, 0.178]);
+        if (readout) {
+          readout.plate(s);
+          if (fine)
+            for (const side of [-1, 1]) {
+              const start = face.at(0.061 * side, 0.024, 0.018);
+              s.tube(start, face.at(0.061 * side, 0.024, 0.023), 0.0039, 0.0035, 8);
+            }
+        }
       },
       1,
     );
@@ -167,11 +214,19 @@ export function pilotDeck(p: Eta2Controls, fit: Refinement, put: Put) {
           add(grip, [0, -0.086, 0]),
           0.032,
           0.019,
-          s.n(9, 5, 4),
+          s.n(fine ? 22 : sculpt ? 14 : quality === "eco" ? 6 : 9, 5, 4),
         );
         for (const side of [-1, 1]) {
           s.box(add(grip, [0, 0.087 * side, 0]), [0.133, 0.026, 0.039]);
           s.box(add(grip, [0.054 * side, 0, 0]), [0.025, 0.162, 0.036]);
+          if (sculpt) {
+            // A rounded palm rest wraps the square structural spar.
+            const at = (y: number) => add(grip, [0.054 * side, y, -0.009]);
+            s.tube(at(-0.078), at(0.078), 0.017, 0.017, fine ? 18 : 10);
+            if (fine)
+              for (let i = -2; i <= 2; i++)
+                s.tube(at(i * 0.024 - 0.003), at(i * 0.024 + 0.003), 0.0188, 0.0188, 14);
+          }
         }
       },
       1,
@@ -185,6 +240,12 @@ export function pilotDeck(p: Eta2Controls, fit: Refinement, put: Put) {
       (s) => {
         s.box(add(grip, [0, 0.092, 0.003]), [0.079, 0.019, 0.043]);
         s.box(add(bank, [-k * 0.068, 0.045, -0.08]), [0.02, 0.055, 0.594]);
+        if (sculpt) {
+          for (const side of [-1, 1]) {
+            const at = (dz: number) => add(grip, [side * 0.053, 0.087, dz]);
+            s.tube(at(-0.018), at(-0.025), 0.011, 0.008, fine ? 14 : 8);
+          }
+        }
       },
       0,
     );
@@ -216,6 +277,16 @@ export function pilotDeck(p: Eta2Controls, fit: Refinement, put: Put) {
                 0.023,
               ]);
           s.box(add(grip, [-k * 0.047, 0.102, 0]), [0.024, 0.016, 0.023]);
+          if (readout) {
+            readout.light(s);
+            if (fine)
+              for (let i = 0; i < 3; i++)
+                for (let j = -1; j <= 1; j++)
+                  s.box(
+                    add(bank, [-k * 0.031 + j * 0.016, 0.079, 0.184 - i * 0.214]),
+                    [0.009, 0.005, 0.013],
+                  );
+          }
         },
         0,
       );

@@ -1,3 +1,4 @@
+import type { GalleryBuildContext, GalleryValues } from "@scenurgy/asset-sdk";
 import { boardCanopy, galleryArticulation } from "../../shared/articulation";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
@@ -157,34 +158,44 @@ export const delta7Gallery = {
     ),
   ],
   /** @param values - Inspector edits. @returns Validated aircraft plus the separate optional child. */
-  async build(values) {
-    const { lod = "near", ...raw } = values,
-      resident = { ...astromechDefaults },
-      aircraft: Record<string, number | boolean | string> = {};
-    for (const [key, value] of Object.entries(raw)) {
-      if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
-      else aircraft[key] = value;
-    }
-    checkedGalleryValues({ fields: astromechFields }, resident);
-    // An empty refit should admit the full chassis through the aperture.
-    if (!resident.astromech) aircraft.retainer = false;
-    const p = decodeDelta7Parameters(aircraft),
-      f = frame(p),
-      level = levels.findIndex((e) => e.value === lod);
-    const motion = galleryArticulation([
-      boardCanopy("canopy", "Canopy", mul(f.hinge, f.k), [0, 0, 1], p.canopy, 100, -1),
-    ]);
-    const ship = await buildGalleryProvider(
-      await delta7InspectionManifest(),
-      linkDelta7,
-      p,
-      level,
-      407,
-      delta7Finishes(p),
-      undefined,
-      "standard",
-      motion.capture,
-    );
-    return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
-  },
+  build: (values) => buildShip(values),
+  buildGeometry: buildShip,
 } satisfies GalleryBuilder;
+
+/** @param values - Checked recipe and independent child options.
+ * @param context - Optional mesh quality; kept out of the airframe recipe.
+ * @returns A single furnished model. The same control and socket pass runs
+ * on every tier, so installing a finer fascia cannot drop live mechanisms. */
+async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
+  const { lod = "near", ...raw } = values,
+    resident = { ...astromechDefaults },
+    aircraft: Record<string, number | boolean | string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
+    else aircraft[key] = value;
+  }
+  checkedGalleryValues({ fields: astromechFields }, resident);
+  // An empty refit should admit the full chassis through the aperture.
+  if (!resident.astromech) aircraft.retainer = false;
+  const p = decodeDelta7Parameters(aircraft),
+    f = frame(p),
+    level = levels.findIndex((e) => e.value === lod);
+  const motion = galleryArticulation([
+    boardCanopy("canopy", "Canopy", mul(f.hinge, f.k), [0, 0, 1], p.canopy, 100, -1),
+  ]);
+  const ship = await buildGalleryProvider(
+    await delta7InspectionManifest(),
+    linkDelta7,
+    p,
+    level,
+    407,
+    delta7Finishes(p),
+    undefined,
+    "standard",
+    (stock) => {
+      motion.capture(stock);
+    },
+    context?.geometryQuality,
+  );
+  return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
+}

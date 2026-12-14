@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import type {
   AssetConstruction,
   AttachmentPort,
@@ -22,16 +23,17 @@ export const limits = [28500, 12500, 5800].map((maxTriangles) => ({
 }));
 const key = (s: string) => parseLocalId(s, "/delta7");
 const aligned: LocalPose["rotation"] = [0, 0, 0, 1];
-/** @param p - Complete drawing. @returns Topology and delayed cuts for the
+/** @param quality - Near instrument stock. Only the emitted facets vary.
+ * @param p - Complete drawing. @returns Topology and delayed cuts for the
  * requested model only. A new renderer LOD never changes a fitted part. */
-export function drawing(p: Delta7Controls) {
+export function drawing(p: Delta7Controls, quality: GalleryGeometryQuality = "standard") {
   const f = frame(p),
     list: Piece[] = [];
   const put: Put = (name, role, parent, centre, coat, draw, through = 2) =>
     list.push({ name, role, parent, centre, coat, draw, through });
   airframe(p, f, put);
   receiver(p, f, put);
-  pilotTub(p, f, put);
+  pilotTub(p, f, put, quality);
   drives(p, f, put);
   if (p.gear) landingGear(p, f, put);
   return list;

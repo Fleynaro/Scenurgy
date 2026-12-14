@@ -43,7 +43,7 @@ export class Delta7Builder implements Provider<Delta7Parameters, Delta7Recipe, B
   /** @param input - Requested representation of the verified recipe. @param control - Job fence.
    * @returns Fresh transferable buffers. Check budget before any geometry allocation. */
   build(
-    { prepared, level, budget }: BuildRequest<Delta7Recipe>,
+    { prepared, level, budget, geometryQuality }: BuildRequest<Delta7Recipe>,
     control: ProviderControl,
   ): ProviderResult<BuiltAsset> {
     control.signal.throwIfAborted();
@@ -54,7 +54,7 @@ export class Delta7Builder implements Provider<Delta7Parameters, Delta7Recipe, B
     const geometry = fabricate(
       prepared.parameters,
       level,
-      drawing(prepared.parameters),
+      drawing(prepared.parameters, level === 0 ? geometryQuality : undefined),
       control.signal,
     );
     control.signal.throwIfAborted();

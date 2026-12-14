@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import {
   across,
@@ -369,16 +370,17 @@ function well(p: Refit, f: Frame, put: Place) {
     s.ring(top, across, mul(front, -1), 0.292, 0.271, n);
   });
 }
-/** @param p - Airframe. @returns Stable owners and deferred fabrication,
+/** @param quality - Near instrument stock. Only the emitted facets vary.
+ * @param p - Airframe. @returns Stable owners and deferred fabrication,
  * shared between declaration and generation so LOD cannot drift. */
-export function drawing(p: Refit) {
+export function drawing(p: Refit, quality: GalleryGeometryQuality = "standard") {
   const parts: Component[] = [],
     f = refitFrame(p);
   const put: Place = (name, role, parent, centre, coat, draw, through = 2) =>
     parts.push({ name, role, parent, centre, coat, draw, through });
   shell(p, f, put);
   well(p, f, put);
-  cabin(p, f, put);
+  cabin(p, f, put, quality);
   return parts;
 }
 /** @param inputs - Validated N-1 controls. @returns Unparented metric

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "preset": 0,
+      "file": "delta-standard.jpg",
+      "camera": [0, 1.812, -2.65, 0, 1.355, -1.65, 0.72],
+      "geometryQuality": "standard",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "astromech": false
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "preset": 0,
+      "file": "delta-ultra.jpg",
+      "camera": [0, 1.812, -2.65, 0, 1.355, -1.65, 0.72],
+      "geometryQuality": "ultra",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "astromech": false
+      }
+    }
+  ]
+}

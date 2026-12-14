@@ -1,3 +1,4 @@
+import type { GalleryBuildContext, GalleryValues } from "@scenurgy/asset-sdk";
 import { boardCanopy, galleryArticulation, linkedLeaves } from "../../shared/articulation";
 import { actisHinge } from "./refit/foils";
 import { canopyFrame } from "./cockpit";
@@ -146,60 +147,68 @@ export const eta2Gallery = {
   ],
   /** @param values - Current inspector patch. @returns Verified refit with the resident
    * admitted by the shared adapter after the empty ship has passed SDK verification. */
-  async build(values) {
-    const { lod = "near", ...raw } = values,
-      resident = { ...astromechDefaults },
-      airframe: Record<string, string | number | boolean> = {};
-    for (const [key, value] of Object.entries(raw)) {
-      if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
-      else airframe[key] = value;
-    }
-    checkedGalleryValues({ fields: astromechFields }, resident);
-    // A dormant shutter control is retained in the editor, never allowed
-    // to close through a mounted chassis. A vacant bay is open by default.
-    airframe.cover = !resident.astromech && (airframe.cover ?? false);
-    airframe.collar = resident.astromech && (airframe.collar ?? true);
-    const p = decodeActis(airframe),
-      k = p.length / 5.47,
-      level = levels.findIndex((v) => v.value === lod);
-    const motion = galleryArticulation([
-      boardCanopy("lid", "Canopy", mul(canopyFrame(p).pivot, k), [1, 0, 0], p.canopy, 68, -1),
-      // Two independent banks are needed to retain asymmetrical poses.
-      // Unlike a level wing, each panel pivots on a pitched rail and
-      // starts by pointing INBOARD, reversing the ordinary roll sign.
-      ...[1, -1].map((sign) => {
-        const upper = sign === 1,
-          id = upper ? "upper" : "lower";
-        return linkedLeaves(
-          id + "-radiators",
-          upper ? "Upper radiators" : "Lower radiators",
-          (upper ? p.upperFoils : p.lowerFoils) / 100,
-          100,
-          [-1, 1].map((side) => {
-            const { origin, pitch } = actisHinge(p, side, sign);
-            return {
-              root: (side < 0 ? "port" : "starboard") + "." + id,
-              pivot: mul(origin, k),
-              axis: [0, -Math.sin(pitch), Math.cos(pitch)],
-              direction: -side * sign,
-            };
-          }),
-        );
-      }),
-    ]);
-    const aircraft = await buildGalleryProvider(
-      await actisInspectionManifest(),
-      linkActis,
-      p,
-      level,
-      202,
-      finishes(p),
-      { min: [-3.2, 0, -3.3], max: [3.2, 4, 3.3] },
-      "standard",
-      (stock) => {
-        motion.capture(stock);
-      },
-    );
-    return withAstromech(motion.publish(aircraft), resident, mul(wellLip(p), k), k, level);
-  },
+  build: (values) => buildShip(values),
+  buildGeometry: buildShip,
 } satisfies GalleryBuilder;
+
+/** @param values - Checked recipe and independent child options.
+ * @param context - Optional mesh quality; kept out of the airframe recipe.
+ * @returns A single furnished model. The same control and socket pass runs
+ * on every tier, so installing a finer fascia cannot drop live mechanisms. */
+async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
+  const { lod = "near", ...raw } = values,
+    resident = { ...astromechDefaults },
+    airframe: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
+    else airframe[key] = value;
+  }
+  checkedGalleryValues({ fields: astromechFields }, resident);
+  // A dormant shutter control is retained in the editor, never allowed
+  // to close through a mounted chassis. A vacant bay is open by default.
+  airframe.cover = !resident.astromech && (airframe.cover ?? false);
+  airframe.collar = resident.astromech && (airframe.collar ?? true);
+  const p = decodeActis(airframe),
+    k = p.length / 5.47,
+    level = levels.findIndex((v) => v.value === lod);
+  const motion = galleryArticulation([
+    boardCanopy("lid", "Canopy", mul(canopyFrame(p).pivot, k), [1, 0, 0], p.canopy, 68, -1),
+    // Two independent banks are needed to retain asymmetrical poses.
+    // Unlike a level wing, each panel pivots on a pitched rail and
+    // starts by pointing INBOARD, reversing the ordinary roll sign.
+    ...[1, -1].map((sign) => {
+      const upper = sign === 1,
+        id = upper ? "upper" : "lower";
+      return linkedLeaves(
+        id + "-radiators",
+        upper ? "Upper radiators" : "Lower radiators",
+        (upper ? p.upperFoils : p.lowerFoils) / 100,
+        100,
+        [-1, 1].map((side) => {
+          const { origin, pitch } = actisHinge(p, side, sign);
+          return {
+            root: (side < 0 ? "port" : "starboard") + "." + id,
+            pivot: mul(origin, k),
+            axis: [0, -Math.sin(pitch), Math.cos(pitch)],
+            direction: -side * sign,
+          };
+        }),
+      );
+    }),
+  ]);
+  const aircraft = await buildGalleryProvider(
+    await actisInspectionManifest(),
+    linkActis,
+    p,
+    level,
+    202,
+    finishes(p),
+    { min: [-3.2, 0, -3.3], max: [3.2, 4, 3.3] },
+    "standard",
+    (stock) => {
+      motion.capture(stock);
+    },
+    context?.geometryQuality,
+  );
+  return withAstromech(motion.publish(aircraft), resident, mul(wellLip(p), k), k, level);
+}

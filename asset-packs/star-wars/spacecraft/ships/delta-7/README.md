@@ -4,6 +4,16 @@
 
 ![Scarlet and ivory Delta-7 over the planet, port astromech fitted](hd.jpg)
 
+## Pilot eye: Three canted instrument wells
+
+The bank tilts toward the pilot and takes three pressed octagonal rims with an inner return, tactile rocker faces and discrete meter heads. Ultra rolls the rim profile, adds fine switch ridges and subdivides the centre register without merging any of its twelve lamp picks.
+
+Select **Near** with the pilot station fitted. Geometry **Eco / Standard / High / Ultra** costs 9,744 / 9,876 / 11,612 / 14,118 triangles in the [same camera recipe](flight-deck-review.json) (first preset without the optional astromech). The original 15 preview batches serve all four tiers. Material quality stays at **HD** in both Babylon captures. Mid, Far and the empty tub skip the added presswork. The registered airframe recipe and live controls are unchanged.
+
+| Geometry Standard                                            | Geometry Ultra                                              |
+| ------------------------------------------------------------ | ----------------------------------------------------------- |
+| ![Standard geometry from the pilot seat](delta-standard.jpg) | ![Ultra geometry from the same pilot seat](delta-ultra.jpg) |
+
 ## Drawing and references
 
 The [Star Wars Databank](https://www.starwars.com/databank/delta-7-jedi-starfighter) identifies the single-pilot Delta-7. The supplied red/ivory side view and aft view guide the low continuous wedge, swept leading edges, offset dome, short fin and two cylindrical outlets. The supplied grey/yellow view informs an **optional** forward axial refit, not the default placement. The cockpit controls, side-opening canopy and full-depth service blister are design choices for this model, not statements about film internals.

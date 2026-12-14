@@ -9,6 +9,16 @@ the [previous exterior](before.jpg) from the same camera.
 
 [Star Wars pack](../../../README.md) · [Cockpit](cockpit.ts) · [Dimensions and well](refit-layout.ts) · [Refit provider](refit.ts) · [Geometry checks](../../../../../tests/integration/assets/n1-refit.test.ts)
 
+## Pilot eye: Three blue dials
+
+Three turned shoulders surround recessed cobalt wafers, enamel scales and a dark centre mask. The outer banks show a pointer and level bars; the central crown carries a roll ladder. Ultra adds collar returns, a fine register, panel fasteners and denser grip rings.
+
+Select **Near** with the pilot station fitted. Geometry **Eco / Standard / High / Ultra** costs 14,312 / 15,416 / 15,560 / 17,128 triangles in the [same camera recipe](flight-deck-review.json) (first preset without the optional astromech). The original 15 preview batches serve all four tiers. Material quality stays at **HD** in both Babylon captures. Mid, Far and the empty tub skip the added presswork. The registered airframe recipe and live controls are unchanged.
+
+| Geometry Standard                                         | Geometry Ultra                                           |
+| --------------------------------------------------------- | -------------------------------------------------------- |
+| ![Standard geometry from the pilot seat](n1-standard.jpg) | ![Ultra geometry from the same pilot seat](n1-ultra.jpg) |
+
 ## Boarding and inspection
 
 **Naboo gold** has a closed, transparent hood and a red-enamel R2.

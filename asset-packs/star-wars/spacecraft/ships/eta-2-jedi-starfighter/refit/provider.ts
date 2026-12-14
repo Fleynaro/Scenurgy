@@ -55,7 +55,7 @@ export class ActisInspectionBuilder implements Provider<ActisParameters, ActisRe
   /** @param request - Requested LOD only. @param control - Worker fence.
    * @returns Transferable buffers with independent occurrence ranges or a budget stop. */
   build(
-    { prepared, level, budget }: BuildRequest<ActisRecipe>,
+    { prepared, level, budget, geometryQuality }: BuildRequest<ActisRecipe>,
     control: ProviderControl,
   ): ProviderResult<BuiltAsset> {
     control.signal.throwIfAborted();
@@ -64,7 +64,12 @@ export class ActisInspectionBuilder implements Provider<ActisParameters, ActisRe
     if (budget.work < 2 || budget.triangles < limit.maxTriangles || budget.bytes < limit.maxBytes)
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const p = prepared.parameters,
-      geometry = fabricate(p, level, drawing(p, p), control.signal);
+      geometry = fabricate(
+        p,
+        level,
+        drawing(p, p, level === 0 ? geometryQuality : undefined),
+        control.signal,
+      );
     control.signal.throwIfAborted();
     return {
       kind: "Witness",

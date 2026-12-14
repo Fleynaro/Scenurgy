@@ -194,7 +194,7 @@ export function linkN1Refit(pin: PackPin) {
         return prepareExterior(edition, pin.digest, input, control);
       },
       build(
-        { prepared, level, budget }: BuildRequest<Recipe>,
+        { prepared, level, budget, geometryQuality }: BuildRequest<Recipe>,
         { signal }: ProviderControl,
       ): ProviderResult<BuiltAsset> {
         signal.throwIfAborted();
@@ -208,7 +208,7 @@ export function linkN1Refit(pin: PackPin) {
         )
           return { kind: "Unknown", reason: "BudgetExceeded" };
         const p = prepared.parameters,
-          parts = drawing(p);
+          parts = drawing(p, level === 0 ? geometryQuality : undefined);
         const geometry = lofts(exterior(p), level, retainedSkins(p), signal);
         const writer = new Metal<Refit, Coat>("airframe", p, level, p.length / 11);
         geometry.push(

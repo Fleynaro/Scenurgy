@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import type { Refinement } from "./refit/controls";
 import { pilotDeck } from "./refit/pilot";
 import type { Vec3 } from "@scenurgy/contracts";
@@ -68,10 +69,16 @@ export function canopyFrame(p: Eta2Controls) {
   return { point, pivot, move, rotate, skin };
 }
 /** @param p - Film-inspired bubble and separate interior controls.
+ * @param quality - Optional near survey of the removable flight deck.
  * @param fit - Models-only pilot hardware; omitted by the archived installation.
  * @param put - Materialize named occurrences. No solid sphere lives under
  * the opening: the pilot seat and forward pane are visible through it. */
-export function cockpit(p: Eta2Controls, put: Put, fit?: Refinement) {
+export function cockpit(
+  p: Eta2Controls,
+  put: Put,
+  fit?: Refinement,
+  quality: GalleryGeometryQuality = "standard",
+) {
   const { point, pivot, move, skin } = canopyFrame(p);
   const t = p.frame / 100,
     rail = 0.049 * t,
@@ -272,7 +279,7 @@ export function cockpit(p: Eta2Controls, put: Put, fit?: Refinement) {
     });
   }
   if (fit) {
-    pilotDeck(p, fit, put);
+    pilotDeck(p, fit, put, quality);
     // The original hull has outward-facing normals only. Build a dark
     // second skin with reversed winding for the pilot-facing surround.
     put(

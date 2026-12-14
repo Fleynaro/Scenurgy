@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "preset": 0,
+      "file": "actis-standard.jpg",
+      "camera": [0, 1.38, -0.975, 0, 1.075, -0.364, 0.86],
+      "geometryQuality": "standard",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "astromech": false
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "preset": 0,
+      "file": "actis-ultra.jpg",
+      "camera": [0, 1.38, -0.975, 0, 1.075, -0.364, 0.86],
+      "geometryQuality": "ultra",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "astromech": false
+      }
+    }
+  ]
+}

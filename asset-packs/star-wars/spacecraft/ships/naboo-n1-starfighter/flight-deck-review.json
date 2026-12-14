@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "naboo-n1-starfighter",
+      "preset": 0,
+      "file": "n1-standard.jpg",
+      "camera": [0, 1.777, -0.098, 0, 1.399, 0.52, 0.84],
+      "geometryQuality": "standard",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "astromech": false
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "naboo-n1-starfighter",
+      "preset": 0,
+      "file": "n1-ultra.jpg",
+      "camera": [0, 1.777, -0.098, 0, 1.399, 0.52, 0.84],
+      "geometryQuality": "ultra",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "astromech": false
+      }
+    }
+  ]
+}

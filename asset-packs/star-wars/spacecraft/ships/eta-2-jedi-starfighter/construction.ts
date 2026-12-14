@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { astromechAnchor, astromechBay } from "../../shared/astromech-well";
 import { wellLip, retainer } from "./refit/berth";
 import { actisHinge, leaf } from "./refit/foils";
@@ -26,14 +27,19 @@ export const limits = [20000, 9500, 3800].map((maxTriangles) => ({
 }));
 const key = (name: string) => parseLocalId(name, "");
 const aligned: LocalPose["rotation"] = [0, 0, 0, 1];
-/** @param p - Prepared design. @returns A single authoritative occurrence
+/** @param quality - Near instrument stock. Only the emitted facets vary.
+ * @param p - Prepared design. @returns A single authoritative occurrence
  * graph. @param fit - Optional replacement fittings for Models. Construction does not visit the draw callbacks. Both the preview
  * and the factory use the same graph, including each optional piece. */
-export function drawing(p: Eta2Controls, fit?: Refinement) {
+export function drawing(
+  p: Eta2Controls,
+  fit?: Refinement,
+  quality: GalleryGeometryQuality = "standard",
+) {
   const pieces: Piece[] = [];
   const put: Put = (name, role, parent, centre, coat, draw, through = 2) =>
     pieces.push({ name, role, parent, centre, coat, draw, through });
-  cockpit(p, put, fit);
+  cockpit(p, put, fit, quality);
   for (const side of [-1, 1]) {
     wing(p, side, put, !!fit);
     for (const sign of [-1, 1]) {

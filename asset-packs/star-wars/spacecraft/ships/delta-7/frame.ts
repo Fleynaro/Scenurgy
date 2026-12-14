@@ -82,7 +82,8 @@ export function pipe(
 }
 /** @param put - Cut list. @param id - Part key. @param role - Semantic class.
  * @param parent - Owner. @param coat - Stock. @param centre - Drawing origin.
- * @param size - Full XYZ extent. @param through - Coarsest level. @param pitch - Rotation in radians. */
+ * @param size - Full XYZ extent. @param through - Coarsest level. @param pitch - Rotation in radians.
+ * @param finish - Additional presswork belonging to this same picked part and material. */
 export function block(
   put: Put,
   id: string,
@@ -93,6 +94,7 @@ export function block(
   size: Vec3,
   through: Detail = 2,
   pitch = 0,
+  finish?: (m: Metal) => void,
 ) {
   put(
     id,
@@ -102,6 +104,7 @@ export function block(
     coat,
     (m) => {
       m.box(centre, size, pitch);
+      finish?.(m);
     },
     through,
   );

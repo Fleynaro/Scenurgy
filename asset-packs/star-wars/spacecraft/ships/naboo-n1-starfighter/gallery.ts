@@ -1,3 +1,4 @@
+import type { GalleryBuildContext, GalleryValues } from "@scenurgy/asset-sdk";
 import { boardCanopy, galleryArticulation } from "../../shared/articulation";
 import type { GalleryBuilder, GalleryPreset } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
@@ -104,32 +105,42 @@ export const nabooN1Gallery: GalleryBuilder = {
   ],
   /** @param values - Validated draft. @returns One ship and an optional
    * independent full chassis. The ship never fabricates a dome substitute. */
-  async build(values) {
-    const { lod = "near", ...rest } = values,
-      resident = { ...astromechDefaults },
-      body: Record<string, unknown> = {};
-    for (const [key, v] of Object.entries(rest)) {
-      if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: v });
-      else body[key] = v;
-    }
-    const p = decodeN1Refit(body),
-      f = refitFrame(p),
-      level = levels.findIndex((e) => e.value === lod);
-    const motion = galleryArticulation([
-      boardCanopy("canopy", "Canopy", mul([0, f.sill, f.hinge], f.scale), [1, 0, 0], p.opening, 84),
-    ]);
-    const ship = await buildGalleryProvider(
-      await n1InspectionManifest(),
-      linkN1Refit,
-      p,
-      level,
-      1,
-      refitFinishes(p),
-      undefined,
-      "standard",
-      motion.capture,
-    );
-    return withAstromech(motion.publish(ship), resident, mul(f.lip, f.scale), f.scale, level);
-  },
+  build: (values) => buildShip(values),
+  buildGeometry: buildShip,
 };
 export default nabooN1Gallery;
+
+/** @param values - Checked recipe and independent child options.
+ * @param context - Optional mesh quality; kept out of the airframe recipe.
+ * @returns A single furnished model. The same control and socket pass runs
+ * on every tier, so installing a finer fascia cannot drop live mechanisms. */
+async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
+  const { lod = "near", ...rest } = values,
+    resident = { ...astromechDefaults },
+    body: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(rest)) {
+    if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: v });
+    else body[key] = v;
+  }
+  const p = decodeN1Refit(body),
+    f = refitFrame(p),
+    level = levels.findIndex((e) => e.value === lod);
+  const motion = galleryArticulation([
+    boardCanopy("canopy", "Canopy", mul([0, f.sill, f.hinge], f.scale), [1, 0, 0], p.opening, 84),
+  ]);
+  const ship = await buildGalleryProvider(
+    await n1InspectionManifest(),
+    linkN1Refit,
+    p,
+    level,
+    1,
+    refitFinishes(p),
+    undefined,
+    "standard",
+    (stock) => {
+      motion.capture(stock);
+    },
+    context?.geometryQuality,
+  );
+  return withAstromech(motion.publish(ship), resident, mul(f.lip, f.scale), f.scale, level);
+}
