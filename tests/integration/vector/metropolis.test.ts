@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   openVectorGeneration,
+  LIMITS,
+  type Lod,
   type Page,
   type PageResult,
   type PageGeneration,
   type VectorMap,
 } from "@scenurgy/generation-pack";
+import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 import { survey } from "./ground";
 
 // Irregular hand-authored extent, not a named example. Both samples lie west
@@ -86,24 +89,30 @@ describe("Gross occupied ground on a signed city", () => {
         at,
         yaw,
       }));
+    // Prove all three presets are admissible on the *same* nontrivial page.
+    // Check the Worker charge as well as raw geometry. Changing the label
+    // while returning the same lower-detail stock is not a successful tier.
+    const details = (result: PageResult, lod: Lod) => {
+      const stamp = { page, lod, revision: 1, epoch: 1 };
+      const packet = readPacket({ stamp, result, elapsedMs: 0 }, stamp);
+      expect(packetBytes(packet)).toBeLessThanOrEqual(LIMITS.pageBytes);
+      return result.instances.reduce(
+        (n, item) => n + item.meshes.reduce((m, mesh) => m + mesh.indices.length / 3, 0),
+        0,
+      );
+    };
     const far = await session.page({ page, lod: 2 });
     expect(far.issues).toEqual([]);
     expect(far.instances.length).toBeGreaterThan(8);
+    let triangles = details(far, 2);
     for (const lod of [1, 0] as const) {
       const frame = await session.page({ page, lod });
-      // A near page may refuse the entire projection if it exceeds the
-      // bounded worker envelope. This is not a successful near render.
-      if (lod === 0 && frame.issues.length) {
-        expect(frame.issues).toEqual([
-          expect.objectContaining({ code: "budget", bounds: far.bounds }),
-        ]);
-        expect(frame.instances).toEqual([]);
-        expect(frame.dependencies).toEqual([]);
-        continue;
-      }
       expect(frame.issues).toEqual([]);
       expect(frame.dependencies).toEqual(far.dependencies);
       expect(poses(frame)).toEqual(poses(far));
+      const next = details(frame, lod);
+      expect(next).toBeGreaterThan(triangles);
+      triangles = next;
     }
   }, 30_000);
 });
