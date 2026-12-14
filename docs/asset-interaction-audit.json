@@ -1293,7 +1293,8 @@
         "flight",
         "access",
         "light",
-        "docking"
+        "docking",
+        "articulation"
       ]
     },
     "star-wars/arclight-cruiser": {
@@ -1470,7 +1471,8 @@
         "flight",
         "access",
         "light",
-        "docking"
+        "docking",
+        "articulation"
       ]
     },
     "star-wars/hand-beacon-stand": {
@@ -2223,7 +2225,8 @@
       "families": [
         "flight",
         "access",
-        "light"
+        "light",
+        "articulation"
       ]
     },
     "star-wars/venator-aft-hangar": {
@@ -2447,7 +2450,8 @@
         "flight",
         "access",
         "light",
-        "docking"
+        "docking",
+        "articulation"
       ]
     },
     "star-wars/y-wing": {

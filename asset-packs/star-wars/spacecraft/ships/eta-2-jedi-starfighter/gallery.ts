@@ -1,4 +1,5 @@
-import { boardCanopy, galleryArticulation } from "../../shared/articulation";
+import { boardCanopy, galleryArticulation, linkedLeaves } from "../../shared/articulation";
+import { actisHinge } from "./refit/foils";
 import { canopyFrame } from "./cockpit";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryField } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
@@ -163,6 +164,28 @@ export const eta2Gallery = {
       level = levels.findIndex((v) => v.value === lod);
     const motion = galleryArticulation([
       boardCanopy("lid", "Canopy", mul(canopyFrame(p).pivot, k), [1, 0, 0], p.canopy, 68, -1),
+      // Two independent banks are needed to retain asymmetrical poses.
+      // Unlike a level wing, each panel pivots on a pitched rail and
+      // starts by pointing INBOARD, reversing the ordinary roll sign.
+      ...[1, -1].map((sign) => {
+        const upper = sign === 1,
+          id = upper ? "upper" : "lower";
+        return linkedLeaves(
+          id + "-radiators",
+          upper ? "Upper radiators" : "Lower radiators",
+          (upper ? p.upperFoils : p.lowerFoils) / 100,
+          100,
+          [-1, 1].map((side) => {
+            const { origin, pitch } = actisHinge(p, side, sign);
+            return {
+              root: (side < 0 ? "port" : "starboard") + "." + id,
+              pivot: mul(origin, k),
+              axis: [0, -Math.sin(pitch), Math.cos(pitch)],
+              direction: -side * sign,
+            };
+          }),
+        );
+      }),
     ]);
     const aircraft = await buildGalleryProvider(
       await actisInspectionManifest(),
@@ -173,7 +196,9 @@ export const eta2Gallery = {
       finishes(p),
       { min: [-3.2, 0, -3.3], max: [3.2, 4, 3.3] },
       "standard",
-      motion.capture,
+      (stock) => {
+        motion.capture(stock);
+      },
     );
     return withAstromech(motion.publish(aircraft), resident, mul(wellLip(p), k), k, level);
   },

@@ -31,6 +31,12 @@ function triangles(meshes: readonly GalleryMesh[], owner: string): Vec3[] {
  * Geometry proves the actual panel follows its hinge; comparing names or
  * unsigned extents alone would also pass a backwards or unscaled hinge. */
 it.each([
+  ["x-wing", "opening", 47, "s-foils", "port.lower"],
+  ["x-wing", "opening", 29, "s-foils", "starboard.upper"],
+  ["arc-170", "foilAngle", 7, "radiators", "starboard.wing.lower"],
+  ["arc-170", "foilAngle", 6, "radiators", "port.wing.upper"],
+  ["eta-2-jedi-starfighter", "upperFoils", 42, "upper-radiators", "port.upper"],
+  ["eta-2-jedi-starfighter", "lowerFoils", 83, "lower-radiators", "starboard.lower"],
   ["x-wing", "canopy", 33, "canopy", "canopy"],
   ["y-wing", "canopy", 37.5, "canopy", "canopy"],
   ["delta-7", "canopy", 47, "canopy", "canopy"],
@@ -86,3 +92,49 @@ it("omits Firespray access on the shell-only model instead of moving a blank doo
   const ship = await b.build({ ...b.presets[0]?.values, interior: false, lod: "far" });
   expect(ship.mechanisms?.controls.some(({ id }) => id === "boarding-hatch")).not.toBe(true);
 });
+
+it("keeps every moving nacelle lens centred and round over the full wing stroke", async () => {
+  const b = card("x-wing");
+  const p = { ...b.presets[0]?.values, lod: "far", gear: false, length: 12.5, spread: 16 };
+  const deployed = await b.build({ ...p, opening: 100 }),
+    folded = await b.build({ ...p, opening: 0 });
+  const manifest = deployed.mechanisms,
+    control = manifest?.controls.find((c) => c.id === "s-foils");
+  if (!manifest || !control) throw Error("Missing live foil");
+  const state = createMechanismState(manifest);
+  state.setTarget(control, 0, 0);
+  const poses = state.poses(control.durationTicks);
+  // The independently built round lens is tessellated from local +X; a
+  // retained lens rolls its seam with its wing. Match concentric rings,
+  // not the phase of an arbitrary tessellation spoke.
+  const centre = (points: Vec3[]) =>
+    points.reduce<Vec3>(
+      (sum, q) => [
+        sum[0] + q[0] / points.length,
+        sum[1] + q[1] / points.length,
+        sum[2] + q[2] / points.length,
+      ],
+      [0, 0, 0],
+    );
+  const radii = (points: Vec3[], c: Vec3) =>
+    points.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])).sort((a, b) => a - b);
+  for (const side of ["port", "starboard"])
+    for (const bank of ["upper", "lower"]) {
+      const owner = side + "." + bank + ".pod.light";
+      const pose = poses.find((p) => p.part === owner);
+      if (!pose?.rotation) throw Error("Missing drive transform");
+      const expected = triangles(folded.meshes, owner);
+      const actual = triangles(deployed.meshes, owner).map((v) =>
+        applyPose(v, { position: pose.translation, rotation: pose.rotation }),
+      );
+      expect(actual.length).toBeGreaterThan(12);
+      expect(actual.length).toBe(expected.length);
+      const a = centre(actual),
+        b = centre(expected),
+        target = radii(expected, b);
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeLessThan(0.00002);
+      expect(
+        Math.max(...radii(actual, a).map((r, i) => Math.abs(r - Number(target[i])))),
+      ).toBeLessThan(0.00002);
+    }
+}, 15000);

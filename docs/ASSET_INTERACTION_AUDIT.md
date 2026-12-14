@@ -271,3 +271,21 @@ rowlocks and finishes). These are sample observations, not device timings.
 The [native truck check](../tests/browser/gallery-vehicle-fittings.spec.ts)
 compares the same canvas before travel, after travel and at reset, and
 counts Gallery worker build requests.
+
+## Live spacecraft stock
+
+The [fleet coverage test](../tests/integration/assets/star-wars-live-systems.test.ts)
+exercises retained material power on nineteen existing engine-equipped
+cards. The three exceptions have separate circuits instead: LAAT/i cabin
+panels, Vulture optic lenses and J-type position lights when fitted. The
+[CR90](../tests/integration/assets/cr90-controls.test.ts) has its own
+provider. These are local PBR changes, not thrust, scene lighting or a
+pilot simulator. Evidence on a card covers the listed controls, not every
+candidate interaction in its families.
+
+Existing [boarding](../tests/integration/assets/star-wars-boarding-mechanisms.test.ts)
+and [TIE hatches](../tests/integration/assets/tie-runtime-hatch.test.ts)
+remain independent of power. The X-wing and ARC-170 expose deployment
+when airborne, the Eta-2 supports asymmetric upper and lower banks, and
+the Venator keeps separate local poses and transient return strokes.
+No geometry is requested by moving a live slider.

@@ -660,12 +660,26 @@
       ],
       "evidence": "tests/integration/assets/russia-stalinka.test.ts"
     },
+    "star-wars/acclamator": {
+      "controls": [
+        "engine emission brightness"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
     "star-wars/arc-170": {
       "controls": [
         "pilot canopy",
-        "navigator canopy"
+        "navigator canopy",
+        "Split radiators (airborne)",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/arclight-cruiser": {
+      "controls": [
+        "engine emission brightness"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/cr90": {
       "controls": [
@@ -677,15 +691,25 @@
     },
     "star-wars/delta-7": {
       "controls": [
-        "canopy"
+        "canopy",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/eta-2-jedi-starfighter": {
       "controls": [
-        "canopy"
+        "canopy",
+        "Upper radiators",
+        "Lower radiators",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/invisible-hand": {
+      "controls": [
+        "engine emission brightness"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/invisible-hand-escape-pod-access": {
       "controls": [
@@ -741,47 +765,98 @@
       ],
       "evidence": "tests/integration/assets/jedi-temple-lift-motion.test.ts"
     },
+    "star-wars/laat-gunship": {
+      "controls": [
+        "panel illumination (Near and Medium)"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
     "star-wars/lambda": {
       "controls": [
-        "wing foils"
+        "wing foils",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/lucrehulk": {
+      "controls": [
+        "engine emission brightness"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/millennium-falcon": {
+      "controls": [
+        "engine emission brightness"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/munificent": {
+      "controls": [
+        "engine emission brightness"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/naboo-n1-starfighter": {
       "controls": [
-        "canopy"
+        "canopy",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/naboo-royal-starship": {
+      "controls": [
+        "position lights when installed"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/slave-i": {
       "controls": [
-        "fitted boarding panels"
+        "fitted boarding panels",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/star-destroyer": {
+      "controls": [
+        "engine emission brightness"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/tie-bomber": {
       "controls": [
-        "cockpit hatch"
+        "cockpit hatch",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/tie-fighter": {
       "controls": [
-        "cockpit hatch"
+        "cockpit hatch",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/tie-interceptor": {
       "controls": [
-        "cockpit hatch"
+        "cockpit hatch",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/venator": {
       "controls": [
-        "main hangar opening"
+        "main hangar opening",
+        "eight independent station rotations",
+        "station elevation and return stroke (Near and Medium)",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/venator-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/vulture-droid": {
+      "controls": [
+        "optical lens brightness"
+      ],
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/wear-star-wars-classic-belt": {
       "controls": [
@@ -899,15 +974,18 @@
     },
     "star-wars/x-wing": {
       "controls": [
-        "canopy"
+        "canopy",
+        "S-foils (airborne)",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "star-wars/y-wing": {
       "controls": [
-        "canopy"
+        "canopy",
+        "engine emission brightness"
       ],
-      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
     "streetscape/bollard": {
       "controls": [

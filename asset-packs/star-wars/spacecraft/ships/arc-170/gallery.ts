@@ -1,4 +1,4 @@
-import { boardCanopy, galleryArticulation } from "../../shared/articulation";
+import { boardCanopy, galleryArticulation, linkedLeaves } from "../../shared/articulation";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import {
@@ -17,7 +17,8 @@ import {
   arc170Fields,
   type Arc170Controls,
 } from "./parameters";
-import { frame } from "./frame";
+import { frame, sides } from "./frame";
+import { blade } from "./wings";
 import { mul } from "../../shared/sheet-metal";
 
 /** @param p - Independent livery and circuit controls.
@@ -170,8 +171,24 @@ export const arc170Gallery = {
     const p = decodeArc170Parameters(aircraft),
       f = frame(p),
       level = levels.findIndex((e) => e.value === lod);
-    const motion = galleryArticulation(
-      f.stations.map((station, i) =>
+    // The centre wing is fixed; only the two leaves at each end of
+    // the nacelle take part. Preserve the installed airframe datum rather
+    // than changing deck clearance (a gear-dependent construction choice).
+    const leaves = linkedLeaves(
+      "radiators",
+      "Split radiators",
+      p.foilAngle / 38,
+      38,
+      sides.flatMap((side) =>
+        sides.map((face) => ({
+          root: (side < 0 ? "port" : "starboard") + ".wing." + (face < 0 ? "lower" : "upper"),
+          pivot: mul(blade(f, p, side, face).point(0, 0, 0), f.k),
+          direction: side * face,
+        })),
+      ),
+    );
+    const motion = galleryArticulation([
+      ...f.stations.map((station, i) =>
         boardCanopy(
           station.id + ".hood",
           i === 0 ? "Pilot canopy" : "Navigator canopy",
@@ -183,7 +200,8 @@ export const arc170Gallery = {
           station.id + "-canopy",
         ),
       ),
-    );
+      ...(!p.gear ? [leaves] : []),
+    ]);
     const ship = await buildGalleryProvider(
       await arc170InspectionManifest(),
       linkArc170,
@@ -193,7 +211,9 @@ export const arc170Gallery = {
       arc170Finishes(p),
       undefined,
       "standard",
-      motion.capture,
+      (stock) => {
+        motion.capture(stock);
+      },
     );
     return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
   },
