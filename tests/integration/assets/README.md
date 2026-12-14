@@ -167,3 +167,14 @@ Run `npm exec -- vitest run tests/integration/assets/site-avenue-walk.test.ts te
 work while the production spectator prepares its Havok window. It checks
 single-worker admission, exact signed-source rebind after another reader,
 late-miss retirement, and an unchanged return to the original displayed meshes.
+
+[Indoor fracture checks](level-interior-fracture.test.ts) exercise real sills,
+decks and independent glazing. For a separate **opt-in** survey, run
+`npx vite-node tests/integration/assets/level-interior-fracture-sweep.ts`.
+The [survey](level-interior-fracture-sweep.ts) is not a Vitest input. It builds
+all 267 Star Wars Levels presets at three LODs and performs a real local edit
+and re-pick on each of 94 cards. It checks 792 admissions and nine explicit
+Near refusals: the three presets each of Theed Palace, Jedi Temple and
+Invisible Hand. Every refused variant must work at Mid and Far, and all 267
+defaults must be admitted. Count changes require reviewing the printed
+evidence, not loosening the session budget.
