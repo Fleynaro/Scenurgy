@@ -53,9 +53,14 @@ schema. See the [control reference](../horses/README.md#controls). The
 surface, skeletal landmarks and accessory stations. Facial ownership, joint
 weights and markings are evaluated **before** the warp. This keeps a
 pony’s muzzle a muzzle when its size changes. The [noseband](bridle.ts)
-uses measured sections of the neutral bridge; the [shared saddle](../horses/tack.ts)
-sits on the back and carries the same `saddle.mount` anchor. Neither simulates
-cloth or rider physics.
+uses measured sections of the neutral bridge; the [fitted saddle](saddle.ts) shares
+a measured cross-section chart with its removable cloth. Both skirts
+curve down over the pad rather than piercing it at their leading edges.
+The seat and stirrup leathers use the same torso joint. Removing the pad
+fits the leather underside closer to the coat without changing the
+`saddle.mount` anchor. Neither simulates cloth or rider physics.
+[Clearance probes](../../../tests/integration/assets/horse-saddle.test.ts)
+read the actual material-batched triangles on both sides at all three LODs.
 
 ### Models projection (before renderer-specific allocations)
 
@@ -64,9 +69,9 @@ cloth or rider physics.
 | Bay | Near | 17,860 | 34,678 | 7 | 1,747,112 |
 | Bay | Mid | 6,227 | 11,356 | 7 | 633,044 |
 | Bay | Far | 1,900 | 3,112 | 6 | 263,972 |
-| Trail mount | Near | 19,804 | 38,454 | 10 | 1,909,736 |
-| Trail mount | Mid | 6,927 | 12,676 | 10 | 691,364 |
-| Trail mount | Far | 2,212 | 3,632 | 9 | 289,556 |
+| Trail mount | Near | 20,740 | 40,326 | 10 | 1,988,360 |
+| Trail mount | Mid | 7,467 | 13,756 | 10 | 736,724 |
+| Trail mount | Far | 2,550 | 4,356 | 9 | 318,236 |
 
 Only the requested LOD loads after recipe verification. All three keep
 33 joints, oral lining, expressions and limb contacts. Mid reduces strands;

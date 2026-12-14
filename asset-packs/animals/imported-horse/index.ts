@@ -2,7 +2,7 @@ import { quadruped } from "@scenurgy/animations-pack/animals";
 import { AnimalBuilder, registration } from "../anatomy/provider";
 import { Anatomy, mul } from "../anatomy/shape";
 import { horse, type Horse } from "../horses";
-import { tack } from "../horses/tack";
+import { ridingGear } from "./saddle";
 import { fit } from "./controls";
 import { face } from "./mouth";
 import { groom } from "./skin";
@@ -43,12 +43,7 @@ export class ImportedHorseBuilder extends AnimalBuilder<Horse> {
     const load = surface(d, p, at);
     face(d, p, at);
     hair(d, p, at);
-    // Saddle and cloth stay on the authored dorsal station, not at the
-    // interpolated height of two joints that move as conformation changes.
-    tack(d, { ...p, bridle: false }, chest, pelvis, poll, 0.141 * s, rib, 0.346 * s, {
-      centre: at([0, 1.487, -0.185]),
-      length: p.length,
-    });
+    ridingGear(d, p, at);
     if (p.bridle) bridle(d, p, at);
     return { model: d, locomotion: quadruped, portrait: 0.53 * s * p.headSize, load };
   }

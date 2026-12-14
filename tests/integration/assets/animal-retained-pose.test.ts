@@ -46,13 +46,16 @@ for (const card of gallery)
             ? [
                 ["noseband", "head"],
                 ["saddle", "root"],
+                ["cloth", "root"],
+                ["leftFlap", "root"],
+                ["rightFlap", "root"],
               ]
             : [];
       const fitted =
         card.id === "dog"
           ? { collar: true, coat: true }
           : card.id === "horse"
-            ? { bridle: true, saddle: true }
+            ? { bridle: true, saddle: true, blanket: true }
             : {};
       let previous: PreviewPose | undefined;
       for (const lod of ["near", "mid", "far"]) {
