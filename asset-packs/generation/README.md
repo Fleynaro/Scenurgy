@@ -1,0 +1,21 @@
+# Vector World asset pack
+
+This pack hosts the separate geometric generation path described in the
+[reviewed plan](../../docs/VECTOR_WORLD_GENERATION_PLAN.md). It never
+imports the previous semantic planner or grants authority to write a saved
+World. Existing native mesh providers are reused where the plan names them.
+
+The cold `@scenurgy/generation-pack/authoring` API validates a versioned
+vector document without loading geometry providers. Coordinates are metres
+rounded to the nearest millimetre; area and line topology is checked with
+exact integer predicates. Pages are 128 m half-open squares, including
+negative coordinates. Unknown kinds, extra fields and irreconcilable
+instructions fail with source-attributed issues instead of silently
+dropping demands. Density and style axes preserve the difference between
+an unset value and zero. These contracts do not indicate that scene
+generation, asset coverage, rendering or performance gates have passed.
+
+Run the [focused authoring checks](../../tests/unit/vector-authoring.test.ts)
+with `npx vitest run tests/unit/vector-authoring.test.ts`. The acceptance
+matrix includes real desktop Babylon screenshots from the new entry;
+this schema checkpoint has no rendered result yet.

@@ -1,0 +1,30 @@
+{
+  "name": "@scenurgy/generation-pack",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./authoring": "./authoring.ts"
+  },
+  "dependencies": {
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/atmosphere-pack": "0.1.0",
+    "@scenurgy/base-pack": "0.1.0",
+    "@scenurgy/buildings-pack": "0.1.0",
+    "@scenurgy/cosmos-pack": "0.1.0",
+    "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/furniture-pack": "0.1.0",
+    "@scenurgy/indoor-props-pack": "0.1.0",
+    "@scenurgy/interior-pack": "0.1.0",
+    "@scenurgy/levels-pack": "0.1.0",
+    "@scenurgy/nature-pack": "0.1.0",
+    "@scenurgy/public-space-pack": "0.1.0",
+    "@scenurgy/routes-pack": "0.1.0",
+    "@scenurgy/rural-stock-pack": "0.1.0",
+    "@scenurgy/settlement-pack": "0.1.0",
+    "@scenurgy/streetscape-pack": "0.1.0",
+    "@scenurgy/transit-fixtures-pack": "0.1.0",
+    "@scenurgy/utilities-pack": "0.1.0"
+  }
+}

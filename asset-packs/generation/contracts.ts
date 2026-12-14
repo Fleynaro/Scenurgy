@@ -1,0 +1,152 @@
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { RouteSpec } from "./urban/types";
+
+export type XZ = Readonly<{ x: number; z: number }>;
+export type XYZ = XZ & Readonly<{ y: number }>;
+export type Bounds = Readonly<{ min: XZ; max: XZ }>;
+export type Page = XZ;
+export type Values = Readonly<Record<string, string | number | boolean>>;
+export type Context = Readonly<{
+  era?: string;
+  gothic?: number;
+  royal?: number;
+  scifi?: number;
+  cost?: number;
+  density?: number;
+  [key: string]: number | string | undefined;
+}>;
+export type Need = Readonly<{
+  classId: string;
+  providerId?: string;
+  params?: Values;
+  context?: Context;
+  yaw?: number;
+}>;
+export type FeatureBase = Readonly<{
+  id: string;
+  context?: Context;
+  priority?: number;
+  floor?: number;
+}>;
+export type Area = FeatureBase &
+  Readonly<{
+    kind: "area";
+    role:
+      | "forest"
+      | "field"
+      | "lake"
+      | "mountain"
+      | "city"
+      | "settlement"
+      | "district"
+      | "room"
+      | "cave"
+      | "context";
+    points: readonly XZ[];
+    required?: readonly (Need & Readonly<{ id: string; count?: number }>)[];
+  }>;
+export type Line = FeatureBase &
+  Readonly<{
+    kind: "line";
+    role: "river" | "road" | "corridor";
+    points: readonly XZ[];
+    width?: number;
+    height?: number;
+  }>;
+export type Pin = FeatureBase &
+  Readonly<{
+    kind: "point";
+    role: "object" | "cave" | "room" | "entry" | "exit";
+    at: XZ;
+    need?: Need;
+    width?: number;
+    depth?: number;
+    height?: number;
+    yaw?: number;
+  }>;
+export type Feature = Area | Line | Pin;
+export type VectorMap = Readonly<{
+  version: 1;
+  seed: number;
+  mode: "exterior" | "interior";
+  context?: Context;
+  features: readonly Feature[];
+}>;
+export type Issue = Readonly<{
+  code: "invalid" | "conflict" | "unsupported" | "budget" | "cancelled" | "failed";
+  message: string;
+  source?: string;
+  bounds?: Bounds;
+}>;
+export type Lod = 0 | 1 | 2;
+export type Instance = Readonly<{
+  id: string;
+  classId: string;
+  providerId: string;
+  at: XYZ;
+  yaw: number;
+  meshes: readonly GalleryMesh[];
+  source?: string;
+  params?: Values;
+  context?: Context;
+}>;
+export type PageResult = Readonly<{
+  version: 1;
+  page: Page;
+  bounds: Bounds;
+  instances: readonly Instance[];
+  issues: readonly Issue[];
+  dependencies: readonly Page[];
+}>;
+export type PageJob = Readonly<{ map: VectorMap; page: Page; lod: Lod }>;
+export type ResolveRequest = Need &
+  Readonly<{
+    id: string;
+    seed: number;
+    lod: Lod;
+    signal?: AbortSignal;
+    maxWidth?: number;
+    maxDepth?: number;
+    route?: RouteSpec;
+  }>;
+export type Asset = Readonly<{
+  classId: string;
+  providerId: string;
+  params: Values;
+  meshes: readonly GalleryMesh[];
+  min: XYZ;
+  max: XYZ;
+  frontYaw?: number;
+}>;
+export type Resolved =
+  | Readonly<{ asset: Asset; issue?: never }>
+  | Readonly<{ issue: Issue; asset?: never }>;
+export type Resolve = (request: ResolveRequest) => Promise<Resolved>;
+export type Provider = Readonly<{
+  id: string;
+  classes: readonly string[];
+  build: (request: ResolveRequest) => Promise<Resolved>;
+}>;
+export type Surface = Readonly<{
+  wetDistance: (p: XZ) => number;
+  groundAt: (p: XZ) => number;
+  waterAt: (p: XZ) => number | undefined;
+}>;
+export type ContextAt = (p: XZ, floor?: number) => Context;
+export type Reservation = Readonly<{ id: string; bounds: Bounds; floor?: number }>;
+export type PageInput = Readonly<{
+  map: VectorMap;
+  page: Page;
+  bounds: Bounds;
+  lod: Lod;
+  signal?: AbortSignal;
+  contextAt: ContextAt;
+  resolve: Resolve;
+  reservations: readonly Reservation[];
+}>;
+export type Parts = Readonly<{
+  instances: readonly Instance[];
+  issues: readonly Issue[];
+  dependencies: readonly Page[];
+  reservations: readonly Reservation[];
+}>;

@@ -1,0 +1,57 @@
+import type { Bounds, Context, XYZ, XZ } from "../contracts";
+
+/**
+ * A local network, not the provider's recipe. All centreline coordinates are
+ * measured from a single occurrence in metres, +Y up and +Z forward. The
+ * Director never has to name internal links, sockets or a graph provider.
+ */
+export interface RouteSpec {
+  /** Degree-one nodes are exposed sockets. Others own a trimmed junction. */
+  readonly nodes: readonly (XYZ & { readonly supportY?: number })[];
+  /** Direction fixes driving orientation, signed curvature and paint station. */
+  readonly links: readonly StreetLink[];
+  /** Minimum unobstructed vertical gap under any crossing in this assembly. */
+  readonly clearance?: number;
+}
+
+/** One arc (possibly straight) with a smooth, level-ended change of grade. */
+export interface StreetLink {
+  /** Index of the departure socket in the native-scale local array. */
+  readonly from: number;
+  /** Index of the arrival socket. */
+  readonly to: number;
+  /** Full pavement width, including sidewalks and shoulders, in metres. */
+  readonly width: number;
+  /** Free through lane or merge strip without sidewalks. */
+  readonly use?: "trunk" | "ramp";
+  /** Signed change in heading along the arc, in degrees. */
+  readonly bend?: number;
+  /** Present only for a physically supported elevated run. */
+  readonly deck?: {
+    /** Number of transverse bearings along the trimmed deck. */
+    readonly piers: number;
+    /** Local elevation of pile toes, not the world water level. */
+    readonly baseY: number;
+    /** Optional beam depth under heavy through lanes, metres. */
+    readonly beam?: number;
+  };
+}
+
+/** A local plan plus its one rigid transform and source attribution. */
+export interface RoadPiece {
+  readonly id: string;
+  readonly source: string;
+  readonly classId: "road" | "junction" | "bridge" | "interchange";
+  readonly at: XYZ;
+  readonly yaw: number;
+  readonly route: RouteSpec;
+  readonly context?: Context;
+}
+
+/** Segment sweep used for grade, broad-phase and planar separation tests. */
+export interface Sweep {
+  readonly a: XZ;
+  readonly b: XZ;
+  readonly radius: number;
+  readonly bounds: Bounds;
+}
