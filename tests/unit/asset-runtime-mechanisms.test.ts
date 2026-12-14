@@ -336,6 +336,7 @@ describe("named mechanism destinations", () => {
     const invalid = [
       [],
       [values[2], values[0]],
+      [values[0], values[2]], // Sorted and valid values, but no authored start pose.
       [values[0], { ...values[1], id: values[0].id }],
       [values[0], { ...values[1], value: 0 }],
       [{ ...values[0], value: NaN }],

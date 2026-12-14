@@ -187,9 +187,10 @@ function label(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= 256;
 }
 
-function validStops(stops: unknown): boolean {
+function validStops(stops: unknown, initial: unknown): boolean {
   if (!Array.isArray(stops) || stops.length < 1 || stops.length > MAX_MECHANISM_STOPS) return false;
   let previous = -1;
+  let canReset = false;
   const ids = new Set<string>();
   for (const stop of stops as readonly unknown[]) {
     if (
@@ -202,9 +203,11 @@ function validStops(stops: unknown): boolean {
     )
       return false;
     previous = stop.value;
+    canReset ||= stop.value === initial;
     ids.add(stop.id);
   }
-  return true;
+  // An authored starting pose must also be a legal reset destination.
+  return canReset;
 }
 
 /** A tuple encoding avoids collisions even if a provider uses delimiters in IDs. */
@@ -261,7 +264,7 @@ export function validateMechanismManifest(
       !record(control) ||
       !isMechanismAddress(control) ||
       !label(control.label) ||
-      (control.stops !== undefined && !validStops(control.stops)) ||
+      (control.stops !== undefined && !validStops(control.stops, control.initial)) ||
       !isMechanismFraction(control.initial) ||
       typeof control.durationTicks !== "number" ||
       !Number.isInteger(control.durationTicks) ||
