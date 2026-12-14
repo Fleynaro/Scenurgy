@@ -1,9 +1,10 @@
-import type { PageInput, Parts, Reservation, VectorMap } from "../contracts";
+import type { PageInput, Parts, Reservation, VectorMap, XZ } from "../contracts";
 import { Landscape, LandSurface } from "./fields";
 import { prepareExcavations, reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
 import { surfaceMeshes } from "./surface";
 import { populate } from "./vegetation";
+import { surveyBearing } from "./bearing";
 
 export { prepareExcavations, surfaceMeshes };
 
@@ -15,7 +16,10 @@ export function surfaceFor(
 ) {
   const landscape = new Landscape(map),
     survey = surveyLocal(map, landscape);
-  return Object.assign(new LandSurface(landscape, survey.portals), survey);
+  const surface = new LandSurface(landscape, survey.portals);
+  return Object.assign(surface, survey, {
+    bearing: (footprint: readonly XZ[]) => surveyBearing(surface, footprint),
+  });
 }
 
 /** @returns Reserved excavation columns, available before any infill pass. */

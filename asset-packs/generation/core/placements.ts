@@ -34,7 +34,10 @@ export type RequiredPlan = Readonly<{
   failures: readonly Failed[];
 }>;
 
-type Site = Readonly<{ surface: Surface; blocked: readonly Reservation[] }>;
+type Site = Readonly<{
+  surface: Surface;
+  blocked: readonly Reservation[];
+}>;
 type Environment = (p: XZ, exact: boolean) => Site;
 const emptyPlan: RequiredPlan = { placements: [], failures: [] };
 
@@ -116,36 +119,6 @@ function bearingSamples(center: XZ, radius: number): readonly XZ[] {
     x: center.x + Math.cos((i * Math.PI) / 4) * radius,
     z: center.z + Math.sin((i * Math.PI) / 4) * radius,
   }));
-}
-
-function groundFits(p: XZ, corners: readonly XZ[], surface: Surface): number | undefined {
-  const radius = Math.max(...corners.map((c) => Math.hypot(p.x - c.x, p.z - c.z)));
-  const wet = surface.wetDistance(p);
-  if (wet < radius) {
-    // Edge and diagonal samples at most 1m apart, with a conservative
-    // additional dry margin. This preserves narrow small lots on a riverbank
-    // but doesn't let a dry-corner rectangle straddle a narrow water gap.
-    for (let i = 0; i < corners.length; ++i) {
-      const a = corners[i];
-      const b = corners[(i + 1) % corners.length];
-      if (!a || !b) return undefined;
-      const n = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z));
-      if (n > 128) return undefined;
-      for (let j = 0; j <= n; ++j) {
-        const f = n ? j / n : 0;
-        for (const sample of [
-          { x: a.x + f * (b.x - a.x), z: a.z + f * (b.z - a.z) },
-          { x: a.x + f * (p.x - a.x), z: a.z + f * (p.z - a.z) },
-        ])
-          if (surface.wetDistance(sample) < 0.55) return undefined;
-      }
-    }
-  }
-  const heights = [p, ...corners].map(surface.groundAt);
-  const bottom = Math.min(...heights);
-  const top = Math.max(...heights);
-  if (!Number.isFinite(bottom) || !Number.isFinite(top) || top - bottom > 0.75) return undefined;
-  return top;
 }
 
 function areaContext(ambient: Context, local?: Context): Context {
@@ -285,13 +258,18 @@ export async function placeRequired(
         placements.some((p) => overlaps(p.reservation.bounds, bounds))
       )
         continue;
-      const supported = groundFits(
-        point,
+      const profile = surface.bearing?.(
         asset.bearingRadius === undefined ? corners : bearingSamples(point, asset.bearingRadius),
-        surface,
       );
-      if (supported === undefined) continue;
-      const ground = asset.bearingRadius === undefined ? supported : surface.groundAt(point);
+      if (!profile) {
+        declined = {
+          code: "budget",
+          message: "The receiving terrain footprint could not be surveyed within its bound.",
+        };
+        continue;
+      }
+      if (profile.min < -1e-6 || profile.max - profile.min > 0.75) continue;
+      const ground = asset.bearingRadius === undefined ? profile.max : surface.groundAt(point);
       const at = { ...where, y: ground - pivot.y };
       placements.push({
         obligation: o,

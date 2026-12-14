@@ -14,7 +14,7 @@ import type {
 } from "../contracts";
 import { buildInterior, interiorProviders } from "../interiors";
 import { createResolver } from "../resolver";
-import { buildTerrain, caveReservations, surfaceFor } from "../terrain";
+import { buildTerrain, caveReservations, prepareExcavations, surfaceFor } from "../terrain";
 import { buildUrban, routeProviders, streetReservations } from "../urban";
 import { LIMITS, owner, pageBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
@@ -92,6 +92,7 @@ export type PageGeneration = Readonly<{
  */
 export function openVectorGeneration(map: unknown, options: PageOptions = {}): PageGeneration {
   const { issues, prepared } = prepareMap(map);
+  const survey = prepared ? prepareExcavations(prepared.map, prepared.featuresFor) : undefined;
   const defaults = options.includeDefaults ?? options.providers === undefined;
   const resolve = createResolver(
     [...(defaults ? [...routeProviders, ...interiorProviders] : []), ...(options.providers ?? [])],
@@ -124,7 +125,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       let site = cache.get(key);
       if (!site) {
         const map = sampler.forPage(page);
-        const surface = surfaceFor(map);
+        const surface = surfaceFor(map, survey);
         const caves = caveReservations(map, surface);
         const footprint = { map, bounds: pageBounds(page), reservations: caves };
         const authored = [
@@ -182,7 +183,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           const interior = await buildInterior({ ...request, reservations: [] });
           return signal?.aborted ? stop() : packet(address, bounds, [interior]);
         }
-        const surface = surfaceFor(map);
+        const surface = surfaceFor(map, survey);
         const committedPlan = await plan(signal);
         const required = await projectRequired(
           committedPlan,

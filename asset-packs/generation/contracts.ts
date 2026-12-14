@@ -133,10 +133,12 @@ export type Provider = Readonly<{
   variableFootprint?: true;
   build: (request: ResolveRequest) => Promise<Resolved>;
 }>;
+export type GroundBearing = Readonly<{ min: number; max: number }>;
 export type Surface = Readonly<{
   wetDistance: (p: XZ) => number;
   groundAt: (p: XZ) => number;
   waterAt: (p: XZ) => number | undefined;
+  bearing?: (footprint: readonly XZ[]) => GroundBearing | undefined;
 }>;
 export type ContextAt = (p: XZ, floor?: number, inherited?: Context) => Context;
 export type Reservation = Readonly<{ id: string; bounds: Bounds; floor?: number }>;
