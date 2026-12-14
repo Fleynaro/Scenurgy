@@ -30,6 +30,14 @@
       "values": {
         "phase": 100
       }
+    },
+    {
+      "file": "lancet.jpg",
+      "pack": "star-wars",
+      "model": "city-building",
+      "preset": 4,
+      "quality": "hd",
+      "context": true
     }
   ]
 }

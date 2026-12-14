@@ -38,6 +38,9 @@ export type GalleryField = Field &
     | { readonly kind: "json"; readonly maxBytes: number }
   );
 export interface GalleryPreset {
+  /** Former builder ID of this exact name within this pack. Only a bookmark
+   * hint after a split: never an alias for settings, favorites or builds. */
+  readonly previousModelId?: string;
   readonly name: string;
   readonly description: string;
   /** Every example is a complete reproducible set of controls. First is card default. */

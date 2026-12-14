@@ -1,4 +1,4 @@
-# Coruscant building workshop
+# Coruscant · towers and arcologies
 
 [City kit](../README.md) · [pack standards](../../AGENTS.md) · [public API](index.ts).
 
@@ -6,7 +6,12 @@ An exterior-only building family, not a World placement service. The grouped
 [recipes](recipes.ts) are complete parameter sets, not switches. A new skyline
 passes `Occurrence[]` (stable ID, absolute metres, clockwise yaw in degrees
 from +Z, minimum detail index and a complete section) to `buildSkyline` or
-uses `buildCityBuilding` for a single profile centred on its bearing surface.
+uses `buildCityTower(towerProfile(spires.lancet))` for a tower at the origin.
+The ten tower presets retain their original names, order and model ID. Both
+civic presets are now in the separate [rotunda editor](../rotundas/README.md).
+The low-level `buildCityBuilding` function remains available for callers with
+a complete legacy `Section`. The two editors do not import one another's
+settings files.
 The shared stock compiler batches unrelated buildings while preserving
 triangle-range owners. No independent window objects are generated.
 
@@ -17,30 +22,13 @@ Width and depth include satellites; height includes lightning conductors.
 Radius blends rectangular into round cross-sections. Podium and baseTop set
 the rise and departure of the plinth. Waist, taper, setback, tiers and jog set
 the shaft and its lateral drift; belt and band control the recessed ledges.
-Parapet is the opaque fraction below each bank of glazing. Lock shapes the
-underside transition into the roof; posts and postHeight set the count and
-rise of the pylons on its rim.
-
-[Assembly](assembly.ts) provides independent civic and structural controls:
-
-- **apron, pilasters, stairs** set the ground radius, support count and
-  front/rear tread count. No stairs means no stair portal.
-- **rails, knuckle, apronBay** set drum gallery ledges, radial brace return
-  and width of the projecting fairings between the pylons. Set posts to
-  zero to remove the braces without losing the overhang.
-- **setbackRoof, fascia, clips, lanternRise** define shoulder returns,
-  recessed joints, spline count per course and the raised centre.
-  Zero courses leaves one uninterrupted roof shell.
-- **channels, boss** set the nested flute count and circular insert width
-  of [relief inlays](relief.ts) on the axial fins at near detail.
-
-The [raised chamber](../coruscant/upper.jpg) and
-[terraced forum](../coruscant/lower.jpg) use the same controls. The first
-has six pairs of prongs, deep supports and a single curved roof. The other
-uses shallow splined steps with no outer posts, and a wider footing.
+Parapet is the opaque fraction below each bank of glazing. Posts and postHeight set the count and
+rise of rim pylons on a non-projecting roof. Apron is the footing radius.
+Channels and boss set the nested flute count and circular insert width
+of [relief inlays](relief.ts) on the axial fins at near detail.
 
 Fins, reach, breadth, alternate, ribs, ribRadius, arch and lug set the number,
-width, elevation and return of flanking structures. Crown, lip, curve,
+width, elevation and return of flanking structures. Crown, curve,
 truncation and courses define the roof section; mast, needles and nub control
 the tips. Pitch and module are centimetres, stripe chooses sash proportion,
 phaseOffset shifts the elevation, face and patina choose intrinsic cladding.
@@ -57,11 +45,13 @@ across daylight, golden hour and night.
 This is an exterior Models projection only: no rooms, collision, gameplay or
 retained World identity.
 
-## Three sections, one workshop
+## Tower profiles
 
 | Vaulted exchange                                      | Radial terraces                                            | Lantern spire after dark                                      |
 | ----------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
 | [![Exchange and its shoulders](vault.jpg)](vault.jpg) | [![Citadel and flanking towers](citadel.jpg)](citadel.jpg) | [![Openings lit by the office circuit](night.jpg)](night.jpg) |
+
+[![Pointed lancet: an independent spire preset](lancet.jpg)](lancet.jpg)
 
 Open `/models.html?model=star-wars%2Fcity-building`. These are native Babylon
 Models captures in Chromium at 1280 × 720 with context on and HD selected.

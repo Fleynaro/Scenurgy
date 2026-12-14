@@ -1227,6 +1227,11 @@
       "sha256": "5ee2a5bfd161769cd056dcfe98d156d8a2ba3492bb692196e422b7695b764c6d"
     },
     {
+      "key": "star-wars/city-rotunda",
+      "image": "asset-packs/star-wars/city/rotundas/senate.jpg",
+      "sha256": "007edb6897bc63cbbea827f9ac92f6c20edf9d43c0b5a20dfd2d5a5ae31bd7d2"
+    },
+    {
       "key": "star-wars/console",
       "image": "asset-packs/star-wars/props/console/hd.jpg",
       "sha256": "4aa9918cca7694ce0d6d2bbeca47d15a44047c5bc09b143695411940087c33dc"

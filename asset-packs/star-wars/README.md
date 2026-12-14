@@ -4,7 +4,7 @@
 
 ## Builder categories
 
-- [City](city/README.md): a fixed Coruscant district, tower workshop, terrain and Temple exterior.
+- [City](city/README.md): a fixed Coruscant district, separate tower and civic rotunda workshops, terrain and Temple exterior.
 - [Ground vehicles](vehicles/README.md): separately configurable surface vehicles.
 - [Spacecraft](spacecraft/README.md): ship and station builders, plus their private exterior helpers.
 - [Equipment](equipment/README.md): independent wearable pieces and outfit presets.

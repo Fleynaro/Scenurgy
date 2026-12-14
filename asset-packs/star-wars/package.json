@@ -8,6 +8,7 @@
     "./gallery": "./gallery.ts",
     "./city": "./city/index.ts",
     "./city/buildings": "./city/buildings/index.ts",
+    "./city/rotundas": "./city/rotundas/index.ts",
     "./city/terrain": "./city/terrain/index.ts",
     "./city/landmarks/jedi-temple": "./city/landmarks/jedi-temple/index.ts",
     "./manifest": "./manifest.ts",

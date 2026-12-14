@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "file": "senate.jpg",
+      "pack": "star-wars",
+      "model": "city-rotunda",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [340, 368, -1210, 0, 196, 0, 0.689]
+    },
+    {
+      "file": "forum.jpg",
+      "pack": "star-wars",
+      "model": "city-rotunda",
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "camera": [321, 334, -770, 0, 79, 0, 0.655]
+    },
+    {
+      "file": "lanterns.jpg",
+      "pack": "star-wars",
+      "model": "city-rotunda",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [16, 118, -1087, 0, 217, 0, 0.733],
+      "values": {
+        "phase": 73,
+        "posts": 8,
+        "apronBay": 70,
+        "rails": 3,
+        "stairs": 17,
+        "pilasters": 47,
+        "occupancy": 62
+      }
+    }
+  ]
+}
