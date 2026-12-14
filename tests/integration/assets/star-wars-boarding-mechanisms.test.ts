@@ -38,6 +38,7 @@ it.each([
   ["naboo-n1-starfighter", "opening", 39.5, "canopy", "canopy"],
   ["eta-2-jedi-starfighter", "canopy", 29, "canopy", "lid"],
   ["slave-i", "door", 62, "boarding-hatch", "port.entry.leaf0"],
+  ["lambda", "fold", 44, "wing-fold", "port.wing"],
 ] as const)(
   "%s passes its existing pose through a real reversible mechanism",
   async (id, field, source, controlId, sample) => {

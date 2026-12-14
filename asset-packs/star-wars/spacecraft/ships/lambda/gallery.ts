@@ -1,8 +1,13 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
+import {
+  buildGalleryProvider,
+  galleryArticulation,
+  type GalleryFinish,
+} from "@scenurgy/asset-sdk/gallery-provider";
 import { levels } from "../../shared/carrier-gallery";
 import { platedAlloy } from "../../shared/plated-alloy";
 import { linkLambda } from "./builder";
+import { frame } from "./surfaces";
 import { paint, lambdaSymbols, type Finish } from "./identity";
 import {
   decodeLambdaParameters,
@@ -134,13 +139,34 @@ export const lambdaGallery = {
   async build(values) {
     const { lod = "near", ...controls } = values,
       p = decodeLambdaParameters(controls);
-    return buildGalleryProvider(
-      await lambdaInspectionManifest(),
-      linkLambda,
-      p,
-      levels.findIndex((l) => l.value === lod),
-      31,
-      lambdaFinishes(p),
+    const d = frame(p);
+    const motion = galleryArticulation([
+      {
+        id: "wing-fold",
+        label: "Fold both wings",
+        initial: p.fold / 100,
+        durationTicks: 156,
+        motions: ([-1, 1] as const).map((side) => ({
+          root: side < 0 ? "port.arm" : "starboard.arm",
+          kind: "hinge",
+          pivot: d.pivot(side),
+          axis: [0, 0, -side],
+          radians: ((p.cant - (180 - p.spread)) * Math.PI) / 180,
+        })),
+      },
+    ]);
+    return motion.publish(
+      await buildGalleryProvider(
+        await lambdaInspectionManifest(),
+        linkLambda,
+        p,
+        levels.findIndex((l) => l.value === lod),
+        31,
+        lambdaFinishes(p),
+        { min: [-25, -16, -14], max: [25, 25, 14] },
+        "standard",
+        motion.capture,
+      ),
     );
   },
 } satisfies GalleryBuilder;
