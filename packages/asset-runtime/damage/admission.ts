@@ -2,6 +2,9 @@ import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { finiteTriple } from "./geometry";
 import type { FractureComponent, FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
 const structure = new Set<string>(["root", "carrier", "trim"]);
+const coreKinds = new Set<string>(["metal", "wood", "masonry", "glass", "polymer"]);
+const enabled = (value: unknown) => value === true;
+const bodyModes = new Set<string>(["anchored"]);
 const normalized = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
 /** @param recipe - Optional transient capability. @returns Indexed descriptors.
  * A malformed or cyclic graph must not fabricate support. */
@@ -10,6 +13,8 @@ export function profilesFor(recipe: FractureRecipe) {
   const dependents = new Map<string, string[]>();
   if (!(recipe.scale > 0) || !Number.isFinite(recipe.scale) || recipe.components.length > 32768)
     throw new RangeError("Invalid fracture scale or component budget");
+  if (recipe.body !== undefined && !bodyModes.has(recipe.body ?? ""))
+    throw new RangeError("Invalid fracture body motion");
   const { section } = recipe;
   if (section !== undefined) {
     if (
@@ -49,6 +54,26 @@ export function profilesFor(recipe: FractureRecipe) {
       !normalized(c.toughness) ||
       (c.solid !== undefined && (typeof c.solid !== "boolean" || (c.solid && !section))) ||
       (c.structure !== undefined && !structure.has(c.structure)) ||
+      (c.coreKind !== undefined && !coreKinds.has(c.coreKind)) ||
+      (c.fixed !== undefined &&
+        (!enabled(c.fixed) ||
+          recipe.body !== "anchored" ||
+          c.structure !== "root" ||
+          c.breakaway ||
+          c.solid ||
+          c.recessDepth !== undefined ||
+          c.contactMount ||
+          c.supports?.length)) ||
+      (c.recessDepth !== undefined &&
+        (!Number.isFinite(c.recessDepth) ||
+          c.recessDepth <= recipe.scale * 1e-6 ||
+          c.recessDepth >= c.thickness ||
+          c.solid ||
+          c.breakaway ||
+          c.contactMount ||
+          c.supports?.length ||
+          (c.structure !== undefined && c.structure !== "trim") ||
+          c.coreKind === "glass")) ||
       (c.dent !== undefined && !normalized(c.dent)) ||
       !normalized(c.roughness) ||
       !Number.isFinite(c.thickness) ||
@@ -63,7 +88,7 @@ export function profilesFor(recipe: FractureRecipe) {
     links += supports.length;
     if (
       c.contactMount !== undefined &&
-      (c.contactMount !== true || !supports.length || ++contactMounts > 64)
+      (!enabled(c.contactMount) || !supports.length || ++contactMounts > 64)
     )
       throw new RangeError("Invalid fracture contact mount");
     if (supports.length > 32 || links > 65536 || new Set(supports).size !== supports.length)

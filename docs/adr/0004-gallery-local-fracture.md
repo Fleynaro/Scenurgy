@@ -115,3 +115,18 @@ the same vantage after a large loss of exterior plating. Prove true
 separation under repeated edits and that a surviving seam or alternative
 support keeps the section attached. Capture the same section at two times
 after disconnection, and verify reset restores the original geometry.
+
+## Follow-up — anchored stock and closed recesses
+
+A preview may declare its surviving body anchored, so an impact does not
+translate or spin a building or rooted object as a whole. Detached pieces
+still use the same renderer path. Fixed roots are actual surveyed geometry
+with immutable support; declaring a root does not add an invisible floor or
+create contact where the provider emitted a gap.
+
+A shallow recess is a bounded provider contract for an opaque plane, not an
+opening. Replace only the clipped surface with a closed backing and side
+reveal at the measured, provider-limited depth. Newly exposed backing is
+pickable but never a new front for a deeper cut. Nearby uncut surface can
+still be edited; authored doors and apertures are untouched. Glazing uses
+separate, thin translucent fragments and never advertises a closed recess.

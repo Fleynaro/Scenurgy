@@ -1,10 +1,18 @@
-import type { FractureComponent, GalleryMesh } from "@scenurgy/asset-sdk";
+import type { FractureComponent, FractureCoreKind, GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { FractureHit, FractureShard } from "./types";
 import { at, cross, dot, jitter, offset, sub, unit } from "./geometry";
 import { freshEdge, type Cut } from "./section";
 import type { SectionStock } from "./projection";
 
+const neutral: Vec3 = [0.29, 0.29, 0.29];
+const corePigments: Readonly<Record<FractureCoreKind, Vec3>> = {
+  metal: neutral,
+  wood: [0.51, 0.31, 0.17],
+  masonry: [0.47, 0.43, 0.39],
+  glass: [0.67, 0.78, 0.8],
+  polymer: [0.26, 0.26, 0.25],
+};
 const origin: Vec3 = [0, 0, 0];
 const linear = (value: number) =>
   value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -13,7 +21,8 @@ const linear = (value: number) =>
 export function pigment(component: FractureComponent): Vec3 {
   // Unspecified stock is neutral. Only a provider can tint its exposed
   // material; the shared fallback must not shift the colour of a seam.
-  const [r, g, b] = component.coreColor ?? [0.29, 0.29, 0.29];
+  const [r, g, b] =
+    component.coreColor ?? (component.coreKind ? corePigments[component.coreKind] : neutral);
   return [linear(r), linear(g), linear(b)];
 }
 
@@ -33,9 +42,11 @@ export function expose(
   // A fallback rim belongs to an unsupported film. Do not invent more
   // stock than its gauge. Independent, non-solid fittings still use
   // their original section and retain their authored local response.
+  const recess = component.recessDepth !== undefined;
   const depth = lipOnly ? Math.min(s.depth, component.thickness) : s.depth;
   const slope = lipOnly ? Math.min(0.18, (depth / s.radius) * 0.35) : 0.18;
   const inner = inside.map(({ p }) => {
+    if (recess) return offset(p, s.normal, -depth);
     // Shared displacement welds adjacent sections without an edge search.
     const delta = sub(p, s.point);
     return offset(offset(p, delta, -slope), s.normal, -depth + slope * dot(delta, s.normal));
@@ -50,7 +61,7 @@ export function expose(
       stock.add(component.part, color, a.p, next.p, y);
       stock.add(component.part, color, a.p, y, x);
     }
-    if (!lipOnly && s.dent && i > 1)
+    if (!lipOnly && (s.dent || recess) && i > 1)
       stock.add(component.part, color, at(inner, 0), at(inner, i - 1), x);
   }
 }
@@ -75,7 +86,7 @@ export class Ejecta {
   }
   /** @param mesh - Source finish. @param cut - Removed polygon.
    * @returns Nothing. Even a giant isolated triangle yields many fragments. */
-  sample(mesh: GalleryMesh, cut: Cut) {
+  sample(mesh: GalleryMesh, cut: Cut, component?: FractureComponent) {
     const { inside, stamp } = cut;
     const centroid = inside.reduce<Vec3>((p, v) => offset(p, v.p, 1 / inside.length), origin);
     for (let j = 0; j < inside.length; j++) {
@@ -90,7 +101,8 @@ export class Ejecta {
         continue;
       const center = offset(centroid, sub(offset(a, sub(b, a), 0.5), centroid), 0.66);
       const size = 0.48 + this.random() * 0.52;
-      const height = Math.min(stamp.depth, Math.sqrt(Math.hypot(...n)) * 0.34);
+      const maxDepth = component?.coreKind === "glass" ? component.thickness : stamp.depth;
+      const height = Math.min(maxDepth, Math.sqrt(Math.hypot(...n)) * 0.34);
       const normal = unit(n);
       const positions: number[] = [];
       const front = [centroid, a, b].map((p) => offset(origin, sub(p, center), size));
@@ -105,6 +117,9 @@ export class Ejecta {
           color: mesh.color,
           roughness: mesh.roughness ?? 0.8,
           metallic: mesh.metallic ?? 0,
+          ...(component?.coreKind === "glass" && mesh.opacity !== undefined
+            ? { opacity: mesh.opacity }
+            : {}),
           positions: new Float32Array(positions),
           indices: new Uint16Array([
             0, 1, 2, 3, 5, 4, 0, 3, 4, 0, 4, 1, 1, 4, 5, 1, 5, 2, 2, 5, 3, 2, 3, 0,

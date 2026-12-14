@@ -43,10 +43,16 @@ export function stampAt(
     rotation = random() * Math.PI;
   const r = radius * (1 - 0.45 * component.toughness),
     dent = force < 0.78 * component.toughness;
-  const depth = Math.min(r * 0.62, Math.max(r * 0.09, component.thickness)) * (dent ? 0.5 : 1);
+  const depth = Math.min(
+    component.recessDepth ?? Infinity,
+    Math.min(r * 0.62, Math.max(r * 0.09, component.thickness)) * (dent ? 0.5 : 1),
+  );
   const planes: Plane[] = [
     { axis: n, limit: r * 0.8 },
-    { axis: [-n[0], -n[1], -n[2]], limit: dent ? depth : r * 0.97 },
+    {
+      axis: [-n[0], -n[1], -n[2]],
+      limit: dent || component.recessDepth !== undefined ? depth : r * 0.97,
+    },
   ];
   for (let i = 0; i < 10; i++) {
     const angle = rotation + ((i + 0.32 * component.roughness * (random() - 0.5)) * Math.PI) / 5;

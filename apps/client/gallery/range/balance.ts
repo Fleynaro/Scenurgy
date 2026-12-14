@@ -26,6 +26,9 @@ function read(a: ArrayLike<number>, i: number) {
  * lining is new visual surface, not newly created weight. Neither it nor
  * the background may move the pivot. No vertex work in the render loop. */
 export function bodyBalance(recipe: FractureRecipe, stock: readonly GalleryMesh[]) {
+  // An anchored presentation never allocates the mass survey or responds
+  // with whole-model drift. Released pieces still carry their own motion.
+  if (recipe.body === "anchored") return () => undefined;
   const { scale } = recipe;
   // Thin open sheets must still have inertia in the preview. Normalize by
   // span so uniformly resizing an asset preserves its apparent motion.

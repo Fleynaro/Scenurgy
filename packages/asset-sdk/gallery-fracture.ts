@@ -1,3 +1,6 @@
+/** Builder-selected cut stock, independent of the original surface finish. */
+export type FractureCoreKind = "metal" | "wood" | "masonry" | "glass" | "polymer";
+
 /** One builder-owned response per stable semantic owner. No copied geometry
  * or changes to signed World recipes are needed for this transient preview. */
 export interface FractureComponent {
@@ -10,6 +13,14 @@ export interface FractureComponent {
   readonly structure?: "root" | "carrier" | "trim";
   /** Joined bounding skin of a dense core. Do not mark applied trim, glazing, or independently mounted rooms. */
   readonly solid?: boolean;
+  /** A fixed foundation/root may support attached stock but cannot be cut.
+   * It is valid only for a root in an anchored model. */
+  readonly fixed?: true;
+  /** Shallow visual recess, never a passage. The provider must reserve real
+   * backing thickness greater than this bound; do not use on glazing. */
+  readonly recessDepth?: number;
+  /** Appearance of exposed stock, not the underlying material identifier. */
+  readonly coreKind?: FractureCoreKind;
   /** Resistance [0,1]. Even tough surfaces can break. */
   readonly toughness: number;
   /** Direct-contact compliance [0,1]. Omit or use zero for rigid stock. */
@@ -34,6 +45,9 @@ export interface FractureComponent {
 export interface FractureRecipe {
   /** Model reference length in local units. */
   readonly scale: number;
+  /** Anchored stock stays fixed in Gallery; detached parts still move.
+   * Omission retains the existing freely moving model behavior. */
+  readonly body?: "anchored";
   readonly components: readonly FractureComponent[];
   /** Opt-in layered stock inferred between actual opposing local skins.
    * Bearings use the standard Gallery Y-up frame. Cavities are exclusion

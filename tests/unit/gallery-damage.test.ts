@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createGalleryDamageSession, type GalleryDamageSession } from "@scenurgy/asset-runtime";
 import type { GalleryMesh, FractureComponent, GalleryModel } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
+import { bodyBalance } from "../../apps/client/gallery/range/balance";
 
 /** One large slat: no vertex near its middle. A centroid-only cutter or
  * pre-computed shards would either miss this contact or erase the corner. */
@@ -289,5 +290,80 @@ describe("Gallery fracture • local surface transactions", () => {
     expect(() => s.impact(contact, 1)).toThrow(/budget/);
     expect(s.meshes).toBe(old);
     expect(above(s, 1, -2)).toEqual(contact);
+  });
+});
+
+describe("Gallery fracture • protected backing and support", () => {
+  it("recesses a single sheet in three orientations without opening the rear", () => {
+    const permutations = [
+      [0, 1, 2],
+      [2, 0, 1],
+      [1, 2, 0],
+    ] as const;
+    for (const axes of permutations) {
+      const rotate = (point: readonly [number, number, number]) =>
+        [point[axes[0]], point[axes[1]], point[axes[2]]] as const;
+      const front = sheet("wall");
+      const positions = Float32Array.from(
+        Array.from({ length: front.positions.length / 3 }, (_, i) =>
+          rotate([
+            required(front.positions[3 * i]),
+            required(front.positions[3 * i + 1]),
+            required(front.positions[3 * i + 2]),
+          ]),
+        ).flat(),
+      );
+      const state = createGalleryDamageSession(
+        build(
+          [{ ...front, positions }],
+          [
+            profile("wall", {
+              toughness: 0.2,
+              thickness: 0.4,
+              recessDepth: 0.12,
+              coreKind: "masonry",
+            }),
+          ],
+        ),
+      );
+      const pick = (x: number, y: number) =>
+        required(state.pick(rotate([x, y, 4]), rotate([0, 0, -1])));
+      const hit = pick(1, 0);
+      expect(hit.distance).toBeCloseTo(4, 6);
+      expect(state.impact(hit, 1).removed).toBeGreaterThan(0);
+      const backing = pick(1, 0);
+      expect(backing.mesh).toBe(1);
+      expect(backing.distance).toBeCloseTo(4.12, 5);
+      for (let i = 0; i < 12; i++) {
+        expect(state.impact(pick(1, 0), 1).changed).toHaveLength(0);
+        expect(state.deform(pick(1, 0), 1).reason).toBe("rigid");
+      }
+      // A nearby intact hit can grow the scar but must not remove its backing.
+      expect(state.impact(pick(1.8, 0), 1).removed).toBeGreaterThan(0);
+      for (const x of [1, 1.3, 1.6, 1.8]) expect(pick(x, 0).distance).toBeLessThanOrEqual(4.12001);
+    }
+  });
+
+  it("retains the fixed support without whole-body recoil or cutting the backing next to glass", () => {
+    const glass = { ...sheet("window", 0, 0, 1), opacity: 0.35 };
+    const foundation = sheet("foundation", -0.05);
+    const components = [
+      profile("window", { toughness: 0.08, thickness: 0.015, coreKind: "glass" }),
+      profile("foundation", { structure: "root", fixed: true }),
+    ];
+    const fracture = { scale: 10, body: "anchored", components } as const;
+    const model = { fracture, meshes: [glass, foundation] };
+    const state = createGalleryDamageSession(model);
+    const hit = above(state);
+    const response = state.impact(hit, 1);
+    expect(response.changed.map(({ index }) => index)).not.toContain(1);
+    expect(state.meshes[1]).toBe(foundation);
+    expect(response.debris.length).toBeGreaterThan(0);
+    expect(response.debris.every(({ mesh }) => mesh.opacity === 0.35)).toBe(true);
+    expect(bodyBalance(fracture, model.meshes)(response, hit, 1)).toBeUndefined();
+    const ground = above(state);
+    expect(ground.part).toBe("foundation");
+    expect(state.impact(ground, 1).changed).toHaveLength(0);
+    expect(() => createGalleryDamageSession(build(model.meshes, components))).toThrow(/response/u);
   });
 });

@@ -79,7 +79,8 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     const compliance = response(hit.part).dent ?? 0;
     const noChange = { changed: [], debris: [], radius, removed: 0 };
     if (!intensity) return noChange;
-    if (!compliance) return { ...noChange, reason: "rigid" };
+    if (!compliance || response(hit.part).fixed || response(hit.part).recessDepth !== undefined)
+      return { ...noChange, reason: "rigid" };
     // Nearby picks on the existing contact's flat centre count as one
     // press. Require the same owner, face direction and contact area;
     // opposite skins and materially different footprints are independent.
@@ -125,6 +126,8 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     // One geometric stamp for the connected stock, regardless of where
     // different builders split its paint or assign support identities.
     const primary = response(hit.part);
+    if (primary.fixed || (primary.recessDepth !== undefined && hit.mesh >= stockCount))
+      return { debris: [], changed: [], radius, removed: 0 };
     const bulk = core
       ? new SolidSection(
           stampAt(hit, primary.solid ? primary : core, radius, intensity, revision + 1),
@@ -140,6 +143,14 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       for (const page of list) {
         if (!overlaps(page, hit.point, 1.85 * radius)) continue;
         const c = response(page.range.part);
+        // Closed decorative recesses are local to the selected stock. Old
+        // backing does not become a new front from which to drill deeper.
+        if (
+          c.fixed ||
+          (primary.recessDepth !== undefined && c.part !== primary.part) ||
+          (c.recessDepth !== undefined && (c.part !== primary.part || index >= stockCount))
+        )
+          continue;
         let stamp = stamps.get(c.part);
         if (!stamp) {
           stamp = c.solid && bulk ? bulk.stamp : stampAt(hit, c, radius, intensity, revision + 1);
@@ -189,7 +200,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
           }
           if (stock.positions.length > 450000)
             throw new RangeError("Fracture lining budget exceeded");
-          ejecta.sample(mesh, cut);
+          ejecta.sample(mesh, cut, c);
         }
       }
       next[index] = project(mesh, list, edits ?? new Map<number, Cut>(), release.dropped);
