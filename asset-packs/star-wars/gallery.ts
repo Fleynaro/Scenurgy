@@ -67,6 +67,7 @@ import { jediHallCards } from "./levels/jedi-temple/halls";
 import { jediTowerCards } from "./levels/jedi-temple/towers";
 import { deathStarFlightCards } from "./levels/death-star/flight";
 import { stationCards } from "./levels/death-star/station";
+import { liveSpacecraft } from "./spacecraft/shared/systems";
 import { venatorInspectionCard } from "./levels/venator/installation";
 import { venatorHangarCards } from "./levels/venator/hangars";
 import { venatorBridgeCards } from "./levels/venator/bridge";
@@ -94,7 +95,7 @@ const cards: readonly GalleryBuilder[] = [
   ...stagedGallery(
     [
       airframe(arclight, "arclight"),
-      venatorInspectionCard,
+      liveSpacecraft(venatorInspectionCard, "venator"),
       airframe(invisibleHand, "hand"),
       airframe(millenniumFalcon, "falcon"),
       airframe(deathStar, "station"),

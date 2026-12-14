@@ -8,10 +8,34 @@
 
 **Republic fleet · Near · HD orbit.** [This underside view](refit-hd.json)
 uses the exterior only. The current exterior has 41,922 hull triangles in
-73 source batches, partitioned into 95 for live shutter motion. The model has no surface-map
+73 source batches. A separate HD live exterior review issued 187 geometry
+draws with the shutter, engine stock and eight independent station controls
+partitioned. The extra draws buy independent local transforms, not more
+triangles. The model has no surface-map
 uploads: the cladding is procedural geometry. The shared inspection
 sky and reflection probe use 21,844 and 32,760 bytes respectively. These
 counts describe this camera and preset, not a frame-rate estimate.
+
+### Live systems
+
+Open **Interactions** in Models. **Engine power** changes the visible
+drive emission continuously after generation. The same camera at 0 and 1
+shows the inactive lenses and lit rings. The neighbouring windows, deck
+strips and studio illumination are not on that circuit.
+
+![Cold aft lenses, HD](live-power-off.jpg)
+![Full brightness, unchanged aft camera and exposure](live-power-full.jpg)
+
+Select a shoulder assembly. On Near and Medium each of the eight labels
+(port or starboard, 1–4) has independent retained rotation and elevation.
+The short **Recoil** button animates only the sliding insert, then returns
+it to the posed mount. Far draws only the rotating shell; there is no
+pretend slider for missing geometry. The following HD pair uses the same
+camera with just starboard station 3 changed (rotation 0.79, elevation
+0.89). This is a visual inspection rig, not a physics simulation.
+
+![Station three before posing](live-original.jpg)
+![Station three after posing; its footing and neighbours stay still](live-posed.jpg)
 
 The [refit hull](refit.ts) corrects the keel plating and red recognition
 strip, inset belly openings and the dorsal shutter assembly against the

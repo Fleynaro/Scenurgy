@@ -98,7 +98,17 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   if (!recipe) throw Error("Missing Venator response");
   const shoulder = /^(port|starboard)(Turret|Light)[1-4]$/u;
   const additions = recipe.components.filter((item) => shoulder.test(item.part));
-  const components = recipe.components.filter((item) => !shoulder.test(item.part));
+  const child = /^(port|starboard)Turret[1-4](Tilt|Slide)$/u;
+  const nested = recipe.components.filter((item) => child.test(item.part));
+  expect(nested).toHaveLength(16);
+  for (const item of nested) {
+    expect(item.supports).toEqual([
+      item.part.endsWith("Tilt") ? item.part.slice(0, -4) : item.part.slice(0, -5) + "Tilt",
+    ]);
+  }
+  const components = recipe.components.filter(
+    (item) => !shoulder.test(item.part) && !child.test(item.part),
+  );
   // Keep the original 39-owner budget intact. Each rigid shoulder fitting
   // has its own small response and can only depend on the adjacent wing.
   expect(components).toHaveLength(39);

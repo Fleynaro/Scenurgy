@@ -18,3 +18,25 @@ independent materials used by the TIE family.
 [Inspection fracture stock](fracture/README.md) maps structural owners and
 physical finishes onto the current LOD for **Flight mode**. Stock is local
 to the inspected model. The Venator retains its dedicated native recipe.
+
+## Live spacecraft stock
+
+[Systems](systems.ts) projects the installed Models builder into the shared
+interaction contract. It does not mutate a saved World asset. A circuit
+specifies the exact drawn owners, their physical paint keys and the
+full-brightness rating of each paint. Where a cold preset reuses inert
+stock, restrict the rating to the emitter slots and supply its live colour.
+The original parameter sets the **initial** value, not a ceiling on the
+live slider. Mixed batches split by domain once. Changing the value edits
+only that viewer's materials, never a global paint, object mesh or room
+light. A missing optional or LOD surface emits no control.
+
+The nineteen aft-drive cards covered by the [fleet test](../../../../tests/integration/assets/star-wars-live-systems.test.ts)
+include the three TIE variants. No drive emission is invented for the LAAT/i
+(cabin panels), Vulture (optical lenses) or the royal starship (optional
+position lights). Individual providers may own their own circuits instead.
+See the [Venator before/after](../ships/venator/README.md#live-systems)
+for independent nested rigid parts: each leaf has one writer, a parent
+link carries its pose, and a transient stroke returns without resetting
+the ancestors. A stationary footing is not a moving part. Damage remains
+a separate inspection state; restore the authored pose before entering it.

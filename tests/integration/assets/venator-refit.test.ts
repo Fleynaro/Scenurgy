@@ -259,11 +259,17 @@ describe("Venator flight-deck refit", () => {
             }
           }
         }
-        expect(new Set(d.map((r) => r.part))).toEqual(
-          new Set(
-            p.construction.parts.filter((v) => level < 2 || v.id !== "engines").map((v) => v.id),
-          ),
+        // Fleet silhouettes retain each drum, but neither of its two fine
+        // moving trim members. Check both the contract and actual triangles.
+        const expected = new Set(
+          p.construction.parts
+            .filter(
+              (v) => level < 2 || (v.id !== "engines" && !/Turret[1-4](Tilt|Slide)$/u.test(v.id)),
+            )
+            .map((v) => v.id),
         );
+        expect(new Set(p.construction.lods[level]?.exactParts)).toEqual(expected);
+        expect(new Set(d.map((r) => r.part))).toEqual(expected);
         expect(d.some((r) => r.appearance === "star-wars:vnt-window")).toBe(false);
         expect(geometryDigest(await build(structuredClone(p), level))).toBe(geometryDigest(built));
       }

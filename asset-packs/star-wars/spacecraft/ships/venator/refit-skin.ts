@@ -7,12 +7,36 @@ import type { VenatorRefitParameters } from "./refit-parameters";
 import { Skin } from "./skin";
 import { driveParts } from "./drives";
 
+export const stations = ["1", "2", "3", "4"] as const;
+export type ShoulderId = `${"port" | "starboard"}Turret${(typeof stations)[number]}`;
+export function stationZ(index: number) {
+  return -237 + 64 * index;
+}
+
+/** A cradle rides its own drum; the sliding trim rides that cradle. The
+ * mechanical and fracture drawings consume the very same child addresses.
+ * These two small extras are omitted in the fleet proxy. */
+function shoulderChildren<T>(body: T) {
+  type Member = `${ShoulderId}${"Tilt" | "Slide"}`;
+  const members: Partial<Record<Member, readonly [T, ShoulderId | Member]>> = {};
+  for (const side of ["port", "starboard"] as const) {
+    for (const i of stations) {
+      const head: ShoulderId = `${side}Turret${i}`;
+      members[`${head}Tilt`] = [body, head];
+      members[`${head}Slide`] = [body, `${head}Tilt`];
+    }
+  }
+  return members as Required<typeof members>;
+}
+export const fineShoulderParts = new Set(Object.keys(shoulderChildren(null)));
+
 /** @param body - Class or stock of a rigid head.
  * @param lamp - Class or stock of the neighbouring light.
  * @returns Stable pick names and parents shared by the construction
  * tree and damage support graph. No new buffers per fitting. */
 export function shoulderRoles<T>(body: T, lamp: T) {
   return {
+    ...shoulderChildren(body),
     // One address per rigid assembly; local X is reflected by the wing.
     portTurret1: [body, "portWing"],
     portTurret2: [body, "portWing"],

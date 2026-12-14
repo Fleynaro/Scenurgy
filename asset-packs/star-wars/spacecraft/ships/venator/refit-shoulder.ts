@@ -1,7 +1,7 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, inside, out, up } from "../cruiser/mesh";
 import { plate, section } from "./loft";
-import type { RefitSkin } from "./refit-skin";
+import { stations, stationZ, type ShoulderId, type RefitSkin } from "./refit-skin";
 import { dorsalFrame } from "./refit-profile";
 import type { Paint } from "./skin";
 
@@ -14,8 +14,8 @@ function deck(x: number, z: number): number {
 }
 
 // Place all eight decorative heads on one ship-local waterline. The top
-// datum clears the command deck; this is a visual silhouette, not a moving
-// mechanism. Mirror and independent beam stretch happen only in Facets.
+// datum clears the command deck. Only the horizontal drum and its two
+// child ornaments move. The flared foot stays welded to the sloped wing.
 const x = 83,
   y = 55;
 const sides = [-1, 1] as const;
@@ -106,7 +106,7 @@ function pedestal(m: RefitSkin, z: number) {
  * The reference reads as a squat transverse drum, with a dark stepped
  * centre, pale outer rims and recessed end discs. Use one continuous loft
  * for both ends. Alternating flutes use sectors, not individual boxes. */
-function drum(m: RefitSkin, z: number) {
+function drum(m: RefitSkin, z: number, head: ShoulderId) {
   if (m.level === 2) {
     m.box("steel", [x - 6, y - 6, z - 11], [x + 6, y + 6, z + 11]);
     m.face(
@@ -202,11 +202,14 @@ function drum(m: RefitSkin, z: number) {
       [u, y + dy + h, z - w],
     );
   };
+  m.use(`${head}Tilt`);
   m.box("carbon", [x + 4.8, y - 0.1, z - 8], [x + 6.73, y + 3.1, z + 8]);
   frontPanel("signal", 6.84, 0.85, 1.4, 5.9);
   if (near) frontPanel("ash", 6.84, 2.64, 0.32, 7.8);
   // Compact paired silhouettes. Concentric contour changes read at close
-  // range; medium uses a single tapered stroke. Neither carries animation.
+  // range; medium uses a single tapered stroke. Both strokes are local
+  // preview trim, not a change in the assembly's physical capability.
+  m.use(`${head}Slide`);
   for (const s of sides) {
     const v = z + s * 5.15,
       h = y - 2;
@@ -288,11 +291,13 @@ function cowl(m: RefitSkin, z: number) {
  * components, but share existing wing finishes and draw buffers. */
 export function shoulderRow(m: RefitSkin, port: boolean) {
   const side = port ? "port" : "starboard";
-  for (const [index, i] of (["1", "2", "3", "4"] as const).entries()) {
-    const z = -237 + 64 * index;
-    m.use(`${side}Turret${i}`);
+  for (const [index, i] of stations.entries()) {
+    const z = stationZ(index);
+    const head: ShoulderId = `${side}Turret${i}`;
+    m.use(port ? "portWing" : "starboardWing");
     pedestal(m, z);
-    drum(m, z);
+    m.use(head);
+    drum(m, z, head);
     m.use(`${side}Light${i}`);
     cowl(m, z + 32);
   }
