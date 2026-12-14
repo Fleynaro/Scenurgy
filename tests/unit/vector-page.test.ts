@@ -169,48 +169,71 @@ describe("Vector World page boundary", () => {
     expect(new Set(parts.map((i) => i.id)).size).toBe(parts.length);
   });
 
-  it(
-    "retains dry approaches when a coarse road-section seam is inside the river",
-    async () => {
-      const map: VectorMap = {
-        ...seedMap,
-        features: [
-          {
-            id: "crossing",
-            kind: "line",
-            role: "road",
-            width: 8,
-            points: [
-              { x: -111, z: -30 },
-              { x: 113, z: 35 },
-            ],
-          },
-          {
-            id: "watercourse",
-            kind: "line",
-            role: "river",
-            width: 16,
-            points: [
-              { x: -40, z: -250 },
-              { x: 7, z: 8 },
-              { x: 9, z: 174 },
-            ],
-          },
-        ],
-      };
-      const run = openVectorGeneration(map);
-      const addresses = [
-        { x: -1, z: -1 },
-        { x: 0, z: 0 },
-        { x: -1, z: 0 },
-        { x: 0, z: -1 },
-      ];
-      const outputs = await Promise.all(addresses.map((page) => run.page({ page, lod: 2 })));
-      const parts = outputs.flatMap((p) => p.instances).filter((i) => i.source === "crossing");
-      expect(parts.some((i) => i.classId === "bridge")).toBe(true);
-      expect(parts.filter((i) => i.classId === "road").length).toBeGreaterThanOrEqual(2);
-    },
-  );
+  it("retains dry approaches when a coarse road-section seam is inside the river", async () => {
+    const map: VectorMap = {
+      ...seedMap,
+      features: [
+        {
+          id: "crossing",
+          kind: "line",
+          role: "road",
+          width: 8,
+          points: [
+            { x: -111, z: -30 },
+            { x: 113, z: 35 },
+          ],
+        },
+        {
+          id: "watercourse",
+          kind: "line",
+          role: "river",
+          width: 16,
+          points: [
+            { x: -40, z: -250 },
+            { x: 7, z: 8 },
+            { x: 9, z: 174 },
+          ],
+        },
+      ],
+    };
+    const run = openVectorGeneration(map);
+    const addresses = [
+      { x: -1, z: -1 },
+      { x: 0, z: 0 },
+      { x: -1, z: 0 },
+      { x: 0, z: -1 },
+    ];
+    const outputs = await Promise.all(addresses.map((page) => run.page({ page, lod: 2 })));
+    const parts = outputs.flatMap((p) => p.instances).filter((i) => i.source === "crossing");
+    expect(parts.some((i) => i.classId === "bridge")).toBe(true);
+    expect(parts.filter((i) => i.classId === "road").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("uses the physical district boundary even without a separately drawn city", async () => {
+    const points = [
+      { x: -200, z: -150 },
+      { x: 207, z: -155 },
+      { x: 243, z: 180 },
+      { x: -226, z: 158 },
+    ];
+    const map: VectorMap = {
+      ...seedMap,
+      features: [
+        {
+          id: "hillward",
+          kind: "area",
+          role: "district",
+          points,
+          context: { density: 0.9, era: "modern" },
+        },
+      ],
+    };
+    const result = await generatePage({ map, page: { x: 0, z: 0 }, lod: 2 });
+    expect(result.issues).toEqual([]);
+    const construction = result.instances.filter((i) => i.providerId.startsWith("buildings."));
+    expect(construction.length).toBeGreaterThan(2);
+    expect(construction.some((i) => i.source === "hillward" && i.meshes.length > 0)).toBe(true);
+  });
 
   it("reports a hard false provider and pre-cancellation instead of relocating the pin", async () => {
     const map: VectorMap = {

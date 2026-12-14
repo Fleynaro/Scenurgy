@@ -29,3 +29,8 @@ transfer geometry must snapshot buffers first if a resolver may reuse them.
 The public path also accepts a separate trusted provider catalog for
 substitution tests; unknown or pinned impossible stock is diagnosed.
 The [urban](urban/README.md), [terrain](terrain/README.md), and [interior](interiors/README.md) notes document their independent gates. End-to-end visual acceptance remains separate from domain tests.
+
+A district drawn without a city derives a buildable region from that same
+polygon. Districts wholly inside an authored city only refine its context.
+A district crossing a different hard zoning boundary reports both sources
+instead of building the same space twice.

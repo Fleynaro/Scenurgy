@@ -124,4 +124,36 @@ describe("source-scoped Vector World preparation", () => {
       cost: 0.99,
     });
   });
+  it("completes an otherwise unhosted district once and retains nested authored overlays", () => {
+    const district = {
+      kind: "area",
+      role: "district",
+      id: "estates",
+      points: box(-140, 1, 320, 280),
+      context: { era: "medieval", density: 0.7 },
+      required: [{ id: "well", classId: "draw-well" }],
+    };
+    const a = ready({ ...empty, features: [district] });
+    const region = a.map.features.find((f) => f.id === "~auto:district:estates");
+    expect(region).toMatchObject({ kind: "area", role: "city", points: district.points });
+    expect(region).not.toHaveProperty("required");
+    expect(a.obligations).toHaveLength(1);
+    const city = { kind: "area", role: "city", id: "city", points: box(-200, -20, 430, 350) };
+    const b = ready({ ...empty, features: [district, city] });
+    expect(b.map.features.map((f) => f.id)).toEqual(["city", "estates"]);
+    expect(b.contextAt({ x: 0, z: 40 }).era).toBe("medieval");
+  });
+
+  it("reports incompatible partial zoning even on collinear edges and allows a true common border", () => {
+    const d = { kind: "area", role: "district", id: "estates", points: box(6, 4, 80, 110) };
+    const adjacent = { kind: "area", role: "city", id: "city", points: box(86, 4, 280, 110) };
+    const shifted = { ...adjacent, points: box(76, 4, 280, 110) };
+    const at = { min: { x: 0, z: 0 }, max: { x: 128, z: 128 } };
+    const a = ready({ ...empty, features: [d, adjacent] });
+    expect(a.zoningIssues(at)).toEqual([]);
+    expect(a.map.features.some((f) => f.id === "~auto:district:estates")).toBe(true);
+    const b = ready({ ...empty, features: [d, shifted] });
+    expect(b.zoningIssues(at)).toMatchObject([{ code: "conflict", source: "estates" }]);
+    expect(b.zoningIssues({ min: { x: 1000, z: 1000 }, max: { x: 1128, z: 1128 } })).toEqual([]);
+  });
 });

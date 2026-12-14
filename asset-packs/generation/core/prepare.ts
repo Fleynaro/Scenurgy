@@ -12,7 +12,7 @@ import type {
 import { validateMap } from "./admission";
 import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
 import { completionReach, extendRoad, macroFeatures } from "./macro";
-import { compareId, expand, featureBounds, pointBounds, spatialIndex } from "./spatial";
+import { compareId, expand, featureBounds, pointBounds, spatialIndex, touches } from "./spatial";
 
 export type Obligation = Readonly<{
   id: string;
@@ -176,8 +176,7 @@ function proper(a: XZ, b: XZ, c: XZ, d: XZ): boolean {
   return across(cross(a, b, c), cross(a, b, d)) && across(cross(c, d, a), cross(c, d, b));
 }
 
-function nested(inner: Area, outer: Area): boolean {
-  if (areaSize(inner) >= areaSize(outer)) return false;
+function encloses(inner: Area, outer: Area): boolean {
   for (let i = 0; i < inner.points.length; ++i) {
     const a = inner.points[i];
     const b = inner.points[(i + 1) % inner.points.length];
@@ -195,6 +194,110 @@ function nested(inner: Area, outer: Area): boolean {
     }
   }
   return true;
+}
+
+function nested(inner: Area, outer: Area): boolean {
+  return areaSize(inner) < areaSize(outer) && encloses(inner, outer);
+}
+
+function polygonsOverlap(a: Area, b: Area): boolean {
+  function strict(p: XZ, area: Area): boolean {
+    if (!pointInPolygon(p, area.points)) return false;
+    let previous = area.points.at(-1);
+    for (const current of area.points) {
+      if (previous && segmentDistance(p, previous, current) < 1e-8) return false;
+      previous = current;
+    }
+    return true;
+  }
+  function sharedSide(p: XZ, q: XZ, r: XZ, s: XZ): boolean {
+    const dx = q.x - p.x;
+    const dz = q.z - p.z;
+    const len = Math.hypot(dx, dz);
+    if (len === 0 || Math.abs(cross(p, q, r)) / len > 1e-8 || Math.abs(cross(p, q, s)) / len > 1e-8)
+      return false;
+    const station = (v: XZ) => ((v.x - p.x) * dx + (v.z - p.z) * dz) / (len * len);
+    const u = station(r);
+    const v = station(s);
+    const low = Math.max(0, Math.min(u, v));
+    const high = Math.min(1, Math.max(u, v));
+    if ((high - low) * len < 1e-7) return false;
+    const t = (low + high) * 0.5;
+    // Co-boundary edges with interiors on opposite sides merely touch.
+    // A tiny inward/inward witness finds overlap without assuming winding.
+    return [-0.00002, 0.00002].some((epsilon) => {
+      const probe = {
+        x: p.x + dx * t - (dz / len) * epsilon,
+        z: p.z + dz * t + (dx / len) * epsilon,
+      };
+      return strict(probe, a) && strict(probe, b);
+    });
+  }
+  if (a.points.some((p) => strict(p, b)) || b.points.some((p) => strict(p, a))) return true;
+  let pa = a.points.at(-1);
+  for (const na of a.points) {
+    if (pa) {
+      let pb = b.points.at(-1);
+      for (const nb of b.points) {
+        if (pb && (proper(pa, na, pb, nb) || sharedSide(pa, na, pb, nb))) return true;
+        pb = nb;
+      }
+    }
+    pa = na;
+  }
+  return false;
+}
+
+type Zoning = { features: readonly Feature[]; issues: readonly Issue[] };
+function completeDistricts(canonical: VectorMap): Zoning {
+  if (canonical.mode !== "exterior") return { features: canonical.features, issues: [] };
+  const regions = canonical.features.filter(
+    (f): f is Area => f.kind === "area" && (f.role === "city" || f.role === "settlement"),
+  );
+  const fixed = spatialIndex(regions.map((value) => ({ value, bounds: featureBounds(value) })));
+  const derived: Area[] = [];
+  const issues: Issue[] = [];
+  const districts = canonical.features
+    .filter((f): f is Area => f.kind === "area" && f.role === "district")
+    .sort((a, b) => areaSize(b) - areaSize(a) || compareId(a, b));
+  for (const district of districts) {
+    const bounds = featureBounds(district);
+    const candidates = [
+      ...fixed(bounds),
+      ...derived.filter((a) => touches(featureBounds(a), bounds)),
+    ];
+    if (candidates.some((a) => encloses(district, a))) continue;
+    const incompatible = candidates.sort(compareId).find((a) => polygonsOverlap(district, a));
+    if (incompatible) {
+      issues.push({
+        code: "conflict",
+        source: district.id,
+        bounds,
+        message:
+          "District " +
+          district.id +
+          " crosses the boundary of " +
+          authoredSource(incompatible.id) +
+          ".",
+      });
+      continue;
+    }
+    // The synthetic region enables grading and lot generation, but the
+    // original district still owns context and hard quotas exactly once.
+    derived.push({
+      kind: "area",
+      points: district.points,
+      ...(district.context !== undefined ? { context: district.context } : {}),
+      ...(district.priority !== undefined ? { priority: district.priority } : {}),
+      id: "~auto:district:" + district.id,
+      role: areaSize(district) >= 48_000 ? "city" : "settlement",
+    });
+  }
+  return { features: [...canonical.features, ...derived].sort(compareId), issues };
+}
+export function authoredSource(id: string): string {
+  const prefix = "~auto:district:";
+  return id.startsWith(prefix) ? id.slice(prefix.length) : id;
 }
 
 function layer(feature: Feature): number {
@@ -231,6 +334,7 @@ export type Prepared = Readonly<{
   featuresFor: (bounds: Bounds) => VectorMap;
   forPage: (page: Page) => VectorMap;
   obligations: readonly Obligation[];
+  zoningIssues: (bounds: Bounds) => readonly Issue[];
 }>;
 
 /** Compile source constraints and the spatial index once per request revision. */
@@ -241,8 +345,9 @@ export function prepareMap(input: unknown): {
   const checked = validateMap(input);
   if (!checked.map) return { issues: checked.issues };
   const canonical = checked.map;
+  const zoning = completeDistricts(canonical);
   const cityIndex = spatialIndex(
-    canonical.features.flatMap((f) =>
+    zoning.features.flatMap((f) =>
       f.kind === "area" && (f.role === "city" || f.role === "settlement")
         ? [{ bounds: featureBounds(f), value: f }]
         : [],
@@ -253,7 +358,7 @@ export function prepareMap(input: unknown): {
       ? canonical
       : {
           ...canonical,
-          features: canonical.features.map((f) => {
+          features: zoning.features.map((f) => {
             if (f.kind !== "line" || f.role !== "road") return f;
             const near = [
               ...new Set([
@@ -347,6 +452,7 @@ export function prepareMap(input: unknown): {
       featuresFor,
       forPage: (page) => featuresFor(pageBounds(page)),
       obligations: requirements(canonical),
+      zoningIssues: (bounds) => zoning.issues.filter((i) => !i.bounds || touches(i.bounds, bounds)),
     },
     issues: [],
   };

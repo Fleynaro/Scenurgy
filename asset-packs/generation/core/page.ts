@@ -18,7 +18,7 @@ import { buildTerrain, caveReservations, prepareExcavations, surfaceFor } from "
 import { buildUrban, routeProviders, streetReservations } from "../urban";
 import { LIMITS, owner, pageBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
-import { ContextConflict, prepareMap } from "./prepare";
+import { authoredSource, ContextConflict, prepareMap } from "./prepare";
 import { compareId } from "./spatial";
 
 type PageOptions = Readonly<{ providers?: readonly Provider[]; includeDefaults?: boolean }>;
@@ -59,13 +59,22 @@ function bytes(instances: readonly Instance[]): number {
 }
 
 function packet(address: Page, bounds: Bounds, parts: readonly Parts[]): PageResult {
-  const instances = parts.flatMap((part) => part.instances).sort(compareId);
+  const instances = parts
+    .flatMap((part) => part.instances)
+    .map((i) => {
+      if (i.source === undefined) return i;
+      const source = authoredSource(i.source);
+      return source === i.source ? i : { ...i, source };
+    })
+    .sort(compareId);
   const dependencies = [
     ...new Map(
       parts.flatMap((part) => part.dependencies).map((p) => [JSON.stringify(p), p]),
     ).values(),
   ].sort((a, b) => a.x - b.x || a.z - b.z);
-  const issues = parts.flatMap((part) => part.issues);
+  const issues = parts
+    .flatMap((part) => part.issues)
+    .map((i) => (i.source === undefined ? i : { ...i, source: authoredSource(i.source) }));
   if (
     instances.length > LIMITS.instancesPerPage ||
     bytes(instances) > LIMITS.pageBytes ||
@@ -168,6 +177,8 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         bad(address, bounds, [{ code: "cancelled", message: "Page request was cancelled." }]);
       if (signal?.aborted) return stop();
       if (!prepared) return bad(address, bounds, issues);
+      const zoningIssues = prepared.zoningIssues(bounds);
+      if (zoningIssues.length) return bad(address, bounds, zoningIssues);
       try {
         const map = prepared.forPage(address);
         const request = {
