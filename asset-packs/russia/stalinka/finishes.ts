@@ -4,7 +4,7 @@ import type { Stalinka } from "./parameters";
 
 /** @param p - Surface choices.
  * @returns Physical stock: an iron rack stays metal even with a limestone-coloured paint. */
-export function substances(p: Stalinka): Record<Finish, string> {
+export function substances(p: Pick<Stalinka, "finish" | "baseFinish">): Record<Finish, string> {
   return {
     wall: p.finish,
     wood: "wood",
@@ -37,7 +37,32 @@ function mix(a: number, b: number, t: number) {
 /** @param p - Pigment and wear inputs.
  * @returns Compatible metre-scale stock descriptors. Models owns Eco to Ultra
  * quality and the room projection; the provider never allocates a per-window map. */
-export function stalinkaPalette(p: Stalinka): Record<Finish, GalleryFinish> {
+export function stalinkaPalette(
+  p: Pick<
+    Stalinka,
+    | "finish"
+    | "baseFinish"
+    | "grime"
+    | "wear"
+    | "age"
+    | "roughness"
+    | "rust"
+    | "glassHaze"
+    | "wallColour"
+    | "baseColour"
+    | "upperColour"
+    | "stoneColour"
+    | "trimColour"
+    | "plinthColour"
+    | "frameColour"
+    | "timberColour"
+    | "glassColour"
+    | "railColour"
+    | "roofColour"
+    | "metalColour"
+    | "doorColour"
+  >,
+): Record<Finish, GalleryFinish> {
   const weathering = 0.65 * p.grime + 0.35 * p.wear;
   // Fading leaches pigment towards warm lime; oxidation affects steel only.
   const fade = (rgb: number) => mix(mix(rgb, 0xcac2ae, 0.36 * p.age), 0x69594e, 0.19 * p.grime);
@@ -99,7 +124,7 @@ export function stalinkaPalette(p: Stalinka): Record<Finish, GalleryFinish> {
  * @returns Linear pigment scalar; no dependence on camera direction or light.
  * Split masonry strips in one panel use one lot, so changes to mesh LOD
  * cannot leave a painted cross around the opening. */
-export function tint(d: Draft, p: Stalinka) {
+export function tint(d: Draft, p: Pick<Stalinka, "repairs" | "wear" | "scatter">) {
   return (s: Shape) => {
     if (s.type === "WindowPane") return 0.74 + 0.26 * d.random(s.id + ".film");
     if (s.type === "ExteriorWall") {

@@ -108,7 +108,7 @@ export function head(
  * @param a - Opening width. @param sill - Local opening base. @param b - Opening height. */
 export function courses(
   e: Elevation,
-  p: Stalinka,
+  p: Pick<Stalinka, "joint" | "courses" | "crossJoints">,
   parent: string,
   id: string,
   u: number,
@@ -150,7 +150,7 @@ export function courses(
  * @param w - Width constrained by the narrowest gap between framed openings. */
 export function pilaster(
   e: Elevation,
-  p: Stalinka,
+  p: Pick<Stalinka, "relief" | "capital" | "flutes">,
   parent: string,
   id: string,
   u: number,
@@ -203,7 +203,10 @@ export function pilaster(
  * @param columns - Terminate the order in a stone balcony instead of plain ironwork. */
 export function balcony(
   e: Elevation,
-  p: Stalinka,
+  p: Pick<
+    Stalinka,
+    "cantilever" | "railHeight" | "stoneRails" | "spindles" | "brackets" | "storeyHeight"
+  >,
   parent: string,
   id: string,
   u: number,

@@ -25,7 +25,7 @@ interface Opening {
  * geometry is visible through the glazing. */
 function surround(
   e: Elevation,
-  p: Stalinka,
+  p: Pick<Stalinka, "joint" | "courses" | "crossJoints" | "rusticated">,
   o: Opening,
   w: number,
   h: number,
@@ -116,7 +116,25 @@ function surround(
  * @param e - Street wall. @param p - Entry controls. @param o - Selected centre bay.
  * Returns a real shallow reveal backed by occupied stock, not an empty
  * hallway that falsely declares access to an unmodeled apartment. */
-export function portal(e: Elevation, p: Stalinka, o: Opening) {
+export function portal(
+  e: Elevation,
+  p: Pick<
+    Stalinka,
+    | "joint"
+    | "courses"
+    | "crossJoints"
+    | "rusticated"
+    | "doorWidth"
+    | "doorHeight"
+    | "jamb"
+    | "arch"
+    | "plinth"
+    | "landing"
+    | "step"
+    | "tread"
+  >,
+  o: Opening,
+) {
   const { parent, u, y, z } = o,
     { d } = e,
     id = o.id + ".portal",

@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "historic",
+      "preset": 0,
+      "file": "mint.jpg",
+      "camera": [-7, 6, 34, 0, 5.4, 1, 0.65],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "values": {
+        "lod": "near"
+      },
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "historic",
+      "preset": 1,
+      "file": "red.jpg",
+      "camera": [-39, 16, 60, -6, 6, 0, 0.68],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "values": {
+        "lod": "near"
+      },
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "historic",
+      "preset": 2,
+      "file": "lantern.jpg",
+      "camera": [40, 15, 42, 2, 14, 1, 0.743],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "values": {
+        "lod": "near"
+      },
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "historic",
+      "preset": 3,
+      "file": "stone.jpg",
+      "camera": [34, 14, 38, 0, 7, 1, 0.65],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "values": {
+        "lod": "near"
+      },
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "historic",
+      "preset": 4,
+      "file": "blue.jpg",
+      "camera": [14, 8, 44, 0, 6, 1, 0.63],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "values": {
+        "lod": "near"
+      },
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "historic",
+      "preset": 5,
+      "file": "ivory.jpg",
+      "camera": [32, 9, 28, 0, 6, 2, 0.627],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "values": {
+        "lod": "near"
+      },
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "historic",
+      "preset": 6,
+      "file": "rose.jpg",
+      "camera": [2.5, 6, 30, 0, 5.4, 2, 0.66],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "values": {
+        "lod": "near"
+      },
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "historic",
+      "preset": 7,
+      "file": "aged.jpg",
+      "camera": [-5.7, 3, 17, 0, 4.4, 6, 0.84],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "values": {
+        "lod": "near"
+      },
+      "context": true
+    }
+  ]
+}

@@ -10,6 +10,7 @@ Open **Models → Russia → Residential buildings**. Each builder represents an
 - [Brezhnevka / Брежневка](brezhnevka/README.md): taller lift blocks and towers with per-section offsets, projecting or recessed loggias, service roofs and shopfronts.
 - [Stalinka / Сталинка](stalinka/README.md): masonry and plaster facades with ornamental bays, cornices, articulated corners and pitched roofs.
 - [Izba / Деревянная изба](izba/README.md): crossed log tails, boarded timber or a masonry lower level, carved windows, shutters and editable roof settlement.
+- [Historic urban house / Исторический городской дом](historic/README.md): merchant mansions, long institutional fronts and apartment houses with curved lights, balconies, domed corner oriels and separate condition controls.
 
 ## Integration boundary
 

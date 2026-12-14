@@ -11,7 +11,9 @@ export * from "./stalinka";
 import { izba, linkIzba } from "./izba";
 export * from "./izba";
 
-const families = [khrushchyovka, brezhnevka, stalinka, izba];
+import { historic, linkHistoric } from "./historic";
+export * from "./historic";
+const families = [khrushchyovka, brezhnevka, stalinka, izba, historic];
 const types = new Set(families.flatMap((f) => f.parts));
 const values = [
   "levelSite",
@@ -53,6 +55,12 @@ export const russiaManifest = {
 export const russiaPack = {
   current: {
     manifest: russiaManifest,
-    link: (pin) => [linkKhrushchyovka(pin), linkBrezhnevka(pin), linkStalinka(pin), linkIzba(pin)],
+    link: (pin) => [
+      linkKhrushchyovka(pin),
+      linkBrezhnevka(pin),
+      linkStalinka(pin),
+      linkIzba(pin),
+      linkHistoric(pin),
+    ],
   },
 } satisfies AssetProviderPack;

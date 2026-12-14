@@ -89,7 +89,7 @@ export function attic(
  * a whole number of equal sections, preventing one orphan tooth at an end. */
 export function cornice(
   e: Elevation,
-  p: Stalinka,
+  p: Pick<Stalinka, "cornice" | "dentilPitch" | "attic" | "balustrade">,
   parent: string,
   u: number,
   width: number,
@@ -183,7 +183,14 @@ export function cornice(
  * @param c - Centre on the roof datum. @param width - X extent.
  * @param depth - Z extent. A hip joins two trapezoids to triangular cheeks.
  * A square plan becomes a pyramid; never emit a zero-length ridge. */
-export function roof(d: Draft, p: Stalinka, parent: string, c: V, width: number, depth: number) {
+export function roof(
+  d: Draft,
+  p: Pick<Stalinka, "chimneys" | "pitch" | "roof" | "chimneyRise">,
+  parent: string,
+  c: V,
+  width: number,
+  depth: number,
+) {
   const [x, base, z] = c,
     id = parent + ".roof",
     opt = { parent: id };
