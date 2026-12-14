@@ -26,6 +26,8 @@ test("changes a real city's materials, scale and focused geometry without a new 
   await button("Start driving").click();
   const canvas = page.getByLabel("Driving viewport");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 90_000 });
+  await expect(canvas).toHaveAttribute("data-world-lod", "1");
+  await expect(canvas).toHaveAttribute("data-material-tier", "hd");
   const original = await canvas.elementHandle();
   const pause = async () => {
     await button("Pause").press("Enter");
@@ -73,7 +75,10 @@ test("changes a real city's materials, scale and focused geometry without a new 
   await expect
     .poll(async () => Number((await snapshot()).view?.split(",")[0]), { timeout: 12_000 })
     .toBeLessThan(-1.4);
+  await capture("city-default-medium-hd");
   await pause();
+  await expect(page.getByLabel("World detail")).toHaveValue("1");
+  await expect(page.getByLabel("World materials")).toHaveValue("hd");
   await page.getByLabel("World materials").selectOption("standard");
   await page.getByLabel("Render scale").selectOption("100");
   await apply();

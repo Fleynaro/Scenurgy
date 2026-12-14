@@ -23,14 +23,16 @@ Use **Apply graphics** before continuing. The pause menu holds a draft;
 Continue without applying keeps your previous settings. These controls are
 local to this drive, not changes to the saved map or the car's geometry.
 
-- **World materials**: Eco and Standard show coated glazing. HD adds
+- **World materials**: HD is the driving default. Eco and Standard show
+  coated glazing. HD adds
   view-dependent room depth to [eligible window panes](../gallery/rendering/README.md#window-interiors-on-shells)
   on supported devices. Ultra HD adds another furnishing layer. This is a
   costly shader, not real rooms. It works at Far where the builder still
   supplies pane charts, never on a distant skyline silhouette. Tiers also
   control surface grain, anisotropy, the probe and shadow budget.
-- **World detail**: Far is the fast default for the example drives.
-  Medium requests a uniform Mid neighbourhood. Near requests the centre
+- **World detail**: Medium is the driving default, including maps launched
+  from the editor. It requests a uniform Mid neighbourhood. Select **Far**
+  for the lowest geometry cost. Near requests the centre
   page at Near, with Mid neighbours and external owners. The page follows
   the car. Individual providers can still simplify a complex tower. Changing
   this option takes longer: current contacts stay live until the new

@@ -33,8 +33,11 @@ function country(role: "forest" | "field"): VectorMap {
   };
 }
 
+// Editor preview LOD can be Far for speed; it is not a driving preference.
+const driveDefaultLod = 1;
+
 function starter(map: VectorMap): WindowRequest {
-  return { map, center: { x: 0, z: 0 }, radius: 1, lod: 2, hour: 15 };
+  return { map, center: { x: 0, z: 0 }, radius: 1, lod: driveDefaultLod, hour: 15 };
 }
 
 /** @param editor - Handed-off validated exterior intent and the actual
@@ -67,7 +70,7 @@ export function terrainOptions(editor?: WindowRequest): Terrain[] {
         String(editor.map.seed) +
         " · Page " +
         [editor.center.x, editor.center.z].join(", "),
-      world: { ...editor, radius: 1 },
+      world: { ...editor, radius: 1, lod: driveDefaultLod },
     });
   }
   return choices;

@@ -40,7 +40,8 @@ export async function createDriveStage(
     // Keep material, DPR and vehicle geometry independent. Shadows fit
     // the static world and refresh on shifts, never on every wheel tick.
     let settings: DisplayOptions = {
-      materials: canvas.clientWidth <= 700 ? "eco" : "standard",
+      // HD is the first tier with view-dependent depth on supported panes.
+      materials: "hd",
       resolution: "auto",
     };
     const quality = (tier: DisplayOptions["materials"]) =>
