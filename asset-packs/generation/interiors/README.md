@@ -37,7 +37,11 @@ An exit names the destination room, not a second exterior portal.
 }
 ```
 
-An empty drawing grows a seeded connected graph. With detailed strokes, each segment
+An empty drawing grows a seeded connected graph. In a drawing without a pinned
+threshold, a wide, unoccupied external edge is preferred whenever one is available.
+Even a context polygon with a furniture quota alone can induce an appropriate
+host room on its assigned storey; the boundary constrains its contents, not walls.
+With detailed strokes, each segment
 retains its centreline; bends, ends and same-floor intersections occupy landing cells
 unless a room already houses a vertex. Different floors never join merely because
 their projections cross. Connections reserve space, cut aligned openings at both
@@ -68,8 +72,16 @@ Slots for inferred loose items are optional; exact pins and quantities are not.
 
 ## Limits and verification
 
-The current search admits strictly convex room envelopes (redundant collinear
-vertices are fine), one opening per final wall edge, free room spans 3–52 m,
+Simple convex rooms and concave outlines divisible into clear convex cells
+are supported (3–32 usable outline vertices; redundant collinear points are fine).
+The bounded partitioner searches up to 512 subrings along internal diagonals,
+avoids hard pins and creates opposing native apertures at the same centre and
+elevation on each shared edge. The two neighbouring cell occurrences expose
+one another in `params.adjacent` rather than pretending to have a zero-length run.
+Queries with a notch narrower than needed for a walkable cell, holes, impossible
+jambs or no admissible split are rejected rather than filled.
+
+Allow one opening per final wall edge, free cell spans 3–52 m,
 height 2.7–4.35 m and portal width 1.8–10 m. A native run is 1.05–120 m with
 at most 100 treads (rise ≤ 18 cm and run ≥ 28 cm); split longer authored strokes.
 Limits: 512 m drawing span, 32 cells, 48 runs, 1,536 connection attempts, 80 loose
@@ -79,5 +91,6 @@ connection, obstruction or exceeded budget reports a diagnostic, not a successfu
 partial floor. Synthetic scenarios are never selected by file name or seed.
 
 `tests/integration/vector-interiors.test.ts` probes emitted indexed buffers,
-stairs, class selection, support, context, deterministic ownership and refusals.
+stairs, concave seams and notches, class selection, support, context, deterministic
+ownership and refusals.
 It does not certify character navigation, a portable save, or a mobile GPU.

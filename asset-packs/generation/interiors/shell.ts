@@ -66,6 +66,7 @@ export async function chamber(job: PageInput, r: Chamber): Promise<Instance> {
         ? { entryX: entrance.at.x, entryZ: entrance.at.z, entryYaw: entrance.yaw ?? 0 }
         : {}),
       ...(r.markers.length ? { markers: r.markers.map((p) => p.id).join(",") } : {}),
+      ...(r.adjacent.length ? { adjacent: r.adjacent.map((id) => "cell/" + id).join(",") } : {}),
       width: cell.width,
       depth: cell.depth,
       height: cell.height,

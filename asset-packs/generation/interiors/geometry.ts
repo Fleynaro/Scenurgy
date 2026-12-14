@@ -26,6 +26,7 @@ export interface Chamber {
   readonly area?: Area;
   readonly pins: Pin[];
   readonly markers: Pin[];
+  readonly adjacent: string[];
   cell: Cell;
 }
 
@@ -147,29 +148,4 @@ export function cut(cell: Cell, port: Socket): Cell | undefined {
     used.add(index);
   }
   return { ...cell, ports, outline };
-}
-
-/** @param polygon - Admitted simple ring. @param source - Director identity.
- * @returns A strictly convex CCW boundary. Collinear drawing points are not
- * wall divisions: a native portal may straddle them. Never fill a concavity. */
-export function convex(polygon: readonly XZ[], source: string): Poly {
-  const turn = (a: XZ, b: XZ, c: XZ) => (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x);
-  const ring = polygon.filter((b, i) => {
-    const a = polygon.at(i - 1),
-      c = polygon[(i + 1) % polygon.length];
-    return a && c && Math.abs(turn(a, b, c)) > 1e-9;
-  });
-  let sign = 0;
-  for (const [i, b] of ring.entries()) {
-    const a = ring.at(i - 1),
-      c = ring[(i + 1) % ring.length];
-    if (!a || !c) fail(source, "Invalid room outline", "invalid");
-    const value = Math.sign(turn(a, b, c));
-    if (sign && sign !== value)
-      fail(source, "Split a concave room into convex rooms with corridor strokes", "unsupported");
-    sign = value;
-  }
-  if (ring.length < 3 || ring.length > 32) fail(source, "Room needs 3–32 usable edges", "budget");
-  if (sign < 0) ring.reverse();
-  return ring.map((p) => [p.x, p.z] as const);
 }

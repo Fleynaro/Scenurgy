@@ -13,6 +13,7 @@ import {
   type Chamber,
   type Poly,
 } from "./geometry";
+import { candidates, couldHost } from "./regions";
 import { detour } from "./walk";
 import { surveyUnit, type Unit } from "./stock";
 
@@ -170,6 +171,7 @@ export async function furnish(job: PageInput, rooms: readonly Chamber[]) {
     pin?: Pin,
     area?: Area,
     soft = false,
+    constrained: readonly XZ[] = [],
   ) {
     job.signal?.throwIfAborted();
     const { room } = f;
@@ -190,7 +192,12 @@ export async function furnish(job: PageInput, rooms: readonly Chamber[]) {
     const survey = first.support ?? first.main;
     const phase = dice(job.map.seed, id);
     for (let k = 0; k < (pin ? 1 : indoorLimits.candidates); k++) {
-      const spot = pin ? { point: pin.at, yaw: pin.yaw ?? 0 } : f.candidate(k, survey, phase);
+      const scoped = k % 2 === 1 ? constrained[Math.floor(k / 2)] : undefined;
+      const spot = pin
+        ? { point: pin.at, yaw: pin.yaw ?? 0 }
+        : scoped
+          ? { point: scoped, yaw: room.yaw }
+          : f.candidate(k, survey, phase);
       if (area && area !== room.area && !pointInPolygon(spot.point, area.points)) continue;
       const actual = pin ? firstContext : contextFor(spot.point);
       const same =
@@ -224,18 +231,20 @@ export async function furnish(job: PageInput, rooms: readonly Chamber[]) {
       if (!(await place(f, "item/" + pin.id, pin.id, pinNeed(pin), pin)))
         fail(pin.id, "Object obstructs a wall, doorway, required aisle or another item");
     }
-  for (const area of job.map.features) {
+  for (const area of [...job.map.features].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  )) {
     if (area.kind !== "area" || !area.required?.length) continue;
+    const centres = area.role === "context" ? candidates(area, job.map.seed) : [];
     const available = floors.filter(
-      (f) =>
-        area === f.room.area || (area.role === "context" && (area.floor ?? 0) === f.room.floor),
+      (f) => area === f.room.area || (area.role === "context" && couldHost(f.room, area, centres)),
     );
     for (const need of area.required)
       for (let i = 0; i < (need.count ?? 1); i++) {
         const id = "item/" + area.id + "/" + need.id + "/" + String(i);
         let ok = false;
         for (const f of available)
-          if (await place(f, id, area.id, need, undefined, area)) {
+          if (await place(f, id, area.id, need, undefined, area, false, centres)) {
             ok = true;
             break;
           }

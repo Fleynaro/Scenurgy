@@ -283,11 +283,11 @@ describe("Vector interiors | independent physical witnesses", () => {
       expect(["unsupported", "conflict"]).toContain(fail.issues[0]?.code);
     }
   });
-  it("refuses concave footprints and impossible storey travel, without filling a bounding box", async () => {
+  it("refuses a sub-metre arm and impossible storey travel instead of filling a bounding box", async () => {
     const concave = await scene(
       map({
         ...hall("elbow", 0, 0),
-        points: [p(8, 8), p(27, 8), p(27, 18), p(17, 18), p(17, 32), p(8, 32)],
+        points: [p(8, 8), p(27, 8), p(27, 18), p(8.9, 18), p(8.9, 32), p(8, 32)],
       }),
     );
     expect(concave.instances).toHaveLength(0);
@@ -295,5 +295,69 @@ describe("Vector interiors | independent physical witnesses", () => {
     const cliff = await scene(map(hall("low", 8, 8), { ...hall("summit", 40, 8), floor: 14 }));
     expect(cliff.instances).toHaveLength(0);
     expect(cliff.issues[0]).toMatchObject({ source: "summit", code: "budget" });
+  });
+  it("partitions an oblique notch without a fake floor or a wall through its shared aperture", async () => {
+    for (const shift of [0, 0.27]) {
+      const draw = (x: number, z: number) => p(x + shift * z, z);
+      const room: Area = {
+        ...hall("library", 0, 0),
+        points: [draw(8, 8), draw(27, 8), draw(27, 18), draw(17, 18), draw(17, 32), draw(8, 32)],
+      };
+      const { instances: all, issues } = await scene(map(room));
+      noIssues(issues);
+      const cells = all.filter((i) => i.classId === "room");
+      expect(cells).toHaveLength(2);
+      expect(cells[0]?.params?.adjacent).toBe(cells[1]?.id);
+      expect(cells[1]?.params?.adjacent).toBe(cells[0]?.id);
+      const lift = (x: number, z: number, y: number) => ({ ...draw(x, z), y });
+      expect(hits(all, lift(20, 26, 0.2), lift(20, 26, -0.2))).toBe(false);
+      for (const [x, z] of [
+        [14, 11],
+        [12, 14],
+        [12, 28],
+        [24, 12],
+      ] as const) {
+        expect(hits(all, lift(x, z, 0.2), lift(x, z, -0.2))).toBe(true);
+      }
+      expect(hits(all, lift(14, 11, 1.55), lift(11, 15, 1.55))).toBe(false);
+    }
+  });
+  it("infers a room and an actual threshold for a distant regional quantity alone", async () => {
+    const scope: Area = {
+      ...hall("reading", 402, 262, 17),
+      role: "context",
+      floor: -1,
+      context: { gothic: 0.9 },
+      required: [{ id: "reading-seats", classId: "chair", count: 3 }],
+    };
+    const { instances: all, issues } = await scene(map(scope), 2, p(3, 2));
+    noIssues(issues);
+    const seats = all.filter((i) => i.classId === "chair");
+    expect(seats).toHaveLength(3);
+    for (const s of seats) {
+      expect(s.context?.gothic).toBe(0.9);
+      expect(elevation(s).lo).toBeCloseTo(-4.5, 4);
+      for (const m of s.meshes)
+        for (const i of m.indices) {
+          const u = Math.cos(s.yaw),
+            v = Math.sin(s.yaw);
+          const x = Number(m.positions[3 * i]),
+            z = Number(m.positions[3 * i + 2]);
+          const X = s.at.x + x * u + z * v,
+            Z = s.at.z + z * u - x * v;
+          if (X < 402 || X > 419 || Z < 262 || Z > 279)
+            throw Error("Escaped exact quantity region");
+        }
+    }
+    const entry = all.find((r) => r.params?.entries === 1);
+    if (!entry) throw Error("No physical entry");
+    const { entryX, entryZ, entryYaw } = entry.params ?? {};
+    const side = (d: number) =>
+      xyz(
+        Number(entryX) + Math.sin(Number(entryYaw)) * d,
+        entry.at.y + 1.5,
+        Number(entryZ) + Math.cos(Number(entryYaw)) * d,
+      );
+    expect(hits(all, side(-0.8), side(0.8))).toBe(false);
   });
 });

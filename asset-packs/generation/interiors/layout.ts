@@ -3,7 +3,6 @@ import type { Area, Context, Line, PageInput, Pin, XZ } from "../contracts";
 import { boundsOf, dice } from "../core";
 import { finish, profile } from "./finish";
 import {
-  convex,
   cut,
   distance,
   EPS,
@@ -16,6 +15,9 @@ import {
   type Chamber,
   type Poly,
 } from "./geometry";
+import { partition, joinPartitions } from "./partition";
+import { candidates, couldHost } from "./regions";
+import { inferThreshold } from "./threshold";
 import { branches, Connections } from "./passages";
 
 interface Site {
@@ -34,8 +36,8 @@ interface Site {
 
 /** @param area - Admitted envelope in metres.
  * @returns An anchored convex native cell, never its bounding rectangle. */
-function authored(area: Area): Site {
-  const outline = convex(area.points, area.id);
+function authored(area: Area, vertices: readonly XZ[]): Site {
+  const outline: Poly = vertices.map((p) => [p.x, p.z]);
   const center = outline.reduce<XZ>(
     (s, [x, z]) => ({ x: s.x + x / outline.length, z: s.z + z / outline.length }),
     { x: 0, z: 0 },
@@ -93,6 +95,7 @@ export class InteriorLayout {
       cell,
       pins: [],
       markers: [],
+      adjacent: [],
       context,
       yaw,
       floor,
@@ -233,6 +236,7 @@ export class InteriorLayout {
       for (const [k, v] of representative) if (v === B) representative.set(k, A);
     };
     for (const { run } of this.connection.links) union(run.from, run.to);
+    for (const room of this.rooms) for (const other of room.adjacent) union(room.id, other);
     const pairs = this.rooms
       .flatMap((a, i) =>
         this.rooms.slice(i + 1).map((b) => ({
@@ -315,6 +319,33 @@ export class InteriorLayout {
     }
   }
 
+  /** @param scope - Position and quantity without an authored enclosure.
+   * The scope is a placement constraint, not a room outline. Fit a real
+   * independent room only when there is no eligible shell at that floor. */
+  private accommodate(scope: Area) {
+    const options = candidates(scope, this.job.map.seed);
+    if (this.rooms.some((r) => couldHost(r, scope, options))) return;
+    if (this.rooms.length >= indoorLimits.cells)
+      fail(scope.id, "Too many indoor volumes", "budget");
+    const count = scope.required?.reduce((n, r) => n + (r.count ?? 1), 0) ?? 0;
+    const size = Math.max(11, Math.min(32, Math.ceil(Math.sqrt(count * 13))));
+    for (const point of options) {
+      const r = this.room({
+        kind: "room",
+        source: scope.id,
+        point,
+        floor: scope.floor ?? 0,
+        width: size,
+        depth: size,
+      });
+      if (this.connection.available(r.cell)) {
+        this.rooms.push(r);
+        return;
+      }
+    }
+    fail(scope.id, "No free room site for this required region", "budget");
+  }
+
   /** @returns Connected local shells and their real direction-matched ports. */
   fit() {
     const all = [...this.job.map.features].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -327,7 +358,11 @@ export class InteriorLayout {
         fail(sites[0]?.id ?? "level", "Interior scope exceeds 512 m", "budget");
     }
     const pins = sites.filter((f): f is Pin => f.kind === "point");
-    for (const area of sites) if (area.kind === "area") this.append(authored(area));
+    for (const area of sites)
+      if (area.kind === "area") {
+        const parts = partition(area, pins).map((ring) => this.append(authored(area, ring)));
+        joinPartitions(parts);
+      }
     for (const p of pins)
       if (p.role === "room" || p.role === "exit") {
         const prior = this.contains(p.at, p.floor ?? 0);
@@ -359,11 +394,18 @@ export class InteriorLayout {
     const lines = sites.filter((f): f is Line => f.kind === "line");
     this.strokes(lines);
     for (const p of pins) if (p.role === "object") this.pin(p);
+    for (const area of all)
+      if (area.kind === "area" && area.role === "context" && area.required?.length)
+        this.accommodate(area);
     if (!this.rooms.length)
       this.entrance({ kind: "point", role: "entry", id: "~auto:entrance", at: { x: 64, z: 48 } });
+    const scope = boundsOf(this.rooms.map((r) => r.point));
+    if (Math.max(scope.max.x - scope.min.x, scope.max.z - scope.min.z) > indoorLimits.span)
+      fail(this.rooms[0]?.source ?? "level", "Induced room centres exceed 512 m", "budget");
     this.complete();
     if (!lines.length && !sites.some((f) => f.kind === "area") && this.rooms.length < 4)
       this.grow();
+    inferThreshold(this.connection);
     return { rooms: this.rooms, links: this.connection.links };
   }
 }
