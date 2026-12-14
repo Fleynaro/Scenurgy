@@ -37,5 +37,7 @@ authoritative simulation clock consistently with the checkpoint; this module
 does not own or persist a global clock. `WorldView.mechanism` is an exact sparse
 lookup, and `sampleWorldMechanism` is a pure sample; no scan or generated mesh
 is needed. This does not move Havok colliders, update nav/optical projections,
-or expose an RPC route: those consumers need an explicit projection/authority
+or mount an HTTP endpoint: those consumers need an explicit projection/authority
 adapter and must not silently reuse static construction geometry as moving state.
+The [public host dispatch](../../../apps/world-host/README.md#runtime-world-interactions)
+is a separate authenticated composition seam.

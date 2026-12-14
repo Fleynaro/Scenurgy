@@ -23,7 +23,7 @@ export interface MechanismCommandRequest {
 /** Host-owned and actor-scoped. Resolve the EXACT retained recipe, not a current gallery model.
  * Return undefined when the actor, path, action, or asset recipe is not authorized/installed. */
 export interface MechanismCommandAuthority {
-  readonly resolve: (binding: AssetBinding, command: MechanismCommandRequest, head: WorldHead) => WorldMechanismProfile | undefined;
+  readonly resolve: (binding: AssetBinding, command: MechanismCommandRequest, head: WorldHead) => WorldMechanismProfile | undefined | Promise<WorldMechanismProfile | undefined>;
   /** Authoritative simulation clock in 60Hz ticks, including the restored time on cold resume. */
   readonly tick: () => number;
 }
@@ -54,20 +54,25 @@ export function decodeMechanismCommand(input: unknown): MechanismCommandRequest 
  * Admit one runtime command using the same journal fences, receipt, and replay as other World writes.
  * Never calls a mesh builder, touches a render frame, or waits for scene residency.
  * @param journal - Trusted World writer. @param input - Portable untrusted command.
- * @param authority - Host resolver and clock for this authenticated actor. @returns Terminal result or active duplicate.
+ * @param authority - Host resolver and clock for this authenticated actor.
+ * @param signal - Request lifetime up to the synchronous publication barrier.
+ * @returns Terminal result or active duplicate.
  */
 export async function executeMechanismCommand(
-  journal: WorldJournal, input: unknown, authority: MechanismCommandAuthority,
+  journal: WorldJournal, input: unknown, authority: MechanismCommandAuthority, signal?: AbortSignal,
 ): Promise<MechanismCommandResult> {
+  signal?.throwIfAborted();
   const command = freezeWorldData(decodeMechanismCommand(input));
   const hash = await canonicalHash({ operation: "Mechanism.Command", command });
+  signal?.throwIfAborted();
   const { head, view } = journal.snapshot();
   if (command.world !== head.world || command.timeline !== head.timeline)
     throw new WorldFault("Unauthorized", "Mechanism World or timeline mismatch");
   const binding = view.asset(command.address.owner);
   if (!binding || view.entity(command.address.owner)?.status !== "live")
     throw new WorldFault("Unauthorized", "Mechanism owner is not a live bound asset");
-  const profile = authority.resolve(binding, command, head);
+  const profile = await authority.resolve(binding, command, head);
+  signal?.throwIfAborted();
   if (!profile) throw new WorldFault("Unauthorized", "Mechanism unavailable to caller");
   const write: WorldMechanismWrite = {
     schemaVersion: 1, address: command.address, recipe: binding.recipe.digest,
@@ -84,6 +89,7 @@ export async function executeMechanismCommand(
     const expected = advanceWorldMechanism(write, view.mechanism(command.address));
     const prepared = await journal.prepare(attempt, { events: [{ kind: "Mechanism.Command", mechanism: write }], bindings: {} },
       ({ after }) => canonicalJson(after.mechanism(command.address)) === canonicalJson(expected));
+    signal?.throwIfAborted();
     return { kind: "Committed", outcome: journal.commit(prepared) };
   } catch (error) {
     journal.cancel(attempt);
