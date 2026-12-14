@@ -192,3 +192,87 @@ describe("signed road demand", () => {
     for (const part of overlap) expect(b.pieces.find((q) => q.id === part.id)).toEqual(part);
   });
 });
+
+describe("source-relative structural cuts", () => {
+  it("does not re-phase stations when a distant road junction drops out of a neighbour's halo", () => {
+    const map: VectorMap = {
+      version: 1,
+      mode: "exterior",
+      seed: 11,
+      features: [
+        {
+          kind: "line",
+          id: "spine",
+          role: "road",
+          points: [
+            { x: -2400, z: 46 },
+            { x: 3011, z: 46 },
+          ],
+        },
+        {
+          kind: "line",
+          id: "north",
+          role: "road",
+          points: [
+            { x: -322, z: -150 },
+            { x: -322, z: 292 },
+          ],
+        },
+      ],
+    };
+    const a = survey(map, { x: 0, z: 0 }),
+      b = survey(map, { x: 1, z: 0 });
+    const shared = a.pieces.filter((p) => p.source === "spine" && p.at.x >= 40 && p.at.x <= 200);
+    expect(shared.length).toBeGreaterThan(0);
+    for (const piece of shared) expect(b.pieces.find((p) => p.id === piece.id)).toEqual(piece);
+  });
+  it("clips deck stock to both real banks, even at a wet coarse station", () => {
+    for (const x of [-14, -3, 0, 5, 19]) {
+      const map: VectorMap = {
+        version: 1,
+        mode: "exterior",
+        seed: 42,
+        features: [
+          {
+            kind: "line",
+            id: "street",
+            role: "road",
+            points: [
+              { x: -108, z: 0 },
+              { x: 108, z: 0 },
+            ],
+          },
+          {
+            kind: "line",
+            id: "stream",
+            role: "river",
+            width: 16,
+            points: [
+              { x, z: -205 },
+              { x, z: 146 },
+            ],
+          },
+        ],
+      };
+      const all = new Map(
+        [...survey(map, { x: -1, z: 0 }).pieces, ...survey(map, { x: 0, z: 0 }).pieces].map((p) => [
+          p.id,
+          p,
+        ]),
+      );
+      const list = [...all.values()].sort((a, b) => a.at.x - b.at.x);
+      const left = (p: (typeof list)[number]) => p.at.x + (p.route.nodes[0]?.z ?? NaN);
+      const right = (p: (typeof list)[number]) => p.at.x + (p.route.nodes[1]?.z ?? NaN);
+      expect(list[0]?.classId).toBe("road");
+      expect(list.at(-1)?.classId).toBe("road");
+      let span = 0;
+      for (const [i, p] of list.entries()) {
+        if (p.classId === "bridge") span += right(p) - left(p);
+        const q = list[i - 1];
+        if (q) expect(left(p)).toBeCloseTo(right(q), 7);
+      }
+      expect(span).toBeGreaterThanOrEqual(43);
+      expect(span).toBeLessThan(52);
+    }
+  });
+});

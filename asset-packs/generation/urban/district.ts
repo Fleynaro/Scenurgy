@@ -24,6 +24,8 @@ export interface Run extends Sweep {
   readonly width: number;
   readonly use?: StreetLink["use"];
   readonly hard?: boolean;
+  /** Original, uncut address: remote junctions cannot reset a local span. */
+  readonly baseline?: { readonly id: string; readonly a: XZ; readonly b: XZ };
   readonly socket?: boolean;
   readonly district?: District;
 }

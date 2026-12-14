@@ -49,16 +49,73 @@ function trim(runs: readonly Run[]) {
   return nodes;
 }
 
-/** @param a - Start. @param b - End. @param surface - Signed shore.
- * @returns Whether the centre line actually crosses the wet area. Testing
- * the full envelope would invent a bridge alongside a bank. */
-function wet(a: XZ, b: XZ, surface: Surface) {
-  const len = distance(a, b);
-  if (surface.wetDistance(interpolate(a, b, 0.5)) > len / 2) return false;
-  const n = Math.ceil(len / 1.5);
-  for (let i = 0; i <= n; i++)
-    if (surface.wetDistance(interpolate(a, b, i / n)) < -0.001) return true;
-  return false;
+/** @param first - Lower survey station. @param last - Upper survey station.
+ * @param length - Length of the uncut source chord. @param at - World station evaluator.
+ * @param surface - Signed shoreline in metres.
+ * @returns Consecutive structural intervals. Detect a crossing at the centre
+ * line, then carry the deck over each sloping bank. A wet coarse boundary
+ * cannot convert two complete 108 m intervals into an oversized bridge.
+ * A close pair of crossings shares a deck instead of a sliver of asphalt. */
+function shore(
+  first: number,
+  last: number,
+  length: number,
+  at: (s: number) => XZ,
+  surface: Surface,
+) {
+  const bank = 15.5,
+    minLength = 3;
+  const dry = { start: first, end: last, wet: false };
+  if (surface.wetDistance(at((first + last) / 2)) > (last - first) / 2 + bank + minLength)
+    return [dry];
+  const lo = Math.max(0, first - bank - minLength),
+    hi = Math.min(length, last + bank + minLength);
+  const spans: { start: number; end: number; wet: boolean }[] = [];
+  const n = Math.ceil((hi - lo) / 1.25);
+  let previous = lo,
+    submerged = surface.wetDistance(at(lo)) < -0.001,
+    entered = lo;
+  const add = (end: number) => {
+    const start = Math.max(first, entered - bank),
+      stop = Math.min(last, end + bank);
+    if (stop <= start) return;
+    const prev = spans.at(-1);
+    if (prev && start - prev.end < minLength) prev.end = stop;
+    else spans.push({ start, end: stop, wet: true });
+  };
+  for (let i = 1; i <= n; i++) {
+    const current = lo + ((hi - lo) * i) / n;
+    const next = surface.wetDistance(at(current)) < -0.001;
+    if (next !== submerged) {
+      // Locate the bank to below one millimetre irrespective of river skew.
+      let a = previous,
+        b = current;
+      for (let k = 0; k < 11; k++) {
+        const mid = (a + b) / 2;
+        if (surface.wetDistance(at(mid)) < -0.001 === next) b = mid;
+        else a = mid;
+      }
+      if (next) entered = (a + b) / 2;
+      else add((a + b) / 2);
+      submerged = next;
+    }
+    previous = current;
+  }
+  if (submerged) add(hi);
+  const result: typeof spans = [];
+  let cursor = first;
+  for (const interval of spans) {
+    // A tiny dry tail remains on structure. A tiny continuation from the
+    // neighbour can instead be carried by the bank, not by a lone pier.
+    if (interval.end - interval.start < minLength && last - first >= 2 * minLength) continue;
+    if (interval.start - cursor < minLength) interval.start = cursor;
+    if (last - interval.end < minLength) interval.end = last;
+    if (cursor < interval.start) result.push({ start: cursor, end: interval.start, wet: false });
+    result.push(interval);
+    cursor = interval.end;
+  }
+  if (cursor < last) result.push({ start: cursor, end: last, wet: false });
+  return result;
 }
 
 /** @param run - Road classification. @param bridge - Length on structure, 0 for grade.
@@ -100,39 +157,49 @@ function runsFor(
       });
     return out;
   }
-  const yaw = heading(run.a, run.b);
-  const count = Math.ceil((len - start - end) / 112);
-  const unit = (len - start - end) / count;
-  const pos = relative(run.a, yaw, interpolate(area.min, area.max, 0.5)).z - start;
-  const reach = distance(area.min, area.max) / 2 + run.radius + 1;
-  const lo = Math.max(0, Math.floor((pos - reach) / unit)),
-    hi = Math.min(count - 1, Math.floor((pos + reach) / unit));
+  const base = run.baseline ?? run;
+  const length = distance(base.a, base.b);
+  const yaw = heading(base.a, base.b);
+  const at = (s: number) => interpolate(base.a, base.b, s / length);
+  const lower = distance(base.a, run.a) + start,
+    upper = distance(base.a, run.b) - end;
+  // Only stations within this page halo are enumerated. Both the phase
+  // and identifier survive a remote crossing being culled from the map.
+  const unit = upper - lower < 6 ? length + 1 : 108;
+  const pos = relative(base.a, yaw, interpolate(area.min, area.max, 0.5)).z;
+  const reach = distance(area.min, area.max) / 2 + run.radius + 5;
+  const lo = Math.max(Math.floor(lower / unit), Math.floor((pos - reach) / unit));
+  const hi = Math.min(Math.floor(upper / unit), Math.floor((pos + reach) / unit));
   for (let i = lo; i <= hi; i++) {
-    const left = start + i * unit,
-      right = left + unit;
-    const at = (s: number) => interpolate(run.a, run.b, s / len);
-    const a = at(left),
-      b = at(right);
-    if (!hits(area, sweep(a, b, run.radius + 0.5))) continue;
-    // Continue deck stock into both dry banks by a bounded amount. The
-    // outward look-through does not infer any water beyond the source end.
-    const elevated =
-      run.hard && wet(at(Math.max(0, left - 16)), at(Math.min(len, right + 16)), surface);
-    const route: RouteSpec = {
-      nodes: [
-        { x: 0, y: 0, z: -unit / 2 },
-        { x: 0, y: 0, z: unit / 2 },
-      ],
-      links: [{ from: 0, to: 1, ...section(run, elevated ? unit : 0) }],
-    };
-    out.push({
-      source: run.source,
-      id: address(run.id, i),
-      classId: elevated ? "bridge" : "road",
-      at: { ...interpolate(a, b, 0.5), y: roadY },
-      yaw,
-      route,
-    });
+    let left = Math.max(lower, i * unit),
+      right = Math.min(upper, (i + 1) * unit);
+    if (right - left < 3 && upper - lower >= 6) continue;
+    if (left - lower < 3) left = lower;
+    if (upper - right < 3) right = upper;
+    if (right <= left || !hits(area, sweep(at(left), at(right), run.radius + 0.5))) continue;
+    const intervals = run.hard
+      ? shore(left, right, length, at, surface)
+      : [{ start: left, end: right, wet: false }];
+    for (const span of intervals) {
+      const metres = span.end - span.start;
+      const a = at(span.start),
+        b = at(span.end);
+      const route: RouteSpec = {
+        nodes: [
+          { x: 0, y: 0, z: -metres / 2 },
+          { x: 0, y: 0, z: metres / 2 },
+        ],
+        links: [{ from: 0, to: 1, ...section(run, span.wet ? metres : 0) }],
+      };
+      out.push({
+        source: run.source,
+        id: address(base.id, station(a), station(b)),
+        classId: span.wet ? "bridge" : "road",
+        at: { ...at((span.start + span.end) / 2), y: roadY },
+        yaw,
+        route,
+      });
+    }
   }
   return out;
 }

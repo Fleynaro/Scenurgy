@@ -191,7 +191,12 @@ export function subdivide(input: SurveyInput, paths: readonly Run[], issues: Iss
         b = interpolate(r.a, r.b, u);
       const strip = sweep(a, b, r.radius);
       if (hits(expand(input.bounds, 210), strip))
-        spans.push({ ...r, ...strip, id: address(r.id, station(a), station(b)) });
+        spans.push({
+          ...r,
+          ...strip,
+          baseline: { id: r.id, a: r.a, b: r.b },
+          id: address(r.id, station(a), station(b)),
+        });
     }
   }
   return spans;
