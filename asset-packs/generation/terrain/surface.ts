@@ -1,0 +1,168 @@
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { Bounds, Instance, XZ } from "../contracts";
+import type { Knot, LandSurface } from "./fields";
+import { fade, noise, PITCH, STAGE } from "./fields";
+
+/** Linear pigment, not lighting. Granite follows local steepness, while
+ * variegated soil, flood sediment and the high snow line depend on the same
+ * stable climate masks as foliage. No view direction or page-local noise. */
+function pigment(seed: number, p: Knot, slope: number): readonly number[] {
+  const grain = noise(seed ^ 313, p.x, p.z, 10);
+  const zone = noise(seed ^ 91, p.x, p.z, 42);
+  const field = fade(p.field, 14),
+    woodland = fade(p.forest, 14);
+  const bed = fade(p.wet - 1, 5);
+  const cliff = 1 - fade(slope - 0.38, 0.67);
+  const snow = fade(61 - p.y + 4 * zone, 13) * (1 - 0.75 * cliff);
+  const lawn = 1 - 0.46 * woodland;
+  const soil = [
+    0.143 + 0.067 * field + 0.039 * zone,
+    0.219 + 0.02 * field + 0.025 * zone,
+    0.064 + 0.016 * zone,
+  ];
+  const sediment = [0.32, 0.257, 0.165],
+    granite = [0.24, 0.226, 0.209],
+    ice = [0.76, 0.82, 0.84];
+  return soil.map((base, i) => {
+    const loam = base * lawn * (1 - bed) + Number(sediment[i]) * bed;
+    const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
+    return ((1 - snow) * stone + snow * Number(ice[i])) * (1 + 0.15 * grain);
+  });
+}
+
+/** A page-local welded water sheet, clipped against each emitted soil face
+ * independently. Both sides of every wet edge interpolate from the *wet*
+ * endpoint. Reversed traversal therefore gives the identical station, even
+ * on negative pages. Co-incident shore endpoints do not create zero faces. */
+class Water {
+  private readonly positions: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly indices: number[] = [];
+  private readonly weld = new Map<string, number>();
+  constructor(private readonly origin: XZ) {}
+
+  private vertex(x: number, z: number): number {
+    const u = Math.fround(x - this.origin.x),
+      v = Math.fround(z - this.origin.z);
+    const key = String(u) + ":" + String(v);
+    const old = this.weld.get(key);
+    if (old !== undefined) return old;
+    const id = this.positions.length / 3;
+    this.weld.set(key, id);
+    this.positions.push(u, STAGE, v);
+    this.normals.push(0, 1, 0);
+    return id;
+  }
+
+  /** Intersect the upward CCW face with the open, below-water half space. */
+  face(a: Knot, b: Knot, c: Knot): void {
+    if (a.y >= STAGE && b.y >= STAGE && c.y >= STAGE) return;
+    const ring: number[] = [];
+    let last = c;
+    for (const p of [a, b, c]) {
+      if (p.y < STAGE !== last.y < STAGE) {
+        const wet = p.y < STAGE ? p : last,
+          dry = wet === p ? last : p;
+        const t = (STAGE - wet.y) / (dry.y - wet.y);
+        ring.push(this.vertex(wet.x + t * (dry.x - wet.x), wet.z + t * (dry.z - wet.z)));
+      }
+      if (p.y < STAGE) ring.push(this.vertex(p.x, p.z));
+      last = p;
+    }
+    const first = Number(ring[0]);
+    for (let i = 2; i < ring.length; i++) {
+      const u = Number(ring[i - 1]),
+        v = Number(ring[i]);
+      if (u !== first && v !== first && u !== v) this.indices.push(first, u, v);
+    }
+  }
+
+  /** @returns Nothing for dry pages, never an empty GPU draw. */
+  finish(): GalleryMesh | undefined {
+    if (!this.indices.length) return;
+    return {
+      part: "water",
+      material: "basin-water",
+      color: [0.085, 0.393, 0.48],
+      roughness: 0.19,
+      clearFinish: 0.72,
+      opacity: 0.86,
+      positions: new Float32Array(this.positions),
+      normals: new Float32Array(this.normals),
+      indices: new Uint16Array(this.indices),
+    };
+  }
+}
+
+/** Build on the absolute lattice. Page-local positions remain in 0..128m
+ * even a million metres from the origin. A prepared excavation removes whole
+ * cells aligned to the external collar, never a second hidden intact lid.
+ * @param cut - Test expressed at the cell centre, not its shared vertices. */
+export function surfaceMeshes(
+  bounds: Bounds,
+  surface: LandSurface,
+  cut: (x: number, z: number) => boolean,
+  signal?: AbortSignal,
+): Instance[] {
+  const { min, max } = bounds;
+  const water = new Water(min);
+  const positions: number[] = [],
+    normals: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  const vertices = new Map<Knot, number>();
+  const vertex = (s: Knot): number => {
+    const old = vertices.get(s);
+    if (old !== undefined) return old;
+    const id = positions.length / 3;
+    vertices.set(s, id);
+    // Query the *other* page's analytic halo too, not just locally incident
+    // faces. Matching elevation alone would leave a visible shading seam.
+    const dx = (surface.knot(s.x + PITCH, s.z).y - surface.knot(s.x - PITCH, s.z).y) / (2 * PITCH);
+    const dz = (surface.knot(s.x, s.z + PITCH).y - surface.knot(s.x, s.z - PITCH).y) / (2 * PITCH);
+    const slope = Math.hypot(dx, dz),
+      len = Math.sqrt(1 + slope * slope);
+    positions.push(s.x - min.x, s.y, s.z - min.z);
+    normals.push(-dx / len, 1 / len, -dz / len);
+    colors.push(...pigment(surface.landscape.seed, s, slope), 1);
+    return id;
+  };
+  for (let z = min.z; z < max.z; z += PITCH) {
+    signal?.throwIfAborted();
+    for (let x = min.x; x < max.x; x += PITCH) {
+      if (cut(x + PITCH / 2, z + PITCH / 2)) continue;
+      const a = surface.knot(x, z),
+        b = surface.knot(x, z + PITCH);
+      const c = surface.knot(x + PITCH, z),
+        d = surface.knot(x + PITCH, z + PITCH);
+      indices.push(vertex(a), vertex(b), vertex(c), vertex(c), vertex(b), vertex(d));
+      water.face(a, b, c);
+      water.face(c, b, d);
+    }
+  }
+  const occurrence = (classId: string, mesh: GalleryMesh): Instance => ({
+    id: JSON.stringify(["surface", classId, min.x, min.z]),
+    classId,
+    providerId: "generation:relief",
+    at: { ...min, y: 0 },
+    yaw: 0,
+    meshes: [mesh],
+  });
+  const result: Instance[] = [];
+  if (indices.length)
+    result.push(
+      occurrence("terrain", {
+        part: "terrain",
+        material: "soil",
+        color: [1, 1, 1],
+        roughness: 0.94,
+        positions: new Float32Array(positions),
+        normals: new Float32Array(normals),
+        colors: new Float32Array(colors),
+        indices: new Uint16Array(indices),
+      }),
+    );
+  const lake = water.finish();
+  if (lake) result.push(occurrence("water", lake));
+  return result;
+}
