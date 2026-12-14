@@ -169,7 +169,7 @@ describe("Vector World page boundary", () => {
     expect(new Set(parts.map((i) => i.id)).size).toBe(parts.length);
   });
 
-  it.fails(
+  it(
     "retains dry approaches when a coarse road-section seam is inside the river",
     async () => {
       const map: VectorMap = {
