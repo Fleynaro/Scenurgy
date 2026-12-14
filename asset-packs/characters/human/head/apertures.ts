@@ -1,6 +1,19 @@
 import type { V } from "../mesh";
 import type { Muscle } from "./expression";
-import { type Face, type Side, bell, mix } from "./frame";
+import { Face, type Side, bell, mix } from "./frame";
+import type { Human } from "../parameters";
+
+/** @param p - Resolved sculpt shared by the skin and its rig.
+ * @returns Corneal centres in the character bind frame, in metres. Both
+ * sockets and first-person cameras must use exactly this anatomical datum.
+ * 110 is latitude on the 230 mm portrait, not a height in the world. */
+export function characterEyes(p: Human) {
+  const f = new Face(p),
+    latitude = 110;
+  const eye = (sign: Side) =>
+    f.pos([f.skin(sign * f.eye, latitude)[0], latitude, cornea(f, f.eye, latitude)]);
+  return { left: eye(1), right: eye(-1) };
+}
 
 /** 0 denotes the centred mouth. Each eye uses its own anatomical sign. */
 export type Opening = 0 | Side;

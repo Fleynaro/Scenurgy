@@ -10,8 +10,7 @@ import {
   type GalleryModel,
 } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { cornea } from "../human/head/apertures";
-import { Face } from "../human/head/frame";
+import { characterEyes } from "../human/head/apertures";
 import { key, type Human } from "../human/parameters";
 import { traitsOf } from "../species/traits";
 import { crownTypes } from "../species/vocabulary";
@@ -153,20 +152,9 @@ function anchors(rig: AssetRig, absolute: (id: string) => Vec3, p: Human) {
   const result: Record<string, EquipmentAnchor> = Object.fromEntries(
     rig.joints.map(({ id, at }) => [id, { joint: id, at }]),
   );
-  // 110 is the eye latitude in the 230 mm sculpt, not a fixed world
-  // distance. Evaluate the actual eye chart to account for wider orbits
-  // and muzzle projection. The iris datum's raw u is not a physical X.
-  const f = new Face(p);
-  const latitude = 110;
-  for (const [side, sign] of [
-    ["left", 1],
-    ["right", -1],
-  ] as const) {
-    const x = f.skin(sign * f.eye, latitude)[0];
-    result[side + "Eye"] = {
-      joint: "head",
-      at: f.pos([x, latitude, cornea(f, f.eye, latitude)]),
-    };
+  const eyes = characterEyes(p);
+  for (const side of ["left", "right"] as const) {
+    result[side + "Eye"] = { joint: "head", at: eyes[side] };
     result[side + "Ear"] = { joint: "head", at: absolute("ear." + side) };
   }
   result.nose = { joint: "head", at: absolute("nose") };

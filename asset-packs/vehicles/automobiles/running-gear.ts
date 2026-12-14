@@ -31,7 +31,10 @@ export function carRunningGear(
     steer: MechanismOutput[] = [];
   const springs: DriveControl[] = [];
   const limit = d.maxSteer;
-  const columnLock = -5 * limit;
+  // One 14:1 steering linkage. Lock is a signed excursion from neutral;
+  // the gallery hinge spans both stops, hence twice this excursion below.
+  // Pass the unwrapped angle to the driver so each regrip has real travel.
+  const columnLock = -14 * limit;
   for (const [axle, z] of [
     ["front", d.front],
     ["rear", d.rear],
@@ -101,7 +104,6 @@ export function carRunningGear(
   const column = steeringColumn(car);
   if (steer.length && stock.includes(column.part)) {
     // Rotate about the actual column centreline, not the global Z axis.
-    // A 5:1 visual linkage keeps the centre third within the two-handed grip range.
     steer.push(...hinge([column.part], column.hub, column.axis, 2 * columnLock));
   }
   const chassis: VehicleChassis = {

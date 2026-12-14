@@ -5,7 +5,21 @@ import {
   type MotionVec as V,
 } from "@scenurgy/asset-sdk";
 import { performanceLayer } from "../synthesis/performance";
-import { add, clamp, euler, inverse, length, multiply, rest, scale, sub, zero } from "./geometry";
+import {
+  add,
+  clamp,
+  arc,
+  euler,
+  inverse,
+  length,
+  multiply,
+  rest,
+  scale,
+  slerp,
+  sub,
+  unit,
+  zero,
+} from "./geometry";
 import { solveLinks } from "./links";
 
 /** Seat target independent of any vehicle builder. Coordinates in local metres,
@@ -25,6 +39,44 @@ export interface SeatedContact {
     readonly radius: number;
     readonly up: V;
     readonly lock: number;
+  };
+}
+
+/** One contact path. The clock is actual, unwrapped column travel, not
+ * elapsed time. A reversed command follows the very same path backwards.
+ * @param lock - Signed excursion in radians at full positive input.
+ * @returns A side-specific sampler: hand angle relative to its own end
+ * of the horizontal diameter, and release weight (0 means fully locked). */
+export function compileWheelTransfer(lock: number) {
+  if (!Number.isFinite(lock)) throw RangeError("Invalid wheel limit");
+  const limit = Math.abs(lock);
+  // Hold the ordinary driving arc with both hands. Beyond it, aim
+  // for quarter-turn strokes and make the ends land between releases.
+  // One whole pair of strokes resets the two grips; use exactly twice
+  // the pitch even for short custom locks, never a wrapped wheel phase.
+  const direct = 0.3;
+  const stroke = limit - direct;
+  const passes =
+    limit < 1.5 ? 0 : Math.max(Math.ceil(stroke / 2), Math.round(stroke / (Math.PI * 0.5)));
+  const pitch = passes ? stroke / passes : 1;
+  // ~24 degrees above horizontal at the standard lock. At other ratios,
+  // adjust the initial spread to leave room for both wrists in the cross.
+  const restAngle = passes ? clamp(2.02 - pitch, 0.1, 0.91) : 0.42;
+  return (sign: -1 | 1, steering: number) => {
+    const travel = steering * lock;
+    const initial = sign * restAngle;
+    if (!passes) return { angle: initial + travel, release: 0 };
+    // The descending hand goes first. Only one hand can release in a
+    // pass; for the first and last 10% of each, both stay locked.
+    const direction = travel < 0 ? -1 : 1;
+    const step = (Math.abs(travel) - direct) / pitch;
+    const offset = sign === direction ? 1 : 0;
+    const complete = Math.max(0, Math.floor((step - offset) / 2));
+    const t = clamp((step - offset - complete * 2 - 0.1) / 0.8);
+    // Zero endpoint velocity relative to the rim at release and catch.
+    const advance = t * t * (3 - 2 * t);
+    const release = 16 * t * t * (1 - t) * (1 - t);
+    return { angle: initial + travel - direction * 2 * pitch * (complete + advance), release };
   };
 }
 
@@ -58,9 +110,12 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
   const translations = rig.joints.map(() => zero);
   const face = {};
   const wheel = seat.steering;
+  const handoff = compileWheelTransfer(wheel?.lock ?? 0);
+  const tilt = wheel ? euler([Math.atan2(wheel.up[2], wheel.up[1]), 0, 0]) : rest;
+  const towardDriver: V = wheel ? [0, wheel.up[2], -wheel.up[1]] : zero;
   const arms = (["left", "right"] as const).map((side) => {
     // The character rig faces +Z; its anatomical left is positive X.
-    const sign = side === "left" ? 1 : -1;
+    const sign: -1 | 1 = side === "left" ? 1 : -1;
     const thigh = joint(side + "Thigh"),
       knee = joint(side + "Shin"),
       foot = joint(side + "Foot");
@@ -88,8 +143,23 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
       1,
       1,
     )(0, 0);
-    for (const [id, angles] of Object.entries(grip.rotations ?? {}))
-      base[joint(id).index] = euler(angles);
+    // Two existing grip layers, compiled only once. The free fingers
+    // soften on withdrawal and reclose before the next stroke, instead
+    // of a rigid fist corkscrewing through the other wrist.
+    const open = wheel
+      ? performanceLayer(
+          { kind: "grip", id: "release", side, curl: 0.19, spread: 0.15 },
+          1,
+          1,
+        )(0, 0).rotations
+      : undefined;
+    const fingers = Object.entries(grip.rotations ?? {}).map(([id, angles]) => {
+      const index = joint(id).index;
+      const closed = euler(angles);
+      base[index] = closed;
+      const loose = open?.[id];
+      return { index, closed, relaxed: loose ? euler(loose) : closed };
+    });
     const shoulder = joint(side + "UpperArm"),
       elbow = joint(side + "Forearm"),
       hand = joint(side + "Hand");
@@ -101,27 +171,54 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
     };
     // A wrist centred on the rim leaves the fingers hanging beyond it.
     // Register the root of the curled middle finger, slightly into the palm.
-    const grasp = add(sub(joint(side + "Middle1").at, hand.at), [-sign * 0.017, 0, 0]);
+    const neutral = sub(joint(side + "Middle1").at, hand.at);
+    const offset: V = [-sign * 0.017, 0, 0];
+    const grasp = add(neutral, offset);
     return (angles: Q[], steering: number) => {
       let palm: V, turn: Q;
       if (wheel) {
-        // Follow the column exactly in the central range. At deep lock the
-        // rim slides through the grips instead of crossing arms through one
-        // another. The sliding contact is still on the tilted ring.
-        const a = clamp(wheel.lock * steering, -0.96, 0.96) + sign * 0.33;
-        const radial = add([sign * Math.cos(a), 0, 0], scale(wheel.up, sign * Math.sin(a)));
-        palm = local(add(wheel.hub, scale(radial, wheel.radius)));
-        turn = multiply(
-          euler([Math.atan2(wheel.up[2], wheel.up[1]), 0, 0]),
-          euler([-Math.PI / 2, 0, a]),
-        );
+        const { angle, release } = handoff(sign, steering);
+        const radial = add([sign * Math.cos(angle), 0, 0], scale(wheel.up, sign * Math.sin(angle)));
+        // The leading hand reaches over the other wrist; the following
+        // hand pulls back across the hub, not through the crossing arm.
+        // A smaller yoke also needs a smaller radial clearance. Neither
+        // hand inherits the column transform a second time.
+        const above = sign * steering * wheel.lock < 0;
+        const reach =
+          wheel.radius +
+          (above ? Math.min(0.055, 0.35 * wheel.radius) : -Math.min(0.112, 0.7 * wheel.radius)) *
+            release;
+        const lift = scale(towardDriver, (above ? 0.066 : 0.052) * release);
+        palm = local(add(wheel.hub, add(lift, scale(radial, reach))));
+        turn = multiply(tilt, euler([-Math.PI / 2, 0, angle]));
+        if (release > 0)
+          for (const { index, closed, relaxed } of fingers)
+            angles[index] = slerp(closed, relaxed, release);
       } else {
         // Passenger rests both hands on the lap, not on a second invisible wheel.
         palm = add(hips, [sign * 0.146, 0.11, 0.282]);
         turn = euler([-Math.PI / 2, -sign * 0.17, 0]);
       }
-      const target = sub(palm, rotateVector(grasp, turn));
-      const result = solveLinks(chain, sub(target, shoulder.at), [sign * 0.4, -1, -0.38]);
+      let target = sub(palm, rotateVector(grasp, turn));
+      // Crossing with both elbow poles down would leave the palms
+      // correctly placed but the forearms passing through one another. Bring
+      // the upper pole to horizontal, never up across the horizon.
+      const over = wheel ? clamp((-sign * wheel.lock * steering) / (Math.PI / 2)) : 0;
+      const pole: V = [sign * (wheel ? 0.12 + over * 0.5 : 0.4), -1 + over, -0.38];
+      let result = solveLinks(chain, sub(target, shoulder.at), pole);
+      if (wheel) {
+        // Turning the entire palm rigidly with the column would kink
+        // the wrist at crossover. Roll part way toward the solved
+        // forearm, preserving the *same knuckle* in the wheel frame.
+        // A single second solve, never an unbounded iterative IK loop.
+        const forearm = sub(sub(target, shoulder.at), rotateVector(chain.upper, result.rotation));
+        const knuckle = sub(palm, rotateVector(offset, turn));
+        const heading = rotateVector(neutral, turn);
+        const roll = arc(unit(heading, zero), unit(forearm, zero));
+        turn = multiply(slerp(rest, roll, 0.45), turn);
+        target = sub(knuckle, rotateVector(neutral, turn));
+        result = solveLinks(chain, sub(target, shoulder.at), pole);
+      }
       angles[shoulder.index] = result.rotation;
       angles[elbow.index] = result.hinge;
       angles[hand.index] = multiply(inverse(multiply(result.rotation, result.hinge)), turn);

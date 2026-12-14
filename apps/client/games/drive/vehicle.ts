@@ -1,13 +1,20 @@
 import {
   checkedGalleryValues,
   type AssetRig,
+  type MotionVec,
   type GalleryGeometryQuality,
   type GalleryMesh,
   type GalleryModel,
   type GalleryValues,
 } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
-import { charactersManifest, linkHuman, palette, parameters } from "@scenurgy/characters-pack";
+import {
+  characterEyes,
+  charactersManifest,
+  linkHuman,
+  palette,
+  parameters,
+} from "@scenurgy/characters-pack";
 import gallery from "@scenurgy/vehicles-pack/gallery";
 import { vehicleChassis, type SeatPort, type VehicleChassis } from "@scenurgy/vehicles-pack/motion";
 import { bindMechanisms } from "../../gallery/interactions/partition";
@@ -17,6 +24,8 @@ interface Performer {
   readonly rig: AssetRig;
   readonly crown: number;
   readonly mesh: GalleryMesh;
+  /** A cockpit uses the same retained skin draw, less its final head indices. */
+  readonly firstPerson?: { readonly eye: MotionVec; readonly bodyIndices: number };
 }
 
 /** Fully built worker payload. No callbacks, Babylon objects or live controls. */
@@ -42,6 +51,10 @@ async function performer(driver: boolean, level: number): Promise<Performer> {
     femininity: driver ? 0.25 : 0.75,
     bottom: "jeans",
   });
+  // Follow the actual semantic hierarchy, not a vertex-height clip: a
+  // raised wrist may pass the chin. Teeth, hair and both eyeballs all
+  // belong to the same hidden subtree even if they share body materials.
+  const parents = new Map<string, string | undefined>();
   const { meshes, rig } = await buildGalleryProvider(
     charactersManifest,
     linkHuman,
@@ -49,6 +62,13 @@ async function performer(driver: boolean, level: number): Promise<Performer> {
     level,
     1,
     palette(p, level),
+    undefined,
+    "standard",
+    driver
+      ? ({ parts }) => {
+          for (const { id, parent } of parts) parents.set(id, parent);
+        }
+      : undefined,
   );
   if (!rig) throw Error("Character cannot be posed");
   const count = meshes.reduce((n, m) => n + m.positions.length / 3, 0);
@@ -61,6 +81,7 @@ async function performer(driver: boolean, level: number): Promise<Performer> {
   const indices = count > 65535 ? new Uint32Array(size) : new Uint16Array(size);
   let start = 0,
     cursor = 0,
+    tail = size,
     crown = 0;
   for (const m of meshes) {
     if (!m.normals || !m.skin || (m.opacity ?? 1) !== 1)
@@ -69,7 +90,20 @@ async function performer(driver: boolean, level: number): Promise<Performer> {
     normals.set(m.normals, 3 * start);
     bones.set(m.skin.indices, 4 * start);
     weights.set(m.skin.weights, 4 * start);
-    for (const i of m.indices) indices[cursor++] = start + i;
+    // Stable whole triangles: compact head ranges into the suffix, leaving
+    // every wheel update and first-person switch free of buffer uploads.
+    for (const range of m.surfaces ?? [
+      { part: m.part, firstIndex: 0, indexCount: m.indices.length },
+    ]) {
+      let id: string | undefined = range.part;
+      while (id && id !== "head" && id !== "neck") id = parents.get(id);
+      const hidden = driver && !!id;
+      if (hidden) tail -= range.indexCount;
+      let to = hidden ? tail : cursor;
+      for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i++)
+        indices[to++] = start + (m.indices[i] ?? 0);
+      if (!hidden) cursor = to;
+    }
     const rgb = m.color.map((c) => Math.pow(c, 2.2));
     for (let i = 0; i < m.positions.length / 3; i++) {
       crown = Math.max(crown, m.positions[i * 3 + 1] ?? 0);
@@ -79,7 +113,18 @@ async function performer(driver: boolean, level: number): Promise<Performer> {
     }
     start += m.positions.length / 3;
   }
+  if (cursor !== tail || (driver && (tail === size || tail === 0)))
+    throw Error("Missing driver face partition");
+  const eyes = driver && characterEyes(p);
+  const eye: MotionVec | undefined = eyes
+    ? [
+        (eyes.left[0] + eyes.right[0]) / 2,
+        (eyes.left[1] + eyes.right[1]) / 2,
+        (eyes.left[2] + eyes.right[2]) / 2,
+      ]
+    : undefined;
   return {
+    ...(eye && { firstPerson: { eye, bodyIndices: cursor } }),
     rig: { ...rig, clips: [], expressions: [] },
     crown,
     mesh: {

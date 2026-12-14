@@ -23,6 +23,7 @@ export {
   outputType,
   type Human,
 } from "./human/parameters";
+export { characterEyes } from "./human/head/apertures";
 export { faceChannels } from "./human/motion";
 export { palette } from "./human/materials";
 

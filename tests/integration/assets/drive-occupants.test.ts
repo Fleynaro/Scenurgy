@@ -6,7 +6,7 @@ import { applyPose } from "@scenurgy/asset-sdk";
 import { compileDirectMechanismRig } from "@scenurgy/asset-runtime/mechanisms";
 import { compileVehicleDrive } from "@scenurgy/vehicles-pack/motion";
 import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
-import { compileSeatedContact } from "@scenurgy/animations-pack/kinematics";
+import { compileSeatedContact, compileWheelTransfer } from "@scenurgy/animations-pack/kinematics";
 import gallery from "@scenurgy/vehicles-pack/gallery";
 import { expect, it } from "vitest";
 import { mountDriveVehicle } from "../../../apps/client/games/drive/mount";
@@ -71,10 +71,34 @@ it.each(["sedan", "van", "supercar"])(
       if (!driver?.skeleton) throw Error("Driver missing skin");
       const actor = control.actor;
       const motion = compileSeatedContact(actor.rig, actor.crown, control.seat);
+      expect(column.lock).toBeCloseTo(-14 * vehicle.rig.maxSteer);
+      const view = actor.firstPerson;
+      if (!view) throw Error("Missing driver eye");
+      expect(game.eye[1]).toBeLessThan(control.seat.ceiling);
+      expect(game.eye[1]).toBeGreaterThan(column.hub[1]);
+      expect(game.eye[2]).toBeLessThan(column.hub[2]);
+      expect(game.eye[0]).toBeCloseTo(control.seat.support[0], 4);
+      const others = scene.meshes.filter((m) => m !== driver);
+      const counts = others.map((m) => m.subMeshes[0]?.indexCount);
+      const original = driver.getIndices();
+      for (const active of [true, true, false, true, false]) {
+        game.cockpit(active);
+        expect(driver.getIndices()).toBe(original);
+        expect(driver.subMeshes).toHaveLength(1);
+        expect(driver.subMeshes[0]?.indexCount).toBe(
+          active ? view.bodyIndices : driver.getTotalIndices(),
+        );
+        expect(others.map((m) => m.subMeshes[0]?.indexCount)).toEqual(counts);
+      }
+      expect(view.bodyIndices).toBeGreaterThan(0);
+      expect(view.bodyIndices).toBeLessThan(driver.getTotalIndices());
+      expect(view.bodyIndices % 3).toBe(0);
       const centre = Vector3.FromArray(column.hub);
       const axis = new Vector3(0, -column.up[2], column.up[1]);
       const before = new Map<string, Vector3>();
-      for (const steering of [0, 0.28, -0.28, 1, -1, 0]) {
+      const commands = Array.from({ length: 51 }, (_, n) => n / 50);
+      let releases = 0;
+      for (const steering of [0, 0.048, -0.048, ...commands, ...commands.map((n) => -n), 0]) {
         game.sample({
           distanceMetres: steering * 6,
           steering,
@@ -82,24 +106,49 @@ it.each(["sedan", "van", "supercar"])(
         });
         driver.skeleton.computeAbsoluteMatrices(true);
         expect(motion.sample(steering).residual).toBeLessThan(0.001);
+        let touching = 0;
         for (const side of ["left", "right"]) {
           const finger = driver.skeleton.bones.find((b) => b.name === side + "Middle1");
           if (!finger) throw Error("Missing finger");
           const point = finger.getAbsolutePosition(driver);
+          const wrist = driver.skeleton.bones
+            .find((b) => b.name === side + "Hand")
+            ?.getAbsolutePosition(driver);
+          const elbow = driver.skeleton.bones
+            .find((b) => b.name === side + "Forearm")
+            ?.getAbsolutePosition(driver);
+          if (!wrist || !elbow) throw Error("Missing wrist");
+          // The rigid-palm solution could bend the wrist more than 100°
+          // while the knuckles were still perfectly on target.
+          const along = wrist.subtract(elbow).normalize();
+          const palm = point.subtract(wrist).normalize();
+          expect(Vector3.Dot(along, palm)).toBeGreaterThan(Math.cos((65 * Math.PI) / 180));
           const offset = point.subtract(centre);
-          expect(Math.abs(Vector3.Dot(offset, axis))).toBeLessThan(0.001);
-          expect(Math.abs(offset.length() - column.radius)).toBeLessThan(0.019);
+          const gap = -Vector3.Dot(offset, axis);
+          if (Math.abs(gap) < 0.001) {
+            expect(Math.abs(offset.length() - column.radius)).toBeLessThan(0.019);
+            touching++;
+          } else {
+            // Bone output, not the animation planner: the releasing hand
+            // actually comes off the native wheel towards the driver.
+            expect(gap).toBeGreaterThan(0);
+            if (gap > 0.04) releases++;
+          }
           const begin = before.get(side);
           if (!begin) before.set(side, point.clone());
-          else if (Math.abs(steering) < 0.3) {
+          else if (Math.abs(steering) < 0.05) {
             // In the direct grip range both hands must follow the real Babylon
             // column delta, even on a reverse seek and at the final neutral pose.
             const carried = Vector3.TransformCoordinates(begin, rim.computeWorldMatrix(true));
             expect(Vector3.Distance(carried, point)).toBeLessThan(0.001);
-            if (steering) expect(Vector3.Distance(begin, point)).toBeGreaterThan(0.025);
+            if (steering)
+              expect(Vector3.Distance(begin, point)).toBeGreaterThan(Math.abs(steering) * 1.2);
           }
         }
+        expect(touching).toBeGreaterThanOrEqual(1);
+        if (steering === 0 || Math.abs(steering) === 1) expect(touching).toBe(2);
       }
+      expect(releases).toBeGreaterThanOrEqual(10);
       game.dispose();
       expect(scene.meshes).toHaveLength(0);
       expect(scene.skeletons).toHaveLength(0);
@@ -172,3 +221,38 @@ it("reduces dormant domains without dropping geometry or a live wheel transform"
     engine.dispose();
   }
 }, 15000);
+
+it("alternates hands without phase jumps, overlap or drift under reverse seeks", () => {
+  const small = compileWheelTransfer(-0.45);
+  const lock = (-14 * 34 * Math.PI) / 180;
+  const wheel = compileWheelTransfer(lock);
+  for (const dir of [-1, 1] as const) {
+    const transfers: number[] = [];
+    let held = true;
+    let left = wheel(1, 0),
+      right = wheel(-1, 0);
+    for (let i = 1; i <= 500; ++i) {
+      const steering = (i / 500) * dir;
+      const a = wheel(1, steering),
+        b = wheel(-1, steering);
+      if ((a.release || b.release) && held) transfers.push(a.release ? 1 : -1);
+      held = !a.release && !b.release;
+      expect(a.release * b.release).toBe(0);
+      expect(Math.abs(a.angle - left.angle)).toBeLessThan(0.07);
+      expect(Math.abs(b.angle - right.angle)).toBeLessThan(0.07);
+      // Unbroken grips have exactly the column's signed angular velocity.
+      if (!left.release && !a.release)
+        expect(a.angle - left.angle).toBeCloseTo((dir * lock) / 500, 9);
+      if (!right.release && !b.release)
+        expect(b.angle - right.angle).toBeCloseTo((dir * lock) / 500, 9);
+      left = a;
+      right = b;
+    }
+    expect(transfers).toEqual([dir, -dir, dir, -dir, dir]);
+    expect(held).toBe(true);
+    expect(wheel(1, dir)).toEqual(left);
+    expect(wheel(-1, dir)).toEqual(right);
+    expect(small(dir, dir).release).toBe(0);
+    expect(small(dir, dir).angle - small(dir, 0).angle).toBeCloseTo(-dir * 0.45);
+  }
+});

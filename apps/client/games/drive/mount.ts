@@ -8,7 +8,7 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { compileSeatedContact } from "@scenurgy/animations-pack/kinematics";
 import { compileDirectMechanismRig } from "@scenurgy/asset-runtime/mechanisms";
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { GalleryMesh, MotionVec } from "@scenurgy/asset-sdk";
 import { compileVehicleDrive, type VehicleDriveSample } from "@scenurgy/vehicles-pack/motion";
 import { applyMechanismTransform, ownerOf } from "../../gallery/interactions/player";
 import { RigPlayer } from "../../gallery/rendering/rig";
@@ -49,6 +49,8 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
   const drivers: ((steering: number) => void)[] = [];
   const scratch = Matrix.Identity();
   let lastSteering = 0;
+  let eye: MotionVec | undefined;
+  let face: ((active: boolean) => void) | undefined;
   const previous = new Map<string, number>();
 
   /** @param source - Rigid calibrated batch or a skinned occupant. @param name - Occurrence ID.
@@ -120,16 +122,34 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
       const player = new RigPlayer(scene, actor.rig, [{ mesh, source: actor.mesh }], () => {});
       players.push(player);
       player.solve(seated.sample(0));
-      if (seat.steering)
+      if (seat.steering) {
+        const view = actor.firstPerson;
+        const draw = mesh.subMeshes[0];
+        if (!view || !draw || mesh.subMeshes.length !== 1) throw Error("Missing cockpit partition");
+        eye = [
+          seated.origin[0] + seated.size * view.eye[0],
+          seated.origin[1] + seated.size * view.eye[1],
+          seated.origin[2] + seated.size * view.eye[2],
+        ];
+        const full = draw.indexCount;
+        face = (active) => {
+          draw.indexCount = active ? view.bodyIndices : full;
+        };
         drivers.push((value) => {
           player.solve(seated.sample(value));
         });
+      }
     }
+    if (!eye || !face) throw Error("Missing driver viewpoint");
   } catch (error) {
     dispose();
     throw error;
   }
   return {
+    /** Midpoint between the driver's actual corneal anchors; chassis-local metres. */
+    eye,
+    /** @param active - Hide only the inside of the driver's head at the eye point. */
+    cockpit: face,
     /** @param state - Absolute telemetry so waiting on a page never causes hidden phase drift. */
     sample(state: VehicleDriveSample) {
       const steering = state.steering ?? 0;
