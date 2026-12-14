@@ -11,12 +11,14 @@ import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import type { Scene } from "@babylonjs/core/scene";
 import type { DriveGround, GroundBlock } from "./contact";
-import type { DriveImpact } from "./physics-contract";
+import { damageHit, type DriveDamageHit } from "./physics-damage";
+import type { DriveImpact, DriveRig } from "./physics-contract";
 
 interface Obstacle {
   readonly body: PhysicsBody;
   readonly shape: PhysicsShapeBox;
   readonly source: GroundBlock;
+  quietUntil: number;
 }
 
 /** @param a - Last installed record. @param b - Candidate after a page swap.
@@ -49,17 +51,23 @@ export class Roadside {
   private readonly end = new Vector3();
   private readonly impulse = new Vector3();
   private readonly velocity = new Vector3();
+  private readonly inverse = Quaternion.Identity();
+  private readonly contactPoint = new Vector3();
+  private readonly inward = new Vector3();
+  private step = 0;
   private firstReleaseSpeed = Infinity;
 
   /** @param scene - Private non-rendered scene.
    * @param plugin - The very same plugin that advances the car.
    * @param car - Sole dynamic body. @param origin - Mutable native basis.
+   * @param rig - Installed vehicle bounds for localised contact damage.
    * @param notify - Game's post-step effects sink. */
   constructor(
     private readonly scene: Scene,
     private readonly plugin: HavokPlugin,
     private readonly car: PhysicsBody,
     private readonly origin: Vector3,
+    private readonly rig: DriveRig,
     private readonly notify: (event: DriveImpact) => void,
   ) {
     car.setCollisionCallbackEnabled(true);
@@ -140,10 +148,48 @@ export class Roadside {
       );
       const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, this.scene);
       body.shape = shape;
-      this.active.set(p.id, { body, shape, source: p });
+      this.active.set(p.id, { body, shape, source: p, quietUntil: 0 });
       this.sources.set(body, p);
     }
     return true;
+  }
+
+  /** @param obstacle - Oriented prism opposite the chassis.
+   * @param rotation - Solver basis at contact. For aligned box faces
+   * Havok can return either extreme of the same contact patch. Centre
+   * that overlap to avoid a flush wall randomly bending only one wheel.
+   * Preserve the observed corner for oblique or rolled contacts. */
+  private patchCentre(obstacle: GroundBlock, rotation: Quaternion) {
+    if (Math.abs(rotation.x) + Math.abs(rotation.z) > 0.08) return;
+    const pos = this.car.transformNode.position;
+    const closest = this.contactPoint,
+      { halfWidth, halfLength, height } = this.rig;
+    if (Math.max(Math.abs(this.inward.x), Math.abs(this.inward.z)) < 0.9998) return;
+    const yaw = 2 * Math.atan2(rotation.y, rotation.w);
+    const s = Math.abs(Math.sin(obstacle.yaw - yaw)),
+      c = Math.abs(Math.cos(obstacle.yaw - yaw));
+    if (Math.max(s, c) < 0.9998) return;
+    const x = obstacle.x - this.origin.x - pos.x,
+      z = obstacle.z - this.origin.z - pos.z;
+    const lateral = Math.abs(this.inward.z) > 0.5;
+    const mid = lateral
+      ? x * Math.cos(yaw) - z * Math.sin(yaw)
+      : x * Math.sin(yaw) + z * Math.cos(yaw);
+    const half = lateral
+      ? c * obstacle.halfWidth + s * obstacle.halfLength
+      : s * obstacle.halfWidth + c * obstacle.halfLength;
+    const edge = lateral ? halfWidth : halfLength;
+    const start = Math.max(-edge, mid - half),
+      end = Math.min(edge, mid + half);
+    // Only a genuinely broad overlap is ambiguous. Keep the native
+    // height and tangential location of kerbs, posts and glancing blows.
+    if (end - start < edge || obstacle.yMax - obstacle.yMin < 0.65 * height) return;
+    closest[lateral ? "x" : "z"] = (start + end) / 2;
+    const bottom = obstacle.yMin - this.origin.y - pos.y,
+      top = obstacle.yMax - this.origin.y - pos.y;
+    const lo = Math.max(0.1 * height, bottom),
+      hi = Math.min(height, top);
+    if (hi > lo) closest.y = (hi + lo) / 2;
   }
 
   /** @param b - Installed stock. @param at - Native contact point.
@@ -158,18 +204,32 @@ export class Roadside {
       nz = (normal.z * sign) / length;
     const speed = -(this.velocity.x * nx + this.velocity.z * nz);
     if (speed < 0.25) return;
-    return {
+    const broken =
+      b.breakSpeed !== undefined &&
+      speed >= b.breakSpeed &&
+      this.broken.size + this.events.size < 256;
+    // Both contact APIs use the same rebased scene. Localise before
+    // publishing: neither a lease swap nor a delayed draw can shift a dent.
+    const rotation = this.car.transformNode.rotationQuaternion;
+    const world = {
       id: b.id,
       x: this.origin.x + at.x,
       z: this.origin.z + at.z,
       nx,
       nz,
       speed,
-      broken:
-        b.breakSpeed !== undefined &&
-        speed >= b.breakSpeed &&
-        this.broken.size + this.events.size < 256,
+      broken,
     };
+    if (!rotation) return world;
+    rotation.conjugateToRef(this.inverse);
+    at.subtractToRef(center, this.contactPoint).applyRotationQuaternionToRef(
+      this.inverse,
+      this.contactPoint,
+    );
+    this.inward.set(nx, 0, nz).applyRotationQuaternionToRef(this.inverse, this.inward);
+    this.patchCentre(b, rotation);
+    const vehicle = damageHit(this.rig, this.contactPoint, this.inward, speed, broken);
+    return vehicle ? { ...world, vehicle } : world;
   }
 
   /** @param event - Native collision begin. Havok may emit several points
@@ -179,6 +239,10 @@ export class Roadside {
     const b = this.sources.get(event.collidedAgainst);
     if (!b) return;
     const e = this.hit(b, event.point, event.normal);
+    // A rebound can briefly leave and re-enter the same manifold. Treat
+    // solver chatter as one episode without suppressing a one-shot release.
+    const stock = this.active.get(b.id);
+    if (stock && stock.quietUntil > this.step && !e?.broken) return;
     const prev = this.events.get(b.id);
     if (e && (!prev || e.speed > prev.speed)) this.events.set(b.id, e);
   }
@@ -188,6 +252,7 @@ export class Roadside {
    * solver contact so a released prop does not stop the car like a wall.
    * Fixed obstacles and subsequent contacts stay in V2's solver. */
   anticipate(dt: number, kg: number): void {
+    this.step++;
     if (!this.active.size) return;
     this.car.getLinearVelocityToRef(this.velocity);
     // A normal closing speed cannot exceed total speed. Fixed stock still
@@ -223,6 +288,29 @@ export class Roadside {
     this.car.applyImpulse(this.impulse, this.to.hitPoint);
   }
 
+  /** @param id - This obstacle. @param hit - Its strongest contact.
+   * @returns Whether a stronger (or deterministically earlier) contact
+   * covers this exact patch. Adjoining building proxies must not multiply
+   * a strike at a seam. At most 64 proxies, never invoked without hits. */
+  private duplicate(id: string, hit: DriveDamageHit): boolean {
+    for (const other of this.events.values()) {
+      const candidate = other.vehicle;
+      if (
+        !candidate ||
+        candidate.severity < hit.severity ||
+        (candidate.severity === hit.severity && other.id >= id)
+      )
+        continue;
+      const range = 0.5 * Math.min(candidate.radius, hit.radius);
+      if (
+        (candidate.x - hit.x) ** 2 + (candidate.z - hit.z) ** 2 < range ** 2 &&
+        candidate.nx * hit.nx + candidate.nz * hit.nz > 0.85
+      )
+        return true;
+    }
+    return false;
+  }
+
   /** Publish only after the step; host may now retire each occurrence. */
   publish(): void {
     for (const hit of this.events.values()) {
@@ -231,7 +319,12 @@ export class Roadside {
         if (old) this.remove(old);
         this.broken.add(hit.id);
       }
-      this.notify(hit);
+      const stock = this.active.get(hit.id);
+      if (stock) stock.quietUntil = this.step + 30;
+      if (this.events.size > 1 && hit.vehicle) {
+        const { vehicle, ...stockHit } = hit;
+        this.notify(this.duplicate(hit.id, vehicle) ? stockHit : hit);
+      } else this.notify(hit);
     }
     this.events.clear();
   }

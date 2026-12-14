@@ -2,6 +2,8 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Quaternion } from "@babylonjs/core/Maths/math.vector";
 import type { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import type { DriveGround, GroundPoint } from "./contact";
+import { wheelToe } from "./physics-damage";
+import type { DriveDamage } from "./physics-damage";
 import type { DriveInput, DriveRig, DriveTuning } from "./physics-contract";
 
 const gravity = 9.81;
@@ -163,6 +165,7 @@ export class Tyres {
    * @param lastSteer - Previous mechanical rack fraction.
    * @param compression - Next sample's station readings.
    * @param originY - Native basis altitude in world metres.
+   * @param damage - Immutable, station-indexed wear in this play session.
    * @returns Rack fraction after speed and rate limiting. */
   apply(
     dt: number,
@@ -172,6 +175,7 @@ export class Tyres {
     lastSteer: number,
     compression: Record<string, number>,
     originY: number,
+    damage?: DriveDamage,
   ): number {
     const { tune, n, side, tangent, impulse, velocity } = this;
     const speed = this.speed(linear);
@@ -194,6 +198,7 @@ export class Tyres {
       ? 0
       : gas *
         tune.acceleration *
+        (damage ? 1 - damage.driveLoss : 1) *
         Math.max(0, 1 - (speed / (gas < 0 ? tune.reverseSpeed : tune.maxSpeed)) ** 2);
     for (const w of this.stations) {
       const point = w.point;
@@ -216,17 +221,23 @@ export class Tyres {
       const vn = Vector3.Dot(velocity, n);
       // A jack cannot pull the road. Limit the landing response at abrupt
       // ridges; an arbitrarily tall step must not launch the chassis to orbit.
-      const omega = rolled ? 23 : w.omega;
+      // Keep positive spring and damping even at saturation. Roof support
+      // is chassis stock, independent of a particular axle's condition.
+      const wear = !rolled && damage ? (damage.wheels[w.id] ?? 0) : 0;
+      const omega = rolled ? 23 : w.omega * (1 - 0.2 * wear);
       const load = Math.min(
         9 * gravity,
-        omega * omega * depth - 2 * tune.dampingRatio * omega * vn,
+        omega * omega * depth - 2 * tune.dampingRatio * (1 - 0.35 * wear) * omega * vn,
       );
       if (load <= 0) continue;
       const frontAxle = w.hub.z > 0;
       tangent.copyFrom(this.front);
-      if (frontAxle) {
-        tangent.scaleInPlace(Math.cos(steer));
-        this.right.scaleAndAddToRef(Math.sin(steer), tangent);
+      // Toe affects the actual contact direction, not the commanded
+      // rack. Unequal rolling losses and side forces generate yaw in V2.
+      if (frontAxle || wear) {
+        const angle = (frontAxle ? steer : 0) + (wear ? wheelToe(w.hub.x, w.hub.z, wear) : 0);
+        tangent.scaleInPlace(Math.cos(angle));
+        this.right.scaleAndAddToRef(Math.sin(angle), tangent);
       }
       // Project wheel heading into the triangle's plane; this also gives
       // uphill effort a vertical component. Use contact, not centre speed,
@@ -239,7 +250,7 @@ export class Tyres {
       const lock = !!input.handbrake && !frontAxle;
       const brake = lock || rolled ? 1 : braking;
       const stop = Math.min(1, brake * 12);
-      const drag = 0.17 + 0.0008 * along * along;
+      const drag = 0.17 + 0.0008 * along * along + 1.1 * wear;
       const longitudinal =
         (lock || rolled ? 0 : drive) -
         limit(along * 32 - stop * gravity * tangent.y, drag + brake * tune.braking);
@@ -248,7 +259,7 @@ export class Tyres {
         gravity * side.y * Math.max(0, 1 - Math.abs(across));
       // Share one friction circle: no unlimited cornering while braking.
       const mu = point.grip ?? (point.kind === "road" ? 1 : point.kind === "walk" ? 0.9 : 0.72);
-      const cap = load * tune.grip * mu * (lock ? 0.58 : 1);
+      const cap = load * tune.grip * mu * (lock ? 0.58 : 1) * (1 - 0.64 * wear);
       const scale = Math.min(1, cap / Math.max(1e-9, Math.hypot(longitudinal, lateral)));
       n.scaleToRef(load, impulse);
       tangent.scaleAndAddToRef(scale * longitudinal, impulse);

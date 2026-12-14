@@ -13,6 +13,7 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
 import HavokPhysics from "@babylonjs/havok";
 import type { DriveGround } from "./contact";
+import { accumulateDamage } from "./physics-damage";
 import { Roadside } from "./physics-blocks";
 import { calibrate } from "./physics-contract";
 import type {
@@ -149,7 +150,16 @@ export class DrivePhysics {
     plugin.setVelocityLimits(72, 10);
     this.dynamic = [this.chassis];
     this.tyres = new Tyres(rig, tune, centreHeight);
-    this.blocks = new Roadside(scene, plugin, this.chassis, this.origin, onImpact);
+    this.blocks = new Roadside(scene, plugin, this.chassis, this.origin, rig, (hit) => {
+      // V2 has finished and the native impact manifold was reduced to a
+      // single stamp per obstacle. The next admitted tick sees the new wear.
+      if (hit.vehicle)
+        this.current = {
+          ...this.current,
+          damage: accumulateDamage(rig, this.current.damage, hit.vehicle),
+        };
+      onImpact(hit);
+    });
     // At 120Hz, 72m/s covers 60cm. A two-metre apron also covers
     // rotation and avoids repeatedly cooking stock at a grazing contact.
     this.reach = Math.hypot(rig.halfLength, rig.halfWidth, rig.height) + 2;
@@ -157,7 +167,7 @@ export class DrivePhysics {
   }
 
   /** Float32 in the native scene, absolute doubles at the world boundary.
-   * Reset the coordinate frame, retaining velocities and odometer. */
+   * Reset the coordinate frame, retaining velocities, wear and odometer. */
   private rebase(): void {
     this.blocks.clear();
     this.origin.addInPlace(this.node.position);
@@ -167,7 +177,8 @@ export class DrivePhysics {
     this.chassis.setPrestepType(PhysicsPrestepType.DISABLED);
   }
 
-  /** @param spawn - New approved position. Stops motion, not the game session. */
+  /** @param spawn - Approved respawn. Clear vehicle wear and motion,
+   * not the session's displaced scenery. A mere rebase never repairs. */
   reset(spawn: DriveSpawn): void {
     if (this.retired) throw Error("Drive physics is disposed");
     this.current = this.previous = parked(spawn);
@@ -213,6 +224,7 @@ export class DrivePhysics {
       this.current.steering,
       compressionMetres,
       this.origin.y,
+      this.current.damage,
     );
     this.blocks.anticipate(dt, this.tune.massKg);
     // This scene is deliberately never rendered: one clock, one V2 step.
@@ -231,6 +243,7 @@ export class DrivePhysics {
       roll: nearest(this.euler.z, this.previous.roll),
       speed,
       steering,
+      ...(this.previous.damage && { damage: this.previous.damage }),
       distanceMetres: this.previous.distanceMetres + 0.5 * (this.previous.speed + speed) * dt,
       compressionMetres,
     };
@@ -245,7 +258,7 @@ export class DrivePhysics {
     const a = this.previous,
       b = this.current;
     if (alpha === 1) return b;
-    if (alpha === 0) return a;
+    if (alpha === 0 && a.damage === b.damage) return a;
     const blend = (x: number, y: number) => x + (y - x) * alpha;
     const compressionMetres: Record<string, number> = {};
     for (const id in b.compressionMetres)
@@ -261,6 +274,7 @@ export class DrivePhysics {
       steering: blend(a.steering, b.steering),
       distanceMetres: blend(a.distanceMetres, b.distanceMetres),
       compressionMetres,
+      ...(b.damage && { damage: b.damage }),
     };
   }
 

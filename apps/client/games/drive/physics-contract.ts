@@ -1,3 +1,5 @@
+import type { DriveDamage, DriveDamageHit } from "./physics-damage";
+
 /** Data-only calibration in metres relative to the vehicle's unladen origin.
  * Axle station keys are passed through to the provider, never parsed for logic. */
 export interface DriveRig {
@@ -37,6 +39,8 @@ export interface DrivePose extends DriveSpawn {
   readonly distanceMetres: number;
   /** Mechanical rack fraction [-1,1], after rate and speed limiting. */
   readonly steering: number;
+  /** Absent for an intact vehicle; shared immutable state between hits. */
+  readonly damage?: DriveDamage;
   readonly compressionMetres: Readonly<Record<string, number>>;
 }
 
@@ -62,6 +66,8 @@ export interface DriveImpact {
   readonly speed: number;
   /** True only on first release; host can now replace this occurrence. */
   readonly broken: boolean;
+  /** Optional permanent deformation in installed vehicle coordinates. */
+  readonly vehicle?: DriveDamageHit;
 }
 
 /** Game handling controls. No mass or grip is inferred from visual materials. */
