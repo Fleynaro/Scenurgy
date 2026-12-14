@@ -17,6 +17,12 @@
 5. The [SDK operation](index.ts) is `russia:khrushchyovka`; its root type is `russia:Khrushchyovka`. The hierarchy descends through section, storey, bay and opening to named windows, glass, frames, handles, drains, treads and cladding. For example `front.s0.f1.right1.window.pane` is distinct from its wall. The surveyed foundation, opaque mass and projecting contact stock are anchored to a required level site. The exterior does not advertise a passage. Each entrance has its own post-build leaf control in Models, hinged at its left jamb with the handle following. The recessed backing remains closed.
 6. **Damage is opt-in in Models only.** The foundation remains fixed; glazing is brittle and separate from its frame. Occupied, unmodeled flats have one closed masonry core inset from the facades. The shared runtime handles repeated cuts, bounded sections and remaining support; neither structural certification nor damage persistence in saved Worlds is implied. The focused suite probes repeated end-wall cuts at all three levels and a pane independently of the door. Late debris motion and every possible edited fracture pattern have not been verified.
 
+**Near → Interact → Entrance lamp** exposes one independently addressed
+dimmer per installed porch. The slider changes only its warm luminous lens,
+not neighbouring lamps or shared trim. No projected light or static halo is
+added. There is no lens at Mid/Far; fractured inspection does not publish
+live controls for pieces of a broken lamp.
+
 ## Presets and controls
 
 The examples include pale panels, warm silicate brick, painted ochre with green guards, a three-storey brick walk-up, faded timber retrofits, renovated lemon plaster, open rails on cream brick and a sheet-roof study. They are ordinary [value records](gallery.ts). For a compact hybrid try the first preset, set `sections=1`, `finish=brick`, `seam=0`, `endFinish=plaster`, `roof=gable`, `roofing=metal`, `pitch=21`, `frontRate=1`, `interval=1`, `enclosure=0.3` and adjust the swatches.

@@ -1,3 +1,4 @@
+import { selector } from "../../technical/actuators";
 import { article } from "../../technical/builder";
 import { detents } from "../../technical/detents";
 
@@ -178,5 +179,15 @@ export default article({
           },
         ],
       });
+
+    for (let i = 1; i < knobs; i++)
+      selector(
+        g,
+        "controls.dial" + String(i),
+        "Auxiliary dial " + String(i),
+        [w * (0.067 + (0.38 * (i + 0.5)) / knobs), h * 0.29, z + 19],
+        knob * 0.84,
+      );
+    g.display("tuner.window", "Dial backlight", "dial", 0, 0.73, 0xffbd67);
   },
 });

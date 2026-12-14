@@ -43,17 +43,39 @@ export class HighChairBuilder extends FurnitureBuilder<typeof controls> {
       z = d * 0.32;
     arms(b, { x: f / 2, z: 0, span: d * 0.6, bottom: y, top: tray - r, radius: r, turn: p.turn });
     b.rod("brace.safety", "fabric", [0, y, d * 0.25], [0, tray, d * 0.25], r * 1.2);
-    b.board("tray.panel", "inset", [0, tray, z], [w * 1.08, 0.028, d * p.tray], [0, 0, 0], 2, 0.29);
-    for (const sign of sides) {
-      b.board(
-        "rim." + side(sign),
-        "wood",
-        [sign * w * 0.48, tray + 0.013 + p.lip / 2, z],
-        [w * 0.035, p.lip, d * p.tray * 0.79],
-        [0, 0, 0],
-        1,
-      );
-    }
+    // Even at minimum depth the rear edge keeps purchase on the safety
+    // post (0.25d) and both fixed arms. This is a slide, not a detachment.
+    b.moving(
+      {
+        id: "slide",
+        path: ["tray"],
+        label: "Tray reach",
+        initial: 0,
+        durationTicks: 19,
+        motion: { kind: "translate", delta: [0, 0, d * (p.tray * 0.5 - 0.095)] },
+      },
+      () => {
+        b.board(
+          "tray.panel",
+          "inset",
+          [0, tray, z],
+          [w * 1.08, 0.028, d * p.tray],
+          [0, 0, 0],
+          2,
+          0.29,
+        );
+        for (const sign of sides) {
+          b.board(
+            "rim." + side(sign),
+            "wood",
+            [sign * w * 0.48, tray + 0.013 + p.lip / 2, z],
+            [w * 0.035, p.lip, d * p.tray * 0.79],
+            [0, 0, 0],
+            1,
+          );
+        }
+      },
+    );
     const footZ = g / 2 + p.spread * (y - bench);
     b.board(
       "footboard.step",
@@ -71,6 +93,7 @@ export default register(new HighChairBuilder(controls), {
   category: "Seating",
   description:
     "A splayed raised seat integrates a wraparound feeding tray, safety post, footboard and back.",
+  galleryMotion: true,
   mass: 9,
   examples: [
     ["Nursery", "Broad lip, padded seat and centre brace.", { ...ash }],

@@ -1,6 +1,6 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
 import { studio, dial, count, hardware, ash, oak, type Inputs } from "../../catalog/stock";
-import { type Workshop, row, side, sides } from "../../catalog/workshop";
+import { type JointOperation, type Workshop, row, side, sides } from "../../catalog/workshop";
 import { planks } from "../../catalog/joints";
 
 /** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
@@ -62,24 +62,58 @@ export class WorkbenchBuilder extends FurnitureBuilder<typeof controls> {
       D = d * (0.5 + p.vice),
       span = p.widthJaw * w,
       y = h - t * 0.71;
-    b.board("jaw.vise", "wood", [x, y, D + t * 0.34], [span, t * 1.42, t * 0.68]);
-    for (const s of sides)
-      b.rod(
-        "guide." + side(s),
-        "metal",
-        [x + s * span * 0.31, y, d * 0.46],
-        [x + s * span * 0.31, y, D + t * 0.73],
-        t * 0.095,
-      );
-    b.rod("screw.vise", "metal", [x, y, d * 0.43], [x, y, D + t * 1.38], t * 0.22);
-    b.rod(
-      "handle.vise",
-      "inset",
-      [x, y - t * 1.25, D + t * 1.08],
-      [x, y + t * 0.42, D + t * 1.08],
-      t * 0.097,
-      1,
-      0.62,
+    // The handle winds with the lead screw; the guide pins and wooden
+    // jaw only translate. Keep sufficient unseen guide stock *inside* the
+    // bench at full extension instead of stretching the visible steel.
+    const stroke: JointOperation = { kind: "translate", delta: [0, 0, d * 0.32] };
+    const turn: JointOperation = {
+      kind: "hinge",
+      axis: [0, 0, 1],
+      pivot: [x, y, D],
+      radians: Math.PI * 12,
+    };
+    const motion = new Map<string, readonly JointOperation[]>([
+      ["jaw.vise", [stroke]],
+      ["screw.vise", [turn, stroke]],
+      ["handle.vise", [turn, stroke]],
+      ...sides.map((s) => ["guide." + side(s), [stroke]] as const),
+    ]);
+    b.moving(
+      {
+        id: "gap",
+        path: ["jaw"],
+        label: "Vise opening",
+        initial: p.vice / 0.32,
+        durationTicks: 96,
+        motion,
+      },
+      () => {
+        b.board("jaw.vise", "wood", [x, y, D + t * 0.34], [span, t * 1.42, t * 0.68]);
+        for (const s of sides)
+          b.rod(
+            "guide." + side(s),
+            "metal",
+            [x + s * span * 0.31, y, b.interactive ? D - d * 0.36 : d * 0.46],
+            [x + s * span * 0.31, y, D + t * 0.73],
+            t * 0.095,
+          );
+        b.rod(
+          "screw.vise",
+          "metal",
+          [x, y, b.interactive ? D - d * 0.39 : d * 0.43],
+          [x, y, D + t * 1.38],
+          t * 0.22,
+        );
+        b.rod(
+          "handle.vise",
+          "inset",
+          [x, y - t * 1.25, D + t * 1.08],
+          [x, y + t * 0.42, D + t * 1.08],
+          t * 0.097,
+          1,
+          0.62,
+        );
+      },
     );
     b.mount("work", [0, h, 0]);
   }
@@ -91,6 +125,7 @@ export default register(new WorkbenchBuilder(controls), {
   category: "Tables",
   description:
     "Dog pegs, a front vise with a sliding crossbar, massive posts and under-rails define a carpenter's bench.",
+  galleryMotion: true,
   mass: 74,
   examples: [
     ["Carpenter", "Five dogs and a sliding front vise.", { ...oak, metal: 0x4b5056 }],

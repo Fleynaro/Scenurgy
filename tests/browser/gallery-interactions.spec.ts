@@ -301,15 +301,21 @@ test("desk lamp power switches the retained lens and scene illumination", async 
     });
   const [litLens = 0, litDesk = 0] = await samples();
   await canvas.screenshot({ path: info.outputPath("desk-lamp-on.png"), animations: "disabled" });
-  const power = page.getByLabel("Destination", { exact: true });
-  await power.selectOption("off");
+  const power = page.getByLabel("Target position", { exact: true });
+  await power.fill("40");
+  await settled(0.4);
+  const [partialLens = 0, partialDesk = 0] = await samples();
+  await button("Turn off").click();
   await settled(0);
   expect(await frame()).not.toBe(lit);
   const [offLens = 0, offDesk = 0] = await samples();
   expect(litLens - offLens).toBeGreaterThan(4);
   expect(litDesk - offDesk).toBeGreaterThan(18);
+  expect(partialLens).toBeGreaterThan(offLens);
+  expect(partialDesk).toBeGreaterThan(offDesk);
+  expect(partialDesk).toBeLessThan(litDesk);
   await canvas.screenshot({ path: info.outputPath("desk-lamp-off.png"), animations: "disabled" });
-  await power.selectOption("on");
+  await button("Turn on").click();
   await settled(1);
   expect(await frame()).toBe(lit);
   await noRebuild();
@@ -327,7 +333,10 @@ test("burner and grouped pendant circuits switch in place without darkening othe
     const { button, settled, frame, noRebuild } = await workbench(page, "indoor-props%2F" + id);
     await button("Interact").click();
     await settled(1);
-    const power = page.getByLabel("Destination", { exact: true });
+    const switchLight = (on: boolean) =>
+      id === "oil-lamp"
+        ? page.getByLabel("Destination", { exact: true }).selectOption(on ? "on" : "off")
+        : button(on ? "Turn on" : "Turn off").click();
     const control = page.getByLabel("Control", { exact: true });
     const canvas = page.getByLabel("3D model");
     const states = new Set<string>([await frame()]);
@@ -341,7 +350,7 @@ test("burner and grouped pendant circuits switch in place without darkening othe
     for (let i = 0; i < count; i++) {
       await pick(i);
       await settled(1);
-      await power.selectOption("off");
+      await switchLight(false);
       await settled(0);
       states.add(await frame());
       await canvas.screenshot({ path: info.outputPath(id + "-off-" + String(i) + ".png") });
@@ -350,7 +359,7 @@ test("burner and grouped pendant circuits switch in place without darkening othe
     for (let i = count - 1; i >= 0; i--) {
       await pick(i);
       await settled(0);
-      await power.selectOption("on");
+      await switchLight(true);
       await settled(1);
       expect(await frame()).toBe([...states][i]);
     }
@@ -521,6 +530,43 @@ test("car side doors open independently without a new Gallery build", async ({ p
     await settled(0);
   }
   expect(await read()).toBe(closed);
+  await noRebuild();
+});
+
+test("washing machine door and drum have independent motion on the retained appliance", async ({
+  page,
+}, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(
+    page,
+    "indoor-props%2Fwashing-machine",
+  );
+  await button("Interact").click();
+  const choice = page.getByLabel("Control", { exact: true });
+  const choose = async (label: string) => {
+    const index = (await choice.locator("option").allTextContents()).findIndex((s) =>
+      s.includes(label),
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    await choice.selectOption({ index });
+  };
+  const adjust = (value: number) => page.getByLabel("Target position").fill(String(value));
+  await choose("Loading door");
+  await settled(0);
+  const closed = await frame();
+  await adjust(100);
+  await settled(1);
+  const open = await frame();
+  expect(open).not.toBe(closed);
+  await choose("Drum rotation");
+  await adjust(25);
+  await settled(0.25);
+  expect(await frame()).not.toBe(open);
+  await choose("Detergent drawer");
+  await adjust(86);
+  await settled(0.86);
+  await page.screenshot({ path: info.outputPath("household-washer.jpg"), quality: 90 });
+  await choose("Loading door");
+  await settled(1);
   await noRebuild();
 });
 

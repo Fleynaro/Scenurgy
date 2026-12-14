@@ -66,6 +66,19 @@ export function rigBuffers(
       if (j.parent >= i) invalid(path, "Joint parent must precede its children");
       vector(j.at, path);
     }
+    if (rig.attention !== undefined) {
+      charge(1);
+      const target = rig.attention;
+      const wire: unknown = target;
+      if (typeof wire !== "object" || wire === null || Array.isArray(wire))
+        invalid(path, "Missing head control");
+      const bone = rig.joints.find((item) => item.id === target.joint);
+      if (!bone || bone.parent < 0) invalid(path, "Expected a non-root head control joint");
+      for (const limit of [target.yaw, target.pitch]) {
+        positive(limit, path);
+        if (limit > Math.PI / 2) invalid(path, "Head rotation exceeds a quarter turn");
+      }
+    }
     for (const id of rig.channels) {
       parseLocalId(id, path);
       if (channels.has(id)) invalid(path, "Duplicate deformation channel");

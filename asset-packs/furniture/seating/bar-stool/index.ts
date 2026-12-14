@@ -71,15 +71,30 @@ export class BarStoolBuilder extends FurnitureBuilder<typeof controls> {
     );
     for (let i = 0; i < p.braces; i++)
       b.rod("spoke." + String(i), "metal", [0, z, 0], arc(i / p.braces), r * 0.021);
-    b.board("plate.mount", "wood", [0, y - h * 0.055, 0], [w * 0.44, h * 0.024, d * 0.44]);
-    b.disc("seat.pan", "inset", [0, y - h * 0.023, 0], [w * 0.98, h * 0.05, d * 0.98]);
-    b.disc("seat.upholstery", "fabric", [0, (y + h) / 2, 0], [w, h - y, d]);
-    b.disc(
-      "welt.seat",
-      "trim",
-      [0, y + (h - y) * 0.19, 0],
-      [w * 1.012, (h - y) * 0.09, d * 1.012],
-      1,
+    // Only the pan turns. The square mounting plate beneath the seat is
+    // an orientation cue even when width and depth happen to match.
+    b.moving(
+      {
+        id: "swivel",
+        path: ["seat"],
+        label: "Seat swivel",
+        initial: 0.5,
+        durationTicks: 65,
+        endpointLabels: ["−90°", "+90°"],
+        motion: { kind: "hinge", pivot: [0, y, 0], axis: [0, 1, 0], radians: Math.PI },
+      },
+      () => {
+        b.board("plate.mount", "wood", [0, y - h * 0.055, 0], [w * 0.44, h * 0.024, d * 0.44]);
+        b.disc("seat.pan", "inset", [0, y - h * 0.023, 0], [w * 0.98, h * 0.05, d * 0.98]);
+        b.disc("seat.upholstery", "fabric", [0, (y + h) / 2, 0], [w, h - y, d]);
+        b.disc(
+          "welt.seat",
+          "trim",
+          [0, y + (h - y) * 0.19, 0],
+          [w * 1.012, (h - y) * 0.09, d * 1.012],
+          1,
+        );
+      },
     );
     b.foot("base", [0, 0, 0]);
     b.mount("seat", [0, h, 0]);
@@ -92,6 +107,7 @@ export default register(new BarStoolBuilder(controls), {
   category: "Seating",
   description:
     "A raised round seat, turned central pedestal, continuous foot hoop and dished plinth.",
+  galleryMotion: true,
   mass: 9,
   examples: [
     [

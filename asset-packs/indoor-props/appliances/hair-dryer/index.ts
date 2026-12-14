@@ -116,5 +116,23 @@ export default article({
         },
       ],
     });
+
+    for (let i = 0; i < keys; i++) {
+      const root = "grip.switch" + String(i);
+      // Each rocker slides in the rake of the grip by less than the
+      // clearance between adjacent switch shoes, even on a compact grip.
+      const travel = 0.078 / keys;
+      g.joint(
+        {
+          path: [root],
+          id: "slide",
+          label: "Grip switch " + String(i + 1),
+          initial: 0,
+          durationTicks: 9,
+          motions: [{ root, kind: "translate", delta: [sweep * travel, h * travel, 0] }],
+        },
+        1,
+      );
+    }
   },
 });

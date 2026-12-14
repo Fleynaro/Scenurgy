@@ -27,6 +27,14 @@ Do not use a preview as evidence for World AI, collision in motion or mobile
 performance. The kinematic body is a static trunk proxy; optical IDs describe
 real draw ranges, not a new visibility solver.
 
+## Live head steering
+
+On the installed Models body use **Animate → Head direction** while paused
+or playing. Turn and pitch are additive local offsets (±20° horizontally and ±12° vertically)
+over the unmodified pose. Skin, fitted gear and expressions keep the same
+skeleton. Changing direction is not a recipe edit, an eye target or pathfinding.
+See the [host sampler](../../packages/asset-runtime/README.md) for signed input.
+
 ## Reviewing the moving rigs
 
 The [integration matrix](../../tests/integration/assets/animals.test.ts)

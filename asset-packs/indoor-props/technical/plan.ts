@@ -7,6 +7,7 @@ import type {
   AssetConstruction,
   AssetPart,
   GalleryMesh,
+  GalleryEmissionControl,
   GalleryGeometryQuality,
   GalleryStock,
   GalleryPracticalHead,
@@ -83,6 +84,32 @@ const rotation = [0, 0, 0, 1] as const;
 export class Workshop {
   private readonly pieces: Piece[] = [];
   private readonly joints: (GalleryJoint & { readonly through?: Level })[] = [];
+  private readonly circuits: GalleryEmissionControl[] = [];
+
+  /** A moving display or an indicator is not an extra scene light. Scope the
+   * rating to its exact leaf: the same glass batch can also contain a lens
+   * or a door which must remain dark when a screen is switched on. */
+  display(
+    owner: string,
+    label = "Display brightness",
+    stock: Finish = "screen",
+    initial = 0.38,
+    emission = 1.2,
+    rgb?: number,
+  ) {
+    if (!this.interactive) return;
+    this.circuits.push({
+      kind: "emission",
+      path: [owner],
+      id: "brightness",
+      label,
+      initial,
+      durationTicks: 10,
+      parts: [owner],
+      ratings: [{ material: stock, emission, ...(rgb !== undefined && { rgb }) }],
+      coldReflectance: stock === "screen" ? 0.43 : 1,
+    });
+  }
   private readonly practicals: GalleryPracticalHead[] = [];
   /** Register a fixture's actual optical centre in authored millimetres. */
   practical(
@@ -108,6 +135,9 @@ export class Workshop {
       intensity: candela,
       emission,
       on,
+      // A visible filament can dim. A mesh representing an extinguished
+      // flame instead disappears; its linked effect is intentionally binary.
+      ...(!effect.hideWhenOff && { continuous: true }),
       ...effect,
     });
   }
@@ -464,7 +494,7 @@ export class Workshop {
   }
   /** Convert the accepted structural plan into SDK records and requested buffers only.
    * Prefixes of part names are static joint frames at the article origin. Each leaf
-   * pivot sits at its own design centre. These are inspectable props, not actuators. */
+   * pivot sits at its own design centre. Live actuators are bound only to surviving leaves. */
   realize(article: string, lod: Level, ratio: number, p: FinishSpec): ArticleModel {
     const scale = ratio / 1000;
     const low = impose((k) => Math.min(...this.pieces.map((v) => v.min[k])));
@@ -607,7 +637,11 @@ export class Workshop {
           })),
         )
       : undefined;
+    const emissionControls = this.circuits.filter(({ parts }) =>
+      parts.every((part) => construction.lods[lod]?.exactParts.includes(id(part))),
+    );
     const model: ArticleModel = {
+      ...(emissionControls.length && { emissionControls }),
       ...(rig
         ? ({
             lightControls: rig.lightControls,

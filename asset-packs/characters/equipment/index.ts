@@ -7,7 +7,7 @@ import { palette } from "../human/materials";
 import { parameters } from "../human/parameters";
 import { speciesPalette } from "../species/materials";
 import { resolveSpecies, speciesParameters } from "../species/parameters";
-import { neutralWardrobe } from "./controls";
+import { neutralWardrobe, withHeadControl } from "./controls";
 import { bindBody } from "./coverage";
 
 export { equipmentOmitFields } from "./controls";
@@ -63,7 +63,7 @@ export async function buildEquipmentBody(
   const first = parents[0];
   const phenotype =
     !species || !first ? "human" : parents.length === 1 && species[first] === 1 ? first : "hybrid";
-  return bindBody(model, inventory, sculpt, level, {
+  return bindBody(withHeadControl(model), inventory, sculpt, level, {
     instanceId: instanceId ?? "gallery:" + (await canonicalHash([kind, species ?? sculpt])),
     species: phenotype,
   });

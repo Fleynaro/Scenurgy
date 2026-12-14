@@ -1,3 +1,4 @@
+import { push } from "../../technical/actuators";
 import { article } from "../../technical/builder";
 import { recess, pullout } from "../../technical/recesses";
 
@@ -166,5 +167,8 @@ export default article({
         0,
         0,
       );
+
+    g.display("power.rim", "Power indicator", "accent", 0.6);
+    push(g, "power.switch", "Power button", [0, 0, -1.6]);
   },
 });

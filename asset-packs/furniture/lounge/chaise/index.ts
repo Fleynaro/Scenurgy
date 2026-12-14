@@ -45,8 +45,10 @@ export class ChaiseBuilder extends FurnitureBuilder<typeof controls> {
       b.rod(
         "brace." + side(s),
         "wood",
-        [s * w * 0.41, y - t, -d * 0.44],
-        [s * w * 0.41, y + (h - y) * 0.64, z - 0.64 * a],
+        [s * w * 0.41, y - t, b.interactive ? z : -d * 0.44],
+        b.interactive
+          ? [s * w * 0.41, y - t / 2, z]
+          : [s * w * 0.41, y + (h - y) * 0.64, z - 0.64 * a],
         r * 0.72,
         0.83,
         p.turn,
@@ -57,34 +59,50 @@ export class ChaiseBuilder extends FurnitureBuilder<typeof controls> {
     const rise = h - y,
       angle = Math.atan2(rise, a),
       len = Math.hypot(rise, a);
-    b.pad(
-      "back.recline",
-      "fabric",
-      [0, y - t / 2 + rise / 2, z - a / 2],
-      [w, t, len],
-      [angle, 0, 0],
-      0.21,
+    // The exposed locking pin is stationary. The upholstered back and its
+    // optional neck roll share one local pose, including at full recline.
+    const sweep = Math.PI * 0.44;
+    b.moving(
+      {
+        id: "tilt",
+        path: ["back"],
+        label: "Backrest elevation",
+        initial: angle / sweep,
+        durationTicks: 61,
+        motion: { kind: "hinge", pivot: [0, y - t / 2, z], axis: [1, 0, 0], radians: sweep },
+        fixed: ["pivot.bar"],
+      },
+      () => {
+        b.pad(
+          "back.recline",
+          "fabric",
+          [0, y - t / 2 + rise / 2, z - a / 2],
+          [w, t, len],
+          [angle, 0, 0],
+          0.21,
+        );
+        b.rod("pivot.bar", "metal", [-w * 0.53, y - t / 2, z], [w * 0.53, y - t / 2, z], r * 0.66);
+        if (p.roll > 0) {
+          const k = Math.max(0.035, p.roll) * w,
+            off = k * 0.76 + t / 2;
+          const Y = y - t / 2 + rise * 0.78 + off * Math.cos(angle),
+            Z = z - a * 0.78 + off * Math.sin(angle);
+          b.rod(
+            "bolster.head",
+            "trim",
+            [-w * 0.44, Y, Z],
+            [w * 0.44, Y, Z],
+            k,
+            1,
+            0,
+            2,
+            false,
+            k,
+            true,
+          );
+        }
+      },
     );
-    b.rod("pivot.bar", "metal", [-w * 0.53, y - t / 2, z], [w * 0.53, y - t / 2, z], r * 0.66);
-    if (p.roll > 0) {
-      const k = Math.max(0.035, p.roll) * w,
-        off = k * 0.76 + t / 2;
-      const Y = y - t / 2 + rise * 0.78 + off * Math.cos(angle),
-        Z = z - a * 0.78 + off * Math.sin(angle);
-      b.rod(
-        "bolster.head",
-        "trim",
-        [-w * 0.44, Y, Z],
-        [w * 0.44, Y, Z],
-        k,
-        1,
-        0,
-        2,
-        false,
-        k,
-        true,
-      );
-    }
     b.mount("seat", [0, y, a / 2]);
   }
 }
@@ -95,6 +113,7 @@ export default register(new ChaiseBuilder(controls), {
   category: "Lounge",
   description:
     "An inclined upholstered back pivots about an exposed cross-pin above an elongated tapered frame.",
+  galleryMotion: true,
   mass: 31,
   examples: [
     ["Recamier", "Bronze pivots and a contrasting loose bolster.", { ...walnut, fabric: 0x2f546c }],

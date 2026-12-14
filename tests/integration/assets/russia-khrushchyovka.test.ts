@@ -1,3 +1,7 @@
+import { EmissionBank } from "../../../apps/client/gallery/rendering/emission-bank";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Scene } from "@babylonjs/core/scene";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { it, expect } from "vitest";
 import { canonicalHash, canonicalJson, loadCatalog } from "@scenurgy/contracts";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
@@ -316,6 +320,46 @@ it("keeps both physical supports under open balcony rails when Far drops the pic
         expect(Math.abs(rail.center[k] - post.center[k])).toBeLessThan(rail.size[k] / 2);
         expect(Math.abs(slab.center[k] - post.center[k])).toBeLessThan(slab.size[k] / 2);
       }
+    }
+  }
+});
+
+it("isolates each porch dimmer from shared trim, doors and other stairwells", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const model = bindMechanisms(await card.build({ ...defaults, sections: 3, lod }));
+    if (lod !== "near") {
+      expect(model.emissionControls).toBeUndefined();
+      continue;
+    }
+    const bank = new EmissionBank(),
+      engine = new NullEngine();
+    try {
+      bank.install(model.emissionControls);
+      const scene = new Scene(engine);
+      const draws = model.meshes.flatMap((m) => {
+        const c = bank.forMesh(m);
+        if (!c) return [];
+        expect(
+          m.surfaces?.every((s) => s.part === c.parts[0] && s.partType === "russia:PorchLamp"),
+        ).toBe(true);
+        const lens = new PBRMaterial(m.part, scene);
+        bank.attach(c, m, lens);
+        return [{ c, lens }];
+      });
+      expect(draws).toHaveLength(3);
+      const first = draws[0];
+      if (!first) throw Error("Missing lens");
+      expect(
+        model.meshes.some((m) => m.material === "russia:finish.trim" && !bank.forMesh(m)),
+      ).toBe(true);
+      for (const level of [0, 0.4, 1, 0]) {
+        bank.set(first.c, level);
+        expect(first.lens.emissiveColor.r).toBeCloseTo(level * 3);
+        expect(draws.slice(1).every((d) => d.lens.emissiveColor.r === 0)).toBe(true);
+      }
+    } finally {
+      bank.clear();
+      engine.dispose();
     }
   }
 });

@@ -47,18 +47,78 @@ export class CribBuilder extends FurnitureBuilder<typeof controls> {
     });
     for (const s of sides) {
       const top = h * (1 - (s > 0 ? p.lowering : 0)) - t / 2;
-      b.board("rail.side." + side(s), "inset", [s * x, top, 0], [t * 1.31, t, d]);
-      row(p.bars, z - d / (p.bars + 1), (a, i) => {
-        b.rod(
-          "spindle." + side(s) + "." + String(i),
-          "wood",
-          [s * x, y - t * 0.2, a],
-          [s * x, top, a],
-          t * 0.27,
-          1,
-          p.turn,
+      // The moving gate runs outboard of the two fixed ends. Two guides
+      // overlap the full stroke, keeping its lower rail off the floor even
+      // at minimum deck height. The far rank retains the original joinery.
+      if (b.interactive && s > 0) {
+        const X = x + t * 1.33,
+          low = Math.max(y - 0.2 * t, h * 0.31);
+        for (const q of sides) {
+          b.rod("rail.guide." + side(q), "metal", [X, h * 0.02, q * z], [X, h, q * z], t * 0.15);
+          for (const [k, u] of [0.02, 0.994].entries())
+            b.rod(
+              "rail.link." + side(q) + "." + String(k),
+              "metal",
+              [x, u * h, q * z],
+              [X, u * h, q * z],
+              t * 0.13,
+            );
+        }
+        b.moving(
+          {
+            id: "lower",
+            path: ["rail", "front"],
+            label: "Front rail drop",
+            initial: p.lowering / 0.23,
+            durationTicks: 45,
+            endpointLabels: ["Raised", "Lowered"],
+            motion: { kind: "translate", delta: [0, -h * 0.23, 0] },
+          },
+          () => {
+            const bottom = low - h * p.lowering;
+            b.board("rail.side." + side(s), "inset", [X, top, 0], [t, t, 2 * z - t * 0.75]);
+            b.board(
+              "rail.sill." + side(s),
+              "inset",
+              [X, bottom, 0],
+              [t, t * 0.7, 2 * z - t * 0.75],
+            );
+            // Short shoes overlap both rail ends and the fixed guides.
+            for (const q of sides)
+              for (const [k, u] of [bottom, top].entries())
+                b.board(
+                  "rail.shoe." + side(q) + "." + String(k),
+                  "metal",
+                  [X, u, q * (z - t * 0.16)],
+                  [t * 0.57, t * 0.55, t * 0.76],
+                );
+            row(p.bars, z - d / (p.bars + 1), (a, i) => {
+              b.rod(
+                "spindle." + side(s) + "." + String(i),
+                "wood",
+                [X, bottom, a],
+                [X, top, a],
+                t * 0.27,
+                1,
+                p.turn,
+              );
+            });
+          },
         );
-      });
+      } else {
+        b.board("rail.side." + side(s), "inset", [s * x, top, 0], [t * 1.31, t, d]);
+        row(p.bars, z - d / (p.bars + 1), (a, i) => {
+          b.rod(
+            "spindle." + side(s) + "." + String(i),
+            "wood",
+            [s * x, y - t * 0.2, a],
+            [s * x, top, a],
+            t * 0.27,
+            1,
+            p.turn,
+          );
+        });
+      }
       // A solid lower end prevents exposed longitudinal slat ends.
       const e = y + (h - y) * 0.67;
       b.board("panel." + side(s), "inset", [0, (e + y) / 2, s * z], [2 * x, e - y, t]);
@@ -84,6 +144,7 @@ export default register(new CribBuilder(controls), {
   category: "Lounge",
   description:
     "Two dense ranks of individual spindles surround a lowered mattress between broad panel ends.",
+  galleryMotion: true,
   mass: 21,
   examples: [
     [

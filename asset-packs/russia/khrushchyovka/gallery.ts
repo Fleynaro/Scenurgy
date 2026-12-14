@@ -192,13 +192,13 @@ async function build(values: GalleryValues, damage = false) {
   )
     throw Error("Invalid housing preview");
   const p = decodeBlock(pins);
-  const [{ survey }, { palette, pigment, substances }, { project }] = await Promise.all([
+  const [{ survey }, { palette, pigment, substances }, { project, paint }] = await Promise.all([
     import("./survey"),
     import("./finishes"),
     import("../architecture"),
   ]);
   const { d } = survey(p, seed, level, true);
-  return project(
+  const model = project(
     d,
     substances(p),
     palette(p),
@@ -217,6 +217,24 @@ async function build(values: GalleryValues, damage = false) {
     pigment(d, p),
     damage ? new Set(["occupied"]) : undefined,
   );
+  // Only installed lenses are controllable. Do not brighten the trim sharing
+  // their source batch, adjacent entrances, or the canopy material. Damage
+  // removes live ownership of fractured lamp fragments in this inspection mode.
+  if (damage) return model;
+  const emissionControls = d.shapes
+    .filter((s) => s.type === "PorchLamp")
+    .map(({ id, finish }, i) => ({
+      kind: "emission" as const,
+      path: [id],
+      id: "power",
+      label: "Entrance lamp " + String(i + 1),
+      initial: 0,
+      durationTicks: 12,
+      coldReflectance: 0.14,
+      parts: [id],
+      ratings: [{ material: paint(finish), emission: 3, rgb: 0xffe4b8 }],
+    }));
+  return emissionControls.length ? { ...model, emissionControls } : model;
 }
 const card: GalleryBuilder = {
   id: "khrushchyovka",

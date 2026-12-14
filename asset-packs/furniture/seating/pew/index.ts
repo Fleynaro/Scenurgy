@@ -73,10 +73,43 @@ export class PewBuilder extends FurnitureBuilder<typeof controls> {
         [w - 2 * t, p.cushion * h, d * 0.72],
       );
     if (p.kneel > 0) {
-      const k = d * (0.5 + p.kneel);
-      for (const s of sides)
-        b.board("bracket." + side(s), "wood", [s * x, h * 0.09, k / 2], [t, h * 0.06, k]);
-      b.pad("kneeler.pad", "trim", [0, h * 0.14, k], [w, h * 0.065, p.kneel * d]);
+      // Project a fixed bearing far enough beyond the standards that the
+      // cushioned side of the pad clears them even when folded upright.
+      const pin = d * 0.5 + h * 0.088;
+      const k = b.interactive ? pin + p.kneel * d : d * (0.5 + p.kneel);
+      if (b.interactive)
+        for (const s of sides)
+          b.board(
+            "bracket.anchor." + side(s),
+            "wood",
+            [s * x, h * 0.09, d * 0.5],
+            [t, h * 0.06, 2 * (pin - d * 0.5) + t * 0.3],
+          );
+      b.moving(
+        {
+          id: "fold",
+          path: ["kneeler"],
+          label: "Fold kneeler",
+          initial: 0,
+          durationTicks: 46,
+          motion: {
+            kind: "hinge",
+            pivot: [0, h * 0.09, pin],
+            axis: [1, 0, 0],
+            radians: -Math.PI / 2,
+          },
+        },
+        () => {
+          for (const s of sides)
+            b.board(
+              "bracket." + side(s),
+              "wood",
+              [s * x, h * 0.09, b.interactive ? (k + pin) / 2 : k / 2],
+              [t, h * 0.06, b.interactive ? k - pin : k],
+            );
+          b.pad("kneeler.pad", "trim", [0, h * 0.14, k], [w, h * 0.065, p.kneel * d]);
+        },
+      );
     }
     b.mount("seat", [0, y + p.cushion * h, 0]);
   }
@@ -88,6 +121,7 @@ export default register(new PewBuilder(controls), {
   category: "Seating",
   description:
     "A long communal bench with enclosed end standards, panelled back, head rail and kneeling board.",
+  galleryMotion: true,
   mass: 40,
   examples: [
     ["Choir", "Panelled oak back and kneeler.", { ...oak, fabric: 0x863437, trim: 0x7a2835 }],

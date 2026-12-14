@@ -1,3 +1,4 @@
+import { rotation, push } from "../../technical/actuators";
 import { article } from "../../technical/builder";
 
 /** Tapered transparent jug with a measuring scale, side handle, removable lid and powered base. The recipe uses right-handed millimetres, +Y up.
@@ -73,6 +74,13 @@ export default article({
         ],
         ["jug.lid", "jug.stopper"],
       );
+      // The drive stays seated on the floor of the open vessel. Size both
+      // paddles to clear even a jug tapering toward its mouth.
+      const sweep = Math.min(foot, r) * 0.64;
+      g.rod("rotor.spindle", "steel", [0, h + 20, 0], [0, h + 37, 0], sweep * 0.23);
+      g.box("rotor.lower", "steel", [0, h + 25, 0], [sweep * 2, 3, 7], 1);
+      g.box("rotor.upper", "steel", [0, h + 32, 0], [6, 3, sweep * 1.5], 1);
+      rotation(g, "rotor", "Mixer rotation", [0, h + 25, 0], [0, 1, 0]);
     }
     g.rod("jug.lid", "rubber", [0, top, 0], [0, top + 17, 0], r + 4, r);
     g.rod("jug.stopper", "accent", [0, top + 14, 0], [0, top + 33, 0], r * 0.33);
@@ -107,5 +115,8 @@ export default article({
         3,
         1,
       );
+
+    for (let i = 0; i < keys; i++)
+      push(g, "control.key" + String(i), "Motor key " + String(i + 1), [0, 0, -4]);
   },
 });

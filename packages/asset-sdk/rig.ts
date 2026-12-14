@@ -41,6 +41,13 @@ export interface AssetRig {
   /** Optional local identifier for the coefficient convention. */ readonly channelSet?: string;
   /** Stable control order even if this LOD omits fine surfaces. */ readonly channels: readonly string[];
   /** Optional shortcuts supplied by the provider, independent of motion. */ readonly expressions: readonly RigExpression[];
+  /** Optional additive head steering. A camera target alone does not license
+   * moving any joint, and no rig or joint name implies this capability. */
+  readonly attention?: {
+    /** Stable non-root joint ID. Indices may differ between detail levels. */ readonly joint: string;
+    /** Maximum local turn in either direction about +Y, radians. */ readonly yaw: number;
+    /** Maximum local upward/downward pitch about −X, radians. */ readonly pitch: number;
+  };
   /** Detail inspection target in asset coordinates. */ readonly focus: {
     /** Optional joint index carrying the target through a pose. Omit for a fixed asset point. */ readonly joint?: number;
     /** Bind-space centre, metres. */ readonly at: readonly [number, number, number];

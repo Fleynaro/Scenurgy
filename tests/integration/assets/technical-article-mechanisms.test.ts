@@ -220,7 +220,7 @@ it.each([0, 1, 2] as const)(
       const item = installed(id);
       const washer = id === "washing-machine";
       const dimensions = washer
-        ? { plinth: 97, diameter: 640, rim: 9, handle: 39 }
+        ? { plinth: 97, diameter: 640, rim: 9, handle: 39, buttons: 4 }
         : { drawer: 219, dialCount: 7 };
       const h = 650,
         size = 1.35,
@@ -243,7 +243,14 @@ it.each([0, 1, 2] as const)(
       const tray = manifest.controls.find((c) => c.path?.[0] === "drawer");
       if (!door || !tray) throw Error("Missing moving stock");
       expect(item.buildNative({}, lod).mechanisms).toBeUndefined();
-      expect(manifest.controls).toHaveLength(washer || lod !== 0 ? 2 : 9);
+      expect(manifest.controls).toHaveLength(washer ? (lod === 2 ? 3 : 8) : lod !== 0 ? 2 : 9);
+      if (washer) {
+        expect(manifest.controls.find((c) => c.id === "turn")?.outputs.map((o) => o.part)).toEqual([
+          "drum.lifter",
+          "drum.liner",
+        ]);
+        expect(manifest.controls.filter((c) => c.pulse)).toHaveLength(lod === 2 ? 0 : 4);
+      }
       const state = createMechanismState(manifest);
       const y = washer ? (97 + h * 0.81) / 2 : h * 0.058 + 219 + (h * 0.8 - 219) * 0.5;
       const middle = (y * size) / 1000;

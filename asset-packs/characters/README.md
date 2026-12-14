@@ -6,6 +6,14 @@ The [human provider](human/README.md) owns a procedural adult figure. Its indepe
 
 An installed pack uses the same typed parameter domains for its gallery and worker. Example input for the parameter decoder is `{ height: 1.68, fat: 0.76, muscle: 0.88, hair: "bob", top: "jacket", shoes: "boots" }`. Every omitted property has a declared default. Invalid names and out-of-domain values fail at admission. Run `npm run test:unit -- human` from the repository root to exercise admission.
 
+## Live head steering
+
+On the installed Models body use **Animate → Head direction** while paused
+or playing. Turn and pitch are additive local offsets (±30° horizontally and ±18° vertically)
+over the unmodified pose. Skin, fitted gear and expressions keep the same
+skeleton. Changing direction is not a recipe edit, an eye target or pathfinding.
+See the [host sampler](../../packages/asset-runtime/README.md) for signed input.
+
 ## Installation and preview
 
 The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md), the 1.1.0 edition and both 1.2.0 manifests by digest, and supplies [characters 1.3.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human`, `characters:species` for `characters:Humanoid`, or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.

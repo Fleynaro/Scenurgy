@@ -141,6 +141,16 @@ export default article({
           r,
           2.5,
         );
+        // Only the fitted outer ring is heated; arbitrary burner/dial
+        // counts mean that a controller, not the builder, assigns dials.
+        g.display(
+          "hob.row" + String(row) + "zone" + String(i),
+          "Zone " + String(row * columns + i + 1) + " glow",
+          "steel",
+          0,
+          2.4,
+          0xff4821,
+        );
         g.loop(
           "hob.row" + String(row) + "inner" + String(i),
           "accent",

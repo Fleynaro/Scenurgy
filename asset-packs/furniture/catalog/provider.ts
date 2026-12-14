@@ -9,6 +9,7 @@ import {
   type GalleryBuilder,
   type GalleryGeometryQuality as Tier,
   type GalleryField,
+  type GalleryMotionParent,
   type GalleryValues,
   type PreparedAsset,
   type Provider,
@@ -41,7 +42,7 @@ interface Piece {
   readonly operation: ReturnType<typeof key>;
   readonly output: ReturnType<typeof key>;
   readonly parse: (input: unknown, complete?: boolean) => GalleryValues;
-  readonly plan: (params: GalleryValues, preview?: boolean) => Workshop;
+  readonly plan: (params: GalleryValues, preview?: boolean, layered?: boolean) => Workshop;
   readonly wall: boolean;
   readonly mass: number;
 }
@@ -61,7 +62,10 @@ function unpack(item: Piece, record: PreparedAsset): Recipe {
 /** Preparation stays analytical and cheap. Every build checks the pins and
  * recomputes the logical inventory before allocating a single vertex buffer. */
 /** Private-only trace of this successful transient Gallery construction. */
-type GalleryMotion = (manifest: MechanismManifest | undefined) => void;
+type GalleryMotion = (
+  manifest: MechanismManifest | undefined,
+  links: readonly GalleryMotionParent[],
+) => void;
 
 class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> {
   /** @param item - Admitted blueprint. @param pin - Installed immutable pack. */
@@ -91,7 +95,11 @@ class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> 
       packageDigest: this.pin.digest,
       catalog: input.catalog,
       dependencyFingerprint: input.dependencyFingerprint,
-      construction: plan(parameters, this.captureMotion !== undefined).declare(wall, mass),
+      construction: plan(
+        parameters,
+        this.captureMotion !== undefined,
+        this.captureMotion !== undefined,
+      ).declare(wall, mass),
     });
     control.signal.throwIfAborted();
     return { kind: "Witness", value };
@@ -107,7 +115,11 @@ class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> 
     if (level !== 0 && level !== 1 && level !== 2)
       return { kind: "Unknown", reason: "Unsupported" };
     const { digest, ...record } = unpack(this.item, validatePreparedAsset(request.prepared));
-    const work = this.item.plan(record.parameters, this.captureMotion !== undefined),
+    const work = this.item.plan(
+        record.parameters,
+        this.captureMotion !== undefined,
+        this.captureMotion !== undefined,
+      ),
       inventory = work.declare(this.item.wall, this.item.mass);
     if (
       record.packageDigest !== this.pin.digest ||
@@ -123,7 +135,7 @@ class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> 
       budget.triangles < lease.maxTriangles
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
-    this.captureMotion?.(work.mechanisms(level));
+    this.captureMotion?.(work.mechanisms(level), work.parents(level));
     // Do not infer an editor request from LOD or a material. Native links
     // have no observer, so even an unsolicited tier cannot alter signed stock.
     const tier =
@@ -193,9 +205,9 @@ export function register<S extends Dials>(
     parse,
     wall,
     mass,
-    plan(params, preview) {
+    plan(params, preview, layered) {
       const p = parse(params, true),
-        work = new Workshop(p as Studio, preview);
+        work = new Workshop(p as Studio, preview, layered);
       builder.compose(work, p);
       return work;
     },
@@ -247,6 +259,7 @@ export function register<S extends Dials>(
       const params = parse(raw, true);
       const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
       let mechanisms: MechanismManifest | undefined;
+      let motionParents: readonly GalleryMotionParent[] = [];
       let effective = requested;
       const refine = level === 0 && requested !== "standard";
       const model = await buildGalleryProvider(
@@ -255,8 +268,9 @@ export function register<S extends Dials>(
           constructLink(
             pin,
             descriptor.galleryMotion
-              ? (built) => {
+              ? (built, links) => {
                   mechanisms = built;
+                  motionParents = links;
                 }
               : undefined,
             refine
@@ -274,7 +288,10 @@ export function register<S extends Dials>(
         undefined,
         refine ? requested : undefined,
       );
-      const result = mechanisms === undefined ? model : { ...model, mechanisms };
+      const result =
+        mechanisms === undefined
+          ? model
+          : { ...model, mechanisms, ...(motionParents.length && { motionParents }) };
       return requested === effective
         ? result
         : { ...result, facts: { ...result.facts, "Geometry (budget limit)": effective } };

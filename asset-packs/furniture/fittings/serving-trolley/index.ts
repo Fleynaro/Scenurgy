@@ -1,7 +1,7 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
 import { ash, ebony, walnut, type Inputs } from "../../catalog/stock";
 import { controls } from "./controls";
-import { type Workshop, row, side, sides } from "../../catalog/workshop";
+import { type JointOperation, type Workshop, row, side, sides } from "../../catalog/workshop";
 
 /** Corner casters, guard rails and a raised push handle support a stack of individually edged service trays. */
 export class ServingTrolleyBuilder extends FurnitureBuilder<typeof controls> {
@@ -16,6 +16,7 @@ export class ServingTrolleyBuilder extends FurnitureBuilder<typeof controls> {
       g = h * p.rail,
       lo = 2.6 * r + t,
       hi = h - g - t;
+    const rollers = new Map<string, readonly JointOperation[]>();
     for (const s of sides)
       for (const q of sides) {
         const id = side(s) + "." + side(q),
@@ -36,6 +37,24 @@ export class ServingTrolleyBuilder extends FurnitureBuilder<typeof controls> {
           true,
         );
         b.rod("hub." + id, "metal", [X, r, Z - r * 0.34], [X, r, Z + r * 0.34], r * 0.37, 1, 0, 1);
+        if (b.interactive) {
+          // A conspicuous off-axis fastener rides on each outer face.
+          const index = "hub.pin." + id;
+          b.rod(
+            index,
+            "metal",
+            [X + r * 0.68, r, Z + q * r * 0.25],
+            [X + r * 0.68, r, Z + q * r * 0.32],
+            r * 0.125,
+          );
+          const motion: JointOperation = {
+            kind: "hinge",
+            pivot: [X, r, Z],
+            axis: [0, 0, 1],
+            radians: -Math.PI * 2,
+          };
+          for (const part of ["wheel." + id, "hub." + id, index]) rollers.set(part, [motion]);
+        }
         b.rod("post." + id, "metal", [X, r, Z], [X, h, Z], R);
         b.foot(id, [X, 0, Z]);
       }
@@ -110,6 +129,17 @@ export class ServingTrolleyBuilder extends FurnitureBuilder<typeof controls> {
             );
           b.rod("grip.bar", "wood", [-x - reach, h + g, -z], [-x - reach, h + g, z], R * 1.33);
         },
+      );
+      b.drive(
+        {
+          id: "roll",
+          path: ["wheel"],
+          label: "Wheel rotation",
+          initial: 0,
+          durationTicks: 60,
+          endpointLabels: ["0°", "360°"],
+        },
+        rollers,
       );
       return;
     }

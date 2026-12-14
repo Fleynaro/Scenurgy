@@ -91,6 +91,15 @@ newly meshed cuts, D07 split/settlement persistence, and browser/device gates.
 
 The [motion adapter](motion.ts) offers replay, timing and scheduling operations. A checkpoint binds one cursor and its observed part frames to an installed provider, version, exact host recipe and hash of rig inputs. Restore rejects mismatched bindings, then evaluates the pose with no action dispatch. For an entire replay the host must retain time-indexed external observations. A single checkpoint cannot predict future motion.
 
+An installed rig may additionally publish `attention`. For host-driven head
+steering, pass `{ joint: rig.attention.joint, yaw, pitch }` to
+`sampleRigLook(rig, input)`; both controls are signed fractions in [−1, 1].
+Postmultiply the current unmodified parent-local head rotation by that XYZW
+offset, then evaluate the hierarchy, attachments and skin. Do not feed the
+previous output back, target an undeclared focus bone, or apply a second
+look layer to a score already owning the head. A host that records this optional
+input stores it independently of the motion checkpoint and clip timeline.
+
 One MotionBatch belongs to one visible set. The host supplies absolute seconds, camera-derived LOD and measured display pressure in [0,1]. Background poses target 60, 30 or 15 Hz, down to half that rate under pressure. Interactive poses, new bindings, live landmarks and any score with grip, gait, reach or hard windows require a fresh result. Mark other time-sensitive actors critical. An abort between actors discards the unpublished batch. No batching decision changes simulation or action outcomes. Run `npx vitest run motion-runtime` for cancellation, replacement, reverse seek, live anchors, replay and pressure tests.
 
 Use `cueOnContact(provider, response, markerId, targetId, current, previous)` to turn the first observed touch into a named time in another score on the same clock. Pass chronological exact samples from the host tick. An unreachable target, sustained hold or backwards seek produces no trigger. Tracks can refer to the new marker with `sync`. The supplied response is validated when the missing marker is added. Retain the resolved score for scrubbing. Short contacts between samples require finer host ticks.

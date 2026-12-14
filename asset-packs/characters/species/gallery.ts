@@ -1,4 +1,4 @@
-import { equipmentDefaults, equipmentOmitFields } from "../equipment/controls";
+import { equipmentDefaults, equipmentOmitFields, withHeadControl } from "../equipment/controls";
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import type { Human } from "../human/parameters";
 import { mixFields, speciesDefaults, type Species } from "./parameters";
@@ -322,15 +322,17 @@ export function speciesCard(humanFields: readonly GalleryField[]): GalleryBuilde
         { charactersManifest, linkSpecies, speciesParameters, speciesPalette },
       ] = await Promise.all([import("@scenurgy/asset-sdk/gallery-provider"), import("../index")]);
       const p = speciesParameters(input);
-      return buildGalleryProvider(
-        charactersManifest,
-        linkSpecies,
-        p,
-        level,
-        1,
-        speciesPalette(p, level),
-        undefined,
-        "assembly",
+      return withHeadControl(
+        await buildGalleryProvider(
+          charactersManifest,
+          linkSpecies,
+          p,
+          level,
+          1,
+          speciesPalette(p, level),
+          undefined,
+          "assembly",
+        ),
       );
     },
   };

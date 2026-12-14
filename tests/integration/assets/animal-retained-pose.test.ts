@@ -101,12 +101,23 @@ for (const card of gallery)
             }
             if (previous) expect(player.pose).toEqual(previous);
             const initial = read();
-            player.set({ clip: null, weights: {} });
+            player.set({ clip: null, weights: {}, look: null });
             const neutral = read();
             if (previous) expect(change(initial, neutral)).toBeGreaterThan(eps);
             for (const clip of rig.clips) {
               player.set({ clip: clip.id, phase: 0.125, playing: true });
               const early = read();
+              const look = { joint: "head", yaw: 0.55, pitch: -0.75 };
+              player.set({ look });
+              const steered = read();
+              expect(change(early, steered, "leftEye")).toBeGreaterThan(eps);
+              expect(change(early, steered, "mandible")).toBeGreaterThan(eps);
+              if (card.id === "horse") {
+                expect(change(early, steered, "saddle")).toBeLessThan(eps);
+                expect(change(early, steered, "noseband")).toBeGreaterThan(eps);
+              }
+              player.set({ look: null });
+              expect(change(early, read())).toBeLessThan(eps);
               // A non-quarter offset distinguishes symmetric scan and repeated gait keys.
               player.advance(0.189 * clip.duration);
               const late = read();
@@ -173,6 +184,7 @@ for (const card of gallery)
             player.set({
               clip: rig.clips[0].id,
               phase: 0.333,
+              look: { joint: "head", yaw: -0.6, pitch: 0.1 },
               playing: false,
               weights: { jawOpen: 0.77, tongueOut: 0.52, eyeBlinkLeft: 0.9 },
             });

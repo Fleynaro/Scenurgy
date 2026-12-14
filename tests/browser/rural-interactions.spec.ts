@@ -46,6 +46,19 @@ for (const [id, control, initial, goal, stop] of [
     await expect(reading).toHaveAttribute("data-current", String(goal), { timeout: 35000 });
     await expect(page.locator(".interaction-card")).toHaveAttribute("data-moving", "false");
     expect(await draw("active")).not.toBe(before);
+    if (id === "wheelbarrow") {
+      const choose = page.getByLabel("Control", { exact: true });
+      await choose.selectOption(JSON.stringify(["running-gear", "roll"]));
+      await expect(reading).toHaveAttribute("data-current", "0");
+      const raised = await draw("raised");
+      // A non-cardinal phase avoids the ten-spoke symmetry. The raised tray
+      // must retain its stroke when the wheel is selected and repositioned.
+      await page.getByLabel("Target position").fill("35");
+      await expect(reading).toHaveAttribute("data-current", "0.35", { timeout: 20000 });
+      expect(await draw("rolling")).not.toBe(raised);
+      await choose.selectOption(JSON.stringify(["frame", "tip"]));
+      await expect(reading).toHaveAttribute("data-current", "0.2");
+    }
     await expect(page.locator(".stage-info")).toHaveAttribute("data-triangles", triangles ?? "");
     expect(errors).toEqual([]);
   });

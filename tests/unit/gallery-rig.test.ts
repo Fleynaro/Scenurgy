@@ -1,3 +1,4 @@
+import { rigBuffers } from "@scenurgy/asset-sdk";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -570,4 +571,46 @@ describe("procedural scene projections", () => {
     };
     expect(motionBounds([far], [light, staged, { ...light, id: "distant" }], 2)).toEqual(fit);
   });
+});
+
+it("layers bounded head input in local axes without key drift or implicit camera permissions", () => {
+  const attention = { joint: "hinge", yaw: Math.PI / 2, pitch: Math.PI / 2 };
+  const data = { ...rig, attention };
+  const look = { joint: "hinge", yaw: 1, pitch: 0 };
+  const { player, plate } = preview(undefined, data);
+  rigBuffers(data, [plate.source], 1 << 20);
+  for (const bad of [
+    { joint: "base" },
+    { joint: "missing" },
+    { yaw: -1 },
+    { pitch: Math.PI },
+    { yaw: NaN },
+  ])
+    expect(() =>
+      rigBuffers({ ...data, attention: { ...attention, ...bad } }, [plate.source], 1 << 20),
+    ).toThrow();
+  player.set({ look, clip: "fold", phase: 0.5 });
+  // Heading turns +X into -Z before the clip's local quarter-turn about Z.
+  expect(point(plate.mesh)).toEqual([expect.closeTo(2), expect.closeTo(3), expect.closeTo(-1)]);
+  player.set({ clip: "lift", phase: 0.5 });
+  for (let i = 0; i < 40; i++) player.set({ phase: 0.5 });
+  expect(point(plate.mesh)).toEqual([expect.closeTo(2), expect.closeTo(3), expect.closeTo(0)]);
+  const saved = player.pose;
+  const resumed = preview(saved, data);
+  expect(point(resumed.plate.mesh)).toEqual(point(plate.mesh));
+  expect(preview(saved).player.pose.look).toBeUndefined();
+  for (const bad of [{ joint: "base" }, { yaw: -1.1 }, { pitch: Infinity }])
+    expect(() => {
+      player.set({ look: { ...look, ...bad }, phase: 0 });
+    }).toThrow();
+  expect(player.pose).toEqual(saved);
+  player.set({ look: null });
+  expect(point(plate.mesh)).toEqual([3, 3, 1]);
+  player.set({ clip: null, look: { joint: "hinge", yaw: 0, pitch: 1 } });
+  const forward = Vector3.Zero();
+  player.focusToRef(Vector3.Zero(), undefined, forward);
+  // The unbound focus remains stationary: neither channel infers the other.
+  expect(forward.asArray()).toEqual([0, 0, 1]);
+  player.set({ look: null, clip: "fold", phase: 0.5 });
+  expect(point(plate.mesh)).toEqual([expect.closeTo(2), expect.closeTo(4), expect.closeTo(0)]);
 });

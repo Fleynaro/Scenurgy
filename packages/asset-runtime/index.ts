@@ -8,6 +8,8 @@ export type { LinearRgb, SurfaceColor, SurfaceProfile } from "@scenurgy/asset-sd
 export { readBundledGlb } from "./bundled-glb";
 export {
   cueOnContact,
+  sampleRigLook,
+  type RigLook,
   checkpointMotion,
   restoreMotion,
   MotionBatch,

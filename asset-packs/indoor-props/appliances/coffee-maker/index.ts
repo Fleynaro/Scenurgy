@@ -1,3 +1,4 @@
+import { push } from "../../technical/actuators";
 import { article } from "../../technical/builder";
 import { detents } from "../../technical/detents";
 
@@ -114,6 +115,28 @@ export default article({
     }
     if (dial) {
       const r = Math.min(dial, h * 0.119, w * 0.149);
+      // Keep the surveyed as-built needle angle. The normalized reading
+      // sweeps from 165 to 15 degrees; calibration belongs to the host.
+      if (r > 3)
+        g.joint(
+          {
+            path: ["gauge"],
+            id: "reading",
+            label: "Gauge reading",
+            initial: ((Math.PI * 11) / 12 - Math.atan2(0.33, 0.66)) / ((Math.PI * 5) / 6),
+            durationTicks: 32,
+            motions: [
+              {
+                root: "gauge.needle",
+                kind: "hinge",
+                axis: [0, 0, 1],
+                pivot: [-w * 0.275, h * 0.839, z + 13],
+                radians: (-Math.PI * 5) / 6,
+              },
+            ],
+          },
+          0,
+        );
       g.rod(
         "gauge.rim",
         "brass",
@@ -159,5 +182,8 @@ export default article({
           [6, rail, d * 0.85],
           2,
         );
+
+    for (let i = 0; i < buttons; i++)
+      push(g, "control.key" + String(i), "Brew key " + String(i + 1), [0, 0, -4]);
   },
 });

@@ -28,7 +28,8 @@ const previews = cards.map((card) => ({
     // Models can improve authored playback without altering the native
     // clips stored by the immutable released animal recipe.
     const clips = locomotionClips(rig);
-    return clips === rig.clips ? model : { ...model, rig: { ...rig, clips } };
+    const attention = { joint: "head", yaw: Math.PI / 9, pitch: Math.PI / 15 };
+    return { ...model, rig: { ...rig, clips, attention } };
   },
 }));
 export default stagedGallery(previews, { profile: "landscape" });

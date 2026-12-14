@@ -121,5 +121,6 @@ export default article({
         },
       ],
     });
+    g.display("display.image");
   },
 });

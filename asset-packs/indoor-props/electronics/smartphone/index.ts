@@ -1,3 +1,4 @@
+import { push } from "../../technical/actuators";
 import { article } from "../../technical/builder";
 
 /** A thin glazed handset with configurable bezels, rear optics, side keys and earpiece. The recipe uses right-handed millimetres, +Y up.
@@ -146,5 +147,9 @@ export default article({
         0,
         true,
       );
+
+    g.display("panel.glass");
+    for (let i = 0; i < buttons; i++)
+      push(g, "controls.key" + String(i), "Side key " + String(i + 1), [-0.7, 0, 0]);
   },
 });

@@ -41,13 +41,16 @@ export class TaskChairBuilder extends FurnitureBuilder<typeof controls> {
       b.foot("caster." + String(i), [x, 0, z]);
     }
     b.rod("piston.sleeve", "wood", [0, base, 0], [0, y * 0.69, 0], g * 0.064);
-    b.rod("piston.rod", "metal", [0, y * 0.66, 0], [0, y, 0], g * 0.043);
+    // A sliding rod must retain overlap at both stops. Only the layered
+    // rig may publish this motion: the swivel assembly rides on the rod.
+    if (!b.layered) b.rod("piston.rod", "metal", [0, y * 0.66, 0], [0, y, 0], g * 0.043);
     // One centred swivel, not separate sliders on the cushion and back.
     // The cushion, brace and every installed accessory rotate together.
-    // The cylindrical gas strut and the radial caster base do not move.
+    // The gas strut and radial caster base do not turn.
     b.moving(
       {
         id: "swivel",
+        ...(b.layered && { carrier: "piston.rod" }),
         path: ["seat", "bearing"],
         label: "Seat swivel",
         initial: 0.5,
@@ -96,6 +99,20 @@ export class TaskChairBuilder extends FurnitureBuilder<typeof controls> {
           }
       },
     );
+    if (b.layered)
+      b.moving(
+        {
+          id: "lift",
+          path: ["seat", "piston"],
+          label: "Seat height",
+          initial: 0,
+          durationTicks: 29,
+          motion: { kind: "translate", delta: [0, y * 0.085, 0] },
+        },
+        () => {
+          b.rod("piston.rod", "metal", [0, y * 0.565, 0], [0, y, 0], g * 0.043);
+        },
+      );
     b.mount("seat", [0, y + g * 0.07, 0]);
   }
 }

@@ -1,3 +1,4 @@
+import { rotation, selector, push } from "../../technical/actuators";
 import { pullout, recess } from "../../technical/recesses";
 import { article } from "../../technical/builder";
 
@@ -65,7 +66,7 @@ export default article({
     else {
       // Across all cabinet sizes the fitted r leaves space for a square
       // flange, a circular gasket and a continuous drum, never a black disk
-      // in front of an uncut body. Keep the gasket and drum stationary.
+      // in front of an uncut body. The gasket stays put while the drum can turn.
       const edge = r + 6,
         bore = r - lip,
         clear = 2 * edge;
@@ -123,12 +124,14 @@ export default article({
       2,
       1,
     );
+    // The drawer and dial must both be usable on the narrowest front.
+    const knob = g.interactive ? Math.min(h * 0.06, w * 0.108) : h * 0.06;
     g.rod(
       "control.knob",
       "accent",
       [-w * 0.07, h * 0.902, z],
       [-w * 0.07, h * 0.902, z + 41],
-      h * 0.06,
+      knob,
     );
     g.box("control.display", "screen", [w * 0.254, h * 0.926, z], [w * 0.36, h * 0.071, 10], 2);
     for (let i = 0; i < buttons; i++)
@@ -149,5 +152,11 @@ export default article({
       plinth * 0.36,
       0,
     );
+
+    rotation(g, "drum", "Drum rotation", [0, y, 0], [0, 0, 1]);
+    selector(g, "control.knob", "Programme dial", [-w * 0.07, h * 0.902, z + 41], knob);
+    g.display("control.display");
+    for (let i = 0; i < buttons; i++)
+      push(g, "control.key" + String(i), "Panel key " + String(i + 1), [0, 0, -3.5]);
   },
 });

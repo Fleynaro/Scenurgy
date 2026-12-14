@@ -68,6 +68,23 @@ export default article({
         d / 2 + 4,
       ];
       g.rod("vial.window" + String(side), "accent", at(-1), at(1), r * 0.3);
+      const root = "vial.bubble" + String(side);
+      // A renderer receives readings from the host. Preserve the fixed
+      // transparent vial and slide only its witness along its true angle.
+      const travel = 2 * r * (0.72 - bubble);
+      g.joint(
+        {
+          path: [root],
+          id: "read",
+          label: (side < 0 ? "Left" : side === 0 ? "Centre" : "Right") + " vial",
+          initial: 0.5,
+          durationTicks: 18,
+          motions: [
+            { root, kind: "translate", delta: [Math.cos(a) * travel, Math.sin(a) * travel, 0] },
+          ],
+        },
+        1,
+      );
       g.oval(
         "vial.bubble" + String(side),
         "dial",

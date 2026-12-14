@@ -1,5 +1,5 @@
 import { stagedGallery } from "@scenurgy/asset-sdk";
-import { equipmentDefaults, equipmentOmitFields } from "./equipment/controls";
+import { equipmentDefaults, equipmentOmitFields, withHeadControl } from "./equipment/controls";
 import { speciesCard } from "./species/gallery";
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import { finish } from "./human/materials";
@@ -587,7 +587,7 @@ const cards = [
       // pigment, slot binding and all construction data on the source model.
       const accent = finish("shirt");
       return {
-        ...model,
+        ...withHeadControl(model),
         meshes: model.meshes.map((mesh) =>
           mesh.material === accent ? { ...mesh, participantTint: true } : mesh,
         ),

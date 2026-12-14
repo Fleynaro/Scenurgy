@@ -164,6 +164,22 @@ export default article({
           3,
         );
       g.box("cabinet.cap", "shell", [0, h - skin / 2, 0], [w - skin * 2, skin, d], 2);
+      // The source belongs to the fixed top liner. It never follows a
+      // moving door, whose own screen/trim are independent circuits.
+      const lampY = h - skin - 20,
+        lampZ = skin - d / 2;
+      g.rod("cabinet.lamp", "glass", [0, lampY, lampZ], [0, lampY, lampZ + 9], 16);
+      g.practical(
+        "cabinet",
+        "cabinet.lamp",
+        [0, lampY, lampZ + 13],
+        0xd7f2ff,
+        d * 0.00126,
+        0.27,
+        0.82,
+        false,
+        "Cabinet light",
+      );
       g.box("cabinet.lowerDeck", "shell", [0, plinth / 2, 0], [w - skin * 2, plinth, d], 2);
       if (drawers)
         g.box(
@@ -255,6 +271,7 @@ export default article({
       }
       if (display) {
         const width = display * cell;
+        g.display(name + ".instrument", "Door " + String(i + 1) + " display");
         g.box(
           name + ".instrument",
           "screen",
@@ -272,6 +289,8 @@ export default article({
             1,
           );
       }
+      if (lightRails)
+        g.display(name + ".rail0", "Door " + String(i + 1) + " status light", "glow", 1, 0.58);
       for (let j = 0; j < lightRails; j++)
         g.box(
           name + ".rail" + String(j),

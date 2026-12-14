@@ -54,6 +54,27 @@ export default design({
       (t) => r - (r - end) * (2 * t - 1) ** 4,
       f.sides,
     );
+    // Only a round barrel can roll on the worktop about a fixed axis.
+    // Do not drive a depth-stretched ellipse through the ground. A small
+    // end-grain plug makes the phase visible without moving either grip.
+    if (f.live && p.depth === 100) {
+      const spot = end * 0.8;
+      f.rod("witness", "inlay", [l / 2 - 0.8, r + spot, 0], [l / 2 + 0.5, r + spot, 0], end * 0.09);
+      f.live.add({
+        id: "roll",
+        path: ["roller"],
+        label: "Barrel rotation",
+        initial: 0,
+        durationTicks: 60,
+        outputs: ["roller", "witness"].map((part) => ({
+          part,
+          kind: "hinge",
+          axis: [1, 0, 0],
+          pivot: x(0),
+          radians: 2 * Math.PI,
+        })),
+      });
+    }
     for (const s of pair) {
       const axis = (d: number) => x(s * (l / 2 + d));
       const handle = (t: number) => axis(c + t * h);

@@ -1,5 +1,6 @@
 import type {
   GalleryGeometryQuality as Tier,
+  GalleryMotionParent,
   AssetConstruction,
   AssetPart,
   ColliderRecipe,
@@ -77,9 +78,12 @@ interface JointMotion extends Omit<MechanismControl, "outputs"> {
     | { readonly steps: readonly JointOperation[] }
     | ReadonlyMap<string, readonly JointOperation[]>;
   readonly fixed?: readonly string[];
+  /** Optional physical carrier, never a material or a guessed prefix. */
+  readonly carrier?: string;
 }
 interface JointBinding {
-  readonly descriptor: Omit<JointMotion, "fixed">;
+  readonly descriptor: Omit<JointMotion, "fixed" | "carrier">;
+  readonly carrier?: string;
   readonly leaves: readonly Leaf[];
 }
 
@@ -97,6 +101,9 @@ export class Workshop {
   constructor(
     params: Studio,
     readonly interactive = false,
+    /** Layered hosts can compose child rotations on lifted assemblies.
+     * The flat v1 fixture adapter has no motionParent channel. */
+    readonly layered = false,
   ) {
     this.edge = 0.012 + 0.15 * params.rounding;
   }
@@ -107,12 +114,36 @@ export class Workshop {
     const start = this.leaves.length;
     emit();
     if (!this.interactive) return;
-    const { fixed, ...descriptor } = joint;
+    const { fixed, carrier, ...descriptor } = joint;
     const anchored = new Set(fixed);
     this.joints.push({
       descriptor,
+      ...(carrier && { carrier }),
       leaves: this.leaves.slice(start).filter((leaf) => !anchored.has(leaf.id)),
     });
+  }
+  /** The caster or piston belongs to a different actuator. Bind only the
+   * retained leaves to this physical carrier at the requested tier. */
+  parents(level: Lod): GalleryMotionParent[] {
+    return this.joints.flatMap(({ carrier, leaves }) =>
+      carrier
+        ? leaves
+            .filter((leaf) => leaf.last >= level)
+            .map(({ id: part }) => ({ part, parent: carrier }))
+        : [],
+    );
+  }
+
+  /** One phase can move many spatially separate, already-cut bearings.
+   * Use the explicit production list and refuse a dangling owner. */
+  drive(
+    joint: Omit<JointMotion, "motion" | "fixed" | "carrier">,
+    motion: ReadonlyMap<string, readonly JointOperation[]>,
+  ) {
+    if (!this.interactive) return;
+    const leaves = this.leaves.filter((leaf) => motion.has(leaf.id));
+    if (leaves.length !== motion.size) throw Error("Missing driven stock");
+    this.joints.push({ descriptor: { ...joint, motion }, leaves });
   }
   /** Resolve outputs for only the actual resident LOD. A distant missing
    * moulding has no optical geometry and therefore no phantom moving output. */

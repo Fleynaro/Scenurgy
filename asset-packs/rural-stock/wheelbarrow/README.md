@@ -10,6 +10,12 @@ Open flared tray, parking shoes, projecting grips and disc or spoked running sto
 
 Choose **Interact → Lift handles** and select **Park**, **Raise feet** or **Tip tray**. The hands would hold the tray, grips and shoes together as a rigid assembly. The wheel or wheel pair stays on the ground, with the measured axle as the pivot. This is a supported inspection pose, not autonomous travel or evidence of a balanced load.
 
+Then select **Roll wheel** (or **Roll wheels**) and drag through one turn.
+The tread, rim, hub and spokes or disc turn together. The axle, grips and tray
+do not follow the spin, and the existing lift setting is retained. Twin wheels
+share this rigid axle's phase. In Models the tread corners are inscribed in the
+wheel radius, so an intermediate angle never puts rubber below the ground.
+
 [Travel checks and retained costs](../README.md#operate-the-installed-hardware)
 
 ## Construction and limits

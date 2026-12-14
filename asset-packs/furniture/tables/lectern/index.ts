@@ -33,7 +33,7 @@ export class LecternBuilder extends FurnitureBuilder<typeof controls> {
     const r = w * 0.121 * p.gauge,
       t = d * p.lip,
       a = (p.angle * Math.PI) / 180,
-      postTop = h - d * 0.19;
+      postTop = b.interactive ? h - d * 0.225 - r * 1.26 : h - d * 0.19;
     b.board("plinth.lower", "wood", [0, h * 0.03, 0], [w * p.base, h * 0.06, d * 0.83]);
     b.board("plinth.step", "inset", [0, h * 0.078, 0], [w * p.base * 0.87, h * 0.044, d * 0.72]);
     b.rod(
@@ -76,13 +76,41 @@ export class LecternBuilder extends FurnitureBuilder<typeof controls> {
           1,
         );
     b.board("capital.head", "inset", [0, postTop, 0], [w * 0.49, t, d * 0.29]);
-    b.board("support.top", "wood", [0, (postTop + h) / 2, 0], [w * 0.29, h - postTop, d * 0.11]);
-    b.board("tray.book", "wood", [0, h, 0], [w, t, d], [a, 0, 0]);
-    const y = d * p.sill,
-      at = rotate(euler([a, 0, 0]), [0, (y + t) / 2, d * 0.45]);
-    b.board("lip.book", "inset", add([0, h, 0], at), [w * 0.93, y, t], [a, 0, 0]);
+    // The capital is below the tilt envelope. Rotate about the trunnion
+    // below the tray, not its centroid: the lip stays fixed to the tray.
+    const centre = b.interactive ? h - 1.18 * t : h;
+    const axis = [0, centre, 0] as const;
+    const origin = add(axis, rotate(euler([a, 0, 0]), [0, h - centre, 0]));
+    b.board(
+      "support.top",
+      "wood",
+      [0, (postTop + centre) / 2, 0],
+      [w * 0.29, centre - postTop, b.interactive ? t : d * 0.11],
+    );
+    if (b.interactive)
+      b.rod("pivot.book", "metal", [-w * 0.18, centre, 0], [w * 0.18, centre, 0], t * 0.7);
+    b.moving(
+      {
+        id: "tilt",
+        path: ["tray"],
+        label: "Reading slope",
+        initial: (p.angle - 8) / 35,
+        durationTicks: 37,
+        endpointLabels: ["8°", "43°"],
+        motion: { kind: "hinge", pivot: axis, axis: [1, 0, 0], radians: (35 * Math.PI) / 180 },
+      },
+      () => {
+        b.board("tray.book", "wood", origin, [w, t, d], [a, 0, 0]);
+        const y = d * p.sill,
+          at = rotate(euler([a, 0, 0]), [0, (y + t) / 2, d * 0.45]);
+        b.board("lip.book", "inset", add(origin, at), [w * 0.93, y, t], [a, 0, 0]);
+      },
+    );
     b.foot("base", [0, 0, 0]);
-    b.mount("book", [0, h + t * 0.5, 0]);
+    b.mount(
+      "book",
+      b.interactive ? add(origin, rotate(euler([a, 0, 0]), [0, t * 0.5, 0])) : [0, h + t * 0.5, 0],
+    );
   }
 }
 /** Demonstrations are ordinary editable controls. No recipe reads a title. */
@@ -92,6 +120,7 @@ export default register(new LecternBuilder(controls), {
   category: "Tables",
   description:
     "An inclined book cradle with raised stops crowns a fluted column, solid plinth and projecting cornice.",
+  galleryMotion: true,
   mass: 17,
   examples: [
     ["Pulpit", "Reeded shaft and stepped walnut pedestal.", { ...walnut, turn: 0.12 }],

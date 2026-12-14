@@ -1,3 +1,4 @@
+import { push } from "../../technical/actuators";
 import { article } from "../../technical/builder";
 import { detents } from "../../technical/detents";
 
@@ -137,5 +138,30 @@ export default article({
         })),
       ],
     });
+
+    g.display("rear.screen");
+    push(g, "controls.release", "Shutter release", [0, -3, 0]);
+    for (let i = 0; i < 5; i++)
+      push(g, "rear.button" + String(i), "Rear key " + String(i + 1), [0, 0, 1.65], 0);
+    const dialX = -w * 0.36;
+    g.box("controls.index", "ink", [dialX, h + 7, -w * 0.05], [w * 0.012, 1, w * 0.05], 0, 1);
+    g.joint(
+      {
+        path: ["controls.dial"],
+        id: "set",
+        label: "Mode dial",
+        initial: 0,
+        durationTicks: 32,
+        stops: detents(["1", "2", "3", "4", "5", "6", "7", "8"]),
+        motions: ["controls.dial", "controls.index"].map((root) => ({
+          root,
+          kind: "hinge",
+          axis: [0, 1, 0],
+          pivot: [dialX, h + 7, 0],
+          radians: (-Math.PI * 7) / 4,
+        })),
+      },
+      1,
+    );
   },
 });

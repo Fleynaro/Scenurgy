@@ -104,6 +104,15 @@ The same skin accepts [motion program](../../../../packages/asset-sdk/motion.ts)
 
 Run `npx vitest run tests/unit/gallery-rig.test.ts` for the [Babylon NullEngine tests](../../../../tests/unit/gallery-rig.test.ts). An offset hinged plate checks 101 independent positions against trigonometry. A second mixed-weight split checks blending and a shared corrective. Further tests cover disjoint clips, reset, changed capabilities, malformed input and disposal. These CPU probes do not measure the device's WebGL throughput.
 
+**Animate → Head direction** is shown only for rigs declaring a bounded
+`attention` joint. Turn and pitch are local offsets over the current clip
+sample or rest, independent of playback speed and expressions. Click either
+degree reading to clear only that axis; **Reset pose** clears both and the
+clip. An editor supplying a dense Motion pose takes absolute ownership until
+Animate resumes. No mesh, worker rebuild or extra animation track is required.
+See [scripted steering](../../../../packages/asset-runtime/README.md)
+and [native tests](../../../../tests/unit/gallery-rig.test.ts).
+
 ## Catalog turntables
 
 The [thumbnail projector](thumbnail.ts) runs in the gallery compute worker and needs no DOM, canvas or WebGL context. `createThumbnail(model)` prepares diffuse shading once and returns a frame function taking a rotation offset in radians and output width and height in pixels. Each result is an owned, unpremultiplied RGBA byte array. The worker handles sprite sheet encoding and cache policy.

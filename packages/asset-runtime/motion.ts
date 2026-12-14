@@ -192,3 +192,41 @@ export function cueOnContact(
     events: [...(response.events ?? []), { id: markerId, time: current.time }],
   });
 }
+
+/** Signed local head demand. Positive yaw turns +Z toward +X; positive pitch looks up.
+ * The joint address prevents a saved input from migrating to a different articulated part. */
+export interface RigLook {
+  readonly joint: string;
+  readonly yaw: number;
+  readonly pitch: number;
+}
+
+/** @param rig - The installed, validated rig, not a camera target.
+ * @param look - Absolute signed controls in [-1, 1].
+ * @returns Local XYZW offset. Postmultiply the current sample once: q_pose * q_look.
+ * No root, animation clock or prior answer participates in this signal. */
+export function sampleRigLook(
+  rig: AssetRig,
+  look: RigLook,
+): readonly [number, number, number, number] {
+  const { attention } = rig;
+  if (
+    !attention ||
+    look.joint !== attention.joint ||
+    !Number.isFinite(look.yaw) ||
+    Math.abs(look.yaw) > 1 ||
+    !Number.isFinite(look.pitch) ||
+    Math.abs(look.pitch) > 1
+  )
+    throw new RangeError("Invalid head orientation");
+  const x = (-look.pitch * attention.pitch) / 2;
+  const y = (look.yaw * attention.yaw) / 2;
+  // Hamilton product Y * X turns in the authored frame, then pitches about
+  // the already turned lateral axis, without an extra world-space roll.
+  return [
+    Math.cos(y) * Math.sin(x),
+    Math.sin(y) * Math.cos(x),
+    -Math.sin(y) * Math.sin(x),
+    Math.cos(y) * Math.cos(x),
+  ];
+}

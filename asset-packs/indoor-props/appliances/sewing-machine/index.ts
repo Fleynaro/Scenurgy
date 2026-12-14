@@ -1,3 +1,4 @@
+import { selector } from "../../technical/actuators";
 import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 
@@ -123,5 +124,14 @@ export default article({
         },
       ],
     });
+
+    for (let i = 0; i < selectors; i++)
+      selector(
+        g,
+        "control.dial" + String(i),
+        "Stitch selector " + String(i + 1),
+        [needle + w * throat * (0.17 + (0.67 * (i + 0.5)) / selectors), y - h * 0.144, d * 0.4],
+        Math.min(19, (w * throat * 0.26) / selectors),
+      );
   },
 });

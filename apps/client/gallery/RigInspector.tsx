@@ -77,7 +77,7 @@ export function RigInspector({
   readonly player: RigPlayer;
   readonly camera: (view: "front" | "portrait") => void;
 }) {
-  const { joints, clips, expressions, channels, channelSet } = player.rig;
+  const { joints, clips, expressions, channels, channelSet, attention } = player.rig;
   const [pose, display] = useState(() => player.pose);
   const [query, search] = useState("");
   const [activeOnly, filter] = useState(false);
@@ -169,14 +169,63 @@ export function RigInspector({
               {playing ? "Pause" : "Play"}
             </button>
             <button
-              disabled={!selected && speed === 1}
+              disabled={!selected && speed === 1 && !pose.look}
               onClick={() => {
-                apply({ clip: null, speed: 1, playing: false });
+                apply({ clip: null, speed: 1, playing: false, look: null });
               }}
             >
               <Icon name="reset" size={16} /> Reset pose
             </button>
           </div>
+        </section>
+      )}
+
+      {attention && (
+        <section aria-label="Head orientation" className="clip-section">
+          <h3>
+            Head direction <span>Local offset</span>
+          </h3>
+          {(["yaw", "pitch"] as const).map((axis) => {
+            const value = pose.look?.[axis] ?? 0;
+            const label = axis === "yaw" ? "Head turn" : "Head pitch";
+            const degrees = Math.round((180 * value * attention[axis]) / Math.PI);
+            const change = (amount: number) => {
+              const look = {
+                joint: attention.joint,
+                yaw: pose.look?.yaw ?? 0,
+                pitch: pose.look?.pitch ?? 0,
+                [axis]: amount,
+              };
+              apply({ look: look.yaw || look.pitch ? look : null });
+            };
+            return (
+              <div className="channel-control" key={axis}>
+                <label htmlFor={"look-" + axis}>{label}</label>
+                <input
+                  type="range"
+                  id={"look-" + axis}
+                  aria-valuetext={String(degrees) + "°"}
+                  min="-1"
+                  max="1"
+                  step="0.01"
+                  value={value}
+                  onChange={(event) => {
+                    change(event.target.valueAsNumber);
+                  }}
+                />
+                <button
+                  title={"Reset " + label}
+                  aria-label={"Reset " + label}
+                  disabled={!value}
+                  onClick={() => {
+                    change(0);
+                  }}
+                >
+                  {degrees}°
+                </button>
+              </div>
+            );
+          })}
         </section>
       )}
 

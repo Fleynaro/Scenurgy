@@ -11,7 +11,7 @@ import {
   pigment,
   type Settings,
 } from "../workshop/settings";
-import { sides, X, Z } from "../workshop/stock";
+import { sides, turn, X, Z } from "../workshop/stock";
 import { annulus } from "../workshop/wedges";
 import { register } from "../workshop/provider";
 const controls = {
@@ -42,11 +42,11 @@ type Params = Settings<typeof controls>;
  * pickable and supported; no traction or rigid-body simulation is implied. */
 class WheelbarrowBuilder {
   readonly controls = controls;
-  /** @param _p - Geometry is already checked. @param stock - Measured pivot.
+  /** @param p - Only installed wheels are live. @param stock - Measured pivot.
    * Tip the tray and undercarriage around the real axle, not the tray floor.
-   * Keeping both wheel sectors and the axle fixed avoids dipping a polygon
-   * wheel below grade. The operator holds this pose; no traction is implied. */
-  preview(_p: Params, stock: AssetConstruction) {
+   * The stationary axle belongs to neither actuator. The two wheels of a
+   * twin share the same axis and roll in phase, even when the tray tips. */
+  preview(p: Params, stock: AssetConstruction) {
     const pivot = stock.parts.find((part) => part.id === "frame.axle.0")?.pose.position;
     if (!pivot) throw Error("Missing wheelbarrow axle");
     const joint: GalleryJoint = {
@@ -69,11 +69,30 @@ class WheelbarrowBuilder {
         radians: (5 * Math.PI) / 18,
       })),
     };
-    return { joints: [joint] };
+    // Viewed from +Z, pushing toward the nose (−X) is positive rotation:
+    // the velocity of the bottom point is +X and cancels root translation.
+    // A host samples its own odometer. The inspector demonstrates one turn.
+    const roll: GalleryJoint = {
+      id: "roll",
+      path: ["running-gear"],
+      label: p.paired ? "Roll wheels" : "Roll wheel",
+      endpointLabels: ["Zero phase", "One revolution"],
+      initial: 0,
+      durationTicks: 90,
+      motions: (p.paired ? ["group.west", "group.east"] : ["group.centre"]).map((root) => ({
+        root,
+        kind: "hinge",
+        pivot,
+        axis: Z,
+        radians: turn,
+      })),
+    };
+    return { joints: [joint, roll] };
   }
 
-  /** @param w - Measured assembly. @param p - Geometry controls. */
-  compose(w: Yard, p: Params) {
+  /** @param w - Measured assembly. @param p - Geometry controls.
+   * @param articulated - Inscribe moving tread, preserving parked v1 stock. */
+  compose(w: Yard, p: Params, articulated: boolean) {
     const a = p.length / 2,
       b = p.width / 2,
       h = p.floor,
@@ -144,16 +163,21 @@ class WheelbarrowBuilder {
         c = s * track;
       w.foot("wheel." + group, [axle, 0, c]);
       const centre = [axle, r, c] as const;
-      // Use a multiple of four: the bottom sector is horizontal at y=0.
-      // Wedges keep spoke holes open, including in the collision model.
+      // annulus takes an apothem. An apothem of r would put every corner
+      // OUTSIDE the rolling circle and clip the ground by as much as 4.5 mm.
+      // Inscribe the 20 sectors in the rolling radius and clock both rings
+      // half a sector so a real vertex bears on the floor in the parked pose.
+      const sectors = 20,
+        phase = articulated ? 0.5 : 0;
       annulus(w, {
         name: group,
         role: "tire",
         upright: true,
         centre,
         inner: r * 0.78,
-        outer: r,
-        count: 20,
+        outer: articulated ? r * Math.cos(Math.PI / sectors) : r,
+        count: sectors,
+        phase,
         thickness: p.tread,
         material: () => p.tire,
       });
@@ -164,7 +188,8 @@ class WheelbarrowBuilder {
         centre,
         inner: r * 0.72,
         outer: r * 0.785,
-        count: 20,
+        count: sectors,
+        phase,
         thickness: p.tread * 0.78,
         material: () => "trim",
       });

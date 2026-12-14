@@ -204,7 +204,7 @@ it.each([
         (id === "calculator" && lod !== 0) ||
         (id === "iron" && lod === 2) ||
         (id === "pen" && values.cap === 0) ||
-        (id === "computer" && values.bays === 0) ||
+        (id === "computer" && values.bays === 0 && lod === 2) ||
         (id === "headphones" && values.boom === 0) ||
         (id === "radio" && lod === 2 && values.aerial === 0)
       ) {
@@ -374,7 +374,8 @@ it.each(lods)(
       bays: 4,
     });
     const { model, state, manifest } = tower;
-    expect(manifest.controls).toHaveLength(4);
+    expect(manifest.controls).toHaveLength(lod === 2 ? 4 : 5);
+    expect(manifest.controls.filter((c) => c.id === "open")).toHaveLength(4);
     const top = manifest.controls.at(0);
     if (!top) throw Error("Missing upper tray");
     state.setTarget(top, 1, 0);
@@ -423,7 +424,7 @@ it.each(lods)("drives the needle from the tuner independently of an angled mast,
     expect(poses.find((p) => p.part === "controls.index")?.rotation).toEqual(
       poses.find((p) => p.part === "controls.dial0")?.rotation,
     );
-    expect(poses.find((p) => p.part === "controls.dial1")).toBeUndefined();
+    expect(poses.find((p) => p.part === "controls.dial1")?.rotation).toEqual([0, 0, 0, 1]);
     expect(interval(model, "tuner.aerial", poses, 1)).toEqual(
       interval(model, "tuner.aerial", nested, 1),
     );
@@ -440,8 +441,12 @@ it.each(lods)("turns a crank and rotor about their own centres, LOD %d", (lod) =
   expect(cranked.some((p) => p.part.startsWith("handle."))).toBe(false);
   for (const paddles of [3, 8]) {
     const fan = bind("table-fan", lod, { paddles });
-    fan.state.setTarget(fan.first, 1, 0);
-    const turned = fan.state.poses(60);
+    // Half a blade pitch remains observable on the complete phase dial.
+    fan.state.setTarget(fan.first, 1 / (2 * paddles), 0);
+    const poses = fan.state.poses(60);
+    const turned = poses.filter((p) => !p.part.startsWith("switches."));
+    for (const fixed of poses.filter((p) => p.part.startsWith("switches.")))
+      expect(fixed.translation).toEqual([0, 0, 0]);
     expect(turned).toHaveLength(paddles + 1);
     for (const p of turned) {
       expect(p.part).toMatch(/^(rotor\.vane\d+|motor\.hub)$/u);
@@ -462,6 +467,11 @@ it.each(lods)(
     expect(interval(coffee.model, "tray.body", tray, 2)[0]).toBeGreaterThan(0.2);
     expect(interval(coffee.model, "tray.body", tray, 1)[0]).toBeCloseTo(0, 7);
     for (const p of tray) {
+      if (p.part === "gauge.needle" || p.part.startsWith("control.key")) {
+        expect(p.translation).toEqual([0, 0, 0]);
+        expect(p.rotation).toEqual([0, 0, 0, 1]);
+        continue;
+      }
       expect(p.part).toMatch(/^tray\./u);
       expect(p.translation[2]).toBeCloseTo(0.18, 7);
     }
@@ -500,7 +510,11 @@ it.each(lods)("extracts the real SIM card from a side pocket, LOD %d", (lod) => 
       [lo, hi] = interval(model, "subscriber.card", poses);
     expect(hi).toBeLessThan(x);
     expect(interval(model, "subscriber.rail", poses)[1]).toBeGreaterThan(x);
-    expect(poses.every((p) => p.part.startsWith("subscriber."))).toBe(true);
+    expect(
+      poses.filter((p) => p.translation[0] !== 0).every((p) => p.part.startsWith("subscriber.")),
+    ).toBe(true);
+    for (const key of poses.filter((p) => p.part.startsWith("controls.")))
+      expect(key.translation).toEqual([0, 0, 0]);
     expect(first(model, poses, 1, (lo + hi) / 2, z)).toBe("subscriber.card");
     expect(first(model, [], 1, (lo + hi) / 2, z)).toBeUndefined();
     expect(poses.filter((p) => p.part.includes("contact"))).toHaveLength(lod === 2 ? 0 : 6);
@@ -521,7 +535,12 @@ it.each(lods)("compresses marked switches without displacing neighbouring keys, 
   const mouse = bind("mouse", lod, { length: 140, rise: 50, split: 6 });
   mouse.state.setTarget(mouse.first, 1, 0);
   const pressed = mouse.state.poses(10);
-  expect(pressed).toHaveLength(2);
+  expect(pressed.filter((p) => p.part.startsWith("switches."))).toHaveLength(2);
+  for (const p of pressed)
+    if (!p.part.startsWith("switches.")) {
+      expect(p.translation).toEqual([0, 0, 0]);
+      expect(p.rotation).toEqual([0, 0, 0, 1]);
+    }
   expect(interval(mouse.model, "switches.key1", pressed, 1)).toEqual(
     interval(mouse.model, "switches.key1", [], 1),
   );

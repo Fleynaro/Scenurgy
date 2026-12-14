@@ -1,3 +1,4 @@
+import { sampleRigLook, type RigLook } from "@scenurgy/asset-runtime";
 import { Animation } from "@babylonjs/core/Animations/animation";
 import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { Bone } from "@babylonjs/core/Bones/bone";
@@ -20,6 +21,7 @@ export interface PreviewPose {
   /** Pack-local motion ID. Null selects the bind pose. */ readonly clip: string | null;
   /** Normalized time, including the last frame for manual inspection. */ readonly phase: number;
   /** Advance while this preview is visible. */ readonly playing: boolean;
+  /** Additive gaze in authored head space. Null clears only this layer. */ readonly look?: RigLook | null;
   /** Positive multiple of the authored rate. */ readonly speed: number;
   /** Absolute coefficients in [0,1]. An absent channel is neutral. */
   readonly weights: Readonly<Record<string, number>>;
@@ -136,6 +138,12 @@ export class RigPlayer {
   private readonly offset = Vector3.Zero();
   private readonly rotation = Quaternion.Identity();
   private phase = 0;
+  /** Cache the installed target, never infer permission from the portrait point.
+   * Babylon setters copy scratch quaternions, so we never edit shared clip keys. */
+  private readonly head: Bone | undefined;
+  private readonly lookOffset = Quaternion.Identity();
+  private readonly unsteered = Quaternion.Identity();
+  private steering = false;
   /** Single optional timeline consumer. Dropped on replacement or inspector close. */
   private timeline: ((phase: number) => void) | undefined;
 
@@ -167,6 +175,10 @@ export class RigPlayer {
           Matrix.Translation(offset.x, offset.y, offset.z),
         );
       }
+      if (rig.attention) {
+        this.head = this.skeleton.bones.find((bone) => bone.name === rig.attention?.joint);
+        if (!this.head?.getParent()) throw new RangeError("Missing head articulation");
+      }
       for (const { mesh, source } of draws) {
         const skin = source.skin;
         if (!skin) continue;
@@ -190,7 +202,13 @@ export class RigPlayer {
         const weights = Object.fromEntries(
           Object.entries(previous.weights).filter(([name]) => rig.channels.includes(name)),
         );
-        this.set({ ...previous, clip, weights });
+        const { look, ...rest } = previous;
+        this.set({
+          ...rest,
+          clip,
+          weights,
+          ...(look && look.joint === rig.attention?.joint && { look }),
+        });
       }
     } catch (error) {
       this.dispose();
@@ -241,22 +259,31 @@ export class RigPlayer {
    * Reject invalid input before changing the displayed pose. Selecting rest leaves expressions intact.
    */
   set(next: Partial<PreviewPose>): void {
-    const { clip, speed, playing, weights } = { ...this.controls, ...next };
+    const { clip, speed, playing, weights, look } = { ...this.controls, ...next };
     const changed = clip !== this.controls.clip;
     const phase = next.phase ?? (changed ? 0 : this.phase);
     const track = this.rig.clips.find((c) => c.id === clip);
     if (clip !== null && !track) throw new RangeError("Unknown preview clip.");
     if (!Number.isFinite(phase) || phase < 0 || phase > 1 || !Number.isFinite(speed) || speed <= 0)
       throw new RangeError("Invalid preview time or speed.");
+    const delta = look ? sampleRigLook(this.rig, look) : null;
     this.morph(weights);
+    if (delta) this.lookOffset.set(...delta);
     if (changed || this.solved) {
       this.solved = false;
       this.group?.dispose();
       // A new clip may animate a disjoint subset of bones.
+      this.steering = false;
       this.skeleton.returnToRest();
       this.group = track ? motion(this.skeleton, track) : undefined;
     }
-    this.controls = { clip, speed, playing: playing && !!track, weights };
+    this.controls = {
+      clip,
+      speed,
+      playing: playing && !!track,
+      weights,
+      ...(look && { look: { ...look } }),
+    };
     this.sample(track ? phase : 0);
     this.invalidate();
   }
@@ -337,7 +364,18 @@ export class RigPlayer {
   /** @param fraction - Normalized time in the selected clip, including either endpoint. */
   private sample(fraction: number): void {
     this.phase = fraction;
+    // A clip need not key the head. Restore its UNLAYERED rotation even for
+    // a paused frame or no track, then read the fresh local sample exactly once.
+    // Procedural solve() remains absolute and owns its entire separate palette.
+    const head = this.head;
+    if (head && this.steering) head.rotationQuaternion = this.unsteered;
     this.group?.goToFrame(fraction * this.group.to);
+    this.steering = !!this.controls.look;
+    if (head && this.steering) {
+      this.unsteered.copyFrom(head.rotationQuaternion);
+      this.unsteered.multiplyToRef(this.lookOffset, this.rotation);
+      head.rotationQuaternion = this.rotation;
+    }
     this.timeline?.(fraction);
   }
 

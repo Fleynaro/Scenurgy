@@ -1,5 +1,5 @@
+import { rotation, push } from "../../technical/actuators";
 import { article } from "../../technical/builder";
-import { detents } from "../../technical/detents";
 import { turn } from "../../technical/mesh";
 
 /** Desk circulator with a separate guard cage, pitched radial paddles, hub and switch base. The recipe uses right-handed millimetres, +Y up.
@@ -107,24 +107,9 @@ export default article({
         1,
       );
 
-    // A manual sweep of half a blade pitch gives a distinct endpoint for
-    // any paddle count. The visible motor cap turns, not the wire guard,
-    // motor housing or stand. This inspection is not a power/airflow switch.
-    if (g.interactive)
-      g.joint({
-        path: ["rotor"],
-        id: "turn",
-        label: "Blade index",
-        initial: 0,
-        durationTicks: 32,
-        stops: detents(["Rest", "Quarter pitch", "Half pitch"]),
-        motions: ["rotor", "motor.hub"].map((root) => ({
-          root,
-          kind: "hinge",
-          axis: [0, 0, 1],
-          pivot: [0, y, 0],
-          radians: Math.PI / paddles,
-        })),
-      });
+    // The operator supplies turns; this is a phase, not an airflow model.
+    rotation(g, "rotor", "Rotor rotation", [0, y, 0], [0, 0, 1], 2, ["rotor", "motor.hub"]);
+    for (let i = 0; i < keys; i++)
+      push(g, "switches.button" + String(i), "Stand key " + String(i + 1), [0, -4, 0]);
   },
 });

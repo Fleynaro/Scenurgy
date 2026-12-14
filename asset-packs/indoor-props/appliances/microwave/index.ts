@@ -1,3 +1,4 @@
+import { rotation, selector, push } from "../../technical/actuators";
 import { article } from "../../technical/builder";
 
 /** Countertop oven with glazed door, service vents, button panel and independent handle. The recipe uses right-handed millimetres, +Y up.
@@ -73,17 +74,43 @@ export default article({
         );
       }
       g.box("case.controls", "shell", [(w - c) / 2, y, 0], [c, h, d], 4);
-      g.rod(
-        "chamber.turntable",
-        "glass",
-        [x, skin, -d * 0.06],
-        [x, skin + 4, -d * 0.06],
-        Math.min(clear * 0.38, d * 0.39),
-      );
+      const radius = Math.min(clear * 0.38, d * 0.39);
+      g.rod("chamber.turntable", "glass", [x, skin, -d * 0.06], [x, skin + 4, -d * 0.06], radius);
       g.hinge("door", "Microwave door", [-w / 2 + 6, 0, z + 6], [0, -1, 0], 1.82, [
         "door",
         "handle",
       ]);
+      // An asymmetric registration dash is bonded to the glass itself.
+      // A rotating bare disc would give no reliable cue to a viewer.
+      g.box(
+        "chamber.index",
+        "dial",
+        [x + 0.72 * radius, skin + 4, -d * 0.06],
+        [radius * 0.24, 1.4, radius * 0.07],
+        0,
+        1,
+      );
+      rotation(g, "chamber", "Turntable rotation", [x, skin, -d * 0.06], [0, 1, 0], 1);
+      const lampX = x + clear * 0.31,
+        lampY = 0.73 * h;
+      g.rod(
+        "case.cavityLamp",
+        "glass",
+        [lampX, lampY, -z + skin],
+        [lampX, lampY, -z + skin + 6],
+        Math.min(h, clear) * 0.055,
+      );
+      g.practical(
+        "cavity",
+        "case.cavityLamp",
+        [lampX, lampY, -z + skin + 9],
+        0xffe7bf,
+        d * 0.00112,
+        0.054,
+        0.8,
+        false,
+        "Cavity light",
+      );
     }
     g.box("door.frame", "rubber", [-c / 2, y, z + 6], [w - c - 12, h - 15, 18], 4);
     g.box("door.glass", "screen", [-c / 2, y, z + 16], [w - c - 2 * rim, h - 2 * rim, 3], 1);
@@ -134,5 +161,16 @@ export default article({
         0,
         0,
       );
+
+    selector(g, "panel.dial", "Timer dial", [x, h * 0.19, z + 20], Math.min(c * 0.33, h * 0.12));
+    for (let row = 0; row < keys; row++)
+      for (let i = 0; i < 3; i++)
+        push(
+          g,
+          "panel.r" + String(row) + "key" + String(i),
+          "Keypad " + String(row * 3 + i + 1),
+          [0, 0, -3.6],
+        );
+    g.display("panel.display");
   },
 });

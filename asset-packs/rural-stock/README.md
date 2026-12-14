@@ -48,7 +48,7 @@ scene. Separate moving draws preserve the triangle counts above.
 | Glasshouse   | Slide one pair per fitted entrance        |           10 / 10 / 10 |         276144 / 163344 / 77664 |
 | Stock trough | Swing elbow and turn valve separately     |              7 / 7 / 7 |           80496 / 40368 / 13680 |
 | Draw well    | Wind crank, wraps, rope and optional pail |           12 / 12 / 11 |        358608 / 234288 / 121872 |
-| Wheelbarrow  | Raise handles around a fixed axle         |              8 / 8 / 8 |         163008 / 106464 / 55392 |
+| Wheelbarrow  | Raise handles and roll wheels separately  |              8 / 8 / 8 |         163008 / 106464 / 55392 |
 | Windpump     | Index rotor and shaft                     |              6 / 6 / 6 |        369216 / 217728 / 107040 |
 
 Run `npx vitest run tests/integration/assets/rural-interactions.test.ts`.
@@ -60,3 +60,14 @@ a traction model, a walking grant or a mobile performance result.
 Run `npx vitest run tests/integration/assets/rural-stock.test.ts` and `npm run test:docs`. For a native example use `npm run dev`, then `/models.html?model=rural-stock%2Fdraw-well`. Change **Preset**, **Geometry detail** or individual controls, click **Fit model**, and use **Save PNG** with **Day** lighting and the grid disabled. The two-by-two JPEG sheets in each builder directory are crops of these Gallery captures. The review used local Chromium with software rendering; it does not establish mobile performance or deployment acceptance.
 
 **What if the director recombines unseen options?** An empty passage or shaft must stay empty after a scale change, lost panel or different display level. The tests cast through a short two-entrance greenhouse and an eleven-sector roofless well. Closing a sliding leaf or adding the centre disc to a spoked wheel must replace air with the correct named surface. A wet trough must show a liquid surface without adding solid collision. The matrix also checks lower, upper and alternating endpoints, stable identities, oriented collider coverage, sparse installation, cancellation, hostile recipe edits and measured leases. These are local provider checks; they do not demonstrate automatic scene placement.
+
+### Scripted rotation
+
+Compile the [direct sampler](../../packages/asset-runtime/mechanisms/index.ts)
+once per installed model. On each host tick supply a map keyed by
+`mechanismAddressKey(control)`. For the barrow's `running-gear/roll` use
+`cyclicMechanismFraction(metres / (2 * Math.PI * radius))` with signed travel
+toward the nose (−X); pass the handle fraction separately. For an installed
+windpump's `rotor/index` use `cyclicMechanismFraction(turns) * 2 * Math.PI / hinge.radians`.
+Wrap the measured angle, not the longer inspection stroke. These are observations
+of a host-owned drive; the rated command API still enforces named destinations.

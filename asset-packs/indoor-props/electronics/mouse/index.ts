@@ -1,3 +1,4 @@
+import { rotation, push } from "../../technical/actuators";
 import { article } from "../../technical/builder";
 import { detents } from "../../technical/detents";
 
@@ -91,5 +92,20 @@ export default article({
         [3, 3, d * 0.05],
         1,
       );
+
+    if (!g.interactive) return;
+    // A contrasting wheel tread provides a physical phase witness. It
+    // is narrower than the wheel so it cannot scrape the rocker caps.
+    g.box(
+      "scroll.tread",
+      "ink",
+      [0, 0.8 * h + rollerRadius, 0.27 * d],
+      [rollerWidth * 0.78, 0.65, rollerRadius * 0.21],
+      0,
+      1,
+    );
+    rotation(g, "scroll", "Scroll wheel", [0, 0.8 * h, 0.27 * d], [1, 0, 0], 1);
+    for (let i = 0; i < buttons; i++)
+      push(g, "thumb.button" + String(i), "Thumb key " + String(i + 1), [-1.35, 0, 0]);
   },
 });

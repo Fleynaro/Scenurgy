@@ -1,3 +1,8 @@
+import {
+  compileDirectMechanismRig,
+  cyclicMechanismFraction,
+} from "@scenurgy/asset-runtime/mechanisms";
+import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
 import { expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
@@ -278,3 +283,109 @@ for (const lod of ["near", "mid", "far"]) {
     },
   );
 }
+
+for (const lod of ["near", "mid", "far"])
+  it(
+    "rolls the fitted tread independently of handle travel without crossing grade at " + lod,
+    async () => {
+      for (const paired of [true, false]) {
+        const radius = paired ? 0.36 : 0.12;
+        const model = await build("wheelbarrow", {
+          lod,
+          paired,
+          radius,
+          spokes: paired ? 0 : 7,
+          width: 0.63,
+        });
+        const { state, control } = drive(model, 0, 0.2);
+        const roll = model.mechanisms?.controls[1];
+        if (!roll) throw Error("Missing running gear");
+        expect([roll.path, roll.id]).toEqual([["running-gear"], "roll"]);
+        expect(new Set(roll.outputs.map((o) => o.part.split(".")[0]))).toEqual(
+          new Set(paired ? ["west", "east"] : ["centre"]),
+        );
+        const start = control.durationTicks;
+        state.setTarget(roll, 1, start);
+        const raised = state.poses(start);
+        const axle = axis(model, "frame.axle.0", 0).mid;
+        for (const group of paired ? ["west", "east"] : ["centre"]) {
+          // Independent coordinate reconstruction catches the wrong sign, a
+          // hub offset, half-speed spokes and rims omitted by batching.
+          for (const suffix of ["tire.15", "rim.9", "hub.0", paired ? "core.0" : "spoke.3"]) {
+            const part = group + "." + suffix;
+            const rest = retainedMember(model, part);
+            for (const dt of [1, 17, 45, 89, 90]) {
+              const moved = retainedMember(model, part, state.poses(start + dt));
+              const a = (2 * Math.PI * dt) / 90,
+                c = Math.cos(a),
+                s = Math.sin(a);
+              const delta = moved.reduce((worst, q, i) => {
+                const p = rest[i];
+                if (!p) throw Error("Lost wheel vertex");
+                return Math.max(
+                  worst,
+                  Math.hypot(
+                    q[0] - axle - (p[0] - axle) * c + (p[1] - radius) * s,
+                    q[1] - radius - (p[0] - axle) * s - (p[1] - radius) * c,
+                    q[2] - p[2],
+                  ),
+                );
+              }, 0);
+              expect(delta).toBeLessThan(2e-6);
+            }
+          }
+          // Every point of every triangular face lies inside this convex
+          // cylinder if its vertices do. That proves clearance for ALL angles.
+          let outer = 0;
+          for (let i = 0; i < 20; i++)
+            for (const [x, y] of retainedMember(model, group + ".tire." + String(i)))
+              outer = Math.max(outer, Math.hypot(x - axle, y - radius));
+          expect(outer).toBeCloseTo(radius, 6);
+        }
+        state.stop(roll, start + 17);
+        const snapshot = state.snapshot();
+        const restored = createMechanismState(model.mechanisms, snapshot);
+        restored.setTarget(roll, 0, 300);
+        expect(restored.read(roll, 300).current).toBeCloseTo(17 / 90);
+        expect(restored.read(roll, 600).current).toBe(0);
+        expect(restored.read(control, 600).current).toBe(0.2);
+        for (const part of ["frame.axle.0", "tray.floor.0", "left.grip.0"])
+          expect(retainedMember(model, part, state.poses(start + 50))).toEqual(
+            retainedMember(model, part, raised),
+          );
+        expect(model.meshes.length).toBeLessThanOrEqual(12);
+      }
+    },
+  );
+
+it("replays either sign of measured travel and shaft phase without a command clock", async () => {
+  const tau = 2 * Math.PI;
+  for (const [id, controlId, part] of [
+    ["wheelbarrow", "roll", "centre.spoke.3"],
+    ["windpump", "index", "rotor.spoke.0"],
+  ] as const) {
+    const m = await build(
+      id,
+      id === "wheelbarrow" ? { paired: false, spokes: 7, radius: 0.2 } : { azimuth: 0, blades: 9 },
+    );
+    const c = m.mechanisms?.controls.find((q) => q.id === controlId);
+    const hinge = c?.outputs[0];
+    if (!c || hinge?.kind !== "hinge" || !m.mechanisms) throw Error("Expected a rotor");
+    const rig = compileDirectMechanismRig(m.mechanisms, m.motionParents);
+    const [x, y] = hinge.pivot;
+    const rest = retainedMember(m, part);
+    for (const turns of [14.25, -2.25, 0.25, -0.25]) {
+      // The inspector index stroke can span multiple turns; only the
+      // measured angle (before dividing by the stroke) wraps at 2π.
+      const q = (cyclicMechanismFraction(turns) * tau) / hinge.radians;
+      const pose = rig.sample(new Map([[mechanismAddressKey(c), q]]));
+      const moved = retainedMember(m, part, pose);
+      const s = Math.sign(turns);
+      expect(moved.length).toBeGreaterThan(0);
+      for (const [i, point] of rest.entries()) {
+        expect(moved[i]?.[0]).toBeCloseTo(x - s * (point[1] - y), 5);
+        expect(moved[i]?.[1]).toBeCloseTo(y + s * (point[0] - x), 5);
+      }
+    }
+  }
+});

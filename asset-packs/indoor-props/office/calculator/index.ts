@@ -149,5 +149,6 @@ export default article({
           0,
         );
       }
+    g.display("display.glass");
   },
 });

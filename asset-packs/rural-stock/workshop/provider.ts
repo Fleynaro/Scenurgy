@@ -25,8 +25,10 @@ import { key, palette, type Schema, type Settings } from "./settings";
  * query, style word, catalog label or example index. */
 interface Builder<D extends Schema> extends GalleryFixture<Settings<D>> {
   /** Versioned field schema. */ readonly controls: D;
-  /** @param yard - Temporary member list. @param settings - Fully checked assignment. */
-  compose(yard: Yard, settings: Settings<D>): void;
+  /** @param yard - Temporary member list. @param settings - Fully checked assignment.
+   * @param articulated - Fit moving visual stock within its swept envelope;
+   * never edit the independently sealed, immobile v1 placement. */
+  compose(yard: Yard, settings: Settings<D>, articulated: boolean): void;
 }
 interface Presentation<D extends Schema> {
   /** Installation and bookmark key. */ id: string;
@@ -94,17 +96,22 @@ export function register<D extends Schema>(builder: Builder<D>, p: Presentation<
       sparse ? { ...defaults, ...input } : input,
     ) as Settings<D>;
   }
-  /** @param values - Checked field set. @returns Reproducible part measurements. */
-  function measure(values: Settings<D>) {
+  /** @param values - Checked field set. @param articulated - Live Models projection.
+   * @returns Reproducible part measurements. */
+  function measure(values: Settings<D>, articulated = false) {
     const y = new Yard(id);
-    builder.compose(y, values);
+    builder.compose(y, values, articulated);
     return y;
   }
   /** Stateless after installation. Build authenticates the original seal AND
    * all replayed dimensions, even if an altered manifest was independently rehashed. */
   class RuralProvider implements Provider<Settings<D>, Saved, BuiltAsset> {
-    /** @param pin - Host-verified exact edition. */
-    constructor(private readonly pin: PackPin) {}
+    /** @param pin - Host-verified exact edition.
+     * @param articulated - Private Models link; not part of a saved recipe. */
+    constructor(
+      private readonly pin: PackPin,
+      private readonly articulated: boolean,
+    ) {}
     /** @param i - Prepared context. @param c - Worker control. */
     prepare(i: ProviderInput<Settings<D>>, c: ProviderControl) {
       return measured<Saved>(c, "prepare", async () => {
@@ -112,7 +119,7 @@ export function register<D extends Schema>(builder: Builder<D>, p: Presentation<
           return { kind: "Unknown", reason: "Unsupported" };
         if (i.budget.work < 1 || i.budget.bytes < 1024)
           return { kind: "Unknown", reason: "BudgetExceeded" };
-        const construction = measure(i.params).describe(kg);
+        const construction = measure(i.params, this.articulated).describe(kg);
         const value = await sealAssetRecipe({
           provider,
           outputType,
@@ -134,7 +141,7 @@ export function register<D extends Schema>(builder: Builder<D>, p: Presentation<
         const { level, budget, prepared: r } = request;
         if (level !== 0 && level !== 1 && level !== 2)
           return { kind: "Unknown", reason: "Unsupported" };
-        const y = measure(parse(r.settings));
+        const y = measure(parse(r.settings), this.articulated);
         const restored = await sealAssetRecipe({
           provider,
           outputType,
@@ -169,7 +176,7 @@ export function register<D extends Schema>(builder: Builder<D>, p: Presentation<
       });
     }
   }
-  const link = (pin: PackPin) =>
+  const bind = (pin: PackPin, articulated: boolean) =>
     linkAssetProvider({
       id: provider,
       pin,
@@ -180,8 +187,11 @@ export function register<D extends Schema>(builder: Builder<D>, p: Presentation<
           throw new ContractFault("InvalidAsset", "/rural-stock", "Missing settings");
         return { ...r, settings: parse(r.settings) };
       },
-      create: () => new RuralProvider(pin),
+      create: () => new RuralProvider(pin, articulated),
     });
+  // Only the Models adapter can request an articulated fit. Keep the public
+  // v1 operation and the native placement path on their original survey.
+  const link = (pin: PackPin) => bind(pin, false);
   const symbols: SymbolDefinition[] = [
     { id: outputType, kind: "type", label: name },
     { id: provider, kind: "provider", outputs: [outputType], label: "Make " + name },
@@ -216,7 +226,7 @@ export function register<D extends Schema>(builder: Builder<D>, p: Presentation<
           { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
         return buildGalleryFixture(
           manifest,
-          link,
+          (pin) => bind(pin, true),
           settings,
           level,
           Number(settings.seed ?? 0),

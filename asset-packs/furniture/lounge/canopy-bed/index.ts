@@ -89,21 +89,56 @@ export class CanopyBedBuilder extends FurnitureBuilder<typeof controls> {
         // Alternate pleats shift fore/aft by a fraction of one pleat width.
         if (p.drape > 0) {
           const pitch = (w * p.drape) / p.folds;
-          for (let i = 0; i < p.folds; i++) {
-            b.board(
-              "curtain." + id + "." + String(i),
-              "trim",
-              [
-                s * (x - (i + 0.5) * pitch),
-                (top + deck) / 2,
-                q * (z + t * 0.32 + (i % 2) * pitch * 0.17),
-              ],
-              [pitch * 1.12, top - deck, pitch * 0.68],
-              [0, 0, 0],
-              2,
-              0.56,
+          // These are short gathered panels, not a cloth simulation.
+          // Each group slides on its own half of the end-rail; account
+          // for the extra 0.06 pitch on the last pleat at the centre.
+          const travel = x - w * p.drape - pitch * 0.06 - t * 0.04;
+          const rail = q * (z + t * 0.65 + pitch * 0.34);
+          if (b.interactive) {
+            b.rod(
+              "rail.drape." + id,
+              "metal",
+              [s * x, top - t / 2, rail],
+              [0, top - t / 2, rail],
+              t * 0.07,
+            );
+            b.rod(
+              "bracket.drape." + id,
+              "metal",
+              [s * x, top - t / 2, q * z],
+              [s * x, top - t / 2, rail],
+              t * 0.081,
             );
           }
+          b.moving(
+            {
+              id: "draw",
+              path: ["curtain", id],
+              label: (q > 0 ? "Foot" : "Head") + " curtain · " + side(s),
+              initial: 0,
+              durationTicks: 47,
+              motion: { kind: "translate", delta: [-s * travel, 0, 0] },
+            },
+            () => {
+              for (let i = 0; i < p.folds; i++) {
+                b.board(
+                  "curtain." + id + "." + String(i),
+                  "trim",
+                  [
+                    s * (x - (i + 0.5) * pitch),
+                    (top + deck) / 2,
+                    b.interactive
+                      ? rail + q * (i % 2) * pitch * 0.17
+                      : q * (z + t * 0.32 + (i % 2) * pitch * 0.17),
+                  ],
+                  [pitch * 1.12, top - deck, pitch * 0.68],
+                  [0, 0, 0],
+                  2,
+                  0.56,
+                );
+              }
+            },
+          );
         }
       }
     }
@@ -116,6 +151,7 @@ export default register(new CanopyBedBuilder(controls), {
   category: "Lounge",
   description:
     "A corniced overhead frame stands on four lathe-turned columns with independent finials and gathered corner drapes.",
+  galleryMotion: true,
   mass: 95,
   examples: [
     [

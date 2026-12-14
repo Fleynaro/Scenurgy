@@ -11,6 +11,11 @@ These helpers are pack-private. They serve the same stateless [registrations](..
 
 ## Complexity and boundaries
 
+The Models adapter asks the same checked measurement and projection passes
+for articulated stock. This lets moving wheel treads stay within their rolling
+circle while keeping the parked construction and its published recipe intact.
+Only the preview uses this distinction; the host still owns root translation.
+
 Construction stores O(members) numeric descriptors plus stable LOD references. The exact triangle count of a member with n angular sectors is 4n: two sides and two cap triangles per sector. Each typed batch owns positions, normals and a 16- or 32-bit index buffer. The conservative byte cap charges 24 bytes for each of 6n+2 vertices and 12 bytes per indexed triangle. Members are grouped by finish with contiguous semantic index ranges, not one draw per object part. Build time and transient storage are linear in emitted sectors and construction metadata. No cached arrays are shared between requests.
 
 Large turned pieces use 24/12/8 sectors. Stock below 75 mm and dressed boards use 12/8/4; the latter reduce two-cut arrises to chamfers and then to straight corners. The smaller profile avoids a full 24-segment tube for every wire of a dense two-face trellis. Omitted details have a conservative whole-envelope deviation bound, not a fictitious screen-error guarantee. Prepared support, attachments, collision and part identity remain unchanged. The Gallery uses the standard 50,000-triangle, 8 MiB lease; the tests also exercise under-budget refusal, degenerate settings and altered restore data. No browser state, random clock, global geometry cache or World writer enters the workshop.

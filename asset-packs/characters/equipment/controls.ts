@@ -1,3 +1,4 @@
+import type { GalleryModel } from "@scenurgy/asset-sdk";
 import { defaults, type Human } from "../human/parameters";
 
 /** Canonical inactive values keep dormant dyes, cut and ease from affecting
@@ -28,3 +29,11 @@ export const equipmentOmitFields = Object.keys(neutralWardrobe);
 
 /** Two independent, editable initial selections; never part of body geometry. */
 export const equipmentDefaults = ["characters/base-top", "characters/base-bottom"] as const;
+
+/** @param model - Current performer, with or without separately composed garments.
+ * @returns Live steering on the same weighted skeleton. No historical recipe changes. */
+export function withHeadControl(model: GalleryModel): GalleryModel {
+  if (!model.rig) return model;
+  const attention = { joint: "head", yaw: Math.PI / 6, pitch: Math.PI / 10 };
+  return { ...model, rig: { ...model.rig, attention } };
+}
