@@ -4,6 +4,7 @@ import type {
   FractureRecipe,
   GalleryMesh,
 } from "@scenurgy/asset-sdk";
+import { driveParts } from "../../../spacecraft/ships/venator/drives";
 import type { RefitSkin } from "../../../spacecraft/ships/venator/refit-skin";
 import type { VenatorRefitParameters } from "../../../spacecraft/ships/venator/refit";
 import type { Role as HangarRole } from "../../invisible-hand/main-hangar/identity";
@@ -73,11 +74,14 @@ const loadPaths = {
   starboardPylon: "carrier",
 } as const satisfies Partial<Record<ShellPart, FractureComponent["structure"]>>;
 const structure: Readonly<Partial<Record<string, FractureComponent["structure"]>>> = loadPaths;
+const driveOwners = new Set<string>(driveParts);
 
 /** The physical carrier differs from optical grouping: each command pod sits
  * on its own pylon, not directly on the common bridge. The two chains must
  * remain independent even though both use the very same glazing material. */
-function shellStock(p: VenatorRefitParameters): Record<ShellPart, Mount> {
+function shellStock(
+  p: VenatorRefitParameters,
+): Record<Exclude<ShellPart, (typeof driveParts)[number]>, Mount> {
   // More ribs stiffen a shutter but do not thicken the decorative skin.
   // Across the allowed 6–48 ribs, leaf give falls from 88% to 46%.
   // Even the stiffest infill yields more readily than a rib itself.
@@ -118,8 +122,7 @@ function shellStock(p: VenatorRefitParameters): Record<ShellPart, Mount> {
     dockRim: [spar, "keel"],
     dockCeiling: [casing, "keel"],
     serviceTrench: [rack, "keel"],
-    // Eight outlets share one optical owner. A single lost nozzle should
-    // therefore leave a ragged local cut rather than discard the drive bank.
+    // The bulkhead and centreline yoke remain separate from their eight shafts.
     engines: [[0.51, 2.7, 0.85, 0.32, [0.2, 0.16, 0.14]], "hull"],
   };
 }
@@ -227,18 +230,20 @@ export function venatorFracture(
   function add(
     part: string,
     [toughness, depth, roughness, dent, coreColor, breakaway]: Stock,
-    support?: string,
+    support?: string | readonly string[],
     anchor?: readonly ShellPart[],
   ) {
     if (!visible.has(part)) return;
-    const supports = support && visible.has(support) ? [support] : anchor;
+    const candidates = typeof support === "string" ? [support] : support;
+    const supports = candidates?.filter((id) => visible.has(id));
+    const structureKind = driveOwners.has(part) ? "carrier" : structure[part];
     // Keep neutral, unpainted room fittings on the shared default.
     const pigment = frame || (anchor && !coreColor) ? coreColor : cutMetal(coreColor);
     components.push({
       part,
       toughness,
       ...(!frame && solid.has(part as ShellPart) && { solid: true }),
-      ...(structure[part] && { structure: structure[part] }),
+      ...(structureKind && { structure: structureKind }),
       // Scale in integer drawing millimetres before division. Keeps decimals
       // stable across editor lengths and avoids long float tails in exports.
       thickness: (Math.round(depth * 1000) * p.length) / 1_000_000,
@@ -249,14 +254,18 @@ export function venatorFracture(
       ...(breakaway && { breakaway }),
       // Either command pod can outlive its narrow neck in the artwork.
       // A surviving pylon foot is not a mount for the pod above the cut.
-      ...((part === "portPod" || part === "starboardPod") && { contactMount: true as const }),
+      ...((part === "portPod" || part === "starboardPod" || driveOwners.has(part)) && {
+        contactMount: true as const,
+      }),
       // Pose-only anchors and fittings suppressed at this LOD carry no
       // triangles. They must never look like already-destroyed supports.
-      ...(supports && { supports }),
+      ...(supports?.length ? { supports } : anchor && { supports: anchor }),
     });
   }
 
   for (const [part, [stock, support]] of Object.entries(shellStock(p))) add(part, stock, support);
+  const drive: Stock = [0.51, 2.7, 0.85, 0.32, [0.2, 0.16, 0.14]];
+  for (const part of driveParts) add(part, drive, ["hull", "engines"]);
   for (const room of rooms) {
     const anchor = roomAnchors[room.id];
     if (!visible.has(anchor[0])) throw Error("Missing Venator room mount: " + room.id);

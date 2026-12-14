@@ -94,8 +94,9 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   expect(ordinary.facts).toMatchObject({ Triangles: 41874, Draws: 73 });
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
-  expect(enabled.fracture?.components.length).toBe(28);
-  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(4800);
+  expect(enabled.fracture?.components.length).toBe(36);
+  // Eight semantic drive profiles add under 1.7 KiB; no extra views or buffers.
+  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(6400);
 }, 30000);
 
 it.each(["near", "mid", "far"])(
@@ -605,12 +606,51 @@ it.each(["near", "mid", "far"])(
     // as one detached body with an impulse that does not require gravity.
     const groups = severed.detached?.filter((p) => owners(p.meshes, "starboardPod")) ?? [];
     expect(groups).toHaveLength(1);
-    expect(Math.hypot(...groups[0]!.velocity)).toBeGreaterThan(0);
+    expect(Math.hypot(...(groups[0]?.velocity ?? [0, 0, 0]))).toBeGreaterThan(0);
     expect(owners(damaged.meshes, "starboardPod")).toBe(false);
     expect(damaged.pick(starboard, below)?.part).not.toBe("starboardPod");
     expect(owners(damaged.meshes, "starboardPylon")).toBe(true);
     expect(damaged.pick(port, below)?.part).toBe("portPod");
     expect(severed.detached?.some((p) => owners(p.meshes, "portPod"))).toBe(false);
+  },
+  30000,
+);
+
+it.each(["near", "mid", "far"])(
+  "separates the outer engine's aft shell without releasing the opposite drive at %s",
+  async (lod) => {
+    const model = await inspect({ destructible: true, lod });
+    const session = createGalleryDamageSession(model);
+    const target = "starboardOuterDrive",
+      twin = "portOuterDrive";
+    const count = (meshes: readonly GalleryMesh[], part: string) =>
+      meshes.reduce(
+        (total, mesh) =>
+          total +
+          (mesh.surfaces
+            ? mesh.surfaces.reduce((n, r) => n + (r.part === part ? r.indexCount / 3 : 0), 0)
+            : mesh.part === part
+              ? mesh.indices.length / 3
+              : 0),
+        0,
+      );
+    const x = 107 * 1.137;
+    const y = -4 * 1.137;
+    const aft = [x, y, -550] as const,
+      fore = [0, 0, 1] as const;
+    expect(session.pick(aft, fore, 72)?.part).toBe(target);
+    const impact = session.pick([123 * 1.137, 150, -391 * 1.137], [0, -1, 0]);
+    if (!impact) throw Error("Missing starboard shaft");
+    expect(impact.part).toBe(target);
+    const edit = session.impact(impact, 0.83);
+    const pieces = edit.detached?.filter((p) => count(p.meshes, target) > 0) ?? [];
+    expect(pieces).toHaveLength(1);
+    expect(Math.hypot(...(pieces[0]?.velocity ?? [0, 0, 0]))).toBeGreaterThan(0);
+    expect(session.pick(aft, fore, 72)?.part).not.toBe(target);
+    expect(count(session.meshes, target)).toBeLessThan(count(model.meshes, target) * 0.2);
+    expect(count(session.meshes, twin)).toBe(count(model.meshes, twin));
+    expect(edit.detached?.some((p) => count(p.meshes, twin) > 0)).toBe(false);
+    expect(count(session.meshes, "starboardMainDrive")).toBeGreaterThan(0);
   },
   30000,
 );

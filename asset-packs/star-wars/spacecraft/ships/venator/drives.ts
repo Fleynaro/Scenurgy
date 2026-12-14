@@ -25,6 +25,18 @@ const halfBank: readonly Drive[] = [
 /** The same eight shaft axes and lip planes feed the drawing and the picking proxies. */
 export const drives: readonly Drive[] = halfBank.flatMap((d) => [d, { ...d, x: -d.x }]);
 
+/** Stable draw/support ownership follows authored shaft order, not PBR batching. */
+export const driveParts = [
+  "starboardMainDrive",
+  "portMainDrive",
+  "starboardOuterDrive",
+  "portOuterDrive",
+  "starboardInboardAux",
+  "portInboardAux",
+  "starboardOuterAux",
+  "portOuterAux",
+] as const;
+
 /** All sockets extend four units into the rear bulkhead so flange tessellation cannot open a seam. */
 const seat = -351;
 const tau = Math.PI * 2;
@@ -549,8 +561,22 @@ function tail(m: Skin): void {
 /** @param m - Complete engine assembly in drawing coordinates. Draw all eight
  * connected shafts and their armoured spine at the selected representation only.
  */
-export function engineBank(m: Skin): void {
+export function inspectionEngineBank(
+  m: Skin,
+  own?: (part: (typeof driveParts)[number] | "engines") => void,
+): void {
   if (m.level < 2) bulkhead(m);
-  for (const drive of drives) nozzle(m, drive);
+  for (const [i, drive] of drives.entries()) {
+    const part = driveParts[i];
+    if (!part) throw new RangeError("Missing drive owner");
+    own?.(part);
+    nozzle(m, drive);
+  }
+  own?.("engines");
   tail(m);
+}
+
+/** Original signed provider entry point: no inspection surface bindings. */
+export function engineBank(m: Skin): void {
+  inspectionEngineBank(m);
 }

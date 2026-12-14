@@ -139,6 +139,10 @@ versus strength; the latter is verified by the geometry tests.
 
 ### Solid sections in Models
 
+The eight drive housings have separate support identities in this preview.
+A cut through one neck releases its aft casing with momentum, not the entire
+bank. The original material batches and signed World recipe stay unchanged.
+
 Leave **Structural frame density** at zero. A deep cut exposes a dense
 mix of blackened sheet metal, crumpled channels, split strands and torn
 edges. The **wall of the cut is geometry**: a later contact can strike it
