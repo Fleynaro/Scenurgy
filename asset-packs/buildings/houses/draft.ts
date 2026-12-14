@@ -46,12 +46,25 @@ export interface Shape {
   /** Ordered planar polygon in the asset frame, absent for solid stock. */ readonly points?: readonly V[];
   /** A direction in the exterior half-space, used to correct winding. */ readonly outward?: V;
 }
+/** Occupancy of a sealed opening, independent of finish, architecture and seed. */
+export type WindowUse =
+  | "residential"
+  | "office"
+  | "retail"
+  | "service"
+  | "hotel"
+  | "civic"
+  | "sacred"
+  | "landing";
+
 /** Parent centres are absolute until serialisation, so a child can be dimensioned
  * directly against a storey datum even when nested under a window and a sash. */
 interface Group {
   /** Registered assembly class. */ readonly type: string;
   /** Asset-space reference origin. */ readonly position: V;
   /** Construction owner. */ readonly parent: string;
+  /** Optional local override for shared-use buildings (e.g. a stairwell). */
+  readonly windowUse?: WindowUse;
 }
 
 /** One transient, deterministic construction pass. No state survives the worker job. */
@@ -79,10 +92,11 @@ export class Draft {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
   /** @param id - Unique assembly. @param type - Semantic class. @param position - Asset origin.
-   * @param parent - Next enclosing assembly. Duplicate owners would make optical hits ambiguous. */
-  group(id: string, type: string, position: V, parent = "house") {
+   * @param parent - Next enclosing assembly. Duplicate owners would make optical hits ambiguous.
+   * @param windowUse - Occupancy override shared by all lights of a sash, never a style. */
+  group(id: string, type: string, position: V, parent = "house", windowUse?: WindowUse) {
     if (this.groups.has(id)) throw Error("Duplicate house assembly " + id);
-    this.groups.set(id, { type, position, parent });
+    this.groups.set(id, { type, position, parent, ...(windowUse ? { windowUse } : {}) });
   }
   /** @param id - Addressable feature. @param type - Semantic type. @param finish - Surface role.
    * @param center - Asset metres. @param size - Full local extents.

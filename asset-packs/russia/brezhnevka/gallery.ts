@@ -290,6 +290,7 @@ async function build(values: GalleryValues, damage = false) {
     brezhnevkaPalette(p),
     p.storeyHeight,
     damage,
+    "residential",
     {
       Provider: "russia:brezhnevka",
       Sections: p.sections,

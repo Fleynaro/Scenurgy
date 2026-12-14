@@ -278,6 +278,7 @@ async function build(values: GalleryValues, damage = false) {
     stalinkaPalette(p),
     p.storeyHeight,
     damage,
+    "residential",
     {
       Provider: "russia:stalinka",
       Storeys: p.floors,

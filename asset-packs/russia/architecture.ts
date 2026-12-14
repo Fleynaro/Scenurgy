@@ -1,5 +1,6 @@
 import {
   apertures,
+  type WindowProgram,
   buildingDamage,
   publishBuildingMotion,
 } from "@scenurgy/buildings-pack/architecture";
@@ -20,6 +21,7 @@ export const paint = (role: Finish) => key("finish." + role);
  * @param palette - Authored PBR descriptors, interpreted by the shared material tier.
  * @param storeyHeight - Local scale in metres used for the optional damage profile.
  * @param destructible - True only for the opted-in inspection sandbox.
+ * @param program - Facade occupancy, independent of materials and paint lots.
  * @param facts - Builder's measured dimensions and counts.
  * @param tint - Optional paint lot multiplier in linear space. No illumination.
  * @param solidCores - Exact closed stock where occupied flats are intentionally unmodeled.
@@ -31,12 +33,13 @@ export function project(
   palette: Record<Finish, GalleryFinish>,
   storeyHeight: number,
   destructible: boolean,
+  program: WindowProgram,
   facts: Record<string, string | number>,
   tint?: (shape: Shape) => number,
   solidCores?: ReadonlySet<string>,
 ): GalleryModel {
   const owners = new Map(d.shapes.map((s) => [slot(s), s]));
-  const aperture = apertures(d, destructible);
+  const aperture = apertures(d, destructible, program);
   const meshes = mesh(d).map((batch): GalleryMesh => {
     let colors: Float32Array | undefined;
     const surfaces = batch.surfaces.map((r) => {

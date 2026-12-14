@@ -45,6 +45,7 @@ export async function preview(
   const aperture = apertures(
     d,
     destructible || (level === 0 && p.interior) || p.glassOpacity < 0.5,
+    "service",
   );
   const detail = inspectJoinery(d, quality);
   const meshes = detail.batches.map((batch): GalleryMesh => {

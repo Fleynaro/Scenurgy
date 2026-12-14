@@ -1,3 +1,4 @@
+import type { WindowUse } from "../houses/draft";
 import { apertures } from "../surface";
 import { publishBuildingMotion } from "../houses/gallery-motion";
 import type {
@@ -11,9 +12,27 @@ import { houses } from "../houses/symbols";
 import { inspectJoinery } from "../inspection";
 import { slot } from "../houses/mesh";
 import { palette, substances } from "./materials";
-import { decodeCommercial } from "./parameters";
+import { decodeCommercial, type Commercial } from "./parameters";
 import { survey } from "./survey";
 import { variationKey } from "./variation";
+
+// Purpose is a construction pin, never guessed from the gallery card.
+// A new commercial use must declare which kind of space lies behind its glass.
+const programs = {
+  office: "office",
+  bank: "office",
+  mall: "retail",
+  shop: "retail",
+  hotel: "hotel",
+  civic: "civic",
+  museum: "civic",
+  market: "retail",
+  station: "civic",
+  library: "civic",
+  exhibition: "civic",
+  theatre: "civic",
+  laboratory: "service",
+} as const satisfies Record<Commercial["purpose"], WindowUse>;
 
 /** @param values - Complete data from the gallery worker.
  * @param destructible - Include stock only in an opted-in flight preview.
@@ -61,6 +80,10 @@ export async function preview(
   const aperture = apertures(
     d,
     destructible || (level === 0 && p.interior) || p.glassOpacity < 0.5,
+    // Compact shells omit individual ShopWindow groups. Retain their authored
+    // street-display use instead of changing occupancy when a tower gets taller.
+    ({ center }) =>
+      p.storefront > 0 && center[1] < p.storeyHeight ? "retail" : programs[p.purpose],
   );
   const detail = inspectJoinery(d, quality);
   const meshes = detail.batches.map((batch): GalleryMesh => {

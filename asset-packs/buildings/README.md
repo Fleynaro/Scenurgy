@@ -4,6 +4,8 @@
 
 The workspace `@scenurgy/buildings-pack` groups procedural building families. Each family owns its builder, parameters, tests, editor controls and preview images. Site planning, occupants, furniture and rendering remain separate.
 
+Each intact sealed facade opening carries its [occupancy and a deterministic chart](surface.ts). Commercial uses follow the `purpose` pin, not the preset name. Houses and apartments use residential rooms, and industrial panes use service spaces. This shared projection adds no meshes, physical rooms or colliders. Actual interiors, see-through glazing and damage inspections take precedence.
+
 ## Families
 
 - [Houses](houses/README.md) builds private homes with optional wings and empty interiors. Open **Buildings → Houses** in the model library to try the [16 presets](houses/thumbnails.jpg).
@@ -64,12 +66,12 @@ Standard/Near, Ultra/Mid and Ultra/Far comparisons matched the preceding stock
 buffers, surface metadata and mechanisms. These are desktop measurements,
 not device timing claims.
 
-| First preset | Near Standard → High → Ultra triangles | Near Standard → Ultra buffer bytes | Material batches | Far triangles |
-| --- | ---: | ---: | ---: | ---: |
-| Alpine lodge | 13,404 → 15,560 → 19,296 | 723,960 → 963,696 | 17 | 3,344 |
-| Amber Avenue | 44,828 → 65,280 → 105,856 | 2,420,712 → 5,349,792 | 12 | 6,618 |
-| Helix Exchange | 59,072 → 89,564 → 150,548 | 3,176,544 → 7,627,512 | 10 | 6,244 |
-| Copper Junction | 34,412 → 39,796 → 49,492 | 1,843,272 → 2,456,952 | 15 | 9,334 |
+| First preset    | Near Standard → High → Ultra triangles | Near Standard → Ultra buffer bytes | Material batches | Far triangles |
+| --------------- | -------------------------------------: | ---------------------------------: | ---------------: | ------------: |
+| Alpine lodge    |               13,404 → 15,560 → 19,296 |                  723,960 → 963,696 |               17 |         3,344 |
+| Amber Avenue    |              44,828 → 65,280 → 105,856 |              2,420,712 → 5,349,792 |               12 |         6,618 |
+| Helix Exchange  |              59,072 → 89,564 → 150,548 |              3,176,544 → 7,627,512 |               10 |         6,244 |
+| Copper Junction |               34,412 → 39,796 → 49,492 |              1,843,272 → 2,456,952 |               15 |         9,334 |
 
 Regression: `npx vitest run tests/integration/assets/buildings-joinery.test.ts tests/integration/assets/buildings-entrance-mechanisms.test.ts`.
 
@@ -81,10 +83,10 @@ stock under the same light. Camera tuples are local eye XYZ, target XYZ
 (metres), vertical field of view (radians). Wood still uses the existing
 material projection; a new grain direction per timber was not added here.
 
-| Detail | Standard | Ultra |
-| --- | --- | --- |
-| Balcony grip | ![Rectangular stock](previews/joinery/standard-rail.jpg) | ![Rolled upper edge](previews/joinery/ultra-rail.jpg) |
-| Sash and sill | ![Flat window rail](previews/joinery/standard-sash.jpg) | ![Rebated sash, glazing bar and drip edge](previews/joinery/ultra-sash.jpg) |
+| Detail        | Standard                                                 | Ultra                                                                       |
+| ------------- | -------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Balcony grip  | ![Rectangular stock](previews/joinery/standard-rail.jpg) | ![Rolled upper edge](previews/joinery/ultra-rail.jpg)                       |
+| Sash and sill | ![Flat window rail](previews/joinery/standard-sash.jpg)  | ![Rebated sash, glazing bar and drip edge](previews/joinery/ultra-sash.jpg) |
 
 - Balcony: `[-3.09,4.91,8.58, -2.16,4.48,7.55, 0.46]`
 - Sash: `[-1.95,1.63,6.39, -2.663,1.243,5.7, 0.50]`

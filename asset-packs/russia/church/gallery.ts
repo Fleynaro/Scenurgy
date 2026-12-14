@@ -331,6 +331,7 @@ async function build(values: GalleryValues, quality: GalleryGeometryQuality = "s
     churchPalette(p),
     Math.min(5, p.height / 2),
     destructible,
+    "sacred",
     {
       Provider: "russia:church",
       LOD: level,

@@ -50,7 +50,7 @@ function display(
 ): GalleryMesh[] {
   const finishes = palette(p);
   const owners = new Map(d.shapes.map((s) => [slot(s), s]));
-  const aperture = apertures(d, destructible || (d.level === 0 && p.interior));
+  const aperture = apertures(d, destructible || (d.level === 0 && p.interior), "residential");
   return detail.batches.map((batch) => {
     const surfaces = batch.surfaces.map((range) => {
       const s = owners.get(range.slot);

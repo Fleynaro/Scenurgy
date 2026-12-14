@@ -27,3 +27,11 @@ export function choice<const T extends string>(label: string, ...options: [T, ..
     })),
   } as const;
 }
+
+/** @param label - Which occupancy zone this field controls.
+ * @param first - Family default, independent of the building's architectural style.
+ * @returns Identical uses for both historic and modern mixed-use facades. */
+export function windowUse(label: string, first: "residential" | "office" | "civic") {
+  const uses = ["residential", "office", "retail", "hotel", "civic", "service"] as const;
+  return choice(label, first, ...uses.filter((use) => use !== first));
+}

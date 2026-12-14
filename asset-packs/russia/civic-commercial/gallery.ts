@@ -24,6 +24,7 @@ const presets = [
     "Terracotta blades, alternating curtain walls, pale cladding and a glazed street podium.",
     3218,
     {
+      streetUse: "retail",
       bays: 13,
       westBays: 2,
       eastBays: 1,
@@ -74,6 +75,7 @@ const presets = [
     "Close ribbon strips, concrete-faced end walls and retrofit coolers above a stepped plinth.",
     232,
     {
+      upperUse: "civic",
       bays: 8,
       bayWidth: 4.1,
       eastBays: 2,
@@ -114,6 +116,7 @@ const presets = [
     "Full-height insulated screen, vertical fins and smoked end galleries between stone piers.",
     2017,
     {
+      streetUse: "office",
       bays: 9,
       bayWidth: 4.4,
       depth: 18,
@@ -217,6 +220,7 @@ const presets = [
     "Tall arched street lights, pale stone drums, giant columns and terminal domes.",
     1011,
     {
+      upperUse: "civic",
       bays: 11,
       bayWidth: 4.6,
       floors: 6,
@@ -313,6 +317,8 @@ const presets = [
     "A recessed dark curtain sector next to weathered panels, repairs and some missing lights.",
     7208,
     {
+      streetUse: "service",
+      upperUse: "service",
       bays: 6,
       floors: 16,
       depth: 13,
@@ -359,6 +365,7 @@ const presets = [
     "Repeated square room lights on pale cladding, a deep arrival shelter and freestanding roof letters.",
     1061,
     {
+      upperUse: "hotel",
       bays: 29,
       bayWidth: 3.05,
       endBays: 4,
@@ -431,6 +438,7 @@ async function build(
     civicPalette(p),
     p.storeyHeight,
     damage,
+    ({ center }) => (center[1] < p.plinth + p.groundHeight ? p.streetUse : p.upperUse),
     {
       Provider: "russia:civic-commercial",
       Storeys: p.floors,

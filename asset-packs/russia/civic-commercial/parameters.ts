@@ -1,6 +1,6 @@
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
-import { count, m, choice, range, colour } from "../fields";
+import { count, m, choice, range, colour, windowUse } from "../fields";
 import { decodeHistoric, fields as sharedFields, type Historic } from "../historic/parameters";
 
 // Only fabrication parameters from the common flashings, portals, condition
@@ -92,6 +92,8 @@ const mass = {
   postRadius: m("Canopy post radius · 0 cantilever", 0.14, 0, 0.32),
 };
 const envelope = {
+  streetUse: windowUse("Ground floor window use", "civic"),
+  upperUse: windowUse("Upper floor window use", "office"),
   openingWidth: m("Upper clear span", 2.52, 0.8, 5.2, 0.02),
   podiumWidth: range("Mezzanine width / bay", 0.76, 0.25, 0.91),
   podiumSill: m("Shop sill", 0.32, 0.1, 1.15),

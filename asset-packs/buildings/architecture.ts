@@ -2,5 +2,5 @@
  * All inputs are local to a single survey. No registry or gallery is imported. */
 export { compileBuilding, type BuildingSurvey } from "./construction";
 export { bookGate, publishBuildingMotion } from "./houses/gallery-motion";
-export { apertures } from "./surface";
+export { apertures, type WindowProgram } from "./surface";
 export { buildingDamage } from "./fracture";

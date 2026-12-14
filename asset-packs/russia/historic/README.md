@@ -2,7 +2,7 @@
 
 [Russia](../README.md) / Residential buildings / **Historic town house** · [Card](gallery.ts) · [SDK](index.ts)
 
-Pick an example in **Models → Russia → Residential buildings**. The examples are editable combinations of the same 121 controls, not a switch on architectural style or reproductions of named monuments.
+Pick an example in **Models → Russia → Residential buildings**. The examples are editable combinations of the same 123 controls, not a switch on architectural style or reproductions of named monuments.
 
 To make a restrained corner house from _Copper lantern_, reduce `floors` to 3, turn off `spire` and `lantern`, lower `dome` and keep the projecting `oriel`. To see damage without changing its paint, set `abandonment` and `cracks` to 0, `missing` to 0.25 and `shattered` to 0.5. Change the seed to vary which bays are affected.
 
@@ -116,6 +116,15 @@ The eight Ultra/Near examples span 23,472–127,886 triangles and 18–19 asset 
 | `pierHerms`    | Sculpted brackets below pilasters | 0       | 0…1                   | 0.01  |
 | `pilaster`     | Pilaster width                    | 0.49    | 0.18…0.75 m           | 0.01  |
 | `medallion`    | Cast rosette size                 | 0.85    | 0…1                   | 0.01  |
+
+### Virtual rooms
+
+Each complete sash, including its transoms, shares one room. The two occupancy controls affect only the virtual space seen through intact glazing. Choose from residential, office, retail, hotel, civic and service uses without changing geometry or adding physical rooms.
+
+| Key         | Zone              | Default     |
+| ----------- | ----------------- | ----------- |
+| `streetUse` | Ground floor      | residential |
+| `upperUse`  | All higher floors | residential |
 
 ### Windows and portals
 

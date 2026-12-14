@@ -295,6 +295,7 @@ async function render(values: GalleryValues, damage: boolean, quality: GalleryGe
     shoppingCentrePalette(p),
     p.storey,
     damage,
+    "retail",
     {
       Provider: "russia:shoppingCentre",
       LOD: level,

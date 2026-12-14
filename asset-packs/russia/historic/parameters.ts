@@ -1,6 +1,6 @@
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
-import { colour, count, m, choice, range } from "../fields";
+import { colour, count, m, choice, range, windowUse } from "../fields";
 
 // Street and yard share the grid; the side walls have their own divisions.
 const mass = {
@@ -44,6 +44,8 @@ const masonry = {
   medallion: range("Cast rosette size", 0.85),
 };
 const openings = {
+  streetUse: windowUse("Ground floor window use", "residential"),
+  upperUse: windowUse("Upper floor window use", "residential"),
   sill: m("Window sill height", 0.79, 0.56, 1.13),
   reveal: m("Glass recess", 0.16, 0.08, 0.24),
   frame: m("Joinery width", 0.074, 0.04, 0.11, 0.001),

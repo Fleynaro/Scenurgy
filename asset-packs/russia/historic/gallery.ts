@@ -65,6 +65,8 @@ const presets = [
     "Oxblood piers, repeated arched portals, giant order, silver hipped roof.",
     342,
     {
+      streetUse: "civic",
+      upperUse: "civic",
       bays: 16,
       westBays: 4,
       wingDepth: 3,
@@ -193,6 +195,8 @@ const presets = [
     "Twin ribbed domes above broad arched windows, bright ashlar and a stone base.",
     812,
     {
+      streetUse: "retail",
+      upperUse: "office",
       bays: 8,
       endBays: 5,
       depth: 16,
@@ -227,6 +231,8 @@ const presets = [
     "Salmon limewash, bracket figures, shell pediment and iron railings.",
     203,
     {
+      streetUse: "civic",
+      upperUse: "civic",
       bays: 7,
       wallColour: 0xef9e8e,
       baseColour: 0xd17e70,
@@ -253,6 +259,7 @@ const presets = [
     "Faded brick, broken and boarded lights under an oxidised gable.",
     504,
     {
+      streetUse: "retail",
       bays: 5,
       bayWidth: 3.4,
       wallColour: 0xa67b54,
@@ -311,6 +318,7 @@ async function build(
     historicPalette(p),
     p.storeyHeight,
     damage,
+    ({ center }) => (center[1] < p.plinth + p.groundHeight ? p.streetUse : p.upperUse),
     {
       Provider: "russia:historic",
       Storeys: p.floors,

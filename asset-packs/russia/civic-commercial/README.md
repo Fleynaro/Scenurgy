@@ -98,6 +98,15 @@ The [schema](parameters.ts) validates sparse SDK values before construction. Ini
 | `canopyBand`     | Canopy fascia                         | 0.36    | 0.08…0.8 m  | 0.01 |
 | `postRadius`     | Canopy post radius · 0 cantilever     | 0.14    | 0…0.32 m    | 0.01 |
 
+### Virtual rooms
+
+Each complete sash, including its transoms, shares one room. The two occupancy controls affect only the virtual space seen through intact glazing. Choose from residential, office, retail, hotel, civic and service uses without changing geometry or adding physical rooms.
+
+| Key         | Zone              | Default |
+| ----------- | ----------------- | ------- |
+| `streetUse` | Ground floor      | civic   |
+| `upperUse`  | All higher floors | office  |
+
 ### Facings and orders
 
 | Key            | Role                                  | Initial | Domain      | Step |

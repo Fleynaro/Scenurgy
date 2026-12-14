@@ -155,7 +155,13 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay) {
   } else if (setback) e.face(owner, panel, "ExteriorWall", role, x, y + h / 2, z, w - gap, h - gap);
   const win = id + ".window",
     gz = z + (d.level ? 0.012 : -p.reveal);
-  d.group(win, shop ? "ShopWindow" : "Window", e.at(x, mid, gz), panel);
+  d.group(
+    win,
+    shop ? "ShopWindow" : "Window",
+    e.at(x, mid, gz),
+    panel,
+    stair ? "landing" : undefined,
+  );
   if (!d.level) e.box(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span, 0.012);
   else e.face(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span);
   if (d.level === 2) return;

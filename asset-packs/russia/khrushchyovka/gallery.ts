@@ -204,6 +204,7 @@ async function build(values: GalleryValues, damage = false) {
     palette(p),
     p.storeyHeight,
     damage,
+    "residential",
     {
       Provider: "russia:khrushchyovka",
       Storeys: p.floors,

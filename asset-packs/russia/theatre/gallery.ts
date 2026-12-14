@@ -334,6 +334,7 @@ async function build(
     theatrePalette(p),
     p.baseHeight,
     destructible,
+    "civic",
     {
       Provider: "russia:theatre",
       LOD: level,

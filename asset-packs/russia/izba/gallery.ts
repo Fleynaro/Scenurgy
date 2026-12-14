@@ -251,6 +251,7 @@ async function build(values: GalleryValues, damage = false) {
     izbaPalette(p),
     p.storeyHeight,
     damage,
+    "residential",
     {
       Provider: "russia:izba",
       Storeys: p.floors,

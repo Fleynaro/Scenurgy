@@ -27,7 +27,7 @@ function sash(
   const z = d.level === 0 ? -p.reveal : 0.014;
   const f = p.frame,
     m: Finish = d.random(id + ".new") < p.replacement ? "trim" : "wood";
-  d.group(id, "Window", e.at(u, y, z), parent);
+  d.group(id, "Window", e.at(u, y, z), parent, landing ? "landing" : undefined);
   if (d.level === 0) e.box(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h, 0.012);
   else e.face(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h);
   if (d.level === 2) return;

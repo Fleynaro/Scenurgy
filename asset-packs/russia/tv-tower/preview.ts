@@ -37,6 +37,7 @@ export function preview(
     towerPalette(p),
     p.height / p.stages,
     destructible,
+    "service",
     {
       Provider: "russia:tv-tower",
       LOD: level,
