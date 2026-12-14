@@ -42,10 +42,15 @@ export function withGalleryFracture(builder: GalleryBuilder, project: Projection
       ...(fields.length ? [{ fields, additions: off }] : []),
     ],
     presets: presets.map((p) => ({ ...p, values: { ...p.values, ...off } })),
-    build({ destructible, ...values }) {
+    build(input) {
+      const { destructible, ...values } = input;
+      // Older direct clients omitted this key. An explicit malformed
+      // value is not a legacy draft and must not silently opt out.
+      if (!Object.hasOwn(input, "destructible")) return builder.build(values);
+      if (typeof destructible !== "boolean") throw Error("Invalid Destructible toggle");
       // The receiver matters: class-based providers validate against their
       // own fields and may read private state. Keep sync calls synchronous.
-      if (destructible !== true) return builder.build(values);
+      if (!destructible) return builder.build(values);
       if (typeof project !== "function") return project.buildEnabled(values);
       const base = builder.build(values);
       const prepare = (model: GalleryModel) => project(model, values);

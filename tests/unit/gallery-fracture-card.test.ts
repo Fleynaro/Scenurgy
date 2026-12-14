@@ -75,6 +75,26 @@ it("isolates simulation controls and keeps the original receiver, buffers and sy
   expect(() => withGalleryFracture(card, project)).toThrow(/already/u);
 });
 
+it("rejects malformed direct opt-ins before any build, without rejecting legacy calls", () => {
+  const source = new Sheet();
+  const build = vi.spyOn(source, "build");
+  const values = { etched: false, bright: true };
+  const project = vi.fn(prepare);
+  const enabled = vi.fn((v: GalleryValues) => prepare(dry, v));
+  for (const card of [
+    withGalleryFracture(source, project),
+    withGalleryFracture(source, { buildEnabled: enabled }),
+  ]) {
+    for (const destructible of ["false", "true", 0, 1])
+      expect(() => card.build({ ...values, destructible })).toThrow(/Destructible/u);
+    expect(build).not.toHaveBeenCalled();
+    expect(card.build(values)).toBe(dry);
+    build.mockClear();
+  }
+  expect(project).not.toHaveBeenCalled();
+  expect(enabled).not.toHaveBeenCalled();
+});
+
 it("upgrades old settings and preset drafts to disabled, but never repairs malformed input", async () => {
   const source: GalleryBuilder = new Sheet();
   const card = withGalleryFracture(
