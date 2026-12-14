@@ -72,7 +72,15 @@ The goal is to combine anatomy with an independent outfit. One shared frame serv
 
 ## Visual review
 
-Open `/models.html?model=characters%2Fspecies` after `npm run dev`. The [gallery](gallery.ts) uses the installed provider. The review images below show the resulting Babylon meshes with studio light, grid and auto rotation disabled, seed 1 and a neutral pose. The supplied species charts guided the silhouettes. Every preview comes from the procedural surfaces.
+Open `/models.html?model=characters%2Fspecies` after `npm run dev`. The [gallery](gallery.ts) uses the installed provider.
+
+[All 36 current portraits](portraits.jpg) · [All 36 current full-body views](figures.jpg)
+
+The sheets show the fitted 1.4.0 builds in Babylon under studio lighting, in gallery order. The portrait sheet also supplies the six-column picker. Both sheets use Near geometry, HD materials, a neutral pose, and no context, grid or auto rotation. Reproduce them at 640 × 640. Use **Animate → Face close-up** and downsample the full square to 320 × 320 for the portrait. Use **Front**, centre-crop to 360 × 580 and resize to 223 × 359 for the figure. Tile six columns by six rows.
+
+### Historical comparisons
+
+The lineup, blends, LOD benchmarks and context shot below predate the Studio fit. They illustrate the original comparison setup, not the current body or face.
 
 ![Seven bipeds standing at the same scale from Mossling to Frost giant](lineup.jpg)
 
@@ -82,9 +90,7 @@ From left to right the figures are Mossling, Stonekin, Lynxkin, Human base, Saur
 
 Start at **Human base** with neutral trait adjustments. In each row the second parent's weight increases from 0 to 1 by 0.25. Keep the other parent's weight at one minus that value. Top to bottom the parents are Saurian and Lynxkin, Ash elf and Orc, then Tideborn and Mantid. Use a suit, bomber and tank respectively. Use a pale undercut in the middle row and no hair in the others. Femininity is 0.2 for the first two rows and 0.88 for the third. Use **Face close-up** at 560 × 560. Each column recomputes the skin, eyes, ears and attachments. The portrait camera reframes the resulting head.
 
-[All 36 portraits](portraits.jpg) · [All 36 dressed figures](figures.jpg) · [Detail and angle comparison](levels.jpg)
-
-The [preset sheet](portraits.jpg) supplies the six-column picker. Keep the order of the 36 cells aligned with the gallery. For both complete sheets use a 640 × 640 canvas with the near model. Resize each portrait to 320 × 320. For the full figures, centre-crop the front view to 340 × 512 and resize to 196 × 295 with a one-pixel gutter. Each single figure is framed independently. Across the presets the near meshes use 31,622 to 49,284 triangles, 2,123,872 to 3,476,890 buffer bytes and 16 to 26 occupied material batches.
+[Historical detail and angle comparison](levels.jpg)
 
 The detail sheet groups Saurian, Reef lynx and Marsh giant in that order. Within each group the rows run near, mid and far. Columns show front, left, back, right, perspective and face close-up from a 510 × 510 canvas. The fine whiskers disappear at a distance while ear shape, horn sides, the curl of the tail and clothing silhouettes remain legible. The single-fin crest looks thin head-on. A side view exposes its depth. The highly stylized skin and hair use procedural detail.
 
@@ -96,7 +102,7 @@ The detail sheet groups Saurian, Reef lynx and Marsh giant in that order. Within
 
 Run `npx vitest run tests/integration/assets/species-gallery.test.ts` for the 108 preset builds. Run `npm run test:browser -- species.spec.ts character.spec.ts` to exercise the picker, dressing, facial animation, LOD changes and legacy human playback. The local review used Chromium software rendering with gamepad input disabled. A 390 × 844 viewport checks layout. [Device and crowd performance](../../../docs/PROJECT_ISSUES.md#p02) still require separate measurements.
 
-## Native Models review
+## Historical Native Models review
 
 ![Alien & fantasy species · Saurian · native Babylon HD](context.jpg)
 

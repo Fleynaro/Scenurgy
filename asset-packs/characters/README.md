@@ -32,9 +32,9 @@ Open [Alien & fantasy species](species/README.md) at `/models.html?model=charact
 2. Use **Trait tuning** to shorten the muzzle, grow a fin or remove horns. Each control inherits at 0.5. **Inheritance** adjusts body proportions and pigments separately.
 3. Change **Wardrobe**, then select **Regenerate**. Use **Animate** to try a walk with a smile. Changing geometry detail retains the selected pose and expression.
 
-![Seven procedural characters sharing a floor and camera](species/lineup.jpg)
+![Historical lineup: seven procedural characters sharing a floor and camera](species/lineup.jpg)
 
-[Quarter-step blends](species/blends.jpg) · [Compare wardrobes](species/figures.jpg) · [View species LODs](species/levels.jpg) · [Reproduction and measured costs](species/README.md#visual-review)
+[Historical quarter-step blends](species/blends.jpg) · [Current full-body presets](species/figures.jpg) · [Historical species LODs](species/levels.jpg) · [Reproduction and measured costs](species/README.md#visual-review)
 
 ## Using the newer motion rig
 
@@ -57,21 +57,25 @@ The gallery accepts complete 1.0 settings files. It checks the earlier domains, 
 **Studio 1.4.0: Babylon HD review.** These are real output frames of the
 existing builder with two Studio endpoints, not clay renders of the donors.
 
-| Male rest shape | Female rest shape |
-| --- | --- |
+| Male rest shape                                           | Female rest shape                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
 | ![Studio-fit male rest face](human/base/quarter-male.jpg) | ![Studio-fit female rest face](human/base/quarter-female.jpg) |
 
 [Independent muscle variation](human/base/athletic.jpg) ·
 [Independent body-fat variation](human/base/heavy.jpg) ·
 [Clothed mixed-species example](human/base/hybrid.jpg)
 
-[Studio-source fitting notes and checkpoints](human/base/REGISTRATION.md) explain the new body and face. The following atlas and published context captures predate the fitted 1.4.0 edition; they remain an illustration of control groups and playback, not current 1.4.0 shape evidence.
+[Studio-source fitting notes and checkpoints](human/base/REGISTRATION.md) explain the new body and face.
 
-![Fifteen adult figures in the historical procedural edition](figures.jpg)
+![All fifteen Human presets in full-body Babylon HD captures](figures.jpg)
 
-[Inspect portraits](portraits.jpg) · [Compare the three detail levels](levels.jpg) · [View body poses](motion.jpg) · [View expression combinations](expressions.jpg)
+[All 15 Human portraits](portraits.jpg) · [All 36 Species portraits](species/portraits.jpg) · [All 36 Species figures](species/figures.jpg)
 
-These are captures of generated geometry in the Babylon gallery under the default studio lights. The [preset sheet](portraits.jpg) is a five-column, three-row atlas in gallery order. Keep it aligned when adding or reordering presets. To reproduce it, build each near preset, choose **Animate**, then **Face close-up** and **Save PNG**. For these two sheets the canvas was 720 × 720 with the grid and rotation off. Centre-crop the front view to 302 × 548. Centre-crop the portrait to 604 × 604 and resize each portrait to 368 × 368 before tiling. These previews are visual review aids. The builder does not sample them.
+The portrait and full-body sheets use the fitted 1.4.0 builds, in gallery order. Both pickers use the updated portraits. To reproduce the Human sheets, use Near geometry, HD materials, studio light, a neutral pose, and no context, grid or automatic rotation. Capture the live Babylon viewer on a 720 × 720 canvas: use **Animate → Face close-up** for portraits and **Front** for the full figure. Centre-crop portraits to 604 × 604 and resize to 368 × 368; centre-crop front views to 338 × 630 and resize to 254 × 474. Tile row by row, five columns by three rows. These images are not model textures.
+
+### Historical comparisons
+
+[Detail levels](levels.jpg) · [Body poses](motion.jpg) · [Expression combinations](expressions.jpg). These captures and the associated measurements predate the Studio fit and are not current silhouette or face references.
 
 The detail comparison uses Rowan, seed 1, neutral pose. Rows go from near to far. Columns show front, right, back, left and perspective. The values include the index, vertex, skin, motion and expression streams reported by the gallery.
 
@@ -103,7 +107,7 @@ Active character builds use ocular PBR and anatomical contours for reflections a
 not modelled catchlights or painted eyelid shadows. Exact pre-motion save pins retain their
 historical visual stream; its baked cues are not used for new portraits.
 
-## Native Models review
+## Historical Native Models review
 
 The character and the wardrobe projector share one matte studio. The rig stays intact: no separate dummy, pasted-on garment or frozen light is added to the body. These are stills, not evidence for the motion library.
 

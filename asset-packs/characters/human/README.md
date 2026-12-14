@@ -11,8 +11,10 @@ The neutral example separates `armSize` from `muscle` and `fat`. The arm samples
 The local frame uses metres, Y up, Z forward, positive X on the figure's left. Parameters describe a neutral bind pose. Facial coefficients and pose controls belong to a specific live instance, so changing an expression never changes a recipe hash. The fixed morphology is independent of the seed.
 
 ## Local geometry
+
 The active edition uses the [Blender Studio body and face fitting pipeline](base/README.md).
 Two independent source forms anchor the ends of the original morphology blend.
+See the [15 current full-body presets](../figures.jpg) and [their HD portraits](../portraits.jpg).
 The same semantic charts, motion fields and clothing controls remain editable.
 
 The [mesh writer](mesh.ts) declares a semantic tree and a parent-first bind skeleton in metres. Hierarchy-only groups have no triangles. Each physical part registers a draw function, a palette role and the last visible level. Materialization executes only the requested level and emits one hardware draw per occupied finish. Adjacent surfaces retain separate stable index intervals. Shared anatomical joins can reuse a vertex with identical weights. Poles omit collapsed triangles. Thin sharp folds use isolated facet normals where a smoothed normal would face inward.
