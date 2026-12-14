@@ -166,7 +166,7 @@ test("hangar travel, stop, neutral and flight preserve pose and guard the damage
 });
 
 test("ordinary non-interactive assets expose no inert control in either view", async ({ page }) => {
-  const { button, noRebuild } = await workbench(page, "buildings%2Fapartments");
+  const { button, noRebuild } = await workbench(page, "indoor-props%2Fbowl");
   await expect(button("Interact")).toHaveCount(0);
   await button("Flight mode").click();
   await expect(page.locator(".flight")).toBeVisible();
@@ -354,4 +354,31 @@ test("burner and grouped pendant circuits switch in place without darkening othe
     }
     await noRebuild();
   }
+});
+
+test("abacus counts beads on one real row without rebuilding another", async ({ page }, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(page, "indoor-props%2Fabacus");
+  await button("Interact").click();
+  const row = page.getByLabel("Control", { exact: true });
+  const count = page.getByLabel("Destination", { exact: true });
+  await expect(row.locator("option")).toHaveCount(7);
+  await settled(0.3);
+  const start = await frame();
+  await count.selectOption("stop.10");
+  await settled(1);
+  const allLeft = await frame();
+  expect(allLeft).not.toBe(start);
+  await page.screenshot({ path: info.outputPath("abacus-ten.png") });
+  await row.selectOption({ index: 1 });
+  await settled(0.5);
+  await expect(count).toHaveValue("stop.5");
+  await row.selectOption({ index: 0 });
+  await settled(1);
+  await count.selectOption("stop.0");
+  await settled(0);
+  expect(await frame()).not.toBe(allLeft);
+  await button("Initial · 3").click();
+  await settled(0.3);
+  expect(await frame()).toBe(start);
+  await noRebuild();
 });
