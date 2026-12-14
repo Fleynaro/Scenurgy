@@ -20,7 +20,7 @@ export interface PageWork {
   /** Only an off-window owner response needs filtering. */
   readonly crop?: Bounds;
   /** Illumination travels once on the observer's page, never per building. */
-  readonly sky?: { seed: number; hour: number };
+  readonly sky?: { seed: number; hour: number; only: boolean };
 }
 
 function request(value: unknown): value is PageWork {
@@ -44,7 +44,8 @@ function request(value: unknown): value is PageWork {
         crop.max.x > crop.min.x &&
         crop.max.z > crop.min.z)) &&
     (!sky ||
-      (Number.isSafeInteger(sky.seed) &&
+      (typeof sky.only === "boolean" &&
+        Number.isSafeInteger(sky.seed) &&
         Number.isFinite(sky.hour) &&
         sky.hour >= 0 &&
         sky.hour <= 24))
@@ -72,7 +73,9 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
   try {
     if (runner?.revision !== revision)
       runner = { revision, session: openVectorGeneration(work.map) };
-    const raw = await runner.session.page({ page, lod }, signal);
+    const raw: PageResult = sky?.only
+      ? { version: 1, page, bounds: pageBounds(page), instances: [], dependencies: [], issues: [] }
+      : await runner.session.page({ page, lod, ...(crop && { crop }) }, signal);
     signal.throwIfAborted();
     const light = sky
       ? await (await import("@scenurgy/generation-pack/sky")).skyFor(sky.seed, sky.hour, lod)

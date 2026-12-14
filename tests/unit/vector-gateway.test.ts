@@ -49,7 +49,7 @@ function reply({ stamp, sky }: PageWork, dependencies: readonly Page[] = []): Pa
       version: 1,
       page,
       bounds: pageBounds(page),
-      instances: [tile(page)],
+      instances: sky?.only ? [] : [tile(page)],
       dependencies,
       issues: [],
     },
@@ -162,7 +162,7 @@ describe("Vector generation window with a scheduled transport", () => {
     });
     const next = (patch: Partial<WindowRequest> = {}) =>
       g.gateway.generate({ ...request, ...patch }, quiet);
-    await next();
+    const initial = await next();
     expect((await next()).stats).toMatchObject({
       cacheHits: 9,
       workerMs: 0,
@@ -174,10 +174,17 @@ describe("Vector generation window with a scheduled transport", () => {
     });
     expect((await next()).stats.cacheHits).toBe(9);
     const dusk = await next({ hour: 19 });
-    expect(dusk.stats.cacheHits).toBe(8);
+    expect(dusk.stats.cacheHits).toBe(9);
+    expect(dusk.instances.every((p, index) => p === initial.instances[index])).toBe(true);
+    expect(g.sent.at(-1)?.sky).toEqual({ seed: request.map.seed, hour: 19, only: true });
     expect(dusk.sky?.intensity).toBe(19);
-    // Six overlapping addresses, but both the old and new observer need a different sample.
-    expect((await next({ center: { x: -1, z: 1 } })).stats.cacheHits).toBe(4);
+    // Neither the old nor new centre needs a geometry rebuild.
+    const before = g.sent.length;
+    const shifted = await next({ center: { x: -1, z: 1 }, hour: 19 });
+    expect(shifted.stats.cacheHits).toBe(6);
+    expect(shifted.sky).toBe(dusk.sky);
+    expect(g.sent.slice(before)).toHaveLength(3);
+    expect(g.sent.slice(before).every((w) => w.sky === undefined)).toBe(true);
     expect((await next({ lod: 1 })).stats.cacheHits).toBe(0);
     expect((await next({ lod: 1, map: { ...request.map, seed: 9246 } })).stats).toMatchObject({
       cacheHits: 0,

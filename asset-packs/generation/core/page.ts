@@ -22,7 +22,9 @@ import { authoredSource, ContextConflict, prepareMap } from "./prepare";
 import { compareId } from "./spatial";
 
 type PageOptions = Readonly<{ providers?: readonly Provider[]; includeDefaults?: boolean }>;
-type LocalJob = Readonly<{ page: Page; lod: Lod }>;
+/** Off-window owners may reject disjoint stock before costly native builds.
+ * The worker still clips remaining *whole* occurrences against real faces. */
+type LocalJob = Readonly<{ page: Page; lod: Lod; crop?: Bounds }>;
 const flatBounds: Bounds = { min: { x: 0, z: 0 }, max: { x: 0, z: 0 } };
 
 function bad(page: Page, bounds: Bounds, issues: readonly Issue[]): PageResult {
@@ -37,7 +39,11 @@ function assertValidAddress(raw: LocalJob): boolean {
     Number.isSafeInteger(page.z) &&
     Math.abs(page.x) <= LIMITS.pageIndex &&
     Math.abs(page.z) <= LIMITS.pageIndex &&
-    (lod === 0 || lod === 1 || lod === 2)
+    (lod === 0 || lod === 1 || lod === 2) &&
+    (!raw.crop ||
+      ([raw.crop.min.x, raw.crop.min.z, raw.crop.max.x, raw.crop.max.z].every(Number.isFinite) &&
+        raw.crop.min.x < raw.crop.max.x &&
+        raw.crop.min.z < raw.crop.max.z))
   );
 }
 
@@ -218,6 +224,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         if (signal?.aborted) return stop();
         const input: PageInput = {
           ...request,
+          ...(job.crop && { crop: job.crop }),
           // Every candidate (not just owners in this page) participates in
           // exact road setbacks and vegetation clearance at the border.
           reservations: [

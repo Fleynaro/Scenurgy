@@ -180,7 +180,7 @@ for (const radius of ["0", "1"])
         }
         await expect(canvas).toHaveAttribute("data-page", destination, { timeout: 30000 });
         await expect(canvas).toHaveAttribute("data-follow", "streaming", { timeout: 15000 });
-        if (wide) await expect(page.getByText(/worker slots/)).toContainText("4 cached");
+        if (wide) await expect(page.getByText(/worker slots/)).toContainText("6 cached");
         await expect(canvas).toHaveCount(1);
         const next = await pose();
         if (wide) expect(Number(next.retained)).toBeGreaterThan(0);

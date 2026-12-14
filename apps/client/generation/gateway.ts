@@ -64,6 +64,9 @@ export class VectorGateway {
   private document: VectorMap | undefined;
   private active: AbortController | undefined;
   private cache = new Map<string, Packet>();
+  // A light sample follows the sun, not the observer. Coupling it to the
+  // centre page invalidated two otherwise identical pages at every handoff.
+  private light: { key: string; sky: PacketSky; bytes: number } | undefined;
   private readonly pool: ComputePool;
   private readonly telemetry = new Telemetry(
     "scenurgy.vector",
@@ -92,6 +95,7 @@ export class VectorGateway {
     this.cancel();
     this.pool.dispose();
     this.cache.clear();
+    this.light = undefined;
     void this.telemetry.shutdown();
   }
 
@@ -115,6 +119,8 @@ export class VectorGateway {
     const trace = this.telemetry.inject(span);
     const workers = this.pool.parallelism;
     const next = new Map<string, Packet>();
+    const sunKey = [map.seed, hour, lod].join("/");
+    let light = map.mode === "exterior" && this.light?.key === sunKey ? this.light : undefined;
     const owners = new Map<string, Page>();
     const byPage = new Map<string, Packet>();
     const ids = new Set<string>();
@@ -129,24 +135,22 @@ export class VectorGateway {
           signal.throwIfAborted();
           const key = pageKey(page);
           const observer = key === pageKey(center) && map.mode === "exterior";
-          const id = [
-            revision,
-            lod,
-            key,
-            observer ? hour : "",
-            extra ? [pageKey(center), radius].join(":") : "",
-          ].join("/");
+          const id = [revision, lod, key, extra ? [pageKey(center), radius].join(":") : ""].join(
+            "/",
+          );
+          let packet = this.cache.get(id);
+          const sample = observer && !light;
+          if (packet) cacheHits++;
           const stamp: Stamp = { epoch, revision, page, lod };
           const input: PageWork = {
             stamp,
             map,
             trace,
             ...(extra && { crop: bounds }),
-            ...(observer && { sky: { seed: map.seed, hour } }),
+            ...(sample && { sky: { seed: map.seed, hour, only: !!packet } }),
           };
-          let packet = this.cache.get(id);
-          if (!packet) {
-            packet = await this.pool.submit({
+          if (!packet || sample) {
+            const reply = await this.pool.submit({
               key: id,
               priority: observer ? 3 : extra ? 1 : 2,
               portable: true,
@@ -155,12 +159,24 @@ export class VectorGateway {
               signal,
               decode: (value) => readPacket(value, stamp, "frame"),
             });
-            workerMs += packet.elapsedMs;
-          } else cacheHits++;
+            workerMs += reply.elapsedMs;
+            signal.throwIfAborted();
+            if (reply.result.issues.length) throw new RequestIssue(reply.result.issues);
+            if (sample) {
+              if (!reply.sky) throw Error("Missing light sample for the observer page.");
+              // Split ownership, not buffers: only one sky lives across all
+              // pages. A time-only response must never replace geometry.
+              const geometry = { stamp, result: reply.result, elapsedMs: reply.elapsedMs };
+              light = {
+                key: sunKey,
+                sky: reply.sky,
+                bytes: packetBytes(reply) - packetBytes(geometry),
+              };
+              packet ??= geometry;
+            } else packet = reply;
+          }
           signal.throwIfAborted();
-          if (packet.result.issues.length) throw new RequestIssue(packet.result.issues);
-          if (observer && !packet.sky) throw Error("Missing light sample for the observer page.");
-          bytes += packetBytes(packet);
+          bytes += packetBytes(packet) + (observer && light ? light.bytes : 0);
           if (bytes > LIMITS.residentBytes)
             throw new RequestIssue([
               {
@@ -214,7 +230,8 @@ export class VectorGateway {
       const instances = [...visible, ...external].flatMap(
         (p) => byPage.get(pageKey(p))?.result.instances ?? [],
       );
-      const sky = byPage.get(pageKey(center))?.sky;
+      const sky = light?.sky;
+      this.light = light;
       this.cache = next;
       outcome = "ok";
       const stats = {

@@ -152,6 +152,9 @@ export async function populate(input: PageInput, field: LandSurface) {
           x: pitch * (x + 0.08 + 0.84 * dice(map.seed, id + ":x")),
           z: pitch * (z + 0.08 + 0.84 * dice(map.seed, id + ":z")),
         };
+        // A cropped response is never followed recursively. Only a root
+        // in this owner within the same canopy halo can contribute.
+        if (input.crop && (!inBounds(bounds, p) || outside(p, input.crop) > margin)) continue;
         const context = input.contextAt(p);
         const density = context.density ?? 0.63;
         if (!density) continue;

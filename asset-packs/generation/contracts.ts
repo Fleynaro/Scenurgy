@@ -150,6 +150,8 @@ export type PageInput = Readonly<{
   signal?: AbortSignal;
   contextAt: ContextAt;
   resolve: Resolve;
+  /** Conservative physical demand for offscreen owners, never for reservation decisions. */
+  crop?: Bounds;
   reservations: readonly Reservation[];
 }>;
 export type Parts = Readonly<{

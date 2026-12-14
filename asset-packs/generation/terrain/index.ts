@@ -44,17 +44,26 @@ export async function buildTerrain(
       p.bounds.max.x >= bounds.min.x &&
       p.bounds.max.z >= bounds.min.z,
   );
-  const instances = surfaceMeshes(
-    bounds,
-    surface,
-    (x, z) =>
-      portals.some(
-        ({ collar }) =>
-          x > collar.min.x && x < collar.max.x && z > collar.min.z && z < collar.max.z,
-      ),
-    signal,
-    input.contextAt,
-  );
+  // Soil and clipped water never project beyond this exact owner.
+  // Portal collars are still generated; a clipped neighbour may need one.
+  const instances =
+    input.crop &&
+    (bounds.min.x >= input.crop.max.x ||
+      bounds.max.x <= input.crop.min.x ||
+      bounds.min.z >= input.crop.max.z ||
+      bounds.max.z <= input.crop.min.z)
+      ? []
+      : surfaceMeshes(
+          bounds,
+          surface,
+          (x, z) =>
+            portals.some(
+              ({ collar }) =>
+                x > collar.min.x && x < collar.max.x && z > collar.min.z && z < collar.max.z,
+            ),
+          signal,
+          input.contextAt,
+        );
   for (const p of portals) {
     signal?.throwIfAborted();
     const cut = excavate(p, surface, bounds, input.contextAt);

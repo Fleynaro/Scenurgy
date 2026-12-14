@@ -1,6 +1,6 @@
 import type { Instance, Issue, PageInput, Parts, Surface, Values, XZ } from "../contracts";
 import { dice, inBounds, owner } from "../core";
-import { touches } from "../core/spatial";
+import { expand, pointBounds, touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
 import { pavementRise } from "./forecourt";
 import { offset } from "./metric";
@@ -224,6 +224,13 @@ export async function infill(
         required.set(JSON.stringify(page), page);
         continue;
       }
+      // The same clearance test below rejects any slot protrusion > 0.1 mm.
+      // Its circumcircle includes asymmetric anchors at any frontage yaw.
+      if (
+        input.crop &&
+        !touches(input.crop, expand(pointBounds(at), Math.hypot(width, depth) / 2 + 0.001))
+      )
+        continue;
       input.signal?.throwIfAborted();
       const context = input.contextAt(at);
       for (const option of options) {

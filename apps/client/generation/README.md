@@ -140,3 +140,10 @@ Generation on the outbound/return handoffs took 8.03/7.00 s, and
 scene updates took 2.34/0.48 s. These are single measured wall times,
 not an FPS or launch SLA. This is an explorable moving window, not a
 promise of an unlimited horizon or instantaneous paging.
+
+These measurements predate the separate observer light cache. With a
+fixed drawing, LOD and hour, moving one page horizontally or vertically
+keeps six of the nine foreground packets. Changing only the hour requests a
+lighting sample without rebuilding any geometry. A one-hop external owner
+can cull disjoint lots and vegetation before native construction; exact
+triangle intersection still determines which whole occurrences are admitted.

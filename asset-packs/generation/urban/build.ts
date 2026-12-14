@@ -1,5 +1,6 @@
 import type { Instance, Issue, PageInput, Parts, Reservation, Surface } from "../contracts";
 import { inBounds, owner } from "../core";
+import { expand, touches } from "../core/spatial";
 import { hits } from "./metric";
 import type { SurveyInput } from "./district";
 import { streets } from "./network";
@@ -32,6 +33,33 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
         dependencies.set(JSON.stringify(page), page);
       }
       continue;
+    }
+    // Straight, level spans have a constant cross-section. Broaden it
+    // for edge paint and parapets. Multi-arm, curved and elevated decks
+    // keep native verification because socket trim can reach past a node.
+    const link = route.links[0];
+    if (
+      input.crop &&
+      classId === "road" &&
+      route.links.length === 1 &&
+      link &&
+      !link.bend &&
+      !link.deck
+    ) {
+      const a = route.nodes[link.from],
+        b = route.nodes[link.to];
+      if (
+        a &&
+        b &&
+        !touches(
+          input.crop,
+          expand(
+            { min: at, max: at },
+            Math.max(Math.hypot(a.x, a.z), Math.hypot(b.x, b.z)) + link.width,
+          ),
+        )
+      )
+        continue;
     }
     input.signal?.throwIfAborted();
     const context = input.contextAt(at);
