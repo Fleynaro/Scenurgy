@@ -2,7 +2,8 @@ import { gradedGallery } from "@scenurgy/nature-pack/landscape";
 import type { Area, Bounds, Issue, Line, Pin, Reservation, VectorMap, XZ } from "../contracts";
 import { boundsOf, dice, LIMITS, owner, pageBounds, pointInPolygon } from "../core/index";
 import { compareId } from "../core/spatial";
-import { cuts, fade, Landscape, outside, PITCH } from "./fields";
+import { skirtHeight, stitch } from "./skirt";
+import { cuts, fade, Landscape, noise, outside, PITCH } from "./fields";
 
 type CaveSource = Area | Pin;
 
@@ -26,16 +27,34 @@ export class Portal {
   readonly centre: XZ;
   readonly crossing: readonly XZ[];
   private gallery?: ReturnType<typeof gradedGallery>;
+  private cap?: ReturnType<typeof stitch>;
+  skirt() {
+    return (this.cap ??= stitch(this));
+  }
+  // A broken ridge rather than a perfectly straight horizontal cut.
+  // Preserve both native shoulder endpoints exactly and add relief only
+  // ABOVE the walkable arch; headroom is never spent on cosmetic erosion.
+  private outcrop(u: number) {
+    const crest =
+      3.5 + 1.4 * noise(this.seed, u, 4, 3.1) + 1.15 * noise(this.seed ^ 375, u, 3, 1.3);
+    return (1 - (u / 8) ** 2) * crest;
+  }
   /** Build only when the cut is visible or a grade probe enters its ramp.
    * The canonical rock data stays local; only fresh clipped buffers transfer. */
   geometry() {
-    return (this.gallery ??= gradedGallery(this.seed, 16, () => 0, { drop: 4.7, descent: 1.1 }));
+    return (this.gallery ??= gradedGallery(this.seed, 32, (u) => this.outcrop(u), {
+      drop: 4.7,
+      descent: 1.1,
+    }));
   }
   /** The caller walks on the open approach, not the original hidden pad.
    * Beyond the lintel groundAt describes the surface OVER the buried gallery. */
   floor(p: XZ): number | undefined {
     const { x, z } = this.local(p);
-    if (Math.abs(x) > 8 || z < 0 || z >= 16) return;
+    if (Math.abs(x) > 8 || z < 0 || z >= 16) {
+      if (outside(p, this.collar) > 0) return;
+      return skirtHeight(this.skirt(), p);
+    }
     const { positions: v, indices: ix, surfaces } = this.geometry();
     const approach = surfaces[0];
     if (!approach) throw Error("Missing cave approach");

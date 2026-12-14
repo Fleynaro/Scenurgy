@@ -104,3 +104,17 @@ than 300 km away within the same 640 × 640 km polygon. No page enumeration
 or page-order dependency is needed. A separate crown-edge test uses an
 isolated test provider to distinguish a branch crossing a page corner from
 an empty visual bounding-box corner, with no in-page vertices in either.
+
+## Visible ground and stone
+
+The entrance now uses the graded provider's real lip profile and a broken
+crest, with an unchanged dry walking strip. Both the top-height query and
+renderer consume one indexed angular stitch to the outer land ring. A
+warped sediment stock uses a 128² repeating sheet. Rock gets a 256² mineral
+stock with a cylindrical coordinate along the vault and frontal coordinates
+at the cut walls. Both request native HD grain. No direct, indirect or
+ambient lighting is encoded in either. Warm clay yards or neutral mineral
+hardscape follow settlement type and period without changing the bearing
+plane or flattening a wet channel. Tests check the actual physical cover,
+the queried crest, pigment variance, native material bytes after a real
+transfer and the unchanged apron across era controls.

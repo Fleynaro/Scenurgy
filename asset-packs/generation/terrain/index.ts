@@ -51,10 +51,11 @@ export async function buildTerrain(
           x > collar.min.x && x < collar.max.x && z > collar.min.z && z < collar.max.z,
       ),
     signal,
+    input.contextAt,
   );
   for (const p of portals) {
     signal?.throwIfAborted();
-    const cut = excavate(p, surface, bounds);
+    const cut = excavate(p, surface, bounds, input.contextAt);
     if (cut) instances.push(cut);
   }
   const cover = await populate(input, surface);

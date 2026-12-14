@@ -364,3 +364,60 @@ describe("Vector terrain | bounded authored searches", () => {
     ]);
   });
 });
+
+describe("Vector terrain | native pigment and the physical outcrop", () => {
+  it("matches the lifted stone crest to support queries, covers the arch, and transfers independent material bytes", async () => {
+    const at = { x: 64, z: 48 };
+    const input = {
+      ...map({ id: "Mouth", kind: "point", role: "cave", at, yaw: 0 }),
+      seed: 817,
+      context: { density: 0 },
+    };
+    const sampler = surfaceFor(input);
+    const result = await excavated(input, 0, 0);
+    const lip = sampler.groundAt(at);
+    for (const offset of [-2.5, 0, 2.4]) {
+      const p = { x: at.x + offset, z: at.z + 16.2 };
+      const actual = trace(result.instances, p);
+      expect(actual).toHaveLength(3);
+      expect(Number(actual[2])).toBeGreaterThan(lip + 0.9);
+      expect(sampler.groundAt(p)).toBeCloseTo(Number(actual[2]), 4);
+    }
+    for (const i of result.instances) {
+      const g = i.meshes[0];
+      const stock = g?.surfaceMap;
+      if (!g || !stock) throw Error("Missing grain or rock sheet");
+      expect(stock.repeatV).toBe(true);
+      expect(stock.grain).toBeGreaterThan(0);
+      expect(stock.uv).toHaveLength((g.positions.length / 3) * 2);
+      expect(new Set(stock.rgba.slice(0, 8192)).size).toBeGreaterThan(40);
+      expect(stock.uv.every((x) => Number.isFinite(x) && Math.abs(x) < 4096)).toBe(true);
+      const copy = structuredClone(stock.rgba, { transfer: [stock.rgba.buffer] });
+      const follow = (await excavated(input, 0, 0)).instances.find((q) => q.id === i.id)?.meshes[0]
+        ?.surfaceMap;
+      expect(follow?.rgba.length).toBe(copy.length);
+      expect(follow?.rgba.every((v, j) => copy[j] === v)).toBe(true);
+    }
+  });
+  it("uses mineral modern hardscape or earthy yards without changing the rated apron", () => {
+    const zone = { ...region, kind: "area" as const, role: "city" as const };
+    const ground = surfaceFor(map(zone));
+    const block = (era: string) =>
+      mesh(
+        surfaceMeshes(
+          pageBounds({ x: 0, z: 0 }),
+          ground,
+          () => false,
+          undefined,
+          () => ({ era }),
+        ),
+        "terrain",
+      );
+    const modern = block("modern"),
+      early = block("medieval");
+    expect(modern.positions).toEqual(early.positions);
+    const material = (g: GalleryMesh) => Number(g.colors?.[0]) - Number(g.colors?.[2]);
+    expect(material(modern)).toBeLessThan(0.06);
+    expect(material(early)).toBeGreaterThan(0.1);
+  });
+});

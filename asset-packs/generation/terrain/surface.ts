@@ -1,12 +1,18 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import type { Bounds, Instance, XZ } from "../contracts";
+import { aggregate } from "./aggregate";
+import type { Bounds, ContextAt, Instance, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
 import { fade, noise, PITCH, STAGE } from "./fields";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
  * variegated soil, flood sediment and the high snow line depend on the same
  * stable climate masks as foliage. No view direction or page-local noise. */
-export function pigment(seed: number, p: Knot, slope: number): readonly number[] {
+export function pigment(
+  seed: number,
+  p: Knot,
+  slope: number,
+  contextAt?: ContextAt,
+): readonly number[] {
   const grain = noise(seed ^ 313, p.x, p.z, 10);
   const zone = noise(seed ^ 91, p.x, p.z, 42);
   const field = fade(p.field, 14),
@@ -20,11 +26,22 @@ export function pigment(seed: number, p: Knot, slope: number): readonly number[]
     0.219 + 0.02 * field + 0.025 * zone,
     0.064 + 0.016 * zone,
   ];
+  // A contemporary block has mineral hardscape between buildings, not an
+  // uninterrupted lawn. Earthier settlement yards and old streets blend
+  // independently of the water, frost and vegetation masks.
+  const town = fade(p.city, 5);
+  const context = town ? contextAt?.(p) : undefined;
+  const modern = context?.era === "medieval" ? 0 : 1;
+  const urban = fade(p.urban, 5) * modern;
+  const aggregate = [0.27 + 0.036 * zone, 0.258 + 0.033 * zone, 0.235 + 0.031 * zone];
+  const clay = [0.235 + 0.036 * grain, 0.171 + 0.028 * grain, 0.101 + 0.017 * grain];
   const sediment = [0.32, 0.257, 0.165],
     granite = [0.24, 0.226, 0.209],
     ice = [0.76, 0.82, 0.84];
   return soil.map((base, i) => {
-    const loam = base * lawn * (1 - bed) + Number(sediment[i]) * bed;
+    const yard = Number(aggregate[i]) * urban + Number(clay[i]) * (1 - urban);
+    const topsoil = base * lawn * (1 - town) + yard * town;
+    const loam = topsoil * (1 - bed) + Number(sediment[i]) * bed;
     const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
     return ((1 - snow) * stone + snow * Number(ice[i])) * (1 + 0.15 * grain);
   });
@@ -103,6 +120,7 @@ export function surfaceMeshes(
   surface: LandSurface,
   cut: (x: number, z: number) => boolean,
   signal?: AbortSignal,
+  contextAt?: ContextAt,
 ): Instance[] {
   const { min, max } = bounds;
   const water = new Water(min);
@@ -110,6 +128,7 @@ export function surfaceMeshes(
     normals: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
+  const uv: number[] = [];
   const vertices = new Map<Knot, number>();
   const vertex = (s: Knot): number => {
     const old = vertices.get(s);
@@ -124,7 +143,10 @@ export function surfaceMeshes(
       len = Math.sqrt(1 + slope * slope);
     positions.push(s.x - min.x, s.y, s.z - min.z);
     normals.push(-dx / len, 1 / len, -dz / len);
-    colors.push(...pigment(surface.landscape.seed, s, slope), 1);
+    // 128m = exactly 32 tile periods. Height adds a modest warp on
+    // slopes; adjacent pages share all geometric inputs at the seam.
+    uv.push((s.x - min.x + 0.14 * s.y) / 4, (s.z - min.z + 0.21 * s.y) / 4);
+    colors.push(...pigment(surface.landscape.seed, s, slope, contextAt), 1);
     return id;
   };
   for (let z = min.z; z < max.z; z += PITCH) {
@@ -154,6 +176,7 @@ export function surfaceMeshes(
       occurrence("terrain", {
         part: "terrain",
         material: "soil",
+        surfaceMap: aggregate("soil", uv),
         color: [1, 1, 1],
         roughness: 0.94,
         positions: new Float32Array(positions),

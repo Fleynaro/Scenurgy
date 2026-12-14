@@ -1,7 +1,9 @@
 import type { GalleryMesh, SurfaceRange } from "@scenurgy/asset-sdk";
-import type { Bounds, Instance, XYZ } from "../contracts";
+import type { Bounds, ContextAt, Instance, XYZ } from "../contracts";
 import type { Portal } from "./caves";
-import { PITCH, type LandSurface } from "./fields";
+import type { Rim } from "./skirt";
+import type { LandSurface } from "./fields";
+import { aggregate } from "./aggregate";
 import { pigment } from "./surface";
 
 /** Retain high-precision world positions until after clipping. Rounding a
@@ -62,10 +64,14 @@ class PageStone {
   private readonly normals: number[] = [];
   private readonly colors: number[] = [];
   private readonly indices: number[] = [];
+  private readonly uv: number[] = [];
   private readonly surfaces: (SurfaceRange & { part: string })[] = [];
   private readonly weld = new Map<Vertex, number>();
-  constructor(private readonly bounds: Bounds) {}
-  private vertex(p: Vertex) {
+  constructor(
+    private readonly bounds: Bounds,
+    private readonly cave: Portal,
+  ) {}
+  private vertex(p: Vertex, part: string) {
     const old = this.weld.get(p);
     if (old !== undefined) return old;
     const id = this.positions.length / 3;
@@ -74,6 +80,17 @@ class PageStone {
     const length = Math.hypot(p.nx, p.ny, p.nz) || 1;
     this.normals.push(p.nx / length, p.ny / length, p.nz / length);
     this.colors.push(p.r, p.g, p.b, 1);
+    // The gallery is a tunnel, not a flat square. Unwrap the vault
+    // around the dry floor axis; project the end faces frontally. All
+    // coordinates stay in the cave frame even at large signed addresses.
+    const { x, z } = this.cave.local(p),
+      h = p.y - this.cave.y;
+    if (part === "vault") {
+      const floor = -4.7 - ((z - 16) * 1.1) / 24;
+      this.uv.push(z / 3.7, Math.atan2(x, h - floor) * 1.12);
+    } else if (part === "arch" || part === "endwall") {
+      this.uv.push(x / 3.7, h / 3.7);
+    } else this.uv.push(x / 3.7, (z - 0.23 * h) / 3.7);
     return id;
   }
   section(part: string, slot: Part, draw: (emit: Triangle) => void) {
@@ -101,7 +118,7 @@ class PageStone {
           vy = q.y - start.y,
           vz = q.z - start.z;
         if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-11) continue;
-        this.indices.push(this.vertex(start), this.vertex(p), this.vertex(q));
+        this.indices.push(this.vertex(start, part), this.vertex(p, part), this.vertex(q, part));
       }
     });
     const indexCount = this.indices.length - firstIndex;
@@ -112,6 +129,7 @@ class PageStone {
     return {
       part: "cave",
       material: "cut-stone",
+      surfaceMap: aggregate("rock", this.uv),
       color: [1, 1, 1],
       roughness: 0.93,
       positions: new Float32Array(this.positions),
@@ -123,65 +141,43 @@ class PageStone {
   }
 }
 
-/** Join the original four-metre lattice to the actual native boundary.
- * Sorting the two convex rings around the same interior point and advancing
- * one edge at a time consumes every edge exactly once. Native approach knots
- * need not be uniform and no new T-junctions appear at the four corners. */
-function join(cave: Portal, field: LandSurface, inner: readonly Vertex[], emit: Triangle) {
-  const { min, max } = cave.collar;
-  const outer: Vertex[] = [];
-  const push = (x: number, z: number) => {
-    const knot = field.knot(x, z);
-    const rgb = pigment(field.landscape.seed, knot, 0);
-    outer.push({
-      x,
-      y: knot.y,
-      z,
-      nx: 0,
-      ny: 1,
-      nz: 0,
-      r: Number(rgb[0]),
-      g: Number(rgb[1]),
-      b: Number(rgb[2]),
-    });
-  };
-  for (let x = min.x; x <= max.x; x += PITCH) {
-    push(x, min.z);
-    push(x, max.z);
+/** Resolve the common stitched top into native and terrain pigments.
+ * Preserve sharp breaks at the arch and share tilted normals across the
+ * eroded ridge without blending the upper rock into the buried roof. */
+function join(
+  cave: Portal,
+  field: LandSurface,
+  vertices: readonly Vertex[],
+  emit: Triangle,
+  contextAt?: ContextAt,
+) {
+  const cache = new Map<Rim, Vertex>();
+  function resolve(n: Rim): Vertex {
+    const previous = cache.get(n);
+    if (previous) return previous;
+    const p = n.index === undefined ? undefined : vertices[n.index];
+    const rgb = p
+      ? [p.r, p.g, p.b]
+      : pigment(field.landscape.seed, field.knot(n.x, n.z), 0, contextAt);
+    const v = { ...n, r: Number(rgb[0]), g: Number(rgb[1]), b: Number(rgb[2]) };
+    cache.set(n, v);
+    return v;
   }
-  for (let z = min.z + PITCH; z < max.z; z += PITCH) {
-    push(min.x, z);
-    push(max.x, z);
-  }
-  const angle = (v: Vertex) => Math.atan2(v.x - cave.centre.x, v.z - cave.centre.z);
-  const ring = [
-    ...inner.map((p) => ({ p, inside: true })),
-    ...outer.map((p) => ({ p, inside: false })),
-  ].sort((a, b) => angle(a.p) - angle(b.p));
-  let i: Vertex | undefined, o: Vertex | undefined;
-  for (const v of ring) {
-    if (v.inside) i = v.p;
-    else o = v.p;
-  }
-  if (!i || !o) throw Error("Empty aperture boundary");
-  for (const v of ring) {
-    const p = v.p;
-    if ((o.z - i.z) * (p.x - i.x) - (o.x - i.x) * (p.z - i.z) <= 0)
-      throw Error("Inverted aperture collar");
-    emit(i, o, p);
-    if (v.inside) i = p;
-    else o = p;
-  }
+  for (const [a, b, c] of cave.skirt()) emit(resolve(a), resolve(b), resolve(c));
 }
 
 /** Adapter around a pure stock-building leaf. Its closed gallery is held
  * invariant across visual tiers for geometric continuity at mixed-LOD cuts.
  * The open approach replaces land; beyond the arch the terrain remains. */
-export function excavate(cave: Portal, field: LandSurface, bounds: Bounds): Instance | undefined {
+export function excavate(
+  cave: Portal,
+  field: LandSurface,
+  bounds: Bounds,
+  contextAt?: ContextAt,
+): Instance | undefined {
   const native = cave.geometry();
-  const page = new PageStone(bounds);
+  const page = new PageStone(bounds, cave);
   const { positions: v, normals: n, colors: k, indices: ix } = native;
-  const rim = new Map<string, Vertex>();
   const dx = Math.sin(cave.yaw),
     dz = Math.cos(cave.yaw);
   const vertices = Array.from({ length: v.length / 3 }, (_, i): Vertex => {
@@ -200,15 +196,12 @@ export function excavate(cave: Portal, field: LandSurface, bounds: Bounds): Inst
       g: Number(k[i * 4 + 1]),
       b: Number(k[i * 4 + 2]),
     };
-    if (h === 0 && station <= 16 && (Math.abs(u) === 8 || station === 0 || station === 16)) {
-      rim.set(String(u) + "/" + String(station), { ...p, nx: 0, ny: 1, nz: 0 });
-    }
     return p;
   });
   const approach = native.surfaces[0];
   if (!approach) throw Error("Missing native approach");
   page.section("collar", approach.slot, (emit) => {
-    join(cave, field, [...rim.values()], emit);
+    join(cave, field, vertices, emit, contextAt);
   });
   for (const range of native.surfaces) {
     page.section(range.slot, range.slot, (emit) => {

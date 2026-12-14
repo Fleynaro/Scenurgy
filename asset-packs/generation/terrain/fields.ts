@@ -89,6 +89,7 @@ interface Survey {
   wet: number;
   road: number;
   city: number;
+  urban: number;
   mountain: number;
   forest: number;
   field: number;
@@ -118,6 +119,7 @@ export class Landscape {
     let wet = Infinity,
       road = Infinity,
       city = Infinity,
+      urban = Infinity,
       mountain = Infinity,
       forest = Infinity,
       field = Infinity;
@@ -144,6 +146,9 @@ export class Landscape {
           break;
         case "district":
         case "city":
+          urban = min(urban, d);
+          city = min(city, d);
+          break;
         case "settlement":
           city = min(city, d);
           break;
@@ -152,7 +157,7 @@ export class Landscape {
           break;
       }
     }
-    return { wet, road, city, mountain, forest, field };
+    return { wet, road, city, urban, mountain, forest, field };
   }
 
   /** @returns Metres above datum. Dry columns remain positive unless a wet
