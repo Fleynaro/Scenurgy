@@ -65,3 +65,16 @@ the seal before sliding and to reverse in the correct order. Unphased
 outputs retain full-range behavior. A phase does not own state or a timer;
 all operations, including their inverses relative to the built pose, derive
 from the same sampled control fraction.
+
+### Identical compound rigid strokes
+
+During setup, adjacent owners within **one** control can share a compound
+rigid evaluation if every ordered phase, slide, axis, pivot and signed angle
+is numerically identical. This is useful for a rolling assembly with many
+independently pickable boards and the same sequence of grounded pivots.
+The check is linear in admitted output count. There is no global cache,
+tolerance, reordering or change to a recipe. Each owner retains a distinct
+frozen pose and semantic part id; only the immutable transform vectors
+may be shared. Scaled outputs, different strokes and other controllers are
+compiled independently. [Tests](../../../tests/unit/asset-runtime-mechanisms.test.ts)
+compare complete sampled results with one independent sampler per part.

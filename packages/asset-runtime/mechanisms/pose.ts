@@ -187,3 +187,71 @@ export function compileMechanismPart(
     return cached;
   };
 }
+
+function sameVector(left: MechanismVector, right: MechanismVector): boolean {
+  return (
+    Object.is(left[0], right[0]) && Object.is(left[1], right[1]) && Object.is(left[2], right[2])
+  );
+}
+
+// Compare the actual values used by operation(), not references (recipes
+// survive structured cloning) or rounded string keys. Keep signed zero,
+// phase placement and order intact. Scales always take the original path.
+function sameRigidChain(
+  left: readonly MechanismOutput[],
+  right: readonly MechanismOutput[],
+): boolean {
+  if (left.length !== right.length || left.length < 2) return false;
+  return left.every((a, index) => {
+    const b = right[index];
+    if (!b || !Object.is(a.phase?.[0], b.phase?.[0]) || !Object.is(a.phase?.[1], b.phase?.[1]))
+      return false;
+    if (a.kind === "translate") return b.kind === "translate" && sameVector(a.delta, b.delta);
+    return (
+      a.kind === "hinge" &&
+      b.kind === "hinge" &&
+      sameVector(a.axis, b.axis) &&
+      sameVector(a.pivot, b.pivot) &&
+      Object.is(a.radians, b.radians)
+    );
+  });
+}
+
+type Sample = (fraction: number) => MechanismPose;
+
+/** Compile one control in source order. Contiguous owners with identical
+ * compound rigid strokes (runner segments, mounted accessories) may reuse
+ * the same matrix evaluation. The leader's cached vectors are immutable;
+ * each follower still has its own frozen pose, part id and bind identity.
+ * Nothing crosses a control or instance boundary. Comparing only neighbours
+ * keeps setup linear even if all N chains differ only at the final element.
+ * @param owners - Prevalidated outputs by semantic part, in first-seen order.
+ * @param initial - Bind fraction of this control, never a shared timeline.
+ */
+export function compileMechanismParts(
+  owners: ReadonlyMap<string, readonly MechanismOutput[]>,
+  initial: number,
+): readonly Sample[] {
+  let previous: readonly MechanismOutput[] | undefined;
+  let shared: Sample | undefined;
+  return Array.from(owners, ([part, operations]): Sample => {
+    if (!previous || !shared || !sameRigidChain(previous, operations)) {
+      previous = operations;
+      shared = compileMechanismPart(part, operations, initial);
+      return shared;
+    }
+    // Capture this group's leader rather than the mutable iteration slot.
+    const leader = shared;
+    const sample = (at: number): MechanismPose => Object.freeze({ ...leader(at), part });
+    const bind = sample(initial);
+    let last = initial;
+    let cached = bind;
+    return (fraction) => {
+      if (last !== fraction) {
+        last = fraction;
+        cached = fraction === initial ? bind : sample(fraction);
+      }
+      return cached;
+    };
+  });
+}

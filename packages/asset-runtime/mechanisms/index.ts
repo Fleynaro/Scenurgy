@@ -11,7 +11,7 @@ import {
   type MechanismManifest,
   type MechanismOutput,
 } from "@scenurgy/asset-sdk/mechanisms";
-import { compileMechanismPart, type MechanismPose } from "./pose";
+import { compileMechanismParts, type MechanismPose } from "./pose";
 
 export { MECHANISM_TICKS_PER_SECOND } from "@scenurgy/asset-sdk/mechanisms";
 export { mechanismOutputFraction } from "./pose";
@@ -84,9 +84,7 @@ export function createMechanismState(
       initial: control.initial,
       ...(control.stops ? { stops: control.stops.map((stop) => ({ ...stop })) } : {}),
       durationTicks: control.durationTicks,
-      parts: Array.from(byPart, ([part, chain]) =>
-        compileMechanismPart(part, chain, control.initial),
-      ),
+      parts: compileMechanismParts(byPart, control.initial),
     });
   }
   return timeline(controls, snapshot);

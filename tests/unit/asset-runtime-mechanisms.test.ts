@@ -381,11 +381,114 @@ it("executes phased output in both directions against nonzero baked initial pose
   expect(runtime.poses(180)[0]?.translation[0]).toBeCloseTo(0, 12);
   expect(runtime.poses(190)[0]?.translation).toEqual([-1, 0, 0]);
   for (const phase of [[0], [0.8, 0.2], [0.5, 0.5], [-0.1, 1], [0, 1.1], [0, NaN]]) {
-    expect(() =>
+    expect(() => {
       validateMechanismManifest({
         schemaVersion: 1,
         controls: [{ ...control, outputs: [{ ...control.outputs[0], phase }] }],
-      }),
-    ).toThrow();
+      });
+    }).toThrow();
   }
+});
+
+describe("shared rigid calculation, independent semantic owners", () => {
+  const member = (part: string, step = 0.5, span = 2) =>
+    [
+      { part, kind: "translate", delta: [span, 0, 0], phase: [0, step] },
+      { part, kind: "hinge", axis: [0, 0, 2], pivot: [1, 0, 0], radians: -1.2, phase: [step, 1] },
+    ] as const;
+  function frame() {
+    const a = member("r.3"),
+      b = member("r.1");
+    return {
+      schemaVersion: 1,
+      controls: [
+        {
+          id: "joint",
+          path: ["first"],
+          label: "First",
+          initial: 0.25,
+          durationTicks: 80,
+          outputs: [
+            a[0],
+            b[0],
+            a[1],
+            b[1],
+            ...member("r.4", 0.32),
+            ...member("r.2", 0.32),
+            ...member("r.6", 0.32, 2.01),
+          ],
+        },
+        {
+          id: "joint",
+          path: ["other"],
+          label: "Other",
+          initial: 0.25,
+          durationTicks: 80,
+          outputs: [...member("w.1"), ...member("w.2")],
+        },
+      ],
+    } as const satisfies MechanismManifest;
+  }
+
+  it("preserves first-seen order, stable bind identities, independently addressed controls and replay", () => {
+    const manifest = frame();
+    const first = manifest.controls[0];
+    const second = manifest.controls[1];
+    const state = createMechanismState(structuredClone(manifest));
+    const bind = state.poses(0);
+    state.setTarget(first, 1, 0);
+    let poses = state.poses(35);
+    expect(poses.map((p) => p.part)).toEqual(["r.3", "r.1", "r.4", "r.2", "r.6", "w.1", "w.2"]);
+    expect(poses[1]).not.toBe(poses[0]);
+    expect(poses[1]?.rotation).toBe(poses[0]?.rotation);
+    expect(poses[1]?.translation).toBe(poses[0]?.translation);
+    expect(Object.isFrozen(poses[1])).toBe(true);
+    expect(Object.isFrozen(poses[1]?.translation)).toBe(true);
+    expect(poses[2]?.rotation).not.toEqual(poses[0]?.rotation);
+    expect(poses[3]?.rotation).toBe(poses[2]?.rotation);
+    expect(poses[4]?.translation).not.toEqual(poses[2]?.translation);
+    expect(poses[5]).toBe(bind[5]);
+    expect(poses[6]).toBe(bind[6]);
+    state.stop(first, 35);
+    state.setTarget(second, 0, 35);
+    const restored = createMechanismState(
+      manifest,
+      JSON.parse(JSON.stringify(state.snapshot())) as unknown,
+    );
+    expect(restored.poses(45)).toEqual(state.poses(45));
+    expect(state.poses(45)[1]).toBe(poses[1]);
+    state.setTarget(first, 0.25, 45);
+    restored.setTarget(first, 0.25, 45);
+    poses = state.poses(120);
+    expect(poses[1]).toBe(bind[1]);
+    expect(poses[6]).not.toBe(bind[6]);
+    expect(restored.poses(120)).toEqual(poses);
+    expect(restored.snapshot()).toEqual(state.snapshot());
+  });
+
+  it("is byte-equivalent to independently compiled single-owner controls across reversals", () => {
+    const manifest = frame();
+    const combined = createMechanismState(manifest);
+    const individuals = manifest.controls.flatMap((control) =>
+      Array.from(new Set(control.outputs.map((o) => o.part)), (part) => ({
+        control,
+        actor: createMechanismState({
+          schemaVersion: 1,
+          controls: [{ ...control, outputs: control.outputs.filter((o) => o.part === part) }],
+        }),
+      })),
+    );
+    let tick = 0;
+    for (const target of [1, 0.45, 0, 0.7, 0.25]) {
+      for (const control of manifest.controls) combined.setTarget(control, target, tick);
+      for (const { actor, control } of individuals) actor.setTarget(control, target, tick);
+      for (let step = 0; step <= 47; step++) {
+        const at = tick + step;
+        expect(JSON.stringify(combined.poses(at))).toBe(
+          JSON.stringify(individuals.flatMap((item) => item.actor.poses(at))),
+        );
+      }
+      tick += 47;
+    }
+  });
 });
