@@ -588,6 +588,12 @@
       ],
       "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
     },
+    "star-wars/invisible-hand-express-turbolift": {
+      "controls": [
+        "retained installed cabin travel between two sealed landings"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-lift-interactions.test.ts"
+    },
     "star-wars/invisible-hand-ship-layout": {
       "controls": [
         "nested, independently addressed escape-pod hatches"

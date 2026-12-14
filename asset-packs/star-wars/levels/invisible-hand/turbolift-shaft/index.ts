@@ -18,6 +18,7 @@ import {
   type ExpressTurboliftControls,
 } from "./plan";
 import { expressWells } from "./wells";
+import { expressTravelModel } from "./motion";
 
 export { expressTurboliftSymbols } from "./identity";
 export {
@@ -143,7 +144,7 @@ export const expressTurboliftGallery: GalleryBuilder = {
   id: "invisible-hand-express-turbolift",
   name: "Invisible Hand · Express Turbolift",
   category: "Levels",
-  description: "A tall plated well between two attachable decks with a stationary car.",
+  description: "Two attachable decks and an inspectable sealed car in a plated express well.",
   tags: ["Star Wars", "Invisible Hand", "Turbolift", "Shaft", "Lift", "Interior"],
   heavy: true,
   previewImage: new URL("./view.jpg", import.meta.url).href,
@@ -161,6 +162,9 @@ export const expressTurboliftGallery: GalleryBuilder = {
       guideInset: 0.24,
       statusTint: 0x31e5d8,
       panelPitch: 5.1,
+    }),
+    preset("Sealed travel", "Inspect the installed car travelling between two sealed stations.", {
+      dockedOpen: false,
     }),
     preset("Vacant well", "Both landings sealed; alternate signal spacing.", {
       deckRise: 64,
@@ -180,7 +184,7 @@ export const expressTurboliftGallery: GalleryBuilder = {
     ) as ExpressTurboliftControls;
     const model = await buildExpressTurbolift(patch.lod as LiftLod, patch);
     const { c, half, height } = model;
-    return {
+    return expressTravelModel(model, {
       meshes: model.meshes,
       facts: model.facts,
       stage: interiorStage({
@@ -193,6 +197,6 @@ export const expressTurboliftGallery: GalleryBuilder = {
         glow: c.glow,
         cutaway: c.cutaway,
       }),
-    };
+    });
   },
 };

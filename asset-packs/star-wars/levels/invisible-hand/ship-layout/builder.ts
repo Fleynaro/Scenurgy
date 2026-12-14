@@ -6,6 +6,7 @@ import { buildGeneralsQuarters } from "../generals-quarters";
 import { buildMainHangarScene } from "../main-hangar-scene";
 import { upright } from "../main-hangar-scene/placement";
 import { buildExpressTurbolift } from "../turbolift-shaft";
+import { expressTravelModel } from "../turbolift-shaft/motion";
 import { planTransferJunction, type Detail } from "../transfer-corridors";
 import { cut } from "../transfer-corridors/assembly";
 import { DeckAssembly } from "./assembly";
@@ -116,7 +117,7 @@ async function bow(deck: DeckAssembly, fore: Door, inspectMechanisms: boolean) {
 /** @returns Both landing floor datums and the independently fitted upper
  * room. The well is a physical vertical link, not a walkable graph edge:
  * only the occupied landing can open in this static representation. */
-async function tower(deck: DeckAssembly, aft: Door) {
+async function tower(deck: DeckAssembly, aft: Door, inspectMechanisms: boolean) {
   const c = deck.c;
   const lower = await deck.passage("lower-transfer", aft, c.shaftLink);
   const shaft = await buildExpressTurbolift(
@@ -130,7 +131,10 @@ async function tower(deck: DeckAssembly, aft: Door) {
     },
     lower.exit,
   );
-  const mount = deck.install("shaft", shaft);
+  const travel = inspectMechanisms
+    ? expressTravelModel(shaft, shaft).mechanisms?.controls
+    : undefined;
+  const mount = deck.install("shaft", shaft, undefined, travel);
   const bottom = mount(shaft.mouths[0].socket);
   const top = mount(shaft.mouths[1].socket);
   lower.join(bottom);
@@ -200,7 +204,7 @@ export async function buildInvisibleHandLayout(
   const fore = await crossDeck(deck, doors, 1);
   const aft = await crossDeck(deck, doors, -1);
   const front = await bow(deck, fore, inspectMechanisms);
-  const rear = await tower(deck, aft);
+  const rear = await tower(deck, aft, inspectMechanisms);
   const result = deck.finish();
   return {
     ...result,

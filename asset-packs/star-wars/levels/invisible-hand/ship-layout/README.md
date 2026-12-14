@@ -76,3 +76,7 @@ Both images use the real Babylon WebGL2 Models renderer, 1680 × 960, studio int
 actuator for each visible escape-pod hatch. The mount remaps part owners and
 rail directions into the ship frame; operating one pod never moves the hull,
 another pod, or the shaft. Static build and signed contact stay unchanged.
+
+With **Open docked car** disabled, the installed express car has an independent
+**Express turbolift** control at its shaft occurrence. All landing doors stay
+closed during the preview travel; the capsule hatches retain separate controls.
