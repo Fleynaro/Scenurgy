@@ -69,6 +69,7 @@ class ShelterBuilder {
         intensity: 1.5 * p.height * p.height,
         emission: p.emission || 0.8,
         on: p.emission > 0,
+        continuous: true,
       };
     });
     const { lights, lightControls } = galleryLightRig(heads);

@@ -1,6 +1,7 @@
 import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   checkedGalleryValues,
+  galleryEmitterBanks,
   hashAssetRecipe,
   linkAssetProvider,
   sealAssetRecipe,
@@ -39,8 +40,46 @@ interface Design<D extends Dials> {
   practicals?(
     p: Values<D>,
     stock: AssetConstruction,
-  ): Pick<GalleryModel, "stage" | "lightControls">;
+    level: number,
+  ): Pick<GalleryModel, "stage" | "lightControls" | "emissionControls">;
 }
+/** @param p - Installed strip pigment and initial brightness.
+ * @param stock - Sealed construction, with each strip attached to its own assembly.
+ * @param level - Requested draw, not the maximum analytical inventory.
+ * @param label - Actual function of the lit feature.
+ * @returns One continuous circuit per physical support. Both faces of a sign
+ * and both cuffs on a stand travel together; mounts never become emitters.
+ * Builders opt in explicitly. Decorative light-painted parts elsewhere do not. */
+export function markingCircuits(
+  p: { readonly light: number; readonly emission: number },
+  stock: AssetConstruction,
+  level: number,
+  label: string,
+): Pick<GalleryModel, "emissionControls"> {
+  if (!p.light) return {};
+  const visible = new Set(stock.lods[level]?.exactParts);
+  const material = key("finish.light");
+  const lit = new Set(stock.slots.filter((s) => s.appearance === material).map((s) => s.part));
+  const groups = new Map<string, string[]>();
+  for (const { id, parent } of stock.parts) {
+    if (!parent || !lit.has(id) || !visible.has(id)) continue;
+    const group = groups.get(parent) ?? [];
+    group.push(id);
+    groups.set(parent, group);
+  }
+  const emissionControls = [...groups].flatMap(([owner, parts]) =>
+    galleryEmitterBanks({
+      path: [owner],
+      label,
+      material,
+      parts,
+      emission: p.emission,
+      standbyEmission: 0.8,
+    }),
+  );
+  return emissionControls.length ? { emissionControls } : {};
+}
+
 interface Entry {
   /** Semantic capability and its sole installed output. */ readonly operation: ReturnType<
     typeof key
@@ -277,7 +316,9 @@ export function register<D extends Dials>(
             : undefined,
         );
         if (!stock) return model;
-        const projected = design.practicals ? { ...model, ...design.practicals(p, stock) } : model;
+        const projected = design.practicals
+          ? { ...model, ...design.practicals(p, stock, level) }
+          : model;
         if (!design.joints) return projected;
         const motion = galleryArticulation(design.joints(p, stock));
         motion.capture(stock);

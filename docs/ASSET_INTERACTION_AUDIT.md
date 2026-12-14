@@ -8,16 +8,24 @@ This is an inventory and migration backlog, **not a catalog of implemented contr
 
 The inventory uses the same trusted pack and wearable discovery as the Gallery worker. It validates installed descriptors without building any meshes or loading a Babylon scene. The live inventory includes synthesized wearable cards and the separate Coruscant civic rotunda. Cosmetic presets, old bookmark aliases and the seven outfit presets are not additional builder identities. The audit is for what was actually registered, not a promise about every generated mesh or a claim that a runtime migration passed.
 
-| Classification | Meaning |
-| --- | --- |
-| Direct | The builder itself can own one or more candidate capabilities. A useful moving part still needs real geometry, a bound control and a test. |
-| Composite | The capabilities belong to addressed child occurrences or the surrounding scene. A parent must not create conflicting state for the same controller. |
-| Passive | There is no reviewed authored mechanism. Camera inspection, damage and generic pickup do not turn a passive model into a mechanism provider. |
-| Unresolved | There is an explicit blocker. Do not expose an inert or fictional control. |
+| Classification | Meaning                                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direct         | The builder itself can own one or more candidate capabilities. A useful moving part still needs real geometry, a bound control and a test.           |
+| Composite      | The capabilities belong to addressed child occurrences or the surrounding scene. A parent must not create conflicting state for the same controller. |
+| Passive        | There is no reviewed authored mechanism. Camera inspection, damage and generic pickup do not turn a passive model into a mechanism provider.         |
+| Unresolved     | There is an explicit blocker. Do not expose an inert or fictional control.                                                                           |
 
 Use the live audit below for current counts and the backlog by pack. Classification counts are not implementation counts: one tested control can supply the lower-bound evidence for a card even if other candidate capabilities remain.
 
 `animations` and `atmosphere` have no Models builder cards. The former publishes humanoid and animal motion providers; playback/pose and facial controls attach to the target rig, not an `animations/*` object. The latter supplies sky and canopy/environment systems; lighting, time and weather attach to scene/region services, not to each model. This audit does not enumerate World-only recipes, compatibility projections, or individual generated occurrences. Audit those separately against installed World providers as part of durable command/replay integration.
+
+## Built-default census
+
+The descriptor review above is complemented by a serial runtime census. This uses actual default Gallery jobs and the same mechanism binding pass as Models, recording any build error, retained control addresses and draw counts. At the pre-expansion baseline, 432 of 432 cards built; 139 admitted at least one mechanism, light or emission control, and 38 contained a rig. These sets overlap. This describes default configurations only: an optional device can be absent at defaults, and a successfully bound control is not by itself proof that the interaction moves correctly.
+
+```sh
+node node_modules/vite-node/vite-node.mjs tools/interaction-model-census.ts > interaction-census.jsonl
+```
 
 ## Families and ownership
 
@@ -151,7 +159,6 @@ Apartment blocks and commercial complexes use the same entrance actuator.
 The hinge points follow the exact rotated or translated wing placement.
 Operating one address does not alter another branch, public frame, canopy
 or hinge hardware. Fixed bridge openings do not advertise door motion.
-
 
 The **desk lamp** is the first independently controllable light. The builder
 supplies an exact diffuser owner and a separately named rated scene light;

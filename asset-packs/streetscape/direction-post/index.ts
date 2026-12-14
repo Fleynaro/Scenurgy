@@ -13,7 +13,8 @@ import {
   wood,
   type Values,
 } from "../construction/inputs";
-import { register } from "../construction/provider";
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { markingCircuits, register } from "../construction/provider";
 
 const controls = {
   routes: pathInput(
@@ -105,6 +106,10 @@ const segments = [
 const mask = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111] as const;
 class DirectionPostBuilder {
   readonly controls = controls;
+  /** Only actual lights, never painted substitutes or absent coarse markings. */
+  practicals(p: Settings, stock: AssetConstruction, level: number) {
+    return p.glowing ? markingCircuits(p, stock, level, "Route markings") : {};
+  }
   /** @param w - Static fittings and optical faces. @param p - Local route directions. */
   compose(w: Assembly, p: Settings) {
     const arms = layout(p),

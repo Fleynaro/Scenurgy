@@ -58,3 +58,8 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Cycle parking hoops · Market stands**
 
 ![Cycle parking hoops, Market stands, rendered in the asset inspector](../previews/hd/cycle-rack.jpg)
+
+When `reflective` sleeves exist, each hoop has a live brightness control for
+both markers. Use it after building, independently of neighbouring hoops.
+Zero `emission` starts the fitted circuit off (rated 0.8×); zero marker
+coverage, black pigment and the Far representation expose no such circuit.

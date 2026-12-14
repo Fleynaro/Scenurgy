@@ -1,7 +1,8 @@
-import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { galleryEmitterBanks, type AssetConstruction } from "@scenurgy/asset-sdk";
 import { pivots } from "../construction/motion";
 import {
   colour,
+  symbol,
   count,
   dial,
   finishes,
@@ -41,12 +42,32 @@ class ServiceCabinetBuilder {
    * The protective door lies in front of a sealed backing. Vent banks are
    * siblings in construction, so address those roots explicitly. A hidden
    * hinge block never changes its real pivot line on the far partition. */
-  preview(p: Inputs<typeof fields>, stock: AssetConstruction) {
+  preview(p: Inputs<typeof fields>, stock: AssetConstruction, level: number) {
     const at = pivots(stock);
     const pitch = p.width / p.bays,
       width = pitch * (1 - 2 * p.border);
     const skin = Math.min(0.021, pitch * 0.045, p.depth * 0.06);
+    // Indicator lenses belong to their own bay. They can dim independently
+    // of door travel; an omitted far-LOD insert must not leave a live switch.
+    const visible = new Set<string>(stock.lods[level]?.exactParts);
+    const emissionControls = p.signal
+      ? Array.from({ length: p.bays }, (_, i) => {
+          const key = "bay." + String(i);
+          return galleryEmitterBanks({
+            path: [key],
+            label: "Indicator brightness",
+            parts: Array.from(
+              { length: p.indicators },
+              (_, j) => key + ".lamp." + String(j),
+            ).filter((id) => visible.has(id)),
+            material: symbol("finish.signal"),
+            emission: p.emission,
+            standbyEmission: 0.7,
+          });
+        }).flat()
+      : [];
     return {
+      emissionControls,
       joints: Array.from({ length: p.bays }, (_, i) => {
         const key = "bay." + String(i);
         const [x, y] = at(key + ".door.panel");

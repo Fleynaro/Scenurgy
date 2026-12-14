@@ -88,3 +88,14 @@ material projection; a new grain direction per timber was not added here.
 
 - Balcony: `[-3.09,4.91,8.58, -2.16,4.48,7.55, 0.46]`
 - Sash: `[-1.95,1.63,6.39, -2.663,1.243,5.7, 0.50]`
+
+### Live architectural lighting
+
+All four Models families publish addressable brightness banks for installed
+entrance/porch lamps, architectural strips, signal beacons and other real
+light stock, independently of the existing door controls. The path starts
+with `lighting` and the surveyed fixture type. The normalized target runs
+from off to the installed, weathered rating. A fully failed bank, unlit trim
+or a soffit sharing light-coloured paint is not rewired as a lamp. These are
+emissive surfaces, not additional point lights or a power-grid simulation.
+See [the integration checks](../../tests/integration/assets/built-emitter-banks.test.ts).

@@ -267,7 +267,11 @@ export function projectBuiltAsset(
       return batch.surfaces.map((range) => {
         const slot = binding(range);
         return {
-          ...draw(batch, slot, batch.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount)),
+          ...draw(
+            batch,
+            slot,
+            batch.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount),
+          ),
           ...semantics(slot),
         };
       });
@@ -296,7 +300,9 @@ export interface GalleryFixture<T> {
     settings: T,
     stock: AssetConstruction,
     level: number,
-  ): Pick<GalleryModel, "stage" | "lightControls"> & { readonly joints?: readonly GalleryJoint[] };
+  ): Pick<GalleryModel, "stage" | "lightControls" | "emissionControls"> & {
+    readonly joints?: readonly GalleryJoint[];
+  };
 }
 
 /** @param manifest - Installed signed manifest. @param link - Checked provider link.
@@ -330,10 +336,15 @@ export async function buildGalleryFixture<T extends ProviderData>(
     },
   );
   if (!stock) throw Error("Missing checked fixture survey");
-  const { joints, stage, lightControls } = fixture.preview(params, stock, level);
+  const { joints, stage, lightControls, emissionControls } = fixture.preview(params, stock, level);
   const projected =
-    stage || lightControls
-      ? { ...model, ...(stage && { stage }), ...(lightControls && { lightControls }) }
+    stage || lightControls || emissionControls?.length
+      ? {
+          ...model,
+          ...(stage && { stage }),
+          ...(lightControls && { lightControls }),
+          ...(emissionControls?.length && { emissionControls }),
+        }
       : model;
   if (!joints?.length) return projected;
   const motion = galleryArticulation(joints);

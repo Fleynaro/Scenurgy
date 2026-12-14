@@ -1,3 +1,4 @@
+import { mountMechanismControl } from "@scenurgy/asset-sdk/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
 import { venatorDatums as anchor } from "../../../spacecraft/ships/venator/mounts";
 import { upright } from "../../invisible-hand/main-hangar-scene/placement";
@@ -162,9 +163,28 @@ export async function buildVenatorLayout(
         /^[^.]+\.(?:roof|bridge\.roof|baypanel\.\d+\.(?:overhead|tray|bar)|junction\.light|overhead)(?:\.|$)/u,
       )
     : result.complete;
+  const shaft = result.occurrences.find(({ id }) => id === "shaft");
+  if (!shaft) throw Error("Missing installed shaft");
   return {
     ...result,
+    movingContacts: lift.movingContacts.map(({ part, start, end }) => ({
+      part: "shaft." + part,
+      start: shaft.firstContact + start,
+      end: shaft.firstContact + end,
+    })),
     meshes,
+    // Reuse the exact same mount as the shaft mesh and its lower/upper
+    // landing sockets. The joined deck never authors a second lift recipe.
+    mechanisms: {
+      schemaVersion: 1 as const,
+      controls: lift.mechanisms.controls.map((control) =>
+        mountMechanismControl(control, {
+          path: ["shaft"],
+          pose: upright(anchor.shaft),
+          part: (local) => "shaft." + local,
+        }),
+      ),
+    },
     transfer: lift.transfer,
     landings: { lower: lower.socket.at, upper: upper.socket.at },
     facts: {
@@ -172,7 +192,7 @@ export async function buildVenatorLayout(
       Modules: result.occurrences.length,
       "Paired seams": result.joins.length,
       "Bridge rise (m)": rise,
-      "Static cabin": lift.transfer.parkedAt,
+      "Initial cabin": lift.transfer.parkedAt,
       "Intact triangles": result.triangles,
       "Intact bytes": result.bytes,
       "Contact faces": result.contact.length / 9,
@@ -183,7 +203,7 @@ export async function buildVenatorLayout(
 export const venatorLayoutCard = card(
   "layout",
   "Connected Decks",
-  "Two flight bays, four side compartments, a routed spine and a real static lift up to the command bridge.",
+  "Two flight bays, four side compartments, a routed spine and a working lift up to the command bridge.",
   new URL("./overview.jpg", import.meta.url).href,
   layout,
   buildVenatorLayout,

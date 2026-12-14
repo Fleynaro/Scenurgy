@@ -96,6 +96,10 @@ export class TowerStock extends Facets<Finish, Paint> {
   private readonly centres = new Map<string, Vec3>();
   private readonly bindings = new Map<string, string>();
   private readonly contact: number[] = [];
+  // A moving component must carry its solid faces, not just the visible
+  // coating. Record contiguous float ranges while the exact writer owns
+  // them; do not reconstruct collision geometry from visual triangles.
+  readonly contactBindings: { part: string; start: number; end: number }[] = [];
   private sizing = true;
   constructor(
     readonly root: "bridge" | "lift",
@@ -153,9 +157,15 @@ export class TowerStock extends Facets<Finish, Paint> {
         });
       }
       if (solid) {
+        const start = this.contact.length;
         const flip = dot(cross(sub(b, a), sub(c, a)), n) < 0;
         this.contact.push(...a, ...(flip ? c : b), ...(flip ? b : c));
         if (d) this.contact.push(...a, ...(flip ? d : c), ...(flip ? c : d));
+        if (this.root === "lift") {
+          const preceding = this.contactBindings.at(-1);
+          if (preceding?.part === id) preceding.end = this.contact.length;
+          else this.contactBindings.push({ part: id, start, end: this.contact.length });
+        }
       }
     }
     this.owner = id;

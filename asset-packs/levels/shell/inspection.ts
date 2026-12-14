@@ -1,4 +1,10 @@
-import { galleryPracticals, type GalleryModel, type GalleryStage } from "@scenurgy/asset-sdk";
+import {
+  galleryEmitterBanks,
+  galleryPracticalSurvey,
+  type GalleryEmissionControl,
+  type GalleryModel,
+  type GalleryStage,
+} from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { offset, station, type Cell, type Run } from "../plan/spatial";
 import { mix } from "./surface";
@@ -63,10 +69,42 @@ export function inspectShell(model: GalleryModel, module: Cell | Run, cut: numbe
   const [eye, target] = room ? hall(module) : passage(module);
   const height = room ? module.height : module.a.height;
   const reach = Math.max(0.5, Math.min(12, height * 0.8));
-  const lights = galleryPracticals(model, "levels:diffuser", reach, [
+  const survey = galleryPracticalSurvey(model, "levels:diffuser", reach, [
     mix(eye, target, 0.33),
     mix(eye, target, 1.35),
   ]);
+  // Associate sampled spill with the exact surviving optical source. Owners
+  // are semantic surface IDs, never mesh order or a nearest neighbouring room.
+  const lights = survey.map(({ light, part }) => ({ ...light, id: part }));
+  const controls: GalleryEmissionControl[] = [];
+  for (const draw of model.meshes) {
+    const ceiling = draw.material === "levels:diffuser";
+    if (
+      (!ceiling && draw.material !== "levels:light") ||
+      !draw.emission ||
+      !draw.color.some((c) => c > 0) ||
+      !draw.surfaces?.length
+    )
+      continue;
+    const banks = galleryEmitterBanks({
+      path: [draw.part, ceiling ? "overhead" : "guides"],
+      label: ceiling ? "Overhead brightness" : "Guide brightness",
+      material: draw.material,
+      parts: draw.surfaces.map((s) => s.sourcePart ?? s.part),
+      emission: draw.emission,
+    });
+    for (const bank of banks) {
+      const practicals = lights.filter((l) => bank.parts.includes(l.id)).map((l) => l.id);
+      controls.push(practicals.length ? { ...bank, practicals } : bank);
+    }
+  }
+  // Extremely large custom graphs may exceed the bounded overlay inventory.
+  // Keep sampled lamps first, then whole remaining banks; excess strips retain
+  // their authored light and never acquire a partial or dangling switch.
+  if (controls.length > 128) {
+    controls.sort((a, b) => Number(!!b.practicals) - Number(!!a.practicals));
+    controls.length = 128;
+  }
   const stage: GalleryStage = {
     profile: "interior",
     // Keep survey views ungrounded: a second depth receiver can cover
@@ -81,5 +119,5 @@ export function inspectShell(model: GalleryModel, module: Cell | Run, cut: numbe
   };
   // Material stock already travels on the native batches, including
   // through a cutaway. The inspection layer owns only framing and light.
-  return { ...model, stage };
+  return { ...model, stage, ...(controls.length ? { emissionControls: controls } : {}) };
 }

@@ -66,6 +66,7 @@ class StreetLightBuilder {
           label: "Lantern " + String(i + 1) + " power",
           emission: p.emission || 0.8,
           on: p.emission > 0,
+          continuous: true,
           at: [x, y - p.chamber / 2 - 0.06, z] as const,
           color: p.light,
           range: p.height * 2.3,

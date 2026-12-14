@@ -54,6 +54,7 @@ export function practicals(
         range,
         intensity: 0.32 * range * range,
         on: p.emission > 0,
+        continuous: true,
         emission: p.emission || 0.62,
       },
     ];

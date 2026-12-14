@@ -195,3 +195,14 @@ World recipe. The World worker requests the ordinary projection. Both paths
 carry the same [exposed finish](shell/README.md#local-metre-surface-finishes)
 per draw; stage lighting and the presentation tier are not saved geometry. See [structural probes](../../tests/integration/assets/structure-fracture.test.ts)
 and [Vector interior integration checks](../../tests/integration/vector-interiors.test.ts).
+
+### Live lighting
+
+After building, drive the normalized `brightness` action for the selected
+module's `overhead` or `guides` bank. A corridor can dim while adjacent rooms
+stay lit. The two (at most) inspection lights follow their actual diffuser,
+not a nearby mesh. Door buttons still operate the door. Clipped, broken or
+unlit strips have no synthetic switch. Long runs split every 128 owners; in
+exceptionally large layouts the 128-control budget reserves practical lights
+first and leaves surplus strips at their authored output. This does not rewrite
+the signed layout or add a point light for every luminous strip.

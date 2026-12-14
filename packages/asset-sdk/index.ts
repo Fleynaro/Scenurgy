@@ -61,7 +61,7 @@ export { galleryFlowStride, isGalleryStock, validGalleryStock, type GalleryStock
 export { galleryJson } from "./gallery-json";
 export { stagedGallery } from "./gallery-stage";
 export { withGalleryFracture } from "./gallery-fracture-card";
-export { galleryPracticals } from "./gallery-practicals";
+export { galleryPracticals, galleryPracticalSurvey } from "./gallery-practicals";
 export { GallerySurfaceMapBudget, type GallerySurfaceMap } from "./gallery-surface-map";
 export type {
   GalleryValues,
@@ -136,6 +136,7 @@ export type { FractureComponent, FractureCoreKind, FractureRecipe } from "./gall
 export { galleryContactRadius } from "./gallery-fracture";
 
 export * from "./gallery-light-controls";
+export { galleryEmitterBanks, type GalleryEmitterBank } from "./gallery-emitter-banks";
 export { triangleTouchesBox, type ClearanceBox } from "./clearance-box";
 export {
   measureStaticPlacement,

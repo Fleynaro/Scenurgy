@@ -65,3 +65,8 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Directional route posts · Canal walks**
 
 ![Directional route posts, Canal walks, rendered in the asset inspector](../previews/hd/direction-post.jpg)
+
+With `glowing` enabled each blade owns a retained brightness circuit shared
+by the strips and digits on its two faces. Zero `emission` starts it off
+(rated 0.8×). Missing markings, black pigment and the Far representation
+supply no switch. The pole and fixings never join a lighting bank.

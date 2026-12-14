@@ -37,6 +37,7 @@ export function inlays(
       range,
       intensity: 0.3 * range * range,
       on: p.emission > 0,
+      continuous: true,
       emission: p.emission || 0.75,
     }));
   if (!heads.length) return {};

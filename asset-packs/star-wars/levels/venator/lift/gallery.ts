@@ -1,3 +1,4 @@
+import { liftTravel } from "./travel";
 import { carStudy } from "../study";
 import {
   checkedGalleryValues,
@@ -36,7 +37,7 @@ class VenatorLiftBuilder implements GalleryBuilder {
   readonly name = "Venator · Bridge turbolift";
   readonly category = "Levels";
   readonly tags = ["Star Wars", "Venator", "Turbolift", "Lift", "Bridge"];
-  readonly description = "Two opposing landings, a continuous shaft and one stationary cabin.";
+  readonly description = "Two opposing landings, a continuous shaft and one travelling cabin.";
   readonly fields: readonly GalleryField[] = [
     ...venatorLiftFields,
     { key: "cutaway", kind: "toggle", label: "Open side for inspection", group: "Inspection" },
@@ -52,12 +53,14 @@ class VenatorLiftBuilder implements GalleryBuilder {
   async build(values: GalleryValues) {
     const { cutaway, ...c } = checkedGalleryValues(this, values);
     const r = await buildVenatorLift(c.lod as Lod, c);
+    const meshes = cutaway
+      ? survey(r.meshes, /^lift\.(?:shaft\.right|shaft\.band\.\d+\.1|car\.right)(?:\.|$)/u)
+      : r.meshes;
     return {
       stage: carStudy(r.c, !!cutaway),
-      meshes: cutaway
-        ? survey(r.meshes, /^lift\.(?:shaft\.right|shaft\.band\.\d+\.1|car\.right)(?:\.|$)/u)
-        : r.meshes,
-      facts: { ...r.facts, "Cabin at": r.transfer.parkedAt },
+      meshes,
+      mechanisms: cutaway ? liftTravel(r.c, meshes) : r.mechanisms,
+      facts: { ...r.facts, "Initial cabin": r.transfer.parkedAt },
     };
   }
 }

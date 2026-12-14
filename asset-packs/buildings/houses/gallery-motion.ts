@@ -1,4 +1,4 @@
-import { applyPose, rotateVector } from "@scenurgy/asset-sdk";
+import { applyPose, galleryEmitterBanks, rotateVector } from "@scenurgy/asset-sdk";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
 import {
   mountMechanismControl,
@@ -6,6 +6,7 @@ import {
   type MechanismControl,
 } from "@scenurgy/asset-sdk/mechanisms";
 import type { Draft, V } from "./draft";
+import { houses } from "./symbols";
 
 interface GateLeaf {
   readonly pivot: V;
@@ -81,6 +82,8 @@ export function placeGalleryMotion(parent: Draft, child: Draft, position: V, yaw
 
 /** Retain a control only when its moving stock survived the same projection. */
 export function publishBuildingMotion(d: Draft, model: GalleryModel): GalleryModel {
+  const emissionControls = architecturalCircuits(d, model);
+  if (emissionControls.length) model = { ...model, emissionControls };
   if (!d.galleryControls.length) return model;
   const owners = new Set(
     model.meshes.flatMap(
@@ -95,4 +98,32 @@ export function publishBuildingMotion(d: Draft, model: GalleryModel): GalleryMod
   const mechanisms = { schemaVersion: 1, controls } as const;
   validateMechanismManifest(mechanisms, owners);
   return { ...model, mechanisms };
+}
+
+/** @param d - Post-cut survey shared by all four building families.
+ * @param model - Actual finish ratings after seeded wear and weathering.
+ * @returns Separate architectural circuits. Only the construction-owned light
+ * channel participates; omit plain soffit paint and incidental coloured metal.
+ * Source IDs survive fracture's split material aliases. Group rank-and-file
+ * strips so a high-rise does not allocate per-window lights or draw commands. */
+function architecturalCircuits(d: Draft, model: GalleryModel) {
+  const material = houses.paint("light");
+  const light = model.meshes.find((m) => m.material === material);
+  if (!light?.emission || !light.color.some((c) => c > 0)) return [];
+  const owners = new Map<string, string[]>();
+  for (const shape of d.shapes) {
+    if (shape.finish !== "light" || shape.type === "Ceiling") continue;
+    const group = owners.get(shape.type) ?? [];
+    group.push(shape.id);
+    owners.set(shape.type, group);
+  }
+  return [...owners].flatMap(([type, parts]) =>
+    galleryEmitterBanks({
+      path: ["lighting", type],
+      label: type.replace(/([a-z])([A-Z])/gu, "$1 $2") + " brightness",
+      material,
+      parts,
+      emission: light.emission ?? 0,
+    }),
+  );
 }

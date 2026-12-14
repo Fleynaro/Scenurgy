@@ -46,12 +46,12 @@ function centre(draw: GalleryMesh, start: number, count: number): Vec3 {
  * surface to each. Omit for a single fixture (group its filaments as one bulb).
  * @returns At most two distinct lamps, no geometry copies or scene graph handles.
  * Work is linear in matching indices; storage beyond the model stays constant. */
-export function galleryPracticals(
+export function galleryPracticalSurvey(
   model: GalleryModel,
   material: string,
   reach: number,
   targets?: readonly [Vec3] | readonly [Vec3, Vec3],
-): readonly Practical[] {
+): readonly { light: Practical; part: string }[] {
   if (!Number.isFinite(reach) || reach <= 0 || reach > 1000)
     throw RangeError("Invalid preview light throw");
   // The type controls trusted callers. Guard the runtime boundary as
@@ -65,7 +65,7 @@ export function galleryPracticals(
       axes.some((axis) => !Number.isFinite(target[axis]))
     )
       throw RangeError("Invalid survey target");
-  const best: { light: Practical; distance: number }[] = [];
+  const best: { candidate: { light: Practical; part: string }; distance: number }[] = [];
   for (const draw of model.meshes) {
     const emission = draw.emission ?? 0;
     if (draw.material !== material || draw.skin || draw.background) continue;
@@ -82,19 +82,40 @@ export function galleryPracticals(
     const ranges =
       targets && draw.surfaces?.length
         ? draw.surfaces
-        : [{ firstIndex: 0, indexCount: draw.indices.length }];
+        : [
+            {
+              part: draw.part,
+              sourcePart: undefined,
+              firstIndex: 0,
+              indexCount: draw.indices.length,
+            },
+          ];
     let end = 0;
-    for (const { firstIndex, indexCount } of ranges) {
+    for (const { firstIndex, indexCount, part, sourcePart } of ranges) {
       if (firstIndex < end) throw RangeError("Overlapping emitter ranges");
       end = firstIndex + indexCount;
       const at = centre(draw, firstIndex, indexCount);
       const light = { at, color, range: 2.8 * reach, intensity };
-      if (!targets) return [light];
+      // Preserve the same object for both targets so coincident surveys
+      // cannot silently request two lights at one source.
+      const candidate = { light, part: sourcePart ?? part };
+      if (!targets) return [candidate];
       for (const [index, target] of targets.entries()) {
         const distance = Math.hypot(at[0] - target[0], at[1] - target[1], at[2] - target[2]);
-        if (distance < (best[index]?.distance ?? Infinity)) best[index] = { light, distance };
+        if (distance < (best[index]?.distance ?? Infinity)) best[index] = { candidate, distance };
       }
     }
   }
-  return [...new Set(best.map(({ light }) => light))];
+  return [...new Set(best.map(({ candidate }) => candidate))];
+}
+
+/** Existing presentation-only consumer. Keep surface identities out of stage
+ * data for renderers that do not request controllable circuits. */
+export function galleryPracticals(
+  model: GalleryModel,
+  material: string,
+  reach: number,
+  targets?: readonly [Vec3] | readonly [Vec3, Vec3],
+): readonly Practical[] {
+  return galleryPracticalSurvey(model, material, reach, targets).map(({ light }) => light);
 }

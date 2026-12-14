@@ -13,8 +13,11 @@ Set either `slots` or `vents` to zero to omit the grilles. Indicators are opaque
 Each protective cover opens separately over the **sealed backing**.
 Its handle, stripe, indicator inserts and every fitted vent bank travel together.
 The gasket, hinge blocks, visor and other bays stay still. Simplifying away a
-visible hinge block does not move the bearing line. No controls are inferred
-from the coloured indicators.
+visible hinge block does not move the bearing line. Each bay with indicator inserts
+also has an independent live brightness target. It acts on those moving
+inserts, not the surrounding door or a fixed point in space. Zero emission
+starts an installed bank off (rated 0.7×); absent or black indicators and Far
+LOD provide no action. This is not a simulation of the electronics.
 
 ## Editable examples
 

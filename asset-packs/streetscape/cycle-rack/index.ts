@@ -1,7 +1,8 @@
 import type { Assembly } from "../construction/assembly";
 import { add, unit, type V } from "../construction/frame";
 import { count, finish, lamp, range, toggle, type Values } from "../construction/inputs";
-import { register } from "../construction/provider";
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { markingCircuits, register } from "../construction/provider";
 
 const controls = {
   hoops: count("Bent hoops", 4, 1, 12),
@@ -27,6 +28,10 @@ const controls = {
  * rail, clear centre and two separately surveyed sockets per hoop. */
 class CycleRackBuilder {
   readonly controls = controls;
+  /** Only actual lights, never painted substitutes or absent coarse markings. */
+  practicals(p: Values<typeof controls>, stock: AssetConstruction, level: number) {
+    return p.reflective ? markingCircuits(p, stock, level, "Marker sleeves") : {};
+  }
   /** @param w - Static, per-member survey. @param p - Admitted section and layout. */
   compose(w: Assembly, p: Values<typeof controls>) {
     const half = p.depth / 2,

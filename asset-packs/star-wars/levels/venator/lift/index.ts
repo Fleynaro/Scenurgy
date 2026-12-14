@@ -1,3 +1,4 @@
+import { liftTravel } from "./travel";
 import { fixed } from "../../shared/assembly";
 import { TowerStock, mouth, type Lod } from "../bridge/stock";
 import { liftControls, type VenatorLiftControls } from "./controls";
@@ -7,7 +8,7 @@ export { venatorLiftFields, venatorLiftDefaults, type VenatorLiftControls } from
 
 /** @param edits - Two fixed stops at 0 and rise; the room side is always
  * a real open socket. It ends at a solid landing door at the vacant stop.
- * @returns Static occurrence, room sockets and future car parking frames
+ * @returns As-built contacts, room sockets and separately playable trip
  * (never a claim that the two decks are presently walkable end-to-end). */
 export async function buildVenatorLift(lod: Lod = 0, edits: Partial<VenatorLiftControls> = {}) {
   const c = liftControls({ ...edits, lod });
@@ -31,6 +32,12 @@ export async function buildVenatorLift(lod: Lod = 0, edits: Partial<VenatorLiftC
   const result = await yard.finishModule(() => {
     drawLift(yard, c);
   }, [lower.port, upper.port]);
-  return { ...result, c, lower, upper, transfer };
+  const mechanisms = liftTravel(c, result.meshes);
+  const moving = new Set(
+    mechanisms.controls.flatMap((control) => control.outputs.map((o) => o.part)),
+  );
+  const movingContacts = yard.contactBindings.filter(({ part }) => moving.has(part));
+  return { ...result, c, lower, upper, transfer, mechanisms, movingContacts };
 }
+export { poseLiftContacts } from "./travel";
 export { venatorLiftCards } from "./gallery";

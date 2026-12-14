@@ -134,3 +134,13 @@ triangles, requested samples and native contact backing. The SDK also offers
 [triangle-box incidence](clearance-box.ts) and
 [indexed route measurements](geometry-evidence/README.md). These functions verify
 specific data supplied by the caller. They do not choose layouts or authorize writes.
+
+### Retained fixture lighting
+
+[Emitter banks](gallery-emitter-banks.ts) bind one explicitly installed material
+and its surviving owner IDs to a typed, per-instance brightness target (0–1).
+Use the same control to drive a script or the inspector. A zero-output source
+needs an explicit standby rating to be switchable. Ownership is deduplicated,
+and large circuits are partitioned at 128 owners. No point light, signed
+asset mutation or electrical simulation is implied. [Fixture projection](gallery-provider.ts)
+forwards these controls alongside existing joints and practical lamps.

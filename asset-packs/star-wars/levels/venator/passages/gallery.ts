@@ -36,8 +36,16 @@ export function card<T extends GalleryValues>(
       const { lod, ...edits } = checkedGalleryValues(domain, values);
       if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Unknown deck detail");
       const source = await build(lod, edits as Partial<T>);
-      const { meshes, facts } = source;
-      return project({ stage: crewStudy(edits), meshes, ...(facts && { facts }) }, source);
+      const { meshes, facts, mechanisms } = source;
+      return project(
+        {
+          stage: crewStudy(edits),
+          meshes,
+          ...(facts && { facts }),
+          ...(mechanisms && { mechanisms }),
+        },
+        source,
+      );
     },
   };
 }

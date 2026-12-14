@@ -1,3 +1,4 @@
+import { gateTracks } from "./travel";
 import type { TowerStock } from "../bridge/stock";
 import type { VenatorLiftControls as Lift } from "./controls";
 
@@ -59,10 +60,11 @@ function landing(f: TowerStock, c: Lift, sign: -1 | 1, y: number, occupied: bool
       [s * (w + 0.285), y + h / 2, sign * (D - 0.045)],
       [0.27, h, 0.06],
     );
+    // Deck colours are fixed wayfinding marks; they are not occupancy flags.
     f.box(
       wing + ".lens",
       "lamp",
-      occupied ? "lamp" : "blue",
+      sign < 0 ? "lamp" : "blue",
       [s * (w + 0.285), y + h * 0.59, sign * (D - 0.009)],
       [0.041, h * 0.58, 0.012],
     );
@@ -98,39 +100,44 @@ function landing(f: TowerStock, c: Lift, sign: -1 | 1, y: number, occupied: bool
           [0.126, 0.051, 0.006],
         );
     }
-    if (!occupied) {
-      const leaf = wing + ".leaf";
-      const face = z(c.leafInset + 0.1);
+    // Retain both landing pairs. The occupied stop parks its blades
+    // behind the reveal; the vacant stop has a physical barrier.
+    const leaf = wing + ".leaf";
+    f.name(leaf, "leaf", [s * w, y, z(c.leafInset)]);
+    for (const blade of gateTracks(c, false)) {
+      const x = s * (blade.closed + (occupied ? blade.travel : 0));
+      const owner = leaf + "." + blade.name;
+      const front = c.leafInset + blade.inset + blade.depth / 2;
       f.box(
-        leaf,
+        owner,
         "leaf",
         "panel",
-        [(s * w) / 2, y + h / 2, z(c.leafInset + 0.05)],
-        [w, h, 0.1],
+        [x, y + h / 2, z(c.leafInset + blade.inset)],
+        [blade.width, h, blade.depth],
         true,
       );
       f.box(
-        leaf + ".bead",
+        owner + ".bead",
         "trim",
         "rib",
-        [s * 0.03, y + h / 2, face + sign * 0.008],
-        [0.06, h, 0.016],
+        [x - s * (blade.width / 2 - 0.023), y + h / 2, z(front + 0.001)],
+        [0.046, h, 0.002],
       );
       if (f.lod < 2) {
         for (let i = 0; i < 3; i++)
           f.box(
-            leaf + ".field." + String(i),
+            owner + ".field." + String(i),
             "plate",
             "shell",
-            [s * w * 0.52, y + ((i + 0.5) * h) / 3, face + sign * 0.012],
-            [w * 0.8, h / 3 - 0.08, 0.024],
+            [x + s * 0.018, y + ((i + 0.5) * h) / 3, z(front + 0.001)],
+            [blade.width - 0.095, h / 3 - 0.08, 0.002],
           );
         f.box(
-          leaf + ".status",
+          owner + ".status",
           "indicator",
           "red",
-          [s * w * 0.52, y + h * 0.55, face + sign * 0.028],
-          [w * 0.56, 0.045, 0.01],
+          [x, y + h * 0.55, z(front + 0.003)],
+          [blade.width * 0.54, 0.045, 0.002],
         );
       }
     }
@@ -156,7 +163,7 @@ function landing(f: TowerStock, c: Lift, sign: -1 | 1, y: number, occupied: bool
     f.box(
       id + ".bar." + String(i),
       "lamp",
-      occupied ? "lamp" : "red",
+      "lamp",
       [(i - (c.lampCount - 1) / 2) * pitch, y + h + 0.15, sign * (D - 0.016)],
       [pitch * 0.8, 0.08, 0.026],
     );
@@ -237,8 +244,7 @@ function car(f: TowerStock, c: Lift) {
               [0.012, 0.026, (D - 0.3) * 0.28],
             );
       }
-    // Four independent door returns, two at each end of the car. When the
-    // closest stop switches, only which side contains the closed pair changes.
+    // Door returns are fixed to the car, two at each end.
     for (const facing of [-1, 1]) {
       const leaf = id + (facing === 1 ? ".fore" : ".aft") + (s === 1 ? ".r" : ".l");
       const gap = inner - w;
@@ -267,28 +273,35 @@ function car(f: TowerStock, c: Lift) {
               ],
               [0.052, 0.045, 0.012],
             );
-      if (facing !== sign) {
+      // Both car sides travel with the cabin. Each blade also has a
+      // side-specific slide; the wall, jamb and keypad never slide.
+      const gate = leaf + ".gate";
+      f.name(gate, "leaf", [s * w, y, facing * D]);
+      for (const blade of gateTracks(c, true)) {
+        const x = s * (blade.closed + (facing === sign ? blade.travel : 0));
+        const owner = gate + "." + blade.name;
+        const front = D - 0.01 - blade.inset - blade.depth / 2;
         f.box(
-          leaf + ".gate",
+          owner,
           "leaf",
           "shell",
-          [(s * w) / 2, y + h / 2, facing * (D - 0.08)],
-          [w, h, 0.16],
+          [x, y + h / 2, facing * (D - 0.01 - blade.inset)],
+          [blade.width, h, blade.depth],
           true,
         );
         f.box(
-          leaf + ".gate.line",
+          owner + ".line",
           "trim",
           "panel",
-          [s * 0.04, y + h / 2, facing * (D - 0.168)],
-          [0.08, h, 0.016],
+          [x - s * (blade.width / 2 - 0.022), y + h / 2, facing * (front - 0.001)],
+          [0.044, h, 0.002],
         );
         f.box(
-          leaf + ".gate.belt",
+          owner + ".belt",
           "trim",
           "rib",
-          [s * w * 0.52, y + h * 0.42, facing * (D - 0.17)],
-          [w * 0.83, 0.24, 0.02],
+          [x + s * 0.02, y + h * 0.42, facing * (front - 0.001)],
+          [blade.width - 0.09, 0.24, 0.002],
         );
       }
     }

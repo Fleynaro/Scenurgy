@@ -68,6 +68,7 @@ class BollardBuilder {
         intensity: 0.24 * p.height * p.height,
         emission: p.emission || 0.8,
         on: p.emission > 0,
+        continuous: true,
       };
     });
     const { lights, lightControls } = galleryLightRig(heads);
