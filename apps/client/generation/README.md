@@ -107,3 +107,22 @@ packet budget is 16 MiB per page, with a 96 MiB resident frame budget.
 A measured dense Mid page uses about 9.2 MiB, above the 4 MiB target.
 Chromium visual and continuity runs use software WebGL and do not
 establish phone FPS, launch latency or memory use on a physical GPU.
+
+### Landscape and interior traversal
+
+The **Highland grotto** example (seed 817, Mid geometry, HD materials) is
+shown looking into the cave and back out from below its entrance. The
+rock is still visibly faceted; the cave mouth and passage are real
+geometry, not a decal on the terrain.
+[Terrain integration checks](../../../tests/integration/vector-terrain.test.ts)
+sample the open passage, intact roof and seam on signed neighboring pages.
+
+![Cave mouth in the mountain cut](images/Cave-Entrance.jpg)
+![Looking back at the cave mouth from below](images/Cave-Below.jpg)
+
+The following frame is a separate authored two-floor level after flying
+up its native stairs. It tests camera traversal, not player collision.
+The [interior checks](../../../tests/integration/vector-interiors.test.ts)
+test clearances and supported furniture independently.
+
+![Generated upper room after following the corridor and stairs](images/Interior-Upper-Room.jpg)
