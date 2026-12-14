@@ -90,3 +90,10 @@ each **filing cabinet** tray has its own slide and real liner (even when
 initially closed), and the **linen chest** lid raises with its top straps;
 case straps and hinge barrels stay fixed. These additions use the
 independent Gallery recipe path, not signed World storage recipes.
+
+The modular train exposes **boxcar and refrigerated wagon freight doors**,
+one pair per side of each occurrence. The existing open geometry has a real
+loading aperture at all LODs. Templates keep their geometry reuse; mounted
+controls are renamed and transformed per copy. A repeated neighboring car,
+fixed tracks and its opposite-side door remain independent. Passenger
+vestibules and baggage shutters are not yet part of this freight pilot.
