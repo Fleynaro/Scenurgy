@@ -72,8 +72,24 @@ only. A local walking actor inside a supported gate's conservative swept
 volume blocks new travel before the host accepts the command. Walking input
 waits out an in-flight stroke rather than racing a closing panel.
 This does not yet implement multi-actor scheduling or automatic reversal,
-dynamic route planning, optical perception, or stair rehearsal for Levels.
+dynamic route planning, general object recognition, or stair rehearsal for Levels.
 **Check capsule clearance** probes the selected passage from one side of
 its aperture to the other, using the same native domain and profile as the
 walking Player. It reports a tick-scoped result, not route authority, floor
 support, or clearance after later commands.
+
+### On-demand aperture visibility (interactive edition)
+
+In **Levels with interactions**, aim the current inspection or walking camera
+toward a near bulkhead. Choose its child occurrence in **Aperture visibility**
+and press **Probe visibility**. In inspection mode, **Look at aperture** turns
+the existing camera without moving its eye. The result is a snapshot at the acknowledged
+simulation tick, tracing a short eye-to-aperture segment through the checked
+indexed surfaces. Probe again after an interaction to sample the new position
+of the leaf. The result is about this optical path, not object recognition.
+
+The reference backend admits at most a 16-member, 50k-triangle complete
+interactive Level and a 14 m probe lying in the observer's forward view.
+No complete witness, unsupported glass/non-rigid optical surface, off-view or
+out-of-range demand yields **Unknown**. Physics contact is not treated as
+optical geometry. Nothing updates the optical index on each render frame.

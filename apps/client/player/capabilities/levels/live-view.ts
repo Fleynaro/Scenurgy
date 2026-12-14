@@ -3,6 +3,7 @@ import type { PlayerControls, PlayerSource, SimulationBookmark } from "@scenurgy
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { AssetBounds } from "@scenurgy/asset-sdk";
 import { createGroundedView, groundedActorHalfExtents } from "../../grounded-view";
+import { mountLevelOptics } from "./interaction-optics";
 import { mountPassageClearance } from "./passage-clearance";
 import { mountInteractionPanel } from "./interaction-panel";
 import { levelMotion, levelStaticPins, mountLevelMovers, supportsMovingContact } from "./runtime";
@@ -64,10 +65,14 @@ export async function mountLiveLevel(
     },
     signal,
   );
-  let disposeGround: (() => void) | undefined, disposeFallback: (() => void) | undefined;
-  let removeClearance: (() => void) | undefined;
+  let disposeGround: (() => void) | undefined,
+    disposeFallback: (() => void) | undefined,
+    removeClearance: (() => void) | undefined,
+    disposeOptics: (() => void) | undefined;
   const dispose = () => {
     disposeFallback?.();
+    // Retire both observations before the walking lease or renderer they read.
+    disposeOptics?.();
     removeClearance?.();
     disposeGround?.();
     panel.dispose();
@@ -164,6 +169,7 @@ export async function mountLiveLevel(
         "Level available for inspection. Walking is unavailable for these contacts.";
     }
     refresh();
+    disposeOptics = mountLevelOptics(read, view, canvas, motion, current, signal);
     return {
       dispose,
       viewpoint: () => grounded?.viewpoint(),
