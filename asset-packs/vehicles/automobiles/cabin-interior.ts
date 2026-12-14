@@ -1,6 +1,7 @@
 import type { GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import type { Canopy } from "./cabin";
+import { doorBays } from "./side-doors";
 import { mix } from "./layout";
 import type { Car, Paint, Pen, V } from "./mesh";
 
@@ -281,13 +282,7 @@ function seating(car: Car, at: Canopy, f: CabinFrame, settings: CabinDetail): vo
  * Door cards are clipped to the number of door bays and remain inside the
  * sill. Small controls appear only on the closest representation. */
 function trimAndFloor(car: Car, f: CabinFrame): void {
-  const halves: readonly (readonly [number, number])[] =
-    car.p.doors === "two"
-      ? [[0.17, 0.83]]
-      : [
-          [0.14, 0.43],
-          [0.49, 0.84],
-        ];
+  const bays = doorBays(car);
   for (const s of leftRight) {
     const side = s < 0 ? "left" : "right";
     const foot: V = [
@@ -305,11 +300,17 @@ function trimAndFloor(car: Car, f: CabinFrame): void {
       },
       1,
     );
-    for (const [n, [a, b]] of halves.entries()) {
+    for (const [n, { from, to }] of bays.entries()) {
       const id = root + "." + side + "Door" + String(n + 1);
-      const z0 = f.z(a),
-        z1 = f.z(b),
-        depth = z1 - z0,
+      // Leave 8% at each edge so padded trim clears the fixed posts and
+      // never bridges two leaves (especially on a two-door long roof).
+      const { front, rear, r, gap } = car.d;
+      const z0 = Math.max(mix(from, to, 0.08), rear + r + gap + 0.005),
+        z1 = Math.min(mix(from, to, 0.92), front - r - gap - 0.005);
+      // A cab-over or extreme short-wheelbase design may leave too little
+      // straight sheet to fit even a release. Keep its main liner only.
+      if (z1 - z0 < 0.2) continue;
+      const depth = z1 - z0,
         z = (z0 + z1) / 2;
       const x = s * (f.width - 0.039);
       const panel: V = [x, f.floor + 0.083, z];

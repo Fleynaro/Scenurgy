@@ -476,3 +476,46 @@ test("surveyed service lift stops select lower, middle and upper on a retained c
   expect(await frame()).toBe(middle);
   await noRebuild();
 });
+
+test("car side doors open independently without a new Gallery build", async ({ page }, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(page, "vehicles%2Fmodern-car");
+  const camera = page.getByLabel("Camera angle");
+  await camera.selectOption("top");
+  await page.getByLabel("Rendering quality").selectOption("hd");
+  await button("Interact").click();
+  const control = page.getByLabel("Control", { exact: true });
+  await expect(control.locator("option")).toHaveCount(6);
+  const read = async () => {
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    return frame();
+  };
+  const closed = await read();
+  const poses = new Set([closed]);
+  const doors = ["Front right door", "Rear right door", "Front left door", "Rear left door"];
+  const canvas = page.getByLabel("3D model");
+  for (const label of doors) {
+    await control.selectOption({ label });
+    await settled(0);
+    await button("Open").click();
+    await settled(1);
+    poses.add(await read());
+  }
+  expect(poses.size).toBe(5);
+  await canvas.screenshot({ path: info.outputPath("car-doors-top-hd.png") });
+  for (const angle of ["front", "back", "left", "right", "perspective"]) {
+    await camera.selectOption(angle);
+    await read();
+    await canvas.screenshot({ path: info.outputPath("car-doors-" + angle + "-hd.png") });
+  }
+  await camera.selectOption("top");
+  for (const label of [...doors].reverse()) {
+    await control.selectOption({ label });
+    await settled(1);
+    await button("Close").click();
+    await settled(0);
+  }
+  expect(await read()).toBe(closed);
+  await noRebuild();
+});

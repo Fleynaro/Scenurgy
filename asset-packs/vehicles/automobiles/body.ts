@@ -1,6 +1,14 @@
 import { deck, painted, patch, run, side, stripe } from "./coachwork";
 import type { Car, V, Paint, Pen } from "./mesh";
 import { mix, clamp } from "./layout";
+import {
+  beltStation,
+  frontPost,
+  doorBays,
+  doorLining,
+  doorSills,
+  ventPlacement,
+} from "./side-doors";
 import { tuning } from "./tuning";
 import { closureLimits, liftgateBody } from "./service-bays";
 import type { ServiceSettings } from "./service-settings";
@@ -31,8 +39,14 @@ function bottom(car: Car, z: number) {
 }
 /** @param car - Glasshouse and wheel datums. @returns Panel boundaries
  * from the tail. The rear door ends before a wagon's fixed quarter light.
- * Two-door cars move the front hinge line independently of wheel spacing. */
-function cuts({ d, p }: Car) {
+ * @param articulated - Use the glasshouse knots in Models and retain the
+ * original v1 coachwork datums for installed asset recipes. */
+function cuts(car: Car, articulated: boolean) {
+  const { d, p } = car;
+  if (articulated) {
+    const bays = doorBays(car);
+    return [d.tail, ...bays.map((bay) => bay.from), beltStation(d, frontPost), d.nose];
+  }
   const a = d.rearBase + 0.19 * (d.pillar - d.rearBase);
   const b = d.frontBase - 0.08 * (d.frontBase - d.pillar);
   return [d.tail, ...(p.doors === "four" ? [a] : []), d.pillar, b, d.nose];
@@ -42,10 +56,10 @@ function cuts({ d, p }: Car) {
  * their analytic registration when the straight spans are simplified.
  * Insert the most important knots first. Submillimetre slivers at coincident
  * arc/door cuts would turn into zero-area faces in a Float32Array. */
-function sections(car: Car, m: Pen) {
+function sections(car: Car, m: Pen, articulated = false) {
   const { d } = car,
     R = d.r + d.gap;
-  const knots = [...cuts(car), d.frontBase, d.rearBase];
+  const knots = [...cuts(car, articulated), d.frontBase, d.rearBase];
   const add = (z: number, tol = 0.0005) => {
     if (!knots.some((x) => Math.abs(x - z) < tol)) knots.push(z);
   };
@@ -239,14 +253,16 @@ function lids(car: Car, end: number, service?: ServiceSettings) {
 }
 /** @param car - Side assembly. @param sign - Vehicle side sign.
  * @param prefix - Stable local side name. @param axle - Centre of wheel.
+ * @param articulated - Share the exact door hem sampling in Models.
  * The arch tunnel spans the tyre width with margin for the most inset track.
  * The dark rear wall is supplied by the continuous central underbody. */
-function well(car: Car, sign: number, prefix: string, axle: number) {
+function well(car: Car, sign: number, prefix: string, axle: number, articulated: boolean) {
   const { p, d } = car,
     r = d.r + d.gap;
   const id = prefix + (axle > 0 ? "FrontWell" : "RearWell");
   const fix: V = [sign * d.half, d.r, axle];
-  const path = (m: Pen) => sections(car, m).filter((z) => Math.abs(z - axle) <= r + 0.0051);
+  const path = (m: Pen) =>
+    sections(car, m, articulated).filter((z) => Math.abs(z - axle) <= r + 0.0051);
   const at = (z: number) => side(car, sign, z, bottom(car, z));
   const inset = (z: number): V => [sign * (d.half - 0.49), at(z)[1], at(z)[2]];
   car.add(id, "WheelWell", fix, ["void"], (m) => {
@@ -297,27 +313,49 @@ function well(car: Car, sign: number, prefix: string, axle: number) {
 }
 
 /** @param car - Complete specification. @param sign - Outward direction.
- * @param prefix - Unique side key. Draw the metal between the arches as a
+ * @param prefix - Unique side key. @param articulated - Split moving Models stock.
+ * Draw the metal between the arches as a
  * continuous surface, assigning the cells to the appropriate movable panel.
  * A door can straddle part of an arch. Its actual hem follows the aperture. */
-function panels(car: Car, sign: number, prefix: string) {
+function panels(car: Car, sign: number, prefix: string, articulated: boolean) {
   const { d, p } = car,
     n: V = [sign, 0, 0],
-    limits = cuts(car);
+    limits = cuts(car, articulated);
   const h = (z: number, v: number, x = 0) => side(car, sign, z, v, x);
-  const vAt = (z: number, t: number) => mix(bottom(car, z), 1, t);
+  const ledge = (z: number, f: number): V => [
+    sign * mix(d.glassWidth, d.flank(z, 1), f),
+    d.belt - 0.032 * f * f,
+    z,
+  ];
   pairs(limits, (z0, z1) => {
     const door = z0 !== d.tail && z1 !== d.nose;
     const front = z0 >= d.pillar;
+    // Reserve the lower 70 mm for the fixed step. Leave a little extra
+    // steel over the actual arch, even when its top is close to the belt.
+    const hem = (z: number) =>
+      door && articulated
+        ? Math.max(mix(bottom(car, z), 1, 0.085), 0.07 / (d.shoulder(z) - d.floor))
+        : bottom(car, z);
+    const vAt = (z: number, t: number) => mix(hem(z), 1, t);
     const id = prefix + (door ? (front ? "FrontDoor" : "RearDoor") : front ? "Fender" : "Quarter");
     const mid = mix(z0, z1, 0.5);
+    const spans = (m: Pen) => sections(car, m, articulated).filter((z) => z >= z0 && z <= z1);
+    if (door && articulated) {
+      const low = (z: number) => h(z, hem(z));
+      const outline = (m: Pen, z: number) => ({
+        skin: heights(m.level).map((t) => ({ t, point: h(z, vAt(z, t)) })),
+        lip: run(1, 0, m.level === 0 ? 4 : 2).map((t) => ledge(z, t)),
+      });
+      doorLining(car, id, sign, spans, low, outline, mid);
+      doorSills(car, id, sign, spans, low, (z) => h(z, bottom(car, z)), mid);
+    }
     car.add(
       id,
       door ? "Door" : front ? "Fender" : "QuarterPanel",
       h(mid, vAt(mid, 0.63)),
       ["body", "accent", "black", "rubber"],
       (m) => {
-        const knots = sections(car, m).filter((z) => z >= z0 && z <= z1);
+        const knots = spans(m);
         pairs(knots, (a, b) => {
           const center = (a + b) / 2;
           pairs(heights(m.level), (l, r) => {
@@ -344,11 +382,6 @@ function panels(car: Car, sign: number, prefix: string) {
           // Each open flank has a rolled rain ledge from the glass foot to the
           // shoulder. Four close samples carry the same curvature as the lid edge.
           if (center > d.rearBase && center < d.frontBase) {
-            const ledge = (z: number, f: number): V => [
-              sign * mix(d.glassWidth, d.flank(z, 1), f),
-              d.belt - 0.032 * f * f,
-              z,
-            ];
             pairs(run(0, 1, m.level === 0 ? 4 : 2), (u, v) => {
               patch(m, "body", [0, 1, 0], ledge, a, b, u, v);
             });
@@ -369,7 +402,9 @@ function panels(car: Car, sign: number, prefix: string) {
                   : p.livery === "spear"
                     ? 0.67 - 0.33 * f
                     : 0.17;
-              return h(z, base + w * t * (p.livery === "spear" ? 1 - 0.94 * f : 1), 0.005);
+              const extent = w * (p.livery === "spear" ? 1 - 0.94 * f : 1);
+              const line = door && articulated ? Math.max(base, hem(z) + 0.33 * extent) : base;
+              return h(z, line + w * t * (p.livery === "spear" ? 1 - 0.94 * f : 1), 0.005);
             };
             patch(m, "accent", n, art, a, b, 0, 1);
             if (p.livery !== "spear" && !m.level) patch(m, "accent", n, art, a, b, -0.32, -0.17);
@@ -431,14 +466,13 @@ function panels(car: Car, sign: number, prefix: string) {
     });
   }
   if (p.sideVents) {
-    const z = rear + 0.22;
-    car.add(prefix + "Vent", "SideVent", h(z, 0.49), ["void", "gunmetal"], (m) => {
+    const size = Math.min(0.49, 0.48 * (front - rear));
+    const vent = articulated
+      ? ventPlacement(car, prefix, rear, front, size)
+      : { id: prefix + "Vent", start: rear + 0.046, length: size, center: rear + 0.22 };
+    car.add(vent.id, "SideVent", h(vent.center, 0.49), ["void", "gunmetal"], (m) => {
       const air = (u: number, v: number) =>
-        h(
-          rear + 0.046 + u * Math.min(0.49, 0.48 * (front - rear)) * (0.18 + 0.82 * v),
-          mix(0.28, 0.66, v),
-          0.012,
-        );
+        h(vent.start + u * vent.length * (0.18 + 0.82 * v), mix(0.28, 0.66, v), 0.012);
       pairs(run(0, 1, m.level === 2 ? 2 : 7), (a, b) => {
         patch(m, "void", n, air, 0, 1, a, b);
       });
@@ -466,18 +500,37 @@ export function body(car: Car, service?: ServiceSettings) {
       [0, y - 0.014, (d.frontBase + d.rearBase) / 2],
       [2 * d.glassWidth, 0.028, d.frontBase - d.rearBase],
     );
-    const zs = sections(car, m);
+    const zs = sections(car, m, !!service);
+    // Close the central pedestal below the seat tray. Terminate at the
+    // same inset as the wheel wells, never out at the door aperture.
+    if (service)
+      m.box(
+        "plastic",
+        [0, (d.floor + y - 0.008) / 2, (d.frontBase + d.rearBase) / 2],
+        [2 * inner - 0.006, y - 0.048 - d.floor, d.frontBase - d.rearBase],
+      );
     for (const s of [-1, 1]) {
       const end = s > 0 ? d.frontBase : d.rearBase;
       // A wagon's luggage floor continues into the cabin. The old fixed
       // transverse wall remains on World v1 and on enclosed sedan boots.
       if (!service || s > 0 || !liftgateBody(car))
         m.box("dash", [0, d.belt - 0.09, end - s * 0.012], [d.glassWidth * 2, 0.18, 0.024]);
-      m.box(
-        "dash",
-        [s * (d.glassWidth - 0.012), d.belt - 0.09, (d.frontBase + d.rearBase) / 2],
-        [0.024, 0.18, d.frontBase - d.rearBase],
-      );
+      // Only fixed quarter panels and the pillars retain the old tub wall.
+      // The remaining liner is part of the door and rotates out of the way.
+      const wallStrip = (a: number, b: number) => {
+        m.box(
+          "dash",
+          [s * (d.glassWidth - 0.012), d.belt - 0.09, (a + b) / 2],
+          [0.024, 0.18, b - a],
+        );
+      };
+      if (service) {
+        const bays = doorBays(car);
+        for (const [i, bay] of bays.entries()) {
+          if (!i) wallStrip(d.rearBase, bay.from);
+          if (i === bays.length - 1) wallStrip(bay.to, d.frontBase);
+        }
+      } else wallStrip(d.rearBase, d.frontBase);
       const at = (z: number, h: number): V => [s * inner, h, z];
       // Close each well directly at the variable arch height. A high
       // continuous backplate would poke through the falling bonnet or the
@@ -520,8 +573,8 @@ export function body(car: Car, service?: ServiceSettings) {
   for (const s of [-1, 1]) {
     lids(car, s, service);
     const name = s > 0 ? "right" : "left";
-    panels(car, s, name);
-    for (const axle of [d.front, d.rear]) well(car, s, name, axle);
+    panels(car, s, name, !!service);
+    for (const axle of [d.front, d.rear]) well(car, s, name, axle, !!service);
   }
   tuning(car);
 }

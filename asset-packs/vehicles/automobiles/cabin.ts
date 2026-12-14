@@ -1,3 +1,4 @@
+import { beltStation, hasQuarter, rearPost, frontPost } from "./side-doors";
 import { painted, stripe } from "./coachwork";
 import type { Car, Paint, Pen, V } from "./mesh";
 import { cockpit, mirrors, roofEquipment } from "./cabin-fittings";
@@ -52,7 +53,7 @@ export function glasshouse({ p, d }: Car) {
   return (u: number, t: number, h: number): V => {
     const a = 2 * t - 1,
       bulge = 1 - a * a;
-    const base = d.rearBase + (d.frontBase - d.rearBase) * t + baseShift * bulge;
+    const base = beltStation(d, t);
     // Bow the header outwards by 22–76 mm at centre. It dies at |u|=1,
     // so the side pillar and windscreen edges share the very same curve.
     const bow = (0.022 + 0.054 * rounded) * (1 - u * u);
@@ -227,13 +228,13 @@ function bays(quarter: boolean): Bay[] {
   if (quarter)
     layout.push(
       { key: "quarter", a: 0.12, b: 0.254, pillar: false },
-      { key: "pillarC", a: 0.254, b: 0.286, pillar: true },
+      { key: "pillarC", a: 0.254, b: rearPost(quarter), pillar: true },
     );
   layout.push(
-    { key: "rear", a: quarter ? 0.286 : 0.12, b: 0.477, pillar: false },
+    { key: "rear", a: rearPost(quarter), b: 0.477, pillar: false },
     { key: "pillarB", a: 0.477, b: 0.523, pillar: true },
-    { key: "front", a: 0.523, b: 0.93, pillar: false },
-    { key: "pillarA", a: 0.93, b: 1, pillar: true },
+    { key: "front", a: 0.523, b: frontPost, pillar: false },
+    { key: "pillarA", a: frontPost, b: 1, pillar: true },
   );
   return layout;
 }
@@ -249,14 +250,22 @@ function columns(m: Pen, { a, b, pillar }: Bay): number[] {
 
 /** @param car - Resolved recipe. @param at - Continuous section evaluator.
  * @param parts - Ordered bays. @param side - Left (-X) or right (+X).
- * @returns Nothing. The moulding owns the two uninterrupted horizontal
- * rails, glass and pillar faces fill the remaining opening between them.
+ * @param articulated - Split the waist and upper seal by actual door leaf
+ * in Models only. The continuous cant rail above h=0.93 belongs to the roof.
+ * @returns Nothing. The installed v1 projection retains uninterrupted rails.
  */
-function sideLight(car: Car, at: Canopy, parts: Bay[], side: number): void {
+function sideLight(car: Car, at: Canopy, parts: Bay[], side: number, articulated: boolean): void {
   const id = side < 0 ? "cabin.left" : "cabin.right";
   const trim = car.p.windowTrim,
     normal: V = [side, 0, 0];
   const point: Patch = (s, h) => at(side, s, h);
+  const moves = (bay: Bay) =>
+    articulated && (bay.key === "front" || (bay.key === "rear" && car.p.doors === "four"));
+  const rails = (m: Pen, x: number[]) => {
+    sheet(m, trim, normal, point, x, [0, 0.032]);
+    sheet(m, "rubber", normal, point, x, [0.032, 0.065]);
+    sheet(m, trim, normal, point, x, [0.89, 0.93]);
+  };
   car.add(
     id,
     "WindowMoulding",
@@ -274,9 +283,7 @@ function sideLight(car: Car, at: Canopy, parts: Bay[], side: number): void {
           sheet(m, "body", normal, point, x, [0.89, 0.93, 1]);
           continue;
         }
-        sheet(m, trim, normal, point, x, [0, 0.032]);
-        sheet(m, "rubber", normal, point, x, [0.032, 0.065]);
-        sheet(m, trim, normal, point, x, [0.89, 0.93]);
+        if (!moves(bay)) rails(m, x);
         sheet(m, "body", normal, point, x, [0.93, 1]);
       }
     },
@@ -289,11 +296,34 @@ function sideLight(car: Car, at: Canopy, parts: Bay[], side: number): void {
       const finish = key === "pillarB" || (key === "pillarC" && a > 0) ? "black" : "body";
       car.add(name, "RoofPillar", centre, [finish], (m) => {
         sheet(m, finish, normal, point, columns(m, bay), heights(m).slice(2, -2));
+        // When both leaves open, the B post must still meet the chassis,
+        // not end in mid-air at the belt. Its lower half sits behind both
+        // liners (22 mm deep), with a short return up to the glazing.
+        if (articulated && key === "pillarB" && car.p.doors === "four") {
+          const { glassWidth, floor, belt, pillar } = car.d;
+          const width = (point(b, 0)[2] - point(a, 0)[2]) * 0.9;
+          m.box(
+            finish,
+            [side * (glassWidth - 0.055), (belt + floor + 0.07) / 2, pillar],
+            [0.055, belt - floor - 0.07, width],
+          );
+          m.box(finish, [side * (glassWidth - 0.014), belt - 0.006, pillar], [0.028, 0.012, width]);
+        }
       });
     } else {
       car.add(name, "SideWindow", centre, ["glass"], (m) => {
         sheet(m, "glass", normal, point, columns(m, bay).slice(1, -1), heights(m).slice(2, -2));
       });
+      if (moves(bay))
+        car.add(
+          name + ".moulding",
+          "WindowMoulding",
+          point((a + b) / 2, 0.032),
+          [trim, "rubber"],
+          (m) => {
+            rails(m, columns(m, bay));
+          },
+        );
       car.add(name + ".seal", "WindowSeal", point(a + 0.006, 0.5), ["rubber"], (m) => {
         const h = heights(m).slice(2, -2);
         sheet(m, "rubber", normal, point, [a, a + 0.012], h);
@@ -303,16 +333,18 @@ function sideLight(car: Car, at: Canopy, parts: Bay[], side: number): void {
   }
 }
 
-/** @param car - Resolved drawing. @returns Nothing. Generate only the
+/** @param car - Resolved drawing. @param detail - Optional cabin furnishings.
+ * @param articulated - Split moving rails and expose the fixed B post in Models.
+ * @returns Nothing. Generate only the
  * selected detail level. The five patches share knots even on a low fastback
  * fitted with a luggage rack or an upright, short-wheelbase panoramic car.
  */
-export function cabin(car: Car, detail?: CabinDetail): void {
+export function cabin(car: Car, detail?: CabinDetail, articulated = false): void {
   const { p, d } = car,
     at = glasshouse(car);
   // The second fixed upright must leave usable glass behind it. The shorter
   // of the belt and roof spans controls the available quarter-light length.
-  const parts = bays(Math.min(d.pillar - d.rearBase, d.pillar - d.roofRear) > 0.72);
+  const parts = bays(hasQuarter(d));
   const point: Patch = (u, t) => at(u, t, 1);
   const top: V = [0, 1, 0];
   const start = p.roof === "panorama" ? 0.12 : 0.5;
@@ -354,7 +386,7 @@ export function cabin(car: Car, detail?: CabinDetail): void {
   }
   for (const sign of [-1, 1]) {
     windscreen(car, at, sign);
-    sideLight(car, at, parts, sign);
+    sideLight(car, at, parts, sign, articulated);
     mirrors(car, at, sign);
   }
   roofEquipment(car, at);

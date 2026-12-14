@@ -6,6 +6,7 @@ import { deck, run } from "./coachwork";
 import { mix } from "./layout";
 import type { Car, Paint, Pen, V } from "./mesh";
 import type { ServiceSettings } from "./service-settings";
+import { sideDoorControls } from "./side-doors";
 import { spoilerOnRoof } from "./tuning";
 
 /** True for rear closures that include the backlight and use a roof hinge. */
@@ -400,6 +401,7 @@ export function carMechanisms(car: Car, meshes: readonly GalleryMesh[]): Mechani
       ),
     );
   }
+  controls.push(...sideDoorControls(car, owners));
   const manifest = { schemaVersion: 1, controls } as const;
   validateMechanismManifest(manifest, owners);
   return manifest;

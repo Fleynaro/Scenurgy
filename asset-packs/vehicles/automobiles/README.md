@@ -62,6 +62,26 @@ The [typed field list](parameters.ts) is authoritative for allowed values, incre
 
 The [builder](builder.ts) seals an inventory with a body root, parent-local component poses, separate substance, finish and optical slots, two body boxes, four approximate tyre spheres and four road support ports. Panes transmit a fraction of light determined by tint. The [mesh writer](mesh.ts) preserves owner ranges while batching by finish. A count pass sizes owned typed arrays before a single emission pass at the requested level. Coarser representations reduce surface rows, tyre segments and spokes' cross sections, then drop small fittings. The inventory, support datums and contacts persist. Only actual surfaces are listed in the level's exact coverage.
 
+## Side doors in Models and Flight
+
+In **Interact → Control** select **Front left door**, **Front right door**,
+**Rear left door** or **Rear right door**. **Open**, **Close**, **Stop** and
+the 0–100% slider act on one door at a time, without rebuilding the car.
+**Side doors → Two** removes both rear hinges; the rear panes stay fixed.
+The controls also work without handles or the **Detailed cabin** option.
+
+The [door layout](side-doors.ts) uses the actual leading seam as a vertical
+hinge, with mirrored 1.1 radian strokes. Glass, seals, handles, panel lining,
+optional pocket, armrest and release move together. Front doors take their
+own mirror; fixed quarter glass, posts, roof rails and sills stay behind.
+Near, Medium and Far retain the opening, dropping only culled fittings.
+The [integration probes](../../../tests/integration/assets/automobile-closures.test.ts)
+check real indexed openings and damage ownership. Run
+`npm run test:browser -- gallery-interactions.spec.ts -g "car side doors" --project chromium-reference`
+for independent controls, worker build counts and HD views. These are
+[visual interactions](../../../apps/client/gallery/interactions/README.md),
+not changes to the signed World v1 recipe or its collision proxies.
+
 ## Open the hood and luggage compartment
 
 In Models or Flight, open **Interact** and choose **Hood** or **Trunk**.
