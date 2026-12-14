@@ -1,5 +1,6 @@
 import type { Car, Paint, Pen, V } from "./mesh";
 import type { Canopy } from "./cabin";
+import { previewCabinDatums } from "./layout";
 
 /** Ring data for a loft. Station runs along +Y or +Z, scale multiplies
  * both transverse radii and shade belongs to the band ending at this ring. */
@@ -244,7 +245,7 @@ export function roofEquipment(car: Car, at: Canopy): void {
 /** @param car - Cabin opening. @param at - Upper shell coordinates.
  * @returns Nothing. Model the visible portions above the 170 mm deep dark
  * interior tray. Each seat has an independent back and head restraint. */
-export function cockpit(car: Car, at: Canopy): void {
+export function cockpit(car: Car, at: Canopy, articulated = false): void {
   const { d, p } = car;
   const rise = p.height - d.belt;
   const span = d.frontBase - d.rearBase;
@@ -260,7 +261,25 @@ export function cockpit(car: Car, at: Canopy): void {
       const width = Math.min(0.254, d.glassWidth * 0.325);
       const shoulder = rise * (rear ? 0.31 : 0.405);
       const rest = rise * (rear ? 0.565 : 0.715);
-      const base = d.belt - 0.17;
+      const datum = articulated ? previewCabinDatums(d) : undefined;
+      const base = datum?.seat ?? d.belt - 0.17;
+      const drop = (datum?.trim ?? base) - base;
+      if (datum)
+        car.add(
+          id + ".mount",
+          "SeatRail",
+          [x, (datum.floor + base) / 2, z + 0.16],
+          ["plastic"],
+          (m) => {
+            for (const edge of [-1, 1])
+              m.box(
+                "plastic",
+                [x + edge * width * 0.58, (datum.floor + base) / 2, z + 0.15],
+                [0.035, base - datum.floor, 0.31],
+              );
+          },
+          1,
+        );
       // The back slopes rearward by 84 mm over its visible height. Widen
       // the upper bolsters and curl them toward the occupant in front.
       const back = (u: number, v: number, h: number): V => [
@@ -295,7 +314,7 @@ export function cockpit(car: Car, at: Canopy): void {
       });
       const head = (u: number, v: number, h: number): V => [
         x + u * width * 0.56,
-        d.belt + shoulder + (rest - shoulder) * h,
+        d.belt + shoulder + (rest - shoulder) * h - drop,
         z + v * 0.062 - 0.014 * h,
       ];
       car.add(id + ".headrest", "Headrest", head(0, 0, 0.5), ["seat", "chrome"], (m) => {

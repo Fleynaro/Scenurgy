@@ -390,6 +390,6 @@ export function cabin(car: Car, detail?: CabinDetail, articulated = false): void
     mirrors(car, at, sign);
   }
   roofEquipment(car, at);
-  cockpit(car, at);
-  if (detail) detailedInterior(car, at, detail);
+  cockpit(car, at, articulated);
+  if (detail) detailedInterior(car, at, detail, articulated);
 }

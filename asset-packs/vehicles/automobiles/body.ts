@@ -1,6 +1,7 @@
 import { deck, painted, patch, run, side, stripe } from "./coachwork";
 import type { Car, V, Paint, Pen } from "./mesh";
 import { mix, clamp } from "./layout";
+import { previewCabinDatums } from "./layout";
 import {
   beltStation,
   frontPost,
@@ -494,21 +495,43 @@ export function body(car: Car, service?: ServiceSettings) {
   const { d } = car;
   const inner = d.half - 0.49;
   car.add("body", "CarBody", [0, 0, 0], ["plastic", "void", "dash"], (m) => {
-    const y = d.belt - 0.17;
-    m.box(
-      "dash",
-      [0, y - 0.014, (d.frontBase + d.rearBase) / 2],
-      [2 * d.glassWidth, 0.028, d.frontBase - d.rearBase],
-    );
     const zs = sections(car, m, !!service);
-    // Close the central pedestal below the seat tray. Terminate at the
-    // same inset as the wheel wells, never out at the door aperture.
-    if (service)
+    const span = d.frontBase - d.rearBase;
+    const y = service ? previewCabinDatums(d).floor : d.belt - 0.17;
+    if (!service)
       m.box(
-        "plastic",
-        [0, (d.floor + y - 0.008) / 2, (d.frontBase + d.rearBase) / 2],
-        [2 * inner - 0.006, y - 0.048 - d.floor, d.frontBase - d.rearBase],
+        "dash",
+        [0, y - 0.014, (d.frontBase + d.rearBase) / 2],
+        [2 * d.glassWidth, 0.028, span],
       );
+    else {
+      // Form the toe space at the fixed rocker datum, not a solid pedestal
+      // up to the old seat display shelf. Pull the floor in at wheel wells
+      // so lowered panels cannot intrude into a tyre on cab-forward presets.
+      const w = (z: number) =>
+        opening(car, z < 0 ? d.rear : d.front, z) > y
+          ? Math.min(d.glassWidth, inner)
+          : d.glassWidth;
+      const rows = [
+        d.rearBase,
+        ...zs.filter((z) => z > d.rearBase && z < d.frontBase),
+        d.frontBase,
+      ];
+      pairs(rows, (a, b) => {
+        const aw = w(a),
+          bw = w(b);
+        m.face("dash", [0, 1, 0], [-aw, y, a], [aw, y, a], [bw, y, b], [-bw, y, b]);
+        for (const sign of [-1, 1])
+          m.face(
+            "plastic",
+            [sign, 0, 0],
+            [sign * aw, y, a],
+            [sign * aw, y - 0.028, a],
+            [sign * bw, y - 0.028, b],
+            [sign * bw, y, b],
+          );
+      });
+    }
     for (const s of [-1, 1]) {
       const end = s > 0 ? d.frontBase : d.rearBase;
       // A wagon's luggage floor continues into the cabin. The old fixed

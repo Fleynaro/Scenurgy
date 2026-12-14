@@ -2,7 +2,7 @@ import type { GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import type { Canopy } from "./cabin";
 import { doorBays } from "./side-doors";
-import { mix } from "./layout";
+import { mix, previewCabinDatums } from "./layout";
 import type { Car, Paint, Pen, V } from "./mesh";
 
 /** Component symbols belong to the preview overlay; the signed v1 registry
@@ -113,11 +113,13 @@ const leftRight = [-1, 1] as const;
  * @param at - Rear-to-front glasshouse evaluator.
  * @returns A common layout for the seats, tunnel, trim, and dash. Reusing the
  * legacy seat positions makes upgrades additive without pushing through glass. */
-function frame(car: Car, at: Canopy) {
+function frame(car: Car, at: Canopy, articulated: boolean) {
   const { d, p } = car;
   const span = d.frontBase - d.rearBase;
   return {
-    floor: d.belt - 0.17, // Exact upper face of the existing opaque interior tub.
+    ...(articulated
+      ? previewCabinDatums(d)
+      : { floor: d.belt - 0.17, trim: d.belt - 0.17, seat: d.belt - 0.17 }),
     span,
     width: d.glassWidth,
     dashBack: d.frontBase - 0.445, // Backmost point of the legacy fascia.
@@ -180,7 +182,7 @@ function seating(car: Car, at: Canopy, f: CabinFrame, settings: CabinDetail): vo
       const z = back + depth * 0.54 + 0.02;
       const halfWidth = Math.min(0.249, f.width * 0.315);
       const id = root + "." + (rear ? "rear" : "front") + (s < 0 ? "Left" : "Right");
-      const y = f.floor + 0.074;
+      const y = f.seat + 0.074;
       const part: V = [x, y, z];
       car.add(
         id,
@@ -217,7 +219,7 @@ function seating(car: Car, at: Canopy, f: CabinFrame, settings: CabinDetail): vo
         }
       if (!rear) {
         for (const edge of leftRight) {
-          const rail: V = [x + edge * halfWidth * 0.61, f.floor + 0.016, z];
+          const rail: V = [x + edge * halfWidth * 0.61, f.seat + 0.016, z];
           car.add(
             id + (edge < 0 ? ".leftRail" : ".rightRail"),
             "SeatRail",
@@ -235,7 +237,7 @@ function seating(car: Car, at: Canopy, f: CabinFrame, settings: CabinDetail): vo
       const inner: V = [x - s * halfWidth * 0.78, y + 0.079, back + depth * 0.45];
       const shoulder: V = [
         x + s * halfWidth * 0.72,
-        car.d.belt + rise * (rear ? 0.305 : 0.395),
+        car.d.belt + rise * (rear ? 0.305 : 0.395) - (f.trim - f.seat),
         back + 0.104,
       ];
       car.add(
@@ -313,7 +315,7 @@ function trimAndFloor(car: Car, f: CabinFrame): void {
       const depth = z1 - z0,
         z = (z0 + z1) / 2;
       const x = s * (f.width - 0.039);
-      const panel: V = [x, f.floor + 0.083, z];
+      const panel: V = [x, f.trim + 0.083, z];
       car.add(
         id,
         "DoorCard",
@@ -324,14 +326,14 @@ function trimAndFloor(car: Car, f: CabinFrame): void {
           padded(
             m,
             "seat",
-            [x - s * 0.021, f.floor + 0.109, z],
+            [x - s * 0.021, f.trim + 0.109, z],
             [0.024, 0.071, depth * 0.85],
             0.019,
           );
         },
         1,
       );
-      const grip: V = [x - s * 0.048, f.floor + 0.106, z + depth * 0.08];
+      const grip: V = [x - s * 0.048, f.trim + 0.106, z + depth * 0.08];
       car.add(
         id + ".armrest",
         "Armrest",
@@ -342,7 +344,7 @@ function trimAndFloor(car: Car, f: CabinFrame): void {
         },
         0,
       );
-      const handle: V = [x - s * 0.033, f.floor + 0.147, z + depth * 0.31];
+      const handle: V = [x - s * 0.033, f.trim + 0.147, z + depth * 0.31];
       car.add(
         id + ".handle",
         "InteriorDoorRelease",
@@ -353,7 +355,7 @@ function trimAndFloor(car: Car, f: CabinFrame): void {
         },
         0,
       );
-      const pocket: V = [x - s * 0.034, f.floor + 0.031, z - depth * 0.055];
+      const pocket: V = [x - s * 0.034, f.trim + 0.031, z - depth * 0.055];
       car.add(
         id + ".pocket",
         "DoorPocket",
@@ -575,18 +577,18 @@ function instruments(car: Car, f: CabinFrame, detail: CabinDetail): void {
   car.add(
     hvac,
     "ClimateControl",
-    [0, f.floor + 0.077, z],
+    [0, f.trim + 0.077, z],
     ["dash", "trim"],
     (m) => {
-      m.box("dash", [0, f.floor + 0.077, z - 0.016], [width * 0.76, 0.051, 0.045]);
+      m.box("dash", [0, f.trim + 0.077, z - 0.016], [width * 0.76, 0.051, 0.045]);
       for (const s of [-1, 0, 1]) {
         const xx = s * 0.24 * width;
-        m.rod("trim", [xx, f.floor + 0.077, z - 0.039], [xx, f.floor + 0.077, z - 0.051], 0.012, 8);
+        m.rod("trim", [xx, f.trim + 0.077, z - 0.039], [xx, f.trim + 0.077, z - 0.051], 0.012, 8);
       }
     },
     0,
   );
-  const glove: V = [0.5 * f.width, f.floor + 0.094, z - 0.009];
+  const glove: V = [0.5 * f.width, f.trim + 0.094, z - 0.009];
   car.add(
     root + ".glovebox",
     "GloveBox",
@@ -621,9 +623,14 @@ function instruments(car: Car, f: CabinFrame, detail: CabinDetail): void {
  * as the existing cabin. @param settings - Preview-only detail settings.
  * Adds only separately identified parts, never faces to the old dashboard or
  * body. The far LOD intentionally shows the original simplified cockpit. */
-export function detailedInterior(car: Car, at: Canopy, settings: CabinDetail): void {
+export function detailedInterior(
+  car: Car,
+  at: Canopy,
+  settings: CabinDetail,
+  articulated = false,
+): void {
   if (!settings.cabinDetails) return;
-  const f = frame(car, at);
+  const f = frame(car, at, articulated);
   car.add(root, "PassengerCompartment", [0, f.floor, f.z(0.5)], [], () => undefined, -1);
   trimAndFloor(car, f);
   seating(car, at, f, settings);

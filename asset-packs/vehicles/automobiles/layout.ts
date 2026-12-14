@@ -20,6 +20,15 @@ const profiles = {
   van: [0.37, -0.461, 0.126, 0.02, 0.544],
 } as const;
 
+/** @param d - Shared metre-based layout. Models needs a real entry floor and
+ * footwell. The signed legacy display tub still uses the belt-height shelf. */
+export function previewCabinDatums(d: { readonly floor: number; readonly belt: number }) {
+  const floor = d.floor + 0.071;
+  const trim = d.belt - 0.17;
+  const seat = Math.min(trim, floor + Math.max(0.18, (d.belt - floor) * 0.46));
+  return { floor, trim, seat };
+}
+
 /** @param v - Proposed measurement. @param lo - Closed lower limit.
  * @param hi - Closed upper limit. @returns Feasible value for a relative styling control. */
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
