@@ -1,3 +1,4 @@
+import type { GalleryRenderRequest } from "../jobs";
 import type { GallerySession } from "../session";
 import type { Look } from "../wardrobe";
 import { mountDamage, initial, type Readout, type Settings } from "./flight";
@@ -20,7 +21,7 @@ export interface FlightState extends Readout {
 export function mountFlight(
   host: FlightHost,
   session: GallerySession,
-  recipe: Look | undefined,
+  recipe: (Look & GalleryRenderRequest) | undefined,
   choices: () => Settings,
   report: (state: FlightState) => void,
   fail: (message: string) => void,

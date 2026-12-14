@@ -7,7 +7,7 @@ import { bodyBalance } from "./range/balance";
 import { installation } from "../assets/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
 import { RetainedWardrobe } from "./retained-wardrobe";
-import type { GalleryBuilder, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryGeometryQuality, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import { buildPreview, discoverWardrobe, type WardrobeModule } from "./wardrobe-registry";
 import { bindMechanisms } from "./interactions/partition";
 import { discover, measure } from "./catalog";
@@ -28,6 +28,10 @@ const installed = discoverWardrobe(
   ),
   import.meta.glob<WardrobeModule>("../../../asset-packs/*/wearables.ts"),
 );
+/** Validate the primitive across the serialized worker boundary. */
+function validGeometryQuality(value: unknown): value is GalleryGeometryQuality {
+  return value === "eco" || value === "standard" || value === "high" || value === "ultra";
+}
 const telemetry = new Telemetry("scenurgy.gallery.worker", false);
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -158,13 +162,16 @@ async function run(task: Task): Promise<void> {
     if (task.kind === "range.open") {
       wardrobe.clear();
       range = undefined;
-      const raw = await buildPreview(registry, task.key, {
-        ...task,
-        values: { ...task.values, destructible: true },
-      });
-      measure(raw);
+      const raw = await buildPreview(
+        registry, task.key,
+        { ...task, values: { ...task.values, destructible: true } },
+        undefined,
+        isViewingQuality(task.textureQuality) ? task.textureQuality : undefined,
+        validGeometryQuality(task.geometryQuality) ? task.geometryQuality : undefined,
+      );
+      measure(raw, task.textureQuality === "ultra");
       const model = bindMechanisms(raw);
-      if (model !== raw) measure(model);
+      if (model !== raw) measure(model, task.textureQuality === "ultra");
       // A capable builder may add concealed geometry at the tail. A missed
       // prefix would bind an edited surface to the wrong material or hide
       // the wrong intact draw. Reject it before installing any live session.
@@ -207,6 +214,9 @@ async function run(task: Task): Promise<void> {
       task.kind === "build" ? task : undefined,
       task.kind === "build" && task.projection !== "source" ? wardrobe : undefined,
       sourceQuality,
+      task.kind === "build" && task.projection !== "source" && validGeometryQuality(task.geometryQuality)
+        ? task.geometryQuality
+        : undefined,
     );
     const metrics = measure(raw, sourceQuality === "ultra");
     const model = task.kind === "build" && task.projection !== "source" ? bindMechanisms(raw) : raw;

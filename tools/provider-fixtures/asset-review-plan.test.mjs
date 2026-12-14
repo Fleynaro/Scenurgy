@@ -27,6 +27,23 @@ test("decodes a shared review profile without altering real builder parameters",
   });
 });
 
+test("geometry is a separate review axis; it neither replaces distance nor follows material HD", () => {
+  for (const geometryQuality of ["eco", "standard", "high", "ultra"]) {
+    const [row] = readReviewPlan({
+      version: 1,
+      frames: [{ ...first, geometryQuality, quality: "hd", values: { lod: "near" } }],
+    });
+    assert.equal(row.geometryQuality, geometryQuality);
+    assert.equal(row.quality, "hd");
+    assert.deepEqual(row.values, { lod: "near" });
+  }
+  for (const geometryQuality of ["hd", "near", null, 12])
+    assert.throws(
+      () => readReviewPlan({ version: 1, frames: [{ ...first, geometryQuality }] }),
+      /Invalid or duplicate/u,
+    );
+});
+
 test("refuses path escapes, collisions, invented scene keys and nonphysical cameras", () => {
   for (const row of [
     { ...first, file: "../bow.jpg" },

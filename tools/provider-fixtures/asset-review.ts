@@ -1,7 +1,7 @@
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { EngineStore } from "@babylonjs/core/Engines/engineStore";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryGeometryQuality, GalleryValues } from "@scenurgy/asset-sdk";
 import { discover, measure } from "../../apps/client/gallery/catalog";
 import { createViewer } from "../../apps/client/gallery/rendering";
 import { stageFor, textureQualityFor } from "../../apps/client/gallery/rendering/quality";
@@ -18,6 +18,7 @@ interface Frame {
   readonly file: string;
   readonly preset: number;
   readonly quality: "eco" | "standard" | "hd" | "ultra";
+  readonly geometryQuality?: GalleryGeometryQuality;
   readonly context: boolean;
   readonly values?: GalleryValues;
   readonly camera?: readonly [number, number, number, number, number, number, number];
@@ -56,6 +57,9 @@ export async function capture(request: Frame) {
     item = installed.catalog.items.find((b) => b.key === key);
   if (!item || !item.presets[preset]) throw Error("Unknown Models entry or preset: " + key);
   const look = initialLook(installed.catalog, item, preset);
+  // A visual comparison must never label an unsupported fallback as Ultra.
+  if (request.geometryQuality && (!item.geometryQuality || look.key !== key || look.outfit.length))
+    throw Error("No independent inspection geometry on " + key);
   if (look.key !== key && request.values && Object.keys(request.values).length)
     throw Error("Wearable overrides must target its verified body/look");
   const prior = document.querySelector("canvas"),
@@ -70,7 +74,14 @@ export async function capture(request: Frame) {
     const sourceQuality = item.hasInspectionMaps
       ? textureQualityFor(quality, viewer.maxTextureSize)
       : undefined;
-    const built = await buildPreview(installed, look.key, display, undefined, sourceQuality);
+    const built = await buildPreview(
+      installed,
+      look.key,
+      display,
+      undefined,
+      sourceQuality,
+      request.geometryQuality,
+    );
     const summary = measure(built, sourceQuality === "ultra");
     const options = {
       light: "studio",
@@ -141,7 +152,13 @@ export async function capture(request: Frame) {
       effective,
       visibleLights: scene.lights.filter((light) => light.isEnabled()).length,
       camera: [...active.position.asArray(), ...active.target.asArray(), active.fov],
-      request: { quality, context, values: request.values, preset },
+      request: {
+        quality,
+        geometryQuality: request.geometryQuality,
+        context,
+        values: request.values,
+        preset,
+      },
     };
   } finally {
     viewer.dispose();

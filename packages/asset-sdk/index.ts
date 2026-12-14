@@ -70,6 +70,8 @@ export type {
   GalleryBuilder,
   GalleryMesh,
   GalleryTextureQuality,
+  GalleryGeometryQuality,
+  GalleryBuildContext,
   GalleryDetail,
   GalleryStage,
   GalleryModel,

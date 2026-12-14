@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import {
   checkedGalleryValues,
+  stagedGallery,
   withGalleryFracture,
   type GalleryBuilder,
   type GalleryModel,
@@ -133,4 +134,39 @@ it("allows private assembly evidence without a second geometry pass", async () =
   expect(card.build({ ...values, destructible: false })).toBe(dry);
   expect(buildEnabled).toHaveBeenCalledTimes(1);
   expect(build).toHaveBeenCalledExactlyOnceWith(values);
+});
+
+it("projects and stages the precise selected mesh, even with independently sampled maps", async () => {
+  const sheet: GalleryBuilder = new Sheet();
+  const selected = { ...dry, meshes: [...dry.meshes] };
+  const remapped = { ...dry, meshes: [...dry.meshes] };
+  const geometry = vi.fn(() => selected);
+  const inspection = vi.fn(() => Promise.resolve(remapped));
+  const source = {
+    ...sheet,
+    build: sheet.build.bind(sheet),
+    buildGeometry: geometry,
+    buildInspection: inspection,
+  };
+  const project = vi.fn(prepare);
+  const [card] = stagedGallery([withGalleryFracture(source, project)], { profile: "deck" });
+  if (!card?.buildGeometry || !card.buildInspection) throw Error("Lost geometry capability");
+  const values = { etched: false, bright: true };
+  const context = { geometryQuality: "ultra" } as const;
+  const input = { ...values, destructible: true };
+  const sample = card.buildGeometry(input, context);
+  if ("then" in sample) throw Error("Changed synchronous contract");
+  expect(sample.stage?.profile).toBe("deck");
+  expect(sample.meshes).toBe(selected.meshes);
+  expect(geometry).toHaveBeenCalledExactlyOnceWith(values, context);
+  expect(project).toHaveBeenCalledExactlyOnceWith(selected, values);
+  const hd = await card.buildInspection(input, "hd", context);
+  expect(hd.stage?.profile).toBe("deck");
+  expect(hd.meshes).toBe(remapped.meshes);
+  expect(inspection).toHaveBeenCalledExactlyOnceWith(values, "hd", context);
+  expect(project).toHaveBeenLastCalledWith(remapped, values);
+  expect(geometry).toHaveBeenCalledTimes(1);
+  const legacy = withGalleryFracture(source, { buildEnabled: (v) => prepare(dry, v) });
+  expect(() => legacy.buildGeometry?.(input, context)).toThrow(/Private fracture/);
+  expect(legacy.buildGeometry?.(values, context)).toBe(selected);
 });

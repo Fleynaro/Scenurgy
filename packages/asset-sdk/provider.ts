@@ -86,10 +86,17 @@ export interface PreparedAsset extends AssetRecipeRecord {
   /** Versioned semantic and construction capability payload shared with the engine. */ readonly construction: AssetConstruction;
 }
 
+/** Per-materialization curve and close-detail budget. This does not select
+ * distance, change texture quality or become a construction parameter. */
+export type GeometryQuality = "eco" | "standard" | "high" | "ultra";
+
 /** Demand targets an already prepared immutable recipe. */
 export interface BuildRequest<Prepared extends PreparedAsset> {
   /** Exact prepared descriptor selected for materialization. */ readonly prepared: Prepared;
   /** Valid prepared level requested by the residency consumer. */ readonly level: number;
+  /** Optional authoring profile within this level. Absence requests standard.
+   * A provider can vary samples, not semantic owners, ports, collision or budget. */
+  readonly geometryQuality?: GeometryQuality;
   /** Current materialization token and worker ownership. */ readonly token: ProviderJobToken;
   /** Resource allowance for this materialization. */ readonly budget: ProviderBudget;
 }

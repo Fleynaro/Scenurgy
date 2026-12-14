@@ -1,3 +1,4 @@
+import { curveSamples } from "../fabrication/curves";
 import { cuts, hand, mix, move, polar, sides, turn, annulus, type V, type Pen } from "./forms";
 import type { Bike } from "./assembly";
 import { rad, type Wheel } from "./layout";
@@ -18,7 +19,7 @@ function carcass(t: Bike, w: Wheel) {
   const point = (theta: number, a: number, pad = 0) =>
     polar(at, half * Math.sin(theta) + pad, r - h * (1 - Math.cos(theta)), a);
   t.part(id + ".tyre", "Tyre", at, ["tyre"], (m) => {
-    const n = cuts(m, 64, 36, 20),
+    const n = curveSamples(m, [40, 64, 80, 96], [28, 36, 40, 48], 20),
       k = cuts(m, 10, 6, 3);
     for (let j = -k; j < k; j++) {
       const lo = (j * stop) / k,
@@ -48,7 +49,7 @@ function carcass(t: Bike, w: Wheel) {
       // A white vulcanised band follows the tyre itself, not a flat solid
       // decal across the spokes. The tiny proud seam prevents Z fighting.
       t.part(id + ".tyre." + hand(side), "Whitewall", move(at, side * half), ["ivory"], (m) => {
-        const n = cuts(m, 64, 36, 20),
+        const n = curveSamples(m, [40, 64, 80, 96], [28, 36, 40, 48], 20),
           k = cuts(m, 5, 3, 2);
         const end = stop - 0.07;
         for (let j = 0; j < k; j++) {
@@ -336,32 +337,51 @@ export function mudguard(t: Bike, w: Wheel, style: Bike["p"]["frontGuard"]) {
     }
   }
   // The high blade interpolates in Z to avoid curving back into the tyre.
+  const rise = style === "blade" ? 0.05 : 0.022;
+  // Normal of the crown only: circular arc around the tyre, or the
+  // derivative of the sine-cambered trail blade over a straight Z run.
+  // The lips drop vertically and must keep their own hard normals.
+  const normal = (t: number, x: number): V => {
+    const a = lo + (hi - lo) * t;
+    const slope = (2 * rise * x) / hw;
+    return high
+      ? [slope, 1, (-Math.PI * 0.026 * Math.cos(2 * Math.PI * t)) / r]
+      : [slope, Math.cos(a), Math.sin(a)];
+  };
   const point = (t: number, x: number): V => {
     const a = lo + (hi - lo) * t;
     // The cross-section is a parabola: no extra rise at x = ±1, 22 mm
     // at the centre (50 mm for a high-ridged blade). The high trail mount
     // moves the assembly up 150 mm, with 26 mm of longitudinal camber.
-    const crown = (high ? 0.15 : 0) + (style === "blade" ? 0.05 : 0.022) * (1 - x * x);
+    const crown = (high ? 0.15 : 0) + rise * (1 - x * x);
     return high
       ? move(at, x * hw, radius + crown + 0.026 * Math.sin(2 * Math.PI * t), r * (t * 2 - 0.63))
       : polar(at, x * hw, radius + crown, a);
   };
   const path = id + ".guard";
   t.part(path, "Mudguard", point(0.5, 0), ["panel"], (m) => {
-    const n = cuts(m, 32, 16, 8),
-      k = cuts(m, 8, 4, 2);
+    const n = curveSamples(m, [20, 32, 40, 52], [12, 16, 20, 24], 8),
+      k = curveSamples(m, [4, 8, 10, 14], [4, 4, 4, 6], 2);
     for (let i = 0; i < n; i++) {
       const a = lo + ((hi - lo) * (i + 0.5)) / n;
       for (let j = 0; j < k; j++) {
         const x = (2 * j) / k - 1,
           y = (2 * (j + 1)) / k - 1;
+        const u = i / n,
+          v = (i + 1) / n;
+        const p = point(u, x),
+          q = point(u, y),
+          end = point(v, y),
+          left = point(v, x);
         m.face(
           "panel",
           high ? [0, 1, 0] : [0, Math.cos(a), Math.sin(a)],
-          point(i / n, x),
-          point(i / n, y),
-          point((i + 1) / n, y),
-          point((i + 1) / n, x),
+          p,
+          q,
+          end,
+          left,
+          (corner) =>
+            normal(corner === p || corner === q ? u : v, corner === p || corner === left ? x : y),
         );
       }
       for (const s of sides) {

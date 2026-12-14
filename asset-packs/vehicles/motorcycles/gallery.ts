@@ -1,4 +1,4 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { GalleryBuildContext, GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
 import { design, fields, parameters } from "./parameters";
@@ -52,38 +52,33 @@ const motorcycle: GalleryBuilder = {
     columns: 6,
     aspect: 300 / 180,
   },
-  /** @param values - Complete Gallery settings. @returns A real checked
-   * provider output; gallery-specific fields do not enter durable geometry. */
-  async build(values) {
-    const { seed, lod, ...raw } = values;
-    const level = levels.findIndex((o) => o.value === lod);
-    if (
-      typeof seed !== "number" ||
-      !Number.isInteger(seed) ||
-      seed < 1 ||
-      seed > 99999 ||
-      level < 0
-    )
-      throw new ContractFault(
-        "InvalidRequirement",
-        "/motorcycles/preview",
-        "Invalid detail or seed",
-      );
-    const p = parameters(raw);
-    const [{ motorcyclesManifest, linkMotorcycle }, { palette }, { motorcycleFittings }] =
-      await Promise.all([import("./index"), import("./materials"), import("./showroom")]);
-    const finishes = palette(p);
-    const model = await buildGalleryProvider(
-      motorcyclesManifest,
-      linkMotorcycle,
-      { ...p, design },
-      level,
-      seed,
-      finishes,
-      { min: [-8, 0, -8], max: [8, 8, 8] },
-      "assembly",
-    );
-    return motorcycleFittings(model, p);
-  },
+  build: (values) => preview(values),
+  buildGeometry: preview,
 };
 export default [motorcycle] satisfies readonly GalleryBuilder[];
+
+/** @param values - Complete Gallery settings. @param context - Optional sample budget.
+ * @returns A checked provider model; display settings do not enter durable geometry. */
+async function preview(values: GalleryValues, context?: GalleryBuildContext) {
+  const { seed, lod, ...raw } = values;
+  const level = levels.findIndex((o) => o.value === lod);
+  if (typeof seed !== "number" || !Number.isInteger(seed) || seed < 1 || seed > 99999 || level < 0)
+    throw new ContractFault("InvalidRequirement", "/motorcycles/preview", "Invalid detail or seed");
+  const p = parameters(raw);
+  const [{ motorcyclesManifest, linkMotorcycle }, { palette }, { motorcycleFittings }] =
+    await Promise.all([import("./index"), import("./materials"), import("./showroom")]);
+  const finishes = palette(p);
+  const model = await buildGalleryProvider(
+    motorcyclesManifest,
+    linkMotorcycle,
+    { ...p, design },
+    level,
+    seed,
+    finishes,
+    { min: [-8, 0, -8], max: [8, 8, 8] },
+    "assembly",
+    undefined,
+    context?.geometryQuality,
+  );
+  return motorcycleFittings(model, p);
+}

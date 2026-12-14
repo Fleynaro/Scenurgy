@@ -3,6 +3,7 @@ import { FlightControls } from "../interactions/Panel";
 import { Icon } from "../../ui/Icon";
 import type { Viewer } from "../rendering";
 import type { GallerySession } from "../session";
+import type { GalleryRenderRequest } from "../jobs";
 import type { Look } from "../wardrobe";
 import type { Settings } from "./flight";
 import { mountFlight, type FlightState } from "./inspection";
@@ -15,11 +16,13 @@ const noControls = () => true;
  * during worker preparation all release the same lease. */
 export default function RangePanel({
   look,
+  representation,
   supportsDamage,
   session,
   viewer,
 }: {
   readonly look: Look;
+  readonly representation?: GalleryRenderRequest;
   readonly supportsDamage: boolean;
   readonly session: GallerySession;
   readonly viewer: Viewer;
@@ -58,7 +61,7 @@ export default function RangePanel({
         const controller = mountFlight(
           host,
           session,
-          supportsDamage ? look : undefined,
+          supportsDamage ? { ...look, ...representation } : undefined,
           () => current.current,
           report,
           fail,
@@ -74,7 +77,7 @@ export default function RangePanel({
       release?.();
       actions.current = undefined;
     };
-  }, [revision, look, session, viewer, supportsDamage]);
+  }, [revision, look, representation, session, viewer, supportsDamage]);
 
   const reset = () => {
     rearm.current = state?.damage === "armed";

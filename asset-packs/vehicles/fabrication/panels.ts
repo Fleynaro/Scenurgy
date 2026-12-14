@@ -1,6 +1,6 @@
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
-import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
+import type { GeometryBatch, SurfaceRange, GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { place, rotate } from "./frame";
 import type { ProviderBudget } from "@scenurgy/asset-sdk";
 
@@ -88,8 +88,13 @@ export class PanelWriter<Paint extends string> {
   private paint(id: Paint): Paint {
     return this.current?.finish(id) ?? id;
   }
-  /** @param level - Only the requested level, with zero nearest. */
-  constructor(readonly level: number) {}
+  /** @param level - Only the requested distance level, with zero nearest.
+   * @param geometryQuality - Authored sampling budget *inside* that level.
+   * Both passes must use the same value, even across concurrent jobs. */
+  constructor(
+    readonly level: number,
+    readonly geometryQuality: GalleryGeometryQuality = "standard",
+  ) {}
   /** @param units - Motor vehicle followed by articulated modules.
    * @param signal - Job cancellation checked at part boundaries.
    * @param budget - Upper bounds for the sum of all draws. The dry pass
@@ -228,9 +233,10 @@ export class PanelWriter<Paint extends string> {
   }
   /** @param paint - Material. @param a - First end. @param b - Second end.
    * @param radius - Metres. @param sides - Number of radial samples. @param cap - Close both ends.
+   * @param smooth - Use radial normals on turned stock only; leave cut caps and bolts hard.
    * Cross with the least parallel of the vertical and transverse axes. Adjacent
    * circular sections use the same basis so even vertical rods cannot twist. */
-  rod(paint: Paint, a: V, b: V, radius: number, sides = 8, cap = true) {
+  rod(paint: Paint, a: V, b: V, radius: number, sides = 8, cap = true, smooth = false) {
     const axis = unit(sub(b, a)),
       u = unit(cross(axis, Math.abs(axis[1]) < 0.8 ? [0, 1, 0] : [1, 0, 0])),
       v = cross(axis, u);
@@ -249,7 +255,15 @@ export class PanelWriter<Paint extends string> {
     for (let i = 1; i <= sides; i++) {
       const p = point(a, i),
         q = point(b, i);
-      this.face(paint, sub(p, a), l, r, q, p);
+      this.face(
+        paint,
+        sub(p, a),
+        l,
+        r,
+        q,
+        p,
+        smooth ? (v) => sub(v, v === r || v === q ? b : a) : undefined,
+      );
       if (cap) {
         this.face(paint, sub(a, b), a, l, p);
         this.face(paint, axis, b, r, q);

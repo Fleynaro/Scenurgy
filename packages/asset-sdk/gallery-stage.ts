@@ -1,6 +1,7 @@
 import type { EquipmentBody } from "./equipment/contract";
 import type {
   GalleryBuilder,
+  GalleryBuildContext,
   GalleryModel,
   GalleryStage,
   GalleryTextureQuality,
@@ -37,13 +38,31 @@ export function stagedGallery(
     // Do not turn a synchronous builder into an async one or start a build
     // while merely enumerating cards. This also works with frozen providers.
     const equipment = card.equipmentBody?.bind(card);
+    const geometry = card.buildGeometry?.bind(card);
     const inspect = card.buildInspection?.bind(card);
     return {
       ...card,
+      ...(geometry
+        ? {
+            buildGeometry(values: GalleryValues, context: GalleryBuildContext) {
+              const result = geometry(values, context);
+              return "then" in result
+                ? result.then((model) => present(values, model))
+                : present(values, result);
+            },
+          }
+        : {}),
       ...(inspect
         ? {
-            buildInspection(values: GalleryValues, quality: GalleryTextureQuality) {
-              const result = inspect(values, quality);
+            buildInspection(
+              values: GalleryValues,
+              quality: GalleryTextureQuality,
+              context?: GalleryBuildContext,
+            ) {
+              const result =
+                context === undefined
+                  ? inspect(values, quality)
+                  : inspect(values, quality, context);
               return "then" in result
                 ? result.then((model) => present(values, model))
                 : present(values, result);

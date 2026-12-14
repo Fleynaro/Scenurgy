@@ -1,3 +1,4 @@
+import { curveSamples } from "../fabrication/curves";
 import type { PanelWriter, V } from "../fabrication/panels";
 import type { Paint } from "./materials";
 export type Pen = PanelWriter<Paint>;
@@ -33,7 +34,7 @@ export type Ring = readonly [z: number, y: number, w: number, h: number, x?: num
  * Straight generators keep the original silhouette stations at every LOD.
  * Unlike a scaled ellipsoid this can turn up into a tail or sink into a seat. */
 export function loft(m: Pen, paint: Paint, rings: readonly Ring[], exponent = 0.72, sharp = false) {
-  const n = sharp ? 8 : cuts(m, 28, 16, 8);
+  const n = sharp ? 8 : curveSamples(m, [20, 28, 40, 48], [12, 16, 20, 24], 8);
   // sin(pi) is not exactly zero. Fractional powers magnify that residue
   // into visible creases; snap only mathematical axis intercepts.
   const signs = (v: number, k: number) =>

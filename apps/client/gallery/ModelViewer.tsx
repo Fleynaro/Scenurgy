@@ -7,7 +7,7 @@ import {
   useLayoutEffect,
   useEffect,
 } from "react";
-import type { GalleryValues } from "@scenurgy/asset-sdk";
+import type { GalleryGeometryQuality, GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
 import { OutfitPanel } from "./OutfitPanel";
 import {
@@ -22,7 +22,7 @@ import type { Card, Catalog } from "./catalog";
 import { checkedValues, packName } from "./catalog";
 import { Details } from "./Details";
 import { ModelPrompt } from "./ModelPrompt";
-import type { Output } from "./jobs";
+import type { GalleryRenderRequest, Output } from "./jobs";
 import { Parameters, DraftTools, parameterVisible, variation } from "./Parameters";
 import { meshDetail } from "./meshDetail";
 import type { GallerySession } from "./session";
@@ -72,6 +72,7 @@ type Displayed = Extract<Output, { kind: "build" }> & {
   player: RigPlayer | undefined;
   interactions: InteractionPlayer | undefined;
   textureEdge: number;
+  representation: GalleryRenderRequest;
   parts: GalleryParts;
 };
 type Edit = { look: Look; before: Look[]; after: Look[] };
@@ -134,6 +135,7 @@ export default function ModelViewer({
   const [auto, setAuto] = useState(!!entry.wearable || !item.heavy);
   const [displayed, display] = useState<Displayed>();
   const [options, configure] = useState(defaultView);
+  const [geometry, setGeometry] = useState<GalleryGeometryQuality>("standard");
   const [textureLimit, setTextureLimit] = useState(2048);
   const [busy, wait] = useState(true),
     [error, fail] = useState(""),
@@ -168,6 +170,8 @@ export default function ModelViewer({
   const pending = !sameLook(target, look);
   const dirty = !displayed || !sameLook(displayed.look, look);
   const targetCard = catalog.items.find((card) => card.key === target.key);
+  const hasGeometry = !!targetCard?.geometryQuality && !target.outfit.length;
+  const geometryQuality = hasGeometry ? geometry : undefined;
   const nativeAtCurrentLod =
     targetCard?.hasInspectionMaps &&
     !target.outfit.length &&
@@ -348,7 +352,11 @@ export default function ModelViewer({
     if (!engine.current) return;
     wait(true);
     fail("");
-    return session.request({ kind: "build", ...target, ...(sourceQuality && { textureQuality: sourceQuality }) }, (r) => {
+    const representation: GalleryRenderRequest = {
+      ...(sourceQuality && { textureQuality: sourceQuality }),
+      ...(geometryQuality && { geometryQuality }),
+    };
+    return session.request({ kind: "build", ...target, ...representation }, (r) => {
       wait(false);
       if (r.kind === "error") {
         fail(r.error);
@@ -386,6 +394,7 @@ export default function ModelViewer({
         display({
           ...r,
           look: target,
+          representation,
           player,
           interactions,
           parts: engine.current.parts,
@@ -395,7 +404,7 @@ export default function ModelViewer({
         fail("Could not display the new geometry. Try another preset.");
       }
     });
-  }, [session, request, target, sourceQuality]);
+  }, [session, request, target, sourceQuality, geometryQuality]);
   useEffect(() => {
     engine.current?.setOptions(options);
   }, [options]);
@@ -570,6 +579,7 @@ export default function ModelViewer({
                 <RangePanel
                   supportsDamage={supportsDamage}
                   look={displayed.look}
+                  representation={displayed.representation}
                   viewer={engine.current}
                   session={session}
                 />
@@ -624,7 +634,7 @@ export default function ModelViewer({
                 title={
                   nativeAtCurrentLod
                     ? "Rendering and source texture resolution · " +
-                      (displayed?.textureEdge ? displayed.textureEdge + " px currently loaded" : "loading")
+                      (displayed?.textureEdge ? `${displayed.textureEdge} px currently loaded` : "loading")
                     : targetCard?.inspectionMapsLod
                       ? "Rendering quality · source texture maps require Near LOD"
                       : "Rendering quality · fixed source maps"
@@ -670,6 +680,27 @@ export default function ModelViewer({
                 )}
               </select>
             </div>
+            {hasGeometry && (
+              <div className="light-modes detail-controls">
+                <span aria-hidden="true">Geometry</span>
+                <select
+                  aria-label="Geometry quality"
+                  title="Mesh budget at the selected distance LOD, independent of materials"
+                  value={geometry}
+                  disabled={range || busy}
+                  onChange={(event) => {
+                    const next = event.currentTarget.value;
+                    if (next === "eco" || next === "standard" || next === "high" || next === "ultra")
+                      setGeometry(next);
+                  }}
+                >
+                  <option value="eco">Eco</option>
+                  <option value="standard">Standard</option>
+                  <option value="high">High</option>
+                  <option value="ultra">Ultra</option>
+                </select>
+              </div>
+            )}
             <button
               className="flight-open"
               disabled={dirty || busy || pending}

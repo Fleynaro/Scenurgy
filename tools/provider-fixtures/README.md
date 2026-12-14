@@ -126,7 +126,10 @@ output directory. A review plan contains `version: 1` and `frames`; each
 frame gives `pack`, `model` and a single JPEG or PNG basename `file`. Optional
 values: zero-based `preset`, admitted editor `values`, seven-number
 `camera` (eye XYZ, target XYZ, vertical FOV radians), `quality`
-(`eco`, `standard` or `hd`) and `context` (boolean). With no camera
+(material: `eco`, `standard`, `hd` or `ultra`), `geometryQuality` (`eco`, `standard`,
+`high` or `ultra`, only on supported standalone cards) and `context` (boolean).
+To compare geometry, keep camera, material tier and `values.lod` fixed. Do
+not place `geometryQuality` in `values`: it is not a recipe edit. With no camera
 override, use the common Models framing. Context changes rendering, not
 the asset's collision or source recipe. Set `SCENURGY_REVIEW_SCOPED=1` for
 pack or plan runs on a memory-constrained host: only the requested gallery

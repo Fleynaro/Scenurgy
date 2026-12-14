@@ -1,3 +1,4 @@
+import { curveSamples } from "../fabrication/curves";
 import { type Panel } from "../fabrication/panels";
 import { layout } from "./layout";
 import { type Paint, type V, type Pen, type Ring, mix, casework, cuts, loft } from "./forms";
@@ -55,7 +56,13 @@ export class Bike {
       mix(a, b),
       [paint],
       (m) => {
-        m.rod(paint, a, b, r, r >= 0.04 ? cuts(m, 32, 16, 10) : cuts(m, 12, 8, 5));
+        // Turned stanchions and collars catch highlights along their axis.
+        // Keep the end cuts flat; do not smooth arbitrary angular fasteners.
+        const count =
+          r >= 0.04
+            ? curveSamples(m, [20, 32, 44, 56], [12, 16, 20, 24], 10)
+            : curveSamples(m, [8, 12, 16, 20], [6, 8, 8, 10], 5);
+        m.rod(paint, a, b, r, count, true, true);
       },
       last,
     );

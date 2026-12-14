@@ -1,4 +1,5 @@
-import { sides, hand, mix, move, cuts, type V } from "./forms";
+import { curveSamples } from "../fabrication/curves";
+import { sides, hand, mix, move, type Pen, type V } from "./forms";
 import { rad } from "./layout";
 import type { Bike } from "./assembly";
 
@@ -20,32 +21,56 @@ export function screen(
   // Taper the top by 19%, lower its corners by 16%, and use a parabolic
   // return across the sides. A sine bulge vanishes at both mounting
   // stations. The tangent term converts vertical height to setback.
+  const wrap = w * (bubble ? 0.66 : 0.32);
+  const arch = height * (bubble ? 0.18 : 0.03);
+  const setback = height * Math.tan(rake);
   const point = (s: number, k: number): V =>
     move(
       at,
       w * s * (1 - 0.19 * k),
       height * k * (1 - 0.16 * s * s),
-      -k * height * Math.tan(rake) -
-        s * s * w * (bubble ? 0.66 : 0.32) +
-        Math.sin(k * Math.PI) * height * (bubble ? 0.18 : 0.03),
+      -k * setback - s * s * wrap + Math.sin(k * Math.PI) * arch,
     );
+  // Quads are split into separate ranges of vertices in the writer. Use the
+  // exact ∂P/∂s × ∂P/∂k at the same sample on either side, not a face normal
+  // or a weld across nearby trim. Its Z component stays positive (>0.61wh)
+  // even at the extreme corners; no reflection seam or fragile epsilon test.
+  const normal = (s: number, k: number): V => {
+    const dx = w * (1 - 0.19 * k),
+      dy = -0.32 * height * k * s,
+      dz = -2 * s * wrap;
+    const ex = -0.19 * w * s,
+      ey = height * (1 - 0.16 * s * s),
+      ez = -setback + Math.PI * arch * Math.cos(k * Math.PI);
+    return [dy * ez - dz * ey, dz * ex - dx * ez, dx * ey - dy * ex];
+  };
+  const heightSamples = (m: Pen) => curveSamples(m, [4, 8, 12, 20], [3, 4, 5, 6], 2);
   t.part(id, "Windshield", at, ["glass"], (m) => {
-    const n = cuts(m, 20, 12, 6),
-      rows = cuts(m, 8, 4, 2);
+    const n = curveSamples(m, [12, 20, 32, 48], [8, 12, 16, 20], 6),
+      rows = heightSamples(m);
     for (let i = 0; i < n; i++)
       for (let j = 0; j < rows; j++) {
         const a = (2 * i) / n - 1,
           b = (2 * (i + 1)) / n - 1,
           u = j / rows,
           v = (j + 1) / rows;
-        m.face("glass", [0, 0, 1], point(a, u), point(b, u), point(b, v), point(a, v));
+        const p = point(a, u),
+          q = point(b, u),
+          r = point(b, v),
+          s = point(a, v);
+        m.face("glass", [0, 0, 1], p, q, r, s, (corner) =>
+          normal(corner === p || corner === s ? a : b, corner === p || corner === q ? u : v),
+        );
       }
   });
   for (const s of sides)
     t.part(id + "." + hand(s), "ScreenTrim", point(s, 0.5), ["hub"], (m) => {
-      const n = cuts(m, 8, 4, 2);
+      // Sample the bead at the actual edge of this sheet so it cannot
+      // separate from the glass when just the geometry budget changes.
+      const n = heightSamples(m);
+      const steps = curveSamples(m, [4, 5, 8, 12], [4, 5, 5, 6], 5);
       for (let i = 0; i < n; i++)
-        m.rod("hub", point(s, i / n), point(s, (i + 1) / n), 0.005, 5, false);
+        m.rod("hub", point(s, i / n), point(s, (i + 1) / n), 0.005, steps, false, true);
     });
 }
 

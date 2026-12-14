@@ -157,11 +157,15 @@ export class MotorcycleBuilder
         "Construction differs from the installed edition",
       );
     control.signal.throwIfAborted();
-    const geometry = new PanelWriter<Paint>(level).render([t], control.signal, {
-      ...budget,
-      bytes: Math.min(budget.bytes, 84 * triangleLimit(level)),
-      triangles: Math.min(budget.triangles, triangleLimit(level)),
-    });
+    const geometry = new PanelWriter<Paint>(level, input.geometryQuality).render(
+      [t],
+      control.signal,
+      {
+        ...budget,
+        bytes: Math.min(budget.bytes, 84 * triangleLimit(level)),
+        triangles: Math.min(budget.triangles, triangleLimit(level)),
+      },
+    );
     if (!geometry) return exhausted;
     return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry } };
   }

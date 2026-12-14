@@ -17,7 +17,7 @@ import type { Wearable } from "./wardrobe";
 export { checkedValues };
 
 /** Metadata only. Provider closures never cross the worker boundary. */
-export type Card = Omit<GalleryBuilder, "build" | "equipmentBody" | "buildInspection"> & {
+export type Card = Omit<GalleryBuilder, "build" | "equipmentBody" | "buildInspection" | "buildGeometry"> & {
   readonly pack: string;
   readonly key: string;
   readonly wearable?: Wearable;
@@ -201,6 +201,7 @@ export async function discover(
           presets,
           tags,
           heavy: !!heavy,
+          ...(typeof builder.buildGeometry === "function" ? { geometryQuality: true } : {}),
           ...(typeof builder.buildInspection === "function"
             ? {
                 hasInspectionMaps: true,

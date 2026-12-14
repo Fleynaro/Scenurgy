@@ -1,6 +1,16 @@
 const slug = /^[a-z0-9][a-z0-9-]{0,79}$/u;
 const image = /^[a-z0-9][a-z0-9-]{0,159}\.(?:jpg|png)$/u;
-const keys = new Set(["pack", "model", "preset", "file", "camera", "quality", "context", "values"]);
+const keys = new Set([
+  "pack",
+  "model",
+  "preset",
+  "file",
+  "camera",
+  "quality",
+  "geometryQuality",
+  "context",
+  "values",
+]);
 
 /** Admit only local catalog keys and finite camera/editor values; names
  * are basenames, never paths or module specifiers. Production subsequently
@@ -26,6 +36,7 @@ export function readReviewPlan(raw) {
       file,
       camera,
       quality = "standard",
+      geometryQuality,
       context = true,
       values,
     } = row;
@@ -41,6 +52,8 @@ export function readReviewPlan(raw) {
       preset < 0 ||
       preset > 1023 ||
       !["eco", "standard", "hd", "ultra"].includes(quality) ||
+      (geometryQuality !== undefined &&
+        !["eco", "standard", "high", "ultra"].includes(geometryQuality)) ||
       typeof context !== "boolean"
     )
       throw fail();
@@ -72,7 +85,17 @@ export function readReviewPlan(raw) {
     )
       throw fail();
     names.add(file);
-    return { pack, model, preset, file, camera, quality, context, values };
+    return {
+      pack,
+      model,
+      preset,
+      file,
+      camera,
+      quality,
+      ...(geometryQuality !== undefined && { geometryQuality }),
+      context,
+      values,
+    };
   });
 }
 

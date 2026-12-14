@@ -5,7 +5,7 @@ import type { GalleryDetail, GalleryMesh, GalleryModel, GalleryStock } from "./g
 import type { AssetBounds, AssetConstruction, SurfaceSlot } from "./construction";
 import type { BuiltAsset, GeometryBatch, SurfaceRange } from "./geometry";
 import type { InstalledProvider } from "./link";
-import type { PreparedAsset, ProviderData } from "./provider";
+import type { GeometryQuality, PreparedAsset, ProviderData } from "./provider";
 import type { AssetValidationOptions } from "./validation";
 import { validateBuiltAsset } from "./validation";
 
@@ -89,6 +89,8 @@ function commonPart(
  * @param capacity - Explicit opt-in for multipart models. Both profiles stay within
  * the SDK validation ceiling. Editor values cannot select their own lease.
  * @param onConstruction - Optional same-job observer of the checked part hierarchy, never serialized.
+ * @param geometryQuality - Optional curve/detail profile at fixed LOD. Forward
+ * only to build: prepare produces the same sealed recipe at every quality.
  * @returns Validated buffers and measured construction metadata with stable part identities.
  */
 export async function buildGalleryProvider(
@@ -101,6 +103,7 @@ export async function buildGalleryProvider(
   scope: AssetBounds = { min: [-16, -16, -16], max: [16, 16, 16] },
   capacity: "standard" | "assembly" = "standard",
   onConstruction?: (construction: AssetConstruction) => void,
+  geometryQuality?: GeometryQuality,
 ): Promise<GalleryModel> {
   const digest = await canonicalHash(manifest);
   const provider = link({ namespace: manifest.namespace, version: manifest.version, digest });
@@ -136,7 +139,16 @@ export async function buildGalleryProvider(
     control,
   );
   if (prepared.kind !== "Witness") throw new Error(`Gallery preparation returned ${prepared.kind}`);
-  const built = await operation.build({ prepared: prepared.value, level, token, budget }, control);
+  const built = await operation.build(
+    {
+      prepared: prepared.value,
+      level,
+      token,
+      budget,
+      ...(geometryQuality === undefined ? {} : { geometryQuality }),
+    },
+    control,
+  );
   if (built.kind !== "Witness") throw new Error(`Gallery build returned ${built.kind}`);
   return projectBuiltAsset(
     prepared.value,

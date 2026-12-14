@@ -9,6 +9,7 @@ import type {
   GalleryModel,
   GalleryMesh,
   GalleryTextureQuality,
+  GalleryGeometryQuality,
 } from "@scenurgy/asset-sdk";
 import type { WardrobeReceipt } from "./retained-wardrobe";
 import type { Look } from "./wardrobe";
@@ -23,9 +24,15 @@ export interface StockDraw {
   readonly indices: number;
 }
 
+/** These representation choices do not change the saved builder recipe. */
+export interface GalleryRenderRequest {
+  readonly textureQuality?: GalleryTextureQuality;
+  readonly geometryQuality?: GalleryGeometryQuality;
+}
+
 /** One worker owns the callable pack catalog. UI jobs contain only keys and primitive values. */
 export type Request =
-  | ({ kind: "range.open"; prefix: readonly StockDraw[]; supported?: boolean } & Look)
+  | ({ kind: "range.open"; prefix: readonly StockDraw[]; supported?: boolean } & Look & GalleryRenderRequest)
   | { kind: "range.pick"; epoch: number; origin: Vec3; direction: Vec3 }
   | { kind: "range.impact"; epoch: number; intensity: number; radiusScale: number }
   | { kind: "range.deform"; epoch: number; intensity: number; areaScale: number }
@@ -42,8 +49,7 @@ export type Request =
   | ({
       kind: "build";
       readonly projection?: "source";
-      readonly textureQuality?: GalleryTextureQuality;
-    } & Look)
+    } & Look & GalleryRenderRequest)
   | { kind: "cover" | "spin"; key: string };
 export type Task = Request & { token: number; trace?: TraceCarrier };
 export type Output =

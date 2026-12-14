@@ -1,4 +1,10 @@
-import type { GalleryBuilder, GalleryModel, GalleryValues } from "./gallery";
+import type {
+  GalleryBuilder,
+  GalleryBuildContext,
+  GalleryTextureQuality,
+  GalleryModel,
+  GalleryValues,
+} from "./gallery";
 
 type Projection =
   | ((model: GalleryModel, values: GalleryValues) => GalleryModel | Promise<GalleryModel>)
@@ -27,6 +33,26 @@ export function withGalleryFracture(builder: GalleryBuilder, project: Projection
     help: "Prepare this model for the flight sandbox. Leave off for ordinary inspection.",
     group: "Simulation",
   } as const;
+  // Resolve the requested mesh before fracture. A callback must see those
+  // exact buffers: a second build at default quality can change every range.
+  const projectBuild = (input: GalleryValues, build: GalleryBuilder["build"], custom = false) => {
+    const { destructible, ...values } = input;
+    if (!Object.hasOwn(input, "destructible")) return build(values);
+    if (typeof destructible !== "boolean") throw Error("Invalid Destructible toggle");
+    if (!destructible) return build(values);
+    if (typeof project !== "function") {
+      // Private-data passes currently only know their original build. Fail
+      // closed rather than silently pairing a different prefix with damage.
+      if (custom) throw Error("Private fracture projection cannot override inspection geometry");
+      return project.buildEnabled(values);
+    }
+    const base = build(values);
+    const prepare = (model: GalleryModel) => project(model, values);
+    return "then" in base ? base.then(prepare) : prepare(base);
+  };
+  const dry = builder.build.bind(builder);
+  const geometry = builder.buildGeometry?.bind(builder);
+  const inspect = builder.buildInspection?.bind(builder);
   return {
     ...builder,
     fields: [...fields, toggle],
@@ -41,18 +67,32 @@ export function withGalleryFracture(builder: GalleryBuilder, project: Projection
     ],
     presets: presets.map((p) => ({ ...p, values: { ...p.values, ...off } })),
     build(input) {
-      const { destructible, ...values } = input;
-      // Older direct clients omitted this key. An explicit malformed
-      // value is not a legacy draft and must not silently opt out.
-      if (!Object.hasOwn(input, "destructible")) return builder.build(values);
-      if (typeof destructible !== "boolean") throw Error("Invalid Destructible toggle");
-      // The receiver matters: class-based providers validate against their
-      // own fields and may read private state. Keep sync calls synchronous.
-      if (!destructible) return builder.build(values);
-      if (typeof project !== "function") return project.buildEnabled(values);
-      const base = builder.build(values);
-      const prepare = (model: GalleryModel) => project(model, values);
-      return "then" in base ? base.then(prepare) : prepare(base);
+      return projectBuild(input, dry);
     },
+    ...(geometry
+      ? {
+          buildGeometry(input: GalleryValues, context: GalleryBuildContext) {
+            return projectBuild(input, (values) => geometry(values, context), true);
+          },
+        }
+      : {}),
+    ...(inspect
+      ? {
+          buildInspection(
+            input: GalleryValues,
+            quality: GalleryTextureQuality,
+            context?: GalleryBuildContext,
+          ) {
+            return projectBuild(
+              input,
+              (values) =>
+                context === undefined
+                  ? inspect(values, quality)
+                  : inspect(values, quality, context),
+              true,
+            );
+          },
+        }
+      : {}),
   };
 }

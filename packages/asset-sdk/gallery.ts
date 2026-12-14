@@ -7,6 +7,7 @@ import type { AssetRig, AssetSkin } from "./rig";
 import type { SurfaceRange } from "./geometry";
 import type { GallerySurfaceMap } from "./gallery-surface-map";
 import type { MechanismManifest } from "./mechanisms";
+import type { GeometryQuality } from "./provider";
 
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
 export type GalleryValues = Readonly<Record<string, string | number | boolean>>;
@@ -56,13 +57,26 @@ export interface GalleryPreset {
 /** A local inspection request, independent of authored controls and mesh LOD. */
 export type GalleryTextureQuality = "eco" | "standard" | "hd" | "ultra";
 
+/** Presentation geometry budget; independent of the builder's distance LOD and material tier. */
+export type GalleryGeometryQuality = GeometryQuality;
+export interface GalleryBuildContext {
+  readonly geometryQuality: GalleryGeometryQuality;
+}
+
 export interface GalleryBuilder {
+  /** Opt in only when the builder realizes more than one useful geometry budget. */
+  readonly geometryQuality?: true;
+  buildGeometry?(
+    values: GalleryValues,
+    context: GalleryBuildContext,
+  ): GalleryModel | Promise<GalleryModel>;
   /** An optional inspection projection may resample material maps; otherwise
    * the geometry, parts, UVs, interactions and authored appearance are invariant. */
   readonly inspectionMapsLod?: "near";
   buildInspection?(
     values: GalleryValues,
     quality: GalleryTextureQuality,
+    context?: GalleryBuildContext,
   ): GalleryModel | Promise<GalleryModel>;
   /** Optional worker-local body adapter. Only advertise support in serialized metadata. */
   readonly equipmentBody?: (values: GalleryValues) => EquipmentBody | Promise<EquipmentBody>;
