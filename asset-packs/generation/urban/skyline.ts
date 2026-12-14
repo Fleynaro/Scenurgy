@@ -1,0 +1,236 @@
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { parseLocalId } from "@scenurgy/contracts";
+import type { Context, XYZ, XZ, Values } from "../contracts";
+import { corners, offset } from "./metric";
+import { allocate, finish } from "./projection";
+import { intervals } from "./network";
+import type { RoadPiece } from "./types";
+
+type Color = readonly [number, number, number];
+type Range = NonNullable<GalleryMesh["surfaces"]>[number];
+
+/** @param packed - Native sRGB colour, not irradiance.
+ * @returns Linear vertex pigment; Babylon applies the observer light. */
+function pigment(packed: number): Color {
+  const channel = (shift: number) => (((packed >>> shift) & 255) / 255) ** 2.2;
+  return [channel(16), channel(8), channel(0)];
+}
+
+// One repeating, neutral window bay. Solid surfaces sample the white
+// margin at constant UV. There is no directional shading or stored light.
+const side = 16;
+const bays = new Uint8Array(side * side * 4).fill(255);
+for (let y = 3; y < 13; y++)
+  for (let x = 2; x < 14; x++) {
+    const i = 4 * (side * y + x);
+    if (x === 7 || x === 8) continue;
+    bays.set([105, 132, 152], i);
+  }
+const slot = parseLocalId("massing", "horizon");
+
+/** A bounded page-local draw. Per-occurrence index runs allow a native
+ * overhang to displace its *whole* proxy without rebuilding the sector. */
+export class Skyline {
+  private readonly xyz: number[] = [];
+  private readonly rgb: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly uv: number[] = [];
+  private readonly indices: number[] = [];
+  private readonly surfaces: Range[] = [];
+  constructor(private readonly origin: XZ) {}
+
+  /** @param id - Deterministic native occurrence key.
+   * @param start - Start of this run in the material's triangle list. */
+  private record(id: string, start: number) {
+    if (this.indices.length > start)
+      this.surfaces.push({
+        part: id,
+        slot,
+        firstIndex: start,
+        indexCount: this.indices.length - start,
+      });
+  }
+  /** @param a - First corner. @param b - Second corner. @param c - Third
+   * corner. @param d - Fourth corner. @param color - Linear pigment.
+   * @param u - Repetitions along AB. @param v - Repetitions along AD.
+   * A flat face owns its vertices; the UI never recalculates normals. */
+  private face(a: XYZ, b: XYZ, c: XYZ, d: XYZ, color: Color, u = 0, v = 0) {
+    const ax = b.x - a.x,
+      ay = b.y - a.y,
+      az = b.z - a.z;
+    const bx = d.x - a.x,
+      by = d.y - a.y,
+      bz = d.z - a.z;
+    const x = ay * bz - az * by,
+      y = az * bx - ax * bz,
+      z = ax * by - ay * bx;
+    const length = Math.hypot(x, y, z);
+    if (length < 1e-9) return;
+    const n = this.xyz.length / 3;
+    if (n >= 65532) throw RangeError("Distant geometry exceeds the page budget");
+    for (const p of [a, b, c, d]) {
+      this.xyz.push(p.x - this.origin.x, p.y, p.z - this.origin.z);
+      this.normals.push(x / length, y / length, z / length);
+      this.rgb.push(...color, 1);
+    }
+    this.uv.push(0, 0, u, 0, u, v, 0, v);
+    this.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+
+  /** @param at - Signed footprint centre at base height. @param yaw - Front radians.
+   * @param width - Ground span in local X. @param depth - Ground span in local Z.
+   * @param height - Height above base. @param top - Fractional roof spans.
+   * @param wall - Side pigment. @param roof - Roof pigment.
+   * @param floors - Bay count, zero for solid surfaces. */
+  private shell(
+    at: XYZ,
+    yaw: number,
+    width: number,
+    depth: number,
+    height: number,
+    top: [number, number],
+    wall: Color,
+    roof: Color,
+    floors = 0,
+  ) {
+    const base = corners(at, yaw, width, depth).map((p) => ({ ...p, y: at.y }));
+    const cap = corners(at, yaw, width * top[0], depth * top[1]).map((p) => ({
+      ...p,
+      y: at.y + height,
+    }));
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const a = base[i],
+        b = base[j],
+        c = cap[j],
+        d = cap[i];
+      if (a && b && c && d)
+        this.face(
+          b,
+          a,
+          d,
+          c,
+          wall,
+          floors ? Math.max(1, Math.round((i % 2 ? depth : width) / 3.2)) : 0,
+          floors,
+        );
+    }
+    const [a, b, c, d] = cap;
+    if (a && b && c && d) this.face(a, d, c, b, roof);
+  }
+
+  /** @param id - Stable frontage or pin. @param at - Approved site in metres.
+   * @param yaw - Frontage orientation. @param p - Actual native controls.
+   * Uses the provider's dimensions, heights, tint, shoulder and roof rather
+   * than extruding a generic rectangle to a new random height on each visit. */
+  building(id: string, at: XYZ, yaw: number, p: Values) {
+    const start = this.indices.length;
+    const width = Number(p.width),
+      depth = Number(p.depth);
+    const floors = Number(p.floors ?? 1);
+    const height = floors * Number(p.storeyHeight ?? p.wallHeight ?? 3.15);
+    if (![width, depth, floors, height].every((n) => Number.isFinite(n) && n > 0)) return;
+    const top = Math.max(0.48, 1 - Number(p.taper ?? 0));
+    const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
+      roof = pigment(Number(p.roofColour ?? 0x675b55));
+    this.shell(at, yaw, width, depth, height, [top, top], wall, roof, floors);
+    if (p.roof !== "flat" && p.roof !== "none") {
+      const ridge = p.roof === "gable" || p.roof === "hip" || p.roof === "auto";
+      const h = Math.min(0.45 * depth, Math.max(1, (Number(p.pitch ?? 0.38) * depth) / 2));
+      this.shell(
+        { ...at, y: at.y + height },
+        yaw,
+        width * top,
+        depth * top,
+        h,
+        [ridge ? 0.82 : 0.38, 0.08],
+        roof,
+        roof,
+      );
+    }
+    this.record(id, start);
+  }
+
+  /** @param id - Original planting site. @param at - Ground in metres.
+   * @param yaw - Native planting yaw. @param variation - Stable cohort tint. */
+  tree(id: string, at: XYZ, yaw: number, variation: number) {
+    const start = this.indices.length;
+    const h = 6 + 7 * variation,
+      r = 2.6 + 2.2 * variation;
+    const bark = pigment(0x68533b);
+    const leaf: Color = [
+      0.049 + variation * 0.04,
+      0.125 + variation * 0.081,
+      0.027 + variation * 0.023,
+    ];
+    this.shell(at, yaw, 0.37, 0.37, h * 0.29, [0.8, 0.8], bark, bark);
+    this.shell({ ...at, y: at.y + h * 0.27 }, yaw, r, r, h * 0.73, [0.4, 0.4], leaf, leaf);
+    this.record(id, start);
+  }
+
+  /** @param piece - Already trimmed native sockets and signed links.
+   * @param context - Same era and technology axes as the street projection.
+   * Follow curved stations, raised crossings and grade, not a straight chord.
+   * Keep the section's entire width at the detail seam. */
+  road(piece: RoadPiece, context: Context) {
+    const start = this.indices.length;
+    const recipe = finish(context);
+    const asphalt = pigment(Number(recipe.pavement));
+    const pavement = pigment(Number(recipe.walkColor));
+    for (const [k, edge] of piece.route.links.entries()) {
+      const a = piece.route.nodes[edge.from],
+        b = piece.route.nodes[edge.to];
+      if (!a || !b) continue;
+      const spans = intervals({ ...piece, route: { nodes: piece.route.nodes, links: [edge] } });
+      const slope = (t: number) => piece.at.y + a.y + (b.y - a.y) * t * t * (3 - 2 * t) + k * 0.001;
+      const w = edge.width / 2;
+      const path = piece.classId === "junction" ? 0 : (allocate(edge).walkLeft ?? 0);
+      const split = edge.bend ? (edge.bend * Math.PI) / 180 / spans.length / 2 : 0;
+      for (const [i, span] of spans.entries()) {
+        const yaw = Math.atan2(span.b.x - span.a.x, span.b.z - span.a.z);
+        const y0 = slope(i / spans.length),
+          y1 = slope((i + 1) / spans.length);
+        const left = (x: number) => ({ ...offset(span.a, yaw - split, x, 0), y: y0 });
+        const right = (x: number) => ({ ...offset(span.b, yaw + split, x, 0), y: y1 });
+        const strip = (x0: number, x1: number, color: Color) => {
+          this.face(left(x0), right(x0), right(x1), left(x1), color);
+        };
+        strip(-w + path, w - path, asphalt);
+        if (path) {
+          strip(-w, -w + path, pavement);
+          strip(w - path, w, pavement);
+        }
+        if (edge.deck)
+          for (const x of [-w, w]) {
+            const c = left(x),
+              d = right(x);
+            this.face(c, d, { ...d, y: d.y - 0.6 }, { ...c, y: c.y - 0.6 }, pavement);
+          }
+      }
+    }
+    this.record(piece.id, start);
+  }
+
+  /** @returns One immutable opaque batch, or no GPU work for an empty page. */
+  finish(): GalleryMesh | undefined {
+    if (!this.indices.length) return;
+    return {
+      part: "horizon",
+      material: "survey",
+      color: [1, 1, 1],
+      roughness: 0.82,
+      positions: new Float32Array(this.xyz),
+      indices: new Uint16Array(this.indices),
+      normals: new Float32Array(this.normals),
+      colors: new Float32Array(this.rgb),
+      surfaceMap: {
+        width: side,
+        height: side,
+        rgba: bays,
+        uv: new Float32Array(this.uv),
+        repeatV: true,
+      },
+      surfaces: this.surfaces,
+    };
+  }
+}

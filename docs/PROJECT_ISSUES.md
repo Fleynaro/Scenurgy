@@ -514,5 +514,8 @@ construction and still run the exact native triangle acceptance gate.
 [Gateway tests](../tests/unit/vector-gateway.test.ts) exercise both changes of
 view and worker cancellation; the [owner test](../tests/integration/vector/owner-crop.test.ts)
 compares every visible position and index buffer on a city edge and a signed
-remote landscape. These are not phone measurements or evidence of a complete
-distant skyline.
+remote landscape. The [distant survey](../apps/client/generation/README.md#distant-survey)
+extends default coverage from 384 m to 1,408 m without publishing distant
+geometry as native objects. The sector cache is charged to the same
+resident frame; peak process and GPU memory during swap and physical
+phone timings remain open.

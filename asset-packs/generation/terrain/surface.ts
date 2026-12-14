@@ -146,6 +146,9 @@ export function surfaceMeshes(
   cut: (x: number, z: number) => boolean,
   signal?: AbortSignal,
   contextAt?: ContextAt,
+  /** Distant pages keep the same normals, macro pigments and shoreline.
+   * Do not allocate a unique grain atlas for every subpixel patch. */
+  distant = false,
 ): Instance[] {
   const { min, max } = bounds;
   const water = new Water(min);
@@ -163,23 +166,46 @@ export function surfaceMeshes(
     const v = soilSample(surface, s, contextAt);
     positions.push(s.x - min.x, s.y, s.z - min.z);
     normals.push(v.nx, v.ny, v.nz);
-    soilUV(uv, min, s);
+    if (!distant) soilUV(uv, min, s);
     colors.push(v.r, v.g, v.b, 1);
     return id;
   };
-  for (let z = min.z; z < max.z; z += PITCH) {
-    signal?.throwIfAborted();
-    for (let x = min.x; x < max.x; x += PITCH) {
-      if (cut(x + PITCH / 2, z + PITCH / 2)) continue;
-      const a = surface.knot(x, z),
-        b = surface.knot(x, z + PITCH);
-      const c = surface.knot(x + PITCH, z),
-        d = surface.knot(x + PITCH, z + PITCH);
-      indices.push(vertex(a), vertex(b), vertex(c), vertex(c), vertex(b), vertex(d));
-      water.face(a, b, c);
-      water.face(c, b, d);
+  // A flat, dry, uninterrupted grade admits a fan over the same outer
+  // zipper. Keeping all perimeter samples means the neighbouring page
+  // needs no knowledge of this simplification, even at a diagonal seam.
+  const level = surface.knot(min.x, min.z).y;
+  let compact = distant && level > STAGE;
+  for (let z = min.z; compact && z <= max.z; z += PITCH)
+    for (let x = min.x; x <= max.x; x += PITCH)
+      if (surface.knot(x, z).y !== level) {
+        compact = false;
+        break;
+      }
+  if (compact) {
+    const center = vertex(surface.knot((min.x + max.x) / 2, (min.z + max.z) / 2));
+    for (let i = 0; i < max.x - min.x; i += PITCH) {
+      const fan = (x: number, z: number, dx: number, dz: number) => {
+        indices.push(center, vertex(surface.knot(x, z)), vertex(surface.knot(x + dx, z + dz)));
+      };
+      fan(min.x, min.z + i, 0, PITCH);
+      fan(min.x + i, max.z, PITCH, 0);
+      fan(max.x, max.z - i, 0, -PITCH);
+      fan(max.x - i, min.z, -PITCH, 0);
     }
-  }
+  } else
+    for (let z = min.z; z < max.z; z += PITCH) {
+      signal?.throwIfAborted();
+      for (let x = min.x; x < max.x; x += PITCH) {
+        if (cut(x + PITCH / 2, z + PITCH / 2)) continue;
+        const a = surface.knot(x, z),
+          b = surface.knot(x, z + PITCH);
+        const c = surface.knot(x + PITCH, z),
+          d = surface.knot(x + PITCH, z + PITCH);
+        indices.push(vertex(a), vertex(b), vertex(c), vertex(c), vertex(b), vertex(d));
+        water.face(a, b, c);
+        water.face(c, b, d);
+      }
+    }
   const occurrence = (classId: string, mesh: GalleryMesh): Instance => ({
     id: JSON.stringify(["surface", classId, min.x, min.z]),
     classId,
@@ -194,7 +220,7 @@ export function surfaceMeshes(
       occurrence("terrain", {
         part: "terrain",
         material: "soil",
-        surfaceMap: aggregate("soil", uv),
+        ...(!distant && { surfaceMap: aggregate("soil", uv) }),
         color: [1, 1, 1],
         roughness: 0.94,
         positions: new Float32Array(positions),

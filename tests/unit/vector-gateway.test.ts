@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
+import { LIMITS, pageBounds, sectorBounds } from "@scenurgy/generation-pack/authoring";
 import type { Instance, Page } from "@scenurgy/generation-pack";
 import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { PageWork } from "../../apps/client/generation/generation.worker";
@@ -42,6 +42,29 @@ function tile(page: Page, positions = new Float32Array([1, 0, 1, 1, 0, 2, 2, 0, 
 
 function reply({ stamp, sky }: PageWork, dependencies: readonly Page[] = []): Packet {
   const { page } = stamp;
+  if (stamp.horizon) {
+    const instances = [0, 1, 2, 3].map((i) => {
+      const item = tile({ x: page.x + Math.floor(i / 2), z: page.z + (i % 2) });
+      return {
+        ...item,
+        providerId: "generation:horizon",
+        classId: "survey",
+        meshes: item.meshes.map((m) => ({ ...m, part: "terrain" })),
+      };
+    });
+    return {
+      stamp,
+      elapsedMs: 2,
+      result: {
+        version: 1,
+        page,
+        bounds: sectorBounds(page),
+        instances,
+        dependencies: [],
+        issues: [],
+      },
+    };
+  }
   return {
     stamp,
     elapsedMs: 2,
@@ -110,6 +133,48 @@ function transport(workers: 1 | 2, produce: (work: PageWork) => Packet = reply, 
 }
 
 describe("Vector generation window with a scheduled transport", () => {
+  it("reuses signed sectors without masking distinct foreground or leaking survey ownership", async () => {
+    const { gateway, sent } = transport(2, reply, true);
+    const initial = await gateway.generate({ ...request, horizon: 5 }, quiet);
+    expect(initial.stats.horizon).toMatchObject({ hits: 0, sectors: 36, cells: 112 });
+    expect(initial.instances).toHaveLength(9);
+    expect(new Set([...initial.instances, ...(initial.surround ?? [])].map((i) => i.id)).size).toBe(
+      121,
+    );
+    const shifted = await gateway.generate(
+      { ...request, horizon: 5, center: { x: -1, z: 1 } },
+      quiet,
+    );
+    expect(shifted.stats).toMatchObject({
+      cacheHits: 6,
+      horizon: { hits: 30, sectors: 36, cells: 112 },
+    });
+    expect(shifted.surround?.some((item) => initial.surround?.includes(item))).toBe(true);
+    const edited = await gateway.generate(
+      { ...request, horizon: 5, center: shifted.center, hour: 19, lod: 1 },
+      quiet,
+    );
+    expect(edited.stats.horizon).toMatchObject({ hits: 36, sectors: 36, cells: 112 });
+    expect(sent.filter((j) => j.stamp.horizon)).toHaveLength(42);
+    const indoor = await gateway.generate(
+      { ...request, horizon: 5, map: { ...request.map, mode: "interior" } },
+      quiet,
+    );
+    expect(indoor.surround).toBeUndefined();
+    expect(sent.filter((j) => j.stamp.horizon)).toHaveLength(42);
+  });
+  it("rejects an incomplete sector and never publishes its pending cache", async () => {
+    const { gateway } = transport(1, (work) => {
+      const p = reply(work);
+      if (!work.stamp.horizon) return p;
+      return { ...p, result: { ...p.result, instances: p.result.instances.slice(1) } };
+    });
+    await gateway.generate(request, quiet);
+    await expect(gateway.generate({ ...request, horizon: 3 }, quiet)).rejects.toThrow(
+      /invalid compute result/iu,
+    );
+    expect((await gateway.generate(request, quiet)).stats.cacheHits).toBe(9);
+  });
   it("publishes in stable spatial order, resolving a shared cropped owner only once and only one hop", async () => {
     const owners = [
       { x: 7, z: 0 },

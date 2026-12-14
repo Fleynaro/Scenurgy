@@ -15,7 +15,7 @@ import type { RouteSpec, StreetLink } from "./types";
  * Allocate sidewalks only when two usable strips fit. Narrow service roads
  * still have a real 1.8 m minimum driving surface, not two fictitious lanes.
  */
-function allocate(span: StreetLink): NonNullable<RoadLink["section"]> {
+export function allocate(span: StreetLink): NonNullable<RoadLink["section"]> {
   const w = span.width;
   if (!Number.isFinite(w) || w < 2 || w > 30) throw new RangeError("Road corridor outside 2–30 m");
   const walk = span.use || w < 4 ? 0 : Math.min(2, (w - 3.2) * 0.25);
@@ -70,7 +70,7 @@ function graph(route: RouteSpec): RoadNetwork {
  * @returns A common surface for the whole junction. Historical paving loses
  * contemporary line paint; sci-fi accents and wear remain independent axes.
  */
-function finish(context: Context): RoadEdits {
+export function finish(context: Context): RoadEdits {
   const age = context.era === "medieval";
   const tech = context.scifi ?? (context.era === "scifi" ? 0.8 : 0);
   const value = context.cost ?? 0.5;

@@ -50,6 +50,7 @@ export function Editor() {
   const [map, setMap] = useState(starter);
   const [frame, setFrame] = useState(() => frameFor(starter.features, starter.mode));
   const [floor, setFloor] = useState(0);
+  const [horizon, setHorizon] = useState<0 | 3 | 5>(5);
   const [radius, setRadius] = useState<0 | 1>(1);
   const [selection, select] = useState<Selection>();
   const [pending, setPending] = useState(empty);
@@ -90,7 +91,7 @@ export function Editor() {
     latest.current++;
     gateway.current?.cancel();
     progress("");
-  }, [page.x, page.z, map, lod, hour, radius, view]);
+  }, [page.x, page.z, map, lod, hour, radius, horizon, view]);
   useEffect(
     () => () => {
       latest.current++;
@@ -104,6 +105,7 @@ export function Editor() {
       hour !== rendered.hour ||
       lod !== rendered.lod ||
       radius !== rendered.radius ||
+      (map.mode === "exterior" && horizon !== rendered.horizon) ||
       page.x !== rendered.center.x ||
       page.z !== rendered.center.z);
   async function generate() {
@@ -117,7 +119,7 @@ export function Editor() {
       const service = (gateway.current ??= new runtime.VectorGateway());
       try {
         const result = await service.generate(
-          { map, lod, hour, center: page, radius },
+          { map, lod, hour, center: page, radius, horizon },
           (status) => {
             if (current()) progress(status);
           },
@@ -524,6 +526,21 @@ export function Editor() {
                 <option value="0">Single page</option>
               </select>
             </label>
+            {map.mode === "exterior" && (
+              <label>
+                Horizon
+                <select
+                  value={horizon}
+                  onChange={(event) => {
+                    setHorizon(event.target.value === "5" ? 5 : event.target.value === "3" ? 3 : 0);
+                  }}
+                >
+                  <option value="5">Wide · 1,408 m</option>
+                  <option value="3">Compact · 896 m</option>
+                  <option value="0">Detail only</option>
+                </select>
+              </label>
+            )}
             <div className="pair">
               <label>
                 Geometry

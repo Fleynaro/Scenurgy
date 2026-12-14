@@ -35,3 +35,19 @@ A district drawn without a city derives a buildable region from that same
 polygon. Districts wholly inside an authored city only refine its context.
 A district crossing a different hard zoning boundary reports both sources
 instead of building the same space twice.
+
+
+## Exterior observer survey
+
+For the default exterior catalog, use
+`session.page({ page: { x: -2, z: 0 }, lod: 2, horizon: true }, signal)`
+to plan a 256 m sector. Its lower corner must be an even signed page on
+both axes. Use floor division for negative coordinates. Each covered
+128 m page emits one survey batch including terrain, optional water and
+optional skyline. The last positive-boundary sector may be truncated.
+The sector shares the native absolute street graph, reservations, land
+and recipe axes. Surface index runs carry occurrence IDs for foreground
+deduplication. This is an approximate presentation projection, not an
+alternative simulation or a placement proof. Never admit a survey as
+native geometry for interaction, collision or persistence. See the
+[editor policy](../../apps/client/generation/README.md#distant-survey).

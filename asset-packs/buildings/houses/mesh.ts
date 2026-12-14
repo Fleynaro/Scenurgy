@@ -82,9 +82,13 @@ function batch(finish: Finish, shapes: readonly Shape[]): GeometryBatch {
   function patch(points: readonly V[], normal: V, reverse = false) {
     const base = v;
     for (const point of points) {
-      positions.set(point, v * 3);
-      normals.set(normal, v * 3);
-      v++;
+      const offset = v++ * 3;
+      positions[offset] = point[0];
+      positions[offset + 1] = point[1];
+      positions[offset + 2] = point[2];
+      normals[offset] = normal[0];
+      normals[offset + 1] = normal[1];
+      normals[offset + 2] = normal[2];
     }
     for (let j = base + 2; j < v; j++) {
       indices[i++] = base;
@@ -109,6 +113,38 @@ function batch(finish: Finish, shapes: readonly Shape[]): GeometryBatch {
       const length = Math.hypot(nx, ny, nz) * sign;
       if (!length) throw Error("Degenerate patch " + shape.id);
       patch(points, [nx / length, ny / length, nz / length], sign < 0);
+    } else if (!shape.options.rotateX && !shape.options.rotateY && !shape.options.rotateZ) {
+      // Most Far slabs, wall strips and fascia blocks are axis-aligned.
+      // Each bit in the same winding table now selects the low/high bound
+      // directly. This produces identical stock and hard normals without
+      // eight quaternion transforms and six patch arrays per box.
+      const x0 = center[0] + size[0] * -0.5,
+        x1 = center[0] + size[0] * 0.5;
+      const y0 = center[1] + size[1] * -0.5,
+        y1 = center[1] + size[1] * 0.5;
+      const z0 = center[2] + size[2] * -0.5,
+        z1 = center[2] + size[2] * 0.5;
+      for (const face of faces) {
+        const base = v;
+        const n = face[0];
+        for (let corner = 1; corner < face.length; corner++) {
+          // The tuple contains a normal at index 0, then four corner IDs.
+          const bits = face[corner] as number;
+          const offset = v++ * 3;
+          positions[offset] = bits & 1 ? x1 : x0;
+          positions[offset + 1] = bits & 2 ? y1 : y0;
+          positions[offset + 2] = bits & 4 ? z1 : z0;
+          normals[offset] = n[0];
+          normals[offset + 1] = n[1];
+          normals[offset + 2] = n[2];
+        }
+        indices[i++] = base;
+        indices[i++] = base + 1;
+        indices[i++] = base + 2;
+        indices[i++] = base;
+        indices[i++] = base + 2;
+        indices[i++] = base + 3;
+      }
     } else {
       const pose = { position: center, rotation: rotation(shape.options) };
       const corners: V[] = [];

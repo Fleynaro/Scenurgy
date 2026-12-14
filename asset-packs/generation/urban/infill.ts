@@ -1,4 +1,13 @@
-import type { Instance, Issue, PageInput, Parts, Surface, Values, XZ } from "../contracts";
+import type {
+  Instance,
+  Issue,
+  PageInput,
+  Parts,
+  ResolveRequest,
+  Surface,
+  Values,
+  XZ,
+} from "../contracts";
 import { dice, inBounds, owner } from "../core";
 import { expand, pointBounds, touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
@@ -199,6 +208,55 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   return slots;
 }
 
+/** @param input - Planning revision, not viewer coordinates.
+ * @param lot - Oriented frontage. @param slot - Physical parcel partition.
+ * @param option - One stable native stock candidate. @param context - Inherited local axes.
+ * @returns One recipe shared by distant projection and measured native detail. */
+function stockRequest(
+  input: PageInput,
+  lot: Parcel,
+  slot: Slot,
+  option: Kind,
+  context: Parcel["context"],
+): ResolveRequest {
+  const { id, width, depth } = slot;
+  // Shared street stock comes from a few local suppliers. Its cohort
+  // and template key do not change when an adjacent page is evicted.
+  const kind = option.classId;
+  const cohort =
+    kind === "public-paving" || kind === "entry-apron"
+      ? 0
+      : Math.floor(dice(input.map.seed, id + ":supplier") * (id === lot.id ? 9 : 3));
+  const seed = Math.floor(
+    dice(input.map.seed, lot.source + ":" + kind + ":" + String(cohort)) * 0x7fffffff,
+  );
+
+  const planted = kind === "tree" || kind === "shrub";
+  const porch = kind === "house" || kind === "tavern";
+  return {
+    id,
+    ...option,
+    context,
+    seed,
+    lod: input.lod,
+    ...(planted && { reserveLods: true }),
+    // Only buildings adapt their dimensions to the lot. Reusing
+    // the same kit request on wider kerbs shares e.g. a tree atlas.
+    // The measured, rotated envelope test below still applies to all.
+    ...(id === lot.id && { maxWidth: width, maxDepth: porch ? depth - 1 : depth }),
+    ...(input.signal && { signal: input.signal }),
+  };
+}
+
+/** @param lot - Exact same site as the active generator.
+ * @param input - Local survey. @returns Unbuilt candidates, empty for a public garden. */
+export function massingOptions(lot: Parcel, input: PageInput) {
+  const building = divide(lot, input).find((slot) => slot.id === lot.id);
+  if (!building) return [];
+  const context = input.contextAt(building.at);
+  return building.options.map((k) => stockRequest(input, lot, building, k, context));
+}
+
 /**
  * @param input - Current page and class resolver.
  * @param surface - Bank cuts and graded land.
@@ -234,32 +292,9 @@ export async function infill(
       input.signal?.throwIfAborted();
       const context = input.contextAt(at);
       for (const option of options) {
-        // Shared street stock comes from a few local suppliers. Its cohort
-        // and template key do not change when an adjacent page is evicted.
         const kind = option.classId;
-        const cohort =
-          kind === "public-paving" || kind === "entry-apron"
-            ? 0
-            : Math.floor(dice(input.map.seed, id + ":supplier") * (id === lot.id ? 9 : 3));
-        const seed = Math.floor(
-          dice(input.map.seed, lot.source + ":" + kind + ":" + String(cohort)) * 0x7fffffff,
-        );
-
-        const planted = kind === "tree" || kind === "shrub";
         const porch = kind === "house" || kind === "tavern";
-        const result = await input.resolve({
-          id,
-          ...option,
-          context,
-          seed,
-          lod: input.lod,
-          ...(planted && { reserveLods: true }),
-          // Only buildings adapt their dimensions to the lot. Reusing
-          // the same kit request on wider kerbs shares e.g. a tree atlas.
-          // The measured, rotated envelope test below still applies to all.
-          ...(id === lot.id && { maxWidth: width, maxDepth: porch ? depth - 1 : depth }),
-          ...(input.signal && { signal: input.signal }),
-        });
+        const result = await input.resolve(stockRequest(input, lot, slot, option, context));
         if (result.issue) {
           if (result.issue.code === "unsupported" || result.issue.code === "conflict") continue;
           issues.push({ ...result.issue, source: lot.source });

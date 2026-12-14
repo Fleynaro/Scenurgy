@@ -45,15 +45,24 @@ does not substitute a different draft or publish a partial frame. After an
 edit, **Previous result** explicitly labels the old preview as stale. Only
 the most recent successful window is reused, within this tab.
 
+- **Horizon** defaults to **Wide** for exterior maps. The dashed 3 × 3
+  neighbourhood stays native (384 m). Another 112 real, simplified
+  landscape pages extend the visible width to 1,408 m. **Compact** covers
+  896 m. **Detail only** restores the isolated native view. This selector
+  is independent of geometry and material quality. At the signed world
+  limits the distant ring truncates rather than wrapping. Indoor views
+  never request it.
 - Start with **Far** geometry for a neighbourhood. Request **Single page**
   before trying Mid/Near on a large district. An owner outside the window
   contributes a whole occurrence only if its geometry reaches into the
   window. Requests beyond the one-hop, packet or resident budgets report
   a problem instead of thinning the plan. Pan the map for a remote start or
   enter **Fly** to continue across signed page boundaries. Follow keeps the
-  current window visible while it prepares the next one. A neighbourhood
-  requests a new centre 8 m beyond a page edge; a single page transfers
-  at the edge. There is no unloaded terrain under the moving observer:
+  current window visible while it prepares the next one. With a horizon,
+  a neighbourhood can start preparing one leading neighbour up to 48 m
+  before its normal handoff. A reversal towards the centre cancels the
+  speculative ticket. Handoff is still 8 m beyond a page edge; a single
+  page transfers at the edge. There is no unloaded terrain under the moving observer:
   travel waits at the loaded limit on a slow or refused neighbouring job.
   Returning to a prior centre regenerates its deterministic content.
 - **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
@@ -72,7 +81,7 @@ the most recent successful window is reused, within this tab.
 
 These are the same **Metropolis** request, seed 321, at page (0, 0), 3 × 3
 pages, Far geometry and HD materials. One Babylon preview in Chromium,
-three observer positions. The horizon shows the actual preview boundary;
+three observer positions. These older **Detail only** captures show the native preview boundary;
 neighbouring lots have not been painted into the background. Frames from
 [978c0c4](https://github.com/Fleynaro/Scenurgy/commit/978c0c4c4741a1b62f8d2d319ce9ebff97348833)
 with the camera presets alongside this guide; evolving builders may change
@@ -147,3 +156,56 @@ keeps six of the nine foreground packets. Changing only the hour requests a
 lighting sample without rebuilding any geometry. A one-hop external owner
 can cull disjoint lots and vegetation before native construction; exact
 triangle intersection still determines which whole occurrences are admitted.
+
+
+### Distant survey
+
+The outer ring is generated geometry, not a sky texture, fog trick, or
+tiled replica. The same two-worker pool surveys up to 36 aligned 2 × 2
+sectors. Each sector shares one street/parcel survey across four pages.
+The camera sees just the requested square minus the native detail pages.
+Cross-border native owners displace their matching survey draws by stable
+ID. Inspecting, picking, framing and directional shadows still use the
+foreground. Existing geometry buffers survive a lateral move when the
+packet and visibility mask are unchanged.
+
+The [projection](../../../asset-packs/generation/core/horizon.ts) keeps
+the same terrain edge samples, water and road routes; distant buildings
+use the first compatible stock recipe, not an additional full construction
+or clearance proof. Far crowns are silhouettes. Fine street objects, cave
+openings and decorated buildings arrive with the native window. Expect
+a detail change on promotion, particularly if a tight plot needs fallback
+stock. The outer ring is not a navigable or interactive world.
+
+Only the latest complete survey is cached (24 MiB maximum, also charged
+against the same 96 MiB frame limit). A lateral move reuses 30 or 36
+sectors depending on alignment. The editor reports actual sector hits,
+visible distant pages and time. If a detailed drawing exhausts the shared
+budget select Compact, Detail only, a smaller extent or lower native
+detail. A failed or cancelled request does not publish a partial window.
+[Integration checks](../../../tests/integration/vector/horizon.test.ts)
+compare signed shared terrain positions, normals and pigments at a river
+and at a seed-only district over 700 km from the origin, reverse sector
+order, and exercise native ownership masks.
+
+#### Worker and render timing, 2026-12-14
+
+A new two-worker run of **Metropolis**, seed 321, page (−1, 0), 3 × 3
+Far, Wide, HD, Chromium software WebGL2, 1,050 × 524 canvas, used the
+editor and Worker bundled directly with esbuild. Both passes showed 664
+native occurrences and 112 distant pages. The initial frame charged
+75.6 MiB (14.7 MiB survey); 964,810 triangles, 1,008 initial draws.
+Measured times in seconds:
+
+| Pass | Cold generation incl. ring | Ring alone | Cold scene | East generation | East scene |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 11.38 | 1.43 | 3.28 | 2.98 | 2.18 |
+| B | 12.00 | 1.53 | 3.02 | 2.87 | 5.02 |
+
+A boosted eastward handoff to (0, 0) held heading and altitude, retained
+1,038 templates and reused 6 foreground packets plus 36/36 survey sectors.
+The two layer timings overlap neither each other nor scene mount. The
+previous measurement above used a different bundle and software workload;
+the numbers show where time was spent, not a controlled hardware speedup.
+Scene mount still varies substantially. The outer edge is visible when
+zooming far enough out. No FPS, sustained flight or GPU peak claim.

@@ -1,3 +1,4 @@
+import { survey, type SurveyState, type HorizonRadius } from "./horizon";
 import { LIMITS } from "@scenurgy/generation-pack/authoring";
 import type { Instance, Issue, Lod, Page, VectorMap } from "@scenurgy/generation-pack";
 import { Telemetry } from "@scenurgy/telemetry";
@@ -12,10 +13,13 @@ import { pageKey, visiblePages, windowBounds } from "./window";
 export type Focus = Readonly<{ center: Page; radius: 0 | 1; lod: Lod; hour: number }>;
 export interface WindowRequest extends Focus {
   readonly map: VectorMap;
+  readonly horizon?: HorizonRadius;
 }
 export interface FrameData extends WindowRequest {
   readonly instances: readonly Instance[];
   readonly sky?: PacketSky;
+  /** Purely visual: no collisions, interactions or picking. */
+  readonly surround?: readonly Instance[];
   readonly stats: Readonly<{
     epoch: number;
     revision: number;
@@ -26,6 +30,7 @@ export interface FrameData extends WindowRequest {
     workerMs: number;
     wallMs: number;
     cacheHits: number;
+    horizon?: SurveyState["stats"];
   }>;
 }
 
@@ -63,6 +68,7 @@ export class VectorGateway {
   private revision = 0;
   private document: VectorMap | undefined;
   private active: AbortController | undefined;
+  private sectors = new Map<string, Packet>();
   private cache = new Map<string, Packet>();
   // A light sample follows the sun, not the observer. Coupling it to the
   // centre page invalidated two otherwise identical pages at every handoff.
@@ -95,6 +101,7 @@ export class VectorGateway {
     this.cancel();
     this.pool.dispose();
     this.cache.clear();
+    this.sectors.clear();
     this.light = undefined;
     void this.telemetry.shutdown();
   }
@@ -230,6 +237,36 @@ export class VectorGateway {
       const instances = [...visible, ...external].flatMap(
         (p) => byPage.get(pageKey(p))?.result.instances ?? [],
       );
+      const distant =
+        map.mode === "exterior" && request.horizon
+          ? await survey({
+              epoch,
+              revision,
+              center,
+              detail: keys,
+              native: ids,
+              radius: request.horizon,
+              signal,
+              workers,
+              available: LIMITS.residentBytes - bytes,
+              cache: this.sectors,
+              progress,
+              load: (stamp, key) =>
+                this.pool.submit({
+                  key,
+                  priority: 0,
+                  portable: true,
+                  reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
+                  input: { stamp, map, trace } satisfies PageWork,
+                  signal,
+                  decode: (value) => readPacket(value, stamp, "frame"),
+                }),
+            })
+          : undefined;
+      signal.throwIfAborted();
+      bytes += distant?.stats.bytes ?? 0;
+      workerMs += distant?.stats.workerMs ?? 0;
+      this.sectors = distant?.packets ?? new Map<string, Packet>();
       const sky = light?.sky;
       this.light = light;
       this.cache = next;
@@ -242,10 +279,17 @@ export class VectorGateway {
         workers,
         bytes,
         cacheHits,
+        ...(distant && { horizon: distant.stats }),
         wallMs: performance.now() - started,
         workerMs,
       };
-      return { ...request, instances, stats, ...(sky && { sky }) };
+      return {
+        ...request,
+        instances,
+        stats,
+        ...(sky && { sky }),
+        ...(distant && { surround: distant.instances }),
+      };
     } catch (e) {
       if (signal.aborted) outcome = "cancelled";
       if (this.active === controller) this.cancel();

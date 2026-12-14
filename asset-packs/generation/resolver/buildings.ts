@@ -317,29 +317,69 @@ function building(stock: Stock): Provider {
   };
 }
 
-export const buildingProviders: readonly Provider[] = [
-  building({
+const stockFamilies = [
+  {
     key: "houses",
     classes: ["house", "tavern", "building"],
     range: [9, 20, 9, 18],
     decode: decodeHouse,
-  }),
-  building({
+  },
+  {
     key: "apartments",
     classes: ["apartment", "building"],
     range: [17, 44, 13, 30],
     decode: decodeApartment,
-  }),
-  building({
+  },
+  {
     key: "commercial",
     classes: ["commercial", "building"],
     range: [22, 86, 18, 86],
     decode: decodeCommercial,
-  }),
-  building({
+  },
+  {
     key: "industrial",
     classes: ["industrial", "building"],
     range: [16, 96, 18, 144],
     decode: decodeIndustrial,
-  }),
-];
+  },
+] as const satisfies readonly Stock[];
+
+/** @param request - Signed lot inputs, from the same planning pass as detail.
+ * @returns The first deterministic compatible native recipe, without geometry.
+ *
+ * The horizon may draw a distant silhouette from these physical inputs.
+ * It is not a proof of fit, a registered occurrence, or permission to replace
+ * detail. In particular, the real resolver still measures and may reject a
+ * tight footprint; the silhouette must never serve as collision or picking.
+ */
+export function skylineRecipe(request: ResolveRequest): Values | undefined {
+  if (
+    request.signal?.aborted ||
+    [request.maxWidth, request.maxDepth].some(
+      (value) => value !== undefined && (!Number.isFinite(value) || value <= 0),
+    )
+  )
+    return;
+  const rank = (stock: Stock) =>
+    dice(request.seed, JSON.stringify([request.classId, "buildings." + stock.key]));
+  const candidates = stockFamilies
+    .filter(
+      (stock: Stock) =>
+        stock.classes.includes(request.classId) &&
+        (request.providerId === undefined || request.providerId === "buildings." + stock.key),
+    )
+    .sort((a, b) => rank(b) - rank(a) || (a.key < b.key ? -1 : 1));
+  for (const stock of candidates) {
+    try {
+      const params = controls(request, stock);
+      if (Object.entries(request.params ?? {}).every(([key, value]) => params[key] === value))
+        return params;
+    } catch {
+      // A bounded renderer may omit the silhouette; the real resolver reports
+      // validity and physical fit when the more detailed page is requested.
+    }
+  }
+  return undefined;
+}
+
+export const buildingProviders: readonly Provider[] = stockFamilies.map(building);

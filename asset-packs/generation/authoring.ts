@@ -13,5 +13,5 @@ export type {
   XYZ,
   XZ,
 } from "./contracts";
-export { LIMITS, PAGE_SIZE, owner, pageBounds } from "./core/geometry";
+export { LIMITS, PAGE_SIZE, owner, pageBounds, sectorBounds } from "./core/geometry";
 export { validateMap } from "./core/admission";

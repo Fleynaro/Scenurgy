@@ -12,6 +12,7 @@ export function offset({ x, z }: Page): Vec2 {
 }
 
 interface Demand {
+  readonly anticipate?: boolean;
   load(page: Page): Promise<FrameData>;
   cancel(): void;
   replace(frame: FrameData): void;
@@ -35,6 +36,8 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     upperX = Math.max(box.max.x, resume.position[0]);
   let lowerZ = Math.min(box.min.z, resume.position[2]),
     upperZ = Math.max(box.max.z, resume.position[2]);
+  let prior = resume.position;
+  let speculative = false;
   let alive = true,
     attempt = 0,
     pending: Page | undefined,
@@ -42,6 +45,7 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
   let blocked: string | undefined, reason: string | undefined;
   const cancel = () => {
     if (pending) demand.cancel();
+    speculative = false;
     attempt++;
     accepted = undefined;
     pending = undefined;
@@ -52,13 +56,14 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     reason = error instanceof Error ? error.message : "Could not extend this window.";
     demand.notice("At edge · " + reason);
   };
-  const request = (next: Page) => {
+  const request = (next: Page, early = false) => {
     const key = pageKey(next);
     cancel();
     blocked = reason = undefined;
     const ticket = attempt;
     pending = next;
-    demand.notice("Loading page " + key);
+    speculative = early;
+    demand.notice((early ? "Preparing " : "Loading page ") + key);
     void demand.load(next).then(
       (result) => {
         if (!alive || ticket !== attempt) return;
@@ -72,7 +77,7 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
         }
         accepted = result;
         // Wake a stationary renderer exactly once after the last transfer.
-        demand.notice("Installing page " + key);
+        demand.notice((speculative ? "Prepared " : "Installing page ") + key);
       },
       (error: unknown) => {
         if (alive && ticket === attempt) deny(key, error);
@@ -87,7 +92,8 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
       if (value < lo - 8) return -1;
       if (value > hi + 8) return 1;
       // A pending request survives small reversals within the seam band.
-      if (pending && (value < lo || value > hi)) return pending[axis] - center[axis];
+      if (pending && !speculative && (value < lo || value > hi))
+        return pending[axis] - center[axis];
     } else {
       if (value <= lo && (movement < 0 || (pending && pending[axis] < center[axis]))) return -1;
       if (value >= hi && (movement > 0 || (pending && pending[axis] > center[axis]))) return 1;
@@ -110,7 +116,35 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
       dz = stepAt(z, travel[1], "z");
     const next = { x: center.x + dx, z: center.z + dz };
     const key = pageKey(next);
+    const vx = x - prior[0],
+      vz = z - prior[2];
+    prior = position;
     if (!dx && !dz) {
+      // One runway, never an unbounded queue. Start 48 metres sooner on
+      // sustained outward travel; no movement means no new speculative
+      // work, including an orbit camera's initial yaw. Do not publish the
+      // prepared result until the same authoritative seam as before.
+      if (radius && demand.anticipate) {
+        const u = x - origin[0],
+          v = z - origin[1];
+        if (speculative && pending && (pending.x - center.x) * u + (pending.z - center.z) * v > 12)
+          return { position, origin };
+        if (!pending && !blocked) {
+          const etaX =
+            Math.abs(u) >= 24 && u * vx > 0 ? (72 - Math.abs(u)) / Math.abs(vx) : Infinity;
+          const etaZ =
+            Math.abs(v) >= 24 && v * vz > 0 ? (72 - Math.abs(v)) / Math.abs(vz) : Infinity;
+          if (Number.isFinite(Math.min(etaX, etaZ))) {
+            request(
+              etaX <= etaZ
+                ? { x: center.x + Math.sign(u), z: center.z }
+                : { x: center.x, z: center.z + Math.sign(v) },
+              true,
+            );
+            return { position, origin };
+          }
+        }
+      }
       if (pending || blocked) {
         cancel();
         blocked = reason = undefined;
@@ -118,6 +152,9 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
       }
     } else if (blocked !== key && (!pending || pageKey(pending) !== key)) {
       request(next);
+    } else if (speculative && !accepted) {
+      speculative = false;
+      demand.notice("Loading page " + key);
     } else if (accepted) {
       // Synchronous handoff on the active presentation tick. Flight keeps
       // its TargetCamera, mouse capture, held actions and logical pose.
@@ -132,6 +169,7 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
         upperZ = Math.max(box.max.z, z);
         accepted = undefined;
         pending = undefined;
+        speculative = false;
         demand.notice("");
       } catch (error) {
         deny(key, error);
@@ -141,7 +179,7 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
   }
   return {
     resume,
-    status: () => (pending ? "loading" : blocked ? "blocked" : "streaming"),
+    status: () => (pending && !speculative ? "loading" : blocked ? "blocked" : "streaming"),
     reason: () => reason,
     guard: ([x, z]) => [
       Math.min(upperX, Math.max(lowerX, x)),

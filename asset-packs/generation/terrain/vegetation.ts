@@ -128,22 +128,21 @@ function reaches(asset: Asset, at: XZ, yaw: number, page: Bounds) {
   return false;
 }
 
-/** @returns Half-open owned occurrences plus the owner addresses of actual
- * neighbouring overhangs. Neither visibility nor worker order selects seed. */
-export async function populate(input: PageInput, field: LandSurface) {
+/** @param input - Shared street and soil reservations.
+ * @param field - Canonical terrain. @param crowns - Restrict distant views to owned canopy sites.
+ * @param blockers - Index of the materialization-independent exclusions.
+ * @returns Seeded candidates, not proof the selected provider will physically fit. */
+export function* planting(
+  input: PageInput,
+  field: LandSurface,
+  crowns: boolean,
+  blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r.id }))),
+) {
   const { map, bounds, signal } = input;
-  const instances: Instance[] = [],
-    issues: Issue[] = [],
-    dependencies = new Map<string, Page>();
-  const blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
-  const broken = new Set<string>();
-  const authored = new Set(
-    map.features.filter((f) => !f.id.startsWith("~auto:")).map((f) => f.role),
-  );
-  for (const canopy of [true, false]) {
+  for (const canopy of crowns ? [true] : [true, false]) {
     const pitch = canopy ? 8 : 6;
     const margin = canopy ? REACH : 8;
-    const area = expand(bounds, margin);
+    const area = crowns ? bounds : expand(bounds, margin);
     for (let z = Math.floor(area.min.z / pitch); z * pitch < area.max.z; z++) {
       signal?.throwIfAborted();
       for (let x = Math.floor(area.min.x / pitch); x * pitch < area.max.x; x++) {
@@ -159,56 +158,74 @@ export async function populate(input: PageInput, field: LandSurface) {
         const density = context.density ?? 0.63;
         if (!density) continue;
         const site = choose(p, map.seed, id, canopy, density, field);
-        if (!site || broken.has(site.classId)) continue;
+        if (!site || (crowns && !inBounds(bounds, p))) continue;
         const clearance = reserve[site.classId];
         if (
           blockers(expand(pointBounds(p), clearance)).length ||
           field.works.some((w) => outside(p, w.bounds) < clearance)
         )
           continue;
-        const result = await input.resolve({
-          id,
-          classId: site.classId,
-          seed: site.seed,
-          // Only explicit climate affects physical shape. Other axes are
-          // recorded below; they must not defeat atlas/template sharing.
-          ...(context.warmth === undefined ? {} : { context: { warmth: context.warmth } }),
-          lod: input.lod,
-          ...(signal ? { signal } : {}),
-        });
-        if (result.issue) {
-          // An isolated replacement catalog need not supply spontaneous
-          // meadow cover. Never excuse a missing requested stock or an
-          // actually faulty provider as optional decoration.
-          const requested =
-            (site.classId === "tree" && authored.has("forest")) ||
-            (site.classId === "grass" && authored.has("field"));
-          if (requested || result.issue.code !== "unsupported") issues.push(result.issue);
-          broken.add(site.classId);
-          continue;
-        }
-        const asset = result.asset;
-        const pose = placement(asset, p, field.groundAt(p), site.yaw);
-        if (blockers(pose.bounds).length) continue;
-        if (!inBounds(bounds, p)) {
-          if (touches(bounds, pose.bounds) && reaches(asset, pose.at, site.yaw, bounds)) {
-            const home = owner(p);
-            dependencies.set(JSON.stringify([home.x, home.z]), home);
-          }
-          continue;
-        }
-        instances.push({
-          id,
-          classId: asset.classId,
-          providerId: asset.providerId,
-          at: pose.at,
-          yaw: site.yaw,
-          meshes: asset.meshes,
-          params: asset.params,
-          context,
-        });
+        yield { id, p, site, context };
       }
     }
+  }
+}
+
+/** @returns Half-open owned occurrences plus the owner addresses of actual
+ * neighbouring overhangs. Neither visibility nor worker order selects seed. */
+export async function populate(input: PageInput, field: LandSurface) {
+  const { map, bounds, signal } = input;
+  const instances: Instance[] = [],
+    issues: Issue[] = [],
+    dependencies = new Map<string, Page>();
+  const blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
+  const broken = new Set<string>();
+  const authored = new Set(
+    map.features.filter((f) => !f.id.startsWith("~auto:")).map((f) => f.role),
+  );
+  for (const { id, p, site, context } of planting(input, field, false, blockers)) {
+    if (broken.has(site.classId)) continue;
+    const result = await input.resolve({
+      id,
+      classId: site.classId,
+      seed: site.seed,
+      // Only explicit climate affects physical shape. Other axes are
+      // recorded below; they must not defeat atlas/template sharing.
+      ...(context.warmth === undefined ? {} : { context: { warmth: context.warmth } }),
+      lod: input.lod,
+      ...(signal ? { signal } : {}),
+    });
+    if (result.issue) {
+      // An isolated replacement catalog need not supply spontaneous
+      // meadow cover. Never excuse a missing requested stock or an
+      // actually faulty provider as optional decoration.
+      const requested =
+        (site.classId === "tree" && authored.has("forest")) ||
+        (site.classId === "grass" && authored.has("field"));
+      if (requested || result.issue.code !== "unsupported") issues.push(result.issue);
+      broken.add(site.classId);
+      continue;
+    }
+    const asset = result.asset;
+    const pose = placement(asset, p, field.groundAt(p), site.yaw);
+    if (blockers(pose.bounds).length) continue;
+    if (!inBounds(bounds, p)) {
+      if (touches(bounds, pose.bounds) && reaches(asset, pose.at, site.yaw, bounds)) {
+        const home = owner(p);
+        dependencies.set(JSON.stringify([home.x, home.z]), home);
+      }
+      continue;
+    }
+    instances.push({
+      id,
+      classId: asset.classId,
+      providerId: asset.providerId,
+      at: pose.at,
+      yaw: site.yaw,
+      meshes: asset.meshes,
+      params: asset.params,
+      context,
+    });
   }
   return { instances, issues, dependencies: [...dependencies.values()] };
 }

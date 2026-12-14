@@ -81,3 +81,15 @@ export function dice(seed: number, key: string): number {
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return ((h ^ (h >>> 16)) >>> 0) / 0x100000000;
 }
+
+/** @param page - Aligned lower signed corner of a two-by-two survey.
+ * @returns Clamped physical extent at the outermost admitted+ edge. */
+export function sectorBounds(page: Page): Bounds {
+  return {
+    min: pageBounds(page).min,
+    max: pageBounds({
+      x: Math.min(page.x + 1, LIMITS.pageIndex),
+      z: Math.min(page.z + 1, LIMITS.pageIndex),
+    }).max,
+  };
+}

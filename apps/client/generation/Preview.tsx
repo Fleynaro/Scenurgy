@@ -181,6 +181,13 @@ export function Preview({
             {stats.workers} worker slots · {stats.cacheHits} cached · {Math.round(stats.wallMs)} ms
             generation · {Math.round(stats.workerMs)} ms worker sum
           </p>
+          {stats.horizon && (
+            <p>
+              {stats.horizon.cells} distant pages · {stats.horizon.hits}/{stats.horizon.sectors}{" "}
+              sectors cached · {(stats.horizon.bytes / 1048576).toFixed(1)} MiB ·{" "}
+              {Math.round(stats.horizon.wallMs)} ms horizon
+            </p>
+          )}
           {info && (
             <p>
               {info.width} × {info.height} · {Math.round(info.readyMs)} ms mount · {info.templates}{" "}

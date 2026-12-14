@@ -3,11 +3,12 @@ import { follow } from "../../apps/client/generation/follow";
 import type { FrameData } from "../../apps/client/generation/gateway";
 import type { Page } from "@scenurgy/generation-pack";
 
-function fixture(center: Page, radius: 0 | 1) {
+function fixture(center: Page, radius: 0 | 1, anticipate = false) {
   const requests: { page: Page; accept(): void; reject(): void }[] = [];
   const installed: Page[] = [];
   let cancelled = 0;
   const range = follow({ position: [0, 8, 0], yaw: 0.31, pitch: -0.2 }, center, radius, {
+    anticipate,
     load(page) {
       return new Promise<FrameData>((resolve, reject) => {
         requests.push({
@@ -60,6 +61,29 @@ function fixture(center: Page, radius: 0 | 1) {
 }
 
 describe("automatic window handoff", () => {
+  it("surveys just one neighbour early, holds the seam, and cancels on retreat", async () => {
+    const { range, requests, installed, count } = fixture({ x: 0, z: 0 }, 1, true);
+    range.project([64, 8, 64], [1, 0]); // opening yaw, no travel
+    expect(requests).toHaveLength(0);
+    range.project([88, 8, 64], [24, 0]);
+    expect(requests[0]?.page).toEqual({ x: 1, z: 0 });
+    requests[0]?.accept();
+    await Promise.resolve();
+    for (const x of [110, 126, 131, 135]) {
+      expect(range.project([x, 8, 64], [1, 0]).origin).toEqual([64, 64]);
+      expect(range.status()).toBe("streaming");
+    }
+    expect(requests).toHaveLength(1);
+    expect(installed).toEqual([]);
+    expect(range.project([137, 8, 64], [2, 0]).origin).toEqual([192, 64]);
+    range.project([225, 8, 64], [88, 0]);
+    expect(requests[1]?.page).toEqual({ x: 2, z: 0 });
+    range.project([192, 8, 64], [-33, 0]);
+    requests[1]?.accept();
+    await Promise.resolve();
+    expect(count()).toBe(1);
+    expect(installed).toEqual([{ x: 1, z: 0 }]);
+  });
   it("keeps the last published signed origin until a complete window and uses an 8 m deadband", async () => {
     const { range, requests, installed, count } = fixture({ x: 0, z: 0 }, 1);
     expect(range.resume).toEqual({ position: [64, 8, 64], yaw: 0.31, pitch: -0.2 });

@@ -103,6 +103,7 @@ export function present(
       stage.shadows.frustumEdgeFalloff = 0.03;
       canvas.dataset.page = pageKey(frame.center);
       canvas.dataset.instances = String(frame.instances.length);
+      canvas.dataset.horizon = String(frame.surround?.length ?? 0);
       canvas.dataset.retained = String(lease.retained);
       canvas.dataset.packetBytes = String(frame.stats.bytes);
       canvas.dataset.activeMeshes = String(lease.binding.size);
@@ -125,9 +126,17 @@ export function present(
       span: frame.map.mode === "exterior" ? PAGE_SIZE : Math.min(32, lease.span),
       expand: (eye) =>
         follow(eye, frame.center, frame.radius, {
+          anticipate: !!frame.horizon,
           load: (center) =>
             gateway.generate(
-              { map: frame.map, center, radius: frame.radius, lod: frame.lod, hour: frame.hour },
+              {
+                map: frame.map,
+                center,
+                radius: frame.radius,
+                lod: frame.lod,
+                hour: frame.hour,
+                ...(frame.horizon && { horizon: frame.horizon }),
+              },
               notice,
             ),
           cancel: () => {
@@ -151,7 +160,7 @@ export function present(
             publish(next);
           },
         }),
-      accepts: (m) => lease.binding.has(m),
+      accepts: (m) => m.isPickable && lease.binding.has(m),
       resolve: (hit) => {
         const pick = hit.pickedMesh && lease.binding.get(hit.pickedMesh);
         const i = pick?.instances[Math.max(0, hit.thinInstanceIndex)];

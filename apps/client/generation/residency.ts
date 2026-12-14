@@ -41,7 +41,8 @@ export function install(
     fresh: Mesh[] = [],
     retained: Mesh[] = [];
   let triangles = 0;
-  for (const item of frame.instances)
+  const horizon = new Set(frame.surround?.flatMap((i) => i.meshes));
+  for (const item of [...frame.instances, ...(frame.surround ?? [])])
     for (const part of item.meshes) {
       const previous = groups.get(part);
       if (previous) previous.push(item);
@@ -81,10 +82,12 @@ export function install(
           mesh.thinInstanceSetBuffer("matrix", transforms, 16, true);
           mesh.thinInstanceEnablePicking = true;
         }
-        mesh.receiveShadows = !part.unlit;
+        mesh.isPickable = !horizon.has(part);
+        mesh.receiveShadows = !part.unlit && !horizon.has(part);
         mesh.freezeWorldMatrix();
       }
-      if ((part.opacity ?? 1) >= 0.98 && !part.unlit && !part.background) casters.push(mesh);
+      if (!horizon.has(part) && (part.opacity ?? 1) >= 0.98 && !part.unlit && !part.background)
+        casters.push(mesh);
       binding.set(mesh, { part, instances });
       templates.set(part, mesh);
     }
@@ -108,7 +111,9 @@ export function install(
   }
   const low = new Vector3(Infinity, Infinity, Infinity),
     high = low.negate();
-  for (const mesh of binding.keys()) {
+  // Never include the backdrop in orbit framing or directional shadow fit.
+  for (const [mesh, group] of binding) {
+    if (horizon.has(group.part)) continue;
     const box = mesh.getBoundingInfo().boundingBox;
     low.minimizeInPlace(box.minimumWorld);
     high.maximizeInPlace(box.maximumWorld);

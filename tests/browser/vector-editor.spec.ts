@@ -143,6 +143,7 @@ for (const radius of ["0", "1"])
       const canvas = page.getByLabel("Generated 3D world");
       await button("Generate").click();
       await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 70000 });
+      await expect(canvas).toHaveAttribute("data-horizon", wide ? "112" : "120");
       await button("Fly").click();
       await expect(canvas).toHaveAttribute("data-follow", "streaming", { timeout: 12000 });
       const pose = () =>
@@ -180,6 +181,7 @@ for (const radius of ["0", "1"])
         }
         await expect(canvas).toHaveAttribute("data-page", destination, { timeout: 30000 });
         await expect(canvas).toHaveAttribute("data-follow", "streaming", { timeout: 15000 });
+        await expect(canvas).toHaveAttribute("data-horizon", wide ? "112" : "120");
         if (wide) await expect(page.getByText(/worker slots/)).toContainText("6 cached");
         await expect(canvas).toHaveCount(1);
         const next = await pose();

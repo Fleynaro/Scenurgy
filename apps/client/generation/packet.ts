@@ -1,6 +1,6 @@
 import { GallerySurfaceMapBudget, galleryFlowStride } from "@scenurgy/asset-sdk";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
+import { LIMITS, pageBounds, sectorBounds, PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
 import type { Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
 
 export interface Stamp {
@@ -8,6 +8,7 @@ export interface Stamp {
   readonly epoch: number;
   readonly page: Page;
   readonly lod: Lod;
+  readonly horizon?: true;
 }
 export interface PacketSky {
   readonly sun: XYZ;
@@ -169,10 +170,11 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
     stamp.epoch !== expected.epoch ||
     stamp.revision !== expected.revision ||
     !same(stamp.page, expected.page) ||
+    stamp.horizon !== expected.horizon ||
     stamp.lod !== expected.lod
   )
     invalid("stale or mismatched job");
-  const bounds = pageBounds(expected.page);
+  const bounds = expected.horizon ? sectorBounds(expected.page) : pageBounds(expected.page);
   if (
     !result ||
     !Object.is(result.version, 1) ||
@@ -242,6 +244,41 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
     )
       invalid("sky");
     meshes(sky.stars);
+  }
+  if (expected.horizon && !result.issues.length) {
+    const cells = new Set<string>();
+    if (
+      sky ||
+      result.dependencies.length ||
+      stamp.lod !== 2 ||
+      stamp.page.x % 2 ||
+      stamp.page.z % 2
+    )
+      invalid("distant sector envelope");
+    for (const i of packet.result.instances) {
+      const a = i.at;
+      if (
+        i.providerId !== "generation:horizon" ||
+        i.classId !== "survey" ||
+        i.yaw !== 0 ||
+        a.y !== 0 ||
+        a.x % PAGE_SIZE ||
+        a.z % PAGE_SIZE ||
+        a.x < bounds.min.x ||
+        a.x >= bounds.max.x ||
+        a.z < bounds.min.z ||
+        a.z >= bounds.max.z ||
+        !i.meshes.some((m) => m.part === "terrain")
+      )
+        invalid("distant owner or missing terrain");
+      cells.add(pageKey(a));
+    }
+    if (
+      cells.size !== result.instances.length ||
+      cells.size !==
+        ((bounds.max.x - bounds.min.x) * (bounds.max.z - bounds.min.z)) / (PAGE_SIZE * PAGE_SIZE)
+    )
+      invalid("incomplete distant sector");
   }
   checked.set(packet, charge);
   return packet;
