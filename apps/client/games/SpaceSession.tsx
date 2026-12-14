@@ -1,0 +1,289 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "../ui/Icon";
+import { releaseDriveLock, requestDriveLock } from "./drive/lock";
+import type { SpaceAction, SpaceHandle } from "./space/host";
+import type { GameDescriptor } from "./registry";
+import type { SpaceRequest } from "./space-launch";
+
+const touchCommands: readonly [SpaceAction, string, string][] = [
+  ["forward", "Thrust", "▲"],
+  ["brake", "Brake", "Stop"],
+  ["left", "Yaw left", "↶"],
+  ["right", "Yaw right", "↷"],
+  ["up", "Pitch up", "⇑"],
+  ["down", "Pitch down", "⇓"],
+  ["fire", "Arcade pulse", "Pulse"],
+];
+
+function TouchFlight({ handle }: { handle: SpaceHandle }) {
+  const active = useRef(new Map<number, SpaceAction>());
+  useEffect(() => {
+    const held = active.current;
+    return () => {
+      for (const action of held.values()) handle.press(action, false);
+      held.clear();
+    };
+  }, [handle]);
+  function finish(pointer: number) {
+    const action = active.current.get(pointer);
+    active.current.delete(pointer);
+    if (action && ![...active.current.values()].includes(action))
+      handle.press(action, false);
+  }
+  return (
+    <div className="game-touch space-touch" aria-label="Touch flight controls">
+      {touchCommands.map(([action, name, mark]) => (
+        <button
+          key={action}
+          aria-label={name}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            active.current.set(e.pointerId, action);
+            handle.press(action, true);
+          }}
+          onPointerUp={(e) => {
+            finish(e.pointerId);
+          }}
+          onPointerCancel={(e) => {
+            finish(e.pointerId);
+          }}
+          onLostPointerCapture={(e) => {
+            finish(e.pointerId);
+          }}
+        >
+          {mark}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The session owns its abort boundary, pointer and one viewport; telemetry
+ * updates text directly, not the React tree or the fixed simulation clock. */
+export function SpaceSession({
+  game,
+  request,
+  back,
+}: {
+  game: GameDescriptor;
+  request: SpaceRequest;
+  back: () => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const speed = useRef<HTMLSpanElement>(null);
+  const health = useRef<HTMLSpanElement>(null);
+  const camera = useRef<HTMLSpanElement>(null);
+  const targetStatus = useRef<HTMLSpanElement>(null);
+  const continueButton = useRef<HTMLButtonElement>(null);
+  const [handle, setHandle] = useState<SpaceHandle>();
+  const [status, progress] = useState("Preparing spacecraft…");
+  const [error, fail] = useState("");
+  const [paused, setPaused] = useState(false);
+  function focus() {
+    canvas.current?.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    const target = canvas.current;
+    if (!target) return;
+    const stop = new AbortController();
+    const { signal } = stop;
+    let running: SpaceHandle | undefined;
+    focus();
+    requestDriveLock(target);
+    void import("./space/host")
+      .then(async ({ startSpace }) => {
+        signal.throwIfAborted();
+        const ready = await startSpace(target, {
+          request,
+          signal,
+          onStatus(message) {
+            if (!signal.aborted) progress(message);
+          },
+          onFrame(data) {
+            if (signal.aborted) return;
+            if (speed.current)
+              speed.current.textContent = String(Math.round(data.speed));
+            if (health.current)
+              health.current.textContent = String(
+                Math.round(data.health * 100),
+              );
+            if (camera.current) camera.current.textContent = data.camera;
+            if (targetStatus.current) {
+              const text =
+                data.targetName && data.targetHealth !== undefined
+                  ? data.targetName +
+                    " · " +
+                    Math.round(data.targetHealth * 100) +
+                    "%"
+                  : "";
+              const label = targetStatus.current;
+              label.hidden = !text;
+              label.textContent = text;
+            }
+            setPaused(data.paused);
+          },
+        });
+        if (signal.aborted) {
+          ready.dispose();
+          return;
+        }
+        running = ready;
+        setHandle(ready);
+        progress("");
+        if (document.hidden) ready.pause(true);
+        else if (!document.pointerLockElement) focus();
+      })
+      .catch((reason: unknown) => {
+        if (signal.aborted) return;
+        releaseDriveLock(target);
+        fail(
+          reason instanceof Error
+            ? reason.message
+            : "Could not start space flight.",
+        );
+      });
+    return () => {
+      releaseDriveLock(target);
+      stop.abort();
+      running?.dispose();
+    };
+  }, [request]);
+
+  useEffect(() => {
+    if (paused) continueButton.current?.focus({ preventScroll: true });
+  }, [paused]);
+
+  function resume() {
+    if (!handle) return;
+    focus();
+    const target = canvas.current;
+    if (target) requestDriveLock(target);
+    handle.pause(false);
+  }
+
+  useEffect(() => {
+    if (!handle) return;
+    function escape(e: KeyboardEvent) {
+      if (
+        e.code !== "Escape" ||
+        e.repeat ||
+        e.defaultPrevented ||
+        canvas.current === document.pointerLockElement
+      )
+        return;
+      e.preventDefault();
+      if (!paused) handle?.pause(true);
+    }
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("keydown", escape);
+    };
+  }, [handle, paused]);
+
+  const control = (
+    title: string,
+    glyph: ReactNode,
+    action: () => void,
+    disabled = false,
+  ) => (
+    <button type="button" disabled={disabled} onClick={action}>
+      {glyph}
+      {title}
+    </button>
+  );
+  return (
+    <main className="drive-session space-session" aria-label={game.title}>
+      <canvas
+        ref={canvas}
+        tabIndex={0}
+        aria-label="Space flight viewport"
+        aria-describedby="space-hints"
+      />
+      <div className="drive-tools" aria-label="Flight controls">
+        {control("Exit", <Icon name="back" size={17} />, back)}
+        {control(
+          "Camera",
+          <Icon name="camera" size={17} />,
+          () => {
+            handle?.cycleCamera();
+            if (!paused) focus();
+          },
+          !handle,
+        )}
+        {control(
+          "Reset",
+          <Icon name="reset" size={17} />,
+          () => {
+            handle?.reset();
+            if (!paused) focus();
+          },
+          !handle,
+        )}
+        {control(
+          "Pause",
+          <Icon name="pause" size={17} />,
+          () => {
+            handle?.pause(true);
+          },
+          !handle || paused,
+        )}
+      </div>
+      {status && !error && (
+        <p
+          className="drive-note"
+          data-live={handle ? "true" : undefined}
+          role="status"
+        >
+          {status}
+        </p>
+      )}
+      {error && (
+        <p className="drive-note" role="alert">
+          {error}
+        </p>
+      )}
+      {handle && (
+        <>
+          <div className="game-instruments">
+            <strong>
+              <span ref={speed}>0</span> m/s
+            </strong>
+            <span ref={camera}>Chase</span> · Hull <span ref={health}>100</span>
+            %
+            <span className="space-contact" ref={targetStatus} hidden />
+          </div>
+          {paused ? (
+            <section
+              className="drive-note drive-pause"
+              aria-labelledby="space-paused"
+            >
+              <h2 id="space-paused">Paused</h2>
+              <details className="space-controls-notes">
+                <summary>Flight controls</summary>
+                <ul>
+                  {game.controls.map((hint) => (
+                    <li key={hint}>{hint}</li>
+                  ))}
+                </ul>
+              </details>
+              <button
+                type="button"
+                ref={continueButton}
+                className="game-go"
+                onClick={resume}
+              >
+                Continue flight
+              </button>
+            </section>
+          ) : (
+            <TouchFlight handle={handle} />
+          )}
+        </>
+      )}
+      <p id="space-hints">{game.controls.join(" · ")}</p>
+    </main>
+  );
+}

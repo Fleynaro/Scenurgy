@@ -5,7 +5,11 @@ import type { DriveCamera } from "./camera";
  * @param view - Presentation, never steering or simulation.
  * @param enabled - False during loading, pause and teardown.
  * @returns Cancel on changes of mode, focus, or session ownership. */
-export function bindLook(canvas: HTMLCanvasElement, view: DriveCamera, enabled: () => boolean) {
+export function bindLook(
+  canvas: HTMLCanvasElement,
+  view: Pick<DriveCamera, "hold" | "turn" | "zoom" | "reset">,
+  enabled: () => boolean,
+) {
   let pointer: number | undefined,
     zooming = false,
     dragged = false,

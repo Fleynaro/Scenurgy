@@ -1,0 +1,142 @@
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { Scene } from "@babylonjs/core/scene";
+import { EmissionBank } from "../../gallery/rendering/emission-bank";
+import type { sampling } from "../../gallery/rendering/quality";
+import { surfaces } from "../../generation/materials";
+import type { Fleet } from "./fleet.worker";
+import { mountPilot } from "./pilot";
+import type { SpacePose, Vec3 } from "./physics";
+
+export interface FlightMount {
+  readonly pilot: ReturnType<typeof mountPilot> | undefined;
+  frame(pose: SpacePose, origin: Vec3, thrust: number, dt: number): void;
+  dispose(): void;
+}
+
+/** @param scene - One short-lived game, no persistent World writes.
+ * @param quality - Material quality is independent of player/contact LOD.
+ * @param fleet - Transferred worker payload in provider-local coordinates.
+ * @returns One frame binding per occurrence, even for duplicate profiles.
+ * @yields Approximate bytes per upload, used by cooperative slicing. */
+export function* mountFleet(
+  scene: Scene,
+  quality: ReturnType<typeof sampling>,
+  fleet: Fleet,
+): Generator<number, FlightMount[]> {
+  const mounted: FlightMount[] = [];
+  for (const [i, ship] of fleet.ships.entries()) {
+    const root = new TransformNode("flight." + String(i), scene);
+    const q = Quaternion.Identity();
+    root.rotationQuaternion = q;
+    const hull = new TransformNode(ship.profile.name, scene);
+    hull.parent = root;
+    hull.position.set(...ship.center).negateInPlace();
+    const bank = new EmissionBank();
+    bank.install(ship.engines);
+    // Materials can be shared within one hull, not across identical hulls
+    // with different integrity or separate engine buses.
+    const factories = new Map<string, ReturnType<typeof surfaces>>();
+    const paint = new Map<PBRMaterial, typeof scene.ambientColor>();
+    // A terminal presentation cue moves existing indexed draws; no CSG,
+    // vertex edits, extra draw calls or permanent collision debris.
+    const groups: {
+      mesh: ReturnType<ReturnType<typeof surfaces>>;
+      direction: Vector3;
+      spin: Vector3;
+    }[] = [];
+    let age = 0;
+    const radius = Math.hypot(...ship.half);
+    for (const source of ship.meshes) {
+      const circuit = bank.forMesh(source);
+      const key = bank.key(circuit, source) ?? "";
+      let make = factories.get(key);
+      if (!make) {
+        make = surfaces(scene, quality);
+        factories.set(key, make);
+      }
+      const mesh = make(source);
+      mesh.parent = hull;
+      mesh.isPickable = false;
+      const direction = mesh.getBoundingInfo().boundingBox.center.add(hull.position);
+      const angle = groups.length * 2.39996;
+      if (direction.lengthSquared() < 0.02 * radius * radius)
+        direction.set(Math.cos(angle), Math.sin(angle), Math.sin(angle * 2.2));
+      direction.normalize().scaleInPlace(radius * (0.26 + 0.045 * (groups.length % 6)));
+      groups.push({
+        mesh,
+        direction,
+        spin: new Vector3(Math.sin(angle), Math.cos(angle), Math.sin(angle * 1.8)).scaleInPlace(
+          0.35,
+        ),
+      });
+      const material = mesh.material;
+      if (material instanceof PBRMaterial) {
+        if (circuit) bank.attach(circuit, source, material);
+        else if (material.alpha === 1 && !material.unlit && !paint.has(material))
+          paint.set(material, material.albedoColor.clone());
+      }
+      yield source.positions.byteLength + source.indices.byteLength;
+    }
+    const pilot =
+      i === 0 && ship.pilot && fleet.pilot
+        ? mountPilot(scene, hull, ship.pilot, fleet.pilot)
+        : undefined;
+    const engines = ship.engines;
+    const limit = ship.profile.speedLimit;
+    let previousPower = -1,
+      previousHealth = 1;
+    mounted.push({
+      pilot,
+      /** @param pose - Interpolated state, never mutated here.
+       * @param origin - Rebase before sending positions to the GPU.
+       * @param thrust - Pilot intent; external hulls coast at idle.
+       * @param dt - Presented simulation seconds. */
+      frame(pose: SpacePose, origin: Vec3, thrust: number, dt: number) {
+        // An occupied player craft retires as one: never detach the pilot.
+        // Remote hulls coast apart, retire, and are restored in place by R.
+        if (pose.disabled || age > 0 || !root.isEnabled()) {
+          age = pose.disabled ? Math.min(2.4, age + dt) : 0;
+          if (age >= 2.4 || (i === 0 && pose.disabled)) {
+            if (root.isEnabled()) root.setEnabled(false);
+            return;
+          }
+          if (!root.isEnabled()) root.setEnabled(true);
+          if (i !== 0) {
+            for (const { mesh, direction, spin } of groups) {
+              direction.scaleToRef(age, mesh.position);
+              spin.scaleToRef(age, mesh.rotation);
+              mesh.scaling.setAll(Math.max(0.01, 1 - Math.max(0, age - 1.45) / 0.95));
+            }
+          }
+        }
+        const { position: p, rotation: r, integrity } = pose;
+        root.position.set(p.x - origin.x, p.y - origin.y, p.z - origin.z);
+        q.set(r.x, r.y, r.z, r.w);
+        if (integrity !== previousHealth) {
+          // A persistent game-state cue, not a fake hole or a second
+          // destruction simulation. Keep pristine swatches for reset.
+          for (const [m, original] of paint)
+            original.scaleToRef(0.28 + 0.72 * integrity, m.albedoColor);
+          previousHealth = integrity;
+        }
+        const power = Math.round(
+          64 *
+            Math.min(1, 0.23 + 0.67 * Math.abs(thrust) + (0.21 * pose.speed) / limit) *
+            (0.45 + 0.55 * integrity),
+        );
+        if (power !== previousPower) {
+          for (const c of engines) bank.set(c, power / 64);
+          previousPower = power;
+        }
+      },
+      dispose() {
+        bank.clear();
+        pilot?.dispose();
+        root.dispose();
+      },
+    });
+  }
+  return mounted;
+}

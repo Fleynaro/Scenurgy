@@ -137,3 +137,23 @@ changed the vehicle transform, and exercised pause, views, reset and exit.
 This is a bounded offline sandbox. There is no traffic AI, durable saved
 drive state, pedestrian knockdown or claim that the software browser
 preview represents mobile or desktop GPU performance.
+
+## Space flight
+
+Open **Games → Space flight**, pick a craft and optionally add one or two other
+ships. A compatible Models card can send its last applied look to **Space
+flight** in a new tab. Setup changes do not alter the source card or create a
+saved World. Opening the hangar loads only the selected card and its already
+authored preview, never a Babylon scene for each option.
+
+Geometry and material tiers stay separate. An installed seat enables the
+**Cockpit** view. A ship with no modeled seat can be flown from the external or
+forward camera; an empty shell is not advertised as a furnished bridge. All
+scene contacts and effects are session-local and fictional.
+
+**W/S** thrust, **A/D** yaw, **↑/↓** pitch, **Q/E** roll, **Space** brake,
+**Shift** boost, **C** camera, **R** restart. **Esc** releases the mouse and
+pauses. Clicking Continue can capture it again. Use **F** for the arcade visual
+pulse. No real-world equipment or handling behavior is simulated.
+
+[See the actual flight and cockpit captures](space/README.md).

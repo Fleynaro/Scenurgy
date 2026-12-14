@@ -1,0 +1,58 @@
+import type { SpaceRequest } from "../space-launch";
+import { assembleOnce } from "../worker-assembly";
+import type { Response } from "./fleet.worker";
+import { fly } from "./session";
+export type SpaceAction =
+  | "forward"
+  | "reverse"
+  | "left"
+  | "right"
+  | "up"
+  | "down"
+  | "rollLeft"
+  | "rollRight"
+  | "boost"
+  | "brake"
+  | "fire";
+export interface SpaceHandle {
+  pause(value: boolean): void;
+  reset(): void;
+  cycleCamera(): void;
+  press(action: SpaceAction, held: boolean): void;
+  dispose(): void;
+}
+export interface SpaceOptions {
+  readonly request: SpaceRequest;
+  readonly signal: AbortSignal;
+  onStatus(message: string): void;
+  onFrame(data: {
+    speed: number;
+    health: number;
+    camera: string;
+    paused: boolean;
+    fps: number;
+    targetName?: string;
+    targetHealth?: number;
+  }): void;
+}
+
+/** @param canvas - The sole active flight viewport.
+ * @param options - One launch; neither credentials nor World state.
+ * @returns Controls only after shaders and a real first frame are ready. */
+export async function startSpace(
+  canvas: HTMLCanvasElement,
+  options: SpaceOptions,
+): Promise<SpaceHandle> {
+  options.signal.throwIfAborted();
+  options.onStatus("Assembling spacecraft and crew…");
+  const result = await assembleOnce<Response>(
+    () => new Worker(new URL("./fleet.worker.ts", import.meta.url), { type: "module" }),
+    options.request,
+    options.signal,
+    "spacecraft",
+  );
+  options.signal.throwIfAborted();
+  if ("error" in result) throw Error(result.error);
+  options.onStatus("Preparing the orbital view…");
+  return fly(canvas, options, result.fleet);
+}

@@ -1,7 +1,12 @@
-import type { GalleryGeometryQuality, GalleryValues } from "@scenurgy/asset-sdk";
+import type {
+  GalleryGeometryQuality,
+  GalleryValues,
+} from "@scenurgy/asset-sdk";
+import { supportsFlight } from "@scenurgy/star-wars-pack/spacecraft/flight-catalog";
 import { Icon } from "../ui/Icon";
 import { openDrive } from "./launch";
-import { driveGame } from "./registry";
+import { driveGame, spaceGame } from "./registry";
+import { openSpace } from "./space-launch";
 
 /** The viewer owns the last admitted look. Never relay an unbuilt draft,
  * a GPU reference, or the transient pose of a damaged display model.
@@ -13,23 +18,44 @@ export function ModelGames(props: {
   disabled: boolean;
   report: (message: string) => void;
 }) {
-  if (props.builder !== "vehicles/modern-car") return null;
+  const game =
+    props.builder === "vehicles/modern-car"
+      ? driveGame
+      : supportsFlight(props.builder)
+        ? spaceGame
+        : undefined;
+  if (!game) return null;
   return (
     <button
       className="flight-open"
-      title={props.disabled ? "Regenerate your draft to drive it" : "Drive this car in a new tab"}
+      title={
+        props.disabled
+          ? "Regenerate this draft to use it in Games"
+          : "Open this build in Games"
+      }
       disabled={props.disabled}
       onClick={() => {
         try {
-          openDrive({ values: props.values, geometryQuality: props.geometryQuality });
-          props.report("Test drive opened in a new tab.");
+          if (game === driveGame)
+            openDrive({
+              values: props.values,
+              geometryQuality: props.geometryQuality,
+            });
+          else
+            openSpace({
+              pilot: { model: props.builder, values: props.values },
+              quality: props.geometryQuality,
+            });
+          props.report(game.title + " opened in a new tab.");
         } catch (e) {
-          props.report(e instanceof Error ? e.message : "Could not open Games.");
+          props.report(
+            e instanceof Error ? e.message : "Could not open Games.",
+          );
         }
       }}
     >
       <Icon name="checkpoint" size={17} />
-      {driveGame.title}
+      {game.title}
     </button>
   );
 }

@@ -11,7 +11,10 @@ import "./games.css";
 // no vehicle, terrain, physics, worker or renderer dependency at startup.
 // Each module owns its setup, data admission, lifetime and control scheme.
 type Loader = () => Promise<{ entry: (game: GameDescriptor) => ReactNode }>;
-const entries = new Map<string, Loader>([["drive", () => import("./DriveSetup")]]);
+const entries = new Map<string, Loader>([
+  ["drive", () => import("./DriveSetup")],
+  ["space", () => import("./SpaceSetup")],
+]);
 
 function Catalogue({ error }: { error?: string }) {
   return (
@@ -81,7 +84,9 @@ async function open() {
   } catch (e) {
     if (!ended)
       root.render(
-        <Catalogue error={e instanceof Error ? e.message : "Could not open this game."} />,
+        <Catalogue
+          error={e instanceof Error ? e.message : "Could not open this game."}
+        />,
       );
   }
 }
