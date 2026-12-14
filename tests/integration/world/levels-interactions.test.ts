@@ -161,3 +161,50 @@ it("does not retrofit interactive capability or moving contacts into an existing
   });
   expect(journal.head().revision).toBe(1);
 });
+
+it("refuses forged historical child paths, profiles or delivery identities before projection", async () => {
+  const { genesis, journal } = await publish("interactive");
+  const installed = new InstalledWorldMechanisms([await levelsMechanismCapability()]);
+  const access = new WorldAccess(
+    journal,
+    async () => {
+      throw Error("Wrong dispatch");
+    },
+    {
+      installed,
+      tick: () => 20,
+      authorize: () => true,
+    },
+  );
+  await expect(access.handle(delivery(journal), signal)).resolves.toMatchObject({
+    kind: "Committed",
+  });
+  const checkpoint = journal.captureRootCheckpoint();
+  const batch = checkpoint.batches[1],
+    event = batch?.events[0];
+  if (!batch || event?.kind !== "Mechanism.Command") throw Error("Missing interaction receipt");
+
+  for (const changed of [
+    { address: { ...alpha, occurrencePath: ["link", "uninstalled", "gate"] } },
+    { profile: { ...event.mechanism.profile, durationTicks: 90_000 } },
+    // This destination and sibling exist. Still, neither was the admitted delivery.
+    { address: beta },
+    { action: { kind: "target", target: 0.7 } as const },
+  ]) {
+    const forged = WorldJournal.recover(genesis, {
+      ...checkpoint,
+      batches: checkpoint.batches.map((entry) =>
+        entry === batch
+          ? {
+              ...entry,
+              events: [
+                { kind: "Mechanism.Command", mechanism: { ...event.mechanism, ...changed } },
+              ],
+            }
+          : entry,
+      ),
+    });
+    expect(forged.head().revision).toBe(2);
+    expect(await restoreLevels(forged, signal)).toBeUndefined();
+  }
+});

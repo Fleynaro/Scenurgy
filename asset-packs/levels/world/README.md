@@ -57,6 +57,7 @@ A host can explicitly link `levelsMechanismCapability()` to
 clock to `WorldAccess`. A client may address e.g. `["link","alpha","gate"]`
 and control `open`, but it cannot select an installed decoder, clock, or
 progress in the wire. A cold journal or Continue fork rechecks the original
-binding; runtime state is read separately by owner/path/control from the
+binding and every post-birth command against the pinned provider profile and
+canonical admitted delivery; runtime state is read separately by owner/path/control from the
 journal. A mechanism command appends state only: it never regenerates or
 overwrites the retained asset. A Models registration is not a World grant.

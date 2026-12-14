@@ -1,10 +1,76 @@
-import { canonicalJson, GenerationGateway } from "@scenurgy/contracts";
-import type { WorldJournal } from "@scenurgy/world";
+import { canonicalHash, canonicalJson, GenerationGateway } from "@scenurgy/contracts";
+import type {
+  AssetBinding,
+  MechanismCommandRequest,
+  WorldHead,
+  WorldJournal,
+} from "@scenurgy/world";
+import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
+import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { levelsScope, levelsWorldForCatalog } from "./catalog";
 import { levelProposal, levelsEntity } from "./generation";
 import { levelsAuthority, readLevelLayout } from "./input";
 import { measureLevels } from "./materialize";
 import type { LevelsMaterializer } from "./materialize";
+
+/** The installed level accepts only one assembly birth and ordinary
+ * World.Interact thereafter. The generic reducer knows track arithmetic,
+ * but not the installed provider's child addresses or command semantics.
+ * Check both against the immutable recipe before any interactive view opens. */
+async function verifyMechanismSuffix(
+  journal: WorldJournal,
+  head: WorldHead,
+  binding: AssetBinding,
+  manifest: MechanismManifest | undefined,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const profiles = new Map(
+    manifest?.controls.map(({ path, id, initial, durationTicks, stops }) => [
+      mechanismAddressKey({ ...(path === undefined ? {} : { path }), id }),
+      canonicalJson({ initial, durationTicks, ...(stops === undefined ? {} : { stops }) }),
+    ]),
+  );
+  let latestTick = 0;
+  for (let revision = 2; revision <= head.revision; revision++) {
+    signal.throwIfAborted();
+    const batch = journal.batchAtRevision(revision);
+    const event = batch?.events[0];
+    if (
+      !batch ||
+      batch.world !== head.world ||
+      batch.catalog !== head.catalog ||
+      batch.priorRevision !== revision - 1 ||
+      batch.events.length !== 1 ||
+      event?.kind !== "Mechanism.Command" ||
+      !journal.admittedBatch(batch)
+    )
+      return false;
+
+    const { address, acceptedTick, recipe, profile, action } = event.mechanism;
+    const key = mechanismAddressKey({ path: address.occurrencePath, id: address.controlId });
+    if (
+      address.owner !== binding.owner ||
+      recipe !== binding.recipe.digest ||
+      profiles.get(key) !== canonicalJson(profile) ||
+      acceptedTick < latestTick
+    )
+      return false;
+    latestTick = acceptedTick;
+    const command: MechanismCommandRequest = {
+      schemaVersion: 1,
+      world: batch.world,
+      timeline: batch.timeline,
+      catalog: batch.catalog,
+      commandId: batch.outcome.commandId,
+      expectedRevision: batch.priorRevision,
+      address,
+      action,
+    };
+    if ((await canonicalHash({ operation: "Mechanism.Command", command })) !== batch.outcome.hash)
+      return false;
+  }
+  return true;
+}
 
 /** @param journal - Verified immutable logical prefix (root or fork).
  * @param signal - Cancellation fence. @param prepare - Optional untrusted rematerialization.
@@ -101,6 +167,11 @@ export async function restoreLevels(
       canonicalJson(asset) !== canonicalJson(verified.binding) ||
       canonicalJson(birth.events) !== canonicalJson(expected.events) ||
       canonicalJson(birth.outcome.bindings) !== canonicalJson(expected.bindings)
+    )
+      return;
+    if (
+      installed.kind === "interactive" &&
+      !(await verifyMechanismSuffix(journal, head, asset, verified.model.mechanisms, signal))
     )
       return;
     signal.throwIfAborted();
