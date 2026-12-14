@@ -88,9 +88,10 @@ export const templeAssemblyCard: GalleryBuilder = {
     }),
   ],
   async build(values) {
-    const { meshes, facts } = await buildTempleAssembly(
+    const { meshes, facts, mechanisms } = await buildTempleAssembly(
       values.lod as 0 | 1 | 2,
       values as Partial<TempleSettings>,
+      true,
     );
     // The procession hall is the root with a half turn about Y. Observe
     // its upper crossing from the hall itself, not an oversized stage centred
@@ -108,7 +109,7 @@ export const templeAssemblyCard: GalleryBuilder = {
       glow: 0.68,
       camera: [1, bridge + 1.65, depth * 0.427, -0.5, bridge + 2.16, -depth * 0.25, 0.99],
     });
-    return { meshes, facts, stage };
+    return { meshes, facts, stage, ...(mechanisms && { mechanisms }) };
   },
 };
 export const jediAssemblyBuilders = [

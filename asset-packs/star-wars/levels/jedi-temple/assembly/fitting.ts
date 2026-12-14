@@ -7,6 +7,8 @@ import {
   type LocalPose,
   type GalleryMesh,
 } from "@scenurgy/asset-sdk";
+import { mountMechanismControl, validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import type { MechanismControl, MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import type { LocalId, Vec3 } from "@scenurgy/contracts";
 import type { Socket } from "@scenurgy/levels-pack";
 import type { CorridorPlan, Detail } from "../corridors";
@@ -35,6 +37,7 @@ interface NativeRoom {
   readonly meshes: readonly GalleryMesh[];
   readonly contact: Float32Array;
   readonly construction: AssetConstruction;
+  readonly mechanisms?: MechanismManifest;
 }
 /** Module origin, bounding volume in assembly metres, and transformed
  * thresholds. No vertex payload or fake proxy is retained a second time. */
@@ -239,6 +242,7 @@ export class TempleFitter {
   private readonly masks: Mask[] = [];
   private readonly used = new Set<Socket>();
   private readonly joins: TempleJoin[] = [];
+  private readonly controls: MechanismControl[] = [];
   constructor(
     readonly lod: Detail,
     readonly cutaway: boolean,
@@ -266,6 +270,15 @@ export class TempleFitter {
         });
       }
     }
+    if (room.mechanisms)
+      for (const control of room.mechanisms.controls)
+        this.controls.push(
+          mountMechanismControl(control, {
+            pose,
+            path: [id],
+            part: (part) => scopedLevelId(id, part, path),
+          }),
+        );
     const module = {
       id,
       pose,
@@ -317,6 +330,22 @@ export class TempleFitter {
           return mask === true ? [draw] : mask ? [{ ...draw, ...mask }] : [];
         })
       : full.complete;
-    return { ...full, meshes, modules, joins: this.joins, entrance, sockets: [entrance.socket] };
+    const mechanisms = this.controls.length
+      ? ({ schemaVersion: 1, controls: this.controls } as const)
+      : undefined;
+    if (mechanisms)
+      validateMechanismManifest(
+        mechanisms,
+        new Set(meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part])),
+      );
+    return {
+      ...full,
+      meshes,
+      modules,
+      joins: this.joins,
+      entrance,
+      sockets: [entrance.socket],
+      ...(mechanisms && { mechanisms }),
+    };
   }
 }

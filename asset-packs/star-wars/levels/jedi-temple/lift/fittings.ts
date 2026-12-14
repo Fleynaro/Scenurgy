@@ -51,14 +51,14 @@ export function doorLeaves(p: Piece, { c }: LiftPlan, closed: boolean) {
 /** A tactile call plate, plus one addressed indicator per floor. A dark
  * button means an unoccupied stop; emission never modulates other paints.
  * @param p - Panel centre in a frame looking along +Z. */
-export function liftPanel(p: Piece, { stops }: LiftPlan) {
+export function liftPanel(p: Piece, { stops }: LiftPlan, neutral = false) {
   p.box("gold", -0.17, 0.17, -0.4, 0.4, -0.02, 0.044);
   p.rect("ink", -0.143, 0.143, -0.368, 0.368, 0.048);
   for (const stop of stops) {
     const at = p.child(stop.id, "key", [0, 0.16 * stop.side, 0.05]);
     at.box("bronze", -0.1, 0.1, -0.099, 0.099, 0, 0.02);
     at.child("indicator", "beacon").rect(
-      stop.parked ? "cool" : "alloy",
+      !neutral && stop.parked ? "cool" : "alloy",
       -0.081,
       0.081,
       -0.08,

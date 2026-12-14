@@ -81,7 +81,7 @@ export function liftShaft(p: Piece, plan: LiftPlan) {
  * parked pair facing the occupied lobby may open. No light is written
  * into the cabin body. The emitters are separate optical occurrences.
  * @param p - Cabin centre at the actual finished floor. */
-export function liftCabin(p: Piece, plan: LiftPlan) {
+export function liftCabin(p: Piece, plan: LiftPlan, neutral = false) {
   const { carX: x, carZ: z, carY: h, c } = plan;
   const r = c.doorWidth / 2;
   p.child("floor", "pavement").box("floor", -x, x, -0.14, 0, -z, z, "solid");
@@ -117,7 +117,7 @@ export function liftCabin(p: Piece, plan: LiftPlan) {
     wall.box("bronze", -z, z, 0, h, 0, 0.1, "solid");
     wall.child("field", "panel").box("inset", 0.28 - z, z - 0.28, 0.26, h - 0.3, 0.1, 0.145);
     wall.child("handrail", "rail").box("gold", 0.31 - z, z - 0.31, 0.92, 0.986, 0.145, 0.245);
-    liftPanel(wall.child("control", "console", [0, 1.6, 0.165]), plan);
+    liftPanel(wall.child("control", "console", [0, 1.6, 0.165]), plan, neutral);
     if (p.w.lod !== 2)
       for (const sign of sides)
         wall

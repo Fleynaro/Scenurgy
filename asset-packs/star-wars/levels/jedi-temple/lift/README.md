@@ -1,5 +1,15 @@
 # Jedi Temple · Council lift
 
+## Live preview
+
+Choose **Lower lobby** or **Council gallery** in the destination selector.
+The built through-car travels with its fitting and lights; the shaft and
+both landing doors remain stationary and closed. Parked indicators are
+neutral in this preview instead of showing a stale floor. **Stop** can
+hold the car between floors. Enabling **Open only at parked car**
+returns to static visual inspection. This is not yet a walkable connection,
+moving collision rig, door interlock, or gameplay transporter.
+
 ## HD inspection
 
 ![Council lift entrance with gold inlay, door indicators and a separate landing control](../hd/jedi-temple-lift.jpg)
@@ -14,7 +24,7 @@
 
 ![The lower landing with both pairs of open leaves and one parked cabin](lower.jpg)
 
-Open **Models → Star Wars → Levels → Jedi Temple · Council lift**. The **Council lift** example parks the car below; **Reading gallery** parks it above in a shorter well with copper finishes; **Sealed tower** closes both stops. These are editable settings of one builder. The design uses the Temple material library; its measurements are design choices, not a claimed canonical blueprint.
+Open **Models → Star Wars → Levels → Jedi Temple · Council lift**. The **Council lift** example parks the car below with closed leaves and exposes **Interact → Council lift**; **Reading gallery** parks it above in a shorter well with copper finishes; **Sealed tower** closes both stops. These are editable settings of one builder. The design uses the Temple material library; its measurements are design choices, not a claimed canonical blueprint.
 
 **This is a static asset.** The car and doors do not animate. The call plates and status lights are visible components, not triggers. The occupied stop may open for walking into the cabin. Both landing leaves at the other stop remain solid, as do the opposite car doors. No walker can change floors here. See the [two assembled landings](../assembly/README.md#walking-the-levels).
 
