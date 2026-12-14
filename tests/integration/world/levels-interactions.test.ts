@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
+import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
+import { prepareMechanismOptics } from "../../../apps/client/perception/mechanism-rays";
+import type { OpticalStamp } from "../../../apps/client/perception/static-rays";
+import type { Vec3 } from "@scenurgy/contracts";
 import { InstalledLayoutRegistry } from "@scenurgy/generation";
 import { WorldJournal, sampleWorldMechanism } from "@scenurgy/world";
 import type { WorldGenesis } from "@scenurgy/world";
@@ -11,6 +15,7 @@ import {
   levelsMechanismCapability,
   levelsWorld,
   restoreLevels,
+  restoreLevelsOpticalMembers,
 } from "@scenurgy/levels-pack/world";
 import type { LevelsWorldEdition } from "@scenurgy/levels-pack/world";
 import gallery from "@scenurgy/levels-pack/gallery";
@@ -193,4 +198,109 @@ it("refuses forged historical child paths, profiles or delivery identities befor
     expect(forged.head().revision).toBe(2);
     expect(await restoreLevels(forged, signal)).toBeUndefined();
   }
+});
+
+it("projects the exact pinned Levels faces: opening a rotated World gate changes only that aperture", async () => {
+  const { journal } = await publish("interactive");
+  const system = await restoreLevels(journal, signal);
+  const { alpha: alphaLink, beta: betaLink } = Object.fromEntries(
+    system?.plan.links.map((link) => [link.id, link] as const) ?? [],
+  );
+  if (!system || !alphaLink || !betaLink || !system.model.mechanisms)
+    throw Error("Missing independently verified bulkheads");
+  const measures = system.measurements.map(({ id }) => id);
+  const verified = await restoreLevelsOpticalMembers(journal, measures, signal);
+  if (!verified) throw Error("Missing exact optical snapshot for real World");
+  expect(verified).toMatchObject({ witness: system.witness, recipeDigest: system.recipeDigest });
+  const optics = prepareMechanismOptics(verified.instances);
+  let current: OpticalStamp = {
+    world: verified.world,
+    timeline: verified.timeline,
+    frame: verified.frame,
+    worldRevision: journal.head().revision,
+    tick: 20,
+    snapshotEpoch: 1,
+  };
+  const capture = () => {
+    const read = journal.read();
+    const changes =
+      system.model.mechanisms?.controls.flatMap((control) => {
+        const track = read.mechanism({
+          owner: system.owner,
+          occurrencePath: control.path ?? [],
+          controlId: control.id,
+        });
+        return track
+          ? [
+              {
+                id: control.id,
+                path: control.path ?? [],
+                from: track.from,
+                target: track.to,
+                tick: track.startTick,
+              },
+            ]
+          : [];
+      }) ?? [];
+    if (!system.model.mechanisms) throw Error("Missing motion manifest");
+    const poses = createMechanismState(system.model.mechanisms, {
+      schemaVersion: 1,
+      tick: current.tick,
+      changes,
+    }).poses(current.tick);
+    const instances = verified.instances.flatMap((instance) => {
+      const owned = new Set(
+        instance.mechanisms?.controls.flatMap((c) => c.outputs.map(({ part }) => part)),
+      );
+      return owned.size
+        ? [{ id: instance.id, poses: poses.filter(({ part }) => owned.has(part)) }]
+        : [];
+    });
+    // This test includes every real construction source, but only grants
+    // coverage to a bounded cell around these short probes.
+    const covered = [{ min: [-2, -1, -2], max: [8, 4, 8] }] as const;
+    return optics.capture({ stamp: current, instances }, covered, () => current);
+  };
+  const ray = (link: typeof alphaLink, side = 0.35) => {
+    const { yaw, at, width } = link.a;
+    const p = (along: number): Vec3 => [
+      at[0] + Math.cos(yaw) * along - Math.sin(yaw) * side * width,
+      at[1] + 0.85,
+      at[2] + Math.sin(yaw) * along + Math.cos(yaw) * side * width,
+    ];
+    return { expected: current, from: p(-0.17), to: p(0.18) };
+  };
+  const before = capture();
+  const jamb = before(ray(alphaLink, 0.52));
+  expect(jamb).toMatchObject({ kind: "Blocked" });
+  if (jamb.kind === "Blocked") expect(jamb.surface.part).not.toContain(".door.");
+  for (const link of [alphaLink, betaLink]) {
+    const result = before(ray(link));
+    expect(result).toMatchObject({
+      kind: "Blocked",
+      surface: { instance: parseDurableId(`levels:assembly:link.${link.id}`, "") },
+    });
+    if (result.kind === "Blocked")
+      expect(result.surface.part).toContain(`link.${link.id}.door.split.leaf.`);
+  }
+  const assets = new InstalledWorldMechanisms([await levelsMechanismCapability()]);
+  const world = new WorldAccess(journal, () => Promise.reject(Error("not a generate request")), {
+    installed: assets,
+    tick: () => current.tick,
+    authorize: () => true,
+  });
+  await expect(
+    world.handle({ ...delivery(journal, "openRotated"), address: beta }, signal),
+  ).resolves.toMatchObject({
+    kind: "Committed",
+  });
+  current = { ...current, worldRevision: journal.head().revision, tick: 110, snapshotEpoch: 2 };
+  const after = capture();
+  expect(after(ray(betaLink))).toMatchObject({ kind: "Clear", transmission: 1 });
+  expect(after(ray(alphaLink))).toMatchObject({ kind: "Blocked" });
+  expect(after(ray(alphaLink, 0.52))).toEqual(jamb);
+  expect(before(ray(betaLink))).toMatchObject({ kind: "Unknown", reason: "StaleSnapshot" });
+  expect(
+    await restoreLevelsOpticalMembers(journal, [parseLocalId("link.missing", "")], signal),
+  ).toBeUndefined();
 });

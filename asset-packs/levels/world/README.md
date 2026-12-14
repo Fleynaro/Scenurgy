@@ -61,3 +61,11 @@ binding and every post-birth command against the pinned provider profile and
 canonical admitted delivery; runtime state is read separately by owner/path/control from the
 journal. A mechanism command appends state only: it never regenerates or
 overwrites the retained asset. A Models registration is not a World grant.
+
+For a host's [bounded moving-optics backend](../../../apps/client/perception/README.md#moving-mechanisms),
+`restoreLevelsOpticalMembers` checks the same interactive binding and restores
+a requested set of exact member triangles and optical slots. It compares
+their indexed faces and ownership against the measured World projection,
+including the exact gate occurrence. This is not a player sensor; asking
+for a subset does not grant ray coverage outside the independently resident
+set. Uncertified glass remains unknown rather than an assumed thin sheet.
