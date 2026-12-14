@@ -1,8 +1,9 @@
 import { vehicleCard } from "../fabrication/card";
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { AssetConstruction, GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
 import { design, fields, parameters } from "./parameters";
+import { rotatingStock } from "./bearings";
 import { presets } from "./presets";
 
 /** Ordered exactly as the three provider representations. */
@@ -109,7 +110,8 @@ const aircraft: GalleryBuilder = vehicleCard({
         ],
       });
     const motion = galleryArticulation(joints);
-    return motion.publish(
+    let survey: AssetConstruction | undefined;
+    const model = motion.publish(
       await buildGalleryProvider(
         aircraftManifest,
         linkAircraft,
@@ -120,11 +122,15 @@ const aircraft: GalleryBuilder = vehicleCard({
         { min: [-600, -300, -600], max: [600, 400, 600] },
         "assembly",
         (construction) => {
+          survey = construction;
           motion.capture(construction);
         },
         context.geometryQuality,
       ),
     );
+    if (!survey || p.cockpit === "none" || p.family === "multirotor" || p.family === "tiltrotor")
+      return model;
+    return rotatingStock(model, survey);
   },
 });
 export default [aircraft] satisfies readonly GalleryBuilder[];

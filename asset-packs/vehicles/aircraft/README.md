@@ -18,6 +18,10 @@ The memory lease covers three position and three normal floats per vertex plus 1
 
 [Assembly](mesh.ts) converts the dimensions into persistent part addresses and local mechanical axes. [PBR finishes](materials.ts) distinguish physical substrates, tint and response. The editor interpolates three intermediate sRGB bands between the shell and accent. Dirt and wear reduce gloss independently, and fuselage metal, cloth and composite families keep the same stable detail identities. This is colour and local weathering data for the existing viewer. No external textures or downloaded aircraft meshes are needed.
 
+## Installed bearings
+
+[Models controls](bearings.ts) expose a full 0°–360° phase for each fitted civil fan, propeller set, helicopter main shaft and tail rotor. Paired contra drives turn in opposite directions. The already authored blade angle is zero; no nacelle, duct, mast or tail housing follows it. A host can also send accumulated ground travel through [compileVehicleDrive](../fabrication/drive.ts). The enabled nose or tail group and the main group use their own rolling radii, only on fully extended wheels with support ports. Spats, doors, skids and floats remain fixed. These are visual poses, not flight dynamics or undercarriage deployment. Pod-lift families and designs without a cockpit are outside this overlay. [Integration checks](../../../tests/integration/assets/civil-bearings.test.ts).
+
 ## Ground contact
 
 [Landing equipment](gear.ts) fits paired or single steering wheels, staggered belly mounts, one to four axles per main truck, tubular skids or tapered pontoons. Tyre spin uses the axle frame. A fully retracted truck leaves only its selected bay covers. During partial travel the oleo and track shorten towards the mounting point. The interpolation is an authored pose, without a linkage or load simulation. Only extended hardware receives a ground port. A float support denotes a static display plane, with no buoyancy model.
