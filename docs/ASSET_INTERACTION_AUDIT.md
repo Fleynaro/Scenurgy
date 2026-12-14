@@ -84,3 +84,9 @@ The **surveyed fence gate** swings about its real hinge as an independent bay;
 the adjoining fences, piers and hinge pins stay anchored. Signed survey recipes
 and the existing World pedestrian opening are unchanged. A gate-free fence
 does not publish a control.
+
+Two more storage cards use the established Furniture motion workshop:
+each **filing cabinet** tray has its own slide and real liner (even when
+initially closed), and the **linen chest** lid raises with its top straps;
+case straps and hinge barrels stay fixed. These additions use the
+independent Gallery recipe path, not signed World storage recipes.

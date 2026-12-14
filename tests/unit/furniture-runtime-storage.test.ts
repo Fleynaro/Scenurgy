@@ -162,6 +162,78 @@ describe("Furniture runtime storage joinery", () => {
   it("does not invent mechanisms on open-only or unmodified stock", async () => {
     expect((await build("bookcase", { doors: 0 })).mechanisms).toBeUndefined();
     expect((await build("coffee-table")).mechanisms).toBeUndefined();
-    expect((await build("filing-cabinet")).mechanisms).toBeUndefined();
+    expect((await build("wine-rack")).mechanisms).toBeUndefined();
   });
 });
+
+it.each(["near", "mid", "far"])(
+  "pulls a complete steel drawer independently at %s",
+  async (lod) => {
+    const before = await build("filing-cabinet", { rows: 5, target: 0.25, travel: 0.25, lod });
+    const after = await build("filing-cabinet", { rows: 5, target: 0.25, travel: 0.67, lod });
+    const binding = controls(before);
+    expect(binding.controls).toHaveLength(5);
+    const drawer = binding.controls.find(({ path }) => path?.join("/") === "drawer/1");
+    if (!drawer) throw Error("Missing selected file drawer");
+    expect(drawer.outputs.some(({ part }) => part === "bottom.file.1")).toBe(true);
+    expect(binding.controls[0]?.outputs.some(({ part }) => part === "bottom.file.0")).toBe(true);
+    const state = createMechanismState(binding);
+    state.setTarget(drawer, 0.67 / 0.72, 0);
+    const output = state.poses(60);
+    const other = output.filter(({ part }) => !drawer.outputs.some((v) => v.part === part));
+    expect(other.every(({ translation }) => translation.every((v) => v === 0))).toBe(true);
+    precisePose(before, after, output, new Set(drawer.outputs.map(({ part }) => part)));
+  },
+);
+
+it.each(["near", "mid", "far"])(
+  "lifts a linen chest's lid, not fixed straps, at %s",
+  async (lod) => {
+    const before = await build("linen-chest", { bands: 4, opening: 27, lod });
+    const after = await build("linen-chest", { bands: 4, opening: 79, lod });
+    const binding = controls(before);
+    const lid = binding.controls[0];
+    if (!lid) throw Error("Missing lid");
+    expect(lid.outputs.map(({ part }) => part)).toContain("lid.panel");
+    expect(
+      lid.outputs.every(
+        ({ part }) => !part.startsWith("band.front.") && !part.startsWith("hinge."),
+      ),
+    ).toBe(true);
+    const state = createMechanismState(binding);
+    state.setTarget(lid, 79 / 105, 0);
+    precisePose(before, after, state.poses(60), new Set(lid.outputs.map(({ part }) => part)));
+  },
+);
+
+/** Compare the same ordered triangles at an independently authored opening. */
+function precisePose(
+  before: GalleryModel,
+  after: GalleryModel,
+  poses: readonly MechanismPose[],
+  ids: Set<string>,
+) {
+  const byPart = new Map(poses.map((pose) => [pose.part, pose]));
+  const native = new Map(trace(after).map((r) => [r.part, r]));
+  let matched = 0,
+    max = 0;
+  for (const r of trace(before)) {
+    if (!ids.has(r.part)) continue;
+    const b = native.get(r.part);
+    if (!b) throw Error("Missing authored stock");
+    expect(r.indexCount).toBe(b.indexCount);
+    const get = (record: typeof r, i: number): Vec3 => {
+      const at = 3 * (record.draw.indices[record.firstIndex + i] ?? NaN);
+      const p = record.draw.positions;
+      return [p[at] ?? NaN, p[at + 1] ?? NaN, p[at + 2] ?? NaN];
+    };
+    for (let i = 0; i < r.indexCount; i++) {
+      const p = point(get(r, i), byPart.get(r.part));
+      const q = get(b, i);
+      max = Math.max(max, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
+      matched++;
+    }
+  }
+  expect(matched).toBeGreaterThan(20);
+  expect(max).toBeLessThan(0.00001);
+}
