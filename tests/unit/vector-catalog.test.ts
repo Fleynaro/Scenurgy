@@ -69,6 +69,32 @@ describe("Actual vector-world stock", () => {
     expect((await resolve({ ...input, maxWidth: 5 })).issue?.code).toBe("conflict");
     expect((await resolve({ ...input, params: { ignored: 1 } })).issue?.code).toBe("unsupported");
   });
+  it("chooses coherent canopy cohorts from local warmth without overriding explicit morphology", async () => {
+    const resolve = createResolver();
+    const input = { ...request, classId: "tree", lod: 2 as const };
+    for (const seed of [0, -3, 8049217, 41258, 0x8000_0001]) {
+      const tree = async (warmth?: number) => {
+        const result = await resolve({
+          ...input,
+          seed,
+          context: warmth === undefined ? {} : { warmth },
+        });
+        if (result.issue) throw Error(result.issue.message);
+        return result.asset.params;
+      };
+      const ordinary = await tree();
+      expect(ordinary).toEqual(await tree(0.5));
+      expect(ordinary.pinnate).toBeLessThan(0.5);
+      expect(ordinary.leafDensity).toBeGreaterThanOrEqual(0.55);
+      expect(ordinary.autumn).toBeLessThan(0.4);
+      expect((await tree(0)).needle).toBeGreaterThan(0.7);
+      expect((await tree(1)).needle).toBeLessThan(0.5);
+    }
+    const pins = { leafDensity: 0, needle: 0, pinnate: 1, trunkRadius: 0.22 };
+    const unusual = await resolve({ ...input, context: { warmth: 0 }, params: pins });
+    expect(unusual.asset?.params).toMatchObject(pins);
+    expect(unusual.asset?.bearingRadius).toBe(0.22);
+  });
   it("shares an in-flight woodland atlas, not a transferred buffer", async () => {
     const resolve = createResolver();
     const input = { ...request, classId: "tree", lod: 2 as const };
