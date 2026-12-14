@@ -1,3 +1,4 @@
+import { placeGalleryMotion } from "../houses/gallery-motion";
 import { Draft, type V } from "../houses/draft";
 import type { Apartment } from "./parameters";
 import { edges, place, wings, type Wing, type Point } from "./massing";
@@ -21,6 +22,7 @@ function absolute(wing: Wing, [x, y, z]: V): V {
  * about site Y composes by addition because Draft applies its yaw last. */
 function attach(site: Draft, local: Draft, wing: Wing) {
   for (const [id, g] of local.groups) site.group(id, g.type, absolute(wing, g.position), g.parent);
+  placeGalleryMotion(site, local, [wing.center[0], 0, wing.center[1]], wing.yaw);
   const rotate = { ...wing, center: [0, 0] as Point };
   for (const s of local.shapes) {
     if (!wing.yaw && !wing.center[0] && !wing.center[1]) {
@@ -105,9 +107,10 @@ export function survey(
     readonly cut: Well;
     readonly seat?: { readonly count: number; readonly insetM: number };
   },
+  interactive = false,
 ) {
   const sections = wings(p),
-    d = new Draft(level, seed),
+    d = new Draft(level, seed, interactive),
     bearings: Bearing[] = [];
   if (infill) {
     const { x0, x1, z0, z1 } = infill.cut;
@@ -164,7 +167,7 @@ export function survey(
   const entries: { id: string; position: V; yaw: number }[] = [];
   for (const w of sections) {
     const q = w.p;
-    const local = new Draft(level, seed);
+    const local = new Draft(level, seed, interactive);
     local.group(w.id, "ResidentialSection", [0, 0, 0], "building");
     const records: Bearing[] = [];
     const ground = w.rings[0]?.[0];

@@ -1,3 +1,4 @@
+import { bookGate } from "../../houses/gallery-motion";
 import type { Finish } from "../../houses/draft";
 import type { Cut, Wall } from "./wall";
 
@@ -12,6 +13,8 @@ export function entrance(wall: Wall, cut: Cut): void {
   const frame: Finish = tech > 0.4 ? "metal" : "beam";
   d.group(id, "ExteriorDoor", wall.at(u, head / 2, 0), edge.id);
   const half = width / 2;
+  const opened = p.interior && !d.interactive;
+  const moving: Parameters<typeof bookGate>[4][number][] = [];
   // 120 mm jambs stand entirely outside the clearance. Their outside faces also
   // provide the stop plane for the opened leaves, which are 60 mm thick.
   for (const sign of [-1, 1]) {
@@ -25,9 +28,20 @@ export function entrance(wall: Wall, cut: Cut): void {
       [0.12, head, 0.1],
     );
     const key = sign < 0 ? "left" : "right";
-    const x = jamb + (sign * (p.interior ? 1 : -1) * half) / 2;
-    const n = p.interior ? 0.13 : -p.wallThickness / 2;
+    const x = jamb + (sign * (opened ? 1 : -1) * half) / 2;
+    const n = d.interactive ? 0.045 : opened ? 0.13 : -p.wallThickness / 2;
     const leaf = id + "." + key;
+    const start = d.shapes.length;
+    const record = () => {
+      if (!d.interactive) return;
+      const parts = new Set(
+        d.shapes
+          .slice(start)
+          .filter((s) => s.type !== "DoorHinge")
+          .map((s) => s.id),
+      );
+      moving.push({ from: start, parts, pivot: wall.at(jamb, 0, 0.09), radians: sign * Math.PI });
+    };
     wall.box(
       id,
       key,
@@ -37,17 +51,23 @@ export function entrance(wall: Wall, cut: Cut): void {
       [half, head, 0.06],
       true,
     );
-    if (d.level === 2) continue;
+    if (d.level === 2) {
+      record();
+      continue;
+    }
     // Place the handle at the meeting stile, never at the hinges.
     wall.box(
       leaf,
       "handle",
       "DoorHandle",
       "metal",
-      [x + sign * (p.interior ? 1 : -1) * (half / 2 - 0.08), 1.04, n + 0.07],
+      [x + sign * (opened ? 1 : -1) * (half / 2 - 0.08), 1.04, n + 0.07],
       [0.04, 0.22 + tech * 0.52, 0.08],
     );
-    if (d.level !== 0) continue;
+    if (d.level !== 0) {
+      record();
+      continue;
+    }
     for (const top of [false, true]) {
       const suffix = top ? "upper" : "lower";
       wall.box(
@@ -67,7 +87,9 @@ export function entrance(wall: Wall, cut: Cut): void {
         [half - 0.21, head * 0.4, 0.024],
       );
     }
+    record();
   }
+  bookGate(d, [id], "Residential lobby entrance", Number(p.interior), moving);
   wall.box(id, "frame", "DoorFrame", frame, [u, head + 0.06, 0.05], [width + 0.24, 0.12, 0.1]);
   // Under a 2.8 m storey, the projecting hood clears the lintel, leaving 50 mm
   // below the next 220 mm deck. Make its reveal visible even from a long street view.

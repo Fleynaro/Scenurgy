@@ -1,6 +1,10 @@
 import { applyPose, rotateVector } from "@scenurgy/asset-sdk";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
-import { validateMechanismManifest, type MechanismControl } from "@scenurgy/asset-sdk/mechanisms";
+import {
+  mountMechanismControl,
+  validateMechanismManifest,
+  type MechanismControl,
+} from "@scenurgy/asset-sdk/mechanisms";
 import type { Draft, V } from "./draft";
 
 interface GateLeaf {
@@ -63,6 +67,16 @@ export function bookGate(
       durationTicks: 64,
       outputs: controls,
     });
+}
+
+/** Child stock and its hinge lines get the same rigid building placement.
+ * IDs already identify the wing/tower occurrence before composition. */
+export function placeGalleryMotion(parent: Draft, child: Draft, position: V, yaw = 0) {
+  const rotation = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] as const;
+  for (const c of child.galleryControls)
+    parent.galleryControls.push(
+      mountMechanismControl(c, { part: (id) => id, path: [], pose: { position, rotation } }),
+    );
 }
 
 /** Retain a control only when its moving stock survived the same projection. */

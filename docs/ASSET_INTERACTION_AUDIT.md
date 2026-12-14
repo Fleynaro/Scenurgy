@@ -129,3 +129,8 @@ share the building stock actuator. Existing frames and hinge hardware stay
 fixed and other bays keep their individual state. Wider concertina stacks
 and roller/sectional doors do not borrow a rigid hinge. The signed house and
 industrial access solvers retain their old baked-in initial geometry.
+
+Apartment blocks and commercial complexes use the same entrance actuator.
+The hinge points follow the exact rotated or translated wing placement.
+Operating one address does not alter another branch, public frame, canopy
+or hinge hardware. Fixed bridge openings do not advertise door motion.

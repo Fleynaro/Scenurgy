@@ -2,6 +2,18 @@
   "schemaVersion": 1,
   "scope": "gallery-moving-geometry",
   "entries": {
+    "buildings/apartments": {
+      "controls": [
+        "independent residential lobby entrances"
+      ],
+      "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
+    },
+    "buildings/commercial": {
+      "controls": [
+        "independent storefront entrances"
+      ],
+      "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
+    },
     "buildings/houses": {
       "controls": [
         "front door"

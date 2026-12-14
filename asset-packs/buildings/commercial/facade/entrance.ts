@@ -1,3 +1,4 @@
+import { bookGate } from "../../houses/gallery-motion";
 import type { Finish, V } from "../../houses/draft";
 import type { Elevation, Opening } from "./wall";
 
@@ -14,6 +15,8 @@ export function entrance(wall: Elevation, door: Opening): void {
   const leaf: Finish =
     p.abandonment > 0.8 ? "worn" : modern * p.storefront > 0.27 ? "glass" : "wood";
   const half = width / 2;
+  const opened = p.interior && !d.interactive;
+  const moving: Parameters<typeof bookGate>[4][number][] = [];
   d.group(id, "ExteriorDoor", wall.at(u, head / 2, 0), edge.id);
   // The 120 mm frame attaches beyond the prescribed clear opening. Its outer
   // face at n=0.10 is the hinge line, keeping the folded leaf off the wall.
@@ -30,13 +33,29 @@ export function entrance(wall: Elevation, door: Opening): void {
     );
     const key = sign < 0 ? "left" : "right";
     const child = id + "." + key;
+    const start = d.shapes.length;
+    const record = () => {
+      if (!d.interactive) return;
+      const parts = new Set(
+        d.shapes
+          .slice(start)
+          .filter((s) => s.type !== "DoorHinge")
+          .map((s) => s.id),
+      );
+      moving.push({
+        from: start,
+        parts,
+        pivot: wall.at(jamb, 0, 0.1),
+        radians: (sign * Math.PI) / 2,
+      });
+    };
     /** @param along - Distance from hinge towards the meeting stile.
      * @param y - Height above pavement.
      * @param relief - Positive offset towards the outside of the folded pair.
      * @returns Point in wall axes. The 60 mm jamb offset still leaves a 30 mm
      * gap between the inside of the folded leaf and the public clearance. */
     function point(along: number, y: number, relief = 0): V {
-      return p.interior
+      return opened
         ? [jamb + sign * (0.06 + relief), y, 0.1 + along]
         : [jamb - sign * along, y, 0.05 + relief];
     }
@@ -45,10 +64,13 @@ export function entrance(wall: Elevation, door: Opening): void {
      * @param thickness - Depth across leaf.
      * @returns Stock extents in wall axes. Folding exchanges X and Z. */
     function extent(span: number, height: number, thickness: number): V {
-      return p.interior ? [thickness, height, span] : [span, height, thickness];
+      return opened ? [thickness, height, span] : [span, height, thickness];
     }
     wall.box(id, key, "DoorLeaf", leaf, point(half / 2, head / 2), extent(half, head, 0.06), true);
-    if (d.level === 2) continue;
+    if (d.level === 2) {
+      record();
+      continue;
+    }
     // Glazed doors take a perimeter extrusion. For solid timber the same rails
     // form raised panels. Keep a long pull on the meeting side in either pose.
     const grip = 0.23 + modern * 0.68;
@@ -77,9 +99,11 @@ export function entrance(wall: Elevation, door: Opening): void {
           side < 0 ? "bottom" : "top",
           "DoorHinge",
           "metal",
-          [jamb + (p.interior ? sign * 0.06 : 0), head / 2 + side * (head / 2 - 0.26), 0.104],
+          [jamb + (opened ? sign * 0.06 : 0), head / 2 + side * (head / 2 - 0.26), 0.104],
           [0.048, 0.15, 0.052],
         );
     }
+    record();
   }
+  bookGate(d, [id], "Storefront entrance", Number(p.interior), moving);
 }

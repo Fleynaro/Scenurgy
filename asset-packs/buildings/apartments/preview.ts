@@ -1,3 +1,4 @@
+import { publishBuildingMotion } from "../houses/gallery-motion";
 import type { GalleryModel, GalleryValues, GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { houses } from "../houses/symbols";
@@ -25,7 +26,7 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
   const p = decodeApartment(pins),
     variation = await variationKey(parseWorldSeed(seed), "buildings:apartments");
   const cut = p.interior && !level ? Math.min(p.floors, cutaway) : 0;
-  const { d, entries } = survey(p, variation, level, cut);
+  const { d, entries } = survey(p, variation, level, cut, undefined, undefined, true);
   const finishes = palette(p),
     owners = new Map(d.shapes.map((s) => [slot(s), s]));
   const meshes = mesh(d).map((batch): GalleryMesh => {
@@ -54,7 +55,7 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
   });
   const groups = Array.from(d.groups.values());
   const count = (type: string) => groups.filter((g) => g.type === type).length;
-  return {
+  return publishBuildingMotion(d, {
     meshes,
     facts: {
       Provider: "buildings:apartments",
@@ -68,5 +69,5 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
       Section: cut || "Whole building",
       "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
     },
-  };
+  });
 }

@@ -113,3 +113,60 @@ it.each(["near", "mid", "far"] as const)(
   },
   18000,
 );
+
+it.each([
+  ["apartments", "near", { footprint: "ell", sections: 1, annex: "none", floors: 2 }],
+  ["apartments", "far", { footprint: "ell", sections: 1, annex: "none", floors: 2 }],
+  ["commercial", "mid", { towers: 2, gap: 16, floors: 2 }],
+  ["commercial", "far", { towers: 2, gap: 16, floors: 2 }],
+] as const)(
+  "retains the local entrance hinge across mounted %s placements (%s)",
+  async (id, lod, extras) => {
+    const b = card(id);
+    const model = await b.build({
+      ...b.presets[0]?.values,
+      lod,
+      cutaway: 0,
+      interior: true,
+      ...extras,
+    });
+    const manifest = model.mechanisms;
+    if (!manifest) throw Error("No mounted entries");
+    expect(manifest.controls.length).toBeGreaterThan(1);
+    const side = manifest.controls[1];
+    if (!side) throw Error("No second door");
+    const leaves = side.outputs.filter(
+      (o) => o.kind === "hinge" && (o.part.endsWith(".right") || o.part.endsWith(".left")),
+    );
+    expect(leaves).toHaveLength(2);
+    const [a, b2] = leaves;
+    if (a?.kind !== "hinge" || b2?.kind !== "hinge") throw Error("No physical hinge pair");
+    const state = createMechanismState(manifest);
+    const axis = id === "apartments" ? 0 : 2;
+    const sideSign = id === "apartments" ? -1 : 1;
+    const u = (a.pivot[axis === 0 ? 2 : 0] + b2.pivot[axis === 0 ? 2 : 0]) / 2 + 0.163;
+    const extent = a.pivot[axis] + sideSign * 2.5;
+    const hit = (ticks: number) =>
+      axisHit(
+        draws(model, state.poses(ticks)),
+        axis === 0 ? 1.18 : u,
+        axis === 0 ? u : 1.18,
+        axis,
+        sideSign,
+        extent,
+      );
+    const ids = new Set(side.outputs.map(({ part }) => part));
+    expect(ids.has(hit(0)?.part ?? "")).toBe(false);
+    state.setTarget(side, 0, 0);
+    expect(ids.has(hit(64)?.part ?? "")).toBe(true);
+    expect(
+      state
+        .poses(64)
+        .filter(({ part }) => !ids.has(part))
+        .every(({ translation }) => translation.every((x) => x === 0)),
+    ).toBe(true);
+    state.setTarget(side, 1, 70);
+    expect(ids.has(hit(134)?.part ?? "")).toBe(false);
+  },
+  22000,
+);
