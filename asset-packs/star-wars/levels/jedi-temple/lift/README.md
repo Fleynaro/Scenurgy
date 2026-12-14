@@ -2,7 +2,7 @@
 
 ## Live preview
 
-Choose **Lower lobby** or **Council gallery** in the destination selector.
+Choose **Lower landing** or **Upper landing** in the destination selector.
 The built through-car travels with its fitting and lights; the shaft and
 both landing doors remain stationary and closed. Parked indicators are
 neutral in this preview instead of showing a stale floor. **Stop** can

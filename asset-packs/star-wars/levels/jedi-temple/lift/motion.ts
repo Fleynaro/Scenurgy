@@ -29,8 +29,8 @@ export function councilLiftMotion(
         // 6 m/s display speed; bounded 7–40 metre rises use the same dock frames.
         durationTicks: Math.round(plan.c.rise * 10),
         stops: [
-          { id: "lower", label: "Lower lobby", value: 0 },
-          { id: "upper", label: "Council gallery", value: 1 },
+          { id: "lower", label: "Lower landing", value: 0 },
+          { id: "upper", label: "Upper landing", value: 1 },
         ],
         outputs: cabin.map((part) => ({ part, kind: "translate", delta: [0, plan.c.rise, 0] })),
       },

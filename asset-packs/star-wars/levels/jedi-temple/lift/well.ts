@@ -26,14 +26,14 @@ function bearing(p: Piece, name: string, level: number): AttachmentPort {
  * car or its travel envelope. Each stone end panel is interrupted only by
  * the corresponding landing opening, which owns its own sill and leaves.
  * @param p - Immutable well datum at the low floor. */
-export function liftShaft(p: Piece, plan: LiftPlan) {
+export function liftShaft(p: Piece, plan: LiftPlan, travelSurvey = false) {
   const { half: x, well: z, c } = plan;
   const base = -c.pit,
     cap = c.rise + c.height;
   p.child("pit", "pavement").box("inset", -x, x, base - 0.18, base, -z, z, "solid");
   p.child("crown", "roof", [0, 0, 0], 0, true).box("stone", -x, x, cap, cap + 0.16, -z, z, "solid");
   const sockets = plan.stops.map((s) => {
-    const frame = p.child(s.id, "wall", [0, 0, s.side * z], s.side > 0 ? 0 : Math.PI);
+    const frame = p.child(s.id, "wall", [0, 0, s.side * z], s.side > 0 ? 0 : Math.PI, travelSurvey);
     const a = c.doorWidth / 2,
       b = x - 0.16;
     frame.box("wall", -b, b, base, s.floor - 0.11, -0.1, 0, "solid");
@@ -56,10 +56,22 @@ export function liftShaft(p: Piece, plan: LiftPlan) {
   for (const s of sides) {
     // One side peels away for the survey. The cut shows actual rails and
     // the single car, not a second cutaway prop or camera-facing decal.
-    const side = p.child("wall" + String(s), "wall", [s * x, 0, 0], (-s * Math.PI) / 2, s < 0);
+    const side = p.child(
+      "wall" + String(s),
+      "wall",
+      [s * x, 0, 0],
+      (-s * Math.PI) / 2,
+      travelSurvey || s < 0,
+    );
     side.box("wall", -z, z, base, cap, 0, 0.16, "solid");
     for (const sign of sides) {
-      const rail = side.child("rail" + String(sign), "rail", [sign * z * 0.62, 0, 0.16]);
+      const rail = side.child(
+        "rail" + String(sign),
+        "rail",
+        [sign * z * 0.62, 0, 0.16],
+        0,
+        !travelSurvey && side.peel,
+      );
       rail.box("alloy", -0.085, 0.085, base, cap, 0, 0.24);
       rail.child("edge", "inlay").box("gold", -0.14, 0.14, base, cap, 0.24, 0.28);
       side

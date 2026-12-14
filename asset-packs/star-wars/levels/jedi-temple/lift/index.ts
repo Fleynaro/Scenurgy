@@ -20,12 +20,13 @@ export async function buildTempleLift(
   lod: HallDetail = 1,
   edits: Partial<LiftSettings> = {},
   galleryMotion = false,
+  travelSurvey = false,
 ) {
   const plan = planTempleLift(lod, edits);
   const travel = galleryMotion && !plan.c.openParked;
   const w = new Stock(plan.stock, lod);
   const shaft = w.room.child("shaft", "structure");
-  const stops = liftShaft(shaft, plan);
+  const stops = liftShaft(shaft, plan, travel && travelSurvey && plan.c.cutaway);
   const at = stops.find((s) => s.parked);
   if (!at) throw RangeError("Cabin requires one existing stop");
   for (const stop of stops) {
@@ -104,8 +105,18 @@ export const templeLiftCard: GalleryBuilder = {
   presetSheet: { url: new URL("./presets.jpg", import.meta.url).href, columns: 3, aspect: 16 / 9 },
   async build(values) {
     const s = checkedGalleryValues({ fields: liftFields }, values) as LiftSettings;
-    const { meshes, facts, plan, mechanisms } = await buildTempleLift(s.lod as HallDetail, s, true);
-    return { meshes, facts, stage: liftStudy(plan), ...(mechanisms && { mechanisms }) };
+    const { meshes, facts, plan, mechanisms } = await buildTempleLift(
+      s.lod as HallDetail,
+      s,
+      true,
+      true,
+    );
+    return {
+      meshes,
+      facts,
+      stage: liftStudy(plan, !!mechanisms),
+      ...(mechanisms && { mechanisms }),
+    };
   },
 };
 export function jediLiftCards(manifest: { readonly namespace: string; readonly version: string }) {
