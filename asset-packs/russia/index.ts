@@ -1,0 +1,49 @@
+import type { AssetProviderPack } from "@scenurgy/asset-sdk";
+import type { SymbolDefinition } from "@scenurgy/contracts";
+import { finishes } from "@scenurgy/buildings-pack/houses/draft";
+import { key, paint } from "./architecture";
+import { khrushchyovka, linkKhrushchyovka } from "./khrushchyovka";
+export * from "./khrushchyovka";
+
+const families = [khrushchyovka];
+const types = new Set(families.flatMap((f) => f.parts));
+const values = [
+  "levelSite",
+  "fixedArchitecture",
+  "wood",
+  "metal",
+  "glass",
+  "stone",
+  "concrete",
+  "brick",
+  "plaster",
+  "ceramic",
+  "diffuser",
+  "weatheredStock",
+];
+/** Explicit catalog for hosts installing these operations. Models discovers
+ * gallery.ts separately; no planner or World registration is implied. */
+export const russiaManifest = {
+  schemaVersion: 1,
+  namespace: "russia",
+  version: "1.0.0",
+  dependencies: [],
+  symbols: [
+    ...families.flatMap(({ type, id, label }): SymbolDefinition[] => [
+      { id: key(type), kind: "type", label },
+      { id: key(id), kind: "provider", label: label + " builder", outputs: [key(type)] },
+    ]),
+    ...Array.from(types, (label): SymbolDefinition => ({ id: key(label), kind: "type", label })),
+    ...values.map((label): SymbolDefinition => ({ id: key(label), kind: "value", label })),
+    ...finishes.map(
+      (role): SymbolDefinition => ({
+        id: paint(role),
+        kind: "value",
+        label: "Residential " + role,
+      }),
+    ),
+  ],
+} as const;
+export const russiaPack = {
+  current: { manifest: russiaManifest, link: (pin) => [linkKhrushchyovka(pin)] },
+} satisfies AssetProviderPack;

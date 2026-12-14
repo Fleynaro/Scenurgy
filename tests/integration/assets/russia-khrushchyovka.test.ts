@@ -1,0 +1,291 @@
+import { it, expect } from "vitest";
+import { canonicalHash, canonicalJson, loadCatalog } from "@scenurgy/contracts";
+import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
+import { checkedGalleryValues, type GalleryModel } from "@scenurgy/asset-sdk";
+import { createGalleryDamageSession } from "@scenurgy/asset-runtime";
+import {
+  decodeBlock,
+  survey,
+  linkKhrushchyovka,
+  russiaManifest,
+  palette,
+} from "@scenurgy/russia-pack";
+import cards from "@scenurgy/russia-pack/gallery";
+import { measure, discover } from "../../../apps/client/gallery/catalog";
+import { showsWindows, windowChart } from "../../../apps/client/gallery/rendering/window-chart";
+import { effectiveStock } from "../../../apps/client/gallery/rendering/physical-surface";
+import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
+
+const card = cards.find((c) => c.id === "khrushchyovka");
+if (!card) throw Error("Missing housing card");
+const defaults = checkedGalleryValues(card, card.presets[0]?.values);
+const slots = (m: GalleryModel) => m.meshes.flatMap((s) => s.surfaces ?? []);
+
+it("discovers an editable regional pack without installing a site rule", async () => {
+  const { catalog } = await discover({
+    "/asset-packs/russia/gallery.ts": () => import("@scenurgy/russia-pack/gallery"),
+  });
+  expect(catalog.warnings).toEqual([]);
+  const item = catalog.items.find((i) => i.key === "russia/khrushchyovka");
+  expect(item?.fields.length).toBeGreaterThan(70);
+  expect(item?.presets.length).toBeGreaterThanOrEqual(8);
+  expect(() => decodeBlock({ floors: 4.5 })).toThrow();
+  expect(() => decodeBlock({ style: "soviet" })).toThrow();
+  expect(() => decodeBlock({ grime: NaN })).toThrow();
+  expect(() => decodeBlock({ wear: 1.01 })).toThrow();
+});
+
+it.each(card.presets)(
+  "keeps $name addressable and reduces work without changing the structure",
+  async ({ values }) => {
+    let triangles = Infinity;
+    const owners = new Map<string, string>();
+    for (const lod of ["near", "mid", "far"]) {
+      const model = await card.build(checkedGalleryValues(card, { ...values, lod }));
+      const costs = measure(model);
+      expect(costs.triangles).toBeLessThan(triangles);
+      expect(costs.bytes).toBeLessThan(12 * 1024 * 1024);
+      triangles = costs.triangles;
+      expect(model.meshes.length).toBeLessThanOrEqual(19);
+      expect(model.meshes.every((m) => !!effectiveStock(m))).toBe(true);
+      expect(model.facts?.Storeys).toBe(values.floors);
+      expect(model.mechanisms?.controls).toHaveLength(Number(values.sections));
+      expect(model.fracture).toBeUndefined();
+      for (const mesh of model.meshes) {
+        let cursor = 0;
+        for (const part of mesh.surfaces ?? []) {
+          if (
+            !part.partType ||
+            !part.substance ||
+            part.firstIndex !== cursor ||
+            part.indexCount <= 0
+          )
+            throw Error("Unqualified surface");
+          if (lod === "near") owners.set(part.slot, part.part);
+          else if (owners.get(part.slot) !== part.part) throw Error("Unprepared hit " + part.slot);
+          cursor += part.indexCount;
+        }
+        expect(cursor).toBe(mesh.indices.length);
+      }
+      const glass = model.meshes.find(showsWindows);
+      if (!glass) throw Error("Missing room mapping");
+      const chart = windowChart(glass);
+      expect(chart?.some((v, k) => k % 4 === 3 && v > 0)).toBe(true);
+      const keys = slots(model)
+        .filter((s) => s.windowOpening)
+        .map((s) => s.windowOpening);
+      expect(new Set(keys).size).toBe(Number(model.facts?.Windows));
+      expect(
+        slots(model)
+          .filter((s) => s.partType === "russia:BalconyGlazing")
+          .every((s) => !s.windowOpening),
+      ).toBe(true);
+    }
+  },
+  20000,
+);
+
+it("measures real apertures, their end-wall offset and a user mixture not in the examples", () => {
+  const p = decodeBlock({
+    sections: 1,
+    roof: "gable",
+    finish: "brick",
+    endFinish: "plaster",
+    endWindows: 3,
+    endOffset: -0.96,
+    frontRate: 1,
+    interval: 1,
+    offset: 0,
+    startFloor: 2,
+    enclosure: 1,
+    openingWidth: 1.76,
+    pitch: 21,
+  });
+  const { d } = survey(p, 739, 0);
+  expect(d.shapes.filter((s) => s.type === "BalconyGlazing")).not.toHaveLength(0);
+  const pane = d.shapes.find((s) => s.id === "front.s0.f1.left1.window.pane");
+  if (!pane) throw Error("Missing aperture");
+  expect(pane.center[2]).toBeCloseTo(p.depth / 2 - p.reveal);
+  const [x, y] = pane.center;
+  for (const wall of d.shapes.filter((s) => s.id === "front.s0.f1.left1.panel")) {
+    expect(
+      Math.abs(wall.center[0] - x) >= wall.size[0] / 2 ||
+        Math.abs(wall.center[1] - y) >= wall.size[1] / 2,
+    ).toBe(true);
+  }
+  expect(d.shapes.find((s) => s.type === "RoofRidge")?.center[1]).toBeCloseTo(
+    p.plinth +
+      p.floors * p.storeyHeight +
+      0.26 +
+      (p.depth / 2) * Math.tan((p.pitch * Math.PI) / 180) +
+      0.085,
+  );
+  const seed = survey(p, 739, 0).d;
+  expect(seed.shapes).toEqual(d.shapes);
+  const old = decodeBlock({ ...p, age: 1, wear: 1, grime: 1 });
+  expect(palette(old).wall).not.toEqual(palette(p).wall);
+  expect(palette(old).wall.stock).toBe("brick");
+  expect(palette(old).beam.stock).toBe("plaster");
+});
+
+it("keeps leaf controls independent, glass brittle and only the foundation fixed", async () => {
+  const model = await card.build({ ...defaults, destructible: true });
+  expect(model.meshes.some(showsWindows)).toBe(false);
+  expect(model.fracture?.components.filter((c) => c.fixed).map((c) => c.part)).toEqual(["base"]);
+  expect(model.fracture?.components.some((c) => c.coreKind === "glass" && c.breakaway)).toBe(true);
+  expect(createGalleryDamageSession(model).scale).toBe(model.fracture?.scale);
+  const bound = bindMechanisms(model);
+  const controls = bound.mechanisms?.controls ?? [];
+  expect(controls).toHaveLength(3);
+  expect(new Set(controls.flatMap((c) => c.outputs.map((o) => o.part))).size).toBe(6);
+}, 20000);
+
+it("seals three true SDK schedules, support and individual semantic identities", async () => {
+  const { namespace, version } = russiaManifest;
+  const pin = { namespace, version, digest: await canonicalHash(russiaManifest) };
+  await loadCatalog([pin], {
+    read: () => Promise.resolve(new TextEncoder().encode(canonicalJson(russiaManifest))),
+  });
+  const p = decodeBlock({});
+  const finishes = Object.fromEntries(
+    Object.entries(palette(p)).map(([role, v]) => ["russia:finish." + role, v]),
+  );
+  const ids = new Set(russiaManifest.symbols.map((s) => s.id));
+  for (const level of [0, 1, 2]) {
+    const model = await buildGalleryProvider(
+      russiaManifest,
+      linkKhrushchyovka,
+      p,
+      level,
+      312,
+      finishes,
+      { min: [-80, 0, -30], max: [80, 50, 30] },
+      "assembly",
+      (c) => {
+        expect(c.lods.length).toBe(3);
+        expect(c.parts.every((part) => ids.has(part.type))).toBe(true);
+        expect(c.supports[0]?.mode).toBe("requiresSupport");
+        expect(c.attachments).toHaveLength(0);
+        expect(c.slots.every((s) => ids.has(s.appearance) && ids.has(s.substance))).toBe(true);
+      },
+    );
+    expect(measure(model).triangles).toBeGreaterThan(100);
+  }
+}, 20000);
+
+it.each(["near", "mid", "far"])(
+  "returns a closed masonry section after repeated %s end-wall cuts",
+  async (lod) => {
+    const model = await card.build({
+      ...defaults,
+      lod,
+      sections: 1,
+      bays: 1,
+      floors: 3,
+      endWindows: 0,
+      vents: 0,
+      destructible: true,
+    });
+    expect(model.fracture?.components.filter((c) => c.solid).map((c) => c.part)).toEqual([
+      "occupied",
+    ]);
+    const session = createGalleryDamageSession(model);
+    const pick = () => session.pick([12, 4.97, 0.61], [-1, 0, 0]);
+    const first = pick();
+    if (!first) throw Error("No first wall");
+    expect(first.part).toContain("east.");
+    for (let n = 0; n < 4; n++) {
+      const front = pick();
+      if (!front) throw Error("No second surface");
+      const report = session.impact(front, 0.49);
+      expect(report.removed).toBeGreaterThan(0);
+      const next = pick();
+      if (!next) throw Error("Unsealed core");
+      expect(next.distance).toBeGreaterThan(front.distance);
+      expect(next.distance).toBeLessThan(12);
+      // A first chip remains in the actual outer layer. Repeated cuts
+      // expose and then excavate the independent, solid inner mass.
+      if (n === 0 || n === 3) expect(session.meshes[next.mesh]?.detail?.kind).toBe("section");
+      if (n === 1 || n === 3) expect(next.part).toBe("occupied");
+      const opposite = session.pick([-12, 4.97, 0.61], [1, 0, 0]);
+      expect(opposite?.part.startsWith("west.")).toBe(true);
+    }
+  },
+  30000,
+);
+
+it("qualifies independently picked glass, carrier stock and the matching door under partial edits", async () => {
+  const model = await card.build({
+    ...defaults,
+    sections: 1,
+    frontRate: 0,
+    bays: 1,
+    floors: 3,
+    destructible: true,
+  });
+  const session = createGalleryDamageSession(model);
+  const cast = (x: number, y: number) => session.pick([x, y, 10], [0, 0, -1]);
+  // Probe off the central mullion and away from lower framing. Moving one
+  // metre at the same height should hit opaque wall, not an oversized box.
+  const pane = cast(3.18, 2.13);
+  expect(pane?.part).toBe("front.s0.f1.right1.window.pane");
+  expect(cast(4.15, 2.13)?.part).toBe("front.s0.f1.right1.panel");
+  expect(cast(0, 1.58)?.part).toBe("front.s0.f1.core.entrance.door");
+  if (!pane) throw Error("Missing glazing");
+  expect(session.impact(pane, 0.18).removed).toBeGreaterThan(0);
+  expect(cast(3.18, 2.13)?.part).not.toBe(pane.part);
+  expect(cast(0, 1.58)?.part).toBe("front.s0.f1.core.entrance.door");
+});
+
+it("keeps settings independent at both survey extremes", async () => {
+  const large = {
+    sections: 8,
+    floors: 6,
+    bays: 4,
+    interval: 1,
+    offset: 0,
+    frontRate: 1,
+    rearRate: 1,
+    startFloor: 1,
+    roof: "gable",
+    pitch: 28,
+    roofing: "metal",
+    ribPitch: 0.15,
+    endWindows: 3,
+    endWidth: 1.95,
+    depth: 9,
+    endOffset: 1,
+    canopySlope: 9,
+    hoods: 1,
+    lights: 6,
+    enclosure: 1,
+  };
+  const sparse = {
+    sections: 1,
+    bays: 1,
+    frontRate: 0,
+    rearRate: 0,
+    endWindows: 0,
+    ventilation: 0,
+    pipes: 0,
+    guardHeight: 0,
+    vents: 0,
+    aerials: 0,
+    roof: "flat",
+    endSeam: 0,
+    seam: 0,
+    beltHeight: 0,
+  };
+  for (const pins of [large, sparse]) {
+    const model = await card.build({ ...defaults, ...pins, lod: "far" });
+    expect(measure(model).triangles).toBeLessThan(50000);
+    expect(model.facts?.Balconies).toBe(pins === large ? 768 : 0);
+    const d = survey(decodeBlock(pins), 82, 0).d;
+    const seen = new Set(russiaManifest.symbols.map((s) => String(s.id)));
+    expect(
+      d.shapes.every(
+        (s) => seen.has("russia:" + s.type) && (s.points || s.size.every((v) => v > 0)),
+      ),
+    ).toBe(true);
+  }
+}, 20000);

@@ -11,6 +11,8 @@ The workspace `@scenurgy/buildings-pack` groups procedural building families. Ea
 - [Commercial buildings](commercial/README.md) builds offices, trading halls and public buildings with optional stepped podiums, skybridges and empty interiors. Open **Buildings → Commercial** for [36 presets](commercial/thumbnails.jpg), [111 controls](commercial/controls.md) and [floor sections](commercial/sections.jpg).
 - [Industrial buildings](industrial/README.md) builds mills, depots, hangars, factories and multi-hall plants. Open **Buildings → Industrial** for [36 presets](industrial/thumbnails.jpg), [127 controls](industrial/controls.md) and [floor sections](industrial/sections.jpg).
 
+The renderer-independent [architecture subpath](architecture.ts) shares the building survey compiler, pane identity, entrance mechanism and opt-in damage profiles with [regional housing](../russia/README.md). A caller may provide its own type and finish vocabulary; Buildings uses the original vocabulary by default.
+
 ## Registration and compatibility
 
 The client discovers the [installation](manifest.ts) and the [gallery](gallery.ts) once per pack. The [worker manifest](worker-assets.ts) links each exact catalog pin to its providers. The [package root](index.ts) exports the current catalog and named operations. Family-specific imports use a subpath such as `@scenurgy/buildings-pack/houses/parameters`.

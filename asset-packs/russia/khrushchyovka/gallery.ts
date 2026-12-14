@@ -1,0 +1,268 @@
+import {
+  withGalleryFracture,
+  type GalleryBuilder,
+  type GalleryPreset,
+  type GalleryValues,
+} from "@scenurgy/asset-sdk";
+import { decodeBlock, fields, type Block } from "./parameters";
+
+/** Complete settings are serializable, editable examples. No builder checks
+ * the preset index, name, seed or specific colour value. */
+function example(
+  name: string,
+  description: string,
+  seed: number,
+  pins: Partial<Block>,
+): GalleryPreset {
+  return { name, description, values: { ...decodeBlock(pins), seed, lod: "near" } };
+}
+const presets = [
+  example(
+    "Concrete · five floors",
+    "Weathered pale concrete, split sashes and independently enclosed balconies.",
+    5318,
+    { frontRate: 0.92, offset: 0 },
+  ),
+  example(
+    "Silicate brick · pitched roof",
+    "Warm sand-lime brick, low folded sheet gable and exposed chimneys.",
+    348,
+    {
+      finish: "brick",
+      endFinish: "brick",
+      seam: 0,
+      endSeam: 0,
+      stairBand: 0.02,
+      beltHeight: 0,
+      wallColour: 0xcfbb99,
+      endColour: 0xc7aa80,
+      roof: "gable",
+      roofing: "metal",
+      roofColour: 0x939a9b,
+      sections: 2,
+      frontRate: 0.92,
+      offset: 0,
+      endWindows: 2,
+      gasPipe: 1,
+      mottling: 0.33,
+      wear: 0.22,
+      age: 0.57,
+      ribPitch: 0.21,
+    },
+  ),
+  example(
+    "Ochre panel · green guards",
+    "Warm painted panels, blind exposed aggregate ends and green balcony skins.",
+    235,
+    {
+      finish: "plaster",
+      wallColour: 0xdfbf74,
+      endWindows: 0,
+      endColour: 0x99948a,
+      frontRate: 1,
+      solidGuard: 0.96,
+      enclosure: 0.25,
+      retrofit: 0.18,
+      balconyColour: 0x5d896f,
+      replacement: 0.44,
+      guardHeight: 0.16,
+    },
+  ),
+  example(
+    "Three-storey walk-up",
+    "A long course of russet brick, few balconies, silver roof and repaired patches.",
+    571,
+    {
+      floors: 3,
+      sections: 4,
+      finish: "brick",
+      endFinish: "brick",
+      wallColour: 0xbb895e,
+      endColour: 0xb28262,
+      roof: "gable",
+      roofing: "metal",
+      roofColour: 0x939d9c,
+      vents: 3,
+      frontRate: 0.32,
+      enclosure: 0.24,
+      seam: 0,
+      endSeam: 0,
+      beltHeight: 0,
+      repairs: 0.38,
+      mottling: 0.2,
+    },
+  ),
+  example(
+    "Peeling grey · timber repairs",
+    "Old stacked enclosures with timber, varied painted sheet and replacement glazing.",
+    9082,
+    {
+      sections: 3,
+      age: 0.94,
+      grime: 0.93,
+      wear: 0.88,
+      mottling: 0.89,
+      rust: 0.88,
+      frontRate: 0.95,
+      enclosure: 0.7,
+      retrofit: 0.93,
+      wallColour: 0xa7a7a3,
+      endWindows: 2,
+      replacement: 0.28,
+    },
+  ),
+  example(
+    "Refaced lemon plaster",
+    "Pale renovated stair strips and new joinery, flat roof, dark metal doors.",
+    557,
+    {
+      sections: 2,
+      bays: 3,
+      finish: "plaster",
+      endFinish: "plaster",
+      endWindows: 0,
+      wallColour: 0xf4d078,
+      endColour: 0xeac574,
+      seam: 0,
+      endSeam: 0,
+      age: 0.12,
+      wear: 0.09,
+      grime: 0.15,
+      rust: 0.04,
+      repairs: 0,
+      stairBand: 0.92,
+      mottling: 0.06,
+      replacement: 0.89,
+      frontRate: 0.28,
+      canopySlope: 7,
+      glassHaze: 0.05,
+    },
+  ),
+  example(
+    "Bare rails · cream brick",
+    "Narrow open rail balconies, visible downpipes and no enclosure glass.",
+    627,
+    {
+      sections: 3,
+      finish: "brick",
+      endFinish: "brick",
+      frontRate: 1,
+      solidGuard: 0,
+      enclosure: 0,
+      age: 0.44,
+      wallColour: 0xd7c6a5,
+      endColour: 0xc6b599,
+      seam: 0,
+      endSeam: 0,
+      beltHeight: 0,
+      gasPipe: 1,
+      pipes: 2,
+    },
+  ),
+  example(
+    "Roofscape · five floors",
+    "Corrugated sheet, attic slats and aerials on an older panel block.",
+    320,
+    {
+      roof: "gable",
+      roofing: "metal",
+      pitch: 18,
+      vents: 4,
+      aerials: 1,
+      ribPitch: 0.16,
+      roofColour: 0x97a0a4,
+      guardHeight: 0.56,
+      endWindows: 0,
+      atticVents: 3,
+    },
+  ),
+];
+
+/** Build only the requested representation; material quality belongs to the
+ * common Models renderer, not another builder-specific 2K selector. */
+async function build(values: GalleryValues, damage = false) {
+  const { seed, lod, ...pins } = values;
+  const level = ["near", "mid", "far"].indexOf(String(lod));
+  if (
+    level < 0 ||
+    typeof seed !== "number" ||
+    !Number.isSafeInteger(seed) ||
+    seed < 1 ||
+    seed > 99999
+  )
+    throw Error("Invalid housing preview");
+  const p = decodeBlock(pins);
+  const [{ survey }, { palette, pigment, substances }, { project }] = await Promise.all([
+    import("./survey"),
+    import("./finishes"),
+    import("../architecture"),
+  ]);
+  const { d } = survey(p, seed, level, true);
+  return project(
+    d,
+    substances(p),
+    palette(p),
+    p.storeyHeight,
+    damage,
+    {
+      Provider: "russia:khrushchyovka",
+      Storeys: p.floors,
+      Sections: p.sections,
+      LOD: level,
+      Windows: d.shapes.filter((s) => s.type === "WindowPane").length,
+      Balconies: [...d.groups.values()].filter((g) => g.type === "Balcony").length,
+      Roof: p.roof,
+      "Length (m)": Number(((2 * p.bays * p.bayWidth + p.coreWidth) * p.sections).toFixed(2)),
+    },
+    pigment(d, p),
+    damage ? new Set(["occupied"]) : undefined,
+  );
+}
+const card: GalleryBuilder = {
+  id: "khrushchyovka",
+  name: "Khrushchyovka · Хрущёвка",
+  category: "Residential buildings",
+  description:
+    "From precast panel blocks to pitched brick walk-ups. Compose stair sections, joinery, tenant retrofits, roof services, palette and wear. Exterior with optically suggested rooms.",
+  tags: [
+    "Khrushchevka",
+    "Khrushchovka",
+    "Хрущевка",
+    "Панелька",
+    "Пятиэтажка",
+    "Кирпичный дом",
+    "Russia",
+    "Soviet",
+    "Housing",
+    "Apartments",
+  ],
+  featured: true,
+  heavy: true,
+  previewImage: new URL("./panel.jpg", import.meta.url).href,
+  fields: [
+    {
+      key: "lod",
+      label: "Geometry detail",
+      group: "Representation",
+      kind: "select",
+      options: [
+        { value: "near", label: "Near" },
+        { value: "mid", label: "Mid" },
+        { value: "far", label: "Far" },
+      ],
+    },
+    {
+      key: "seed",
+      label: "Variation seed",
+      group: "Representation",
+      kind: "range",
+      min: 1,
+      max: 99999,
+      step: 1,
+    },
+    ...fields,
+  ],
+  presets,
+  build,
+};
+export default [withGalleryFracture(card, { buildEnabled: (values) => build(values, true) })];

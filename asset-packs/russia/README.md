@@ -1,0 +1,18 @@
+# Russia
+
+[First-party packs](../README.md) · [Authoring rules](AGENTS.md) · [Asset SDK](../../packages/asset-sdk/README.md) · [Models](../../apps/client/gallery/README.md)
+
+Open **Models → Russia → Residential buildings**. Each builder represents an architectural system, not a list of fixed replicas. Pick an example, edit the dimensions and finishes, and change the seed to vary repairs, glazing and other repeated details. The labels describe construction, not an attribution to a specific official design series.
+
+## Families
+
+- [Khrushchyovka / Хрущёвка](khrushchyovka/README.md): walk-up sections, stair strips, projecting balconies, panel, plaster or masonry finishes, flat or pitched roofs.
+
+## Integration boundary
+
+The [public package](index.ts) exports the operation catalog and typed providers. [Models discovery](gallery.ts) consumes editable cards separately. No site rule, archived world pin or vector generator is modified. Installing these providers in a simulation requires an explicit host registration and verified contracts; this pack does not silently populate cities.
+
+1. Each family declares its own part vocabulary, parameter domains, physical substrates and deterministic survey. Shared [field constructors](fields.ts) describe _controls_, not building styles.
+2. [Wall coordinates](elevation.ts) convert horizontal offset, elevation and outward depth into right-handed metres. A local +Z pane normal always faces outdoors. The [shared Buildings entry point](../buildings/architecture.ts) provides the same measured construction, support, pane and mechanism logic used by first-party architecture. Material batches keep the original semantic ranges.
+3. The [provider lifecycle](provider.ts) prepares a signed, bounded recipe across three geometry levels and builds only the requested level. It honours cancellation, site bounds, the SDK's record limits and drawing budgets. Projections exceeding an SDK limit are not silently coarsened. The static support contract is not a claim of runtime navigation or damage in a saved World.
+4. The [Models projection](architecture.ts) uses one already-culled survey. It adds intrinsic tint by paint lot, pane keys, real leaf controls where declared, and optional inspection-only fracture responses for actual physical components. Only the builder may nominate closed occupied cores. Terrain, lighting and material quality belong to the shared [Babylon display](../../apps/client/gallery/rendering/README.md).

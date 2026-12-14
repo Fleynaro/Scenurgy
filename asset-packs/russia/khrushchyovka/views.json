@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "khrushchyovka",
+      "preset": 0,
+      "file": "panel.jpg",
+      "quality": "ultra",
+      "camera": [32, 12, 44, 1, 7, 0, 0.63]
+    },
+    {
+      "pack": "russia",
+      "model": "khrushchyovka",
+      "preset": 1,
+      "file": "brick.jpg",
+      "quality": "ultra",
+      "camera": [-29, 20, 31, -1, 7.5, 0, 0.72]
+    },
+    {
+      "pack": "russia",
+      "model": "khrushchyovka",
+      "preset": 0,
+      "file": "detail.jpg",
+      "quality": "ultra",
+      "camera": [5, 4.5, 17, 0, 6, 5, 0.75]
+    }
+  ]
+}

@@ -32,6 +32,8 @@ a provider builds the requested local object.
 
 The [Buildings pack](buildings/README.md) groups architectural builders. [Houses](buildings/houses/README.md) owns the private house parameter schema and construction geometry, including independent style weights.
 
+The [Russia pack](russia/README.md) supplies regional housing systems with editable construction, ageing and renovations. Its Models cards and standalone SDK operations do not install city planning rules.
+
 The [Characters pack](characters/README.md) owns a continuous adult body and face schema with independent clothing choices. Motion and facial controls apply to a live preview instance.
 
 The [Wardrobe pack](wardrobe/README.md) adds independent everyday wearables. The [Star Wars patrol pack](star-wars/equipment/patrol/README.md) uses the same equipment contract for helmet and armour fitting, including compatible blended bodies.

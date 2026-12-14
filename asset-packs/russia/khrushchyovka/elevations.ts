@@ -1,0 +1,547 @@
+import { bookGate } from "@scenurgy/buildings-pack/architecture";
+import type { Finish } from "@scenurgy/buildings-pack/houses/draft";
+import type { Block } from "./parameters";
+
+import type { Elevation } from "../elevation";
+
+/** Glazing belongs to the opening, not to an entire elevation. Across LODs
+ * the intact glazing retains its own ID; glazing bars are separate features.
+ * @param bottom - Sill elevation above grade in metres, not above the storey. */
+function sash(
+  e: Elevation,
+  p: Block,
+  parent: string,
+  u: number,
+  bottom: number,
+  w: number,
+  h: number,
+  landing: boolean,
+  door: boolean,
+) {
+  const { d } = e,
+    id = parent + ".window",
+    y = bottom + h / 2;
+  // The reduced wall is a closed single slab. Bring its window proxy to
+  // the front only in that representation; do not push a real glass pane
+  // behind an opaque wall or project the room over the surrounding frame.
+  const z = d.level === 0 ? -p.reveal : 0.014;
+  const f = p.frame,
+    m: Finish = d.random(id + ".new") < p.replacement ? "trim" : "wood";
+  d.group(id, "Window", e.at(u, y, z), parent);
+  if (d.level === 0) e.box(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h, 0.012);
+  else e.face(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h);
+  if (d.level === 2) return;
+  const frame = (suffix: string, x: number, cy: number, width: number, height: number) => {
+    const part = id + "." + suffix;
+    if (!d.level) e.box(id, part, "WindowFrame", m, x, cy, z + 0.02, width, height, 0.072);
+    else e.face(id, part, "WindowFrame", m, x, cy, z + 0.012, width, height);
+  };
+  const triple = !landing && !door && d.random(id + ".three") < p.triple;
+  const split = u + w * (p.paneRatio - 0.5);
+  if (triple)
+    for (const side of [-1, 1])
+      frame(side < 0 ? "leftBar" : "rightBar", u + (side * w) / 6, y, f, h);
+  else frame("bar", split, y, f, h);
+  if (d.level) return;
+  for (const sign of [-1, 1]) {
+    frame(sign < 0 ? "left" : "right", u + (sign * (w - f)) / 2, y, f, h);
+    frame(sign < 0 ? "bottom" : "top", u, y + (sign * (h - f)) / 2, w - 2 * f, f);
+  }
+  if (landing || d.random(id + ".vent") < p.transoms) {
+    const span = landing ? w : triple ? w / 3 : p.paneRatio * w;
+    frame("transom", u + (span - w) / 2, y + 0.21 * h, span, 0.73 * f);
+  }
+  if (door) {
+    // A tall insulated lower leaf beside the shorter kitchen light is a
+    // balcony opening, not an extra free-floating pane at floor level.
+    const hPanel = p.sillHeight - 0.07;
+    e.box(
+      id,
+      id + ".infill",
+      "DoorPanel",
+      m,
+      split / 2 + (u - w / 2) / 2,
+      bottom + hPanel / 2,
+      z + 0.023,
+      w * p.paneRatio,
+      hPanel,
+      0.045,
+    );
+  }
+  const drip = door ? 0.035 : 0.085;
+  e.box(
+    id,
+    id + ".sill",
+    "WindowSill",
+    "metal",
+    u,
+    bottom - 0.021,
+    (z + drip) / 2,
+    w + 0.075,
+    0.042,
+    drip - z,
+  );
+}
+
+/** A cantilever projects from an apartment opening. Continuous stack location
+ * is selected once by the survey; each tenant then chooses a *local* skin,
+ * glazing and cap. No array of one-off balcony meshes or preset cases. */
+function balcony(
+  e: Elevation,
+  p: Block,
+  parent: string,
+  u: number,
+  base: number,
+  bay: number,
+  top: boolean,
+) {
+  const { d } = e,
+    id = parent + ".balcony",
+    w = bay * p.balconyWidth,
+    t = p.projection,
+    h = p.parapet;
+  const closed = d.random(id + ".closed") < p.enclosure;
+  const covered = closed || d.random(id + ".clad") < p.solidGuard;
+  const mix = d.random(id + ".retrofit");
+  const facing: Finish =
+    mix >= p.retrofit
+      ? "panel"
+      : mix < p.retrofit * 0.33
+        ? "wood"
+        : mix < p.retrofit * 0.67
+          ? "accent"
+          : "trim";
+  const frame: Finish = d.random(id + ".repair") < p.replacement ? "trim" : "wood";
+  const skin = covered ? facing : "rail";
+  d.group(id, "Balcony", e.at(u, base), parent);
+  e.box(
+    id,
+    id + ".slab",
+    "FloorSlab",
+    "stone",
+    u,
+    base - 0.075,
+    t / 2 - 0.035,
+    w,
+    0.15,
+    t + 0.07,
+    true,
+  );
+  if (covered)
+    e.box(id, id + ".guard", "BalconyPanel", skin, u, base + h / 2, t - 0.025, w - 0.026, h, 0.05);
+  else if (d.level < 2) {
+    const skip = d.level ? 3 : 1;
+    for (let k = 0; k <= p.railCount; k += skip)
+      e.box(
+        id,
+        id + ".bar" + String(k),
+        "Baluster",
+        "rail",
+        u + (w - 0.06) * (k / p.railCount - 0.5),
+        base + h / 2,
+        t - 0.025,
+        0.025,
+        h,
+        0.028,
+      );
+  }
+  e.box(id, id + ".rail", "Handrail", "rail", u, base + h, t - 0.025, w, 0.055, 0.06);
+  // Thin edge returns remain on the medium model. The far silhouette is
+  // carried by the slab, front treatment and the glazing on closed bays.
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? "left" : "right",
+      x = u + s * (w / 2 - 0.023);
+    if (d.level < 2) {
+      if (covered)
+        e.box(
+          id,
+          id + "." + side + "Guard",
+          "BalconyPanel",
+          skin,
+          x,
+          base + h / 2,
+          t / 2 - 0.025,
+          0.043,
+          h,
+          t - 0.05,
+        );
+      else
+        e.box(
+          id,
+          id + "." + side + "Rail",
+          "Handrail",
+          "rail",
+          x,
+          base + h,
+          t / 2,
+          0.045,
+          0.052,
+          t,
+        );
+    }
+    if (!d.level) {
+      e.box(
+        id,
+        id + "." + side + "Post",
+        "CornerPost",
+        "rail",
+        x,
+        base + h / 2,
+        t - 0.026,
+        0.047,
+        h,
+        0.052,
+      );
+      if (!covered)
+        for (let i = 1; i < 5; i++)
+          e.box(
+            id,
+            id + "." + side + "Bar" + String(i),
+            "Baluster",
+            "rail",
+            x,
+            base + h / 2,
+            (i * t) / 5,
+            0.026,
+            h,
+            0.026,
+          );
+    }
+  }
+  if (!d.level && covered) {
+    // Vertical folds convey sheet siding only on selected painted cladding.
+    if (facing === "panel" || facing === "accent")
+      for (let i = 1; i < 13; i++)
+        e.box(
+          id,
+          id + ".flute",
+          "PanelFold",
+          skin,
+          u + w * (i / 13 - 0.5),
+          base + h / 2,
+          t + 0.006,
+          0.023,
+          h - 0.04,
+          0.018,
+        );
+    else
+      for (let i = 1; i < 5; i++)
+        e.box(
+          id,
+          id + ".bead",
+          "PanelFold",
+          skin,
+          u,
+          base + (i * h) / 5,
+          t + 0.008,
+          w - 0.05,
+          0.018,
+          0.018,
+        );
+  }
+  const height = p.storeyHeight - 0.155 - h;
+  if (closed) {
+    const mid = base + h + height / 2;
+    e.box(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.06, w - 0.065, height, 0.012);
+    if (d.level < 2) {
+      for (const s of [-1, 1])
+        e.box(
+          id,
+          id + (s < 0 ? ".left" : ".right"),
+          "BalconyGlazing",
+          "tile",
+          u + s * (w / 2 - 0.035),
+          mid,
+          (t - 0.06) / 2,
+          0.012,
+          height,
+          t - 0.06,
+        );
+      for (let i = 0; i <= p.lights; i++)
+        e.box(
+          id,
+          id + ".mullion" + String(i),
+          "WindowFrame",
+          frame,
+          u + (w - 0.06) * (i / p.lights - 0.5),
+          mid,
+          t - 0.043,
+          0.06,
+          height,
+          0.07,
+        );
+      if (!d.level) {
+        for (const s of [-1, 1])
+          e.box(
+            id,
+            id + (s < 0 ? ".sill" : ".head"),
+            "WindowFrame",
+            frame,
+            u,
+            mid + (s * (height - 0.065)) / 2,
+            t - 0.043,
+            w,
+            0.065,
+            0.07,
+          );
+        if (d.random(id + ".vent") < p.transoms)
+          e.box(
+            id,
+            id + ".light",
+            "WindowFrame",
+            frame,
+            u,
+            mid + height * 0.26,
+            t - 0.043,
+            w,
+            0.044,
+            0.064,
+          );
+      }
+    }
+  }
+  if (top && (closed || d.random(id + ".hood") < p.hoods)) {
+    e.box(
+      id,
+      id + ".hood",
+      "Canopy",
+      "metal",
+      u,
+      base + p.storeyHeight - 0.105,
+      t / 2,
+      w + 0.08,
+      0.1,
+      t + 0.16,
+    );
+    if (!d.level && !closed)
+      for (const s of [-1, 1]) {
+        const x = u + s * (w / 2 - 0.058);
+        d.beam(
+          id + (s < 0 ? ".braceL" : ".braceR"),
+          "CanopyBrace",
+          "rail",
+          e.at(x, base + p.storeyHeight - 0.54, 0),
+          e.at(x, base + p.storeyHeight - 0.14, t * 0.82),
+          0.052,
+          0.046,
+          { parent: id },
+        );
+      }
+  }
+}
+
+/** Entry is a real swinging leaf, not a claim of a walkable flat. A short
+ * vestibule ends at the closed inner core. Rotation about the left jamb is
+ * negative about Y: the latch moves outward into the porch, not through stock. */
+function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber: number) {
+  const { d } = e,
+    id = parent + ".entrance",
+    w = p.doorWidth,
+    base = p.plinth;
+  d.group(id, "Entrance", e.at(u, base), parent);
+  const open = 1.5,
+    from = d.shapes.length,
+    leaf = id + ".door",
+    handle = id + ".handle";
+  e.box(id, leaf, "EntranceDoor", "dark", u, base + 1.035, 0.028, w, 2.07, 0.06);
+  if (!d.level)
+    e.box(id, handle, "DoorHandle", "metal", u + w * 0.34, base + 1, 0.09, 0.045, 0.24, 0.065);
+  bookGate(d, [id], "Open entrance " + String(entranceNumber), 0, [
+    { from, pivot: e.at(u - w / 2, base, 0.028), radians: -open, parts: new Set([leaf, handle]) },
+  ]);
+  const cw = p.canopyWidth,
+    t = p.canopyDepth,
+    rise = (p.canopySlope * Math.PI) / 180;
+  e.box(
+    id,
+    id + ".canopy",
+    "Canopy",
+    "stone",
+    u,
+    base + 2.46 - (t / 2) * Math.tan(rise),
+    t / 2,
+    cw,
+    0.105,
+    t / Math.cos(rise),
+    true,
+    rise,
+  );
+  e.box(
+    id,
+    id + ".nose",
+    "CanopyTrim",
+    "rail",
+    u,
+    base + 2.46 - t * Math.tan(rise),
+    t,
+    cw,
+    0.13,
+    0.075,
+  );
+  e.box(id, id + ".landing", "StairLanding", "stone", u, base / 2, t / 2, cw, base, t, true);
+  if (d.level === 2) return;
+  if (!d.level)
+    for (const s of [-1, 1]) {
+      const x = u + s * (cw / 2 - 0.09);
+      d.beam(
+        id + (s < 0 ? ".braceL" : ".braceR"),
+        "CanopyBrace",
+        "rail",
+        e.at(x, base + 1.8, 0),
+        e.at(x, base + 2.415 - t * 0.8 * Math.tan(rise), t * 0.8),
+        0.055,
+        0.045,
+        { parent: id },
+      );
+    }
+  const n = Math.ceil(base / p.stairRise);
+  for (let i = 1; i < n; i++) {
+    const h = (base * (n - i)) / n;
+    e.box(
+      id,
+      id + ".step" + String(i),
+      "StairTread",
+      "stone",
+      u,
+      h / 2,
+      t + (i - 0.5) * 0.29,
+      cw * 0.9,
+      h,
+      0.29,
+      true,
+    );
+  }
+  for (const s of [-1, 1])
+    e.box(
+      id,
+      id + (s < 0 ? ".left" : ".right"),
+      "DoorJamb",
+      "rail",
+      u + s * (w / 2 + 0.038),
+      base + 1.06,
+      0.014,
+      0.08,
+      2.12,
+      0.14,
+    );
+  e.box(id, id + ".lintel", "DoorLintel", "rail", u, base + 2.11, 0.014, w + 0.16, 0.09, 0.14);
+  if (!d.level) {
+    e.box(
+      id,
+      id + ".bell",
+      "Intercom",
+      "metal",
+      u + w / 2 + 0.19,
+      base + 1.36,
+      0.04,
+      0.13,
+      0.28,
+      0.08,
+    );
+    e.box(id, id + ".lamp", "PorchLamp", "trim", u, base + 2.28, 0.07, 0.34, 0.12, 0.14);
+  }
+}
+
+/** A bay owns a complete panel with its aperture cut into four constant-depth
+ * strips. At Mid and Far use only the outer rectangle plus a glass proxy.
+ * @param width - Span between panel axes. @param stack - Vertical balcony stack.
+ * @param end - Short return treatment. @param blind - End panel without an aperture. */
+export function bay(
+  e: Elevation,
+  p: Block,
+  parent: string,
+  u: number,
+  width: number,
+  floor: number,
+  stair: boolean,
+  stack: boolean,
+  end = false,
+  blind = false,
+  shift = 0,
+  entranceNumber = 1,
+) {
+  const { d } = e,
+    y = p.plinth + floor * p.storeyHeight,
+    h = p.storeyHeight;
+  const seam = end ? p.endSeam : p.seam,
+    role: Finish = end ? "beam" : stair ? "plaster" : "wall";
+  const entrance = stair && floor === 0;
+  const hasBalcony = stack && floor + 1 >= p.startFloor;
+  const aw = entrance
+    ? p.doorWidth
+    : stair
+      ? p.stairWidth
+      : end
+        ? p.endWidth
+        : hasBalcony
+          ? Math.min(width - 0.39, p.openingWidth + 0.53)
+          : p.openingWidth;
+  const ah = entrance
+    ? 2.12
+    : stair
+      ? p.stairHeight
+      : p.openingHeight + (hasBalcony ? p.sillHeight - 0.07 : 0);
+  const offset = entrance ? 0 : stair ? 0.12 : hasBalcony ? 0.07 : p.sillHeight;
+  const bottom = y + offset;
+  const id = parent + ".panel";
+  d.group(
+    parent,
+    stair ? "StairTowerBay" : "ResidentialBay",
+    e.at(u, y),
+    parent.slice(0, parent.lastIndexOf(".")),
+  );
+  // Backing plane is recessed below the joint. Return walls stop at the
+  // front/back liners so their internal faces do not z-fight at corners.
+  const depth = end ? 0.28 : 0.29;
+  const strip = (x: number, cy: number, w: number, height: number) => {
+    if (w > 0.0001 && height > 0.0001)
+      e.box(parent, id, "ExteriorWall", role, x, cy, -depth / 2, w, height, depth);
+  };
+  const cut = !blind && (!d.level || entrance);
+  if (cut) {
+    const side = (width - seam - aw) / 2;
+    for (const s of [-1, 1])
+      strip(u + shift / 2 + (s * (aw + side)) / 2, y + h / 2, side - s * shift, h - seam);
+    strip(u + shift, y + (offset + seam / 2) / 2, aw, offset - seam / 2);
+    strip(
+      u + shift,
+      bottom + ah + (h - offset - ah - seam / 2) / 2,
+      aw,
+      h - offset - ah - seam / 2,
+    );
+  } else if (d.level === 2) e.face(parent, id, "ExteriorWall", role, u, y + h / 2, 0, width, h);
+  else strip(u, y + h / 2, width - seam, h - seam);
+  if (seam > 0 && d.level !== 2) {
+    e.box(
+      parent,
+      parent + ".vertical",
+      "PanelJoint",
+      "mortar",
+      u - width / 2,
+      y + h / 2,
+      -p.seamDepth - 0.04,
+      seam,
+      h,
+      0.08,
+    );
+    e.box(
+      parent,
+      parent + ".horizontal",
+      "PanelJoint",
+      "mortar",
+      u,
+      y + h,
+      -p.seamDepth - 0.04,
+      width - seam,
+      seam,
+      0.08,
+    );
+  }
+  if (blind) return;
+  if (entrance) {
+    porch(e, p, parent, u, entranceNumber);
+    return;
+  }
+  sash(e, p, parent, u + shift, bottom, aw, ah, stair, hasBalcony);
+  if (hasBalcony) balcony(e, p, parent, u, y, width, floor === p.floors - 1);
+}
