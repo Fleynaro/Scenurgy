@@ -6,11 +6,12 @@ import { prepareBend } from "./deform";
 import { finiteTriple } from "./geometry";
 import type { FractureComponent, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { profilesFor, admitDraws } from "./admission";
+import { profilesFor, revisedFaces, revisedVertices } from "./admission";
+import { admitStock } from "./windows";
 import { Ejecta, expose } from "./debris";
 import { at, dot, offset, sub } from "./geometry";
 import { project, SectionStock } from "./projection";
-import { carve, stampAt, type Cut, type Stamp } from "./section";
+import { carve, recessPerimeter, stampAt, type Cut, type Stamp } from "./section";
 import { envelope, Release } from "./support";
 import { nearest, overlaps, survey } from "./survey";
 import type { FractureDelta, FractureHit, GalleryDamageSession } from "./types";
@@ -44,7 +45,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
   const { profiles, dependents } = profilesFor(model.fracture);
   let meshes = [...model.meshes];
   const stockCount = meshes.length;
-  admitDraws(meshes);
+  const windows = admitStock(recipe, meshes);
   let pages = meshes.map((m) => (m.background ? [] : survey(m, profiles)));
   let parts = envelope(pages, stockCount);
   if (parts.size !== profiles.size || !parts.size)
@@ -103,10 +104,16 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     const depth = (pose?.depth ?? 0) + more;
     const warp =
       pose?.warp ??
-      prepareBend(meshes, pages, anchor, radius, (part) => {
-        const owner = response(part);
-        return !owner.fixed && owner.recessDepth === undefined;
-      });
+      prepareBend(
+        meshes,
+        windows?.select(meshes, pages, anchor.point, 1.6 * radius) ?? pages,
+        anchor,
+        radius,
+        (part) => {
+          const owner = response(part);
+          return !owner.fixed && owner.recessDepth === undefined;
+        },
+      );
     if (!warp) return { ...noChange, reason: "rigid" };
     const result = publish(warp(depth), { radius, debris: [], removed: 0 });
     if (result.changed.length) {
@@ -140,12 +147,13 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
           stampAt(hit, primary.solid ? primary : core, radius, intensity, revision + 1),
         )
       : undefined;
+    const local = windows?.select(meshes, pages, hit.point, 1.85 * radius) ?? pages;
     const drafts = new Map<number, Map<number, Cut>>();
     const release = new Release(parts, intensity);
     let cutCount = 0,
       corners = 0;
     // Local search always uses the latest surviving geometry.
-    for (const [index, list] of pages.entries()) {
+    for (const [index, list] of local.entries()) {
       const mesh = at(meshes, index);
       for (const page of list) {
         if (!overlaps(page, hit.point, 1.85 * radius)) continue;
@@ -183,11 +191,12 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       }
     }
     release.propagate(profiles, dependents);
+    const perimeter = primary.recessDepth === undefined ? undefined : recessPerimeter(drafts);
     const stock = new SectionStock(recipe.section?.pitch, materialChart),
       ejecta = new Ejecta(revision + 1, hit, radius, intensity);
     const next = [...meshes];
     let removed = 0;
-    for (const [index, list] of pages.entries()) {
+    for (const [index, list] of local.entries()) {
       const mesh = at(meshes, index);
       const edits = drafts.get(index);
       if (!edits && !list.some((page) => release.dropped.has(page.range.part))) continue;
@@ -203,7 +212,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
           // Removing an older lining must never regrow it beneath a hole.
           if (!detached) {
             if (bulk && c.solid) bulk.collect(cut, c, index < stockCount);
-            else if (index < stockCount) expose(stock, cut, c);
+            else if (index < stockCount) expose(stock, cut, c, false, perimeter);
           }
           if (stock.positions.length > 450000)
             throw new RangeError("Fracture lining budget exceeded");
@@ -251,7 +260,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     for (const [index, mesh] of next.entries()) {
       faces += mesh.indices.length / 3;
       vertices += mesh.positions.length / 3;
-      if (faces > 450000 || vertices > 1500000)
+      if (!windows && (faces > revisedFaces || vertices > revisedVertices))
         throw new RangeError("Fracture session geometry budget exceeded");
       if (mesh === meshes[index]) continue;
       updated[index] = survey(mesh, profiles);
@@ -259,7 +268,9 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     }
     // Atomic publication: refusal leaves the previous revision usable.
     if (!changed.length) return { ...result, changed };
-    parts = envelope(updated, stockCount);
+    const survivor = envelope(updated, stockCount);
+    windows?.commit(next, meshes, result.debris);
+    parts = survivor;
     meshes = next;
     pages = updated;
     active = undefined;

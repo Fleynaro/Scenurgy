@@ -173,8 +173,8 @@ decks and independent glazing. For a separate **opt-in** survey, run
 `npx vite-node tests/integration/assets/level-interior-fracture-sweep.ts`.
 The [survey](level-interior-fracture-sweep.ts) is not a Vitest input. It builds
 all 267 Star Wars Levels presets at three LODs and performs a real local edit
-and re-pick on each of 94 cards. It checks 792 admissions and nine explicit
-Near refusals: the three presets each of Theed Palace, Jedi Temple and
-Invisible Hand. Every refused variant must work at Mid and Far, and all 267
-defaults must be admitted. Count changes require reviewing the printed
-evidence, not loosening the session budget.
+and re-pick on each of 94 cards. It checks 801 session admissions and also edits each of
+the nine full-detail assembly presets beyond the ordinary single-edit
+ceiling: Theed Palace, Jedi Temple and Invisible Hand. Every preset must
+work at its default. The survey prints the exact full-size face count and
+number of updated triangles per large sample, not a frame-rate estimate.

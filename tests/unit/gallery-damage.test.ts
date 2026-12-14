@@ -294,6 +294,24 @@ describe("Gallery fracture • local surface transactions", () => {
 });
 
 describe("Gallery fracture • protected backing and support", () => {
+  it("closes a glancing inset at a natural panel edge without filling the doorway", () => {
+    const state = createGalleryDamageSession(
+      build([sheet("jamb", 0, 0, 1)], [profile("jamb", { thickness: 0.4, recessDepth: 0.12 })]),
+    );
+    const pick = (x: number) => state.pick([x - 1, 0, 1], [1, 0, -1]);
+    const edge = required(pick(0.99));
+    expect(pick(1.001)).toBeUndefined();
+    expect(state.impact(edge, 1).removed).toBeGreaterThan(0);
+    for (let x = 0.81; x < 1; x += 0.005) {
+      const inset = required(pick(x));
+      expect(inset.mesh).toBe(1);
+      expect(inset.point[2]).toBeLessThan(0);
+      expect(inset.point[2]).toBeGreaterThanOrEqual(-0.120001);
+    }
+    expect(pick(1.001)).toBeUndefined();
+    expect(state.impact(required(pick(0.99)), 1).changed).toHaveLength(0);
+  });
+
   it("recesses a single sheet in three orientations without opening the rear", () => {
     const permutations = [
       [0, 1, 2],
@@ -474,4 +492,135 @@ it.each([0.035, 0.8])("keeps a pane edge inside its gauge with no opaque cap at 
   const response = state.impact(above(state, result.radius * 1.2), 1);
   expect(response.removed).toBeGreaterThan(0);
   expect(state.pick([0, 0, 1], [0, 0, -1])).toBeUndefined();
+});
+
+// A remote woven screen: independently indexed triangles intentionally use
+// one tiny tile. No enormous coordinate array or renderer needed to exercise
+// the actual intake ceiling. A competing full screen at the edit site must
+// still be refused before any local faces, including old lining, are changed.
+function screen(part: string, faces: number, x = 90): GalleryMesh {
+  const tile = sheet(part, 0, x, 1);
+  const indices = new Uint16Array(faces * 3);
+  for (let i = 0; i < indices.length; i += 3) {
+    indices[i + 1] = 1;
+    indices[i + 2] = 2;
+  }
+  return { ...tile, indices };
+}
+const windowRecipe = {
+  scale: 10,
+  body: "anchored",
+  surfaceWindows: true,
+  components: [
+    profile("lintel", { recessDepth: 0.06, coreKind: "masonry" }),
+    profile("background"),
+    profile("pane", { coreKind: "glass", thickness: 0.01 }),
+  ],
+} as const;
+
+it("edits both halves at a stock span boundary and preserves independent glazing, then resets", () => {
+  // Exactly 300k triangles in the first span. The two adjoining, separately
+  // textured halves of a continuous owner therefore sit in different spans.
+  const left = sheet("lintel", 0, -2, 2),
+    right = sheet("lintel", 0, 2, 2);
+  const remote = screen("background", 299998);
+  const pane = { ...sheet("pane", 0, 7, 1), opacity: 0.25 };
+  const model = { meshes: [remote, left, right, pane], fracture: windowRecipe };
+  const state = createGalleryDamageSession(model);
+  const hit = above(state, -0.04);
+  const delta = state.impact(hit, 1);
+  expect(delta.changed.map((c) => c.index)).toEqual([1, 2, 4]);
+  expect(state.meshes[0]).toBe(remote);
+  expect(state.meshes[3]).toBe(pane);
+  expect(state.meshes[1]?.surfaceMap?.rgba).toBe(left.surfaceMap?.rgba);
+  expect(state.meshes[2]?.surfaceMap?.rgba).toBe(right.surfaceMap?.rgba);
+  expect(() => state.impact(hit, 1)).toThrow(/outdated/u);
+  const check = () => {
+    for (const x of [-0.18, -0.05, 0, 0.05, 0.18])
+      expect(above(state, x).distance).toBeCloseTo(4.06, 5);
+  };
+  check();
+  const after = state.impact(above(state, 7), 1);
+  expect(after.debris.length).toBeGreaterThan(0);
+  expect(after.debris.every((d) => d.mesh.opacity === 0.25)).toBe(true);
+  expect(state.pick([7, 0, 4], [0, 0, -1])).toBeUndefined();
+  expect(state.meshes[0]).toBe(remote);
+  check();
+  const original = createGalleryDamageSession(model);
+  expect(above(original, 0.05).distance).toBe(4);
+  expect(above(original, 7).part).toBe("pane");
+  for (const [i, mesh] of model.meshes.entries()) expect(original.meshes[i]).toBe(mesh);
+});
+
+it("refuses dense edits, unsupported graphs and a third span without publishing", () => {
+  const crowded = screen("background", 300000, 0);
+  const model = {
+    meshes: [crowded, sheet("lintel", 0, 0, 2), sheet("pane", 0, 9, 1)],
+    fracture: windowRecipe,
+  };
+  const session = createGalleryDamageSession(model);
+  const stable = session.meshes,
+    old = above(session, 9);
+  expect(() => session.impact(above(session), 1)).toThrow(/Local damage window/u);
+  expect(session.meshes).toBe(stable);
+  expect(session.impact(old, 1).removed).toBeGreaterThan(0);
+  const { components, scale } = windowRecipe;
+  expect(() =>
+    createGalleryDamageSession({ ...model, fracture: { components, scale, body: "anchored" } }),
+  ).toThrow(/Mid or Far LOD/u);
+  expect(() =>
+    createGalleryDamageSession({ ...model, fracture: { components, scale, surfaceWindows: true } }),
+  ).toThrow(/independent anchored/u);
+  for (const overrides of [
+    { supports: ["pane"] },
+    { structure: "root" as const },
+    { structure: "trim" as const },
+  ]) {
+    const mixed = [profile("lintel", overrides), ...components.slice(1)];
+    expect(() =>
+      createGalleryDamageSession({ ...model, fracture: { ...windowRecipe, components: mixed } }),
+    ).toThrow(/independent anchored/u);
+  }
+  expect(() =>
+    createGalleryDamageSession({ ...model, meshes: [...model.meshes, crowded] }),
+  ).toThrow(/Surface display exceeds/u);
+});
+
+it("charges backing stores and refuses an oversized worker reply before publishing", () => {
+  const remote = screen("background", 299998);
+  const pane = sheet("pane", 0, 7, 1);
+  // A tiny visible stream can retain a much larger source store. Admission
+  // charges the full allocation even when a material only references one UV.
+  const positions = new Float32Array(new ArrayBuffer(64 * 1024 * 1024), 0, 12);
+  positions.set(pane.positions);
+  expect(() =>
+    createGalleryDamageSession({
+      meshes: [remote, sheet("lintel"), { ...pane, positions }],
+      fracture: windowRecipe,
+    }),
+  ).toThrow(/display storage budget/u);
+
+  // One tiny local face is editable, but the rest of its draw contains
+  // enough independent range metadata to exceed the per-message allowance.
+  // Distinct slots stop a compactor merging neighboring semantic ranges.
+  const part = "tile".repeat(120);
+  const plate = screen(part, 16000, 0);
+  const a = parseLocalId("dark", "/test"),
+    b = parseLocalId("light", "/test");
+  const surfaces = Array.from({ length: 16000 }, (_, i) => {
+    if (i) plate.indices.set([0, 2, 3], 3 * i);
+    return { part, slot: i % 2 ? a : b, firstIndex: i * 3, indexCount: 3 };
+  });
+  const session = createGalleryDamageSession({
+    meshes: [remote, { ...plate, surfaces }, pane],
+    fracture: {
+      ...windowRecipe,
+      components: [profile(part, { recessDepth: 0.05 }), ...windowRecipe.components.slice(1)],
+    },
+  });
+  const stable = session.meshes,
+    prior = above(session, 7);
+  expect(() => session.impact(above(session, 0.65, -0.65), 1)).toThrow(/reply storage budget/u);
+  expect(session.meshes).toBe(stable);
+  expect(session.impact(prior, 1).removed).toBeGreaterThan(0);
 });

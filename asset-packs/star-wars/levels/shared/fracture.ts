@@ -227,6 +227,11 @@ export function interiorProjection(model: GalleryModel): GalleryModel {
   return {
     ...model,
     meshes,
-    fracture: { scale: 9, body: "anchored", components: [...components.values()] },
+    fracture: {
+      scale: 9,
+      body: "anchored",
+      surfaceWindows: true,
+      components: [...components.values()],
+    },
   };
 }

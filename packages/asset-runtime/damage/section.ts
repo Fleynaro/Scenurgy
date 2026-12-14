@@ -94,6 +94,38 @@ export function freshEdge(a: Corner, b: Corner, s: Stamp) {
     (p) => Math.abs(distance(a.p, s.point, p)) < eps && Math.abs(distance(b.p, s.point, p)) < eps,
   );
 }
+/** @param drafts - Clipped faces of one protected owner, across all draws.
+ * @returns Directed starting corners of its exposed perimeter. An inset
+ * backing can meet an original panel end before reaching the cutter edge.
+ * Seal that return too, or glancing views see past the displaced plate.
+ * Count shared edges by position (UV/paint seams duplicate vertices), so
+ * neither the tessellation nor a material break adds internal baffles. */
+export function recessPerimeter(drafts: ReadonlyMap<number, ReadonlyMap<number, Cut>>) {
+  const border = new Set<Corner>();
+  const edges = new Map<string, Corner | null>();
+  for (const edits of drafts.values())
+    for (const { inside, stamp } of edits.values()) {
+      const key = ({ p }: Corner) =>
+        sub(p, stamp.point)
+          .map((x) => Math.round(x / (stamp.radius * 1e-7)))
+          .join(",");
+      let a = at(inside, inside.length - 1);
+      let start = key(a);
+      for (const b of inside) {
+        const end = key(b);
+        if (freshEdge(a, b, stamp)) border.add(a);
+        else if (start !== end) {
+          const id = start < end ? start + ":" + end : end + ":" + start;
+          edges.set(id, edges.has(id) ? null : a);
+          if (edges.size > 65536) throw RangeError("Recess perimeter budget exceeded");
+        }
+        a = b;
+        start = end;
+      }
+    }
+  for (const edge of edges.values()) if (edge) border.add(edge);
+  return border;
+}
 /** @param m - Indexed plate. @param k - Triangle start. @param s - Material cutter.
  * @returns Convex exterior pieces and missing polygon, or no edit.
  * Each plane peels one convex strip from the region still inside every

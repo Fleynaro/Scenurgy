@@ -119,20 +119,82 @@ it.each([
   15000,
 );
 
-// Exercise real full layouts: an expensive Near recipe must not silently
-// substitute a lighter model under the same flight camera. If future
-// optimization brings a layout under budget it should become admissible.
-it.each(["theed-palace", "jedi-temple-assembly", "invisible-hand-ship-layout"])(
-  "admits %s at Mid and gives actionable guidance for over-budget Near",
-  async (id) => {
+// A fitted overview is not permission to simplify the displayed model.
+// Each case keeps the original Near buffers; only the local edit and its
+// backing should be uploaded. The palace is larger even than the revision
+// ceiling for an ordinary session; its foyer and arcade span two budgets.
+it.each([
+  {
+    id: "theed-palace",
+    directions: [
+      [1, 0, 0],
+      [0, 0, 1],
+    ],
+  },
+  {
+    id: "jedi-temple-assembly",
+    directions: [
+      [0, 1, 0],
+      [0, -1, 0],
+    ],
+  },
+  {
+    id: "invisible-hand-ship-layout",
+    directions: [
+      [-1, 0, 0],
+      [0, 0, 1],
+    ],
+  },
+] as const)(
+  "edits two independent surfaces in $id at Near without replacing distant optics",
+  async ({ id, directions }) => {
     const near = await build(id, { lod: 0 });
     const faces = near.meshes.reduce((n, m) => n + m.indices.length / 3, 0);
-    const vertices = near.meshes.reduce((n, m) => n + m.positions.length / 3, 0);
-    if (faces > 300000 || vertices > 1000000)
-      expect(() => createGalleryDamageSession(near)).toThrow(/Mid or Far LOD/u);
-    else expect(createGalleryDamageSession(near).scale).toBe(9);
-    const mid = await build(id, { lod: 1 });
-    expect(createGalleryDamageSession(mid).scale).toBe(9);
+    const recipe = required(near.fracture);
+    expect(recipe.surfaceWindows).toBe(true);
+    expect(faces).toBeGreaterThan(300000);
+    const session = createGalleryDamageSession(near);
+    const eye: Vec3 = [0, 1, 0];
+    const hits = directions.map((direction) => required(session.pick(eye, direction)));
+    const altered = new Set<number>();
+    for (const [k, direction] of directions.entries()) {
+      const hit = required(session.pick(eye, direction));
+      expect(hit.distance).toBe(required(hits[k]).distance);
+      const depth = required(recipe.components.find((c) => c.part === hit.part)?.recessDepth);
+      const result = session.impact(hit, 1, 0.65);
+      expect(result.removed).toBeGreaterThan(0);
+      expect(result.changed.reduce((n, c) => n + c.mesh.indices.length / 3, 0)).toBeLessThan(
+        300000,
+      );
+      for (const c of result.changed) altered.add(c.index);
+      const after = required(session.pick(eye, direction));
+      // A grazing view can hit the closed end return of the inset
+      // before its back plate. Bound depth along the face normal, not
+      // along a ray which can be arbitrarily close to parallel.
+      const [nx, ny, nz] = hit.normal;
+      const slope = Math.abs(nx * direction[0] + ny * direction[1] + nz * direction[2]);
+      const inset = (after.distance - hit.distance) * slope;
+      expect(inset).toBeGreaterThan(0);
+      expect(inset).toBeLessThanOrEqual(depth + 0.00001);
+      if (slope > 0.999) expect(inset).toBeCloseTo(depth, 4);
+      expect(after.part).toBe(hit.part);
+      expect(session.impact(after, 1, 0.65).changed).toHaveLength(0);
+    }
+    expect(altered.size).toBeLessThan(near.meshes.length / 2);
+    const reset = createGalleryDamageSession(near);
+    for (const [k, direction] of directions.entries()) {
+      const hit = required(hits[k]);
+      expect(reset.pick(eye, direction)).toEqual(hit);
+      expect(required(session.pick(eye, direction)).distance).toBeGreaterThan(hit.distance);
+    }
+    // Identity covers atlas, vertex alpha, UV chart, owner ranges and
+    // material without a hash accidentally omitting a display channel.
+    expect(
+      near.meshes.every(
+        (m, i) => reset.meshes[i] === m && (altered.has(i) || session.meshes[i] === m),
+      ),
+    ).toBe(true);
+    expect(createGalleryDamageSession(await build(id, { lod: 1 })).scale).toBe(9);
   },
   40000,
 );

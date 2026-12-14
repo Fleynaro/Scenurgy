@@ -49,6 +49,10 @@ export interface FractureRecipe {
    * Omission retains the existing freely moving model behavior. */
   readonly body?: "anchored";
   readonly components: readonly FractureComponent[];
+  /** Independent anchored finishes may use bounded local edit windows over
+   * a larger read-only display. Not valid for structural graphs, supports,
+   * mounts, solid cores or moving models. No reduction in visible detail. */
+  readonly surfaceWindows?: true;
   /** Opt-in layered stock inferred between actual opposing local skins.
    * Bearings use the standard Gallery Y-up frame. Cavities are exclusion
    * boxes in model coordinates, never surrogate occupied volumes. */

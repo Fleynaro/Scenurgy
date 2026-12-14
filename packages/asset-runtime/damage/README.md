@@ -29,6 +29,39 @@ Pick directions need not be normalized. Reach is inclusive, default infinite. On
 
 Admission is linear in index count and graph size. A query scans page bounds, then candidate triangles. Edits revisit affected batches plus the compact page summaries and reachable support edges; no per-frame full-model scan is needed. The worst case is still linear in all visible faces if pages have overlapping extents. Current ceilings: 4,096 rigid input draws, 300k triangles, 1M vertices, 32,768 owners, 32 supports per owner and 65,536 total links. Each edit permits up to 100k intersected faces, 450k intermediate polygon corners and 50k fresh lining faces. Revisions stop at 450k triangles or 1.5M vertices. Reset rather than silently erasing older holes on refusal.
 
+## Bounded local edits on large anchored surfaces
+
+A builder may opt into [surface windows](windows.ts) for **independent**
+anchored finishes. A wall with a backed sill beside glass qualifies. A
+free-moving hull, solid section, structural role, fixed foundation or
+support/mount graph does not: hiding distant carriers could change which
+pieces fall. Ordinary models retain the single-session limits above.
+
+For an oversized opted-in display, admit at most two contiguous whole-draw
+spans, each within the ordinary input limits. The scene still has at most
+4,096 source draws, 32,768 owners, 65,536 surface ranges and 64 MiB of
+unique stream backing stores including maps. Survey every visible triangle
+once at admission. Picks compare both spans; the span boundary has no physical
+meaning. A cut or bend finds intersecting page bounds, takes matching owners
+across both spans, then includes entire affected batches and previous lining.
+The resulting **one** edit must fit the original 300k-face/1M-vertex limit.
+This retains all original UV, vertex alpha and optical ranges outside the
+local edit. Existing backing and rim tests still see all surviving pages.
+
+Before atomic publication, recheck whole-scene streams and ranges. All
+resident overlays together must fit 450k faces, 1.5M vertices and 32 MiB
+of geometry streams, including disabled previous overlays still held for
+reset. Each reply is limited to a 16 MiB typed-buffer and metadata allowance
+(including chips; map pixels already resident). These are geometry payload
+budgets, not total JS heap, driver memory or mobile frame-time estimates.
+No revision is sent on refusal. [Worker](../../../apps/client/gallery/gallery.worker.ts)
+and [presentation](../../../apps/client/gallery/range/draws.ts) exchange and
+upload changed batches only. The [seam and refusal cases](../../../tests/unit/gallery-damage.test.ts)
+include a two-draw seam, a second glass edit, a crowded local edit and
+an unsupported graph. The [layout cases](../../../tests/integration/assets/level-interior-fracture.test.ts)
+exercise large assembled scenes. No names, fixture IDs or coordinates
+select this path in the runtime.
+
 ## Opt-in solid stock
 
 Set `solid: true` on covering components and provide `fracture.section.pitch` in model units. Reserve intentional openings with the recipe's optional `clearances`. Do not mark decorative fittings or independent shutters as stock. The [solid section](solid.ts) trims each new cutter face against live skin boundaries and voids, not against the model's bounding box. [Paired witnesses](witness.ts) classify the resulting strips using the upper and lower sides of the current stock, including earlier scars. For a side contact, an ambiguous vertical measurement can also be tested along the actual contact normal. This second projection requires two facing walls and cannot override a known gap or a protected opening. This targets layered Y-up models, not arbitrary non-manifold CSG. An unpaired sheet gets its ordinary thin edge rather than a membrane across open space.

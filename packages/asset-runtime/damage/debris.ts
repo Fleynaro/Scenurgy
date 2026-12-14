@@ -3,7 +3,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { FractureHit, FractureShard } from "./types";
 import { at, cross, dot, jitter, offset, sub, unit } from "./geometry";
 import { craze } from "./glass";
-import { freshEdge, type Cut, type Stamp } from "./section";
+import { freshEdge, type Corner, type Cut, type Stamp } from "./section";
 import type { SectionStock } from "./projection";
 
 const neutral: Vec3 = [0.29, 0.29, 0.29];
@@ -48,6 +48,7 @@ function shoulder(point: Vec3, stamp: Stamp): Vec3 {
 /** @param stock - New walls only, never the original outer pigment.
  * @param cut - Clipped polygon on a real face. @param component - Owner profile.
  * @param lipOnly - Unsupported open stock can have a rim, never an end plate.
+ * @param perimeter - Closed border of a protected patch, including original panel returns.
  * @returns Nothing. Backfill a shallow dent but leave a true aperture
  * at higher settings. A subsequent contact can remove either. */
 export function expose(
@@ -55,6 +56,7 @@ export function expose(
   cut: Cut,
   component: FractureComponent,
   lipOnly = false,
+  perimeter?: ReadonlySet<Corner>,
 ) {
   const { stamp: s, inside } = cut;
   const color = pigment(component);
@@ -81,7 +83,7 @@ export function expose(
       next = at(inside, j);
     const x = at(inner, i),
       y = at(inner, j);
-    if (freshEdge(a, next, s)) {
+    if (perimeter?.has(a) ?? freshEdge(a, next, s)) {
       if (pane) craze(stock, cut, component.part, color, depth, a.p, next.p);
       // Only the perimeter needs a second pair of triangles. Leave large
       // backing polygons and the ordinary through-cut path untouched.

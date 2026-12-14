@@ -144,4 +144,4 @@ The [equipment binding](equipment/README.md) links this admission result to actu
 
 The optional [skinned mesh writer](skinned-mesh.ts) supplies parent-first joints, indexed optical ranges, sparse facial deformations and material batching without a renderer.
 
-[Gallery fracture metadata](gallery-fracture.ts) is an optional builder declaration for the [transient inspection runtime](../asset-runtime/damage/README.md). It binds stable surface owners rather than pigment, triangle numbers or named asset branches. Omit the field entirely for ordinary builds.
+[Gallery fracture metadata](gallery-fracture.ts) is an optional builder declaration for the [transient inspection runtime](../asset-runtime/damage/README.md). It binds stable surface owners rather than pigment, triangle numbers or named asset branches. Omit the field entirely for ordinary builds. Large independent anchored surface sets may opt into `surfaceWindows: true`; the [window contract](../asset-runtime/damage/windows.ts) excludes movable stock, solid sections and any structural graph rather than ignoring off-screen supports.

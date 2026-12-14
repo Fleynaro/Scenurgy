@@ -112,6 +112,12 @@ export function profilesFor(recipe: FractureRecipe) {
   if (queue.length !== profiles.size) throw new RangeError("Missing or cyclic fracture supports");
   return { profiles, dependents };
 }
+// The same editable input ceiling applies to a full model or one live
+// neighborhood of a larger immutable display.
+export const editFaces = 300000,
+  editVertices = 1000000;
+export const revisedFaces = 450000,
+  revisedVertices = 1500000;
 /** @param meshes - Actual input geometry. @returns Nothing. The preview
  * profile is rigid; changing skinned vertices requires an updated pose. */
 export function admitDraws(meshes: readonly GalleryMesh[]) {
@@ -125,7 +131,7 @@ export function admitDraws(meshes: readonly GalleryMesh[]) {
     // The inspection renderer also displays very large assemblies. Do not
     // silently replace the selected geometry or treat a valid dry preview as
     // malformed; the user can explicitly select a cheaper representation.
-    if (faces > 300000 || vertices > 1000000)
+    if (faces > editFaces || vertices > editVertices)
       throw new RangeError("Damage geometry exceeds the preview budget. Try Mid or Far LOD.");
     if (
       !Number.isInteger(n) ||

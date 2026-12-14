@@ -81,7 +81,7 @@ function exercise(
 
 const accepted = new Set<string>(),
   edits = new Set<string>(),
-  refusals = new Set<string>();
+  windowed = new Set<string>();
 let defaults = 0,
   total = 0;
 for (const card of cards.filter((c) => c.category === "Levels")) {
@@ -105,22 +105,29 @@ for (const card of cards.filter((c) => c.category === "Levels")) {
         model.fracture.components.filter((p) => p.recessDepth).map((p) => p.part),
       );
       assert(backed.size > 0, key);
-      // Only reject known layouts if the real selected geometry exceeds
-      // the public budget. A future optimization must update this evidence.
+      const session = createGalleryDamageSession(model);
+      assert.equal(session.scale, 9, key);
+      // Probe every previously oversized projection, not just a card's
+      // default. Copying secondary geometry or faking admission is not an edit.
       if (lod === 0 && expectedNear.has(id)) {
         const faces = model.meshes.reduce((sum, m) => sum + m.indices.length / 3, 0);
         assert(faces > 300000 && !primary, key);
-        assert.throws(
-          () => createGalleryDamageSession(model),
-          /exceeds the preview budget.*Mid or Far LOD/u,
-          key,
+        exercise(model, session, backed, key);
+        const altered = session.meshes.filter((m, index) => m !== model.meshes[index]);
+        const changedFaces = altered.reduce((sum, m) => sum + m.indices.length / 3, 0);
+        assert(changedFaces < faces && altered.length < model.meshes.length, key);
+        console.log(
+          "Near window:",
+          id,
+          faces,
+          "triangles;",
+          altered.length,
+          "replacements;",
+          changedFaces,
+          "updated triangles",
         );
-        console.log("Near refused:", id, faces, "triangles");
-        refusals.add(id);
-        continue;
+        windowed.add(id);
       }
-      const session = createGalleryDamageSession(model);
-      assert.equal(session.scale, 9, key);
       accepted.add(key);
       if (!primary) continue;
       defaults++;
@@ -131,22 +138,22 @@ for (const card of cards.filter((c) => c.category === "Levels")) {
     }
   }
 }
-assert.deepEqual(refusals, expectedNear);
-for (const id of refusals) {
+assert.deepEqual(windowed, expectedNear);
+for (const id of windowed) {
   assert(accepted.has(id + "/1") && accepted.has(id + "/2"), "Missing fallback: " + id);
 }
 const report = {
   total,
   admitted: accepted.size,
-  refusedNear: refusals.size,
+  editedNearWindows: windowed.size,
   defaults,
   editedCards: edits.size,
 };
 console.log(report);
 assert.deepEqual(report, {
   total: 801,
-  admitted: 792,
-  refusedNear: 9,
+  admitted: 801,
+  editedNearWindows: 9,
   defaults: 267,
   editedCards: 94,
 });

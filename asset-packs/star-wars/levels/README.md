@@ -55,14 +55,17 @@ retain their separate capabilities. See the [overlook and substrate probes](../.
 
 ### Inspection budgets
 
-The runtime [admission cap](../../../packages/asset-runtime/damage/admission.ts)
-is **300,000 triangles and 1,000,000 vertices**. The default presets for all
-94 cards admit a damage session. Three complete assemblies (Theed Palace,
-Jedi Temple and Invisible Hand) exceed the damage budget at **Near**. Choose
-**Mid** or **Far** and regenerate before enabling damage on these assemblies.
-The original Near renders remain available. No silent mesh substitution
-takes place. A custom layout can also exceed the budget.
+The [local editable window](../../../packages/asset-runtime/damage/windows.ts)
+is limited to **300,000 triangles and 1,000,000 vertices**. It operates on
+the displayed model without changing its geometry detail or HD setting.
+Theed Palace, Jedi Temple and Invisible Hand exceed one such window at Near;
+their independent anchored finishes opt into two immutable source spans.
+An edit selects the whole affected draws, including matching pieces across
+the span boundary. Distant native meshes stay installed. A custom build or
+crowded local revision can still hit a budget: select Mid or Far explicitly
+or reset accumulated edits. This is not a way around structural support.
 
 Run `npx vitest run tests/integration/assets/level-interior-fracture.test.ts`
-for actual preview geometry, including adjacent overlapping recesses, a
-separately breakable pane, the open threshold and large layout admission.
+for native adjacent recesses, window panes, open thresholds and two local
+edits per large layout. The separate [opt-in audit](../../../tests/integration/assets/level-interior-fracture-sweep.ts)
+opens all 267 presets at Near, Mid and Far and exercises all 94 cards.
