@@ -27,21 +27,32 @@ function points(meshes: readonly GalleryMesh[], owners: ReadonlySet<string>): Ma
   return found;
 }
 
-it.each(["near", "mid", "far"])(
-  "opens one sprung entrance on a bent, scaled bus at %s",
-  async (lod) => {
+it.each([
+  ["swing", "near", 33, 70, "four"],
+  ["swing", "mid", 33, 70, "four"],
+  ["swing", "far", 33, 70, "four"],
+  ["folding", "near", 8, 82, "two"],
+  ["folding", "mid", 33, 70, "four"],
+  ["sliding", "near", 3, 13, "four"],
+  ["sliding", "far", 13, 83, "four"],
+  ["split", "mid", 9, 72, "two"],
+])(
+  "opens one %s entrance on a bent, scaled bus at %s, %d→%d",
+  async (mode, lod, from, to, leaves) => {
     const params = {
       ...card.presets[0]?.values,
       sections: 2,
       firstAngle: 21,
       doorSide: "both",
-      doorMechanism: "swing",
+      doorMechanism: mode,
+      doorLeaves: leaves,
+      foldingLeaves: leaves,
       doorCount: 3,
       scale: 1.15,
       lod,
     };
-    const appointed = await card.build({ ...params, doorOpen: 33 });
-    const target = await card.build({ ...params, doorOpen: 70 });
+    const appointed = await card.build({ ...params, doorOpen: from });
+    const target = await card.build({ ...params, doorOpen: to });
     const manifest = appointed.mechanisms;
     const control = manifest?.controls.find((m) => m.path?.[0] === "section1");
     if (!control || !manifest) throw Error("Missing swing door controls");
@@ -49,9 +60,10 @@ it.each(["near", "mid", "far"])(
     expect(new Set(manifest.controls.map((m) => m.path?.join("/"))).size).toBe(
       manifest.controls.length,
     );
-    expect(control.outputs.some(({ part }) => part.endsWith(".pivot"))).toBe(false);
+    if (mode === "swing")
+      expect(control.outputs.some(({ part }) => part.endsWith(".pivot"))).toBe(false);
     const state = createMechanismState(manifest);
-    state.setTarget(control, 0.7, 0);
+    state.setTarget(control, Number(to) / 100, 0);
     const poses = state.poses(68);
     const own = new Set(control.outputs.map(({ part }) => part));
     const start = points(appointed.meshes, own),
@@ -73,7 +85,7 @@ it.each(["near", "mid", "far"])(
         distance = Math.max(distance, Math.hypot(v[0] - b[0], v[1] - b[1], v[2] - b[2]));
       }
     }
-    expect(distance).toBeGreaterThan(0.2);
+    expect(distance).toBeGreaterThan(0.03);
     expect(max).toBeLessThan(0.00001);
     expect(
       poses

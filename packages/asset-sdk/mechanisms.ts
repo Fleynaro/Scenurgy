@@ -15,6 +15,9 @@ export interface MechanismAddress {
 interface OutputPart {
   /** Exact semantic owner in the built model, not a renderer mesh/batch ID. */
   readonly part: string;
+  /** Optional actuator interval in normalized control travel. Before this
+   * interval the output is at zero; after it the output is at full pose. */
+  readonly phase?: readonly [start: number, end: number];
 }
 
 /** Coordinates are in the model's frame, in metres. Operations run in array
@@ -220,6 +223,16 @@ function scale(value: unknown): boolean {
 }
 
 function validOutput(output: Record<string, unknown>): boolean {
+  const phase = output.phase;
+  if (
+    phase !== undefined &&
+    (!Array.isArray(phase) ||
+      phase.length !== 2 ||
+      !isMechanismFraction(phase[0]) ||
+      !isMechanismFraction(phase[1]) ||
+      phase[0] >= phase[1])
+  )
+    return false;
   switch (output.kind) {
     case "translate":
       return vector(output.delta);

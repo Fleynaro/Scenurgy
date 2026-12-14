@@ -358,3 +358,34 @@ describe("named mechanism destinations", () => {
     }
   });
 });
+
+it("executes phased output in both directions against nonzero baked initial pose", () => {
+  const control = {
+    id: "plug",
+    label: "Plug door",
+    initial: 0.1,
+    durationTicks: 100,
+    outputs: [
+      { part: "panel", kind: "translate", delta: [2, 0, 0], phase: [0, 0.2] },
+      { part: "panel", kind: "translate", delta: [0, 0, 8], phase: [0.2, 1] },
+    ],
+  } as const satisfies MechanismManifest["controls"][number];
+  const manifest = { schemaVersion: 1, controls: [control] } as const;
+  validateMechanismManifest(manifest);
+  const runtime = createMechanismState(manifest);
+  runtime.setTarget(control, 1, 0);
+  expect(runtime.poses(10)[0]?.translation).toEqual([1, 0, 0]);
+  expect(runtime.poses(50)[0]?.translation[2]).toBeCloseTo(4, 12);
+  expect(runtime.poses(90)[0]?.translation).toEqual([1, 0, 8]);
+  runtime.setTarget(control, 0, 90);
+  expect(runtime.poses(180)[0]?.translation[0]).toBeCloseTo(0, 12);
+  expect(runtime.poses(190)[0]?.translation).toEqual([-1, 0, 0]);
+  for (const phase of [[0], [0.8, 0.2], [0.5, 0.5], [-0.1, 1], [0, 1.1], [0, NaN]]) {
+    expect(() =>
+      validateMechanismManifest({
+        schemaVersion: 1,
+        controls: [{ ...control, outputs: [{ ...control.outputs[0], phase }] }],
+      }),
+    ).toThrow();
+  }
+});

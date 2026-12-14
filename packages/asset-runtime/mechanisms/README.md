@@ -57,3 +57,11 @@ percentage. If no stops are declared, the control accepts every normalized
 fraction as before. A `stop` command can hold between destinations; another
 command restarts travel from that held position. Snapshots preserve both
 moving-to-an-exact-stop and stopped-between-destinations states.
+
+An output may declare `phase: [start, end]` in normalized control travel.
+The operation samples zero before its start, rises linearly through its
+interval and holds at one after its end. This allows a plug door to clear
+the seal before sliding and to reverse in the correct order. Unphased
+outputs retain full-range behavior. A phase does not own state or a timer;
+all operations, including their inverses relative to the built pose, derive
+from the same sampled control fraction.

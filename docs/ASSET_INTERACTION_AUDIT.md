@@ -67,3 +67,9 @@ Firespray's telescoping boarding leaves expose the real hold; shell-only
 previews don't advertise boarding. These controls move already generated
 meshes, not their World collision or navigation, and are not coverage for
 every candidate listed above.
+
+Passenger-bus entrances expose independently addressable swing, folding,
+split-plug and telescoping sliding mechanisms, including articulated chassis.
+The plug clears the wall before the slide starts. Door geometry and runtime
+transforms share the same jamb and parking pocket dimensions; buttons, steps,
+outer hinge pins and neighboring entrances do not move.

@@ -81,6 +81,10 @@ function compose(a: Transform, b: Transform): Transform {
 /** Evaluate the same model frame at the two endpoints without deriving an
  * inverse from an already multiplied, possibly ill-conditioned matrix. */
 function operation(output: MechanismOutput, fraction: number, inverse: boolean): Transform {
+  if (output.phase) {
+    const [start, end] = output.phase;
+    fraction = Math.max(0, Math.min(1, (fraction - start) / (end - start)));
+  }
   const sign = inverse ? -1 : 1;
   if (output.kind === "translate") {
     const [x, y, z] = output.delta;
