@@ -131,3 +131,79 @@ describe("Actual vector-world stock", () => {
     expect(fresh.asset?.meshes[0]?.positions).toEqual(first);
   });
 });
+
+describe("Native urban envelopes", () => {
+  for (const classId of ["apartment", "commercial"]) {
+    it(
+      classId + " projects diverse intrinsic finishes and physical heights without new draw passes",
+      async () => {
+        const resolve = createResolver();
+        const facade: number[] = [],
+          glazing: number[] = [],
+          heights: number[] = [],
+          gloss: number[] = [];
+        let bytes = 0;
+        for (const seed of [5, -29, 3029, 45671, 17, 914721, 81920, 683, 302, -53, 7010337]) {
+          const input = {
+            classId,
+            seed,
+            id: "holdout/" + String(seed),
+            context: { cost: 0.53, era: "modern" },
+            params: { floors: 19, width: 27, depth: 22 },
+          };
+          const close = await resolve({ ...input, lod: 0 });
+          const far = await resolve({ ...input, lod: 2 });
+          if (!close.asset || !far.asset) throw Error(close.issue?.message ?? far.issue?.message);
+          expect(close.asset.anchor).toEqual(far.asset.anchor);
+          expect(close.asset.params).toEqual(far.asset.params);
+          const wall = close.asset.meshes.find((m) => m.part === "wall");
+          const glass = close.asset.meshes.find((m) => m.part === "glass");
+          if (!wall || !glass) throw Error("Missing physical facade stock");
+          expect(far.asset.meshes.find((m) => m.part === "glass")?.color).toEqual(glass.color);
+          facade.push(wall.color[0]);
+          glazing.push(glass.color[2]);
+          gloss.push(wall.roughness ?? 1);
+          const vertices = wall.positions;
+          let top = -Infinity;
+          for (let i = 1; i < vertices.length; i += 3) top = Math.max(top, Number(vertices[i]));
+          heights.push(top);
+          for (const m of close.asset.meshes)
+            bytes +=
+              m.positions.byteLength +
+              m.indices.byteLength +
+              (m.normals?.byteLength ?? 0) +
+              (m.colors?.byteLength ?? 0) +
+              (m.surfaceMap?.rgba.byteLength ?? 0) +
+              (m.surfaceMap?.uv.byteLength ?? 0);
+        }
+        const range = (n: number[]) => Math.max(...n) - Math.min(...n);
+        expect(range(facade)).toBeGreaterThan(0.2);
+        expect(range(glazing)).toBeGreaterThan(0.09);
+        expect(range(gloss)).toBeGreaterThan(0.08);
+        expect(range(heights)).toBeGreaterThan(2);
+        // A sample of eleven tower shells must leave several MiB to streets and stock.
+        expect(bytes).toBeLessThan(10 * 1024 * 1024);
+      },
+    );
+    it(classId + " preserves explicitly pinned appearance in the emitted mesh", async () => {
+      const params = {
+        customColours: true,
+        wallColour: 0x985843,
+        trimColour: 0x323432,
+        glassColour: 0x315878,
+        wallRoughness: 0.78,
+        abandonment: 0,
+        roof: "flat",
+      };
+      const result = await createResolver()({ ...request, classId, lod: 2, params });
+      if (result.issue) throw Error(result.issue.message);
+      expect(result.asset.params).toMatchObject(params);
+      expect(result.asset.meshes.find((m) => m.part === "wall")?.roughness).toBe(0.78);
+      expect(result.asset.meshes.find((m) => m.part === "glass")?.color).toEqual([
+        0x31 / 255,
+        0x58 / 255,
+        0x78 / 255,
+      ]);
+    });
+  }
+});

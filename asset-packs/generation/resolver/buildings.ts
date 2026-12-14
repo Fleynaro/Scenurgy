@@ -19,6 +19,102 @@ interface Stock {
   range: readonly [number, number, number, number];
 }
 
+const unit = (n: number) => Math.min(1, Math.max(0, n));
+
+/** @param a - First sRGB swatch. @param b - Second sRGB swatch.
+ * @param amount - Fraction of the second pigment. @returns A packed native colour.
+ * Interpolate channels individually. This is material colour, never baked lighting. */
+function tint(a: number, b: number, amount: number) {
+  const t = unit(amount);
+  return [0, 8, 16].reduce((out, shift) => {
+    const left = (a >>> shift) & 255,
+      right = (b >>> shift) & 255;
+    return out | (Math.round(left + t * (right - left)) << shift);
+  }, 0);
+}
+
+/**
+ * @param sample - Independent stable fabrication streams for the current lot.
+ * @param cost - Quality of finishing, not a hue selector.
+ * @param historic - Demand for masonry. @param royal - Warm, tooled ornament.
+ * @param future - Preference for coated metals and cooler glazing.
+ * @returns Compatible low-level stock for apartment and commercial builders.
+ *
+ * The same aggregate tint informs stone, panels and parapets. Tinted glass
+ * ranges from warm bronze through smoke and sea green to desaturated blue.
+ * Keep its transmission and the frame contrast independent: dark anodised
+ * frames can surround either pale reflective glass or small inset panes.
+ */
+function envelope(
+  sample: (channel: string) => number,
+  cost: number,
+  historic: number,
+  royal: number,
+  future: number,
+) {
+  const mineral = unit(sample("aggregate") + 0.18 * historic + 0.14 * royal - 0.19 * future);
+  const finish = unit(0.65 * sample("polish") + 0.35 * cost);
+  const metal = sample("alloy") + 0.48 * future - 0.4 * historic > 0.73;
+  const clay = !metal && sample("clay") + 0.28 * historic - 0.26 * future > 0.8;
+  const cladding = metal
+    ? "metal"
+    : clay
+      ? "brick"
+      : mineral + 0.24 * royal > 0.55
+        ? "stone"
+        : "concrete";
+  const depth = sample("body"),
+    pale = tint(0xc9d1d0, 0xead7b8, mineral);
+  const graphite = tint(0x38444e, 0x65544a, mineral);
+  const wallColour = clay
+    ? tint(0x754b40, 0xcb9974, depth)
+    : tint(graphite, pale, 0.08 + 0.89 * depth);
+  const trimColour = tint(graphite, pale, 0.2 * depth + 0.8 * sample("frame"));
+  const panelColour = tint(graphite, wallColour, 0.28 + 0.34 * sample("panel"));
+  const glass = unit(sample("coating") + 0.12 * future - 0.13 * historic);
+  const isGreen = glass < 0.5;
+  const oxide = isGreen
+    ? tint(0x785749, 0x325754, glass * 2)
+    : tint(0x325754, 0x34597a, glass * 2 - 1);
+  return {
+    customColours: true,
+    cladding,
+    wallColour,
+    trimColour,
+    panelColour,
+    glassColour: tint(
+      0x20282f,
+      tint(oxide, 0xb6c1c7, 0.41 * sample("silver")),
+      0.33 + 0.67 * sample("tint"),
+    ),
+    roofColour: tint(0x323841, tint(0x909b9c, 0x92796b, mineral), sample("flashing")),
+    accentColour: tint(tint(0x966341, 0xd4ac69, royal), 0x6dadaf, future),
+    glassOpacity: 0.76 + 0.2 * sample("glass"),
+    wallRoughness: (metal ? 0.58 : clay ? 0.94 : 0.86) - (clay ? 0.12 : 0.26) * finish,
+    metalness: 0.51 + 0.34 * finish,
+  };
+}
+
+/** @param params - Canonical physical recipe. @param key - Native family.
+ * @param tier - Requested neighbourhood representation.
+ * @returns A native tier bounded by facade work, not by triangles already allocated.
+ * Apartment galleries keep deep projecting balconies at Mid. Commercial towers
+ * use compact wall bands; curved sections still carry twice as many edge runs.
+ * Preserve the physical design and all tier-independent glass/roof finishes. */
+function projection(params: Values, key: string, tier: number) {
+  if (tier === 2) return "far";
+  const floors = Number(params.floors);
+  const perimeter = 2 * (Number(params.width) + Number(params.depth));
+  if (key === "apartments" || key === "commercial") {
+    const flat = params.footprint === "bar" || params.footprint === "rectangle";
+    const effort = ((floors * perimeter) / 3) * (flat ? 1 : 1.55);
+    const allowance = key === "apartments" ? 185 : 810;
+    if (effort > allowance || tier === 1) return "far";
+    return "mid";
+  }
+  return tier === 1 ? (floors > 3 ? "far" : "mid") : floors > 6 ? "mid" : "near";
+}
+
 /** @param r - Hard pins and local context. @param stock - Native operation.
  * @returns Physical, reproducible dials. Defaults are a coherent single
  * frontage rather than a complete gallery campus squeezed into one lot. */
@@ -64,20 +160,54 @@ function controls(r: ResolveRequest, stock: Stock): Values {
     overhang: 0.21 + 0.25 * sample("eaves"),
     abandonment: 0.11 * (1 - cost) * sample("condition"),
   };
+  // Use dimensionless shoulders and setbacks. Both are inward, so adding a
+  // distinctive skyline need not steal ground coverage or intrude on a street.
+  const high = unit((Number(r.params?.floors ?? 12) - 3) / 17);
+  const weight = sample("shoulder");
+  const shoulder = weight < 0.36 ? 0 : 0.18 + 0.23 * sample("taper");
+  const steps = sample("steps");
+  const glazed = unit(0.09 + 0.81 * sample("skin") + 0.14 * future - 0.28 * historic);
+  const stockFinish = envelope(sample, cost, historic, royal, future);
   const vertical = {
-    taper: sample("taper") * 0.24,
-    setbacks: Math.floor(4 * sample("steps")),
-    rhythm: 0.3 + 0.49 * sample("bays"),
-    fins: 0.12 + 0.57 * future,
-    curtainWall: Math.max(0, 0.42 * modern + 0.5 * future - 0.25 * historic),
-    glassOpacity: 0.62 + 0.23 * sample("glass"),
-    wallRoughness: 0.88 - 0.29 * cost,
+    ...stockFinish,
+    taper: shoulder * (0.42 + 0.58 * high),
+    setbacks: steps < 0.34 ? 0 : 2 + Math.floor(sample("tiers") * 4),
+    roundness: 0.18 + 0.72 * sample("bevel"),
+    ledge: 0.04 + 0.27 * sample("ledge"),
+    rhythm: 0.13 + 0.76 * sample("bays"),
+    mullions: 0.12 + 0.57 * sample("posts"),
+    fins: 0.36 * sample("fins") + 0.46 * future,
+    frameDepth: 0.14 + 0.6 * sample("reveal"),
+    glazing: unit(0.16 + 0.77 * glazed + 0.07 * cost),
+    curtainWall: 0.83 * glazed * glazed,
+    parapet: 0.12 + 0.68 * sample("parapet"),
+    solar: sample("power") > 0.76 ? 0.2 + 0.49 * sample("collectors") : 0,
+    plant: sample("equipment") > 0.34 ? 0.23 + 0.68 * sample("plant") : 0,
   };
+  const crown = sample("crown");
+  const retainStyle = Math.max(historic, royal, future) > 0.45;
   let shape: Values;
   switch (stock.key) {
     case "houses": {
       const inn = r.classId === "tavern";
       shape = {
+        // Stay in the same local pigment family but keep houses lighter;
+        // historic limewash and fired clay read separately from exposed wood.
+        customColours: true,
+        cladding:
+          historic > 0.45
+            ? sample("frame-stock") < 0.5
+              ? "wood"
+              : "plaster"
+            : stockFinish.cladding === "concrete"
+              ? "plaster"
+              : stockFinish.cladding,
+        wallColour: tint(stockFinish.wallColour, 0xe4d5ba, 0.31 + 0.28 * historic),
+        roofColour: tint(stockFinish.roofColour, 0x984d38, sample("clay-tile") * (1 - future)),
+        beamColour: tint(0x443229, 0x89603c, sample("grain")),
+        accentColour: stockFinish.accentColour,
+        trimColour: stockFinish.trimColour,
+        rhythm: 0.2 + 0.58 * sample("fenestration"),
         classical: royal,
         shutters: 0.77 * historic,
         chimney: 0.75 * historic,
@@ -94,9 +224,11 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         ...vertical,
         classical: royal,
         facets: 2,
-        footprint: sample("corner") < 0.32 ? "soft" : "bar",
+        footprint: sample("corner") < 0.29 ? "soft" : sample("curve") < 0.13 ? "oval" : "bar",
+        roof: retainStyle ? "auto" : crown < 0.13 ? "hip" : crown < 0.29 ? "mansard" : "flat",
+        storeyHeight: 2.88 + 0.3 * sample("ceiling") + 0.25 * cost,
         floors: 3 + Math.floor(8 * sample("height")),
-        balconies: 0.18 + 0.38 * cost,
+        balconies: 0.04 + 0.45 * sample("projection"),
         balconyDepth: 0.76,
         towerCap: 0.41 * royal,
         loggias: 0.43 * sample("loggia"),
@@ -110,16 +242,35 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         columns: royal * 0.65,
         luxury: cost,
         facets: 2,
-        footprint: corner < 0.27 ? "chamfer" : corner < 0.39 ? "oval" : "rectangle",
+        footprint:
+          corner < 0.24 ? "chamfer" : corner < 0.36 ? "oval" : corner < 0.46 ? "soft" : "rectangle",
+        roof: retainStyle
+          ? "auto"
+          : crown < 0.16
+            ? "stepped"
+            : crown < 0.29
+              ? "pyramid"
+              : crown < 0.38
+                ? "vault"
+                : crown < 0.43
+                  ? "spire"
+                  : "flat",
+        roofTiers: 2 + Math.floor(sample("roof-steps") * 3),
+        roofGlazing: 0.2 + 0.67 * glazed,
+        crownSpan: 0.57 + 0.42 * sample("pavilion"),
+        storeyHeight: 3.33 + 0.68 * sample("ceiling") + 0.3 * cost,
+        belly: -0.52 * sample("pinch") * high,
+        windowStyle: glazed < 0.32 ? "punched" : glazed > 0.65 ? "ribbon" : "auto",
         floors: 4 + Math.floor(23 * sample("height")),
         canopy: 0.27,
         technology: 0.2 + 0.56 * future + 0.15 * cost,
-        antenna: 0.55 * sample("antenna"),
+        antenna: sample("mast") > 0.62 ? 0.24 + 0.72 * sample("antenna") : 0,
       };
       break;
     }
     default:
       shape = {
+        ...stockFinish,
         stacks: 0,
         pipes: 0,
         escape: false,
@@ -152,17 +303,7 @@ function building(stock: Stock): Provider {
       }
       // Urban LOD describes *a neighbourhood*. Do not realize every tower as
       // near inspection furniture, even when the camera approaches one block.
-      const floors = Number(params.floors);
-      const lod =
-        r.lod === 2
-          ? "far"
-          : r.lod === 1
-            ? floors > 3
-              ? "far"
-              : "mid"
-            : floors > 6
-              ? "mid"
-              : "near";
+      const lod = projection(params, stock.key, r.lod);
       const seed = 1 + Math.floor(dice(r.seed, "building-variation") * 99999);
       try {
         const { meshes } = await card.build({ ...params, seed, lod, cutaway: 0 });
