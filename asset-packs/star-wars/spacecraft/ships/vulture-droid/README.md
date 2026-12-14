@@ -127,14 +127,15 @@ packed sRGB; `glow` controls the luminous finish rather than area lighting.
 ## LOD and verification
 
 Circumferential sections use 32 / 20 / 12 samples, lobe arcs 14 / 8 / 4.
-The far representation drops small fasteners and grille blades, coarsens the
+The four optical inlays sit in the inner split-wing recesses and follow
+their lobe geometry. Far drops inlays, small fasteners and grille blades, coarsens the
 shoulder and lens strips and retains the separation between the split wings.
 The table measures the default instance without any parent namespace.
 
 | LOD | Vertices | Triangles | Geometry bytes | Draws | Parts | Pick ranges | Range JSON bytes | Contact bytes |
 | --- | -------: | --------: | -------------: | ----: | ----: | ----------: | ---------------: | ------------: |
-| 0   |   14,736 |     7,108 |        396,312 |    10 |    43 |          86 |            9,042 |        19,872 |
-| 1   |    6,284 |     2,968 |        168,624 |    10 |    43 |          86 |            8,989 |        19,872 |
+| 0   |   14,960 |     7,204 |        402,264 |    10 |    47 |          94 |           10,030 |        19,872 |
+| 1   |    6,452 |     3,040 |        173,088 |    10 |    47 |          94 |            9,976 |        19,872 |
 | 2   |    2,172 |     1,032 |         58,320 |     9 |    37 |          72 |            7,441 |        19,872 |
 
 ![Matched near, medium, far views, then left, front and top](inspection.jpg)

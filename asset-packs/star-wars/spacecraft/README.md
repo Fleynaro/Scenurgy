@@ -76,7 +76,7 @@ below. The links identify the fictional ship and its visible trim; the
 chosen attachment to a particular mesh is our **visual interpretation**,
 not a claim that the source specifies exact coordinates. No copied art.
 
-**Five more projections** (14 of 23 default Near drawings in total):
+**Eight more projections** (17 of 23 default Near drawings in total):
 
 - [Naboo N-1](https://www.starwars.com/databank/naboo-n-1-starfighter):
   two narrow dark inlays follow the actual chrome nose loft, not the engines.
@@ -86,26 +86,37 @@ not a claim that the source specifies exact coordinates. No copied art.
   the two existing forward caps on the low wing blisters.
 - [LAAT/i](https://www.starwars.com/databank/Republic-Attack-Gunship):
   two existing chin lights, now independently named in the furnished
-  projection. Unlike the other four here, these are present even at Far.
+  projection. These are present even at Far.
 - [Lambda](https://www.starwars.com/databank/Imperial-Shuttle):
   two inset pairs on the forward hub faces. This does not represent every
   position mentioned by the Databank. They stay on the fixed hubs.
+- [Millennium Falcon](https://www.starwars.com/databank/millennium-falcon):
+  [the licensed model](https://www.lego.com/en-us/product/millennium-falcon-75192)
+  distinguishes upper and lower crowns. Our simplified saucer has two
+  existing raised strips per crown, not four. The survey accepts a strip
+  only when all eight of its indexed corners are present in the combined
+  hull batch. It never averages the saucer or adds geometry to it.
+- [Munificent](https://www.atomicmassgames.com/character/separatist-alliance-fleet-starter/):
+  two already named exposed rail ends above the recessed foredeck. Like
+  the Falcon trim these survive every distance schedule.
+- [Vulture](https://www.starwars.com/databank/vulture-droid):
+  [the official image](https://lumiere-a.akamaihd.net/v1/images/databank_vulturedroid_01_169_6ef9fd50.jpeg)
+  informs the choice of the split-wing cleft. Four small inlays follow
+  the actual wing width, span and taper at Near and Mid. They disappear
+  at Far, leaving the forehead sensor, wing tips and open slot alone.
 
 **No projection yet** is a modeling limit, not a declaration that a ship
 is unarmed. In particular:
 
-- [Millennium Falcon](https://www.starwars.com/databank/millennium-falcon)
-  and [Imperial Star Destroyer](https://www.starwars.com/databank/imperial-star-destroyer):
+- [Imperial Star Destroyer](https://www.starwars.com/databank/imperial-star-destroyer):
   broad housings and panels do not identify individual luminous ends.
-- [Vulture](https://www.starwars.com/databank/vulture-droid),
-  [Invisible Hand](https://www.starwars.com/databank/invisible-hand)
+- [Invisible Hand](https://www.starwars.com/databank/invisible-hand)
   and [Lucrehulk](https://www.starwars.com/databank/trade-federation-battleship):
-  no verified individual tip in the exterior projection. Sensor optics,
-  interior objects and docking apertures are not substitutes.
-- [Acclamator](https://www.atomicmassgames.com/character/galactic-republic-fleet-starter/)
-  and [Munificent](https://www.atomicmassgames.com/character/separatist-alliance-fleet-starter/):
-  the licensed Armada references identify the miniatures but do not
-  establish an exact match to trim on these procedural models.
+  no verified individual tip in the exterior projection. Interior objects,
+  landing-gear parts and docking apertures are not substitutes.
+- [Acclamator](https://www.atomicmassgames.com/character/galactic-republic-fleet-starter/):
+  the licensed Armada reference identifies the miniature but does not
+  establish a match to the decorative ribs on the procedural model.
 
 **Deliberately excluded:** [Naboo Royal Starship](https://www.starwars.com/databank/naboo-royal-starship)
 is explicitly unarmed. [Arclight](ships/cruiser/README.md) is a project
@@ -171,7 +182,7 @@ Numbers below are measured on the displayed presets. The three triangle counts c
 | [Munificent-class star frigate](ships/munificent/README.md)        | Munificent-class star frigate | orbit |    34,380 / 13,598 / 5,284 |       1,870,344 |      83 |
 | [Imperial Star Destroyer](ships/star-destroyer/README.md)          | Imperial fleet                | orbit |    45,248 / 15,654 / 4,558 |       2,460,096 |      42 |
 | [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Anakin Skywalker · Yellow     | deck  |     16,088 / 8,000 / 4,842 |         931,392 |      18 |
-| [Vulture Droid · Droid Starfighter](ships/vulture-droid/README.md) | Invisible Hand                | deck  |      7,108 / 2,968 / 1,032 |         396,312 |      10 |
+| [Vulture Droid · Droid Starfighter](ships/vulture-droid/README.md) | Invisible Hand                | deck  |      7,204 / 3,040 / 1,032 |         402,264 |      10 |
 | [Naboo Royal Starship](ships/naboo-royal-starship/README.md)       | Theed · Royal hangar          | deck  |     28,624 / 9,992 / 2,480 |         584,256 |       6 |
 | [Naboo N-1 Starfighter](ships/naboo-n1-starfighter/README.md)      | Naboo gold                    | orbit |    23,972 / 10,844 / 6,370 |       1,179,320 |      22 |
 | [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Coruscant · Deployed          | orbit |     15,592 / 7,664 / 4,698 |         899,232 |      18 |

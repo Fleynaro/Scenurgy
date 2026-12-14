@@ -56,6 +56,10 @@ export interface FlashBank {
   readonly parts: readonly string[];
   readonly outward?: "port" | "starboard" | "up";
   readonly paired?: boolean;
+  /** Subselect existing box-shaped strips when the gallery batches a whole
+   * assembly under one owner. Both corners are in builder metres. Every
+   * indexed corner must be present; the bounds alone never create a light. */
+  readonly strips?: readonly (readonly [Vec3, Vec3])[];
   /** Separate adjacent sections from a single sleeve with only two rings. */
   readonly sloped?: boolean | "segmented";
 }

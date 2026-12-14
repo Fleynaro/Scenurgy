@@ -4,6 +4,15 @@ import type { FlightEmission, FlightGroup, FlashBank } from "./flight-contract";
 
 type Ring = Map<string, Vec3>;
 
+interface Trim {
+  readonly bank: FlashBank;
+  readonly points: Ring;
+  readonly corners?: readonly [Vec3, Vec3];
+}
+// Compare the writer's float32 positions exactly. An adjacent panel may
+// share one coordinate, but not all eight corners of an indexed strip.
+const packed = ([x, y, z]: Vec3): Vec3 => [Math.fround(x), Math.fround(y), Math.fround(z)];
+
 /** @param points - Unique vertices from this authored trim only.
  * @param bank - The drawing identifies the exposed end and any paired strips.
  * @returns End-disc centres and local outward normals. Work happens once in
@@ -71,8 +80,16 @@ export function projectedFlashes(
   emission: FlightEmission,
 ): FlightGroup[] {
   if (!banks?.length) return [];
-  const tips = new Map<string, Ring>();
-  for (const bank of banks) for (const part of bank.parts) tips.set(part, new Map());
+  const tips = new Map<string, Trim[]>();
+  for (const bank of banks)
+    for (const part of bank.parts) {
+      const trims = tips.get(part) ?? [];
+      if (bank.strips)
+        for (const [lo, hi] of bank.strips)
+          trims.push({ bank, points: new Map(), corners: [packed(lo), packed(hi)] });
+      else trims.push({ bank, points: new Map() });
+      tips.set(part, trims);
+    }
   for (const mesh of meshes) {
     if (mesh.background) continue;
     const read = (part: string, offset: number, count: number) => {
@@ -85,8 +102,19 @@ export function projectedFlashes(
           y = mesh.positions[3 * index + 1],
           z = mesh.positions[3 * index + 2];
         if (x === undefined || y === undefined || z === undefined) continue;
-        const point: Vec3 = [x, y, z];
-        vertices.set(point.join("/"), point);
+        for (const { points, corners } of vertices) {
+          if (corners) {
+            const [lo, hi] = corners;
+            if (
+              (z !== lo[2] && z !== hi[2]) ||
+              (x !== lo[0] && x !== hi[0]) ||
+              (y !== lo[1] && y !== hi[1])
+            )
+              continue;
+          }
+          const point: Vec3 = [x, y, z];
+          points.set(point.join("/"), point);
+        }
       }
     };
     if (mesh.surfaces?.length)
@@ -95,8 +123,11 @@ export function projectedFlashes(
   }
   const groups = banks.flatMap((bank) => {
     const caps = bank.parts.flatMap((part) => {
-      const points = tips.get(part);
-      return points?.size ? ends(points, bank) : [];
+      return (tips.get(part) ?? []).flatMap((trim) =>
+        trim.bank === bank && (trim.corners ? trim.points.size === 8 : trim.points.size > 0)
+          ? ends(trim.points, bank)
+          : [],
+      );
     });
     return caps.length
       ? [

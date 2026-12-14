@@ -1,5 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import { curve, side, type Skin, type Frame, shift } from "../../../shared/deck-vehicle/skin";
+import { curve, side, fore, type Skin, type Frame, shift } from "../../../shared/deck-vehicle/skin";
 import { stand } from "../../../shared/deck-vehicle/stand";
 import type { Paint } from "../../../shared/deck-vehicle/identity";
 import type { VultureDroidControls as Params } from "./parameters";
@@ -102,6 +102,19 @@ function vane(m: Kit, sign: number, k: number) {
         normal,
       );
     }
+  }
+  // The optical trim belongs in the recessed seam, ahead of the wing
+  // bridge. Its rim overlaps the underside, never the opposite lobe.
+  // Do not turn the forehead sensor or painted end caps into emitters.
+  if (m.lod < 2) {
+    const t = 0.3,
+      r = Math.min(0.038, gap * 0.17),
+      n = m.lod === 0 ? 8 : 6;
+    const lens = fore([x, level(t) - k * r * 0.78, t * d]);
+    m.partId(name + ".well.inlay", "collar");
+    m.ring("strut", lens, [r * 1.6, r, -r], [r * 1.35, r * 0.84, 0], n);
+    m.ring("dark", lens, [r * 1.35, r * 0.84, 0], [0, 0, 0], n);
+    m.partId(name, "vane");
   }
   // Preserve the negative space between the lobes in the physical outline
   // too. Four fixed samples per half capture taper independently of LOD.

@@ -1,5 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import { centre, hub } from "./profile";
+import { centre, hub, crownStrip } from "./profile";
 import { course, lathe } from "./rings";
 import type { Skin, Paint } from "./skin";
 
@@ -60,7 +60,7 @@ export function boss(m: Skin, s: number) {
   block("steel", 0, 11, centre - 5, sky + 8, 85, 94);
   block("dusk", 0, 8, centre - 2, sky + 1, 91, 99);
   for (const t of [-1, 1]) {
-    block("pale", t * 4, 1.55, centre + 12, sky + 54, 94, 97);
+    m.box("pale", ...crownStrip(s, t));
     block("ash", t * 4, 2.7, centre + 10, sky + 13, 93, 98);
     if (m.level < 2) {
       block("slate", t * 17, 1.5, centre - 39, centre + 5, 88, 90);

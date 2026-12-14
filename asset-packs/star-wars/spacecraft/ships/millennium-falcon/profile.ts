@@ -21,3 +21,14 @@ export const polar = (angle: number, r: number, y: number): Vec3 => [
   y,
   centre + Math.cos(angle) * r,
 ];
+
+/** @param side - Upper or lower crown. @param half - Left or right strip.
+ * @returns Same two corners for the mesh writer and the optional light
+ * survey. Older combined saucer batches have no individual strip IDs. */
+export function crownStrip(side: number, half: number): readonly [Vec3, Vec3] {
+  const x = half * 4;
+  return [
+    [x - 1.55, Math.min(side * 94, side * 97), centre + 12],
+    [x + 1.55, Math.max(side * 94, side * 97), centre + 88],
+  ];
+}

@@ -3,6 +3,12 @@ import type { FlightDrawing } from "../../shared/flight-contract";
 /** This autonomous drawing has no upholstery or pilot port. */
 const drawing: FlightDrawing = {
   frame: "vulture",
+  flashes: () =>
+    ["upper", "lower"].map((id) => ({
+      id,
+      label: id === "upper" ? "Upper split wings" : "Lower split wings",
+      parts: ["port", "starboard"].map((side) => "vulture." + side + "." + id + ".well.inlay"),
+    })),
   profile: {
     id: "vulture-droid",
     name: "Vulture Droid · Droid Starfighter",

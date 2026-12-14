@@ -3,6 +3,9 @@ import type { FlightDrawing } from "../../shared/flight-contract";
 /** Only the authored drive bus follows power; trim lamps stay independent. */
 const drawing: FlightDrawing = {
   frame: "munificent",
+  flashes: () => [
+    { id: "fore", label: "Foredeck rails", parts: ["hull.bay.port", "hull.bay.starboard"] },
+  ],
   profile: {
     id: "munificent",
     name: "Munificent-class star frigate",
