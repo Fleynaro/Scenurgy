@@ -92,3 +92,15 @@ These checks use the package entry, real Nature geometry and actual transfer
 buffers. They compare signed neighbours, clipped wet channels, multiple tiers
 and a dense forest packet after transferring its buffers. This bounds the
 tested fixture, not renderer throughput or a phone memory budget.
+
+## Long-range and edge cases
+
+The public entry creates one lazy `prepareExcavations(map, featuresFor)`
+per immutable revision and supplies it to every `surfaceFor` call. Filters
+and blockers are queried at the candidate's own signed address. Authored
+sites compete before local inferred ones, and only active source issues are
+surfaced. The reference test crosses a border after a wet rejection more
+than 300 km away within the same 640 × 640 km polygon. No page enumeration
+or page-order dependency is needed. A separate crown-edge test uses an
+isolated test provider to distinguish a branch crossing a page corner from
+an empty visual bounding-box corner, with no in-page vertices in either.

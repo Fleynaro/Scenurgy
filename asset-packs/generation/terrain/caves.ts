@@ -1,31 +1,10 @@
 import { gradedGallery } from "@scenurgy/nature-pack/landscape";
 import type { Area, Bounds, Issue, Line, Pin, Reservation, VectorMap, XZ } from "../contracts";
-import { boundsOf, dice, LIMITS, pointInPolygon } from "../core/index";
-import { fade, type Landscape, outside, PITCH } from "./fields";
+import { boundsOf, dice, LIMITS, owner, pageBounds, pointInPolygon } from "../core/index";
+import { compareId } from "../core/spatial";
+import { cuts, fade, Landscape, outside, PITCH } from "./fields";
 
 type CaveSource = Area | Pin;
-
-/** Closed slab/segment intersection. For a concave ring, testing the four
- * proposed corners alone would miss a notch reaching into the passage. */
-function cuts(a: XZ, b: XZ, box: Bounds, padding = 0): boolean {
-  let lo = 0,
-    hi = 1;
-  for (const axis of ["x", "z"] as const) {
-    const d = b[axis] - a[axis],
-      left = box.min[axis] - padding - a[axis],
-      right = box.max[axis] + padding - a[axis];
-    if (d === 0) {
-      if (left > 0 || right < 0) return false;
-      continue;
-    }
-    const u = left / d,
-      v = right / d;
-    lo = Math.max(lo, Math.min(u, v));
-    hi = Math.min(hi, Math.max(u, v));
-    if (lo > hi) return false;
-  }
-  return true;
-}
 
 function meets(box: Bounds, form: Area | Line, padding: number): boolean {
   let a = form.kind === "area" ? form.points.at(-1) : undefined;
@@ -145,7 +124,7 @@ export class Portal {
   }
 }
 
-function obstacle(map: VectorMap, cave: Portal, others: readonly Portal[]): string | undefined {
+function overlap(cave: Portal, others: readonly Portal[]): string | undefined {
   for (const other of others) {
     const a = cave.bounds,
       b = other.bounds;
@@ -157,6 +136,12 @@ function obstacle(map: VectorMap, cave: Portal, others: readonly Portal[]): stri
     )
       return other.source.id;
   }
+  return;
+}
+
+function obstacle(map: VectorMap, cave: Portal, others: readonly Portal[]): string | undefined {
+  const occupied = overlap(cave, others);
+  if (occupied) return occupied;
   for (const f of map.features) {
     if (f.kind === "point") {
       if (f.role === "object" && outside(f.at, cave.bounds) < 4) return f.id;
@@ -170,10 +155,18 @@ function obstacle(map: VectorMap, cave: Portal, others: readonly Portal[]): stri
   return;
 }
 
+type Site = { map: VectorMap; land: Landscape };
+type Lookup = (at: XZ) => Site;
+
 /** Reserve hard points first, then bounded low-discrepancy area candidates.
  * A missing automatic gallery is not a lost authored demand. Exhausting an
  * area search is a budget outcome, not proof the area is impossible. */
-export function surveyCaves(map: VectorMap, land: Landscape) {
+export function surveyCaves(
+  map: VectorMap,
+  land: Landscape,
+  lookup?: Lookup,
+  occupied: readonly Portal[] = [],
+) {
   const portals: Portal[] = [],
     issues: Issue[] = [];
   const sources = map.features.filter((f): f is CaveSource => f.role === "cave");
@@ -228,9 +221,11 @@ export function surveyCaves(map: VectorMap, land: Landscape) {
               x: middle(bounds.min.x, bounds.max.x, 0.754877666) - 20 * Math.sin(yaw),
               z: middle(bounds.min.z, bounds.max.z, 0.569840291) - 20 * Math.cos(yaw),
             };
-      const candidate = new Portal(f, mouth, yaw, land);
+      const local = lookup?.(mouth);
+      const candidate = new Portal(f, mouth, yaw, local?.land ?? land);
       if (f.kind === "area" && !candidate.fits(f)) continue;
-      blocker = obstacle(map, candidate, portals);
+      blocker = obstacle(local?.map ?? map, candidate, portals);
+      blocker ??= overlap(candidate, occupied);
       if (blocker) continue;
       portals.push(candidate);
       accepted = true;
@@ -255,4 +250,47 @@ export function surveyCaves(map: VectorMap, land: Landscape) {
 
 export function reservations(portals: readonly Portal[]): Reservation[] {
   return portals.map((p) => ({ id: JSON.stringify(["portal", p.source.id]), bounds: p.bounds }));
+}
+
+/** Compile authored cave grants lazily, once per immutable map. The first
+ * candidate of a giant polygon might be hundreds of kilometres from the
+ * page containing a later candidate. Inspect its own indexed neighbourhood,
+ * never the requesting page's 384m halo or all cells in the polygon.
+ *
+ * No physical buffers are built here. At most 128 authored grants, 64 trials
+ * each and 12 recent neighbourhoods remain live per revision. A bounded
+ * automatic area competes only after authored grants are fixed. */
+export function prepareExcavations(
+  authored: VectorMap,
+  featuresFor: (bounds: Bounds) => VectorMap,
+) {
+  let grants: ReturnType<typeof surveyCaves> | undefined;
+  const cache = new Map<string, Site>();
+  function lookup(at: XZ): Site {
+    const page = owner(at);
+    const key = JSON.stringify(page);
+    const existing = cache.get(key);
+    if (existing) return existing;
+    const map = featuresFor(pageBounds(page));
+    const site = { map, land: new Landscape(map) };
+    const oldest = cache.keys().next().value;
+    if (cache.size >= 12 && oldest !== undefined) cache.delete(oldest);
+    cache.set(key, site);
+    return site;
+  }
+  return (local: VectorMap, land: Landscape): ReturnType<typeof surveyCaves> => {
+    const active = local.features.filter((f) => f.role === "cave");
+    if (!active.length) return { portals: [], issues: [] };
+    if (!grants) grants = surveyCaves(authored, land, lookup);
+    const ids = new Set(active.filter((f) => !f.id.startsWith("~auto:")).map((f) => f.id));
+    const natural = active.filter((f) => f.id.startsWith("~auto:")).sort(compareId);
+    const ambient = surveyCaves({ ...local, features: natural }, land, lookup, grants.portals);
+    return {
+      portals: [...grants.portals.filter((p) => ids.has(p.source.id)), ...ambient.portals],
+      issues: [
+        ...grants.issues.filter((f) => (f.source === undefined ? ids.size > 0 : ids.has(f.source))),
+        ...ambient.issues,
+      ],
+    };
+  };
 }

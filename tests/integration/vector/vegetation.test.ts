@@ -4,6 +4,8 @@ import {
   openVectorGeneration,
   type VectorMap,
   type PageResult,
+  type Provider,
+  type XZ,
 } from "@scenurgy/generation-pack";
 import { readPacket, packetBytes, buffers } from "../../../apps/client/generation/packet";
 
@@ -115,4 +117,58 @@ describe("Vector World | native vegetation and page ownership", () => {
     });
     expect(cover(sparse)).toHaveLength(0);
   });
+});
+
+it("reads diagonal crown edges crossing a corner even when no vertex lies inside", async () => {
+  const donor = { x: -1, z: -1 };
+  const sample = { ...forest, context: { density: 1 } };
+  const residents = await generatePage({ map: sample, page: donor, lod: 2 });
+  const tree = residents.instances.find((i) => i.classId === "tree" && i.at.x > -8 && i.at.z > -8);
+  if (!tree) throw Error("Expected a neighbouring canopy");
+  const c = Math.cos(tree.yaw),
+    s = Math.sin(tree.yaw);
+  const project = (p: XZ) => {
+    const x = p.x - tree.at.x,
+      z = p.z - tree.at.z;
+    return [c * x - s * z, 2, s * x + c * z];
+  };
+  for (const scale of [0.5, 2]) {
+    // Both have overlapping projected AABBs. Only the second edge passes
+    // through (0.5,0.5); no vertex of either mesh projects into this page.
+    const v = [
+      { x: -1, z: scale },
+      { x: scale, z: -1 },
+      { x: -1, z: -1 },
+    ];
+    const leaves: Provider = {
+      id: "test.offset-crown",
+      classes: ["tree"],
+      build: (r) =>
+        Promise.resolve({
+          asset: {
+            classId: "tree",
+            providerId: "test.offset-crown",
+            params: {},
+            min: { x: -11, y: 0, z: -11 },
+            max: { x: 11, y: 3, z: 11 },
+            anchor: { x: 0, y: 0, z: 0 },
+            meshes: [
+              {
+                part: "leaf",
+                material: "leaf",
+                color: [1, 1, 1],
+                indices: new Uint16Array([0, 1, 2]),
+                positions: new Float32Array(
+                  r.id === tree.id ? v.flatMap(project) : [0, 0, 0, 0, 1, 0.1, 0.1, 1, 0],
+                ),
+              },
+            ],
+          },
+        }),
+    };
+    const g = openVectorGeneration(sample, { providers: [leaves] });
+    const visible = await g.page({ page, lod: 2 });
+    expect(visible.issues).toEqual([]);
+    expect(visible.dependencies.some((p) => p.x === donor.x && p.z === donor.z)).toBe(scale > 1);
+  }
 });

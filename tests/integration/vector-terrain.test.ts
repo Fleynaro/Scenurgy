@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Feature, VectorMap, XZ } from "@scenurgy/generation-pack/authoring";
-import { pageBounds } from "@scenurgy/generation-pack/authoring";
+import { openVectorGeneration, owner, pageBounds } from "@scenurgy/generation-pack";
 import {
   buildTerrain,
   caveReservations,
@@ -311,5 +311,56 @@ describe("Vector terrain | galleries spanning signed owners", () => {
       const q = { x: at.x + 8 * Math.sin(yaw), z: at.z + 8 * Math.cos(yaw) };
       expect(field.groundAt(at) - field.groundAt(q)).toBeCloseTo(2.35, 4);
     }
+  });
+});
+
+describe("Vector terrain | bounded authored searches", () => {
+  it("keeps one dry gallery across pages even when the first candidate is blocked 300km away", async () => {
+    const cx = 156878.295,
+      cz = 275366.214;
+    const box = (d: number) => [
+      { x: cx - d, z: cz - d },
+      { x: cx + d, z: cz - d },
+      { x: cx + d, z: cz + d },
+      { x: cx - d, z: cz + d },
+    ];
+    // 25 million possible pages. Only the small indexed neighbourhoods of
+    // attempted candidates should be consulted. A local-only search would
+    // select the flooded centre again when requested from the dry border.
+    const input = {
+      ...map(
+        { kind: "area", role: "cave", id: "karst", points: box(320000) },
+        { kind: "area", role: "lake", id: "basin", points: box(220) },
+        { kind: "point", role: "cave", id: "submerged", at: { x: cx, z: cz }, yaw: 0.82 },
+      ),
+      context: { density: 0 },
+    };
+    const first = openVectorGeneration(input, { providers: [] });
+    const second = openVectorGeneration(
+      { ...input, features: [...input.features].reverse() },
+      { providers: [] },
+    );
+    const west = { page: { x: -1, z: 0 }, lod: 0 } as const;
+    const east = { page: { x: 0, z: 0 }, lod: 2 } as const;
+    const center = { page: owner({ x: cx, z: cz }), lod: 1 } as const;
+    const denied = await first.page(center);
+    expect(denied.issues).toMatchObject([{ source: "submerged", code: "conflict" }]);
+    expect(denied.instances.some((i) => i.classId === "water")).toBe(true);
+    expect(denied.instances.some((i) => i.classId === "cave")).toBe(false);
+    const a = await first.page(west),
+      b = await first.page(east);
+    expect([...a.issues, ...b.issues]).toEqual([]);
+    const join = [...a.instances, ...b.instances];
+    const cuts = join.filter((i) => i.classId === "cave");
+    expect(cuts).toHaveLength(2);
+    expect(cuts[0]?.source).toBe("karst");
+    expect(cuts[0]?.params).toEqual(cuts[1]?.params);
+    closedInterior(join);
+    expect((await second.page(east)).instances.filter((i) => i.classId === "cave")).toEqual([
+      cuts[1],
+    ]);
+    expect((await second.page(west)).instances.filter((i) => i.classId === "cave")).toEqual([
+      cuts[0],
+    ]);
   });
 });

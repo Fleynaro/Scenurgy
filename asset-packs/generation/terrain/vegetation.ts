@@ -1,7 +1,7 @@
 import type { Asset, Bounds, Instance, Issue, Page, PageInput, XZ } from "../contracts";
 import { boundsOf, dice, inBounds, owner } from "../core/index";
 import { expand, pointBounds, spatialIndex, touches } from "../core/spatial";
-import { fade, noise, outside, type LandSurface } from "./fields";
+import { cuts, fade, noise, outside, type LandSurface } from "./fields";
 
 type Cover = "tree" | "shrub" | "grass" | "rock" | "flower";
 type Site = { classId: Cover; seed: number; yaw: number };
@@ -92,17 +92,37 @@ function placement(a: Asset, p: XZ, y: number, yaw: number) {
   return { at, bounds: boundsOf(corners) };
 }
 
-/** @returns Whether a real vertex of this neighbouring plant projects into
- * the current page. AABB test is cheap but can include an empty curved tip. */
+/** @returns Whether the stock reaches this page, without mistaking the
+ * empty corner of a rotated AABB for foliage. A leaf may span a page
+ * corner without owning any vertex in it. Try the inexpensive side masks
+ * first, then clip actual projected edges. The 20m local radius excludes
+ * the remaining containment case (one face enclosing the whole page). */
 function reaches(asset: Asset, at: XZ, yaw: number, page: Bounds) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
   for (const mesh of asset.meshes) {
     const v = mesh.positions;
-    for (let j = 0; j < v.length; j += 3) {
+    const projected = (j: number) => {
       const x = Number(v[j]),
         z = Number(v[j + 2]);
-      if (inBounds(page, { x: at.x + c * x + s * z, z: at.z - s * x + c * z })) return true;
+      return { x: at.x + c * x + s * z, z: at.z - s * x + c * z };
+    };
+    let common = 15;
+    for (let j = 0; j < v.length; j += 3) {
+      const { x, z } = projected(j);
+      const sides =
+        (x < page.min.x ? 1 : x >= page.max.x ? 2 : 0) |
+        (z < page.min.z ? 4 : z >= page.max.z ? 8 : 0);
+      if (!sides) return true;
+      common &= sides;
+    }
+    if (common) continue;
+    const ix = mesh.indices;
+    for (let j = 0; j < ix.length; j += 3) {
+      const a = projected(3 * Number(ix[j])),
+        b = projected(3 * Number(ix[j + 1])),
+        d = projected(3 * Number(ix[j + 2]));
+      if (cuts(a, b, page) || cuts(b, d, page) || cuts(d, a, page)) return true;
     }
   }
   return false;

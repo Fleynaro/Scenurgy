@@ -1,17 +1,20 @@
 import type { PageInput, Parts, Reservation, VectorMap } from "../contracts";
 import { Landscape, LandSurface } from "./fields";
-import { reservations, surveyCaves } from "./caves";
+import { prepareExcavations, reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
 import { surfaceMeshes } from "./surface";
 import { populate } from "./vegetation";
 
-export { surfaceMeshes };
+export { prepareExcavations, surfaceMeshes };
 
 /** @returns One job's functional terrain/water sampler and fixed excavation
  * grants. It is not durable state or a renderer object. */
-export function surfaceFor(map: VectorMap) {
+export function surfaceFor(
+  map: VectorMap,
+  surveyLocal: ReturnType<typeof prepareExcavations> = surveyCaves,
+) {
   const landscape = new Landscape(map),
-    survey = surveyCaves(map, landscape);
+    survey = surveyLocal(map, landscape);
   return Object.assign(new LandSurface(landscape, survey.portals), survey);
 }
 

@@ -46,6 +46,28 @@ export function outside(p: XZ, b: Bounds): number {
   return Math.sqrt(dx * dx + dz * dz);
 }
 
+/** Closed slab/segment intersection. For a concave ring, testing the four
+ * proposed corners alone would miss a notch reaching into the passage. */
+export function cuts(a: XZ, b: XZ, box: Bounds, padding = 0): boolean {
+  let lo = 0,
+    hi = 1;
+  for (const axis of ["x", "z"] as const) {
+    const d = b[axis] - a[axis],
+      left = box.min[axis] - padding - a[axis],
+      right = box.max[axis] + padding - a[axis];
+    if (d === 0) {
+      if (left > 0 || right < 0) return false;
+      continue;
+    }
+    const u = left / d,
+      v = right / d;
+    lo = Math.max(lo, Math.min(u, v));
+    hi = Math.min(hi, Math.max(u, v));
+    if (lo > hi) return false;
+  }
+  return true;
+}
+
 /** Unsampled dry/wet distances are useful for protected-column reservations
  * before any terrain mesh exists. A negative polygon distance is interior. */
 export function distance(p: XZ, feature: Area | Line): number {
