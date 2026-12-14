@@ -219,7 +219,13 @@ it("registers all thirteen interior builders once in the production Models pack"
   expect(cards).toHaveLength(13);
   for (const card of cards) {
     expect(card.category).toBe("Levels");
-    expect(starWarsGallery.filter(({ id }) => card.id === id)).toEqual([card]);
+    const registered = starWarsGallery.filter(({ id }) => card.id === id);
+    expect(registered).toHaveLength(1);
+    expect(registered[0]?.fields.slice(0, -1)).toEqual(card.fields);
+    expect(registered[0]?.fields.at(-1)?.key).toBe("destructible");
+    expect(registered[0]?.presets).toEqual(
+      card.presets.map((p) => ({ ...p, values: { ...p.values, destructible: false } })),
+    );
   }
   expect(starWarsGallery.some(({ id }) => id === "death-star")).toBe(true);
 });

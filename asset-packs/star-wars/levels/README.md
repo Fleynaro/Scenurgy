@@ -36,3 +36,33 @@ The [Death Star hangar sector](death-star/README.md) connects the two bays, uppe
 ## Jedi Temple
 
 The [Coruscant interiors](jedi-temple/README.md) include the connected temple and separately adjustable rooms, galleries, corridors and lift.
+
+## Local damage review
+
+All **Levels** cards here use the pack's optional [interior projection](shared/fracture.ts).
+In Models, enter **Flight mode** and **Enable damage**. Both standalone modules
+and their connected layouts use the same metre-scale response; adding another
+wing does not enlarge a local mark. The projection reads provider finish
+dictionaries, not room names, displayed colour or a hand-painted damage mask.
+A local owner containing both a frame and a pane gets separate hit responses,
+without changing the original draws or material slots.
+
+Enclosure stock remains backed, including decks, soffits and returns beside
+windows. Brittle panes can open; existing doorways stay open. This is a
+disposable visual preview, not an edit to the signed asset, its collision
+data or the layout graph. The installed spacecraft and independent props
+retain their separate capabilities. See the [overlook and substrate probes](../../../tests/integration/assets/level-interior-fracture.test.ts).
+
+### Inspection budgets
+
+The runtime [admission cap](../../../packages/asset-runtime/damage/admission.ts)
+is **300,000 triangles and 1,000,000 vertices**. The default presets for all
+94 cards admit a damage session. Three complete assemblies (Theed Palace,
+Jedi Temple and Invisible Hand) exceed the damage budget at **Near**. Choose
+**Mid** or **Far** and regenerate before enabling damage on these assemblies.
+The original Near renders remain available. No silent mesh substitution
+takes place. A custom layout can also exceed the budget.
+
+Run `npx vitest run tests/integration/assets/level-interior-fracture.test.ts`
+for actual preview geometry, including adjacent overlapping recesses, a
+separately breakable pane, the open threshold and large layout admission.

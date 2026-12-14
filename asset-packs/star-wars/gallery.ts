@@ -1,5 +1,5 @@
 import { airframe } from "./spacecraft/shared/fracture/card";
-import { stagedGallery, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import { stagedGallery, withGalleryFracture, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { cityCards } from "./city";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
 import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
@@ -89,7 +89,7 @@ const retractable = (cards: readonly GalleryBuilder[]) =>
   }));
 
 /** Trusted preview discovery entry, loaded by the Model library worker. */
-export default [
+const cards: readonly GalleryBuilder[] = [
   ...stagedGallery(
     [
       airframe(arclight, "arclight"),
@@ -174,3 +174,13 @@ export default [
   walkway,
   ...onDeck([consoleGallery(starWarsManifest)]),
 ] satisfies readonly GalleryBuilder[];
+
+// Only this pack's interior cards share the module finish dictionaries.
+// Keep the spacecraft's own fracture recipe and the separate Props cards.
+export default cards.map((card) =>
+  card.category === "Levels"
+    ? withGalleryFracture(card, async (model) =>
+        (await import("./levels/shared/fracture")).interiorProjection(model),
+      )
+    : card,
+);

@@ -122,18 +122,21 @@ export function admitDraws(meshes: readonly GalleryMesh[]) {
     const n = m.positions.length / 3;
     faces += m.indices.length / 3;
     vertices += n;
+    // The inspection renderer also displays very large assemblies. Do not
+    // silently replace the selected geometry or treat a valid dry preview as
+    // malformed; the user can explicitly select a cheaper representation.
+    if (faces > 300000 || vertices > 1000000)
+      throw new RangeError("Damage geometry exceeds the preview budget. Try Mid or Far LOD.");
     if (
       !Number.isInteger(n) ||
       m.indices.length % 3 ||
       m.skin ||
-      faces > 300000 ||
-      vertices > 1000000 ||
       (m.normals && m.normals.length !== 3 * n) ||
       (m.colors && m.colors.length !== 4 * n) ||
       (m.surfaceMap && m.surfaceMap.uv.length !== 2 * n) ||
       (m.flow &&
         (m.flow.length !== galleryFlowStride(m.detail) * n || !m.flow.every(Number.isFinite)))
     )
-      throw new RangeError("Invalid rigid fracture draw or geometry budget");
+      throw new RangeError("Invalid rigid fracture draw");
   }
 }
