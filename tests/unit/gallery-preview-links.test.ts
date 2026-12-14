@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { acceptsKey, discover, readSettings } from "../../apps/client/gallery/catalog";
 import { Parameters } from "../../apps/client/gallery/Parameters";
-import { presetIndex, presetLink } from "../../apps/client/gallery/preset-links";
+import { presetCard, presetIndex, presetLink } from "../../apps/client/gallery/preset-links";
 import { PreviewExamples } from "../../apps/client/player/examples/PreviewExamples";
 import { examples } from "../../apps/client/player/examples/catalog";
 
@@ -56,6 +56,46 @@ describe("trusted gallery preview links", () => {
     expect(controls).toContain("Uncovered.");
   });
 
+  it("only forwards an exact, unique same-pack move from its live source key", async () => {
+    const moved = {
+      ...instrument,
+      id: "iris",
+      previousKeys: [],
+      presets: [
+        {
+          name: "Inverted",
+          description: "New location",
+          values: { cap: true },
+          previousModelId: "scope",
+        },
+      ],
+    };
+    const { catalog } = await discover({
+      "../optics/gallery.ts": () => Promise.resolve({ default: [instrument, moved] }),
+      "../foreign/gallery.ts": () => Promise.resolve({ default: [moved] }),
+    });
+    const source = catalog.items.find((c) => c.key === "optics/scope");
+    const target = catalog.items.find((c) => c.key === "optics/iris");
+    if (!source || !target) throw Error("Missing card");
+    const select = (s: string) => presetCard(catalog.items, new URLSearchParams(s))?.key;
+    expect(select("model=optics/scope&preset=Inverted")).toBe("optics/iris");
+    expect(select("model=optics/scope&preset=Stored")).toBe("optics/scope");
+    expect(select("model=optics/scope&preset=unknown")).toBe("optics/scope");
+    expect(select("model=archive/lens&preset=Inverted")).toBe("optics/scope");
+    expect(select("model=optics/scope&preset=Inverted&preset=Inverted")).toBe("optics/scope");
+    expect(select("model=optics/scope&model=optics/scope&preset=Inverted")).toBe("optics/scope");
+    expect(select("model=foreign/scope&preset=Inverted")).toBeUndefined();
+    const exact = new URLSearchParams("model=optics/scope&preset=Inverted");
+    expect(
+      presetCard([source, target, { ...target, key: "optics/other", id: "other" }], exact),
+    ).toBe(source);
+    expect(
+      presetCard([source, { ...target, presets: [...target.presets, ...target.presets] }], exact),
+    ).toBe(source);
+    expect(() =>
+      readSettings(target, { version: 1, builder: source.key, values: { cap: true } }),
+    ).toThrow();
+  });
   it("preserves model-only bookmarks but rejects ambiguous and unavailable names", () => {
     const query = new URLSearchParams("model=optics%2Fscope&motion=1&capture=1");
     expect(presetIndex(instrument.presets, query)).toBe(0);

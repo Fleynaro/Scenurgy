@@ -9,7 +9,7 @@ const dimensions = "Envelope · metres",
   top = "Crown & antennae · %",
   fins = "Outriggers · %",
   skin = "Cladding & glazing";
-type Control = readonly [string, string, number, number, number, number?];
+export type Control = readonly [string, string, number, number, number, number?];
 export const sectionControls = {
   width: [dimensions, "Overall width", 24, 1450, 144],
   depth: [dimensions, "Overall depth", 24, 1450, 122],

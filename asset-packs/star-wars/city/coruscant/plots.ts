@@ -1,4 +1,5 @@
-import { arcologies, rotundas, spires, utilities, type Lod } from "../buildings";
+import { arcologies, spires, utilities, type Lod } from "../buildings";
+import { rotundas } from "../rotundas/recipes";
 
 // The plan is an editable survey, not a set of style-specific generation rules.
 // Recipe names are expanded before geometry is compiled, so changing the recipe

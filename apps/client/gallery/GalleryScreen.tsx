@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { WorkspaceHeader } from "../ui/Workspace";
-import { acceptsKey, curated, matches, packName } from "./catalog";
+import { curated, matches, packName } from "./catalog";
 import type { Catalog } from "./catalog";
-import { presetIndex } from "./preset-links";
+import { presetIndex, presetCard } from "./preset-links";
 import { GallerySession } from "./session";
 import { ModelCard } from "./Thumbnail";
 import "./gallery.css";
@@ -57,7 +57,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
   const items = visit?.catalog.items;
   const rigged =
     items?.find((item) => item.rigged && item.featured) ?? items?.find((item) => item.rigged);
-  const entry = items?.find((i) => acceptsKey(i, selected));
+  const entry = items && presetCard(items, query);
   const categories = useMemo(
     () => Array.from(new Set(items?.map((i) => i.category))).sort(),
     [items],

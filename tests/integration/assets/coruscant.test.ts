@@ -1,22 +1,33 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { measure } from "../../../apps/client/gallery/catalog";
+import { presetCard, presetIndex } from "../../../apps/client/gallery/preset-links";
+import { measure, discover } from "../../../apps/client/gallery/catalog";
 import { admittedStage } from "../../../apps/client/gallery/rendering/quality";
 import {
   buildCoruscant,
+  cityCards,
   cityDefault,
   surveyDistrict,
   coruscantGallery,
 } from "@scenurgy/star-wars-pack/city";
 import {
   buildCityBuilding,
+  buildCityTower,
+  towerProfile,
+  spires,
   buildSkyline,
   cityBuildingGallery,
   arcologies,
   wiring,
   type Section,
 } from "@scenurgy/star-wars-pack/city/buildings";
+import {
+  buildCityRotunda,
+  civicProfile,
+  cityRotundaGallery,
+  rotundas,
+} from "@scenurgy/star-wars-pack/city/rotundas";
 import { buildCityTerrain } from "@scenurgy/star-wars-pack/city/terrain";
 
 /** Compare actual indexed geometry and UVs rather than names, preset IDs,
@@ -54,18 +65,115 @@ function owners(meshes: readonly GalleryMesh[]) {
   return n;
 }
 describe("Coruscant building workshop", () => {
-  it("projects every preset with diminishing measured complexity and exact range ownership", async () => {
-    for (const { values } of cityBuildingGallery.presets) {
-      let previous = Infinity;
-      for (const lod of [0, 1, 2]) {
-        const result = await cityBuildingGallery.build({ ...values, lod });
-        const { triangles, bytes } = measure(result);
-        expect(triangles).toBeLessThan(previous);
-        expect(bytes).toBeLessThan(5 * 1024 ** 2);
-        expect(owners(result.meshes)).toBeGreaterThan(8);
-        previous = triangles;
+  it("keeps the two named civic bookmarks out of the ten tower choices", async () => {
+    const { catalog } = await discover({
+      "../star-wars/gallery.ts": () => Promise.resolve({ default: cityCards }),
+    });
+    expect(catalog.warnings).toEqual([]);
+    expect(cityBuildingGallery.presets).toHaveLength(10);
+    expect(cityBuildingGallery.presets[4]?.name).toBe("Spire · pointed lancet");
+    const names = cityRotundaGallery.presets.map((p) => p.name);
+    expect(names).toEqual(["Civic · elevated rotunda", "Civic · terraced forum"]);
+    const towerFields = cityBuildingGallery.fields.map((f) => f.key);
+    const civicFields = cityRotundaGallery.fields.map((f) => f.key);
+    for (const key of ["lip", "apronBay", "stairs", "clips", "knuckle", "pilasters"]) {
+      expect(civicFields).toContain(key);
+      expect(towerFields).not.toContain(key);
+    }
+    for (const key of ["mast", "needles", "fins", "arch", "channels", "boss"]) {
+      expect(towerFields).toContain(key);
+      expect(civicFields).not.toContain(key);
+    }
+    for (const [i, name] of names.entries()) {
+      expect(cityBuildingGallery.presets.some((p) => p.name === name)).toBe(false);
+      for (const model of ["city-building", "city-rotunda"]) {
+        const query = new URLSearchParams({ model: "star-wars/" + model, preset: name });
+        const target = presetCard(catalog.items, query);
+        expect(target?.key).toBe("star-wars/city-rotunda");
+        expect(presetIndex(target?.presets ?? [], query)).toBe(i);
       }
     }
+    const normal = new URLSearchParams({
+      model: "star-wars/city-building",
+      preset: "Spire · pointed lancet",
+    });
+    expect(presetCard(catalog.items, normal)?.id).toBe("city-building");
+  });
+  it("compiles civic presets to their original sections, not to narrowed shafts", async () => {
+    for (const [i, section] of [rotundas.senate, rotundas.forum].entries()) {
+      const preset = cityRotundaGallery.presets[i];
+      if (!preset) throw Error("Missing civic model");
+      for (const lod of [0, 1, 2] as const) {
+        const asset = await cityRotundaGallery.build({ ...preset.values, lod });
+        expect(silhouette(asset.meshes)).toEqual(
+          silhouette(buildCityBuilding(section, wiring, 0, lod)),
+        );
+      }
+    }
+    const { mounts } = surveyDistrict(125);
+    expect(
+      mounts
+        .filter((m) => m.profile.lip > 0)
+        .map((p) => [p.id, p.x, p.y, p.z, p.profile.height, p.profile.width]),
+    ).toEqual([
+      ["senate", 215, 25, 1180, 464, 1120],
+      ["forum", -226, 18, -390, 146, 646],
+    ]);
+  }, 15000);
+  it("accepts novel elliptical drums and forked spires, rejecting cross-family controls", async () => {
+    const drum = {
+      ...civicProfile(rotundas.senate),
+      radius: 65,
+      depth: 790,
+      width: 1311,
+      courses: 5,
+      lip: 1,
+      posts: 11,
+      jog: -77,
+      clips: 47,
+      rails: 7,
+      lanternRise: 24,
+      apronBay: 61,
+    };
+    const shaft = {
+      ...towerProfile(spires.lancet),
+      mast: 34,
+      needles: 7,
+      tiers: 6,
+      fins: 7,
+      jog: 67,
+    };
+    for (const lod of [0, 1, 2] as const) {
+      const ring = buildCityRotunda(drum, wiring, 0.41, lod);
+      const tower = buildCityTower(shaft, wiring, 0.41, lod);
+      expect(owners(ring)).toBeGreaterThan(8);
+      expect(owners(tower)).toBeGreaterThan(8);
+      expect(measure({ meshes: ring }).size[1]).toBeCloseTo(drum.height, 3);
+      expect(measure({ meshes: tower }).size[1]).toBeCloseTo(shaft.height, 3);
+    }
+    const forum = cityRotundaGallery.presets[1],
+      lancet = cityBuildingGallery.presets[4];
+    if (!forum || !lancet) throw Error("Missing CAD examples");
+    await expect(async () => cityRotundaGallery.build(lancet.values)).rejects.toThrow();
+    await expect(async () => cityBuildingGallery.build(forum.values)).rejects.toThrow();
+    expect(() => buildCityRotunda({ ...drum, lip: 0 })).toThrow();
+    expect(() => buildCityRotunda({ ...drum, radius: 64 })).toThrow();
+    expect(() => towerProfile(rotundas.forum)).toThrow();
+    expect(() => civicProfile(spires.lancet)).toThrow();
+  });
+  it("projects every preset with diminishing measured complexity and exact range ownership", async () => {
+    for (const builder of [cityBuildingGallery, cityRotundaGallery])
+      for (const { values } of builder.presets) {
+        let previous = Infinity;
+        for (const lod of [0, 1, 2]) {
+          const result = await builder.build({ ...values, lod });
+          const { triangles, bytes } = measure(result);
+          expect(triangles).toBeLessThan(previous);
+          expect(bytes).toBeLessThan(5 * 1024 ** 2);
+          expect(owners(result.meshes)).toBeGreaterThan(8);
+          previous = triangles;
+        }
+      }
   }, 20000);
   it("combines unseen extreme geometry, rejects duplicate IDs, and leaves RGB untouched under load", () => {
     const profile: Section = {

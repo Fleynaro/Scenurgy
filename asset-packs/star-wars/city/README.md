@@ -3,13 +3,14 @@
 [Pack index](../README.md) · [Public exports](index.ts) · [Composition tests](../../../tests/integration/assets/coruscant.test.ts)
 
 Choose **Models → Star Wars → City**. Each scale is a separate card.
-A district is an arrangement, not a fourth kind of mesh. There is no Stage 1
+A district is an arrangement, not a kind of mesh. There is no Stage 1
 planner or new persistent World operation here.
 
 | Card                                                    | Reusable piece                                                                                   |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | [Coruscant · Senate District](coruscant/README.md)      | Authored lots, two civic landmarks, one Temple precinct and three light presets at a fixed view. |
-| [Building workshop](buildings/README.md)                | A single adjustable building section: spires, arcologies, service buildings and civic rotundas.  |
+| [Towers and arcologies](buildings/README.md)            | Ten profiles for spires, arcologies and service buildings.                                       |
+| [Civic rotundas](rotundas/README.md)                    | One independent radial builder for the elevated Senate and low terraced forum.                   |
 | [Terrain](terrain/README.md)                            | Bearing pads, retaining walls, sunken passages, crossings and service decks.                     |
 | [Jedi Temple exterior](landmarks/jedi-temple/README.md) | A separate landmark with its own approach and interface to the interior.                         |
 
