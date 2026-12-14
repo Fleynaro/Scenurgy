@@ -69,6 +69,9 @@ export function playerGenesis(context: PlayerDraftContext, installedCatalog: str
 /** Presentation declarations are bounded inputs, never capability or builder dispatch names
  * accepted from a World. They describe the form, not the geometric solution. */
 export interface PromptField {
+  /** Optional brief grammar for multi-installation discovery. Only presentation:
+   * both forms must share the exact encoder, grant and admission path. */
+  readonly overview?: string;
   readonly guide: string;
   readonly encode: (value: unknown) => string;
   readonly summary: (encoded: string) => Readonly<Record<string, string>>;

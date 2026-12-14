@@ -270,3 +270,4 @@ export class TranslationSession {
 }
 
 export { parseWorldAnswer, directorRequest, formRequest, readableIntent } from "./creation";
+export { discoverForms } from "./form-discovery";

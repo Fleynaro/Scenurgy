@@ -185,6 +185,29 @@ function encode(input: unknown, vocabulary: SketchVocabulary): string {
  * @returns A bounded guide, strict field encoder and lossless selection summary. */
 export function createSitePromptField(vocabulary: SketchVocabulary): PromptField {
   return {
+    // The automatic selector shares one page with all other installations.
+    // Its short guide can describe common sketches without sampling away a
+    // pack name or implying that a more detailed field is unavailable.
+    overview: [
+      "Site JSON: size int 5..48,cellSize 1..10m,relief 0..40m,vegetation 0..1,rivers/lakes ≤3 each incl named. Cells [x,z] east/south. Omit unstated.",
+      "features[]:{id,kind,area?,near?:{feature,distance?}} river/lake/forest/rock/clearing.",
+      ...(vocabulary.district
+        ? ["features[].zones; river crossing:true adds supported bridge."]
+        : []),
+      ...(vocabulary.traverse ? ["connect via?:river."] : []),
+      ...(vocabulary.decks ? ["decks[]:{id,river,zones}; connect via?:deck."] : []),
+      ...(vocabulary.journeys ? ["along:{course,first,last}."] : []),
+      "items[]:{form,id?,count?,amount?,density?,coverage?,include?,terrain?,uses?,pin?,region?,zones?,eachZone?,floors?,style?" +
+        (vocabulary.facing ? ",facing?" : "") +
+        "}. limits[]:{form,max}. terrain[]:{kind,feature,distance?}.",
+      "amount/density/coverage=[min,max] (number/per ha/parcel share). pin=[x,z],region=[x0,z0,x1,z1],floors 1..12. style:{period,richness,hue}. Use qualified extension IDs.",
+      "links[]:{from,to,kind,distance?} connect/near/apart/west/north/servedBy.",
+      ...(vocabulary.streetTypes ? ["frontages[]:{id,type,min,end,count,floors?,style?}."] : []),
+      "zones[]:{id,vertices}; courses[]:{id,layer,vertices}.",
+      ...(vocabulary.strata ? ["zoneFields[]:{zone,layer,value}."] : []),
+      "samples[]:{at:[x,z],layer,value?,lineTo?,fillTo?}.",
+      "Request catalog for the full form or specify packs for detailed Director grammar.",
+    ].join(" "),
     guide: [
       "Site JSON. Omit unstated; lists=[].",
       "size=25 int[5..48], cellSize=4m[1..10], relief=0m[0..40], canopy vegetation=0[0..1]. [x,z] east/south, 0..size-1. Extra rivers/lakes=0, ≤3 each incl named. Paint exact water.",
