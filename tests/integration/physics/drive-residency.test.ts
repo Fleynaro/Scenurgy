@@ -12,6 +12,7 @@ import { pageKey } from "../../../apps/client/generation/window";
 import { install, WindowStream } from "../../../apps/client/generation/residency";
 import { sampling } from "../../../apps/client/gallery/rendering/quality";
 import { surfaces } from "../../../apps/client/generation/materials";
+import type { DisplayOptions } from "../../../apps/client/games/drive/graphics";
 import { rollingWindow } from "../../../apps/client/games/drive/stream";
 import { ResidentGround } from "../../../apps/client/games/drive/ground";
 import { DrivePhysics } from "../../../apps/client/games/drive/physics";
@@ -127,7 +128,16 @@ it("holds a car at a delayed frontier, commits tyres and draw together, then dri
     const spy = vi.spyOn(stream, "prepare");
     const publish = vi.fn(() => active());
     const region = rollingWindow(
-      { ground, stream, gateway, request, notify: () => undefined, publish },
+      {
+        ground,
+        stream,
+        gateway,
+        request,
+        notify: () => undefined,
+        publish,
+        graphics: { current: () => ({ materials: "hd", resolution: "auto" }), apply: vi.fn() },
+        invalidate: vi.fn(),
+      },
       initial,
     );
     end = () => {
@@ -177,6 +187,114 @@ it("holds a car at a delayed frontier, commits tyres and draw together, then dri
     readiness.mockRestore();
     end?.();
     car.dispose();
+    ground.dispose();
+    gateway.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+it("updates materials in place and atomically replaces a paused signed page even with a pending neighbour", async () => {
+  const request: WindowRequest = {
+    center: { x: -1188, z: 3900 },
+    radius: 1,
+    hour: 15,
+    lod: 2,
+    focusDetail: true,
+    map: { version: 1, mode: "exterior", seed: 88, features: [] },
+  };
+  const engine = new NullEngine(),
+    scene = new Scene(engine),
+    gateway = new VectorGateway(2, producer),
+    ground = new ResidentGround();
+  const readiness = vi.spyOn(Mesh.prototype, "isReady").mockReturnValue(true);
+  const create = surfaces(scene, sampling("standard", engine.getCaps(), 600, 400, 1));
+  const stream = new WindowStream(create);
+  let end: (() => void) | undefined;
+  try {
+    const first = await gateway.generate(request, () => undefined);
+    ground.replace(first);
+    const initial = install(first, create);
+    const [x, z] = initial.origin;
+    let display: DisplayOptions = {
+      materials: "standard",
+      resolution: "auto",
+    };
+    const invalidate = vi.fn(),
+      publish = vi.fn(),
+      generate = vi.spyOn(gateway, "generate"),
+      stage = vi.spyOn(ground, "prepare");
+    const region = rollingWindow(
+      {
+        request,
+        ground,
+        stream,
+        gateway,
+        publish,
+        invalidate,
+        notify: () => undefined,
+        graphics: {
+          current: () => display,
+          apply(next) {
+            display = next;
+            create.setQuality(sampling(next.materials, engine.getCaps(), 600, 400, 1));
+          },
+        },
+      },
+      initial,
+    );
+    end = () => {
+      region.dispose();
+    };
+    const settings = { materials: "hd", resolution: "84", lod: 2 } as const;
+    const before = scene.meshes.slice();
+    await region.graphics.setGraphics(settings);
+    expect(scene.meshes).toEqual(before);
+    expect(generate).not.toHaveBeenCalled();
+    expect(stage).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledTimes(1);
+
+    region.follow({ x, z: z + 47, speed: 36, yaw: 0, y: 0 }, true);
+    expect(generate).toHaveBeenCalledTimes(1);
+    const applied = region.graphics.setGraphics({ ...settings, lod: 0 });
+    expect(region.updating).toBe(true);
+    expect(region.graphics.getGraphics()).toEqual(settings);
+    expect(ground.sample(x, z)?.y).toBe(0);
+    expect(generate).toHaveBeenLastCalledWith({ ...request, lod: 0 }, expect.any(Function));
+    await expect(region.graphics.setGraphics(settings)).rejects.toThrow();
+    for (let i = 0; i < 100 && region.updating; i++) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      stream.pump(true, true);
+    }
+    expect(region.updating).toBe(false);
+    await applied;
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(region.origin).toEqual(initial.origin);
+    expect(region.graphics.getGraphics().lod).toBe(0);
+    expect(ground.sample(x, z)?.y).toBe(0);
+    expect(scene.meshes.filter((m) => m.isEnabled())).toHaveLength(before.length);
+    for (let i = 0; i < 100 && stream.canUseSpareTime; i++) stream.pump(true, true);
+    expect(scene.meshes).toHaveLength(before.length);
+    // A uniform Mid request reuses the eight ring pages, not the Near centre.
+    const mid = await gateway.generate({ ...request, lod: 1 }, () => undefined);
+    expect(mid.stats.cacheHits).toBe(8);
+    generate.mockRejectedValueOnce(new Error("budget"));
+    await expect(region.graphics.setGraphics(settings)).rejects.toThrow("budget");
+    expect(region.graphics.getGraphics().lod).toBe(0);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(ground.sample(x, z)?.y).toBe(0);
+    expect(scene.meshes).toHaveLength(before.length);
+
+    // Exit remains usable while the replacement lease is being staged.
+    const exiting = region.graphics.setGraphics(settings);
+    region.dispose();
+    end = undefined;
+    await expect(exiting).rejects.toMatchObject({ name: "AbortError" });
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+  } finally {
+    end?.();
+    readiness.mockRestore();
     ground.dispose();
     gateway.dispose();
     scene.dispose();

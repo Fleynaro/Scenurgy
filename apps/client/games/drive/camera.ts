@@ -1,17 +1,23 @@
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import type { DriveGround, GroundBlock } from "./contact";
 import type { DrivePose, DriveRig } from "./physics-contract";
 import type { Vec2 } from "@scenurgy/contracts";
 
-const modes = ["Chase", "Hood", "Overhead"] as const;
+const modes = ["Chase", "Hood", "Overhead", "Cockpit"] as const;
 
 /** A short swept camera boom, clipped in the same coordinates as the
  * wheels. No per-frame Babylon triangle picks across the whole city. */
 export class DriveCamera {
   private readonly target = new Vector3();
   private range = 0;
-  private mode: 0 | 1 | 2 = 0;
+  private mode: 0 | 1 | 2 | 3 = 0;
+  private readonly eye?: Vector3;
+  private readonly chassis = Quaternion.Identity();
+  private readonly gaze = Quaternion.Identity();
+  private readonly orientation = Quaternion.Identity();
+  private readonly outsideNear: number;
+  private readonly outsideRotation: Quaternion;
   private x = 0;
   private y = 0;
   private z = 0;
@@ -38,11 +44,13 @@ export class DriveCamera {
   turn(dx: number, dy: number) {
     const angle = this.bearing - dx * 2 * Math.PI;
     this.bearing =
-      this.mode === 1
-        ? Math.max(-1.42, Math.min(1.42, angle))
-        : Math.atan2(Math.sin(angle), Math.cos(angle));
-    const low = this.mode === 1 ? -0.8 : this.mode === 2 ? -1.2 : -0.43;
-    const high = this.mode === 1 ? 0.62 : this.mode === 2 ? 0.17 : 1.09;
+      this.mode === 3
+        ? Math.max(-1.68, Math.min(1.68, angle))
+        : this.mode === 1
+          ? Math.max(-1.42, Math.min(1.42, angle))
+          : Math.atan2(Math.sin(angle), Math.cos(angle));
+    const low = this.mode === 3 ? -1.22 : this.mode === 1 ? -0.8 : this.mode === 2 ? -1.2 : -0.43;
+    const high = this.mode === 3 ? 0.85 : this.mode === 1 ? 0.62 : this.mode === 2 ? 0.17 : 1.09;
     this.tilt = Math.max(low, Math.min(high, this.tilt + dy * 2.3));
     this.delay = 1.25;
   }
@@ -59,12 +67,23 @@ export class DriveCamera {
   constructor(
     private readonly camera: TargetCamera,
     private readonly rig: Pick<DriveRig, "height" | "halfWidth" | "halfLength">,
-  ) {}
+    eye?: readonly [number, number, number],
+  ) {
+    this.outsideNear = camera.minZ;
+    this.outsideRotation = camera.rotationQuaternion;
+    if (eye?.every(Number.isFinite)) this.eye = Vector3.FromArray(eye);
+  }
   get name() {
     return modes[this.mode];
   }
   cycle() {
-    this.mode = this.mode === 0 ? 1 : this.mode === 1 ? 2 : 0;
+    this.mode =
+      this.mode === 0 ? (this.eye ? 3 : 1) : this.mode === 3 ? 1 : this.mode === 1 ? 2 : 0;
+    const inside = this.mode === 3;
+    this.camera.minZ = inside ? 0.026 : this.outsideNear;
+    this.camera.rotationQuaternion = inside ? this.orientation : this.outsideRotation;
+    this.camera.updateUpVectorFromRotation = inside;
+    this.camera.upVector.set(0, 1, 0);
     this.reset();
   }
   reset() {
@@ -110,7 +129,8 @@ export class DriveCamera {
    * @param origin - The actual visible lease, never the requested next page.
    * @param terrain - Only active contacts may hide a boom. @param dt - Visual delta. */
   frame(
-    p: Pick<DrivePose, "x" | "y" | "z" | "pitch" | "yaw" | "speed">,
+    p: Pick<DrivePose, "x" | "y" | "z" | "pitch" | "yaw" | "speed"> &
+      Partial<Pick<DrivePose, "roll">>,
     origin: Vec2,
     terrain: DriveGround,
     dt: number,
@@ -138,7 +158,16 @@ export class DriveCamera {
     const localX = p.x - origin[0],
       localZ = p.z - origin[1];
     camera.fov = hood ? Math.min(1.45, 1.14 * this.magnification) : high ? 0.83 : 0.94;
-    if (hood) {
+    if (this.mode === 3 && this.eye) {
+      // Both eye offset and gaze are local to the vehicle. Banking and
+      // rebasing therefore cannot move the wheel relative to the viewer.
+      Quaternion.RotationYawPitchRollToRef(p.yaw, p.pitch, p.roll ?? 0, this.chassis);
+      this.eye.rotateByQuaternionToRef(this.chassis, camera.position);
+      camera.position.addInPlaceFromFloats(localX, p.y, localZ);
+      Quaternion.RotationYawPitchRollToRef(this.bearing, 0.34 + this.tilt, 0, this.gaze);
+      this.chassis.multiplyToRef(this.gaze, this.orientation);
+      camera.fov = Math.min(1.86, Math.PI * 0.5 * this.magnification);
+    } else if (hood) {
       // Stay ahead of roof furniture and inside neither glass nor crew.
       camera.position.set(
         localX + fwX * l * 0.76,
@@ -191,7 +220,7 @@ export class DriveCamera {
       const look = high ? carSpan * 0.92 : carSpan * 0.28;
       this.target.set(localX + viewX * look, p.y + h * 0.58, localZ + viewZ * look);
     }
-    camera.setTarget(this.target);
+    if (this.mode !== 3) camera.setTarget(this.target);
     // Input can run ahead of a saturated renderer. Publish the submitted
     // viewpoint, not a pointer command which has never reached Babylon.
     this.presented[0] = this.bearing;

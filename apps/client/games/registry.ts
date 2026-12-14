@@ -21,12 +21,12 @@ export const driveGame: GameDescriptor = {
     "S / ↓ · Brake, then reverse",
     "A D / ← → · Steer",
     "Space · Handbrake",
-    "Drag · Look around",
+    "Mouse · Look around (drag if unavailable)",
     "Ctrl + drag / ± · Zoom",
     "Home · Recenter",
-    "C · Chase, hood or overhead",
+    "C · Chase, cockpit, hood, overhead",
     "R · Find a safe start",
-    "Esc · Pause or resume",
+    "Esc · Release mouse and pause",
   ],
 };
 

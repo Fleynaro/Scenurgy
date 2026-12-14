@@ -4,6 +4,7 @@ import { FixedClock } from "../clock";
 import type { DriveHandle, DriveOptions } from "../host";
 import type { VectorGateway, WindowRequest } from "../../generation/gateway";
 import type { WindowLease } from "../../generation/residency";
+import { requestDriveLock, releaseDriveLock, pauseOnUnlock } from "./lock";
 import { bindLook } from "./look";
 import { DriveCamera } from "./camera";
 import { bindControls, Pedals } from "./controls";
@@ -44,11 +45,15 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   own(() => {
     car.dispose();
   });
-  const eyes = new DriveCamera(camera, vehicle.rig);
+  const eyes = new DriveCamera(camera, vehicle.rig, car.eye);
   const props = new Knockdowns(initial, runtime.shadow);
   const region = rollingWindow(
     {
       request: session.request,
+      graphics: runtime.graphics,
+      invalidate: () => {
+        dirty = true;
+      },
       ground,
       stream,
       gateway,
@@ -124,9 +129,20 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     dirty = true;
   }
   const handle: DriveHandle = {
+    getGraphics: () => region.graphics.getGraphics(),
+    setGraphics(settings, progress) {
+      if (!paused) return Promise.reject(Error("Pause before changing graphics."));
+      return region.graphics.setGraphics(settings, progress);
+    },
     pause(value) {
+      if (!value && region.updating) return;
       if (signal.aborted || paused === value) return;
       paused = value;
+      if (value) releaseDriveLock(canvas);
+      else {
+        requestDriveLock(canvas);
+        pauseOnUnlock(canvas, pause);
+      }
       stopTime();
       hud(performance.now(), true);
     },
@@ -134,6 +150,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
       if (signal.aborted) return;
       look.cancel();
       eyes.cycle();
+      car.cockpit(eyes.name === "Cockpit");
       dirty = true;
       hud(performance.now(), true);
     },
@@ -156,6 +173,13 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     },
     dispose: session.dispose,
   };
+  function pause() {
+    handle.pause(true);
+  }
+  pauseOnUnlock(canvas, pause);
+  own(() => {
+    releaseDriveLock(canvas);
+  });
   own(bindControls(canvas, pedals, { ...handle, paused: () => paused }));
   const tick = { blocked: false };
   const step = (dt: number) => {

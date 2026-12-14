@@ -111,7 +111,9 @@ it("distinguishes glass draws, compiles all tiers and omits the channel without 
         defines = effect.defines;
       });
       for (const tier of ["standard", "hd", "ultra", "eco"] as const) {
-        plugin.setQuality(tier);
+        make.setQuality(sampling(tier, caps, 512, 512, 1));
+        expect(display.material).toBe(material);
+        expect(make({ ...m, part: "streamed" }).material).toBe(material);
         await material.forceCompilationAsync(display);
         expect(defines.includes("SCENURGY_ROOMS")).toBe(tier === "ultra" || tier === "hd");
         expect(defines.includes("SCENURGY_ROOM_EXTRA")).toBe(tier === "ultra");

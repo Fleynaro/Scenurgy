@@ -1,3 +1,4 @@
+import { checkedGraphics, type DriveDisplay, type DriveGraphicsControls } from "./graphics";
 import { follow } from "../../generation/follow";
 import type { FrameData, VectorGateway, WindowRequest } from "../../generation/gateway";
 import type { WindowLease, WindowStream } from "../../generation/residency";
@@ -46,6 +47,8 @@ export async function sliced<T>(
 export function rollingWindow(
   args: {
     request: WindowRequest;
+    graphics: DriveDisplay;
+    invalidate(): void;
     stream: WindowStream;
     gateway: VectorGateway;
     ground: ResidentGround;
@@ -54,48 +57,95 @@ export function rollingWindow(
   },
   initial: WindowLease,
 ) {
-  const { request, stream, gateway, ground, notify } = args;
+  const { stream, gateway, ground, notify } = args;
+  let request = args.request;
+  let updating = false,
+    closed = false;
   let lease = initial,
     canPublish = false;
   let cook: AbortController | undefined;
   // The stock follower's starting eye is observer-local. Never give
   // ground vehicles a visual flight runway or distant collision permission.
-  const range = follow({ position: [0, 0, 0], yaw: 0, pitch: 0 }, request.center, request.radius, {
-    anticipate: true,
-    canPublish: () => canPublish,
-    load(center) {
-      const controller = (cook = new AbortController());
-      const candidate = gateway
-        .generate({ ...request, center }, (message) => {
-          if (!controller.signal.aborted) notify(message);
-        })
-        .then(async (frame) => {
-          controller.signal.throwIfAborted();
-          await sliced(ground.prepare(frame), controller.signal);
-          return frame;
-        });
-      return stream.prepare(candidate, lease);
+  function followCurrent() {
+    return follow({ position: [0, 0, 0], yaw: 0, pitch: 0 }, request.center, request.radius, {
+      anticipate: true,
+      canPublish: () => canPublish,
+      load(center) {
+        return prepare({ ...request, center }, notify);
+      },
+      cancel,
+      notice: notify,
+      replace: publish,
+    });
+  }
+  function prepare(candidateRequest: WindowRequest, progress: (text: string) => void) {
+    const controller = (cook = new AbortController());
+    const candidate = gateway
+      .generate(candidateRequest, (message) => {
+        if (!controller.signal.aborted) progress(message);
+      })
+      .then(async (frame) => {
+        controller.signal.throwIfAborted();
+        await sliced(ground.prepare(frame), controller.signal);
+        return frame;
+      });
+    return stream.prepare(candidate, lease);
+  }
+  function cancel() {
+    cook?.abort();
+    cook = undefined;
+    gateway.cancel();
+    ground.cancel();
+    stream.cancel();
+  }
+  function publish(frame: FrameData) {
+    // This runs only after both the exact CPU candidate and its warmed
+    // GPU counterpart passed every check. No await between the commits.
+    lease = stream.commit(frame);
+    ground.commit(frame);
+    cook = undefined;
+    request = { ...request, center: frame.center, lod: frame.lod };
+    args.publish(frame, lease);
+  }
+  // Never cache this value across an await. Closing a drive may abort its
+  // speculative work while the pause panel is still waiting for admission.
+  const unavailable = () => closed || updating;
+  let range = followCurrent();
+  const graphics: DriveGraphicsControls = {
+    getGraphics: () => ({ ...args.graphics.current(), lod: request.lod }),
+    async setGraphics(chosen, progress = notify) {
+      if (unavailable()) throw Error("Driving graphics are unavailable.");
+      const next = checkedGraphics(chosen);
+      const rebuild = next.lod !== request.lod;
+      updating = true;
+      try {
+        if (rebuild) {
+          // Never let a speculative neighbour overwrite this transaction.
+          // The old lease, including tyre support, stays live on failure.
+          range.close();
+          const frame = await prepare({ ...request, lod: next.lod }, progress);
+          if (closed) throw new DOMException("Drive closed.", "AbortError");
+          publish(frame);
+        }
+        args.graphics.apply(next, lease);
+        args.invalidate();
+      } catch (error) {
+        if (rebuild) cancel();
+        throw error;
+      } finally {
+        updating = false;
+        if (rebuild && !closed) range = followCurrent();
+      }
     },
-    cancel() {
-      cook?.abort();
-      cook = undefined;
-      gateway.cancel();
-      ground.cancel();
-      stream.cancel();
-    },
-    notice: notify,
-    replace(frame) {
-      // This runs only after both the exact CPU candidate and its warmed
-      // GPU counterpart passed every check. No await between the commits.
-      lease = stream.commit(frame);
-      ground.commit(frame);
-      cook = undefined;
-      args.publish(frame, lease);
-    },
-  });
+  };
   return {
+    graphics,
+    get updating() {
+      return updating;
+    },
     /** @param p - Global centre. @param submit - A view can be drawn this turn. */
     follow(p: Pick<DrivePose, "x" | "y" | "z" | "speed" | "yaw">, submit: boolean) {
+      if (unavailable()) return;
       canPublish = submit;
       range.project([p.x, p.y, p.z], [Math.sin(p.yaw) * p.speed, Math.cos(p.yaw) * p.speed]);
     },
@@ -106,8 +156,10 @@ export function rollingWindow(
       return range.status();
     },
     dispose() {
+      closed = true;
       range.close();
-      stream.cancel();
+      if (updating) cancel();
+      else stream.cancel();
     },
   };
 }

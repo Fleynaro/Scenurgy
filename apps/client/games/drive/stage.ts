@@ -1,3 +1,4 @@
+import type { DisplayOptions, DriveDisplay } from "./graphics";
 import { RenderScale } from "./render-scale";
 import { SceneInstrumentation } from "@babylonjs/core/Instrumentation/sceneInstrumentation";
 import { Engine } from "@babylonjs/core/Engines/engine";
@@ -38,21 +39,29 @@ export async function createDriveStage(
     scene.activeCamera = camera;
     // Keep material, DPR and vehicle geometry independent. Shadows fit
     // the static world and refresh on shifts, never on every wheel tick.
-    const quality = () =>
+    let settings: DisplayOptions = {
+      materials: canvas.clientWidth <= 700 ? "eco" : "standard",
+      resolution: "auto",
+    };
+    const quality = (tier: DisplayOptions["materials"]) =>
       sampling(
-        canvas.clientWidth <= 700 ? "eco" : "standard",
+        tier,
         engine.getCaps(),
         canvas.clientWidth,
         canvas.clientHeight,
         Math.min(1, devicePixelRatio),
       );
-    const q = quality();
-    engine.setHardwareScalingLevel(1 / q.scale);
+    // Screen resolution has a separate budget; picking HD materials
+    // on a handset must not also multiply its pixel workload.
+    const pixelScale = () => quality(canvas.clientWidth <= 700 ? "eco" : "standard").scale;
+    const q = quality(settings.materials);
+    engine.setHardwareScalingLevel(1 / pixelScale());
     engine.resize();
     const stage = createStage(scene);
     const { sky } = frame;
     const day = sky && sky.intensity > 0.45;
-    stage.environment(false, { profile: "landscape", floor: "none", sky: day ? "day" : "none" }, q);
+    const environment = { profile: "landscape", floor: "none", sky: day ? "day" : "none" } as const;
+    stage.environment(false, environment, q);
     stage.light(
       sky ? (day ? "day" : "night") : "studio",
       sky?.intensity === undefined ? 1.22 : 0.34 + 0.65 * sky.intensity,
@@ -77,12 +86,16 @@ export async function createDriveStage(
       mesh.isPickable = false;
       mesh.infiniteDistance = true;
     }
-    function publish(next: FrameData, lease: WindowLease) {
+    function fit(lease: WindowLease) {
       const { center, size, span, casters } = lease;
       const map = stage.shadows.getShadowMap();
       if (map) map.renderList = casters;
       stage.frame({ center: [center.x, center.y, center.z], size: [size.x, size.y, size.z], span });
       stage.shadows.frustumEdgeFalloff = 0.03;
+    }
+    function publish(next: FrameData, lease: WindowLease) {
+      fit(lease);
+      canvas.dataset.worldLod = String(next.lod);
       canvas.dataset.page = pageKey(next.center);
       canvas.dataset.instances = String(next.instances.length);
       canvas.dataset.retained = String(lease.retained);
@@ -92,14 +105,40 @@ export async function createDriveStage(
     publish(frame, current);
     const renderScale = new RenderScale();
     function updateResolution() {
-      engine.setHardwareScalingLevel(1 / (quality().scale * renderScale.value));
+      engine.setHardwareScalingLevel(1 / (pixelScale() * renderScale.value));
       engine.resize();
+      canvas.dataset.pixelScale = renderScale.value.toFixed(2);
     }
+    function record() {
+      canvas.dataset.materialTier = settings.materials;
+      canvas.dataset.resolutionMode = settings.resolution;
+    }
+    record();
+    const graphics: DriveDisplay = {
+      current: () => settings,
+      apply({ materials, resolution }, lease) {
+        if (materials !== settings.materials) {
+          // The cache owns both active and still-hidden stream templates.
+          // No reassignment of vertex buffers, window UV charts or maps.
+          const budget = quality(materials);
+          create.setQuality(budget);
+          stage.environment(false, environment, budget);
+          fit(lease);
+        }
+        if (resolution !== settings.resolution) {
+          renderScale.select(resolution);
+          updateResolution();
+        }
+        settings = { materials, resolution };
+        record();
+      },
+    };
     const resize = new ResizeObserver(updateResolution);
     resize.observe(canvas);
     return {
       initial: current,
       runtime: {
+        graphics,
         scene,
         engine,
         camera,

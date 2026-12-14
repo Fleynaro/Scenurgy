@@ -17,6 +17,33 @@ mechanisms; the Eco, Standard, High and Ultra geometry tiers remain
 independent. A new session starts with an intact car, not the last damage
 or control pose from Models.
 
+## Pause → Graphics
+
+Use **Apply graphics** before continuing. The pause menu holds a draft;
+Continue without applying keeps your previous settings. These controls are
+local to this drive, not changes to the saved map or the car's geometry.
+
+- **World materials**: Eco and Standard show coated glazing. HD adds
+  view-dependent room depth to [eligible window panes](../gallery/rendering/README.md#window-interiors-on-shells)
+  on supported devices. Ultra HD adds another furnishing layer. This is a
+  costly shader, not real rooms. It works at Far where the builder still
+  supplies pane charts, never on a distant skyline silhouette. Tiers also
+  control surface grain, anisotropy, the probe and shadow budget.
+- **World detail**: Far is the fast default for the example drives.
+  Medium requests a uniform Mid neighbourhood. Near requests the centre
+  page at Near, with Mid neighbours and external owners. The page follows
+  the car. Individual providers can still simplify a complex tower. Changing
+  this option takes longer: current contacts stay live until the new
+  neighbourhood at the same signed coordinates is staged and warmed.
+  If admission fails, choose a lower detail or continue the previous drive.
+- **Render scale**: Auto adapts to frame pressure. The fixed percentages
+  apply to each axis of the bounded 3D viewport, not the HUD. **Far + HD**
+  is a useful first step for clearer windows without a geometry reload.
+
+Materials and resolution reuse the existing scene, vehicle, ground, camera
+and uploaded geometry. The [city check](../../../tests/browser/drive-graphics.spec.ts)
+exercises these changes, switches to focused Near and drives on.
+
 ## One launch, one owner
 
 ```mermaid

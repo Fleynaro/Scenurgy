@@ -6,6 +6,7 @@ import { createDriveStage } from "./drive/stage";
 import { sliced } from "./drive/stream";
 import { drive } from "./drive/session";
 import type { Action } from "./drive/controls";
+import type { DriveGraphicsControls } from "./drive/graphics";
 import type { DriveRequest } from "./launch";
 
 export interface DriveOptions extends DriveRequest {
@@ -13,7 +14,7 @@ export interface DriveOptions extends DriveRequest {
   readonly onStatus: (message: string) => void;
   readonly onFrame: (info: { speedKmh: number; camera: string; paused: boolean }) => void;
 }
-export interface DriveHandle {
+export interface DriveHandle extends DriveGraphicsControls {
   pause(paused: boolean): void;
   reset(): void;
   cycleCamera(): void;
@@ -33,7 +34,7 @@ export async function startDrive(
   const { signal: external, onStatus } = options;
   external.throwIfAborted();
   if (options.world.map.mode !== "exterior") throw Error("Choose an exterior world for driving.");
-  const request = { ...options.world, radius: 1 as const };
+  const request = { ...options.world, radius: 1 as const, focusDetail: true };
   const gateway = new VectorGateway();
   const ground = new ResidentGround();
   const lifetime = new AbortController(),
@@ -63,10 +64,14 @@ export async function startDrive(
       "position",
       "heading",
       "camera",
+      "view",
       "fps",
       "draws",
       "triangles",
       "pixelScale",
+      "worldLod",
+      "materialTier",
+      "resolutionMode",
       "driveMs",
       "frameMs",
       "impacts",

@@ -1,8 +1,10 @@
+import { DrivePause } from "./DrivePause";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import type { DriveRequest } from "./launch";
 import type { GameDescriptor } from "./registry";
 
+import { requestDriveLock, releaseDriveLock } from "./drive/lock";
 import type { startDrive } from "./host";
 
 type Handle = Awaited<ReturnType<typeof startDrive>>;
@@ -90,6 +92,7 @@ export function DriveSession({
   const [handle, setHandle] = useState<Handle>();
   const [status, progress] = useState("Preparing vehicle and world…");
   const [error, report] = useState("");
+  const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
   const focus = () => canvas.current?.focus({ preventScroll: true });
   useEffect(() => {
@@ -99,6 +102,7 @@ export function DriveSession({
     const { signal } = stop;
     let running: Handle | undefined;
     focus();
+    requestDriveLock(target);
     void import("./host")
       .then(async ({ startDrive }) => {
         signal.throwIfAborted();
@@ -126,10 +130,13 @@ export function DriveSession({
         else focus();
       })
       .catch((cause: unknown) => {
-        if (!signal.aborted)
+        if (!signal.aborted) {
+          releaseDriveLock(target);
           report(cause instanceof Error ? cause.message : "Could not start driving.");
+        }
       });
     return () => {
+      releaseDriveLock(target);
       stop.abort();
       running?.dispose();
     };
@@ -137,7 +144,15 @@ export function DriveSession({
   useEffect(() => {
     if (!handle) return;
     function escape(e: KeyboardEvent) {
-      if (e.code !== "Escape" || e.repeat || e.defaultPrevented) return;
+      if (
+        busy ||
+        e.code !== "Escape" ||
+        e.repeat ||
+        e.defaultPrevented ||
+        document.pointerLockElement === canvas.current ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
       e.preventDefault();
       handle?.pause(!paused);
       if (paused) focus();
@@ -146,7 +161,7 @@ export function DriveSession({
     return () => {
       window.removeEventListener("keydown", escape);
     };
-  }, [handle, paused]);
+  }, [handle, paused, busy]);
 
   return (
     <main className="drive-session" aria-label={game.title}>
@@ -164,6 +179,7 @@ export function DriveSession({
         {handle && (
           <>
             <button
+              disabled={busy}
               onClick={() => {
                 handle.cycleCamera();
                 focus();
@@ -172,6 +188,7 @@ export function DriveSession({
               <Icon name="camera" size={17} /> Camera
             </button>
             <button
+              disabled={busy}
               onClick={() => {
                 handle.reset();
                 focus();
@@ -180,6 +197,7 @@ export function DriveSession({
               <Icon name="reset" size={17} /> Reset
             </button>
             <button
+              disabled={busy}
               onClick={() => {
                 handle.pause(!paused);
                 focus();
@@ -201,19 +219,16 @@ export function DriveSession({
         <p className="drive-note" role="alert">
           {error}
         </p>
-      ) : paused ? (
-        <section className="drive-note">
-          <h2>Paused</h2>
-          <button
-            className="game-go"
-            onClick={() => {
-              handle?.pause(false);
-              focus();
-            }}
-          >
-            Continue driving
-          </button>
-        </section>
+      ) : paused && handle ? (
+        <DrivePause
+          handle={handle}
+          busy={busy}
+          setBusy={setBusy}
+          resume={() => {
+            handle.pause(false);
+            focus();
+          }}
+        />
       ) : (
         status && (
           <p className="drive-note" data-live={!!handle} role="status">
@@ -221,7 +236,9 @@ export function DriveSession({
           </p>
         )
       )}
-      <p id="drive-hints">{game.controls.join(" · ")}</p>
+      <p id="drive-hints" hidden={paused}>
+        {game.controls.join(" · ")}
+      </p>
       {handle && !paused && <Touch handle={handle} focus={focus} />}
     </main>
   );

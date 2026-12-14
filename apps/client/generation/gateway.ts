@@ -14,6 +14,10 @@ export type Focus = Readonly<{ center: Page; radius: 0 | 1; lod: Lod; hour: numb
 export interface WindowRequest extends Focus {
   readonly map: VectorMap;
   readonly horizon?: HorizonRadius;
+  /** Optional mixed foreground: keep the observer's page at Near and
+   * its eight neighbours and outside owners at Mid, never eight more
+   * inspection pages. Omitted for uniform editor/export requests. */
+  readonly focusDetail?: boolean;
 }
 export interface FrameData extends WindowRequest {
   readonly instances: readonly Instance[];
@@ -143,13 +147,19 @@ export class VectorGateway {
           signal.throwIfAborted();
           const key = pageKey(page);
           const observer = key === pageKey(center) && map.mode === "exterior";
-          const id = [revision, lod, key, extra ? [pageKey(center), radius].join(":") : ""].join(
-            "/",
-          );
+          // The actual tier is part of both the signed worker stamp and
+          // the cache identity. A returning centre must not reuse its ring mesh.
+          const pageLod = request.focusDetail && lod === 0 && !observer ? 1 : lod;
+          const id = [
+            revision,
+            pageLod,
+            key,
+            extra ? [pageKey(center), radius].join(":") : "",
+          ].join("/");
           let packet = this.cache.get(id);
           const sample = observer && !light;
           if (packet) cacheHits++;
-          const stamp: Stamp = { epoch, revision, page, lod };
+          const stamp: Stamp = { epoch, revision, page, lod: pageLod };
           const input: PageWork = {
             stamp,
             map,

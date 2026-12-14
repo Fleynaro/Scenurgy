@@ -59,6 +59,7 @@ function setup() {
   const create: ReturnType<typeof surfaces> = Object.assign(
     (part: ProjectedMesh) => CreateBox(part.part, { height: 4, width: 0.2, depth: 0.2 }, scene),
     {
+      setQuality: () => {},
       sweep: function* () {
         yield;
       },
@@ -67,6 +68,39 @@ function setup() {
   return { engine, scene, create };
 }
 describe("Drive foreground and chase", () => {
+  it("places a cockpit eye in chassis space, including bank and page rebasing, and restores external views", () => {
+    const { engine, scene } = setup();
+    try {
+      const eye = new TargetCamera("driver", Vector3.Zero(), scene),
+        rotation = eye.rotationQuaternion,
+        near = eye.minZ;
+      const camera = new DriveCamera(
+        eye,
+        { height: 1.5, halfLength: 2, halfWidth: 1 },
+        [-0.38, 1.2, 0.2],
+      );
+      const p = { x: 200, y: 3, z: 4, yaw: Math.PI / 2, pitch: 0, roll: Math.PI / 2, speed: 0 };
+      const empty = { sample: () => undefined, nearby: () => undefined };
+      camera.cycle();
+      camera.frame(p, [192, 0], empty, 0.02);
+      expect(camera.name).toBe("Cockpit");
+      expect(eye.position.x).toBeCloseTo(8.2);
+      expect(eye.position.y).toBeCloseTo(2.62);
+      expect(eye.position.z).toBeCloseTo(5.2);
+      const before = eye.position.clone();
+      camera.turn(0.4, 0.1);
+      camera.frame(p, [192, 0], empty, 0.02);
+      expect(eye.position.equalsWithEpsilon(before)).toBe(true);
+      camera.cycle();
+      camera.frame(p, [192, 0], empty, 0.02);
+      expect(eye.minZ).toBe(near);
+      expect(eye.rotationQuaternion).toBe(rotation);
+      expect(camera.name).toBe("Hood");
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
   it("consumes held inputs independently, including same-direction keys", () => {
     const pedals = new Pedals();
     pedals.press("forward", true);
@@ -214,6 +248,7 @@ describe("Drive foreground and chase", () => {
     const camera = new DriveCamera(eye, { height: 1.5, halfLength: 2, halfWidth: 1 });
     const captures = new Set<number>();
     const canvas = Object.assign(new EventTarget(), {
+      ownerDocument: { pointerLockElement: null },
       clientWidth: 400,
       clientHeight: 600,
       setPointerCapture: (id: number) => captures.add(id),

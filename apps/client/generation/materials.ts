@@ -70,7 +70,31 @@ export function surfaces(
 ) {
   const textures = new Map<Uint8Array, RawTexture>();
   const finishes = new Map<string, PBRMaterial>();
-  const hd = highDetail(quality.tier);
+  let hd = highDetail(quality.tier);
+  // Keep only the plugins owned by each live cache entry. Dropping a page
+  // must release its shaders, even during a later graphics change.
+  type Detail = Microstructure | StockGrain | PhysicalSurface | WindowSurface;
+  const plugins = new WeakMap<PBRMaterial, Detail[]>();
+  function register(material: PBRMaterial, detail: Detail) {
+    const set = plugins.get(material);
+    if (set) set.push(detail);
+    else plugins.set(material, [detail]);
+  }
+  /** @param next - Display budget only. Update retained, hidden staged and
+   * newly streamed stock together without replacing GPU buffers or images. */
+  function setQuality(next: ReturnType<typeof sampling>) {
+    quality = next;
+    hd = highDetail(next.tier);
+    for (const material of finishes.values()) {
+      material.enableSpecularAntiAliasing = hd && derivatives;
+      for (const plugin of plugins.get(material) ?? []) {
+        if (plugin instanceof PhysicalSurface || plugin instanceof WindowSurface)
+          plugin.setQuality(next.tier);
+        else plugin.setQuality(hd);
+      }
+    }
+    for (const image of textures.values()) image.anisotropicFilteringLevel = next.anisotropy;
+  }
   const derivatives = scene.getEngine().getCaps().standardDerivatives;
   function texture(map: GallerySurfaceMap) {
     let image = textures.get(map.rgba);
@@ -157,14 +181,14 @@ export function surfaces(
         material.alpha === 1 &&
         derivatives
       )
-        new StockGrain(material, map.grain, hd);
+        register(material, new StockGrain(material, map.grain, hd));
     }
-    if (p.detail?.strength) new Microstructure(material, p.detail, hd);
+    if (p.detail?.strength) register(material, new Microstructure(material, p.detail, hd));
     if (p.clearFinish) new ClearFinish(material, p.clearFinish);
     const wear = bindWeathering(material, p, stock);
     if (stock && derivatives)
-      new PhysicalSurface(material, stock, wear, quality.tier, p.stockStrength);
-    if (windows) new WindowSurface(material, quality.tier, night);
+      register(material, new PhysicalSurface(material, stock, wear, quality.tier, p.stockStrength));
+    if (windows) register(material, new WindowSurface(material, quality.tier, night));
     finishes.set(key, material);
     return material;
   }
@@ -227,5 +251,5 @@ export function surfaces(
         yield;
       }
   }
-  return Object.assign(make, { sweep });
+  return Object.assign(make, { sweep, setQuality });
 }

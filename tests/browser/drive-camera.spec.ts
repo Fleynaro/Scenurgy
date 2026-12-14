@@ -4,6 +4,11 @@ test("orbits the driving view without steering and keeps the pause and mode cont
   page,
 }, info) => {
   test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLCanvasElement.prototype, "requestPointerLock", {
+      value: () => Promise.reject(new DOMException("Disabled", "NotAllowedError")),
+    });
+  });
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
     await page.addInitScript({
       path: "tools/provider-fixtures/no-gamepads.js",
@@ -47,6 +52,8 @@ test("orbits the driving view without steering and keeps the pause and mode cont
   await expect.poll(() => view(0)).toBeCloseTo(-Math.PI / 2, 1);
   await page.keyboard.press("Home");
   await expect(canvas).toHaveAttribute("data-view", "0.0000,0.0000,1.0000");
+  await page.keyboard.press("KeyC");
+  await expect(canvas).toHaveAttribute("data-camera", "Cockpit");
   await page.keyboard.press("KeyC");
   await expect(canvas).toHaveAttribute("data-camera", "Hood");
   await page.getByRole("button", { name: "Camera", exact: true }).click();

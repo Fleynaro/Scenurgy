@@ -16,21 +16,31 @@ workers, frame work, graphics and physics resources.
 
 ## Looking around
 
-Drag on the canvas with the left button or a finger to orbit. **C** or
-**Camera** cycles Chase, Hood and Overhead. Chase and Overhead turn through
-360° around the car. Hood looks left and right from a point above the nose,
-not through the driver’s head. Drag vertically with **Ctrl** held, use
-**+ / −** or the wheel to zoom. **Home** resets only the view.
+**Start driving** and **Continue driving** request [pointer lock](lock.ts)
+on desktop. Move the mouse to look, with no button held. **Esc** releases
+the cursor and pauses the drive. If the browser denies capture, drag to
+look, or click the canvas to request capture again. On touch, drag with
+one finger while another can steer or accelerate.
 
-[Look input](look.ts) captures one pointer, not the document. A second finger
-on the touch controls can keep accelerating or steering. Pause, loss of focus,
-lost capture and switching views release the gesture. A parked car keeps
-the angle. In motion the view returns smoothly after 1.25 s of hands-off
-driving, without changing the vehicle heading or the streaming observer.
+**C** or **Camera** cycles Chase → Cockpit → Hood → Overhead. Cockpit
+uses the seated driver's actual eye midpoint. Only that driver's head
+is hidden in this view. Hands, steering wheel and passengers stay in the
+same scene. A vehicle without an eye binding skips this mode. Hood is a
+separate camera above the nose. Chase and Overhead orbit through 360°.
+Use **Ctrl** + vertical left drag, **+ / −** or the wheel to zoom.
+**Home** recenters only the camera.
+
+[Look input](look.ts) cancels held gestures on pause, focus loss and
+view changes. A parked car keeps the angle. In motion the view returns
+smoothly after 1.25 seconds of hands-off driving. Turning the camera
+never changes the vehicle heading or the streaming observer.
 The orbit shortens against nearby resident contact boxes and samples the ground
 along its arm. These are local proxies, not triangle-perfect visibility.
 The [browser check](../../../../tests/browser/drive-camera.spec.ts) covers
 drag, wheel-free zoom, switching while focused and pause during a moving orbit.
+
+The [pointer-lock check](../../../../tests/browser/drive-eye.spec.ts) covers
+relative motion, the cockpit, browser unlock and resume on desktop Chromium.
 
 ## Frame budget
 

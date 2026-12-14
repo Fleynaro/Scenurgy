@@ -1,12 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const cameraMetrics = [
-  "fps",
-  "driveMs",
-  "generationMs",
-  "uploadPeakMs",
-  "frameMs",
-] as const;
+const cameraMetrics = ["fps", "driveMs", "generationMs", "uploadPeakMs", "frameMs"] as const;
 
 for (const world of ["Field", "City"] as const) {
   test(`drives a real car in a generated ${world.toLowerCase()} window`, async ({ page }, info) => {
@@ -51,12 +45,21 @@ for (const world of ["Field", "City"] as const) {
       body: await canvas.screenshot({ type: "jpeg", quality: 84 }),
       contentType: "image/jpeg",
     });
-    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    if ((await canvas.getAttribute("data-mouse")) === "captured")
+      await page.keyboard.press("Escape");
+    else await page.getByRole("button", { name: "Pause", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Paused", exact: true })).toBeVisible();
     const parked = await canvas.getAttribute("data-position");
-    await page.evaluate(() => new Promise<void>((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-    }));
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              resolve();
+            }),
+          );
+        }),
+    );
     await expect(canvas).toHaveAttribute("data-position", parked ?? "");
     await page.getByRole("button", { name: "Exit", exact: true }).click();
     await expect(page.getByRole("button", { name: "Start driving" })).toBeVisible();
