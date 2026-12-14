@@ -29,6 +29,24 @@ Pick directions need not be normalized. Reach is inclusive, default infinite. On
 
 Admission is linear in index count and graph size. A query scans page bounds, then candidate triangles. Edits revisit affected batches plus the compact page summaries and reachable support edges; no per-frame full-model scan is needed. The worst case is still linear in all visible faces if pages have overlapping extents. Current ceilings: 4,096 rigid input draws, 300k triangles, 1M vertices, 32,768 owners, 32 supports per owner and 65,536 total links. Each edit permits up to 100k intersected faces, 450k intermediate polygon corners and 50k fresh lining faces. Revisions stop at 450k triangles or 1.5M vertices. Reset rather than silently erasing older holes on refusal.
 
+## Closed finishes at natural edges
+
+On an independent anchored model a provider's `recessDepth` reserves a
+substrate behind that **specific** surface. When the visible finish is
+smaller than the mark its original triangles may disappear entirely.
+The inset lining then owns the hit, including on the reverse side, and
+stays opaque and stationary. It cannot be drilled again. A dedicated
+[perimeter pass](section.ts) joins cut edges and original sheet ends to
+the backing, without extruding internal UV or material seams. At an
+opening the return follows the supplied border, not an inset toward a
+potentially distant contact. Separate islands of the same owner never
+span the opening. An adjacent pane can still shatter independently.
+
+This reservation is not an inferred support: mobile models, solid cores
+and structural/support graphs retain the ordinary actual-rim requirement.
+The [full-panel cases](../../../tests/unit/gallery-damage.test.ts) check
+both sides, the gap and the actual empty source draws after the edit.
+
 ## Bounded local edits on large anchored surfaces
 
 A builder may opt into [surface windows](windows.ts) for **independent**
@@ -90,7 +108,7 @@ Set `structure: "root"` on the load-bearing reference surface(s) and `"carrier"`
 
 The [worker pass](islands.ts) compares the surviving carrier graph against the same graph with the previous cut triangles restored as temporary witnesses. [Spatial bounds](joins.ts) cull candidate pairs; [geometric tests](contact.ts) measure positive-length contact even across duplicate vertices, independent draws, crossing plates and partial T seams. Tolerance is 0.00000035 × scale. Only a split previously connected to a root counts. Per initial component the largest surviving root area stays, then carrier area, then stable face order. A separate component with area at least 0.000025 × scale² activates release. Already separate stock does not independently establish a split. Patches of affected owners and supported trim follow the nearer side by triangle-centre to actual carrier distance, limited to 0.045 × scale. This is a **presentation approximation**, not a physical constraint solver. Trim, hidden lining and overlap of bounding boxes cannot reconnect the structure.
 
-[Lining attachment](lining.ts) resolves the old and new cut walls and dent floors **after** assigning motion to the source faces. This also applies to local edits without a structural root. Each connected patch needs a positive-length seam or an area contact with surviving stock of its own owner (or the common opt-in solid). A point, proximity alone or another panel of the same owner elsewhere does not qualify. Keep the patch intact with a stationary rim if present; otherwise let it follow the contacted moving section, in stable group order. Discard an unsupported generated patch, never the authored surface. This removes floating wafers without opening windows in retained walls. Each cut permits 160k lining faces, 160k lazily inspected source faces and 12M candidate visits per tree, using the same drawing tolerance as the structural graph. Over-budget edits fail atomically.
+[Lining attachment](lining.ts) resolves the old and new cut walls and dent floors **after** assigning motion to the source faces. This also applies to local edits without a structural root. Except for the reserved anchored substrates described above, each connected patch needs a positive-length seam or an area contact with surviving stock of its own owner (or the common opt-in solid). A point, proximity alone or another panel of the same owner elsewhere does not qualify. Keep the patch intact with a stationary rim if present; otherwise let it follow the contacted moving section, in stable group order. Discard an unsupported generated patch, never the authored surface. This removes floating wafers without opening windows in retained walls. Each cut permits 160k lining faces, 160k lazily inspected source faces and 12M candidate visits per tree, using the same drawing tolerance as the structural graph. Over-budget edits fail atomically.
 
 [Projection of free stock](detached.ts) removes these triangles from future picks in the same transaction. `delta.detached` carries up to eight largest visible sections of area at least 0.001 × scale². Smaller removed pieces do not get long-lived bodies. Position each group at its common `position`, animate its local meshes together using `velocity` and `spin`, and reuse material maps from the corresponding `sources` draw indices. The extra torn-edge draw has no map. Unlike local short-lived debris, these groups contain the actual surviving indexed geometry. No scene graph or moving collision targets are retained by the session.
 

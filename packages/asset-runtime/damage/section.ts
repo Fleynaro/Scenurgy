@@ -94,6 +94,11 @@ export function freshEdge(a: Corner, b: Corner, s: Stamp) {
     (p) => Math.abs(distance(a.p, s.point, p)) < eps && Math.abs(distance(b.p, s.point, p)) < eps,
   );
 }
+function cornerKey({ p }: Corner, stamp: Stamp) {
+  return sub(p, stamp.point)
+    .map((x) => Math.round(x / (stamp.radius * 1e-7)))
+    .join(",");
+}
 /** @param drafts - Clipped faces of one protected owner, across all draws.
  * @returns Directed starting corners of its exposed perimeter. An inset
  * backing can meet an original panel end before reaching the cutter edge.
@@ -105,14 +110,10 @@ export function recessPerimeter(drafts: ReadonlyMap<number, ReadonlyMap<number, 
   const edges = new Map<string, Corner | null>();
   for (const edits of drafts.values())
     for (const { inside, stamp } of edits.values()) {
-      const key = ({ p }: Corner) =>
-        sub(p, stamp.point)
-          .map((x) => Math.round(x / (stamp.radius * 1e-7)))
-          .join(",");
       let a = at(inside, inside.length - 1);
-      let start = key(a);
+      let start = cornerKey(a, stamp);
       for (const b of inside) {
-        const end = key(b);
+        const end = cornerKey(b, stamp);
         if (freshEdge(a, b, stamp)) border.add(a);
         else if (start !== end) {
           const id = start < end ? start + ":" + end : end + ":" + start;
@@ -123,8 +124,21 @@ export function recessPerimeter(drafts: ReadonlyMap<number, ReadonlyMap<number, 
         start = end;
       }
     }
-  for (const edge of edges.values()) if (edge) border.add(edge);
-  return border;
+  // A return abutting a pre-existing opening must follow the authored
+  // footprint, even with several islands sharing one provider identity.
+  // Mark both endpoints including duplicated vertices on the next face.
+  const original = new Set<string>();
+  for (const [id, edge] of edges) {
+    if (!edge) continue;
+    border.add(edge);
+    const split = id.indexOf(":");
+    original.add(id.slice(0, split));
+    original.add(id.slice(split + 1));
+  }
+  return {
+    has: (v: Corner) => border.has(v),
+    natural: (v: Corner, stamp: Stamp) => original.has(cornerKey(v, stamp)),
+  };
 }
 /** @param m - Indexed plate. @param k - Triangle start. @param s - Material cutter.
  * @returns Convex exterior pieces and missing polygon, or no edit.

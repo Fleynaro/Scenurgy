@@ -6,7 +6,7 @@ import { prepareBend } from "./deform";
 import { finiteTriple } from "./geometry";
 import type { FractureComponent, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { profilesFor, revisedFaces, revisedVertices } from "./admission";
+import { independentAnchored, profilesFor, revisedFaces, revisedVertices } from "./admission";
 import { admitStock } from "./windows";
 import { Ejecta, expose } from "./debris";
 import { at, dot, offset, sub } from "./geometry";
@@ -46,6 +46,10 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
   let meshes = [...model.meshes];
   const stockCount = meshes.length;
   const windows = admitStock(recipe, meshes);
+  // A protected finish has reserved backing, not just a thin floating
+  // face. In an anchored room its last exposed triangle may disappear
+  // without consuming the substrate. Never apply this to a support graph.
+  const anchoredBacking = independentAnchored(recipe);
   let pages = meshes.map((m) => (m.background ? [] : survey(m, profiles)));
   let parts = envelope(pages, stockCount);
   if (parts.size !== profiles.size || !parts.size)
@@ -186,7 +190,8 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
             drafts.set(index, byFace);
           }
           byFace.set(i, cut);
-          if (index < stockCount) release.record(c, cut);
+          if (index < stockCount && !(anchoredBacking && c.recessDepth !== undefined))
+            release.record(c, cut);
         }
       }
     }
@@ -230,7 +235,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     if (!needsAssembly && !next[stockCount]) return publish(next, result);
     const current = next.map((m, i) => (meshes[i] === m ? at(pages, i) : survey(m, profiles)));
     if (!needsAssembly) {
-      bindLining({ current, stockCount, profiles, scale, next }, new Map());
+      bindLining({ current, stockCount, profiles, scale, next, anchoredBacking }, new Map());
       return publish(next, result);
     }
     const detached = separate(

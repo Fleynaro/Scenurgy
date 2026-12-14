@@ -112,6 +112,23 @@ export function profilesFor(recipe: FractureRecipe) {
   if (queue.length !== profiles.size) throw new RangeError("Missing or cyclic fracture supports");
   return { profiles, dependents };
 }
+/** @param recipe - Validated builder bindings.
+ * @returns Whether the static finish itself is rooted. Even one carrier,
+ * support or moving mount requires the ordinary structural survey. */
+export function independentAnchored(recipe: FractureRecipe) {
+  return (
+    recipe.body === "anchored" &&
+    recipe.section === undefined &&
+    recipe.components.every(
+      (c) =>
+        c.structure === undefined &&
+        !c.solid &&
+        !c.fixed &&
+        !c.contactMount &&
+        c.supports === undefined,
+    )
+  );
+}
 // The same editable input ceiling applies to a full model or one live
 // neighborhood of a larger immutable display.
 export const editFaces = 300000,

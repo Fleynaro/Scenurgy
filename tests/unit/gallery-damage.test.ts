@@ -624,3 +624,73 @@ it("charges backing stores and refuses an oversized worker reply before publishi
   expect(session.meshes).toBe(stable);
   expect(session.impact(prior, 1).removed).toBeGreaterThan(0);
 });
+
+it.each([1, -1])(
+  "keeps an independent full-panel backing from side %i, never a door plug",
+  (side) => {
+    const wall = sheet("wall", 0, 0, 0.055);
+    // A second panel shares the same occurrence but not the doorway between
+    // them. The scar must not bulge over the edge into the opening.
+    const jamb = sheet("wall", 0, 0.24, 0.05);
+    const glass = { ...sheet("pane", 0, 0.7, 0.09), opacity: 0.24 };
+    const model = {
+      meshes: [wall, jamb, glass],
+      fracture: {
+        scale: 10,
+        body: "anchored",
+        components: [
+          profile("wall", { coreKind: "masonry", thickness: 0.16, recessDepth: 0.08 }),
+          profile("pane", { coreKind: "glass", breakaway: true, thickness: 0.01 }),
+        ],
+      },
+    } as const;
+    const state = createGalleryDamageSession(model);
+    const pick = (x: number, sign = side) => state.pick([x, 0, sign], [0, 0, -sign]);
+    expect(state.impact(required(pick(0)), 1, 2).removed).toBe(4);
+    expect(state.meshes[0]?.indices.length).toBe(0);
+    expect(state.meshes[1]?.indices.length).toBe(0);
+    expect(state.meshes[2]).toBe(glass);
+    const check = () => {
+      for (const x of [-0.053, 0, 0.053, 0.191, 0.24, 0.289]) {
+        for (const sign of [1, -1]) {
+          const back = required(pick(x, sign));
+          expect(back.mesh).toBe(3);
+          expect(back.part).toBe("wall");
+          expect(back.point[2]).toBeCloseTo(-0.08 * side, 5);
+          expect(state.impact(back, 1, 2).changed).toHaveLength(0);
+        }
+      }
+      for (const x of [-0.056, 0.056, 0.12, 0.189, 0.291]) expect(pick(x)).toBeUndefined();
+      const section = required(state.meshes[3]);
+      expect(section.opacity ?? 1).toBe(1);
+      expect(section.frontFacesOnly).not.toBe(true);
+      expect(required(section.colors).every((v, i) => i % 4 !== 3 || v === 1)).toBe(true);
+    };
+    check();
+    const burst = state.impact(required(pick(0.7)), 1, 2);
+    expect(burst.debris.length).toBeGreaterThan(0);
+    expect(burst.debris.every((d) => d.mesh.opacity === glass.opacity)).toBe(true);
+    expect(pick(0.7)).toBeUndefined();
+    check();
+  },
+);
+
+it("does not promote mobile or structural stock to permanent anchored backing", () => {
+  const panel = sheet("plate", 0, 0, 0.06);
+  const finish = profile("plate", { thickness: 0.16, recessDepth: 0.08 });
+  const structure = sheet("pier", 0, 2, 0.2);
+  const mobile = build([panel], [finish]);
+  const assembly = {
+    meshes: [panel, structure],
+    fracture: {
+      scale: 10,
+      body: "anchored",
+      components: [{ ...finish, structure: "trim" }, profile("pier", { structure: "root" })],
+    },
+  } as const;
+  for (const model of [mobile, assembly]) {
+    const state = createGalleryDamageSession(model);
+    expect(state.impact(above(state), 1, 2).removed).toBeGreaterThan(0);
+    expect(state.pick([0, 0, 1], [0, 0, -1])).toBeUndefined();
+  }
+});

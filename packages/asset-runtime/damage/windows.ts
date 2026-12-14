@@ -1,6 +1,13 @@
 import type { FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { admitDraws, editFaces, editVertices, revisedFaces, revisedVertices } from "./admission";
+import {
+  admitDraws,
+  independentAnchored,
+  editFaces,
+  editVertices,
+  revisedFaces,
+  revisedVertices,
+} from "./admission";
 import { overlaps, type Page } from "./survey";
 import type { FractureShard } from "./types";
 
@@ -41,19 +48,7 @@ export function admitStock(recipe: FractureRecipe, meshes: readonly GalleryMesh[
     admitDraws(meshes);
     return;
   }
-  if (
-    !Object.is(recipe.surfaceWindows, true) ||
-    recipe.body !== "anchored" ||
-    recipe.section !== undefined ||
-    recipe.components.some(
-      (c) =>
-        c.structure !== undefined ||
-        c.solid ||
-        c.fixed ||
-        c.contactMount ||
-        c.supports !== undefined,
-    )
-  )
+  if (!Object.is(recipe.surfaceWindows, true) || !independentAnchored(recipe))
     throw RangeError("Local surface windows require independent anchored stock");
   if (!meshes.length || meshes.length > 4096) throw RangeError("Invalid damage draw count");
 

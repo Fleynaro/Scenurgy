@@ -23,7 +23,9 @@ interface BearingPage extends Page {
  * lining replaces the fixed draw in-place. Unsupported caps are discarded,
  * not converted into physical debris with a trajectory of their own. */
 export function bindLining(
-  input: Pick<SeparationInput, "current" | "stockCount" | "profiles" | "scale" | "next">,
+  input: Pick<SeparationInput, "current" | "stockCount" | "profiles" | "scale" | "next"> & {
+    readonly anchoredBacking?: boolean;
+  },
   tags: ReadonlyMap<number, Int32Array>,
 ) {
   const { current, stockCount, profiles, scale, next } = input;
@@ -69,6 +71,13 @@ export function bindLining(
   for (const [i, f] of walls.entries()) {
     const id = at(after, i);
     if (support.get(id) === 0) continue;
+    // The provider reserves a real substrate behind these stationary
+    // panels. Even if all of the visible paint disappears, its inset
+    // surface remains rooted. Glass and unsupported caps still need a rim.
+    if (input.anchoredBacking && profiles.get(f.part)?.recessDepth !== undefined) {
+      support.set(id, 0);
+      continue;
+    }
     index.visit(f, eps, (j) => {
       if (support.get(id) === 0) return;
       const p = at(pages, j);

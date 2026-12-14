@@ -3,7 +3,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { FractureHit, FractureShard } from "./types";
 import { at, cross, dot, jitter, offset, sub, unit } from "./geometry";
 import { craze } from "./glass";
-import { freshEdge, type Corner, type Cut, type Stamp } from "./section";
+import { freshEdge, type recessPerimeter, type Cut, type Stamp } from "./section";
 import type { SectionStock } from "./projection";
 
 const neutral: Vec3 = [0.29, 0.29, 0.29];
@@ -56,7 +56,7 @@ export function expose(
   cut: Cut,
   component: FractureComponent,
   lipOnly = false,
-  perimeter?: ReadonlySet<Corner>,
+  perimeter?: ReturnType<typeof recessPerimeter>,
 ) {
   const { stamp: s, inside } = cut;
   const color = pigment(component);
@@ -90,8 +90,13 @@ export function expose(
       let left = a.p,
         right = next.p;
       if (recess && !lipOnly) {
-        left = shoulder(left, s);
-        right = shoulder(right, s);
+        // Chipped shoulders lean inward toward the contact. A panel
+        // bordering a doorway can instead have the contact outside its
+        // footprint. Keep those endpoint returns exactly normal to stock.
+        left = perimeter?.natural(a, s) ? offset(left, s.normal, -0.32 * depth) : shoulder(left, s);
+        right = perimeter?.natural(next, s)
+          ? offset(right, s.normal, -0.32 * depth)
+          : shoulder(right, s);
         stock.add(component.part, color, a.p, next.p, right, component.coreKind);
         stock.add(component.part, color, a.p, right, left, component.coreKind);
       }
