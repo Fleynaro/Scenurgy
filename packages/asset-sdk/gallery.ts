@@ -3,6 +3,7 @@ import type { EquipmentBody } from "./equipment/contract";
 import type { AssetRig, AssetSkin } from "./rig";
 import type { SurfaceRange } from "./geometry";
 import type { GallerySurfaceMap } from "./gallery-surface-map";
+import type { MechanismManifest } from "./mechanisms";
 
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
 export type GalleryValues = Readonly<Record<string, string | number | boolean>>;
@@ -205,6 +206,8 @@ export interface GalleryStage {
   }[];
 }
 export interface GalleryModel {
+  /** Optional instance-local interaction metadata for exact semantic mesh owners. */
+  readonly mechanisms?: MechanismManifest;
   /** Opt-in transient fracture capability, retained only on requested builds. */
   readonly fracture?: FractureRecipe;
   /** Optional bounded backdrop, camera and illumination, independent of LOD. */

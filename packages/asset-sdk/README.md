@@ -145,3 +145,14 @@ The [equipment binding](equipment/README.md) links this admission result to actu
 The optional [skinned mesh writer](skinned-mesh.ts) supplies parent-first joints, indexed optical ranges, sparse facial deformations and material batching without a renderer.
 
 [Gallery fracture metadata](gallery-fracture.ts) is an optional builder declaration for the [transient inspection runtime](../asset-runtime/damage/README.md). It binds stable surface owners rather than pigment, triangle numbers or named asset branches. Omit the field entirely for ordinary builds.
+
+## Object mechanism manifests
+
+Use [mechanisms.ts](mechanisms.ts) to declare post-build controls over stable
+semantic owners, as opposed to asking for a fresh build when a door moves.
+`GalleryModel.mechanisms` is optional and can cross the worker boundary; validate
+it against the exact owners for that LOD. Keep baked geometry at the specified
+initial fraction. Assembly builders use distinct occurrence paths for repeated
+children and remap the referenced semantic IDs and anchors into their output
+frame. The [runtime contract](../asset-runtime/mechanisms/README.md) explains
+the sampling law and current interaction boundaries.

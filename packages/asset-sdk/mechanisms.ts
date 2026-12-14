@@ -1,0 +1,218 @@
+/** Renderer-independent, JSON-safe mechanism descriptions. Built geometry and
+ * the initial fraction are immutable; a host owns one live state per instance. */
+export type MechanismVector = readonly [number, number, number];
+
+export interface MechanismAddress {
+  readonly id: string;
+  /** Occurrence path inside this asset: identical child builders may be
+   * mounted twice and expose the same local ID at different paths. */
+  readonly path?: readonly string[];
+}
+
+interface OutputPart {
+  /** Exact semantic owner in the built model, not a renderer mesh/batch ID. */
+  readonly part: string;
+}
+
+/** Coordinates are in the model's frame, in metres. Operations run in array
+ * order from the closed (fraction 0) pose. Each part has one control owner. */
+export type MechanismOutput = OutputPart &
+  (
+    | { readonly kind: "translate"; readonly delta: MechanismVector }
+    | {
+        readonly kind: "hinge";
+        readonly pivot: MechanismVector;
+        readonly axis: MechanismVector;
+        readonly radians: number;
+      }
+    | {
+        readonly kind: "axialScale";
+        readonly anchor: MechanismVector;
+        readonly axis: MechanismVector;
+        /** Positive scales at fractions 0 and 1 respectively. */
+        readonly initialScale: number;
+        readonly finalScale: number;
+      }
+  );
+
+export interface MechanismControl extends MechanismAddress {
+  readonly label: string;
+  readonly initial: number;
+  /** Full-range travel time in fixed ticks. Partial moves scale by distance. */
+  readonly durationTicks: number;
+  readonly outputs: readonly MechanismOutput[];
+}
+
+export interface MechanismManifest {
+  readonly schemaVersion: 1;
+  readonly controls: readonly MechanismControl[];
+}
+
+export const MECHANISM_TICKS_PER_SECOND = 60;
+
+export interface MechanismSegment {
+  readonly tick: number;
+  readonly from: number;
+  readonly target: number;
+}
+
+/** Convert travel length to integer ticks without rounding a real move away.
+ * The caller supplies validated fractions and a valid full-range duration. */
+export function mechanismTravelTicks(from: number, target: number, durationTicks: number): number {
+  return Math.ceil(Math.abs(target - from) * durationTicks);
+}
+
+/** Sample accepted state on the fixed clock. Never extrapolate beyond either endpoint. */
+export function sampleMechanismSegment(
+  { tick: start, from, target }: MechanismSegment,
+  durationTicks: number,
+  tick: number,
+): {
+  readonly current: number;
+  readonly target: number;
+  readonly moving: boolean;
+} {
+  const duration = mechanismTravelTicks(from, target, durationTicks);
+  const elapsed = Math.max(0, tick - start);
+  if (elapsed >= duration) return { current: target, target, moving: false };
+  return {
+    current: from + ((target - from) * elapsed) / duration,
+    target,
+    moving: true,
+  };
+}
+
+const maxControls = 4096;
+const maxOutputs = 32768;
+export const MAX_MECHANISM_DURATION_TICKS = MECHANISM_TICKS_PER_SECOND * 60 * 60;
+const localId = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function vector(value: unknown): value is MechanismVector {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    [0, 1, 2].every((i) => typeof value[i] === "number" && Math.abs(value[i]) <= 1e12)
+  );
+}
+
+function axis(value: unknown): boolean {
+  return vector(value) && Math.hypot(...value) > 1e-10;
+}
+
+function id(value: unknown): value is string {
+  return typeof value === "string" && localId.test(value);
+}
+
+/** External address values are validated separately from their availability in a model. */
+export function isMechanismAddress(value: unknown): value is MechanismAddress {
+  return (
+    record(value) &&
+    id(value.id) &&
+    (value.path === undefined ||
+      (Array.isArray(value.path) && value.path.length <= 32 && Array.from(value.path).every(id)))
+  );
+}
+
+export function isMechanismFraction(value: unknown): value is number {
+  return typeof value === "number" && value >= 0 && value <= 1;
+}
+
+/** A tuple encoding avoids collisions even if a provider uses delimiters in IDs. */
+export function mechanismAddressKey(address: MechanismAddress): string {
+  return JSON.stringify([...(address.path ?? []), address.id]);
+}
+
+function scale(value: unknown): boolean {
+  return typeof value === "number" && value >= 1e-6 && value <= 1e6;
+}
+
+function validOutput(output: Record<string, unknown>): boolean {
+  switch (output.kind) {
+    case "translate":
+      return vector(output.delta);
+    case "hinge":
+      return (
+        vector(output.pivot) &&
+        axis(output.axis) &&
+        typeof output.radians === "number" &&
+        Math.abs(output.radians) <= 1024 * Math.PI
+      );
+    case "axialScale":
+      return (
+        vector(output.anchor) &&
+        axis(output.axis) &&
+        scale(output.initialScale) &&
+        scale(output.finalScale)
+      );
+    default:
+      return false;
+  }
+}
+
+/** Validate provider metadata at the worker/projector boundary. When owners
+ * are supplied every output must actually name geometry in this projection. */
+export function validateMechanismManifest(
+  candidate: unknown,
+  owners?: ReadonlySet<string>,
+): asserts candidate is MechanismManifest {
+  if (
+    !record(candidate) ||
+    candidate.schemaVersion !== 1 ||
+    !Array.isArray(candidate.controls) ||
+    candidate.controls.length > maxControls
+  ) {
+    throw new Error("Invalid mechanism manifest");
+  }
+  const addresses = new Set<string>();
+  const partOwners = new Map<string, string>();
+  let outputsSeen = 0;
+  for (const control of candidate.controls as readonly unknown[]) {
+    if (
+      !record(control) ||
+      !isMechanismAddress(control) ||
+      typeof control.label !== "string" ||
+      control.label.trim().length === 0 ||
+      control.label.length > 256 ||
+      !isMechanismFraction(control.initial) ||
+      typeof control.durationTicks !== "number" ||
+      !Number.isInteger(control.durationTicks) ||
+      control.durationTicks < 1 ||
+      control.durationTicks > MAX_MECHANISM_DURATION_TICKS ||
+      !Array.isArray(control.outputs) ||
+      control.outputs.length === 0
+    ) {
+      throw new Error("Invalid mechanism control");
+    }
+    const address = mechanismAddressKey(control);
+    if (addresses.has(address)) throw new Error(`Duplicate mechanism address ${address}`);
+    addresses.add(address);
+    outputsSeen += control.outputs.length;
+    if (outputsSeen > maxOutputs) throw new Error("Mechanism output budget exceeded");
+    const chains = new Map<string, number>();
+    for (const output of control.outputs as readonly unknown[]) {
+      if (
+        !record(output) ||
+        typeof output.part !== "string" ||
+        !output.part.trim() ||
+        output.part.length > 512 ||
+        !validOutput(output)
+      ) {
+        throw new Error(`Invalid mechanism output for ${address}`);
+      }
+      if (owners && !owners.has(output.part))
+        throw new Error(`Missing mechanism part ${output.part}`);
+      const previous = partOwners.get(output.part);
+      if (previous !== undefined && previous !== address) {
+        throw new Error(`Multiple mechanism controls own ${output.part}`);
+      }
+      partOwners.set(output.part, address);
+      const count = (chains.get(output.part) ?? 0) + 1;
+      if (count > 8) throw new Error(`Too many mechanism outputs for ${output.part}`);
+      chains.set(output.part, count);
+    }
+  }
+}

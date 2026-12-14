@@ -102,3 +102,9 @@ Use `cueOnContact(provider, response, markerId, targetId, current, previous)` to
 [Outfit materialisation](equipment/README.md) fits independent SDK wearables to the checked current body and LOD. It returns worker-owned draws sharing one skeleton, not an inventory mutation.
 
 The [Gallery damage session](damage/README.md) edits an opt-in local instance in the viewer worker. It uses the existing indexed drawing and semantic ownership, independently of the durable prepared fracture graphs and replay.
+
+## Object interactions
+
+The [mechanism reducer](mechanisms/README.md) samples reusable asset-authored
+parts from fixed-tick commands. The reducer and its snapshots contain no
+rendering, simulation-authority or provider objects.
