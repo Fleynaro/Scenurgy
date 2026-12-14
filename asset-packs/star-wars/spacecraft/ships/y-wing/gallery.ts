@@ -1,5 +1,10 @@
 import { boardCanopy, galleryArticulation } from "../../shared/articulation";
-import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import {
+  checkedGalleryValues,
+  type GalleryBuilder,
+  type GalleryValues,
+  type GalleryBuildContext,
+} from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   astromechDefaults,
@@ -141,34 +146,43 @@ export const yWingGallery = {
     }),
   ],
   /** @param values - Inspector edits. @returns Validated aircraft plus the separate optional child. */
-  async build(values) {
-    const { lod = "near", ...raw } = values,
-      resident = { ...astromechDefaults },
-      aircraft: Record<string, number | boolean | string> = {};
-    for (const [key, value] of Object.entries(raw)) {
-      if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
-      else aircraft[key] = value;
-    }
-    checkedGalleryValues({ fields: astromechFields }, resident);
-    // An empty refit should admit the full chassis through the aperture.
-    if (!resident.astromech) aircraft.retainer = false;
-    const p = decodeYWingParameters(aircraft),
-      f = frame(p),
-      level = levels.findIndex((e) => e.value === lod);
-    const motion = galleryArticulation([
-      boardCanopy("canopy", "Canopy", mul(f.hinge, f.k), [1, 0, 0], p.canopy, 80, -1),
-    ]);
-    const ship = await buildGalleryProvider(
-      await yWingInspectionManifest(),
-      linkYWing,
-      p,
-      level,
-      416,
-      yWingFinishes(p),
-      undefined,
-      "standard",
-      motion.capture,
-    );
-    return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
-  },
+  build: (values) => buildShip(values),
+  buildGeometry: buildShip,
 } satisfies GalleryBuilder;
+
+/** @param values - Authored card values, including the separate resident.
+ * @param context - Viewer-only curve/detail budget; never changes the
+ * sealed airframe or the astromech, material tier, seed or distance LOD. */
+async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
+  const { lod = "near", ...raw } = values,
+    resident = { ...astromechDefaults },
+    aircraft: Record<string, number | boolean | string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
+    else aircraft[key] = value;
+  }
+  checkedGalleryValues({ fields: astromechFields }, resident);
+  // An empty refit should admit the full chassis through the aperture.
+  if (!resident.astromech) aircraft.retainer = false;
+  const p = decodeYWingParameters(aircraft),
+    f = frame(p),
+    level = levels.findIndex((e) => e.value === lod);
+  const motion = galleryArticulation([
+    boardCanopy("canopy", "Canopy", mul(f.hinge, f.k), [1, 0, 0], p.canopy, 80, -1),
+  ]);
+  const ship = await buildGalleryProvider(
+    await yWingInspectionManifest(),
+    linkYWing,
+    p,
+    level,
+    416,
+    yWingFinishes(p),
+    undefined,
+    "standard",
+    (construction) => {
+      motion.capture(construction);
+    },
+    context?.geometryQuality,
+  );
+  return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
+}

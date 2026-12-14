@@ -1,6 +1,8 @@
 import {
   emissionRating,
   type GalleryBuilder,
+  type GalleryBuildContext,
+  type GalleryTextureQuality,
   type GalleryEmissionControl,
   type GalleryEmissionRating,
   type GalleryModel,
@@ -191,17 +193,44 @@ function fit(model: GalleryModel, c: GalleryEmissionControl): GalleryModel {
 /** Install against the exact admitted Models drawing; this is not a second
  * ship provider. In particular no pinned World construction is changed. */
 export function liveSpacecraft(card: GalleryBuilder, frame: Frame): GalleryBuilder {
+  const projectBuild = (built: ReturnType<GalleryBuilder["build"]>, input: GalleryValues) => {
+    const project = (model: GalleryModel) => {
+      const p = { ...card.presets[0]?.values, ...input };
+      const c = circuit(frame, p);
+      const fitted = c ? fit(model, c) : model;
+      return frame === "venator" ? shoulderPoses(fitted, p) : fitted;
+    };
+    return "then" in built ? built.then(project) : project(built);
+  };
+  // Project controls onto this exact set of ranges, even when the inspector
+  // rebuilt with a different tessellation. Never use a dry model as a proxy.
+  const geometry = card.buildGeometry?.bind(card);
+  const inspect = card.buildInspection?.bind(card);
   return {
     ...card,
     build(input) {
-      const built = card.build(input);
-      const project = (model: GalleryModel) => {
-        const p = { ...card.presets[0]?.values, ...input };
-        const c = circuit(frame, p);
-        const fitted = c ? fit(model, c) : model;
-        return frame === "venator" ? shoulderPoses(fitted, p) : fitted;
-      };
-      return "then" in built ? built.then(project) : project(built);
+      return projectBuild(card.build(input), input);
     },
+    ...(geometry
+      ? {
+          buildGeometry(input: GalleryValues, context: GalleryBuildContext) {
+            return projectBuild(geometry(input, context), input);
+          },
+        }
+      : {}),
+    ...(inspect
+      ? {
+          buildInspection(
+            input: GalleryValues,
+            quality: GalleryTextureQuality,
+            context?: GalleryBuildContext,
+          ) {
+            return projectBuild(
+              context ? inspect(input, quality, context) : inspect(input, quality),
+              input,
+            );
+          },
+        }
+      : {}),
   };
 }

@@ -2,6 +2,7 @@ import type {
   AssetConstruction,
   AttachmentPort,
   ColliderRecipe,
+  GalleryGeometryQuality,
   LocalPose,
 } from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
@@ -24,15 +25,15 @@ export const limits = [24000, 10000, 4400].map((maxTriangles) => ({
 }));
 const key = (s: string) => parseLocalId(s, "");
 const identity: LocalPose["rotation"] = [0, 0, 0, 1];
-/** @param p - Admitted controls. @returns Stable occurrences and lazy
+/** @param p - Admitted controls. @param quality - Near cockpit tessellation only. @returns Stable occurrences and lazy
  * fabrication functions. Only emit() writes buffers and only at one LOD. */
-export function drawing(p: XWingControls) {
+export function drawing(p: XWingControls, quality: GalleryGeometryQuality = "standard") {
   const f = frame(p),
     parts: Piece[] = [];
   const put: Put = (name, role, parent, centre, coat, draw, through = 2) =>
     parts.push({ name, role, parent, centre, coat, draw, through });
   airframe(p, f, put);
-  cockpit(p, f, put);
+  cockpit(p, f, put, quality);
   for (const side of sides)
     for (const bank of sides) {
       const wing = f.foil(side, bank);

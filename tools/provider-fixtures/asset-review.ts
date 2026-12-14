@@ -95,7 +95,11 @@ export async function capture(request: Frame) {
     } as const;
     viewer.setOptions(options);
     viewer.setModel({ ...built, stage: stageFor(built, item) }, true);
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => {
+        resolve();
+      }),
+    );
     await viewer.draw();
     const scene = EngineStore.LastCreatedScene,
       active = scene?.activeCamera;

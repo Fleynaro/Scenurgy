@@ -1,7 +1,7 @@
-import { boardCanopy, galleryArticulation, linkedLeaves } from "../../shared/articulation";
+import { boardCanopy, galleryArticulation } from "../../shared/articulation";
 import { cabin, frame } from "./frames";
 import { mul } from "../../shared/sheet-metal";
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryValues, GalleryBuildContext } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   astromechFields,
@@ -10,7 +10,7 @@ import {
 } from "../../shared/astromech-well";
 import { withAstromech } from "../../shared/astromech-bay";
 import { xWingAnchors } from "./construction";
-import { scale, sides } from "./surfaces";
+import { scale } from "./surfaces";
 import { levels } from "../../shared/carrier-gallery";
 import { platedAlloy } from "../../shared/plated-alloy";
 import { linkXWing } from "./builder";
@@ -147,69 +147,48 @@ export const xWingGallery = {
   ],
   /** @param values - Editor controls, optionally a sparse assignment.
    * @returns Prepared and SDK-validated geometry for one representation. */
-  async build(values) {
-    const { lod = "near", ...controls } = values;
-    // Route resident controls to the independent droid. The strict
-    // airframe decoder must still reject genuinely unknown keys.
-    const resident = { ...astromechDefaults },
-      params: Record<string, string | boolean | number> = {};
-    for (const [key, value] of Object.entries(controls)) {
-      if (Object.hasOwn(astromechDefaults, key)) Object.assign(resident, { [key]: value });
-      else params[key] = value;
-    }
-    const p = decodeXWingParameters(params),
-      lodIndex = levels.findIndex((level) => level.value === lod);
-    const f = frame(p);
-    // In a parked drawing the lower nacelles support the weight of the
-    // fuselage. They cannot roll their feet through the deck. In flight
-    // each foil transports its own engine, lens, trim and tip as one body.
-    const foils = linkedLeaves(
-      "s-foils",
-      "S-foils",
-      p.opening / 100,
-      p.spread,
-      sides.flatMap((side) =>
-        sides.map((bank) => {
-          const plane = f.foil(side, bank);
-          return {
-            root: plane.id,
-            pivot: mul(plane.at(0, 0, 0), scale(p)),
-            direction: side * bank,
-          };
-        }),
-      ),
-    );
-    const motion = galleryArticulation([
-      boardCanopy(
-        "canopy",
-        "Canopy",
-        mul(cabin(p, f).pivot, scale(p)),
-        [1, 0, 0],
-        p.canopy,
-        90,
-        -1,
-      ),
-      ...(!p.gear ? [foils] : []),
-    ]);
-    const ship = await buildGalleryProvider(
-      await xWingInspectionManifest(),
-      linkXWing,
-      p,
-      lodIndex,
-      65,
-      xWingFinishes(p),
-      undefined,
-      "standard",
-      (stock) => {
-        motion.capture(stock);
-      },
-    );
-    return withAstromech(
-      motion.publish(ship),
-      resident,
-      xWingAnchors(p).lip.position,
-      scale(p),
-      lodIndex,
-    );
-  },
+  build: (values) => buildShip(values),
+  buildGeometry: buildShip,
 } satisfies GalleryBuilder;
+
+/** @param values - Authored airframe and independent droid controls.
+ * @param context - Optional per-materialization tessellation budget.
+ * @returns One verified ship; geometry quality never enters its recipe. */
+async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
+  const { lod = "near", ...controls } = values;
+  // Route resident controls to the independent droid. The strict
+  // airframe decoder must still reject genuinely unknown keys.
+  const resident = { ...astromechDefaults },
+    params: Record<string, string | boolean | number> = {};
+  for (const [key, value] of Object.entries(controls)) {
+    if (Object.hasOwn(astromechDefaults, key)) Object.assign(resident, { [key]: value });
+    else params[key] = value;
+  }
+  const p = decodeXWingParameters(params),
+    lodIndex = levels.findIndex((level) => level.value === lod);
+  const f = frame(p);
+  const motion = galleryArticulation([
+    boardCanopy("canopy", "Canopy", mul(cabin(p, f).pivot, scale(p)), [1, 0, 0], p.canopy, 90, -1),
+  ]);
+  const ship = await buildGalleryProvider(
+    await xWingInspectionManifest(),
+    linkXWing,
+    p,
+    lodIndex,
+    65,
+    xWingFinishes(p),
+    undefined,
+    "standard",
+    (construction) => {
+      motion.capture(construction);
+    },
+    context?.geometryQuality,
+  );
+  return withAstromech(
+    motion.publish(ship),
+    resident,
+    xWingAnchors(p).lip.position,
+    scale(p),
+    lodIndex,
+  );
+}

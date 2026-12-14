@@ -2,6 +2,7 @@ import type {
   AssetConstruction,
   AttachmentPort,
   ColliderRecipe,
+  GalleryGeometryQuality,
   LocalPose,
 } from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
@@ -23,9 +24,9 @@ export const limits = [28500, 12500, 5800].map((maxTriangles) => ({
 }));
 const key = (s: string) => parseLocalId(s, "/yWing");
 const aligned: LocalPose["rotation"] = [0, 0, 0, 1];
-/** @param p - Complete drawing. @returns Topology and delayed cuts for the
+/** @param p - Complete drawing. @param quality - Additional near-surface samples only. @returns Topology and delayed cuts for the
  * requested model only. A new renderer LOD never changes a fitted part. */
-export function drawing(p: YWingControls) {
+export function drawing(p: YWingControls, quality: GalleryGeometryQuality = "standard") {
   const f = frame(p),
     list: Piece[] = [];
   const put: Put = (name, role, parent, centre, coat, draw, through = 2) =>
@@ -33,7 +34,7 @@ export function drawing(p: YWingControls) {
   machinery(p, f, put);
   commandPod(p, f, put);
   canopy(p, f, put);
-  if (p.interior) interior(p, f, put);
+  if (p.interior) interior(p, f, put, quality);
   for (const d of sides) nacelle(p, f, put, d);
   if (p.gear) landingGear(f, put);
   return list;

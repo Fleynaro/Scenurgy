@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "x-wing",
+      "file": "x-wing-standard.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "camera": [0, 3.76, -0.234, 0, 3.05, 0.924, 0.697]
+    },
+    {
+      "pack": "star-wars",
+      "model": "x-wing",
+      "file": "x-wing-ultra.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "camera": [0, 3.76, -0.234, 0, 3.05, 0.924, 0.697]
+    }
+  ]
+}

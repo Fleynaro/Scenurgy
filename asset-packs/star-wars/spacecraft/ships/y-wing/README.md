@@ -14,6 +14,25 @@ The [Y-wing starfighter](https://www.starwars.com/databank/y-wing-starfighter) i
 
 ![Looking through the windshield from the pilot eye](./pilot.jpg)
 
+### First-person geometry
+
+| Standard geometry | Ultra geometry |
+| --- | --- |
+| ![Standard, pilot eye](./y-wing-standard.jpg) | ![Ultra, identical eye and lens](./y-wing-ultra.jpg) |
+
+The [comparison plan](./flight-deck-review.json) holds preset, **Near** LOD,
+**HD** materials, `eye`, aim and field of view fixed. Change **Geometry**,
+not texture resolution. Eco reduces round sections; Standard is the unchanged
+default. High and Ultra use [shared instrument tooling](../../shared/instrument-face.ts).
+The angled switch banks carry stepped rockers and separate lamp windows. Recessed dial plates, raised bezels, analogue needles, ladder and bar readouts, folded louvres and the scalloped grip silhouette are geometry. The upper profile adds fine index marks, secondary grooves, extra hose samples and the small fittings on the lower board.
+
+The dials are decorative, not live telemetry. All tiers retain the same
+material groups, semantic part slots, canopy mechanism and optional droid.
+At preset 0 the airframe alone uses **17,538 / 19,364 / 21,122 / 24,924** triangles
+(Eco / Standard / High / Ultra). The second and third distance cuts and
+`interior=false` bypass these detail passes. See the
+[card regressions](../../../../../tests/integration/assets/cockpit-quality.test.ts).
+
 The camera sits at the actual `eye` anchor with slight downward pitch for the instruments. The seat pad, harness, grips, tilted banks, corrugated lead and bell are geometry. The front and side panes are transmissive; there is no picture of the sky in the glass. The lid, frames, panes, attached fittings and main contact proxies pivot about the same rear axle. At 80° the seat pad is visible from above. Set `interior=false` to omit the furniture and both pilot ports without filling the cabin.
 
 | Seat with canopy raised            | Blue · Refit, narrower span and three rails  |

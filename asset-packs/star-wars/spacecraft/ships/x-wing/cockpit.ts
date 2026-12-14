@@ -1,3 +1,5 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { dial as instrument, panelFrame } from "../../shared/instrument-face";
 import type { Vec3 } from "@scenurgy/contracts";
 import { across, add, front, mid, mul, radians, up } from "../../shared/sheet-metal";
 import { cabin, type Frame } from "./frames";
@@ -6,9 +8,12 @@ import { mix, sides, slab, type Put } from "./surfaces";
 import type { Finish } from "./identity";
 
 /** @param p - Fixed canopy pose and gauge. @param f - Assembly. @param put - Part sink.
+ * @param quality - Camera-independent geometry budget on nearby fitted stations.
  * The far representation retains the well and transparencies but never
  * executes the control bank emitters. The front glass spans the centreline. */
-export function cockpit(p: XWingControls, f: Frame, put: Put) {
+export function cockpit(p: XWingControls, f: Frame, put: Put, quality: GalleryGeometryQuality) {
+  const fine = quality === "ultra",
+    enhanced = fine || quality === "high";
   const { point } = f,
     { move, rotate, pivot, seat } = cabin(p, f),
     g = (0.029 * p.frame) / 100;
@@ -33,7 +38,13 @@ export function cockpit(p: XWingControls, f: Frame, put: Put) {
   // dark tubular seals. Their exact axes coincide with the glazing boundary.
   const bar = (id: string, from: Vec3, to: Vec3, r = g) => {
     put("canopy." + id, "strut", "canopy", mid(from, to), "rim", (s) => {
-      s.tube(from, to, r, r, s.n(9, 6, 4));
+      s.tube(
+        from,
+        to,
+        r,
+        r,
+        s.n(!p.interior ? 9 : fine ? 24 : enhanced ? 16 : quality === "eco" ? 6 : 9, 6, 4),
+      );
     });
   };
   bar("pivot", b, l, g * 1.39);
@@ -198,26 +209,51 @@ export function cockpit(p: XWingControls, f: Frame, put: Put) {
   }
   // Three adjacent, raked panels form an open U. A second, flatter pair
   // below the sills gives the pilot switches on either side of the cushion.
-  bank("centre", point(0, 0.219, 0.927), 0, 0.207, 0.251, 0.37, put);
+  bank("centre", point(0, 0.219, 0.927), 0, 0.207, 0.251, 0.37, put, quality);
   for (const side of sides) {
     const id = side < 0 ? "left" : "right";
-    bank(id, point(0.34 * side, 0.169, 0.695), side * 0.99, 0.243, 0.201, 0.448, put);
-    bank(id + ".rail", point(0.429 * side, 0.077, 0.067), side * 1.51, 0.374, 0.108, 1.1, put);
+    bank(id, point(0.34 * side, 0.169, 0.695), side * 0.99, 0.243, 0.201, 0.448, put, quality);
+    bank(
+      id + ".rail",
+      point(0.429 * side, 0.077, 0.067),
+      side * 1.51,
+      0.374,
+      0.108,
+      1.1,
+      put,
+      quality,
+    );
   }
 }
 
 /** @param id - Independent semantic address. @param centre - Face centre.
  * @param yaw - Inward angle. @param w - Half width. @param h - Half height.
  * @param tilt - Lean towards the nose (radians). @param put - Part sink.
+ * @param quality - Presentation profile, no structural effects.
  * The plate normal always faces the pilot. Instruments project along this
  * normal instead of sharing the face's Z, so changing the angle cannot bury
  * one side of a display. Use separate optical slots for the lit pixels. */
-function bank(id: string, centre: Vec3, yaw: number, w: number, h: number, tilt: number, put: Put) {
+function bank(
+  id: string,
+  centre: Vec3,
+  yaw: number,
+  w: number,
+  h: number,
+  tilt: number,
+  put: Put,
+  quality: GalleryGeometryQuality,
+) {
+  const fine = quality === "ultra",
+    enhanced = fine || quality === "high";
   const name = "panel." + id;
   const u: Vec3 = [Math.cos(yaw), 0, -Math.sin(yaw)],
     depth: Vec3 = [Math.sin(yaw), 0, Math.cos(yaw)];
   const v = add(mul(depth, Math.sin(tilt)), mul(up, Math.cos(tilt)));
   const n = add(mul(depth, -Math.cos(tilt)), mul(up, Math.sin(tilt)));
+  // The same local coordinate system follows both the bezel and its tiny
+  // detail. Optical slots remain separate from the metal, including when
+  // the brightness control is at zero.
+  const frame = enhanced ? panelFrame(centre, add(centre, n), v) : undefined;
   // Coordinates in fractions of the local half-extent; depth stays metric.
   const item = (
     suffix: string,
@@ -240,6 +276,71 @@ function bank(id: string, centre: Vec3, yaw: number, w: number, h: number, tilt:
       coat,
       (s) => {
         slab(s, position, mul(u, w * dx), mul(v, h * dy), mul(n, dz));
+        if (!frame) return;
+        // Along a right-handed panel x follows -u; the backplate's dark
+        // finish is intentionally not used for the engraved index strokes.
+        const strip = (a: number, b: number, width: number, height: number) => {
+          frame.strip(s, -(x + a) * w, (y + b) * h, z + dz + 0.0006, width * w, height * h);
+        };
+        if (suffix === ".horizon") {
+          // Paired, graduated rulers fit inside the adjacent cyan display.
+          const ticks = fine ? 10 : 6;
+          for (const side of sides) {
+            strip(side * 0.294, 0, 0.009, 0.54);
+            for (let j = -ticks / 2; j <= ticks / 2; j++)
+              strip(side * 0.263, (j * 0.5) / ticks, j % 2 === 0 ? 0.046 : 0.021, 0.008);
+          }
+          if (fine) {
+            for (const side of sides) {
+              strip(side * 0.096, 0.188, 0.1, 0.009);
+              strip(side * 0.046, 0.147, 0.009, 0.09);
+            }
+          }
+        } else if (suffix === ".readout") {
+          // Small die-cast rails around the secondary panel, slightly
+          // proud of its glazing. Keep the readout surface and all of its
+          // child lamps separate under picking and the lighting controls.
+          for (const sign of sides)
+            slab(
+              s,
+              add(position, add(mul(v, h * 0.378 * sign), mul(n, 0.012))),
+              mul(u, w * 0.475),
+              mul(v, h * 0.019),
+              mul(n, 0.01),
+            );
+        } else if (suffix.startsWith(".level")) {
+          strip(0, -0.095, 0.028, 0.135);
+          if (fine) strip(0, -0.211, 0.051, 0.013);
+        } else if (suffix.startsWith(".readout")) {
+          strip(dx + 0.057, 0, 0.016, 0.027);
+          if (fine) strip(dx + 0.081, 0, 0.009, 0.027);
+        } else if (suffix === "" && tilt < 0.9) {
+          // Chamfered edge and four retainers in the existing rim range.
+          for (const side of sides) {
+            slab(
+              s,
+              add(centre, add(mul(u, 0.96 * w * side), mul(n, 0.003))),
+              mul(u, 0.016 * w),
+              mul(v, h * 0.94),
+              mul(n, 0.008),
+            );
+            for (const sign of sides) {
+              const boss = add(centre, add(mul(u, 0.866 * w * side), mul(v, 0.864 * h * sign)));
+              s.tube(
+                add(boss, mul(n, 0.007)),
+                add(boss, mul(n, 0.017)),
+                0.009,
+                0.007,
+                fine ? 12 : 8,
+              );
+            }
+          }
+        } else if (suffix === ".grip" && fine) {
+          for (let k = -4; k <= 4; k++) {
+            const ridge = add(position, add(mul(v, 0.012 * k), mul(n, dz)));
+            s.tube(add(ridge, mul(u, -w * dx)), add(ridge, mul(u, w * dx)), 0.003, 0.003, 6, false);
+          }
+        }
       },
       through,
     );
@@ -252,6 +353,35 @@ function bank(id: string, centre: Vec3, yaw: number, w: number, h: number, tilt:
   // arc and a physical needle read differently from the status LEDs.
   const dial = (suffix: string, x: number, y: number, r: number, t: number) => {
     const pos = add(centre, add(mul(u, w * x), mul(v, h * y)));
+    if (enhanced) {
+      // The four tiny auxiliary selectors consume fewer radial stations
+      // than the large cluster; the same face tooling fits both airframes.
+      const segments = r < 0.024 ? (fine ? 20 : 12) : fine ? 32 : 20;
+      const face = instrument(
+        add(pos, mul(n, 0.007)),
+        add(pos, mul(n, 0.029)),
+        r,
+        0.19 + t * 0.226,
+        segments,
+        "needle",
+      );
+      put(
+        name + suffix,
+        "bezel",
+        name,
+        pos,
+        "plate",
+        (m) => {
+          face.casing(m);
+          face.scale(m);
+        },
+        0,
+      );
+      put(name + suffix + ".face", "screen", name + suffix, pos, "black", face.plate, 0);
+      put(name + suffix + ".needle", "screen", name + suffix, pos, "amber", face.light, 0);
+      return;
+    }
+    const sectors = quality === "eco" ? 8 : 16;
     put(
       name + suffix,
       "bezel",
@@ -259,7 +389,7 @@ function bank(id: string, centre: Vec3, yaw: number, w: number, h: number, tilt:
       pos,
       "plate",
       (s) => {
-        s.tube(add(pos, mul(n, 0.008)), add(pos, mul(n, 0.021)), r, r, 16);
+        s.tube(add(pos, mul(n, 0.008)), add(pos, mul(n, 0.021)), r, r, sectors);
       },
       0,
     );
@@ -270,7 +400,7 @@ function bank(id: string, centre: Vec3, yaw: number, w: number, h: number, tilt:
       pos,
       "black",
       (s) => {
-        s.tube(add(pos, mul(n, 0.021)), add(pos, mul(n, 0.024)), r * 0.876, r * 0.876, 16);
+        s.tube(add(pos, mul(n, 0.021)), add(pos, mul(n, 0.024)), r * 0.876, r * 0.876, sectors);
       },
       0,
     );

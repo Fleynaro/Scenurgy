@@ -1,5 +1,6 @@
 import type {
   GalleryBuilder,
+  GalleryBuildContext,
   GalleryMesh,
   GalleryModel,
   GalleryStock,
@@ -171,15 +172,29 @@ function result(value: ReturnType<GalleryBuilder["build"]>) {
  * LOD never selects a shading tier. Live quality changes need no job here. */
 export function finishInspection(card: GalleryBuilder): GalleryBuilder {
   const inspection = card.buildInspection?.bind(card);
+  const geometry = card.buildGeometry?.bind(card);
   return {
     ...card,
     build(values) {
       return result(card.build(values));
     },
+    ...(geometry
+      ? {
+          buildGeometry(values: GalleryValues, context: GalleryBuildContext) {
+            return result(geometry(values, context));
+          },
+        }
+      : {}),
     ...(inspection
       ? {
-          buildInspection(values: GalleryValues, quality: GalleryTextureQuality) {
-            return result(inspection(values, quality));
+          buildInspection(
+            values: GalleryValues,
+            quality: GalleryTextureQuality,
+            context?: GalleryBuildContext,
+          ) {
+            return result(
+              context ? inspection(values, quality, context) : inspection(values, quality),
+            );
           },
         }
       : {}),

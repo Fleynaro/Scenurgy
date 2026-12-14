@@ -16,6 +16,25 @@ The rear pivot lifts the canopy up to 90°. A genuine cut-out in the skin and sp
 
 ![Pilot eye with the front pane closed; camera angled down at the instruments](cockpit.jpg)
 
+### First-person geometry
+
+| Standard geometry | Ultra geometry |
+| --- | --- |
+| ![Standard, pilot eye](./x-wing-standard.jpg) | ![Ultra, identical eye and lens](./x-wing-ultra.jpg) |
+
+The [comparison plan](./flight-deck-review.json) holds preset, **Near** LOD,
+**HD** materials, `eye`, aim and field of view fixed. Change **Geometry**,
+not texture resolution. Eco reduces round sections; Standard is the unchanged
+default. High and Ultra use [shared instrument tooling](../../shared/instrument-face.ts).
+Both the raked side clusters and the main panel carry recessed dial plates, rolled lips, raised graduation marks, separate indicator apertures, screen rulers and panel retainers. The upper profile adds grip ribs, secondary readout ticks, and finer samples on the canopy seals and instrumentation.
+
+The dials are decorative, not live telemetry. All tiers retain the same
+material groups, semantic part slots, canopy mechanism and optional droid.
+At preset 0 the airframe alone uses **16,692 / 17,360 / 18,694 / 20,648** triangles
+(Eco / Standard / High / Ultra). The second and third distance cuts and
+`interior=false` bypass these detail passes. See the
+[card regressions](../../../../../tests/integration/assets/cockpit-quality.test.ts).
+
 ## Dorsal berth
 
 ![Mounted R2 between the intake lips, immediately aft of the canopy](well.jpg)

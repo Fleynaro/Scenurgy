@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "y-wing-standard.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "camera": [0, 2.297, 3.84, 0, 1.83, 5.16, 0.653]
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "y-wing-ultra.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "camera": [0, 2.297, 3.84, 0, 1.83, 5.16, 0.653]
+    }
+  ]
+}
