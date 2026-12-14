@@ -204,7 +204,7 @@ export interface Knot extends Survey, XZ {
 export interface Grading {
   readonly bounds: Bounds;
   grade(p: XZ, original: number): number;
-  floor(p: XZ): number | undefined;
+  floor(p: XZ, surface: LandSurface): number | undefined;
 }
 
 /** Pure single-job elevation source. Memoized lattice knots never contain
@@ -262,7 +262,7 @@ export class LandSurface implements Surface {
   readonly groundAt = (p: XZ) => {
     for (const work of this.works) {
       if (outside(p, work.bounds) > 0) continue;
-      const level = work.floor(p);
+      const level = work.floor(p, this);
       if (level !== undefined) return level;
     }
     return this.interpolate(p, "y");

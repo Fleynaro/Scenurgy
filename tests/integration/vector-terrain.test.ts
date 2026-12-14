@@ -17,7 +17,7 @@ const map = (...features: Feature[]): VectorMap => ({
 });
 const sample = (input: VectorMap, x: number, z: number) =>
   surfaceMeshes(pageBounds({ x, z }), surfaceFor(input), () => false);
-function mesh(instances: ReturnType<typeof sample>, classId: string) {
+function mesh(instances: Readonly<ReturnType<typeof sample>>, classId: string) {
   const result = instances.find((i) => i.classId === classId)?.meshes[0];
   if (!result) throw Error("Missing " + classId);
   return result;
@@ -399,6 +399,59 @@ describe("Vector terrain | native pigment and the physical outcrop", () => {
       expect(follow?.rgba.every((v, j) => copy[j] === v)).toBe(true);
     }
   });
+  it("continues soil phase, grain, colour and tilted normals across an oblique dry entrance", async () => {
+    // A stitched surface can be watertight yet still show a square stamp.
+    // Compare the *renderable* streams of each shared corner independently.
+    const input = {
+      ...map(region, {
+        kind: "point",
+        id: "gorge",
+        role: "cave",
+        at: { x: 59.2, z: 52.1 },
+        yaw: 0.74,
+      }),
+      context: { density: 0 },
+    };
+    const result = await openVectorGeneration(input, { providers: [] }).page({
+      page: { x: 0, z: 0 },
+      lod: 1,
+    });
+    expect(result.issues).toEqual([]);
+    const ground = mesh(result.instances, "terrain");
+    const cave = result.instances.find((i) => i.classId === "cave");
+    const bank = cave?.meshes.find((m) => m.material === ground.material);
+    if (
+      !bank?.surfaceMap ||
+      !ground.surfaceMap ||
+      !bank.normals ||
+      !ground.normals ||
+      !bank.colors ||
+      !ground.colors
+    )
+      throw Error("Portal lacks an exterior earth layer");
+    expect(cave?.meshes.some((m) => m.material === "cut-stone")).toBe(true);
+    expect(bank.surfaceMap.rgba.every((v, i) => v === ground.surfaceMap?.rgba[i])).toBe(true);
+    expect(bank.surfaceMap.grain).toBe(ground.surfaceMap.grain);
+    const counter = new Map<string, number>();
+    const key = (g: GalleryMesh, i: number) => g.positions.slice(i * 3, i * 3 + 3).join(",");
+    for (let i = 0; i < ground.positions.length / 3; i++) counter.set(key(ground, i), i);
+    const levels = new Set<number>();
+    let joined = 0;
+    for (let j = 0; j < bank.positions.length / 3; j++) {
+      const i = counter.get(key(bank, j));
+      if (i === undefined) continue;
+      expect(bank.normals.slice(j * 3, j * 3 + 3)).toEqual(ground.normals.slice(i * 3, i * 3 + 3));
+      expect(bank.colors.slice(j * 4, j * 4 + 4)).toEqual(ground.colors.slice(i * 4, i * 4 + 4));
+      expect(bank.surfaceMap.uv.slice(j * 2, j * 2 + 2)).toEqual(
+        ground.surfaceMap.uv.slice(i * 2, i * 2 + 2),
+      );
+      levels.add(Number(bank.positions[j * 3 + 1]));
+      joined++;
+    }
+    expect(joined).toBeGreaterThanOrEqual(32);
+    expect(levels.size).toBeGreaterThan(12);
+  });
+
   it("uses mineral modern hardscape or earthy yards without changing the rated apron", () => {
     const zone = { ...region, kind: "area" as const, role: "city" as const };
     const ground = surfaceFor(map(zone));

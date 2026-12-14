@@ -2,9 +2,9 @@ import type { GalleryMesh, SurfaceRange } from "@scenurgy/asset-sdk";
 import type { Bounds, ContextAt, Instance, XYZ } from "../contracts";
 import type { Portal } from "./caves";
 import type { Rim } from "./skirt";
-import type { LandSurface } from "./fields";
+import { type LandSurface, fade, noise } from "./fields";
 import { aggregate } from "./aggregate";
-import { pigment } from "./surface";
+import { pigment, soilSample, soilUV } from "./surface";
 
 /** Retain high-precision world positions until after clipping. Rounding a
  * million-metre translation before subtracting the page origin would move
@@ -70,6 +70,7 @@ class PageStone {
   constructor(
     private readonly bounds: Bounds,
     private readonly cave: Portal,
+    private readonly stock: "rock" | "soil",
   ) {}
   private vertex(p: Vertex, part: string) {
     const old = this.weld.get(p);
@@ -80,17 +81,24 @@ class PageStone {
     const length = Math.hypot(p.nx, p.ny, p.nz) || 1;
     this.normals.push(p.nx / length, p.ny / length, p.nz / length);
     this.colors.push(p.r, p.g, p.b, 1);
-    // The gallery is a tunnel, not a flat square. Unwrap the vault
-    // around the dry floor axis; project the end faces frontally. All
-    // coordinates stay in the cave frame even at large signed addresses.
+    if (this.stock === "soil") {
+      soilUV(this.uv, this.bounds.min, p);
+      return id;
+    }
+    // Unwrap the vault around the dry floor axis and project the cut
+    // faces frontally. A non-periodic warp in the native frame dephases
+    // mineral seams along the floor and preserves signed page continuity.
     const { x, z } = this.cave.local(p),
       h = p.y - this.cave.y;
+    const seed = this.cave.seed;
+    const u = 0.24 * noise(seed ^ 41, x + z * 0.88, h - z * 0.41, 3.85);
+    const v = 0.23 * noise(seed ^ 74, z - x * 0.84, h + x * 0.56, 2.95);
     if (part === "vault") {
       const floor = -4.7 - ((z - 16) * 1.1) / 24;
-      this.uv.push(z / 3.7, Math.atan2(x, h - floor) * 1.12);
+      this.uv.push(z / 3.7 + u, Math.atan2(x, h - floor) * 1.12 + v);
     } else if (part === "arch" || part === "endwall") {
-      this.uv.push(x / 3.7, h / 3.7);
-    } else this.uv.push(x / 3.7, (z - 0.23 * h) / 3.7);
+      this.uv.push((x + 0.21 * h) / 4.2 + u, (h - 0.16 * x) / 3.9 + v);
+    } else this.uv.push(x / 3.7 + u, (z - 0.23 * h) / 3.7 + v);
     return id;
   }
   section(part: string, slot: Part, draw: (emit: Triangle) => void) {
@@ -127,11 +135,11 @@ class PageStone {
   finish(): GalleryMesh | undefined {
     if (!this.indices.length) return;
     return {
-      part: "cave",
-      material: "cut-stone",
-      surfaceMap: aggregate("rock", this.uv),
+      part: this.stock === "rock" ? "cave" : "bank",
+      material: this.stock === "rock" ? "cut-stone" : "soil",
+      surfaceMap: aggregate(this.stock, this.uv),
       color: [1, 1, 1],
-      roughness: 0.93,
+      roughness: this.stock === "rock" ? 0.93 : 0.94,
       positions: new Float32Array(this.positions),
       indices: new Uint16Array(this.indices),
       normals: new Float32Array(this.normals),
@@ -156,14 +164,13 @@ function join(
     const previous = cache.get(n);
     if (previous) return previous;
     const p = n.index === undefined ? undefined : vertices[n.index];
-    const rgb = p
-      ? [p.r, p.g, p.b]
-      : pigment(field.landscape.seed, field.knot(n.x, n.z), 0, contextAt);
-    const v = { ...n, r: Number(rgb[0]), g: Number(rgb[1]), b: Number(rgb[2]) };
+    const v = p
+      ? { ...n, r: p.r, g: p.g, b: p.b }
+      : { ...n, ...soilSample(field, field.knot(n.x, n.z), contextAt) };
     cache.set(n, v);
     return v;
   }
-  for (const [a, b, c] of cave.skirt()) emit(resolve(a), resolve(b), resolve(c));
+  for (const [a, b, c] of cave.skirt(field)) emit(resolve(a), resolve(b), resolve(c));
 }
 
 /** Adapter around a pure stock-building leaf. Its closed gallery is held
@@ -176,7 +183,8 @@ export function excavate(
   contextAt?: ContextAt,
 ): Instance | undefined {
   const native = cave.geometry();
-  const page = new PageStone(bounds, cave);
+  const bank = new PageStone(bounds, cave, "soil");
+  const rock = new PageStone(bounds, cave, "rock");
   const { positions: v, normals: n, colors: k, indices: ix } = native;
   const dx = Math.sin(cave.yaw),
     dz = Math.cos(cave.yaw);
@@ -186,24 +194,45 @@ export function excavate(
       station = Number(v[3 * i + 2]);
     const tx = Number(n[3 * i]),
       tz = Number(n[3 * i + 2]);
+    const site = cave.world(u, station);
+    // Pigment follows irregular strata in rock, not the elevation of a
+    // hidden rectangular pad. Over soil shoulders, fade to the local
+    // terrain colour before the native mouth reaches its angular zipper.
+    const variation = noise(cave.seed ^ 27, u - station * 0.21, h * 2.1 + station * 0.84, 3.4);
+    const tint = 1 + 0.28 * variation;
+    const cover =
+      Math.max(fade(station, 7), fade(8 - Math.abs(u), 4) * fade(station - 9, 7)) *
+      (0.82 + 0.14 * variation);
+    const rgb =
+      cover > 0
+        ? pigment(
+            field.landscape.seed,
+            { ...site, ...field.landscape.survey(site), y: cave.y + h },
+            Math.max(0, -h * 0.2),
+            contextAt,
+          )
+        : undefined;
+    const component = (channel: number) =>
+      Number(k[i * 4 + channel]) * tint * (1 - cover) + (rgb?.[channel] ?? 0) * cover;
     const p = {
-      ...cave.world(u, station),
+      ...site,
       y: cave.y + h,
       nx: tx * dz + tz * dx,
       ny: Number(n[3 * i + 1]),
       nz: tz * dz - tx * dx,
-      r: Number(k[i * 4]),
-      g: Number(k[i * 4 + 1]),
-      b: Number(k[i * 4 + 2]),
+      r: component(0),
+      g: component(1),
+      b: component(2),
     };
     return p;
   });
   const approach = native.surfaces[0];
   if (!approach) throw Error("Missing native approach");
-  page.section("collar", approach.slot, (emit) => {
+  bank.section("collar", approach.slot, (emit) => {
     join(cave, field, vertices, emit, contextAt);
   });
   for (const range of native.surfaces) {
+    const page = range === approach ? bank : rock;
     page.section(range.slot, range.slot, (emit) => {
       for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i += 3) {
         const a = vertices[Number(ix[i])],
@@ -214,8 +243,8 @@ export function excavate(
       }
     });
   }
-  const mesh = page.finish();
-  if (!mesh) return;
+  const meshes = [rock.finish(), bank.finish()].filter((mesh): mesh is GalleryMesh => !!mesh);
+  if (!meshes.length) return;
   return {
     id: JSON.stringify(["cave", cave.source.id, bounds.min.x, bounds.min.z]),
     source: cave.source.id,
@@ -224,6 +253,6 @@ export function excavate(
     at: { ...bounds.min, y: 0 },
     yaw: 0,
     params: { ...cave.at, y: cave.y, yaw: cave.yaw, width: 16, depth: 40 },
-    meshes: [mesh],
+    meshes,
   };
 }

@@ -3,7 +3,7 @@ import type { Area, Bounds, Issue, Line, Pin, Reservation, VectorMap, XZ } from 
 import { boundsOf, dice, LIMITS, owner, pageBounds, pointInPolygon } from "../core/index";
 import { compareId } from "../core/spatial";
 import { skirtHeight, stitch } from "./skirt";
-import { cuts, fade, Landscape, noise, outside, PITCH } from "./fields";
+import { cuts, fade, Landscape, type LandSurface, noise, outside, PITCH } from "./fields";
 
 type CaveSource = Area | Pin;
 
@@ -28,8 +28,8 @@ export class Portal {
   readonly crossing: readonly XZ[];
   private gallery?: ReturnType<typeof gradedGallery>;
   private cap?: ReturnType<typeof stitch>;
-  skirt() {
-    return (this.cap ??= stitch(this));
+  skirt(surface: LandSurface) {
+    return (this.cap ??= stitch(this, surface));
   }
   // A broken ridge rather than a perfectly straight horizontal cut.
   // Preserve both native shoulder endpoints exactly and add relief only
@@ -49,11 +49,11 @@ export class Portal {
   }
   /** The caller walks on the open approach, not the original hidden pad.
    * Beyond the lintel groundAt describes the surface OVER the buried gallery. */
-  floor(p: XZ): number | undefined {
+  floor(p: XZ, surface: LandSurface): number | undefined {
     const { x, z } = this.local(p);
     if (Math.abs(x) > 8 || z < 0 || z >= 16) {
       if (outside(p, this.collar) > 0) return;
-      return skirtHeight(this.skirt(), p);
+      return skirtHeight(this.skirt(surface), p);
     }
     const { positions: v, indices: ix, surfaces } = this.geometry();
     const approach = surfaces[0];
@@ -132,14 +132,22 @@ export class Portal {
     }
     return true;
   }
-  /** Ease the outside slope. Keep the collar level and make only a minimum
-   * cover constraint over the buried section: a high mountain may stay high. */
+  /** Follow the actual axis, not the broad-phase rectangle. Only soften
+   * the approach; keep a minimum cover under a weathered raised lobe over
+   * the buried chamber. A higher natural mountainside is not cut down to
+   * this minimum. Both falloffs vanish within the reserved terrain halo. */
   grade(p: XZ, y: number): number {
-    const apron = outside(p, this.collar);
-    if (apron === 0) return this.y;
-    const blend = fade(apron, 22);
+    const { x, z } = this.local(p);
+    const irregular = noise(this.seed ^ 53, x, z, 7);
+    const ramp = Math.hypot(x, Math.max(0, -z, z - 16));
+    const blend = fade(ramp - 8 + 1.7 * irregular, 20);
     const surface = y + (this.y - y) * blend;
-    return Math.max(surface, this.y * fade(outside(p, this.bounds), 14));
+    // Cover includes the widest native profile plus one complete physical
+    // sample diagonal. The added ridge begins *inside* the upper approach.
+    const gallery = Math.hypot(x, Math.max(0, 16 - z, z - 40));
+    const cover = fade(gallery - 12, 17);
+    const ridge = (1 - fade(z - 8, 13)) * (3.2 + irregular * 1.6);
+    return Math.max(surface, (this.y + ridge) * cover);
   }
 }
 

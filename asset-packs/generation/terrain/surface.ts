@@ -1,6 +1,6 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { aggregate } from "./aggregate";
-import type { Bounds, ContextAt, Instance, XZ } from "../contracts";
+import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
 import { fade, noise, PITCH, STAGE } from "./fields";
 
@@ -45,6 +45,31 @@ export function pigment(
     const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
     return ((1 - snow) * stone + snow * Number(ice[i])) * (1 + 0.15 * grain);
   });
+}
+
+/** Share the complete soil sample at the physical zipper: normals, pigments,
+ * and UV phase have to meet, not just heights. The halo is analytic across
+ * page borders, so the answer is independent of terrain streaming order. */
+export function soilSample(surface: LandSurface, s: Knot, contextAt?: ContextAt) {
+  const dx = (surface.knot(s.x + PITCH, s.z).y - surface.knot(s.x - PITCH, s.z).y) / (2 * PITCH);
+  const dz = (surface.knot(s.x, s.z + PITCH).y - surface.knot(s.x, s.z - PITCH).y) / (2 * PITCH);
+  const slope = Math.hypot(dx, dz),
+    len = Math.sqrt(1 + slope * slope);
+  const rgb = pigment(surface.landscape.seed, s, slope, contextAt);
+  return {
+    nx: -dx / len,
+    ny: 1 / len,
+    nz: -dz / len,
+    r: Number(rgb[0]),
+    g: Number(rgb[1]),
+    b: Number(rgb[2]),
+  };
+}
+
+/** 128m = exactly 32 texture periods. Keep coordinates page-local at huge
+ * world offsets while carrying identical height warp across the boundary. */
+export function soilUV(target: number[], min: XZ, s: XYZ) {
+  target.push((s.x - min.x + 0.14 * s.y) / 4, (s.z - min.z + 0.21 * s.y) / 4);
 }
 
 /** A page-local welded water sheet, clipped against each emitted soil face
@@ -135,18 +160,11 @@ export function surfaceMeshes(
     if (old !== undefined) return old;
     const id = positions.length / 3;
     vertices.set(s, id);
-    // Query the *other* page's analytic halo too, not just locally incident
-    // faces. Matching elevation alone would leave a visible shading seam.
-    const dx = (surface.knot(s.x + PITCH, s.z).y - surface.knot(s.x - PITCH, s.z).y) / (2 * PITCH);
-    const dz = (surface.knot(s.x, s.z + PITCH).y - surface.knot(s.x, s.z - PITCH).y) / (2 * PITCH);
-    const slope = Math.hypot(dx, dz),
-      len = Math.sqrt(1 + slope * slope);
+    const v = soilSample(surface, s, contextAt);
     positions.push(s.x - min.x, s.y, s.z - min.z);
-    normals.push(-dx / len, 1 / len, -dz / len);
-    // 128m = exactly 32 tile periods. Height adds a modest warp on
-    // slopes; adjacent pages share all geometric inputs at the seam.
-    uv.push((s.x - min.x + 0.14 * s.y) / 4, (s.z - min.z + 0.21 * s.y) / 4);
-    colors.push(...pigment(surface.landscape.seed, s, slope, contextAt), 1);
+    normals.push(v.nx, v.ny, v.nz);
+    soilUV(uv, min, s);
+    colors.push(v.r, v.g, v.b, 1);
     return id;
   };
   for (let z = min.z; z < max.z; z += PITCH) {

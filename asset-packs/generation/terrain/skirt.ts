@@ -1,6 +1,6 @@
 import type { Portal } from "./caves";
 import type { XYZ, XZ } from "../contracts";
-import { PITCH } from "./fields";
+import { type LandSurface, PITCH } from "./fields";
 
 /** The physical top of the entrance. An outer sample has no native index;
  * the inner knots are exactly the eroded vertices returned by Nature. */
@@ -11,7 +11,7 @@ type Face = readonly [Rim, Rim, Rim];
  * vertex at a time consumes every edge exactly once despite non-uniform
  * native sampling. The top is not necessarily flat: the axial outcrop
  * must agree between walking/support queries and the submitted mesh. */
-export function stitch(cave: Portal) {
+export function stitch(cave: Portal, surface: LandSurface) {
   const v = cave.geometry().positions;
   const inner = new Map<string, Rim>();
   for (let j = 0; j < v.length; j += 3) {
@@ -30,7 +30,8 @@ export function stitch(cave: Portal) {
   }
   const { min, max } = cave.collar;
   const ring = [...inner.values()];
-  const push = (x: number, z: number) => ring.push({ x, z, y: cave.y, nx: 0, ny: 0, nz: 0 });
+  const push = (x: number, z: number) =>
+    ring.push({ x, z, y: surface.knot(x, z).y, nx: 0, ny: 0, nz: 0 });
   for (let x = min.x; x <= max.x; x += PITCH) {
     push(x, min.z);
     push(x, max.z);

@@ -57,7 +57,9 @@ function materialPigment(stock: Stock) {
         const bed = layer(s, t, 4, 16);
         const seam = Math.max(0, 1 - 11 * Math.abs(layer(s, t, 4) + 0.18 * bed));
         const crystal = Math.max(0, 1 - 9 * Math.abs(layer(s + 0.6, t, 8, 32)));
-        value += 26 * bed + 17 * laminae - 58 * seam + 13 * crystal - 17;
+        // Large mineral variations follow each portal in 3D. Keep the
+        // repeating stock subtle so a dark vein cannot act like a stamp.
+        value += 16 * bed + 20 * laminae - 28 * seam + 11 * crystal - 15;
         warmth += 6 * bed - 3 * laminae;
       }
       const k = 4 * (j * n + i);

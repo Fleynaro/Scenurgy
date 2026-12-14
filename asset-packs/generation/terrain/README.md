@@ -109,10 +109,14 @@ an empty visual bounding-box corner, with no in-page vertices in either.
 
 The entrance now uses the graded provider's real lip profile and a broken
 crest, with an unchanged dry walking strip. Both the top-height query and
-renderer consume one indexed angular stitch to the outer land ring. A
-warped sediment stock uses a 128² repeating sheet. Rock gets a 256² mineral
-stock with a cylindrical coordinate along the vault and frontal coordinates
-at the cut walls. Both request native HD grain. No direct, indirect or
+renderer consume one indexed angular stitch to the outer land ring. The
+slope follows the passage axis; the square cut only controls which lattice
+faces to retire, never the final soil height or colour. A warped sediment
+stock uses a 128² repeating sheet shared by the natural surface, collar and
+approach. One additional bank draw at the entrance continues its normals,
+colour and UV phase exactly. Rock gets a 256² mineral stock with a
+cylindrical coordinate along the vault, frontal coordinates at the cut
+walls, and non-periodic variation in the underground frame. Both request native HD grain. No direct, indirect or
 ambient lighting is encoded in either. Warm clay yards or neutral mineral
 hardscape follow settlement type and period without changing the bearing
 plane or flattening a wet channel. Tests check the actual physical cover,
