@@ -144,14 +144,17 @@ export async function infill(
           dice(input.map.seed, lot.source + ":" + kind + ":" + String(cohort)) * 0x7fffffff,
         );
         const apron = kind === "entry-apron";
+        const planted = kind === "tree" || kind === "shrub";
+        const porch = kind === "house" || kind === "tavern";
         const result = await input.resolve({
           id,
           ...option,
           context,
           seed,
           lod: input.lod,
-          maxWidth: apron ? depth : width,
-          maxDepth: apron ? width : depth,
+          ...(planted && { reserveLods: true }),
+          maxWidth: apron ? depth : planted ? Math.min(3.7, width) : width,
+          maxDepth: apron ? width : porch ? depth - 1 : depth,
           ...(input.signal && { signal: input.signal }),
         });
         if (result.issue) {
@@ -160,19 +163,34 @@ export async function infill(
           break;
         }
         const { providerId, meshes, params, min, max, frontYaw, anchor } = result.asset;
-        // The heading is a contract, not a guess based on the longest wall.
-        // A relief can project further from one side; centre the *measured*
-        // footprint inside its slot instead of scaling or clipping the asset.
+        // A sparse BBox is not an anchor. A native trunk/base or nominal
+        // origin stays at the same position if the roof, lamp head or
+        // foliage changes silhouette between render tiers. Set a porch back
+        // by a constant half-metre to clear the front landing.
         const yaw = lot.yaw - (frontYaw ?? 0);
-        const c = Math.abs(Math.cos(frontYaw ?? 0)),
-          s = Math.abs(Math.sin(frontYaw ?? 0));
+        const local = anchor ?? { x: 0, y: 0, z: 0 };
+        const base = offset(at, lot.yaw, 0, porch ? -0.5 : 0);
+        const pivot = offset(base, yaw, -local.x, -local.z);
+        const y = surface.groundAt(at) - local.y;
+        // Test the displaced, rotated corners rather than assuming that
+        // centring a nominal rectangle also centres an asymmetric eave.
+        const clearance = offset(
+          { x: 0, z: porch ? -0.5 : 0 },
+          -(frontYaw ?? 0),
+          -local.x,
+          -local.z,
+        );
+        const outside = (x: number, z: number) => {
+          const p = offset(clearance, -(frontYaw ?? 0), x, z);
+          return Math.abs(p.x) > width * 0.5 + 0.0001 || Math.abs(p.z) > depth * 0.5 + 0.0001;
+        };
         if (
-          (max.x - min.x) * c + (max.z - min.z) * s > width + 0.0001 ||
-          (max.z - min.z) * c + (max.x - min.x) * s > depth + 0.0001
+          outside(min.x, min.z) ||
+          outside(min.x, max.z) ||
+          outside(max.x, min.z) ||
+          outside(max.x, max.z)
         )
           continue;
-        const pivot = offset(at, yaw, -0.5 * (min.x + max.x), -0.5 * (min.z + max.z));
-        const y = surface.groundAt(at) - (anchor?.y ?? min.y);
         instances.push({
           id,
           source: lot.source,
