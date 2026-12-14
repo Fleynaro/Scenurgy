@@ -12,6 +12,7 @@ or save destruction as a durable World event.
 | Family | Verified behaviors |
 | --- | --- |
 | Generic Levels | Six cards use backed, local recesses for opaque floor, wall and ceiling surfaces. Repeated contact cannot advance through the backing. Glass remains separate; openings remain actual geometry. |
+| Star Wars Levels | All 94 registered interior cards were ray-picked and edited. The Theed Palace, Jedi Temple assembly, and Invisible Hand ship layout exceed the safe geometry budget in Near detail: choose Mid or Far for Flight damage. Existing windows and authored walkways keep separate responses. |
 | Buildings | Four families keep real foundations fixed; fragments use authored structural and finish ownership. Local test rays check held-out structure and detached stock. |
 | Vehicles | Seven families use authored frame and material responses. The windshield case tests a real new view through to the far pane; glass fragments keep the source transparency. |
 | Trees | Branching, evergreen and scatter projections keep a rooted stump. A severed trunk carries the complete crown, including foliage attached beyond a local join. |
@@ -60,13 +61,28 @@ core has wood rather than rock or metallic stock.
 preset (Alpine lodge), enter Flight, select HD and enable damage. A centre
 contact produced live fragments while the anchored body reported no drift.
 This check is separate from the close-up renderer fixtures above.
+The [TIE browser spec](../../tests/browser/gallery-fleet-destruction.spec.ts)
+also drives the actual Models worker and verifies the released wing outlives
+temporary chips, with the full HD frame restored after reset.
+
+### Bounded connectivity work
+
+A join only needs triangles earlier in the current traversal. The bounds tree
+can now discard subtrees whose lowest ID is not in that prefix, without
+changing candidate order or the narrow test. An alternating Node benchmark
+after one warm-up compared the exact before/after component labels on the same
+Near structural stock. Across four samples per version, the median CPU time
+for **connectivity alone** was 919 → 614 ms on the Invisible Hand (39,646
+facets) and 1,397 → 1,047 ms on the Millennium Falcon (38,490 facets). Both
+label arrays matched byte for byte. These are local CPU observations, not
+complete impact latency, frame times or mobile results.
 
 ## Regression commands
 
 Run focused tests from the repository root:
 
 ```sh
-npx vitest run tests/integration/assets/structure-fracture.test.ts tests/integration/assets/vehicle-fracture.test.ts tests/integration/assets/spacecraft-fracture.test.ts tests/integration/nature/tree-fracture.test.ts
+npx vitest run tests/integration/assets/structure-fracture.test.ts tests/integration/assets/vehicle-fracture.test.ts tests/integration/assets/spacecraft-fracture.test.ts tests/integration/assets/level-interior-fracture.test.ts tests/integration/nature/tree-fracture.test.ts
 npx vitest run tests/unit/gallery-damage.test.ts tests/unit/gallery-islands.test.ts tests/unit/gallery-recoil.test.ts tests/unit/gallery-microstructure.test.ts
 npx vitest run tests/integration/player/levels.test.ts
 ```
