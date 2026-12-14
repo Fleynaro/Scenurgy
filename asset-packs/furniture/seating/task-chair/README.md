@@ -12,7 +12,13 @@ A telescoping column on a radial caster base supports a split lumbar pad and adj
 
 This provider owns **`furniture:make.task-chair`** and yields `furniture:kind.task-chair`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `wheel`, `piston`, `spine`, `arm`, `fork`, `spoke`, `headrest`, `plate`, `seat`, `back`, `lumbar`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 40 part nodes, 28 static contact proxies, 5 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `wheel`, `piston`, `spine`, `arm`, `fork`, `spoke`, `headrest`, `plate`, `seat`, `back`, `lumbar`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 40 part nodes, 17 stationary Gallery proxies, 5 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+
+### Post-build motion
+
+The `seat/bearing` swivel turns the mounted plate, cushion, back, lumbar support and installed arms and headrest by up to 90° to either side. The neutral position is 0.5. The wheel forks, spokes and piston stay put. On the lowest, widest combinations the plate clears the caster hub by reserving two wheel radii above the spoke origin, plus the plate thickness and 2 mm. Seat occupancy and rolling are not provided by this control.
+
+Models and the [independently installed World](../../world/README.md) share this joint. A World additionally leases moving collision boxes. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts) and [native contacts](../../../../tests/integration/world/furniture-interactions.test.ts).
 
 ### Editable examples
 

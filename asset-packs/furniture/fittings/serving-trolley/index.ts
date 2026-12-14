@@ -1,27 +1,8 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  hardware,
-  ash,
-  ebony,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, ebony, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop, row, side, sides } from "../../catalog/workshop";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([0.79, 0.84, 0.46]),
-  ...hardware,
-  tiers: count("Trays", 2, 2, 4),
-  wheel: dial("Caster radius (m)", 0.049, 0.03, 0.067, 0.001),
-  tube: dial("Upright radius (m)", 0.016, 0.01, 0.024, 0.001),
-  rail: dial("Guard height / height", 0.062, 0.035, 0.09, 0.001),
-  grip: dial("Handle extension / width", 0.16, 0.07, 0.28),
-  plank: dial("Tray thickness / height", 0.032, 0.02, 0.056, 0.002),
-};
 /** Corner casters, guard rails and a raised push handle support a stack of individually edged service trays. */
 export class ServingTrolleyBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -79,6 +60,59 @@ export class ServingTrolleyBuilder extends FurnitureBuilder<typeof controls> {
       }
       b.mount("tray." + String(i), [0, y + t / 2, 0]);
     });
+    if (b.interactive) {
+      // The arms fold around an outboard transverse pin. Put the axis two
+      // shaft radii beyond the tray edge, so even the thicker hand grip
+      // (1.33 R) clears the rim at the parked end of the sweep.
+      const offset = w / 2 - x + 2 * R,
+        reach = Math.max(w * p.grip, offset + 3 * R),
+        pinX = -x - offset,
+        pinY = h + (g * offset) / reach;
+      for (const s of sides) {
+        const name = side(s);
+        b.rod("bracket.handle." + name, "metal", [-x, h, s * z], [pinX, pinY, s * z], R);
+        b.rod(
+          "pivot.handle." + name,
+          "wood",
+          [pinX, pinY, s * z - 1.45 * R],
+          [pinX, pinY, s * z + 1.45 * R],
+          R * 1.28,
+          1,
+          0,
+          1,
+        );
+      }
+      // Angle from the upward-sloping deployed handle to vertical down.
+      // No wheels move: this is the grip joint, not transport simulation.
+      b.moving(
+        {
+          id: "fold",
+          path: ["handle"],
+          label: "Fold push handle",
+          initial: 0,
+          durationTicks: 38,
+          motion: {
+            kind: "hinge",
+            pivot: [pinX, pinY, 0],
+            axis: [0, 0, 1],
+            radians: Math.PI / 2 + Math.atan2(g, reach),
+          },
+        },
+        () => {
+          for (const s of sides)
+            b.rail(
+              "handle." + side(s),
+              "metal",
+              [pinX, pinY, s * z],
+              [-x - reach, h + g, s * z],
+              2 * R,
+              2 * R,
+            );
+          b.rod("grip.bar", "wood", [-x - reach, h + g, -z], [-x - reach, h + g, z], R * 1.33);
+        },
+      );
+      return;
+    }
     for (const s of sides)
       b.rod("handle." + side(s), "metal", [-x, h, s * z], [-x - w * p.grip, h + g, s * z], R);
     b.rod("grip.bar", "wood", [-x - w * p.grip, h + g, -z], [-x - w * p.grip, h + g, z], R * 1.33);
@@ -91,6 +125,7 @@ export default register(new ServingTrolleyBuilder(controls), {
   category: "Fittings",
   description:
     "Corner casters, guard rails and a raised push handle support a stack of individually edged service trays.",
+  galleryMotion: true,
   mass: 15,
   examples: [
     ["Tea", "Two wood trays with brass rails.", { ...walnut }],

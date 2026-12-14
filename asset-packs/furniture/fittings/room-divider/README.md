@@ -12,7 +12,13 @@ Alternating hinge axes join a run of individually framed textile screens without
 
 This provider owns **`furniture:make.room-divider`** and yields `furniture:kind.room-divider`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `screen`, `stile`, `muntin`, `rail`, `hinge`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 44 part nodes, 20 static contact proxies, 8 support ports and 4 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `screen`, `stile`, `muntin`, `rail`, `hinge`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 44 part nodes, 10 stationary Gallery proxies, 4 fixed support ports and 4 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+
+### Post-build motion
+
+The `fold` joint belongs to each exposed end leaf. A two-panel divider has a fixed left panel and one right hinge. Longer screens have a fixed centre span and independent end controls. The inner corner is the shared axle: projected panel pitch includes the thickness times the sine of yaw. At fraction zero the selected leaf is coplanar with its neighbour; at one the relative angle is 116°. The initial relative angle is twice the authored leaf yaw. This is not an accordion simulation of the central span.
+
+Models and the [independently installed World](../../world/README.md) share this joint. A World additionally leases moving collision boxes. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts) and [native contacts](../../../../tests/integration/world/furniture-interactions.test.ts).
 
 ### Editable examples
 

@@ -241,7 +241,7 @@
     },
     "furniture/task-chair": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": ["articulation", "seat"]
     },
     "furniture/towel-stand": {
       "classification": "passive",

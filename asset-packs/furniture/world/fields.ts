@@ -17,6 +17,10 @@ import { controls as chevalMirror } from "../fittings/cheval-mirror/controls";
 import { controls as draftingTable } from "../tables/drafting-table/controls";
 import { controls as footstool } from "../seating/footstool/controls";
 
+import { controls as taskChair } from "../seating/task-chair/controls";
+import { controls as servingTrolley } from "../fittings/serving-trolley/controls";
+import { controls as roomDivider } from "../fittings/room-divider/controls";
+
 /** Read-only editor data: no catalog installation, geometry, host or renderer
  * is imported until the user chooses a World generation or restore action. */
 export interface FurnitureWorldFields {
@@ -77,6 +81,9 @@ export const furnitureWorldFields: readonly FurnitureWorldFields[] = Object.free
   expose("cheval-mirror", "Cheval mirror", chevalMirror),
   expose("drafting-table", "Drafting table", draftingTable),
   expose("footstool", "Upholstered footstool", footstool),
+  expose("task-chair", "Task chair", taskChair),
+  expose("serving-trolley", "Serving trolley", servingTrolley),
+  expose("room-divider", "Folding room divider", roomDivider),
 ]);
 
 /** Lightweight, non-authoritative routing hints for opening the matching
@@ -98,4 +105,7 @@ export const furnitureWorldCatalogs: Readonly<Record<string, string>> = Object.f
   "cheval-mirror": "dd8228a2e409538131ef09ab0d972866c400b45447e12a8366caa3b4053b45c2",
   "drafting-table": "16c877dbdcb4610cf5a0c1d07875fc9dea6b02ae7074e6e9256a24747da3bdff",
   footstool: "bb09ce54d5508a8aae7a00769270ec397abe59fdd0ea8fb23897ea8805839fd2",
+  "task-chair": "44e98e9a2c5c30bcf5a3723f64a85fdd7dac331426d33a0b6450b1965e2b1068",
+  "serving-trolley": "ee7753fc7ef2b906745520aabf5c9b886fdf64ded86c8751026c4d86b4fcbc42",
+  "room-divider": "59344280856e4c312cf1b7c8cb5789af90fe5d9188adb7f0b0bbe079ec74ee1d",
 });

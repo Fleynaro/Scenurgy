@@ -100,10 +100,28 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "furniture/room-divider": {
+      "controls": [
+        "independently folding screen ends"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/serving-trolley": {
+      "controls": [
+        "folding grip and arms"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
     "furniture/sideboard": {
       "controls": [
         "cabinet doors",
         "drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/task-chair": {
+      "controls": [
+        "seat and fitted backrest swivel about the fixed column"
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },

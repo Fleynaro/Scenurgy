@@ -337,3 +337,115 @@ it.each(["near", "mid", "far"])(
     expect(ray(model, state.poses(control.durationTicks), 0.013, 0.017)).toBe("rail.apron");
   },
 );
+
+/** Read an owner from its actual indexed triangles; calculating a centre
+ * from the emitted samples catches missing or wrongly grouped geometry. */
+function member(model: GalleryModel, poses: readonly MechanismPose[], id: string) {
+  const range = trace(model).find(({ part }) => part === id);
+  if (!range) throw Error("Missing material range: " + id);
+  const { draw, firstIndex, indexCount } = range;
+  const pose = poses.find(({ part }) => part === id);
+  const vertices = Array.from({ length: indexCount }, (_, i) => {
+    const at = 3 * (draw.indices[firstIndex + i] ?? NaN);
+    const p = draw.positions;
+    return point([p[at] ?? NaN, p[at + 1] ?? NaN, p[at + 2] ?? NaN], pose);
+  });
+  const interval = (axis: 0 | 1 | 2) => {
+    const samples = vertices.map((v) => v[axis]);
+    const lo = Math.min(...samples),
+      hi = Math.max(...samples);
+    return { lo, hi, centre: (lo + hi) / 2 };
+  };
+  return { x: interval(0), y: interval(1), z: interval(2) };
+}
+
+it.each(["near", "mid", "far"])(
+  "swivels the entire chair on a stationary radial base at %s",
+  async (lod) => {
+    const model = await build("task-chair", { lod });
+    const binding = controls(model),
+      control = binding.controls[0];
+    if (!control) throw Error("Missing swivel");
+    const state = createMechanismState(binding);
+    const outputs = new Set(control.outputs.map((o) => o.part));
+    expect(outputs.has("arm.rest.left")).toBe(true);
+    expect(outputs.has("plate.mount")).toBe(true);
+    expect(control.outputs.every((o) => !/^(wheel|piston|fork|spoke)\./u.test(o.part))).toBe(true);
+    expect(ray(model, state.poses(0), 0, -0.26)).toBe("headrest.pad");
+    for (const target of [1, 0]) {
+      state.setTarget(control, target, target === 1 ? 0 : 90);
+      const poses = state.poses(target === 1 ? 90 : 180);
+      expect(ray(model, poses, target === 1 ? -0.26 : 0.26, 0)).toBe("headrest.pad");
+      expect(ray(model, poses, 0, -0.26)).not.toBe("headrest.pad");
+    }
+    const sparse = controls(await build("task-chair", { lod, head: 0, arms: 0 }));
+    expect(sparse.controls[0]?.outputs.some((o) => /^(arm|headrest)\./u.test(o.part))).toBe(false);
+  },
+);
+
+it.each(["near", "mid", "far"])(
+  "parks the trolley grip outside every tray through the %s arc",
+  async (lod) => {
+    for (const edits of [
+      { width: 0.55, height: 0.58, grip: 0.07, tube: 0.024 },
+      { width: 1.11, height: 0.58, grip: 0.28, tube: 0.01 },
+    ]) {
+      const model = await build("serving-trolley", { lod, ...edits, tiers: 4 });
+      const binding = controls(model),
+        control = binding.controls[0];
+      if (!control) throw Error("Missing folding grip");
+      expect(control.outputs.map((o) => o.part)).toEqual([
+        "handle.left",
+        "handle.right",
+        "grip.bar",
+      ]);
+      const state = createMechanismState(binding);
+      state.setTarget(control, 1, 0);
+      for (let tick = 0; tick <= control.durationTicks; tick++) {
+        const poses = state.poses(tick);
+        const grip = member(model, poses, "grip.bar");
+        expect(grip.x.hi).toBeLessThan(-edits.width / 2);
+        expect(grip.y.lo).toBeGreaterThan(0.14);
+        if (tick === control.durationTicks) {
+          expect(grip.x.centre).toBeCloseTo(-edits.width / 2 - 2 * edits.tube, 6);
+          expect(grip.y.centre).toBeLessThan(edits.height);
+        }
+      }
+    }
+  },
+);
+
+it.each(["near", "mid", "far"])(
+  "unfolds only a chosen screen end into its neighbour plane at %s",
+  async (lod) => {
+    for (const panels of [2, 3, 6, 7]) {
+      const angle = panels === 2 ? 58 : 23;
+      const width = 2.14;
+      const model = await build("room-divider", { panels, angle, width, depth: 0.08, lod });
+      const binding = controls(model);
+      expect(binding.controls.length).toBe(panels === 2 ? 1 : 2);
+      for (const control of binding.controls) {
+        const index = Number(control.path?.[1]);
+        const neighbour = index === 0 ? 1 : index - 1;
+        const owned = "screen." + String(index);
+        const state = createMechanismState(binding);
+        const anchor = member(model, state.poses(0), "screen." + String(neighbour));
+        expect(control.outputs.some((o) => o.part === owned)).toBe(true);
+        expect(control.outputs.every((o) => !o.part.startsWith("hinge."))).toBe(true);
+        state.setTarget(control, 0, 0);
+        const poses = state.poses(control.durationTicks);
+        const folded = member(model, poses, owned);
+        // The unfolded centres should be exactly one leaf apart measured
+        // along the fixed neighbour, including the offset of the hinge axis.
+        const yaw = ((neighbour % 2 === 0 ? 1 : -1) * angle * Math.PI) / 180;
+        const step = ((index === 0 ? -1 : 1) * width) / panels;
+        expect(folded.x.centre - anchor.x.centre).toBeCloseTo(Math.cos(yaw) * step, 6);
+        expect(folded.z.centre - anchor.z.centre).toBeCloseTo(-Math.sin(yaw) * step, 6);
+        expect(folded.y.lo).toBeCloseTo(anchor.y.lo, 6);
+        for (const sibling of binding.controls)
+          if (sibling !== control)
+            expect(state.read(sibling, control.durationTicks).current).toBe(sibling.initial);
+      }
+    }
+  },
+);

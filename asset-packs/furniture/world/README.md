@@ -6,23 +6,26 @@
 can retain and resume an individual door, drawer, pivot or lid. A whole furnished
 room, character access, occupancy and navigation are separate capabilities.
 
-| Item           | Operable occurrences                                     |
-| -------------- | -------------------------------------------------------- |
-| Dresser        | Independent trays in a split top tier and lower bank     |
-| Filing cabinet | Individual metal drawers, including liners and handles   |
-| Nightstand     | Upper drawer above the open shelves                      |
-| Wardrobe       | Swinging leaves with fixed hinge barrels                 |
-| Sideboard      | Top drawer bank and independent hinged cupboards         |
-| Linen chest    | Rear-hinged lid; the front straps stay on the case       |
-| Bookcase       | Lower doors; zero doors is a static Models configuration |
-| China cabinet  | Separate upper glazed and lower solid doors              |
-| Console table  | Independent drawers above the entry shelf                |
-| Writing desk   | Pedestal trays on either chosen side of the desk         |
-| Dressing table | Separate vanity drawers below the mirror                 |
-| Kitchen island | Independent cupboard leaves and working side trays       |
-| Cheval mirror  | Full framed glass tilts on fixed side pins               |
-| Drafting table | Tilting drawing surface, guides, lip and support shoes   |
-| Footstool      | Hinged cushion over a shallow compartment, not seating   |
+| Item            | Operable occurrences                                     |
+| --------------- | -------------------------------------------------------- |
+| Dresser         | Independent trays in a split top tier and lower bank     |
+| Filing cabinet  | Individual metal drawers, including liners and handles   |
+| Nightstand      | Upper drawer above the open shelves                      |
+| Wardrobe        | Swinging leaves with fixed hinge barrels                 |
+| Sideboard       | Top drawer bank and independent hinged cupboards         |
+| Linen chest     | Rear-hinged lid; the front straps stay on the case       |
+| Bookcase        | Lower doors; zero doors is a static Models configuration |
+| China cabinet   | Separate upper glazed and lower solid doors              |
+| Console table   | Independent drawers above the entry shelf                |
+| Writing desk    | Pedestal trays on either chosen side of the desk         |
+| Dressing table  | Separate vanity drawers below the mirror                 |
+| Kitchen island  | Independent cupboard leaves and working side trays       |
+| Cheval mirror   | Full framed glass tilts on fixed side pins               |
+| Drafting table  | Tilting drawing surface, guides, lip and support shoes   |
+| Footstool       | Hinged cushion over a shallow compartment, not seating   |
+| Task chair      | Swivel of the upper assembly on a stationary gas strut   |
+| Serving trolley | Push handle folds down outside the fixed trays           |
+| Room divider    | One or two terminal leaves fold around fixed jambs       |
 
 [Lightweight field metadata](fields.ts) reads the same physical controls as
 the builders. Its lock table is a browser lookup hint, not authority. The
@@ -46,5 +49,5 @@ retain their own local box axes, not the much wider rest AABB.
 cover real public generation, target/retry/Continue and reversal, cross-lock
 refusal and absence of a physical mechanism. [Native probes](../../../tests/integration/world/furniture-interactions.test.ts)
 check drawer contacts in a rotated placement and empty space behind an
-angled wardrobe door. These are not claims of standalone World support
+angled wardrobe door. They also test that the three articulated fittings lose their old native hit and acquire the new one after a complete motion. These are not claims of standalone World support
 for every Gallery asset or any older signed furniture already inside a Site.

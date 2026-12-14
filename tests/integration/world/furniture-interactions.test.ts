@@ -308,3 +308,75 @@ it("leaves the solid angle behind a half-open wardrobe door empty, then closes t
     engine.dispose();
   }
 });
+
+it("moves the swivel, push grip and screen contacts off their original native hit, not the fittings", async () => {
+  const bytes = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
+  const havok = new HavokPlugin(
+    false,
+    await HavokPhysics({ wasmBinary: new Uint8Array(bytes).buffer }),
+  );
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    scene.useRightHandedSystem = true;
+    if (!scene.enablePhysics(Vector3.Zero(), havok)) throw Error("Native physics unavailable");
+    const physics = scene.getPhysicsEngine();
+    if (!(physics instanceof PhysicsEngine)) throw Error("Missing native adapter");
+    for (const [id, member, stationary, target, delta] of [
+      ["task-chair", "headrest.pad", "piston.sleeve", 1, [0, 0.12, 0]],
+      ["serving-trolley", "grip.bar", "post.left.left", 1, [0, 0.12, 0]],
+      ["room-divider", "screen.3", "screen.1", 0, [0, 0, 0.12]],
+    ] as const) {
+      const item = furnitureWorldScenarios.find((s) => s.id === id);
+      if (!item) throw Error("Missing native installation " + id);
+      const kit = await item.installation();
+      const prepared = await kit.prepare({}, await canonicalHash(["physical-probe", id]), signal);
+      const state = createMechanismState(prepared.mechanisms);
+      const control = prepared.mechanisms.controls.find((c) =>
+        c.outputs.some((o) => o.part === member),
+      );
+      const panel = prepared.construction.parts.find((p) => p.id === member);
+      if (!control || !panel) throw Error("Missing motion " + member);
+      const lease = activateMechanismContacts(scene, {
+        construction: prepared.construction,
+        mechanisms: prepared.mechanisms,
+        placement: item.scenario.pose,
+        initialPoses: state.poses(0),
+        bounds: item.scenario.scope,
+      });
+      try {
+        const testRay = (p: typeof panel.pose.position) => {
+          const centre = Vector3.FromArray(p),
+            offset = Vector3.FromArray(delta);
+          const result = physics.raycast(centre.add(offset), centre.subtract(offset));
+          return result.hasHit && result.body ? lease.colliderOf(result.body) : undefined;
+        };
+        havok.executeStep(1 / 60, physics.getBodies());
+        expect(lease.colliderIds).not.toContain(stationary);
+        expect(testRay(panel.pose.position)).toBe(member);
+        state.setTarget(control, target, 0);
+        for (let tick = 1; tick <= control.durationTicks; tick++) {
+          lease.update(state.poses(tick));
+          havok.executeStep(1 / 60, physics.getBodies());
+          lease.finishStep();
+        }
+        const moved = state.poses(control.durationTicks).find((p) => p.part === member);
+        if (!moved) throw Error("Missing moved owner " + member);
+        expect(testRay(panel.pose.position)).not.toBe(member);
+        expect(
+          testRay(
+            applyPose(panel.pose.position, {
+              position: moved.translation,
+              rotation: moved.rotation,
+            }),
+          ),
+        ).toBe(member);
+      } finally {
+        lease.dispose();
+      }
+    }
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
