@@ -32,6 +32,26 @@ export const defaults = {
 /** All dimensions and colours resolved, even when a layer is hidden. */
 export type Human = Readonly<typeof defaults>;
 
+/** The original wire shape already means a 21 mm brow half-span.
+ * Omit only this neutral extension to preserve signed appearance bytes.
+ * Both public editors and all drawing code still use complete values. */
+export type PortraitPins<T extends Human> = Omit<T, "browSpan"> & { readonly browSpan?: number };
+
+/** @param p - Validated human or species controls.
+ * @returns Canonical appearance pins; no other key may be dropped. */
+export function portraitPins<T extends Human>(p: T): PortraitPins<T> {
+  const { browSpan, ...original } = p;
+  return browSpan === 0.5 ? original : { ...original, browSpan };
+}
+
+/** @param p - Stored pins, before validation of individual keys.
+ * @param schema - Complete controls for the chosen provider.
+ * @returns Whether every original key is present. A new optional key
+ * cannot stand in for a missing original one, even at equal key count. */
+export function completePortrait(p: object, schema: Human): boolean {
+  return Object.keys(schema).every((key) => key === "browSpan" || Object.hasOwn(p, key));
+}
+
 /** @param p - Resolved stature and head slider.
  * @returns Crown-to-chin distance in metres. The adult figure spans roughly
  * 6.9–8.1 heads. Hair volume and footwear never feed back into the rig. */

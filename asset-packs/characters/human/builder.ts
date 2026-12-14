@@ -12,12 +12,21 @@ import { canonicalJson, ContractFault } from "@scenurgy/contracts";
 import { construction, draft, limits } from "./construction";
 import { proportions } from "./base/edition";
 import { motion } from "./motion";
-import { defaults, operation, outputType, parameters, type Human } from "./parameters";
+import {
+  defaults,
+  operation,
+  outputType,
+  parameters,
+  completePortrait,
+  portraitPins,
+  type PortraitPins,
+  type Human,
+} from "./parameters";
 
 /** The durable recipe holds neutral proportions and a fixed local inventory.
  * Neither animation time nor a Babylon object is a durable fact here. */
 export interface HumanRecipe extends PreparedAsset {
-  /** Fully populated, with no implicit defaults at recovery time. */ readonly parameters: Human;
+  /** Complete appearance with the neutral span encoded by omission. */ readonly parameters: PortraitPins<Human>;
 }
 
 /** @param record - Descriptor at a cold restore or worker boundary.
@@ -31,14 +40,14 @@ export function decodeHuman(record: PreparedAsset): HumanRecipe {
     !("parameters" in record) ||
     !record.parameters ||
     typeof record.parameters !== "object" ||
-    Object.keys(record.parameters).length !== Object.keys(defaults).length
+    !completePortrait(record.parameters, defaults)
   )
     throw new ContractFault(
       "InvalidAsset",
       "/characters/recipe",
       "Incomplete or incompatible human recipe",
     );
-  return { ...record, parameters: parameters(record.parameters) };
+  return { ...record, parameters: portraitPins(parameters(record.parameters)) };
 }
 
 /** One worker-local provider for all supported figures. No preset lookup,
@@ -78,7 +87,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
       packageDigest: this.packageDigest,
       catalog: input.catalog,
       dependencyFingerprint: input.dependencyFingerprint,
-      parameters: p,
+      parameters: portraitPins(p),
       construction: construction(draft(proportions(p, this.studio), this.legacyRig), p),
     });
     control.signal.throwIfAborted();
@@ -104,11 +113,12 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeHuman(validatePreparedAsset(request.prepared));
-    const d = draft(proportions(record.parameters, this.studio), this.legacyRig);
+    const p = { browSpan: 0.5, ...record.parameters };
+    const d = draft(proportions(p, this.studio), this.legacyRig);
     if (
       record.packageDigest !== this.packageDigest ||
       (await hashAssetRecipe(record)) !== digest ||
-      canonicalJson(record.construction) !== canonicalJson(construction(d, record.parameters))
+      canonicalJson(record.construction) !== canonicalJson(construction(d, p))
     )
       throw new ContractFault(
         "InvalidAsset",
@@ -116,7 +126,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
         "Human construction does not match pinned recipe",
       );
     const geometry = d.render(level, control.signal);
-    const rig = motion(record.parameters, d.joints, this.legacyRig);
+    const rig = motion(p, d.joints, this.legacyRig);
     control.signal.throwIfAborted();
     return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry, rig } };
   }

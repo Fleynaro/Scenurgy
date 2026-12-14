@@ -79,6 +79,11 @@ function iris(d: Draft, f: Face, side: Side, parent: string): void {
  * flat, narrow or prominent foreheads.
  */
 function brow(d: Draft, f: Face, side: Side, id: string): void {
+  // Extend the tail and the medial end equally along the skin. The
+  // original half-span is 21 mm. Four mm of travel either way keeps
+  // at least 4 mm between the innermost point and the sagittal plane
+  // even at the narrowest eye separation. Do not resize the eyelids.
+  const halfSpan = 21 + 8 * (f.p.browSpan - 0.5);
   const u0 = side * f.eye;
   d.part(id + ".brow", "eyebrow", "head", f.pos(f.skin(u0, f.brow)), "brows", 2, (m, lod) => {
     m.grid(
@@ -86,7 +91,7 @@ function brow(d: Draft, f: Face, side: Side, id: string): void {
       ([4, 2, 1] as const)[lod],
       (s, v) => {
         const t = s * 2 - 1,
-          u = side * (f.eye + 21 * t + 1);
+          u = side * (f.eye + halfSpan * t + 1);
         const width =
           (2.4 + 6 * f.p.browThickness) *
           (0.22 + 0.78 * Math.sin(Math.PI * s) ** 0.42) *

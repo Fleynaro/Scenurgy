@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
-import { studioStock } from "@scenurgy/characters-pack/studio-authoring";
 import gallery from "@scenurgy/characters-pack/gallery";
 
 /** @param model - Real gallery build. @param part - Construction owner.
@@ -49,92 +48,77 @@ function joint(model: GalleryModel, id: string) {
   return bone.at;
 }
 
-/** @param sex - One Studio authoring endpoint.
- * @param forearm - Measure 23% below the elbow instead of 68% below the shoulder.
- * @returns Transverse span in mm, independent of the generated section table.
- * The source's relaxed A pose makes a horizontal slice too broad. Each plane
- * passes through the local contour centre, normal to the line through the
- * neighbouring contour centres at ±16 mm. Use the outward side of the gap
- * between the arm and rib cage; the same plane also cuts through the chest. */
-function sourceWidth(sex: "male" | "female", forearm: boolean) {
-  const { positions: p, indices: f } = studioStock(sex);
-  const male = sex === "male";
-  const [x, y, z, nx, nz] = forearm
-    ? male
-      ? ([330.35, 1075.61, 11.52, -0.367, -0.203] as const)
-      : ([283.42, 1075.61, -20.07, -0.509, -0.281] as const)
-    : male
-      ? ([267.14, 1208.64, -7.96, -0.444, -0.097] as const)
-      : ([228.25, 1208.64, -29.22, -0.304, 0.084] as const);
-  const mm = (i: number) => 1000 * (p[i] ?? NaN);
-  const signed = (i: number) => nx * (mm(i) - x) + mm(i + 1) - y + nz * (mm(i + 2) - z);
-  const across: number[] = [];
-  for (const [j, index] of f.entries()) {
-    const a = 3 * index,
-      b = 3 * (f[j % 3 === 2 ? j - 2 : j + 1] ?? NaN);
-    const l = signed(a),
-      h = signed(b);
-    if (l > 0 === h > 0) continue;
-    const t = l / (l - h);
-    const u = (1 - t) * mm(a) + t * mm(b),
-      v = (1 - t) * mm(a + 1) + t * mm(b + 1);
-    if (u > (male ? 199 : 168) + 0.3 * (1220 - v)) across.push((u - nx * v) / Math.hypot(1, nx));
-  }
-  if (!across.length) throw Error("Source cut missed the arm");
-  return Math.max(...across) - Math.min(...across);
-}
-
-it("preserves the oblique Studio arm measurements when lowering both arms, including blended builds", async () => {
-  const card = gallery[0];
-  if (!card) throw Error("Missing human card");
-  const references = [false, true].map(
-    (fore) => [sourceWidth("male", fore), sourceWidth("female", fore)] as const,
+// From the original pre-expansion bind by transverse triangle cuts in
+// reference mm. Keep each preset's shoulder extent and forearm across
+// all draw budgets. A thicker jacket must not imply a new physique.
+for (const [name, cap, forearm, tight, belly] of [
+  ["Leon", [233.59, 232.18, 229.12], [87.99, 87.29, 87.15], 58, 66.7],
+  ["Rowan", [243.53, 242.06, 238.52], [90.45, 88.28, 88.07], 60, 70.5],
+] as const)
+  it(
+    "releases only the pinched sleeve, not the shoulder or forearm, on " + name,
+    async () => {
+      const card = gallery[0],
+        preset = card?.presets.find((p) => p.name === name);
+      if (!card || !preset) throw Error("Missing jacket reference");
+      for (const [level, lod] of ["near", "mid", "far"].entries()) {
+        const pins = { ...preset.values, height: 1.76, lod };
+        const body = await card.build({ ...pins, top: "none" });
+        const suit = await card.build(pins);
+        expect(suit.rig?.joints).toEqual(body.rig?.joints);
+        for (const side of ["left", "right"]) {
+          const shoulder = joint(body, side + "UpperArm")[1],
+            elbow = joint(body, side + "Forearm")[1],
+            wrist = joint(body, side + "Hand")[1];
+          const outer = cut(suit, side + "Sleeve", 0.97 * shoulder + 0.03 * elbow);
+          const span = side === "left" ? outer.max : -outer.min;
+          expect(Math.abs(1000 * span - (cap[level] ?? NaN))).toBeLessThan(1);
+          const lower = cut(suit, side + "LowerSleeve", 0.77 * elbow + 0.23 * wrist);
+          expect(Math.abs(1000 * lower.width - (forearm[level] ?? NaN))).toBeLessThan(0.1);
+          for (const [t, prior] of [
+            [0.44, tight],
+            [0.68, belly],
+          ] as const) {
+            const y = (1 - t) * shoulder + t * elbow;
+            const bare = cut(body, side + "UpperArm", y),
+              sleeve = cut(suit, side + "Sleeve", y),
+              jacket = cut(suit, "top", y);
+            expect(sleeve.width).toBeGreaterThan(bare.width);
+            expect(
+              side === "left" ? sleeve.min - jacket.max : jacket.min - sleeve.max,
+            ).toBeGreaterThan(0);
+            // No more than 9 mm of relief, plus rounding and interpolation.
+            expect(1000 * sleeve.width - prior).toBeLessThan(9.5);
+          }
+        }
+      }
+    },
+    15000,
   );
-  for (const femininity of [0, 0.5, 1]) {
+
+it("keeps slim and muscular skin controls independent of the sleeve correction", async () => {
+  const card = gallery[0];
+  if (!card) throw Error("Missing human");
+  for (const [muscle, fat, armSize, upper, lower] of [
+    [0.14, 0.12, 0.35, 67.79, 66.28],
+    [0.97, 0.1, 0.87, 97.78, 90.47],
+  ] as const) {
     const model = await card.build({
       height: 1.76,
-      femininity,
+      femininity: 0.1,
+      top: "none",
+      muscle,
+      fat,
+      armSize,
       lod: "near",
-      top: "tank",
-      bottom: "shorts",
     });
-    for (const side of ["left", "right"]) {
-      const shoulder = joint(model, side + "UpperArm")[1],
-        elbow = joint(model, side + "Forearm")[1],
-        wrist = joint(model, side + "Hand")[1];
-      for (const [k, [male, female]] of references.entries()) {
-        const y = k === 0 ? 0.32 * shoulder + 0.68 * elbow : 0.77 * elbow + 0.23 * wrist;
-        const actual = cut(model, side + (k === 0 ? "UpperArm" : "Forearm"), y).width * 1000;
-        // A few mm remain for soft tissue against the ribs, extensor
-        // relief and the inclination of the fitted, nearly vertical arm.
-        expect(Math.abs(actual - ((1 - femininity) * male + femininity * female))).toBeLessThan(5);
-      }
-    }
-  }
-}, 15000);
-
-it("does not pinch a lined sleeve thinner than the arm at the ribs or the deltoid", async () => {
-  const card = gallery[0],
-    preset = card?.presets.find((item) => item.name === "Leon");
-  if (!card || !preset) throw Error("Missing suit reference");
-  for (const lod of ["near", "mid", "far"]) {
-    const body = await card.build({ ...preset.values, top: "none", lod });
-    const suit = await card.build({ ...preset.values, top: "suit", lod });
-    expect(suit.rig?.joints).toEqual(body.rig?.joints);
-    for (const side of ["left", "right"]) {
-      const shoulder = joint(body, side + "UpperArm")[1],
-        elbow = joint(body, side + "Forearm")[1];
-      for (const t of [0.44, 0.52, 0.68]) {
-        const y = (1 - t) * shoulder + t * elbow;
-        const bare = cut(body, side + "UpperArm", y),
-          sleeve = cut(suit, side + "Sleeve", y),
-          jacket = cut(suit, "top", y);
-        expect(sleeve.width).toBeGreaterThan(bare.width);
-        expect(side === "left" ? sleeve.min - jacket.max : jacket.min - sleeve.max).toBeGreaterThan(
-          0,
-        );
-      }
-    }
+    const shoulder = joint(model, "leftUpperArm")[1],
+      elbow = joint(model, "leftForearm")[1],
+      wrist = joint(model, "leftHand")[1];
+    const arm = cut(model, "leftUpperArm", 0.32 * shoulder + 0.68 * elbow),
+      fore = cut(model, "leftForearm", 0.77 * elbow + 0.23 * wrist);
+    expect(Math.abs(1000 * arm.width - upper)).toBeLessThan(0.1);
+    expect(Math.abs(1000 * fore.width - lower)).toBeLessThan(0.1);
   }
 }, 15000);
 

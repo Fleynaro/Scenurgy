@@ -3,6 +3,8 @@ import type { GalleryModel } from "@scenurgy/asset-sdk";
 import gallery from "@scenurgy/characters-pack/gallery";
 import { checkedGalleryValues } from "@scenurgy/asset-sdk";
 import { axisHit } from "./starship-probes";
+import { characterFixture } from "./character-fixture";
+import { charactersManifest, decodeHuman, decodeSpecies } from "@scenurgy/characters-pack";
 
 /** @param model - Public gallery result in metres.
  * @returns Per-owner triangles: the brows, lids and skull may be packed
@@ -38,6 +40,11 @@ it("keeps the Archive portrait editable and its landmarks stable across detail l
   const example = human?.presets.find((item) => item.name === "Archive");
   if (!human || !example) throw Error("Missing Archive example");
   const values = checkedGalleryValues(human, example.values);
+  for (const card of gallery) {
+    for (const preset of card.presets) {
+      if (preset !== example) expect(preset.values.browSpan).toBe(0.5);
+    }
+  }
   for (const lod of ["near", "mid", "far"]) {
     const model = await human.build({ ...values, lod });
     const result = surfaces(model);
@@ -55,6 +62,15 @@ it("keeps the Archive portrait editable and its landmarks stable across detail l
     expect(Math.abs((eye - seam) / lowerFace - 0.65)).toBeLessThan(0.04);
     expect(model.rig?.channels).toHaveLength(52);
     if (lod === "near") {
+      const neutral = surfaces(await human.build({ ...values, browSpan: 0.5 }));
+      for (const side of ["left", "right"]) {
+        const eye = "eye." + side;
+        const brow = eye + ".brow";
+        expect(span(result, brow, 0).width).toBeGreaterThan(span(neutral, brow, 0).width + 0.004);
+        // A longer brow must not widen the eyes or change the gaze.
+        expect(span(result, eye, 0)).toEqual(span(neutral, eye, 0));
+        expect(span(result, eye + ".pupil", 1)).toEqual(span(neutral, eye + ".pupil", 1));
+      }
       // A low eyebrow may still exist in the mesh but disappear behind
       // the lid return. Probe the middle of both brows from the front.
       for (const part of ["eye.left.brow", "eye.right.brow"]) {
@@ -94,3 +110,26 @@ it("keeps the Archive portrait editable and its landmarks stable across detail l
     }
   }
 }, 15000);
+
+it.each(["human", "species"] as const)(
+  "preserves the original %s recipe at neutral brow span without weakening validation",
+  async (product) => {
+    const { prepare, build } = await characterFixture(charactersManifest, product);
+    const decode = product === "human" ? decodeHuman : decodeSpecies;
+    const original = await prepare();
+    const neutral = await prepare({ browSpan: 0.5 });
+    expect(neutral.digest).toBe(original.digest);
+    expect(decode(neutral).parameters).not.toHaveProperty("browSpan");
+    const extended = await prepare({ browSpan: 0.9 });
+    const pins = decode(extended).parameters;
+    expect(pins.browSpan).toBe(0.9);
+    expect(extended.digest).not.toBe(original.digest);
+    await build(extended, 0);
+    const incomplete = { ...pins };
+    Reflect.deleteProperty(incomplete, "browHeight");
+    const forged = { ...extended, parameters: incomplete };
+    expect(() => decode(forged)).toThrow();
+    await expect(prepare({ browSpan: 1.1 })).rejects.toThrow();
+  },
+  15000,
+);

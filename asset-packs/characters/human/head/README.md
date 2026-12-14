@@ -69,7 +69,10 @@ affect lower contours independently. cheekbones and cheeks modulate the
 malar pad and soft tissue. earSize and earAngle scale and flare the ear cup.
 eyeSize, eyeSpacing, eyeTilt, eyeOpening and irisSize adjust the aperture,
 orbital centre, canthus line, arc height and iris radius. browHeight and
-browThickness set the matching arch. noseWidth, noseLength, noseBridge and
+browThickness set the matching arch. The independent `browSpan` slider
+extends each brow along the skin from 34 to 50 sculpt mm without moving
+the eyes. Neutral 0.5 gives the original 42 mm and needs no additional
+wire key for a Human or Species recipe. noseWidth, noseLength, noseBridge and
 noseTip alter the alar width, apex elevation and bridge and tip prominence.
 mouthWidth, mouthHeight and lipVolume alter the lip span, elevation and
 vermilion thickness. All shape adjustments are relative to the selected

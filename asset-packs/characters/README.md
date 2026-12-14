@@ -40,18 +40,18 @@ Open [Alien & fantasy species](species/README.md) at `/models.html?model=charact
 
 Open the [Asset Browser motion workspace](../../apps/client/gallery/motion/README.md). The current human has 61 weighted joints, including two extra trunk and neck pivots and eight limb twist helpers. The [camera comparison](rig-1.2.jpg) shows each geometry tier. Version 1.2 replaces the active 1.1 rig with no palette migration. Historical 1.0 recipes use their existing retained provider.
 
-There are 82 appearance controls plus the preview detail selector. Start with **Iris** to inspect a narrow arm and hip clearance in a cropped tank, **Viktor** for the opposite end of the build range and **Study figure** for a close-fitting baseline. Muscle defaults to 0.36. Fat, arm size, shoulder span, wrist placement and sleeve ease contribute separately to the [arm profile](human/body/README.md). The four supplied adult references guided the neutral silhouette, relaxed hands, eye contours, cheek volume and hairline. The pictures below come from the builder.
+There are 83 appearance controls plus the preview detail selector. Start with **Iris** to inspect a narrow arm and hip clearance in a cropped tank, **Viktor** for the opposite end of the build range and **Study figure** for a close-fitting baseline. Muscle defaults to 0.36. Fat, arm size, shoulder span, wrist placement and sleeve ease contribute separately to the [arm profile](human/body/README.md). The four supplied adult references guided the neutral silhouette, relaxed hands, eye contours, cheek volume and hairline. The pictures below come from the builder.
 
 | Start with    | Change                                                                                            | Look for                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Archive       | Vary **Outer corner tilt**, **Lid opening**, **Brow arch** and **Jaw width**                      | All facial proportions are ordinary editable settings; the preset contains no separate head or photo.      |
+| Archive       | Vary **Brow span**, **Brow thickness**, **Lid opening** and **Jaw width**                         | All facial proportions are ordinary editable settings; the preset contains no separate head or photo.      |
 | Leon          | Switch between suit and shirt, toggle the tie and try Oxford shoes                                | The inset shirt, lapels, tie and leather uppers have independent material assignments.                     |
 | Robin or Maks | Swap jacket cuts, jeans, full gloves and fingerless gloves                                        | Finger animation and shoe contacts survive the change in coverage.                                         |
 | Carmen        | Try a cap, beanie, fedora and bucket hat over waves or a braid                                    | The band seats the hair. The brim slider applies only to brimmed cuts.                                     |
 | Rowan         | Combine a boxed or pointed beard with a pencil, chevron, walrus, handlebar or horseshoe moustache | The jaw and lip have separate hit ranges. Auto preserves the original pairing.                             |
 | Ari or Kit    | Move a two-colour pattern to one cheek and play Smile or Laugh                                    | [Clipped strokes](human/head/paint.ts) follow the local expression. Left and right refer to the character. |
 
-The gallery accepts complete 1.0 settings files. It checks the earlier domains, keeps all 62 existing values including detail and fills 21 new controls from defaults. The edited preview uses the current fitted sculpt. A saved World that pins a historical manifest still uses its exact retained geometry, which differs from this preview.
+The gallery accepts complete 1.0 settings files. It checks the earlier domains, keeps all 62 existing values including detail and fills 22 new controls from defaults. The edited preview uses the current fitted sculpt. A saved World that pins a historical manifest still uses its exact retained geometry, which differs from this preview.
 
 ## Visual review
 

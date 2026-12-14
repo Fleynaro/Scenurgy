@@ -23,7 +23,7 @@ import { construction } from "../human/construction";
 import { head } from "../human/head";
 import { Draft } from "../human/mesh";
 import { motion } from "../human/motion";
-import { headHeight } from "../human/parameters";
+import { headHeight, completePortrait, portraitPins, type PortraitPins } from "../human/parameters";
 import { bodyPigment, speciesBody } from "./body";
 import { crown } from "./crown";
 import {
@@ -51,7 +51,7 @@ const limits = [
  * exceed the input range, so persisting the sculpt would double-apply it. */
 export interface SpeciesRecipe extends PreparedAsset {
   /** All fields, including neutral trims and hidden garment colours. */
-  readonly parameters: Species;
+  readonly parameters: PortraitPins<Species>;
 }
 
 /** @param record - Checked common SDK envelope.
@@ -65,14 +65,14 @@ export function decodeSpecies(record: PreparedAsset): SpeciesRecipe {
     !("parameters" in record) ||
     !record.parameters ||
     typeof record.parameters !== "object" ||
-    Object.keys(record.parameters).length !== Object.keys(speciesDefaults).length
+    !completePortrait(record.parameters, speciesDefaults)
   )
     throw new ContractFault(
       "InvalidAsset",
       "/characters/species",
       "Incomplete or incompatible species recipe",
     );
-  return { ...record, parameters: speciesParameters(record.parameters) };
+  return { ...record, parameters: portraitPins(speciesParameters(record.parameters)) };
 }
 
 /** @param raw - Complete serialized appearance.
@@ -139,7 +139,7 @@ export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAss
       packageDigest: this.packageDigest,
       catalog: input.catalog,
       dependencyFingerprint: input.dependencyFingerprint,
-      parameters,
+      parameters: portraitPins(parameters),
       construction: inventory,
     });
     control.signal.throwIfAborted();
@@ -162,7 +162,11 @@ export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAss
     if (budget.work < 4 || budget.bytes < limit.maxBytes || budget.triangles < limit.maxTriangles)
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeSpecies(validatePreparedAsset(request.prepared));
-    const { draft, inventory, p, t } = assemble(record.parameters, this.legacyRig, this.studio);
+    const { draft, inventory, p, t } = assemble(
+      { browSpan: 0.5, ...record.parameters },
+      this.legacyRig,
+      this.studio,
+    );
     if (
       record.packageDigest !== this.packageDigest ||
       (await hashAssetRecipe(record)) !== digest ||

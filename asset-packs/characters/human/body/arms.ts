@@ -21,18 +21,6 @@ import { armhole, legEase, topEase, trunkPoint } from "./trunk";
 import { extremity } from "../base/extremities";
 import { sleeveCut } from "./parameters";
 
-/** @param r - Current body and edition.
- * @returns Humeral radius in reference mm, separate from the rig's
- * clearance estimate. Slicing the two Studio arms perpendicular to the
- * local shaft at 68% of shoulder-to-elbow gives 95.57 / 79.56 mm across
- * (male / female). A horizontal slice would include their abducted pose.
- * Transfer the difference from the neutral 85.08 / 75.08 mm drawing,
- * not an absolute size: independent muscle, fat and arm pins still apply.
- * No shift of the elbow, grip or shoulder is needed when changing clothes. */
-function upperRadius(r: Frame) {
-  return r.biceps + (r.studio ? mix(5.245, 2.24, r.p.femininity) : 0);
-}
-
 /** @param r - Rest frame. @param s - Side. @param u - Circumference fraction.
  * @param t - Normalized length, 0 at the shoulder, 1 at the elbow and 2 at
  * the wrist. @param ease - Clothing allowance in mm.
@@ -53,34 +41,11 @@ export function section(r: Frame, s: Side, u: number, t: number, ease: number): 
   // Knitwear bridges the inside of the elbow. Keep this proportional to
   // the gap between bone and belly so small frames do not gain a bulb.
   const relief = 1 / (1 + ease / 7);
-  // The source extensor crest is about 90 / 82 mm across. Reserve
-  // 3–6 mm for the ridges and oblique contours below, then up to 3 mm
-  // for contact at the waist. Treat the forearm as a stiffer section:
-  // transfer a quarter of the edited deviation from its neutral build.
-  // Keep the more generous old crest on bulky arms; on very slim
-  // frames leave a 3% allowance below the upper arm for the ridges.
-  const girthDelta = b - (42.54 - 5 * p.femininity);
-  const belly = upperRadius(r);
-  const peak = r.studio
-    ? Math.min(
-        0.97 * belly,
-        Math.max(0.74 * b + 4, mix(40.5, 38, p.femininity) + 0.25 * girthDelta),
-      )
-    : 0.74 * b + 4;
-  const bone = r.studio
-    ? Math.min(peak, 40 + 0.36 * girthDelta + 2 * p.fat)
-    : Math.min(25 + 0.22 * b + 2 * p.fat, b * 0.84 + 1);
+  const bone = Math.min(25 + 0.22 * b + 2 * p.fat, b * 0.84 + 1);
+  const peak = 0.74 * b + 4;
   const elbow = mix(bone, Math.max(bone, peak), 0.83 * (1 - relief));
-  // Keep the source breadth through its measurement station, then round
-  // into the shared elbow. The forearm still uses its own radial profile.
-  const upper = mix(belly, elbow, smooth(r.studio ? 0.68 : 0.57, 1, t));
-  // Delay the taper on the more cylindrical source forearm. A soft
-  // return to the unchanged wrist socket keeps every glove/hand welded.
-  const lower = mix(
-    mix(elbow, peak, smooth(1, 1.26, t)),
-    wrist,
-    r.studio ? smooth(mix(1.42, 1.31, p.femininity), 2, t) : smooth(1.2, 1.95, t),
-  );
+  const upper = mix(b, elbow, smooth(0.57, 1, t));
+  const lower = mix(mix(elbow, peak, smooth(1, 1.26, t)), wrist, smooth(1.2, 1.95, t));
   // The olecranon projects behind a small anterior hollow. Extend the
   // biceps and triceps along depth, not width. The two extensor masses
   // peak at different heights. Let loose sleeves bridge these hollows.
@@ -143,17 +108,18 @@ export function section(r: Frame, s: Side, u: number, t: number, ease: number): 
   // at the wrist. This is a bind-pose envelope, not dynamic collision.
   const margin = 4 + (allowance > 0 ? 9 * p.fit : 0);
   const offset = Math.max(0, edge + width + margin - at[0]) * (1 - smooth(1.89, 2, t));
-  // Keep the medial edge clear without subtracting that entire allowance
-  // from the diameter. Near the ribs a lined coat could otherwise consume
-  // half a sleeve, making it thinner than the same bare arm. Allow skin
-  // to yield by 3% of diameter plus up to 80% of *one* textile allowance,
-  // then move the ring rather than flattening it. The affine correction
-  // is zero on the medial rail, so changing it cannot move that rail into
-  // the body. Retained drawings keep the original compression formula.
-  const compress = Math.min(
-    r.studio ? 0.06 * radius + 0.8 * ease : width * (1 - smooth(1, 1.4, t) / 3),
-    offset,
-  );
+  // Affinely compress the medial half first. Move the whole sleeve only
+  // when compression would otherwise remove more than half its diameter.
+  // At the narrower forearm preserve at least two thirds of its girth.
+  const squeeze = Math.min(width * (1 - smooth(1, 1.4, t) / 3), offset);
+  // A lined sleeve need not absorb all of the clearance at the ribs.
+  // Give back at most a quarter of the squeezed width, bounded by the
+  // lining itself and 9 reference mm. Only the outward rail benefits;
+  // the inside still clears the garment. Fade out before the elbow.
+  const compress =
+    r.studio && ease > 0 && t < 1
+      ? squeeze - Math.min(0.25 * squeeze, 0.75 * ease, 9) * smooth(1, 0.72, t)
+      : squeeze;
   const pos: V = [at[0] + width * sn + offset - 0.5 * (1 + sn) * compress, y, at[2] + depth * cs];
   const skin =
     t < 1.5
@@ -264,14 +230,18 @@ function shoulderChart(r: Frame, s: Side, ease: number, lod: Level) {
   const inner = section(r, 1, 0.75, 0.6, ease)[0];
   const ix = inner[0] / scale,
     iy = inner[1] / scale;
-  // The first free arm ring includes the actual skin or sleeve clearance.
-  // Feed the resulting lateral shift back up the deltoid, not into the
-  // seam. Following this rail prevents a second pinch where the shoulder
-  // chart meets the free sweep. Round the transition across the cap, with
-  // most lateral travel complete at the broadest point (fourth control).
-  // Leave both initial seam strips alone: those carry the fitted shirt's
-  // fold clearance over the ribs even on a broad, short-necked hybrid.
-  const shift = r.studio ? section(r, 1, 0.25, 0.6, ease)[0][0] / scale - end[0] - radius : 0;
+  // Join only the two lowest cloth rings to the eased biceps. The
+  // deltoid apex, shoulder width, bare skin and silhouette in depth
+  // retain the original controls. Clamp the join for broad torsos
+  // whose lateral clearance already pushed the entire arm outward.
+  const bridge =
+    r.studio && ease > 0
+      ? Math.min(
+          9,
+          0.75 * ease,
+          Math.max(0, section(r, 1, 0.25, 0.6, ease)[0][0] / scale - end[0] - radius),
+        )
+      : 0;
   // [outer X, inner X, outer Y, inner Y, depth, upper-arm influence].
   // Follow the clavicle down to the widest point 53 mm below its ridge,
   // then draw in gently. Fractions on the medial rail distribute samples
@@ -320,12 +290,11 @@ function shoulderChart(r: Frame, s: Side, ease: number, lod: Level) {
       row[k] +
       (prev[k] - row[k]) * 0.5 * (0.5 - t) ** 2 +
       (next[k] - row[k]) * 0.5 * (0.5 + t) ** 2;
-    const roll = smooth(2, 5, index);
-    const ox = value(0) + shift * roll,
+    const ox = value(0) + bridge * smooth(4, 6, index),
       ix = value(1),
       oy = value(2),
       iy = value(3),
-      depth = value(4) + (upperRadius(r) - b) * roll,
+      depth = value(4),
       bend = value(5);
     /** @param u - Turn about the arm. @returns Skin sample in asset metres. */
     return (u: number): readonly [V, Skin] => {

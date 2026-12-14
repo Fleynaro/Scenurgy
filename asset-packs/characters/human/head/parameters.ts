@@ -29,6 +29,7 @@ const proportions = {
     irisSize: "Iris diameter",
     browHeight: "Brow height",
     browThickness: "Brow thickness",
+    browSpan: "Brow span",
   },
   "Nose & mouth": {
     noseWidth: "Nose width",
@@ -71,6 +72,7 @@ export const headDefaults = {
   irisSize: 0.5,
   browHeight: 0.5,
   browThickness: 0.5,
+  browSpan: 0.5,
   noseWidth: 0.5,
   noseLength: 0.5,
   noseBridge: 0.5,

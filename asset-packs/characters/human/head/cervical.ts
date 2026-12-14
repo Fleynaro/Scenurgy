@@ -43,7 +43,14 @@ function section(f: Face, r: Frame, y: number, u: number): V {
   const vault = f.shell((0.5 + u) * Math.PI, y);
   if (y >= 78) return vault;
   const t = a / 0.5;
-  const lateral = mix(width, x, 0.6 * smooth(12, 60, y));
+  const inherited = mix(width, x, 0.6 * smooth(12, 60, y));
+  // A broad donor nape can otherwise peek laterally past a narrowed
+  // jaw at the junction, like a second little angle below the cheek.
+  // Use the actual fitted contour here, not a width tied to one preset.
+  // A broad neck still fits its collar; let the upper chart retain
+  // the measured nape after merging with the cranial vault.
+  const lowProfile = Math.max(base + 1, x - 0.9);
+  const lateral = mix(Math.min(inherited, lowProfile), inherited, smooth(12, 48, y));
   const sagittal = -24;
   // Anterior and posterior portions meet with a tangent parallel to Z.
   // Keep both sides mirrored exactly, including the sagittal zero.
