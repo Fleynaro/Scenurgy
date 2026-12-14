@@ -14,29 +14,32 @@ export class PresentationQueue {
   constructor(private readonly gl: WebGL2RenderingContext | null) {}
 
   /** @param at - Monotonic frame time. Poll once per outstanding frame at
-   * most, and return immediately on the first unfinished one. */
+   * most, and return immediately on the first unfinished one.
+   * @returns True only when this poll positively acknowledged the last fence.
+   * Empty on a lost/failed context is not a receipt for a buffered copy. */
   poll(at: number) {
     const gl = this.gl;
-    if (!gl || this.fault) return;
+    if (!gl || this.fault || !this.frames.length) return false;
     if (gl.isContextLost()) {
       // The previous context already relinquished these invalid handles.
       this.frames.length = 0;
       this.slow = false;
-      return;
+      return false;
     }
     while (this.frames.length) {
       const frame = this.frames[0];
-      if (!frame) break;
+      if (!frame) return false;
       const status = gl.clientWaitSync(frame.sync, 0, 0);
-      if (status === gl.WAIT_FAILED) {
-        this.disable();
-        return;
-      }
       this.slow = at - frame.at > 50;
-      if (status === gl.TIMEOUT_EXPIRED) return;
+      if (status === gl.TIMEOUT_EXPIRED) return false;
+      if (status !== gl.CONDITION_SATISFIED && status !== gl.ALREADY_SIGNALED) {
+        this.disable();
+        return false;
+      }
       gl.deleteSync(frame.sync);
       this.frames.shift();
     }
+    return true;
   }
 
   /** Driver-backed material queries should start with a drained queue. */
@@ -52,10 +55,11 @@ export class PresentationQueue {
   /** @param at - Timestamp of the submitted view, measured before drawing. */
   submit(at: number) {
     const gl = this.gl;
-    if (!gl || this.fault || gl.isContextLost() || !this.available) return;
+    if (!gl || this.fault || gl.isContextLost() || !this.available) return false;
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (sync) this.frames.push({ sync, at });
     else this.disable();
+    return !!sync;
   }
 
   private disable() {

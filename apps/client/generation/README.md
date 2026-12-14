@@ -95,6 +95,13 @@ the most recent successful window is reused, within this tab.
   sampling and material quality on the same Worker result. Use **Expand**
   for a larger canvas. The details below the canvas show page/owner counts,
   transferred buffers and metadata, worker time, scene setup and draws.
+- **Frame presentation** defaults to **Direct**. Try **Buffered** if
+  the interface freezes while WebGL draws. Changing this option exits
+  Fly and remounts the preview, not the map. This experiment needs WebGL2
+  syncs and a 2D canvas. It keeps one additional full-size surface and
+  copies completed frames; that can add latency or cost more on a fast GPU.
+  If the required canvas support is missing, the preview returns to Direct.
+  There is no automatic resolution, material or LOD reduction.
 - Drag to orbit, wheel to zoom and right-drag to pan. Contextual view
   buttons target actual generated occurrences. **Floor plan** is a
   non-destructive slice at the selected storey. **Fly** enables WASD,
@@ -427,3 +434,53 @@ survey cells per view and used at most 25,021,616 bytes for the survey
 (limit 25,165,824). SHA-256 fingerprints of the native, survey and apron
 metadata and typed-array contents matched all five untrimmed reference
 outputs. This is an admission check, not another frame-rate measurement.
+
+### Measuring flight stalls
+
+Start the client with `npm run dev`, then, from the repository root with
+Playwright Chromium installed:
+
+```sh
+node tools/vector-flight/probe.mjs
+node tools/vector-flight/probe.mjs --buffered
+node tools/vector-flight/report.mjs <path-to-saved-json>
+```
+
+Set `ORIGIN` for a different server, `FLIGHT_MS` for a shorter run (default
+33,500 ms), or `OUTPUT_DIR` for an existing output directory. Set `TRACE=1`
+to also record long Chrome events and thread names in a .cdp sidecar. This
+adds overhead. Inspect its lost-event flag and nested scopes; a wait inside
+a paint is **not** an additional interval to sum. Neither probe takes
+screenshots during timing. The 24,000-sample client log only attaches with
+`?flightProfile=base` or `?flightProfile=buffered`; the latter explicitly
+starts in Buffered. A run missing its stop marker has to be shortened.
+
+The route uses Metropolis 321, page (−1, 0), 3 × 3, Wide horizon, Far geometry,
+HD materials, Aerial → Fly at (−46.72, 243.95, 125.44) and Shift+D. Report
+arrays of durations are [count, sum, median, p95, max] in milliseconds.
+RAF, render submissions and Buffered copies are separate clocks, not display
+FPS. Gap counts exclude the first event. Packet rows give [x, z, visible,
+adjacent, horizon]; commit rows give [x, z, elapsed staging, staging CPU,
+swap]. Worker durations overlap and delivery includes scheduling. Memory
+uses Chromium JS heap bytes, not total process or GPU residency.
+
+On a Linux Chromium/SwiftShader run with the same initial 1,996 templates
+and 900 × 409 drawing buffer, Direct submitted 13 draws in 31.0 s.
+Their JS calls totalled 407 ms, yet the longest animation tick gap was
+3,168 ms, starting **before** new pages arrived. No window swapped. Even
+suspending all follow requests after the first view left a 2,807 ms gap.
+In a separate Chrome trace, asynchronous presentation hints alone still
+left 15 main-thread paint/readback waits totalling 26.54 s over 27.21 s.
+
+Buffered keeps the same Babylon scene and shaders, renders to a detached
+canvas, polls one outstanding WebGL fence with zero timeout and copies the
+finished frame to the visible canvas. A 26.0 s prototype run reached ten
+swaps (p95 RAF gap 28.2 ms) but the longest gap **between copies** was still
+5.27 s. In a separate UI test, Direct and Buffered produced byte-identical
+900 × 434 Aerial PNGs before flight. Over 20.0 s Buffered swapped five
+windows, with 26 draws, 26 copies and a maximum RAF gap of 182 ms. The
+longest gap between submissions was still 3.80 s. These are single trials;
+later streets have different costs and the original view is the only
+matched workload. This isolates a compositor stall on the test host,
+not proof of a universal speedup, continuous motion or mobile performance.
+Recheck both modes on the actual target hardware before choosing.

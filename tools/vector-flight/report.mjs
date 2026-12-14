@@ -35,6 +35,7 @@ export function summarize(rows) {
     clipped: t("clipped").length,
     queue: ticks.filter((r) => r.queue).length,
     drain: ticks.filter((r) => r.drain).length,
+    blitGaps: gap("blit"),
     blit: stats(t("blit").map((r) => r.ms)),
     pages: Object.fromEntries(
       [

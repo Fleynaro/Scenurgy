@@ -1,5 +1,5 @@
 import { flightProfile as traceFlight } from "./flight-profile";
-import { Engine } from "@babylonjs/core/Engines/engine";
+import { BufferedUnavailable, output } from "./buffered";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { SceneInstrumentation } from "@babylonjs/core/Instrumentation/sceneInstrumentation";
@@ -52,14 +52,15 @@ export function present(
   gateway: VectorGateway,
   publish: (frame: FrameData) => void,
   notice: (status: string) => void,
+  buffered = false,
 ): Controls {
   let start = performance.now();
-  const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: false });
+  const display = output(canvas, buffered);
+  const { engine } = display;
   try {
     const scene = new Scene(engine);
-    const queue = new PresentationQueue(
-      engine.webGLVersion >= 2 ? canvas.getContext("webgl2") : null,
-    );
+    const queue = new PresentationQueue(display.gl);
+    let announce = false;
     let presentable = true;
     const instrumentation = new SceneInstrumentation(scene);
     scene.useRightHandedSystem = true;
@@ -75,8 +76,7 @@ export function present(
     const quality = () =>
       sampling(tier, engine.getCaps(), canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
     const q = quality();
-    engine.setHardwareScalingLevel(1 / q.scale);
-    engine.resize();
+    display.resize(q.scale);
     const stage = createStage(scene);
     const { sky } = frame;
     const day = sky && sky.intensity > 0.45;
@@ -194,7 +194,7 @@ export function present(
             publish(next);
           },
         }),
-      accepts: (m) => m.isPickable && lease.binding.has(m),
+      accepts: (m) => !display.pending && m.isPickable && lease.binding.has(m),
       resolve: (hit) => {
         const pick = hit.pickedMesh && lease.binding.get(hit.pickedMesh);
         const i = pick?.instances[Math.max(0, hit.thinInstanceIndex)];
@@ -255,8 +255,7 @@ export function present(
     }
     show(shots[0]?.name ?? "");
     const resize = new ResizeObserver(() => {
-      engine.setHardwareScalingLevel(1 / quality().scale);
-      engine.resize();
+      display.resize(quality().scale);
       dirty = 2;
     });
     resize.observe(canvas);
@@ -267,9 +266,18 @@ export function present(
     for (const name of events) canvas.addEventListener(name, wake);
 
     const deadline = setTimeout(() => {
-      if (!settled && !disposed)
-        onFail(Error("The GPU did not finish compiling the scene. Try a smaller window."));
+      if (disposed || (settled && !announce)) return;
+      if (buffered) {
+        engine.stopRenderLoop();
+        onFail(new BufferedUnavailable("The first frame was not presented in time."));
+      } else onFail(Error("The GPU did not finish compiling the scene. Try a smaller window."));
     }, 45000);
+    function report() {
+      clearTimeout(deadline);
+      canvas.dataset.ready = "true";
+      stats();
+      announce = false;
+    }
     const spare = spareSlice(() => {
       if (disposed || document.hidden || !session || dirty || !settled || !queue.clear) return;
       try {
@@ -291,12 +299,18 @@ export function present(
           Math.abs(camera.inertialPanningY);
         const idle = settled && !dirty && !moving && !flight.hasInput;
         const at = performance.now();
-        queue.poll(at);
+        const acknowledged = queue.poll(at);
+        if (display.pending && queue.clear) {
+          display.present(acknowledged);
+          traceFlight?.push("blit", { ms: performance.now() - at, epoch: frame.stats.epoch });
+          if (announce) report();
+        }
+        const workAt = traceFlight ? performance.now() : 0;
         stream.pump(idle, queue.clear);
-        const spent = traceFlight ? performance.now() - at : 0;
+        const spent = traceFlight ? performance.now() - workAt : 0;
         // Polling and motion continue on every animation tick. While the
         // next window needs its first shader queries, stop adding GPU debt.
-        presentable = queue.available && !stream.needsDrain;
+        presentable = (buffered ? queue.clear : queue.available) && !stream.needsDrain;
         if (session && !idle && flight.advance(presentable)) dirty = Math.max(dirty, 1);
         if (traceFlight && session) {
           const [x, y, z] = session.position();
@@ -306,7 +320,7 @@ export function present(
             z,
             pump: spent,
             drain: +stream.needsDrain,
-            queue: +!queue.available,
+            queue: +(buffered ? !queue.clear : !queue.available),
             clear: +queue.clear,
             ready: +presentable,
             idle: +idle,
@@ -332,7 +346,8 @@ export function present(
         const renderAt = traceFlight ? performance.now() : 0;
         scene.render();
         traceFlight?.push("render", { ms: performance.now() - renderAt, epoch: frame.stats.epoch });
-        if (settled || firstReady) queue.submit(at);
+        if (buffered) display.submit(queue.submit(at));
+        else if (settled || firstReady) queue.submit(at);
         if (session) {
           // Logical and projected coordinates allow visual QA to distinguish
           // genuine travel from a reset or an apparent origin jump.
@@ -364,10 +379,9 @@ export function present(
             scene.meshes.filter((mesh) => mesh.isEnabled()).length,
           );
           settled = true;
-          clearTimeout(deadline);
           dirty = 2;
-          canvas.dataset.ready = "true";
-          stats();
+          if (buffered) announce = true;
+          else report();
         }
       } catch (error) {
         engine.stopRenderLoop();

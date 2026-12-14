@@ -29,6 +29,12 @@ export function Preview({
     publish = useRef(rebase);
   publish.current = rebase;
   const [status, notice] = useState("");
+  const [buffered, setBuffered] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(location.search).get("flightProfile") === "buffered",
+  );
+  const [fallback, setFallback] = useState(false);
   const [tier, setTier] = useState<ViewingQuality>("hd");
   const [info, setInfo] = useState<Info>();
   const [shot, go] = useState("");
@@ -42,6 +48,13 @@ export function Preview({
     showError("");
     inspect(null);
     setFly(false);
+    function failed(error: unknown) {
+      if (!current) return;
+      if (buffered && error instanceof Error && error.name === "BufferedUnavailable") {
+        setBuffered(false);
+        setFallback(true);
+      } else showError(describe(error));
+    }
     void import("./viewer")
       .then(({ present }) => {
         if (!current || !canvas.current) return;
@@ -52,9 +65,7 @@ export function Preview({
           tier,
           inspect,
           setInfo,
-          (error) => {
-            showError(describe(error));
-          },
+          failed,
           gateway,
           (next) => {
             if (!current) return;
@@ -62,19 +73,18 @@ export function Preview({
             publish.current(next);
           },
           notice,
+          buffered,
         );
         controls.current = ui;
         go(ui.shots[0] ?? "");
       })
-      .catch((e: unknown) => {
-        if (current) showError(describe(e));
-      });
+      .catch(failed);
     return () => {
       current = false;
       controls.current?.dispose();
       controls.current = undefined;
     };
-  }, [tier, floor, gateway]);
+  }, [tier, floor, gateway, buffered]);
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -125,6 +135,18 @@ export function Preview({
           Fly
         </button>
         <select
+          aria-label="Frame presentation"
+          title="Direct is the default. Try Buffered if the interface freezes while the GPU finishes frames. Changing mode exits flight."
+          value={buffered ? "buffered" : "direct"}
+          onChange={(e) => {
+            setFallback(false);
+            setBuffered(e.target.value === "buffered");
+          }}
+        >
+          <option value="direct">Direct</option>
+          <option value="buffered">Buffered</option>
+        </select>
+        <select
           value={tier}
           aria-label="Material quality"
           onChange={(e) => {
@@ -147,7 +169,12 @@ export function Preview({
         </button>
       </div>
       <div className="world-view">
-        <canvas ref={canvas} tabIndex={0} aria-label="Generated 3D world" />
+        <canvas
+          key={buffered ? "buffered" : "direct"}
+          ref={canvas}
+          tabIndex={0}
+          aria-label="Generated 3D world"
+        />
         {!info && !failure && (
           <span className="loading" role="status">
             Preparing native materials…
@@ -172,6 +199,7 @@ export function Preview({
             ? "Drag to look · WASD move · E / Q rise or descend · Click to inspect · Esc leaves flight"
             : "Drag to orbit · Wheel to zoom · Right-drag to pan · Esc returns"}
         </div>
+        {fallback && <span role="status">Buffered presentation unavailable. Using Direct.</span>}
         <details>
           <summary>
             X {frame.center.x} / Z {frame.center.z} · {frame.instances.length.toLocaleString("en")}{" "}

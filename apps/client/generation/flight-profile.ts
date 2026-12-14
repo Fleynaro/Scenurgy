@@ -9,7 +9,7 @@ export interface Sample {
 function attach() {
   if (typeof window === "undefined") return;
   const mode = new URLSearchParams(location.search).get("flightProfile");
-  if (mode !== "base") return;
+  if (mode !== "base" && mode !== "buffered") return;
   const rows: Sample[] = [];
   const profile = {
     mode,

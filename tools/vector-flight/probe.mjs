@@ -1,6 +1,6 @@
 import { chromium } from "@playwright/test";
 import { writeFileSync } from "node:fs";
-const args = ["base"];
+const args = [process.argv.includes("--buffered") ? "buffered" : "base"];
 const out = process.env.OUTPUT_DIR ?? ".";
 for (const mode of args) {
   const b = await chromium.launch({
@@ -39,6 +39,11 @@ for (const mode of args) {
       timeout: 85000,
     });
     console.log("READY", mode, Date.now() - start);
+    if (
+      mode === "buffered" &&
+      (await page.getByLabel("Frame presentation").inputValue()) !== "buffered"
+    )
+      throw Error("Buffered mode unavailable");
     if ((await page.getByLabel("Material quality", { exact: true }).inputValue()) !== "hd")
       throw Error("Unexpected quality tier");
     await page
