@@ -1,0 +1,248 @@
+import { GallerySurfaceMapBudget, galleryFlowStride } from "@scenurgy/asset-sdk";
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
+import type { Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
+
+export interface Stamp {
+  readonly revision: number;
+  readonly epoch: number;
+  readonly page: Page;
+  readonly lod: Lod;
+}
+export interface PacketSky {
+  readonly sun: XYZ;
+  readonly intensity: number;
+  readonly color: readonly [number, number, number];
+  readonly stars: readonly GalleryMesh[];
+}
+export interface Packet {
+  readonly stamp: Stamp;
+  readonly result: PageResult;
+  readonly elapsedMs: number;
+  readonly sky?: PacketSky;
+}
+
+const pageKey = (p: Page) => [p.x, p.z].join(":");
+const same = (a: XZ, b: XZ) => a.x === b.x && a.z === b.z;
+const label = (v: unknown) => typeof v === "string" && v.length > 0;
+const point = (p: XYZ) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
+const unit = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
+const tint = (v: readonly number[]) => Array.isArray(v) && v.length === 3 && v.every(unit);
+const page = (p: Page | null | undefined) =>
+  !!p &&
+  Number.isSafeInteger(p.x) &&
+  Number.isSafeInteger(p.z) &&
+  Math.abs(p.x) <= LIMITS.pageIndex &&
+  Math.abs(p.z) <= LIMITS.pageIndex;
+
+function invalid(reason: string): never {
+  throw new RangeError("Invalid vector packet: " + reason);
+}
+
+type Charge = { bytes: number; transfers: ArrayBuffer[] };
+// Cache only measured, read-only packets, not their parts. A postMessage clone
+// necessarily has a different object identity and will be rechecked by the host.
+const checked = new WeakMap<Packet, Charge>();
+
+/** A short view can hold a much larger allocation alive. Count that allocation
+ * exactly once, including maps shared across materials. Estimate metadata in
+ * UTF-16 units and reference slots; this is not a measurement of GPU memory. */
+function measure(packet: Packet): Charge {
+  const memory = new Set<ArrayBuffer>();
+  const seen = new Set<object>();
+  let bytes = 0;
+  function visit(value: unknown, depth: number): void {
+    if (depth > 16) invalid("nested metadata");
+    if (bytes > LIMITS.pageBytes) invalid("page byte budget");
+    if (typeof value === "string") bytes += 2 * value.length;
+    else if (typeof value === "number" && !Number.isFinite(value)) invalid("non-finite scalar");
+    else if (value === undefined || typeof value === "number" || typeof value === "boolean") return;
+    else if (!value || typeof value !== "object") invalid("not portable data");
+    else if (!seen.has(value)) {
+      seen.add(value);
+      bytes += 24;
+      if (ArrayBuffer.isView(value)) {
+        const store = value.buffer;
+        if (!(store instanceof ArrayBuffer) || !store.byteLength)
+          invalid("non-transferable buffer");
+        if (!memory.has(store)) {
+          memory.add(store);
+          bytes += store.byteLength;
+        }
+      } else if (Array.isArray(value)) {
+        bytes += value.length * 8;
+        if (value.length > LIMITS.pageBytes / 8) invalid("array length");
+        for (const item of value) visit(item, depth + 1);
+      } else {
+        const proto: unknown = Object.getPrototypeOf(value);
+        if (proto !== Object.prototype && proto !== null) invalid("non-data object");
+        for (const [key, item] of Object.entries(value)) {
+          bytes += 8 + 2 * key.length;
+          visit(item, depth + 1);
+        }
+      }
+    }
+  }
+  visit(packet, 0);
+  if (bytes > LIMITS.pageBytes) invalid("page byte budget");
+  return { bytes, transfers: [...memory] };
+}
+
+/** @param packet - Immutable response. @returns Unique, transferable storage, never a cached list exposed for mutation. */
+export function buffers(packet: Packet): ArrayBuffer[] {
+  return [...(checked.get(packet) ?? measure(packet)).transfers];
+}
+
+/** @param packet - Immutable incoming response. @returns Resident CPU charge before upload. */
+export function packetBytes(packet: Packet): number {
+  return (checked.get(packet) ?? measure(packet)).bytes;
+}
+
+function floats(array: Float32Array, size: number, full: boolean): void {
+  if (!(array instanceof Float32Array) || array.length !== size) invalid("vertex stream length");
+  if (full) for (const n of array) if (!Number.isFinite(n)) invalid("non-finite vertex");
+}
+
+function checkMesh(mesh: GalleryMesh, maps: GallerySurfaceMapBudget, full: boolean): void {
+  const { positions, indices, colors, normals, flow, surfaceMap, surfaces } = mesh;
+  if (!label(mesh.part) || !label(mesh.material) || !tint(mesh.color)) invalid("material or part");
+  if (!(positions instanceof Float32Array) || positions.length < 9 || positions.length % 3)
+    invalid("position shape");
+  if (
+    !(indices instanceof Uint16Array || indices instanceof Uint32Array) ||
+    !indices.length ||
+    indices.length % 3
+  )
+    invalid("triangle indices");
+  const vertices = positions.length / 3;
+  floats(positions, positions.length, full);
+  if (normals !== undefined) floats(normals, positions.length, full);
+  if (colors !== undefined) floats(colors, 4 * vertices, full);
+  if (flow !== undefined) floats(flow, galleryFlowStride(mesh.detail) * vertices, full);
+  if (full) for (const i of indices) if (i >= vertices) invalid("index outside positions");
+  if (surfaceMap !== undefined) {
+    if (
+      !(surfaceMap.rgba instanceof Uint8Array) ||
+      surfaceMap.rgba.length !== 4 * surfaceMap.width * surfaceMap.height
+    )
+      invalid("texture dimensions");
+    floats(surfaceMap.uv, 2 * vertices, false);
+    if (full) maps.bytes(surfaceMap, vertices);
+  }
+  if (surfaces !== undefined) {
+    if (!Array.isArray(surfaces)) invalid("surface ranges");
+    let offset = 0;
+    for (const range of mesh.surfaces ?? []) {
+      if (
+        !label(range.part) ||
+        !label(range.slot) ||
+        range.firstIndex !== offset ||
+        !Number.isSafeInteger(range.indexCount) ||
+        range.indexCount <= 0 ||
+        range.indexCount % 3
+      )
+        invalid("surface ownership");
+      offset += range.indexCount;
+    }
+    if (offset !== indices.length) invalid("incomplete surface ownership");
+  }
+}
+
+/**
+ * @param raw - Worker output, never trusted solely because its TypeScript type matched.
+ * @param expected - Stamp saved by the scheduler *before* dispatch, not echoed from raw.
+ * @param scan - The worker checks every scalar before transfer. Frame admission repeats
+ * the envelope, stream-shape, provenance and byte checks, not a per-vertex scan on the UI.
+ * @returns The same packet, without cloning its geometry. Throws before any scene mutation.
+ */
+export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame" = "full"): Packet {
+  if (!raw || typeof raw !== "object") invalid("missing response");
+  // Narrow the wire format here; the fields are checked before use below.
+  const packet = raw as Packet;
+  const { stamp, result, sky } = raw as Partial<Packet>;
+  if (
+    !stamp ||
+    !Number.isSafeInteger(stamp.revision) ||
+    !Number.isSafeInteger(stamp.epoch) ||
+    !page(stamp.page) ||
+    ![0, 1, 2].includes(stamp.lod) ||
+    stamp.epoch !== expected.epoch ||
+    stamp.revision !== expected.revision ||
+    !same(stamp.page, expected.page) ||
+    stamp.lod !== expected.lod
+  )
+    invalid("stale or mismatched job");
+  const bounds = pageBounds(expected.page);
+  if (
+    !result ||
+    !Object.is(result.version, 1) ||
+    !same(result.page, expected.page) ||
+    !same(result.bounds.min, bounds.min) ||
+    !same(result.bounds.max, bounds.max) ||
+    !Number.isFinite(packet.elapsedMs) ||
+    packet.elapsedMs < 0
+  )
+    invalid("page envelope");
+  if (
+    !Array.isArray(result.instances) ||
+    result.instances.length > LIMITS.instancesPerPage ||
+    !Array.isArray(result.issues) ||
+    !Array.isArray(result.dependencies) ||
+    result.dependencies.length > LIMITS.dependencyPages
+  )
+    invalid("page collections");
+  const charge = measure(packet);
+  const pages = new Set([pageKey(expected.page)]);
+  for (const dependency of packet.result.dependencies) {
+    const id = pageKey(dependency);
+    if (!page(dependency) || pages.has(id)) invalid("duplicate or invalid dependency");
+    pages.add(id);
+  }
+  for (const issue of packet.result.issues) {
+    if (
+      !["invalid", "conflict", "unsupported", "budget", "cancelled", "failed"].includes(
+        issue.code,
+      ) ||
+      !label(issue.message)
+    )
+      invalid("invalid diagnostic");
+  }
+  const maps = new GallerySurfaceMapBudget();
+  const visited = new Set<GalleryMesh>();
+  function meshes(parts: readonly GalleryMesh[]): void {
+    for (const m of parts) {
+      if (visited.has(m)) continue;
+      checkMesh(m, maps, scan === "full");
+      visited.add(m);
+    }
+  }
+  const ids = new Set<string>();
+  for (const item of packet.result.instances) {
+    if (
+      !label(item.id) ||
+      ids.has(item.id) ||
+      !label(item.classId) ||
+      !label(item.providerId) ||
+      !point(item.at) ||
+      !Number.isFinite(item.yaw) ||
+      !Array.isArray(item.meshes) ||
+      !item.meshes.length
+    )
+      invalid("invalid or duplicate instance");
+    ids.add(item.id);
+    meshes(item.meshes);
+  }
+  if (sky) {
+    if (
+      !point(sky.sun) ||
+      !tint(sky.color) ||
+      !Number.isFinite(sky.intensity) ||
+      sky.intensity < 0 ||
+      !Array.isArray(sky.stars)
+    )
+      invalid("sky");
+    meshes(sky.stars);
+  }
+  checked.set(packet, charge);
+  return packet;
+}

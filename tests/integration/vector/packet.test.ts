@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
+import {
+  buffers,
+  packetBytes,
+  readPacket,
+  type Packet,
+  type Stamp,
+} from "../../../apps/client/generation/packet";
+
+const stamp: Stamp = { revision: 42, epoch: 319, lod: 1, page: { x: -2, z: 0 } };
+
+function sample(overrides: Partial<GalleryMesh> = {}) {
+  // Deliberately interleave storage: two instances, two material draws and a
+  // background can share positions, indexed ranges, texels and UV buffers.
+  const store = new ArrayBuffer(120);
+  const positions = new Float32Array(store, 0, 9);
+  positions.set([0, 0, 0, 2, 0, 0, 0, 0, 2]);
+  const indices = new Uint16Array(store, 36, 3);
+  indices.set([0, 2, 1]);
+  const mesh: GalleryMesh = {
+    part: "top",
+    material: "limestone",
+    color: [0.5, 0.6, 0.7],
+    positions,
+    indices,
+    surfaceMap: {
+      width: 2,
+      height: 2,
+      rgba: new Uint8Array(store, 44, 16),
+      uv: new Float32Array(store, 60, 6),
+    },
+    ...overrides,
+  };
+  const instance = {
+    id: "one",
+    classId: "deck",
+    providerId: "tested.deck",
+    at: { x: -188, y: 1, z: 8 },
+    yaw: 0,
+    meshes: [mesh, { ...mesh, part: "trim" }],
+  };
+  const packet: Packet = {
+    stamp,
+    elapsedMs: 1,
+    result: {
+      version: 1,
+      page: stamp.page,
+      bounds: pageBounds(stamp.page),
+      issues: [],
+      instances: [instance, { ...instance, id: "two" }],
+      dependencies: [{ x: -1, z: 0 }],
+    },
+    sky: { sun: { x: 0, y: 1, z: 0 }, intensity: 1, color: [0.5, 0.6, 0.9], stars: [mesh] },
+  };
+  return { packet, store, instance };
+}
+
+describe("Vector Worker admission and storage", () => {
+  it("transfers each backing store once and rechecks the clone before a frame", () => {
+    const { packet, store } = sample();
+    const ready = readPacket(packet, stamp);
+    const charge = packetBytes(ready);
+    expect(charge).toBeGreaterThan(store.byteLength);
+    const transfer = buffers(ready);
+    expect(transfer).toEqual([store]);
+    const clone = structuredClone(ready, { transfer });
+    expect(store.byteLength).toBe(0);
+    expect(packetBytes(readPacket(clone, stamp, "frame"))).toBe(charge);
+    expect(buffers(clone)).toHaveLength(1);
+    expect(() => readPacket(packet, stamp)).toThrow(/buffer/u);
+  });
+
+  it("bounds the allocation, not the visible view", () => {
+    const tooLarge = new Float32Array(new ArrayBuffer(LIMITS.pageBytes + 4), 0, 9);
+    const { packet } = sample({ positions: tooLarge });
+    expect(() => readPacket(packet, stamp)).toThrow(/byte budget/u);
+  });
+
+  it("fences revision, request epoch, page and LOD independently", () => {
+    const { packet } = sample();
+    for (const changed of [{ revision: 43 }, { epoch: 0 }, { lod: 2 }, { page: { x: 0, z: -2 } }]) {
+      expect(() =>
+        readPacket({ ...packet, stamp: { ...stamp, ...changed } }, stamp, "frame"),
+      ).toThrow(/stale/u);
+    }
+    expect(() =>
+      readPacket({ ...packet, result: { ...packet.result, page: { x: 0, z: 0 } } }, stamp),
+    ).toThrow(/envelope/u);
+  });
+
+  it("does not admit duplicate IDs or recursive demands even on the fast host path", () => {
+    const { packet, instance } = sample();
+    for (const broken of [
+      { instances: [instance, instance] },
+      { dependencies: [stamp.page] },
+      {
+        dependencies: [
+          { x: 7, z: 0 },
+          { x: 7, z: 0 },
+        ],
+      },
+      { instances: [{ ...instance, meshes: [] }] },
+      { instances: [{ ...instance, yaw: NaN }] },
+    ]) {
+      expect(() =>
+        readPacket({ ...packet, result: { ...packet.result, ...broken } }, stamp, "frame"),
+      ).toThrow();
+    }
+  });
+
+  it("rejects malformed triangles and bad map coordinates before sending any draw", () => {
+    const invalidMeshes: Partial<GalleryMesh>[] = [
+      { indices: new Uint32Array([0, 1, 3]) },
+      { indices: new Uint16Array([0, 1]) },
+      { normals: new Float32Array(6) },
+      { colors: new Float32Array(12).fill(NaN) },
+      { positions: new Float32Array(9).fill(-Infinity) },
+      {
+        surfaceMap: {
+          width: 1,
+          height: 1,
+          rgba: new Uint8Array(4),
+          uv: new Float32Array(6).fill(2),
+        },
+      },
+    ];
+    for (const broken of invalidMeshes) {
+      expect(() => readPacket(sample(broken).packet, stamp)).toThrow();
+    }
+  });
+});
