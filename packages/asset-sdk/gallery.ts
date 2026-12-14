@@ -51,6 +51,9 @@ export interface GalleryPreset {
 export interface GalleryBuilder {
   /** Optional worker-local body adapter. Only advertise support in serialized metadata. */
   readonly equipmentBody?: (values: GalleryValues) => EquipmentBody | Promise<EquipmentBody>;
+  /** Opt in only for an immutable, deterministic body depending exclusively
+   * on the checked values, including LOD. No implicit clock or shared state. */
+  readonly retainEquipmentBody?: true;
   /** Legacy appearance controls left dormant while composing external layers. */
   readonly equipmentOmitFields?: readonly string[];
   /** Optional installed selections offered by this body when entering the outfit editor. */

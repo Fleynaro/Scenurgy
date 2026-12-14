@@ -93,6 +93,7 @@ const cards = [
     id: "human",
     equipmentOmitFields,
     equipmentDefaults,
+    retainEquipmentBody: true,
     /** @param values - Character draft. @returns A lazily built neutral body
      * for independent equipment, without changing standalone presets. */
     async equipmentBody(values) {

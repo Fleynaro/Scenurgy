@@ -82,6 +82,36 @@
       ],
       "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
     },
+    "characters/human": {
+      "controls": [
+        "Outfit: refit installed layers on the same neutral body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "characters/species": {
+      "controls": [
+        "Outfit: refit installed layers on the same neutral body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "characters/wear-characters-base-bottom": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "characters/wear-characters-base-top": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "characters/wear-characters-headwear": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
     "furniture/bookcase": {
       "controls": [
         "lower door leaves"
@@ -727,6 +757,120 @@
       ],
       "evidence": "tests/integration/assets/venator-mechanisms.test.ts"
     },
+    "star-wars/wear-star-wars-classic-belt": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-boots": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-cuirass": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-gauntlets": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-gloves": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-greaves": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-helmet": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-pauldrons": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-undersuit": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-belt": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-boots": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-crest": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-cuirass": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-gauntlets": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-gloves": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-greaves": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-helmet": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-pauldrons": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-undersuit": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
     "star-wars/x-wing": {
       "controls": [
         "canopy"
@@ -852,6 +996,48 @@
         "swing, folding, single and split plug doors"
       ],
       "evidence": "tests/integration/assets/bus-door-mechanisms.test.ts"
+    },
+    "wardrobe/wear-wardrobe-backpack": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-gaiters": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-glasses": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-jacket": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-runners": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-tee": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-trousers": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
     }
   }
 }

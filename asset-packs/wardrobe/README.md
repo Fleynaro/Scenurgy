@@ -4,6 +4,8 @@
 
 Choose **City commuter** on a human for all six pieces or **Off duty** for the tee, trousers and trainers. Both presets expand into independent selections. Remove a jacket without changing the tee; swap the trainers for a boot from another provider. Each builder declares its controls and material defaults at source.
 
+In [Outfit](../../apps/client/gallery/README.md#retained-outfit-body), **Remove** drops the selected provider, not the actor. While any layer remains, an unchanged body reuses its neutral rig and refits the remaining layers. The [installed-provider matrix](../../tests/integration/assets/retained-wardrobe.test.ts) checks the actual indexed skin draws before and after removing each piece.
+
 - [City](city/README.md): skinned textiles, garment openings and footwear.
 - [Gaiters](gaiters/README.md): open calf sleeves over exposed skin or trousers, with independent bindings and inlaid tape.
 - [Travel](travel/README.md): a fitted daypack and shoulder straps.

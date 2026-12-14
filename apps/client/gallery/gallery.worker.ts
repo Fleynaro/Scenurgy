@@ -5,7 +5,7 @@ import {
 } from "@scenurgy/asset-runtime";
 import { installation } from "../composition/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
-import { rigBuffers } from "@scenurgy/asset-sdk";
+import { RetainedWardrobe } from "./retained-wardrobe";
 import type { GalleryBuilder, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import { buildPreview, discoverWardrobe, type WardrobeModule } from "./wardrobe-registry";
 import { bindMechanisms } from "./interactions/partition";
@@ -17,6 +17,7 @@ import { createThumbnail } from "./rendering/thumbnail";
 
 // A trusted module beside a pack opts it into preview. The player and World registries
 // never import this glob or receive gallery presets.
+const wardrobe = new RetainedWardrobe();
 const installed = discoverWardrobe(
   discover(
     import.meta.glob<{ default: readonly GalleryBuilder[] }>("../../../asset-packs/*/gallery.ts"),
@@ -142,6 +143,7 @@ async function run(task: Task): Promise<void> {
       return;
     }
     if (task.kind === "range.open") {
+      wardrobe.clear();
       range = undefined;
       const raw = await buildPreview(registry, task.key, {
         ...task,
@@ -170,27 +172,31 @@ async function run(task: Task): Promise<void> {
       send({ kind: task.kind, epoch: task.token, scale: damage.scale, extra });
       return;
     }
-    const raw = await buildPreview(registry, task.key, task.kind === "build" ? task : undefined);
+    // Thumbnails and source projections cannot borrow the interactive
+    // actor. Starting a damage session explicitly releases it above.
+    const raw = await buildPreview(
+      registry,
+      task.key,
+      task.kind === "build" ? task : undefined,
+      task.kind === "build" && task.projection !== "source" ? wardrobe : undefined,
+    );
     const metrics = measure(raw);
     const model = task.kind === "build" && task.projection !== "source" ? bindMechanisms(raw) : raw;
     const summary = raw === model ? metrics : measure(model);
     if (task.kind === "build") {
-      const buffers = rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024);
-      for (const mesh of model.meshes)
-        for (const array of [
-          mesh.indices,
-          mesh.positions,
-          mesh.normals,
-          mesh.colors,
-          mesh.flow,
-          mesh.surfaceMap?.rgba,
-          mesh.surfaceMap?.uv,
-        ])
-          if (array?.buffer instanceof ArrayBuffer) buffers.add(array.buffer);
+      const { transfer, receipt } = wardrobe.delivery(raw, model);
       // Reconstruct only the bounded hint. No pack closure or arbitrary
       // service payload can ride the extra stage property to the UI.
       const stage = stageFor(model, registry.builders.get(task.key));
-      send({ kind: "build", model: { ...model, stage }, summary }, Array.from(buffers));
+      send(
+        {
+          kind: "build",
+          model: { ...model, stage },
+          summary,
+          ...(receipt && { fitting: receipt }),
+        },
+        transfer,
+      );
     } else send({ kind: task.kind, image: await picture(model, task.kind === "spin") });
   } catch (error) {
     send({

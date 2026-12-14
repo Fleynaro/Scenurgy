@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { canonicalWearableSlots, wearableLayers } from "@scenurgy/asset-sdk";
 import type { Catalog } from "./catalog";
 import { matches, packName } from "./catalog";
-import { fitting, initialLook } from "./wardrobe";
+import { fitting, initialLook, withoutGarment } from "./wardrobe";
 import type { Garment, Look } from "./wardrobe";
 import "./outfit.css";
 
@@ -217,7 +217,7 @@ export function OutfitPanel({
                   title={"Remove " + c.name}
                   aria-label={"Remove " + c.name}
                   onClick={() => {
-                    apply({ ...look, outfit: look.outfit.filter((p) => p.provider !== id) });
+                    apply(withoutGarment(look, id));
                   }}
                 >
                   ×

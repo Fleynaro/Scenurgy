@@ -351,6 +351,10 @@ export default function ModelViewer({
       data-model={entry.key}
       data-range={range}
       data-character={item.acceptsEquipment ? displayed?.look.key : undefined}
+      data-fitting-actor={displayed?.fitting?.actor}
+      data-fitting-body={
+        displayed?.fitting ? (displayed.fitting.reused ? "reused" : "prepared") : undefined
+      }
       data-equipped={displayed?.look.outfit.map((p) => p.provider).join(" ")}
       data-motion={!range && tab === "motion"}
       data-capture={capture}

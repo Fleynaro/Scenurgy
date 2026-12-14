@@ -252,3 +252,19 @@ The **boat** card adds working articulation, not transport simulation. Its
 rudder and tiller share one fixed pin axis. Only the rigged stock exposes
 the additional canvas control. No boarding, propulsion or World movement
 is inferred from this evidence.
+
+### Outfit: retained actor, refitted layers
+
+The [installed wearables matrix](../tests/integration/assets/retained-wardrobe.test.ts)
+checks 29 item cards across the 12 slots they actually use. Each provider is
+equipped and removed on a human and a mixed-ancestry body at three LODs:
+174 pairs. The checks inspect skin triangles after real buffer transfers,
+match the registered slots, and count one neutral preparation per actor/LOD.
+An incompatible crown and a stale provider pin still fail admission.
+
+Both body cards and these items expose **Outfit**, not a generic joint.
+Each change still requests a worker fit and refreshes the rendered meshes.
+The [native browser check](../tests/browser/classic-stormtrooper.spec.ts)
+removes and re-equips one helmet without replacing the prepared actor or
+canvas. It does not establish inventory persistence, pose coverage or a
+World action. See [worker ownership and limits](../apps/client/gallery/README.md#retained-outfit-body).

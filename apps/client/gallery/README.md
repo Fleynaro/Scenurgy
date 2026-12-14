@@ -53,6 +53,16 @@ Choose **Wearables** in the Asset Browser, or open an equipment-enabled characte
 - [Discovery](wardrobe-registry.ts) joins the existing worker-only `gallery.ts` loading with trusted pack-local `wearables.ts` modules. The latter export a default list of SDK providers and optional `outfits` (provider ID lists). New bodies opt in through `GalleryBuilder.equipmentBody`, optionally naming starter providers and inactive controls. The [panel](OutfitPanel.tsx) only edits [recipes](wardrobe.ts). The runtime owns actual slot admission, geometry fitting and masking; the gallery still measures geometry and transfers buffers on the existing cancellable session. It is not a persistent inventory or a general cloth simulator.
 - Run `npm exec vitest run tests/unit/gallery-wardrobe.test.ts` and `npm run test:browser -- outfit.spec.ts`. [Recipe checks](../../../tests/unit/gallery-wardrobe.test.ts) substitute unrelated pins and reject lost inputs. [Browser checks](../../../tests/browser/outfit.spec.ts) cover real pack discovery, body switching, garment dye, refitting, pose and file restoration.
 
+### Retained Outfit body
+
+The first equipped look prepares a neutral actor. **Equip**, **Remove** and garment edits still send an ordinary `build` job. The worker refits the selected providers, checks slots and clearances, recomputes hidden anatomy, and returns fresh geometry for the existing viewer. It reuses the underlying body and rig, not the fitted draws. **Clear outfit** (or removing the last item) returns to the standalone preset.
+
+The [worker cache](retained-wardrobe.ts) admits one opt-in immutable body, keyed by the installed builder and its factory, card key and **all checked body values** including LOD, ancestry and any rig, seed or quality controls the provider exposes. Renderer-only quality is not a body parameter. A body change, clearing the outfit or opening a damage session evicts it. Thumbnail and source requests do not borrow it.
+
+Admission stops at 8 MiB of distinct backing allocations, 32,768 descriptor visits, depth 32 or 262,144 UTF-16 units of keys and values. Oversized or unsupported bodies still use the ordinary one-shot path. Shared allocations must remain attached in the worker: structured clone copies those streams; independent garment arrays transfer normally. The receipt reports retained backing bytes and the bytes excluded from transfer, not total JS heap or GPU cost.
+
+[Installed slot and ownership checks](../../../tests/integration/assets/retained-wardrobe.test.ts) cover both actor cards and three detail levels. [Native helmet removal and refitting](../../../tests/browser/classic-stormtrooper.spec.ts) checks the same actor and live canvas through the **Outfit** UI.
+
 ## Procedural movement
 
 Open [**Animations**](motion/README.md) or select **Motion** on a rigged model. Choose a character and motion preset, edit the requirements, scrub or step through the result and export a timestamped storyboard. The gallery shortcut discovers the first builder advertising `rigged: true`. Any built rig can expose the tab even without this hint. The [clip inspector](RigInspector.tsx) remains available independently.
