@@ -8,7 +8,7 @@ Flared open basin on measured skids, separate water volume, ribs and inlet. The 
 
 ## Models controls
 
-With plumbing fitted, choose **Interact → Spout direction** to swivel the whole elbow and outlet. Travel is limited by the free width inside the lip. The separate **Valve lever** stops before its descending end reaches the rolled edge. Neither operation changes the volume or appearance of the water. A bare trough has no decorative control.
+With plumbing fitted, choose **Interact → Spout direction** to swivel the whole elbow and outlet. Travel is limited by the free width inside the lip. The separate **Valve lever** stops before its descending end reaches the rolled edge. Neither operation changes the volume or appearance of the water. A bare trough has no decorative control. Visible water ripples automatically in Models, independently of the valve. A drained trough has no water draw or animation.
 
 [Travel checks and retained costs](../README.md#operate-the-installed-hardware)
 

@@ -1,4 +1,5 @@
 import {
+  waterDomains,
   galleryFlowStride,
   galleryMotionOwners,
   emissionRating,
@@ -86,7 +87,13 @@ function domains(manifest: MechanismManifest) {
  * range keeps its slot identity. Neither a material nor a shared inspector
  * group is evidence that two parts belong to the same mechanism. */
 export function bindMechanisms(model: GalleryModel): GalleryModel {
-  if (!model.mechanisms && !model.lightControls && !model.emissionControls && !model.motionParents)
+  if (
+    !model.water &&
+    !model.mechanisms &&
+    !model.lightControls &&
+    !model.emissionControls &&
+    !model.motionParents
+  )
     return model;
   model = prepareGalleryLightRig(model);
   const owners = new Set<string>();
@@ -107,13 +114,14 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
       if (offset !== mesh.indices.length) throw Error("Incomplete mechanism surface partition.");
     } else owners.add(mesh.part);
   }
+  const fluids = waterDomains(model, owners);
   if (model.mechanisms) {
     validateMechanismManifest(model.mechanisms, galleryMotionOwners(model.motionParents, owners));
     // Extra provider fields are legal in a portable mechanical manifest,
     // but must not route a rigid control into the Gallery-only light path.
     if (
       model.mechanisms.controls.some(
-        (c) => "kind" in c && (c.kind === "light" || c.kind === "emission"),
+        (c) => "kind" in c && (c.kind === "light" || c.kind === "emission" || c.kind === "flow"),
       )
     )
       throw Error("Ambiguous mechanical and practical control.");
@@ -146,11 +154,13 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
       // Only the luminous swatch gets a new material domain. Painted casings
       // keep sharing their old draw even when an adjacent lens is dimmable.
       const domain = moving.get(id);
+      const water = fluids.get(id);
       const rating = dimmer && emissionRating(dimmer, mesh, range.slot);
       const part =
-        rating || domain !== undefined
+        rating || domain !== undefined || water !== undefined
           ? JSON.stringify([
               domain,
+              water,
               parent.get(id),
               rating && dimmer.parts[0],
               rating?.rgb,

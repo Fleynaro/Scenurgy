@@ -2,11 +2,11 @@
 
 [Public Space](../README.md) · [Local builder](index.ts) · [SDK construction and LOD policy](../workshop/README.md) · [Tests](../../../tests/integration/assets/public-space.test.ts)
 
-Open coping, stacked dishes, fill plane and measured static water arcs. Set fill to zero for a drained basin. Provider `public-space:make.fountain` returns one `public-space:kind.fountain` at a local origin on the support plane. Units are metres, Y up, +Z towards the front. See [pack requirements](../AGENTS.md).
+Open coping, stacked dishes, fill plane and measured water arcs with moving spray. Set fill to zero for a drained basin. Provider `public-space:make.fountain` returns one `public-space:kind.fountain` at a local origin on the support plane. Units are metres, Y up, +Z towards the front. See [pack requirements](../AGENTS.md).
 
 ## Construction and limits
 
-Y is the axis of the pool. The floor is 23% of casing height and hosts a hollow lined wall, a separate lip and a tapered stem. Raised dishes share the free height; each succeeding radius is 71% of the previous one. The feed position is a host datum, not a plumbing system. At zero fill all water and streams disappear, while the orifices remain. The stream setting is an upper radius, reduced at crowded nozzle rings. Each 16-segment parabola clears the outer lip of each dish by solving for the required midpoint lift and adding the requested extra lift. Tiny medallions are near-only and light bands disappear at distance. No particles, refraction solver, running pump or dynamic fluids.
+Y is the axis of the pool. The floor is 23% of casing height and hosts a hollow lined wall, a separate lip and a tapered stem. Raised dishes share the free height; each succeeding radius is 71% of the previous one. The feed position is a host datum, not a plumbing system. At zero fill all water and streams disappear, while the orifices remain. The stream setting is an upper radius, reduced at crowded nozzle rings. Each 16-segment parabola clears the outer lip of each dish by solving for the required midpoint lift and adding the requested extra lift. Tiny medallions are near-only and light bands disappear at distance. The builder stores the solved spray envelope, not a particle emitter or fluid solver.
 
 Representative surface addresses (when enabled): `basin.foundation`, `basin.casing`, `basin.coping`, `tower.shaft`, `dish0.tray`, `jet0.orifice`, `jet0.stream`. Every displayed occurrence maps to its own surface slot even when a draw binds many siblings. The default preparation declares 72 logical nodes, 70 static proxies, 1 required ground contact and 1 optional reference port. The [workshop](../workshop/README.md) explains physical approximations, optical bindings, bounds, failure cases, deterministic replay and the absence of damage rules.
 
@@ -16,7 +16,16 @@ Turn the **Nozzle ring azimuth** after building. Every outlet and its
 corresponding visible water arc share one rotary distributor; the basin,
 raised bowls and stem stay fixed. A drained basin can still turn the empty
 orifices. Zero nozzles means no distributor. Luminous bands share one circuit
-until the far representation omits them. This is not flow simulation.
+until the far representation omits them.
+
+**Pump flow** on a filled fountain with nozzles is a separate 0–100% live
+control. Select a stream to meter all the jets; select the metal outlet to
+turn the ring. With the pump off, use the interaction panel to restart it.
+The last airborne water travels to the pool before the jets vanish. The
+level is a separate build setting: stopping the feed does not empty the bowls.
+The fixed-head spray retains its collision-clear trajectory. Travelling bands
+of aerated water and impact ripples are a [visual approximation](../../../apps/client/gallery/rendering/README.md#moving-water),
+not pressure or mass simulation. No time slider is needed.
 
 ## Actual Models previews
 

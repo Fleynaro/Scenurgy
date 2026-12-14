@@ -1,5 +1,6 @@
 import type { QualifiedSymbol } from "@scenurgy/contracts";
 import type { GalleryEmissionControl, GalleryMotionParent } from "./gallery-overlays";
+import type { GalleryWater } from "./gallery-water";
 import type { GalleryLightControl } from "./gallery-light-controls";
 import type { FractureRecipe } from "./gallery-fracture";
 import type { EquipmentBody } from "./equipment/contract";
@@ -330,6 +331,8 @@ export interface GalleryStage {
   }[];
 }
 export interface GalleryModel {
+  /** Explicit local flow fields. Phase belongs to the observer, not the recipe. */
+  readonly water?: readonly GalleryWater[];
   /** Optional instance-local interaction metadata for exact semantic mesh owners. */
   readonly mechanisms?: MechanismManifest;
   /** Independently authored presentation controls for practical lamps. */

@@ -153,3 +153,4 @@ export {
   type ContactRenderLayers,
 } from "./mesh-witness";
 export * from "./gallery-overlays";
+export * from "./gallery-water";

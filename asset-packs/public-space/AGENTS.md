@@ -27,3 +27,5 @@ Apply the mandatory [solid-fracture and object-specific section-material contrac
 ## Game-facing control checklist
 
 - Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Review available seats, waste-bin lids, barriers, taps, lamps and displays. Use stable interaction locations; a decorative label or painted marking is not an actuator. Verify installed live behavior and distinguish it from recipe parameters.
+
+- Apply the [moving-water standard](../AGENTS.md#92-moving-water-and-other-continuously-animated-effects) to fitted fountains and flowing surfaces. Separate the pump actuator from authored fill and visual phase.

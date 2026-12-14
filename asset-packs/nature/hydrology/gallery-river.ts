@@ -134,6 +134,8 @@ export default {
     if (water.kind !== "Witness") throw new Error("River reach: " + water.reason);
     return {
       stage: surveyStage,
+      // Observer-only advection follows the downhill survey, not camera orientation.
+      water: [{ surfaces: ["reach"], current: alongX ? [grade / 125, 0] : [0, grade / 125] }],
       meshes: [
         ground(tile, "river bank", [0.48, 0.53, 0.34]),
         {

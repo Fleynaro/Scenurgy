@@ -100,6 +100,7 @@ export default {
     if (water.kind !== "WaterMesh") throw new Error("Lake mesh: " + water.reason);
     return {
       stage: surveyStage,
+      water: [{ surfaces: ["lake"] }],
       meshes: [
         ground(tile, "basin bank", [0.49, 0.55, 0.35]),
         {

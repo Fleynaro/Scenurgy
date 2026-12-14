@@ -117,6 +117,11 @@ Declare the fracture policy of each appropriate part at construction time: stabl
 - Lights have individually understood controls and safe budgets. Separate lens or instrument emission from scene illumination, continuous intensity from a binary switch, brake or direction signals from headlights, and layered channels from a single shared colour. Retain a useful Off state; do not replace this with baked spill or a recipe rebuild. Use stage lights sparingly and only where a capability actually connects real illumination.
 - For architecture, furniture, props and creatures, audit only meaningful mechanisms and articulated actions: real hinged or sliding hardware, apertures and latches, human-use sockets, seating/attachment and animation layers, installed motor/rotor movements and illuminated displays. Independent instances and children stay separate. Leave static stone, roads, flora surfaces, clothing materials or decorative stock passive unless a legitimate controller owns a meaningful state change.
 
+#### 9.2 Moving water and other continuously animated effects
+
+- Bind authored spray, current, or standing-water surfaces by exact semantic owners. Use a shared renderer clock with an idle and hidden-tab policy, bounded work by material tier, and no per-frame topology or texture uploads.
+- Expose an instance flow control only when a real feed is installed. Keep transient visual phase separate from persisted actuator state and from authored fill or river topology. Stopping a pump lets airborne water drain without removing the receiving pool. Do not imply a hydraulic simulation from shader motion.
+
 ### 10. Device budgets and geometry quality
 
 - Separate three controls: **distance LOD** chooses the visible representation for projected size and coverage; **geometry quality** chooses the triangle and authored-detail budget at that LOD; **material quality** controls maps and shading. A close-up or first-person profile can spend more triangles without switching to Ultra HD textures. Far must remain distance-bounded at every geometry tier. If a project needs a nearest-only representation, define its activation, projected-size hysteresis, and fallback; do not overload a material switch.

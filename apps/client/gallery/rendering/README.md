@@ -208,3 +208,9 @@ automatically. Disable context for the neutral workbench. Other profiles retain 
 On opaque `surfaceMap` stock, `emissionMask: true` interprets A8 as a linear multiplier of
 self-light (not opacity). The [PBR plug-in](clear-finish.ts) uses the existing filtered albedo
 sample. No extra texture or blended sheet is required. Surrounding stock still responds to light.
+
+## Moving water
+
+Providers opt into [GalleryWater](../../../../packages/asset-sdk/gallery-water.ts) with exact local surface IDs. Still pools use ambient waves, currents advect the waves, and a radial spray additionally provides nozzle addresses, radius, receiving height and a travel time from its solved arc. Never infer flow from a tint, glass, water-related prop name or unused plumbing. Only an installed, controllable feed gets a timed live control. Its state belongs to the instance player; phase and spray transit are transient display state.
+
+[WaterBank](water.ts) samples the player only on command revisions. A fixed-size history delays changes from outlet to impact, including the tail after shutoff. [WaterSurface](water-surface.ts) modulates existing PBR normals and opacity before lighting. Ring splash work is constant per pixel, not per jet. No per-frame mesh rebuild, texture upload, timer per outlet, hydraulic simulation or changes to World. The Models viewer throttles water-only draws to 30 Hz (15 in Eco), suspends hidden tabs and stops when the last pumped stream drains. HD and Ultra add short waves. Camera and controller input bypass the water-only throttle. See [binding and timing regressions](../../../../tests/integration/assets/moving-water.test.ts).

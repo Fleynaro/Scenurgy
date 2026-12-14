@@ -18,6 +18,8 @@ export function endpointNames(
   control: NonNullable<ReturnType<InteractionPlayer["controlForPart"]>>,
 ): readonly [string, string] {
   if ("kind" in control)
-    return control.kind === "emission" ? ["Off", "Full"] : ["Turn off", "Turn on"];
+    return control.kind === "emission" || control.kind === "flow"
+      ? ["Off", "Full"]
+      : ["Turn off", "Turn on"];
   return control.endpointLabels ?? ["Close", "Open"];
 }

@@ -44,7 +44,8 @@ class TroughBuilder {
    * either hand. Leave room for the 24.5 mm outside tip radius and the lip.
    * The valve spindle is stationary: only the transverse hand bar turns. */
   preview(p: Params) {
-    if (!p.plumbing) return {};
+    const water = p.fill > 0 ? [{ surfaces: ["basin.water.line"] }] : [];
+    if (!p.plumbing) return { water };
     const side = p.valveSide ? 1 : -1;
     const x = (side * (p.length - p.gauge)) / 2,
       rim = p.lift + p.depth;
@@ -91,7 +92,7 @@ class TroughBuilder {
         ],
       },
     ];
-    return { joints };
+    return { joints, water };
   }
 
   /** @param w - One measured object. @param p - Controls in metres and fractions. */

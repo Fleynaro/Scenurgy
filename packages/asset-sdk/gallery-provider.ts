@@ -300,7 +300,7 @@ export interface GalleryFixture<T> {
     settings: T,
     stock: AssetConstruction,
     level: number,
-  ): Pick<GalleryModel, "stage" | "lightControls" | "emissionControls"> & {
+  ): Pick<GalleryModel, "stage" | "lightControls" | "emissionControls" | "water"> & {
     readonly joints?: readonly GalleryJoint[];
   };
 }
@@ -336,14 +336,19 @@ export async function buildGalleryFixture<T extends ProviderData>(
     },
   );
   if (!stock) throw Error("Missing checked fixture survey");
-  const { joints, stage, lightControls, emissionControls } = fixture.preview(params, stock, level);
+  const { joints, stage, lightControls, emissionControls, water } = fixture.preview(
+    params,
+    stock,
+    level,
+  );
   const projected =
-    stage || lightControls || emissionControls?.length
+    stage || lightControls || emissionControls?.length || water?.length
       ? {
           ...model,
           ...(stage && { stage }),
           ...(lightControls && { lightControls }),
           ...(emissionControls?.length && { emissionControls }),
+          ...(water?.length && { water }),
         }
       : model;
   if (!joints?.length) return projected;

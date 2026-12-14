@@ -43,3 +43,7 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **River reach · Shallow crossing**
 
 ![River reach, Shallow crossing, rendered in the asset inspector](../previews/hd/river-reach.jpg)
+
+## Water motion in Models
+
+The lake has ambient surface waves. The river has directed advection along its surveyed downhill axis. These are observer-side [material effects](../../../apps/client/gallery/rendering/README.md#moving-water), not changes to drainage, pins, levels, mesh or current measurements. Natural water does not acquire a pump control.

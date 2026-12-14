@@ -610,7 +610,8 @@
     "public-space/fountain": {
       "controls": [
         "rotary nozzle distributor with retained jets",
-        "coping inlay circuit"
+        "coping inlay circuit",
+        "independent pump flow and delayed spray shutoff; basin remains filled"
       ],
       "evidence": "tests/integration/assets/public-space-interactions.test.ts"
     },

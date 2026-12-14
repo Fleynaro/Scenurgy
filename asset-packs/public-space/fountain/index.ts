@@ -41,6 +41,40 @@ const controls = {
   stone,
   ...surface,
 };
+/** @param p - The same dimensions used by both stock and player.
+ * @returns Solved clearance and stream travel; never re-integrate gravity in a renderer. */
+function trajectory(p: Spec<typeof controls>) {
+  const r = p.radius,
+    h = p.height,
+    lip = p.lip,
+    inner = r * (1 - p.thickness),
+    floor = 0.23 * h,
+    level = floor + (h - floor) * p.fill,
+    y = h + lip + p.rise,
+    mouth = 0.65 * p.stem * r,
+    jetRadius = Math.min(p.stream, (0.42 * turn * mouth) / Math.max(1, p.jets));
+  const start = y + jetRadius * 2;
+  // Crossing a lip at fractional radius u constrains the parabolic
+  // displacement 4 u(1-u) * lift at that same station. Solve per dish;
+  // a high stem and a wide low dish must not truncate an explicit arc.
+  // 16 sampling intervals bound interpolation loss by lift / 256.
+  const landing = inner * p.spread;
+  let clearance = 0;
+  for (let j = 0; j < p.tiers; j++) {
+    const pitch = p.rise / (p.tiers + 1);
+    const edge = r * p.reach * Math.pow(0.71, j) * 1.01 + jetRadius;
+    const u = (edge - mouth) / (landing - mouth);
+    const target = h + lip + (j + 1.12) * pitch + jetRadius;
+    if (u > 0 && u < 1) {
+      const need = (target - start * (1 - u) - level * u) / (4 * u * (1 - u) - 1 / 256);
+      clearance = Math.max(clearance, need);
+    }
+  }
+  const lift = p.arc + clearance;
+
+  return { mouth, jetRadius, start, landing, lift, level };
+}
+
 /** Static fountain section. The dish lips and parapet have genuine hollow
  * bores; fluid is a visible, non-solid volume, not a particle simulation. */
 class FountainBuilder {
@@ -50,7 +84,39 @@ class FountainBuilder {
    * as its orifice: moving either alone could detach a jet from its feed.
    * With no water this still turns the physical distributor, never fabricating fluid. */
   preview(p: Spec<typeof controls>, stock: AssetConstruction, level: number) {
+    const { mouth, landing, lift, level: waterLevel } = trajectory(p);
+    // The ballistic vertical coefficient is g Δt² / 2 = 4 × lift.
+    // Feed changes meter a fixed-head nozzle bank, not the basin fill.
+    const spray =
+      p.jets > 0
+        ? {
+            kind: "flow" as const,
+            id: "pump",
+            label: "Pump flow",
+            durationTicks: 28,
+            initial: 1,
+            parts: Array.from({ length: p.jets }, (_, i) => "jet" + String(i) + ".stream"),
+            centre: [0, 0] as const,
+            start: mouth,
+            end: landing,
+            level: waterLevel,
+            travel: Math.sqrt((8 * lift) / 9.81),
+            phase: p.phase / 360,
+            distributor: { id: "distributor" },
+          }
+        : undefined;
     return {
+      ...(p.fill > 0 && {
+        water: [
+          {
+            surfaces: [
+              "basin.water",
+              ...Array.from({ length: p.tiers }, (_, i) => "dish" + String(i) + ".water"),
+            ],
+            ...(spray && { spray }),
+          },
+        ],
+      }),
       joints: p.jets
         ? [
             {
@@ -148,8 +214,7 @@ class FountainBuilder {
     f.bar("tower.crown", "cap", "trim", axis(y - 0.12 * p.rise), axis(y), shaft * 0.95, {
       taper: 0.85,
     });
-    const mouth = 0.65 * shaft,
-      jetRadius = Math.min(p.stream, (0.42 * turn * mouth) / Math.max(1, p.jets));
+    const { mouth, jetRadius, start, landing, lift } = trajectory(p);
     for (let i = 0; i < p.jets; i++) {
       const a = turn * (i / p.jets + p.phase / 360);
       const station = (d: number, h: number): V => [d * Math.cos(a), h, d * Math.sin(a)];
@@ -164,24 +229,6 @@ class FountainBuilder {
         { solid: false },
       );
       if (!p.fill) continue;
-      const start = y + jetRadius * 2;
-      // Crossing a lip at fractional radius u constrains the parabolic
-      // displacement 4 u(1-u) * lift at that same station. Solve per dish;
-      // a high stem and a wide low dish must not truncate an explicit arc.
-      // 16 sampling intervals bound interpolation loss by lift / 256.
-      const landing = inner * p.spread;
-      let clearance = 0;
-      for (let j = 0; j < p.tiers; j++) {
-        const pitch = p.rise / (p.tiers + 1);
-        const edge = r * p.reach * Math.pow(0.71, j) * 1.01 + jetRadius;
-        const u = (edge - mouth) / (landing - mouth);
-        const target = h + lip + (j + 1.12) * pitch + jetRadius;
-        if (u > 0 && u < 1) {
-          const need = (target - start * (1 - u) - level * u) / (4 * u * (1 - u) - 1 / 256);
-          clearance = Math.max(clearance, need);
-        }
-      }
-      const lift = p.arc + clearance;
       const path = Array.from({ length: 17 }, (_, j): V => {
         const t = j / 16;
         return station(
@@ -200,7 +247,7 @@ export default register(new FountainBuilder(), {
   kg: 1550,
   sheet: new URL("./examples.jpg", import.meta.url).href,
   description:
-    "Open coping, stacked dishes, fill plane and measured static water arcs. Set fill to zero for a drained basin.",
+    "Open coping, stacked dishes, fill plane and metered moving spray. Set fill to zero for a drained basin.",
   examples: [
     ["Promenade", "Twin stone dishes with a radial fan.", {}],
     [

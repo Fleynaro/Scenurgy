@@ -34,6 +34,8 @@ import { ScatteringShell } from "./scattering-shell";
 import { ClearFinish, ApertureEmission } from "./clear-finish";
 import { showsWindows, windowChart } from "./window-chart";
 import { WindowSurface } from "./window-surface";
+import { WaterBank } from "./water";
+import { WaterSurface } from "./water-surface";
 import { PhysicalSurface, effectiveStock } from "./physical-surface";
 import { Microstructure, StockGrain } from "./microstructure";
 import { bindWeathering } from "./patina";
@@ -215,12 +217,19 @@ export function createViewer(
   const lenses = new Map<string, GalleryLightControl>();
   const emitterDraws = new Map<string, Mesh[]>();
   const practicalPower = new Map<string, number>();
+  const water = new WaterBank();
   const dimmers = new EmissionBank();
   let flight: FlightLayer | undefined;
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
   const backdrop: Mesh[] = [];
-  const finishLeases: (StockGrain | Microstructure | PhysicalSurface | WindowSurface)[] = [];
+  const finishLeases: (
+    | StockGrain
+    | Microstructure
+    | PhysicalSurface
+    | WindowSurface
+    | WaterSurface
+  )[] = [];
   const finishes = new Map<string, PBRMaterial>();
   const maps = new Map<Uint8Array, { id: number; texture: RawTexture }>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
@@ -236,6 +245,7 @@ export function createViewer(
   };
   let alive = true,
     frame = 0,
+    passiveWaterFrame = false,
     last = 0,
     awaitingShaders = true,
     pristine = true;
@@ -288,7 +298,9 @@ export function createViewer(
     const windows = showsWindows(source) && !!engine.getCaps().standardDerivatives;
     const lens = lenses.get(ownerOf(source));
     const circuit = dimmers.forMesh(source);
+    const wet = water.domain(ownerOf(source));
     const key = [
+      wet ?? "-",
       dimmers.key(circuit, source) ?? "-",
       lens?.light ?? "-",
       grain,
@@ -350,6 +362,10 @@ export function createViewer(
       if (stock && engine.getCaps().standardDerivatives)
         finishLeases.push(
           new PhysicalSurface(result, stock, wear, quality.tier, source.stockStrength),
+        );
+      if (wet !== undefined)
+        finishLeases.push(
+          new WaterSurface(result, water.clock(wet), !!(wet & 1), highDetail(quality.tier)),
         );
       if (windows) finishLeases.push(new WindowSurface(result, quality.tier, stage.night));
       if (grain > 0 && engine.getCaps().standardDerivatives)
@@ -444,6 +460,13 @@ export function createViewer(
   function paint(now: number): void {
     frame = 0;
     if (!alive || document.hidden) return;
+    // Water alone does not justify rendering a static object at 144 Hz.
+    // Any real input calls wake(), which immediately clears this throttle.
+    if (passiveWaterFrame && last && now - last < 1000 / (quality.tier === "eco" ? 15 : 30) - 0.5) {
+      frame = requestAnimationFrame(paint);
+      return;
+    }
+    passiveWaterFrame = false;
     if (interactions?.moving && last && interactions.advance(Math.max(0, now - last) / 1000))
       stage.shadows.getShadowMap()?.resetRefreshCounter();
     if (player?.playing && last) {
@@ -454,6 +477,7 @@ export function createViewer(
       camera.alpha += Math.min(now - last, 80) * 0.00026;
       pristine = false;
     }
+    water.step(last ? (now - last) / 1000 : 0, marks);
     const activeFlight = flight?.tick(last ? Math.max(0, Math.min(now - last, 80)) / 1000 : 0);
     last = now;
     engine.beginFrame();
@@ -480,10 +504,14 @@ export function createViewer(
       camera.inertialPanningY
     ) {
       wake();
+    } else if (water.moving) {
+      passiveWaterFrame = true;
+      frame = requestAnimationFrame(paint);
     } else last = 0;
   }
   /** Coalesce input and state changes; a settled canvas retains its last framebuffer. */
   function wake(): void {
+    passiveWaterFrame = false;
     if (alive && !frame) frame = requestAnimationFrame(paint);
   }
   /** Schedule a real paint after a shader-affecting state transition. */
@@ -735,6 +763,7 @@ export function createViewer(
     interactions?.dispose();
     interactions = undefined;
     dimmers.clear();
+    water.clear();
     lenses.clear();
     emitterDraws.clear();
     practicalPower.clear();
@@ -943,7 +972,7 @@ export function createViewer(
     signal.throwIfAborted();
     // The manual painter consumes the pending wake, avoiding duplicate GPU work
     // while exporting a large sheet on an otherwise idle stage.
-    if (!flight && !options.rotate && !player?.playing && !interactions?.moving) {
+    if (!flight && !options.rotate && !player?.playing && !interactions?.moving && !water.moving) {
       cancelAnimationFrame(frame);
       frame = last = 0;
     }
@@ -1094,6 +1123,7 @@ export function createViewer(
             c.outputs.filter((o) => o.kind === "axialScale").map((o) => o.part),
           ),
         );
+        water.install(model);
         dimmers.install(model.emissionControls);
         for (const effect of model.lightControls ?? [])
           for (const owner of galleryLensOwners(effect)) lenses.set(owner, effect);
@@ -1116,12 +1146,14 @@ export function createViewer(
               mesh.alwaysSelectAsActiveMesh = true;
               backdrop.push(mesh);
             } else mesh.renderingGroupId = 1;
-          } else stage.shadows.addShadowCaster(mesh);
+          } else if (water.domain(ownerOf(source)) === undefined)
+            stage.shadows.addShadowCaster(mesh);
         }
         if (
           model.mechanisms?.controls.length ||
           model.lightControls?.length ||
-          model.emissionControls?.length
+          model.emissionControls?.length ||
+          model.water?.some((f) => f.spray)
         )
           interactions = createInteractionPlayer(
             model.mechanisms,
@@ -1136,6 +1168,7 @@ export function createViewer(
               for (const id of control.practicals ?? []) stage.setPracticalPower(id, value);
             },
           );
+        water.bind(model, interactions);
         if (model.rig)
           player = new RigPlayer(
             scene,
@@ -1151,10 +1184,13 @@ export function createViewer(
         treatment();
         for (const { source, mesh } of items) {
           mesh.material = material(source);
+          const wet = water.domain(ownerOf(source));
+          if (wet !== undefined && wet % 2 === 1) water.clock(wet).jets.push(mesh);
           const lens = lenses.get(ownerOf(source));
           if (lens) setLensEmission(mesh, lens);
         }
         stage.shadows.getShadowMap()?.resetRefreshCounter();
+        water.step(0, marks);
         if (fit) frameView(context() ? "scene" : player ? "front" : "perspective");
         else if (pristine || wasIsolated || (previousFocus && !player)) frameView(view);
         else {
