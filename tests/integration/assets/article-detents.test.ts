@@ -178,13 +178,28 @@ it.each([
   "notebook",
   "scissors",
   "tape-measure",
+  "hand-drill",
+  "camera",
+  "computer",
+  "monitor",
+  "radio",
+  "headphones",
+  "table-fan",
+  "coffee-maker",
+  "hair-dryer",
 ])("restores the exact initial pose and retains the static native recipe: %s", (id) => {
   const b = article(id);
   for (const lod of lods)
     for (const { values } of b.presets) {
       expect(b.buildNative(values, lod).mechanisms).toBeUndefined();
       const { mechanisms } = bindMechanisms(b.build({ ...values, lod }));
-      if ((id === "rotary-phone" && lod === 2) || (id === "pen" && values.cap === 0)) {
+      if (
+        (id === "rotary-phone" && lod === 2) ||
+        (id === "pen" && values.cap === 0) ||
+        (id === "computer" && values.bays === 0) ||
+        (id === "headphones" && values.boom === 0) ||
+        (id === "radio" && lod === 2 && values.aerial === 0)
+      ) {
         expect(mechanisms).toBeUndefined();
         continue;
       }
@@ -284,6 +299,181 @@ it.each(lods)(
           else expect((lo + hi) / 2).toBeLessThanOrEqual(r * 0.001 * size + 1e-7);
         }
       }
+    }
+  },
+);
+
+it.each(lods)("telescopes an extreme short lens without swallowing a collar, LOD %d", (lod) => {
+  const {
+    model,
+    state,
+    first: control,
+  } = bind("camera", lod, { extension: 22, depth: 36, rings: 6, size: 1.9 });
+  for (const [i, f] of [0, 1, 0.25, 0.75, 0.5].entries()) {
+    state.setTarget(control, f, i * 60);
+    const poses = state.poses(i * 60 + 59),
+      start = 0.018 * 1.9,
+      end = start + (0.75 + 0.5 * f) * 0.022 * 1.9;
+    const [base, tip] = interval(model, "lens.housing", poses, 2);
+    expect(base).toBeCloseTo(start, 7);
+    expect(tip).toBeCloseTo(end, 7);
+    const [glass, edge] = interval(model, "lens.face", poses, 2);
+    expect(glass).toBeCloseTo(tip, 7);
+    expect(edge - glass).toBeCloseTo(0.002 * 1.9, 7);
+    if (lod === 2) {
+      expect(poses).toHaveLength(2);
+      continue;
+    }
+    let last = base;
+    for (let k = 0; k < 6; k++) {
+      const [lo, hi] = interval(model, "lens.ring" + String(k), poses, 2);
+      expect(lo).toBeGreaterThan(last);
+      expect(hi - lo).toBeCloseTo((0.022 * 1.9 * 0.37) / 6, 7);
+      last = hi;
+    }
+    expect(last).toBeLessThan(tip);
+  }
+});
+
+it.each(lods)("lifts the panel with the spine and leaves a fixed foot, LOD %d", (lod) => {
+  for (const lift of [28, 93, 250]) {
+    const { model, state, first: control } = bind("monitor", lod, { size: 0.7, lift });
+    for (const [i, f] of [0, 1, control.initial].entries()) {
+      state.setTarget(control, f, i * 80);
+      const poses = state.poses(i * 80 + 72);
+      const [lo, hi] = interval(model, "stand.spine", poses, 1);
+      expect(lo).toBeCloseTo(0.006 * 0.7, 7);
+      const [base] = interval(model, "display.frame", poses, 1);
+      expect(base).toBeCloseTo((0.028 + f * 0.222) * 0.7, 7);
+      expect(hi - base).toBeCloseTo(0.026 * 0.7, 7);
+      expect(poses.some(({ part }) => part === "stand.foot")).toBe(false);
+      for (const p of poses)
+        if (p.part !== "stand.spine")
+          expect(p.translation[1]).toBeCloseTo(base - 0.001 * lift * 0.7, 7);
+    }
+  }
+});
+
+it.each(lods)(
+  "retains independent recessed tower trays and the optional ear boom, LOD %d",
+  (lod) => {
+    const tower = bind("computer", lod, {
+      width: 150,
+      height: 270,
+      feet: 4,
+      rail: 24,
+      depth: 250,
+      bays: 4,
+    });
+    const { model, state, manifest } = tower;
+    expect(manifest.controls).toHaveLength(4);
+    const top = manifest.controls.at(0);
+    if (!top) throw Error("Missing upper tray");
+    state.setTarget(top, 1, 0);
+    const poses = state.poses(60);
+    expect(first(model, [], 1, 0.001, 0.19)).toBeUndefined();
+    expect(first(model, poses, 1, 0.001, 0.19)).toBe("drives.bay0.tray");
+    expect(interval(model, "drives.bay0.tray", poses, 2)[0]).toBeLessThan(0.125);
+    for (const p of poses)
+      expect(p.translation[2]).toBeCloseTo(p.part.startsWith("drives.bay0.") ? 0.12 : 0, 7);
+    for (const boom of [1, 154]) {
+      const headset = bind("headphones", lod, { boom, radius: 36, arch: 140 });
+      headset.state.setTarget(headset.first, 1, 0);
+      const up = headset.state.poses(60);
+      expect(up.map((p) => p.part).sort()).toEqual(["mic.arm", "mic.capsule", "mic.elbow"]);
+      expect(interval(headset.model, "mic.capsule", up, 1)[0]).toBeGreaterThan(0.036);
+      expect(interval(headset.model, "mic.arm", up)[0]).toBeGreaterThan(
+        interval(headset.model, "ears.cup1.insert", [])[1],
+      );
+    }
+  },
+);
+
+it.each(lods)("drives the needle from the tuner independently of an angled mast, LOD %d", (lod) => {
+  const { model, state, manifest } = bind("radio", lod, {
+    width: 310,
+    height: 170,
+    knobs: 5,
+    aerial: 300,
+  });
+  const mast = manifest.controls.find((c) => c.id === "extend");
+  if (!mast) throw Error("Missing installed mast");
+  state.setTarget(mast, 0, 0);
+  const nested = state.poses(80);
+  expect(interval(model, "tuner.aerial", nested, 1)[1]).toBeCloseTo(0.218, 3);
+  const dial = manifest.controls.find((c) => c.id === "tune");
+  if (lod === 2) {
+    expect(dial).toBeUndefined();
+    return;
+  }
+  if (!dial) throw Error("Missing tuner");
+  for (const [i, pos] of [0, 0.35, 1].entries()) {
+    state.setTarget(dial, pos, 100 * (i + 1));
+    const poses = state.poses(100 * (i + 1) + 82);
+    const [lo, hi] = interval(model, "tuner.needle", poses);
+    expect((lo + hi) / 2).toBeCloseTo(0.31 * (0.091 + 0.33 * pos), 7);
+    expect(poses.find((p) => p.part === "controls.index")?.rotation).toEqual(
+      poses.find((p) => p.part === "controls.dial0")?.rotation,
+    );
+    expect(poses.find((p) => p.part === "controls.dial1")).toBeUndefined();
+    expect(interval(model, "tuner.aerial", poses, 1)).toEqual(
+      interval(model, "tuner.aerial", nested, 1),
+    );
+  }
+});
+
+it.each(lods)("turns a crank and rotor about their own centres, LOD %d", (lod) => {
+  const drill = bind("hand-drill", lod, { wheel: 50, offset: 0.9 });
+  drill.state.setTarget(drill.first, 0.5, 0);
+  const cranked = drill.state.poses(60);
+  const [left, right] = interval(drill.model, "crank.knob", cranked);
+  expect((left + right) / 2).toBeCloseTo(0.045, 7);
+  expect(cranked.find((p) => p.part === "front.chuck")?.rotation[0]).toBeCloseTo(-Math.SQRT1_2, 7);
+  expect(cranked.some((p) => p.part.startsWith("handle."))).toBe(false);
+  for (const paddles of [3, 8]) {
+    const fan = bind("table-fan", lod, { paddles });
+    fan.state.setTarget(fan.first, 1, 0);
+    const turned = fan.state.poses(60);
+    expect(turned).toHaveLength(paddles + 1);
+    for (const p of turned) {
+      expect(p.part).toMatch(/^(rotor\.vane\d+|motor\.hub)$/u);
+      expect(p.rotation[2]).toBeCloseTo(Math.sin(Math.PI / (2 * paddles)), 7);
+    }
+    expect(interval(fan.model, "rotor.vane0", turned)).not.toEqual(
+      interval(fan.model, "rotor.vane0", []),
+    );
+  }
+});
+
+it.each(lods)(
+  "withdraws the drip tray and clears the dryer collar before lowering, LOD %d",
+  (lod) => {
+    const coffee = bind("coffee-maker", lod, { depth: 400, slots: 18, heads: 3 });
+    coffee.state.setTarget(coffee.first, 1, 0);
+    const tray = coffee.state.poses(60);
+    expect(interval(coffee.model, "tray.body", tray, 2)[0]).toBeGreaterThan(0.2);
+    expect(interval(coffee.model, "tray.body", tray, 1)[0]).toBeCloseTo(0, 7);
+    for (const p of tray) {
+      expect(p.part).toMatch(/^tray\./u);
+      expect(p.translation[2]).toBeCloseTo(0.18, 7);
+    }
+    for (const outlet of [0.25, 0.85]) {
+      const dryer = bind("hair-dryer", lod, {
+        outlet,
+        handle: 85,
+        sweep: 60,
+        length: 135,
+        radius: 78,
+      });
+      dryer.state.setTarget(dryer.first, 1, 0);
+      const clear = dryer.state.poses(29);
+      expect(interval(dryer.model, "nozzle.cone", clear)[0]).toBeGreaterThan(
+        interval(dryer.model, "motor.outlet", [])[1],
+      );
+      expect(interval(dryer.model, "nozzle.cone", clear, 1)).toEqual(
+        interval(dryer.model, "nozzle.cone", [], 1),
+      );
+      expect(interval(dryer.model, "nozzle.cone", dryer.state.poses(60), 1)[0]).toBeCloseTo(0, 7);
     }
   },
 );

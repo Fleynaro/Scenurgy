@@ -204,3 +204,13 @@ optional elastic before lifting the board. The **tape measure** feeds
 constant-pitch marks out of its housing instead of stretching the ink.
 A fixed combination **wrench** has no moving jaw: its nominal opening
 remains a manufacturing dimension, not an interaction.
+
+A **hand drill** turns the crank, wheel and geared spindle; the **table
+fan** indexes blades inside the stationary guard. The **camera** telescopes
+its lens without stretching its collars, the **monitor** uses a moving
+post, and **headphones** expose a boom only if fitted. The **radio** has a
+linked tuning needle and an independent optional aerial. **Computer** bays
+withdraw separately from a real recess. The **coffee maker** releases its
+drip tray and the **hair dryer** clears its nozzle before lowering it onto
+the worktop. These are mechanical inspections, not audio, electronic or
+fluid simulations. No drive or boom means no corresponding control.

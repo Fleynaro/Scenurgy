@@ -12,6 +12,12 @@ The CPU studio render above uses **Home espresso**, not a concept illustration. 
 - **Coffee bar**: Three groups and a broad cup warmer.
 - **Counter compact**: Slim button-operated unit without gauge or rail.
 
+## Retained Gallery inspection
+
+**Interact**: removable drip tray. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

@@ -12,6 +12,12 @@ The CPU studio render above uses **Photo body**, not a concept illustration. Ope
 - **Travel rangefinder**: Compact body with a pancake lens and no hood.
 - **Long focus**: Extended barrel with six relief bands.
 
+## Retained Gallery inspection
+
+**Interact**: telescoping barrel and rigid zoom collars. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

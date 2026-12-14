@@ -12,6 +12,12 @@ The CPU studio render above uses **Home dryer**, not a concept illustration. Ope
 - **Compact dryer**: Short handle and broad diffuser.
 - **Salon concentrator**: Long narrow nozzle with extended swept grip.
 
+## Retained Gallery inspection
+
+**Interact**: two-stage concentrator removal. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

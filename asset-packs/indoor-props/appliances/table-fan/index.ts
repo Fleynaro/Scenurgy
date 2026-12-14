@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 import { turn } from "../../technical/mesh";
 
 /** Desk circulator with a separate guard cage, pitched radial paddles, hub and switch base. The recipe uses right-handed millimetres, +Y up.
@@ -105,5 +106,25 @@ export default article({
         2,
         1,
       );
+
+    // A manual sweep of half a blade pitch gives a distinct endpoint for
+    // any paddle count. The visible motor cap turns, not the wire guard,
+    // motor housing or stand. This inspection is not a power/airflow switch.
+    if (g.interactive)
+      g.joint({
+        path: ["rotor"],
+        id: "turn",
+        label: "Blade index",
+        initial: 0,
+        durationTicks: 32,
+        stops: detents(["Rest", "Quarter pitch", "Half pitch"]),
+        motions: ["rotor", "motor.hub"].map((root) => ({
+          root,
+          kind: "hinge",
+          axis: [0, 0, 1],
+          pivot: [0, y, 0],
+          radians: Math.PI / paddles,
+        })),
+      });
   },
 });

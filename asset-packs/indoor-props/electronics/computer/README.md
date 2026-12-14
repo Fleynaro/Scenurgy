@@ -12,6 +12,12 @@ The CPU studio render above uses **Graphite tower**, not a concept illustration.
 - **Archive workstation**: Pale chassis with four removable media bays.
 - **Mini server**: Drive-free narrow enclosure with deep ventilation.
 
+## Retained Gallery inspection
+
+**Interact**: one sliding tray per fitted media bay. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

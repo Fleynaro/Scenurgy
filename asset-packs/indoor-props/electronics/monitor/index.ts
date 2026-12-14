@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 
 /** Flat-panel display with adjustable bezel, stand offset, chin, status strip and desktop foot. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -93,5 +94,32 @@ export default article({
         0,
         0,
       );
+
+    if (!g.interactive) return;
+    // The spine's lower cut stays buried 10 mm in the stationary foot. Its
+    // upper 26 mm stay inside the moving case, including at both end stops.
+    const initial = (lift - 28) / 222;
+    const raise = { kind: "translate" as const, delta: [0, 222, 0] as const };
+    g.joint({
+      path: ["stand"],
+      id: "lift",
+      label: "Panel height",
+      initial,
+      durationTicks: 69,
+      stops: detents(["Low", "Lower", "Centre", "Higher", "High"], initial),
+      motions: [
+        { root: "display", ...raise },
+        { root: "controls", ...raise },
+        { root: "cooling", ...raise },
+        {
+          root: "stand.spine",
+          kind: "axialScale",
+          axis: [0, 1, 0],
+          anchor: [0, 6, 0],
+          initialScale: 1,
+          finalScale: 270 / 48,
+        },
+      ],
+    });
   },
 });

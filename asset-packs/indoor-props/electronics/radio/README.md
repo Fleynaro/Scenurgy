@@ -12,6 +12,12 @@ The CPU studio render above uses **Transistor set**, not a concept illustration.
 - **Table receiver**: Broad stationary cabinet with no aerial or handle.
 - **Pocket receiver**: Small sealed case with a long external aerial.
 
+## Retained Gallery inspection
+
+**Interact**: vernier knob and needle; optional telescopic aerial. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

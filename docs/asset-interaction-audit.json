@@ -313,7 +313,7 @@
     },
     "indoor-props/camera": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/candlestick": {
       "classification": "direct",
@@ -326,7 +326,7 @@
     },
     "indoor-props/coffee-maker": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "storage"]
     },
     "indoor-props/colander": {
       "classification": "passive",
@@ -335,7 +335,7 @@
     },
     "indoor-props/computer": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "storage"]
     },
     "indoor-props/cooker": {
       "classification": "direct",
@@ -386,7 +386,7 @@
     },
     "indoor-props/hair-dryer": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/hammer": {
       "classification": "passive",
@@ -395,11 +395,11 @@
     },
     "indoor-props/hand-drill": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/headphones": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/hourglass": {
       "classification": "direct",
@@ -462,7 +462,7 @@
     },
     "indoor-props/monitor": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/mop": {
       "classification": "passive",
@@ -522,7 +522,7 @@
     },
     "indoor-props/radio": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/refrigerator": {
       "classification": "direct",
@@ -617,7 +617,7 @@
     },
     "indoor-props/table-fan": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "rotor"]
     },
     "indoor-props/tabletop-chest": {
       "classification": "direct",

@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { recess, pullout } from "../../technical/recesses";
 
 /** Vented tower with drive caddies, a replaceable fascia, power ring and front connections. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -41,8 +42,39 @@ export default article({
       base = feet,
       top = feet + h,
       front = w - 2 * rail;
-    g.box("frame.case", "shell", [0, base + h / 2, 0], [w, h, d], 6);
-    g.box("frame.inlay", "rubber", [0, base + h / 2, z + 2], [front, h - 15, 6], 2);
+    // Give an occupied tower a real recessed bay. Do not slide a face
+    // off the front of a solid case, or give a drive-free model controls.
+    const step = Math.min(38, (h * 0.5 - 12) / Math.max(1, bays));
+    if (g.interactive && bays) {
+      const height = step * bays,
+        upper = top - 52,
+        lower = upper - height;
+      recess(g, "frame", {
+        width: w,
+        depth: d,
+        bottom: base,
+        top,
+        x: 0,
+        y: upper - height / 2,
+        clearWidth: front - 10,
+        clearHeight: height,
+      });
+      for (const [id, lo, hi] of [
+        ["top", upper, top - 7.5],
+        ["bottom", base + 7.5, lower],
+      ] as const)
+        g.box("frame.inlay." + id, "rubber", [0, (lo + hi) / 2, z + 2], [front, hi - lo, 6], 2);
+      for (let i = 1; i < bays; i++)
+        g.box(
+          "frame.divider" + String(i),
+          "steel",
+          [0, upper - i * step, z - d * 0.31],
+          [front - 10, 1.5, d * 0.62],
+        );
+    } else {
+      g.box("frame.case", "shell", [0, base + h / 2, 0], [w, h, d], 6);
+      g.box("frame.inlay", "rubber", [0, base + h / 2, z + 2], [front, h - 15, 6], 2);
+    }
     for (const x of [-1, 1])
       for (const s of [-1, 1])
         g.box(
@@ -87,12 +119,33 @@ export default article({
         0,
       );
     }
-    // Fit all bays in at most the upper half, leaving the rest of the case to the inlet.
-    const step = Math.min(38, (h * 0.5 - 12) / Math.max(1, bays));
     for (let i = 0; i < bays; i++) {
       const y = top - 52 - (i + 0.5) * step;
-      g.box("drives.caddy" + String(i), "shell", [0, y, z + 7], [front - 8, step - 3, 8], 2);
-      g.box("drives.latch" + String(i), "accent", [front * 0.32, y, z + 12], [18, 4, 3], 0.8, 1);
+      const bay = "drives.bay" + String(i);
+      if (g.interactive)
+        pullout(g, bay, "Drive " + String(i + 1), {
+          x: 0,
+          y,
+          z: z + 4,
+          clearWidth: front - 10,
+          clearHeight: step - 2,
+          depth: Math.min(166, d * 0.6),
+        });
+      g.box(
+        g.interactive ? bay + ".face" : "drives.caddy" + String(i),
+        "shell",
+        [0, y, z + 7],
+        [front - 8, step - 3, 8],
+        2,
+      );
+      g.box(
+        g.interactive ? bay + ".latch" : "drives.latch" + String(i),
+        "accent",
+        [front * 0.32, y, z + 12],
+        [18, 4, 3],
+        0.8,
+        1,
+      );
     }
     const opening = h - 76 - step * bays;
     for (let i = 0; i < vents; i++)

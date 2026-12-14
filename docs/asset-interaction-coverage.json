@@ -161,11 +161,29 @@
       ],
       "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
     },
+    "indoor-props/camera": {
+      "controls": [
+        "telescoping barrel and rigid zoom collars"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/candlestick": {
       "controls": [
         "extinguish and relight taper when present"
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/coffee-maker": {
+      "controls": [
+        "removable drip tray"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/computer": {
+      "controls": [
+        "one sliding tray per fitted media bay"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
     },
     "indoor-props/cooker": {
       "controls": [
@@ -187,6 +205,24 @@
         "practical lamp power: rated candela and lens emission"
       ],
       "evidence": "tests/browser/gallery-interactions.spec.ts"
+    },
+    "indoor-props/hair-dryer": {
+      "controls": [
+        "two-stage concentrator removal"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/hand-drill": {
+      "controls": [
+        "geared crank, drive wheel and spindle"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/headphones": {
+      "controls": [
+        "optional microphone boom"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
     },
     "indoor-props/hourglass": {
       "controls": [
@@ -237,6 +273,12 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/monitor": {
+      "controls": [
+        "adjustable stand height"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/notebook": {
       "controls": [
         "elastic release and cover hinge"
@@ -264,6 +306,13 @@
     "indoor-props/pliers": {
       "controls": [
         "opposed jaws and handles"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/radio": {
+      "controls": [
+        "vernier knob and needle",
+        "optional telescopic aerial"
       ],
       "evidence": "tests/integration/assets/article-detents.test.ts"
     },
@@ -315,6 +364,12 @@
         "optional domed lid"
       ],
       "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/table-fan": {
+      "controls": [
+        "manual blade index"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
     },
     "indoor-props/tabletop-chest": {
       "controls": [

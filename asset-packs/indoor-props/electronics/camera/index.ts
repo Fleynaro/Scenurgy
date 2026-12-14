@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 
 /** Interchangeable lens camera with grip, zoom barrel, viewfinder hood and independent control hardware. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -104,5 +105,37 @@ export default article({
         0,
         true,
       );
+
+    if (!g.interactive) return;
+    // Telescope between 75% and 125% of the configured throw. The barrel
+    // scales from the mount, but its rigid glass, trim and marked collars
+    // translate. Each collar keeps its width and stays centred at its own
+    // fraction of the exposed tube, including on a short six-ring lens.
+    const travel = e / 2;
+    g.joint({
+      path: ["lens"],
+      id: "zoom",
+      label: "Zoom extension",
+      initial: 0.5,
+      durationTicks: 54,
+      stops: detents(["Retracted", "Short", "As built", "Long", "Extended"]),
+      motions: [
+        {
+          kind: "axialScale",
+          root: "lens.housing",
+          anchor: [x, y, z],
+          axis: [0, 0, 1],
+          initialScale: 0.75,
+          finalScale: 1.25,
+        },
+        { kind: "translate", root: "lens.face", delta: [0, 0, travel] },
+        { kind: "translate", root: "lens.trim", delta: [0, 0, travel] },
+        ...Array.from({ length: rings }, (_, i) => ({
+          kind: "translate" as const,
+          root: "lens.ring" + String(i),
+          delta: [0, 0, (travel * (i + 0.405)) / rings] as const,
+        })),
+      ],
+    });
   },
 });
