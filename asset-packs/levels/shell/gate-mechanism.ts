@@ -1,5 +1,9 @@
 import type { Vec2, Vec3 } from "@scenurgy/contracts";
-import { type MechanismControl, type MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
+import {
+  mountMechanismControl,
+  type MechanismControl,
+  type MechanismOutput,
+} from "@scenurgy/asset-sdk/mechanisms";
 import type { Door } from "../plan/spec";
 import { offset, type Socket } from "../plan/spatial";
 import { section, shoulder } from "./section";
@@ -19,24 +23,16 @@ export interface GateMount {
 /** Apply the same rigid placement to a reusable module's mechanism as to
  * its geometry. Vectors rotate around the origin; points also translate. */
 export function mountGateControl(control: MechanismControl, mount: GateMount): MechanismControl {
-  const map = ([x, y, z]: Vec3, origin: Vec3) => offset(origin, mount.yaw, x, z, y);
-  const vector = (v: Vec3) => map(v, [0, 0, 0]);
-  const point = (p: Vec3) => map(p, mount.origin);
-  return {
-    ...control,
-    path: [...mount.path, ...(control.path ?? [])],
-    outputs: control.outputs.map((output) => {
-      const part = mount.owner + "." + output.part;
-      switch (output.kind) {
-        case "translate":
-          return { ...output, part, delta: vector(output.delta) };
-        case "hinge":
-          return { ...output, part, axis: vector(output.axis), pivot: point(output.pivot) };
-        case "axialScale":
-          return { ...output, part, axis: vector(output.axis), anchor: point(output.anchor) };
-      }
-    }),
-  };
+  // Levels heads along +X at yaw=0 and +Z at +π/2. In the SDK's
+  // proper +Y quaternion that heading convention is a negative rotation.
+  return mountMechanismControl(control, {
+    pose: {
+      position: mount.origin,
+      rotation: [0, -Math.sin(mount.yaw / 2), 0, Math.cos(mount.yaw / 2)],
+    },
+    path: mount.path,
+    part: (part) => mount.owner + "." + part,
+  });
 }
 
 /** A visible strike clearance either side of the leaf plane, in metres. */

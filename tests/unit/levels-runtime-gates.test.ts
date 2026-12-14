@@ -147,4 +147,19 @@ describe("Levels Gallery reusable gate", () => {
     // original signed static edition still generates its closed-leaf contact.
     expect(runtime.contact.length).toBeLessThan(old.contact.length);
   });
+
+  it("materializes exact three-field historical worker settings without preview geometry", async () => {
+    const builder = card("layout"),
+      preset = builder.presets.find((v) => v.name === "Independent bulkheads");
+    if (!preset) throw new RangeError("Missing test graph");
+    const { layout } = preset.values;
+    if (typeof layout !== "string") throw new Error("Missing Director intent");
+    const fixed = await builder.build({ layout, lod: 2, cut: 1 });
+    const interactive = await builder.build({ layout, lod: 2, cut: 1, gateMotion: true });
+    expect(fixed.mechanisms).toBeUndefined();
+    expect(interactive.mechanisms?.controls).toHaveLength(2);
+    expect(fixed.meshes.flatMap((draw) => draw.surfaces?.map((face) => face.part))).toContain(
+      "link.alpha.door.split.0",
+    );
+  });
 });

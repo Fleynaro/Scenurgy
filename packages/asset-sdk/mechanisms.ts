@@ -1,3 +1,6 @@
+import type { LocalPose } from "./construction";
+import { applyPose, rotateVector } from "./pose";
+
 /** Renderer-independent, JSON-safe mechanism descriptions. Built geometry and
  * the initial fraction are immutable; a host owns one live state per instance. */
 export type MechanismVector = readonly [number, number, number];
@@ -46,6 +49,42 @@ export interface MechanismControl extends MechanismAddress {
 export interface MechanismManifest {
   readonly schemaVersion: 1;
   readonly controls: readonly MechanismControl[];
+}
+
+/** Placement already used to build or instance the child's actual geometry.
+ * The composer supplies exact emitted owner names instead of assuming one
+ * delimiter, and a stable path instead of using an array/draw index. */
+export interface MechanismMount {
+  readonly pose: LocalPose;
+  readonly path: readonly string[];
+  readonly part: (localOwner: string) => string;
+}
+
+/** Move one reusable mechanism from its child frame into its parent frame.
+ * Positions (pivots and scale anchors) include translation; axes and slide
+ * vectors don't. Preserve order so a compound transform is conjugate to
+ * the same child transform, even when that child is mounted off axis. */
+export function mountMechanismControl(
+  control: MechanismControl,
+  mount: MechanismMount,
+): MechanismControl {
+  const vector = (v: MechanismVector) => rotateVector(v, mount.pose.rotation);
+  const point = (v: MechanismVector) => applyPose(v, mount.pose);
+  return {
+    ...control,
+    path: [...mount.path, ...(control.path ?? [])],
+    outputs: control.outputs.map((output) => {
+      const part = mount.part(output.part);
+      switch (output.kind) {
+        case "translate":
+          return { ...output, part, delta: vector(output.delta) };
+        case "hinge":
+          return { ...output, part, axis: vector(output.axis), pivot: point(output.pivot) };
+        case "axialScale":
+          return { ...output, part, axis: vector(output.axis), anchor: point(output.anchor) };
+      }
+    }),
+  };
 }
 
 export const MECHANISM_TICKS_PER_SECOND = 60;
