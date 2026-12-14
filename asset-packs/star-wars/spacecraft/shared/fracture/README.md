@@ -64,3 +64,13 @@ show intact models; they are not evidence of fragmentation. Browser review
 must use the same installed provider, inspect before / contact / separated
 frames and compare **Reset damage** with the original pose. Do not claim a
 mobile frame-time budget from a desktop software render.
+
+[Flight regression](../../../../../tests/browser/gallery-fleet-destruction.spec.ts)
+opens the installed TIE Fighter in the Models workbench. The test observes
+native Worker dispatches without changing their payloads, clicks a visible
+spar, then waits for **all** transient chips to expire. Inspect the attached
+`intact.png`, `contact.png` and `separated.png`: the detached wing must
+still be present and the main body must drift independently. Reset must
+close the lease, clear the motion and reproduce the exact `intact.png`
+digest. After building the reference application, run
+`npx playwright test tests/browser/gallery-fleet-destruction.spec.ts --project=chromium-reference`.
