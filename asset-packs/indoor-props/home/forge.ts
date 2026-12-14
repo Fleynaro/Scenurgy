@@ -1,5 +1,6 @@
 import { HomewareOperations } from "./interactions";
-import type { GalleryMesh, GeometryBatch } from "@scenurgy/asset-sdk";
+import { tooling } from "../detailing";
+import type { GalleryGeometryQuality, GalleryMesh, GeometryBatch } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import { finish, type Finish, type SurfaceSettings } from "./materials";
 
@@ -121,6 +122,7 @@ class Batch {
   }
 }
 
+const triangleLimit = 24000;
 type Thickness = number | ((t: number) => number);
 export class Forge {
   /** Vertical datum for items placed on their own stand or dock. */
@@ -139,12 +141,20 @@ export class Forge {
     readonly level: Level,
     private readonly values: SurfaceSettings,
     live = false,
+    private readonly quality: GalleryGeometryQuality = "standard",
   ) {
     if (live) this.live = new HomewareOperations(values);
     // Cardinal directions are present at every level; contact points remain fixed.
-    this.sides = ([32, 16, 8] as const)[level];
-    this.wire = ([12, 8, 4] as const)[level];
-    this.steps = ([16, 8, 4] as const)[level];
+    const tool = tooling[quality];
+    this.sides = ([tool.turn, 16, 8] as const)[level];
+    this.wire = ([tool.wire, 8, 4] as const)[level];
+    this.steps = ([tool.steps, 8, 4] as const)[level];
+  }
+  /** Check before computing packed normals or allocating typed buffers. */
+  fitsBudget(): boolean {
+    let indices = 0;
+    for (const group of this.groups.values()) indices += group.indices.length;
+    return indices <= 3 * triangleLimit;
   }
   private part(name: string, material: Finish, emit: (b: Batch) => void) {
     const k = this.values.scale / 100000;
@@ -167,16 +177,19 @@ export class Forge {
     columns: number,
     fn: (i: number, j: number) => P,
     wrap = true,
+    loop = false,
   ) {
     const start = b.positions.length / 3;
     const width = columns + (wrap ? 0 : 1);
-    for (let i = 0; i <= rows; i++) for (let j = 0; j < width; j++) b.point(fn(i, j));
+    for (let i = 0; i < rows + (loop ? 0 : 1); i++)
+      for (let j = 0; j < width; j++) b.point(fn(i, j));
     for (let i = 0; i < rows; i++)
       for (let j = 0; j < columns; j++) {
         const a = start + i * width + j,
           c = start + i * width + ((j + 1) % width);
-        b.face(a, a + width, c);
-        b.face(c, a + width, c + width);
+        const stride = loop && i === rows - 1 ? (1 - rows) * width : width;
+        b.face(a, a + stride, c);
+        b.face(c, a + stride, c + stride);
       }
   }
   /** Craft a surface of revolution. Continue down the inside of a lip to leave
@@ -319,12 +332,38 @@ export class Forge {
     oval = 1,
   ) {
     const n = this.sides;
+    // A thin wire needs radial samples around the whole vessel, not the
+    // same local cross-section as a heavy rolled handle.
+    const roll = Math.min(tooling[this.quality].lip, thickness < 4 ? 8 : 12);
+    if (this.quality === "high" || this.quality === "ultra") {
+      // A rolled rim is a closed tube, not a path with two loose end frames.
+      // The ellipse gradient keeps the gauge constant at the narrow ends.
+      // Both seams share indices, so there is no open notch or highlight seam.
+      this.part(name, m, (b) => {
+        this.grid(
+          b,
+          roll,
+          n,
+          (i, j) => {
+            const a = (tau * j) / n,
+              t = (tau * i) / roll;
+            const x = Math.cos(a),
+              z = Math.sin(a);
+            const k = (thickness * Math.cos(t)) / Math.hypot(oval * x, z);
+            return add(pos, [(r + oval * k) * x, y + thickness * Math.sin(t), (r * oval + k) * z]);
+          },
+          true,
+          true,
+        );
+      });
+      return;
+    }
     this.tube(
       name,
       m,
       samples(n, (t) => add(pos, [r * Math.cos(t * tau), y, oval * r * Math.sin(t * tau)])),
       thickness,
-      ([8, 6, 4] as const)[this.level],
+      ([roll, 6, 4] as const)[this.level],
       false,
     );
   }
@@ -334,7 +373,7 @@ export class Forge {
     const [w, h, d] = times(size, 0.5);
     const r = Math.min(radius, w * 0.99, d * 0.99);
     const plan: P[] = [];
-    const n = ([5, 2, 1] as const)[this.level];
+    const n = ([tooling[this.quality].corner, 2, 1] as const)[this.level];
     for (let corner = 0; corner < 4; corner++) {
       const sx = corner === 0 || corner === 3 ? 1 : -1,
         sz = corner < 2 ? 1 : -1;
@@ -393,7 +432,7 @@ export class Forge {
       LOD: this.level,
       Regions: geometry.reduce((n, b) => n + b.surfaces.length, 0),
     };
-    if (facts.Triangles > 24000) throw Error("Homeware exceeds triangle budget");
+    if (facts.Triangles > triangleLimit) throw Error("Homeware exceeds triangle budget");
     return { geometry, model: { meshes, facts } };
   }
 }

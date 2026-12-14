@@ -1,5 +1,11 @@
+import { withinBudget } from "../detailing";
 import { checkedGalleryValues } from "@scenurgy/asset-sdk";
-import type { GalleryBuilder, GalleryField, GalleryValues } from "@scenurgy/asset-sdk";
+import type {
+  GalleryBuilder,
+  GalleryField,
+  GalleryGeometryQuality,
+  GalleryValues,
+} from "@scenurgy/asset-sdk";
 import { Workshop } from "./plan";
 import type { ArticleModel } from "./plan";
 
@@ -99,13 +105,21 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
     description,
     values: checkedGalleryValues({ fields }, { ...baseline, ...changes }),
   }));
-  function build(values: GalleryValues, interactive = false) {
+  function build(
+    values: GalleryValues,
+    interactive = false,
+    quality: GalleryGeometryQuality = "standard",
+  ) {
     // All registered fields here are numeric ranges. SDK admission checks every key,
     // interval and increment before narrowing the public untrusted editor dictionary.
     const p = checkedGalleryValues({ fields }, values) as Controls<T>;
-    const plan = new Workshop(interactive, recipe.mount);
-    recipe.make(plan, p);
-    return plan.realize(recipe.id, p.lod === 0 ? 0 : p.lod === 1 ? 1 : 2, p.size, p);
+    const lod = p.lod === 0 ? 0 : p.lod === 1 ? 1 : 2;
+    return withinBudget(lod === 0 ? quality : "standard", (tier) => {
+      const plan = new Workshop(interactive, recipe.mount, tier);
+      recipe.make(plan, p);
+      if (!plan.fitsBudget(lod)) return undefined;
+      return plan.realize(recipe.id, lod, p.size, p);
+    });
   }
   return {
     id: recipe.id,
@@ -119,6 +133,7 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
     // The workshop owns the finish table; do not infer a process
     // from a display name or copy the meshed article after construction.
     build: (values) => build(values, true),
+    buildGeometry: (values, context) => build(values, true, context.geometryQuality),
     buildNative(edits, level) {
       return build({ ...baseline, ...edits, lod: level });
     },

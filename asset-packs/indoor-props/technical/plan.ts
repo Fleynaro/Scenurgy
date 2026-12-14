@@ -1,3 +1,4 @@
+import { tooling } from "../detailing";
 import { galleryArticulation, type GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import { galleryLightRig } from "@scenurgy/asset-sdk";
@@ -6,6 +7,7 @@ import type {
   AssetConstruction,
   AssetPart,
   GalleryMesh,
+  GalleryGeometryQuality,
   GalleryStock,
   GalleryPracticalHead,
   GalleryModel,
@@ -75,9 +77,6 @@ const id = (value: string) => parseLocalId(value, "article");
 const symbol = (name: string) => parseSymbol("indoor-props:" + name, "article");
 const impose = (f: (axis: Level) => number): Point => [f(0), f(1), f(2)];
 const rotation = [0, 0, 0, 1] as const;
-/** Piecewise radial detail. Small fasteners receive half the near-view subdivisions. */
-const ring = [24, 12, 8] as const;
-const thread = [12, 8, 4] as const;
 /** All dimensions and positions are authoring millimetres. This class records manufacturing
  * primitives, not a pre-baked collection of per-object templates. Every recipe controls
  * its own hierarchy and topology. The same plan then backs three budgeted representations. */
@@ -112,11 +111,27 @@ export class Workshop {
       ...effect,
     });
   }
+  private readonly ring: Point;
+  private readonly thread: Point;
+  private readonly fillet: number;
   /** Native providers retain their authored variants and never acquire live state. */
   constructor(
     readonly interactive = false,
     private readonly inspectionMount?: "ceiling" | "wall",
-  ) {}
+    quality: GalleryGeometryQuality = "standard",
+  ) {
+    const tool = tooling[quality];
+    this.ring = [tool.bore, 12, 8];
+    this.thread = [tool.wire, 8, 4];
+    this.fillet = tool.fillet;
+  }
+  /** Costs are exact before allocating a single mesh. Refuse a dense batch
+   * of tiny rounded keys here rather than allocating disposable geometry. */
+  fitsBudget(lod: Level): boolean {
+    return (
+      this.fillet <= 1 || this.pieces.reduce((sum, piece) => sum + piece.costs[lod], 0) <= 24000
+    );
+  }
 
   /** @param joint - Authored motion in the same millimetre frame as its
    * actual stock. @param through - Last LOD with visible proof of travel:
@@ -190,9 +205,9 @@ export class Workshop {
       [-r, low, -r],
       [r, high, r],
       2,
-      (lod) => 8 * ring[lod],
+      (lod) => 8 * this.ring[lod],
       (batch, lod) => {
-        batch.annularWall(low, high, a, b, thickness, ring[lod]);
+        batch.annularWall(low, high, a, b, thickness, this.ring[lod], this.fillet > 1 && lod === 0);
       },
     );
   }
@@ -209,7 +224,7 @@ export class Workshop {
   ) {
     if (!(inner > 0 && outer > inner)) throw Error("Inverted bored stock");
     const extents: Point = [outer, outer, depth / 2];
-    const sides = [24, 16, 8] as const;
+    const sides = [this.ring[0], 16, 8] as const;
     this.record(
       name,
       stock,
@@ -218,7 +233,15 @@ export class Workshop {
       2,
       (lod) => 8 * sides[lod],
       (batch, lod) => {
-        batch.frontBore(centre, depth, inner, outer, sides[lod], square);
+        batch.frontBore(
+          centre,
+          depth,
+          inner,
+          outer,
+          sides[lod],
+          square,
+          this.fillet > 1 && lod === 0,
+        );
       },
     );
   }
@@ -256,6 +279,9 @@ export class Workshop {
     through: Level = 2,
     angle = 0,
   ): void {
+    // Thin keycaps need a real highlight roll, but four strips on a
+    // sub-2 mm edge spend more geometry than the visible housing.
+    const fillet = bevel < 2 ? Math.min(this.fillet, 3) : this.fillet;
     const a = Math.abs(Math.cos(angle)),
       b = Math.abs(Math.sin(angle));
     const d: Point = [
@@ -269,9 +295,10 @@ export class Workshop {
       delta(c, d),
       add(c, d),
       through,
-      (l) => (bevel > 0 && l === 0 ? 44 : 12),
+      // Six faces, twelve edge ribbons and eight triangular corner grids.
+      (l) => 12 + (bevel > 0 && l === 0 ? 24 * fillet + 8 * fillet ** 2 : 0),
       (batch, l) => {
-        batch.box(c, size, l === 0 ? bevel : 0, angle);
+        batch.box(c, size, l === 0 && fillet ? bevel : 0, angle, fillet);
       },
     );
   }
@@ -345,7 +372,7 @@ export class Workshop {
       len = Math.hypot(...d);
     if (!(r > 0 && endRadius > 0 && len > 0)) throw Error("Invalid shaft " + name);
     const disc = impose((k) => Math.sqrt(Math.max(0, 1 - (d[k] / len) ** 2)));
-    const n = small ? thread : ring;
+    const n = small ? this.thread : this.ring;
     this.record(
       name,
       stock,
@@ -360,15 +387,19 @@ export class Workshop {
   }
   /** Radius along each axis, not diameter. Reserve the two pole fans exactly once. */
   oval(name: string, stock: Finish, c: Point, r: Point, through: Level = 2): void {
+    // A doubly curved cap has quadratic cost. Keep sub-centimetre
+    // studs smooth without giving each stud the whole jug's budget.
+    const near = Math.min(this.ring[0], Math.max(...r) < 10 ? (this.fillet === 2 ? 28 : 32) : 56);
+    const sides: Point = [near, this.ring[1], this.ring[2]];
     this.record(
       name,
       stock,
       delta(c, r),
       add(c, r),
       through,
-      (l) => ring[l] * (ring[l] - 2),
+      (l) => sides[l] * (sides[l] - 2),
       (batch, l) => {
-        batch.oval(c, r, ring[l]);
+        batch.oval(c, r, sides[l]);
       },
     );
   }
@@ -394,13 +425,13 @@ export class Workshop {
       impose((k) => Math.min(...samples.map((p) => p[k])) - r),
       impose((k) => Math.max(...samples.map((p) => p[k])) + r),
       through,
-      (l) => 2 * thread[l] * steps[l] + (closed ? 0 : 2 * (thread[l] - 2)),
+      (l) => 2 * this.thread[l] * steps[l] + (closed ? 0 : 2 * (this.thread[l] - 2)),
       (target, l) => {
         const stride = count / steps[l];
         target.path(
           samples.filter((_, i) => i % stride === 0),
           r,
-          thread[l],
+          this.thread[l],
           closed,
         );
       },

@@ -92,18 +92,26 @@ export class Batch {
       surfaces: this.hits,
     };
   }
-  /** Flat triangle or convex quad. Supplying a known outward vector permits mirrors without inverted faces. */
-  private face(out: Point, a: Point, b: Point, c: Point, d?: Point): void {
+  /** The outward vector resolves winding even for mirrors. A curved patch
+   * can supply exact normals without smoothing through a hard adjoining lip. */
+  private face(
+    out: Point,
+    a: Point,
+    b: Point,
+    c: Point,
+    d?: Point,
+    normals?: readonly [Point, Point, Point, Point?],
+  ): void {
     const normal = unit(out);
-    const first = this.vertex(a, normal);
-    this.vertex(b, normal);
-    this.vertex(c, normal);
+    const first = this.vertex(a, normals?.[0] ?? normal);
+    this.vertex(b, normals?.[1] ?? normal);
+    this.vertex(c, normals?.[2] ?? normal);
     const direction = cross(delta(b, a), delta(c, a));
     const forward = direction[0] * out[0] + direction[1] * out[1] + direction[2] * out[2] > 0;
     if (forward) this.i.push(first, first + 1, first + 2);
     else this.i.push(first, first + 2, first + 1);
     if (d) {
-      this.vertex(d, normal);
+      this.vertex(d, normals?.[3] ?? normal);
       if (forward) this.i.push(first, first + 2, first + 3);
       else this.i.push(first, first + 3, first + 2);
     }
@@ -111,7 +119,7 @@ export class Batch {
   /** Intersect a cuboid with twelve edge planes and eight corner planes. Six main panels,
    * twelve bevel ribbons and eight corner triangles cost 44 triangles instead of a dense
    * rounded-cube grid. The optional rotation is around +Y, useful for flat tools and handles. */
-  box(c: Point, size: Point, bevel: number, angle: number): void {
+  box(c: Point, size: Point, bevel: number, angle: number, fillet = 1): void {
     const cos = Math.cos(angle),
       sin = Math.sin(angle);
     const rotate = ([x, y, z]: Point): Point => [cos * x - sin * z, y, sin * x + cos * z];
@@ -119,6 +127,15 @@ export class Batch {
     const r = Math.min(bevel, Math.min(...half) * 0.7);
     const axes = [0, 1, 2] as const;
     const signs = [-1, 1] as const;
+    // Only authored bevels receive edge rolls. Project a barycentric grid
+    // onto each corner octant; its boundary rays are exactly those of the
+    // cylindrical edge strips, including after a panel rotation. Flat faces
+    // stay two triangles, and neither the stock envelope nor its pivot moves.
+    const roll = (s: Point, weights: Point): readonly [Point, Point] => {
+      const n = unit([s[0] * weights[0], s[1] * weights[1], s[2] * weights[2]]);
+      const base: Point = [s[0] * (half[0] - r), s[1] * (half[1] - r), s[2] * (half[2] - r)];
+      return [add(c, rotate(add(base, mul(n, r)))), rotate(n)];
+    };
     // Each bevel vertex lies on one original face. The other two coordinates are inset.
     const vertex = (axis: number, s: Point): Point =>
       add(
@@ -145,6 +162,18 @@ export class Batch {
             const j = (k + 1) % 3;
             const a = corners(side, -1),
               b = corners(side, 1);
+            if (fillet > 1) {
+              const weight = (i: number): Point =>
+                k === 0 ? [fillet - i, i, 0] : k === 1 ? [0, fillet - i, i] : [i, 0, fillet - i];
+              for (let i = 0; i < fillet; i++) {
+                const [p, np] = roll(a, weight(i)),
+                  [q, nq] = roll(a, weight(i + 1));
+                const [v, nv] = roll(b, weight(i + 1)),
+                  [w, nw] = roll(b, weight(i));
+                this.face(rotate(corners(side, 0)), p, q, v, w, [np, nq, nv, nw]);
+              }
+              continue;
+            }
             this.face(
               rotate(corners(side, 0)),
               vertex(k, a),
@@ -159,7 +188,22 @@ export class Batch {
         for (const y of signs)
           for (const z of signs) {
             const sign: Point = [x, y, z];
-            this.face(rotate(sign), vertex(0, sign), vertex(1, sign), vertex(2, sign));
+            if (fillet === 1) {
+              this.face(rotate(sign), vertex(0, sign), vertex(1, sign), vertex(2, sign));
+              continue;
+            }
+            const patch = (i: number, j: number) => roll(sign, [i, j, fillet - i - j]);
+            for (let i = 0; i < fillet; i++)
+              for (let j = 0; i + j < fillet; j++) {
+                const [a, na] = patch(i, j),
+                  [b, nb] = patch(i + 1, j),
+                  [v, nv] = patch(i, j + 1);
+                this.face(rotate(sign), a, b, v, undefined, [na, nb, nv]);
+                if (i + j + 1 < fillet) {
+                  const [d, nd] = patch(i + 1, j + 1);
+                  this.face(rotate(sign), b, d, v, undefined, [nb, nd, nv]);
+                }
+              }
           }
   }
   /** Join two rectangular stations perpendicular to Z. The projection of each
@@ -258,7 +302,12 @@ export class Batch {
     b: number,
     thickness: number,
     sides: number,
+    smooth = false,
   ): void {
+    // Wall and inside return have the same taper but opposing gradients.
+    // Split off the horizontal mouth, even with a polished transparent jug.
+    const wall = (angle: number): Point =>
+      unit([Math.cos(angle), (a - b) / (hi - lo), Math.sin(angle)]);
     for (let i = 0; i < sides; i++) {
       const t = (turn * i) / sides,
         u = (turn * (i + 1)) / sides;
@@ -268,13 +317,23 @@ export class Batch {
         y,
         radius * Math.sin(angle),
       ];
-      this.face(normal, p(a, lo, t), p(a, lo, u), p(b, hi, u), p(b, hi, t));
+      const n = smooth ? wall(t) : normal,
+        m = smooth ? wall(u) : normal;
+      this.face(
+        normal,
+        p(a, lo, t),
+        p(a, lo, u),
+        p(b, hi, u),
+        p(b, hi, t),
+        smooth ? [n, m, m, n] : undefined,
+      );
       this.face(
         mul(normal, -1),
         p(a - thickness, lo, t),
         p(b - thickness, hi, t),
         p(b - thickness, hi, u),
         p(a - thickness, lo, u),
+        smooth ? [mul(n, -1), mul(n, -1), mul(m, -1), mul(m, -1)] : undefined,
       );
       this.face(
         [0, 1, 0],
@@ -304,6 +363,7 @@ export class Batch {
     outer: number,
     sides: number,
     square: boolean,
+    smooth = false,
   ) {
     const point = (index: number, front: number, rim: boolean): Point => {
       const a = (turn * (index % sides)) / sides;
@@ -323,8 +383,26 @@ export class Batch {
         h = point(i, 1, true);
       this.face([0, 0, 1], d, h, g, c);
       this.face([0, 0, -1], a, b, f, e);
-      this.face([f[1] - e[1], e[0] - f[0], 0], e, f, g, h);
-      this.face([a[1] - b[1], b[0] - a[0], 0], a, d, c, b);
+      // Split square plate faces at corners, but follow the radial
+      // gradient on both cylindrical sleeves and the common inner bore.
+      const n = smooth ? unit([a[0] - centre[0], a[1] - centre[1], 0]) : undefined;
+      const m = smooth ? unit([b[0] - centre[0], b[1] - centre[1], 0]) : undefined;
+      this.face(
+        [f[1] - e[1], e[0] - f[0], 0],
+        e,
+        f,
+        g,
+        h,
+        !square && n && m ? [n, m, m, n] : undefined,
+      );
+      this.face(
+        [a[1] - b[1], b[0] - a[0], 0],
+        a,
+        d,
+        c,
+        b,
+        n && m ? [mul(n, -1), mul(n, -1), mul(m, -1), mul(m, -1)] : undefined,
+      );
     }
   }
   /** Ellipsoid with unique poles, not a collapsed end ring. The inverse radii give the

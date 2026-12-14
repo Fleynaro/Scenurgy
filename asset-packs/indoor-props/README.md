@@ -22,6 +22,38 @@ Each item folder records defaults, parts, geometry budgets, actual generated ima
 
 [Office objects](office/README.md)
 
+## Geometry inspection
+
+In Models, set distance LOD to **Near**. Change **Geometry** independently of
+the material quality; for example, compare **Eco** and **Ultra** with **HD**
+materials and the same camera. Geometry is an inspection budget, not a saved
+dimension. Ordinary builds and signed native construction keep the established
+Standard stock. Mid and Far never pay for close-up geometry.
+
+- Homewares sample the authored profiles, handles and sheet curves. High and
+  Ultra close rolled rims in both directions, including elliptical lips.
+- Technical items round only specified bevels. A jug keeps its open mouth and
+  smooth tapered glass; washer seals, liners and square flanges share aperture
+  directions. The hard edges of flat stock and the named moving parts remain
+  separate. Eco omits cast bevels, not controls or their owners.
+- High and Ultra use a 24,000-triangle inspection ceiling. If a dense edit
+  exceeds it, the whole article steps down together and reports the effective
+  tier under **Geometry (budget limit)**. A coil or mounting part is never
+  removed just to fit. The limit applies to the article, not its studio.
+
+Default Near builds, measured in triangles (unchanged draw grouping):
+
+| Article | Eco | Standard | High | Ultra |
+| --- | ---: | ---: | ---: | ---: |
+| Kettle | 2,912 | 5,272 | 7,952 | 10,872 |
+| Wineglass | 1,860 | 4,000 | 7,536 | 12,096 |
+| Blender | 908 | 1,460 | 2,284 | 3,780 |
+| Washing machine | 1,504 | 2,432 | 3,872 | 6,624 |
+
+Run `npm exec vitest run tests/integration/assets/indoor-geometry-quality.test.ts`
+to check the staged cards, component identities, motion bindings, LOD limits
+and curved stock. These counts are not GPU frame-time measurements.
+
 ## Material inspection
 
 A tool or kettle can mix moulded polymer, rolled metal, timber, rubber and glass

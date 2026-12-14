@@ -1,7 +1,9 @@
+import { withinBudget } from "../detailing";
 import {
   checkedGalleryValues,
   type GalleryBuilder,
   type GalleryField,
+  type GalleryGeometryQuality,
   type GalleryValues,
 } from "@scenurgy/asset-sdk";
 import { Forge, type Level } from "./forge";
@@ -93,16 +95,29 @@ export function design<const F extends Controls>(recipe: Recipe<F>): Article {
       values: { ...base, ...edit },
     })),
   ];
-  function forge(values: GalleryValues, level: Level | undefined, live: boolean) {
+  function forge(
+    values: GalleryValues,
+    level: Level | undefined,
+    live: boolean,
+    quality: GalleryGeometryQuality = "standard",
+  ) {
     const admitted = checkedGalleryValues({ fields }, values);
     // Every field is generated above as an integral range. No string or option
     // can pass that admission boundary, including when values arrive from JSON.
     const settings = admitted as Dimensions<F>;
     const lod = level ?? settings.detail;
     if (lod !== 0 && lod !== 1 && lod !== 2) throw Error("Unsupported homeware LOD");
-    const f = new Forge(lod, settings, live);
+    const f = new Forge(lod, settings, live, lod === 0 ? quality : "standard");
     recipe.draw(f, settings);
     return f;
+  }
+  function inspect(v: GalleryValues, quality: GalleryGeometryQuality) {
+    return withinBudget(quality, (tier) => {
+      const f = forge(v, undefined, true, tier);
+      if (!f.fitsBudget()) return undefined;
+      const { model } = f.output();
+      return f.live?.present(model) ?? model;
+    });
   }
   return {
     id: recipe.id,
@@ -117,10 +132,7 @@ export function design<const F extends Controls>(recipe: Recipe<F>): Article {
     // A live Gallery projection can add a liner or hidden underside without
     // invalidating a recipe pin or generating the other two LODs.
     render: (v, level) => forge(v, level, false).output(),
-    build: (v) => {
-      const f = forge(v, undefined, true);
-      const { model } = f.output();
-      return f.live?.present(model) ?? model;
-    },
+    build: (v) => inspect(v, "standard"),
+    buildGeometry: (v, context) => inspect(v, context.geometryQuality),
   };
 }
