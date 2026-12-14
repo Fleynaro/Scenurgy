@@ -5,12 +5,9 @@ import {
   type GalleryMesh,
   type GalleryModel,
 } from "@scenurgy/asset-sdk";
-import {
-  validateMechanismManifest,
-  type MechanismManifest,
-  type MechanismOutput,
-} from "@scenurgy/asset-sdk/mechanisms";
+import { validateMechanismManifest, type MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 
+import { routes } from "./continuity";
 import { admittedStage } from "../rendering/quality";
 
 type Range = NonNullable<GalleryMesh["surfaces"]>[number];
@@ -62,30 +59,6 @@ function subset(source: GalleryMesh, ranges: readonly Range[], part: string): Ga
   };
 }
 
-/** @param operation - One admitted operation, independent of source key order.
- * @returns Only coefficients that affect the model-space transform. */
-function coefficients(operation: MechanismOutput) {
-  // Full-range and implicit phases are identical; partial phases are not.
-  // If only their endpoints matched, the second draw would incorrectly
-  // inherit the first draw's timing during a compound actuator stroke.
-  const phase = operation.phase ?? [0, 1];
-  switch (operation.kind) {
-    case "translate":
-      return [operation.kind, phase, operation.delta];
-    case "axialScale":
-      return [
-        operation.kind,
-        phase,
-        operation.anchor,
-        operation.axis,
-        operation.initialScale,
-        operation.finalScale,
-      ];
-    case "hinge":
-      return [operation.kind, phase, operation.pivot, operation.axis, operation.radians];
-  }
-}
-
 /** @param manifest - Validated controls. @returns A representative owner
  * for every moving part. Reuse a batch only when the entire ordered transform
  * is identical throughout the stroke. Never merge different controller
@@ -93,15 +66,8 @@ function coefficients(operation: MechanismOutput) {
 function domains(manifest: MechanismManifest) {
   const result = new Map<string, string>();
   for (const control of manifest.controls) {
-    const chains = new Map<string, MechanismOutput[]>();
-    for (const output of control.outputs) {
-      const chain = chains.get(output.part);
-      if (chain) chain.push(output);
-      else chains.set(output.part, [output]);
-    }
     const representatives = new Map<string, string>();
-    for (const [part, chain] of chains) {
-      const key = JSON.stringify(chain.map(coefficients));
+    for (const [part, key] of routes(control)) {
       const first = representatives.get(key) ?? part;
       representatives.set(key, first);
       result.set(part, first);

@@ -12,6 +12,7 @@ import { Parameters, DraftTools, variation } from "./Parameters";
 import type { GallerySession } from "./session";
 import { InteractionPanel } from "./interactions/Panel";
 import type { InteractionPlayer } from "./interactions/player";
+import { sameInstanceDetail, type DetailEdit } from "./interactions/continuity";
 import { RigInspector } from "./RigInspector";
 import type { RigPlayer } from "./rendering/rig";
 import { createViewer } from "./rendering";
@@ -121,6 +122,7 @@ export default function ModelViewer({
   const scroll = useRef<HTMLDivElement>(null);
   const lastEdit = useRef({ key: "", time: 0 });
   const applied = useRef<Look | undefined>(undefined);
+  const detail = useRef<DetailEdit | undefined>(undefined);
   const pending = !sameLook(target, look);
   const dirty = !displayed || !sameLook(displayed.look, look);
   const worn = tab === "outfit" && selected ? cards.get(selected.provider) : undefined;
@@ -160,8 +162,14 @@ export default function ModelViewer({
       key,
     );
   }
-  function apply(values: GalleryValues) {
-    editChecked(checkedValues(editor, values));
+  function apply(values: GalleryValues, field?: string) {
+    const checked = checkedValues(editor, values);
+    const resident = applied.current;
+    // Only a real body LOD selector supplies the edit token. Preset
+    // selection, file import and prompt replacement create new objects.
+    detail.current =
+      field === "lod" && !worn && resident ? { resident, values: checked } : undefined;
+    editChecked(checked);
   }
   function move(direction: "before" | "after") {
     const previous = edit[direction].at(-1);
@@ -226,11 +234,7 @@ export default function ModelViewer({
         // Do not transplant a live door onto a different object, seed or
         // loaded preset. Only an explicit representation change is a handoff.
         const carry =
-          prior &&
-          target.values.lod !== undefined &&
-          prior.values.lod !== undefined &&
-          target.values.lod !== prior.values.lod &&
-          sameLook({ ...prior, values: { ...prior.values, lod: target.values.lod } }, target)
+          prior && sameInstanceDetail(prior, target, detail.current)
             ? engine.current.interactions?.checkpoint()
             : undefined;
         const player = engine.current.setModel(r.model, !prior, carry);
@@ -241,6 +245,7 @@ export default function ModelViewer({
         const { interactions } = engine.current;
         if (!interactions) open((current) => (current === "interact" ? "parameters" : current));
         applied.current = target;
+        if (detail.current?.values === target.values) detail.current = undefined;
         highlight(null);
         configure((o) => (o.isolate ? { ...o, isolate: false } : o));
         display({ ...r, look: target, player, interactions });

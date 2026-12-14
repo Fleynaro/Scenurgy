@@ -1,3 +1,4 @@
+import { displayedOwners, routes, sameProjection, type Routes } from "./continuity";
 import { Matrix, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { lightStops, type GalleryLightControl, type GalleryMesh } from "@scenurgy/asset-sdk";
@@ -16,12 +17,15 @@ import {
 
 /** A representation handoff pins both occurrence and motion definition.
  * No renderer object or vertex array is retained by the continuation. */
+interface MovingChild {
+  readonly signature: string;
+  readonly travel: MechanismSnapshot;
+  readonly paths?: Routes;
+}
 export interface InteractionContinuation {
+  readonly owners: ReadonlySet<string>;
   readonly tick: number;
-  readonly states: ReadonlyMap<
-    string,
-    { readonly signature: string; readonly travel: MechanismSnapshot }
-  >;
+  readonly states: ReadonlyMap<string, MovingChild>;
 }
 
 /** @param control - Stable, validated provider declaration. @returns Conservative
@@ -43,7 +47,7 @@ function signature(control: GalleryControl) {
           control.hideWhenOff,
           control.ratedEmission,
         ]
-      : control.outputs,
+      : "geometry",
   ]);
 }
 
@@ -108,11 +112,23 @@ export function createInteractionPlayer(
   ];
   // Separate clocks share a tick origin. Only in-flight owners are sampled,
   // even if thousands of parked sibling doors are present in a layout.
+  let visible: ReadonlySet<string> | undefined;
+  const owners = () => (visible ??= displayedOwners(draws));
   const states = new Map(
     controls.map((control) => {
       const matched = previous?.states.get(mechanismAddressKey(control));
+      // A supported fine-only detail may vanish on a lower LOD; command
+      // addresses and the actual routes of surviving parts must not change.
       const travel =
-        matched && matched.signature === signature(control) ? matched.travel : undefined;
+        previous &&
+        matched &&
+        matched.signature === signature(control) &&
+        (power(control)
+          ? !matched.paths
+          : matched.paths &&
+            sameProjection(matched.paths, routes(control), previous.owners, owners))
+          ? matched.travel
+          : undefined;
       return [
         control,
         power(control)
@@ -167,13 +183,14 @@ export function createInteractionPlayer(
     if (power(control) || previous?.states.has(mechanismAddressKey(control))) apply(control);
   return {
     checkpoint(): InteractionContinuation {
-      const changes = new Map<string, { signature: string; travel: MechanismSnapshot }>();
+      const changes = new Map<string, MovingChild>();
       for (const control of new Set([...active, ...displaced]))
         changes.set(mechanismAddressKey(control), {
           signature: signature(control),
+          ...(!power(control) && { paths: routes(control) }),
           travel: state(control).snapshot(),
         });
-      return { tick, states: changes };
+      return { tick, states: changes, owners: changes.size ? owners() : new Set<string>() };
     },
     controls,
     read,
