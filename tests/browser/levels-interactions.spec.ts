@@ -47,7 +47,9 @@ async function launch(page: Page) {
     if (message.type() === "error" || message.type() === "warning")
       console.log("BROWSER", message.text());
   });
-  page.on("pageerror", (error) => console.error("BROWSER PAGE", error));
+  page.on("pageerror", (error) => {
+    console.error("BROWSER PAGE", error);
+  });
   await page.goto("/world.html");
   await page
     .getByRole("combobox", { name: "World type" })
@@ -161,4 +163,46 @@ test("cold Continue replays the exact bookmarked tick, not an invented finished 
   await expect(status(replay)).toHaveAttribute("data-world-revision", "3", { timeout: 45000 });
   await expect(opening(replay, "alpha")).toHaveText("0%", { timeout: 45000 });
   await expect(opening(replay, "beta")).toHaveText("0%");
+});
+
+test("changing the view cannot place a closed gate through the parked walk capsule", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  await launch(page);
+  const walk = page.getByRole("button", { name: "Walk on ground" });
+  const inspect = page.getByRole("button", { name: "Inspect level" });
+  const close = page.getByRole("button", { name: "Close link / alpha / gate", exact: true });
+  const refusal = page.getByText("Step back from the opening before moving this gate.");
+  await walk.click();
+  await page.keyboard.down("w");
+  try {
+    await expect(status(page)).toHaveAttribute("data-walk-result", "Blocked", { timeout: 45000 });
+  } finally {
+    await page.keyboard.up("w");
+  }
+  await open(page, "alpha").click();
+  await expect(opening(page, "alpha")).toHaveText("100%", { timeout: 45000 });
+  // Step four fixed 10cm pulses from the exact contact result, independent of render speed.
+  const forward = page.getByRole("button", { name: "Walk forward" });
+  for (let i = 0; i < 4; i++) {
+    const position = await status(page).getAttribute("data-walk-centre");
+    await forward.press("Enter");
+    await expect(status(page)).not.toHaveAttribute("data-walk-centre", String(position), {
+      timeout: 10000,
+    });
+  }
+  const threshold = await status(page).getAttribute("data-walk-centre");
+  if (!threshold) throw Error("Missing parked walk capsule");
+  await close.click();
+  await expect(refusal).toBeVisible();
+  await inspect.click();
+  await close.click();
+  await expect(close).toBeEnabled();
+  await expect(opening(page, "alpha")).toHaveText("100%");
+  await expect(refusal).toBeVisible();
+  await walk.click();
+  await expect(status(page)).toHaveAttribute("data-walk-mode", "walking");
+  await expect(status(page)).toHaveAttribute("data-walk-centre", threshold);
+  await expect(status(page)).toHaveAttribute("data-world-revision", "2");
 });

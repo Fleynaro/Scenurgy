@@ -72,7 +72,11 @@ Walking is refused when the exact static contact set or moving proxies
 cannot be installed within the native budgets. Iris leaves still lack an
 admitted solid proxy; mixed arrangements containing them are inspection
 only. A local walking actor inside a supported gate's conservative swept
-volume blocks new travel before the host accepts the command. Walking input
+volume blocks new travel before the host accepts the command. Switching to
+**Inspect level** changes the camera, not the reserved physical position.
+Return to walking and step outside the aperture to release the gate. A saved
+viewpoint must clear the current lease and the remaining travel of active
+mechanisms before it can be restored. Walking input
 waits out an in-flight stroke rather than racing a closing panel.
 This does not yet implement multi-actor scheduling or automatic reversal,
 dynamic route planning, general object recognition, or stair rehearsal for Levels.

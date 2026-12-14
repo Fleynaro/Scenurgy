@@ -121,7 +121,9 @@ it("moves separate sliding and hinged door contacts natively, releases only owne
     const { source, state } = fixture();
     const scenePhysics = scene.getPhysicsEngine();
     if (!(scenePhysics instanceof PhysicsEngine)) throw Error("Expected V2 physics");
-    const step = () => havok.executeStep(1 / 60, scenePhysics.getBodies());
+    const step = () => {
+      havok.executeStep(1 / 60, scenePhysics.getBodies());
+    };
     const ray = (x: number) => scenePhysics.raycast(new Vector3(x, 1, -2), new Vector3(x, 1, 2));
     const lease = activateMechanismContacts(scene, source);
     try {
@@ -135,6 +137,9 @@ it("moves separate sliding and hinged door contacts natively, releases only owne
       // The open plate path (not merely its current pose) occupies x=1.
       expect(lease.clearForActor(["left"], [1, 1, 0], actor)).toBe(false);
       expect(lease.clearForActor(["right"], [1, 1, 0], actor)).toBe(true);
+      const incomplete = new Array<number>(3) as unknown as typeof actor;
+      expect(lease.clearForActor(["right"], incomplete, actor)).toBe(false);
+      expect(lease.clearForActor(["right"], [1, 1, 0], incomplete)).toBe(false);
       // Swept hinge reaches past endpoint rectangles and is conservative.
       expect(lease.clearForActor(["right"], [4.9, 1, -0.4], actor)).toBe(false);
       expect(lease.clearForActor(["unknown"], [10, 1, 0], actor)).toBe(false);
@@ -183,7 +188,9 @@ it("starts at the exact cold-sampled pose and rejects a mixed invalid batch befo
     const { source, state } = fixture();
     const scenePhysics = scene.getPhysicsEngine();
     if (!(scenePhysics instanceof PhysicsEngine)) throw Error("Expected V2 physics");
-    const step = () => havok.executeStep(1 / 60, scenePhysics.getBodies());
+    const step = () => {
+      havok.executeStep(1 / 60, scenePhysics.getBodies());
+    };
     const hit = (x: number) =>
       scenePhysics.raycast(new Vector3(x, 1, -2), new Vector3(x, 1, 2)).hasHit;
     state.setTarget(west, 1, 0);
@@ -249,12 +256,44 @@ it("retires an unconfirmed native target without removing foreign static invento
       state.setTarget(west, 1, 0);
       expect(lease.update(state.poses(30))).toBe(1);
       // A caller that omitted the native step cannot announce the planned pose as contact.
-      expect(() => lease.finishStep()).toThrow("Native contact did not reach");
+      expect(() => {
+        lease.finishStep();
+      }).toThrow("Native contact did not reach");
       expect(() => lease.update([])).toThrow("lease retired");
       const physics = scene.getPhysicsEngine();
       expect(physics instanceof PhysicsEngine ? physics.getBodies() : []).toEqual([foreign]);
     } finally {
       lease.dispose();
+    }
+  });
+});
+
+it("uses each slide's phased rest pose when guarding the full swept volume", async () => {
+  await chamber((scene) => {
+    const actor = [0.35, 0.9, 0.35] as const;
+    // At a half-open control the late leaf has not begun; the early one
+    // has finished. Both authored boxes start at x=0, not at mid-travel.
+    for (const [phase, occupiedX] of [
+      [[0.5, 1], 2],
+      [[0, 0.5], -2],
+    ] as const) {
+      const { source } = fixture({ kind: "translate", part: "left", delta: [2, 0, 0], phase });
+      const mechanisms = {
+        ...source.mechanisms,
+        controls: source.mechanisms.controls.map((c) => ({ ...c, initial: 0.5 })),
+      };
+      const state = createMechanismState(mechanisms);
+      const lease = activateMechanismContacts(scene, {
+        ...source,
+        mechanisms,
+        initialPoses: state.poses(0),
+      });
+      try {
+        expect(lease.clearForActor(["left"], [occupiedX, 1, 0], actor)).toBe(false);
+        expect(lease.clearForActor(["left"], [-occupiedX, 1, 0], actor)).toBe(true);
+      } finally {
+        lease.dispose();
+      }
     }
   });
 });

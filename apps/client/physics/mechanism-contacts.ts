@@ -5,6 +5,7 @@ import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Scene } from "@babylonjs/core/scene";
+import { mechanismOutputFraction } from "@scenurgy/asset-runtime/mechanisms";
 import type { MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
 import { applyPose, composePoses, rotateVector, validateLocalPose } from "@scenurgy/asset-sdk";
 import type { AssetBounds, AssetConstruction, AssetPart, LocalPose } from "@scenurgy/asset-sdk";
@@ -85,6 +86,17 @@ function withinLocalFrame(value: number): boolean {
   return Number.isFinite(value) && Math.abs(value) <= maxCoordinate;
 }
 
+/** A native boundary can receive an untyped, sparse or truncated caller tuple.
+ * Array.every alone skips holes, accidentally certifying an empty dimension. */
+function finiteTriple(values: readonly number[]): boolean {
+  return (
+    values.length === 3 &&
+    Number.isFinite(values[0]) &&
+    Number.isFinite(values[1]) &&
+    Number.isFinite(values[2])
+  );
+}
+
 /** Resolve rest transforms in a bounded hierarchy only once at lease creation. */
 function entries(
   source: MechanismContactSource,
@@ -139,7 +151,7 @@ function entries(
     if (collider.response !== "solid" || collider.shape.kind !== "box")
       unsupported("Moving contacts require authored solid boxes");
     const size = collider.shape.size;
-    if (size.length !== 3 || !size.every((value) => withinLocalFrame(value) && value >= 0.001))
+    if (!finiteTriple(size) || !size.every((value) => withinLocalFrame(value) && value >= 0.001))
       invalid("Moving box dimension out of range");
     validateLocalPose(collider.pose, "/physics/mechanism/collider");
     if (result.length >= maxBodies)
@@ -240,6 +252,7 @@ function sweptBox(
       max: [centre[0] + ext[0], centre[1] + ext[1], centre[2] + ext[2]],
     };
   }
+  initial = mechanismOutputFraction(output, initial);
   const v = rotateVector(output.delta, placement.rotation);
   const halfX = rotateVector([entry.size[0] / 2, 0, 0], placed.rotation);
   const halfY = rotateVector([0, entry.size[1] / 2, 0], placed.rotation);
@@ -416,8 +429,10 @@ export function activateMechanismContacts(
     clearForActor(parts: readonly string[], centre: Vec3, halfExtents: Vec3): boolean {
       if (
         disposed ||
-        !centre.every(Number.isFinite) ||
-        !halfExtents.every((size) => Number.isFinite(size) && size > 0)
+        scene.isDisposed ||
+        !finiteTriple(centre) ||
+        !finiteTriple(halfExtents) ||
+        !halfExtents.every((size) => size > 0)
       )
         return false;
       let matched = false;

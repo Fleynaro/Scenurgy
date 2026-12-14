@@ -78,13 +78,19 @@ function compose(a: Transform, b: Transform): Transform {
   };
 }
 
+/** Relative travel of one output. The rest pose in model space is at this
+ * fraction of the output, not the unphased control fraction. Collision sweep
+ * admission must use the very same basis as rendering and fixed-tick poses. */
+export function mechanismOutputFraction(output: MechanismOutput, fraction: number): number {
+  if (!output.phase) return fraction;
+  const [start, end] = output.phase;
+  return Math.max(0, Math.min(1, (fraction - start) / (end - start)));
+}
+
 /** Evaluate the same model frame at the two endpoints without deriving an
  * inverse from an already multiplied, possibly ill-conditioned matrix. */
 function operation(output: MechanismOutput, fraction: number, inverse: boolean): Transform {
-  if (output.phase) {
-    const [start, end] = output.phase;
-    fraction = Math.max(0, Math.min(1, (fraction - start) / (end - start)));
-  }
+  fraction = mechanismOutputFraction(output, fraction);
   const sign = inverse ? -1 : 1;
   if (output.kind === "translate") {
     const [x, y, z] = output.delta;

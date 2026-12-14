@@ -1347,6 +1347,8 @@ Controls passed for completed-command redelivery, explicit stale revision and a 
 
 ## Change log
 
+- 2026-12-14 — [N06](#n06), local risk only: [Levels camera handoff](../tests/browser/levels-interactions.spec.ts) allowed closing a gate through the parked walk capsule. [Phased sliders](../tests/integration/physics/mechanism-contacts.test.ts) could report a terminal leaf position as safe at nonzero initial travel. Preserve occupied positions during inspection, recheck active sweeps on admission and share output phase evaluation across poses and contact checks. This same-frame repair does not confer general cross-frame traversal or change the issue status.
+
 - 2026-12-12 — Added [industrial geometry and record counts](../asset-packs/buildings/industrial/verification.md#preset-inventory) to [P03](#p03). The physical phone gate remains open. No status or count changed.
 
 - 2026-12-12 — F01 moved from OPEN to IN_PROGRESS. P22, P23 and P24 moved from OPEN to IMPLEMENTED with [production-path regressions](GOAL_DRIVEN_MIGRATION.md#mixed-scale-checkpoint). P20 remains IN_PROGRESS. OPEN 21, DESIGN_ACCEPTED 17, IN_PROGRESS 3, IMPLEMENTED 3, VERIFIED 2, total 46.

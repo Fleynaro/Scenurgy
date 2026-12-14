@@ -24,11 +24,13 @@ export async function mountLiveLevel(
   const { construction, frame, owner, recipeDigest, witness, staticContacts, plan } = system;
   const binding = journal.read().asset(owner);
   const room = plan.rooms[0];
-  if (!binding || !room) throw Error("Verified Levels binding is absent.");
+  if (!binding || !room || binding.recipe.digest !== recipeDigest)
+    throw Error("Verified Levels binding is absent.");
   const current = () =>
     !signal.aborted &&
     !view.scene.isDisposed &&
-    journal.read().asset(owner)?.recipe.digest === recipeDigest;
+    journal.read().asset(owner) === binding &&
+    journal.read().entity(owner)?.status === "live";
   const manifest = system.model.mechanisms ?? ({ schemaVersion: 1, controls: [] } as const);
   const motion = levelMotion(
     journal,
@@ -47,24 +49,8 @@ export async function mountLiveLevel(
   if (source.kind === "restored") status.dataset.resumedSimulationTick = String(motion.tick());
   let movers: ReturnType<typeof mountLevelMovers> | undefined;
   let grounded: ReturnType<typeof createGroundedView> | undefined;
-  const panel = mountInteractionPanel(
-    canvas,
-    journal,
-    owner,
-    recipeDigest,
-    manifest,
-    await levelsMechanismCapability(),
-    motion,
-    source.kind === "restored" && source.checkpointWritable === true,
-    current,
-    (control) => {
-      const actor = grounded?.viewpoint();
-      return (
-        !actor || movers?.clearForActor(control, actor.centre, groundedActorHalfExtents) === true
-      );
-    },
-    signal,
-  );
+  let panel: ReturnType<typeof mountInteractionPanel> | undefined;
+  const provider = await levelsMechanismCapability();
   let disposeGround: (() => void) | undefined,
     disposeFallback: (() => void) | undefined,
     removeClearance: (() => void) | undefined,
@@ -75,7 +61,7 @@ export async function mountLiveLevel(
     disposeOptics?.();
     removeClearance?.();
     disposeGround?.();
-    panel.dispose();
+    panel?.dispose();
     delete status.dataset.simulationTick;
     delete status.dataset.resumedSimulationTick;
   };
@@ -108,7 +94,15 @@ export async function mountLiveLevel(
             current,
             ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
             inspectLabel: "Inspect level",
-            allowWalkingInput: () => !panel.pending() && !motion.moving(),
+            allowWalkingInput: () => !!panel && !panel.pending() && !motion.moving(),
+            // Native restore verifies the current pose. The additional swept
+            // check also covers the remaining motion after a cold Continue.
+            allowPlacement: (centre) =>
+              manifest.controls.every(
+                (control) =>
+                  !motion.at(control).moving ||
+                  movers?.clearForActor(control, centre, groundedActorHalfExtents) === true,
+              ),
             attachMovers(scene) {
               movers = mountLevelMovers(
                 scene,
@@ -125,7 +119,7 @@ export async function mountLiveLevel(
             stepMovers() {
               if (!movers) throw Error("Native moving contacts are not installed.");
               movers.step();
-              panel.update();
+              panel?.update();
               refresh();
             },
           },
@@ -147,6 +141,24 @@ export async function mountLiveLevel(
         signal.throwIfAborted();
         console.warn("Native Levels contact admission refused.", error);
       }
+    // During native admission the controller has not yet established a safe
+    // spawn. Do not admit a concurrent motion between that check and attachment.
+    panel = mountInteractionPanel(
+      canvas,
+      journal,
+      owner,
+      recipeDigest,
+      manifest,
+      provider,
+      motion,
+      source.kind === "restored" && source.checkpointWritable === true,
+      current,
+      (control) => {
+        const actor = grounded?.occupantCentre();
+        return !actor || movers?.clearForActor(control, actor, groundedActorHalfExtents) === true;
+      },
+      signal,
+    );
     if (status.dataset.collisionReady !== "true") {
       // Walk admission (e.g. an iris aperture or over-budget contacts) can
       // decline while the authoritative, saved visual projection still works.
@@ -154,6 +166,7 @@ export async function mountLiveLevel(
       let previous = performance.now(),
         debt = 0;
       const token = view.scene.onBeforeRenderObservable.add(() => {
+        if (!current()) return;
         const now = performance.now();
         debt = document.hidden ? 0 : Math.min(interval * 3, debt + Math.max(0, now - previous));
         previous = now;
@@ -161,7 +174,7 @@ export async function mountLiveLevel(
           view.project(motion.advance());
           debt -= interval;
         }
-        panel.update();
+        panel?.update();
         refresh();
       });
       disposeFallback = () => view.scene.onBeforeRenderObservable.remove(token);

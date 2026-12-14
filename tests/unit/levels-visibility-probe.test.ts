@@ -25,3 +25,15 @@ it("projects finite rotated apertures from the real eye into only their admitted
   ).toBeUndefined();
   expect(levelApertureProbe({ origin: [2, 1.6, 4], forward: [0, 0, 1] }, aperture)).toBeUndefined();
 });
+
+it("declines malformed eyes and checks the angle independently of ray magnitude", () => {
+  expect(levelApertureProbe({ origin: [2, NaN, 0], forward: [0, 0, 1] }, aperture)).toBeUndefined();
+  expect(
+    levelApertureProbe({ origin: [2, 1.6, 0], forward: [0, 0, Infinity] }, aperture),
+  ).toBeUndefined();
+  expect(levelApertureProbe({ origin: [2, 1.6, 0], forward: [0, 0, 0] }, aperture)).toBeUndefined();
+  expect(
+    levelApertureProbe({ origin: [2, 1.6, 0], forward: [-100, 0, 1] }, aperture),
+  ).toBeUndefined();
+  expect(levelApertureProbe({ origin: [2, 1.6, 0], forward: [0, 0, 0.1] }, aperture)).toBeDefined();
+});

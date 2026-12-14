@@ -47,6 +47,9 @@ export interface WalkingWorld {
   stepMovers?(actor: Vec3): void;
   /** Hold movement outside an active swept contact envelope, never move the actor as a side effect. */
   allowWalkingInput?(): boolean;
+  /** Reject even a currently clear pose when an already committed stroke will
+   * cross it. A rejected saved preference falls back to the normal checked spawn. */
+  allowPlacement?(centre: Vec3): boolean;
   /** Label for non-walking mode; may be an interior survey camera. */
   readonly inspectLabel?: string;
 }
@@ -84,8 +87,13 @@ export function createGroundedView(
 ) {
   const { canvas, step, status } = controls;
   let bookmark: GroundViewpoint | undefined;
+  let occupant: GroundedTraversal | undefined;
   let contactDomain: (() => SolidRayDomain) | undefined;
   return {
+    // A temporary camera handoff drops the save preference, not the already
+    // placed capsule. Re-entering walk resumes that same physical location.
+    occupantCentre: () =>
+      !signal.aborted && world.current() ? occupant?.snapshot()?.centre : undefined,
     viewpoint: () => (!signal.aborted && world.current() ? bookmark : undefined),
     contactDomain: () => (!signal.aborted && world.current() ? contactDomain?.() : undefined),
     /** @param scene - Renderer-owned scene attached to the player canvas.
@@ -100,7 +108,7 @@ export function createGroundedView(
       status.dataset.walkMode = "unavailable";
       if (!(await enableNativePhysics(scene, live))) return () => {};
       signal.throwIfAborted();
-      const attachMovers = world.attachMovers;
+      const attachMovers = world.attachMovers?.bind(world);
       const contacts = await activateStaticContacts(scene, world.grant, world.candidates, latest, {
         signal,
         ...(attachMovers && { attach: () => attachMovers(scene) }),
@@ -119,6 +127,7 @@ export function createGroundedView(
         if (closed) return;
         closed = true;
         unbind?.();
+        if (occupant === walk) occupant = undefined;
         walk?.dispose();
         contacts.dispose();
         if (contactDomain === contacts.current) contactDomain = undefined;
@@ -145,7 +154,7 @@ export function createGroundedView(
         const saved = world.saved;
         // A malformed or obsolete viewpoint is just an unusable preference. Even a correctly
         // paired bookmark needs native revalidation against this continuation's new lease.
-        const restored =
+        const candidate =
           saved?.witness === world.witness &&
           saved.frame === stamp.frame &&
           saved.centre.every(
@@ -154,10 +163,15 @@ export function createGroundedView(
           )
             ? controller.restore(stamp, saved)
             : undefined;
+        const restored =
+          candidate?.kind === "Placed" && world.allowPlacement?.(candidate.pose.centre) !== false
+            ? candidate
+            : undefined;
         const initial =
           restored?.kind === "Placed" ? restored : controller.reset(stamp, world.start);
         if (
           initial.kind !== "Placed" ||
+          (!restored && world.allowPlacement?.(initial.pose.centre) === false) ||
           (restored?.kind !== "Placed" &&
             world.startOwner !== undefined &&
             initial.pose.support !== world.startOwner)
@@ -165,6 +179,7 @@ export function createGroundedView(
           dispose();
           return () => {};
         }
+        occupant = controller;
         contactDomain = contacts.current;
         revision = String(++activated);
         status.dataset.contactRevision = revision;
@@ -262,7 +277,9 @@ export function createGroundedView(
           pad.hidden = !active || scene.activeCamera !== camera;
         });
         const update = scene.onBeforeRenderObservable.add(() => {
-          if (active && scene.activeCamera !== camera) return;
+          // Borrowing the camera suppresses walk input, not World motion.
+          const walking = active && scene.activeCamera === camera;
+          if (active && !walking && !world.stepMovers) return;
           if (!live() || !contacts.current().covered) {
             // A changed head, native membership or ownership invalidates the complete local domain.
             // Stop projecting walkability and discard the optional bookmark before accepting another input.
@@ -294,7 +311,7 @@ export function createGroundedView(
               status.textContent = "Walking unavailable: moving contacts could not be verified.";
               return;
             }
-            if (!active) continue;
+            if (!walking) continue;
             const move = input.sample();
             const admitted = world.allowWalkingInput?.() !== false;
             yaw += move.turn * 0.055 + move.lookX;

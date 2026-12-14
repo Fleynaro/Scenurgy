@@ -38,6 +38,16 @@ export function levelApertureProbe(
     width,
     height,
   } = aperture;
+  // NaN bypasses both ordered comparisons. Never issue a coverage cell
+  // from an uninitialized camera or amplify the cone with a non-unit vector.
+  const directionLength = Math.hypot(...eye.forward);
+  if (
+    ![...eye.origin, directionLength, x, y, z, width, height, yaw].every(Number.isFinite) ||
+    directionLength < 1e-8 ||
+    width <= 0 ||
+    height <= 0
+  )
+    return;
   const nx = Math.cos(yaw),
     nz = Math.sin(yaw);
   const side = (eye.origin[0] - x) * nx + (eye.origin[2] - z) * nz;
@@ -53,7 +63,7 @@ export function levelApertureProbe(
   if (
     d < 0.01 ||
     d > maxRange ||
-    delta.reduce((sum, v, i) => sum + v * (eye.forward[i] ?? 0), 0) / d < 0.5
+    delta.reduce((sum, v, i) => sum + v * (eye.forward[i] ?? 0), 0) / (d * directionLength) < 0.5
   )
     return;
   // With every verified assembly member admitted, the bounded reference
@@ -280,11 +290,11 @@ export function mountLevelOptics(
     const selected = gates.get(select.value);
     const binding = journal.read().asset(owner);
     if (!current() || !selected || !binding) return;
+    selectTarget();
     if (view.scene.activeCamera !== view.camera) {
       output.value = "Aim manually while walking, or switch to inspection.";
       return;
     }
-    selectTarget();
     // Only change the existing inspection eye's direction. A wall or an
     // out-of-range target still blocks/refuses the actual ray from this eye.
     const { x, y, z } = view.camera.position;
