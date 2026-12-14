@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "indoor-props",
+      "model": "blender",
+      "geometryQuality": "standard",
+      "quality": "hd",
+      "file": "blender-standard.jpg",
+      "camera": [
+        0.36,
+        0.386,
+        0.707,
+        0,
+        0.21,
+        0,
+        0.6
+      ]
+    },
+    {
+      "pack": "indoor-props",
+      "model": "blender",
+      "geometryQuality": "ultra",
+      "quality": "hd",
+      "file": "blender-ultra.jpg",
+      "camera": [
+        0.36,
+        0.386,
+        0.707,
+        0,
+        0.21,
+        0,
+        0.6
+      ]
+    },
+    {
+      "pack": "indoor-props",
+      "model": "washing-machine",
+      "geometryQuality": "standard",
+      "quality": "hd",
+      "file": "washer-standard.jpg",
+      "camera": [
+        0.385,
+        0.532,
+        1.044,
+        0.005,
+        0.403,
+        0.29,
+        0.69
+      ]
+    },
+    {
+      "pack": "indoor-props",
+      "model": "washing-machine",
+      "geometryQuality": "ultra",
+      "quality": "hd",
+      "file": "washer-ultra.jpg",
+      "camera": [
+        0.385,
+        0.532,
+        1.044,
+        0.005,
+        0.403,
+        0.29,
+        0.69
+      ]
+    }
+  ]
+}

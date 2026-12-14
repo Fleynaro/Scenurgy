@@ -16,8 +16,8 @@ The [Y-wing starfighter](https://www.starwars.com/databank/y-wing-starfighter) i
 
 ### First-person geometry
 
-| Standard geometry | Ultra geometry |
-| --- | --- |
+| Standard geometry                             | Ultra geometry                                       |
+| --------------------------------------------- | ---------------------------------------------------- |
 | ![Standard, pilot eye](./y-wing-standard.jpg) | ![Ultra, identical eye and lens](./y-wing-ultra.jpg) |
 
 The [comparison plan](./flight-deck-review.json) holds preset, **Near** LOD,

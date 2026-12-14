@@ -51,3 +51,5 @@ Default envelope (X × Y × Z): 604.0 × 857.0 × 658.0 mm. Pick families: `cabi
 **Washing machine · Front loader** · 1,668 triangles.
 
 [HD settings and reproduction](../../README.md#native-models-review)
+
+[Compare Standard and Ultra geometry with fixed HD materials](../../README.md#geometry-inspection)

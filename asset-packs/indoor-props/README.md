@@ -54,6 +54,23 @@ Run `npm exec vitest run tests/integration/assets/indoor-geometry-quality.test.t
 to check the staged cards, component identities, motion bindings, LOD limits
 and curved stock. These counts are not GPU frame-time measurements.
 
+Compare the blender housing bevel and the outer ring of the washer door.
+These Babylon/Chromium pairs keep the first preset, Near LOD, HD materials,
+lighting and camera fixed within each row. Both tiers use five subject draws
+and one studio draw. Select an image to inspect the full 1024 × 576 frame.
+
+| Standard | Ultra |
+| --- | --- |
+| ![Blender · original chamfer](../../docs/geometry-quality/indoor-props/blender-standard.jpg) | ![Blender · rounded housing and tapered jug](../../docs/geometry-quality/indoor-props/blender-ultra.jpg) |
+| ![Washer · original door rim](../../docs/geometry-quality/indoor-props/washer-standard.jpg) | ![Washer · finer door rim and rounded grip](../../docs/geometry-quality/indoor-props/washer-ultra.jpg) |
+
+Reproduce the [four frames](../../docs/geometry-quality/indoor-props/plan.json)
+from the repository root in a new output directory:
+
+```sh
+SCENURGY_REVIEW_WIDTH=1024 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs review-prop-geometry docs/geometry-quality/indoor-props/plan.json
+```
+
 ## Material inspection
 
 A tool or kettle can mix moulded polymer, rolled metal, timber, rubber and glass

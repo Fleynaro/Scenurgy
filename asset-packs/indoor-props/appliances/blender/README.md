@@ -51,3 +51,5 @@ Default envelope (X × Y × Z): 222.1 × 419.0 × 186.0 mm. Pick families: `driv
 **Blender · Glass jug** · 1,268 triangles.
 
 [HD settings and reproduction](../../README.md#native-models-review)
+
+[Compare Standard and Ultra geometry with fixed HD materials](../../README.md#geometry-inspection)

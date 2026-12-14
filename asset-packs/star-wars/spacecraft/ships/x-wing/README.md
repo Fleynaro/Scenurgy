@@ -18,8 +18,8 @@ The rear pivot lifts the canopy up to 90°. A genuine cut-out in the skin and sp
 
 ### First-person geometry
 
-| Standard geometry | Ultra geometry |
-| --- | --- |
+| Standard geometry                             | Ultra geometry                                       |
+| --------------------------------------------- | ---------------------------------------------------- |
 | ![Standard, pilot eye](./x-wing-standard.jpg) | ![Ultra, identical eye and lens](./x-wing-ultra.jpg) |
 
 The [comparison plan](./flight-deck-review.json) holds preset, **Near** LOD,
