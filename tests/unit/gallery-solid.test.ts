@@ -250,3 +250,73 @@ it.each(["machinery", "bundles", "honeycomb"] as const)(
     ).toThrow();
   },
 );
+
+it("admits a buried foot only when opted in and enclosed by the same live upright on both lateral axes", () => {
+  // The top of the pedestal and underside of the cornice extend inside
+  // the post. Its buried bottom cap was omitted in the production loft.
+  const post = box(1);
+  const insert = (part: string, y: number) => {
+    const m = box(0.5);
+    for (let j = 1; j < m.positions.length; j += 3) m.positions[j] = (m.positions[j] ?? 0) + y;
+    return { ...m, part };
+  };
+  const build = (enabled: boolean, open = false, reserved = false) => {
+    const i = post.indices;
+    // Negative specimen: the front and rear still look like a solid pair
+    // to the contact ray, but the cross-direction is open end to end.
+    const indices = open ? new Uint16Array([...i.slice(6, 18), ...i.slice(24, 30)]) : i.slice(6);
+    const meshes = [{ ...post, indices }, insert("plinth", -1.2), insert("lintel", 1.2)];
+    const s = edit({
+      meshes,
+      fracture: {
+        scale: 10,
+        components: meshes.map(({ part }) => ({
+          part,
+          solid: true,
+          toughness: 0,
+          roughness: 0.31,
+          thickness: 0.09,
+          ...(part === "slab" && enabled && { lateralStock: true as const }),
+        })),
+        section: {
+          pitch: 0.15,
+          composite: true,
+          ...(reserved && { clearances: [{ min: [-0.2, -0.2, -2.1], max: [0.2, 0.2, 0] }] }),
+        },
+      },
+    });
+    const cast = () => s.pick([0, 0, -4], [0, 0, 1]);
+    const hit = cast();
+    if (!hit || hit.part !== "slab") throw Error("Missing post");
+    s.impact(hit, 0.85, 0.7);
+    return { s, cast };
+  };
+  expect(build(false).cast()?.mesh).not.toBe(3);
+  expect(build(true, true).cast()?.mesh).not.toBe(3);
+  expect(build(true, false, true).cast()?.mesh).not.toBe(3);
+  const { s, cast } = build(true);
+  const scar = cast();
+  if (scar?.mesh !== 3) throw Error("Expected packed post");
+  expect(scar.point[2]).toBeGreaterThan(-1.7);
+  expect(scar.point[2]).toBeLessThan(-1.45);
+  s.impact(scar, 0.85, 0.7);
+  const deeper = cast();
+  expect(deeper?.mesh).toBe(3);
+  expect(deeper?.distance).toBeGreaterThan(scar.distance + 0.35);
+  expect(s.pick([0, 0, -3], [0, 0, 1], 1.5)).toBeUndefined();
+  // Mis-declaring the upright on a generic section cannot activate it.
+  const optIn = {
+    ...recipe,
+    components: recipe.components.map((c) => ({ ...c, lateralStock: true as const })),
+  };
+  expect(() => edit(model(1, optIn))).toThrow(/response/);
+  expect(() =>
+    edit(
+      model(1, {
+        ...optIn,
+        section: { pitch: 0.15, composite: true },
+        components: optIn.components.map((c) => ({ ...c, solid: false })),
+      }),
+    ),
+  ).toThrow(/response/);
+});

@@ -63,6 +63,8 @@ export function profilesFor(recipe: FractureRecipe) {
       profiles.has(c.part) ||
       !normalized(c.toughness) ||
       (c.solid !== undefined && (typeof c.solid !== "boolean" || (c.solid && !section))) ||
+      (c.lateralStock !== undefined &&
+        (!enabled(c.lateralStock) || !c.solid || !section?.composite)) ||
       (c.structure !== undefined && !structure.has(c.structure)) ||
       (c.coreKind !== undefined &&
         (!coreKinds.has(c.coreKind) ||

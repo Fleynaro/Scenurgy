@@ -21,6 +21,10 @@ export interface FractureComponent {
   readonly structure?: "root" | "carrier" | "trim";
   /** Joined bounding skin of a dense core. Do not mark applied trim, glazing, or independently mounted rooms. */
   readonly solid?: boolean;
+  /** Capped solid upright with its foot embedded inside another solid. Only
+   * in composite sections: resolve an ambiguous end via that same member's
+   * two actual side walls. Not a way to back an open or unpaired sheet. */
+  readonly lateralStock?: true;
   /** A fixed foundation/root may support attached stock but cannot be cut.
    * It is valid only for a root in an anchored model. */
   readonly fixed?: true;

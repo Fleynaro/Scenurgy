@@ -38,6 +38,7 @@ export function voidPlanes(boxes: readonly Box[]): Boundary[] {
 }
 
 type Basis = readonly [Vec3, Vec3, Vec3];
+type CrossCheck = (point: Vec3, member: FractureComponent) => boolean;
 const local = (p: Vec3, basis: Basis): Vec3 =>
   basis === axes ? p : [dot(p, basis[0]), dot(p, basis[1]), dot(p, basis[2])];
 
@@ -137,10 +138,16 @@ class HeightIndex {
   }
   /** @param point - A sample strictly between consecutive section boundaries.
    * @param envelope - Recheck one independently closed volume on conflict.
+   * @param enclosed - Lazily measured lateral faces. Never provided in
+   * a reserved column, overhead cut, or recursive owner-only recheck.
    * @returns The nearest participating owner if both sides enclose stock.
    * Consecutive coatings with the same orientation are a single crossing,
    * not alternating solid/air. An unpaired open sheet never proves a volume. */
-  probe(point: Vec3, envelope?: FractureComponent): FractureComponent | "gap" | undefined {
+  probe(
+    point: Vec3,
+    envelope?: FractureComponent,
+    enclosed?: CrossCheck,
+  ): FractureComponent | "gap" | undefined {
     const p = local(point, this.basis);
     const bin = this.bins.get(this.row(p[2]) * 16 + this.col(p[0]));
     if (!bin) return;
@@ -152,7 +159,9 @@ class HeightIndex {
       lastOut = -Infinity,
       nextIn = Infinity;
     let down: FractureComponent | undefined, up: FractureComponent | undefined;
-    for (const { a, u, v, inv, part, exposed } of bin) {
+    let lowerExit: Witness | undefined, upperEntry: Witness | undefined;
+    for (const face of bin) {
+      const { a, u, v, inv, part, exposed } = face;
       if (envelope && part !== envelope && !exposed) continue;
       const x = p[0] - a[0],
         z = p[2] - a[2];
@@ -166,13 +175,19 @@ class HeightIndex {
           lower = y;
           down = part;
         }
-        if (y > p[1] && y < nextIn) nextIn = y;
+        if (y > p[1] && y < nextIn) {
+          nextIn = y;
+          upperEntry = face;
+        }
       } else {
         if (y >= p[1] && y < upper) {
           upper = y;
           up = part;
         }
-        if (y < p[1] && y > lastOut) lastOut = y;
+        if (y < p[1] && y > lastOut) {
+          lastOut = y;
+          lowerExit = face;
+        }
       }
     }
     // A cap facing out below the sample, followed by an inward face above,
@@ -190,6 +205,24 @@ class HeightIndex {
         // At most two candidates; neither may borrow the other's witness.
         if (this.probe(point, down) === down) return down;
         if (up !== down && this.probe(point, up) === up) return up;
+        // An upright may be lofted straight into the lower deck, without
+        // a duplicate hidden sole. Then the crown above the sample and
+        // the landing below it suggest a void. The actual cap *and* both
+        // side walls must belong to the named upright. Never vote away an
+        // old scar, a gap in this owner, or a reserved through-passage.
+        if (
+          up.lateralStock &&
+          up !== down &&
+          enclosed &&
+          lowerExit &&
+          upperEntry &&
+          !lowerExit.exposed &&
+          !upperEntry.exposed &&
+          lowerExit.part !== up &&
+          upperEntry.part !== up &&
+          enclosed(point, up)
+        )
+          return up;
       }
       return "gap";
     }
@@ -210,6 +243,7 @@ export class SolidWitnesses {
   private readonly boxes: readonly Box[];
   private readonly vertical: HeightIndex;
   private readonly transverse?: () => HeightIndex;
+  private readonly enclosed?: CrossCheck;
   constructor(
     meshes: readonly GalleryMesh[],
     pages: readonly Page[][],
@@ -233,7 +267,21 @@ export class SolidWitnesses {
       const tangent = unit(cross(stamp.normal, axes[1]));
       const side: Basis = [tangent, stamp.normal, cross(tangent, stamp.normal)];
       let saved: HeightIndex | undefined;
-      this.transverse = () => (saved ??= make(side));
+      const across = () => (saved ??= make(side));
+      this.transverse = across;
+      // A cap and two parallel skins can still be a tunnel. Confirm the
+      // other two sides as well, in the plane perpendicular to the sweep.
+      // Only the explicit upright path constructs this third index; its
+      // pages and samples share the same bounded section work allowance.
+      if (recipe.section?.composite) {
+        let other: HeightIndex | undefined;
+        this.enclosed = (point, member) =>
+          across().probe(point, member) === member &&
+          (other ??= make([stamp.normal, tangent, cross(stamp.normal, tangent)])).probe(
+            point,
+            member,
+          ) === member;
+      }
     }
   }
   /** @param p - Interior sample in assembly space.
@@ -248,7 +296,7 @@ export class SolidWitnesses {
       // extent next to an intentionally absent ceiling or floor.
       protectedColumn = true;
     }
-    const primary = this.vertical.probe(p);
+    const primary = this.vertical.probe(p, undefined, protectedColumn ? undefined : this.enclosed);
     if (primary === "gap") return;
     if (primary || protectedColumn || !this.transverse) return primary;
     const side = this.transverse().probe(p);
