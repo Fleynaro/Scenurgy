@@ -62,6 +62,7 @@ test("the actual Levels eye loses occlusion only through the aperture opened in 
   await probe.click();
   await expect(vision).toHaveText("Clear");
   await expect(vision).toHaveAttribute("data-world-revision", "2");
+  await expect(page.getByText(/Snapshot: revision 2, tick [0-9]+/u)).toBeVisible();
   await select.selectOption("alpha");
   await aim.click();
   await probe.click();

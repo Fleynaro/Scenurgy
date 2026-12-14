@@ -138,7 +138,12 @@ export function mountLevelOptics(
   output.setAttribute("aria-label", "Aperture visibility result");
   output.setAttribute("aria-live", "polite");
   output.value = available ? "Aim toward an aperture to probe." : label(insufficient);
-  panel.append(legend, caption, aim, button, output);
+  const sample = document.createElement("small");
+  sample.className = "aperture-visibility-sample";
+  // A clear ray is an observation, not a live guarantee after the door,
+  // player's eye, or revision changes. Keep the sampled tick visible
+  // without rerendering the DOM every simulation frame.
+  panel.append(legend, caption, aim, button, output, sample);
   canvas.before(panel);
 
   let cached: Awaited<ReturnType<typeof load>> | undefined;
@@ -204,6 +209,9 @@ export function mountLevelOptics(
   function show(result: OpticalRayResult, epoch?: OpticalStamp) {
     output.value = label(result);
     output.dataset.result = result.kind;
+    sample.textContent = epoch
+      ? `Snapshot: revision ${String(epoch.worldRevision)}, tick ${String(epoch.tick)}. Probe again after moving or changing a door.`
+      : "";
     if (epoch) {
       output.dataset.worldRevision = String(epoch.worldRevision);
       output.dataset.tick = String(epoch.tick);
@@ -223,7 +231,10 @@ export function mountLevelOptics(
     button.disabled = aim.disabled = true;
     select.disabled = true;
     output.value = "Checking visibility…";
+    sample.textContent = "";
     delete output.dataset.result;
+    delete output.dataset.worldRevision;
+    delete output.dataset.tick;
     try {
       cached ??= await load();
       if (!current() || chosen !== serial) return;
@@ -260,6 +271,7 @@ export function mountLevelOptics(
   const selectTarget = () => {
     ++serial;
     output.value = "Aim toward an aperture to probe.";
+    sample.textContent = "";
     delete output.dataset.result;
     delete output.dataset.worldRevision;
     delete output.dataset.tick;
