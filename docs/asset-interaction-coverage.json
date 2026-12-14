@@ -618,6 +618,12 @@
       ],
       "evidence": "tests/integration/assets/jedi-temple-lift-motion.test.ts"
     },
+    "star-wars/jedi-temple-cargo-case": {
+      "controls": [
+        "hinged lid with an open, modeled cargo volume"
+      ],
+      "evidence": "tests/integration/assets/jedi-temple-cargo-case-interactions.test.ts"
+    },
     "star-wars/jedi-temple-lift": {
       "controls": [
         "Council lift cabin, door thresholds closed"

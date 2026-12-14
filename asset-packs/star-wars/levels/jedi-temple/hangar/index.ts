@@ -1,9 +1,9 @@
 import { hangarStudy, hangarFitting } from "../study";
-import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import { checkedGalleryValues, type GalleryBuilder, type GalleryModel } from "@scenurgy/asset-sdk";
 import { buildTempleHangar } from "./build";
 import { buildTempleFlightAperture } from "./flight-aperture";
 import { buildTemplePendant } from "./pendant";
-import { buildTempleCargoCase } from "./cargo-case";
+import { buildTempleCargoCase, buildTempleCargoCaseInspection } from "./cargo-case";
 import { controls, fields, type Edits, type Detail } from "./controls";
 
 export { buildTempleHangar, templeHangarBudget } from "./build";
@@ -18,7 +18,7 @@ export { templeHangarSymbols } from "./identity";
 
 /** Only expose the fields each cartridge consumes. A standalone LED should
  * never advertise switches for the aircraft, neighbouring walls or cargo. */
-type Operation = typeof buildTempleHangar | typeof buildTempleFlightAperture;
+type Operation = (lod: Detail, edits: Edits) => Promise<GalleryModel>;
 type Example = readonly [string, string, Edits];
 function card(
   id: string,
@@ -58,7 +58,12 @@ function card(
       // Only the enclosed assembly has a walking aisle; individual
       // cartridges use the common loose-object deck inspection profile.
       const stage = "plan" in result ? hangarStudy(controls(edits)) : hangarFitting(edits);
-      return { meshes: result.meshes, facts: result.facts, stage };
+      return {
+        meshes: result.meshes,
+        ...(result.facts && { facts: result.facts }),
+        ...(result.mechanisms && { mechanisms: result.mechanisms }),
+        stage,
+      };
     },
   };
 }
@@ -170,7 +175,7 @@ export const templeHangarCards = [
     "cargo-case",
     "Hangar cargo case",
     "Stackable lidded stores with recessed grips and individually marked latches.",
-    buildTempleCargoCase,
+    buildTempleCargoCaseInspection,
     new URL("./cargo-case/presets.jpg", import.meta.url).href,
     [
       ["Slate transit case", "Two retaining clasps per face.", {}],

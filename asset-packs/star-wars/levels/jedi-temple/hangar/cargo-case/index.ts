@@ -1,4 +1,6 @@
 import type { Vec3 } from "@scenurgy/contracts";
+import { galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
+import { MECHANISM_TICKS_PER_SECOND } from "@scenurgy/asset-sdk/mechanisms";
 import { port } from "../plan";
 import { Jig, signs } from "../stock";
 import { controls, type Detail, type Edits } from "../controls";
@@ -7,12 +9,49 @@ import { controls, type Detail, type Edits } from "../controls";
  * the cap fraction never changes the support pitch of the next tier.
  * Stamp into a common material writer when composing dozens of identical
  * cases to avoid separate GPU draws per latch or per crate. */
-export function stampCase(w: Jig, name: string, at: Vec3) {
+export function stampCase(w: Jig, name: string, at: Vec3, inspect = false) {
   const [x, y, z] = at;
   const { caseWidth: width, caseDepth: depth, caseHeight: h, cap, clasps, inset } = w.c;
   const lid = h * cap;
   w.partAt(name, "case", at);
-  w.box(name + ".body", "case", "frame", [x, y + h / 2, z], [width, h, depth], true);
+  const low = h - lid - 0.01;
+  if (inspect) {
+    // A real hollow crate for Models. Keep the old solid stacking surrogate
+    // for existing room layouts. Five fitted plates form the usable liner.
+    const wall = Math.max(0.033, 0.036 * Math.min(width, depth));
+    const floor = Math.max(0.048, h * 0.07);
+    w.box(name + ".base", "case", "frame", [x, y + floor / 2, z], [width, floor, depth], true);
+    for (const s of signs) {
+      const suffix = s < 0 ? "left" : "right";
+      const centreY = y + (low + floor) / 2;
+      w.box(
+        name + ".liner.side." + suffix,
+        "case",
+        "frame",
+        [x + (s * (width - wall)) / 2, centreY, z],
+        [wall, low - floor, depth],
+        true,
+      );
+      w.box(
+        name + ".liner.end." + suffix,
+        "case",
+        "frame",
+        [x, centreY, z + (s * (depth - wall)) / 2],
+        [width - 2 * wall, low - floor, wall],
+        true,
+      );
+    }
+    // Nonmoving hinge barrels sit behind the mouth. The lid's underside
+    // meets the wall exactly and sweeps up, never into the usable volume.
+    for (const s of signs)
+      w.box(
+        name + (s < 0 ? ".hinge.left" : ".hinge.right"),
+        "handle",
+        "steel",
+        [x + s * width * 0.28, y + low, z + depth / 2 + 0.025],
+        [0.13, 0.054, 0.065],
+      );
+  } else w.box(name + ".body", "case", "frame", [x, y + h / 2, z], [width, h, depth], true);
   // 25 mm lid overhang and 1 cm head space keep stacked seams readable.
   w.box(
     name + ".lid",
@@ -42,13 +81,14 @@ export function stampCase(w: Jig, name: string, at: Vec3) {
       for (let j = 0; j < clasps; j++) {
         const cx = x + width * 0.78 * ((j + 0.5) / clasps - 0.5) * 1.16;
         const id = side + ".latch" + String(j);
-        w.box(id, "latch", "guide", [cx, y + h - lid, plane + s * 0.044], [0.11, h * 0.16, 0.07]);
+        const latchY = y + (inspect ? low - h * 0.087 : h - lid);
+        w.box(id, "latch", "guide", [cx, latchY, plane + s * 0.044], [0.11, h * 0.16, 0.07]);
         if (!w.lod)
           w.box(
             id + ".pin",
             "handle",
             "steel",
-            [cx, y + h - lid, plane + s * 0.084],
+            [cx, latchY, plane + s * 0.084],
             [0.078, 0.05, 0.02],
           );
       }
@@ -65,4 +105,35 @@ export function buildTempleCargoCase(lod: Detail = 0, edits: Edits = {}) {
     port("sole", "cargoSeat", [0, 0, 0], "down"),
     port("lid", "cargoSeat", [0, c.caseHeight, 0], "up"),
   ]);
+}
+
+/** Independent Models edition; no signed or piled room case is substituted. */
+export async function buildTempleCargoCaseInspection(lod: Detail = 0, edits: Edits = {}) {
+  const c = controls({ ...edits, lod });
+  const w = new Jig(c, lod, "case");
+  const result = await w.make(() => {
+    stampCase(w, "case", [0, 0, 0], true);
+  }, [
+    port("sole", "cargoSeat", [0, 0, 0], "down"),
+    port("lid", "cargoSeat", [0, c.caseHeight, 0], "up"),
+  ]);
+  const articulation = galleryArticulation([
+    {
+      id: "lid",
+      label: "Cargo lid",
+      initial: 0,
+      durationTicks: MECHANISM_TICKS_PER_SECOND,
+      motions: [
+        {
+          root: "case.lid",
+          kind: "hinge",
+          axis: [1, 0, 0],
+          pivot: [0, c.caseHeight * (1 - c.cap) - 0.01, c.caseDepth / 2 + 0.025],
+          radians: Math.PI * 0.58,
+        },
+      ],
+    },
+  ]);
+  articulation.capture(result.construction);
+  return articulation.publish(result);
 }
