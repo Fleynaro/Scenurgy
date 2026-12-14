@@ -70,6 +70,8 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const options = zoning(lot, pick);
   const slots: Slot[] = [];
   const park = (lot.court && pick("green-space") < 0.56) || (lot.exposed && width < 25);
+  const rural = lot.village || lot.context.era === "medieval";
+  const step = rural ? 0 : pavementRise;
   if (park) {
     const amenity = pick("amenity");
     const civic =
@@ -121,19 +123,20 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
             ],
           );
         }
-  } else slots.push({ id, at, width, depth, options });
-  const rural = lot.village || lot.context.era === "medieval";
-  // The forecourt and the native apron are separate supported layers.
-  // A paving strip is an actual shared surface, not a marker or colour.
-  const step = rural ? 0 : pavementRise;
-  if (step)
+  } else slots.push({ id, at, width, depth, options, step });
+  // A single pad connects the actual door to the sidewalk regardless of
+  // setbacks in the native facade. A planted garden keeps its exposed soil.
+  if (step) {
+    const w = lot.pavingWidth;
+    const length = verge + lot.kerbReach + (park ? 0 : depth);
     slots.push({
       id: id + ":paving",
-      at: offset(at, yaw, 0, depth * 0.5 + verge * 0.5),
-      width,
-      depth: verge,
-      options: [{ classId: "public-paving", params: { width, depth: verge, rise: step } }],
+      at: offset(at, yaw, 0, depth * 0.5 + verge + lot.kerbReach - length * 0.5),
+      width: w,
+      depth: length,
+      options: [{ classId: "public-paving", params: { width: w, depth: length, rise: step } }],
     });
+  }
   const curb = (tag: string, x: number, w: number, d: number, list: Kind[]) => {
     slots.push({
       id: id + ":" + tag,

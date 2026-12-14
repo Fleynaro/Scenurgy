@@ -2,6 +2,7 @@ import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
 import { boundsOf, dice } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import { cells, type District } from "./district";
+import { collectorWidth } from "./interchange";
 import { address, corners, distance, interpolate, occupies, offset, within } from "./metric";
 import type { streets } from "./network";
 
@@ -17,6 +18,9 @@ export interface Parcel {
   readonly width: number;
   readonly depth: number;
   readonly verge: number;
+  /** Surveyed street apron. The building itself keeps its narrower plot. */
+  readonly pavingWidth: number;
+  readonly kerbReach: number;
   readonly centerScore: number;
   readonly density: number;
   readonly bounds: Bounds;
@@ -41,9 +45,27 @@ function side(a: XZ, b: XZ, p: XZ) {
  * not the diagonal street's whole AABB or the flyover's bounding rectangle. */
 function clearance(plan: Plan, input: PageInput, surface: Surface) {
   const roadIndex = spatialIndex(plan.paved.map(({ run }) => ({ bounds: run.bounds, value: run })));
-  return (d: District, q: Quad, loop: readonly XZ[], bounds: Bounds) => {
+  return (d: District, q: Quad, loop: readonly XZ[], bounds: Bounds, kerb = 0) => {
     if (input.reservations.some((r) => touches(r.bounds, bounds))) return false;
-    if (roadIndex(bounds).some((run) => occupies(loop, run))) return false;
+    if (
+      roadIndex(bounds).some((run) => {
+        if (!occupies(loop, run)) return false;
+        // Only a flush kerb may touch the outer sidewalk. The ordinary frontage
+        // already passed full clearance with a 40 cm buffer. Keep the margin
+        // at bends, ramps, wet decks and every non-collinear crossing street.
+        return (
+          !kerb ||
+          Math.abs(run.radius - kerb / 2 - 0.12) > 1e-6 ||
+          Math.abs(side(q[0], q[1], run.a)) > 1e-6 ||
+          Math.abs(side(q[0], q[1], run.b)) > 1e-6
+        );
+      })
+    )
+      return false;
+    if (surface.bearing) {
+      const support = surface.bearing(loop);
+      if (!support || support.min < 4.95 || support.max > 5.05) return false;
+    }
     for (const town of plan.towns) {
       if (town === d) break;
       if (touches(boundsOf(town.zone.points), bounds)) return false;
@@ -72,12 +94,20 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   const cols = new Map(plan.kept.map((r) => [r.id, r.width]));
   const clear = clearance(plan, input, surface);
   const lots: Parcel[] = [];
-  const demand = expand(input.bounds, 8);
+  const demand = expand(input.bounds, 10);
   for (const d of plan.towns) {
     const source = d.zone.id;
     const village = d.pitch < 60;
-    const edge = (i: number, j: number, h: boolean) =>
-      cols.get(address(source, "edge", i, j, h ? "east" : "north")) ?? 0;
+    const edge = (i: number, j: number, h: boolean) => {
+      // The lower street has eight real connecting sockets; only its six
+      // at-grade approaches and through section can serve walkers. An upper
+      // bridge or slip road is never a frontage, even if it passes nearby.
+      if (d.crossing) {
+        if (!h && i === 0 && Math.abs(j + 0.5) < 2) return collectorWidth;
+        if (h && Math.abs(j) === 1 && Math.abs(i + 0.5) < 1) return collectorWidth;
+      }
+      return cols.get(address(source, "edge", i, j, h ? "east" : "north")) ?? 0;
+    };
     cells(d, input.bounds, 24, (i, j) => {
       const a = d.at(i, j),
         b = d.at(i + 1, j),
@@ -91,24 +121,34 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       // The interchange owns the missing central ground collector; the
       // overpass is never counted as a driveway. Its slip lanes still carve
       // out buildable wedges through the ordinary ribbon-clearance test.
-      const axial = d.crossing && (j === 0 || j === -1);
-      const lowWest = axial && i === 0 ? 10.6 : west;
-      const lowEast = axial && i === -1 ? 10.6 : east;
+      const axial = !!d.crossing && Math.abs(i + 0.5) < 1 && Math.abs(j + 0.5) < 2;
       const ns = Number(!!south) + Number(!!north),
-        ew = Number(!!lowEast) + Number(!!lowWest);
+        ew = Number(!!east) + Number(!!west);
       const northSouth =
-        ns > ew || (ns === ew && dice(input.map.seed, address(source, "orientation", i, j)) > 0.5);
+        !axial &&
+        (ns > ew ||
+          (ns === ew && dice(input.map.seed, address(source, "orientation", i, j)) > 0.5));
+      // A narrow hamlet block is one row of homes with rear yards. Splitting
+      // it equally would make both nominal rows too shallow to inhabit.
+      const compact = d.pitch < 45;
+      const first =
+        !compact ||
+        !(northSouth ? north : east) ||
+        (!!(northSouth ? south : west) && dice(input.map.seed, address(source, "row", i, j)) < 0.5);
       function row(axis: string, roadWidth: number, u: XZ, v: XZ, w: XZ, t: XZ) {
         const court = !roadWidth;
         if (court && (village || !(ns + ew))) return;
-        const backLeft = interpolate(u, t, 0.5),
-          backRight = interpolate(v, w, 0.5);
+        const backLeft = compact ? t : interpolate(u, t, 0.5),
+          backRight = compact ? w : interpolate(v, w, 0.5);
         const q: Quad = [u, v, backRight, backLeft];
         const len = distance(u, v);
         const yaw = Math.atan2(v.z - u.z, u.x - v.x);
         const endClearance = village ? 5.2 : 7.3;
         const useful = len - 2 * endClearance;
-        const count = Math.max(1, Math.round(useful / (village ? 21 : 32)));
+        const count = Math.max(
+          1,
+          compact ? Math.floor(useful / 18) : Math.round(useful / (village ? 21 : 32)),
+        );
         const spacing = useful / count;
         const verge = village ? 3.5 : court ? 5.2 : 4.1;
         // Extra separation for a secondary pedestrian court. Its footway
@@ -129,7 +169,10 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
           const centerScore = Math.max(0, 1 - distance(front, d.center) / d.radius);
           // A skew or a nearby ramp can take only the back corners of a
           // plot. Try narrower and shallower contracts before leaving a gap.
-          const depthLimit = Math.min(37, side(backRight, backLeft, front) - verge - 0.6);
+          const depthLimit = Math.min(
+            37,
+            side(backRight, backLeft, front) - verge - (compact ? 5 : 0.6),
+          );
           for (const [trim, shrink] of [
             [0, 0],
             [3, 2],
@@ -148,9 +191,28 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             if (!touches(bounds, demand)) continue;
             if (surface.wetDistance(center) < Math.hypot(width, depth + verge) * 0.5 + 11) continue;
             if (!clear(d, q, loop, bounds)) continue;
-            if (surface.bearing) {
-              const support = surface.bearing(loop);
-              if (!support || support.min < 4.95 || support.max > 5.05) continue;
+            let pavingWidth = width,
+              kerbReach = 0,
+              retained = bounds;
+            if (!village && context.era !== "medieval") {
+              // First try the whole frontage: equal station pitch gives
+              // adjacent flagstones an identical shared seam. At a skewed
+              // or constrained corner settle for the narrower plot instead.
+              const reach = court ? 0 : 0.4;
+              for (const size of [spacing, width]) {
+                const edgeLoop = corners(
+                  offset(center, yaw, 0, reach / 2),
+                  yaw,
+                  size,
+                  verge + depth + reach,
+                );
+                const edgeBounds = boundsOf(edgeLoop);
+                if (!clear(d, q, edgeLoop, edgeBounds, roadWidth)) continue;
+                pavingWidth = size;
+                kerbReach = reach;
+                retained = edgeBounds;
+                break;
+              }
             }
             lots.push({
               id,
@@ -163,21 +225,23 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               width,
               depth,
               verge,
-              bounds,
+              bounds: retained,
+              pavingWidth,
+              kerbReach,
               village,
               court,
-              exposed: !!(axial && Math.abs(i + 0.5) < 1),
+              exposed: axial && Math.abs(j + 0.5) < 1,
             });
             break;
           }
         }
       }
       if (northSouth) {
-        row("s", south, a, b, c, e);
-        row("n", north, c, e, a, b);
+        if (first) row("s", south, a, b, c, e);
+        if (!compact || !first) row("n", north, c, e, a, b);
       } else {
-        row("w", lowWest, e, a, b, c);
-        row("e", lowEast, b, c, e, a);
+        if (first) row("w", west, e, a, b, c);
+        if (!compact || !first) row("e", east, b, c, e, a);
       }
     });
   }

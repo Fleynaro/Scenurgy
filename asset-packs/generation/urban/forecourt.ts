@@ -6,7 +6,8 @@ import { assetResult, rejection } from "../resolver/assets";
 
 /** The landing sits one shallow step higher than the surrounding pavers.
  * Keep both at a common grade along a street, even across different LODs. */
-export const pavementRise = 0.105;
+// 8 cm finished roadway above soil + 15 cm native Roads sidewalk.
+export const pavementRise = 0.23;
 
 /** @param r - Public footprint and finish context.
  * @returns Native graded kerb and paving courses. They are disjoint strips
@@ -24,12 +25,12 @@ function forecourt(r: ResolveRequest) {
     depth < 1 ||
     depth > 45 ||
     rise < 0.05 ||
-    rise > 0.2
+    rise > 0.25
   )
     return rejection(
       r,
       "unsupported",
-      "Public paving needs a finite 1–60 m by 1–45 m footprint and 5–20 cm rise",
+      "Public paving needs a finite 1–60 m by 1–45 m footprint and 5–25 cm rise",
     );
   const historic = r.context?.era === "medieval";
   const widthOfKerb = historic ? 0.22 : 0.28;

@@ -385,3 +385,78 @@ describe("full native entrances across signed page owners", () => {
     expect([...seen].some((i) => i.source === "b" && i.context?.era === "modern")).toBe(true);
   }, 15000);
 });
+
+describe("native urban frontage", () => {
+  it("continues the ground collector's actual sidewalk into the adjacent buildings", async () => {
+    const doc: VectorMap = {
+      version: 1,
+      mode: "exterior",
+      seed: 321,
+      context: { era: "modern", density: 0.93 },
+      features: [
+        {
+          kind: "area",
+          id: "Orchard",
+          role: "city",
+          points: [
+            { x: -491, z: -477 },
+            { x: 610, z: -477 },
+            { x: 610, z: 583 },
+            { x: -491, z: 583 },
+          ],
+        },
+      ],
+    };
+    const world = openVectorGeneration(doc);
+    const { issues, instances } = await world.page({ page: { x: 0, z: 0 }, lod: 2 });
+    expect(issues).toEqual([]);
+    const road = instances.find((i) => i.classId === "interchange");
+    if (!road) throw Error("Missing interchange");
+    const sides = new Set<number>();
+    for (const pad of instances.filter((i) => i.classId === "public-paving")) {
+      const reach = Number(pad.params?.depth) / 2;
+      if (reach < 6) continue;
+      // Cast vertical rays 2 cm to each side of the geometric joint, in
+      // their respective local frames. Avoid testing an arbitrary road
+      // height where the upper carriageway passes directly over the walk.
+      const dx = pad.at.x + Math.sin(pad.yaw) * (reach + 0.02) - road.at.x;
+      const dz = pad.at.z + Math.cos(pad.yaw) * (reach + 0.02) - road.at.z;
+      const x = dx * Math.cos(road.yaw) - dz * Math.sin(road.yaw);
+      const z = dx * Math.sin(road.yaw) + dz * Math.cos(road.yaw);
+      if (Math.abs(Math.abs(x) - 5.28) > 0.001) continue;
+      const top = Math.max(...sample(pad.meshes, 0, reach - 0.02)) + pad.at.y;
+      const heights = sample(road.meshes, x, z).map((y) => y + road.at.y);
+      expect(heights.some((h) => Math.abs(h - top) < 0.0001)).toBe(true);
+      sides.add(Math.sign(x));
+    }
+    expect(sides.size).toBe(2);
+  }, 15000);
+
+  it("uses viable whole-depth homes on blocks too shallow for two rows", async () => {
+    const world = openVectorGeneration({
+      version: 1,
+      seed: 321,
+      mode: "exterior",
+      context: { density: 0.93, era: "modern" },
+      features: [
+        {
+          id: "Small",
+          kind: "area",
+          role: "settlement",
+          points: [
+            { x: 20, z: 23 },
+            { x: 20, z: 103 },
+            { x: 100, z: 103 },
+            { x: 100, z: 23 },
+          ],
+        },
+      ],
+    });
+    const { instances, issues } = await world.page({ page: { x: 0, z: 0 }, lod: 2 });
+    expect(issues).toEqual([]);
+    expect(
+      instances.filter((i) => i.classId === "house" || i.classId === "tavern").length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(instances.some((i) => i.classId === "road")).toBe(true);
+  }, 15000);
+});
