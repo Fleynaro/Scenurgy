@@ -1,3 +1,4 @@
+import { vehicleFinishes } from "../fabrication/finishes";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import type { CarParameters } from "./parameters";
 import { key } from "./parameters";
@@ -126,5 +127,14 @@ export function palette(p: CarParameters): Record<string, GalleryFinish> {
     lens: poly(0x172637, 0.18),
     carbon: metal(0x2d3036, 0.41),
   };
-  return Object.fromEntries(Object.entries(shades).map(([k, v]) => [finishID(k as Paint), v]));
+  return vehicleFinishes<Paint>(finishID, shades, (role) => substance[role], {
+    body: "enamel",
+    accent: "enamel",
+    roof: "enamel",
+    brake: "enamel",
+    white: "enamel",
+    mirror: "smooth",
+    reflector: "smooth",
+    void: "smooth",
+  });
 }

@@ -34,6 +34,12 @@ function signature(mesh: GalleryMesh) {
     mesh.clearFinish,
     mesh.weathering,
     mesh.weatheringScale,
+    // Never let the first vehicle donate its coating to a different
+    // construction which happens to share the same painted colour.
+    mesh.stock,
+    mesh.stockStrength,
+    mesh.detail?.kind,
+    mesh.detail?.strength,
     mesh.emission,
     mesh.opacity,
     mesh.normals !== undefined,

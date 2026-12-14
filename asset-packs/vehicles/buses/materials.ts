@@ -1,3 +1,4 @@
+import { vehicleFinishes } from "../fabrication/finishes";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import type { BusParameters } from "./parameters";
 import { key } from "./parameters";
@@ -132,7 +133,13 @@ export function palette(p: BusParameters): Record<string, GalleryFinish> {
     floor: matte(p.floorPaint, 0.63),
     timber: matte(0xb58352, 0.52),
   };
-  return Object.fromEntries(
-    Object.entries(roles).map(([role, finish]) => [finishID(role as Paint), finish]),
-  );
+  return vehicleFinishes<Paint>(finishID, roles, (role) => substance[role], {
+    body: "enamel",
+    accent: "enamel",
+    roof: "enamel",
+    rail: "enamel",
+    frame: "enamel",
+    mirror: "smooth",
+    display: "smooth",
+  });
 }

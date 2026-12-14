@@ -1,3 +1,4 @@
+import { vehicleFinishes } from "../fabrication/finishes";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { key, type ShipParameters } from "./parameters";
 
@@ -81,7 +82,8 @@ export function palette(p: ShipParameters) {
     green: { rgb: 0x0ddd97, roughness: 0.2, emission: 1.05 },
     white: { rgb: 0xfef9c4, roughness: 0.2, emission: 1.05 },
   };
-  return Object.fromEntries(
-    (Object.keys(roles) as Paint[]).map((role) => [finishID(role), roles[role]]),
-  );
+  return vehicleFinishes<Paint>(finishID, roles, (role) => stock(p, role), {
+    roof: "enamel",
+    spar: stock(p, "spar") === "oak" ? "upright" : "metal",
+  });
 }

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "vehicles",
+      "model": "modern-car",
+      "file": "modern-car.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [
+        2.67,
+        1.23,
+        3.35,
+        0.2,
+        0.78,
+        0.95,
+        0.535
+      ]
+    },
+    {
+      "pack": "vehicles",
+      "model": "modular-truck",
+      "file": "modular-truck.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [
+        4.2,
+        1.21,
+        2.7,
+        0.43,
+        1.73,
+        -1.55,
+        0.69
+      ]
+    },
+    {
+      "pack": "vehicles",
+      "model": "procedural-ships",
+      "file": "oak-bow.jpg",
+      "preset": 4,
+      "quality": "hd",
+      "context": true,
+      "camera": [
+        9.6,
+        5.6,
+        11,
+        2.4,
+        3.2,
+        7.2,
+        0.73
+      ]
+    }
+  ]
+}

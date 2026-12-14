@@ -1,3 +1,4 @@
+import type { GalleryMesh, GalleryStock } from "@scenurgy/asset-sdk";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
@@ -15,7 +16,9 @@ export class PanelPatina extends MaterialPluginBase {
     private readonly amount: number,
     private readonly scale = 1,
   ) {
-    super(material, "PanelPatina", 190, {}, true, true);
+    // A following surface plugin can replace Babylon's implicit class
+    // define. The wear UBO must not leak into the clean material program.
+    super(material, "PanelPatina", 190, { SCENURGY_PANEL_PATINA: true }, true, true);
   }
   /** @returns Wear strength and spatial frequency on the PBR material, shared by all its draw batches. */
   public override getUniforms() {
@@ -74,4 +77,22 @@ export class PanelPatina extends MaterialPluginBase {
    `,
     };
   }
+}
+
+/** @param material - Scene-owned PBR material.
+ * @param mesh - Original artist input; an explicit weathering frequency
+ * keeps the existing panel-scale pattern independent of the microfinish.
+ * @param stock - Effective physical surface, not a hint hidden by a UV map.
+ * @returns The remaining stock wear. One signal has one consumer: a worn
+ * finish without explicit frequency retains its own material response;
+ * authored panel patina is never multiplied into the fine grain a second time. */
+export function bindWeathering(
+  material: PBRMaterial,
+  mesh: GalleryMesh,
+  stock: GalleryStock | undefined,
+) {
+  const amount = mesh.weathering;
+  if (!amount || (stock && mesh.weatheringScale === undefined)) return amount;
+  new PanelPatina(material, Math.min(1, amount), mesh.weatheringScale);
+  return undefined;
 }

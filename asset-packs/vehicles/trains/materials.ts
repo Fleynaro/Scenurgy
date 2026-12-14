@@ -1,3 +1,4 @@
+import { vehicleFinishes } from "../fabrication/finishes";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import type { TrainParameters } from "./parameters";
 import { key } from "./parameters";
@@ -139,7 +140,16 @@ export function palette(p: TrainParameters): Record<string, GalleryFinish> {
     canvas: matte(dusty(0x83785a, dirt * 0.34)),
     strap: matte(0xe87518),
   };
-  return Object.fromEntries(
-    Object.entries(roles).map(([role, finish]) => [finishID(role as Paint), finish]),
-  );
+  return vehicleFinishes<Paint>(finishID, roles, (role) => substance[role], {
+    secondary: "enamel",
+    roof: "enamel",
+    scarlet: "enamel",
+    body: "enamel",
+    frame: "enamel",
+    gear: "enamel",
+    accent: "enamel",
+    cargo: "enamel",
+    white: "enamel",
+    void: "smooth",
+  });
 }

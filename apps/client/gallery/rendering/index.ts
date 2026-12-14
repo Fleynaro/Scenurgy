@@ -35,7 +35,7 @@ import { showsWindows, windowChart } from "./window-chart";
 import { WindowSurface } from "./window-surface";
 import { PhysicalSurface, effectiveStock } from "./physical-surface";
 import { Microstructure, StockGrain } from "./microstructure";
-import { PanelPatina } from "./patina";
+import { bindWeathering } from "./patina";
 import {
   AffineDraw,
   createInteractionPlayer,
@@ -298,7 +298,7 @@ export function createViewer(
       source.emission ?? 0,
       source.clearFinish ?? 0,
       source.weathering ?? 0,
-      source.weatheringScale ?? 1,
+      source.weatheringScale ?? (stock ? "-" : 1),
       source.detail?.kind ?? "",
       source.detail?.strength ?? 0,
       source.detail?.nap ?? "-",
@@ -342,12 +342,11 @@ export function createViewer(
       }
       if (source.clearFinish && source.clearFinish > 0)
         new ClearFinish(result, Math.min(1, source.clearFinish));
+      const wear = bindWeathering(result, source, stock);
       if (stock && engine.getCaps().standardDerivatives)
         finishLeases.push(
-          new PhysicalSurface(result, stock, source.weathering, quality.tier, source.stockStrength),
+          new PhysicalSurface(result, stock, wear, quality.tier, source.stockStrength),
         );
-      else if (!stock && source.weathering && source.weathering > 0)
-        new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
       if (windows) finishLeases.push(new WindowSurface(result, quality.tier, stage.night));
       if (grain > 0 && engine.getCaps().standardDerivatives)
         finishLeases.push(new StockGrain(result, grain, highDetail(quality.tier)));

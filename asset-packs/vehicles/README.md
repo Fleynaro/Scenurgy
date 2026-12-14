@@ -22,6 +22,20 @@ if **Simulation → Destructible** was enabled beforehand. The
 [windshield check](../../tests/browser/gallery-surface-damage.spec.ts) starts from ordinary
 inspection and verifies the reset without changing saved settings or World assets.
 
+## Surface inspection
+
+[Physical finishes](fabrication/finishes.ts) keep paint and upholstery separate
+from the construction material under them. The same steel roof, for instance,
+can carry matte enamel or glossy clear coat. Use **Material quality** independently
+of geometry LOD; [tier behaviour, costs and reproduction](fabrication/README.md#surface-inspection)
+apply to the seven families.
+
+![HD · Metallic red sedan, passenger glass, tyre and wheel](materials-hd/modern-car.jpg)
+
+![HD · Weathered cab enamel and unpainted grille](materials-hd/modular-truck.jpg)
+
+![HD · Oak hull, upright spars and teak deck](materials-hd/oak-bow.jpg)
+
 ## Adding a vehicle family
 
 Create a sibling directory of [automobiles](automobiles/README.md). Keep its builder, parameters, materials, presets, preview images and tests for each level of detail associated with that family. Expose family-specific helpers through their own package subpath, as in `@scenurgy/vehicles-pack/automobiles`.

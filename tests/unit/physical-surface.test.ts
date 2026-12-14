@@ -5,6 +5,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { isGalleryStock, type GalleryMesh, type GalleryStock } from "@scenurgy/asset-sdk";
 import { expect, it } from "vitest";
 import { measure } from "../../apps/client/gallery/catalog";
+import { bindWeathering } from "../../apps/client/gallery/rendering/patina";
 import { ClearFinish } from "../../apps/client/gallery/rendering/clear-finish";
 import {
   effectiveStock,
@@ -107,6 +108,48 @@ it("keeps one effect per tier and coating, including returning to Eco on the sam
       }
     }
     expect(programs.size).toBe(8);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+it("separates explicit panel frequency from intrinsic wear without doubling it", async () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const box = CreateBox("panel", {}, scene);
+    const keys = new Set<string>();
+    for (const scale of [undefined, 1, 3.25]) {
+      const paint = new PBRMaterial("paint", scene);
+      new ClearFinish(paint, 0.8);
+      const mesh: GalleryMesh = {
+        ...sample,
+        stock: "enamel",
+        weathering: 0.36,
+        ...(scale === undefined ? {} : { weatheringScale: scale }),
+      };
+      const stock = effectiveStock(mesh);
+      if (!stock) throw Error("Missing topcoat");
+      const remaining = bindWeathering(paint, mesh, stock);
+      expect(remaining).toBe(scale === undefined ? 0.36 : undefined);
+      const surface = new PhysicalSurface(paint, stock, remaining, "eco", 0.23);
+      let program = "";
+      paint.onEffectCreatedObservable.add(({ effect }) => {
+        program = effect.defines;
+        keys.add(program);
+      });
+      for (const tier of ["eco", "hd", "ultra"] as const) {
+        surface.setQuality(tier);
+        await paint.forceCompilationAsync(box);
+        expect(program.includes("SCENURGY_PANEL_PATINA")).toBe(scale !== undefined);
+        expect(program.includes("SCENURGY_CLEAR_FINISH")).toBe(true);
+        expect(program.includes("SCENURGY_STOCK_FIELD")).toBe(tier !== "eco");
+      }
+    }
+    // Frequency is a uniform. Keep clean and worn layouts apart but don't
+    // create a shader for every vehicle or scale.
+    expect(keys.size).toBe(6);
   } finally {
     scene.dispose();
     engine.dispose();

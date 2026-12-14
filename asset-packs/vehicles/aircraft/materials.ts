@@ -1,3 +1,4 @@
+import { vehicleFinishes } from "../fabrication/finishes";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { key, type AircraftParameters } from "./parameters";
 import { substance, type Paint } from "./surface";
@@ -81,5 +82,13 @@ export function palette(p: AircraftParameters): Record<string, GalleryFinish> {
     green: lamp(0x15ffa4),
     light: lamp(p.era === "pioneer" || p.era === "classic" ? 0xffdba1 : 0xf2faff),
   };
-  return Object.fromEntries((Object.keys(roles) as Paint[]).map((k) => [finishID(k), roles[k]]));
+  // Bare edge metal does not follow skin paint. Canvas and composite
+  // come from stock(), so they remain cloth and resin on every livery band.
+  const panel = (role: Paint) => {
+    const material = stock(p, role);
+    return material === "Alloy" && role !== "metal" && p.finish !== "polished"
+      ? "enamel"
+      : material;
+  };
+  return vehicleFinishes<Paint>(finishID, roles, panel, {});
 }

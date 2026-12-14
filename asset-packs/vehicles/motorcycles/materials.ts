@@ -1,3 +1,4 @@
+import { vehicleFinishes } from "../fabrication/finishes";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { key, type MotorcycleParameters } from "./parameters";
 
@@ -54,6 +55,8 @@ export function palette(p: MotorcycleParameters): Record<string, GalleryFinish> 
     metallic,
     clearFinish,
     weathering: p.patina / 100,
+    // Preserve the original metre-scale patina separately from paint grain.
+    weatheringScale: 1,
   });
   const metal = (rgb: number, roughness = 0.26) => ({
     rgb,
@@ -93,7 +96,14 @@ export function palette(p: MotorcycleParameters): Record<string, GalleryFinish> 
     display: lamp(0x68cbd4, 0.38),
     plate: { rgb: 0xede9d9, roughness: 0.54 },
   };
-  return Object.fromEntries(
-    Object.entries(samples).map(([role, v]) => [finishID(role as Paint), v]),
-  );
+  return vehicleFinishes<Paint>(finishID, samples, (role) => substance[role], {
+    body: "enamel",
+    panel: "enamel",
+    accent: "enamel",
+    frame: "enamel",
+    coil: "enamel",
+    caliper: "enamel",
+    plate: "enamel",
+    mirror: "smooth",
+  });
 }

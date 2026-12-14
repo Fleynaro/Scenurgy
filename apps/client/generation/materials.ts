@@ -10,7 +10,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import { ClearFinish, ApertureEmission } from "../gallery/rendering/clear-finish";
 import { Microstructure, StockGrain } from "../gallery/rendering/microstructure";
-import { PanelPatina } from "../gallery/rendering/patina";
+import { bindWeathering } from "../gallery/rendering/patina";
 import { showsWindows, windowChart } from "../gallery/rendering/window-chart";
 import { WindowSurface } from "../gallery/rendering/window-surface";
 import { PhysicalSurface, effectiveStock } from "../gallery/rendering/physical-surface";
@@ -115,9 +115,9 @@ export function surfaces(
     }
     if (p.detail?.strength) new Microstructure(material, p.detail, hd);
     if (p.clearFinish) new ClearFinish(material, p.clearFinish);
+    const wear = bindWeathering(material, p, stock);
     if (stock && derivatives)
-      new PhysicalSurface(material, stock, p.weathering, quality.tier, p.stockStrength);
-    else if (!stock && p.weathering) new PanelPatina(material, p.weathering, p.weatheringScale);
+      new PhysicalSurface(material, stock, wear, quality.tier, p.stockStrength);
     if (windows) new WindowSurface(material, quality.tier, night);
     finishes.set(key, material);
     return material;

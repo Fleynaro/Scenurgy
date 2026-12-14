@@ -1,3 +1,4 @@
+import { vehicleFinishes } from "../fabrication/finishes";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import type { TruckParameters } from "./parameters";
 import { key } from "./parameters";
@@ -149,7 +150,18 @@ export function palette(p: TruckParameters): Record<string, GalleryFinish> {
     kraft: matte(0xc69c66),
     strap: matte(0xe87518),
   };
-  return Object.fromEntries(
-    Object.entries(roles).map(([role, finish]) => [finishID(role as Paint), finish]),
-  );
+  return vehicleFinishes<Paint>(finishID, roles, (role) => substance[role], {
+    cab: "enamel",
+    body: "enamel",
+    trailer: "enamel",
+    second: "enamel",
+    frame: "enamel",
+    gear: "enamel",
+    accent: "enamel",
+    cargo: "enamel",
+    white: "enamel",
+    rim: p.rimFinish === "painted" ? "enamel" : "metal",
+    mirror: "smooth",
+    void: "smooth",
+  });
 }
