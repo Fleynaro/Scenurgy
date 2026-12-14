@@ -1,6 +1,6 @@
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
 import { FixedClock } from "../../apps/client/games/clock";
@@ -60,19 +60,57 @@ describe("flight controls through the fixed clock", () => {
     expect(Math.acos(q.w) * 2).toBeLessThan(0.22);
     expect(tick(120).rotation).toEqual(q);
   });
-  it("keeps independent keyboard yaw and roll and supersedes stale relative gesture input", () => {
+  it("banks around the current nose, not world Z, with A/D and touch roll", () => {
+    for (const [key, action, sign] of [
+      ["KeyA", "rollLeft", -1],
+      ["KeyD", "rollRight", 1],
+    ] as const) {
+      const { input, tick } = flight();
+      input.steer(-0.12, 0.08);
+      const before = tick(240).rotation;
+      input.key(key, true);
+      expect(input.sample()).toMatchObject({ yaw: 0, pitch: 0, roll: sign });
+      input.press(action, true);
+      input.key(key, false);
+      expect(input.sample().roll).toBe(sign);
+      const after = tick(45).rotation;
+      // Relative attitude isolates the local twist even after pitching and
+      // yawing away from world axes. Its forward axis must be unchanged.
+      const local = new Quaternion(before.x, before.y, before.z, before.w)
+        .conjugate()
+        .multiply(new Quaternion(after.x, after.y, after.z, after.w));
+      expect(local.x).toBeCloseTo(0, 6);
+      expect(local.y).toBeCloseTo(0, 6);
+      expect(local.z * sign).toBeGreaterThan(0.2);
+      input.press(action, false);
+      expect(input.sample().roll).toBe(0);
+    }
+  });
+  it("allows mouse steering throughout A/D roll without discarding either gesture", () => {
+    const { input, tick } = flight();
+    input.steer(-0.08, 0);
+    input.key("KeyD", true);
+    input.steer(0, -0.05);
+    const q = tick(20).rotation;
+    expect(q.x).toBeLessThan(-0.01);
+    expect(q.y).toBeGreaterThan(0.01);
+    expect(q.z).toBeGreaterThan(0.01);
+  });
+  it("uses Q/E and the arrow keys for yaw and supersedes stale relative gesture input", () => {
     for (const [code, sign] of [
-      ["KeyA", 1],
-      ["KeyD", -1],
+      ["KeyQ", 1],
+      ["KeyE", -1],
+      ["ArrowLeft", 1],
+      ["ArrowRight", -1],
     ] as const) {
       const { input, tick } = flight();
       input.steer(sign * 0.2, 0);
       input.key(code, true);
-      expect(tick(30).rotation.y * sign).toBeGreaterThan(0.12);
+      const q = tick(30).rotation;
+      expect(q.y * sign).toBeGreaterThan(0.12);
+      expect(q.z).toBe(0);
       input.key(code, false);
       expect(input.sample(step, profile.turnRate).yaw).toBe(0);
-      input.key(sign > 0 ? "KeyE" : "KeyQ", true);
-      expect(tick(30).rotation.z * sign).toBeGreaterThan(0.12);
     }
     const { input, tick } = flight();
     input.steer(0.2, -0.2);
@@ -104,7 +142,7 @@ describe("flight controls through the fixed clock", () => {
     expect(Math.atan2(p.velocity.x, p.velocity.z)).toBeCloseTo(0.18 * Math.PI, 1);
     expect(p.speed).toBeCloseTo(profile.speedLimit, 5);
     input.key("KeyW", false);
-    input.key("KeyD", true);
+    input.key("KeyE", true);
     expect(tick(120).velocity).toEqual(p.velocity);
   });
   it("lets a stationary pilot look around and returns to the nose after releasing free look", () => {

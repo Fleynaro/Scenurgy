@@ -53,11 +53,11 @@ describe("local orbital viewport", () => {
     const input = new FlightInputs();
     input.press("forward", true);
     input.key("KeyS", true);
-    input.key("KeyA", true);
+    input.key("KeyQ", true);
     input.key("ArrowLeft", true);
-    input.key("KeyA", false);
+    input.key("KeyQ", false);
     input.key("ArrowDown", true);
-    input.key("KeyE", true);
+    input.key("KeyD", true);
     expect(input.sample()).toMatchObject({ throttle: 0, pitch: 1, yaw: 1, roll: 1 });
     input.key("KeyF", true);
     input.click(true);

@@ -37,9 +37,9 @@ export const spaceGame: GameDescriptor = {
   href: "/games.html?game=space",
   controls: [
     "W S · Thrust / reverse",
-    "A D · Yaw",
+    "A D · Roll",
     "↑ ↓ · Pitch",
-    "Q E · Roll",
+    "Q E / ← → · Yaw",
     "Space · Brake",
     "Shift · Boost",
     "Mouse · Steer · hold Z for free look · Home to recenter",

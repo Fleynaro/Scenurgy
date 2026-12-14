@@ -369,7 +369,13 @@ export class SpaceFlight {
       direction: plain(axis),
       end: plain(end),
     });
-    if (hit) this.damage(hit.body, "hit", end, hit.normal, 0.2);
+    if (hit) {
+      // A capital model must not vanish after a fighter-sized handful of
+      // game cues. The pack's mass is an authored relative class, not kg.
+      const grade = Math.max(0, Math.log2(hit.body.tuning.mass / 4));
+      const durability = 1 + Math.min(20, grade * grade * 0.6);
+      this.damage(hit.body, "hit", end, hit.normal, 0.2 / durability);
+    }
   }
 
   /** @param ship - Affected occurrence. @param kind - Effect origin.

@@ -144,6 +144,17 @@ it("obeys the builder's minimum cue period and retires each contact only once", 
   expect(slow.events.filter((e) => e.kind === "launch")).toHaveLength(1);
 });
 
+it("makes capital hulls survive a short burst without suppressing local impact events", () => {
+  const { flight, tick, events } = run(body("pilot"), {
+    ...body("capital", 10),
+    profile: { ...profile, mass: 112 },
+  });
+  tick(120, { fire: true });
+  expect(events.filter((event) => event.kind === "hit")).toHaveLength(10);
+  expect(events.filter((event) => event.kind === "disabled")).toHaveLength(0);
+  expect(flight.sample()[1]?.integrity).toBeGreaterThan(0.85);
+});
+
 it("recentres raw pack cells and repeats the same poses through different frame cadences", () => {
   const ships = ["pilot", "first", "second"].map((id) => ({
     id,

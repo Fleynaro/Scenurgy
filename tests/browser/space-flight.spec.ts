@@ -27,7 +27,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await expect(canvas).toHaveAttribute("data-seat", "true");
   await expect(canvas).toHaveAttribute("data-bodies", "2");
   await expect(canvas).toHaveAttribute("data-display-lods", "near,near");
-  await expect(page.getByText("Laser bolt", { exact: true })).toBeVisible();
+  await expect(page.locator(".space-emitter")).toHaveText(/laser|cannon/i);
   await expect(page.locator(".space-sight")).toBeVisible();
   const startPosition = await canvas.getAttribute("data-position");
   expect(startPosition).toBeTruthy();
@@ -78,10 +78,15 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   } finally {
     await page.keyboard.up("Space");
   }
-  const heading = await canvas.getAttribute("data-attitude");
+  await page.keyboard.press("KeyR");
+  const angles = async () =>
+    ((await canvas.getAttribute("data-attitude")) ?? "").split(",").map(Number);
+  await expect.poll(async () => (await angles())[2]).toBe(0);
   await page.keyboard.down("KeyD");
   try {
-    await expect(canvas).not.toHaveAttribute("data-attitude", heading ?? "");
+    await expect.poll(async () => Math.abs((await angles())[2] ?? 0)).toBeGreaterThan(0.02);
+    expect(Math.abs((await angles())[0] ?? 1)).toBeLessThan(0.002);
+    expect(Math.abs((await angles())[1] ?? 1)).toBeLessThan(0.002);
   } finally {
     await page.keyboard.up("KeyD");
   }
@@ -95,19 +100,18 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await page.keyboard.press("KeyC");
   await expect(canvas).toHaveAttribute("data-camera", "Cockpit");
   await capture("space-cockpit");
-  // Reset clears both cockpit motion and target condition. From the
-  // authored aligned formation, repeated fantasy pulses retire the old hull.
+  // Repeated fictional shots from the selected emitters cause local
+  // damage without wiping a capital hull in one short burst.
   await page.keyboard.press("KeyC");
   await page.keyboard.press("KeyC");
   await page.keyboard.press("KeyR");
+  await expect(canvas).toHaveAttribute("data-launches", "0");
   await page.keyboard.down("KeyF");
   try {
-    await expect
-      .poll(async () => Number(await canvas.getAttribute("data-disabled")), {
-        timeout: 20000,
-      })
-      .toBeGreaterThan(0);
-    await expect(canvas).toHaveAttribute("data-contact-integrity", "0.000");
+    const anything = (field: string) => canvas.getAttribute(field).then(Number);
+    await expect.poll(() => anything("data-hits"), { timeout: 20000 }).toBeGreaterThan(5);
+    expect(await anything("data-contact-integrity")).toBeGreaterThan(0.8);
+    await expect(canvas).toHaveAttribute("data-disabled", "0");
   } finally {
     await page.keyboard.up("KeyF");
   }

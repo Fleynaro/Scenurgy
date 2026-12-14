@@ -8,8 +8,8 @@ import type { SpaceRequest } from "./space-launch";
 const touchCommands: readonly [SpaceAction, string, string][] = [
   ["forward", "Thrust", "▲"],
   ["brake", "Brake", "Stop"],
-  ["left", "Yaw left", "↶"],
-  ["right", "Yaw right", "↷"],
+  ["rollLeft", "Roll left", "↶"],
+  ["rollRight", "Roll right", "↷"],
   ["up", "Pitch up", "⇑"],
   ["down", "Pitch down", "⇓"],
   ["fire", "Fire fictional blaster", "Fire"],

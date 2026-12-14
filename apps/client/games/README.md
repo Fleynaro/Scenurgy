@@ -153,7 +153,7 @@ Geometry and material tiers stay separate. An installed seat enables the
 forward camera; an empty shell is not advertised as a furnished bridge. All
 scene contacts and effects are session-local and fictional.
 
-**W/S** thrust, **A/D** yaw, **↑/↓** pitch, **Q/E** roll, **Space** brake,
+**W/S** thrust, **A/D** roll, **↑/↓** pitch, **Q/E** or **←/→** yaw, **Space** brake,
 **Shift** boost, **C** camera, **R** restart. **Esc** releases the mouse and
 pauses. Clicking Continue can capture it again. Use **F** for the arcade visual
 pulse. No real-world equipment or handling behavior is simulated.

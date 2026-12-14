@@ -13,9 +13,11 @@ not simulate detailed cuts or retain state on exit.
 
 ## Flight controls and detail
 
-Mouse motion turns the ship in pitch and yaw. **A/D** turns its nose and **Q/E**
-rolls it. Hold **Z** to look around without steering, or press **Home** to
-recenter. **W/S** supplies forward/reverse thrust, **Shift** boosts and
+Use the mouse for pitch and yaw. **A/D** rolls the craft around its
+nose-to-tail axis, even while steering with the mouse. For keyboard steering,
+use **Q/E** or **←/→** for yaw and **↑/↓** for pitch. Hold **Z** to look
+around without steering, or press **Home** to recenter.
+**W/S** supplies forward/reverse thrust, **Shift** boosts and
 **Space** brakes. Under power the steering assist follows the nose; without
 thrust, the ship still drifts. The screen indicator projects the ship's own
 forward axis and displays the fictional bolt style and color from its profile;
