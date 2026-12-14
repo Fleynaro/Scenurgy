@@ -1,3 +1,4 @@
+import { aperture } from "../surface";
 import type { GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { variationKey } from "./builder";
@@ -30,17 +31,22 @@ function below(s: Shape, p: House, storey: number) {
 }
 
 /** @param d - One local, possibly sectioned draft. @param p - Resolved materials.
+ * @param destructible - Keep the actual pane throughout a damage inspection.
  * @returns Draws with the exact ranges used by the runtime mesh, plus shader-only swatches.
  * The gallery has no physical residency or durable recipe. Avoid preparing the other two
  * levels or a detailed room inventory for a disposable distant preview. */
-function display(d: Draft, p: House): GalleryMesh[] {
+function display(d: Draft, p: House, destructible: boolean): GalleryMesh[] {
   const finishes = palette(p);
   const owners = new Map(d.shapes.map((s) => [slot(s), s]));
   return mesh(d).map((batch) => {
     const surfaces = batch.surfaces.map((range) => {
       const s = owners.get(range.slot);
       if (!s) throw Error("Unbound residential draw");
-      return { ...range, part: s.id };
+      return {
+        ...range,
+        part: s.id,
+        ...aperture(d, s, destructible || (d.level === 0 && p.interior)),
+      };
     });
     const first = surfaces[0];
     const shape = first && owners.get(first.slot);
@@ -91,7 +97,7 @@ export async function preview(values: GalleryValues, destructible = false): Prom
   const rooms = Array.from(d.groups.values()).filter(
     (g) => g.type === "Room" && (!cut || g.position[1] < p.plinth + cut * p.storeyHeight),
   ).length;
-  const meshes = display(d, p);
+  const meshes = display(d, p, destructible);
   return publishBuildingMotion(d, {
     ...(destructible
       ? (await import("../fracture")).buildingDamage(d, substances(p), p.storeyHeight, meshes)

@@ -77,6 +77,15 @@ describe("Vector Worker admission and storage", () => {
     expect(readPacket(structuredClone(packet), stamp).result.instances[0]?.meshes[0]?.stock).toBe(
       "metal",
     );
+    for (const id of [0, -1, 1.5, 0x1000000]) {
+      const { packet: bad } = sample();
+      Object.assign(bad.result.instances[0]?.meshes[0] ?? {}, {
+        stock: "glass",
+        surfaces: [{ firstIndex: 0, indexCount: 6, part: "pane", slot: "pane", windowOpening: id }],
+        indices: new Uint16Array([0, 2, 1, 0, 1, 2]),
+      });
+      expect(() => readPacket(bad, stamp)).toThrow(/surface ownership/u);
+    }
     for (const stock of ["__proto__", "metal()", 1, ["clay"]]) {
       const { packet: bad } = sample();
       Object.assign(bad.result.instances[0]?.meshes[0] ?? {}, { stock });

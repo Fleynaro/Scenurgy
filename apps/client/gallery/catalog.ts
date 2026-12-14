@@ -249,6 +249,20 @@ export function measure(model: GalleryModel, ultra = false): Summary {
     if (
       (frontOnly !== undefined && frontOnly !== true) ||
       (mesh.stock !== undefined && !isGalleryStock(mesh.stock)) ||
+      (mesh.surfaces &&
+        mesh.surfaces.some(
+          (s) =>
+            s.windowOpening !== undefined &&
+            (mesh.stock !== "glass" ||
+              !Number.isInteger(s.windowOpening) ||
+              s.windowOpening <= 0 ||
+              s.windowOpening > 0xffffff ||
+              !Number.isSafeInteger(s.firstIndex) ||
+              s.firstIndex < 0 ||
+              !Number.isSafeInteger(s.indexCount) ||
+              s.indexCount < 6 ||
+              s.firstIndex + s.indexCount > t.length),
+        )) ||
       !optionalFlag(mesh.background) ||
       !optionalFlag(mesh.unlit) ||
       (mesh.background && (model.presentation !== "space" || mesh.skin))

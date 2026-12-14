@@ -11,13 +11,19 @@ import type { Scene } from "@babylonjs/core/scene";
 import { ClearFinish, ApertureEmission } from "../gallery/rendering/clear-finish";
 import { Microstructure, StockGrain } from "../gallery/rendering/microstructure";
 import { PanelPatina } from "../gallery/rendering/patina";
+import { showsWindows, windowChart } from "../gallery/rendering/window-chart";
+import { WindowSurface } from "../gallery/rendering/window-surface";
 import { PhysicalSurface, effectiveStock } from "../gallery/rendering/physical-surface";
 import { highDetail, type sampling } from "../gallery/rendering/quality";
 
 /** Native SDK channels. Reuse neutral material plugins without importing any
  * gallery catalogue, model recipe selector or legacy World renderer. A map
  * shared by several occurrences retains one GPU texture in this scene. */
-export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
+export function surfaces(
+  scene: Scene,
+  quality: ReturnType<typeof sampling>,
+  night: () => number = () => 0,
+) {
   const textures = new Map<Uint8Array, RawTexture>();
   const finishes = new Map<string, PBRMaterial>();
   const hd = highDetail(quality.tier);
@@ -47,8 +53,10 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     const map = p.surfaceMap;
     const image = map && texture(map);
     const stock = effectiveStock(p);
+    const windows = derivatives && showsWindows(p);
     const key = [
       stock,
+      windows,
       ...p.color,
       p.roughness,
       p.metallic,
@@ -108,6 +116,7 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     if (p.clearFinish) new ClearFinish(material, p.clearFinish);
     if (stock && derivatives) new PhysicalSurface(material, stock, p.weathering, quality.tier);
     else if (!stock && p.weathering) new PanelPatina(material, p.weathering, p.weatheringScale);
+    if (windows) new WindowSurface(material, quality.tier, night);
     finishes.set(key, material);
     return material;
   }
@@ -129,6 +138,8 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     }
     if (p.surfaceMap) data.uvs = p.surfaceMap.uv;
     data.applyToMesh(mesh);
+    const aperture = derivatives && windowChart(p);
+    if (aperture) mesh.setVerticesData("paneFrame", aperture, false, 4);
     if (p.detail?.strength)
       mesh.setVerticesData(
         "detailCoord",

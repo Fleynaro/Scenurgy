@@ -31,6 +31,8 @@ import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
 import { ScatteringShell } from "./scattering-shell";
 import { ClearFinish, ApertureEmission } from "./clear-finish";
+import { showsWindows, windowChart } from "./window-chart";
+import { WindowSurface } from "./window-surface";
 import { PhysicalSurface, effectiveStock } from "./physical-surface";
 import { Microstructure, StockGrain } from "./microstructure";
 import { PanelPatina } from "./patina";
@@ -208,7 +210,7 @@ export function createViewer(
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
   const backdrop: Mesh[] = [];
-  const finishLeases: (StockGrain | Microstructure | PhysicalSurface)[] = [];
+  const finishLeases: (StockGrain | Microstructure | PhysicalSurface | WindowSurface)[] = [];
   const finishes = new Map<string, PBRMaterial>();
   const maps = new Map<Uint8Array, { id: number; texture: RawTexture }>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
@@ -273,11 +275,13 @@ export function createViewer(
         ? (source.surfaceMap.grain ?? 0)
         : 0;
     const stock = effectiveStock(source);
+    const windows = showsWindows(source) && !!engine.getCaps().standardDerivatives;
     const lens = lenses.get(ownerOf(source));
     const key = [
       lens?.light ?? "-",
       grain,
       stock ?? "-",
+      windows,
       ...source.color,
       source.roughness ?? 0.7,
       source.metallic ?? 0,
@@ -334,6 +338,7 @@ export function createViewer(
         finishLeases.push(new PhysicalSurface(result, stock, source.weathering, quality.tier));
       else if (!stock && source.weathering && source.weathering > 0)
         new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
+      if (windows) finishLeases.push(new WindowSurface(result, quality.tier, stage.night));
       if (grain > 0 && engine.getCaps().standardDerivatives)
         finishLeases.push(new StockGrain(result, grain, highDetail(quality.tier)));
       result.enableSpecularAntiAliasing =
@@ -633,6 +638,8 @@ export function createViewer(
     }
     if (source.surfaceMap) data.uvs = source.surfaceMap.uv;
     data.applyToMesh(mesh, !!source.skin?.morphs.length);
+    const aperture = engine.getCaps().standardDerivatives && windowChart(source);
+    if (aperture) mesh.setVerticesData("paneFrame", aperture, false, 4);
     // Bind a separate immutable datum before a pose can update positions.
     // The UV pair follows a fibre bundle. Volumetric noise consumes XYZ.
     if (source.detail?.strength)
@@ -1114,7 +1121,8 @@ export function createViewer(
         if (engine.getHardwareScalingLevel() !== 1 / quality.scale)
           engine.setHardwareScalingLevel(1 / quality.scale);
         for (const finish of finishLeases) {
-          if (finish instanceof PhysicalSurface) finish.setQuality(quality.tier);
+          if (finish instanceof PhysicalSurface || finish instanceof WindowSurface)
+            finish.setQuality(quality.tier);
           else finish.setQuality(highDetail(quality.tier));
         }
         for (const { texture } of maps.values())

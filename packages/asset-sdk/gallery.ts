@@ -211,6 +211,12 @@ export interface GalleryMesh {
   readonly surfaces?: readonly (SurfaceRange & {
     readonly part: string;
     readonly sourcePart?: string;
+    /** Optional unsigned opening token (1..0xffffff), shared only by co-planar
+     * panes of one unmodelled room. The LAST two triangles of this range
+     * form its upright, exterior-facing quad; any preceding stock is the
+     * backing and returns of that pane. Visual-only, never a physical room,
+     * activation, transparency or collision claim. */
+    readonly windowOpening?: number;
   })[];
   readonly material: string;
   /** sRGB components in [0,1]. */

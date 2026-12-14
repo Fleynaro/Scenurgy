@@ -66,6 +66,30 @@ to the shading normal, and Ultra adds a finer close-range band. Small features f
 with projected footprint. These tiers alter sampling, not physical dimensions, collision,
 part identity or LOD. Set `weathering` on the projected finish to modulate weathering.
 
+### Window interiors on shells
+
+When a facade omits its real rooms, an eligible glass range can identify its
+outward final quad with `windowOpening`. All panes of a divided sash share a stable,
+non-zero 24-bit key. The browser derives one four-float channel per vertex of the
+affected glass batch: opening-relative UV, aspect and key. No texture or furniture
+mesh is transported, placed in the scene, added to collisions or made pickable.
+The original ranges and real alpha of adjoining untagged doors and guards survive.
+Buildings opt out for detailed Near interiors, section views of those interiors,
+destructible inspections and transparency below 0.5. With no derivative support
+the original glass is used.
+
+Eco and Standard use a closed, tinted pane with view-dependent sky reflection.
+HD intersects rays with a virtual room in the pane's tangent frame, clipping the
+furnishing layer to the first floor, ceiling, rear or side wall. Ultra adds a second
+near layer. The seed fixes furniture, blinds and occupancy, while the current stage
+or Vector hour changes light. The reflection term uses stage sky colour, not a
+screen-space image or traced reflection of surrounding buildings. This is a
+street-facing illusion, not a navigable room or a general glass treatment.
+
+See [Interior Mapping, J. van Dongen (CGI 2008)](https://www.proun-game.com/Oogst3D/CODING/InteriorMapping/InteriorMapping.pdf)
+for the ray/plane construction. The procedural stock and silhouettes here are
+generated directly, not captured or baked from a model.
+
 ## Rigged draws
 
 The optional [SDK rig](../../../../packages/asset-sdk/rig.ts) is realized by [RigPlayer](rig.ts) inside this scene. Each absolute bind centre becomes a parent-local translation. The resulting Babylon skeleton is shared by all weighted material splits. Unweighted draws stay static. The controller keeps one native animation group for the selected clip, releases it before selecting another and resets untracked joints to bind. It samples Babylon quaternion and translation tracks with a normalized playhead. A scene-owned animation clock would continue while the preview sleeps, so the viewer explicitly advances the group from visible frame intervals capped at 80 ms. A seek can inspect the exact last sample. Playing wraps to the beginning. Shadows refresh with pose changes. Clicking refreshes posed triangle positions and bounds only for picking, while GPU skinning handles ordinary draws. Bind bounds remain the sizing reference for overview cameras. Portrait uses the rig's declared detail sphere. When a focus joint is supplied, the camera follows the animated centre through its actual ancestor matrices. It keeps manual orbit, zoom and pan relative to that centre, including on a paused seek or an LOD change.

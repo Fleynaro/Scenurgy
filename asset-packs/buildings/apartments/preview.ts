@@ -1,3 +1,4 @@
+import { aperture } from "../surface";
 import { publishBuildingMotion } from "../houses/gallery-motion";
 import type { GalleryModel, GalleryValues, GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
@@ -34,7 +35,11 @@ export async function preview(values: GalleryValues, destructible = false): Prom
     const surfaces = batch.surfaces.map((range) => {
       const s = owners.get(range.slot);
       if (!s) throw Error("Unbound apartment surface");
-      return { ...range, part: s.id };
+      return {
+        ...range,
+        part: s.id,
+        ...aperture(d, s, destructible || (level === 0 && p.interior) || p.glassOpacity < 0.5),
+      };
     });
     const first = surfaces[0],
       role = first && owners.get(first.slot)?.finish;

@@ -137,6 +137,12 @@ function checkMesh(mesh: GalleryMesh, maps: GallerySurfaceMapBudget, full: boole
       if (
         !label(range.part) ||
         !label(range.slot) ||
+        (range.windowOpening !== undefined &&
+          (mesh.stock !== "glass" ||
+            !Number.isInteger(range.windowOpening) ||
+            range.windowOpening <= 0 ||
+            range.windowOpening > 0xffffff ||
+            range.indexCount < 6)) ||
         range.firstIndex !== offset ||
         !Number.isSafeInteger(range.indexCount) ||
         range.indexCount <= 0 ||

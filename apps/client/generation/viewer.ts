@@ -87,7 +87,9 @@ export function present(
       stage.key.intensity *= sky.intensity;
       scene.clearColor = new Color4(...sky.color, 1);
     }
-    const create = surfaces(scene, q);
+    const create = surfaces(scene, q, () =>
+      sky ? Math.max(0, Math.min(1, 1 - sky.intensity)) : stage.night(),
+    );
     let lease = install(frame, create);
     const stars = (sky?.stars ?? []).map((part) => {
       const mesh = create(part);

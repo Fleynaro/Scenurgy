@@ -248,6 +248,9 @@ export function createStage(scene: Scene) {
   }
   const restLight = Vector3.Zero();
   let receiverSkin = 0;
+  // In contrast to exposure, this describes the observer's actual time of
+  // day. A dim studio lamp must not turn all virtual windows into night shots.
+  let roomNight = 0;
   return {
     setPracticalPower: host.setPracticalPower.bind(host),
     resetPracticalPower: host.resetPracticalPower.bind(host),
@@ -260,6 +263,8 @@ export function createStage(scene: Scene) {
     },
     /** Live incident light used by opt-in scattering finishes. */
     key,
+    /** @returns Night weight for facade lighting in the current environment. */
+    night: () => roomNight,
     /** @param space - Legacy ungrounded projection, e.g. a supplied cosmos.
      * @param context - Optional admitted presentation; no pack names or roles.
      * @param quality - Bounded host preferences, never a builder input. */
@@ -344,6 +349,7 @@ export function createStage(scene: Scene) {
     },
     /** @param name - Selected light rig. @param intensity - Relative illumination with 1 as authored. */
     light(name: GalleryLight, intensity: number): void {
+      roomNight = name === "night" ? 1 : name === "dusk" ? 0.47 : 0;
       const profile = hints?.profile;
       intensity *= hints?.intensity ?? 1;
       const rig = rigs[name],
@@ -396,6 +402,7 @@ export function createStage(scene: Scene) {
       if (hints?.atmosphere) {
         const { phase, visibility } = hints.atmosphere;
         const cycle = skyCycle(phase);
+        roomNight = phase;
         scene.fogMode = Scene.FOGMODE_EXP2;
         scene.fogDensity = 1 / visibility;
         scene.fogColor = cycle.air;
