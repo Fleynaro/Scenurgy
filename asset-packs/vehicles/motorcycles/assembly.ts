@@ -1,7 +1,17 @@
 import { curveSamples } from "../fabrication/curves";
 import { type Panel } from "../fabrication/panels";
 import { layout } from "./layout";
-import { type Paint, type V, type Pen, type Ring, mix, casework, cuts, loft } from "./forms";
+import {
+  type Paint,
+  type V,
+  type Pen,
+  type Ring,
+  type Fold,
+  mix,
+  casework,
+  cuts,
+  loft,
+} from "./forms";
 import type { MotorcycleParameters } from "./parameters";
 import type { Component, Socket } from "./catalog";
 
@@ -103,7 +113,7 @@ export class Bike {
     at: V,
     rings: readonly Ring[],
     exp = 0.72,
-    sharp = false,
+    sharp: Fold = false,
     last = 2,
   ) {
     this.part(

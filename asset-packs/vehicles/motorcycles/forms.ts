@@ -26,15 +26,77 @@ export const turn = 2 * Math.PI;
 /** One transverse former: longitudinal station, centre height, half width,
  * half height, optional lateral offset. Nonzero ends keep closing fans valid. */
 export type Ring = readonly [z: number, y: number, w: number, h: number, x?: number];
+/** A pressed transition uses the same sparse control cage as a folded
+ * part at distance, but rolls its shoulders in a close inspection. True
+ * still means an intentional crease; never soften an entire material. */
+export type Fold = boolean | "pressed";
+
+/** @param a - First section. @param b - Following section.
+ * @param t - Fraction between them. @returns Full interpolated former. */
+function blend(a: Ring, b: Ring, t: number): Ring {
+  return [
+    a[0] + t * (b[0] - a[0]),
+    a[1] + t * (b[1] - a[1]),
+    a[2] + t * (b[2] - a[2]),
+    a[3] + t * (b[3] - a[3]),
+    (a[4] ?? 0) + t * ((b[4] ?? 0) - (a[4] ?? 0)),
+  ];
+}
+
+/** @param cage - Authored stations. @param steps - Chords per rollover.
+ * @returns A bounded quadratic fillet at each inner shoulder. Its tangent
+ * joins the two straight generators exactly. The outer quarters cannot
+ * overlap even for short or very steep sections. The control hull keeps
+ * radii positive and leaves both end planes and seal contacts unchanged. */
+function press(cage: readonly Ring[], steps: number) {
+  const rings: Ring[] = [];
+  cage.forEach((ring, i) => {
+    const prev = cage[i - 1],
+      next = cage[i + 1];
+    if (!prev || !next) {
+      rings.push(ring);
+      return;
+    }
+    const a = blend(ring, prev, 0.25),
+      b = blend(ring, next, 0.25);
+    for (let j = 0; j <= steps; j++) {
+      const t = j / steps;
+      rings.push(blend(blend(a, ring, t), blend(ring, b, t), t));
+    }
+  });
+  return rings;
+}
+
 /** @param m - Requested LOD. @param paint - One uninterrupted pressed panel.
- * @param rings - Increasing stations, positive half extents.
+ * @param cage - Increasing stations, positive half extents.
  * @param exponent - 1 for ellipse, less than 1 for a squarer superellipse.
- * @param sharp - Deliberate facets for folded metal; retain corner azimuths.
+ * @param sharp - Deliberate facets or a moulded transition; retain rim creases.
  * @returns Nothing. Bridge corresponding azimuths of neighbouring formers.
- * Straight generators keep the original silhouette stations at every LOD.
+ * Only a pressed profile rolls inner shoulders. Other stations stay exact.
  * Unlike a scaled ellipsoid this can turn up into a tail or sink into a seat. */
-export function loft(m: Pen, paint: Paint, rings: readonly Ring[], exponent = 0.72, sharp = false) {
-  const n = sharp ? 8 : curveSamples(m, [20, 28, 40, 48], [12, 16, 20, 24], 8);
+export function loft(
+  m: Pen,
+  paint: Paint,
+  cage: readonly Ring[],
+  exponent = 0.72,
+  sharp: Fold = false,
+) {
+  const rolled =
+    sharp === "pressed" &&
+    m.level === 0 &&
+    (m.geometryQuality === "high" || m.geometryQuality === "ultra");
+  const rings = rolled ? press(cage, m.geometryQuality === "ultra" ? 4 : 2) : cage;
+  const folded = sharp && !rolled;
+  // A palm-sized surround should not cost as much as the complete front
+  // pressing. Both keep all eight original corner azimuths.
+  const tiny = rolled && cage.every((r) => Math.max(r[2], r[3]) < 0.1);
+  const n = folded
+    ? 8
+    : tiny
+      ? m.geometryQuality === "ultra"
+        ? 24
+        : 16
+      : curveSamples(m, [20, 28, 40, 48], [12, 16, 20, 24], 8);
   // sin(pi) is not exactly zero. Fractional powers magnify that residue
   // into visible creases; snap only mathematical axis intercepts.
   const signs = (v: number, k: number) =>
@@ -64,11 +126,19 @@ export function loft(m: Pen, paint: Paint, rings: readonly Ring[], exponent = 0.
         const angle = ((end ? i : i - 1) * turn) / n;
         const nx = signs(Math.cos(angle), 2 - exponent) / ring[2],
           ny = signs(Math.sin(angle), 2 - exponent) / ring[3];
-        const lo = end ? r : p,
+        let lo = end ? r : p,
           hi = end ? s : q;
-        return [nx, ny, -(nx * (hi[0] - lo[0]) + ny * (hi[1] - lo[1])) / (b[0] - a[0])];
+        if (rolled) {
+          // Use the same lengthwise tangent on both sides of a shared ring.
+          // This preserves a continuous reflection across the rounded shoulder.
+          const k = ring === a ? j - 1 : j;
+          const sector = end ? i : i - 1;
+          lo = point(rings[k - 1] ?? ring, sector);
+          hi = point(rings[k + 1] ?? ring, sector);
+        }
+        return [nx, ny, -(nx * (hi[0] - lo[0]) + ny * (hi[1] - lo[1])) / (hi[2] - lo[2])];
       };
-      m.face(paint, outside, p, q, s, r, sharp ? undefined : normal);
+      m.face(paint, outside, p, q, s, r, folded ? undefined : normal);
       if (j === 1) m.face(paint, [0, 0, -1], centre(a), p, r);
       if (j === rings.length - 1) m.face(paint, [0, 0, 1], centre(b), q, s);
       p = r;

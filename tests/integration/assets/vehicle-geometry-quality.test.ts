@@ -65,6 +65,21 @@ it("keeps the windshield optically continuous at fixed distance and hard rims in
     if (geometryQuality === "standard") expect(digest(model)).toBe(digest(standard));
     if (geometryQuality === "ultra") {
       expect(glass.degrees).toBeLessThan(5);
+      // Smooth only the rolled side walls. Both cut ends must stay closed
+      // on the original planes; neighbouring folded flanks remain angular.
+      for (const part of [
+        "bike.cowl.nose",
+        "bike.cockpit.right.mirror",
+        "bike.cockpit.right.mirror.face",
+      ]) {
+        const formed = shoulder(model, part);
+        const original = shoulder(standard, part);
+        expect(formed.planes).toEqual(original.planes);
+        expect(formed.jumps).toBe(0);
+        expect(original.jumps).toBeGreaterThan(0);
+        expect(formed.sides).toBeGreaterThan(original.sides);
+      }
+      expect(shoulder(model, "bike.cowl.right")).toEqual(shoulder(standard, "bike.cowl.right"));
       const enabled = await bike.buildGeometry(
         { ...values, destructible: true },
         { geometryQuality },
@@ -128,3 +143,36 @@ it.each(vehicles)(
   },
   60000,
 );
+
+/** @param model - Installed inspection model. @param name - One stable owner.
+ * @returns Hard end planes and normal continuity on the shell, independently
+ * of how many materials share the buffer. Count actual corners, not metadata. */
+function shoulder(model: GalleryModel, name: string) {
+  const normals = new Map<string, string>();
+  const planes = new Set<number>();
+  let jumps = 0,
+    sides = 0;
+  for (const { positions: p, normals: n, indices, surfaces, part } of model.meshes) {
+    if (!n) continue;
+    for (const range of surfaces ?? [{ part, firstIndex: 0, indexCount: indices.length }]) {
+      if (range.part !== name) continue;
+      const corners = new Set(
+        indices.subarray(range.firstIndex, range.firstIndex + range.indexCount),
+      );
+      for (const vertex of corners) {
+        const i = vertex * 3;
+        if (n[i] === 0 && n[i + 1] === 0 && Math.abs(Number(n[i + 2])) === 1) {
+          planes.add(Number(p[i + 2]));
+          continue;
+        }
+        const key = p.subarray(i, i + 3).join(",");
+        const normal = n.subarray(i, i + 3).join(",");
+        if (normals.has(key) && normals.get(key) !== normal) jumps++;
+        normals.set(key, normal);
+        sides++;
+      }
+    }
+  }
+  expect(planes.size).toBe(2);
+  return { planes, jumps, sides };
+}

@@ -364,7 +364,7 @@ export function cockpit(t: Bike) {
           [at[2] + 0.034, at[1], 0.04, 0.027, at[0]],
         ],
         round ? 1 : 0.52,
-        !round,
+        round ? false : "pressed",
       );
       t.shell(
         id + ".mirror.face",
@@ -376,7 +376,7 @@ export function cockpit(t: Bike) {
           [at[2] - 0.009, at[1], 0.063, 0.039, at[0]],
         ],
         round ? 1 : 0.52,
-        !round,
+        round ? false : "pressed",
       );
     }
   }

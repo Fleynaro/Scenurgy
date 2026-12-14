@@ -31,7 +31,7 @@ Near examples from the first preset in each family. Counts are triangles, not ti
 | Builder | Variable sections | Eco | Standard | High | Ultra |
 | --- | --- | ---: | ---: | ---: | ---: |
 | [Car](automobiles/wheels.ts) | Tyre, bead and rim barrel | 39,328 | 42,208 | 44,128 | 46,048 |
-| [Motorcycle](motorcycles/README.md#geometry-quality-at-a-fixed-distance) | Screen and bead, mudguards, tyres, rounded shells, turned fittings | 24,916 | 30,692 | 36,428 | 43,276 |
+| [Motorcycle](motorcycles/README.md#geometry-quality-at-a-fixed-distance) | Screen and bead, mudguards, tyres, rounded shells, turned fittings | 24,916 | 30,692 | 37,516 | 45,532 |
 | [Truck](fabrication/wheels.ts) | Exposed wheels and recessed twins | 40,546 | 43,922 | 46,290 | 48,658 |
 | [Bus](fabrication/wheels.ts) | Tyres and rims in each articulated unit | 29,736 | 31,928 | 33,448 | 34,968 |
 | [Train](trains/running-gear.ts) | Bogie discs, flanges and driven wheels | 17,480 | 18,728 | 21,224 | 23,720 |

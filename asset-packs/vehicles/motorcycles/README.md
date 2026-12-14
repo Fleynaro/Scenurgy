@@ -16,12 +16,12 @@ Apex · Supersport, seed 201, **Near** distance and **HD** materials in the same
 | --- | --- |
 | [![Before: blocky glints on clear plastic](apex-before.jpg)](apex-before.jpg) | [![Ultra: curved highlights on the blade and pane](apex-ultra.jpg)](apex-ultra.jpg) |
 
-Select **Geometry** separately from the distance and material controls. The [sampling profiles](../fabrication/curves.ts) refine turned and swept surfaces, not the number of spokes or the physical mounting points. The [glass](cockpit.ts) uses the parametric surface derivatives at each corner; even Eco removes the discontinuity across neighbouring quads. Folded fairings, flat end faces and rim edges keep their intentional creases.
+Select **Geometry** separately from the distance and material controls. The [sampling profiles](../fabrication/curves.ts) refine turned and swept surfaces, not the number of spokes or the physical mounting points. The [glass](cockpit.ts) uses the parametric surface derivatives at each corner; even Eco removes the discontinuity across neighbouring quads. High and Ultra at Near additionally roll the shoulders on the moulded nose and mirror surrounds. Folded side panels, flat end faces and lens edges keep their intentional creases.
 
 | Apex · Near | Eco | Standard | High | Ultra |
 | --- | ---: | ---: | ---: | ---: |
 | Windscreen triangles | 96 | 320 | 768 | 1,920 |
-| Whole motorcycle triangles | 24,916 | 30,692 | 36,428 | 43,276 |
+| Whole motorcycle triangles | 24,916 | 30,692 | 37,516 | 45,532 |
 
 At **Mid** the same controls select lower sampling budgets. At **Far** all four share one 5,352-triangle representation on this preset. In all twelve combinations this assembly keeps 413 parts, five attachments, two supports and five colliders. These counts describe this preset, not performance guarantees. The geometry control changes neither the saved construction recipe nor the material tier.
 

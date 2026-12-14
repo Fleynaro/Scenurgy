@@ -401,7 +401,7 @@ function fairing(t: Bike) {
       [z + 0.059, y - 0.011, w * 0.62, 0.051],
     ],
     0.65,
-    cover || p.fairing === "full",
+    cover || p.fairing === "full" ? "pressed" : false,
   );
   if (low)
     t.shell(
