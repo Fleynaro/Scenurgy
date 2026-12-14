@@ -13,6 +13,7 @@ import type {
 } from "../contracts";
 import { createResolver } from "../resolver";
 import { buildTerrain, caveReservations, surfaceFor } from "../terrain";
+import { buildUrban, routeProviders, streetReservations } from "../urban";
 import { LIMITS, owner, pageBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
 import { prepareMap } from "./prepare";
@@ -66,9 +67,11 @@ export type PageGeneration = Readonly<{
  */
 export function openVectorGeneration(map: unknown, options: PageOptions = {}): PageGeneration {
   const { issues, prepared } = prepareMap(map);
-  const resolve = createResolver(options.providers ?? [], {
-    includeDefaults: options.includeDefaults ?? options.providers === undefined,
-  });
+  const defaults = options.includeDefaults ?? options.providers === undefined;
+  const resolve = createResolver(
+    [...(defaults ? routeProviders : []), ...(options.providers ?? [])],
+    { includeDefaults: defaults },
+  );
   let prepass: ReturnType<typeof placeRequired> | undefined;
   async function plan(signal?: AbortSignal) {
     if (prepass) return prepass;
@@ -76,20 +79,36 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     const sampler = prepared;
     const cache = new Map<
       string,
-      { surface: ReturnType<typeof surfaceFor>; blocked: readonly Reservation[] }
+      {
+        surface: ReturnType<typeof surfaceFor>;
+        authored: readonly Reservation[];
+        allStreets: () => readonly Reservation[];
+      }
     >();
-    function siteFor(p: XZ) {
+    function siteFor(p: XZ, exact: boolean) {
       const page = owner(p);
-      const key = `${page.x}:${page.z}`;
-      const cached = cache.get(key);
-      if (cached) return cached;
-      const local = sampler.forPage(page);
-      const surface = surfaceFor(local);
-      const site = { surface, blocked: caveReservations(local, surface) };
-      const oldest = cache.keys().next().value;
-      if (cache.size >= 12 && oldest !== undefined) cache.delete(oldest);
-      cache.set(key, site);
-      return site;
+      const key = JSON.stringify(page);
+      let site = cache.get(key);
+      if (!site) {
+        const map = sampler.forPage(page);
+        const surface = surfaceFor(map);
+        const caves = caveReservations(map, surface);
+        const footprint = { map, bounds: pageBounds(page), reservations: caves };
+        const authored = [
+          ...caves,
+          ...streetReservations(footprint, surface, { authoredOnly: true }),
+        ];
+        let all: readonly Reservation[] | undefined;
+        site = {
+          surface,
+          authored,
+          allStreets: () => (all ??= [...caves, ...streetReservations(footprint, surface)]),
+        };
+        const oldest = cache.keys().next().value;
+        if (cache.size >= 12 && oldest !== undefined) cache.delete(oldest);
+        cache.set(key, site);
+      }
+      return { surface: site.surface, blocked: exact ? site.authored : site.allStreets() };
     }
     const work = placeRequired(prepared, siteFor, resolve, signal);
     prepass = work;
@@ -125,8 +144,9 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       try {
         const map = prepared.forPage(address);
         const surface = surfaceFor(map);
+        const committedPlan = await plan(signal);
         const required = await projectRequired(
-          await plan(signal),
+          committedPlan,
           address,
           bounds,
           job.lod,
@@ -141,14 +161,32 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           lod: job.lod,
           contextAt: prepared.contextAt,
           resolve,
-          reservations: required.reservations,
+          // Every candidate (not just owners in this page) participates in
+          // exact road setbacks and vegetation clearance at the border.
+          reservations: [
+            ...caveReservations(map, surface),
+            ...committedPlan.placements.map((p) => p.reservation),
+          ],
           ...(signal ? { signal } : {}),
         };
-        const terrain = await buildTerrain(input, surface);
-        const instances = [...terrain.instances, ...required.instances].sort(compareId);
+        const urban =
+          defaults || map.features.some((f) => f.role === "road" && !f.id.startsWith("~auto:"))
+            ? await buildUrban(input, surface)
+            : { instances: [], dependencies: [], reservations: [], issues: [] };
+        if (signal?.aborted) return stop();
+        const terrain = await buildTerrain(
+          { ...input, reservations: [...input.reservations, ...urban.reservations] },
+          surface,
+        );
+        const instances = [...terrain.instances, ...required.instances, ...urban.instances].sort(
+          compareId,
+        );
         const dependencies = [
           ...new Map(
-            [...required.dependencies, ...terrain.dependencies].map((p) => [`${p.x}:${p.z}`, p]),
+            [...required.dependencies, ...terrain.dependencies, ...urban.dependencies].map((p) => [
+              `${p.x}:${p.z}`,
+              p,
+            ]),
           ).values(),
         ];
         const explicitPending: Issue[] = map.features.flatMap((f) =>
@@ -156,7 +194,6 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           (f.role === "city" ||
             f.role === "settlement" ||
             f.role === "district" ||
-            f.role === "road" ||
             f.role === "forest")
             ? [
                 {
@@ -187,7 +224,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           bounds,
           instances,
           dependencies,
-          issues: [...required.issues, ...terrain.issues, ...explicitPending],
+          issues: [...required.issues, ...terrain.issues, ...urban.issues, ...explicitPending],
         };
       } catch (error) {
         if (signal?.aborted) return stop();

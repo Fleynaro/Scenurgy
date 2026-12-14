@@ -126,6 +126,92 @@ describe("Vector World page boundary", () => {
     expect(tree?.at.z).toBe(90);
   });
 
+  it("projects a skew authored water crossing with dry approaches", async () => {
+    const map: VectorMap = {
+      ...seedMap,
+      seed: 597,
+      features: [
+        {
+          id: "crossing",
+          kind: "line",
+          role: "road",
+          width: 8,
+          points: [
+            { x: -118, z: -30 },
+            { x: 119, z: 36 },
+          ],
+        },
+        {
+          id: "watercourse",
+          kind: "line",
+          role: "river",
+          width: 16,
+          points: [
+            { x: -40, z: -240 },
+            { x: 5, z: 5 },
+            { x: 10, z: 175 },
+          ],
+        },
+      ],
+    };
+    const run = openVectorGeneration(map);
+    const addresses = [
+      { x: -1, z: -1 },
+      { x: 0, z: 0 },
+      { x: -1, z: 0 },
+      { x: 0, z: -1 },
+    ];
+    const outputs = await Promise.all(addresses.map((page) => run.page({ page, lod: 2 })));
+    const parts = outputs.flatMap((p) => p.instances).filter((i) => i.source === "crossing");
+    expect(parts.some((i) => i.classId === "bridge")).toBe(true);
+    expect(parts.some((i) => i.classId === "road")).toBe(true);
+    expect(parts.every((i) => i.providerId === "routes:network")).toBe(true);
+    expect(new Set(parts.map((i) => i.id)).size).toBe(parts.length);
+  });
+
+  it.fails(
+    "retains dry approaches when a coarse road-section seam is inside the river",
+    async () => {
+      const map: VectorMap = {
+        ...seedMap,
+        features: [
+          {
+            id: "crossing",
+            kind: "line",
+            role: "road",
+            width: 8,
+            points: [
+              { x: -111, z: -30 },
+              { x: 113, z: 35 },
+            ],
+          },
+          {
+            id: "watercourse",
+            kind: "line",
+            role: "river",
+            width: 16,
+            points: [
+              { x: -40, z: -250 },
+              { x: 7, z: 8 },
+              { x: 9, z: 174 },
+            ],
+          },
+        ],
+      };
+      const run = openVectorGeneration(map);
+      const addresses = [
+        { x: -1, z: -1 },
+        { x: 0, z: 0 },
+        { x: -1, z: 0 },
+        { x: 0, z: -1 },
+      ];
+      const outputs = await Promise.all(addresses.map((page) => run.page({ page, lod: 2 })));
+      const parts = outputs.flatMap((p) => p.instances).filter((i) => i.source === "crossing");
+      expect(parts.some((i) => i.classId === "bridge")).toBe(true);
+      expect(parts.filter((i) => i.classId === "road").length).toBeGreaterThanOrEqual(2);
+    },
+  );
+
   it("reports a hard false provider and pre-cancellation instead of relocating the pin", async () => {
     const map: VectorMap = {
       ...seedMap,
