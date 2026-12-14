@@ -3,6 +3,9 @@ import type { FlightDrawing } from "../../shared/flight-contract";
 /** The seat track moves in millimetres inside a uniformly scaled airframe. */
 const drawing: FlightDrawing = {
   frame: "eta",
+  flashes: () => [
+    { id: "rails", label: "Tine rims", parts: ["port.rim", "starboard.rim"], sloped: "segmented" },
+  ],
   profile: {
     id: "eta-2-jedi-starfighter",
     name: "Eta-2 Jedi Starfighter",

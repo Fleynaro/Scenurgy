@@ -109,6 +109,7 @@ export function decodeN1Refit(source: unknown): RefitParams {
   return { ...shell, ...(options as Extras), design: n1RefitDesign };
 }
 const labels = {
+  noseInset: "Nose inlay",
   socket: "R-series service well",
   plate: "Removable annular shroud",
   bath: "Pilot tub",

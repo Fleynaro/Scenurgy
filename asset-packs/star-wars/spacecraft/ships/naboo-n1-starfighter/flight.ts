@@ -3,6 +3,7 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 /** The callout uses the fitted inspection cockpit rather than the exterior-only edition. */
 const drawing: FlightDrawing = {
   frame: "n1",
+  flashes: () => [{ id: "nose", label: "Nose inlays", parts: ["port.inlay", "starboard.inlay"] }],
   profile: {
     id: "naboo-n1-starfighter",
     name: "Naboo N-1 Starfighter",

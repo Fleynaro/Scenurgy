@@ -59,7 +59,7 @@ export async function lambdaInspectionManifest() {
   const { starWarsManifest } = await import("../../../worker-assets");
   return {
     ...starWarsManifest,
-    version: "1.18.0-lambda.1",
+    version: "1.18.0-lambda.2",
     symbols: [...starWarsManifest.symbols, ...lambdaSymbols],
   };
 }
@@ -172,7 +172,9 @@ async function buildLambda(values: GalleryValues, context?: GalleryBuildContext)
       lambdaFinishes(p),
       { min: [-25, -16, -14], max: [25, 25, 14] },
       "standard",
-      motion.capture,
+      (construction) => {
+        motion.capture(construction);
+      },
       context?.geometryQuality,
     ),
   );

@@ -1,6 +1,7 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { down, bow, aft } from "../cruiser/mesh";
 import { sample } from "../../shared/paint";
+import { chinId, chinFace } from "./layout";
 import type { Paint, Skin } from "./skin";
 import { mix, rail, oval, tau, count } from "./round";
 
@@ -205,15 +206,11 @@ export function prow(m: Skin, seed: number) {
     const pt = (z: number): Vec3 => [side * (0.984 + (z - 7.14) * 0.093), 0.98, z];
     rail(m, "seam", pt(7.209), pt(7.353), 0.137, 0.107, count(m, 16, 12, 6));
     rail(m, "steel", pt(7.3), pt(8.795), 0.058, 0.042, count(m, 16, 10, 6));
-    rail(
-      m,
-      "ash",
-      [1.138 * side, 0.98, 8.76],
-      [1.138 * side, 0.98, 8.845],
-      0.049,
-      0.049,
-      count(m, 16, 10, 6),
-    );
+    // Isolate the existing cap inside the same paint batch in the furnished
+    // edition only. Older hulls keep their original semantic ranges.
+    if (m.furnished) m.select(chinId(side));
+    rail(m, "ash", chinFace(side, 8.76), chinFace(side, 8.845), 0.049, 0.049, count(m, 16, 10, 6));
+    if (m.furnished) m.select();
     if (m.level !== 2) {
       rail(m, "ash", pt(7.631), pt(8.708), 0.069, 0.052, 12);
       for (let j = 0; j < 3; j++)

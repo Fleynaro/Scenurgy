@@ -26,7 +26,7 @@ export async function n1InspectionManifest() {
   const { starWarsManifest } = await import("../../../worker-assets");
   return {
     ...starWarsManifest,
-    version: "1.18.0-n1.2",
+    version: "1.18.0-n1.3",
     symbols: [...starWarsManifest.symbols, ...n1RefitSymbols],
   };
 }

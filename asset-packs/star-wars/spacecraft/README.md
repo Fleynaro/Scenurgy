@@ -64,13 +64,52 @@ visual data, independent of game contact, physics, colour overrides and health.
 check all default drawings. The projected groups represent the four X-wing
 tips, Y-wing nose and dorsal pairs, ARC-170 wing pair, common TIE Fighter
 and Bomber pod trim, Interceptor wing plugs, Slave I paired trim, CR90
-drums and shoulder trim, and the two Venator banks. The other drawings do
-not expose confirmed individual points; missing parts return no matching
-group. That is a modeling limit, not a statement that those ships are
-unarmed in fiction. The [X-wing](https://www.starwars.com/databank/X-Wing-Starfighter)
+drums and shoulder trim, and the two Venator banks. The [X-wing](https://www.starwars.com/databank/X-Wing-Starfighter)
 and [ARC-170](https://www.starwars.com/databank/arc-170-starfighter)
 Databank entries inform the wing labels; the game does not depict every
 canonical effect, including the ARC-170 rear position.
+
+### Additional drawing survey
+
+The other fourteen flight drawings were checked against the references
+below. The links identify the fictional ship and its visible trim; the
+chosen attachment to a particular mesh is our **visual interpretation**,
+not a claim that the source specifies exact coordinates. No copied art.
+
+**Five more projections** (14 of 23 default Near drawings in total):
+
+- [Naboo N-1](https://www.starwars.com/databank/naboo-n-1-starfighter):
+  two narrow dark inlays follow the actual chrome nose loft, not the engines.
+- [Eta-2](https://www.starwars.com/databank/eta-2-jedi-starfighter):
+  use the ends of the existing segmented inner rims, not the outer fins.
+- [Delta-7](https://www.starwars.com/databank/delta-7-jedi-starfighter):
+  the two existing forward caps on the low wing blisters.
+- [LAAT/i](https://www.starwars.com/databank/Republic-Attack-Gunship):
+  two existing chin lights, now independently named in the furnished
+  projection. Unlike the other four here, these are present even at Far.
+- [Lambda](https://www.starwars.com/databank/Imperial-Shuttle):
+  two inset pairs on the forward hub faces. This does not represent every
+  position mentioned by the Databank. They stay on the fixed hubs.
+
+**No projection yet** is a modeling limit, not a declaration that a ship
+is unarmed. In particular:
+
+- [Millennium Falcon](https://www.starwars.com/databank/millennium-falcon)
+  and [Imperial Star Destroyer](https://www.starwars.com/databank/imperial-star-destroyer):
+  broad housings and panels do not identify individual luminous ends.
+- [Vulture](https://www.starwars.com/databank/vulture-droid),
+  [Invisible Hand](https://www.starwars.com/databank/invisible-hand)
+  and [Lucrehulk](https://www.starwars.com/databank/trade-federation-battleship):
+  no verified individual tip in the exterior projection. Sensor optics,
+  interior objects and docking apertures are not substitutes.
+- [Acclamator](https://www.atomicmassgames.com/character/galactic-republic-fleet-starter/)
+  and [Munificent](https://www.atomicmassgames.com/character/separatist-alliance-fleet-starter/):
+  the licensed Armada references identify the miniatures but do not
+  establish an exact match to trim on these procedural models.
+
+**Deliberately excluded:** [Naboo Royal Starship](https://www.starwars.com/databank/naboo-royal-starship)
+is explicitly unarmed. [Arclight](ships/cruiser/README.md) is a project
+original with no authored optical group, not a licensed reference design.
 
 ## Flight damage
 

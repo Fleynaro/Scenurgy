@@ -3,6 +3,18 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 /** The left-hand chair is the pilot seat, not the centred boarding aisle. */
 const drawing: FlightDrawing = {
   frame: "lambda",
+  flashes: () => [
+    {
+      id: "hubs",
+      label: "Forward hub pairs",
+      parts: [
+        "port.hub.starboard.inner",
+        "port.hub.starboard.outer",
+        "starboard.hub.starboard.inner",
+        "starboard.hub.starboard.outer",
+      ],
+    },
+  ],
   profile: {
     id: "lambda",
     name: "Lambda-class T-4a Shuttle",

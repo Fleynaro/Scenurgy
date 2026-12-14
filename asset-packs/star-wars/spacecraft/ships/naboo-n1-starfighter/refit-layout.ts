@@ -370,15 +370,62 @@ function well(p: Refit, f: Frame, put: Place) {
     s.ring(top, across, mul(front, -1), 0.292, 0.271, n);
   });
 }
+/** @param skins - Existing airframe. @param put - Piece sink.
+ * Keep the narrow dark inlays on the chrome nose itself, not on either
+ * nacelle. The 45 degree meridian belongs to both the 40 and 24 sided
+ * lofts. A tiny raised centre and tucked edges follow the taper exactly
+ * at each station, including custom width and overall length. */
+function noseInlays(skins: readonly Skin[], put: Place) {
+  const profile = skins.find((skin) => skin.name === "nose")?.profile;
+  if (!profile) return;
+  for (const side of signs) {
+    const rows = profile.slice(1, 4).map(([z, x, y, offset = 0], i) => {
+      const angle = i === 1 ? 0.089 : 0.049;
+      const point = (a: number, r: number): Vec3 => [
+        side * (x + r) * Math.cos(Math.PI / 4 + a),
+        offset + (y + r) * Math.sin(Math.PI / 4 + a),
+        z,
+      ];
+      return [point(-angle, -0.004), point(0, 0.024), point(angle, -0.004)] as const;
+    });
+    const first = rows[0],
+      last = rows[2];
+    if (!first || !last) continue;
+    put(
+      side < 0 ? "port.inlay" : "starboard.inlay",
+      "noseInset",
+      "nose",
+      first[1],
+      "inset",
+      (s) => {
+        for (const [i, row] of rows.entries()) {
+          const next = rows[i + 1];
+          if (!next) continue;
+          const normal: Vec3 = [side, 1, 0.4];
+          s.sheet(normal, row[0], row[1], next[1], next[0]);
+          s.sheet(normal, row[1], row[2], next[2], next[1]);
+        }
+        s.sheet(front, ...last);
+        s.sheet(mul(front, -1), ...first);
+      },
+      1,
+    );
+  }
+}
 /** @param quality - Near instrument stock. Only the emitted facets vary.
- * @param p - Airframe. @returns Stable owners and deferred fabrication,
+ * @param p - Airframe. @param skins - Retained loft profiles. @returns Stable owners and deferred fabrication,
  * shared between declaration and generation so LOD cannot drift. */
-export function drawing(p: Refit, quality: GalleryGeometryQuality = "standard") {
+export function drawing(
+  p: Refit,
+  skins: readonly Skin[],
+  quality: GalleryGeometryQuality = "standard",
+) {
   const parts: Component[] = [],
     f = refitFrame(p);
   const put: Place = (name, role, parent, centre, coat, draw, through = 2) =>
     parts.push({ name, role, parent, centre, coat, draw, through });
   shell(p, f, put);
+  noseInlays(skins, put);
   well(p, f, put);
   cabin(p, f, put, quality);
   return parts;

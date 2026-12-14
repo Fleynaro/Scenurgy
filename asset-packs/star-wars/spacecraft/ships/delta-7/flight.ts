@@ -3,6 +3,9 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 /** The occupied tub and the astromech well have different floor datums. */
 const drawing: FlightDrawing = {
   frame: "delta",
+  flashes: () => [
+    { id: "wings", label: "Wing caps", parts: ["port.hood.cap", "starboard.hood.cap"] },
+  ],
   profile: {
     id: "delta-7",
     name: "Delta-7 Jedi Starfighter",

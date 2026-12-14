@@ -28,7 +28,11 @@ function ends(points: Ring, bank: FlashBank) {
     // Straight multi-step spires have an exact terminal ring. The isolated
     // sloping sleeves each contain exactly two rings; retain the whole face,
     // not just its highest vertex, even with nonuniform authored stretching.
-    const tolerance = bank.sloped ? (max - min) * 0.24 : 1e-5;
+    // For a long articulated rail the end pair occupies a tiny part
+    // of the run. Never pull interior joins into either end sample.
+    const tolerance = bank.sloped
+      ? (max - min) * (bank.sloped === "segmented" ? 0.01 : 0.24)
+      : 1e-5;
     const front = vertices.filter((v) => max - sign * v[axis] <= tolerance);
     if (front.length < 3) return [];
     const anchor = mean(front);

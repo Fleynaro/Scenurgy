@@ -35,4 +35,8 @@ export function leaves(percentage: number) {
 export const baySides = [-1, 1] as const;
 export const flank = (side: number) => (side < 0 ? "port" : "starboard");
 export const panelId = (side: number, index: number) => flank(side) + ".door" + String(index);
+/** Existing prow end rings. Both the furnished drawing and its semantic
+ * manifest use this frame; the historical shell keeps its original paint. */
+export const chinId = (side: number) => flank(side) + ".chin";
+export const chinFace = (side: number, z: number): Vec3 => [1.138 * side, 0.98, z];
 export const emitterId = (side: number) => flank(side) + ".aftLens";

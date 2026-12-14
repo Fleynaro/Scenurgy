@@ -3,6 +3,7 @@ import type { FlightDrawing } from "../../shared/flight-contract";
 /** Always use the forward tandem seat, not a side blister or the aft chair. */
 const drawing: FlightDrawing = {
   frame: "laat",
+  flashes: () => [{ id: "chin", label: "Chin lights", parts: ["port.chin", "starboard.chin"] }],
   profile: {
     id: "laat-gunship",
     name: "Republic Gunship LAAT/i",

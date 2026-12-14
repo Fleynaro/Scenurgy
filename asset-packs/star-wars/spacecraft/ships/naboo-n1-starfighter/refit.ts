@@ -48,7 +48,7 @@ export function n1RefitConstruction(p: Refit): AssetConstruction {
     retained = construction(exterior(p)),
     skins = retainedSkins(p),
     old = new Set(skins.map((s) => s.name)),
-    parts = drawing(p),
+    parts = drawing(p, skins),
     origins = new Map(parts.map((part) => [part.name, part.centre]));
   const relative = (at: Vec3, owner?: string): Vec3 => {
     if (!owner || old.has(owner)) return mul(at, k);
@@ -208,8 +208,9 @@ export function linkN1Refit(pin: PackPin) {
         )
           return { kind: "Unknown", reason: "BudgetExceeded" };
         const p = prepared.parameters,
-          parts = drawing(p, level === 0 ? geometryQuality : undefined);
-        const geometry = lofts(exterior(p), level, retainedSkins(p), signal);
+          skins = retainedSkins(p),
+          parts = drawing(p, skins, level === 0 ? geometryQuality : undefined);
+        const geometry = lofts(exterior(p), level, skins, signal);
         const writer = new Metal<Refit, Coat>("airframe", p, level, p.length / 11);
         geometry.push(
           ...writer.build((s) => {

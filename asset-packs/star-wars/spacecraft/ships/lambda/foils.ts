@@ -215,6 +215,23 @@ function wing(d: Drawing, side: number) {
         s.ring(ring(5.962), across, up, 0.478, 0.403, n);
         s.tube(ring(5.892), ring(5.96), 0.447, 0.403, n);
       });
+      // Two shallow silver bezels sit in each dark recessed hub. Keep
+      // them on the fixed collar, not on the rotating outer wings. No
+      // proxy, extra mechanism or Far geometry is needed for a decal.
+      for (const s of sides) {
+        const offset: Vec3 = [s * side * 0.177, 0, 0];
+        d.rod(
+          collar + (s < 0 ? ".inner" : ".outer"),
+          "bezel",
+          collar + ".cap",
+          add(ring(5.93), offset),
+          add(ring(5.994), offset),
+          0.123,
+          "metal",
+          1,
+          0.105,
+        );
+      }
       continue;
     }
     d.rod(

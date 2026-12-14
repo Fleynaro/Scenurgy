@@ -56,7 +56,8 @@ export interface FlashBank {
   readonly parts: readonly string[];
   readonly outward?: "port" | "starboard" | "up";
   readonly paired?: boolean;
-  readonly sloped?: boolean;
+  /** Separate adjacent sections from a single sleeve with only two rings. */
+  readonly sloped?: boolean | "segmented";
 }
 /** Most engine circuits contain one aft-facing socket per named range.
  * Opt in explicitly to rake a curved ribbon, split a horizontal row of

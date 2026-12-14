@@ -26,7 +26,7 @@ import { laatDesign, laatProvider } from "./parameters";
 import { decodeInspection, metric, stations, type InspectionControls } from "./stations";
 import { CabinSkin, fitStation, fittings, type Fitting } from "./cabin-fittings";
 
-import { baySides, emitterId, leaves, panelId } from "./layout";
+import { baySides, chinId, chinFace, emitterId, leaves, panelId } from "./layout";
 import { inspectionCanopy, hull } from "./fuselage";
 import { cabin, doors } from "./bay";
 import { nacelles } from "./nacelles";
@@ -45,6 +45,7 @@ const finishesByRole = {
   drive: "Aft emitter glass",
 };
 const symbols: SymbolDefinition[] = [
+  { id: key("chin"), kind: "type", label: "Chin trim" },
   { id: key("aftLens"), kind: "type", label: "Aft lens" },
   ...roles.map(
     (role): SymbolDefinition => ({ id: key(role), kind: "type", label: fittings[role].label }),
@@ -62,7 +63,7 @@ export async function inspectionManifest() {
   const { starWarsManifest } = await import("../../../worker-assets");
   return {
     ...starWarsManifest,
-    version: starWarsManifest.version + "-laat.3",
+    version: starWarsManifest.version + "-laat.4",
     symbols: [...starWarsManifest.symbols, ...symbols],
   };
 }
@@ -124,6 +125,21 @@ export function inspectionConstruction(p: InspectionControls): AssetConstruction
       const tag = side < 0 ? "left" : "right";
       for (let strip = 0; strip < 6; strip++)
         panelOwners.set("doors." + tag + String(i) + "." + String(strip), part);
+    }
+    // These existing painted end rings share the hull material and mesh,
+    // but not an occurrence: each projects a separate point in flight.
+    const chin = id(chinId(side));
+    parts.push({
+      id: chin,
+      parent: id("hull"),
+      type: key("chin"),
+      pose: pose(chinFace(side, 8.8025)),
+    });
+    for (const list of details) list.push(chin);
+    for (const paint of ["ash", "shell"]) {
+      const original = palette.get(id("hull." + paint));
+      if (!original) throw new Error("Missing LAAT/i trim stock " + paint);
+      slots.push({ ...original, id: id(chin + "." + paint), part: chin });
     }
     const part = id(emitterId(side));
     parts.push({
