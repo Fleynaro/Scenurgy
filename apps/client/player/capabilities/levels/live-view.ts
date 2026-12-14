@@ -51,6 +51,7 @@ export async function mountLiveLevel(
     manifest,
     await levelsMechanismCapability(),
     motion,
+    source.kind === "restored" && source.checkpointWritable === true,
     current,
     signal,
   );

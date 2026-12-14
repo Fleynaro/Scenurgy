@@ -18,6 +18,7 @@ export function mountInteractionPanel(
   mechanisms: MechanismManifest,
   provider: InstalledMechanismCapability,
   motion: LevelMotion,
+  checkpointWritable: boolean,
   live: () => boolean,
   signal: AbortSignal,
 ) {
@@ -27,7 +28,8 @@ export function mountInteractionPanel(
   panel.append(legend);
   const rows: (() => void)[] = [];
   const installed = new InstalledWorldMechanisms([provider]);
-  const writable = () => !signal.aborted && live() && !journal.head().parent;
+  const writable = () =>
+    !signal.aborted && live() && (!journal.head().parent || checkpointWritable);
   const known = new Set(mechanisms.controls.map(mechanismAddressKey));
   const access = new WorldAccess(
     journal,

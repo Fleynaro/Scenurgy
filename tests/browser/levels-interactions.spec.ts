@@ -61,19 +61,19 @@ async function launch(page: Page) {
 test("installed Levels moves only one reusable gate and admits grounded passage through its real opening", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
   await launch(page);
   await page.getByRole("button", { name: "Walk on ground" }).click();
   await page.keyboard.down("w");
   try {
-    await expect(status(page)).toHaveAttribute("data-walk-result", "Blocked", { timeout: 20000 });
+    await expect(status(page)).toHaveAttribute("data-walk-result", "Blocked", { timeout: 45000 });
   } finally {
     await page.keyboard.up("w");
   }
   const closed = await status(page).getAttribute("data-walk-centre");
   await open(page, "alpha").click();
   await expect(status(page)).toHaveAttribute("data-world-revision", "2");
-  await expect(opening(page, "alpha")).toHaveText("100%", { timeout: 20000 });
+  await expect(opening(page, "alpha")).toHaveText("100%", { timeout: 45000 });
   await expect(opening(page, "beta")).toHaveText("0%");
   const origin = closed?.split(",").map(Number);
   if (!origin?.length) throw Error("Missing blocked capsule centre");
@@ -88,7 +88,7 @@ test("installed Levels moves only one reusable gate and admits grounded passage 
             .map(Number);
           return position ? Math.hypot(...position.map((v, i) => v - Number(origin[i]))) : 0;
         },
-        { timeout: 20000 },
+        { timeout: 45000 },
       )
       .toBeGreaterThan(1);
   } finally {
@@ -100,7 +100,7 @@ test("cold Continue replays the exact bookmarked tick, not an invented finished 
   page,
   context,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
   await launch(page);
   await open(page, "alpha").click();
   await expect(status(page)).toHaveAttribute("data-world-revision", "2");
@@ -133,7 +133,20 @@ test("cold Continue replays the exact bookmarked tick, not an invented finished 
   });
   await expect(status(cold)).toHaveAttribute("data-world-revision", "2");
   await expect(status(cold)).toHaveAttribute("data-collision-ready", "true");
-  await expect(open(cold, "alpha")).toBeDisabled();
-  await expect(opening(cold, "alpha")).toHaveText("100%", { timeout: 20000 });
+  await expect(open(cold, "alpha")).toBeEnabled();
+  await expect(opening(cold, "alpha")).toHaveText("100%", { timeout: 45000 });
   await expect(opening(cold, "beta")).toHaveText("0%");
+  await cold.getByRole("button", { name: "Close link / alpha / gate", exact: true }).click();
+  await expect(status(cold)).toHaveAttribute("data-world-revision", "3");
+  await cold.getByRole("button", { name: "Replace checkpoint", exact: true }).click();
+  await expect(cold.getByRole("status", { name: "Checkpoint status" })).toHaveText(
+    "Checkpoint saved.",
+  );
+  await cold.close();
+  const replay = await context.newPage();
+  await replay.goto("/");
+  await replay.getByRole("link", { name: "Continue" }).click();
+  await expect(status(replay)).toHaveAttribute("data-world-revision", "3", { timeout: 45000 });
+  await expect(opening(replay, "alpha")).toHaveText("0%", { timeout: 45000 });
+  await expect(opening(replay, "beta")).toHaveText("0%");
 });

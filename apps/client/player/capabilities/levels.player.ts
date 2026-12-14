@@ -42,6 +42,7 @@ export function levelPlayer(edition: "static" | "interactive"): PlayerCapability
 
   /** One recipient for all arrangements. Its preview settings cannot write World state. */
   return {
+    ...(edition === "interactive" && { checkpointContinuation: true as const }),
     id: edition === "interactive" ? "levels-interactive" : "levels",
     title: edition === "interactive" ? "Levels with interactions" : "Levels",
     requirementsHint:

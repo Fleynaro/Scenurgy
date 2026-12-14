@@ -298,6 +298,30 @@ export class WorldJournal {
     });
   }
 
+  /** Capture only the local suffix. Root archive integrity and parent-head
+   * equality are checked by the caller before attaching this child record. */
+  public captureForkCheckpoint(receiptBudget = 100): WorldReplayCheckpoint {
+    const { head, claimCount } = this.state;
+    const parent = head.parent;
+    if (!parent) throw new WorldFault("InvalidProposal", "Expected a fork checkpoint");
+    if (claimCount !== 0)
+      throw new WorldFault("CommandConflict", "Cannot checkpoint unresolved command claims");
+    const revisions = head.revision - parent.revision;
+    const commands = head.commandCursor - parent.commandCursor;
+    if (
+      !Number.isSafeInteger(receiptBudget) || receiptBudget < 0 ||
+      commands < 0 || commands > receiptBudget || revisions < 0 || revisions > commands
+    ) throw new WorldFault("BudgetExceeded", "Fork checkpoint receipt limit exceeded");
+    const batches = this.state.batches.page("", sequenceKey(parent.nextSequence - 1), revisions).map(([, batch]) => batch);
+    const receipts = this.state.receipts.page("", sequenceKey(parent.commandCursor), commands).map(([, receipt]) => receipt);
+    if (
+      batches.length !== revisions || receipts.length !== commands ||
+      batches.some((batch) => batch.timeline !== head.timeline) ||
+      receipts.some((receipt) => receipt.timeline !== head.timeline)
+    ) throw new WorldFault("InvalidProposal", "Incomplete fork suffix");
+    return Object.freeze({ head, batches: Object.freeze(batches), receipts: Object.freeze(receipts) });
+  }
+
   /** @returns Current immutable head. */
   public head():WorldHead { return this.state.head; }
   /** @returns Current immutable logical read view; old views stay valid. */

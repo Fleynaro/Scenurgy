@@ -260,17 +260,19 @@ export function wirePlayer(
           close(state, "No saved world yet. Generate a world first.");
           return;
         }
+        const continuation = prior.capability.checkpointContinuation === true;
+        if (continuation) state.base = prior.stamp;
         source = {
           kind: "restored",
           journal: prior.journal,
+          ...(continuation && { checkpointWritable: true as const }),
           ...(prior.viewpoint && { viewpoint: prior.viewpoint }),
           ...(prior.simulation && { simulation: prior.simulation }),
         };
         capability = prior.capability;
-        // Preview camera input does not write World state. This first slice restores a
-        // historical root as a fork but does not publish new checkpoint format for forks.
-        storageStatus.textContent =
-          "Checkpoint opened. Exploration does not change the saved World.";
+        storageStatus.textContent = continuation
+          ? "Checkpoint opened. Save to keep new interactions."
+          : "Checkpoint opened. Exploration does not change the saved World.";
       } else {
         try {
           state.base = await storage.readPlayerSlot(instrument);
@@ -336,7 +338,10 @@ export function wirePlayer(
       hint.hidden = false;
       stop.textContent = "Close world";
       // Save is offered only after a real visible World and a known local slot state.
-      if (intent.kind === "new" && state.base !== undefined) {
+      if (
+        (intent.kind === "new" || (source.kind === "restored" && source.checkpointWritable)) &&
+        state.base !== undefined
+      ) {
         save.hidden = false;
         save.disabled = false;
         save.textContent = state.base === null ? "Save checkpoint" : "Replace checkpoint";

@@ -1,7 +1,7 @@
 import { canonicalHash } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
-import type { WorldGenesis, WorldReplayCheckpoint } from "@scenurgy/world";
+import type { WorldGenesis, WorldHead, WorldReplayCheckpoint } from "@scenurgy/world";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import {
   advanceSlot,
@@ -25,7 +25,20 @@ export type { CheckpointSlot, CheckpointSlotStamp } from "./checkpoint-slot";
 
 /** This format is immutable: future migrations need a new tag and a reader. */
 const format = "scenurgy.root-checkpoint.v1";
+const forkFormat = "scenurgy.fork-checkpoint.v1";
 const store = "checkpoints";
+const maxForks = 32;
+
+type Archive =
+  | { readonly kind: "root"; readonly checkpoint: WorldReplayCheckpoint }
+  | {
+      readonly kind: "fork";
+      readonly checkpoint: WorldReplayCheckpoint;
+      readonly parentDigest: string;
+    };
+/** This lease survives service-object lifetimes, never takes an ancestry claim
+ * from the Player. A fork of an in-memory journal has no storage save authority. */
+const restored = new WeakMap<WorldJournal, { digest: string; depth: number; root: WorldHead }>();
 
 /** A host can trace aggregate phases, without receiving identities or history. */
 type Observe = (
@@ -99,7 +112,17 @@ export class RootCheckpointStore {
       const camera = readGroundViewpoint(viewpoint);
       const key = slotKey(slot),
         prior = expected === null ? null : slotStamp(expected);
-      const record = { format, checkpoint: journal.captureRootCheckpoint(this.receiptBudget) };
+      const fork = journal.head().parent !== undefined;
+      const parent = fork ? restored.get(journal) : undefined;
+      if (fork && (!parent || parent.depth >= maxForks))
+        throw Error("No bounded checkpoint ancestry grant for this continuation.");
+      const record = parent
+        ? {
+            format: forkFormat,
+            parentDigest: parent.digest,
+            checkpoint: journal.captureForkCheckpoint(this.receiptBudget),
+          }
+        : { format, checkpoint: journal.captureRootCheckpoint(this.receiptBudget) };
       const sampled = readSimulationBookmark(simulation);
       const clock = sampled?.revision === record.checkpoint.head.revision ? sampled : undefined;
       const digest = await canonicalHash(record);
@@ -126,6 +149,7 @@ export class RootCheckpointStore {
                 ...(camera && { viewpoint: camera }),
                 ...(clock && { simulation: clock }),
                 head: record.checkpoint.head,
+                ...(parent && { root: parent.root }),
               }),
             );
           } catch (error) {
@@ -161,8 +185,15 @@ export class RootCheckpointStore {
       if (stamp === null) return null;
       // Content-addressed archives never move when another tab advances the bookmark. Hashing
       // outside IDB is safe: this read addresses the original digest, not the mutable slot a second time.
-      const checkpoint = await this.verifiedArchive(stamp.digest);
-      return Object.freeze({ ...stamp, head: checkpointHeader(checkpoint.head) });
+      const archives = await this.verifiedLineage(stamp.digest);
+      const head = archives.at(-1);
+      const root = archives[0];
+      if (!head || root?.kind !== "root") throw Error("Missing saved World root.");
+      return Object.freeze({
+        ...stamp,
+        head: checkpointHeader(head.checkpoint.head, head.kind === "fork"),
+        ...(head.kind === "fork" && { root: checkpointHeader(root.checkpoint.head) }),
+      });
     });
   }
 
@@ -180,16 +211,40 @@ export class RootCheckpointStore {
     return this.measured("world.checkpoint.restore", async () => {
       // Genesis contains only scalars. Capture the host-approved identity before opening storage.
       const authorized = { ...genesis };
-      const checkpoint = await this.verifiedArchive(digest);
-      // A matching digest identifies archived bytes, not the authorized World or its genesis.
-      const historical = WorldJournal.recover(authorized, checkpoint);
-      return historical.fork(continuation);
+      const [root, ...ancestors] = await this.verifiedLineage(digest);
+      if (root?.kind !== "root") throw Error("Missing saved World root.");
+      // Each suffix must re-link to the fully validated parent cursor, not a
+      // caller's claimed revision or its own self-consistent archive header.
+      let historical = WorldJournal.recover(authorized, root.checkpoint);
+      for (const archive of ancestors)
+        historical = WorldJournal.recoverFork(historical, archive.checkpoint);
+      const writer = historical.fork(continuation);
+      restored.set(writer, {
+        digest,
+        depth: ancestors.length,
+        root: checkpointHeader(root.checkpoint.head),
+      });
+      return writer;
     });
   }
 
-  /** @param digest - Exact address to read; never a slot key or a substitute "latest" value.
-   * @returns Hash-checked v1 checkpoint bytes. World.recover separately validates their meaning. */
-  private async verifiedArchive(digest: string): Promise<WorldReplayCheckpoint> {
+  private async verifiedLineage(digest: string): Promise<Archive[]> {
+    const lineage: Archive[] = [];
+    const seen = new Set<string>();
+    let next = digest;
+    while (lineage.length <= maxForks) {
+      if (seen.has(next)) throw Error("Checkpoint ancestry cycle.");
+      seen.add(next);
+      const record = await this.verifiedArchive(next);
+      lineage.push(record);
+      if (record.kind === "root") return lineage.reverse();
+      next = record.parentDigest;
+    }
+    throw Error("Checkpoint ancestry budget exceeded.");
+  }
+
+  /** Hash-first decoding never selects a writer or a provider. */
+  private async verifiedArchive(digest: string): Promise<Archive> {
     if (!isCheckpointDigest(digest)) throw new Error("Invalid checkpoint handle");
     const record = await this.transaction<unknown>("readonly", (rows, stage) => {
       const request = rows.get(digest);
@@ -202,7 +257,7 @@ export class RootCheckpointStore {
       typeof record !== "object" ||
       record === null ||
       !("format" in record) ||
-      record.format !== format ||
+      (record.format !== format && record.format !== forkFormat) ||
       !("checkpoint" in record) ||
       typeof record.checkpoint !== "object" ||
       record.checkpoint === null ||
@@ -214,9 +269,15 @@ export class RootCheckpointStore {
       (await canonicalHash(record)) !== digest
     )
       throw new Error("Checkpoint integrity mismatch");
-    // This is the existing v1 wire codec; replay's typed World decoders, not a bookmark stamp,
-    // are authoritative for each retained event, binding, command identity and both counters.
-    return record.checkpoint as WorldReplayCheckpoint;
+    const checkpoint = record.checkpoint as WorldReplayCheckpoint;
+    if (record.format === format) {
+      checkpointHeader(checkpoint.head);
+      return { kind: "root", checkpoint };
+    }
+    if (!("parentDigest" in record) || !isCheckpointDigest(record.parentDigest))
+      throw Error("Missing fork parent content address.");
+    checkpointHeader(checkpoint.head, true);
+    return { kind: "fork", checkpoint, parentDigest: record.parentDigest };
   }
 
   /** Open per operation so a closed page cannot leave a long-lived blocker. */

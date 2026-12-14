@@ -148,13 +148,42 @@ it("moves pinned Levels geometry and native gate together; sibling stays blocked
       expect(motion.at(first).current).toBeGreaterThan(0);
       expect(motion.at(first).current).toBeLessThan(1);
       const saved = motion.snapshot();
-      const cold = WorldJournal.recover(
+      const parent = WorldJournal.recover(
         genesis,
         structuredClone(journal.captureRootCheckpoint()),
-      ).fork(id("continued"));
+      );
+      const cold = parent.fork(id("continued"));
       const coldMotion = levelMotion(cold, owner, recipeDigest, witness, manifest, saved);
       expect(coldMotion.tick()).toBe(saved.tick);
       expect(coldMotion.poses()).toEqual(projected);
+      const forkAccess = new WorldAccess(cold, () => Promise.reject(Error("Wrong operation")), {
+        installed: new InstalledWorldMechanisms([await levelsMechanismCapability()]),
+        tick: coldMotion.tick,
+        authorize: (request) => request.address.owner === owner,
+      });
+      expect(
+        (
+          await forkAccess.handle(
+            {
+              schemaVersion: 1,
+              op: "World.Interact",
+              world,
+              timeline: cold.head().timeline,
+              catalog,
+              commandId: id("closing"),
+              expectedRevision: 2,
+              address: controlAddress(owner, first),
+              action: { kind: "target", target: 0 },
+            },
+            signal,
+          )
+        ).kind,
+      ).toBe("Committed");
+      const tail = cold.captureForkCheckpoint();
+      expect(tail.batches.map(({ revision }) => revision)).toEqual([3]);
+      expect(tail.receipts.map(({ timeline }) => timeline)).toEqual([cold.head().timeline]);
+      const replayed = WorldJournal.recoverFork(parent, tail);
+      expect(replayed.read().mechanism(controlAddress(owner, first))?.to).toBe(0);
       for (let n = 0; n <= first.durationTicks; n += 2) movers.step();
       expect(across(runA)).toBe("Clear");
       expect(across(runB)).toBe("Blocked");

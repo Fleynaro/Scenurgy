@@ -58,9 +58,11 @@ the original **Levels** edition still uses its signed, static geometry.
 
 **Save checkpoint** captures the current simulation tick along with the
 World history. **Continue** reconstructs the moving pose at that tick and
-plays the rest of the stroke without issuing a command. Continued Worlds
-are read-only in the existing Player workflow. A bookmark cannot substitute
-another recipe, revision, or new interaction authority.
+plays the rest of the stroke without issuing a command. In this edition,
+new interactions can be saved on the continuation as a verified child
+suffix of the archive, leaving the original prefix immutable. A bookmark
+cannot substitute another recipe, revision, parent history or new provider
+authority.
 
 Walking is refused when the exact static contact set or moving proxies
 cannot be installed within the native budgets. Iris leaves still lack an

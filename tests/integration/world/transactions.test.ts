@@ -355,6 +355,8 @@ it("restores receipt-only success at its original cursor after the bound subject
     head:secondFork.head(),batches:secondFork.batches(revisited.head.nextSequence-1,10),
     receipts:secondFork.commandReceipts(revisited.head.commandCursor,10),
   };
+  expect(secondFork.captureForkCheckpoint()).toEqual(childTail);
+  expect(() => secondFork.captureForkCheckpoint(0)).toThrow("Fork checkpoint receipt limit exceeded");
   expect(childTail.receipts.map(receipt=>receipt.outcome.commandId)).toEqual([childIntent.commandId]);
   const childRecovered=WorldJournal.recoverFork(later,childTail);
   expect(childRecovered.begin(childIntent,childGrant)).toEqual({kind:"Duplicate",outcome:childOutcome});

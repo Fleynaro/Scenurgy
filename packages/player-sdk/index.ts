@@ -121,6 +121,8 @@ export type PlayerSource =
       readonly journal: WorldJournal;
       readonly viewpoint?: GroundViewpoint;
       readonly simulation?: SimulationBookmark;
+      /** Host-granted save access to the exact restored archive lineage and slot. */
+      readonly checkpointWritable?: true;
       /** The current player session is redisplaying its own committed writer. Archive
        * recovery leaves this unset, even if its saved checkpoint describes a root. */
       readonly continueLiveEdits?: true;
@@ -191,6 +193,8 @@ export interface PlayerView {
 /** A trusted installed **capability**, not one dispatch record per preset or story. Different
  * paths, seeds and envelopes use the same host operation and the same presentation adapter. */
 export interface PlayerCapability {
+  /** Opt in only after this recipient can survive cold save/replay of its fork suffix. */
+  readonly checkpointContinuation?: true;
   readonly id: string;
   readonly title: string;
   readonly parameters: readonly PlayerParameter[];

@@ -59,6 +59,7 @@ export function readGroundViewpoint(raw: unknown): GroundViewpoint | undefined {
 /** Header is read from the digest-checked immutable archive, never trusted from the slot index. */
 export interface CheckpointSlot extends CheckpointSlotStamp {
   readonly head: WorldHead;
+  readonly root?: WorldHead;
   readonly viewpoint?: GroundViewpoint;
   readonly simulation?: SimulationBookmark;
 }
@@ -135,10 +136,10 @@ export function advanceSlot(
 /** @param value - Candidate header inside the hash-verified v1 archive.
  * @returns Typed discovery metadata only. The actual loader must still recover against host-approved
  * genesis/pins and fork a new timeline rather than turning a persisted head into a writer grant. */
-export function checkpointHeader(value: unknown): WorldHead {
+export function checkpointHeader(value: unknown, fork = false): WorldHead {
   if (
     !fields(value) ||
-    "parent" in value ||
+    "parent" in value !== fork ||
     !isCheckpointDigest(value.catalog) ||
     typeof value.seed !== "string"
   )
@@ -149,7 +150,25 @@ export function checkpointHeader(value: unknown): WorldHead {
       throw new Error("Invalid checkpoint counter");
     return n;
   };
+  const p = value.parent;
+  let parent: WorldHead["parent"];
+  if (fork) {
+    if (!fields(p)) throw Error("Invalid fork archive parent.");
+    const counter = (key: string, minimum: number) => {
+      const n = p[key];
+      if (typeof n !== "number" || !Number.isSafeInteger(n) || n < minimum)
+        throw Error("Invalid fork archive parent cursor.");
+      return n;
+    };
+    parent = Object.freeze({
+      timeline: parseDurableId(p.timeline, "/checkpoint/parent/timeline"),
+      revision: counter("revision", 0),
+      nextSequence: counter("nextSequence", 1),
+      commandCursor: counter("commandCursor", 0),
+    });
+  }
   return Object.freeze({
+    ...(parent && { parent }),
     world: parseDurableId(value.world, "/checkpoint/world"),
     timeline: parseDurableId(value.timeline, "/checkpoint/timeline"),
     seed: parseWorldSeed(value.seed),
