@@ -4,6 +4,7 @@ import { FixedClock } from "../clock";
 import type { DriveHandle, DriveOptions } from "../host";
 import type { VectorGateway, WindowRequest } from "../../generation/gateway";
 import type { WindowLease } from "../../generation/residency";
+import { bindLook } from "./look";
 import { DriveCamera } from "./camera";
 import { bindControls, Pedals } from "./controls";
 import type { ResidentGround } from "./ground";
@@ -82,6 +83,10 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     frameMs = 0,
     driveMs = 0,
     epoch = 0;
+  const look = bindLook(canvas, eyes, () => started && !paused && !signal.aborted);
+  own(() => {
+    look.dispose();
+  });
   session.events.deliver = (hit) => {
     ++impacts;
     eyes.bump(hit.speed);
@@ -100,6 +105,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     data.position = [p.x, p.y, p.z].map((v) => v.toFixed(4)).join(",");
     data.heading = p.yaw.toFixed(5);
     data.camera = eyes.name;
+    data.view = eyes.view;
     data.follow = held ? "hold" : region.status;
     data.fps = fps.toFixed(1);
     data.frameMs = frameMs.toFixed(2);
@@ -110,6 +116,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     session.onFrame({ speedKmh, camera: eyes.name, paused });
   }
   function stopTime() {
+    look.cancel();
     pedals.clear();
     clock.reset();
     last = lastPresented = visualElapsed = frames = draws = triangles = skipped = 0;
@@ -125,6 +132,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     },
     cycleCamera() {
       if (signal.aborted) return;
+      look.cancel();
       eyes.cycle();
       dirty = true;
       hud(performance.now(), true);

@@ -20,6 +20,42 @@ export class DriveCamera {
   private dz = 0;
   private limit = 1;
   private kick = 0;
+  private readonly presented = [0, 0, 1];
+  private bearing = 0;
+  private tilt = 0;
+  private magnification = 1;
+  private dragging = false;
+  private delay = 0;
+  /** @param active - Delay the automatic return until release. */
+  hold(active: boolean) {
+    this.dragging = active;
+    this.delay = 1.25;
+  }
+  /** @param dx - Horizontal drag in canvas widths.
+   * @param dy - Vertical drag in canvas heights. Right-handed view:
+   * a drag to the right looks toward -X when the car faces +Z.
+   * Keep the short angular path across the seam behind the car. */
+  turn(dx: number, dy: number) {
+    const angle = this.bearing - dx * 2 * Math.PI;
+    this.bearing =
+      this.mode === 1
+        ? Math.max(-1.42, Math.min(1.42, angle))
+        : Math.atan2(Math.sin(angle), Math.cos(angle));
+    const low = this.mode === 1 ? -0.8 : this.mode === 2 ? -1.2 : -0.43;
+    const high = this.mode === 1 ? 0.62 : this.mode === 2 ? 0.17 : 1.09;
+    this.tilt = Math.max(low, Math.min(high, this.tilt + dy * 2.3));
+    this.delay = 1.25;
+  }
+  /** @param delta - Log-distance change; positive moves out. */
+  zoom(delta: number) {
+    this.magnification = Math.max(0.61, Math.min(1.86, this.magnification * Math.exp(delta)));
+    this.delay = 1.25;
+  }
+  /** Signed orbit, pitch and requested distance scale for the host's
+   * low-rate diagnostic readout, independent of wall shortening. */
+  get view() {
+    return this.presented.map((v) => v.toFixed(4)).join(",");
+  }
   constructor(
     private readonly camera: TargetCamera,
     private readonly rig: Pick<DriveRig, "height" | "halfWidth" | "halfLength">,
@@ -33,6 +69,9 @@ export class DriveCamera {
   }
   reset() {
     this.range = 0;
+    this.delay = this.bearing = this.tilt = 0;
+    this.magnification = 1;
+    this.dragging = false;
     this.kick = 0;
   }
   /** @param speed - Existing solver cue. Cosmetic damped lift only. */
@@ -76,6 +115,18 @@ export class DriveCamera {
     terrain: DriveGround,
     dt: number,
   ) {
+    // Inspect a parked car indefinitely. During travel, ease into the
+    // forward view after a short grace period; never pull against a drag.
+    if (!this.dragging && Math.abs(p.speed) > 1) {
+      const t = Math.max(0, dt - this.delay);
+      this.delay = Math.max(0, this.delay - dt);
+      const gain = Math.exp(-t * 3.8);
+      this.bearing *= gain;
+      this.tilt *= gain;
+    }
+    const angle = p.yaw + this.bearing,
+      viewX = Math.sin(angle),
+      viewZ = Math.cos(angle);
     const { halfLength: l, halfWidth: w, height: h } = this.rig;
     const carSpan = Math.max(l, w, 1.35),
       fwX = Math.sin(p.yaw),
@@ -86,7 +137,7 @@ export class DriveCamera {
     this.kick *= Math.exp(-dt * 9);
     const localX = p.x - origin[0],
       localZ = p.z - origin[1];
-    camera.fov = hood ? 1.14 : high ? 0.83 : 0.94;
+    camera.fov = hood ? Math.min(1.45, 1.14 * this.magnification) : high ? 0.83 : 0.94;
     if (hood) {
       // Stay ahead of roof furniture and inside neither glass nor crew.
       camera.position.set(
@@ -96,31 +147,55 @@ export class DriveCamera {
       );
       this.target
         .copyFrom(camera.position)
-        .addInPlaceFromFloats(fwX * 12, -1.5 - 12 * Math.sin(p.pitch), fwZ * 12);
+        .addInPlaceFromFloats(
+          viewX * 12,
+          -12 * Math.tan(Math.max(-1.25, Math.min(1.25, 0.124 + p.pitch + this.tilt))),
+          viewZ * 12,
+        );
     } else {
       this.x = p.x;
       this.y = p.y + h * 0.88;
       this.z = p.z;
-      const back = high ? carSpan * 1.55 : carSpan * 3.12 + Math.min(2, Math.abs(p.speed) * 0.048);
-      this.dx = -fwX * back;
-      this.dz = -fwZ * back;
-      this.dy = high ? carSpan * 6.4 : h * 0.8 + carSpan * 0.53;
+      const base = high ? carSpan * 1.55 : carSpan * 3.12 + Math.min(2, Math.abs(p.speed) * 0.048),
+        lift = high ? carSpan * 6.4 : h * 0.8 + carSpan * 0.53,
+        distance = Math.hypot(base, lift) * this.magnification,
+        elevation = Math.max(-0.075, Math.min(1.5, Math.atan2(lift, base) + this.tilt)),
+        back = distance * Math.cos(elevation);
+      this.dx = -viewX * back;
+      this.dz = -viewZ * back;
+      this.dy = distance * Math.sin(elevation);
       this.limit = 1;
       terrain.nearby(this.x, this.z, back + 0.25, this.visit);
       // Contract instantly, expand gradually. At a very tight wall use
       // a higher eye directly above the vehicle, not a view inside its cabin.
       this.range = this.range === 0 ? this.limit : Math.min(this.limit, this.range + dt * 1.8);
       const reach = Math.max(0, this.range - 0.012);
-      const ground = terrain.sample(p.x + this.dx * reach, p.z + this.dz * reach, p.y);
-      const y = this.y + this.dy * reach + this.kick;
+      // A shallow orbit may cross a ridge even when the endpoint is clear.
+      // Check a bounded number of local samples, not every mesh in the world.
+      // Keep a low eye available for side views; lift above the roof only
+      // when close enough to the rotated vehicle to risk entering it.
+      let y = this.y + this.dy * reach + this.kick;
+      const steps = Math.max(1, Math.min(8, Math.ceil((back * reach) / 1.5)));
+      for (let i = 1; i <= steps; i++) {
+        const u = i / steps,
+          r = reach * u;
+        const floor = terrain.sample(p.x + this.dx * r, p.z + this.dz * r, this.y + this.dy * r);
+        if (floor) y = Math.max(y, this.y + (floor.y + 0.45 - this.y) / u);
+      }
+      const roof = Math.min(1, Math.max(0, (Math.hypot(l, w) + 1 - back * reach) / 0.9));
       camera.position.set(
         localX + this.dx * reach,
-        Math.max(y, p.y + h + 0.68, (ground?.y ?? -Infinity) + 0.45),
+        Math.max(y, p.y + 0.56 + (h + 0.12) * roof),
         localZ + this.dz * reach,
       );
       const look = high ? carSpan * 0.92 : carSpan * 0.28;
-      this.target.set(localX + fwX * look, p.y + h * 0.58, localZ + fwZ * look);
+      this.target.set(localX + viewX * look, p.y + h * 0.58, localZ + viewZ * look);
     }
     camera.setTarget(this.target);
+    // Input can run ahead of a saturated renderer. Publish the submitted
+    // viewpoint, not a pointer command which has never reached Babylon.
+    this.presented[0] = this.bearing;
+    this.presented[1] = this.tilt;
+    this.presented[2] = this.magnification;
   }
 }

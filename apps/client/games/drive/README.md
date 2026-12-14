@@ -14,6 +14,24 @@ connects [controls](controls.ts), [camera](camera.ts), fixed steps, streaming
 and session-only [knockdowns](impacts.ts). Stop the session to revoke input,
 workers, frame work, graphics and physics resources.
 
+## Looking around
+
+Drag on the canvas with the left button or a finger to orbit. **C** or
+**Camera** cycles Chase, Hood and Overhead. Chase and Overhead turn through
+360° around the car. Hood looks left and right from a point above the nose,
+not through the driver’s head. Drag vertically with **Ctrl** held, use
+**+ / −** or the wheel to zoom. **Home** resets only the view.
+
+[Look input](look.ts) captures one pointer, not the document. A second finger
+on the touch controls can keep accelerating or steering. Pause, loss of focus,
+lost capture and switching views release the gesture. A parked car keeps
+the angle. In motion the view returns smoothly after 1.25 s of hands-off
+driving, without changing the vehicle heading or the streaming observer.
+The orbit shortens against nearby resident contact boxes and samples the ground
+along its arm. These are local proxies, not triangle-perfect visibility.
+The [browser check](../../../../tests/browser/drive-camera.spec.ts) covers
+drag, wheel-free zoom, switching while focused and pause during a moving orbit.
+
 ## Frame budget
 
 [Render scale](render-scale.ts) adjusts only the 3D framebuffer under

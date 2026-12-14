@@ -7,6 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
+import { bindLook } from "../../apps/client/games/drive/look";
 import { DriveCamera } from "../../apps/client/games/drive/camera";
 import { Pedals } from "../../apps/client/games/drive/controls";
 import { Knockdowns } from "../../apps/client/games/drive/impacts";
@@ -118,6 +119,148 @@ describe("Drive foreground and chase", () => {
       camera.frame(p, [192, 64], empty, 0.02);
       expect(eye.position.z).toBeGreaterThan(0);
     } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+  it("holds a parked side view, shortens against a wall and recovers only after driving", () => {
+    const { engine, scene } = setup();
+    try {
+      const eye = new TargetCamera("orbit", Vector3.Zero(), scene);
+      const camera = new DriveCamera(eye, { height: 1.5, halfLength: 2, halfWidth: 1 });
+      const p = { x: 64, y: 0, z: 64, yaw: 0, pitch: 0, speed: 0 };
+      const empty = { sample: () => undefined, nearby: () => undefined };
+      camera.hold(true);
+      camera.turn(0.25, 0.03);
+      camera.frame(p, [64, 64], empty, 0.02);
+      const side = eye.position.x;
+      expect(side).toBeGreaterThan(4);
+      expect(eye.position.z).toBeCloseTo(0);
+      camera.hold(false);
+      camera.frame(p, [64, 64], empty, 20);
+      expect(eye.position.x).toBeCloseTo(side);
+      camera.frame(
+        p,
+        [192, 64],
+        {
+          ...empty,
+          nearby: (_x, _z, _r, visit) => {
+            visit({
+              id: "column",
+              x: 67,
+              z: 64,
+              halfWidth: 0.5,
+              halfLength: 2,
+              yMin: 0,
+              yMax: 5,
+              yaw: 0.2,
+            });
+          },
+        },
+        0.01,
+      );
+      expect(eye.position.x + 128).toBeLessThan(2.5);
+      camera.hold(true);
+      p.speed = 12;
+      camera.frame(p, [64, 64], empty, 10);
+      expect(eye.position.z).toBeCloseTo(0);
+      camera.hold(false);
+      camera.frame(p, [64, 64], empty, 1);
+      expect(eye.position.z).toBeCloseTo(0);
+      camera.frame(p, [64, 64], empty, 3);
+      expect(eye.position.z).toBeLessThan(-5);
+      expect(eye.position.x).toBeCloseTo(0, 2);
+      expect(p.yaw).toBe(0);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+  it("wraps a full turn, clamps elevation, and resets zoom when changing views", () => {
+    const { engine, scene } = setup();
+    try {
+      const eye = new TargetCamera("orbit", Vector3.Zero(), scene);
+      const camera = new DriveCamera(eye, { height: 1.5, halfLength: 2, halfWidth: 1 });
+      const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0 };
+      const frame = () => {
+        camera.frame(p, [0, 0], { sample: () => undefined, nearby: () => undefined }, 0.016);
+      };
+      frame();
+      const start = eye.position.clone();
+      camera.turn(1, 0);
+      frame();
+      expect(eye.position.subtract(start).length()).toBeLessThan(0.001);
+      camera.turn(0.5, 0);
+      camera.zoom(-30);
+      frame();
+      expect(eye.position.z).toBeGreaterThan(2);
+      expect(eye.position.z).toBeLessThan(-start.z);
+      camera.turn(0.3, 20);
+      frame();
+      expect(eye.position.y).toBeGreaterThan(4);
+      camera.cycle();
+      camera.cycle();
+      camera.cycle();
+      frame();
+      expect(eye.position.subtract(start).length()).toBeLessThan(0.001);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+  it("shares a touchscreen with the pedals and revokes the captured finger", () => {
+    const { engine, scene } = setup();
+    const eye = new TargetCamera("touch", Vector3.Zero(), scene);
+    const camera = new DriveCamera(eye, { height: 1.5, halfLength: 2, halfWidth: 1 });
+    const captures = new Set<number>();
+    const canvas = Object.assign(new EventTarget(), {
+      clientWidth: 400,
+      clientHeight: 600,
+      setPointerCapture: (id: number) => captures.add(id),
+      hasPointerCapture: (id: number) => captures.has(id),
+      releasePointerCapture: (id: number) => captures.delete(id),
+    }) as unknown as HTMLCanvasElement;
+    const touch = (type: string, id: number, x: number) => {
+      canvas.dispatchEvent(
+        Object.assign(new Event(type), {
+          button: 0,
+          buttons: 1,
+          pointerId: id,
+          isPrimary: false,
+          pointerType: "touch",
+          clientX: x,
+          clientY: 150,
+        }),
+      );
+    };
+    const input = bindLook(canvas, camera, () => true);
+    const frame = () => {
+      camera.frame(
+        { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0 },
+        [0, 0],
+        { sample: () => undefined, nearby: () => undefined },
+        0.016,
+      );
+    };
+    try {
+      touch("pointerdown", 2, 100);
+      touch("pointermove", 2, 200);
+      touch("pointerdown", 3, 200);
+      touch("pointermove", 3, 350);
+      expect([...captures]).toEqual([2]);
+      frame();
+      expect(eye.position.z).toBeCloseTo(0);
+      expect(eye.position.x).toBeGreaterThan(4);
+      touch("pointercancel", 2, 200);
+      expect(captures.size).toBe(0);
+      touch("pointermove", 2, 300);
+      frame();
+      expect(eye.position.z).toBeCloseTo(0);
+      input.dispose();
+      touch("pointerdown", 4, 10);
+      expect(captures.size).toBe(0);
+    } finally {
+      input.dispose();
       scene.dispose();
       engine.dispose();
     }
