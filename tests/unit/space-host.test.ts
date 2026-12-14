@@ -58,7 +58,7 @@ describe("local orbital viewport", () => {
     input.key("KeyQ", false);
     input.key("ArrowDown", true);
     input.key("KeyD", true);
-    expect(input.sample()).toMatchObject({ throttle: 0, pitch: 1, yaw: 1, roll: 1 });
+    expect(input.sample()).toMatchObject({ throttle: 0, brake: true, pitch: 0, yaw: 0, roll: 1 });
     input.key("KeyF", true);
     input.click(true);
     input.key("KeyF", false);

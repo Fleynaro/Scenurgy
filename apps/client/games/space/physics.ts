@@ -1,4 +1,4 @@
-import { FlightSteering, poweredTravel } from "./steering";
+import { FlightSteering } from "./steering";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { clipFlash, Hull, sweep, type Contact } from "./contacts";
 import { maxShips, type FlightTuning, type SpaceBody, type Vec3, type Quat } from "./formation";
@@ -24,7 +24,7 @@ export interface SpaceInput {
   readonly visualOnly?: boolean;
 }
 
-/** Body-centred world transform; speed is unsigned because drift need not follow the nose. */
+/** Body-centred world transform. Unguided contacts retain inertial motion. */
 export interface SpacePose {
   readonly id: string;
   readonly position: Vec3;
@@ -32,6 +32,8 @@ export interface SpacePose {
   readonly rotation: Quat;
   /** Screen frame before local body roll, sharing the same forward axis. */
   readonly steering?: Quat;
+  /** Unwrapped local roll in radians. The camera filters only this twist. */
+  readonly bank?: number;
   readonly speed: number;
   readonly integrity: number;
   readonly disabled: boolean;
@@ -70,6 +72,9 @@ class Ship extends Hull {
   readonly previousVelocity = this.velocity.clone();
   private readonly steering = new FlightSteering(this.axes[2], this.rotation);
   private readonly axis = Vector3.Zero();
+  private driveSpeed = 0;
+  private guided = false;
+  private piloted = false;
   integrity = 1;
 
   /** @param body - Validated occurrence geometry and optional gameplay tuning. */
@@ -93,12 +98,14 @@ class Ship extends Hull {
     this.invInertia = (this.invMass * 2.5) / Math.max(0.01, this.radius * this.radius);
   }
 
-  /** @param input - Present only for the live player. Thrust changes velocity;
-   * releasing the stick does not rotate existing momentum onto the new heading. */
+  /** @param input - Only the live player has forward-only drive. Contacts
+   * and disabled hulls coast and tumble under the same collision solver. */
   begin(input?: SpaceInput) {
     this.previousPosition.copyFrom(this.position);
     this.previousVelocity.copyFrom(this.velocity);
     this.steering.begin();
+    const uninterrupted = this.guided;
+    this.guided = this.piloted = !!input;
     if (!input) {
       this.helm.setAll(0);
       return;
@@ -111,26 +118,34 @@ class Ship extends Hull {
     // A short response time keeps small relative mouse corrections precise
     // without bypassing the builder-authored angular speed limit.
     Vector3.LerpToRef(this.helm, demand, 1 - Math.exp(-16 * stepSeconds), this.helm);
-    if (input.brake) {
-      // The explicit brake is a stabilizer, not ambient drag. A pilot
-      // can arrest an impact tumble without resetting the session.
-      const damping = Math.exp(-7 * stepSeconds);
-      this.velocity.scaleInPlace(damping);
-      this.spin.scaleInPlace(damping);
-      if (this.spin.lengthSquared() < 1e-8) this.spin.setAll(0);
-      if (this.velocity.lengthSquared() < 0.0025) this.velocity.setAll(0);
-    } else if (input.throttle) {
-      // Fixed-tick power, not once per angular slice. Pure bank can change
-      // the number of overlap checks; that must never change the flight path.
-      poweredTravel(
-        this.velocity,
-        this.axes[2],
-        this.tuning,
-        input.throttle,
-        input.boost,
-        stepSeconds,
+    const { speedLimit, thrust } = this.tuning;
+    // Keep only *forward* momentum after a contact. Taking length instead
+    // would turn a sideways impact or a rebound into free forward thrust.
+    const speed = uninterrupted
+      ? this.driveSpeed
+      : Math.max(0, Vector3.Dot(this.velocity, this.axes[2]));
+    if (input.brake || input.throttle < 0) {
+      const slower = speed * Math.exp(-7 * stepSeconds);
+      this.driveSpeed = slower < 0.05 ? 0 : slower;
+    } else {
+      // Fixed-tick power, not once per angular slice. Releasing boost may
+      // coast above cruise speed, but cannot accelerate beyond that speed.
+      const power = input.boost ? 2 : 1;
+      const limit = Math.max(speed, speedLimit * power);
+      this.driveSpeed = Math.min(
+        limit,
+        speed + thrust * power * signed(input.throttle) * stepSeconds,
       );
     }
+    this.steering.drive(this.helm, stepSeconds, this.driveSpeed, this.velocity);
+  }
+
+  /** Allow separation for the remainder of this swept tick. Preserve the
+   * contact impulse for the solver; a live pilot stabilizes against tumble
+   * instead of acquiring a permanent turn rate after clipping a wing. */
+  impact() {
+    this.guided = false;
+    if (this.piloted) this.spin.setAll(0);
   }
 
   /** @param arm - Cross product of the world contact offset and normal.
@@ -149,11 +164,20 @@ class Ship extends Hull {
 
   /** @param t - Previous to current tick fraction. @returns Independent display data. */
   sample(t: number): SpacePose {
+    const frame = this.steering.sample(t);
     const v = Vector3.Lerp(this.previousVelocity, this.velocity, t);
+    if (this.guided) {
+      // A display sample may lie between ticks. Interpolating world
+      // components would bend its travel away from the interpolated nose.
+      const from = this.previousVelocity.length();
+      const speed = from + (this.driveSpeed - from) * t;
+      const { x, y, z, w } = frame.steering;
+      v.set(2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)).scaleInPlace(speed);
+    }
     return {
       id: this.id,
       position: plain(Vector3.Lerp(this.previousPosition, this.position, t)),
-      ...this.steering.sample(t),
+      ...frame,
       velocity: plain(v),
       speed: v.length(),
       integrity: this.integrity,
@@ -188,6 +212,7 @@ function bounce(a: Ship, b: Ship, { at, normal: n, depth }: Contact): number {
   ra.scaleAndAddToRef(-impulse * a.invInertia, a.spin);
   rb.scaleAndAddToRef(impulse * b.invInertia, b.spin);
   for (const ship of [a, b]) {
+    ship.impact();
     const rate = ship.spin.length();
     if (rate > 2) ship.spin.scaleInPlace(2 / rate);
   }

@@ -39,7 +39,7 @@ function run(...bodies: SpaceBody[]) {
   return { flight, events, tick };
 }
 
-it("keeps inertial drift when turning, rolls in local axes, supports reverse and active braking", () => {
+it("holds scalar cruise speed while turning and brakes negative throttle to rest", () => {
   const { flight, tick } = run(body("pilot"));
   expect(tick(120, { throttle: 1 }).speed).toBeCloseTo(75, 5);
   const atLimit = tick(120, { throttle: 1 });
@@ -48,14 +48,17 @@ it("keeps inertial drift when turning, rolls in local axes, supports reverse and
   expect(faster.speed).toBeCloseTo(180, 5);
   const turned = tick(120, { yaw: 1 });
   expect(turned.rotation.y).toBeGreaterThan(0.4);
-  expect(turned.velocity).toEqual(faster.velocity);
-  expect(turned.position.z - faster.position.z).toBeCloseTo(180, 5);
+  expect(turned.speed).toBeCloseTo(faster.speed, 7);
+  expect(turned.velocity.x).toBeGreaterThan(170);
+  expect(turned.position.x - faster.position.x).toBeGreaterThan(65);
   const away = tick(120, { throttle: 1 });
   expect(away.speed).toBeCloseTo(faster.speed, 5);
   expect(away.velocity.x).toBeGreaterThan(60);
   expect(tick(400, { brake: true }).speed).toBeLessThan(0.01);
   flight.reset();
-  expect(tick(120, { throttle: -1 }).velocity.z).toBeLessThan(-74);
+  expect(tick(120, { throttle: -1 }).position).toEqual(v());
+  tick(60, { throttle: 1 });
+  expect(tick(240, { throttle: -1, boost: true }).velocity).toEqual(v());
   flight.reset();
   const q = tick(4800, { roll: 1, yaw: 0.6, pitch: -0.2 }).rotation;
   expect(Math.hypot(q.x, q.y, q.z, q.w)).toBeCloseTo(1, 8);
@@ -99,7 +102,9 @@ it("handles two moving contacts, transfers off-centre spin and emits once per to
   expect(other?.rotation.y).not.toBeCloseTo(0, 4);
   expect(events.filter((e) => e.id === "first")).toHaveLength(1);
   const stopped = tick(480, { brake: true });
-  expect(stopped.rotation.y).not.toBeCloseTo(0, 4);
+  // The other hull can spin. The pilot must not inherit a permanent
+  // steering command, even without a reset after clipping a wing.
+  expect(stopped.rotation.y).toBeCloseTo(0, 6);
   expect(tick(120).rotation).toEqual(stopped.rotation);
   const { tick: rest, events: quiet } = run(body("a"), body("b", 1.9));
   expect(rest(30).position.z).toBeLessThan(0);

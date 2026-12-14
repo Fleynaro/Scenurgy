@@ -1,7 +1,4 @@
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { FlightTuning } from "./formation";
-
-const clip = (n: number) => Math.max(-1, Math.min(1, n));
 
 /** A transported screen frame and an independent local +Z hull twist.
  * The screen is not reconstructed from world-up every tick. That construction
@@ -43,6 +40,33 @@ export class FlightSteering {
     return Vector3.Dot(this.axis, arm);
   }
 
+  /** @param command - Angular rates in the transported steering frame.
+   * @param dt - Full tick or one collision substep, seconds.
+   * @returns Whether delta now contains a nonzero pitch/yaw turn. */
+  private swing(command: Vector3, dt: number) {
+    const swing = Math.hypot(command.x, command.y);
+    if (swing > 1e-7) {
+      // One tangent-plane rotation, not sequential Euler rotations whose
+      // commutator would introduce an unintended twist on diagonal input.
+      this.axis.set(command.x / swing, command.y / swing, 0);
+      Quaternion.RotationAxisToRef(this.axis, swing * dt, this.delta);
+      return true;
+    }
+    return false;
+  }
+
+  /** @param command - Pilot rates; twist cannot change the forward axis.
+   * @param dt - Full fixed tick in seconds. @param speed - Forward metres/s.
+   * @param velocity - Output world velocity for this tick. Integrate along
+   * the end-of-tick nose. Collision slices can refine the *orientation*
+   * sweep without changing the travelled chord when the pilot adds roll. */
+  drive(command: Vector3, dt: number, speed: number, velocity: Vector3) {
+    const turn = this.swing(command, dt);
+    this.axis.set(0, 0, speed);
+    if (turn) this.axis.applyRotationQuaternionToRef(this.delta, this.axis);
+    this.axis.applyRotationQuaternionToRef(this.heading, velocity);
+  }
+
   /** @param hull - Output body attitude.
    * @param command - Smoothed screen pitch/yaw and signed bank rates.
    * @param spin - Inertial motion from previous contacts.
@@ -56,14 +80,7 @@ export class FlightSteering {
       Quaternion.RotationAxisToRef(this.axis, angle * dt, this.delta);
       this.delta.multiplyToRef(this.heading, this.heading);
     }
-    const swing = Math.hypot(command.x, command.y);
-    if (swing > 1e-7) {
-      // One tangent-plane rotation, not sequential Euler rotations whose
-      // commutator would introduce an unintended twist on diagonal input.
-      this.axis.set(command.x / swing, command.y / swing, 0);
-      Quaternion.RotationAxisToRef(this.axis, swing * dt, this.delta);
-      this.heading.multiplyToRef(this.delta, this.heading);
-    }
+    if (this.swing(command, dt)) this.heading.multiplyToRef(this.delta, this.heading);
     this.heading.normalize();
     this.bank += command.z * dt;
     this.compose(this.heading, this.bank, hull);
@@ -74,9 +91,11 @@ export class FlightSteering {
    * simultaneous turns and rolls, the view and the hull share exactly +Z. */
   sample(t: number) {
     const steering = Quaternion.Slerp(this.previous, this.heading, t).normalize();
-    this.compose(steering, this.oldBank + (this.bank - this.oldBank) * t, this.delta);
+    const bank = this.oldBank + (this.bank - this.oldBank) * t;
+    this.compose(steering, bank, this.delta);
     const { x, y, z, w } = this.delta;
     return {
+      bank,
       steering: { x: steering.x, y: steering.y, z: steering.z, w: steering.w },
       rotation: { x, y, z, w },
     };
@@ -87,41 +106,4 @@ export class FlightSteering {
     frame.multiplyToRef(this.delta, to);
     to.normalize();
   }
-}
-
-/** @param velocity - Mutable world velocity.
- * @param nose - The flight heading at the start of this fixed tick.
- * @param tuning - The hull's own speed and response budget.
- * @param throttle - Signed pilot command. Zero must leave drift untouched.
- * @param boost - Whether the larger powered budget is in use.
- * @param dt - Admitted tick. Never set position or snap an existing drift. */
-export function poweredTravel(
-  velocity: Vector3,
-  nose: Vector3,
-  tuning: FlightTuning,
-  throttle: number,
-  boost: boolean,
-  dt: number,
-) {
-  if (!throttle) return;
-  const power = clip(throttle),
-    multiplier = boost ? 2 : 1;
-  // Preserve coasting above cruise when boost is released.
-  const limit = Math.max(velocity.length(), tuning.speedLimit * multiplier);
-  nose.scaleAndAddToRef(dt * tuning.thrust * power * multiplier, velocity);
-  const speed = velocity.length(),
-    along = Vector3.Dot(velocity, nose);
-  const keep = Math.exp(-(18 + 5 * tuning.turnRate) * dt * Math.abs(power));
-  if (along * power <= 0) {
-    // A reversal first brakes through zero. Still cancel lateral drift
-    // while the commanded and actual directions are more than 90° apart.
-    velocity.scaleInPlace(keep);
-    nose.scaleAndAddToRef(along * (1 - keep), velocity);
-    return;
-  }
-  // Redirect under power, never amplify speed. An exponential response
-  // avoids a one-frame sideways slide after a short mouse correction.
-  velocity.scaleInPlace(keep);
-  nose.scaleAndAddToRef(Math.sign(power) * speed * (1 - keep), velocity);
-  velocity.scaleInPlace(Math.min(limit, speed) / velocity.length());
 }

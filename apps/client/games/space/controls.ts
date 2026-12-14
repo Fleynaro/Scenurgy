@@ -6,16 +6,10 @@ import type { SpaceInput } from "./physics";
 
 const mapping = new Map<string, SpaceAction>([
   ["KeyW", "forward"],
-  ["KeyS", "reverse"],
+  ["KeyS", "brake"],
   // Roll around local +Z; keep mouse pitch and yaw active during a bank.
   ["KeyA", "rollLeft"],
   ["KeyD", "rollRight"],
-  ["ArrowLeft", "left"],
-  ["ArrowRight", "right"],
-  ["ArrowUp", "up"],
-  ["ArrowDown", "down"],
-  ["KeyQ", "left"],
-  ["KeyE", "right"],
   ["Space", "brake"],
   ["ShiftLeft", "boost"],
   ["ShiftRight", "boost"],
@@ -33,21 +27,19 @@ export class FlightInputs {
   private yawRemaining = 0;
   private pitchRemaining = 0;
   /** @param dx - Rightward viewport fraction. @param dy - Downward fraction.
-   * A sweep of half the viewport requests a quarter turn. Saturation is
-   * applied in simulation time, not per mouse event or per rendered frame. */
-  steer(dx: number, dy: number) {
-    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
-    if (!this.held("left") && !this.held("right")) this.yawRemaining -= dx * Math.PI;
-    if (!this.held("up") && !this.held("down")) this.pitchRemaining += dy * Math.PI;
+   * @param bank - Displayed camera twist, radians in the transported frame.
+   * Convert each gesture once, when it arrives. If the craft rolls while a
+   * flick is being consumed, its outstanding angle must not turn in a spiral. */
+  steer(dx: number, dy: number, bank = 0) {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(bank)) return;
+    const c = Math.cos(bank),
+      s = Math.sin(bank);
+    this.pitchRemaining += (c * dy + s * dx) * Math.PI;
+    this.yawRemaining += (s * dy - c * dx) * Math.PI;
   }
   /** Drop pending motion on focus loss, pause and view-only gestures. */
   centre() {
     this.yawRemaining = this.pitchRemaining = 0;
-  }
-  /** @param action - Digital axes take precedence even for very short taps. */
-  private override(action: SpaceAction) {
-    if (action === "left" || action === "right") this.yawRemaining = 0;
-    if (action === "up" || action === "down") this.pitchRemaining = 0;
   }
   private readonly state = {
     throttle: 0,
@@ -62,18 +54,14 @@ export class FlightInputs {
   key(code: string, held: boolean) {
     const action = mapping.get(code);
     if (!action) return false;
-    if (held) {
-      this.override(action);
-      this.physical.add(code);
-    } else this.physical.delete(code);
+    if (held) this.physical.add(code);
+    else this.physical.delete(code);
     return true;
   }
   /** @param action - One on-screen button. @param held - Pointer state. */
   press(action: SpaceAction, held: boolean) {
-    if (held) {
-      this.override(action);
-      this.touch.add(action);
-    } else this.touch.delete(action);
+    if (held) this.touch.add(action);
+    else this.touch.delete(action);
   }
   /** @param held - Primary mouse button, only inside pointer lock. */
   click(held: boolean) {
@@ -100,13 +88,10 @@ export class FlightInputs {
     const s = this.state;
     s.brake = this.held("brake");
     s.boost = !s.brake && this.held("boost");
-    const forward = this.held("forward"),
-      reverse = this.held("reverse");
-    // Boost alone should move a resting ship. Reverse + boost remains reverse;
-    // braking wins over all powered motion, including the engine display.
-    s.throttle = s.brake ? 0 : Number(forward || (s.boost && !reverse)) - Number(reverse);
-    s.yaw = Number(this.held("left")) - Number(this.held("right"));
-    s.pitch = Number(this.held("down")) - Number(this.held("up"));
+    // Only a pointer can change course. Holding either brake wins even if
+    // boost or thrust is held by a different finger or input device.
+    s.throttle = Number(!s.brake && (s.boost || this.held("forward")));
+    s.yaw = s.pitch = 0;
     s.roll = Number(this.held("rollRight")) - Number(this.held("rollLeft"));
     const delta = Math.hypot(this.yawRemaining, this.pitchRemaining);
     if (delta > 0 && dt > 0 && turnRate > 0) {
@@ -117,10 +102,7 @@ export class FlightInputs {
       const fraction = Math.min(1, remaining / step) / delta;
       s.yaw += this.yawRemaining * fraction;
       s.pitch += this.pitchRemaining * fraction;
-      // Pitch and yaw share a stick budget. Roll is a separate channel.
-      // Only deduct the part of the requested turn that was actually sent.
-      const spent = Math.min(remaining, step) / Math.max(1, Math.hypot(s.yaw, s.pitch));
-      const keep = remaining - spent > 1e-9 ? (remaining - spent) / delta : 0;
+      const keep = remaining - step > 1e-9 ? (remaining - step) / delta : 0;
       this.yawRemaining *= keep;
       this.pitchRemaining *= keep;
     }
@@ -152,7 +134,7 @@ export function bindFlight(
     {
       turn(dx, dy) {
         if (looking) view.turn(dx, dy);
-        else input.steer(dx, dy);
+        else input.steer(dx, dy, view.screenBank);
       },
       zoom(amount) {
         view.zoom(amount);

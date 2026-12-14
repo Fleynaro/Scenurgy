@@ -2,18 +2,7 @@ import type { SpaceRequest } from "../space-launch";
 import { assembleOnce } from "../worker-assembly";
 import type { Response } from "./fleet.worker";
 import { fly } from "./session";
-export type SpaceAction =
-  | "forward"
-  | "reverse"
-  | "left"
-  | "right"
-  | "up"
-  | "down"
-  | "rollLeft"
-  | "rollRight"
-  | "boost"
-  | "brake"
-  | "fire";
+export type SpaceAction = "forward" | "rollLeft" | "rollRight" | "boost" | "brake" | "fire";
 export interface SpaceHandle {
   pause(value: boolean): void;
   reset(): void;

@@ -10,8 +10,7 @@ const touchCommands: readonly [SpaceAction, string, string][] = [
   ["brake", "Brake", "Stop"],
   ["rollLeft", "Roll left", "↶"],
   ["rollRight", "Roll right", "↷"],
-  ["up", "Pitch up", "⇑"],
-  ["down", "Pitch down", "⇓"],
+  ["boost", "Boost", "⇈"],
   ["fire", "Fire fictional blaster", "Fire"],
 ];
 
@@ -111,7 +110,7 @@ export function SpaceSession({
             if (targetStatus.current) {
               const text =
                 data.targetName && data.targetHealth !== undefined
-                  ? data.targetName + " · " + Math.round(data.targetHealth * 100) + "%"
+                  ? data.targetName + " · " + String(Math.round(data.targetHealth * 100)) + "%"
                   : "";
               const label = targetStatus.current;
               label.hidden = !text;

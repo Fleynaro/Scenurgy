@@ -534,6 +534,8 @@
   filter: drop-shadow(0 1px 2px #001317);
 }
 .space-sight svg {
+  /* An inline SVG leaves a text descender below it, lifting the centre dot. */
+  display: block;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.35;

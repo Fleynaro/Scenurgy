@@ -13,20 +13,27 @@ not simulate detailed cuts or retain state on exit.
 
 ## Flight controls and detail
 
-Use the mouse for pitch and yaw. **A/D** rolls the craft around its
-nose-to-tail axis, even while steering with the mouse. For keyboard steering,
-use **Q/E** or **←/→** for yaw and **↑/↓** for pitch. Hold **Z** to look
-around without steering, or press **Home** to recenter.
-**W/S** supplies forward/reverse thrust, **Shift** boosts and
-**Space** brakes. Under power the steering assist follows the nose; without
-thrust, the ship still drifts. The screen indicator projects the ship's own
-forward axis and displays the fictional bolt style and color from its profile;
-it does not lock onto another ship.
+Mouse motion or a drag on the viewport controls pitch and yaw. **A/D** rolls
+the hull about its nose; roll alone cannot change the flight path. **W**
+accelerates and **Shift** boosts. Releasing both holds the current speed,
+not the old world direction. **S** or **Space** takes priority over thrust,
+brakes to a stop and never selects reverse. **Z** temporarily hands the
+pointer to free look. Release to return to the nose, or **Home** to recenter.
 
-The camera/control separation and boost reflect the conventions documented in
-[Star Citizen’s getting-started guide](https://support.robertsspaceindustries.com/hc/en-us/articles/360025028633-Getting-Started-in-the-Verse)
-and [flight and free-look guide](https://support.robertsspaceindustries.com/hc/en-us/articles/360020925254-How-to-Land-Your-Ship).
-This is an arcade sandbox, not that game's flight model.
+The axis layout follows the [Battlefront II PC manual, p. 4](https://eaassets-a.akamaihd.net/eahelp/manuals/swbfii-manuals_pc_GB.pdf#page=4)
+and mouse pitch/yaw in [EA's Squadrons controls](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/text-manual).
+The following are decisions for this sandbox, not claims about those games'
+internals:
+
+- The live pilot carries a nonnegative scalar speed. After each turn the
+  solver uses it along the new nose, even at zero throttle. A contact can
+  separate the hulls physically; the next tick keeps only forward speed.
+  Other ships can keep drifting and spinning independently.
+- The chase camera eases only longitudinal roll and distance. A mouse
+  gesture uses the visible bank at receipt, not a later bank as the queued
+  angle drains. Cockpit and nose modes follow the actual airframe.
+- The centre dot shows the projection of the forward direction, not the
+  position of another ship. During free look it can leave the screen.
 
 The occupied craft stays Near. Intact contacts use authored Near, Mid or Far
 drawings based on projected size, with hysteresis. The previous drawing stays up
