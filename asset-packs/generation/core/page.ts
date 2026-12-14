@@ -14,15 +14,24 @@ import type {
 } from "../contracts";
 import { buildInterior, interiorProviders } from "../interiors";
 import { createResolver } from "../resolver";
-import { buildTerrain, caveReservations, prepareExcavations, surfaceFor } from "../terrain";
+import {
+  buildTerrain,
+  caveReservations,
+  prepareExcavations,
+  surfaceFor,
+  surfaceMeshes,
+} from "../terrain";
 import { buildUrban, routeProviders, streetReservations } from "../urban";
-import { LIMITS, owner, pageBounds } from "./geometry";
+import { horizon } from "./horizon";
+import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
 import { authoredSource, ContextConflict, prepareMap } from "./prepare";
 import { compareId } from "./spatial";
 
 type PageOptions = Readonly<{ providers?: readonly Provider[]; includeDefaults?: boolean }>;
-type LocalJob = Readonly<{ page: Page; lod: Lod }>;
+/** Off-window owners may reject disjoint stock before costly native builds.
+ * The worker still clips remaining *whole* occurrences against real faces. */
+type LocalJob = Readonly<{ page: Page; lod: Lod; horizon?: true; apron?: 3 | 5; crop?: Bounds }>;
 const flatBounds: Bounds = { min: { x: 0, z: 0 }, max: { x: 0, z: 0 } };
 
 function bad(page: Page, bounds: Bounds, issues: readonly Issue[]): PageResult {
@@ -37,7 +46,14 @@ function assertValidAddress(raw: LocalJob): boolean {
     Number.isSafeInteger(page.z) &&
     Math.abs(page.x) <= LIMITS.pageIndex &&
     Math.abs(page.z) <= LIMITS.pageIndex &&
-    (lod === 0 || lod === 1 || lod === 2)
+    (lod === 0 || lod === 1 || lod === 2) &&
+    (raw.apron === undefined ||
+      ([3, 5].includes(raw.apron) && !raw.horizon && !raw.crop && lod === 2)) &&
+    (!raw.horizon || (lod === 2 && !raw.crop && page.x % 2 === 0 && page.z % 2 === 0)) &&
+    (!raw.crop ||
+      ([raw.crop.min.x, raw.crop.min.z, raw.crop.max.x, raw.crop.max.z].every(Number.isFinite) &&
+        raw.crop.min.x < raw.crop.max.x &&
+        raw.crop.min.z < raw.crop.max.z))
   );
 }
 
@@ -183,15 +199,32 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           { code: "invalid", message: "Invalid signed page or detail tier." },
         ]);
       const address = job.page;
-      const bounds = pageBounds(address);
+      const bounds = job.apron
+        ? apronBounds(address, job.apron)
+        : job.horizon
+          ? sectorBounds(address)
+          : pageBounds(address);
       const stop = () =>
         bad(address, bounds, [{ code: "cancelled", message: "Page request was cancelled." }]);
       if (signal?.aborted) return stop();
       if (!prepared) return bad(address, bounds, issues);
-      const zoningIssues = prepared.zoningIssues(bounds);
+      // Survey placements and zoning only for the populated window. The
+      // apron samples the same signed elevation field, never builds stock.
+      const zoningIssues = job.apron ? [] : prepared.zoningIssues(bounds);
       if (zoningIssues.length) return bad(address, bounds, zoningIssues);
       try {
-        const map = prepared.forPage(address);
+        if (
+          (job.horizon || job.apron) &&
+          (prepared.map.mode !== "exterior" || !defaults || options.providers?.length)
+        )
+          return bad(address, bounds, [
+            {
+              code: "unsupported",
+              message: "Distant projection requires the native exterior catalog.",
+            },
+          ]);
+        const map =
+          job.horizon || job.apron ? prepared.featuresFor(bounds) : prepared.forPage(address);
         const request = {
           page: address,
           map,
@@ -206,7 +239,44 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           return signal?.aborted ? stop() : packet(address, bounds, [interior]);
         }
         const surface = surfaceFor(map, survey);
+        if (job.apron) {
+          const fields = surfaceMeshes(
+            bounds,
+            surface,
+            () => false,
+            signal,
+            prepared.contextAt,
+            true,
+            landscapeBounds(address, job.apron),
+          );
+          return packet(address, bounds, [
+            {
+              instances: [
+                {
+                  id: JSON.stringify(["apron", address.x, address.z, job.apron]),
+                  providerId: "generation:apron",
+                  classId: "survey",
+                  at: { ...bounds.min, y: 0 },
+                  yaw: 0,
+                  meshes: fields.flatMap((i) => i.meshes),
+                },
+              ],
+              reservations: [],
+              dependencies: [],
+              issues: [],
+            },
+          ]);
+        }
         const committedPlan = await plan(signal);
+        const reservations = [
+          ...caveReservations(map, surface),
+          ...committedPlan.placements.map((p) => p.reservation),
+        ];
+        if (job.horizon) {
+          if (signal?.aborted) return stop();
+          const level = horizon({ ...request, reservations, surveyAt }, surface, committedPlan);
+          return packet(address, bounds, [level]);
+        }
         const required = await projectRequired(
           committedPlan,
           address,
@@ -218,12 +288,10 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         if (signal?.aborted) return stop();
         const input: PageInput = {
           ...request,
+          ...(job.crop && { crop: job.crop }),
           // Every candidate (not just owners in this page) participates in
           // exact road setbacks and vegetation clearance at the border.
-          reservations: [
-            ...caveReservations(map, surface),
-            ...committedPlan.placements.map((p) => p.reservation),
-          ],
+          reservations,
         };
         const urban =
           defaults || map.features.some((f) => f.role === "road" && !f.id.startsWith("~auto:"))

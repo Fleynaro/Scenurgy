@@ -1,20 +1,26 @@
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import type { Instance } from "@scenurgy/generation-pack";
+import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
+import { LIMITS } from "@scenurgy/generation-pack/authoring";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { observer } from "./cameras";
 import type { surfaces } from "./materials";
 import type { FrameData } from "./gateway";
-import { offset } from "./follow";
+import { offset, surveyRunway } from "./follow";
 
-type Group = { part: GalleryMesh; instances: Instance[] };
+type Group = { part: ProjectedMesh; instances: Instance[] };
 type Binding = Map<AbstractMesh, Group>;
-interface WindowLease {
+export interface WindowLease {
+  /** Optional visual-only XZ reach and Y clearance. */
+  readonly runway: ReturnType<typeof surveyRunway>;
+  /** Submitted geometry and native mip chains, not driver allocation. */
+  readonly bytes: number;
+  readonly images: ReadonlySet<Uint8Array>;
   readonly origin: ReturnType<typeof offset>;
   readonly binding: Binding;
-  readonly templates: Map<GalleryMesh, Mesh>;
+  readonly templates: Map<ProjectedMesh, Mesh>;
   readonly casters: Mesh[];
   readonly center: Vector3;
   readonly size: Vector3;
@@ -23,108 +29,451 @@ interface WindowLease {
   readonly retained: number;
 }
 
-/** A replacement is staged only once all page and fringe packets are
- * admitted. Preserve GPU buffers, instance indices and material identity
- * when a page is still visible. A GPU allocation error on a new page leaves
- * the previous transforms and the selection table untouched. */
-export function install(
+interface Ready {
+  readonly window: WindowLease;
+  readonly overlapBytes: number;
+  readonly retained: Mesh[];
+  readonly departed: AbstractMesh[];
+}
+
+type Step = number | "wait" | "drain";
+type Upload = Generator<Step, Ready>;
+
+/**
+ * Count submitted vertex payload separately from time. Typed arrays and video
+ * memory do not have equal cost, and a very fast driver can enqueue substantial
+ * work in milliseconds. A shared atlas is counted separately, by identity.
+ */
+function payload(part: ProjectedMesh, copies: number): number {
+  return (
+    part.positions.byteLength +
+    part.indices.byteLength +
+    (part.normals?.byteLength ?? part.positions.byteLength) +
+    (part.colors?.byteLength ?? 0) +
+    (part.courseWidth?.byteLength ?? 0) +
+    (part.surfaceMap?.uv.byteLength ?? 0) +
+    (part.detail?.strength ? (part.flow ?? part.positions).byteLength : 0) +
+    (copies > 1 ? 64 * copies : 0)
+  );
+}
+
+// The same 96 MiB packet admission applies per projection. Bound the
+// additional *overlap* as well: a pair of windows at most, not two copies
+// of each retained page. This is an upload ledger, not a VRAM measurement;
+// shared stage targets, shader programs and browser overhead are separate.
+const OVERLAP_LIMIT = 2 * LIMITS.residentBytes;
+
+function mipBytes(map: NonNullable<ProjectedMesh["surfaceMap"]>): number {
+  let { width, height } = map;
+  let total = map.rgba.byteLength;
+  while (width > 1 || height > 1) {
+    width = Math.max(1, width >> 1);
+    height = Math.max(1, height >> 1);
+    total += width * height * 4;
+  }
+  return total;
+}
+
+/** Babylon checks the camera's own render pass when drawing. Precompile
+ * there, not in an unobserved default pass or the previous shadow pass. */
+function drawable(mesh: Mesh, shadows?: ShadowGenerator): boolean {
+  const engine = mesh.getEngine();
+  const prior = engine.currentRenderPassId;
+  try {
+    engine.currentRenderPassId = mesh.getScene().activeCamera?.renderPassId ?? prior;
+    if (!mesh.isReady(true)) return false;
+    // Disabled candidates must not enter the old shadow list. Warm the
+    // incoming casters explicitly instead of discovering them on first draw.
+    const target = shadows?.getShadowMap();
+    if (target && shadows) {
+      for (const pass of target.renderPassIds) {
+        engine.currentRenderPassId = pass;
+        for (const sub of mesh.subMeshes) {
+          const transparent = sub.getMaterial()?.needAlphaBlendingForMesh(mesh) ?? false;
+          if (!shadows.isReady(sub, mesh.hasThinInstances, transparent)) return false;
+        }
+      }
+    }
+    return true;
+  } finally {
+    engine.currentRenderPassId = prior;
+  }
+}
+
+/** One resumable plan shared by first mount and streaming. Only new
+ * templates are writable. No visibility, observer or binding changes on
+ * existing meshes until every upload has succeeded. */
+function* build(
   frame: FrameData,
   create: ReturnType<typeof surfaces>,
+  fresh: Mesh[],
   old?: WindowLease,
-): WindowLease {
+  shadows?: ShadowGenerator,
+): Upload {
   const origin = offset(frame.center),
     toLocal = observer(frame.center);
-  const groups = new Map<GalleryMesh, Instance[]>();
+  const images = new Set<Uint8Array>();
+  let bytes = 0,
+    overlapBytes = old?.bytes ?? 0;
+  const groups = new Map<ProjectedMesh, Instance[]>();
   const binding: Binding = new Map();
-  const templates = new Map<GalleryMesh, Mesh>();
+  const templates = new Map<ProjectedMesh, Mesh>();
   const casters: Mesh[] = [],
-    fresh: Mesh[] = [],
     retained: Mesh[] = [];
-  let triangles = 0;
-  for (const item of frame.instances)
+  const low = new Vector3(Infinity, Infinity, Infinity),
+    high = low.negate();
+  const translation = new Vector3(
+    old ? old.origin[0] - origin[0] : 0,
+    0,
+    old ? old.origin[1] - origin[1] : 0,
+  );
+  const warming: [Mesh, ShadowGenerator | undefined][] = [];
+  let ceiling = -Infinity;
+  let triangles = 0,
+    count = 0;
+  const backdrop = [...(frame.surround ?? []), ...(frame.apron ? [frame.apron] : [])];
+  const horizon = new Set(backdrop.flatMap((i) => i.meshes));
+  for (const item of [...frame.instances, ...backdrop])
     for (const part of item.meshes) {
       const previous = groups.get(part);
       if (previous) previous.push(item);
       else groups.set(part, [item]);
       triangles += part.indices.length / 3;
+      if (++count % 128 === 0) yield 0;
     }
   if (!groups.size)
     throw Error("No visible objects on this page. Fit your features or request another page.");
-  try {
-    for (const [part, instances] of groups) {
-      const candidate = old?.templates.get(part);
-      const prior = candidate && old?.binding.get(candidate)?.instances;
-      let mesh: Mesh;
-      if (
-        candidate &&
-        prior &&
-        prior.length === instances.length &&
-        prior.every((item, k) => item === instances[k])
-      ) {
-        mesh = candidate;
-        retained.push(mesh);
+  for (const [part, instances] of groups) {
+    const caster =
+      !horizon.has(part) && (part.opacity ?? 1) >= 0.98 && !part.unlit && !part.background;
+    const draw = payload(part, instances.length);
+    const map = part.surfaceMap;
+    const image = map && !images.has(map.rgba) ? mipBytes(map) : 0;
+    bytes += draw + image;
+    if (map) images.add(map.rgba);
+    const candidate = old?.templates.get(part);
+    const prior = candidate && old?.binding.get(candidate)?.instances;
+    let mesh: Mesh;
+    if (
+      candidate &&
+      prior &&
+      prior.length === instances.length &&
+      prior.every((item, k) => item === instances[k])
+    ) {
+      mesh = candidate;
+      retained.push(mesh);
+    } else {
+      const incoming = draw + (map && old?.images.has(map.rgba) ? 0 : image);
+      overlapBytes += incoming;
+      if (overlapBytes > OVERLAP_LIMIT)
+        throw RangeError(
+          "Window upload exceeds the overlap budget. Reduce extent or native detail.",
+        );
+      mesh = create(part);
+      fresh.push(mesh);
+      if (old) mesh.setEnabled(false);
+      const first = instances[0];
+      if (!first) throw Error("Empty template group");
+      if (instances.length === 1) {
+        mesh.position = toLocal(first.at);
+        mesh.rotation.y = first.yaw;
       } else {
-        mesh = create(part);
-        fresh.push(mesh);
-        const first = instances[0];
-        if (!first) throw Error("Empty template group");
-        if (instances.length === 1) {
-          mesh.position = toLocal(first.at);
-          mesh.rotation.y = first.yaw;
-        } else {
-          const transforms = new Float32Array(16 * instances.length);
-          for (const [k, item] of instances.entries()) {
-            Matrix.RotationY(item.yaw)
-              .setTranslation(toLocal(item.at))
-              .copyToArray(transforms, k * 16);
-          }
-          mesh.thinInstanceSetBuffer("matrix", transforms, 16, true);
-          mesh.thinInstanceEnablePicking = true;
+        const transforms = new Float32Array(16 * instances.length);
+        for (const [k, item] of instances.entries()) {
+          Matrix.RotationY(item.yaw)
+            .setTranslation(toLocal(item.at))
+            .copyToArray(transforms, k * 16);
         }
-        mesh.receiveShadows = !part.unlit;
-        mesh.freezeWorldMatrix();
+        mesh.thinInstanceSetBuffer("matrix", transforms, 16, true);
+        mesh.thinInstanceEnablePicking = true;
       }
-      if ((part.opacity ?? 1) >= 0.98 && !part.unlit && !part.background) casters.push(mesh);
-      binding.set(mesh, { part, instances });
-      templates.set(part, mesh);
-    }
-  } catch (error) {
-    for (const mesh of fresh) mesh.dispose();
-    create.sweep();
-    throw error;
-  }
-
-  if (old) {
-    const dx = old.origin[0] - origin[0],
-      dz = old.origin[1] - origin[1];
-    for (const mesh of retained) {
-      mesh.unfreezeWorldMatrix();
-      mesh.position.x += dx;
-      mesh.position.z += dz;
+      // The gallery daylight cube lives in group 0, only half a far
+      // plane away along each axis. It writes no depth but, as an alpha
+      // test draw, can overwrite already-drawn opaque terrain behind it.
+      // Paint *all* land and stock together, after the sky and stars.
+      mesh.renderingGroupId = 1;
+      mesh.isPickable = !horizon.has(part);
+      mesh.receiveShadows = !part.unlit && !horizon.has(part);
       mesh.freezeWorldMatrix();
+      const shadow = caster ? shadows : undefined;
+      if (old) warming.push([mesh, shadow]);
+      yield incoming;
     }
-    for (const mesh of old.binding.keys()) if (!binding.has(mesh)) mesh.dispose();
-    create.sweep();
-  }
-  const low = new Vector3(Infinity, Infinity, Infinity),
-    high = low.negate();
-  for (const mesh of binding.keys()) {
+    if (caster) casters.push(mesh);
+    binding.set(mesh, { part, instances });
+    templates.set(part, mesh);
+    // Y is invariant under our XZ rebase. Include survey and thin-instance
+    // bounds in the visual clearance, but never expand the native shadow fit.
     const box = mesh.getBoundingInfo().boundingBox;
-    low.minimizeInPlace(box.minimumWorld);
-    high.maximizeInPlace(box.maximumWorld);
+    ceiling = Math.max(ceiling, box.maximumWorld.y);
+    if (!horizon.has(part)) {
+      // A retained mesh is still drawn at the OLD offset. Fit shadows
+      // for the incoming window in advance without moving the live mesh.
+      if (mesh === candidate) {
+        low.minimizeInPlace(box.minimumWorld.add(translation));
+        high.maximizeInPlace(box.maximumWorld.add(translation));
+      } else {
+        low.minimizeInPlace(box.minimumWorld);
+        high.maximizeInPlace(box.maximumWorld);
+      }
+    }
+    if (++count % 64 === 0) yield 0;
+  }
+  const departed: AbstractMesh[] = [];
+  if (old) for (const mesh of old.binding.keys()) if (!binding.has(mesh)) departed.push(mesh);
+
+  // WebGL can compile asynchronously. One pass over the not-yet-ready
+  // draws per frame, never a busy spin. Do not publish a partially built
+  // window if a shader cannot become ready.
+  for (let pass = 0; warming.length; pass++) {
+    if (pass >= 600) throw Error("The next window's materials did not compile.");
+    yield pass ? "wait" : "drain";
+    let write = 0;
+    for (const pair of warming) {
+      if (!drawable(...pair)) warming[write++] = pair;
+      if (++count % 4 === 0) yield 0;
+    }
+    warming.length = write;
   }
   const center = high.add(low).scale(0.5),
     size = high.subtract(low);
   const span = Math.max(1, size.x, size.y, size.z);
   return {
-    origin,
-    binding,
-    templates,
-    casters,
-    center,
-    size,
-    span,
-    triangles,
-    retained: retained.length,
+    retained,
+    departed,
+    overlapBytes,
+    window: {
+      runway: surveyRunway(frame, ceiling),
+      bytes,
+      images,
+      origin,
+      binding,
+      templates,
+      casters,
+      center,
+      size,
+      span,
+      triangles,
+      retained: retained.length,
+    },
   };
+}
+
+/** @param frame - Initial admitted window; no previous scene exists yet.
+ * @param create - Scene-owned surface factory.
+ * @returns The initial render and picking lease. */
+export function install(frame: FrameData, create: ReturnType<typeof surfaces>): WindowLease {
+  // First mount is already covered by the loading screen. A failed mount
+  // tears down the entire scene, including any partially created meshes.
+  const work = build(frame, create, []);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value.window;
+  }
+}
+
+/** CPU wall time on the presentation thread, not GPU completion time. */
+export interface UploadStats {
+  slices: number;
+  workMs: number;
+  longestMs: number;
+  largestBytes: number;
+  overlapBytes: number;
+  elapsedMs: number;
+}
+interface Pending {
+  readonly stats: UploadStats;
+  readonly started: number;
+  readonly frame: FrameData;
+  readonly from: WindowLease;
+  readonly fresh: Mesh[];
+  readonly work: Upload;
+  readonly resolve: (frame: FrameData) => void;
+  readonly reject: (failure: unknown) => void;
+  waiting?: boolean;
+  needsDrain?: boolean;
+  ready?: Ready;
+}
+
+const SLICE_MS = 3;
+const SLICE_STEPS = 64;
+const SLICE_BYTES = 2 * 1024 * 1024;
+
+/**
+ * One incoming window per scene. The active window and its input mapping
+ * remain authoritative through generation, allocation and compilation.
+ * Disposal of the hidden outgoing meshes is incremental, and takes priority
+ * over the next upload: quick reversals cannot queue three GPU windows.
+ */
+export class WindowStream {
+  private ticket = 0;
+  private last: UploadStats | undefined;
+
+  /** The last committed preparation only; failed or cancelled work is not a scene. */
+  get stats(): Readonly<UploadStats> | undefined {
+    return this.last;
+  }
+  private pending: Pending | undefined;
+  private retirement: Generator<void> | undefined;
+
+  /** @param create - Same factory as the scene's first mount.
+   * @param now - Monotonic clock, injectable for deterministic pacing tests.
+   * @param shadows - The stage’s one static shadow pass, if present. */
+  constructor(
+    private readonly create: ReturnType<typeof surfaces>,
+    private readonly now: () => number = () => performance.now(),
+    private readonly shadows?: ShadowGenerator,
+  ) {}
+
+  /** @param request - Work already dispatched to the bounded Worker pool.
+   * @param from - The still visible presentation.
+   * @returns Flight's acceptance signal, after staging, NOT upon Worker delivery. */
+  async prepare(request: Promise<FrameData>, from: WindowLease): Promise<FrameData> {
+    this.cancel();
+    const stamp = this.ticket;
+    const frame = await request;
+    if (stamp !== this.ticket) throw new DOMException("Cancelled window", "AbortError");
+    return new Promise((resolve, reject) => {
+      const fresh: Mesh[] = [];
+      this.pending = {
+        stats: {
+          slices: 0,
+          workMs: 0,
+          longestMs: 0,
+          largestBytes: 0,
+          overlapBytes: 0,
+          elapsedMs: 0,
+        },
+        started: this.now(),
+        frame,
+        from,
+        fresh,
+        work: build(frame, this.create, fresh, from, this.shadows),
+        resolve,
+        reject,
+      };
+    });
+  }
+
+  private *retire(meshes: readonly AbstractMesh[]) {
+    for (const mesh of meshes) {
+      mesh.dispose();
+      yield;
+    }
+    yield* this.create.sweep();
+  }
+
+  /** Revoke a late Worker delivery, in-flight upload or prepared speculation.
+   * A partial candidate is never selectable and can be released lazily. */
+  cancel() {
+    this.ticket++;
+    const pending = this.pending;
+    this.pending = undefined;
+    if (!pending) return;
+    if (pending.fresh.length) this.retirement = this.retire(pending.fresh);
+    pending.reject(new DOMException("Cancelled window", "AbortError"));
+  }
+
+  /** No second readiness retry in the same frame, even on an idle host. */
+  get canUseSpareTime() {
+    const job = this.pending;
+    return !!this.retirement || !!(job && !job.ready && !job.waiting && !job.needsDrain);
+  }
+
+  /** Do not start synchronous driver queries behind a backlog of draws. */
+  get needsDrain() {
+    return this.pending?.needsDrain ?? false;
+  }
+
+  /** One call per render opportunity, including when movement has stopped.
+   * Check time, steps and submitted payload after every indivisible draw.
+   * A slow GL call or an oversized single mesh can overshoot the target.
+   * @param idle - No scene draw, held input or inertia on this tick.
+   * @param clear - No presentation fences outstanding for shader warmup. */
+  pump(idle = false, clear = true) {
+    if (this.pending?.needsDrain) {
+      if (!clear) return;
+      this.pending.needsDrain = false;
+    }
+    if (!this.retirement && (!this.pending || this.pending.ready)) return;
+    const start = this.now();
+    // Give spare time to a stationary scene. An active camera always uses
+    // the tighter limit; stationary slices still yield for the next input.
+    const until = start + SLICE_MS * (idle ? 2 : 1);
+    let bytes = 0;
+    const stats = this.pending?.stats;
+    try {
+      for (let i = 0; i < SLICE_STEPS; i++) {
+        if (this.retirement) {
+          if (this.retirement.next().done) this.retirement = undefined;
+        } else {
+          const pending = this.pending;
+          if (!pending || pending.ready) return;
+          try {
+            pending.waiting = false;
+            const step = pending.work.next();
+            if (step.done) {
+              pending.ready = step.value;
+              pending.stats.overlapBytes = step.value.overlapBytes;
+              pending.stats.elapsedMs = this.now() - pending.started;
+              pending.resolve(pending.frame);
+              return;
+            }
+            if (step.value === "drain") {
+              pending.needsDrain = true;
+              return;
+            }
+            if (step.value === "wait") {
+              pending.waiting = true;
+              return;
+            }
+            bytes += step.value;
+          } catch (error) {
+            this.pending = undefined;
+            this.retirement = this.retire(pending.fresh);
+            pending.reject(error);
+            return;
+          }
+        }
+        if (bytes >= SLICE_BYTES || this.now() >= until) return;
+      }
+    } finally {
+      if (stats) {
+        const ms = this.now() - start;
+        stats.slices++;
+        stats.workMs += ms;
+        stats.longestMs = Math.max(stats.longestMs, ms);
+        stats.largestBytes = Math.max(stats.largestBytes, bytes);
+      }
+    }
+  }
+
+  /** @param frame - Exact candidate returned by prepare.
+   * @returns Only clearance data; it is not an active camera or pick lease. */
+  preparedRunway(frame: FrameData) {
+    return this.pending?.frame === frame ? this.pending.ready?.window.runway : undefined;
+  }
+
+  /** @param frame - Exact object whose matching ticket flight accepted.
+   * @returns A complete picking table, in the same tick as the observer shift. */
+  commit(frame: FrameData): WindowLease {
+    const job = this.pending;
+    if (!job?.ready || job.frame !== frame) throw Error("Window is not ready to publish.");
+    const { window: next, departed, retained } = job.ready;
+    const dx = job.from.origin[0] - next.origin[0],
+      dz = job.from.origin[1] - next.origin[1];
+    for (const mesh of retained) {
+      mesh.position.x += dx;
+      mesh.position.z += dz;
+      // freezeWorldMatrix() recomputes once even for a frozen mesh. An
+      // explicit unfreeze would immediately repeat that work for the old pose.
+      mesh.freezeWorldMatrix();
+    }
+    for (const mesh of departed) mesh.setEnabled(false);
+    for (const mesh of job.fresh) mesh.setEnabled(true);
+    this.pending = undefined;
+    this.last = job.stats;
+    if (departed.length) this.retirement = this.retire(departed);
+    return next;
+  }
 }

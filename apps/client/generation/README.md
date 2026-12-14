@@ -65,16 +65,30 @@ does not substitute a different draft or publish a partial frame. After an
 edit, **Previous result** explicitly labels the old preview as stale. Only
 the most recent successful window is reused, within this tab.
 
+- **Horizon** defaults to **Wide** for exterior maps. The dashed 3 × 3
+  neighbourhood stays native (384 m). Another 112 real, simplified
+  landscape pages extend the populated width to 1,408 m; sparse ground
+  and water continue to 4,992 m across. **Compact** covers 896 m of
+  survey geometry with 3,456 m of terrain. **Detail only** restores the
+  isolated native view. This selector
+  is independent of geometry and material quality. At the signed world
+  limits the distant ring truncates rather than wrapping. Indoor views
+  never request it.
 - Start with **Far** geometry for a neighbourhood. Request **Single page**
   before trying Mid/Near on a large district. An owner outside the window
   contributes a whole occurrence only if its geometry reaches into the
   window. Requests beyond the one-hop, packet or resident budgets report
   a problem instead of thinning the plan. Pan the map for a remote start or
   enter **Fly** to continue across signed page boundaries. Follow keeps the
-  current window visible while it prepares the next one. A neighbourhood
-  requests a new centre 8 m beyond a page edge; a single page transfers
-  at the edge. There is no unloaded terrain under the moving observer:
-  travel waits at the loaded limit on a slow or refused neighbouring job.
+  current window visible while it prepares the next one. With a horizon,
+  a neighbourhood can start preparing one leading neighbour up to 48 m
+  before its normal handoff. A reversal towards the centre cancels the
+  speculative ticket. Handoff is still 8 m beyond a page edge; a single
+  page transfers at the edge. There is no unloaded terrain under the moving observer:
+  ground-level travel waits at the loaded limit on a slow or refused job.
+  High above a complete neighbourhood, Fly has additional camera-only
+  runway above the real survey. To descend there, wait for the native
+  neighbourhood to arrive or return over the current one.
   Returning to a prior centre regenerates its deterministic content.
 - **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
   **Standard** and **HD** are separate from geometry: they change GPU
@@ -92,7 +106,7 @@ the most recent successful window is reused, within this tab.
 
 These are the same **Metropolis** request, seed 321, at page (0, 0), 3 × 3
 pages, Far geometry and HD materials. One Babylon preview in Chromium,
-three observer positions. The horizon shows the actual preview boundary;
+three observer positions. These older **Detail only** captures show the native preview boundary;
 neighbouring lots have not been painted into the background. Frames from
 [978c0c4](https://github.com/Fleynaro/Scenurgy/commit/978c0c4c4741a1b62f8d2d319ce9ebff97348833)
 with the camera presets alongside this guide; evolving builders may change
@@ -160,3 +174,256 @@ Generation on the outbound/return handoffs took 8.03/7.00 s, and
 scene updates took 2.34/0.48 s. These are single measured wall times,
 not an FPS or launch SLA. This is an explorable moving window, not a
 promise of an unlimited horizon or instantaneous paging.
+
+These measurements predate the separate observer light cache. With a
+fixed drawing, LOD and hour, moving one page horizontally or vertically
+keeps six of the nine foreground packets. Changing only the hour requests a
+lighting sample without rebuilding any geometry. A one-hop external owner
+can cull disjoint lots and vegetation before native construction; exact
+triangle intersection still determines which whole occurrences are admitted.
+
+
+### Distant survey
+
+The outer ring is generated geometry, not a sky texture, fog trick, or
+tiled replica. The same two-worker pool surveys up to 36 aligned 2 × 2
+sectors. Each sector shares one street/parcel survey across four pages.
+The camera sees just the requested square minus the native detail pages.
+Cross-border native owners displace their matching survey draws by stable
+ID. Inspecting, picking, framing and directional shadows still use the
+foreground. Existing geometry buffers survive a lateral move when the
+packet and visibility mask are unchanged.
+
+The [projection](../../../asset-packs/generation/core/horizon.ts) keeps
+the same terrain edge samples, water and road routes; distant buildings
+use the first compatible stock recipe, not an additional full construction
+or clearance proof. Far crowns are silhouettes. Fine street objects, cave
+openings and decorated buildings arrive with the native window. Expect
+a detail change on promotion, particularly if a tight plot needs fallback
+stock. The outer ring is not a navigable or interactive world.
+
+Beyond that square, the same worker lanes request one coarse land and
+water mesh pair per centre. Samples stay aligned to a 64 m absolute grid;
+a fan along each inner edge rejoins every 4 m sample, including shared
+shoreline heights, normals and colours. There is no underlying slab inside
+the populated window. This outermost strip approximates small features;
+it cannot resolve every narrow watercourse or road. It is reused when only
+time or LOD changes. It remains finite and ends at the signed world limit.
+
+The active survey has a 24 MiB limit, also charged against the 96 MiB
+frame limit. When there is space, a one-page lateral move in Wide reuses
+30 or 36 complete sectors depending on alignment. Under pressure, keep
+all visible cells and the terrain apron, but release redundant sector
+cache entries, farthest first. This can cost additional worker requests
+later. Never reuse an incomplete sector. The editor reports actual hits,
+visible distant pages and time. If a detailed drawing exhausts the shared
+budget select Compact, Detail only, a smaller extent or lower native
+detail. A failed or cancelled request does not publish a partial window.
+[Integration checks](../../../tests/integration/vector/horizon.test.ts)
+compare signed shared terrain positions, normals and pigments at a river
+and at a seed-only district over 700 km from the origin, reverse sector
+order, and exercise native ownership masks.
+
+#### Worker and render timing, 2026-12-14
+
+Before the terrain extension, a two-worker run of **Metropolis**, seed
+321, page (−1, 0), 3 × 3
+Far, Wide, HD, Chromium software WebGL2, 1,050 × 524 canvas, used the
+editor and Worker bundled directly with esbuild. Both passes showed 664
+native occurrences and 112 distant pages. The initial frame charged
+75.6 MiB (14.7 MiB survey); 964,810 triangles, 1,008 initial draws.
+Measured times in seconds:
+
+| Pass | Cold generation incl. ring | Ring alone | Cold scene | East generation | East scene |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 11.38 | 1.43 | 3.28 | 2.98 | 2.18 |
+| B | 12.00 | 1.53 | 3.02 | 2.87 | 5.02 |
+
+A boosted eastward handoff to (0, 0) held heading and altitude, retained
+1,038 templates and reused 6 foreground packets plus 36/36 survey sectors.
+The two layer timings overlap neither each other nor scene mount. The
+previous measurement above used a different bundle and software workload;
+the numbers show where time was spent, not a controlled hardware speedup.
+Scene mount still varies substantially. The outer edge is visible when
+zooming far enough out. No FPS, sustained flight or GPU peak claim.
+
+
+A repeat at the same pose with the outer terrain enabled still showed
+664 native objects. The coarse soil and water cost two additional meshes,
+12,939 triangles and 372,740 charged bytes vs the ring alone. The frame
+total was 79,667,106 bytes, 977,749 triangles and 1,010 initial draws.
+Generation took 13.44 s including 1.82 s for the entire distant projection;
+scene mount was 5.27 s. The shorter **Detail only** comparison used a
+warm cache; its timing is not a cold baseline. Compare **Survey** as well
+as **Skyline**: the gallery sky cube has to be drawn before the land,
+otherwise it hides real relief beyond the nearest cube face.
+
+#### What happens during a flight handoff
+
+The Workers own planning, geometry, vertex colour classification and the
+private clone whose transferable buffers are relinquished to the client.
+The WebGL context stays with Babylon on the presentation thread. On first
+load there is no prior world to fly over: that scene still mounts under
+the loading screen. During flight, [WindowStream](residency.ts) instead:
+
+1. Builds the next picking table and bounds without moving any live mesh.
+   It reuses the same native templates (including thin instances) only
+   when the occurrence identities and order match.
+2. Uploads new meshes **disabled** and checks the camera and shadow
+   variants without putting them in the current shadow list. Each tick
+   targets 3 ms (6 ms while stationary), 64 checkpoints or 2 MiB, whichever
+   comes first. These are soft targets: one Babylon mesh, texture or
+   driver call cannot be preempted. Unfinished compilation yields.
+3. Signals flight only after the upload succeeds. The same ticket,
+   seam and loaded-ground guard still apply. On acceptance it switches
+   the visible meshes, light bounds, picking table and camera origin
+   together. Leaving flight, changing direction or an upload failure
+   drops the candidate, not the displayed window.
+4. Releases hidden geometries and unused materials across ticks, before
+   admitting another upload. A rapid reversal cannot pile up a third
+   upload. The existing 96 MiB packet limit still applies per window;
+   the overlap ledger separately caps geometry, instance matrices and
+   shared RGBA mip chains at twice that size. Neither figure measures
+   physical VRAM, driver buffers, stage render targets or process RSS.
+
+The preview separates generation, staging and swap-to-ready time.
+Staging elapsed time includes waits between callbacks. Its CPU column
+is the sum of time spent inside those callbacks, including any synchronous
+driver waits. Inspect the canvas data attributes for peak slice bytes,
+window upload bytes and overlap bytes. See the [focused tests](../../../tests/unit/vector-streaming.test.ts)
+for cancellation, readiness, retained transforms, accounting and ownership.
+
+**Flight probe (2026-12-14).** Metropolis seed 321, Aerial, 3 × 3 Far,
+Wide, HD, two Workers, Chromium WebGL2 SwiftShader, 1,000 × 474 canvas.
+From (−1, 0) hold Shift+D until loading, release and wait for (0, 0),
+then Shift+A back. This tests changing windows, not sustained boosted
+travel. Both projections contained 664 → 630 → 664 occurrences and
+977,749 → 883,374 → 977,749 triangles. Each handoff reused six pages,
+36 survey sectors and 1,038 GPU templates. An independent post-draw
+scene and live-mesh readiness scan passed at both destinations.
+
+| Milliseconds (one trace; not a hardware guarantee) | East | Return |
+| --- | ---: | ---: |
+| Earlier synchronous build + disposal inside draw | 480 | 852 |
+| Earlier longest main-thread task | 6,688 | 1,283 |
+| Worker generation wall time, staged build | 1,865 | 3,050 |
+| Staging elapsed / work | 5,722 / 712 | 2,498 / 1,284 |
+| Publish prepared meshes (excludes draw) | 6.5 | 4.8 |
+| Publish through first ready draw | 75 | 97 |
+| Longest main-thread task, staged build | 104 | 100 |
+| Longest animation-frame gap, staged build | 2,638 | 135 |
+
+798 / 958 new meshes took 90 / 144 preparation ticks. The largest
+slice charged 757,872 bytes, peak overlap 86,224,266 bytes. A single
+52.5 ms creation pushed one slice to 56.5 ms. The earlier trace predates
+the facade UV adjustment but uses the same city, geometry, viewport and
+quality. Screen readbacks were outside the timed sections. Longest-task
+and animation-frame intervals are different measurements: nonblocking
+test-only WebGL fences showed 16 draws still queued near the long east
+gap, with no corresponding main-thread long task. The software renderer
+remains a bottleneck. Staging can extend travel time to the next window
+even as it reduces the synchronous spike; the ground guard stays enabled.
+
+#### Holding a movement key (separate probe)
+
+Releasing a key at the first loading message, as above, missed a second
+pathology. With a key **held**, a camera could continually enqueue new
+views of a million triangles, even while clamped to exactly the same
+pose. Driver queries could then wait behind many outstanding frames.
+
+The [WebGL2 presentation queue](pacing.ts) now polls, without waiting,
+at most two fences on the existing canvas. A slow fence reduces the
+queue to a single view. Camera simulation and upload work get a tick
+independently of presentation. The GPU receives the latest pose when
+ready rather than a backlog of stale views. Until then the pick camera
+and resident origin remain those of the previous submitted draw.
+Initial material queries wait for prior presentation fences to drain.
+No forced finish, timeout wait, quality change or resolution reduction
+is involved. Context loss discards invalid handles; WebGL1 or failed
+syncs fall back to normal frame submission.
+
+One 33.5-second Shift+D hold from the same Aerial view on the newer road
+layout, before/after queue control (same seed, viewport and quality):
+
+| Metric | Earlier staged uploads | Bounded presentation |
+| --- | ---: | ---: |
+| Native handoffs completed during the hold | 0 | 5 |
+| Furthest logical X (start −46.72 m) | 128 m | 768 m |
+| Longest main-thread task | 5,122 ms | 181 ms |
+| Longest animation callback gap | 5,122 ms | 141 ms |
+| Longest measured GL program status call | 3,941 ms | 58 ms |
+
+The initial Aerial captures were byte-identical (1,996 templates and
+977,893 triangles). The first worker delivery arrived after about two
+seconds in the old run, but only 49 new mesh readiness checks finished
+during the hold. The five new shadow passes used 13–32 ms of JS each.
+These are software WebGL results, **not** displayed FPS: animation ticks
+are not all rendered frames. SwiftShader still took seconds to complete
+some views. This probe kept the original native edge guard and the eye
+still waited 2.8–8.5 seconds per window there. Never infer seamless
+boosted travel from the short JS times alone.
+
+### Camera clearance during rapid overflight
+
+A high free camera can now cross the native edge **without widening that
+edge for gameplay**. This applies only to an exterior neighbourhood with
+a complete packet-checked survey. The camera must first clear every
+projected roof, thin instance and terrain bound by half a page (64 m).
+It can then use a square up to ±576 m in Wide or ±320 m in Compact,
+leaving a full survey page before the coarse apron. A clipped survey,
+Detail only, single pages, indoor scenes and lower cameras keep the
+original range. There is no extra worker, lower texture setting or
+implicit LOD switch.
+
+The camera cannot descend below clearance outside native coverage.
+Discarded motion is never replayed. A still-useful worker request is
+allowed to finish instead of being continually cancelled as the eye
+crosses cells. A candidate whose ring is clipped or too high to accept
+the current camera cannot replace the visible window under that distant
+eye. The next request can catch up to the signed page under the eye
+directly. It still has to build and admit the complete native window.
+The free camera is a preview, not pathfinding: the horizon remains
+non-pickable, non-colliding and excluded from native shadows and counts.
+
+An edge wait is not the same as a busy JS thread. When no view needs
+submitting and no presentation fences remain, a browser that offers at
+least 9 ms of idle time can grant one extra normal 6 ms idle preparation
+slice before the next animation tick. It never advances controls,
+publishes, retries a blocked shader, or adds a draw. No timeout or
+self-rescheduling loop: input, a new frame or shutdown takes priority.
+The ordinary RAF slices still work without requestIdleCallback. GL calls
+are indivisible, so this target is not a hard deadline.
+
+Repeating the same 33.5-second Shift+D probe above (Aerial at 243.95 m)
+gave identical initial JPEG bytes, 1,996 templates and 977,893 triangles.
+The camera first reached x=768 m at 30.93 s with fence admission alone,
+10.95 s with the observer sweep, and 9.82 s with the sweep plus spare-time
+staging. The latter two crossed x=1,400 m at 21.98 and 17.39 s. These
+are separate software-WebGL runs, not a stable hardware benchmark. Later
+pages are less dense; comparing final draw counts would be misleading.
+
+The final trace had 1,964 animation ticks, only 80 submitted views, and
+11 committed windows. The longest animation callback gap was 108 ms.
+The longest frame-to-frame **submission** gap was still 4.23 s at a real
+loaded edge (5.44 s without spare time). The 174 idle slices generally
+fit a frame, but the largest indivisible piece took the slice to 38 ms.
+This exposed a separate refusal near x=3,584 m, addressed below.
+Neither a responsive event loop nor a wider flight corridor guarantees
+an uninterrupted route or an unlimited map budget.
+
+#### Retaining content before cache
+
+The signed route from (23, −6) through (25 … 28, −7) exceeded 24 MiB
+because complete 2 × 2 packets also retain off-screen cells and geometry
+already displaced by foreground owners. A compacted sector now contributes
+its exact, already projected draws to this view, but no reusable packet.
+Storage is remeasured against the live typed arrays, including their full
+backing allocations. A stable spatial cutoff makes eviction independent of
+worker ordering. If the visible result itself is too large, refuse the new
+window as before; never partially publish or thin the active one.
+
+A worker/gateway replay of these five Metropolis requests retained 112
+survey cells per view and used at most 25,021,616 bytes for the survey
+(limit 25,165,824). SHA-256 fingerprints of the native, survey and apron
+metadata and typed-array contents matched all five untrimmed reference
+outputs. This is an admission check, not another frame-rate measurement.

@@ -52,6 +52,21 @@ export function surveyBearing(
   const nx = Math.ceil((bounds.max.x - x0) / PITCH);
   const nz = Math.ceil((bounds.max.z - z0) / PITCH);
   if (nx * nz > MAX_CELLS) return undefined;
+  // Towns grade entire blocks to a common metre datum. If *every* knot
+  // under this bounding rectangle agrees, each affine triangle also agrees
+  // exactly, so all clipped points have this same elevation. Never use
+  // corners alone, nor this shortcut where an excavation overrides the bed.
+  if (!surface.works.length) {
+    const y = surface.knot(x0, z0).y;
+    let level = true;
+    for (let iz = 0; level && iz <= nz; ++iz)
+      for (let ix = 0; ix <= nx; ++ix)
+        if (surface.knot(x0 + ix * PITCH, z0 + iz * PITCH).y !== y) {
+          level = false;
+          break;
+        }
+    if (level) return { min: y, max: y };
+  }
   let min = Infinity;
   let max = -Infinity;
   function scan(a: XZ, b: XZ, c: XZ): void {

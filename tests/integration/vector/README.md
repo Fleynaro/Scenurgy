@@ -9,6 +9,9 @@ test-created outlines or designer names.
   and module-worker graphs.
 - [Metropolis geometry](metropolis.test.ts): actual slab area, varied
   oriented native buildings, stable placement across three geometry tiers.
+- [Distant survey](horizon.test.ts): signed 2 × 2 sectors, reverse-order
+  projection hashes, native-overhang masks and matching 4 m perimeter
+  samples at both the detail and coarse landscape boundaries.
 - [Distant discovery](remote-discovery.test.ts): native streets and
   buildings from local signed requests without generating the origin.
 - [Authored footprints](footprint.test.ts) and [context](context.test.ts):

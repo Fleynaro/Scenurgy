@@ -1,13 +1,21 @@
 import { GallerySurfaceMapBudget, galleryFlowStride, validGalleryStock } from "@scenurgy/asset-sdk";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
-import type { Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
+import {
+  LIMITS,
+  pageBounds,
+  sectorBounds,
+  apronBounds,
+  PAGE_SIZE,
+} from "@scenurgy/generation-pack/authoring";
+import type { ProjectedMesh, Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
 
 export interface Stamp {
   readonly revision: number;
   readonly epoch: number;
   readonly page: Page;
   readonly lod: Lod;
+  readonly horizon?: true;
+  readonly apron?: 3 | 5;
 }
 export interface PacketSky {
   readonly sun: XYZ;
@@ -103,7 +111,7 @@ function floats(array: Float32Array, size: number, full: boolean): void {
   if (full) for (const n of array) if (!Number.isFinite(n)) invalid("non-finite vertex");
 }
 
-function checkMesh(mesh: GalleryMesh, maps: GallerySurfaceMapBudget, full: boolean): void {
+function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boolean): void {
   const { positions, indices, colors, normals, flow, surfaceMap, surfaces } = mesh;
   if (!validGalleryStock(mesh)) invalid("material stock");
   if (!label(mesh.part) || !label(mesh.material) || !tint(mesh.color)) invalid("material or part");
@@ -119,6 +127,11 @@ function checkMesh(mesh: GalleryMesh, maps: GallerySurfaceMapBudget, full: boole
   floats(positions, positions.length, full);
   if (normals !== undefined) floats(normals, positions.length, full);
   if (colors !== undefined) floats(colors, 4 * vertices, full);
+  if (mesh.courseWidth !== undefined) {
+    floats(mesh.courseWidth, vertices, false);
+    if (!surfaceMap?.repeatV || (full && mesh.courseWidth.some((w) => !(w >= 0.25 && w <= 2))))
+      invalid("facade course widths");
+  }
   if (flow !== undefined) floats(flow, galleryFlowStride(mesh.detail) * vertices, full);
   if (full) for (const i of indices) if (i >= vertices) invalid("index outside positions");
   if (surfaceMap !== undefined) {
@@ -176,10 +189,16 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
     stamp.epoch !== expected.epoch ||
     stamp.revision !== expected.revision ||
     !same(stamp.page, expected.page) ||
+    stamp.horizon !== expected.horizon ||
+    stamp.apron !== expected.apron ||
     stamp.lod !== expected.lod
   )
     invalid("stale or mismatched job");
-  const bounds = pageBounds(expected.page);
+  const bounds = expected.apron
+    ? apronBounds(expected.page, expected.apron)
+    : expected.horizon
+      ? sectorBounds(expected.page)
+      : pageBounds(expected.page);
   if (
     !result ||
     !Object.is(result.version, 1) ||
@@ -249,6 +268,59 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
     )
       invalid("sky");
     meshes(sky.stars);
+  }
+  if (expected.apron && !result.issues.length) {
+    const item = packet.result.instances[0];
+    if (
+      sky ||
+      stamp.horizon ||
+      stamp.lod !== 2 ||
+      result.dependencies.length ||
+      result.instances.length !== 1 ||
+      !item ||
+      item.classId !== "survey" ||
+      item.providerId !== "generation:apron" ||
+      item.at.y !== 0 ||
+      item.yaw !== 0 ||
+      !same(item.at, bounds.min) ||
+      !item.meshes.some((m) => m.part === "terrain")
+    )
+      invalid("missing or invalid terrain apron");
+  }
+  if (expected.horizon && !result.issues.length) {
+    const cells = new Set<string>();
+    if (
+      sky ||
+      result.dependencies.length ||
+      stamp.lod !== 2 ||
+      stamp.page.x % 2 ||
+      stamp.page.z % 2
+    )
+      invalid("distant sector envelope");
+    for (const i of packet.result.instances) {
+      const a = i.at;
+      if (
+        i.providerId !== "generation:horizon" ||
+        i.classId !== "survey" ||
+        i.yaw !== 0 ||
+        a.y !== 0 ||
+        a.x % PAGE_SIZE ||
+        a.z % PAGE_SIZE ||
+        a.x < bounds.min.x ||
+        a.x >= bounds.max.x ||
+        a.z < bounds.min.z ||
+        a.z >= bounds.max.z ||
+        !i.meshes.some((m) => m.part === "terrain")
+      )
+        invalid("distant owner or missing terrain");
+      cells.add(pageKey(a));
+    }
+    if (
+      cells.size !== result.instances.length ||
+      cells.size !==
+        ((bounds.max.x - bounds.min.x) * (bounds.max.z - bounds.min.z)) / (PAGE_SIZE * PAGE_SIZE)
+    )
+      invalid("incomplete distant sector");
   }
   checked.set(packet, charge);
   return packet;

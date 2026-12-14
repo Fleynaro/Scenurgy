@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
+import { LIMITS, pageBounds, sectorBounds, apronBounds } from "@scenurgy/generation-pack/authoring";
 import type { Instance, Page } from "@scenurgy/generation-pack";
 import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { PageWork } from "../../apps/client/generation/generation.worker";
 import { VectorGateway, type WindowRequest } from "../../apps/client/generation/gateway";
-import type { Packet } from "../../apps/client/generation/packet";
+import type { Packet, Stamp } from "../../apps/client/generation/packet";
+import { survey } from "../../apps/client/generation/horizon";
 import {
   intersects,
   pageKey,
@@ -42,6 +43,45 @@ function tile(page: Page, positions = new Float32Array([1, 0, 1, 1, 0, 2, 2, 0, 
 
 function reply({ stamp, sky }: PageWork, dependencies: readonly Page[] = []): Packet {
   const { page } = stamp;
+  if (stamp.apron) {
+    const bounds = apronBounds(page, stamp.apron);
+    const item = tile(page);
+    const surface = {
+      ...item,
+      providerId: "generation:apron",
+      classId: "survey",
+      at: { ...bounds.min, y: 0 },
+      meshes: item.meshes.map((m) => ({ ...m, part: "terrain" })),
+    };
+    return {
+      stamp,
+      elapsedMs: 2,
+      result: { version: 1, page, bounds, instances: [surface], dependencies: [], issues: [] },
+    };
+  }
+  if (stamp.horizon) {
+    const instances = [0, 1, 2, 3].map((i) => {
+      const item = tile({ x: page.x + Math.floor(i / 2), z: page.z + (i % 2) });
+      return {
+        ...item,
+        providerId: "generation:horizon",
+        classId: "survey",
+        meshes: item.meshes.map((m) => ({ ...m, part: "terrain" })),
+      };
+    });
+    return {
+      stamp,
+      elapsedMs: 2,
+      result: {
+        version: 1,
+        page,
+        bounds: sectorBounds(page),
+        instances,
+        dependencies: [],
+        issues: [],
+      },
+    };
+  }
   return {
     stamp,
     elapsedMs: 2,
@@ -49,7 +89,7 @@ function reply({ stamp, sky }: PageWork, dependencies: readonly Page[] = []): Pa
       version: 1,
       page,
       bounds: pageBounds(page),
-      instances: [tile(page)],
+      instances: sky?.only ? [] : [tile(page)],
       dependencies,
       issues: [],
     },
@@ -110,6 +150,52 @@ function transport(workers: 1 | 2, produce: (work: PageWork) => Packet = reply, 
 }
 
 describe("Vector generation window with a scheduled transport", () => {
+  it("reuses signed sectors without masking distinct foreground or leaking survey ownership", async () => {
+    const { gateway, sent } = transport(2, reply, true);
+    const initial = await gateway.generate({ ...request, horizon: 5 }, quiet);
+    expect(initial.stats.horizon).toMatchObject({ hits: 0, sectors: 36, cells: 112 });
+    expect(initial.instances).toHaveLength(9);
+    expect(initial.apron?.providerId).toBe("generation:apron");
+    expect(new Set([...initial.instances, ...(initial.surround ?? [])].map((i) => i.id)).size).toBe(
+      121,
+    );
+    const shifted = await gateway.generate(
+      { ...request, horizon: 5, center: { x: -1, z: 1 } },
+      quiet,
+    );
+    expect(shifted.stats).toMatchObject({
+      cacheHits: 6,
+      horizon: { hits: 30, sectors: 36, cells: 112 },
+    });
+    expect(shifted.surround?.some((item) => initial.surround?.includes(item))).toBe(true);
+    const edited = await gateway.generate(
+      { ...request, horizon: 5, center: shifted.center, hour: 19, lod: 1 },
+      quiet,
+    );
+    expect(shifted.apron).not.toBe(initial.apron);
+    expect(edited.apron).toBe(shifted.apron);
+    expect(sent.filter((w) => w.stamp.apron)).toHaveLength(2);
+    expect(edited.stats.horizon).toMatchObject({ hits: 36, sectors: 36, cells: 112 });
+    expect(sent.filter((j) => j.stamp.horizon)).toHaveLength(42);
+    const indoor = await gateway.generate(
+      { ...request, horizon: 5, map: { ...request.map, mode: "interior" } },
+      quiet,
+    );
+    expect(indoor.surround).toBeUndefined();
+    expect(sent.filter((j) => j.stamp.horizon)).toHaveLength(42);
+  });
+  it("rejects an incomplete sector and never publishes its pending cache", async () => {
+    const { gateway } = transport(1, (work) => {
+      const p = reply(work);
+      if (!work.stamp.horizon) return p;
+      return { ...p, result: { ...p.result, instances: p.result.instances.slice(1) } };
+    });
+    await gateway.generate(request, quiet);
+    await expect(gateway.generate({ ...request, horizon: 3 }, quiet)).rejects.toThrow(
+      /invalid compute result/iu,
+    );
+    expect((await gateway.generate(request, quiet)).stats.cacheHits).toBe(9);
+  });
   it("publishes in stable spatial order, resolving a shared cropped owner only once and only one hop", async () => {
     const owners = [
       { x: 7, z: 0 },
@@ -162,7 +248,7 @@ describe("Vector generation window with a scheduled transport", () => {
     });
     const next = (patch: Partial<WindowRequest> = {}) =>
       g.gateway.generate({ ...request, ...patch }, quiet);
-    await next();
+    const initial = await next();
     expect((await next()).stats).toMatchObject({
       cacheHits: 9,
       workerMs: 0,
@@ -174,10 +260,17 @@ describe("Vector generation window with a scheduled transport", () => {
     });
     expect((await next()).stats.cacheHits).toBe(9);
     const dusk = await next({ hour: 19 });
-    expect(dusk.stats.cacheHits).toBe(8);
+    expect(dusk.stats.cacheHits).toBe(9);
+    expect(dusk.instances.every((p, index) => p === initial.instances[index])).toBe(true);
+    expect(g.sent.at(-1)?.sky).toEqual({ seed: request.map.seed, hour: 19, only: true });
     expect(dusk.sky?.intensity).toBe(19);
-    // Six overlapping addresses, but both the old and new observer need a different sample.
-    expect((await next({ center: { x: -1, z: 1 } })).stats.cacheHits).toBe(4);
+    // Neither the old nor new centre needs a geometry rebuild.
+    const before = g.sent.length;
+    const shifted = await next({ center: { x: -1, z: 1 }, hour: 19 });
+    expect(shifted.stats.cacheHits).toBe(6);
+    expect(shifted.sky).toBe(dusk.sky);
+    expect(g.sent.slice(before)).toHaveLength(3);
+    expect(g.sent.slice(before).every((w) => w.sky === undefined)).toBe(true);
     expect((await next({ lod: 1 })).stats.cacheHits).toBe(0);
     expect((await next({ lod: 1, map: { ...request.map, seed: 9246 } })).stats).toMatchObject({
       cacheHits: 0,
@@ -289,4 +382,53 @@ describe("Physical crop independent of orientation and origin", () => {
       expect(check([-20, 0, 40, -20, 1, 40, -19, 1, 45])).toBe(false);
     }
   });
+});
+
+it("evicts optional sector storage before refusing a real ring, with identical visible cells across completion orders", async () => {
+  const build = (
+    center: Page,
+    available: number,
+    workers: number,
+    cache = new Map<string, Packet>(),
+  ) =>
+    survey({
+      center,
+      radius: 5,
+      available,
+      workers,
+      cache,
+      epoch: 1,
+      revision: 1,
+      signal: new AbortController().signal,
+      detail: new Set(visiblePages(center, 1).map(pageKey)),
+      native: new Set(),
+      progress: quiet,
+      async load(stamp: Stamp) {
+        // Deliberately deliver the required apron after nearby sectors.
+        if (stamp.apron) for (let i = 0; i < 10; i++) await Promise.resolve();
+        return reply({ stamp, map: request.map, trace: {} });
+      },
+    });
+  const center = { x: 23, z: -6 };
+  const all = await build(center, LIMITS.residentBytes, 1);
+  const cap = Math.floor(all.stats.bytes * 0.92);
+  const budget = await build(center, cap, 2);
+  expect(budget.instances).toEqual(all.instances);
+  expect(budget.apron).toEqual(all.apron);
+  expect(budget.stats.cells).toBe(112);
+  expect(budget.stats.bytes).toBeLessThanOrEqual(cap);
+  expect(budget.packets.size).toBeLessThan(all.packets.size);
+  const serial = await build(center, cap, 1);
+  expect(serial.stats.bytes).toBe(budget.stats.bytes);
+  expect([...serial.packets.keys()].sort()).toEqual([...budget.packets.keys()].sort());
+  for (const packet of budget.packets.values())
+    if (packet.stamp.horizon) expect(packet.result.instances).toHaveLength(4);
+  // Revisit after a signed shift: never treat part of a sector as complete.
+  const next = { x: 24, z: -6 };
+  const shifted = await build(next, LIMITS.residentBytes, 2, budget.packets);
+  expect(shifted.stats.hits).toBeGreaterThan(0);
+  expect(shifted.instances).toEqual((await build(next, LIMITS.residentBytes, 1)).instances);
+  const keys = [...budget.packets.keys()];
+  await expect(build(next, 1, 2, budget.packets)).rejects.toThrow(/resident budget/iu);
+  expect([...budget.packets.keys()]).toEqual(keys);
 });

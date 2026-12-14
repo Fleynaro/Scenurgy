@@ -58,6 +58,9 @@ export interface RoadLink {
   /** Source node. */ readonly from: string;
   /** Destination node. */ readonly to: string;
   /** Signed turn in degrees. Zero is the direct chord. */ readonly bend?: number;
+  /** Explicit one-way traffic from source to destination. Directional paint
+   * follows the trimmed profile when enabled, independent of lane count. */
+  readonly oneWay?: boolean;
   /** Optional occurrence-specific section/marking controls. */ readonly section?: Section;
   /** Explicit structure below this edge. Omission never authorizes a crossing. */ readonly bridge?: Span;
 }
@@ -141,7 +144,9 @@ export function readNetwork(data: unknown): RoadNetwork {
   }
   const ids = new Set<string>();
   for (const e of graph.edges as readonly RoadLink[]) {
-    fields(e, ["id", "from", "to", "bend", "section", "bridge"]);
+    fields(e, ["id", "from", "to", "bend", "oneWay", "section", "bridge"]);
+    if (e.oneWay !== undefined && typeof e.oneWay !== "boolean")
+      throw new RangeError("Expected a boolean one-way flag");
     if (!token(e.id) || ids.has(e.id) || !names.has(e.from) || !names.has(e.to) || e.from === e.to)
       throw new RangeError("Invalid, missing or duplicate road edge");
     if (e.bend !== undefined && (!Number.isFinite(e.bend) || Math.abs(e.bend) > 210))
@@ -174,7 +179,11 @@ export function planNetwork(graph: RoadNetwork, common: RoadSettings) {
       dz = b[2] - a[2],
       chord = Math.hypot(dx, dz);
     if (chord < 0.01) throw new RangeError("Coincident plan endpoints need a separate connector");
-    const p = roadSettings({ ...common, ...edge.section });
+    // A per-edge one-way declaration replaces the common divider default
+    // but must never silently override a conflicting local traffic profile.
+    if (edge.oneWay && edge.section?.opposing)
+      throw new RangeError("One-way edge cannot have opposing lanes");
+    const p = roadSettings({ ...common, ...(edge.oneWay && { opposing: 0 }), ...edge.section });
     const { left, right } = roadSection(p),
       half = Math.max(-left, right);
     if (edge.bridge && p.walkLeft !== p.walkRight)

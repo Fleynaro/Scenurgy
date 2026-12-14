@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { ProjectedMesh } from "@scenurgy/generation-pack";
 import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
 import {
   buffers,
@@ -11,7 +11,7 @@ import {
 
 const stamp: Stamp = { revision: 42, epoch: 319, lod: 1, page: { x: -2, z: 0 } };
 
-function sample(overrides: Partial<GalleryMesh> = {}) {
+function sample(overrides: Partial<ProjectedMesh> = {}) {
   // Deliberately interleave storage: two instances, two material draws and a
   // background can share positions, indexed ranges, texels and UV buffers.
   const store = new ArrayBuffer(120);
@@ -19,7 +19,7 @@ function sample(overrides: Partial<GalleryMesh> = {}) {
   positions.set([0, 0, 0, 2, 0, 0, 0, 0, 2]);
   const indices = new Uint16Array(store, 36, 3);
   indices.set([0, 2, 1]);
-  const mesh: GalleryMesh = {
+  const mesh: ProjectedMesh = {
     part: "top",
     material: "limestone",
     color: [0.5, 0.6, 0.7],
@@ -119,6 +119,34 @@ describe("Vector Worker admission and storage", () => {
     }
   });
 
+  it("transfers width denominators and rejects invalid trapezoidal charts before upload", () => {
+    const surfaceMap = {
+      width: 1,
+      height: 1,
+      rgba: new Uint8Array(4),
+      uv: new Float32Array(6),
+      repeatV: true as const,
+    };
+    const courseWidth = new Float32Array([1, 1, 0.64]);
+    const { packet } = sample({ courseWidth, surfaceMap: structuredClone(surfaceMap) });
+    const transfer = buffers(readPacket(packet, stamp));
+    expect(transfer.filter((a) => a === courseWidth.buffer)).toHaveLength(1);
+    const clone = structuredClone(packet, { transfer });
+    expect(
+      readPacket(clone, stamp, "frame").result.instances[0]?.meshes[0]?.courseWidth?.[2],
+    ).toBeCloseTo(0.64);
+    for (const span of [0, -1, Infinity, NaN, 30]) {
+      const broken = sample({ courseWidth: new Float32Array([1, span, 1]), surfaceMap });
+      expect(() => readPacket(broken.packet, stamp)).toThrow(/course widths/u);
+    }
+    expect(() =>
+      readPacket(sample({ courseWidth: new Float32Array(2), surfaceMap }).packet, stamp, "frame"),
+    ).toThrow(/stream length/u);
+    expect(() =>
+      readPacket(sample({ courseWidth: new Float32Array([1, 1, 1]) }).packet, stamp, "frame"),
+    ).toThrow(/course widths/u);
+  });
+
   it("bounds the allocation, not the visible view", () => {
     const tooLarge = new Float32Array(new ArrayBuffer(LIMITS.pageBytes + 4), 0, 9);
     const { packet } = sample({ positions: tooLarge });
@@ -158,7 +186,7 @@ describe("Vector Worker admission and storage", () => {
   });
 
   it("rejects malformed triangles and bad map coordinates before sending any draw", () => {
-    const invalidMeshes: Partial<GalleryMesh>[] = [
+    const invalidMeshes: Partial<ProjectedMesh>[] = [
       { indices: new Uint32Array([0, 1, 3]) },
       { indices: new Uint16Array([0, 1]) },
       { normals: new Float32Array(6) },

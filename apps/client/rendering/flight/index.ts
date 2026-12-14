@@ -41,6 +41,9 @@ export interface FlightRange {
   /** @param eye - Proposed logical X/Z. @returns The independently clamped
    * axes of current coverage. This is a pure query before predicting demand. */
   guard(eye: Vec2): Vec2;
+  /** @param eye - Proposed X/Z for a free camera only, not traversal.
+   * @returns Optional wider visual bounds; never used to admit picks or collisions. */
+  observerGuard?(eye: Vec2): Vec2;
   /** @param proposed - Admitted point on the movement ray. @param travel - Horizontal
    * motion before clipping (gaze on the initial stationary frame).
    * @returns Safe logical eye and the current X/Z presentation origin, both in metres. */
@@ -65,7 +68,7 @@ function admitStep(range: FlightRange, from: Vector3, velocity?: Vector3, lift =
   const x = from.x + (velocity?.x ?? 0),
     y = from.y + (velocity?.y ?? 0),
     z = from.z + (velocity?.z ?? 0);
-  const [safeX, safeZ] = range.guard([x, z]);
+  const [safeX, safeZ] = range.observerGuard?.([x, z]) ?? range.guard([x, z]);
   if (!velocity || (safeX === x && safeZ === z)) return [safeX, y, safeZ];
   // A cardinal ray can have a residual sin(π). Never shorten the rest of
   // the segment for that rounding residue; still use the exact safe axis.
@@ -90,6 +93,9 @@ function admitStep(range: FlightRange, from: Vector3, velocity?: Vector3, lift =
 interface FlightOptions<T> {
   /** Existing presentable scene and its single persistent engine. */
   readonly scene: Scene;
+  /** A presenting host may tick controls each animation callback, even when
+   * the GPU cannot yet accept another frame. Other hosts remain automatic. */
+  readonly manual?: boolean;
   /** Canvas owning the full-viewport framebuffer. */
   readonly canvas: HTMLCanvasElement;
   /** Positive measured scene extent in metres, used for travel speed and clipping. */
@@ -125,7 +131,8 @@ function pauseNativeInputs(camera: { readonly inputs?: Camera["inputs"] }): () =
  * @returns Reusable capability with one active camera and at most one highlight. */
 export function createFlightView<T>(
   options: FlightOptions<T>,
-): FlightView<T> & { readonly hasInput: boolean } {
+): FlightView<T> & { readonly hasInput: boolean; advance: (present: boolean) => boolean } {
+  let advance: ((present: boolean) => boolean) | undefined;
   const { scene, canvas, span } = options;
   if (!Number.isFinite(span) || span <= 0) throw new RangeError("Invalid flight extent");
   let current: FlightSession | undefined;
@@ -246,6 +253,7 @@ export function createFlightView<T>(
       return "Miss";
     }
 
+    let visualChange = false;
     const input = bindFlightInput(
       canvas,
       (dx, dy) => {
@@ -253,9 +261,13 @@ export function createFlightView<T>(
         // Stay short of the vertical singularity so dragging across a pole cannot flip the right axis.
         const limit = Math.PI / 2 - 0.001;
         pitch = Math.max(-limit, Math.min(limit, pitch - dy * 0.004));
-        camera.rotation.set(-pitch, yaw, 0);
+        if (options.manual) visualChange = true;
+        else camera.rotation.set(-pitch, yaw, 0);
       },
       (x, y) => {
+        // Selection is against the last submitted camera, not the newer
+        // logical eye. A long press can finish after the last idle redraw.
+        visualChange = true;
         measured(
           "renderer.flight.pick",
           () => pick(x, y),
@@ -270,15 +282,17 @@ export function createFlightView<T>(
     const logical = origin.clone();
     const eye = (): FlightEye => ({ position: logical.asArray(), yaw, pitch });
     let travel: Vec2 = [Math.sin(yaw), Math.cos(yaw)];
+    let presenting = true;
     const project = (step?: Vector3, lift = 0) => {
       if (!range) {
         if (step) logical.addInPlace(step);
-        camera.position.copyFrom(logical);
+        if (presenting) camera.position.copyFrom(logical);
         return;
       }
       const frame = range.project(admitStep(range, logical, step, lift), travel);
       logical.set(...frame.position);
-      camera.position.set(logical.x - frame.origin[0], logical.y, logical.z - frame.origin[1]);
+      if (presenting)
+        camera.position.set(logical.x - frame.origin[0], logical.y, logical.z - frame.origin[1]);
     };
     const stop = (remember: boolean) => {
       if (!range) return;
@@ -317,7 +331,7 @@ export function createFlightView<T>(
         project();
       },
     };
-    const update = scene.onBeforeRenderObservable.add(() => {
+    const tick = () => {
       const held = input.sample();
       const forward = Number(held.has("forward")) - Number(held.has("back"));
       const side = Number(held.has("right")) - Number(held.has("left"));
@@ -348,7 +362,27 @@ export function createFlightView<T>(
       velocity.scaleInPlace(scale);
       if (range) travel = [velocity.x, velocity.z];
       project(velocity, lift * scale);
-    });
+    };
+    // The default flight path remains bound to the Babylon draw. The
+    // vector viewer has a separate animation clock: sample controls once
+    // per tick and keep the pick camera on the last presented pose.
+    const update = options.manual ? null : scene.onBeforeRenderObservable.add(tick);
+    if (options.manual)
+      advance = (present) => {
+        const { x, y, z } = logical;
+        presenting = present;
+        try {
+          tick();
+        } finally {
+          presenting = true;
+        }
+        const changed = visualChange || logical.x !== x || logical.y !== y || logical.z !== z;
+        if (present && visualChange) {
+          camera.rotation.set(-pitch, yaw, 0);
+          visualChange = false;
+        }
+        return changed;
+      };
     current = {
       ...(expansion && { expansion }),
       position: () => logical.asArray(),
@@ -371,7 +405,8 @@ export function createFlightView<T>(
             controls = undefined;
             stop(true);
             input.dispose();
-            scene.onBeforeRenderObservable.remove(update);
+            if (update) scene.onBeforeRenderObservable.remove(update);
+            advance = undefined;
             const restore = !disposed && scene.activeCamera === camera && !previous.isDisposed();
             if (restore) {
               scene.activeCamera = previous;
@@ -392,6 +427,7 @@ export function createFlightView<T>(
     return current;
   }
   return {
+    advance: (present) => advance?.(present) ?? false,
     get hasInput() {
       return controls?.pending ?? false;
     },

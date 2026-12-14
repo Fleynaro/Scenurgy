@@ -26,8 +26,23 @@ not the number of proposed buildings, floors or parcels.
 [Crossings](interchange.ts) take two physical block pitches (79–84 m
 across, 111–115 m along), slip-lane turn (8–15°) and grade separation
 (6.40–6.48 m). The two raised and two lower hubs connect via four curved
-one-lane ramps. Eight external sockets continue into the neighbouring road
+one-way motor ramps. Each hub has a climb or descent out and a return link
+in. Two links ascend and two descend. The collector keeps both its local
+cross streets and its through lanes; the elevated arterial has its own
+through lanes. Eight external sockets continue into the neighbouring road
 network. The perpendicular through roads have no shared central vertex.
+
+The **5.6 m** ramp deck carries one 4 m driving lane and 0.8 m of paved
+shoulder on each side, not a pair of sidewalks. With 13 cm edge paint the
+clear gap between the lines is 3.701 m. The adapter refuses a motor transfer
+without a receiving street, a directed return route, or space for at least
+one 3.6 m lane and both 0.6 m margins. This does not widen narrow authored
+streets. Direction arrows follow the trimmed arc and grade in all native
+LODs. They share the stripe batch, never the wheel-contact mesh. The
+skyline proxy keeps the corridor footprint but omits the paint as well
+as other fine geometry. These are directed physical connections, not
+vehicle simulation, traffic lights or swept-turn certification.
+
 Evenly paired supports under the upper road deliberately miss the lower
 lane. These dimensions leave room for the actual, trimmed cubic approaches;
 they are not a library of pre-built exchanges.
@@ -45,8 +60,11 @@ widened to make a course fit.
 Run `npm exec vitest run tests/unit/vector-urban.test.ts`. The
 [probes](../../../tests/unit/vector-urban.test.ts) trace the native
 optical triangles, test the through routes with and without the ramps,
-vary LOD and dimensions, and sweep 101 different widths. This verifies
-a bounded physical building block. Another probe assembles eight signed
+vary LOD and dimensions, and sweep 101 different widths. They also measure
+lane and shoulder widths, the clear gap between the painted boundaries
+and arrow orientation from indexed triangles, trace directed reachability
+from every local station, and reject narrow, orphan and uphill-only slips.
+This verifies a bounded physical building block. Another probe assembles eight signed
 pages, matches physical road-mouth centres, widths and opposed tangents, then
 traces a route from both town fabrics through the same skew river crossing.
 This is not a promise that every incomplete drawing forms one connected graph.

@@ -35,3 +35,33 @@ A district drawn without a city derives a buildable region from that same
 polygon. Districts wholly inside an authored city only refine its context.
 A district crossing a different hard zoning boundary reports both sources
 instead of building the same space twice.
+
+## Exterior observer survey
+
+For the default exterior catalog, use
+`session.page({ page: { x: -2, z: 0 }, lod: 2, horizon: true }, signal)`
+to plan a 256 m sector. Its lower corner must be an even signed page on
+both axes. Use floor division for negative coordinates. Each covered
+128 m page emits one survey batch including terrain, optional water and
+optional skyline. The last positive-boundary sector may be truncated.
+The sector shares the native absolute street graph, reservations, land
+and recipe axes. Surface index runs carry occurrence IDs for foreground
+deduplication. This is an approximate presentation projection, not an
+alternative simulation or a placement proof. Never admit a survey as
+native geometry for interaction, collision or persistence.
+
+Use a separate `page({ page: centre, lod: 2, apron: 5 })` request for the
+coarser outer relief (or `apron: 3` for Compact). Its unaligned centre is
+the observer page, **not** the sector lower corner. The inner hole is the
+corresponding populated square, so never mix these two radii or centres.
+The result only provides terrain and optional water. See the
+[editor policy](../../apps/client/generation/README.md#distant-survey).
+
+A tapered facade keeps a single quad per side. If any facade in the batch
+changes width, `courseWidth` supplies one float per vertex: the local width
+divided by the width at ground level. Interpolate `u * courseWidth` and
+`courseWidth` separately, then divide them in the fragment shader. Leave
+`v` linear in elevation. Otherwise the diagonal of the trapezoid bends the
+window columns, or the upper floors shrink vertically. Solid stock uses
+unit widths; pages with no taper omit the channel entirely. See the
+[measured course tests](../../tests/unit/vector-window-courses.test.ts).

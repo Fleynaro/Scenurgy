@@ -16,8 +16,9 @@ import type { FlightSession } from "../rendering/flight";
 import { viewpoints } from "./cameras";
 import { surfaces } from "./materials";
 import type { FrameData, VectorGateway } from "./gateway";
+import { PresentationQueue, spareSlice } from "./pacing";
 import { follow } from "./follow";
-import { install } from "./residency";
+import { install, WindowStream, type UploadStats } from "./residency";
 import { pageKey } from "./window";
 import { PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
 
@@ -28,6 +29,7 @@ export interface Info {
   readonly width: number;
   readonly height: number;
   readonly readyMs: number;
+  readonly upload?: Readonly<UploadStats>;
 }
 export interface Controls {
   readonly shots: string[];
@@ -54,6 +56,10 @@ export function present(
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: false });
   try {
     const scene = new Scene(engine);
+    const queue = new PresentationQueue(
+      engine.webGLVersion >= 2 ? canvas.getContext("webgl2") : null,
+    );
+    let presentable = true;
     const instrumentation = new SceneInstrumentation(scene);
     scene.useRightHandedSystem = true;
     scene.skipPointerMovePicking = true;
@@ -91,6 +97,7 @@ export function present(
       sky ? Math.max(0, Math.min(1, 1 - sky.intensity)) : stage.night(),
     );
     let lease = install(frame, create);
+    const stream = new WindowStream(create, undefined, stage.shadows);
     const stars = (sky?.stars ?? []).map((part) => {
       const mesh = create(part);
       mesh.isPickable = false;
@@ -105,10 +112,12 @@ export function present(
       stage.shadows.frustumEdgeFalloff = 0.03;
       canvas.dataset.page = pageKey(frame.center);
       canvas.dataset.instances = String(frame.instances.length);
+      canvas.dataset.horizon = String(frame.surround?.length ?? 0);
+      canvas.dataset.apron = String(frame.apron?.meshes.length ?? 0);
       canvas.dataset.retained = String(lease.retained);
+      canvas.dataset.windowUploadBytes = String(lease.bytes);
       canvas.dataset.packetBytes = String(frame.stats.bytes);
       canvas.dataset.activeMeshes = String(lease.binding.size);
-      canvas.dataset.displayedMeshes = String(scene.meshes.length);
       return viewpoints(frame, center, size, floor);
     }
     let shots = refresh();
@@ -120,6 +129,7 @@ export function present(
       for (const mesh of stars) mesh.isVisible = !scene.clipPlane;
     });
     const flight = createFlightView<string>({
+      manual: true,
       canvas,
       scene,
       // A distant owner might extend far outside the page. It must not
@@ -127,12 +137,26 @@ export function present(
       span: frame.map.mode === "exterior" ? PAGE_SIZE : Math.min(32, lease.span),
       expand: (eye) =>
         follow(eye, frame.center, frame.radius, {
+          anticipate: !!frame.horizon,
+          canPublish: () => presentable,
+          runway: (candidate) => (candidate ? stream.preparedRunway(candidate) : lease.runway),
           load: (center) =>
-            gateway.generate(
-              { map: frame.map, center, radius: frame.radius, lod: frame.lod, hour: frame.hour },
-              notice,
+            stream.prepare(
+              gateway.generate(
+                {
+                  map: frame.map,
+                  center,
+                  radius: frame.radius,
+                  lod: frame.lod,
+                  hour: frame.hour,
+                  ...(frame.horizon && { horizon: frame.horizon }),
+                },
+                notice,
+              ),
+              lease,
             ),
           cancel: () => {
+            stream.cancel();
             gateway.cancel();
           },
           notice(message) {
@@ -141,7 +165,14 @@ export function present(
           },
           replace(next) {
             const then = performance.now();
-            const updated = install(next, create, lease);
+            const updated = stream.commit(next);
+            canvas.dataset.commitMs = (performance.now() - then).toFixed(2);
+            if (stream.stats) {
+              canvas.dataset.overlapBytes = String(stream.stats.overlapBytes);
+              canvas.dataset.uploadSlices = String(stream.stats.slices);
+              canvas.dataset.uploadPeakMs = stream.stats.longestMs.toFixed(2);
+              canvas.dataset.uploadPeakBytes = String(stream.stats.largestBytes);
+            }
             session?.clearSelection();
             lease = updated;
             frame = next;
@@ -153,7 +184,7 @@ export function present(
             publish(next);
           },
         }),
-      accepts: (m) => lease.binding.has(m),
+      accepts: (m) => m.isPickable && lease.binding.has(m),
       resolve: (hit) => {
         const pick = hit.pickedMesh && lease.binding.get(hit.pickedMesh);
         const i = pick?.instances[Math.max(0, hit.thinInstanceIndex)];
@@ -174,6 +205,7 @@ export function present(
     });
     let session: FlightSession | undefined;
     let restoreSlice: Plane | null = null;
+    let firstReady = false;
     let disposed = false,
       settled = false;
     let dirty = 2;
@@ -186,6 +218,7 @@ export function present(
         width: engine.getRenderWidth(),
         height: engine.getRenderHeight(),
         readyMs: performance.now() - start,
+        ...(stream.stats && { upload: stream.stats }),
       });
     };
     function show(name: string) {
@@ -227,16 +260,37 @@ export function present(
       if (!settled && !disposed)
         onFail(Error("The GPU did not finish compiling the scene. Try a smaller window."));
     }, 45000);
-    engine.runRenderLoop(() => {
-      if (disposed || document.hidden || !canvas.clientWidth) return;
-      const moving =
-        Math.abs(camera.inertialAlphaOffset) +
-        Math.abs(camera.inertialBetaOffset) +
-        Math.abs(camera.inertialRadiusOffset) +
-        Math.abs(camera.inertialPanningX) +
-        Math.abs(camera.inertialPanningY);
-      if (settled && !dirty && !moving && !flight.hasInput) return;
+    const spare = spareSlice(() => {
+      if (disposed || document.hidden || !session || dirty || !settled || !queue.clear) return;
       try {
+        if (stream.canUseSpareTime) stream.pump(true, true);
+      } catch (error) {
+        engine.stopRenderLoop();
+        onFail(error);
+      }
+    });
+    engine.runRenderLoop(() => {
+      spare.cancel();
+      if (disposed || document.hidden || !canvas.clientWidth) return;
+      try {
+        const moving =
+          Math.abs(camera.inertialAlphaOffset) +
+          Math.abs(camera.inertialBetaOffset) +
+          Math.abs(camera.inertialRadiusOffset) +
+          Math.abs(camera.inertialPanningX) +
+          Math.abs(camera.inertialPanningY);
+        const idle = settled && !dirty && !moving && !flight.hasInput;
+        const at = performance.now();
+        queue.poll(at);
+        stream.pump(idle, queue.clear);
+        // Polling and motion continue on every animation tick. While the
+        // next window needs its first shader queries, stop adding GPU debt.
+        presentable = queue.available && !stream.needsDrain;
+        if (session && !idle && flight.advance(presentable)) dirty = Math.max(dirty, 1);
+        if (idle || !presentable || (session && !dirty && settled)) {
+          if (session && !dirty && settled && queue.clear && stream.canUseSpareTime) spare.offer();
+          return;
+        }
         dirty = Math.max(0, dirty - 1);
         // Reserve depth precision for centimetre-scale curbs. A five-centimetre
         // street near plane also used at 400 m would alias separate asphalt
@@ -250,6 +304,7 @@ export function present(
             Math.min(0.9, scene.activeCamera.position.y * 0.0038),
           );
         scene.render();
+        if (settled || firstReady) queue.submit(at);
         if (session) {
           // Logical and projected coordinates allow visual QA to distinguish
           // genuine travel from a reset or an apparent origin jump.
@@ -269,7 +324,17 @@ export function present(
               .join(",");
           }
         }
-        if (!settled && scene.isReady()) {
+        // Initial boot must wait for sky, material and shadow compilation.
+        // During flight these resources stay live; WindowStream already
+        // warmed every *new* draw in the active pass. Scanning scene.isReady
+        // again also visits hidden outgoing meshes and stalls the first draw.
+        if (!settled && (firstReady || scene.isReady())) {
+          firstReady = true;
+          // Evaluate after stage.visibility, even at boot. Only enabled
+          // meshes belong to the displayed scene; retired meshes do not.
+          canvas.dataset.displayedMeshes = String(
+            scene.meshes.filter((mesh) => mesh.isEnabled()).length,
+          );
           settled = true;
           clearTimeout(deadline);
           dirty = 2;
@@ -314,7 +379,10 @@ export function present(
         resize.disconnect();
         engine.stopRenderLoop();
         for (const name of events) canvas.removeEventListener(name, wake);
+        spare.cancel();
+        queue.dispose();
         flight.dispose();
+        stream.cancel();
         instrumentation.dispose();
         scene.dispose();
         engine.dispose();

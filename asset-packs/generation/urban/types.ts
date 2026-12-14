@@ -22,7 +22,8 @@ export interface StreetLink {
   readonly to: number;
   /** Full pavement width, including sidewalks and shoulders, in metres. */
   readonly width: number;
-  /** Free through lane or merge strip without sidewalks. */
+  /** Trunk: through road. Ramp: one-way transfer from `from` to `to`.
+   * Neither admits a sidewalk; an unmarked local street is not a ramp. */
   readonly use?: "trunk" | "ramp";
   /** Signed change in heading along the arc, in degrees. */
   readonly bend?: number;

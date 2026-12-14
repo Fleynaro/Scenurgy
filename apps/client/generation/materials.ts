@@ -1,5 +1,8 @@
+import { hasVertexAlpha } from "./channels";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
-import type { GalleryMesh, GallerySurfaceMap } from "@scenurgy/asset-sdk";
+import type { ProjectedMesh } from "@scenurgy/generation-pack";
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
+import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
@@ -15,6 +18,47 @@ import { showsWindows, windowChart } from "../gallery/rendering/window-chart";
 import { WindowSurface } from "../gallery/rendering/window-surface";
 import { PhysicalSurface, effectiveStock } from "../gallery/rendering/physical-surface";
 import { highDetail, type sampling } from "../gallery/rendering/quality";
+
+/** Interpolate width and U times width in wall space. Their quotient
+ * reconstructs the fraction along *this* floor, independent of the diagonal
+ * or the observer. Never divide V: the floors have equal physical height.
+ * Babylon still picks the mip from the corrected coordinates in its single
+ * albedo fetch. No additional material pass, lighting or depth changes. */
+class WindowCourses extends MaterialPluginBase {
+  constructor(material: PBRMaterial) {
+    super(material, "WindowCourses", 194, {}, true, true);
+  }
+  override getClassName() {
+    return "WindowCourses";
+  }
+  override getAttributes(attributes: string[]) {
+    attributes.push("courseWidth");
+  }
+  override getCustomCode(stage: string): Record<string, string> | null {
+    const varying = "varying float vCourseWidth;";
+    if (stage === "vertex")
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: varying + "\nattribute float courseWidth;",
+        CUSTOM_VERTEX_UPDATE_POSITION: `
+          vCourseWidth = courseWidth;
+          #ifdef UV1
+          uvUpdated.x *= courseWidth;
+          #endif
+        `,
+      };
+    if (stage !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: varying,
+      CUSTOM_FRAGMENT_MAIN_BEGIN: `
+        #ifdef ALBEDO
+        vec2 courseUV = vec2(vAlbedoUV.x / vCourseWidth, vAlbedoUV.y);
+        #undef vAlbedoUV
+        #define vAlbedoUV courseUV
+        #endif
+      `,
+    };
+  }
+}
 
 /** Native SDK channels. Reuse neutral material plugins without importing any
  * gallery catalogue, model recipe selector or legacy World renderer. A map
@@ -49,7 +93,7 @@ export function surfaces(
     }
     return image;
   }
-  function finish(p: GalleryMesh) {
+  function finish(p: ProjectedMesh) {
     const map = p.surfaceMap;
     const image = map && texture(map);
     const stock = effectiveStock(p);
@@ -64,6 +108,7 @@ export function surfaces(
       p.opacity,
       p.emission,
       p.unlit,
+      !!p.courseWidth,
       p.frontFacesOnly,
       p.background,
       p.clearFinish,
@@ -92,6 +137,7 @@ export function surfaces(
     material.enableSpecularAntiAliasing = hd && derivatives;
     if (image) {
       material.albedoTexture = image;
+      if (p.courseWidth) new WindowCourses(material);
       if (map.emissionMask && p.emission) new ApertureEmission(material);
       if (map.alpha) {
         material.useAlphaFromAlbedoTexture = true;
@@ -122,53 +168,63 @@ export function surfaces(
     finishes.set(key, material);
     return material;
   }
-  function make(p: GalleryMesh) {
+  function make(p: ProjectedMesh) {
     const mesh = new Mesh(p.part, scene);
-    const data = new VertexData();
-    data.positions = p.positions;
-    data.indices = p.indices;
-    if (p.normals) data.normals = p.normals;
-    else {
-      data.normals = new Float32Array(p.positions.length);
-      VertexData.ComputeNormals(p.positions, p.indices, data.normals, {
-        useRightHandedSystem: true,
-      });
+    try {
+      const data = new VertexData();
+      data.positions = p.positions;
+      data.indices = p.indices;
+      if (p.normals) data.normals = p.normals;
+      else {
+        data.normals = new Float32Array(p.positions.length);
+        VertexData.ComputeNormals(p.positions, p.indices, data.normals, {
+          useRightHandedSystem: true,
+        });
+      }
+      if (p.colors) {
+        data.colors = p.colors;
+        mesh.hasVertexAlpha = hasVertexAlpha(p);
+      }
+      if (p.surfaceMap) data.uvs = p.surfaceMap.uv;
+      data.applyToMesh(mesh);
+      if (p.courseWidth) mesh.setVerticesData("courseWidth", p.courseWidth, false, 1);
+      const aperture = derivatives && windowChart(p);
+      if (aperture) mesh.setVerticesData("paneFrame", aperture, false, 4);
+      if (p.detail?.strength)
+        mesh.setVerticesData(
+          "detailCoord",
+          p.flow ?? p.positions,
+          false,
+          p.flow ? galleryFlowStride(p.detail) : 3,
+        );
+      mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+      mesh.material = finish(p);
+      return mesh;
+    } catch (error) {
+      // Mesh attaches to the scene in its constructor. If material or
+      // vertex upload throws there is no returned mesh for the caller to retire.
+      mesh.dispose();
+      throw error;
     }
-    if (p.colors) {
-      data.colors = p.colors;
-      mesh.hasVertexAlpha = p.colors.some((v, i) => i % 4 === 3 && v < 0.999);
-    }
-    if (p.surfaceMap) data.uvs = p.surfaceMap.uv;
-    data.applyToMesh(mesh);
-    const aperture = derivatives && windowChart(p);
-    if (aperture) mesh.setVerticesData("paneFrame", aperture, false, 4);
-    if (p.detail?.strength)
-      mesh.setVerticesData(
-        "detailCoord",
-        p.flow ?? p.positions,
-        false,
-        p.flow ? galleryFlowStride(p.detail) : 3,
-      );
-    mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-    mesh.material = finish(p);
-    return mesh;
   }
 
   /** Remove leases which only served the retired pages, never shared stage
    * resources or a texture still referenced via a differently tinted finish. */
-  function sweep() {
+  function* sweep() {
     const active = new Set(scene.meshes.map((m) => m.material));
     const used = new Set<RawTexture>();
     for (const [key, mat] of finishes) {
       if (!active.has(mat)) {
         finishes.delete(key);
         mat.dispose();
+        yield;
       } else if (mat.albedoTexture instanceof RawTexture) used.add(mat.albedoTexture);
     }
     for (const [key, map] of textures)
       if (!used.has(map)) {
         textures.delete(key);
         map.dispose();
+        yield;
       }
   }
   return Object.assign(make, { sweep });

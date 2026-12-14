@@ -31,16 +31,81 @@ function sample(meshes: readonly GalleryMesh[], x: number, z: number) {
 }
 
 /** @param route - Actual directed junction graph. @returns Reachable terminal
- * count when ramps are omitted or restored. No central transfer is invented. */
-function through(route: RouteSpec, ramps: boolean) {
-  const seen = new Set<number>([0]);
+ * count when ramps are omitted or restored. @param start - Origin station. */
+function through(route: RouteSpec, ramps: boolean, start = 0) {
+  const seen = new Set<number>([start]);
   for (const i of seen)
     for (const link of route.links) {
       if (!ramps && link.use === "ramp") continue;
       if (link.from === i) seen.add(link.to);
-      if (link.to === i) seen.add(link.from);
+      if (link.to === i && link.use !== "ramp") seen.add(link.from);
     }
   return seen.size;
+}
+
+/**
+ * @param route - The planner's local metre graph. @param meshes - Actual
+ * native display buffers. Test every station of the strip, not just its
+ * advertised width. An arrow can also be present but face the wrong way.
+ */
+function checkSlipGeometry(route: RouteSpec, meshes: readonly GalleryMesh[]) {
+  const ranges = meshes.flatMap((mesh) =>
+    (mesh.surfaces ?? []).map(({ part, firstIndex, indexCount }) => ({
+      part,
+      indexCount,
+      point(i: number) {
+        const off = 3 * (mesh.indices[firstIndex + i] ?? -1);
+        return { x: mesh.positions[off] ?? NaN, z: mesh.positions[off + 2] ?? NaN };
+      },
+    })),
+  );
+  for (const [i, link] of route.links.entries()) {
+    if (link.use !== "ramp") continue;
+    const from = route.nodes[link.from],
+      to = route.nodes[link.to];
+    if (!from || !to) throw Error("Missing ramp terminal");
+    const prefix = "network.link.e" + String(i) + ".";
+    const strips = ranges.filter((s) => s.part.startsWith(prefix));
+    expect(strips.some((s) => s.part.includes("sidewalk"))).toBe(false);
+    for (const tag of ["lane.0", "left.shoulder", "right.shoulder"]) {
+      const strip = strips.find((s) => s.part === prefix + tag);
+      if (!strip) throw Error("Missing driving strip " + tag);
+      // Each native slab uses A-B-C, A-C-D. A and D form one transverse edge.
+      let min = Infinity;
+      for (let k = 0; k < strip.indexCount; k += 6) {
+        const a = strip.point(k),
+          d = strip.point(k + 5);
+        min = Math.min(min, Math.hypot(d.x - a.x, d.z - a.z));
+      }
+      expect(min).toBeGreaterThan(tag === "lane.0" ? 3.95 : 0.75);
+    }
+    const left = strips.find((s) => s.part === prefix + "left.edge");
+    const right = strips.find((s) => s.part === prefix + "right.edge");
+    if (!left || !right) throw Error("Expected both striping boundaries");
+    expect(left.indexCount).toBe(right.indexCount);
+    // Read the inner edges (D/A and C/B) off the float32 paint itself.
+    // The clear space *between* the lines is smaller than the asphalt.
+    let clear = Infinity;
+    for (let k = 0; k < left.indexCount; k += 6) {
+      for (const [a, b] of [
+        [left.point(k + 5), right.point(k)],
+        [left.point(k + 2), right.point(k + 1)],
+      ] as const)
+        clear = Math.min(clear, Math.hypot(b.x - a.x, b.z - a.z));
+    }
+    expect(clear).toBeCloseTo(3.701, 3);
+    const arrows = strips.filter((s) => s.part.startsWith(prefix + "forward."));
+    expect(arrows.length).toBeGreaterThanOrEqual(2);
+    for (const mark of arrows) {
+      const tail = mark.point(0),
+        tip = mark.point(mark.indexCount - 2);
+      const dx = to.x - from.x,
+        dz = to.z - from.z;
+      expect(((tip.x - tail.x) * dx + (tip.z - tail.z) * dz) / Math.hypot(dx, dz)).toBeGreaterThan(
+        4,
+      );
+    }
+  }
 }
 
 describe("native street graph", () => {
@@ -54,9 +119,23 @@ describe("native street graph", () => {
         turn: 9 + lod * 2,
         rise,
       });
-      expect(through(layout, true)).toBe(layout.nodes.length);
+      for (const start of layout.nodes.keys())
+        expect(through(layout, true, start)).toBe(layout.nodes.length);
+      const transfers = layout.links.filter((link) => link.use === "ramp");
+      const gates = new Set(transfers.flatMap(({ from, to }) => [from, to]));
+      expect(gates.size).toBe(4);
+      for (const gate of gates) {
+        expect(transfers.filter((link) => link.from === gate)).toHaveLength(1);
+        expect(transfers.filter((link) => link.to === gate)).toHaveLength(1);
+        expect(
+          layout.links.filter(
+            (link) => link.use !== "ramp" && (link.from === gate || link.to === gate),
+          ).length,
+        ).toBeGreaterThanOrEqual(2);
+      }
       expect(through(layout, false)).toBeLessThan(layout.nodes.length);
       const m = projectStreet(layout, { cost: 0.9, scifi: 0.3 }, lod);
+      checkSlipGeometry(layout, m.meshes);
       expect(m.grade).toBeLessThanOrEqual(0.1);
       expect(m.ports.filter((p) => p.surface === "road")).toHaveLength(8);
       expect(m.gaps).toHaveLength(1);
@@ -89,6 +168,28 @@ describe("native street graph", () => {
       const total = model.ports.reduce((sum, p) => sum + p.width, 0);
       expect(total / 2).toBeCloseTo(width, 6);
     }
+  });
+  it("rejects a skinny transfer, an orphan mouth and a network of uphill-only slips", () => {
+    const route = raisedCrossing({ across: 83, along: 112, rise: 6.45, turn: 14 });
+    const slip = route.links.find((link) => link.use === "ramp");
+    if (!slip) throw Error("Expected a motorway transfer");
+    const thin = route.links.map((link) => (link === slip ? { ...link, width: 3.6 } : link));
+    expect(() => projectStreet({ ...route, links: thin }, {}, 2)).toThrow(/lane/u);
+    // Perfectly buildable span geometrically, but it would end in midair.
+    const orphan = {
+      nodes: [
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 6, z: 128 },
+      ],
+      links: [{ ...slip, from: 0, to: 1 }],
+    };
+    expect(() => projectStreet(orphan, {}, 2)).toThrow(/receiving street/u);
+    const uphill = route.links.map((link) =>
+      link.use === "ramp" && route.nodes[link.from]?.y
+        ? { ...link, from: link.to, to: link.from, bend: -(link.bend ?? 0) }
+        : link,
+    );
+    expect(() => projectStreet({ ...route, links: uphill }, {}, 2)).toThrow(/return route/u);
   });
   it("refuses an implausible grade before display", () => {
     const route = raisedCrossing({ across: 82, along: 111, turn: 12, rise: 18 });
@@ -386,6 +487,42 @@ describe("full native entrances across signed page owners", () => {
   }, 15000);
 });
 
+/**
+ * @param map - District drawing. @param exchange - Native layout, in its own
+ * frame. At each external road mouth, request the signed neighbour's survey
+ * and match its actual local port in the same world frame.
+ */
+function checkExchangeMates(map: VectorMap, exchange: ReturnType<typeof survey>["pieces"][number]) {
+  const mouths = (piece: typeof exchange) => {
+    const c = Math.cos(piece.yaw),
+      s = Math.sin(piece.yaw);
+    return projectStreet(piece.route, {}, 2)
+      .ports.filter((port) => port.surface === "road")
+      .map(({ center: [x, y, z], forward: [u, , v], width }) => ({
+        x: piece.at.x + x * c + z * s,
+        y: piece.at.y + y,
+        z: piece.at.z + z * c - x * s,
+        dx: u * c + v * s,
+        dz: v * c - u * s,
+        width,
+      }));
+  };
+  const portals = mouths(exchange);
+  expect(portals).toHaveLength(8);
+  for (const p of portals) {
+    const page = { x: Math.floor(p.x / 128), z: Math.floor(p.z / 128) };
+    const peers = survey(map, page)
+      .pieces.filter((q) => q.classId === "road" && Math.hypot(q.at.x - p.x, q.at.z - p.z) < 80)
+      .flatMap(mouths)
+      .filter((q) => Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 1e-5);
+    expect(peers).toHaveLength(1);
+    const mate = peers[0];
+    if (!mate) throw Error("Missing approach");
+    expect(mate.width).toBeCloseTo(p.width, 6);
+    expect(Math.hypot(mate.dx + p.dx, mate.dz + p.dz)).toBeLessThan(1e-6);
+  }
+}
+
 describe("native urban frontage", () => {
   it("continues the ground collector's actual sidewalk into the adjacent buildings", async () => {
     const doc: VectorMap = {
@@ -412,6 +549,10 @@ describe("native urban frontage", () => {
     expect(issues).toEqual([]);
     const road = instances.find((i) => i.classId === "interchange");
     if (!road) throw Error("Missing interchange");
+    const exchange = survey(doc, { x: 0, z: 0 }).pieces.find((p) => p.classId === "interchange");
+    if (!exchange) throw Error("Missing exchange plan");
+    checkSlipGeometry(exchange.route, road.meshes);
+    checkExchangeMates(doc, exchange);
     const sides = new Set<number>();
     for (const pad of instances.filter((i) => i.classId === "public-paving")) {
       const reach = Number(pad.params?.depth) / 2;

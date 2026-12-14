@@ -170,6 +170,26 @@ describe("surveyed road networks", () => {
       /missing/u,
     );
   });
+  it("marks only explicit one-way traffic, never guessing from a narrow profile", async () => {
+    const nodes = [
+      { id: "from", at: [5, 4, 6] as const },
+      { id: "to", at: [39, 0, 59] as const },
+    ];
+    const link = { id: "link", from: "from", to: "to", bend: -24 };
+    const network = { nodes, edges: [{ ...link, oneWay: true }] };
+    const marked = await buildInterchange(network);
+    const marks = (model: typeof marked) =>
+      model.meshes.flatMap((m) => m.surfaces?.filter((s) => s.part.includes(".forward.")) ?? []);
+    expect(marks(marked).some(({ part }) => part.includes(".forward.1."))).toBe(true);
+    expect(marks(await buildInterchange(network, { stripe: 0 }))).toEqual([]);
+    expect(
+      marks(await buildInterchange({ nodes, edges: [link] }, { lanes: 1, opposing: 0 })),
+    ).toEqual([]);
+    expect(() => readNetwork({ nodes, edges: [{ ...link, oneWay: "maybe" }] })).toThrow(/one-way/u);
+    await expect(
+      buildInterchange({ nodes, edges: [{ ...link, oneWay: true, section: { opposing: 0.5 } }] }),
+    ).rejects.toThrow(/opposing/u);
+  });
   it("runs all complete gallery graphs through the public entry at each measured level", async () => {
     for (const preset of interchange.presets) {
       const counts: number[] = [];

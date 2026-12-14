@@ -1,0 +1,306 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { Instance } from "@scenurgy/generation-pack";
+import { hasVertexAlpha, prepareChannels } from "../../apps/client/generation/channels";
+import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
+import { readPacket, packetBytes } from "../../apps/client/generation/packet";
+import { WindowStream, install } from "../../apps/client/generation/residency";
+import { follow, surveyRunway } from "../../apps/client/generation/follow";
+import type { FrameData } from "../../apps/client/generation/gateway";
+import { surfaces } from "../../apps/client/generation/materials";
+import { sampling } from "../../apps/client/gallery/rendering/quality";
+
+let engine: NullEngine | undefined;
+afterEach(() => {
+  engine?.dispose();
+  engine = undefined;
+  vi.restoreAllMocks();
+});
+
+function item(id: string, x: number, meshes?: readonly GalleryMesh[]): Instance {
+  return {
+    id,
+    classId: "deck",
+    providerId: "test.deck",
+    yaw: 0,
+    at: { x, y: 0, z: 0 },
+    meshes: meshes ?? [
+      {
+        part: id,
+        material: "stone",
+        color: [0.4, 0.3, 0.2],
+        positions: new Float32Array([0, 0, 0, 2, 0, 0, 0, 0, 2]),
+        indices: new Uint16Array([0, 2, 1]),
+      },
+    ],
+  };
+}
+
+function frame(x: number, instances: Instance[]): FrameData {
+  return {
+    center: { x, z: 0 },
+    radius: 1,
+    lod: 2,
+    hour: 11,
+    instances,
+    map: { version: 1, mode: "exterior", seed: 321, features: [] },
+    stats: {
+      workers: 1,
+      epoch: x + 2,
+      revision: 1,
+      pages: 9,
+      cacheHits: 6,
+      wallMs: 42,
+      workerMs: 37,
+      owners: 0,
+      bytes: 0,
+    },
+  };
+}
+
+function sceneForTest() {
+  engine = new NullEngine();
+  const scene = new Scene(engine);
+  // NullEngine does not run the GPU compilation queue. Use real Babylon
+  // transforms, buffers, leases and disposal, controlling only readiness.
+  const readiness = vi.spyOn(Mesh.prototype, "isReady").mockReturnValue(true);
+  const create = surfaces(scene, sampling("hd", engine.getCaps(), 600, 400, 1));
+  // Let each pump do exactly one indivisible operation, without timers.
+  let time = 0;
+  const now = () => (time += 4);
+  const stream = new WindowStream(create, now);
+  const common = item("middle", 40);
+  const duplicate = item("second", 60, common.meshes);
+  const old = install(frame(-1, [item("old", -160), common, duplicate]), create);
+  const next = frame(0, [common, duplicate, item("new", 160), item("later", 165)]);
+  const lookup = (name: string) => scene.meshes.find((m) => m.name === name);
+  const drain = (n = 24) => {
+    for (let i = 0; i < n; i++) stream.pump();
+  };
+  return { create, now, stream, scene, old, next, lookup, drain, readiness };
+}
+
+describe("staged flight projection", () => {
+  it("splits uploads and retirement while keeping one active origin, shadow extent and pick table", async () => {
+    const { stream, scene, old, next, lookup, drain } = sceneForTest();
+    const middle = lookup("middle");
+    const request = stream.prepare(Promise.resolve(next), old);
+    await Promise.resolve();
+    stream.pump();
+    expect(lookup("new")?.isEnabled()).toBe(false);
+    expect(lookup("later")).toBeUndefined();
+    expect(old.binding.size).toBe(2);
+    expect(lookup("old")?.isEnabled()).toBe(true);
+    expect(() => stream.commit(next)).toThrow(/not ready/u);
+    drain();
+    expect(await request).toBe(next);
+    expect(() => stream.commit({ ...next })).toThrow(/not ready/u);
+    expect(middle?.position.x).toBe(0);
+    const current = stream.commit(next);
+    expect(current.retained).toBe(1);
+    // The single and two-copy meshes use 78 and 206 bytes. The retained
+    // two-copy mesh must not be charged twice between leases.
+    expect(old.bytes).toBe(284);
+    expect(current.bytes).toBe(362);
+    expect(stream.stats?.overlapBytes).toBe(440);
+    expect(stream.stats?.slices).toBeGreaterThan(1);
+    expect(stream.stats?.largestBytes).toBe(78);
+    if (!middle) throw Error("Missing retained mesh");
+    expect(current.binding.get(middle)?.instances.map((i) => i.id)).toEqual(["middle", "second"]);
+    expect(current.origin).toEqual([64, 64]);
+    expect(middle.position.x).toBe(-128);
+    expect(middle.getWorldMatrix().getTranslation().x).toBe(-128);
+    expect(lookup("new")?.isEnabled()).toBe(true);
+    expect(lookup("old")?.isEnabled()).toBe(false);
+    expect(scene.meshes).toHaveLength(4);
+    expect(current.center.x - current.size.x / 2).toBeCloseTo(40 - 64);
+    expect(current.center.x + current.size.x / 2).toBeCloseTo(165 + 2 - 64);
+    drain();
+    expect(scene.meshes).toHaveLength(3);
+    expect(lookup("old")).toBeUndefined();
+    expect(scene.meshes.every((m) => current.binding.has(m))).toBe(true);
+  });
+
+  it("accounts once for a shared mip chain and refuses the next upload before overcommit", async () => {
+    const { create, stream, scene, old, next, drain } = sceneForTest();
+    const base = item("sample", 30);
+    const part = base.meshes[0];
+    if (!part) throw Error("Missing fixture");
+    const surfaceMap = {
+      rgba: new Uint8Array(32),
+      width: 4,
+      height: 2,
+      uv: new Float32Array(6),
+    };
+    const images = install(
+      frame(-1, [
+        item("deck", 50, [
+          { ...part, surfaceMap },
+          { ...part, part: "trim", surfaceMap },
+        ]),
+      ]),
+      create,
+    );
+    // One shared 4x2 + 2x1 + 1x1 image; each mesh has three UV pairs.
+    expect(images.bytes).toBe(44 + (78 + 24) * 2);
+    const request = stream.prepare(Promise.resolve(next), {
+      ...old,
+      bytes: 2 * LIMITS.residentBytes,
+    });
+    await Promise.resolve();
+    drain();
+    await expect(request).rejects.toThrow(/overlap budget/u);
+    expect(scene.meshes).toHaveLength(4);
+    expect(scene.meshes.every((m) => m.isEnabled())).toBe(true);
+  });
+
+  it("cancels arrivals before and after generation, midway through upload, and after speculative preparation", async () => {
+    const { stream, scene, old, next, drain } = sceneForTest();
+    for (const slices of [-1, 0, 1, 2, 20]) {
+      const request = stream.prepare(Promise.resolve(next), old);
+      if (slices >= 0) await Promise.resolve();
+      drain(slices);
+      stream.cancel();
+      if (slices < 20) await expect(request).rejects.toMatchObject({ name: "AbortError" });
+      else expect(await request).toBe(next);
+      drain();
+      expect(() => stream.commit(next)).toThrow();
+      expect(scene.meshes).toHaveLength(2);
+      expect(scene.meshes.every((m) => m.isEnabled() && old.binding.has(m))).toBe(true);
+    }
+  });
+
+  it("keeps the previous lease after allocation failure and drains it before a retry", async () => {
+    const { create, now, scene, old, next } = sceneForTest();
+    const failing = Object.assign(
+      (mesh: GalleryMesh) => {
+        if (mesh.part === "later") throw Error("upload failed");
+        return create(mesh);
+      },
+      { sweep: create.sweep },
+    );
+    const stream = new WindowStream(failing, now);
+    const request = stream.prepare(Promise.resolve(next), old);
+    await Promise.resolve();
+    stream.pump();
+    stream.pump();
+    await expect(request).rejects.toThrow("upload failed");
+    expect(scene.meshes).toHaveLength(3);
+    const retried = stream.prepare(Promise.resolve(frame(0, [item("retry", 150)])), old);
+    await Promise.resolve();
+    stream.pump();
+    expect(scene.meshes).toHaveLength(2);
+    expect(scene.meshes.every((m) => m.isEnabled())).toBe(true);
+    for (let n = 0; n < 8; n++) stream.pump();
+    expect(stream.commit(await retried).binding.size).toBe(1);
+  });
+
+  it("does not move the real flight guard or expose a partial candidate while shaders are pending", async () => {
+    const { stream, old, next, drain, readiness } = sceneForTest();
+    let warmed = false;
+    readiness.mockImplementation(() => warmed);
+    let active = old;
+    const flight = follow({ position: [0, 10, 0], yaw: 0, pitch: 0 }, { x: -1, z: 0 }, 1, {
+      load: () => stream.prepare(Promise.resolve(next), active),
+      cancel() {
+        stream.cancel();
+      },
+      replace(data) {
+        active = stream.commit(data);
+      },
+      notice() {},
+    });
+    const forward = () => flight.project([24, 10, 64], [3, 0]).origin;
+    expect(forward()).toEqual([-64, 64]);
+    await Promise.resolve();
+    drain();
+    await Promise.resolve();
+    expect(flight.status()).toBe("loading");
+    expect(stream.canUseSpareTime).toBe(false);
+    expect(flight.guard([226, 64])).toEqual([128, 64]);
+    expect(forward()).toEqual([-64, 64]);
+    warmed = true;
+    drain();
+    await new Promise<void>((resolve) => {
+      queueMicrotask(resolve);
+    });
+    expect(forward()).toEqual([64, 64]);
+    expect(flight.guard([226, 64])).toEqual([226, 64]);
+    expect(active).not.toBe(old);
+    flight.close();
+  });
+});
+
+it("computes vertex alpha in the transfer clone without mutating pinned template data", () => {
+  const base = item("deck", 0);
+  const mesh = base.meshes[0];
+  if (!mesh) throw Error("Missing fixture");
+  const colors = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.5]);
+  const part = { ...mesh, colors };
+  const opaque = { ...mesh, colors: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]) };
+  const stamp = { revision: 1, epoch: 1, page: { x: 0, z: 0 }, lod: 2 as const };
+  const packet = readPacket(
+    {
+      stamp,
+      elapsedMs: 1,
+      result: {
+        version: 1,
+        page: stamp.page,
+        bounds: pageBounds(stamp.page),
+        dependencies: [],
+        issues: [],
+        instances: [{ ...base, meshes: [part, opaque, part] }],
+      },
+    },
+    stamp,
+  );
+  const copy = structuredClone(packet);
+  prepareChannels(copy);
+  const admitted = readPacket(copy, stamp, "frame");
+  const meshes = admitted.result.instances[0]?.meshes;
+  expect(meshes?.map(hasVertexAlpha)).toEqual([true, false, true]);
+  expect(meshes?.[0]).toBe(meshes?.[2]);
+  expect(part).not.toHaveProperty("vertexAlpha");
+  expect(packetBytes(copy)).toBeGreaterThan(packetBytes(packet));
+});
+
+it("does no shader readiness queries behind an outstanding WebGL command fence", async () => {
+  const { stream, old, next, readiness } = sceneForTest();
+  const candidate = stream.prepare(Promise.resolve(next), old);
+  await Promise.resolve();
+  for (let i = 0; i < 50; i++) stream.pump(false, false);
+  expect(stream.needsDrain).toBe(true);
+  expect(stream.canUseSpareTime).toBe(false);
+  expect(readiness).not.toHaveBeenCalled();
+  for (let i = 0; i < 20; i++) stream.pump(false, true);
+  expect(readiness).toHaveBeenCalledTimes(2);
+  expect(stream.commit(await candidate).retained).toBe(1);
+});
+
+it("sets clearance from the actual roof of the full survey, never a clipped ring or the native fit alone", () => {
+  const { create } = sceneForTest();
+  const template = item("tower", 0);
+  const outer = Array.from({ length: 40 }, (_, i) => ({
+    ...template,
+    at: { x: i * 128, y: 70 + i, z: 10 },
+  }));
+  const native = frame(0, [item("core", 0)]);
+  const complete: FrameData = {
+    ...native,
+    horizon: 3,
+    surround: outer,
+    stats: {
+      ...native.stats,
+      horizon: { cells: 40, bytes: 1, hits: 0, sectors: 20, workerMs: 0, wallMs: 0 },
+    },
+  };
+  const lease = install(complete, create);
+  expect(lease.runway).toEqual({ reach: 320, height: 173 });
+  expect(lease.center.y).toBeCloseTo(0);
+  expect(surveyRunway({ ...complete, surround: outer.slice(1) }, 109)).toBeUndefined();
+  expect(surveyRunway({ ...complete, radius: 0 }, 109)).toBeUndefined();
+  expect(surveyRunway({ ...complete, stats: native.stats }, 109)).toBeUndefined();
+});

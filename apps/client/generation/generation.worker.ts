@@ -1,4 +1,10 @@
-import { openVectorGeneration, LIMITS, pageBounds } from "@scenurgy/generation-pack";
+import {
+  openVectorGeneration,
+  LIMITS,
+  pageBounds,
+  sectorBounds,
+  apronBounds,
+} from "@scenurgy/generation-pack";
 import type { Bounds, PageGeneration, Issue, PageResult } from "@scenurgy/generation-pack";
 import { Telemetry } from "@scenurgy/telemetry";
 import type { TraceCarrier } from "@scenurgy/telemetry";
@@ -6,6 +12,7 @@ import { telemetryOptions } from "../diagnostics/telemetry-config";
 import { isComputeCommand, isWorkerTrace } from "../compute/compute-protocol";
 import { readPacket, buffers } from "./packet";
 import type { Packet, Stamp } from "./packet";
+import { prepareChannels } from "./channels";
 import { intersects } from "./window";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -20,7 +27,7 @@ export interface PageWork {
   /** Only an off-window owner response needs filtering. */
   readonly crop?: Bounds;
   /** Illumination travels once on the observer's page, never per building. */
-  readonly sky?: { seed: number; hour: number };
+  readonly sky?: { seed: number; hour: number; only: boolean };
 }
 
 function request(value: unknown): value is PageWork {
@@ -37,6 +44,15 @@ function request(value: unknown): value is PageWork {
       (n) => Number.isSafeInteger(n) && Math.abs(n) <= LIMITS.pageIndex,
     ) &&
     [0, 1, 2].includes(stamp.lod) &&
+    (stamp.apron === undefined ||
+      ([3, 5].includes(stamp.apron) && stamp.lod === 2 && !stamp.horizon && !crop && !sky)) &&
+    (stamp.horizon === undefined ||
+      (Object.is(stamp.horizon, true) &&
+        stamp.lod === 2 &&
+        !sky &&
+        !crop &&
+        stamp.page.x % 2 === 0 &&
+        stamp.page.z % 2 === 0)) &&
     (!crop ||
       (Boolean((crop as Partial<Bounds>).min) &&
         Boolean((crop as Partial<Bounds>).max) &&
@@ -44,7 +60,8 @@ function request(value: unknown): value is PageWork {
         crop.max.x > crop.min.x &&
         crop.max.z > crop.min.z)) &&
     (!sky ||
-      (Number.isSafeInteger(sky.seed) &&
+      (typeof sky.only === "boolean" &&
+        Number.isSafeInteger(sky.seed) &&
         Number.isFinite(sky.hour) &&
         sky.hour >= 0 &&
         sky.hour <= 24))
@@ -56,6 +73,7 @@ function request(value: unknown): value is PageWork {
  * structuredClone preserves repeated typed-array aliases inside a packet. */
 function send(id: number, data: Packet) {
   const packet = structuredClone(data);
+  prepareChannels(packet);
   self.postMessage({ kind: "compute.completed", version: 1, id, output: packet }, buffers(packet));
 }
 
@@ -64,7 +82,7 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
   const { stamp, sky, crop } = work;
   const { revision, page, lod } = stamp;
   const span = telemetry.start(
-    "vector.page",
+    stamp.apron ? "vector.apron" : stamp.horizon ? "vector.survey" : "vector.page",
     { lod, owner: !!crop },
     telemetry.extract(work.trace),
   );
@@ -72,7 +90,18 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
   try {
     if (runner?.revision !== revision)
       runner = { revision, session: openVectorGeneration(work.map) };
-    const raw = await runner.session.page({ page, lod }, signal);
+    const raw: PageResult = sky?.only
+      ? { version: 1, page, bounds: pageBounds(page), instances: [], dependencies: [], issues: [] }
+      : await runner.session.page(
+          {
+            page,
+            lod,
+            ...(crop && { crop }),
+            ...(stamp.horizon && { horizon: true }),
+            ...(stamp.apron && { apron: stamp.apron }),
+          },
+          signal,
+        );
     signal.throwIfAborted();
     const light = sky
       ? await (await import("@scenurgy/generation-pack/sky")).skyFor(sky.seed, sky.hour, lod)
@@ -91,7 +120,11 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
     if (signal.aborted) self.postMessage({ kind: "compute.cancelled", version: 1, id });
     else {
       const message = error instanceof Error ? error.message.slice(0, 400) : "Page failed.";
-      const bounds = pageBounds(page);
+      const bounds = stamp.apron
+        ? apronBounds(page, stamp.apron)
+        : stamp.horizon
+          ? sectorBounds(page)
+          : pageBounds(page);
       const issue: Issue = {
         code: /budget|capacity/i.test(message) ? "budget" : "failed",
         message,

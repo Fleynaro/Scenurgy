@@ -661,3 +661,53 @@ it("clips both directions at the nearer Z edge, preserving cardinal travel along
   expect(session.position()[2]).toBeCloseTo(-1.4, 8);
   session.exit();
 });
+
+it("keeps input and guarded travel live without drawing past a busy presentation fence", () => {
+  const { scene, canvas, element, frame, time } = viewport();
+  const flight = createFlightView({
+    scene,
+    canvas,
+    span: 40,
+    manual: true,
+    accepts: () => false,
+    resolve: () => null,
+    expand: () => ({
+      status: () => "streaming",
+      guard: ([x, z]) => [x, Math.max(8, z)],
+      project: (position) => ({ position, origin: [0, 0] }),
+      close() {},
+    }),
+  });
+  const session = flight.enter(() => {});
+  session.expansion?.toggle();
+  const entry = session.position();
+  element.key("keydown", "KeyW");
+  time.mockReturnValue(1000);
+  for (let n = 0; n < 3; n++) flight.advance(false);
+  // Preserve the 50ms clamp, then discard the fraction beyond a real edge.
+  expect(session.position()[2]).toBeCloseTo(8);
+  expect(scene.activeCamera?.position.asArray()).toEqual(entry);
+  element.key("keyup", "KeyW");
+  flight.advance(true);
+  expect(scene.activeCamera?.position.z).toBeCloseTo(8);
+  session.hold("up", true);
+  flight.advance(true);
+  frame();
+  expect(session.position()[1]).toBeCloseTo(0.7);
+  session.hold("up", false);
+  const heading = scene.activeCamera?.getForwardRay().direction.clone();
+  element.pointer("pointerdown", 115, 100);
+  element.pointer("pointermove", 235, 100);
+  expect(flight.advance(false)).toBe(true);
+  expect(scene.activeCamera?.getForwardRay().direction).toEqual(heading);
+  expect(flight.advance(true)).toBe(true);
+  expect(scene.activeCamera?.getForwardRay().direction).not.toEqual(heading);
+  element.pointer("pointerup", 235, 100);
+  element.pointer("pointerdown", 115, 100);
+  flight.advance(true);
+  element.pointer("pointerup", 115, 100);
+  expect(flight.advance(true)).toBe(true);
+  expect(flight.advance(true)).toBe(false);
+  session.exit();
+  expect(flight.advance(true)).toBe(false);
+});

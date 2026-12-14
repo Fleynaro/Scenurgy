@@ -497,7 +497,7 @@ resolution on Windows; a passing Linux build does not establish this.
 
 ### P26
 
-**Dense viewport cost and redundant demand · OPEN.** On the measured
+**Dense viewport cost and redundant demand · IN_PROGRESS.** On the measured
 production Metropolis 3×3 Far route, warm handoffs reused four foreground
 page packets and 640 templates but still took 7–8 s in software Chromium
 before scene update. A dense Mid page measured about 9.2 MiB, above the
@@ -506,6 +506,19 @@ include process/GPU peak during swap. Measure separate worker stages and
 peak staging, compare actual warm/cold routes and prove that owner
 optimization retains exact visible geometry. See the
 [editor measurements](../apps/client/generation/README.md#streaming-measurement).
+
+**2026-12-14, vector preview.** The observer light is independent of native
+page ownership. A lateral 3×3 slide now reuses six pages; an hour-only
+edit reuses all nine. Cropped owners reject out-of-reach stock before
+construction and still run the exact native triangle acceptance gate.
+[Gateway tests](../tests/unit/vector-gateway.test.ts) exercise both changes of
+view and worker cancellation; the [owner test](../tests/integration/vector/owner-crop.test.ts)
+compares every visible position and index buffer on a city edge and a signed
+remote landscape. The [distant survey](../apps/client/generation/README.md#distant-survey)
+extends default populated coverage from 384 m to 1,408 m with coarser
+ground out to 4,992 m across. No survey object is published as native. The sector cache is charged to the same
+resident frame; peak process and GPU memory during swap and physical
+phone timings remain open.
 
 ### P27
 
