@@ -21,7 +21,8 @@ function downward(
         const a = draw.positions[i] ?? NaN;
         const b = draw.positions[i + 1] ?? NaN;
         const c = draw.positions[i + 2] ?? NaN;
-        if (!hinge || r.part !== hinge.part) return [a, b, c] as const;
+        if (!hinge || (r.part !== hinge.part && !r.part.startsWith(hinge.part + ".")))
+          return [a, b, c] as const;
         const [, sy, sz] = hinge.pivot;
         const co = Math.cos(hinge.radians);
         const si = Math.sin(hinge.radians);
@@ -58,16 +59,26 @@ it.each([0, 1, 2] as const)(
       const view = await card.build(raw);
       const [control] = view.mechanisms?.controls ?? [];
       expect(control?.initial).toBe(0);
-      expect(control?.outputs.map((o) => o.part)).toEqual(["case.lid"]);
+      const lidParts = [
+        ...new Set(
+          view.meshes
+            .flatMap((m) => m.surfaces?.map((s) => s.part) ?? [])
+            .filter((p) => p === "case.lid" || p.startsWith("case.lid.")),
+        ),
+      ].sort();
+      expect(control?.outputs.map((o) => o.part).sort()).toEqual(lidParts);
+      expect(lidParts).toContain("case.lid");
       const [hinge] = control?.outputs ?? [];
       if (hinge?.kind !== "hinge") throw Error("No fitted hinge");
       expect(hinge.axis).toEqual([1, 0, 0]);
+      for (const output of control?.outputs ?? [])
+        expect(output).toEqual({ ...hinge, part: output.part });
       for (const [x, z] of [
         [-0.21, -0.19],
         [0.05, 0.14],
         [0.21, -0.19],
       ] as const) {
-        expect(downward(view, x, z).owner).toBe("case.lid");
+        expect(lidParts).toContain(downward(view, x, z).owner);
         const open = downward(view, x, z, hinge);
         expect(open.owner).toBe("case.base");
         expect(open.y).toBeLessThan(Number(preset.values.caseHeight) * 0.1);

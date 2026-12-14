@@ -181,15 +181,19 @@ const cards: readonly GalleryBuilder[] = [
 import { inspectLevel } from "./levels/shared/view";
 import { finishInspection } from "./shared/finish";
 
-// Only this pack's interior cards share the module finish dictionaries.
-// Keep the spacecraft's own fracture recipe and the separate Props cards.
-export default cards.map((card) =>
-  finishInspection(
-    card.category === "Levels"
-      ? withGalleryFracture(card, { buildEnabled: (values) => inspectLevel(card, values) })
-      : card,
-  ),
-);
+// The ordinary room path can retain a private construction for its
+// anchored furniture. Loose fittings with authored inspection geometry
+// must project the *selected* optical ranges, not rebuild at Standard.
+function withLevelDamage(card: GalleryBuilder) {
+  if (card.category !== "Levels") return card;
+  if (card.buildGeometry)
+    return withGalleryFracture(card, async (model) => {
+      const { interiorProjection } = await import("./levels/shared/fracture");
+      return interiorProjection(model);
+    });
+  return withGalleryFracture(card, { buildEnabled: (values) => inspectLevel(card, values) });
+}
+export default cards.map((card) => finishInspection(withLevelDamage(card)));
 
 // Game hosts composing provider draws can install the same bounded service
 // buses without a Models screen. The helper never constructs a Babylon scene.

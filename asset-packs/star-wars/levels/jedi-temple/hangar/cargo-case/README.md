@@ -1,6 +1,6 @@
 # Jedi Temple Hangar · cargo case
 
-## HD inspection
+## Original HD inspection (before close-up tooling)
 
 ![Metal case with a recessed pull and paired brass latches](../../hd/jedi-temple-cargo-case.jpg)
 
@@ -25,3 +25,29 @@ Use `jedi-temple-cargo-case` or `buildTempleCargoCase(lod, edits)`. This is a de
 liner, paired hinge barrels and an operable lid. Only the lid moves, revealing
 the cargo volume; latches and the case remain fixed. The original stacked room
 fixture and its conservative solid contact are unchanged.
+
+## Inspection geometry
+
+Choose **Geometry** independently of material resolution and distance.
+Standard (the default) replaces the old flat cover and box grips with a folded
+shoulder, a sealing strip, a raised stack seat, clipped guard panels, paired
+latch plates and a real pull with clearance underneath. High adds a lid liner,
+stiffeners, collars, recessed channels and armoured corner shoes. Ultra adds
+retainers, fasteners, grip texture and individual placard marks. These are
+modelled parts, not lighting baked into the paint. The hinge owns the entire
+moving lid; the catches and side grips remain on the liner.
+
+Slate transit case, inspection mesh triangles (before runtime partitioning):
+
+| Geometry | Near | Mid | Far |
+| --- | ---: | ---: | ---: |
+| Eco | 240 | 192 | 120 |
+| Standard | 1,628 | 192 | 120 |
+| High | 2,612 | 1,628 | 120 |
+| Ultra | 3,428 | 2,612 | 120 |
+
+The six-clasp Ultra case at minimum dimensions uses 4,804 triangles,
+six coating batches and 279,768 bytes for positions, normals and indices.
+The LOD 2 case retains its working lid without paying for the latches.
+
+![Identical Babylon lighting: Eco, Ultra and open lid on Ultra](geometry-quality.jpg)

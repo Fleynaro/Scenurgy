@@ -1,3 +1,6 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { stampHardware } from "./hardware";
+import { tooling } from "../fittings";
 import type { Vec3 } from "@scenurgy/contracts";
 import { galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
 import { MECHANISM_TICKS_PER_SECOND } from "@scenurgy/asset-sdk/mechanisms";
@@ -9,7 +12,7 @@ import { controls, type Detail, type Edits } from "../controls";
  * the cap fraction never changes the support pitch of the next tier.
  * Stamp into a common material writer when composing dozens of identical
  * cases to avoid separate GPU draws per latch or per crate. */
-export function stampCase(w: Jig, name: string, at: Vec3, inspect = false) {
+export function stampCase(w: Jig, name: string, at: Vec3, inspect = false, relief = 0) {
   const [x, y, z] = at;
   const { caseWidth: width, caseDepth: depth, caseHeight: h, cap, clasps, inset } = w.c;
   const lid = h * cap;
@@ -51,6 +54,10 @@ export function stampCase(w: Jig, name: string, at: Vec3, inspect = false) {
         [x + s * width * 0.28, y + low, z + depth / 2 + 0.025],
         [0.13, 0.054, 0.065],
       );
+    if (relief) {
+      stampHardware(w, name, at, low, lid, relief);
+      return;
+    }
   } else w.box(name + ".body", "case", "frame", [x, y + h / 2, z], [width, h, depth], true);
   // 25 mm lid overhang and 1 cm head space keep stacked seams readable.
   w.box(
@@ -108,11 +115,15 @@ export function buildTempleCargoCase(lod: Detail = 0, edits: Edits = {}) {
 }
 
 /** Independent Models edition; no signed or piled room case is substituted. */
-export async function buildTempleCargoCaseInspection(lod: Detail = 0, edits: Edits = {}) {
+export async function buildTempleCargoCaseInspection(
+  lod: Detail = 0,
+  edits: Edits = {},
+  quality: GalleryGeometryQuality = "standard",
+) {
   const c = controls({ ...edits, lod });
   const w = new Jig(c, lod, "case");
   const result = await w.make(() => {
-    stampCase(w, "case", [0, 0, 0], true);
+    stampCase(w, "case", [0, 0, 0], true, tooling(lod, quality));
   }, [
     port("sole", "cargoSeat", [0, 0, 0], "down"),
     port("lid", "cargoSeat", [0, c.caseHeight, 0], "up"),

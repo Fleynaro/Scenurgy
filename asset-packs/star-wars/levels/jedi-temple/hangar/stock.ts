@@ -61,6 +61,9 @@ export class Jig extends Facets<Controls, Paint> {
     readonly c: Controls,
     readonly lod: Detail,
     role: Role,
+    // Signed room recipes keep their original hard-edge optics. A loose
+    // turned fitting can request smooth flanks without changing its collider.
+    private readonly smoothTurns = false,
   ) {
     super("root", c, lod, 1);
     this.parts.push({ id: local("root"), type: key("part." + role), pose: fixed });
@@ -91,6 +94,7 @@ export class Jig extends Facets<Controls, Paint> {
     c: Vec3,
     d?: Vec3,
     solid = false,
+    normal?: (v: Vec3) => Vec3,
   ) {
     if (this.measuring) {
       this.partAt(id, role, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2]);
@@ -114,7 +118,7 @@ export class Jig extends Facets<Controls, Paint> {
       }
     }
     this.owner = id;
-    this.face(coat, n, a, b, c, d);
+    this.face(coat, n, a, b, c, d, normal);
   }
   /** A closed solid centred at @param at; size is full (not half) metres. */
   box(id: string, role: Role, coat: Paint, at: Vec3, size: Vec3, solid = false) {
@@ -213,6 +217,18 @@ export class Jig extends Facets<Controls, Paint> {
   ) {
     this.partAt(id, role, at);
     const steps = solid ? 48 : ([48, 24, 12] as const)[this.lod];
+    // For radius varying linearly with Y, the flank normal is
+    // (cos(theta), -dr/dy, sin(theta)). Normalise *after* the offset
+    // from this fitting's own axis, not the room or the pilot bank.
+    const s = inward ? -1 : 1;
+    const normal = this.smoothTurns
+      ? ([x, , z]: Vec3): Vec3 => {
+          const dx = x - at[0],
+            dz = z - at[2],
+            r = Math.hypot(dx, dz);
+          return [s * dx, (s * r * (r0 - r1)) / height, s * dz];
+        }
+      : undefined;
     const pt = (a: number, r: number, h: number): Vec3 => [
       at[0] + r * Math.cos(a),
       at[1] + h,
@@ -221,8 +237,7 @@ export class Jig extends Facets<Controls, Paint> {
     for (let i = 0; i < steps; i++) {
       const a = (tau * i) / steps,
         b = (tau * (i + 1)) / steps,
-        mid = (a + b) / 2,
-        s = inward ? -1 : 1;
+        mid = (a + b) / 2;
       this.patch(
         id,
         role,
@@ -233,6 +248,7 @@ export class Jig extends Facets<Controls, Paint> {
         pt(b, r1, height),
         pt(a, r1, height),
         solid,
+        normal,
       );
     }
   }

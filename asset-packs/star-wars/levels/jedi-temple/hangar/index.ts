@@ -1,5 +1,11 @@
 import { hangarStudy, hangarFitting } from "../study";
-import { checkedGalleryValues, type GalleryBuilder, type GalleryModel } from "@scenurgy/asset-sdk";
+import {
+  checkedGalleryValues,
+  type GalleryValues,
+  type GalleryGeometryQuality,
+  type GalleryBuilder,
+  type GalleryModel,
+} from "@scenurgy/asset-sdk";
 import { buildTempleHangar } from "./build";
 import { buildTempleFlightAperture, buildTempleFlightApertureInspection } from "./flight-aperture";
 import { buildTemplePendant } from "./pendant";
@@ -18,7 +24,11 @@ export { templeHangarSymbols } from "./identity";
 
 /** Only expose the fields each cartridge consumes. A standalone LED should
  * never advertise switches for the aircraft, neighbouring walls or cargo. */
-type Operation = (lod: Detail, edits: Edits) => Promise<GalleryModel>;
+type Operation = (
+  lod: Detail,
+  edits: Edits,
+  geometry?: GalleryGeometryQuality,
+) => Promise<GalleryModel>;
 type Example = readonly [string, string, Edits];
 function card(
   id: string,
@@ -28,8 +38,24 @@ function card(
   sheet: string,
   examples: readonly Example[],
   keys?: readonly string[],
+  adjustable = false,
 ): GalleryBuilder {
   const selected = keys ? fields.filter((f) => keys.includes(f.key)) : fields;
+  async function create(raw: GalleryValues, geometry?: GalleryGeometryQuality) {
+    const edits = checkedGalleryValues({ fields: selected }, raw);
+    const result = await build(edits.lod as Detail, edits, geometry);
+    // Only the enclosed assembly has a walking aisle; individual
+    // cartridges use the common loose-object deck inspection profile.
+    const stage =
+      result.stage ?? ("plan" in result ? hangarStudy(controls(edits)) : hangarFitting(edits));
+    return {
+      meshes: result.meshes,
+      ...(result.facts && { facts: result.facts }),
+      ...(result.mechanisms && { mechanisms: result.mechanisms }),
+      ...(result.lightControls && { lightControls: result.lightControls }),
+      stage,
+    };
+  }
   return {
     id: "jedi-temple-" + id,
     name: "Jedi Temple · " + name,
@@ -52,21 +78,16 @@ function card(
       return { name, description, values: checkedGalleryValues({ fields: selected }, values) };
     }),
     presetSheet: { url: sheet, columns: 2, aspect: 16 / 9 },
-    async build(raw) {
-      const edits = checkedGalleryValues({ fields: selected }, raw);
-      const result = await build(edits.lod as Detail, edits);
-      // Only the enclosed assembly has a walking aisle; individual
-      // cartridges use the common loose-object deck inspection profile.
-      const stage =
-        result.stage ?? ("plan" in result ? hangarStudy(controls(edits)) : hangarFitting(edits));
-      return {
-        meshes: result.meshes,
-        ...(result.facts && { facts: result.facts }),
-        ...(result.mechanisms && { mechanisms: result.mechanisms }),
-        ...(result.lightControls && { lightControls: result.lightControls }),
-        stage,
-      };
-    },
+    build: (values) => create(values, adjustable ? "standard" : undefined),
+    ...(adjustable
+      ? {
+          geometryQuality: true as const,
+          buildGeometry: (
+            values: GalleryValues,
+            { geometryQuality }: { geometryQuality: GalleryGeometryQuality },
+          ) => create(values, geometryQuality),
+        }
+      : {}),
   };
 }
 const common = ["lod", "trim", "panels", "ribTint", "wear"];
@@ -172,6 +193,7 @@ export const templeHangarCards = [
       ],
     ],
     [...common, "height", "radius", "drop", "studs", "spread", "mist", "gain", "lamp", "pilot"],
+    true,
   ),
   card(
     "cargo-case",
@@ -197,6 +219,7 @@ export const templeHangarCards = [
       ],
     ],
     [...common, "brass", "caseWidth", "caseDepth", "caseHeight", "cap", "clasps", "inset"],
+    true,
   ),
 ];
 /** Inspection helpers for independent room compilers: check physical seats
