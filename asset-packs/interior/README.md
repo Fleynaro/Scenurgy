@@ -25,6 +25,11 @@ optional receiver does not borrow Site or World authority.
 
 ## Model gallery
 
+[Native joinery](joinery.ts) owns the historical 1.0/1.1 manifests and the chair/table SDK links.
+Both cards load that construction leaf directly, so a geometry-only worker never imports floor rules,
+placement or the World runtime. The [main pack entry](index.ts) re-exports the same links and pins;
+existing consumers and saved recipes retain their API and data.
+
 [Shared controls and finishes](gallery/README.md)
 
 [Chair](builders/chair/gallery.ts) and [table](builders/table/gallery.ts) expose the dimensions from their production codecs, both construction families, wood species, seed and LOD. Each materialized surface retains its construction part and finish. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.
