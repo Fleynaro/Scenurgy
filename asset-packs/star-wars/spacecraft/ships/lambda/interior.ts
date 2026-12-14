@@ -1,5 +1,7 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { radians } from "../../shared/sheet-metal";
+import { radians, up } from "../../shared/sheet-metal";
+import { panelFrame } from "../../shared/instrument-face";
 import {
   type Drawing,
   sides,
@@ -443,9 +445,87 @@ export function saloon(d: Drawing) {
     );
   }
 }
+/** Two identical panel tools sit in the actual tilted console face. Screen
+ * surfaces use their installed stock slots; circuitry is decorative, not
+ * telemetry. The dark cowl owns the screen surrounds, so more fine detail
+ * does not invent contact surfaces or alter the sealed part hierarchy. */
+function frontBank(d: Drawing, bezel: string, x: number, quality: GalleryGeometryQuality) {
+  const { screens } = d.p;
+  const fine = quality === "ultra";
+  const detail = fine || quality === "high";
+  const cx = (j: number) => x - 0.641 + (1.282 * (j + 0.5)) / screens;
+  const centre: Vec3 = [x, 3.665, 9.013];
+  const pitch = 0.24;
+  const width = 1.12 / screens;
+  const place = (j: number) =>
+    panelFrame(
+      [cx(j), 3.64, 8.795],
+      [cx(j), 3.64 + Math.sin(pitch) * 0.05, 8.795 - Math.cos(pitch) * 0.05],
+      up,
+    );
+  d.put(
+    bezel + ".cowl",
+    "bezel",
+    bezel,
+    centre,
+    "dark",
+    (m) => {
+      m.box(centre, [1.394, 0.338, 0.39], pitch);
+      if (!detail) return;
+      for (let j = 0; j < screens; j++) {
+        const f = place(j);
+        // The backing is below the edges, rather than a bright slab over the instrument.
+        m.box(f.at(0, 0, 0.004), [width * 0.99, 0.169, 0.032], pitch);
+        for (const sign of sides) {
+          m.box(f.at(0, sign * 0.079, 0.026), [width, 0.017, 0.033], pitch);
+          m.box(f.at(sign * width * 0.47, 0, 0.026), [0.018, 0.153, 0.033], pitch);
+        }
+        if (fine)
+          for (const u of sides)
+            for (const v of sides) {
+              const t = f.at(u * width * 0.45, v * 0.068, 0.046);
+              m.tube(f.at(u * width * 0.45, v * 0.068, 0.04), t, 0.0045, 0.0042, 8);
+            }
+      }
+    },
+    1,
+  );
+  for (let j = 0; j < screens; j++) {
+    const origin: Vec3 = [cx(j), 3.64, 8.795];
+    const id = bezel + ".screen" + String(j);
+    const stock = j % 2 ? "ice" : "primer";
+    if (!detail) {
+      d.box(id, "display", bezel, origin, [width, 0.175, 0.044], stock, 0, pitch);
+      continue;
+    }
+    const f = place(j);
+    d.put(
+      id,
+      "display",
+      bezel,
+      origin,
+      stock,
+      (m) => {
+        const n = fine ? 11 : 6;
+        f.strip(m, 0, 0.043, 0.023, width * 0.69, 0.004);
+        f.strip(m, width * 0.035, -0.045, 0.023, width * 0.62, 0.0036);
+        for (let k = 0; k < n; k++) {
+          const fraction = (k + 0.5) / n;
+          const h = 0.009 + 0.047 * (0.5 + 0.5 * Math.sin(j + k * 1.31));
+          f.strip(m, width * (fraction - 0.5) * 0.68, -0.034 + h / 2, 0.023, (width * 0.39) / n, h);
+        }
+        if (fine)
+          for (const tick of sides)
+            f.strip(m, tick * width * 0.29, 0.061, 0.027, width * 0.071, 0.0045);
+      },
+      0,
+    );
+  }
+}
+
 /** @param d - Crew fit-out. Stations 1–2 face the windscreen; 3–6 sit
  * behind them at side consoles. Reserve the centre for a standing operator. */
-export function cockpit(d: Drawing) {
+export function cockpit(d: Drawing, quality: GalleryGeometryQuality) {
   const { p, f } = d;
   for (const k of sides) {
     const id = hand(k),
@@ -562,27 +642,7 @@ export function cockpit(d: Drawing) {
           0,
           true,
         );
-        d.box(
-          bezel + ".cowl",
-          "bezel",
-          bezel,
-          [x, 3.665, 9.013],
-          [1.394, 0.338, 0.39],
-          "dark",
-          1,
-          0.24,
-        );
-        for (let j = 0; j < p.screens; j++)
-          d.box(
-            bezel + ".screen" + String(j),
-            "display",
-            bezel,
-            [x - 0.641 + (1.282 * (j + 0.5)) / p.screens, 3.64, 8.795],
-            [1.12 / p.screens, 0.175, 0.044],
-            j % 2 ? "ice" : "primer",
-            0,
-            0.24,
-          );
+        frontBank(d, bezel, x, quality);
         d.rod(
           a + ".column",
           "stick",
@@ -593,15 +653,29 @@ export function cockpit(d: Drawing) {
           "metal",
           0,
         );
-        d.box(
-          a + ".grip",
-          "stick",
-          a + ".column",
-          [x, 3.467, 8.544],
-          [0.302, 0.096, 0.077],
-          "dark",
-          0,
-        );
+        const grip: Vec3 = [x, 3.467, 8.544];
+        if (quality === "high" || quality === "ultra")
+          d.put(
+            a + ".grip",
+            "stick",
+            a + ".column",
+            grip,
+            "dark",
+            (s) => {
+              const at = (u: number): Vec3 => [x + u, grip[1], grip[2]];
+              const n = quality === "ultra" ? 20 : 12;
+              s.tube(at(-0.151), at(-0.125), 0.025, 0.0375, n, true);
+              s.tube(at(-0.125), at(0.125), 0.0375, 0.0375, n, false);
+              s.tube(at(0.125), at(0.151), 0.0375, 0.025, n, true);
+              for (const side of sides)
+                for (let j = 0; j < (quality === "ultra" ? 6 : 3); j++) {
+                  const u = side * (0.064 + j * 0.011);
+                  s.tube(at(u - 0.0025), at(u + 0.0025), 0.038, 0.038, n, false);
+                }
+            },
+            0,
+          );
+        else d.box(a + ".grip", "stick", a + ".column", grip, [0.302, 0.096, 0.077], "dark", 0);
       }
     }
     d.box(

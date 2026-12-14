@@ -91,3 +91,21 @@ SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 \
   node tools/provider-fixtures/asset-review.mjs /tmp/lambda-review \
   asset-packs/star-wars/spacecraft/ships/lambda/hd-review.json
 ```
+
+## Near flight-deck geometry quality
+
+The Models Geometry setting changes the front instrument banks and control grip
+surfaces independently of the distance LOD and material tier. High gives the
+shared fitted recess, edge profiles, sculpted grips and a low-frequency
+readout. Ultra adds fastener heads, finer cosmetic readouts and grip rings.
+Eco and Standard share the baseline; Mid, Far and interior-disabled geometries
+are unchanged. The installed wing control, emitter owners and stock slots do
+not change.
+
+[Matched plan](geometry-review.json): pilot seat, Near and HD, identical camera
+and exposure. Standard has 14,098 triangles and Ultra has 16,670; both have 14
+geometry batches. These are per-preset native measurements, not a mobile
+performance claim. The panel readouts are visual geometry, not telemetry.
+
+![Lambda flight deck in Standard geometry](lambda-pilot-standard.jpg)
+![Lambda flight deck in Ultra geometry](lambda-pilot-ultra.jpg)

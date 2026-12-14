@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars", "model": "lambda", "preset": 0,
+      "file": "lambda-pilot-standard.jpg", "camera": [-0.84, 3.95, 8.18, -0.49, 3.73, 9.19, 1.317],
+      "geometryQuality": "standard", "quality": "hd", "context": true
+    },
+    {
+      "pack": "star-wars", "model": "lambda", "preset": 0,
+      "file": "lambda-pilot-ultra.jpg", "camera": [-0.84, 3.95, 8.18, -0.49, 3.73, 9.19, 1.317],
+      "geometryQuality": "ultra", "quality": "hd", "context": true
+    }
+  ]
+}

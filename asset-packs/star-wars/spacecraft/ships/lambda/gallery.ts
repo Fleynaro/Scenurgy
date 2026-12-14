@@ -1,4 +1,4 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { GalleryBuildContext, GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
 import {
   buildGalleryProvider,
   galleryArticulation,
@@ -136,37 +136,44 @@ export const lambdaGallery = {
       glowColor: 0xbef7ff,
     }),
   ],
-  async build(values) {
-    const { lod = "near", ...controls } = values,
-      p = decodeLambdaParameters(controls);
-    const d = frame(p);
-    const motion = galleryArticulation([
-      {
-        id: "wing-fold",
-        label: "Fold both wings",
-        initial: p.fold / 100,
-        durationTicks: 156,
-        motions: ([-1, 1] as const).map((side) => ({
-          root: side < 0 ? "port.arm" : "starboard.arm",
-          kind: "hinge",
-          pivot: d.pivot(side),
-          axis: [0, 0, -side],
-          radians: ((p.cant - (180 - p.spread)) * Math.PI) / 180,
-        })),
-      },
-    ]);
-    return motion.publish(
-      await buildGalleryProvider(
-        await lambdaInspectionManifest(),
-        linkLambda,
-        p,
-        levels.findIndex((l) => l.value === lod),
-        31,
-        lambdaFinishes(p),
-        { min: [-25, -16, -14], max: [25, 25, 14] },
-        "standard",
-        motion.capture,
-      ),
-    );
+  build: buildLambda,
+  buildGeometry(values, { geometryQuality }) {
+    return buildLambda(values, { geometryQuality });
   },
 } satisfies GalleryBuilder;
+
+/** The selected detail changes only the Projected Near surfaces, never the construction recipe. */
+async function buildLambda(values: GalleryValues, context?: GalleryBuildContext) {
+  const { lod = "near", ...controls } = values,
+    p = decodeLambdaParameters(controls);
+  const d = frame(p);
+  const motion = galleryArticulation([
+    {
+      id: "wing-fold",
+      label: "Fold both wings",
+      initial: p.fold / 100,
+      durationTicks: 156,
+      motions: ([-1, 1] as const).map((side) => ({
+        root: side < 0 ? "port.arm" : "starboard.arm",
+        kind: "hinge",
+        pivot: d.pivot(side),
+        axis: [0, 0, -side],
+        radians: ((p.cant - (180 - p.spread)) * Math.PI) / 180,
+      })),
+    },
+  ]);
+  return motion.publish(
+    await buildGalleryProvider(
+      await lambdaInspectionManifest(),
+      linkLambda,
+      p,
+      levels.findIndex((l) => l.value === lod),
+      31,
+      lambdaFinishes(p),
+      { min: [-25, -16, -14], max: [25, 25, 14] },
+      "standard",
+      motion.capture,
+      context?.geometryQuality,
+    ),
+  );
+}

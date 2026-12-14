@@ -1,4 +1,9 @@
-import type { AssetConstruction, AttachmentPort, LocalPose } from "@scenurgy/asset-sdk";
+import type {
+  AssetConstruction,
+  AttachmentPort,
+  GalleryGeometryQuality,
+  LocalPose,
+} from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import { starKey } from "../cruiser/identity";
 import { kind, paint, substances, ports } from "./identity";
@@ -13,14 +18,14 @@ export const limits = [36000, 17500, 5400].map((maxTriangles) => ({
   maxBytes: maxTriangles * 78,
 }));
 /** @param p - Common controls. @returns One continuous airframe, not two scenes. */
-export function drawing(p: Controls) {
+export function drawing(p: Controls, quality: GalleryGeometryQuality = "standard") {
   const d = new Drawing(p);
   exterior(d);
   foils(d);
   boarding(d);
   if (p.interior) {
     saloon(d);
-    cockpit(d);
+    cockpit(d, quality);
   }
   return d;
 }

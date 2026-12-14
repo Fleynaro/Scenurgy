@@ -43,7 +43,7 @@ export class LambdaBuilder implements Provider<LambdaParameters, LambdaRecipe, B
   /** @param input - Requested representation of the verified recipe. @param control - Job fence.
    * @returns Fresh transferable buffers. Check budget before any geometry allocation. */
   build(
-    { prepared, level, budget }: BuildRequest<LambdaRecipe>,
+    { prepared, level, budget, geometryQuality }: BuildRequest<LambdaRecipe>,
     control: ProviderControl,
   ): ProviderResult<BuiltAsset> {
     control.signal.throwIfAborted();
@@ -54,7 +54,7 @@ export class LambdaBuilder implements Provider<LambdaParameters, LambdaRecipe, B
     const geometry = fabricate(
       prepared.parameters,
       level,
-      drawing(prepared.parameters),
+      drawing(prepared.parameters, level === 0 ? geometryQuality : undefined),
       control.signal,
     );
     control.signal.throwIfAborted();
