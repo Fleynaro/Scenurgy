@@ -1,3 +1,4 @@
+import { flightProfile as traceFlight } from "./flight-profile";
 import { survey, type SurveyState, type HorizonRadius } from "./horizon";
 import { LIMITS } from "@scenurgy/generation-pack/authoring";
 import type { Instance, Issue, Lod, Page, VectorMap } from "@scenurgy/generation-pack";
@@ -111,6 +112,28 @@ export class VectorGateway {
     this.cancel();
     const { map, center, lod, radius, hour } = request;
     const started = performance.now();
+    function decode(value: unknown, stamp: Stamp) {
+      const at = traceFlight ? performance.now() : 0;
+      const carrier = value as { profile?: Record<string, number> } | undefined;
+      const d = traceFlight && carrier?.profile;
+      if (d) delete carrier.profile;
+      const p = readPacket(value, stamp, "frame");
+      if (traceFlight) {
+        if (d)
+          traceFlight.push("page", {
+            epoch: stamp.epoch,
+            x: stamp.page.x,
+            z: stamp.page.z,
+            layer: stamp.apron ? "apron" : stamp.horizon ? "survey" : "native",
+            build: p.elapsedMs,
+            ...d,
+            receivedAt: performance.timeOrigin + at,
+            decode: performance.now() - at,
+            bytes: packetBytes(p),
+          });
+      }
+      return p;
+    }
     const visible = visiblePages(center, radius);
     const bounds = windowBounds(center, radius);
     const keys = new Set(visible.map(pageKey));
@@ -151,6 +174,7 @@ export class VectorGateway {
           if (packet) cacheHits++;
           const stamp: Stamp = { epoch, revision, page, lod };
           const input: PageWork = {
+            ...(traceFlight && { profileAt: performance.timeOrigin + performance.now() }),
             stamp,
             map,
             trace,
@@ -165,7 +189,7 @@ export class VectorGateway {
               reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
               input,
               signal,
-              decode: (value) => readPacket(value, stamp, "frame"),
+              decode: (value) => decode(value, stamp),
             });
             workerMs += reply.elapsedMs;
             signal.throwIfAborted();
@@ -229,10 +253,13 @@ export class VectorGateway {
       await Promise.all(Array.from({ length: Math.min(workers, addresses.length) }, perform));
     };
     try {
+      traceFlight?.push("request", { epoch, x: center.x, z: center.z });
       await fetchPages(visible, false);
+      const visibleAt = traceFlight ? performance.now() : 0;
       signal.throwIfAborted();
       const external = [...owners.values()].sort((a, b) => a.x - b.x || a.z - b.z);
       await fetchPages(external, true);
+      const ownersAt = traceFlight ? performance.now() : 0;
       signal.throwIfAborted();
       // Ordering is spatial, not dependent on wall time or the worker count.
       const instances = [...visible, ...external].flatMap(
@@ -258,9 +285,14 @@ export class VectorGateway {
                   priority: 0,
                   portable: true,
                   reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
-                  input: { stamp, map, trace } satisfies PageWork,
+                  input: {
+                    stamp,
+                    map,
+                    trace,
+                    ...(traceFlight && { profileAt: performance.timeOrigin + performance.now() }),
+                  } satisfies PageWork,
                   signal,
-                  decode: (value) => readPacket(value, stamp, "frame"),
+                  decode: (value) => decode(value, stamp),
                 }),
             })
           : undefined;
@@ -284,6 +316,19 @@ export class VectorGateway {
         wallMs: performance.now() - started,
         workerMs,
       };
+      traceFlight?.push("packet", {
+        epoch,
+        x: center.x,
+        z: center.z,
+        visible: visibleAt - started,
+        adjacent: ownersAt - visibleAt,
+        horizon: performance.now() - ownersAt,
+        wall: stats.wallMs,
+        cacheHits,
+        workers,
+        workerMs,
+        bytes,
+      });
       return {
         ...request,
         instances,

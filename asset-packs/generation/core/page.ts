@@ -106,8 +106,10 @@ function packet(address: Page, bounds: Bounds, parts: readonly Parts[]): PageRes
   return { version: 1, page: address, bounds, instances, dependencies, issues };
 }
 
+/** Optional per-call observer. Samples stay local, never in signed page geometry. */
+type Milestone = (stage: "plan" | "required" | "urban" | "terrain") => void;
 export type PageGeneration = Readonly<{
-  page: (job: LocalJob, signal?: AbortSignal) => Promise<PageResult>;
+  page: (job: LocalJob, signal?: AbortSignal, observe?: Milestone) => Promise<PageResult>;
 }>;
 
 /**
@@ -193,7 +195,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     }
   }
   return {
-    async page(job, signal) {
+    async page(job, signal, observe) {
       if (!assertValidAddress(job))
         return bad({ x: 0, z: 0 }, flatBounds, [
           { code: "invalid", message: "Invalid signed page or detail tier." },
@@ -268,6 +270,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           ]);
         }
         const committedPlan = await plan(signal);
+        observe?.("plan");
         const reservations = [
           ...caveReservations(map, surface),
           ...committedPlan.placements.map((p) => p.reservation),
@@ -286,6 +289,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           signal,
         );
         if (signal?.aborted) return stop();
+        observe?.("required");
         const input: PageInput = {
           ...request,
           ...(job.crop && { crop: job.crop }),
@@ -298,11 +302,13 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             ? await buildUrban({ ...input, surveyAt }, surface)
             : { instances: [], dependencies: [], reservations: [], issues: [] };
         if (signal?.aborted) return stop();
+        observe?.("urban");
         const terrain = await buildTerrain(
           { ...input, reservations: [...input.reservations, ...urban.reservations] },
           surface,
         );
         if (signal?.aborted) return stop();
+        observe?.("terrain");
         return packet(address, bounds, [required, urban, terrain]);
       } catch (error) {
         if (signal?.aborted) return stop();

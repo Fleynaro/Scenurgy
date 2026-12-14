@@ -1,3 +1,4 @@
+import { flightProfile as traceFlight } from "./flight-profile";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
@@ -168,6 +169,15 @@ export function present(
             const updated = stream.commit(next);
             canvas.dataset.commitMs = (performance.now() - then).toFixed(2);
             if (stream.stats) {
+              traceFlight?.push("commit", {
+                ...stream.stats,
+                epoch: next.stats.epoch,
+                x: next.center.x,
+                z: next.center.z,
+                ms: performance.now() - then,
+                retained: updated.retained,
+                meshes: updated.binding.size,
+              });
               canvas.dataset.overlapBytes = String(stream.stats.overlapBytes);
               canvas.dataset.uploadSlices = String(stream.stats.slices);
               canvas.dataset.uploadPeakMs = stream.stats.longestMs.toFixed(2);
@@ -283,10 +293,26 @@ export function present(
         const at = performance.now();
         queue.poll(at);
         stream.pump(idle, queue.clear);
+        const spent = traceFlight ? performance.now() - at : 0;
         // Polling and motion continue on every animation tick. While the
         // next window needs its first shader queries, stop adding GPU debt.
         presentable = queue.available && !stream.needsDrain;
         if (session && !idle && flight.advance(presentable)) dirty = Math.max(dirty, 1);
+        if (traceFlight && session) {
+          const [x, y, z] = session.position();
+          traceFlight.push("tick", {
+            x,
+            y,
+            z,
+            pump: spent,
+            drain: +stream.needsDrain,
+            queue: +!queue.available,
+            clear: +queue.clear,
+            ready: +presentable,
+            idle: +idle,
+            dirty,
+          });
+        }
         if (idle || !presentable || (session && !dirty && settled)) {
           if (session && !dirty && settled && queue.clear && stream.canUseSpareTime) spare.offer();
           return;
@@ -303,7 +329,9 @@ export function present(
             0.036,
             Math.min(0.9, scene.activeCamera.position.y * 0.0038),
           );
+        const renderAt = traceFlight ? performance.now() : 0;
         scene.render();
+        traceFlight?.push("render", { ms: performance.now() - renderAt, epoch: frame.stats.epoch });
         if (settled || firstReady) queue.submit(at);
         if (session) {
           // Logical and projected coordinates allow visual QA to distinguish

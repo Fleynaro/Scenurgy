@@ -1,3 +1,4 @@
+import { flightProfile as traceFlight } from "./flight-profile";
 import type { Vec2, Vec3 } from "@scenurgy/contracts";
 import type { Page } from "@scenurgy/generation-pack";
 import { PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
@@ -72,7 +73,11 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     const reach = prior[1] >= strip.height ? strip.reach : PAGE_SIZE * 1.5;
     const clip = (v: number, c: number, last: number) =>
       Math.min(Math.max(last, c + reach), Math.max(Math.min(last, c - reach), v));
-    return [clip(point[0], origin[0], prior[0]), clip(point[1], origin[1], prior[2])];
+    const x = clip(point[0], origin[0], prior[0]),
+      z = clip(point[1], origin[1], prior[2]);
+    if (x !== point[0] || z !== point[1])
+      traceFlight?.push("clipped", { x, z, dx: point[0] - x, dz: point[1] - z, reach });
+    return [x, z];
   }
   let speculative = false;
   let alive = true,

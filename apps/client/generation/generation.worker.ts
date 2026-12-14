@@ -24,6 +24,7 @@ export interface PageWork {
   readonly stamp: Stamp;
   readonly map: unknown;
   readonly trace: TraceCarrier;
+  readonly profileAt?: number;
   /** Only an off-window owner response needs filtering. */
   readonly crop?: Bounds;
   /** Illumination travels once on the observer's page, never per building. */
@@ -71,10 +72,25 @@ function request(value: unknown): value is PageWork {
 /** Transferred storage must not alias the prepared map's pinned assets or
  * module-local provider caches. Clone once *after* verification and culling.
  * structuredClone preserves repeated typed-array aliases inside a packet. */
-function send(id: number, data: Packet) {
+function send(id: number, data: Packet, profile?: Record<string, number>) {
+  const started = profile ? performance.now() : 0;
   const packet = structuredClone(data);
+  const cloned = profile ? performance.now() : 0;
   prepareChannels(packet);
-  self.postMessage({ kind: "compute.completed", version: 1, id, output: packet }, buffers(packet));
+  const transfers = buffers(packet);
+  if (profile) {
+    const sent = performance.now();
+    Object.assign(packet, {
+      profile: {
+        ...profile,
+        clone: cloned - started,
+        channels: sent - cloned,
+        sendAt: sent + performance.timeOrigin,
+        transfers: transfers.length,
+      },
+    });
+  }
+  self.postMessage({ kind: "compute.completed", version: 1, id, output: packet }, transfers);
 }
 
 async function run(id: number, work: PageWork, signal: AbortSignal) {
@@ -90,6 +106,8 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
   try {
     if (runner?.revision !== revision)
       runner = { revision, session: openVectorGeneration(work.map) };
+    let prior = started;
+    const stages: Record<string, number> | undefined = work.profileAt ? {} : undefined;
     const raw: PageResult = sky?.only
       ? { version: 1, page, bounds: pageBounds(page), instances: [], dependencies: [], issues: [] }
       : await runner.session.page(
@@ -101,6 +119,13 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
             ...(stamp.apron && { apron: stamp.apron }),
           },
           signal,
+          stages
+            ? (stage) => {
+                const now = performance.now();
+                stages[stage] = now - prior;
+                prior = now;
+              }
+            : undefined,
         );
     signal.throwIfAborted();
     const light = sky
@@ -110,11 +135,23 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
     const result: PageResult = crop
       ? { ...raw, instances: raw.instances.filter((i) => intersects(i, crop)), dependencies: [] }
       : raw;
+    const checkAt = work.profileAt ? performance.now() : 0;
     const packet = readPacket(
       { stamp, result, elapsedMs: performance.now() - started, ...(light && { sky: light }) },
       stamp,
     );
-    send(id, packet);
+    send(
+      id,
+      packet,
+      work.profileAt
+        ? {
+            ...stages,
+            startAt: performance.timeOrigin + started,
+            submitAt: work.profileAt,
+            check: performance.now() - checkAt,
+          }
+        : undefined,
+    );
     ok = true;
   } catch (error) {
     if (signal.aborted) self.postMessage({ kind: "compute.cancelled", version: 1, id });
