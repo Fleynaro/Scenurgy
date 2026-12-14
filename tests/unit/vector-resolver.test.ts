@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import type { Provider, ResolveRequest } from "../../asset-packs/generation/contracts";
-import { assetResult } from "../../asset-packs/generation/resolver/assets";
-import { registry } from "../../asset-packs/generation/resolver/registry";
-import { skyFor } from "../../asset-packs/generation/resolver/sky";
+import {
+  createResolver,
+  assetResult,
+  type Provider,
+  type ResolveRequest,
+} from "@scenurgy/generation-pack/providers";
+import { skyFor } from "@scenurgy/generation-pack/sky";
+const registry = (providers: readonly Provider[]) =>
+  createResolver(providers, { includeDefaults: false });
 
 /** Asymmetric on purpose: using only max.x would underestimate the width. */
 const mesh: GalleryMesh = {
@@ -17,12 +22,12 @@ const need: ResolveRequest = { classId: "seat", id: "landing", seed: 421, lod: 1
 const compatible: Provider = {
   id: "test.wood",
   classes: ["seat"],
-  build: async (r) => assetResult(r, "test.wood", { width: 3 }, [mesh]),
+  build: (r) => Promise.resolve(assetResult(r, "test.wood", { width: 3 }, [mesh])),
 };
 const narrow: Provider = {
   id: "test.narrow",
   classes: ["seat"],
-  build: async (r) => assetResult(r, "test.narrow", { width: 2 }, [mesh]),
+  build: (r) => Promise.resolve(assetResult(r, "test.narrow", { width: 2 }, [mesh])),
 };
 
 describe("Isolated vector provider selection", () => {
