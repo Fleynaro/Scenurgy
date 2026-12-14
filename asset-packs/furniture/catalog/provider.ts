@@ -7,6 +7,7 @@ import {
   type BuildRequest,
   type BuiltAsset,
   type GalleryBuilder,
+  type GalleryGeometryQuality as Tier,
   type GalleryField,
   type GalleryValues,
   type PreparedAsset,
@@ -68,6 +69,7 @@ class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> 
     private readonly item: Piece,
     private readonly pin: PackPin,
     private readonly captureMotion?: GalleryMotion,
+    private readonly captureTier?: (tier: Tier) => void,
   ) {}
   /** @param input - Sparse request. @param control - Host lease and cancellation. */
   async prepare(
@@ -122,13 +124,20 @@ class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> 
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     this.captureMotion?.(work.mechanisms(level));
+    // Do not infer an editor request from LOD or a material. Native links
+    // have no observer, so even an unsolicited tier cannot alter signed stock.
+    const tier =
+      this.captureTier && level === 0 && request.geometryQuality
+        ? work.inspectionTier(request.geometryQuality, lease.maxTriangles)
+        : "standard";
+    this.captureTier?.(tier);
     return {
       kind: "Witness",
       value: {
         schemaVersion: 1,
         recipe: digest,
         level,
-        geometry: work.render(level, control.signal),
+        geometry: work.render(level, control.signal, tier),
       },
     };
   }
@@ -191,13 +200,17 @@ export function register<S extends Dials>(
       return work;
     },
   };
-  const constructLink = (pin: PackPin, captureMotion?: GalleryMotion) =>
+  const constructLink = (
+    pin: PackPin,
+    captureMotion?: GalleryMotion,
+    captureTier?: (tier: Tier) => void,
+  ) =>
     linkAssetProvider({
       pin,
       id: operation,
       params: parse,
       prepared: (record) => unpack(piece, record),
-      create: () => new FurnitureOperation(piece, pin, captureMotion),
+      create: () => new FurnitureOperation(piece, pin, captureMotion, captureTier),
     });
   const link = (pin: PackPin) => constructLink(pin);
   const symbols: SymbolDefinition[] = [
@@ -224,36 +237,48 @@ export function register<S extends Dials>(
         description,
         values: { ...parse(sample), lod: "near" },
       })),
-      async build({ lod, ...raw }) {
-        const level: Lod =
-          lod === "near"
-            ? 0
-            : lod === "mid"
-              ? 1
-              : lod === "far"
-                ? 2
-                : (() => {
-                    throw Error("Unknown LOD");
-                  })();
-        const params = parse(raw, true);
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        let mechanisms: MechanismManifest | undefined;
-        const model = await buildGalleryProvider(
-          manifest,
-          descriptor.galleryMotion
-            ? (pin) =>
-                constructLink(pin, (built) => {
-                  mechanisms = built;
-                })
-            : link,
-          params,
-          level,
-          0,
-          palette(params as Studio, level),
-        );
-        return mechanisms === undefined ? model : { ...model, mechanisms };
-      },
+      geometryQuality: true,
+      build: (values) => inspect(values),
+      buildGeometry: (values, context) => inspect(values, context.geometryQuality),
     };
+    async function inspect({ lod, ...raw }: GalleryValues, requested: Tier = "standard") {
+      if (lod !== "near" && lod !== "mid" && lod !== "far") throw Error("Unknown LOD");
+      const level: Lod = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
+      const params = parse(raw, true);
+      const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
+      let mechanisms: MechanismManifest | undefined;
+      let effective = requested;
+      const refine = level === 0 && requested !== "standard";
+      const model = await buildGalleryProvider(
+        manifest,
+        (pin) =>
+          constructLink(
+            pin,
+            descriptor.galleryMotion
+              ? (built) => {
+                  mechanisms = built;
+                }
+              : undefined,
+            refine
+              ? (tier) => {
+                  effective = tier;
+                }
+              : undefined,
+          ),
+        params,
+        level,
+        0,
+        palette(params as Studio, level),
+        undefined,
+        undefined,
+        undefined,
+        refine ? requested : undefined,
+      );
+      const result = mechanisms === undefined ? model : { ...model, mechanisms };
+      return requested === effective
+        ? result
+        : { ...result, facts: { ...result.facts, "Geometry (budget limit)": effective } };
+    }
   }
   /** @param edits - Sparse physical dials, admitted by the same strict
    * schema as the pinned Gallery provider. @param level - Resident mesh.

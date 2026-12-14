@@ -1,4 +1,9 @@
-import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
+import type {
+  GeometryBatch,
+  SurfaceRange,
+  GalleryGeometryQuality as Tier,
+} from "@scenurgy/asset-sdk";
+import { easedLip, tools, turned, type Station } from "./profiles";
 import { local, type Stock, type V, type Lod } from "./stock";
 
 /** Column basis in asset space. Keeping unit vectors separate avoids ever
@@ -57,8 +62,14 @@ export class Batch {
   private readonly normals: number[] = [];
   private readonly indices: number[] = [];
   private readonly ranges: SurfaceRange[] = [];
-  /** @param level - Requested geometric fidelity. */
-  constructor(readonly level: Lod) {}
+  /** @param level - Requested distance representation.
+   * @param quality - Near-only stock finish. @param count - Optional exact
+   * triangle preflight. It runs the same tool choice but allocates no mesh. */
+  constructor(
+    readonly level: Lod,
+    private readonly quality: Tier = "standard",
+    private readonly count?: (faces: number) => void,
+  ) {}
   /** @param id - Construction slot. @param emit - Exactly one leaf's surface. */
   part(id: string, emit: (batch: Batch) => void) {
     const firstIndex = this.indices.length;
@@ -112,11 +123,16 @@ export class Batch {
   }
   /** @param at - Panel centre. @param frame - Rotation columns.
    * @param size - Full dimensions. @param softness - Plan corner radius fraction. @param roundDepth - Vertical roll multiplier.
-   * Eased edges add one extra pair of rings at mid and two at near. Far
+   * @param tailored - True for upholstery boxing, not cabinet fronts.
+   * Standard adds one pair of rings at Mid and two at Near. Far
    * panels retain 12 hard-faced triangles without rounded intermediate data. */
-  panel(at: V, frame: Basis, size: V, softness: number, roundDepth = 1) {
+  panel(at: V, frame: Basis, size: V, softness: number, roundDepth = 1, tailored = false) {
     const [w, h, d] = scale(size, 0.5);
     if (this.level === 2 || softness === 0) {
+      if (this.count) {
+        this.count(12);
+        return;
+      }
       for (const [u, v, n] of [
         [1, 2, 0],
         [2, 0, 1],
@@ -145,16 +161,45 @@ export class Batch {
     // user pushes rounding all the way up. Never shrink an edge to a point.
     const r = Math.min(w, d) * Math.min(0.86, softness);
     const e = Math.min(0.91 * r, h * Math.min(0.85, softness * 1.6) * roundDepth);
-    const corners = this.level === 0 ? 3 : 1,
+    const profile = tools[this.level === 0 ? this.quality : "eco"];
+    const corners = profile.corner,
       n = 4 * (corners + 1);
-    const angles = this.level === 0 ? [-1, -0.5, 0, 0, 0.5, 1] : [-1, 0, 0, 1];
+    // A compressed join in the boxing of an upholstered pad. It is part of
+    // the cushion surface, not a floating tube or painted shadow. Keep the
+    // deepest tuck inside both the corner fillet and the straight belt.
+    const tuck =
+      tailored && profile.roll > 2 && h < Math.min(w, d)
+        ? Math.min(0.004, (h - e) * 0.22, e * 0.27)
+        : 0;
+    const stitch = tuck > 0 ? (profile.roll === 4 ? 3 : 2) : 0;
+    const rows = (profile.roll + 1) * 2 + (stitch ? stitch * 2 + 1 : 0);
+    if (this.count) {
+      this.count(rows * n * 2);
+      return;
+    }
     let previous = -1;
-    for (let slice = 0; slice < angles.length; slice++) {
-      const a = ((angles[slice] ?? 0) * Math.PI) / 2,
-        ny = Math.sin(a),
+    for (let slice = 0; slice < rows; slice++) {
+      const top = slice >= rows - profile.roll - 1;
+      const join = !top && slice > profile.roll;
+      // Quarter-circle on each edge; always evaluate the original integer
+      // stations exactly for Standard, Mid and signed World projections.
+      const a =
+        (((top ? slice - (rows - profile.roll - 1) : slice - profile.roll) / profile.roll) *
+          Math.PI) /
+        2;
+      let ny = Math.sin(a),
         side = Math.cos(a);
-      const y = (slice < angles.length / 2 ? -1 : 1) * (h - e) + ny * e,
+      let y = (top ? 1 : -1) * (h - e) + ny * e,
         rr = r - e * (1 - side);
+      if (join) {
+        // Smooth cosine recess; the surface normal tilts against dr/dy.
+        const t = (slice - profile.roll - stitch - 1) / stitch;
+        y = t * 2 * tuck;
+        rr = r - tuck * (1 + Math.cos(Math.PI * t)) * 0.5;
+        const tilt = Math.atan(-Math.PI * 0.25 * Math.sin(Math.PI * t));
+        ny = Math.sin(tilt);
+        side = Math.cos(tilt);
+      }
       const ring = this.xyz.length / 3;
       for (let corner = 0; corner < 4; corner++) {
         const cx = (corner === 1 || corner === 2 ? -1 : 1) * (w - r),
@@ -170,8 +215,7 @@ export class Batch {
         }
       }
       if (previous >= 0) this.wall(previous, ring, n);
-      if (slice === 0 || slice === angles.length - 1) {
-        const top = slice > 0;
+      if (slice === 0 || slice === rows - 1) {
         this.cap(ring, n, add(at, scale(frame[1], y)), scale(frame[1], top ? 1 : -1), top);
       }
       previous = ring;
@@ -193,21 +237,18 @@ export class Batch {
     bead: number,
     wide: boolean,
   ) {
-    const n = wide ? ([32, 16, 8] as const)[this.level] : ([12, 8, 4] as const)[this.level];
-    const stops: readonly (readonly [number, number])[] =
-      bead > 0 && this.level === 0
-        ? [
-            [0, 0],
-            [0.07, 0],
-            [0.12, 0.28],
-            [0.18, -0.08],
-            [0.35, -0.16],
-            [0.68, 0.08],
-            [0.76, -0.13],
-            [0.82, 0.32],
-            [0.88, 0],
-            [1, 0],
-          ]
+    const quality = this.level === 0 ? this.quality : "standard";
+    const profile = tools[quality];
+    const n = wide
+      ? ([profile.platter, 16, 8] as const)[this.level]
+      : ([profile.shaft, 8, 4] as const)[this.level];
+    const offset = add(b, scale(a, -1)),
+      [rx, rz] = radii;
+    const eased = wide && bead === 0 && taper === 1 && profile.roll > 2;
+    const stops: readonly Station[] = eased
+      ? easedLip(Math.max(rx, rz), Math.hypot(...offset), profile.roll)
+      : bead > 0 && this.level === 0
+        ? turned[quality]
         : bead > 0 && this.level === 1
           ? [
               [0, 0],
@@ -219,9 +260,11 @@ export class Batch {
               [0, 0],
               [1, 0],
             ];
-    const offset = add(b, scale(a, -1)),
-      [rx, rz] = radii;
-    const size = ([t, relief]: readonly [number, number]) => 1 + (taper - 1) * t + bead * relief;
+    if (this.count) {
+      this.count(2 * n * stops.length);
+      return;
+    }
+    const size = ([t, relief]: Station) => 1 + (taper - 1) * t + (eased ? 1 : bead) * relief;
     let previous = -1;
     stops.forEach((station, k) => {
       const at = mix(a, b, station[0]),
@@ -249,7 +292,13 @@ export class Batch {
           Math.max(rx, rz) * Math.max(Math.abs(prev), Math.abs(next)) > Math.hypot(...offset)
             ? unit(add(normal(prev), normal(next)))
             : normal(slope);
-        this.vertex(add(at, scale(radius, rad)), outward);
+        // A rolled lip is tangent to its planar end. Other ends deliberately
+        // keep a hard crease between grain and shaft.
+        const end = k === 0 || k === stops.length - 1;
+        this.vertex(
+          add(at, scale(radius, rad)),
+          eased && end ? scale(frame[1], k === 0 ? -1 : 1) : outward,
+        );
       }
       if (previous >= 0) this.wall(previous, ring, n);
       if (k === 0 || k === stops.length - 1)

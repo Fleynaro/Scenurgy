@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "model": "armchair",
+      "pack": "furniture",
+      "geometryQuality": "standard",
+      "file": "armchair-standard.jpg",
+      "quality": "hd",
+      "camera": [
+        0.787,
+        0.545,
+        1.05,
+        0.096,
+        0.49,
+        0.274,
+        0.614
+      ]
+    },
+    {
+      "model": "armchair",
+      "pack": "furniture",
+      "geometryQuality": "ultra",
+      "file": "armchair-ultra.jpg",
+      "quality": "hd",
+      "camera": [
+        0.787,
+        0.545,
+        1.05,
+        0.096,
+        0.49,
+        0.274,
+        0.614
+      ]
+    },
+    {
+      "model": "pedestal-table",
+      "pack": "furniture",
+      "geometryQuality": "standard",
+      "file": "pedestal-table-standard.jpg",
+      "quality": "hd",
+      "camera": [
+        0.856,
+        0.897,
+        1.067,
+        0.083,
+        0.532,
+        0.147,
+        0.624
+      ]
+    },
+    {
+      "model": "pedestal-table",
+      "pack": "furniture",
+      "geometryQuality": "ultra",
+      "file": "pedestal-table-ultra.jpg",
+      "quality": "hd",
+      "camera": [
+        0.856,
+        0.897,
+        1.067,
+        0.083,
+        0.532,
+        0.147,
+        0.624
+      ]
+    }
+  ]
+}

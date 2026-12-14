@@ -1,4 +1,10 @@
-import type { AssetConstruction, AssetPart, ColliderRecipe, LocalPose } from "@scenurgy/asset-sdk";
+import type {
+  GalleryGeometryQuality as Tier,
+  AssetConstruction,
+  AssetPart,
+  ColliderRecipe,
+  LocalPose,
+} from "@scenurgy/asset-sdk";
 import type {
   MechanismControl,
   MechanismManifest,
@@ -127,7 +133,8 @@ export class Workshop {
   /** @param id - Semantic role and occurrence. @param stock - Surface role.
    * @param at - Centre. @param size - Width, height and depth. @param angles -
    * Local XYZ radians. @param last - Last retained LOD. @param soft - Override
-   * edge easing for upholstered forms. @param roundDepth - Vertical edge shaping, independent of the corner plan. */
+   * edge easing for upholstered forms. @param roundDepth - Vertical edge shaping, independent of the corner plan.
+   * @param tailored - A padded boxing seam, never on hard sheet stock. */
   board(
     id: string,
     stock: Stock,
@@ -137,6 +144,7 @@ export class Workshop {
     last: Lod = 2,
     soft = this.edge,
     roundDepth = 1,
+    tailored = false,
   ) {
     const frame = euler(angles);
     this.leaves.push({
@@ -147,7 +155,7 @@ export class Workshop {
       ...(this.interactive && angles.some((v) => v !== 0) && { panel: { size, angles } }),
       last,
       draw: (batch) => {
-        batch.panel(at, frame, size, soft, roundDepth);
+        batch.panel(at, frame, size, soft, roundDepth, tailored);
       },
     });
   }
@@ -155,7 +163,7 @@ export class Workshop {
    * @param size - Physical cushion size. @param angles - Pitch, yaw and roll.
    * @param loft - Roll-off fraction, independent of thickness. */
   pad(id: string, stock: Stock, at: V, size: V, angles: V = [0, 0, 0], loft = 0.46) {
-    this.board(id, stock, at, size, angles, 2, loft);
+    this.board(id, stock, at, size, angles, 2, loft, 1, true);
   }
   /** @param id - Role and instance. @param stock - Timber, upholstery or fitting.
    * @param a - Base. @param b - Tip. @param radius - Base radius in metres.
@@ -264,14 +272,35 @@ export class Workshop {
   mount(id: string, point: V) {
     this.mounts.set(id, point);
   }
+  /** Dry-run only the two opt-in close-up profiles against the actual
+   * prepared triangle lease. Never shed a drawer, spindle or contact to
+   * make an edit fit. A complete downgrade is visible to the inspector.
+   * No preflight or additional arrays in ordinary World and distant builds. */
+  inspectionTier(requested: Tier, maxTriangles: number): Tier {
+    let tier = requested;
+    while (tier === "high" || tier === "ultra") {
+      let total = 0;
+      const meter = new Batch(0, tier, (n) => {
+        total += n;
+      });
+      for (const leaf of this.leaves) {
+        leaf.draw(meter);
+        if (total > maxTriangles) break;
+      }
+      if (total <= maxTriangles) break;
+      tier = tier === "ultra" ? "high" : "standard";
+    }
+    return tier;
+  }
   /** @param level - Only requested level. @param signal - Host cancellation.
+   * @param tier - Near inspection tooling only.
    * @returns Material batches with exact optical addresses. */
-  render(level: Lod, signal: AbortSignal) {
+  render(level: Lod, signal: AbortSignal, tier: Tier = "standard") {
     const batches = new Map<Stock, Batch>();
     for (const leaf of this.leaves) {
       if (leaf.last < level) continue;
       signal.throwIfAborted();
-      const draw = batches.get(leaf.stock) ?? new Batch(level);
+      const draw = batches.get(leaf.stock) ?? new Batch(level, tier);
       draw.part(leaf.id, leaf.draw);
       batches.set(leaf.stock, draw);
     }
