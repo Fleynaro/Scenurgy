@@ -66,3 +66,29 @@ three travel lanes, and checks low and eye-height rays along both inclines, with
 the forward rays hitting the 40 m terminal wall. It separately checks 120 rotated
 sub-grid anchors and explicit wet/road conflicts. This is geometric evidence, not
 an assertion about simulated character movement or collision response.
+
+## Vegetation
+
+Two world-space strata (8 m for trees, 6 m for ground cover) jitter within
+their own cells. The same stand survives page reordering and display-tier
+changes; a lower density thins it instead of shuffling unrelated plants.
+Elevation, measured slope, shore distance, moisture, neighbouring forest and
+field masks determine which sites survive. Roads, city footprints, water,
+cave access and prior reservations exclude conflicting sites. Set local
+`density: 0` to clear spontaneous cover. An explicit `warmth` is passed to the
+native provider without baking climate into the planting lattice.
+
+One page samples at most a 20 m halo for neighbouring canopies. Ownership is
+half-open at the root. A nearby crown entering the page requests the owner's
+page instead of duplicating its tree. Native meshes keep their soil anchor
+rather than being lifted until their lowest root tip touches the ground.
+Within one climate, the seed palette shares up to four canopy and two each of
+grass, rock, flower and shrub templates per visual tier. Rotation and placement
+remain per occurrence. Reservations protect pre-existing structures; this is
+not a crown-intersection prohibition or a simulated forest growth model.
+
+Run `npm exec -- vitest run tests/integration/vector/vegetation.test.ts`.
+These checks use the package entry, real Nature geometry and actual transfer
+buffers. They compare signed neighbours, clipped wet channels, multiple tiers
+and a dense forest packet after transferring its buffers. This bounds the
+tested fixture, not renderer throughput or a phone memory budget.

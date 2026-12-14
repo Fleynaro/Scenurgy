@@ -1,0 +1,191 @@
+import type { Asset, Bounds, Instance, Issue, Page, PageInput, XZ } from "../contracts";
+import { boundsOf, dice, inBounds, owner } from "../core/index";
+import { expand, pointBounds, spatialIndex, touches } from "../core/spatial";
+import { fade, noise, outside, type LandSurface } from "./fields";
+
+type Cover = "tree" | "shrub" | "grass" | "rock" | "flower";
+type Site = { classId: Cover; seed: number; yaw: number };
+const clamp = (x: number) => Math.min(1, Math.max(0, x));
+/** Capacity for canopy overhang, distinct from root-to-water separation.
+ * Also bounds the number of outside candidate centres visited for one page. */
+const REACH = 20;
+const reserve: Record<Cover, number> = { tree: 12, shrub: 4, grass: 3, rock: 5, flower: 3 };
+
+/** Two overlapping *continuous* planting strata, each sampled on a jittered
+ * lattice. Density thins the same population instead of resampling it. Wet
+ * meadow, open field, understory and alpine rubble are competing sites, not
+ * a lookup of named scene recipes. No architecture provider is called here. */
+function choose(
+  p: XZ,
+  seed: number,
+  key: string,
+  canopy: boolean,
+  density: number,
+  field: LandSurface,
+): Site | undefined {
+  const mask = field.landscape.survey(p);
+  if (mask.city <= 0 || mask.road <= 2 || mask.wet <= 0 || field.waterAt(p) !== undefined) return;
+  const y = field.groundAt(p),
+    grove = fade(mask.forest, 19),
+    fieldEdge = fade(mask.field, 10);
+  const moisture = clamp(0.46 + 0.42 * noise(seed ^ 119, p.x, p.z, 56) + 0.4 * fade(mask.wet, 26));
+  const stand = clamp(
+    0.13 + 0.32 * noise(seed ^ 57, p.x, p.z, 83) + 0.76 * grove - 0.67 * fieldEdge * (1 - grove),
+  );
+  const soil = clamp(0.55 + 0.45 * noise(seed ^ 97, p.x, p.z, 19));
+  const probability = canopy
+    ? (0.012 + stand * (0.58 + 0.25 * soil) + 0.15 * moisture * fade(mask.wet, 21)) *
+      fade(y - 39, 17)
+    : 0.12 + 0.22 * soil + 0.12 * grove + 0.27 * fieldEdge;
+  if (dice(seed, key + ":occupied") >= (probability * density) / 0.63) return;
+  const dx = field.groundAt({ x: p.x + 1, z: p.z }) - field.groundAt({ x: p.x - 1, z: p.z });
+  const dz = field.groundAt({ x: p.x, z: p.z + 1 }) - field.groundAt({ x: p.x, z: p.z - 1 });
+  const slope = Math.hypot(dx, dz) / 2;
+  if (slope > (canopy ? 0.58 : 1.4)) return;
+  const roll = dice(seed, key + ":family");
+  const rock = clamp(0.04 + slope * 0.38 + (1 - fade(y - 27, 25)) * 0.48 + 0.08 * (1 - moisture));
+  const classId: Cover = canopy
+    ? "tree"
+    : slope > 0.44 || roll < rock
+      ? "rock"
+      : roll < rock + 0.09
+        ? "flower"
+        : roll < rock + 0.16 + 0.22 * stand
+          ? "shrub"
+          : "grass";
+  if (
+    mask.road < reserve[classId] + 2 ||
+    mask.city < reserve[classId] ||
+    mask.wet < (canopy ? 2.5 : 1)
+  )
+    return;
+  // Clusters share ancestry, not the same yaw. The finite seed palette lets
+  // the resolver and renderer share expensive bark atlases between plants.
+  const variation = dice(seed, key + ":morphology");
+  const cohort = canopy
+    ? Math.min(3, Math.floor((0.65 * variation + 0.35 * moisture) * 4))
+    : Math.floor(variation * 2);
+  return {
+    classId,
+    yaw: 2 * Math.PI * dice(seed, key + ":azimuth"),
+    seed: 1 + Math.floor(dice(seed, JSON.stringify(["cover", classId, cohort])) * 999999),
+  };
+}
+
+/** Respect the provider's soil socket, including intentionally buried roots.
+ * The geometric envelope is for exclusion only, never an implicit pivot. */
+function placement(a: Asset, p: XZ, y: number, yaw: number) {
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const anchor = a.anchor ?? { x: (a.min.x + a.max.x) / 2, y: a.min.y, z: (a.min.z + a.max.z) / 2 };
+  const at = {
+    x: p.x - c * anchor.x - s * anchor.z,
+    y: y - anchor.y,
+    z: p.z + s * anchor.x - c * anchor.z,
+  };
+  const corners = [a.min.x, a.max.x].flatMap((x) =>
+    [a.min.z, a.max.z].map((z) => ({
+      x: at.x + c * x + s * z,
+      z: at.z - s * x + c * z,
+    })),
+  );
+  return { at, bounds: boundsOf(corners) };
+}
+
+/** @returns Whether a real vertex of this neighbouring plant projects into
+ * the current page. AABB test is cheap but can include an empty curved tip. */
+function reaches(asset: Asset, at: XZ, yaw: number, page: Bounds) {
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  for (const mesh of asset.meshes) {
+    const v = mesh.positions;
+    for (let j = 0; j < v.length; j += 3) {
+      const x = Number(v[j]),
+        z = Number(v[j + 2]);
+      if (inBounds(page, { x: at.x + c * x + s * z, z: at.z - s * x + c * z })) return true;
+    }
+  }
+  return false;
+}
+
+/** @returns Half-open owned occurrences plus the owner addresses of actual
+ * neighbouring overhangs. Neither visibility nor worker order selects seed. */
+export async function populate(input: PageInput, field: LandSurface) {
+  const { map, bounds, signal } = input;
+  const instances: Instance[] = [],
+    issues: Issue[] = [],
+    dependencies = new Map<string, Page>();
+  const blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
+  const broken = new Set<string>();
+  const authored = new Set(
+    map.features.filter((f) => !f.id.startsWith("~auto:")).map((f) => f.role),
+  );
+  for (const canopy of [true, false]) {
+    const pitch = canopy ? 8 : 6;
+    const margin = canopy ? REACH : 8;
+    const area = expand(bounds, margin);
+    for (let z = Math.floor(area.min.z / pitch); z * pitch < area.max.z; z++) {
+      signal?.throwIfAborted();
+      for (let x = Math.floor(area.min.x / pitch); x * pitch < area.max.x; x++) {
+        const id = JSON.stringify(["plant", pitch, x, z]);
+        const p = {
+          x: pitch * (x + 0.08 + 0.84 * dice(map.seed, id + ":x")),
+          z: pitch * (z + 0.08 + 0.84 * dice(map.seed, id + ":z")),
+        };
+        const context = input.contextAt(p);
+        const density = context.density ?? 0.63;
+        if (!density) continue;
+        const site = choose(p, map.seed, id, canopy, density, field);
+        if (!site || broken.has(site.classId)) continue;
+        const clearance = reserve[site.classId];
+        if (
+          blockers(expand(pointBounds(p), clearance)).length ||
+          field.works.some((w) => outside(p, w.bounds) < clearance)
+        )
+          continue;
+        const result = await input.resolve({
+          id,
+          classId: site.classId,
+          seed: site.seed,
+          // Only explicit climate affects physical shape. Other axes are
+          // recorded below; they must not defeat atlas/template sharing.
+          ...(context.warmth === undefined ? {} : { context: { warmth: context.warmth } }),
+          lod: input.lod,
+          ...(signal ? { signal } : {}),
+        });
+        if (result.issue) {
+          // An isolated replacement catalog need not supply spontaneous
+          // meadow cover. Never excuse a missing requested stock or an
+          // actually faulty provider as optional decoration.
+          const requested =
+            (site.classId === "tree" && authored.has("forest")) ||
+            (site.classId === "grass" && authored.has("field"));
+          if (requested || result.issue.code !== "unsupported") issues.push(result.issue);
+          broken.add(site.classId);
+          continue;
+        }
+        const asset = result.asset;
+        const pose = placement(asset, p, field.groundAt(p), site.yaw);
+        if (blockers(pose.bounds).length) continue;
+        if (!inBounds(bounds, p)) {
+          if (touches(bounds, pose.bounds) && reaches(asset, pose.at, site.yaw, bounds)) {
+            const home = owner(p);
+            dependencies.set(JSON.stringify([home.x, home.z]), home);
+          }
+          continue;
+        }
+        instances.push({
+          id,
+          classId: asset.classId,
+          providerId: asset.providerId,
+          at: pose.at,
+          yaw: site.yaw,
+          meshes: asset.meshes,
+          params: asset.params,
+          context,
+        });
+      }
+    }
+  }
+  return { instances, issues, dependencies: [...dependencies.values()] };
+}

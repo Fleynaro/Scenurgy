@@ -3,6 +3,7 @@ import { Landscape, LandSurface } from "./fields";
 import { reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
 import { surfaceMeshes } from "./surface";
+import { populate } from "./vegetation";
 
 export { surfaceMeshes };
 
@@ -22,7 +23,7 @@ export function caveReservations(
   return reservations(surface.portals);
 }
 
-export function buildTerrain(
+export async function buildTerrain(
   input: PageInput,
   surface: ReturnType<typeof surfaceFor>,
 ): Promise<Parts> {
@@ -49,10 +50,12 @@ export function buildTerrain(
     const cut = excavate(p, surface, bounds);
     if (cut) instances.push(cut);
   }
-  return Promise.resolve({
+  const cover = await populate(input, surface);
+  instances.push(...cover.instances);
+  return {
     instances,
-    issues: surface.issues,
-    dependencies: [],
+    issues: [...surface.issues, ...cover.issues],
+    dependencies: cover.dependencies,
     reservations: reservations(portals),
-  });
+  };
 }
