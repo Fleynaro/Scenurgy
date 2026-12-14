@@ -52,14 +52,16 @@ export function withCorvetteControls(
       label: "Communications array",
       initial: 0,
       durationTicks: 100,
-      endpointLabels: ["Park", "Turn"],
+      endpointLabels: ["0°", "360°"],
       motions: [
         {
           root: "turntable",
           kind: "hinge",
           pivot: origin("turntable"),
           axis: [0, 1, 0],
-          radians: Math.PI * 1.5,
+          // The display bearing is circular. Endpoints share a pose, but
+          // 0→100 is a sampled full turn, not the shortest route home.
+          radians: radians(360),
         },
       ],
     });
