@@ -50,7 +50,7 @@ Stable instance IDs, safe default/rest transforms, and declared bounds are requi
 Run this focused drift check from the repository root whenever a Models builder is registered, removed or renamed:
 
 ```sh
-node node_modules/vite-node/vite-node.mjs --config vitest.config.ts tools/gallery-interaction-audit.ts
+node node_modules/vite-node/vite-node.mjs --config vitest.config.ts tools/gallery-interaction-audit.ts --gaps
 ```
 
 New keys fail as **Needs review**; removed keys fail as **No longer registered**. The check also validates classifications, known families, sorted keys, reasons for passive/unresolved entries and discovery warnings. Add or update the audit record after reviewing the descriptor and the real emitted structure. The checker intentionally does not count candidates as implementations; validate each claimed runtime capability separately with a moving-occurrence fixture and focused browser/runtime tests.
@@ -114,7 +114,7 @@ simulation, latching or World access is implied.
 
 [Implemented Gallery evidence](asset-interaction-coverage.json) is tracked
 separately from the candidate inventory. The audit command validates that
-each credited card exists and has a focused witness file. The reported
+each credited card exists and has a focused witness file. With `--gaps`, the report also lists candidate cards without evidence and unresolved cards by pack. Passive cards are deliberately excluded from that backlog. The reported
 `evidencedGalleryCards` is a lower bound for retained Gallery interactions, not
 a count of all implemented gameplay/World interactions. An entry can still
 qualify its supported presets, LOD or geometry variants; each case
@@ -214,3 +214,8 @@ withdraw separately from a real recess. The **coffee maker** releases its
 drip tray and the **hair dryer** clears its nozzle before lowering it onto
 the worktop. These are mechanical inspections, not audio, electronic or
 fluid simulations. No drive or boom means no corresponding control.
+
+The Invisible Hand escape hatch moves all four rail leaves and their fitted
+seams. In the access corridor, the control belongs to each installed pod, not
+to the room. The independently mounted cabin stays fixed, and cutaway views
+do not advertise controls for hidden pods.

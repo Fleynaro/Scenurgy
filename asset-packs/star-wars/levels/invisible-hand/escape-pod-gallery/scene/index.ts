@@ -38,6 +38,9 @@ export interface EscapePodSceneEdits {
 }
 
 const path = "/invisible-hand/escape-pod-route";
+/** The semantic namespace passed to LevelAssembly for a fitted pod. */
+export const escapePodOccurrencePart = (station: string, local: string) =>
+  scopedLevelId("pod." + station, local, path);
 const budget = {
   maxTriangles: 270_000,
   maxBytes: 32 * 1024 ** 2,
@@ -220,7 +223,7 @@ export async function buildEscapePodScene(lod: Detail = 0, edits: EscapePodScene
     }
     const mount = install(corridor, station, fitted, reserved, galleryYaw, roomFrames);
     assembly.append("pod." + station.id, mount.placement, fitted);
-    mounts.push({ ...mount, id: station.id, openFraction });
+    mounts.push({ ...mount, id: station.id, diameter: station.diameter, openFraction });
   }
   const result = assembly.finish(lod, edits.cutaway ?? false);
   const routeFrames = framesFor(result.construction);

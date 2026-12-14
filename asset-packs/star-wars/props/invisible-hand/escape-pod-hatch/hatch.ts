@@ -3,6 +3,7 @@ import { arc, block, medallion, slab } from "../../shared/profiles";
 import { cabin, threshold } from "./interior";
 import { PodStock, cabinZ } from "./stock";
 import type { EscapePodControls } from "./settings";
+import { fullLeafTravel } from "./mechanism";
 
 const tau = 2 * Math.PI;
 /** A thin annular front and rear plate hide the two sliding pockets. Outer
@@ -71,7 +72,7 @@ function shutters(d: PodStock, p: EscapePodControls) {
       // Rails separated by 50 mm leave a gap even for 40 mm panels.
       // Both remain behind the 180 mm wall; z=−.30 starts the cabin.
       const z = outer ? -0.265 : -0.215,
-        travel = (r + 0.008) * (outer ? 0.5 : 1) * p.openFraction;
+        travel = fullLeafTravel(r, outer) * p.openFraction;
       const from = outer ? 0.5 * (r + 0.008) : 0,
         to = outer ? r + 0.008 : 0.5 * (r + 0.008);
       const x = (u: number) => side * (u + travel);

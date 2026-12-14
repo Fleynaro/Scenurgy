@@ -65,6 +65,7 @@ const errors = [
 const canonicalOrder = [...entries].sort();
 if (entries.some((key, index) => key !== canonicalOrder[index]))
   errors.push("Audit keys must be sorted");
+const classifications = new Map<string, Classification>();
 const counts: Record<Classification, number> = {
   direct: 0,
   composite: 0,
@@ -93,6 +94,7 @@ for (const [key, entry] of Object.entries(manifest.entries)) {
     continue;
   }
   counts[classification]++;
+  classifications.set(key, classification);
 }
 // Keep implemented and verified Gallery mechanisms separate from the
 // classification of what could eventually be authored. This is a lower
@@ -110,6 +112,7 @@ const verified = Object.entries(coverage.entries);
 for (const [card, proof] of verified) {
   if (
     !installed.has(card) ||
+    (classifications.get(card) !== "direct" && classifications.get(card) !== "composite") ||
     !isRecord(proof) ||
     !Array.isArray(proof.controls) ||
     !proof.controls.length ||
@@ -121,13 +124,43 @@ for (const [card, proof] of verified) {
     errors.push("Invalid enacted Gallery coverage: " + card);
 }
 if (errors.length) throw new Error("Gallery interaction audit failed:\n" + errors.join("\n"));
+
+// Group cards without implementation evidence by owning pack without instantiating the geometry.
+// A card with evidence is a lower bound: it may expose only some of its controls.
+const evidenced = new Set(verified.map(([key]) => key));
+const gaps = new Map<string, { candidatesWithoutEvidence: string[]; unresolved: string[] }>();
+for (const { key, pack } of catalog.items) {
+  const classification = classifications.get(key);
+  if (classification === "passive" || evidenced.has(key)) continue;
+  const group = gaps.get(pack) ?? { candidatesWithoutEvidence: [], unresolved: [] };
+  const keys = classification === "unresolved" ? group.unresolved : group.candidatesWithoutEvidence;
+  keys.push(key);
+  gaps.set(pack, group);
+}
+const gapCounts = [...gaps.values()].reduce(
+  (total, group) => total + group.candidatesWithoutEvidence.length,
+  0,
+);
+const details = Object.fromEntries(
+  [...gaps]
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([pack, group]) => [
+      pack,
+      {
+        candidatesWithoutEvidence: group.candidatesWithoutEvidence.sort(),
+        unresolved: group.unresolved.sort(),
+      },
+    ]),
+);
 console.log(
   JSON.stringify(
     {
       cards: installed.size,
       packs: new Set(catalog.items.map(({ pack }) => pack)).size,
       evidencedGalleryCards: verified.length,
+      candidateCardsWithoutEvidence: gapCounts,
       ...counts,
+      ...(process.argv.includes("--gaps") ? { gaps: details } : {}),
     },
     null,
     2,

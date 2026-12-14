@@ -458,6 +458,18 @@
       ],
       "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
     },
+    "star-wars/invisible-hand-escape-pod-access": {
+      "controls": [
+        "independently addressed hatch slider on each visible pod occurrence"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
+    },
+    "star-wars/invisible-hand-escape-pod-hatch": {
+      "controls": [
+        "two synchronized, telescoping pairs of rigid hatch leaves"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
+    },
     "star-wars/jedi-temple-assembly": {
       "controls": [
         "Council lift cabin, door thresholds closed"

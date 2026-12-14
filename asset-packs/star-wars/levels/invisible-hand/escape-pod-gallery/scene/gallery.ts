@@ -1,7 +1,9 @@
 import { passageStudy } from "../../transfer-corridors/study";
 import { escapeGalleryDefaults } from "../controls";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryField } from "@scenurgy/asset-sdk";
-import { buildEscapePodScene } from "./index";
+import { galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
+import { escapePodJoint } from "../../../../props/invisible-hand/escape-pod-hatch/mechanism";
+import { buildEscapePodScene, escapePodOccurrencePart } from "./index";
 import { decodeHatchStates, hatchStateWireBudget } from "./plan";
 
 const fields: readonly GalleryField[] = [
@@ -129,7 +131,18 @@ export const escapePodSceneGallery: GalleryBuilder = {
       cutaway: values.cutaway,
     });
     const { width, height, lamp, gain } = escapeGalleryDefaults;
-    return {
+    const articulation = galleryArticulation(
+      result.mounts.map(({ id, diameter, openFraction, placement }) =>
+        escapePodJoint(diameter, openFraction, {
+          path: ["pod." + id],
+          // Mirror the actual LevelAssembly namespace, not IDs guessed from materials.
+          owner: (local) => escapePodOccurrencePart(id, local),
+          rotation: placement.rotation,
+        }),
+      ),
+    );
+    articulation.capture(result.construction);
+    return articulation.publish({
       ...result,
       stage: passageStudy(result.run, {
         width,
@@ -138,6 +151,6 @@ export const escapePodSceneGallery: GalleryBuilder = {
         glow: gain,
         cutaway: values.cutaway,
       }),
-    };
+    });
   },
 };
