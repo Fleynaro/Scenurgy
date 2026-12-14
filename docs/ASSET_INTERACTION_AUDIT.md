@@ -235,3 +235,13 @@ short clip, independent blinks, jaw motion and jaw-gated tongue extension.
 The matrix checks three LODs including a retained pose across rebuilds. Fitted
 dog and horse gear follows the owning bone, not a new controller. This is
 evidence for existing pose interaction only, not riding, AI or World actions.
+
+### Settlement stock in Models
+
+The [independent stock cards](../asset-packs/settlement/builders/site/README.md#operating-the-stock-in-models)
+have two retained canvas leaves, a geared well hoist and a switched lantern,
+respectively. These are the three standalone tent, well and lamp cards,
+not controls on the entire settlement or a change to signed site geometry.
+[Surface and light readback](../tests/integration/assets/settlement-operations.test.ts)
+and [HD browser checks](../tests/browser/gallery-settlement-interactions.spec.ts)
+exercise the generated members, retained playhead and light, not a parameter rebuild.

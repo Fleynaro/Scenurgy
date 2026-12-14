@@ -1,6 +1,12 @@
-import { applyPose, type GalleryModel } from "@scenurgy/asset-sdk";
+import { applyPose, type GalleryMesh, type GalleryModel } from "@scenurgy/asset-sdk";
 import type { MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
+
+/** A nonbatched draw owns its full index stream. Match the production
+ * partitioner rather than requiring the pack to invent redundant ranges. */
+function ranges(mesh: GalleryMesh) {
+  return mesh.surfaces ?? [{ part: mesh.part, firstIndex: 0, indexCount: mesh.indices.length }];
+}
 
 /** A compound actuator may stretch one axis before shifting. Its row-major
  * matrix replaces the quaternion in that case, exactly as the renderer does. */
@@ -27,7 +33,7 @@ export function interval(
   let lo = Infinity,
     hi = -Infinity;
   for (const mesh of model.meshes)
-    for (const range of mesh.surfaces ?? []) {
+    for (const range of ranges(mesh)) {
       if (range.part !== part) continue;
       for (const i of mesh.indices.subarray(
         range.firstIndex,
@@ -60,7 +66,7 @@ export function first(
   let depth = -Infinity,
     owner: string | undefined;
   for (const mesh of model.meshes) {
-    for (const { part, firstIndex, indexCount } of mesh.surfaces ?? []) {
+    for (const { part, firstIndex, indexCount } of ranges(mesh)) {
       const transform = index.get(part);
       const pt = (i: number): Vec3 => {
         const at = 3 * (mesh.indices[i] ?? NaN);

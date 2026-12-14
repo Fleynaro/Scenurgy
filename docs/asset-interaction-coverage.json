@@ -575,6 +575,24 @@
       ],
       "evidence": "tests/integration/assets/public-space-interactions.test.ts"
     },
+    "settlement/site-lamp": {
+      "controls": [
+        "lens and co-located practical power"
+      ],
+      "evidence": "tests/integration/assets/settlement-operations.test.ts"
+    },
+    "settlement/site-tent": {
+      "controls": [
+        "independent left and right canvas flaps"
+      ],
+      "evidence": "tests/integration/assets/settlement-operations.test.ts"
+    },
+    "settlement/site-well": {
+      "controls": [
+        "synchronized windlass, cable and pail"
+      ],
+      "evidence": "tests/integration/assets/settlement-operations.test.ts"
+    },
     "star-wars/arc-170": {
       "controls": [
         "pilot canopy",

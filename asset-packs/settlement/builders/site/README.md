@@ -1,5 +1,33 @@
 # Procedural site stock
 
+## Operating the stock in Models
+
+Select a standalone stock card and open **Interact**. These controls act on the
+current instance without issuing another worker build. They do not alter signed
+survey stock, saved scenes or the site planner. The three HD frames below are
+native Models canvases captured with the same [browser test](../../../../tests/browser/gallery-settlement-interactions.spec.ts).
+
+| Tent · both leaves drawn | Well · bucket raised | Lamp · power on |
+| --- | --- | --- |
+| ![Two canvas leaves gathered to the sloping entrance seams](../../previews/interaction-tent-both.jpg) | ![The raised pail clears the stone coping](../../previews/interaction-well-open.jpg) | ![Powered lantern lens in its fixed housing](../../previews/interaction-lamp-start.jpg) |
+
+- **Left canvas flap** and **Right canvas flap** draw independently to the two
+  sloping seams. Each leaf stays anchored along its own edge. The fabric folds
+  are authored, not simulated.
+- **Draw bucket** turns the fitted spindle, drum, arm and grip together. One
+  complete turn shortens the line by its winding circumference. The bail and
+  pail rise by that distance; reversing or stopping keeps the line taut.
+  The well does not simulate water transfer.
+- **Lantern power** switches the installed lens and a point light at its
+  measured centre. The posts, cage, cap and scene lights keep their original
+  state. No lighting is baked into the housing.
+
+[Installation](gallery-fittings.ts) reads the actual construction datums.
+[Focused tests](../../../../tests/integration/assets/settlement-operations.test.ts)
+check passage, gearing, light intensity and fixed surfaces across builds.
+
+## Site geometry
+
 [Signed wet section verification](tributary-support.ts) is a postcondition
 on both sides of an opt-in tributary, not a new mesh generator. A received
 block must contain actual upward water faces with exact projected
