@@ -126,3 +126,17 @@ The [interior checks](../../../tests/integration/vector-interiors.test.ts)
 test clearances and supported furniture independently.
 
 ![Generated upper room after following the corridor and stairs](images/Interior-Upper-Room.jpg)
+
+### Streaming measurement
+
+On the production build with Chromium software WebGL2 and two dedicated
+Workers, **Metropolis** at seed 321, Far geometry, a 3 × 3 window and
+Standard materials travelled from (−1, 0) to (0, 0) and back. The return
+restored the 664 occurrences and charged 61.0 MiB, the same as the initial
+window. Heading and altitude were unchanged at both handoffs. On each
+handoff, four computed page packets were reused; 640 GPU template meshes
+were retained. The cold generation took 12.32 s before scene mount.
+Generation on the outbound/return handoffs took 8.03/7.00 s, and
+scene updates took 2.34/0.48 s. These are single measured wall times,
+not an FPS or launch SLA. This is an explorable moving window, not a
+promise of an unlimited horizon or instantaneous paging.
