@@ -91,7 +91,7 @@ export function windowChart(source: GalleryMesh) {
       coords[index * 4 + 1] = (scalar(positions, p + 1) - c.bottom) / height;
       coords[index * 4 + 2] = width / height;
       // A 24-bit integer is exact at vertices; scale into (0,1] for
-      // interpolation. The fragment hashes a much coarser stable bucket.
+      // the attribute. The vertex shader selects a stable style bucket.
       coords[index * 4 + 3] = windowOpening / 16777216;
     }
   }

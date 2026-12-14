@@ -35,29 +35,50 @@ export function facing(
 }
 
 /** @param d - Authoritative wall assembly and seed for this occurrence.
- * @param s - Shape that owns the optical pick range.
  * @param modeled - Do not put fictitious rooms in cutaways or destructible views.
- * @returns Optional appearance metadata on a real pane, never a room entity.
+ * @returns A local resolver assigning appearance metadata to real panes, never room entities.
  *
  * +Z is the exterior in each wall chart, including non-axial elevations.
  * Both the last face of the jambed prism and the cheaper skin quad are
  * emitted in that convention by houses/mesh. Door glass, balcony railings,
  * translucent roofs, bay returns and unglazed holes are not exterior panes. */
-export function aperture(d: Draft, s: Shape, modeled: boolean) {
-  if (
-    modeled ||
-    s.type !== "WindowPane" ||
-    s.finish !== "glass" ||
-    s.options.rotateX ||
-    s.options.rotateZ ||
-    (!s.points && s.size[0] <= s.size[2]) ||
-    (s.points && s.points.length !== 4)
-  )
-    return {};
-  const parent = s.options.parent;
-  const assembly = parent && d.groups.get(parent)?.type;
-  // Compact single-pane shells sometimes use one wall as owner. In that
-  // case, keep the separate window identities instead of joining a facade.
-  const key = parent && (assembly === "Window" || assembly === "ShopWindow") ? parent : s.id;
-  return { windowOpening: 1 + Math.floor(d.random("opening:" + key) * 0xffffff) };
+export function apertures(d: Draft, modeled: boolean) {
+  // Random appearance and identity have different requirements. Two
+  // storeys can legitimately roll the same blinds; they must never share a
+  // projection rectangle just because their 24-bit hashes collide. Keep a
+  // reverse table local to this deterministic build, not the renderer.
+  const keys = new Map<string, number>();
+  const used = new Set<number>();
+  let spare = 0;
+  return (s: Shape) => {
+    if (
+      modeled ||
+      s.type !== "WindowPane" ||
+      s.finish !== "glass" ||
+      s.options.rotateX ||
+      s.options.rotateZ ||
+      (!s.points && s.size[0] <= s.size[2]) ||
+      (s.points && s.points.length !== 4)
+    )
+      return {};
+    const parent = s.options.parent;
+    const assembly = parent && d.groups.get(parent)?.type;
+    // Compact single-pane shells sometimes use one wall as owner. In that
+    // case, keep the separate window identities instead of joining a facade.
+    const key = parent && (assembly === "Window" || assembly === "ShopWindow") ? parent : s.id;
+    let windowOpening = keys.get(key);
+    if (windowOpening === undefined) {
+      windowOpening = 1 + Math.floor(d.random("opening:" + key) * 0xffffff);
+      // Rare overflow only. The odd increment visits every 24-bit code
+      // exactly once, so even many collisions cost linear total work.
+      while (used.has(windowOpening)) {
+        spare = (spare + 0x9e3779) & 0xffffff;
+        if (!spare) throw Error("Facade opening key budget exhausted.");
+        windowOpening = spare;
+      }
+      keys.set(key, windowOpening);
+      used.add(windowOpening);
+    }
+    return { windowOpening };
+  };
 }

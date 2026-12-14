@@ -1,4 +1,4 @@
-import { aperture } from "../surface";
+import { apertures } from "../surface";
 import type { GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { variationKey } from "./builder";
@@ -38,6 +38,7 @@ function below(s: Shape, p: House, storey: number) {
 function display(d: Draft, p: House, destructible: boolean): GalleryMesh[] {
   const finishes = palette(p);
   const owners = new Map(d.shapes.map((s) => [slot(s), s]));
+  const aperture = apertures(d, destructible || (d.level === 0 && p.interior));
   return mesh(d).map((batch) => {
     const surfaces = batch.surfaces.map((range) => {
       const s = owners.get(range.slot);
@@ -45,7 +46,7 @@ function display(d: Draft, p: House, destructible: boolean): GalleryMesh[] {
       return {
         ...range,
         part: s.id,
-        ...aperture(d, s, destructible || (d.level === 0 && p.interior)),
+        ...aperture(s),
       };
     });
     const first = surfaces[0];

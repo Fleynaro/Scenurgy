@@ -59,7 +59,7 @@ vec3 roomView(vec4 pane,vec3 ray,float aa,float night,vec3 air){
   float cells=max(1.,floor(pane.z/2.35+.55));
   float section=min(floor(pane.x*cells),cells-1.);
   float side=pane.x*cells-section;
-  float k=floor(pane.w*4093.+.5)+section*13.;
+  float k=floor(pane.w+.5)-1.+section*13.;
   float style=roomDice(k+5.);
   float aspect=.83*pane.z/cells;
   float span=max(1.23,aspect+.16);
@@ -188,7 +188,13 @@ export function windowShader(stage: string): Record<string, string> | null {
   if (stage === "vertex")
     return {
       CUSTOM_VERTEX_DEFINITIONS: "attribute vec4 paneFrame;\n" + channel,
-      CUSTOM_VERTEX_UPDATE_POSITION: "\napertureChart=paneFrame;\n",
+      // Quantize the seed *before* perspective interpolation. Otherwise
+      // sub-pixel error at a half-integer can flicker between two rooms.
+      // Keep 0 and -1 for ordinary glass and backing faces, respectively.
+      CUSTOM_VERTEX_UPDATE_POSITION: `
+        apertureChart=paneFrame;
+        if(paneFrame.w>0.)apertureChart.w=1.+floor(paneFrame.w*4093.+.5);
+      `,
     };
   if (stage !== "fragment") return null;
   return {

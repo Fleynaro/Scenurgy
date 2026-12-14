@@ -1,4 +1,4 @@
-import { aperture } from "../surface";
+import { apertures } from "../surface";
 import type { GalleryModel, GalleryValues, GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { publishBuildingMotion } from "../houses/gallery-motion";
@@ -31,6 +31,10 @@ export async function preview(values: GalleryValues, destructible = false): Prom
   const { d, entries } = survey(p, variation, level, cut, undefined, true);
   const finishes = palette(p),
     owners = new Map(d.shapes.map((s) => [slot(s), s]));
+  const aperture = apertures(
+    d,
+    destructible || (level === 0 && p.interior) || p.glassOpacity < 0.5,
+  );
   const meshes = mesh(d).map((batch): GalleryMesh => {
     const surfaces = batch.surfaces.map((range) => {
       const s = owners.get(range.slot);
@@ -38,7 +42,7 @@ export async function preview(values: GalleryValues, destructible = false): Prom
       return {
         ...range,
         part: s.id,
-        ...aperture(d, s, destructible || (level === 0 && p.interior) || p.glassOpacity < 0.5),
+        ...aperture(s),
       };
     });
     const first = surfaces[0],

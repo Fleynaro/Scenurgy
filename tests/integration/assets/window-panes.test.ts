@@ -44,3 +44,37 @@ it("preserves deterministic exterior chart identity in Vector provider results",
   };
   expect(await view()).toEqual(await view());
 });
+
+it("does not join windows when two storeys roll the same 24-bit key", async () => {
+  // Observed on a real compact elevation: e1.w0 of storeys 1 and 19
+  // both hashed to 7289048. Neither shares a sash with another window.
+  const provider = buildings.find((c) => c.id === "commercial");
+  const v = provider?.presets[0]?.values;
+  if (!provider || !v) throw Error("Commercial preset missing");
+  const draw = async () => {
+    const model = await provider.build({
+      ...v,
+      seed: 711,
+      lod: "mid",
+      interior: false,
+      width: 46,
+      depth: 34,
+      floors: 48,
+      glassOpacity: 0.74,
+      footprint: "rectangle",
+      windowStyle: "punched",
+      rhythm: 0.92,
+      curtainWall: 0,
+      towers: 1,
+      abandonment: 0,
+    });
+    return model.meshes
+      .flatMap((m) => m.surfaces ?? [])
+      .filter((s) => s.windowOpening !== undefined)
+      .map((s) => s.windowOpening);
+  };
+  const first = await draw();
+  expect(first.length).toBeGreaterThan(190);
+  expect(new Set(first).size).toBe(first.length);
+  expect(await draw()).toEqual(first);
+}, 15000);
