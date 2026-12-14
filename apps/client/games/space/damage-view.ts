@@ -6,10 +6,14 @@ import type { sampling } from "../../gallery/rendering/quality";
 import { surfaces } from "../../generation/materials";
 import type { SpaceRequest } from "../space-launch";
 import type { SpaceEvent, SpacePose, Vec3 } from "./physics";
+import type { FlightLod } from "./flight-lod";
+import { contactBudget, type ScreenContact, type LocalView } from "./surface-contact";
 import type { CutResult, Scar } from "./damage-stock";
 
 type Draw = ReturnType<typeof surfaces>;
-type Display = { replace(index: number, meshes: readonly GalleryMesh[]): Promise<boolean> };
+type Display = {
+  replace(index: number, meshes: readonly GalleryMesh[], lod?: FlightLod): Promise<boolean>;
+};
 type Point = readonly [number, number, number];
 
 function vector({ x, y, z }: Vec3) {
@@ -59,7 +63,9 @@ interface Particle extends ReturnType<typeof chip> {
  * geometry edits, readback or a backlog of GPU uploads. */
 export class DamageView {
   cuts = 0;
-  status: "idle" | "pending" | "cut" | "miss" | "unavailable" = "idle";
+  status: "idle" | "pending" | CutResult["status"] = "idle";
+  private readonly fixed = new Map<number, "static" | "unavailable">();
+  private stopped = false;
   private worker: Worker | undefined;
   private pending = false;
   private readonly queue: Scar[] = [];
@@ -74,13 +80,22 @@ export class DamageView {
    * @param quality - Reuse the game's material budget for chips.
    * @param request - Selection including overrides, not a default lookalike.
    * @param fleet - Stable occurrence pivots across all LOD swaps.
-   * @param display - Owner of atomic, cancellable replacement uploads. */
+   * @param display - Owner of atomic, cancellable replacement uploads.
+   * @param approved - Only a committed visual revision can consume integrity.
+   * @param onStatic - Recheck a known rigid visual with no fracture metadata.
+   * @param onFailure - Report an unavailable edit instead of swallowing it. */
   constructor(
     scene: Scene,
     quality: ReturnType<typeof sampling>,
     private readonly request: SpaceRequest,
     private readonly fleet: { readonly ships: readonly { readonly center: Point }[] },
     private readonly display: Display,
+    private readonly approved?: (
+      index: number,
+      site: Extract<CutResult, { status: "cut" }>["site"],
+    ) => void,
+    private readonly onStatic?: (index: number, ray: LocalView) => void,
+    private readonly onFailure?: () => void,
   ) {
     this.make = surfaces(scene, quality);
   }
@@ -89,15 +104,34 @@ export class DamageView {
     return this.live.length;
   }
 
+  /** Bound accepted cues, including those already travelling on screen.
+   * A busy worker throttles new visuals instead of swallowing their edits. */
+  get free() {
+    return this.stopped ? 0 : contactBudget - this.queue.length;
+  }
+  /** @param contact - Screen-confirmed local ray to check on current stock.
+   * @returns False only when temporarily saturated. Never keep an old mesh
+   * reference merely to replay a delayed visual. */
+  enqueue({ index, ray }: ScreenContact) {
+    if (this.stopped || this.samples[index]?.disabled) return true;
+    const selection = this.request.contacts[index - 1];
+    if (!selection) return true;
+    if (!this.free) return false;
+    this.queue.push({
+      index,
+      selection,
+      geometry: this.request.quality,
+      bump: false,
+      ray,
+    });
+    this.next();
+    return true;
+  }
+
   /** @param e - Remote damage cue; cockpit and occupied pilot stay together.
-   * @param poses - Simulation, not display interpolation. */
-  accept(e: SpaceEvent, poses: readonly SpacePose[]) {
-    if (
-      (e.kind !== "hit" && e.kind !== "bump") ||
-      this.queue.length >= 8 ||
-      this.status === "unavailable"
-    )
-      return;
+   * @param poses - Simulation, not display interpolation. @param lod - Mounted drawing. */
+  accept(e: SpaceEvent, poses: readonly SpacePose[], lod?: FlightLod) {
+    if (e.kind !== "bump" || !this.free) return;
     const index = poses.findIndex((p) => p.id === e.id);
     const p = poses[index],
       ship = this.fleet.ships[index],
@@ -107,7 +141,8 @@ export class DamageView {
       index,
       selection,
       geometry: this.request.quality,
-      bump: e.kind === "bump",
+      bump: true,
+      ...(lod && { lod }),
       ...localScar(e, p, ship.center),
     });
     this.samples = poses;
@@ -119,7 +154,14 @@ export class DamageView {
   private next() {
     if (this.pending) return;
     let cue = this.queue.shift();
-    while (cue && this.samples[cue.index]?.disabled) cue = this.queue.shift();
+    while (cue && (this.samples[cue.index]?.disabled || this.fixed.has(cue.index))) {
+      const skipped = this.fixed.get(cue.index);
+      if (skipped && !this.samples[cue.index]?.disabled) {
+        this.status = skipped;
+        if (skipped === "static" && !cue.bump) this.onStatic?.(cue.index, cue.ray);
+      }
+      cue = this.queue.shift();
+    }
     if (!cue) return;
     this.pending = true;
     this.status = "pending";
@@ -127,12 +169,12 @@ export class DamageView {
       const worker = (this.worker ??= new Worker(new URL("./damage.worker.ts", import.meta.url), {
         type: "module",
       }));
-      const index = cue.index;
+      const edit = cue;
       worker.onerror = worker.onmessageerror = () => {
         this.fail(worker);
       };
       worker.onmessage = ({ data }: MessageEvent<CutResult>) => {
-        void this.publish(worker, index, data).catch(() => {
+        void this.publish(worker, edit, data).catch(() => {
           this.fail(worker);
         });
       };
@@ -146,6 +188,8 @@ export class DamageView {
   private fail(worker: Worker | undefined) {
     if (worker !== this.worker) return;
     this.status = "unavailable";
+    this.stopped = true;
+    this.onFailure?.();
     worker?.terminate();
     this.worker = undefined;
     this.pending = false;
@@ -154,12 +198,20 @@ export class DamageView {
   }
 
   /** @param worker - Also the cancellation token for async staging.
-   * @param i - Contact occurrence, not builder name.
+   * @param cue - Original local cue for this exact occurrence.
    * @param result - The current worker's next revision in issue order. */
-  private async publish(worker: Worker, i: number, result: CutResult) {
+  private async publish(worker: Worker, cue: Scar, result: CutResult) {
     if (worker !== this.worker) return;
-    if (result.status === "unavailable") {
-      this.fail(worker);
+    const i = cue.index;
+    if (result.status === "unavailable" || result.status === "static") {
+      // One provider can be rigid or fail independently. Other occurrences
+      // keep both their queued edits and the worker's existing revisions.
+      this.fixed.set(i, result.status);
+      this.status = result.status;
+      if (result.status === "unavailable") this.onFailure?.();
+      else if (!cue.bump && !this.samples[i]?.disabled) this.onStatic?.(i, cue.ray);
+      this.pending = false;
+      this.next();
       return;
     }
     this.status = "miss";
@@ -171,6 +223,7 @@ export class DamageView {
       const displayed = await this.display.replace(
         i,
         stock.filter((m) => m.indices.length > 0),
+        result.lod,
       );
       if (worker !== this.worker) return;
       const pose = this.samples[i],
@@ -178,6 +231,7 @@ export class DamageView {
       if (displayed && pose && !pose.disabled && ship) {
         this.status = "cut";
         this.cuts++;
+        if (!cue.bump) this.approved?.(i, result.site);
         // Never displace a live piece to admit an effect. Whole sections
         // must keep all their draws; skip an oversubscribed effect instead.
         if (this.waiting.length + this.live.length + result.pieces.length <= 16)
@@ -244,6 +298,8 @@ export class DamageView {
     this.live.length = 0;
     this.sweep = undefined;
     this.status = "idle";
+    this.fixed.clear();
+    this.stopped = false;
     Array.from(this.make.sweep());
   }
 

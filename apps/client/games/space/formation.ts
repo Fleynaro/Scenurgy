@@ -78,6 +78,15 @@ export function flightFormation(
       center: { x: x - cx, y: y - cy, z: z - cz },
       half: vector(half),
     }));
+    // Stage the typical deck height on the formation plane. A tall thin
+    // mast can lift the bounding centre entirely above a broad hull. Use
+    // the median local cell height at spawn only, never a view query or
+    // a change to the pose, rotation or hit geometry during flight.
+    const decks = hits?.map((c) => c.center.y).sort((a, b) => a - b) ?? [];
+    const deck =
+      ((decks[Math.floor((decks.length - 1) / 2)] ?? 0) +
+        (decks[Math.floor(decks.length / 2)] ?? 0)) *
+      0.5;
     const side = index % 2 === 0 ? handedness : -handedness;
     const row = Math.floor(index / 2);
     // Bounding spheres do not overlap. The second row leaves a vertical
@@ -87,7 +96,7 @@ export function flightFormation(
         ? { x: 0, y: 0, z: 0 }
         : {
             x: side * row * gap * 0.66,
-            y: row * gap * 0.23,
+            y: row * gap * 0.23 - deck,
             z: gap * (1 + row * 0.53),
           };
     const yaw = index === 0 ? 0 : side * (Math.PI / 2 + (((seed >>> 1) % 9) - 4) * 0.04);

@@ -1,6 +1,8 @@
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { GallerySurfaceIndex } from "@scenurgy/asset-runtime";
+import type { FlightLod } from "./flight-lod";
 import type { Scene } from "@babylonjs/core/scene";
 import { EmissionBank } from "../../gallery/rendering/emission-bank";
 import type { sampling } from "../../gallery/rendering/quality";
@@ -10,6 +12,8 @@ import { mountPilot } from "./pilot";
 import type { SpacePose, Vec3 } from "./physics";
 
 export interface FlightMount {
+  readonly lod: FlightLod;
+  readonly surfaces: GallerySurfaceIndex;
   readonly pilot: ReturnType<typeof mountPilot> | undefined;
   frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number): void;
   /** Stage a complete hidden drawing. Calling frame again resumes presentation. */
@@ -57,6 +61,7 @@ export function* mountHull(
   hull.parent = root;
   hull.position.set(...ship.center).negateInPlace();
   const bank = new EmissionBank();
+  const index = new GallerySurfaceIndex();
 
   // Materials can be shared within one hull, not across identical hulls
   // with different integrity or separate engine buses.
@@ -95,6 +100,7 @@ export function* mountHull(
         make = surfaces(scene, quality);
         factories.set(key, make);
       }
+      if (i > 0) index.add(source);
       const mesh = make(source);
       mesh.parent = hull;
       mesh.isPickable = false;
@@ -125,6 +131,8 @@ export function* mountHull(
       previousHealth = 1;
     return {
       pilot,
+      lod: ship.lod ?? "near",
+      surfaces: index,
       hide() {
         root.setEnabled(false);
       },

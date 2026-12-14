@@ -34,6 +34,7 @@ export type {
   FractureShard,
   FractureDelta,
 } from "./damage/types";
+export { GallerySurfaceIndex } from "./damage/survey";
 export { createGalleryDamageSession } from "./damage/session";
 export type { DetachedSection } from "./damage/types";
 

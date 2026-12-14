@@ -28,9 +28,9 @@ export interface FlightDetails {
   frame(samples: readonly SpacePose[], origin: Vec3, camera: { position: Vec3; fov: number }): void;
   /** Stable, presented LODs for telemetry; never optimistic worker requests. */
   labels(): string;
-  /** @param index - Contact occurrence. @param meshes - Cut, Near provider streams.
+  /** @param index - Contact occurrence. @param meshes - Edited provider streams. @param lod - Actual sampled drawing.
    * @returns True only when published; false for a stale or terminal revision. */
-  replace(index: number, meshes: readonly GalleryMesh[]): Promise<boolean>;
+  replace(index: number, meshes: readonly GalleryMesh[], lod?: FlightLod): Promise<boolean>;
   reset(): void;
   dispose(): void;
 }
@@ -158,10 +158,10 @@ export function flightDetails(
     reset,
     dispose,
     labels: () => slots.map((s) => s.shown).join(","),
-    replace(index, meshes) {
+    replace(index, meshes, lod = "near") {
       const slot = slots[index];
       return index > 0 && slot && meshes.length
-        ? install(slot, "near", meshes)
+        ? install(slot, lod, meshes)
         : Promise.resolve(false);
     },
     frame(poses, base, camera) {

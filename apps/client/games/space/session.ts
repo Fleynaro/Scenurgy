@@ -9,6 +9,8 @@ import { FixedClock } from "../clock";
 import { impactResidue } from "../impact-residue";
 import { RenderScale } from "../drive/render-scale";
 import { sliced } from "../drive/stream";
+import { SurfaceTravel, surfaceContact, worldContact, type ScreenContact } from "./surface-contact";
+import type { CutResult } from "./damage-stock";
 import { FlightCamera } from "./camera";
 import { bindFlight, FlightInputs } from "./controls";
 import { flightEffects } from "./effects";
@@ -55,11 +57,21 @@ export async function fly(
   let damage: DamageView | undefined;
   let lastImpact: SpaceEvent | undefined;
   let smoke: ReturnType<typeof impactResidue> | undefined;
-  const inFlight: { event: SpaceEvent; sample: readonly SpacePose[]; time: number }[] = [];
+  const inFlight = new SurfaceTravel();
+  const confirmed: {
+    fixed?: boolean;
+    index: number;
+    site: Extract<CutResult, { status: "cut" }>["site"];
+  }[] = [];
+  let cast: ((eyeAxis: SpaceEvent["direction"]) => ScreenContact | undefined) | undefined;
+  let mounts: FlightMount[] = [];
   const showImpact = (event: SpaceEvent, sample: readonly SpacePose[]) => {
     if (event.id !== formation[0]?.id) target = formation.findIndex((body) => body.id === event.id);
     cues.accept(event);
-    if (event.kind === "hit" || event.kind === "bump") damage?.accept(event, sample);
+    if (event.kind === "bump") {
+      const index = sample.findIndex((s) => s.id === event.id);
+      damage?.accept(event, sample, mounts[index]?.lod);
+    }
     if (event.kind === "hit" || event.kind === "disabled") {
       const i = formation.findIndex((body) => body.id === event.id);
       const hull = ships[i];
@@ -74,58 +86,56 @@ export async function fly(
         });
     }
   };
-  const physics = new SpaceFlight(formation, (e) => {
-    if (e.kind === "launch") {
-      const emitter = currentEmitter();
-      if (!emitter) return;
-      const { rotation, position } = playerPose(physics.sample());
-      muzzleRotation.set(rotation.x, rotation.y, rotation.z, rotation.w);
-      const bolts = emitter.anchors.map(([x, y, z], index) => {
-        muzzle.set(x - player.center[0], y - player.center[1], z - player.center[2]);
-        muzzle.rotateByQuaternionToRef(muzzleRotation, muzzle);
-        const start = {
-          x: muzzle.x + position.x,
-          y: muzzle.y + position.y,
-          z: muzzle.z + position.z,
-        };
-        const direction = emitter.directions?.[index];
-        if (!direction || direction[2] > 0.5) return { start, end: e.end };
-        // Side banks remain distinct on screen. These display-only vectors
-        // do not create an extra hit or a gameplay targeting solution.
-        const displayReach = Math.max(100, player.half[2] * 2.5);
-        muzzle.set(...direction).rotateByQuaternionToRef(muzzleRotation, muzzle);
-        return {
-          start,
-          end: {
-            x: start.x + muzzle.x * displayReach,
-            y: start.y + muzzle.y * displayReach,
-            z: start.z + muzzle.z * displayReach,
-          },
-        };
-      });
-      cues.accept(e, { bolts, style: emitter.emission });
-    } else {
-      // Read actual positions immediately, but show surface cues when the
-      // visible fictional bolts arrive. Hull state is not fed by this queue.
-      const sample = physics.sample();
-      const preceding = lastImpact?.id === e.id ? lastImpact.kind : undefined;
-      if (e.kind === "hit" || e.kind === "bump") lastImpact = e;
-      const shown =
-        e.kind === "disabled" && preceding === "bump"
-          ? { ...e, direction: { x: -e.direction.x, y: -e.direction.y, z: -e.direction.z } }
-          : e;
-      if (
-        (e.kind === "hit" || (e.kind === "disabled" && preceding === "hit")) &&
-        inFlight.length < 24
-      )
-        inFlight.push({
-          event: shown,
-          sample,
-          time: Math.max(0.7, currentEmitter()?.emission.duration ?? 0),
+  const physics = new SpaceFlight(
+    formation,
+    (e) => {
+      if (e.kind === "launch") {
+        const emitter = currentEmitter();
+        if (!emitter) return;
+        const { rotation, position } = playerPose(physics.sample());
+        const contact = emitter.directions?.every((n) => n[2] <= 0.5)
+          ? undefined
+          : cast?.(e.direction);
+        if (contact && !inFlight.launch(contact, Math.max(0.7, emitter.emission.duration))) return;
+        const end = contact?.end ?? e.end;
+        muzzleRotation.set(rotation.x, rotation.y, rotation.z, rotation.w);
+        const bolts = emitter.anchors.map(([x, y, z], index) => {
+          muzzle.set(x - player.center[0], y - player.center[1], z - player.center[2]);
+          muzzle.rotateByQuaternionToRef(muzzleRotation, muzzle);
+          const start = {
+            x: muzzle.x + position.x,
+            y: muzzle.y + position.y,
+            z: muzzle.z + position.z,
+          };
+          const direction = emitter.directions?.[index];
+          if (!direction || direction[2] > 0.5) return { start, end };
+          // Side banks remain distinct on screen. These display-only vectors
+          // do not create an extra hit or a gameplay targeting solution.
+          const displayReach = Math.max(100, player.half[2] * 2.5);
+          muzzle.set(...direction).rotateByQuaternionToRef(muzzleRotation, muzzle);
+          return {
+            start,
+            end: {
+              x: start.x + muzzle.x * displayReach,
+              y: start.y + muzzle.y * displayReach,
+              z: start.z + muzzle.z * displayReach,
+            },
+          };
         });
-      else showImpact(shown, sample);
-    }
-  });
+        cues.accept({ ...e, end }, { bolts, style: emitter.emission });
+      } else {
+        const sample = physics.sample();
+        const preceding = lastImpact?.id === e.id ? lastImpact.kind : undefined;
+        if (e.kind === "hit" || e.kind === "bump") lastImpact = e;
+        const shown =
+          e.kind === "disabled" && preceding === "bump"
+            ? { ...e, direction: { x: -e.direction.x, y: -e.direction.y, z: -e.direction.z } }
+            : e;
+        showImpact(shown, sample);
+      }
+    },
+    "surfaces",
+  );
   signal.throwIfAborted();
   function playerPose(samples: ReturnType<typeof physics.sample>) {
     const p = samples[0];
@@ -152,10 +162,30 @@ export async function fly(
     const environment = createStage(scene);
     environment.environment(true, { profile: "orbit", floor: "none" }, quality);
     environment.light("studio", 1.14);
-    const mounts = await sliced<FlightMount[]>(mountFleet(scene, quality, fleet), signal);
+    mounts = await sliced<FlightMount[]>(mountFleet(scene, quality, fleet), signal);
     signal.throwIfAborted();
     const detail = flightDetails(scene, quality, request, fleet, mounts, signal);
-    damage = new DamageView(scene, quality, request, fleet, detail);
+    damage = new DamageView(
+      scene,
+      quality,
+      request,
+      fleet,
+      detail,
+      (index, site) => confirmed.push({ index, site }),
+      (index, ray) => {
+        // Rigid drawings have no solver revision. Only the currently mounted
+        // surface may show a flash, never decrease integrity or mint a cut.
+        const site = mounts[index]?.surfaces.pick(ray.origin, ray.direction, ray.reach);
+        if (site) confirmed.push({ index, site, fixed: true });
+      },
+      () => {
+        options.onStatus("Hull damage unavailable · R to reset");
+      },
+    );
+    const arrive = (contact: ScreenContact) => damage?.enqueue(contact);
+    // HUD projects this axis from the eye, not from the nose. Only check
+    // indexed pages on accepted launch ticks, never every rendered frame.
+    cast = (axis) => surfaceContact(physics.sample(), ships, mounts, camera.position, axis);
     const pilot = mounts[0]?.pilot;
     const eyes = new FlightCamera(camera, player.half, player.center, pilot?.eye);
     const input = new FlightInputs(),
@@ -281,7 +311,9 @@ export async function fly(
           if (disposed) return;
           gestures.reset();
           cues.clear();
-          inFlight.length = 0;
+          inFlight.clear();
+          confirmed.length = 0;
+          delete data.cutPart;
           lastImpact = undefined;
           smoke?.reset();
           damage?.reset();
@@ -356,10 +388,31 @@ export async function fly(
             visualDt +=
               clock.advance(seconds, (dt) => {
                 cues.tick(dt);
-                for (const cue of inFlight) cue.time -= dt;
-                while (inFlight.length && (inFlight[0]?.time ?? 1) <= 0) {
-                  const readyImpact = inFlight.shift();
-                  if (readyImpact) showImpact(readyImpact.event, readyImpact.sample);
+                inFlight.tick(dt, arrive);
+                // GPU and worker replies may arrive while paused. Apply
+                // their once-only effects at the next simulation boundary.
+                if (confirmed.length) {
+                  const current = physics.sample();
+                  for (const { index, site, fixed } of confirmed.splice(0)) {
+                    const body = current[index],
+                      ship = ships[index];
+                    if (!body || body.disabled || !ship) continue;
+                    const { position, direction } = worldContact(
+                      body,
+                      ship.center,
+                      site.point,
+                      site.normal,
+                    );
+                    if (fixed) {
+                      showImpact(
+                        { kind: "hit", id: body.id, position, direction, end: position },
+                        current,
+                      );
+                      continue;
+                    }
+                    data.cutPart = site.part;
+                    physics.confirm(index, position, direction);
+                  }
                 }
                 const sample = input.sample(dt, player.profile.turnRate);
                 const group = currentEmitter();
@@ -367,7 +420,7 @@ export async function fly(
                   dt,
                   !sample.fire
                     ? sample
-                    : !group
+                    : !group || inFlight.length >= (damage?.free ?? 0)
                       ? { ...sample, fire: false }
                       : group.directions && group.directions.every((n) => n[2] <= 0.5)
                         ? { ...sample, visualOnly: true }

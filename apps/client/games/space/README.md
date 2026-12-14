@@ -8,8 +8,8 @@
 
 Captured from Games in Chromium, with Standard geometry and HD materials.
 Contact ships are inertial practice craft, not AI opponents. Damage is local
-to the session and disabled ships release rendered groups; the sandbox does
-not simulate detailed cuts or retain state on exit.
+to the session. Disabled ships release rendered groups; reset and exit
+discard the local revisions.
 
 ## Flight controls and detail
 
@@ -38,17 +38,29 @@ internals:
 The occupied craft stays Near. Intact contacts use authored Near, Mid or Far
 drawings based on projected size, with hysteresis. The previous drawing stays up
 during off-thread preparation and sliced uploads. Pivots and collision surveys
-do not change. Localized cuts to remote contacts use the Models stock solver
-in a worker, within a bounded presentation budget. A cut contact keeps its
-damaged drawing until Reset; switching distance bands cannot restore its stock.
-Damage presentation does not change the motion envelopes.
+do not change. The contact envelope serves body collisions. For forward hits, a separate
+indexed query uses the sight axis through the active camera and the exact
+retained geometry of each displayed contact. Empty panels, bay openings and
+deleted surfaces do not stop a bolt merely because they are inside a physics
+box. A bounded edit worker checks the same segment against the latest surviving
+surface before publishing a cut, then anchors the flash and smoke to the actual
+accepted local hit. The first cut freezes that occurrence's visual tier until
+Reset so a lower-detail arrival cannot restore removed stock. A rigid hull
+without fracture stock can show a surface flash, not false hull-integrity
+loss. Damage presentation does not change physical motion envelopes.
 
 **F** or a captured click launches visible red fictional bolts from the
 selected craft's authored emitters. **V** or the HUD button changes banks
 if the builder offers more than one. Some flying models still have no
 validated visible emitter and do not fire a generic effect from the hull.
 Side banks use the model's visible orientation and are presentation-only
-in this practice arena. Forward shots still use arcade contact detection.
+in this practice arena. Forward cues use the visible sightline and the
+actual mounted triangle pages. An open gap does not register a hit. The
+worker rechecks the same segment on surviving stock. For editable surfaces,
+impact and integrity change only after the resulting drawing is published.
+A rigid hull without fracture data may show a flash but never a fictitious
+cut. Travelling and queued presentations are bounded; an unavailable provider
+does not invalidate other ships in the same session.
 Larger authored hulls retain integrity under short bursts, with localized
 damage allowed to accumulate.
 
@@ -66,4 +78,5 @@ Models. No stage lights are allocated per plume.
 Run `npx playwright test tests/browser/space-effects.spec.ts` for the actual
 X-wing flight, outlet and impact-residue gate. The separate
 [spool test](../../../../tests/browser/space-engine-light.spec.ts) drives the
-actual viewport through idle, throttle, boost and release.
+actual viewport through idle, throttle, boost and release. [Cut and pick gates](../../../../tests/integration/assets/space-cut.test.ts)
+exercise the same rear drive casing and adjacent empty space at all three LODs.

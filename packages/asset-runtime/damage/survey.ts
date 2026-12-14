@@ -13,11 +13,11 @@ export interface Page {
 }
 const fallbackSlot = parseLocalId("surface", "/fracture");
 /** @param mesh - Unmodified dry stock or new local revision.
- * @param profiles - Builder-owned exact surface owners.
+ * @param profiles - Builder-owned exact surface owners, mandatory for edits, omitted for display picks.
  * @returns Pages; malformed ranges must not damage a neighbouring component. */
 export function survey(
   mesh: GalleryMesh,
-  profiles: ReadonlyMap<string, FractureComponent>,
+  profiles?: ReadonlyMap<string, FractureComponent>,
 ): Page[] {
   const pages: Page[] = [],
     p = mesh.positions,
@@ -30,7 +30,7 @@ export function survey(
     const count = range.indexCount,
       end = first + count;
     if (
-      !profiles.has(range.part) ||
+      (profiles && !profiles.has(range.part)) ||
       first !== range.firstIndex ||
       !Number.isInteger(count) ||
       count < 0 ||
@@ -139,4 +139,23 @@ export function nearest(
     }
   }
   return best;
+}
+
+/** Read-only twin of the live damage picker. Build incrementally alongside
+ * each sliced draw upload, before the owner publishes its whole revision.
+ * This retains references, not a second copy of any vertex or index stream. */
+export class GallerySurfaceIndex {
+  private readonly meshes: GalleryMesh[] = [];
+  private readonly pages: Page[][] = [];
+  /** @param mesh - A local, immutable draw. No sky, particles or stage meshes. */
+  add(mesh: GalleryMesh) {
+    if (mesh.background || !mesh.indices.length) return;
+    this.pages.push(survey(mesh));
+    this.meshes.push(mesh);
+  }
+  /** @param from - Local eye. @param direction - Local view axis.
+   * @param reach - Remaining sightline. @returns First real triangle or nothing. */
+  pick(from: Vec3, direction: Vec3, reach: number) {
+    return nearest(this.meshes, this.pages, from, direction, reach);
+  }
 }

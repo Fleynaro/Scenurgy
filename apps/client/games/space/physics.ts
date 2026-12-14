@@ -230,10 +230,13 @@ export class SpaceFlight {
   private nextFlash = 0;
 
   /** @param bodies - Pilot first, then independently moving contacts.
-   * @param onEvent - Optional post-step presentation callback. */
+   * @param onEvent - Optional post-step presentation callback.
+   * @param contactMode - Rendered sessions resolve exact contacts out of
+   * band. Tests of unrendered primitive worlds may still use the boxes. */
   constructor(
     bodies: readonly SpaceBody[],
     private readonly onEvent?: (event: SpaceEvent) => void,
+    private readonly contactMode: "boxes" | "surfaces" = "boxes",
   ) {
     if (
       !bodies.length ||
@@ -357,14 +360,15 @@ export class SpaceFlight {
     const start = source.position.add(axis.scale(source.half.z));
     let length = 10_000;
     let hit: { body: Ship; normal: Vector3 } | undefined;
-    for (const other of this.ships) {
-      if (other === source || !other.integrity) continue;
-      const clip = clipFlash(other, start, axis, length);
-      if (clip) {
-        length = clip.depth;
-        hit = { body: other, normal: clip.normal };
+    if (this.contactMode === "boxes")
+      for (const other of this.ships) {
+        if (other === source || !other.integrity) continue;
+        const clip = clipFlash(other, start, axis, length);
+        if (clip) {
+          length = clip.depth;
+          hit = { body: other, normal: clip.normal };
+        }
       }
-    }
     const end = start.add(axis.scale(length));
     this.events.push({
       kind: "launch",
@@ -373,13 +377,25 @@ export class SpaceFlight {
       direction: plain(axis),
       end: plain(end),
     });
-    if (hit && !visualOnly) {
-      // A capital model must not vanish after a fighter-sized handful of
-      // game cues. The pack's mass is an authored relative class, not kg.
-      const grade = Math.max(0, Math.log2(hit.body.tuning.mass / 4));
-      const durability = 1 + Math.min(20, grade * grade * 0.6);
-      this.damage(hit.body, "hit", end, hit.normal, 0.2 / durability);
-    }
+    if (hit && !visualOnly) this.surfaceLoss(hit.body, end, hit.normal);
+  }
+
+  /** @param index - Approved remote occurrence.
+   * @param position - Exact current rendered point. @param normal - Surface normal.
+   * The accepted event goes through the same post-step queue as a bump.
+   * No frame-bound mesh edits or state changes inside worker callbacks. */
+  confirm(index: number, position: Vector3, normal: Vector3) {
+    const body = this.ships[index];
+    if (this.contactMode !== "surfaces" || index < 1 || !body?.integrity) return;
+    this.surfaceLoss(body, position, normal);
+  }
+
+  private surfaceLoss(body: Ship, end: Vector3, normal: Vector3) {
+    // A capital model must not vanish after a fighter-sized handful of
+    // game cues. The pack's mass is an authored relative class, not kg.
+    const grade = Math.max(0, Math.log2(body.tuning.mass / 4));
+    const durability = 1 + Math.min(20, grade * grade * 0.6);
+    this.damage(body, "hit", end, normal, 0.2 / durability);
   }
 
   /** @param ship - Affected occurrence. @param kind - Effect origin.
