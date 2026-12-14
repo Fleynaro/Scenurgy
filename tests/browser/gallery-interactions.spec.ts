@@ -426,3 +426,29 @@ test("escape pod hatches retain their stock from closed to open and back", async
   expect(await frame()).toBe(closed);
   await noRebuild();
 });
+
+test("Jedi Temple approach banks operate independently on the actual viewport", async ({
+  page,
+}, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(
+    page,
+    "star-wars%2Fjedi-temple-flight-aperture",
+  );
+  await button("Interact").click();
+  const control = page.getByLabel("Control", { exact: true });
+  await expect(control.locator("option:checked")).toContainText("Port approach lights");
+  await settled(1);
+  const both = await frame();
+  await page.getByLabel("Destination").selectOption("off");
+  await settled(0);
+  expect(await frame()).not.toBe(both);
+  await page.getByLabel("3D model").screenshot({ path: info.outputPath("port-out.png") });
+  await control.selectOption({ index: 1 });
+  await settled(1);
+  await expect(control.locator("option:checked")).toContainText("Starboard approach lights");
+  await control.selectOption({ index: 0 });
+  await page.getByLabel("Destination").selectOption("on");
+  await settled(1);
+  expect(await frame()).toBe(both);
+  await noRebuild();
+});

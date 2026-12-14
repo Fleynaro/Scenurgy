@@ -1,7 +1,20 @@
+import { galleryLightRig, type GalleryPracticalHead, type GalleryModel } from "@scenurgy/asset-sdk";
+import { hangarFitting } from "../../study";
 import type { Vec3 } from "@scenurgy/contracts";
-import { controls, type Detail, type Edits } from "../controls";
+import { controls, type Controls, type Detail, type Edits } from "../controls";
 import { port } from "../plan";
+import { key } from "../identity";
 import { aft, down, fore, Jig, signs, up } from "../stock";
+
+/** Lens datum belongs to the real light fitting rather than the wall bounds. */
+function locator(c: Controls, side: number): Vec3 {
+  const cut = 1 - c.flattening;
+  return [
+    side * ((c.width * c.opening) / 2 + c.rim + 1.12),
+    (c.height * c.rise * cut) / (1 + cut),
+    -0.8,
+  ];
+}
 
 /** A clipped ellipse rather than a round portal painted on a wall.
  * Parameterise its two halves from the deck to the crown. Adjacent wall
@@ -85,8 +98,7 @@ function throat(w: Jig) {
         true,
       );
     }
-    const x = s * (rx + rim + 1.12),
-      y = (top * cut) / (1 + cut);
+    const [x, y] = locator(w.c, s);
     w.box(id + ".locator", "bezel", "shadow", [x, y, -0.67], [1.55, 1.45, 0.24]);
     w.ring(id + ".locator.light", "indicator", "light", [x, y, -0.8], 0.22, 0, aft);
     w.ring(id + ".locator.frame", "trim", "steel", [x, y, -0.81], 0.42, 0.32, aft);
@@ -191,4 +203,53 @@ export function buildTempleFlightAperture(lod: Detail = 0, edits: Edits = {}) {
     port("plug", "apertureSeat", [0, 0, 0], "front"),
     port("mouth", "flightMouth", [0, (c.height * c.rise) / 2, -0.55], "back"),
   ]);
+}
+
+/** Survey the actual retained lens faces, not casing or optical guide paint.
+ * Two independent approach banks use the surveyed locator heads. Other
+ * luminous surfaces are fed by those banks without adding dozens of lights. */
+export async function buildTempleFlightApertureInspection(
+  lod: Detail = 0,
+  edits: Edits = {},
+): Promise<GalleryModel> {
+  const c = controls({ ...edits, lod });
+  const native = await buildTempleFlightAperture(lod, edits);
+  const stage = hangarFitting(edits);
+  if (c.lamp === 0) return { meshes: native.meshes, facts: native.facts, stage };
+  const emitters = native.meshes
+    .filter((mesh) => mesh.material === key("finish.light"))
+    .flatMap((mesh) => mesh.surfaces?.map(({ part }) => part) ?? []);
+  const banks: readonly GalleryPracticalHead[] = signs.map((side) => {
+    const id = side < 0 ? "left" : "right";
+    const lens = id + ".locator.light";
+    if (!emitters.includes(lens)) throw Error("Missing physical flight locator " + id);
+    const [x, y, z] = locator(c, side);
+    return {
+      id,
+      lens,
+      label: side < 0 ? "Port approach lights" : "Starboard approach lights",
+      linkedLenses: emitters.filter(
+        (part) =>
+          part !== lens &&
+          (part.startsWith(id + ".") ||
+            part === (side < 0 ? "lintel.pilotL" : "lintel.pilotR") ||
+            (side < 0
+              ? part === "tongue.beacon0" || part === "tongue.beacon1"
+              : part === "tongue.beacon2")),
+      ),
+      at: [x, y, z - 0.08],
+      color: c.lamp,
+      range: 5,
+      intensity: (c.gain || 0.45) * 2,
+      emission: c.gain || 0.45,
+      on: c.gain > 0,
+    };
+  });
+  const rig = galleryLightRig(banks);
+  return {
+    meshes: native.meshes,
+    facts: native.facts,
+    stage: { ...stage, lights: rig.lights },
+    lightControls: rig.lightControls,
+  };
 }

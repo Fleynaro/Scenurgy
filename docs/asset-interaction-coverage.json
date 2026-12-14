@@ -630,6 +630,12 @@
       ],
       "evidence": "tests/integration/assets/jedi-temple-cargo-case-interactions.test.ts"
     },
+    "star-wars/jedi-temple-flight-aperture": {
+      "controls": [
+        "independent port and starboard approach lamps and practical light circuits"
+      ],
+      "evidence": "tests/integration/assets/jedi-temple-approach-lights.test.ts"
+    },
     "star-wars/jedi-temple-lift": {
       "controls": [
         "Council lift cabin, door thresholds closed"

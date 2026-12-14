@@ -1,7 +1,7 @@
 import { hangarStudy, hangarFitting } from "../study";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryModel } from "@scenurgy/asset-sdk";
 import { buildTempleHangar } from "./build";
-import { buildTempleFlightAperture } from "./flight-aperture";
+import { buildTempleFlightAperture, buildTempleFlightApertureInspection } from "./flight-aperture";
 import { buildTemplePendant } from "./pendant";
 import { buildTempleCargoCase, buildTempleCargoCaseInspection } from "./cargo-case";
 import { controls, fields, type Edits, type Detail } from "./controls";
@@ -57,11 +57,13 @@ function card(
       const result = await build(edits.lod as Detail, edits);
       // Only the enclosed assembly has a walking aisle; individual
       // cartridges use the common loose-object deck inspection profile.
-      const stage = "plan" in result ? hangarStudy(controls(edits)) : hangarFitting(edits);
+      const stage =
+        result.stage ?? ("plan" in result ? hangarStudy(controls(edits)) : hangarFitting(edits));
       return {
         meshes: result.meshes,
         ...(result.facts && { facts: result.facts }),
         ...(result.mechanisms && { mechanisms: result.mechanisms }),
+        ...(result.lightControls && { lightControls: result.lightControls }),
         stage,
       };
     },
@@ -108,7 +110,7 @@ export const templeHangarCards = [
     "flight-aperture",
     "Flight aperture",
     "Chamfered landing tongue, oval frame, warning lights and rim.",
-    buildTempleFlightAperture,
+    buildTempleFlightApertureInspection,
     new URL("./flight-aperture/presets.jpg", import.meta.url).href,
     [
       ["Apron gate", "Low, wide opening with a deep landing sill.", {}],
