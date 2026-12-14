@@ -352,7 +352,7 @@ export class AutomobileBuilder implements Provider<CarParameters, AutomobileReci
         "Recipe disagrees with pinned construction",
       );
     control.signal.throwIfAborted();
-    const geometry = new Pen(level).render(car.parts, control.signal);
+    const geometry = new Pen(level, input.geometryQuality).render(car.parts, control.signal);
     return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry } };
   }
 }

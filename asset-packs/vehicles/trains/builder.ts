@@ -143,7 +143,7 @@ export class TrainBuilder implements Provider<Assignment, TrainRecipe, BuiltAsse
         "/trains/recipe",
         "Rail vehicle differs from pinned construction",
       );
-    const geometry = new Pen(level).render(parts, control.signal, {
+    const geometry = new Pen(level, input.geometryQuality).render(parts, control.signal, {
       ...budget,
       bytes: Math.min(lease.maxBytes, budget.bytes),
       triangles: Math.min(lease.maxTriangles, budget.triangles),

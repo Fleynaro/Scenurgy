@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
@@ -83,8 +84,12 @@ export class Pen {
   private readonly streams = new Map<Paint, Stream>();
   private owner = "";
 
-  /** @param level - Near (0), medium (1) or distant (2). */
-  constructor(readonly level: number) {}
+  /** @param level - Near (0), medium (1) or distant (2).
+   * @param geometryQuality - Author-selected sampling profile inside that level. */
+  constructor(
+    readonly level: number,
+    readonly geometryQuality: GalleryGeometryQuality = "standard",
+  ) {}
   /** @param parts - Ordered components. @param signal - Host abort fence.
    * @param budget - Host lease. @returns Exactly sized buffers or no buffers
    * if the dry pass proves the lease insufficient. Only one LOD is sampled. */

@@ -1,6 +1,6 @@
 import type { Aircraft, Paint, Pen, V } from "../mesh";
 import { stations } from "./profile";
-import { arcs, belly, crown, lod, mix, point, pressure, sheet, sill } from "./skin";
+import { arcs, belly, crown, lod, mix, point, pressureRows, pressure, sheet, sill } from "./skin";
 import type { Side, UV } from "./skin";
 
 /** @param a - Current assembly. @returns The exact set of possible band
@@ -101,7 +101,7 @@ function opening(a: Aircraft, m: Pen, side: Side) {
   ]);
   // Preserve the angular knots on the barrel while distributing them
   // across the upper and lower rear pillar at its leading end.
-  const steps = lod(m, 6, 4, 2) * a.p.decks;
+  const steps = pressureRows(m) * a.p.decks;
   const seam = mix(sill, crown, 0.5);
   sheet(a, m, side, "skin", long, steps / 2, (u, v) => [
     mix(back, barrel, u),

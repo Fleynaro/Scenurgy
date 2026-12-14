@@ -2,7 +2,7 @@ import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import { stairs as board } from "./stairs";
 import type { Aircraft, Paint, Pen, V } from "../mesh";
 import { stations } from "./profile";
-import { belly, crown, lod, mix, point, sheet, sill } from "./skin";
+import { belly, crown, lod, mix, point, pressureRows, sheet, sill } from "./skin";
 import type { Side } from "./skin";
 import { belt, clearRoots } from "./clearance";
 import { colours } from "./ends";
@@ -170,7 +170,7 @@ function aperture(
   function annulus(m: Pen, paint: Paint, rim: boolean) {
     for (const sign of [-1, 1])
       for (const vertical of [false, true]) {
-        const n = vertical ? lod(m, 6, 4, 2) : lod(m, 4, 2, 1);
+        const n = vertical ? pressureRows(m) : lod(m, 4, 2, 1);
         m.grid(
           paint,
           n,
@@ -203,7 +203,7 @@ function aperture(
       m.grid(
         "glass",
         lod(m, 4, 2, 1),
-        lod(m, 6, 4, 2),
+        pressureRows(m),
         (u, v) => ring(2 * u - 1, 2 * v - 1, inset),
         () => outside,
       );
@@ -307,7 +307,7 @@ function aperture(
       m.grid(
         "skin",
         lod(m, 4, 2, 1),
-        lod(m, 6, 4, 2),
+        pressureRows(m),
         (u, v) => move(2 * u - 1, 2 * v - 1),
         () => out,
       );
@@ -354,7 +354,7 @@ export function barrel(a: Aircraft) {
   a.add("body.barrel", "PressureShell", at, colours(a), (m) => {
     for (const side of [-1, 1] as const) {
       belly(a, side, m, start, tail, 1);
-      sheet(a, m, side, "skin", 1, lod(m, 6, 4, 2), (u, v) => [
+      sheet(a, m, side, "skin", 1, pressureRows(m), (u, v) => [
         mix(start, tail, u),
         mix(crown, 1, v),
       ]);
@@ -366,7 +366,7 @@ export function barrel(a: Aircraft) {
           to = cell?.start ?? tail,
           left = from;
         if (to - left > 1e-9)
-          sheet(a, m, side, "skin", 1, lod(m, 6, 4, 2) * a.p.decks, (u, v) => [
+          sheet(a, m, side, "skin", 1, pressureRows(m) * a.p.decks, (u, v) => [
             mix(left, to, u),
             mix(sill, crown, v),
           ]);

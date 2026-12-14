@@ -1,3 +1,4 @@
+import { curveSamples } from "../../fabrication/curves";
 import type { Car, V } from "../mesh";
 import { bar, middle, serial, sideName, signs, turn } from "./metal";
 
@@ -36,16 +37,8 @@ function wheel(
     ["steel", "chrome", paint, "frame", "gunmetal"],
     (m) => {
       const n = driven
-        ? m.level === 0
-          ? 32
-          : m.level === 1
-            ? 20
-            : 12
-        : m.level === 0
-          ? 18
-          : m.level === 1
-            ? 12
-            : 8;
+        ? curveSamples(m, [24, 32, 40, 48], [16, 20, 24, 28], 12)
+        : curveSamples(m, [14, 18, 24, 32], [8, 12, 16, 20], 8);
       if (m.level === 2) {
         turn(m, at, axis, n, [-0.074, r], ["steel", 0.074, r], [paint, 0.074, 0]);
         return;

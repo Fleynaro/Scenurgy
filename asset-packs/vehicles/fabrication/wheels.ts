@@ -1,10 +1,11 @@
+import { curveSamples } from "./curves";
 import type { Vec3 as V } from "@scenurgy/contracts";
 import type { PanelWriter } from "./panels";
 
 /** The lathe knows only these finishes. Their optical meaning lives in
  * the selected family, never in the shape of an alloy or steel wheel. */
 type Paint = "rim" | "chrome" | "gunmetal" | "disc" | "rubber" | "tyre" | "frame";
-type Pen = Pick<PanelWriter<Paint>, "face" | "rod" | "box" | "beam" | "level">;
+type Pen = Pick<PanelWriter<Paint>, "face" | "rod" | "box" | "beam" | "level" | "geometryQuality">;
 /** Minimum mounting interface shared by the heavy road vehicles. */
 interface Mount {
   /** Full body and tyre dimensions in unscaled metres. */
@@ -131,7 +132,9 @@ function revolve(m: Pen, w: Wheel, n: number, start: Row, ...rows: Row[]): void 
  * @returns Sector count. An occluded twin needs fewer sections. The near
  * exposed wheel's chord error is R*(1-cos(pi/36)), under 3 mm at R=760 mm. */
 const slices = (m: Pen, w: Wheel) =>
-  m.level === 2 ? 12 : m.level === 1 ? (w.inside ? 12 : 20) : w.inside ? 20 : 36;
+  w.inside
+    ? curveSamples(m, [16, 20, 24, 28], [12, 12, 16, 16], 12)
+    : curveSamples(m, [24, 36, 44, 52], [16, 20, 24, 28], 12);
 
 /** @param t - Shared construction plan. @param id - Address of the wheel.
  * @param w - Wheel envelope. @returns Nothing. The shoulder arcs stay strictly

@@ -1,3 +1,4 @@
+import { curveSamples } from "../fabrication/curves";
 import type { Car, Paint, Pen, V } from "./mesh";
 
 /** Positive angles run from +Y towards the nose (+Z), on either side of the car. */
@@ -26,12 +27,12 @@ function point(w: Station, u: number, r = 0, a = 0): V {
   return [w.at[0] + w.side * u * w.half, w.at[1] + r * Math.cos(a), w.at[2] + r * Math.sin(a)];
 }
 
-/** @param level - Admitted wheel LOD.
+/** @param m - Actual wheel draw.
  * @returns Sectors per revolution. Multiples of four preserve the ground
  * contact and horizontal extents exactly. The circular chord error is
  * R(1 - cos(pi/n)), under 1.1 mm at 48 sectors even for a 470 mm tyre. */
-function divisions(level: number): number {
-  return level === 0 ? 48 : level === 1 ? 28 : 16;
+function divisions(m: Pen): number {
+  return curveSamples(m, [36, 48, 56, 64], [20, 28, 32, 36], 16);
 }
 
 /** Meridian station. The paint coats the incoming strip. The optional last
@@ -155,7 +156,7 @@ function tyre(car: Car, id: string, w: Station): void {
       // along the axle. Reversing the order also moves each incoming finish.
       if (side < 0) profile.reverse();
       const [first, ...rest] = profile;
-      if (first) turn(m, w, divisions(m.level), first, rest);
+      if (first) turn(m, w, divisions(m), first, rest);
     }
   });
   car.add(id + ".tyre.tread", "TyreTread", w.at, ["tyre", "rubber"], (m) => {
@@ -172,7 +173,7 @@ function tyre(car: Car, id: string, w: Station): void {
     if (detailed) rows.push(["rubber", -0.33, r - depth], ["tyre", -0.39, r]);
     if (m.level < 2) rows.push(["tyre", -0.54, r - wall * 0.012, -0.065, 1]);
     rows.push(["tyre", -edge, shoulder, -0.58, 0.82]);
-    turn(m, w, divisions(m.level), ["tyre", edge, shoulder, 0.58, 0.82], rows, depth);
+    turn(m, w, divisions(m), ["tyre", edge, shoulder, 0.58, 0.82], rows, depth);
   });
 }
 
@@ -191,7 +192,7 @@ function barrel(car: Car, id: string, w: Station): void {
     if (m.level < 2) rows.push(["rim", 0.93, 0.945 * r]);
     if (m.level === 0) rows.push(["chrome", 0.945, 0.962 * r]);
     rows.push(["rim", 0.89, r]);
-    turn(m, w, divisions(m.level), ["gunmetal", -0.89, r], rows);
+    turn(m, w, divisions(m), ["gunmetal", -0.89, r], rows);
   });
 }
 

@@ -22,6 +22,24 @@ if **Simulation → Destructible** was enabled beforehand. The
 [windshield check](../../tests/browser/gallery-surface-damage.spec.ts) starts from ordinary
 inspection and verifies the reset without changing saved settings or World assets.
 
+## Geometry quality
+
+**Geometry** controls the builder's curve samples within the selected distance. It does not change texture resolution, glazing material, body dimensions, number of wheels, doors, seats, supports or attachment points. Choose **Eco** for a lower polygon budget, **Standard** for the default counts, or **High** and **Ultra** for close views. The [vehicle card](fabrication/card.ts) reports the applied profile, including **Mid cap** or **Shared · Far**. A train can mix distances per car. Each build still obeys its original provider lease.
+
+Near examples from the first preset in each family. Counts are triangles, not timing or device performance claims.
+
+| Builder | Variable sections | Eco | Standard | High | Ultra |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Car](automobiles/wheels.ts) | Tyre, bead and rim barrel | 39,328 | 42,208 | 44,128 | 46,048 |
+| [Motorcycle](motorcycles/README.md#geometry-quality-at-a-fixed-distance) | Screen and bead, mudguards, tyres, rounded shells, turned fittings | 24,916 | 30,692 | 36,428 | 43,276 |
+| [Truck](fabrication/wheels.ts) | Exposed wheels and recessed twins | 40,546 | 43,922 | 46,290 | 48,658 |
+| [Bus](fabrication/wheels.ts) | Tyres and rims in each articulated unit | 29,736 | 31,928 | 33,448 | 34,968 |
+| [Train](trains/running-gear.ts) | Bogie discs, flanges and driven wheels | 17,480 | 18,728 | 21,224 | 23,720 |
+| [Aircraft](aircraft/fuselage/skin.ts) | Pressure shell, glazing, matching frame rows and landing gear | 114,342 | 119,962 | 125,090 | 130,218 |
+| [Ship](ships/mesh.ts) | Shared longitudinal stations on hull, deck and rails | 6,890 | 9,050 | 11,210 | 13,370 |
+
+The [sampling helper](fabrication/curves.ts) requires explicit counts. This protects physical landmarks: tyre contact points land exactly on cardinal angles, the pane and its seal use matching rows, and a multihull deck meets both floats at the same stations. Deliberate folds, cut edges and low-cost Far geometry must not be globally subdivided. [Regression checks](../../tests/integration/assets/vehicle-geometry-quality.test.ts) compare owners, controls, normals, distance caps and triangle counts on the installed gallery cards.
+
 ## Surface inspection
 
 [Physical finishes](fabrication/finishes.ts) keep paint and upholstery separate

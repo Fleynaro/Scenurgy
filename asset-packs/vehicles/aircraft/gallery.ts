@@ -1,3 +1,4 @@
+import { vehicleCard } from "../fabrication/card";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
@@ -13,7 +14,7 @@ const levels = [
 
 /** One editor entry for all civil airframes. Only the gallery owns the selection
  * state and camera. All mesh creation goes through the production link. */
-const aircraft: GalleryBuilder = {
+const aircraft: GalleryBuilder = vehicleCard({
   id: "civil-aircraft",
   name: "Civil aircraft",
   description:
@@ -58,9 +59,9 @@ const aircraft: GalleryBuilder = {
     columns: 6,
     aspect: 300 / 180,
   },
-  /** @param values - Editor controls, including seed and selected detail.
+  /** @param context - Active curve budget. @param values - Editor controls, including seed and selected detail.
    * @returns Validated material batches with exact picking ranges and part counts. */
-  async build(values) {
+  async buildGeometry(values, context) {
     const { seed, lod, ...source } = values;
     const level = levels.findIndex(({ value }) => lod === value);
     if (
@@ -118,9 +119,12 @@ const aircraft: GalleryBuilder = {
         palette(p),
         { min: [-600, -300, -600], max: [600, 400, 600] },
         "assembly",
-        motion.capture,
+        (construction) => {
+          motion.capture(construction);
+        },
+        context.geometryQuality,
       ),
     );
   },
-};
+});
 export default [aircraft] satisfies readonly GalleryBuilder[];

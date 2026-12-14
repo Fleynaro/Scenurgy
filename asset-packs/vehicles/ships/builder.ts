@@ -187,11 +187,16 @@ export class ShipBuilder implements Provider<ShipParameters, ShipRecipe, BuiltAs
         "Recipe disagrees with pinned construction",
       );
     control.signal.throwIfAborted();
-    const geometry = craft.render(level, control.signal, {
-      ...budget,
-      triangles: Math.min(limits(level).triangles, budget.triangles),
-      bytes: Math.min(limits(level).bytes, budget.bytes),
-    });
+    const geometry = craft.render(
+      level,
+      control.signal,
+      {
+        ...budget,
+        triangles: Math.min(limits(level).triangles, budget.triangles),
+        bytes: Math.min(limits(level).bytes, budget.bytes),
+      },
+      input.geometryQuality,
+    );
     if (!geometry) return { kind: "Unknown", reason: "BudgetExceeded" };
     return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry } };
   }

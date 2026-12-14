@@ -1,3 +1,4 @@
+import { vehicleCard } from "../fabrication/card";
 import type { GalleryBuildContext, GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
@@ -9,7 +10,7 @@ const levels = [
   { value: "far", label: "Far" },
 ] as const;
 /** One data-only editor. No meshes or anatomy shortcuts on the UI thread. */
-const motorcycle: GalleryBuilder = {
+const motorcycle: GalleryBuilder = vehicleCard({
   id: "motorcycle",
   name: "Modular motorcycle",
   category: "Vehicles",
@@ -52,14 +53,13 @@ const motorcycle: GalleryBuilder = {
     columns: 6,
     aspect: 300 / 180,
   },
-  build: (values) => preview(values),
   buildGeometry: preview,
-};
+});
 export default [motorcycle] satisfies readonly GalleryBuilder[];
 
 /** @param values - Complete Gallery settings. @param context - Optional sample budget.
  * @returns A checked provider model; display settings do not enter durable geometry. */
-async function preview(values: GalleryValues, context?: GalleryBuildContext) {
+async function preview(values: GalleryValues, context: GalleryBuildContext) {
   const { seed, lod, ...raw } = values;
   const level = levels.findIndex((o) => o.value === lod);
   if (typeof seed !== "number" || !Number.isInteger(seed) || seed < 1 || seed > 99999 || level < 0)
@@ -78,7 +78,7 @@ async function preview(values: GalleryValues, context?: GalleryBuildContext) {
     { min: [-8, 0, -8], max: [8, 8, 8] },
     "assembly",
     undefined,
-    context?.geometryQuality,
+    context.geometryQuality,
   );
   return motorcycleFittings(model, p);
 }

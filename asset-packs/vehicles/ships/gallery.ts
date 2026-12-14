@@ -1,3 +1,4 @@
+import { vehicleCard } from "../fabrication/card";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
@@ -13,7 +14,7 @@ const levels = [
 
 /** One editor entry for all vessel configurations. Only the gallery owns the selection
  * state and camera. All mesh creation goes through the production link. */
-const ships: GalleryBuilder = {
+const ships: GalleryBuilder = vehicleCard({
   id: "procedural-ships",
   name: "Ships and boats",
   description:
@@ -47,9 +48,9 @@ const ships: GalleryBuilder = {
     columns: 6,
     aspect: 320 / 180,
   },
-  /** @param values - Editor controls, including seed and selected detail.
+  /** @param context - Active curve budget. @param values - Editor controls, including seed and selected detail.
    * @returns Validated material batches with exact picking ranges and part counts. */
-  async build(values) {
+  async buildGeometry(values, context) {
     const { seed, lod, ...source } = values;
     const level = levels.findIndex(({ value }) => lod === value);
     if (
@@ -80,8 +81,10 @@ const ships: GalleryBuilder = {
       finishes,
       { min: [-600, -300, -600], max: [600, 400, 600] },
       "assembly",
+      undefined,
+      context.geometryQuality,
     );
     return shipFittings(model, p, level, finishes);
   },
-};
+});
 export default [ships] satisfies readonly GalleryBuilder[];

@@ -1,3 +1,4 @@
+import { curveSamples } from "../fabrication/curves";
 import type { Aircraft, V } from "./mesh";
 import { disc, lathe, shaft, turn } from "./power/shaft";
 
@@ -37,12 +38,14 @@ function wheel(a: Aircraft, id: string, at: V, r: number, w: number, side: numbe
       m,
       f,
       "rubber",
-      m.level === 0 ? (busy ? 18 : 32) : m.level === 1 ? 14 : 8,
+      busy
+        ? curveSamples(m, [14, 18, 22, 26], [10, 14, 16, 18], 8)
+        : curveSamples(m, [20, 32, 40, 48], [10, 14, 18, 20], 8),
       rings.map(([x, y]) => [Number(x) * w, Number(y) * r]),
     );
   });
   a.add(id + ".rim", "WheelRim", at, ["metal", "chrome"], (m) => {
-    const n = m.level === 0 ? 20 : m.level === 1 ? 12 : 8;
+    const n = curveSamples(m, [14, 20, 24, 28], [10, 12, 14, 16], 8);
     // The rim barrel seats slightly inside the bead, closing the inner tyre.
     m.rod("metal", f.at(-0.5 * w), f.at(0.5 * w), r * 0.51, n);
     if (m.level < 2) disc(m, f, "chrome", n, 0.54 * w, r * 0.19);

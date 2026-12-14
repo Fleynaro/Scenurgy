@@ -1,3 +1,4 @@
+import { curveSamples } from "../../fabrication/curves";
 import type { Aircraft, Paint, Pen, V } from "../mesh";
 import { stations } from "./profile";
 
@@ -84,19 +85,22 @@ export function sheet(
     last = next;
   }
 }
+/** @param m - Active mesh. @returns Common knots for frames, glazing and
+ * pressure shell. Counts must be even for the two halves of the aft pillar. */
+export const pressureRows = (m: Pen) => curveSamples(m, [4, 6, 8, 10], [2, 4, 4, 6], 2);
 /** @param a - Layout. @param m - Active level. @param u - Fraction along
  * the exterior from lower sill to roof. @returns The angular row at
- * this fraction. Put exactly six, four or two vertical steps around
+ * this fraction. Use the same number of vertical steps around
  * each side of a window and use the same knots on its neighbours. */
 export function pressure(a: Aircraft, m: Pen, u: number) {
-  const n = lod(m, 6, 4, 2) * a.p.decks,
-    roof = lod(m, 6, 4, 2);
+  const n = pressureRows(m) * a.p.decks,
+    roof = pressureRows(m);
   const row = u * (n + roof);
   return row <= n ? mix(sill, crown, row / n) : mix(crown, 1, (row - n) / roof);
 }
 /** @param a - Layout. @param m - Active level. @returns Number of
- * pressure rows, including the six, four or two extra roof arcs. */
-export const arcs = (a: Aircraft, m: Pen) => lod(m, 6, 4, 2) * (a.p.decks + 1);
+ * pressure rows, including the matching roof arcs. */
+export const arcs = (a: Aircraft, m: Pen) => pressureRows(m) * (a.p.decks + 1);
 
 /** @param a - Assembly. @param side - Half of the aircraft.
  * @param m - Current representation. @param from - First station.

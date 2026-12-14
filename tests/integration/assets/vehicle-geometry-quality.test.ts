@@ -60,7 +60,7 @@ it("keeps the windshield optically continuous at fixed distance and hard rims in
     const glass = glazing(model);
     expect(glass.degrees).toBeLessThan(step);
     expect(glass.triangles).toBeGreaterThan(triangles);
-    expect(model.facts).toEqual(standard.facts);
+    expect(model.facts).toEqual({ ...standard.facts, Geometry: model.facts?.Geometry });
     expect(model.mechanisms).toEqual(standard.mechanisms);
     if (geometryQuality === "standard") expect(digest(model)).toBe(digest(standard));
     if (geometryQuality === "ultra") {
@@ -85,3 +85,46 @@ it("keeps the windshield optically continuous at fixed distance and hard rims in
     else expect(digest(base)).not.toBe(digest(fine));
   }
 }, 60000);
+
+/** @param model - One realised draw set.
+ * @returns Ordered materials and their physical owners. Ranges may change
+ * length, but a reflection, attachment or interaction must not switch parts. */
+function owners(model: GalleryModel) {
+  return model.meshes.map((mesh) => [
+    mesh.material,
+    mesh.color,
+    mesh.part,
+    mesh.surfaces?.map((s) => [s.part, s.slot]),
+  ]);
+}
+
+it.each(vehicles)(
+  "scales $id curves at fixed Near; all profiles share the exact Far stock",
+  async (card) => {
+    const values = card.presets[0]?.values;
+    if (!values || !card.buildGeometry) throw Error("Missing vehicle preview profile");
+    const near = { ...values, lod: "near" };
+    const stock = await card.build(near);
+    let last = 0;
+    for (const geometryQuality of tiers) {
+      const model = await card.buildGeometry(near, { geometryQuality });
+      expect(model.facts?.Geometry?.toString().toLowerCase()).toBe(geometryQuality);
+      const count = model.meshes.reduce((n, m) => n + m.indices.length / 3, 0);
+      expect(count).toBeGreaterThan(last);
+      last = count;
+      if (geometryQuality === "standard") expect(digest(model)).toBe(digest(stock));
+      expect(owners(model)).toEqual(owners(stock));
+      expect(model.mechanisms).toEqual(stock.mechanisms);
+      for (const key of ["Parts", "Attachments", "Supports", "Colliders"]) {
+        expect(model.facts?.[key]).toBeDefined();
+        expect(model.facts?.[key]).toBe(stock.facts?.[key]);
+      }
+    }
+    const far = { ...values, lod: "far" };
+    const compact = await card.buildGeometry(far, { geometryQuality: "eco" });
+    const premium = await card.buildGeometry(far, { geometryQuality: "ultra" });
+    expect(premium.facts?.Geometry).toBe("Shared · Far");
+    expect(digest(premium)).toBe(digest(compact));
+  },
+  60000,
+);

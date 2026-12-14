@@ -1,3 +1,4 @@
+import { curveSamples } from "../fabrication/curves";
 import type { Car, V, Pen, Paint } from "./mesh";
 import type { Member } from "./formation";
 import { digits } from "./digits";
@@ -168,7 +169,15 @@ export function chassis(t: Car, d: Member, nose: number) {
  * @param width - Thickness. @param r - Outside radius. Multiples of four
  * guarantee a sampled bottom tangent at rail level in every representation. */
 function disc(m: Pen, finish: Paint, x: number, y: number, z: number, width: number, r: number) {
-  m.rod(finish, [x - width / 2, y, z], [x + width / 2, y, z], r, [20, 12, 8][m.level] ?? 8);
+  m.rod(
+    finish,
+    [x - width / 2, y, z],
+    [x + width / 2, y, z],
+    r,
+    curveSamples(m, [16, 20, 28, 36], [8, 12, 16, 20], 8),
+    true,
+    (m.geometryQuality === "high" || m.geometryQuality === "ultra") && m.level !== 2,
+  );
 }
 /** @param t - Swivelling frame at its own rail datum. @param d - Fitted
  * wheel profile. The paired tyre centres lie at ±gauge/2. Inner flanges

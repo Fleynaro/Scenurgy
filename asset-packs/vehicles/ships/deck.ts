@@ -1,5 +1,5 @@
 import { tier } from "./house";
-import { middle, sideID, sides, steps, tag, type Ship, type V } from "./mesh";
+import { middle, sideID, sides, hullStations, steps, tag, type Ship, type V } from "./mesh";
 
 /** @param ship - Working ship. Surface rails sweep with the sheer, not a
  * box around the design beam. Handrails and posts are deliberately separate
@@ -14,7 +14,7 @@ export function fitDeck(ship: Ship) {
     if (p.rail !== "none") {
       if (p.rail === "bulwark")
         ship.add(id + ".screen", "Bulkhead", at(0.5, p.railHeight / 2), ["hull", "trim"], (m) => {
-          const n = steps(m.level, 60, 30, 10);
+          const n = hullStations(m);
           for (let i = 0; i < n; i++) {
             const a = i / n,
               b = (i + 1) / n;
@@ -32,7 +32,7 @@ export function fitDeck(ship: Ship) {
             at(0.5, h),
             ["rail"],
             (m) => {
-              const n = steps(m.level, 60, 30, 10);
+              const n = hullStations(m);
               for (let i = 0; i < n; i++)
                 m.beam("rail", at(i / n, h), at((i + 1) / n, h), thick, thick);
             },

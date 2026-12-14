@@ -1,3 +1,4 @@
+import { vehicleCard } from "../fabrication/card";
 import type { GalleryBuilder, GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { fields } from "./parameters";
@@ -34,7 +35,7 @@ const oldFields = [
 
 /** One editor entry for all body styles. Only the gallery owns the selection
  * state and camera. All mesh creation goes through the production link. */
-const automobile: GalleryBuilder = {
+const automobile: GalleryBuilder = vehicleCard({
   id: "modern-car",
   previousKeys: ["automobiles/modern-car"],
   name: "Modern car",
@@ -62,9 +63,9 @@ const automobile: GalleryBuilder = {
     columns: 4,
     aspect: 272 / 164,
   },
-  /** @param values - Editor controls, including seed and selected detail.
+  /** @param context - Active curve budget. @param values - Editor controls, including seed and selected detail.
    * @returns Validated material batches with exact picking ranges and part counts. */
-  async build(values) {
+  async buildGeometry(values, context) {
     const { seed, lod, ...source } = values;
     const level = levels.findIndex(({ value }) => lod === value);
     if (
@@ -80,7 +81,7 @@ const automobile: GalleryBuilder = {
         "Invalid seed or geometry detail",
       );
     const { buildAutomobilePreview } = await import("./preview");
-    return buildAutomobilePreview(source, level, seed);
+    return buildAutomobilePreview(source, level, seed, context.geometryQuality);
   },
-};
+});
 export default [automobile] satisfies readonly GalleryBuilder[];

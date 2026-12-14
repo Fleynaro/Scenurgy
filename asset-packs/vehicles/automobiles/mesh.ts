@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
@@ -83,8 +84,12 @@ class Stream {
 export class Pen {
   private readonly streams = new Map<Paint, Stream>();
   private owner = "";
-  /** @param level - Only the requested level, with zero nearest. */
-  constructor(readonly level: number) {}
+  /** @param level - Only the requested level, with zero nearest.
+   * @param geometryQuality - Author-selected sampling profile inside that level. */
+  constructor(
+    readonly level: number,
+    readonly geometryQuality: GalleryGeometryQuality = "standard",
+  ) {}
   /** @param parts - Complete semantic inventory. @param signal - Worker cancellation.
    * @returns Owned geometry using just the requested tessellation and parts. */
   render(parts: readonly Part[], signal?: AbortSignal): GeometryBatch[] {

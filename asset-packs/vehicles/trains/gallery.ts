@@ -1,10 +1,11 @@
+import { vehicleCard } from "../fabrication/card";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { fields, parameters, reject } from "./parameters";
 import { presets } from "./presets";
 const levels = ["near", "mid", "far"];
 /** The gallery supplies detail and seed as job context. It cannot author
  * a transform, mesh or manifest through this channel. */
-const train: GalleryBuilder = {
+const train: GalleryBuilder = vehicleCard({
   id: "modular-train",
   name: "Modular train",
   category: "Vehicles",
@@ -63,8 +64,8 @@ const train: GalleryBuilder = {
     columns: 6,
     aspect: 300 / 180,
   },
-  /** @param values - Inspector assignment. @returns Worker-owned draw buffers. */
-  async build(values) {
+  /** @param context - Active curve budget. @param values - Inspector assignment. @returns Worker-owned draw buffers. */
+  async buildGeometry(values, context) {
     const { seed, lod, near, ...settings } = values;
     if (
       typeof seed !== "number" ||
@@ -76,7 +77,13 @@ const train: GalleryBuilder = {
     )
       reject("preview");
     const { buildTrain } = await import("./showroom");
-    return buildTrain(parameters(settings), levels.indexOf(lod), seed, near);
+    return buildTrain(
+      parameters(settings),
+      levels.indexOf(lod),
+      seed,
+      near,
+      context.geometryQuality,
+    );
   },
-};
+});
 export default [train] satisfies readonly GalleryBuilder[];

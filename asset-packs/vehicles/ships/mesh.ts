@@ -1,5 +1,6 @@
+import { curveSamples } from "../fabrication/curves";
 import { PanelWriter, type Panel, type V } from "../fabrication/panels";
-import type { ProviderBudget } from "@scenurgy/asset-sdk";
+import type { ProviderBudget, GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { layout } from "./layout";
 import type { ShipParameters } from "./parameters";
 import type { Component } from "./catalog";
@@ -13,6 +14,10 @@ export const sides = [-1, 1] as const;
 export const sideID = (sign: number) => (sign < 0 ? "port" : "starboard");
 /** @param i - Ordered instance within a component. @returns Stable ordinal. */
 export const tag = (i: number) => String(i);
+/** @param m - Active representation. @returns Common longitudinal
+ * stations for planking, deck landings and trim. Multiples of ten retain
+ * the exact bridge deck joins at one tenth and nine tenths of the hull. */
+export const hullStations = (m: Pen) => curveSamples(m, [40, 60, 80, 100], [20, 30, 40, 50], 10);
 /** @param lod - Requested level. @param near - Inspection count.
  * @param mid - Medium count. @param far - Horizon count.
  * @returns Only one tessellation count; no hidden near sampling for coarse builds. */
@@ -98,9 +103,15 @@ export class Ship {
     this.solids.push({ id, at, size });
   }
   /** @param level - Representation. @param signal - Cancellation fence. @param budget - Host-limited lease.
+   * @param geometryQuality - Independent sampling of the shared sheer line.
    * @returns Measured material batches, or undefined before allocation if over budget. */
-  render(level: number, signal: AbortSignal, budget: ProviderBudget) {
-    return new PanelWriter<Paint>(level).render(
+  render(
+    level: number,
+    signal: AbortSignal,
+    budget: ProviderBudget,
+    geometryQuality?: GalleryGeometryQuality,
+  ) {
+    return new PanelWriter<Paint>(level, geometryQuality).render(
       [
         {
           d: { id: "vessel", yaw: 0, origin: [0, 0, 0] },

@@ -3,7 +3,7 @@ import {
   galleryArticulation,
   type GalleryJoint,
 } from "@scenurgy/asset-sdk/gallery-provider";
-import type { GalleryModel } from "@scenurgy/asset-sdk";
+import type { GalleryModel, GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { parseLocalId, ContractFault } from "@scenurgy/contracts";
 import { planTrain, type TrainRequest, type Member } from "./formation";
 import { trainsManifest, linkTrain } from "./index";
@@ -148,12 +148,14 @@ function repeat(source: GalleryModel, from: Member, to: Member): GalleryModel {
  * @param level - Requested base level. @param seed - Stable visual variation.
  * @param near - How many leading cars to keep at requested detail. Following
  * cars use one step less then far. Explicit per-member choices win.
+ * @param geometryQuality - Shared profile within each car’s independent distance limit.
  * @returns A single measured gallery model with exact semantic ranges. */
 export async function buildTrain(
   request: TrainRequest,
   level: number,
   seed: number,
   near = 64,
+  geometryQuality?: GalleryGeometryQuality,
 ): Promise<GalleryModel> {
   if (![0, 1, 2].includes(level) || !Number.isInteger(near) || near < 1 || near > 64)
     throw new ContractFault("InvalidRequirement", "/trains/detail", "Invalid car detail");
@@ -180,7 +182,10 @@ export async function buildTrain(
             palette(car.p),
             { min: [-10016, -1, -10016], max: [10016, 12, 10016] },
             "assembly",
-            motion.capture,
+            (construction) => {
+              motion.capture(construction);
+            },
+            geometryQuality,
           ),
         );
     if (hit) reused++;

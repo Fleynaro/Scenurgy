@@ -175,7 +175,7 @@ export class TruckBuilder implements Provider<TruckParameters, TruckRecipe, Buil
         "Recipe disagrees with pinned construction",
       );
     control.signal.throwIfAborted();
-    const geometry = new Pen(level).render(units, control.signal, {
+    const geometry = new Pen(level, input.geometryQuality).render(units, control.signal, {
       ...budget,
       triangles: Math.min(triangleLimit(level), budget.triangles),
       bytes: Math.min(16 * 1024 * 1024, budget.bytes),

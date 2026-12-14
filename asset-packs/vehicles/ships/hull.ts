@@ -1,5 +1,5 @@
 import { mix } from "./layout";
-import { sides, sideID, steps, tag, type Ship, type V, type Paint } from "./mesh";
+import { sides, sideID, hullStations, steps, tag, type Ship, type V, type Paint } from "./mesh";
 
 type FloatPlan = Ship["d"]["floats"][number];
 /** @param ship - Complete preflighted assembly. The right and left sides
@@ -16,7 +16,7 @@ export function hull(ship: Ship) {
     [0, p.freeboard, 0],
     ["deck", ...(p.hulls === "mono" ? [] : ["hull" as const])],
     (m) => {
-      const n = steps(m.level, 60, 30, 10),
+      const n = hullStations(m),
         divided = p.hulls !== "mono";
       const edge = (i: number, s: number, h = 0): V => [
         s * d.edge(i / n),
@@ -81,7 +81,7 @@ function float(ship: Ship, f: FloatPlan) {
   for (const s of sides) {
     const owner = root + "." + sideID(s);
     ship.add(owner, "Topsides", at((low + high) / 2)(0.5, s), ["hull"], (m) => {
-      const n = steps(m.level, 60, 30, 10);
+      const n = hullStations(m);
       for (let i = 0; i < n; i++)
         m.face(
           "hull",
@@ -96,7 +96,7 @@ function float(ship: Ship, f: FloatPlan) {
     // Remove vertical samples first: the lateral silhouette survives longer
     // than close-up highlights around a rounded keel.
     ship.add(owner + ".bottom", "Bilge", at(-0.5)(0.5, s), ["bottom"], (m) => {
-      const n = steps(m.level, 60, 30, 10),
+      const n = hullStations(m),
         q = steps(m.level, 8, 4, 2);
       for (let j = 0; j < q; j++) {
         const a = at(-j / q),
@@ -122,7 +122,7 @@ function float(ship: Ship, f: FloatPlan) {
         a(0.5, s),
         [material],
         (m) => {
-          const n = steps(m.level, 60, 30, 10);
+          const n = hullStations(m);
           for (let i = 0; i < n; i++)
             m.face(
               material,
@@ -154,7 +154,7 @@ function float(ship: Ship, f: FloatPlan) {
         edge(0.5, 0),
         ["trim"],
         (m) => {
-          const n = steps(m.level, 60, 30, 10);
+          const n = hullStations(m);
           for (let i = 0; i < n; i++) {
             const a = i / n,
               b = (i + 1) / n;
@@ -188,7 +188,7 @@ function float(ship: Ship, f: FloatPlan) {
     deadlights(ship, owner, s, f);
   }
   ship.add(root + ".keel", "Keel", [f.x, -p.draft, 0], ["bottom"], (m) => {
-    const n = steps(m.level, 60, 30, 10),
+    const n = hullStations(m),
       a = at(-1);
     for (let i = 0; i < n; i++)
       m.face(
@@ -229,7 +229,7 @@ function float(ship: Ship, f: FloatPlan) {
     // End caps remain visible beyond the central bridge plate. The small
     // vertical step avoids coplanar overlap with the deck's top material.
     ship.add(root + ".cap", "WeatherDeck", [f.x, p.freeboard, 0], ["deck"], (m) => {
-      const n = steps(m.level, 60, 30, 10);
+      const n = hullStations(m);
       const cap = (t: number, s: number): V => {
         const [x, y, z] = at(1)(t, s);
         return [x, y - 0.012, z];

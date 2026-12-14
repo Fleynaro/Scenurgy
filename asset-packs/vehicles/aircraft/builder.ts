@@ -182,7 +182,7 @@ export class AircraftBuilder implements Provider<AircraftParameters, AircraftRec
         "Recipe disagrees with pinned construction",
       );
     control.signal.throwIfAborted();
-    const geometry = new Pen(level).render(craft.parts, control.signal, {
+    const geometry = new Pen(level, input.geometryQuality).render(craft.parts, control.signal, {
       ...budget,
       triangles: Math.min(triangleLimit(level), budget.triangles),
       bytes: Math.min(16 * 1024 * 1024, budget.bytes),
