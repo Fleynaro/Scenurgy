@@ -59,7 +59,7 @@ export class Workshop {
   private readonly joints: JointBinding[] = [];
   /** @param params - Controls that affect all joints in this piece.
    * @param interactive - True only for an independently versioned transient
-   * Gallery request, never during plan/replay of authenticated World recipes. */
+   * Gallery request or an independently installed, versioned World recipe. */
   constructor(
     params: Studio,
     readonly interactive = false,
@@ -246,18 +246,20 @@ export class Workshop {
   /** @param wall - Use wall rather than floor support. @param mass - Nominal kg.
    * @returns Stable component tree and conservative per-member broad-phase
    * proxies. A contact box is not the surface used by Semantic Vision. */
-  declare(wall: boolean, mass: number): AssetConstruction {
+  declare(wall: boolean, mass: number, leaseMovingContacts = false): AssetConstruction {
     const root = local("frame"),
       zero = pose([0, 0, 0]);
     const parts: AssetPart[] = [{ id: root, type: key("part.frame"), pose: zero }];
     const groups = new Set<string>(),
       ids = new Set<string>();
     const colliders: ColliderRecipe[] = [];
-    // Preview-only moving stock is never certified as a frozen body proxy.
-    // Signed recipes have no recorded joints and keep their original colliders.
-    const moving = this.interactive
-      ? new Set(this.joints.flatMap(({ leaves }) => leaves.map((leaf) => leaf.id)))
-      : undefined;
+    // Gallery preview never certifies stock as a frozen moving-body proxy.
+    // Only a separate native runtime edition may lease its analytic boxes.
+    // Signed v1 recipes have no recorded joints and retain original colliders.
+    const moving =
+      this.interactive && !leaseMovingContacts
+        ? new Set(this.joints.flatMap(({ leaves }) => leaves.map((leaf) => leaf.id)))
+        : undefined;
     const min: [number, number, number] = [Infinity, Infinity, Infinity],
       max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     const slots = this.leaves.map(({ id, stock, at, size, last }) => {

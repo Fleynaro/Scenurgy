@@ -1,0 +1,248 @@
+import { expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
+import { Scene } from "@babylonjs/core/scene";
+import HavokPhysics from "@babylonjs/havok";
+import { applyPose, sealAssetRecipe } from "@scenurgy/asset-sdk";
+import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
+import { canonicalHash, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { installFurnitureInteractions } from "@scenurgy/furniture-pack/world/interactions";
+import { sampleWorldMechanism, WorldJournal } from "@scenurgy/world";
+import type { AssetPart } from "@scenurgy/asset-sdk";
+import type { WorldGenesis } from "@scenurgy/world";
+import { InstalledWorldMechanisms, WorldAccess } from "@scenurgy/world-host/world-access";
+import type { WorldInteractionDraft } from "@scenurgy/world-host/world-access";
+import { activateMechanismContacts } from "../../../apps/client/physics/mechanism-contacts";
+
+const id = (key: string) => parseDurableId("furniture-test:" + key, "");
+const owner = id("dresser");
+const placement = { position: [2, 0, 4], rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2] } as const;
+const signal = new AbortController().signal;
+const edited = {
+  width: 1.37,
+  height: 1.12,
+  depth: 0.57,
+  rows: 5,
+  split: 3,
+  columns: 2,
+  open: 0.51,
+};
+
+async function publish() {
+  const installation = await installFurnitureInteractions();
+  const { catalog, provider, packageDigest } = installation.interaction;
+  const genesis: WorldGenesis = {
+    world: id("world"),
+    timeline: id("timeline"),
+    catalog,
+    seed: parseWorldSeed(123),
+    revision: 0,
+    writerEpoch: 1,
+    nextSequence: 1,
+  };
+  const dependencyFingerprint = await canonicalHash({ category: "fitted drawers", units: "m" });
+  const recipe = await installation.prepare(edited, dependencyFingerprint, signal);
+  const journal = new WorldJournal(genesis);
+  const granting = journal.begin(
+    {
+      world: genesis.world,
+      timeline: genesis.timeline,
+      catalog,
+      commandId: id("birth"),
+      hash: await canonicalHash(["dresser", edited]),
+      expectedRevision: 0,
+    },
+    {
+      world: genesis.world,
+      timeline: genesis.timeline,
+      continuity: genesis.world,
+      roles: [],
+      genesisTypes: [recipe.outputType],
+      subjectGenesis: [],
+      destroyIds: [],
+      assetBindings: [{ owner, frame: genesis.world, provider, packageDigest }],
+    },
+  );
+  if (granting.kind !== "Attempt") throw Error("Missing reviewed furniture grant");
+  const prepared = await journal.prepare(
+    granting.attempt,
+    {
+      events: [
+        { kind: "Entity.Genesis", entity: { id: owner, types: [recipe.outputType] } },
+        {
+          kind: "Asset.Bind",
+          binding: { schemaVersion: 1, owner, frame: genesis.world, pose: placement, recipe },
+        },
+      ],
+      bindings: {},
+    },
+    async ({ after }) => {
+      const actual = after.asset(owner);
+      if (!actual) return false;
+      const checked = await installation.build(actual.recipe, signal);
+      return checked.prepared.digest === recipe.digest;
+    },
+  );
+  journal.commit(prepared);
+  return { installation, genesis, recipe, journal };
+}
+
+it("admits an exact installed Dresser v2 and cold-restores one commanded non-default drawer independently", async () => {
+  const { installation, genesis, recipe, journal } = await publish();
+  const active = recipe.mechanisms.controls.find(
+    (control) => control.path?.join(".") === "drawer.tier.0.0",
+  );
+  const neighbor = recipe.mechanisms.controls.find(
+    (control) => control.path?.join(".") === "drawer.tier.0.1",
+  );
+  if (!active?.path || !neighbor?.path) throw Error("Missing held-out drawer layout");
+  expect(recipe.mechanisms.controls).toHaveLength(11);
+  expect(active.initial).toBeCloseTo(0.51 / 0.75);
+  expect(neighbor.initial).toBe(0);
+  const boxes = new Set(recipe.construction.colliders.map((c) => c.part as string));
+  expect(active.outputs.some(({ part }) => boxes.has(part))).toBe(true);
+  expect(neighbor.outputs.some(({ part }) => boxes.has(part))).toBe(true);
+  expect(boxes.has("cheek.left")).toBe(true);
+
+  const request: WorldInteractionDraft = {
+    op: "World.Interact",
+    schemaVersion: 1,
+    world: genesis.world,
+    timeline: genesis.timeline,
+    catalog: genesis.catalog,
+    commandId: id("leftDrawer"),
+    expectedRevision: 1,
+    address: { owner, occurrencePath: active.path, controlId: active.id },
+    action: { kind: "target", target: 1 },
+  };
+  const access = new WorldAccess(
+    journal,
+    () => Promise.reject(Error("Unexpected generation call")),
+    {
+      installed: new InstalledWorldMechanisms([installation.interaction]),
+      authorize: (command) => command.address.owner === owner,
+      tick: () => 5,
+    },
+  );
+  await expect(access.handle(JSON.stringify(request), signal)).resolves.toMatchObject({
+    kind: "Committed",
+  });
+  const cold = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()));
+  const binding = cold.read().asset(owner);
+  if (!binding) throw Error("Missing cold Dresser");
+  const { prepared, built } = await installation.build(binding.recipe, signal);
+  expect(built.recipe).toBe(recipe.digest);
+  expect(binding.pose).toEqual(placement);
+  const track = cold.read().mechanism(request.address);
+  if (!track) throw Error("Missing persisted drawer command");
+  expect(sampleWorldMechanism(track, 100)).toBe(1);
+  expect(
+    cold.read().mechanism({ owner, occurrencePath: neighbor.path, controlId: neighbor.id }),
+  ).toBeUndefined();
+
+  // Actual structural tray pieces are selected by stable joinery owner, not
+  // by material, geometry order, or the fact two drawers share an opening.
+  const state = createMechanismState(prepared.mechanisms, {
+    schemaVersion: 1,
+    tick: 100,
+    changes: [
+      {
+        id: active.id,
+        path: active.path,
+        tick: track.startTick,
+        from: track.from,
+        target: track.to,
+      },
+    ],
+  });
+  const moving = new Set(active.outputs.map(({ part }) => part));
+  const touched = state.poses(100).filter(({ translation }) => translation.some((v) => v !== 0));
+  expect(touched.map(({ part }) => part)).toHaveLength(moving.size);
+  expect(touched.every(({ part }) => moving.has(part))).toBe(true);
+  expect(touched.some(({ part }) => part === "liner.tier.0.0.back")).toBe(true);
+});
+
+it("rejects rehashed cabinet metadata which is not the actual installed analytical joint", async () => {
+  const { installation, recipe } = await publish();
+  const { digest, ...original } = recipe;
+  const forgery = await sealAssetRecipe({
+    ...original,
+    mechanisms: {
+      schemaVersion: 1 as const,
+      controls: recipe.mechanisms.controls.map((control, i) =>
+        i === 0 ? { ...control, durationTicks: 1 } : control,
+      ),
+    },
+  });
+  expect(forgery.digest).not.toBe(digest);
+  expect(() => installation.interaction.read(forgery)).toThrow("Wrong interactive recipe");
+  await expect(installation.build(forgery, signal)).rejects.toThrow("Wrong interactive recipe");
+  await expect(installation.build({ ...recipe, recipeVersion: 1 }, signal)).rejects.toThrow(
+    "Wrong interactive recipe",
+  );
+});
+
+it("moves only the selected installed native tray contacts in a rotated placement", async () => {
+  const { prepared } = await installFurnitureInteractions().then(async (installation) => {
+    const recipe = await installation.prepare(edited, await canonicalHash("contact"), signal);
+    return installation.build(recipe, signal);
+  });
+  const state = createMechanismState(prepared.mechanisms);
+  const active = prepared.mechanisms.controls.find(
+    (control) => control.path?.join(".") === "drawer.tier.0.0",
+  );
+  const first = prepared.construction.parts.find((part) => part.id === "drawer.tier.0.0");
+  const other = prepared.construction.parts.find((part) => part.id === "drawer.tier.0.1");
+  if (!active || !first || !other) throw Error("Missing structural drawer parts");
+  const module = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
+  const havok = new HavokPlugin(
+    false,
+    await HavokPhysics({ wasmBinary: new Uint8Array(module).buffer }),
+  );
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    scene.useRightHandedSystem = true;
+    if (!scene.enablePhysics(Vector3.Zero(), havok)) throw Error("Native physics unavailable");
+    const physics = scene.getPhysicsEngine();
+    if (!(physics instanceof PhysicsEngine)) throw Error("Missing physics adapter");
+    const lease = activateMechanismContacts(scene, {
+      construction: prepared.construction,
+      mechanisms: prepared.mechanisms,
+      placement,
+      initialPoses: state.poses(0),
+      bounds: { min: [-8, -2, -8], max: [8, 8, 8] },
+    });
+    try {
+      const hit = ({
+        pose: {
+          position: [x, y, z],
+        },
+      }: AssetPart) => {
+        const start = Vector3.FromArray(applyPose([x, y, z + 0.045], placement));
+        const end = Vector3.FromArray(applyPose([x, y, z - 0.045], placement));
+        const ray = physics.raycast(start, end);
+        return ray.hasHit && ray.body ? lease.colliderOf(ray.body) : undefined;
+      };
+      havok.executeStep(1 / 60, physics.getBodies());
+      expect(lease.colliderIds).not.toContain("top.cap");
+      expect(hit(first)).toBe(first.id);
+      expect(hit(other)).toBe(other.id);
+      state.setTarget(active, 1, 0);
+      const update = state.poses(100);
+      expect(lease.update(update)).toBeGreaterThan(1);
+      havok.executeStep(1 / 60, physics.getBodies());
+      lease.finishStep();
+      expect(hit(first)).toBeUndefined();
+      expect(hit(other)).toBe(other.id);
+    } finally {
+      lease.dispose();
+    }
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

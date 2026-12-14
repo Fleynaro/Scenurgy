@@ -55,3 +55,20 @@ Default Gallery geometry counts before the renderer splits batches for motion:
 These are stock authoring/draw figures, not a browser or device time budget.
 Compare the [runtime drawer frames](dresser/README.md#runtime-drawer-review)
 and [runtime hinge frames](wardrobe/README.md#runtime-door-review).
+
+### Reviewed World dresser edition
+
+Hosts can explicitly opt in via `@scenurgy/furniture-pack/world/interactions`.
+This separate v2 lock and recipe are for the real Dresser builder. Its strict
+parameters, composed drawer occurrences, retained empty tray geometry and
+structural contact boxes are rederived when a World command first resolves
+the exact bound recipe. A caller may request an occurrence such as
+`["drawer", "tier", "0", "1"]` with control `open`; no sibling inherits that
+command. World admission and save/replay own progress; a preset name or
+Gallery slider is not an authority.
+
+Static furniture v1 and signed Site offers retain their original shapes and
+catalogs. The v2 host must grant and bind the prepared asset explicitly, and
+partition the native lease's collider IDs from its static contact projection.
+This is not a registration in the World Generator's furnishing solver, the
+Player UI, or live placement/support policy.

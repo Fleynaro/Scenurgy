@@ -1,9 +1,12 @@
 import {
+  canonicalAssetRecipe,
   checkedGalleryValues,
   hashAssetRecipe,
   linkAssetProvider,
   sealAssetRecipe,
   validatePreparedAsset,
+  validateBuiltAsset,
+  type AssetRecipeRecord,
   type BuildRequest,
   type BuiltAsset,
   type GalleryBuilder,
@@ -15,6 +18,7 @@ import {
   type ProviderInput,
   type ProviderResult,
 } from "@scenurgy/asset-sdk";
+import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import {
   canonicalJson,
@@ -35,6 +39,14 @@ export abstract class FurnitureBuilder<S extends Dials> {
 }
 /** Complete parameters, not a preset name, travel with the authenticated recipe. */
 type Recipe = PreparedAsset & { readonly parameters: GalleryValues };
+type InteractiveRecipe = Recipe & {
+  readonly mechanisms: MechanismManifest;
+  readonly outputType: NonNullable<PreparedAsset["outputType"]>;
+};
+interface InteractionPin {
+  readonly catalog: string;
+  readonly packageDigest: string;
+}
 interface Piece {
   readonly operation: ReturnType<typeof key>;
   readonly output: ReturnType<typeof key>;
@@ -268,5 +280,90 @@ export function register<S extends Dials>(
       palette: palette(params as Studio, level),
     };
   }
-  return { id, link, symbols, card, buildNative };
+  function interactionInventory(
+    pin: InteractionPin,
+    parameters: GalleryValues,
+    dependencyFingerprint: string,
+  ) {
+    if (!descriptor.galleryMotion)
+      throw new ContractFault("InvalidAsset", "/furniture", "No installed interactive joinery");
+    const work = piece.plan(parameters, true);
+    const construction = work.declare(wall, mass, true);
+    const mechanisms = work.mechanisms(0);
+    validateMechanismManifest(mechanisms, new Set(construction.parts.map((part) => part.id)));
+    return {
+      work,
+      data: {
+        ...pin,
+        provider: operation,
+        outputType: output,
+        recipeVersion: 2,
+        dependencyFingerprint,
+        construction,
+        mechanisms,
+        parameters,
+      },
+    };
+  }
+  /** This explicit edition is separate from Gallery and all signed v1 links.
+   * Recipe v2 reserves the post-build tray and records exact composed ownership. */
+  async function prepareInteraction(
+    pin: InteractionPin,
+    edits: GalleryValues,
+    dependencyFingerprint: string,
+    signal: AbortSignal,
+  ): Promise<InteractiveRecipe> {
+    signal.throwIfAborted();
+    const { data } = interactionInventory(pin, parse(edits), dependencyFingerprint);
+    const recipe = await sealAssetRecipe(data);
+    validatePreparedAsset(recipe);
+    signal.throwIfAborted();
+    return recipe;
+  }
+  function verifyInteraction(pin: InteractionPin, supplied: AssetRecipeRecord) {
+    const { digest, ...recipe } = validatePreparedAsset(supplied);
+    if (!("parameters" in recipe))
+      throw new ContractFault("InvalidAsset", "/furniture", "Missing interactive parameters");
+    const parameters = parse(recipe.parameters, true);
+    const expected = interactionInventory(pin, parameters, recipe.dependencyFingerprint);
+    if (canonicalAssetRecipe(expected.data) !== canonicalAssetRecipe(recipe))
+      throw new ContractFault("InvalidAsset", "/furniture", "Wrong interactive recipe");
+    return { ...expected, digest };
+  }
+  /** Replay exact admitted parameters, never a viewer slider or preset title. */
+  async function buildInteraction(
+    pin: InteractionPin,
+    supplied: AssetRecipeRecord,
+    signal: AbortSignal,
+  ) {
+    signal.throwIfAborted();
+    const { work, data, digest } = verifyInteraction(pin, supplied);
+    if ((await hashAssetRecipe(data)) !== digest)
+      throw new ContractFault("InvalidAsset", "/furniture", "Interactive recipe digest mismatch");
+    signal.throwIfAborted();
+    const built: BuiltAsset = {
+      schemaVersion: 1,
+      recipe: digest,
+      level: 0,
+      geometry: work.render(0, signal),
+    };
+    const prepared = { ...data, digest };
+    validateBuiltAsset(prepared, built);
+    return { prepared, built };
+  }
+  // InstalledWorldMechanisms has already checked the recipe envelope digest.
+  // Re-derive the analytical joints and inventory without allocating geometry.
+  const interactionProfile = (pin: InteractionPin, record: AssetRecipeRecord) =>
+    verifyInteraction(pin, record).data.mechanisms;
+
+  return {
+    id,
+    link,
+    symbols,
+    card,
+    buildNative,
+    prepareInteraction,
+    buildInteraction,
+    interactionProfile,
+  };
 }
