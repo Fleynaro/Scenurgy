@@ -11,6 +11,7 @@ import {
   type BuiltAsset,
   type GalleryBuilder,
   type GalleryField,
+  type GalleryModel,
   type GalleryValues,
   type PreparedAsset,
   type Provider,
@@ -35,6 +36,10 @@ interface Design<D extends Dials> {
   compose(work: Assembly, p: Values<D>): void;
   /** Optional interactive projection of existing checked construction. */
   joints?(p: Values<D>, stock: AssetConstruction): readonly GalleryJoint[];
+  practicals?(
+    p: Values<D>,
+    stock: AssetConstruction,
+  ): Pick<GalleryModel, "stage" | "lightControls">;
 }
 interface Entry {
   /** Semantic capability and its sole installed output. */ readonly operation: ReturnType<
@@ -265,16 +270,18 @@ export function register<D extends Dials>(
           palette(p, level),
           { min: [-48, -48, -48], max: [48, 48, 48] },
           "standard",
-          design.joints
+          design.joints || design.practicals
             ? (construction) => {
                 stock = construction;
               }
             : undefined,
         );
-        if (!design.joints || !stock) return model;
+        if (!stock) return model;
+        const projected = design.practicals ? { ...model, ...design.practicals(p, stock) } : model;
+        if (!design.joints) return projected;
         const motion = galleryArticulation(design.joints(p, stock));
         motion.capture(stock);
-        return motion.publish(model);
+        return motion.publish(projected);
       },
     };
   }

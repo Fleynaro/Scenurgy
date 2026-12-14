@@ -1,3 +1,4 @@
+import type { AssetConstruction, GalleryModel } from "@scenurgy/asset-sdk";
 import type { Assembly } from "../construction/assembly";
 import { add, type V } from "../construction/frame";
 import {
@@ -46,6 +47,44 @@ type Settings = Values<typeof controls>;
  * allocates a real light source or assumes the presence of a power system. */
 class StreetLightBuilder {
   readonly controls = controls;
+  /** The native survey already marks each optical centre. Bind no light if
+   * a build cannot represent the whole fixture under the practical budget. */
+  practicals(p: Settings, stock: AssetConstruction): Pick<GalleryModel, "stage" | "lightControls"> {
+    const heads = Array.from({ length: p.arms }, (_, i) => "lantern." + String(i));
+    if (p.central || !p.arms) heads.push("apex");
+    if (heads.length > 2 || p.light === 0) return {};
+    const actual = new Set(stock.parts.map((v) => String(v.id)));
+    const lights = heads.flatMap((id) => {
+      const datum = stock.attachments.find((q) => q.id === "mount." + id);
+      const lens = id + ".diffuser.lens";
+      if (!datum || !actual.has(lens)) return [];
+      const [x, y, z] = datum.pose.position;
+      return [
+        {
+          id,
+          at: [x, y - p.chamber / 2 - 0.06, z] as const,
+          color: p.light,
+          range: p.height * 2.3,
+          intensity: 3.6 * p.height * p.height,
+        },
+      ];
+    });
+    if (lights.length !== heads.length) return {};
+    return {
+      stage: { profile: "landscape", floor: "earth", sky: "day", lights },
+      lightControls: lights.map(({ id }, i) => ({
+        kind: "light",
+        id: "power",
+        path: [id],
+        label: "Lantern " + String(i + 1) + " power",
+        light: id,
+        lens: id + ".diffuser.lens",
+        durationTicks: 9,
+        initial: p.emission > 0 ? 1 : 0,
+        ratedEmission: p.emission || 0.8,
+      })),
+    };
+  }
   /** @param w - Preparation assembly. @param p - Checked settings. */
   compose(w: Assembly, p: Settings) {
     const h = p.height,

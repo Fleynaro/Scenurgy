@@ -216,6 +216,12 @@
       ],
       "evidence": "tests/integration/assets/fence-gate-mechanisms.test.ts"
     },
+    "streetscape/street-light": {
+      "controls": [
+        "independent power for one or two rated street lanterns"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
     "vehicles/civil-aircraft": {
       "controls": [
         "hinged or sliding passenger doors",

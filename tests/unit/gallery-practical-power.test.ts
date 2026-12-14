@@ -12,6 +12,7 @@ import { bindMechanisms } from "../../apps/client/gallery/interactions/partition
 import desk from "../../asset-packs/indoor-props/lighting/desk-lamp";
 import sconce from "../../asset-packs/indoor-props/lighting/wall-sconce";
 import pendant from "../../asset-packs/indoor-props/lighting/pendant-light";
+import outdoors from "@scenurgy/streetscape-pack/gallery";
 
 describe("Gallery practical power", () => {
   it.each([0, 1, 2] as const)("binds only the real named lens and light at LOD %d", (lod) => {
@@ -123,3 +124,28 @@ it("switches exactly one practical in each real two-head fixture", () => {
     engine.dispose();
   }
 });
+
+it.each(["near", "mid", "far"] as const)(
+  "uses only genuine independently addressable street lanterns at %s",
+  async (lod) => {
+    const b = outdoors.find((v) => v.id === "street-light");
+    if (!b) throw Error("Missing installed street light");
+    const args = { ...b.presets[0]?.values, lod, central: false, arms: 2, pendant: true };
+    const model = bindMechanisms(await b.build(args));
+    const pair = model.lightControls;
+    expect(pair?.map(({ lens }) => lens)).toEqual([
+      "lantern.0.diffuser.lens",
+      "lantern.1.diffuser.lens",
+    ]);
+    const stage = admittedStage(model.stage);
+    if (!stage || !pair) throw Error("Missing rated pair");
+    expect(stage.floor).toBe("earth");
+    expect(stage.lights?.map(({ id }) => id)).toEqual(pair.map(({ light }) => light));
+    expect(stage.lights?.[0]?.at).not.toEqual(stage.lights?.[1]?.at);
+    expect(model.meshes.filter(({ part }) => pair.some(({ lens }) => lens === part))).toHaveLength(
+      2,
+    );
+    const over = await b.build({ ...args, central: true });
+    expect(over.lightControls).toBeUndefined();
+  },
+);

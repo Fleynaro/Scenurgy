@@ -147,3 +147,8 @@ Wall sconces and pendant lights share the exact named-power path for
 one- and two-head variants. Each head retains its own emitter draw,
 rated point light and power state. Presets with more than two heads stay
 static under the current preview budget rather than exposing partial power.
+
+The street-light Gallery card uses the existing measured head socket and lens
+owner for its one- and two-lantern variants. Power is switched only when
+both a rated practical and the actual lens exist; larger arrays remain
+static. No native street-light stock or stage contract changed.
