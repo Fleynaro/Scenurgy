@@ -12,7 +12,15 @@ Curved runners support a raised rocking basket with flared rails, slatted sides 
 
 This provider owns **`furniture:make.rocking-cradle`** and yields `furniture:kind.rocking-cradle`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `rocker`, `strut`, `rail`, `panel`, `deck`, `slat`, `band`, `mattress`, `blanket`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 67 part nodes, 55 static contact proxies, 2 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `rocker`, `strut`, `rail`, `panel`, `deck`, `slat`, `band`, `mattress`, `blanket`. Each repeated occurrence owns a separate surface slot. The interactive model has 109 part nodes, 2 neutral support ports and 1 optional reference datum. All members move together. Models therefore retains no frozen collision boxes. The opt-in World edition owns 63 moving contacts for the default dimensions. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+
+### Post-build interactions
+
+`runners / rock` rolls to the rear at 0, rests on the central facet at 0.5, and rolls forward at 1. A full stroke takes 96 fixed ticks. Moving parts stay on the same two ground contacts through every change of direction; no rebuilding or free-body simulation is involved.
+
+The [shared runner profile](../../catalog/rolling.ts) controls both the actual rigid soles and the transverse ground axes. Eight successive edges pivot about Y = 0, separated by the true intervening facet lengths. Outer safety facets are outside the command range; changing depth or rise changes the contact path. [Tests](../../../../tests/unit/furniture-runtime-rocking.test.ts) check the actual vertices on both sides against the ground every tick, including reversal and extreme builds across three LODs. The [isolated World edition](../../world/README.md) also moves native contacts. This is controlled rocking, not automatic oscillation, occupancy or a claim of real-world stability.
+
+The interactive basket base respects the requested `deck` fraction subject to enough clearance for high runners. The signed static v1 edition retains the original deck and runner construction.
 
 ### Editable examples
 
@@ -20,7 +28,7 @@ Default visible component families: `rocker`, `strut`, `rail`, `panel`, `deck`, 
 - **Heirloom**: Tall dark basket with a bright end inlay.
 - **Compact**: Small painted basket, sparse side planks.
 
-The images above are actual Gallery renders of the first two examples at near detail. The worker receives numeric assignments, never a preset label. Mix individual dimensions and finish controls; there is no seed-dependent branch.
+The images above are original static v1 Gallery renders; they predate the active contact profile. The worker receives numeric assignments, never a preset label. Mix individual dimensions and finish controls; there is no seed-dependent branch.
 
 ### Controls
 
@@ -51,13 +59,13 @@ Values below are for **Maple**, not a forced palette. Distances are metres where
 
 ### Measured geometry
 
-Actual default SDK buffers. Sweep peak includes all named examples, both endpoints, opposite alternating extremes and four non-preset combinations. Lower detail reuses the same ports and collider inventory. Small fittings may lose their optical hits when omitted.
+Actual interactive Models SDK buffers. Sweep peak includes all named examples, both endpoints, opposite alternating extremes and four non-preset combinations. Lower detail reuses the same ports and collider inventory. Small fittings may lose their optical hits when omitted.
 
 | Level | Triangles | Vertices | Buffer bytes | Surface ranges | Draws | Sweep peak triangles |
 | ----- | --------- | -------- | ------------ | -------------- | ----- | -------------------- |
-| Near  | 7392      | 5394     | 173808       | 57             | 5     | 10080                |
-| Mid   | 2816      | 2434     | 75312        | 57             | 5     | 3712                 |
-| Far   | 780       | 1140     | 32040        | 55             | 4     | 948                  |
+| Near  | 8184      | 6610     | 207744       | 99             | 5     | 10872                |
+| Mid   | 3480      | 3522     | 105408       | 99             | 5     | 4376                 |
+| Far   | 772       | 1488     | 40344        | 63             | 4     | 940                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "rocking-cradle"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Frocking-cradle`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
 
@@ -65,6 +73,6 @@ Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "rocki
 
 ![Rocking cradle · Maple · native Babylon HD](context.jpg)
 
-**Rocking cradle · Maple** · 7,392 triangles.
+**Rocking cradle · Maple, original static v1 capture** · 7,392 triangles.
 
 [HD settings and reproduction](../../README.md#native-models-review)

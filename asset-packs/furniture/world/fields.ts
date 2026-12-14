@@ -22,6 +22,8 @@ import { controls as servingTrolley } from "../fittings/serving-trolley/controls
 import { controls as roomDivider } from "../fittings/room-divider/controls";
 
 import { controls as rolltop } from "../tables/rolltop/controls";
+import { controls as rockingChair } from "../seating/rocking-chair/controls";
+import { controls as rockingCradle } from "../lounge/rocking-cradle/controls";
 
 /** Read-only editor data: no catalog installation, geometry, host or renderer
  * is imported until the user chooses a World generation or restore action. */
@@ -87,6 +89,8 @@ export const furnitureWorldFields: readonly FurnitureWorldFields[] = Object.free
   expose("serving-trolley", "Serving trolley", servingTrolley),
   expose("room-divider", "Folding room divider", roomDivider),
   expose("rolltop", "Roll-top secretary", rolltop),
+  expose("rocking-chair", "Rocking chair", rockingChair),
+  expose("rocking-cradle", "Rocking cradle", rockingCradle),
 ]);
 
 /** Lightweight, non-authoritative routing hints for opening the matching
@@ -112,4 +116,6 @@ export const furnitureWorldCatalogs: Readonly<Record<string, string>> = Object.f
   "serving-trolley": "ee7753fc7ef2b906745520aabf5c9b886fdf64ded86c8751026c4d86b4fcbc42",
   "room-divider": "59344280856e4c312cf1b7c8cb5789af90fe5d9188adb7f0b0bbe079ec74ee1d",
   rolltop: "7ecb746671208f3d6c73610eb0ea10f4f9d6196ace1cb135f20d3ee7254a0183",
+  "rocking-chair": "f4ca8d54370b950ec1908eb5fbcc0eaa239186d42a315e71c2d38b3b9c14e4e8",
+  "rocking-cradle": "d2345a74f752104c16a1d4db075057a5b8135458131e8fc9296f6d05b393f096",
 });

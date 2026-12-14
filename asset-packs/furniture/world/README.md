@@ -27,6 +27,8 @@ room, character access, occupancy and navigation are separate capabilities.
 | Serving trolley | Push handle folds down outside the fixed trays           |
 | Room divider    | One or two terminal leaves fold around fixed jambs       |
 | Roll-top desk   | Rigid slats turn into a pocket; writing shelf pulls out  |
+| Rocking chair   | Both soles roll under the slatted seat and upper frame   |
+| Rocking cradle  | Basket and bedding follow two real rolling soles         |
 
 [Lightweight field metadata](fields.ts) reads the same physical controls as
 the builders. Its lock table is a browser lookup hint, not authority. The
@@ -54,5 +56,7 @@ refusal and absence of a physical mechanism. [Native probes](../../../tests/inte
 check drawer contacts in a rotated placement and empty space behind an
 angled wardrobe door. They also check the old and new hits of three articulated
 fittings, a travelling slat and an independently extended writing board.
+For the [rocking assemblies](../catalog/rolling.ts), native floor probes
+track the newly loaded facets to both sides of the neutral support.
 These are not claims of standalone World support
 for every Gallery asset or any older signed furniture already inside a Site.

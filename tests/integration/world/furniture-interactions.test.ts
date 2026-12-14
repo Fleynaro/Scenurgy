@@ -388,3 +388,70 @@ it("moves pivoting, sliding and rolling contacts off their original native hit, 
     engine.dispose();
   }
 });
+
+it("moves the native floor contact down each rocker without retaining a static middle box", async () => {
+  const bytes = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
+  const havok = new HavokPlugin(
+    false,
+    await HavokPhysics({ wasmBinary: new Uint8Array(bytes).buffer }),
+  );
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    scene.useRightHandedSystem = true;
+    if (!scene.enablePhysics(Vector3.Zero(), havok)) throw Error("Native physics unavailable");
+    const physics = scene.getPhysicsEngine();
+    if (!(physics instanceof PhysicsEngine)) throw Error("Missing native adapter");
+    for (const id of ["rocking-chair", "rocking-cradle"]) {
+      const item = furnitureWorldScenarios.find((s) => s.id === id);
+      if (!item) throw Error("Missing installation " + id);
+      const kit = await item.installation();
+      const recipe = await kit.prepare({}, await canonicalHash(["rocker", id]), signal);
+      const actor = createMechanismState(recipe.mechanisms);
+      const control = recipe.mechanisms.controls[0];
+      const start = recipe.construction.parts.find((p) => p.id === "rocker.left.8");
+      if (!control || !start) throw Error("Missing central sole");
+      const lease = activateMechanismContacts(scene, {
+        construction: recipe.construction,
+        mechanisms: recipe.mechanisms,
+        placement: item.scenario.pose,
+        initialPoses: actor.poses(0),
+        bounds: item.scenario.scope,
+      });
+      try {
+        expect(lease.colliderIds).toHaveLength(recipe.construction.colliders.length);
+        const hit = (z: number) => {
+          const x = start.pose.position[0];
+          const ray = physics.raycast(new Vector3(x, -0.01, z), new Vector3(x, 0.003, z));
+          return ray.hasHit && ray.body ? lease.colliderOf(ray.body) : undefined;
+        };
+        havok.executeStep(1 / 60, physics.getBodies());
+        expect(hit(0)).toBe("rocker.left.8");
+        const contacts = control.outputs.filter((o) => o.part === start.id && o.kind === "hinge");
+        let tick = 0;
+        for (const target of [0, 1]) {
+          const event = target ? contacts.at(-1) : contacts[0];
+          if (event?.kind !== "hinge") throw Error("Lost rolling edge");
+          actor.setTarget(control, target, tick);
+          const finish = tick + control.durationTicks * (target ? 1 : 0.5);
+          while (tick < finish) {
+            lease.update(actor.poses(++tick));
+            havok.executeStep(1 / 60, physics.getBodies());
+            lease.finishStep();
+          }
+          // Probe within the newly flattened sole, beyond the previous
+          // pivot. A sphere, AABB, or rotating about the seat misses this.
+          expect(hit(0)).toBeUndefined();
+          expect(hit(event.pivot[2] + (target ? 0.01 : -0.01))).toBe(
+            target ? "rocker.left.12" : "rocker.left.4",
+          );
+        }
+      } finally {
+        lease.dispose();
+      }
+    }
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

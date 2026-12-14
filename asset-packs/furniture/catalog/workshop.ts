@@ -66,7 +66,10 @@ export type JointOperation =
   | Omit<Extract<MechanismOutput, { kind: "translate" }>, "part">
   | Omit<Extract<MechanismOutput, { kind: "hinge" }>, "part">;
 interface JointMotion extends Omit<MechanismControl, "outputs"> {
-  readonly motion: JointOperation | ReadonlyMap<string, readonly JointOperation[]>;
+  readonly motion:
+    | JointOperation
+    | { readonly steps: readonly JointOperation[] }
+    | ReadonlyMap<string, readonly JointOperation[]>;
   readonly fixed?: readonly string[];
 }
 interface JointBinding {
@@ -112,7 +115,8 @@ export class Workshop {
       const outputs = leaves
         .filter((leaf) => leaf.last >= level)
         .flatMap(({ id: part }) => {
-          const operations = "kind" in motion ? [motion] : motion.get(part);
+          const operations =
+            "kind" in motion ? [motion] : "steps" in motion ? motion.steps : motion.get(part);
           if (!operations?.length) throw Error("Missing stroke for moving stock: " + part);
           return operations.map((operation) => ({ ...operation, part }));
         });

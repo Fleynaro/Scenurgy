@@ -149,6 +149,18 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "furniture/rocking-chair": {
+      "controls": [
+        "guided rocking on twin rolling soles"
+      ],
+      "evidence": "tests/unit/furniture-runtime-rocking.test.ts"
+    },
+    "furniture/rocking-cradle": {
+      "controls": [
+        "guided basket rocking on twin rolling soles"
+      ],
+      "evidence": "tests/unit/furniture-runtime-rocking.test.ts"
+    },
     "furniture/rolltop": {
       "controls": [
         "rolling tambour and attached pull",
