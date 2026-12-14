@@ -2,6 +2,8 @@
 
 ## Module map
 
+- [Rigid fixture installations](rigid-fixture/README.md): verified standalone assets with post-generation controls, measured travel and read-only replay.
+
 - [Generation execution](execution/README.md): Runs checked admission and retries, dispatches exact catalog capabilities and assembles candidate deltas. The World journal still owns atomic publication.
 - [Commitment planning](commitments/README.md): Closes and queries planning commitments using pinned evidence and bounded read scopes. Live readiness and runtime enforcement do not originate here.
 - [Specialist scheduling](specialists/README.md): Plans dependency components and schedules bounded asynchronous host ports, including newly requested reads. Worker ownership and World authority stay with the host.

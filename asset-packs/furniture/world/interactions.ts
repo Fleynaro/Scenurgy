@@ -1,5 +1,5 @@
-import type { AssetRecipeRecord, GalleryValues } from "@scenurgy/asset-sdk";
-import { canonicalHash, canonicalJson, loadCatalog } from "@scenurgy/contracts";
+import { installRigidFixture } from "@scenurgy/generation/rigid-fixture";
+import type { RigidFixtureProvider } from "@scenurgy/generation/rigid-fixture";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import dresser from "../storage/dresser";
 import filingCabinet from "../storage/filing-cabinet";
@@ -28,10 +28,10 @@ import { furnitureWorldFields } from "./fields";
 
 // These are explicit provider links; discovering an editable Gallery card
 // or naming a provider in a request never installs a World capability.
-type Joinery = Pick<
-  typeof dresser,
-  "id" | "symbols" | "interactionProfile" | "prepareInteraction" | "buildInteraction"
-> & { readonly interactionParameters: (input: unknown) => GalleryValues };
+type Joinery = RigidFixtureProvider & {
+  readonly id: string;
+  readonly symbols: readonly SymbolDefinition[];
+};
 
 const dresserRuntime = {
   namespace: "furniture",
@@ -48,43 +48,12 @@ const dresserRuntime = {
   ],
 } as const;
 
-async function install(
-  item: Joinery,
-  manifest: {
-    readonly namespace: string;
-    readonly version: string;
-    readonly symbols: readonly SymbolDefinition[];
-  },
-) {
-  const packageDigest = await canonicalHash(manifest);
-  const manifestBytes = new TextEncoder().encode(canonicalJson(manifest));
-  const metadata = await loadCatalog(
-    [{ namespace: manifest.namespace, version: manifest.version, digest: packageDigest }],
-    { read: (pin) => Promise.resolve(pin.digest === packageDigest ? manifestBytes : undefined) },
-  );
-  const pin = { catalog: metadata.lock, packageDigest };
-  const interaction = {
-    ...pin,
-    provider: key("make." + item.id),
-    recipeVersion: 2,
-    read: (recipe: AssetRecipeRecord) => item.interactionProfile(pin, recipe),
-  } as const;
-  return Object.freeze({
-    metadata,
-    interaction,
-    parameterize: item.interactionParameters,
-    prepare: (edits: GalleryValues, dependencyFingerprint: string, signal: AbortSignal) =>
-      item.prepareInteraction(pin, edits, dependencyFingerprint, signal),
-    build: (recipe: AssetRecipeRecord, signal: AbortSignal) =>
-      item.buildInteraction(pin, recipe, signal),
-  });
-}
-let installed: ReturnType<typeof install> | undefined;
+let installed: ReturnType<typeof installRigidFixture> | undefined;
 
 /** Opt-in native edition. Never change the original materialization manifest,
  * signed Site stock, render-only Gallery catalog, or static furniture v1. */
 export function installFurnitureInteractions() {
-  return (installed ??= install(dresser, dresserRuntime));
+  return (installed ??= installRigidFixture(dresser, key("make." + dresser.id), dresserRuntime));
 }
 
 // The immutable v2.1 manifest predates the multi-provider editor. Its original
@@ -137,12 +106,12 @@ function edition(
       },
     ],
   };
-  let scenario: ReturnType<typeof install> | undefined;
+  let scenario: ReturnType<typeof installRigidFixture> | undefined;
   return Object.freeze({
     ...info,
     rules,
     stem,
-    installation: () => (scenario ??= install(item, manifest)),
+    installation: () => (scenario ??= installRigidFixture(item, key("make." + item.id), manifest)),
   });
 }
 

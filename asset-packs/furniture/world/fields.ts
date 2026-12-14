@@ -1,3 +1,4 @@
+import type { RigidFixtureFields } from "@scenurgy/generation/rigid-fixture";
 import type { Dials } from "../catalog/dials";
 import { controls as dresser } from "../storage/dresser/controls";
 import { controls as filingCabinet } from "../storage/filing-cabinet/controls";
@@ -28,19 +29,7 @@ import { controls as rockingCradle } from "../lounge/rocking-cradle/controls";
 
 /** Read-only editor data: no catalog installation, geometry, host or renderer
  * is imported until the user chooses a World generation or restore action. */
-export interface FurnitureWorldFields {
-  readonly id: string;
-  readonly label: string;
-  readonly fields: readonly {
-    readonly id: string;
-    readonly label: string;
-    readonly initial: string;
-    readonly min: number;
-    readonly max: number;
-    readonly step: number;
-    readonly choices?: readonly string[];
-  }[];
-}
+export type FurnitureWorldFields = RigidFixtureFields;
 
 /** Expose the actual physical dials; the complete recipe also retains the
  * provider's default finish settings. Never parse a formatted label as a key. */

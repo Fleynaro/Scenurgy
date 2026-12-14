@@ -1,8 +1,16 @@
-import type { AssetBounds, AssetConstruction, BuiltAsset } from "@scenurgy/asset-sdk";
+import {
+  composePoses,
+  type AssetBounds,
+  type AssetConstruction,
+  type AssetPart,
+  type BuiltAsset,
+  type LocalPose,
+} from "@scenurgy/asset-sdk";
 import {
   compileRigidStroke,
   type RigidStroke,
   type MechanismManifest,
+  type MechanismControl,
   type MechanismOutput,
 } from "@scenurgy/asset-sdk/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
@@ -24,7 +32,7 @@ function contained(bounds: AssetBounds, stroke: RigidStroke, point: Vec3, radius
  * joint; detail trim need not acquire an independent body. Reuse a single
  * slot lookup and visit each indexed range once on build/restore, not per tick.
  */
-export function fitsJoineryScope(
+export function fitsFixtureScope(
   {
     prepared,
     built,
@@ -45,13 +53,8 @@ export function fitsJoineryScope(
     )
   )
     return false;
-  const parts = new Map(construction.parts.map((part) => [part.id, part.pose]));
-  const colliders = new Map(
-    construction.colliders.map((collider) => [String(collider.part), collider]),
-  );
-  const motions = new Map<string, RigidStroke>();
+  const motions = new Map<string, { stroke: RigidStroke; control: MechanismControl }>();
   for (const control of mechanisms.controls) {
-    let structural = false;
     const chains = new Map<string, MechanismOutput[]>();
     for (const output of control.outputs) {
       const chain = chains.get(output.part);
@@ -61,24 +64,59 @@ export function fitsJoineryScope(
     for (const [owner, chain] of chains) {
       const stroke = compileRigidStroke(chain, control.initial);
       if (!stroke || motions.has(owner)) return false;
-      motions.set(owner, stroke);
-      const body = colliders.get(owner);
-      if (!body) continue;
-      const part = parts.get(body.part);
-      // Workshop groups are identity frames; per-board orientation is stored
-      // on the box, whose origin stays at the structural member's centre.
-      if (
-        !part ||
-        body.response !== "solid" ||
-        body.shape.kind !== "box" ||
-        body.pose.position.some((v) => v !== 0) ||
-        !contained(scope, stroke, part.position, Math.hypot(...body.shape.size) / 2)
-      )
-        return false;
-      structural = true;
+      motions.set(owner, { stroke, control });
     }
-    if (!structural) return false;
   }
+
+  // Replay construction poses rather than assuming a root-centred, axis-
+  // aligned cabinet. A joint may move angled rails, each with its own box,
+  // or have several off-centre contact proxies below the controlled member.
+  const parts = new Map<string, AssetPart>(construction.parts.map((part) => [part.id, part]));
+  interface Frame {
+    readonly pose: LocalPose;
+    readonly driver: string | undefined;
+  }
+  const frames = new Map<string, Frame>();
+  const structural = new Set<MechanismControl>();
+  for (const body of construction.colliders) {
+    if (body.response === "none") continue;
+    let key: string | undefined = body.part;
+    const path: AssetPart[] = [];
+    while (key !== undefined && !frames.has(key)) {
+      const member = parts.get(key);
+      if (!member || path.length >= parts.size) return false;
+      path.push(member);
+      key = member.parent;
+    }
+    let parent = key === undefined ? undefined : frames.get(key);
+    for (const part of path.reverse()) {
+      const moving = motions.has(part.id);
+      // Multiple moving ancestors would apply unrelated rest-frame deltas
+      // to the same box; this fixture contract has no such composition.
+      if (moving && parent?.driver !== undefined) return false;
+      parent = {
+        pose: parent ? composePoses(parent.pose, part.pose) : part.pose,
+        driver: moving ? part.id : parent?.driver,
+      };
+      frames.set(part.id, parent);
+    }
+    if (!parent?.driver) continue;
+    const motion = motions.get(parent.driver);
+    if (
+      !motion ||
+      body.response !== "solid" ||
+      body.shape.kind !== "box" ||
+      !contained(
+        scope,
+        motion.stroke,
+        composePoses(parent.pose, body.pose).position,
+        Math.hypot(...body.shape.size) / 2,
+      )
+    )
+      return false;
+    structural.add(motion.control);
+  }
+  if (structural.size !== mechanisms.controls.length) return false;
   const slots = new Map(construction.slots.map((slot) => [slot.id, slot.part]));
   const measured = new Set<string>();
   for (const draw of built.geometry) {
@@ -87,7 +125,7 @@ export function fitsJoineryScope(
       if (!part) return false;
       const motion = motions.get(part);
       if (!motion) continue;
-      // Furniture batches emit disjoint runs per member. Collect the eight
+      // Fixture batches emit disjoint runs per member. Collect the eight
       // corners of its measured rest AABB to cover every face and bevel.
       const lo: [number, number, number] = [Infinity, Infinity, Infinity];
       const hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -107,7 +145,8 @@ export function fitsJoineryScope(
       }
       for (const x of [lo[0], hi[0]])
         for (const y of [lo[1], hi[1]])
-          for (const z of [lo[2], hi[2]]) if (!contained(scope, motion, [x, y, z], 0)) return false;
+          for (const z of [lo[2], hi[2]])
+            if (!contained(scope, motion.stroke, [x, y, z], 0)) return false;
       measured.add(part);
     }
   }
