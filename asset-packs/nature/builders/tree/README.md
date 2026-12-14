@@ -89,3 +89,7 @@ Run `npm exec vitest run tests/integration/nature/tree-fracture.test.ts`
 to exercise a complete crown separation on five real LODs, a hollow bare
 trunk, a coarse conifer and an isolated edit in a planted stand. These
 are mesh checks, not a simulation of tree growth or timber mechanics.
+In Models, enter **Flight mode** and select **Enable damage**. The
+[oak browser check](../../../../tests/browser/gallery-surface-damage.spec.ts)
+cuts the stem, observes departing sections and zero root drift, then
+compares the reset frame with the original.

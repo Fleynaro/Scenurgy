@@ -17,8 +17,10 @@ Open **Vehicles → Modular train** for [48 editable examples](trains/thumbnails
 See [Ships](ships/README.md) for marine hull lines, deckhouse access and rig controls.
 
 All seven families support optional [Flight damage](fabrication/README.md#optional-flight-damage).
-Enable **Simulation → Destructible** and enter Flight. The displayed model
-supplies the real surface owners; old settings and World assets stay unchanged.
+Enter **Flight mode** and select **Enable damage**. Flight starts safe even
+if **Simulation → Destructible** was enabled beforehand. The
+[windshield check](../../tests/browser/gallery-surface-damage.spec.ts) starts from ordinary
+inspection and verifies the reset without changing saved settings or World assets.
 
 ## Adding a vehicle family
 
