@@ -67,9 +67,9 @@ export default [
       },
       ...houseFields,
     ],
-    /** @param values - Complete editor state. @returns One isolated worker representation. */
-    async build(values) {
-      return (await import("./preview")).preview(values);
+    /** @param values - Complete editor state. @param destructible - Attach optional inspection damage. @returns One isolated worker representation. */
+    async build(values, destructible = false) {
+      return (await import("./preview")).preview(values, destructible);
     },
   },
 ] satisfies readonly GalleryBuilder[];

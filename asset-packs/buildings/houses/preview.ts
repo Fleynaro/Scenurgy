@@ -4,7 +4,7 @@ import { variationKey } from "./builder";
 import { houses, legacyHouses } from "./symbols";
 import { survey } from "./construction";
 import type { Draft, Shape } from "./draft";
-import { palette } from "./materials";
+import { palette, substances } from "./materials";
 import { mesh, slot } from "./mesh";
 import { decodeHouse, type House } from "./parameters";
 
@@ -61,9 +61,10 @@ function display(d: Draft, p: House): GalleryMesh[] {
   });
 }
 
-/** @param values - Complete checked editor state. @returns A fresh, transferable model.
+/** @param values - Complete checked editor state.
+ * @param destructible - Include stock only in an opted-in flight preview. @returns A fresh, transferable model.
  * Camera sections are presentation only and cannot mutate the resident house recipe. */
-export async function preview(values: GalleryValues): Promise<GalleryModel> {
+export async function preview(values: GalleryValues, destructible = false): Promise<GalleryModel> {
   const { seed, lod, cutaway, ...params } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -89,8 +90,11 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
   const rooms = Array.from(d.groups.values()).filter(
     (g) => g.type === "Room" && (!cut || g.position[1] < p.plinth + cut * p.storeyHeight),
   ).length;
+  const meshes = display(d, p);
   return {
-    meshes: display(d, p),
+    ...(destructible
+      ? (await import("../fracture")).buildingDamage(d, substances(p), p.storeyHeight, meshes)
+      : { meshes }),
     facts: {
       Provider: houses.provider,
       LOD: level,

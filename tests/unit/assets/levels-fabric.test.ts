@@ -213,14 +213,15 @@ describe("interior fabric", () => {
       expect(a.digest).toBe(b.digest);
     }
   });
-  it("migrates both exact historical files; arbitrary style tokens and fractional counts stay rejected", async () => {
+  it("migrates all three exact historical files; arbitrary style tokens and fractional counts stay rejected", async () => {
     const { catalog } = await discover({
       "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
     });
     for (const card of catalog.items.filter((c) => c.id !== "layout")) {
       const values = card.presets[0]?.values;
       if (!values || !card.previousSettings) throw Error();
-      expect(card.previousSettings).toHaveLength(2);
+      expect(card.previousSettings).toHaveLength(3);
+      expect(card.previousSettings[2]?.additions).toEqual({ destructible: false });
       for (const old of card.previousSettings) {
         const original = Object.fromEntries(old.fields.map((f) => [f.key, values[f.key]]));
         const file = { builder: card.key, version: 1, values: original };

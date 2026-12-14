@@ -147,3 +147,19 @@ Inspect each resulting image before replacing the corresponding documentation im
 ![Hall & junction · Panoramic orbit · native Babylon HD](context-panorama.jpg)
 
 **Hall & junction · Panoramic orbit** · 7,768 triangles · 2 live practicals.
+
+## Bounded surface damage in Models
+
+**Flight mode → Enable damage** is available on the six Levels cards, including
+a connected layout. The [stock writer](shell/fracture.ts) uses each solved
+module's own finish and the original contact ranges of the displayed LOD.
+A recess consumes part of the virtual thickness of an enclosing wall, floor
+or ceiling. Its lining remains closed even on repeated edits; an adjacent
+passage is not replaced by a wall. Door leaves, glazing and small fittings
+are distinct from the enclosing sheet. The assembly stays anchored.
+
+This opt-in, local visual state does not edit traversal, physics or a signed
+World recipe. The World worker explicitly requests the ordinary projection;
+only the exact Gallery mineral-grain display hint is omitted from its native
+surface survey. See [structural probes](../../tests/integration/assets/structure-fracture.test.ts)
+and [World projection checks](../../tests/integration/player/levels.test.ts).

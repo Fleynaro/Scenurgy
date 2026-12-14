@@ -1,7 +1,7 @@
 import { galleryPracticals, type GalleryModel, type GalleryStage } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { offset, station, type Cell, type Run } from "../plan/spatial";
-import { mix } from "./surface";
+import { mix, inspectionGrain } from "./surface";
 
 /** @param room - Certified convex room in metres, possibly in a distant layout.
  * @returns A port-relative eye facing across the floor, never an origin-based
@@ -85,9 +85,8 @@ export function inspectShell(model: GalleryModel, module: Cell | Run, cut: numbe
   const meshes =
     model.facts?.LOD === 0
       ? model.meshes.map((draw) => {
-          if (draw.material === "levels:basalt" || draw.material === "levels:calcite")
-            return { ...draw, detail: { kind: "grain", strength: 0.74 } as const };
-          return draw;
+          const detail = inspectionGrain(draw.material);
+          return detail ? { ...draw, detail } : draw;
         })
       : model.meshes;
   return { ...model, meshes, stage };

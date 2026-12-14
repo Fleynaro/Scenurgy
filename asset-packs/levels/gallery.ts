@@ -1,4 +1,4 @@
-import { checkedGalleryValues } from "@scenurgy/asset-sdk";
+import { checkedGalleryValues, withGalleryFracture } from "@scenurgy/asset-sdk";
 import type {
   GalleryBuilder,
   GalleryField,
@@ -200,8 +200,9 @@ class Workshop implements GalleryBuilder {
     }));
   }
   /** @param input - Complete editor data. @returns One certified occurrence,
-   * sectioned after construction and validation only for turntable inspection. */
-  async build(input: GalleryValues) {
+   * @param destructible - Prepare reversible inspection damage.
+   * Sectioned after construction and validation only for turntable inspection. */
+  async build(input: GalleryValues, destructible = false) {
     const v = checkedGalleryValues(this, input);
     const finish = Object.fromEntries(Object.keys(domains).map((k) => [k, v[k]])) as Finish;
     const seed = Number(v.seed),
@@ -264,7 +265,10 @@ class Workshop implements GalleryBuilder {
     const model = await levelModel(plan, detail(v), this.room ? "cell.main" : "link.main");
     const module = this.room ? plan.rooms.find((r) => r.id === "main") : plan.links[0];
     if (!module) throw Error("Missing inspected module");
-    return inspectShell(cutaway(model, plan, Number(v.cut)), module, Number(v.cut));
+    const output = inspectShell(cutaway(model, plan, Number(v.cut)), module, Number(v.cut));
+    return destructible
+      ? { ...output, fracture: (await import("./shell/fracture")).levelFracture(output, plan) }
+      : output;
   }
 }
 /** @param v - Checked scalar values. @returns Concrete discrete representation. */
@@ -300,16 +304,19 @@ class Layout implements GalleryBuilder {
     description: e.description,
     values: levelValues(e.intent, 1, 0.55),
   }));
-  async build(input: GalleryValues) {
+  async build(input: GalleryValues, destructible = false) {
     const v = checkedGalleryValues(this, input),
       plan = planLevel(decodeLevel(String(v.layout)));
     const first = plan.rooms[0];
     if (!first) throw Error("Missing layout entry");
-    return inspectShell(
+    const output = inspectShell(
       cutaway(await levelModel(plan, detail(v)), plan, Number(v.cut)),
       first,
       Number(v.cut),
     );
+    return destructible
+      ? { ...output, fracture: (await import("./shell/fracture")).levelFracture(output, plan) }
+      : output;
   }
 }
 // Starting values only; changing a socket, pitch or rail never invokes
@@ -699,4 +706,8 @@ const buildings = [
   ),
   new Layout(),
 ] satisfies GalleryBuilder[];
-export default Object.freeze(buildings);
+export default Object.freeze(
+  buildings.map((card) =>
+    withGalleryFracture(card, { buildEnabled: (values) => card.build(values, true) }),
+  ),
+);

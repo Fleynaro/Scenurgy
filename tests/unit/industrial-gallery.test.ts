@@ -14,7 +14,8 @@ it("advertises the complete industrial design to the model translator and accept
   expect(catalog.warnings).toEqual([]);
   const model = catalog.items.find((item) => item.key === "buildings/industrial");
   if (!model) throw Error("Missing industrial prompt target");
-  expect(model.fields.length).toBe(Object.keys(defaults).length + 3);
+  expect(model.fields.length).toBe(Object.keys(defaults).length + 4);
+  expect(model.fields.at(-1)).toMatchObject({ key: "destructible", kind: "toggle" });
   expect(model.presets.length).toBeGreaterThanOrEqual(30);
   expect(model.presetSheet?.columns).toBe(6);
   const initial = checkedValues(model, model.presets[0]?.values);

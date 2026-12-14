@@ -2,15 +2,16 @@ import type { GalleryModel, GalleryValues, GalleryMesh } from "@scenurgy/asset-s
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { houses } from "../houses/symbols";
 import { mesh, slot } from "../houses/mesh";
-import { palette } from "./materials";
+import { palette, substances } from "./materials";
 import { decodeCommercial } from "./parameters";
 import { survey } from "./survey";
 import { variationKey } from "./variation";
 
-/** @param values - Complete data from the gallery worker. @returns A single transferable
+/** @param values - Complete data from the gallery worker.
+ * @param destructible - Include stock only in an opted-in flight preview. @returns A single transferable
  * representation, with the same triangle ownership and swatches as the asset recipe.
  * An editor cut removes upper storeys before allocating buffers. */
-export async function preview(values: GalleryValues): Promise<GalleryModel> {
+export async function preview(values: GalleryValues, destructible = false): Promise<GalleryModel> {
   const { lod, seed, cutaway, ...pins } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -77,7 +78,9 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
   const groups = Array.from(d.groups.values());
   const count = (type: string) => groups.filter((g) => g.type === type).length;
   return {
-    meshes,
+    ...(destructible
+      ? (await import("../fracture")).buildingDamage(d, substances(p), p.storeyHeight, meshes)
+      : { meshes }),
     facts: {
       Provider: "buildings:commercial",
       LOD: level,

@@ -74,9 +74,9 @@ export default [
       },
       ...industrialFields,
     ],
-    /** @param values - Isolated complete gallery draft. @returns The selected worker projection. */
-    async build(values) {
-      return (await import("./preview")).preview(values);
+    /** @param values - Isolated complete gallery draft. @param destructible - Attach optional inspection damage. @returns The selected worker projection. */
+    async build(values, destructible = false) {
+      return (await import("./preview")).preview(values, destructible);
     },
   },
 ] satisfies readonly GalleryBuilder[];

@@ -15,6 +15,7 @@ import { planLevel } from "../plan/search";
 import type { LevelIntent } from "../plan/spec";
 import { limits } from "../plan/spec";
 import { address, fingerprint, levelModel, sockets, staticPose } from "../shell/assembly";
+import { inspectionGrain } from "../shell/surface";
 import { levelsEdition, levelsIds, levelsScope, levelsWorld } from "./catalog";
 
 type Birth = Pick<
@@ -129,6 +130,19 @@ async function survey(
     for (const draw of draws) {
       signal.throwIfAborted();
       const { part, positions, normals, indices, surfaces: ranges, ...material } = draw;
+      // The Gallery transport may supply the near-only mineral grain.
+      // It was never part of the signed shell. Normalize ONLY the precise
+      // approved display hint; any other material edit remains hashed and
+      // must fail comparison with the independent construction.
+      const grain = inspectionGrain(material.material);
+      if (
+        grain &&
+        material.detail &&
+        material.detail.kind === grain.kind &&
+        material.detail.strength === grain.strength &&
+        Object.keys(material.detail).length === 2
+      )
+        delete material.detail;
       if (!normals || !ranges || !normals.every(Number.isFinite))
         throw new TypeError("Missing level normals");
       let cursor = 0;
@@ -273,7 +287,13 @@ export async function measureLevels(
   const plan = planLevel(layout);
   const model = worker
     ? await worker(
-        { layout: canonicalJson(layout, limits), lod: levelsEdition.lod, cut: 1 },
+        // Strict Gallery transport requires every field. Damage never enters the signed layout.
+        {
+          layout: canonicalJson(layout, limits),
+          lod: levelsEdition.lod,
+          cut: 1,
+          destructible: false,
+        },
         signal,
       )
     : await levelModel(plan, levelsEdition.lod, undefined, signal);

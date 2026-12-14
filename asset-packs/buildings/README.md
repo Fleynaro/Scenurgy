@@ -210,3 +210,19 @@ This edition supports up to 16 directly named new dependents at genesis,
 using Sleep, Storage, Rest or Light services. Paired workstations,
 population indices and later amendments are not room addresses.
 See the [cold walk and refusal controls](../../tests/integration/settlement/private-units.test.ts).
+
+## Local damage preview
+
+In Models, open a family, enter **Flight mode** and **Enable damage**. All four
+families use the same optional [response writer](fracture.ts), not four copies
+of the damage algorithm. It reads the actual retained shape schedule, including
+the edited cutaway, cladding and LOD. Glazing is thin brittle trim, never a
+structural beam. Wood, alloy, plaster, brick and concrete expose different
+section stock regardless of façade tint. Only foundation or slab stock at
+grade is fixed; the preview does not recoil the site. Surviving structural
+contacts are evaluated by the common runtime. This is a visual model, not a
+building stability calculation. Reset returns the original projection.
+
+The switch defaults off. Normal builds do not generate a fracture schedule.
+The local preview does not change World recipes, static colliders or legacy
+save pins. See [the focused structural tests](../../tests/integration/assets/structure-fracture.test.ts).

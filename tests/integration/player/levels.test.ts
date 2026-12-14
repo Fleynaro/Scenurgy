@@ -1,4 +1,4 @@
-import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { checkedGalleryValues, validatePreparedAsset } from "@scenurgy/asset-sdk";
 import { it, expect, vi, afterEach } from "vitest";
 import { levelExamples } from "@scenurgy/levels-pack/examples";
 import {
@@ -54,7 +54,11 @@ const author = (data: unknown) =>
 const worker: LevelsMaterializer = async (v) => {
   const builder = workshop.find((b) => b.id === "layout");
   if (!builder) throw Error("Missing graph workshop");
-  return structuredClone(await builder.build(v));
+  // Match the real Gallery worker: validate every control, including the
+  // off-by-default flight flag. Never accept fracture stock into World.
+  const model = await builder.build(checkedGalleryValues(builder, v));
+  expect(model.fracture).toBeUndefined();
+  return structuredClone(model);
 };
 afterEach(() => {
   vi.restoreAllMocks();

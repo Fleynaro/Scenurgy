@@ -4,6 +4,15 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { Finish } from "../plan/spec";
 import { offset, tau } from "../plan/spatial";
 
+/** @param material - Fully qualified draw slot.
+ * @returns Only the near inspection grain, never a signed construction field.
+ * Both the viewer and the worker transport use this exact projection. */
+export function inspectionGrain(material: string) {
+  return material === "levels:basalt" || material === "levels:calcite"
+    ? ({ kind: "grain", strength: 0.74 } as const)
+    : undefined;
+}
+
 export type Paint =
   | "calcite"
   | "basalt"
