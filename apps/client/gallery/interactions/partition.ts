@@ -57,19 +57,24 @@ function subset(source: GalleryMesh, ranges: readonly Range[], part: string): Ga
 /** @param operation - One admitted operation, independent of source key order.
  * @returns Only coefficients that affect the model-space transform. */
 function coefficients(operation: MechanismOutput) {
+  // Full-range and implicit phases are identical; partial phases are not.
+  // If only their endpoints matched, the second draw would incorrectly
+  // inherit the first draw's timing during a compound actuator stroke.
+  const phase = operation.phase ?? [0, 1];
   switch (operation.kind) {
     case "translate":
-      return [operation.kind, operation.delta];
+      return [operation.kind, phase, operation.delta];
     case "axialScale":
       return [
         operation.kind,
+        phase,
         operation.anchor,
         operation.axis,
         operation.initialScale,
         operation.finalScale,
       ];
     case "hinge":
-      return [operation.kind, operation.pivot, operation.axis, operation.radians];
+      return [operation.kind, phase, operation.pivot, operation.axis, operation.radians];
   }
 }
 

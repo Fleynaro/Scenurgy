@@ -68,6 +68,42 @@ it("splits a mixed paint batch once, grouping only identical strokes within a si
   ).toHaveLength(4);
 });
 
+it("keeps equal strokes with different actuator phases in separate Babylon draws", () => {
+  const control: MechanismControl = {
+    ...west,
+    outputs: [
+      { ...translate("westEdge"), phase: [0, 0.5] },
+      { ...translate("handle"), phase: [0.5, 1] },
+    ],
+  };
+  const linked: MechanismManifest = { schemaVersion: 1, controls: [control, east] };
+  const engine = new NullEngine();
+  try {
+    const scene = new Scene(engine);
+    const draws = bindMechanisms({ ...source, mechanisms: linked }).meshes.map((source) => ({
+      source,
+      mesh: new Mesh(source.part, scene),
+    }));
+    const player = createInteractionPlayer(linked, draws, () => {});
+    const position = (part: string) =>
+      draws.find(({ source }) => source.part === part)?.mesh.position.y;
+    player.target(control, 1);
+    player.advance(0.25);
+    expect(position("westEdge")).toBe(2);
+    expect(position("handle")).toBe(0);
+    player.advance(0.5);
+    expect(position("westEdge")).toBe(4);
+    expect(position("handle")).toBe(2);
+    expect(position("eastEdge")).toBe(0);
+    player.target(control, 0);
+    player.advance(1);
+    expect(position("westEdge")).toBe(0);
+    expect(position("handle")).toBe(0);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("rejects incomplete ranges, hidden owners, duplicate addresses and moving skies", () => {
   const test = (mesh: GalleryMesh, controls = manifest.controls) =>
     bindMechanisms({ meshes: [mesh], mechanisms: { schemaVersion: 1, controls } });
