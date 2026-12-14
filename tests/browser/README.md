@@ -2,6 +2,17 @@
 
 [Tests](../README.md) · [Client](../../apps/client/README.md)
 
+### Chromium on minimal Linux hosts
+
+Only when the native gamepad monitor is unavailable, set
+`SCENURGY_NO_GAMEPADS=1` before running the browser tests. The
+[render fixture](render-test.ts) installs the existing [no-gamepads page
+hook](../../tools/provider-fixtures/no-gamepads.js) before a rendering
+context navigates. It suppresses controller polling and controller
+connection events, not WebGL, Havok, workers, keyboard or pointers.
+Leave the flag unset for regular hardware and input checks. Worker-only
+suites and tests requiring native input do not opt into this fixture.
+
 [Outfit workbench](outfit.spec.ts) enters a clothing card, switches body, edits ancestry and dye, adds another piece, checks undo, restores a saved file and exercises the original canvas in motion and on a narrow viewport. Run `npm run test:browser -- outfit.spec.ts`.
 
 [Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/README.md) and [workbench](../../apps/client/gallery/workbench.png).

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./render-test";
 
 const views = ["front", "back", "left", "right", "top", "bottom", "perspective"] as const;
 

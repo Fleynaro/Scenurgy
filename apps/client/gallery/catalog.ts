@@ -93,7 +93,27 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
   const items: Card[] = [],
     warnings: string[] = [];
   const entries = Object.entries(packs).sort(([a], [b]) => a.localeCompare(b));
-  const results = await Promise.allSettled(entries.map(([, load]) => load()));
+  // In Vite development each import fans out to a graph of native ESM fetches.
+  // Launching every graph together can exhaust Chromium's request queue and
+  // hide a whole pack for the lifetime of this worker. Three rolling lanes
+  // keep independent packs in flight without waiting at a batch barrier.
+  const pending = entries.entries();
+  const results: PromiseSettledResult<Awaited<ReturnType<Loader>>>[] = [];
+  await Promise.all(
+    Array.from({ length: Math.min(3, entries.length) }, async () => {
+      // The claim is synchronous, before the first await. Only this lane can
+      // finish this slot; validation below still resolves aliases in path order.
+      for (const [index, [, load]] of pending) {
+        try {
+          results[index] = { status: "fulfilled", value: await load() };
+        } catch (reason) {
+          // Synchronous loader faults and rejected dynamic imports are local
+          // to this pack. Keep the established warning, not a raw module URL.
+          results[index] = { status: "rejected", reason };
+        }
+      }
+    }),
+  );
   results.forEach((result, i) => {
     const pack = entries[i]?.[0].split("/").at(-2) ?? "";
     if (

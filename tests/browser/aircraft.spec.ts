@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./render-test";
 
 test("aircraft previews retain hidden tail controls and export a canard conversion at three levels", async ({
   page,

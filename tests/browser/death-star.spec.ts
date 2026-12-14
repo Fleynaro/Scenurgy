@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./render-test";
 import { openShip } from "./ship-gallery";
 
 test("Death Star combines a changing construction front and independent dish travel", async ({

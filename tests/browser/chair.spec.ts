@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "./render-test";
 import { reviewFurniture } from "./studio-furniture";
 
 test("Studio captures two spindle chair variants with real seat attribution and releases each preview", ({

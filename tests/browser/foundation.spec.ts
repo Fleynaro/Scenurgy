@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { reportEcho } from "../../packages/test-harness/report";
+import { test as renderTest } from "./render-test";
 
-test("real browser initializes PBR, Havok and traced worker; captures and disposes", async ({
+renderTest("real browser initializes PBR, Havok and traced worker; captures and disposes", async ({
   page,
   browser,
 }, testInfo) => {

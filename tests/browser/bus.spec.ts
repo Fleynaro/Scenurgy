@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./render-test";
 
 test("bus previews articulate three sections in the real worker", async ({ page }, info) => {
   test.setTimeout(300_000);

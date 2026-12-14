@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./render-test";
 import { build } from "vite";
 import type { SkyReview } from "./atmosphere-review-scene";
 

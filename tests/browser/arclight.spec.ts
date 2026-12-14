@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./render-test";
 import { openShip } from "./ship-gallery";
 
 test("Arclight cruiser renders seven gallery views and rebuilds a 1,500 m survey variant", async ({
