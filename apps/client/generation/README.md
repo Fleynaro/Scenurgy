@@ -198,7 +198,7 @@ The [projection](../../../asset-packs/generation/core/horizon.ts) keeps
 the same terrain edge samples, water and road routes; distant buildings
 use the first compatible stock recipe, not an additional full construction
 or clearance proof. Far crowns are silhouettes. Fine street objects, cave
-openings and decorated buildings arrive with the native window. Expect
+openings and most decorated buildings arrive with the native window. Expect
 a detail change on promotion, particularly if a tight plot needs fallback
 stock. The outer ring is not a navigable or interactive world.
 
@@ -274,6 +274,19 @@ the loading screen. During flight, [WindowStream](residency.ts) instead:
    targets 3 ms (6 ms while stationary), 64 checkpoints or 2 MiB, whichever
    comes first. These are soft targets: one Babylon mesh, texture or
    driver call cannot be preempted. Unfinished compilation yields.
+   For the same document with a horizon, the first camera/shadow checks go
+   to visible, large **incoming buildings**, nearest envelope first. On
+   readiness a whole building can visually replace its exact signed survey
+   index range, even before other shaders or the crossing are ready. This
+   borrows already-uploaded meshes, up to five owners, 48 extra draws and
+   32,000 triangles. No additional page, builder, buffer or GPU fence.
+   The transient meshes are not pickable or collision authority. Cancel
+   restores the original draw ranges; commit returns the meshes to native
+   space. The Worker still generates and validates the whole request first.
+   Canvas `data-preview-facades` counts pending substitutions. After commit,
+   `data-early-facades` and `data-first-facade-ms` report eligible swaps
+   and time from staging start to the first substitution (not a frame-time
+   guarantee or an end-to-end generation measurement).
 3. Signals flight only after the upload succeeds. The same ticket,
    seam and loaded-ground guard still apply. On acceptance it switches
    the visible meshes, light bounds, picking table and camera origin

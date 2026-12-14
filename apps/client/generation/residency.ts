@@ -5,6 +5,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
+import { FacadePreview, type WarmDraw } from "./facades";
 import { observer } from "./cameras";
 import type { surfaces } from "./materials";
 import type { FrameData } from "./gateway";
@@ -13,6 +14,7 @@ import { offset, surveyRunway } from "./follow";
 type Group = { part: ProjectedMesh; instances: Instance[] };
 type Binding = Map<AbstractMesh, Group>;
 export interface WindowLease {
+  readonly survey?: { revision: number; instances: readonly Instance[] };
   /** Optional visual-only XZ reach and Y clearance. */
   readonly runway: ReturnType<typeof surveyRunway>;
   /** Submitted geometry and native mip chains, not driver allocation. */
@@ -101,14 +103,15 @@ function drawable(mesh: Mesh, shadows?: ShadowGenerator): boolean {
 }
 
 /** One resumable plan shared by first mount and streaming. Only new
- * templates are writable. No visibility, observer or binding changes on
- * existing meshes until every upload has succeeded. */
+ * templates are writable. A bounded survey substitution can start only
+ * after all uploads. Observer and binding remain authoritative. */
 function* build(
   frame: FrameData,
   create: ReturnType<typeof surfaces>,
   fresh: Mesh[],
   old?: WindowLease,
   shadows?: ShadowGenerator,
+  preview?: FacadePreview,
 ): Upload {
   const origin = offset(frame.center),
     toLocal = observer(frame.center);
@@ -127,7 +130,7 @@ function* build(
     0,
     old ? old.origin[1] - origin[1] : 0,
   );
-  const warming: [Mesh, ShadowGenerator | undefined][] = [];
+  const warming: WarmDraw[] = [];
   let ceiling = -Infinity;
   let triangles = 0,
     count = 0;
@@ -222,6 +225,7 @@ function* build(
   const departed: AbstractMesh[] = [];
   if (old) for (const mesh of old.binding.keys()) if (!binding.has(mesh)) departed.push(mesh);
 
+  if (preview && old) yield* preview.prioritize(old, binding, warming);
   // WebGL can compile asynchronously. One pass over the not-yet-ready
   // draws per frame, never a busy spin. Do not publish a partially built
   // window if a shader cannot become ready.
@@ -231,6 +235,7 @@ function* build(
     let write = 0;
     for (const pair of warming) {
       if (!drawable(...pair)) warming[write++] = pair;
+      else preview?.ready(pair[0]);
       if (++count % 4 === 0) yield 0;
     }
     warming.length = write;
@@ -243,6 +248,9 @@ function* build(
     departed,
     overlapBytes,
     window: {
+      ...(frame.surround && {
+        survey: { revision: frame.stats.revision, instances: frame.surround },
+      }),
       runway: surveyRunway(frame, ceiling),
       bytes,
       images,
@@ -296,6 +304,9 @@ export interface UploadStats {
   largestBytes: number;
   overlapBytes: number;
   elapsedMs: number;
+  /** First complete foreground façade relative to this upload, not generation. */
+  firstFacadeMs?: number;
+  facades?: number;
 }
 interface Pending {
   readonly stats: UploadStats;
@@ -304,6 +315,7 @@ interface Pending {
   readonly from: WindowLease;
   readonly fresh: Mesh[];
   readonly work: Upload;
+  readonly preview?: FacadePreview;
   readonly resolve: (frame: FrameData) => void;
   readonly reject: (failure: unknown) => void;
   waiting?: boolean;
@@ -351,7 +363,19 @@ export class WindowStream {
     if (stamp !== this.ticket) throw new DOMException("Cancelled window", "AbortError");
     return new Promise((resolve, reject) => {
       const fresh: Mesh[] = [];
+      const origin = offset(frame.center);
+      const dx = from.origin[0] - origin[0],
+        dz = from.origin[1] - origin[1];
+      const preview =
+        frame.radius &&
+        frame.horizon &&
+        frame.map.mode === "exterior" &&
+        from.survey?.revision === frame.stats.revision &&
+        (dx || dz)
+          ? new FacadePreview(new Vector3(dx, 0, dz))
+          : undefined;
       this.pending = {
+        ...(preview && { preview }),
         stats: {
           slices: 0,
           workMs: 0,
@@ -364,7 +388,7 @@ export class WindowStream {
         frame,
         from,
         fresh,
-        work: build(frame, this.create, fresh, from, this.shadows),
+        work: build(frame, this.create, fresh, from, this.shadows, preview),
         resolve,
         reject,
       };
@@ -386,8 +410,14 @@ export class WindowStream {
     const pending = this.pending;
     this.pending = undefined;
     if (!pending) return;
+    pending.preview?.restore();
     if (pending.fresh.length) this.retirement = this.retire(pending.fresh);
     pending.reject(new DOMException("Cancelled window", "AbortError"));
+  }
+
+  /** Only actual, completely warmed native substitutions. */
+  get previewCount() {
+    return this.pending?.preview?.count ?? 0;
   }
 
   /** No second readiness retry in the same frame, even on an idle host. */
@@ -445,6 +475,7 @@ export class WindowStream {
             }
             bytes += step.value;
           } catch (error) {
+            pending.preview?.restore();
             this.pending = undefined;
             this.retirement = this.retire(pending.fresh);
             pending.reject(error);
@@ -455,6 +486,11 @@ export class WindowStream {
       }
     } finally {
       if (stats) {
+        const current = this.pending;
+        if (current?.preview?.count) {
+          stats.firstFacadeMs ??= current.ready ? stats.elapsedMs : this.now() - current.started;
+          stats.facades = current.preview.count;
+        }
         const ms = this.now() - start;
         stats.slices++;
         stats.workMs += ms;
@@ -475,6 +511,7 @@ export class WindowStream {
   commit(frame: FrameData): WindowLease {
     const job = this.pending;
     if (!job?.ready || job.frame !== frame) throw Error("Window is not ready to publish.");
+    job.preview?.restore();
     const { window: next, departed, retained } = job.ready;
     const dx = job.from.origin[0] - next.origin[0],
       dz = job.from.origin[1] - next.origin[1];

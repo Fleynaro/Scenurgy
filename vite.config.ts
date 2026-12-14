@@ -135,6 +135,7 @@ export default defineConfig({
       "@babylonjs/core/Lights/light",
       "@babylonjs/core/Instrumentation/sceneInstrumentation",
       "@babylonjs/core/Maths/math.color",
+      "@babylonjs/core/Maths/math.frustum",
       "@babylonjs/core/Maths/math.vector",
       "@babylonjs/core/scene",
       "@babylonjs/core/Cameras/camera",

@@ -1,3 +1,6 @@
+import { parseLocalId } from "@scenurgy/contracts";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
@@ -180,7 +183,7 @@ describe("staged flight projection", () => {
         if (mesh.part === "later") throw Error("upload failed");
         return create(mesh);
       },
-      { sweep: create.sweep },
+      { sweep: create.sweep, setQuality: create.setQuality },
     );
     const stream = new WindowStream(failing, now);
     const request = stream.prepare(Promise.resolve(next), old);
@@ -303,4 +306,163 @@ it("sets clearance from the actual roof of the full survey, never a clipped ring
   expect(surveyRunway({ ...complete, surround: outer.slice(1) }, 109)).toBeUndefined();
   expect(surveyRunway({ ...complete, radius: 0 }, 109)).toBeUndefined();
   expect(surveyRunway({ ...complete, stats: native.stats }, 109)).toBeUndefined();
+});
+/** Signed (-1,0) -> (0,0). Ordinary view culls the west side; the incoming
+ * rank is deliberately in the opposite order to worker packet order. */
+function previewFixture() {
+  const { create, scene, stream, drain, lookup, readiness } = sceneForTest();
+  const camera = new FreeCamera("flight", new Vector3(0, 4, 0), scene);
+  camera.setTarget(new Vector3(220, 8, 0));
+  const building = (id: string, x: number): Instance => {
+    const part = (suffix: string): GalleryMesh => ({
+      part: id + suffix,
+      material: "masonry",
+      color: [0.6, 0.6, 0.6],
+      positions: new Float32Array([0, 0, -7, 0, 35, 0, 0, 0, 7]),
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    return {
+      ...item(id, x, [part("-wall"), part("-glass")]),
+      at: { x, y: 0, z: 64 },
+      providerId: "buildings.house",
+      classId: "house",
+    };
+  };
+  const ids = ["street", "nearest", "tree", "west", "further"];
+  const batch: GalleryMesh = {
+    part: "horizon",
+    material: "survey",
+    color: [1, 1, 1],
+    positions: new Float32Array([0, 0, 0, 0, 1, 0, 1, 0, 0]),
+    indices: new Uint16Array(ids.flatMap(() => [0, 1, 2])),
+    surfaces: ids.map((part, index) => ({
+      part,
+      slot: parseLocalId("survey", "owner"),
+      firstIndex: index * 3,
+      indexCount: 3,
+    })),
+  };
+  const proxy = {
+    ...item("old skyline", 120, [batch]),
+    classId: "survey",
+    providerId: "generation:horizon",
+  };
+  const lease = install(
+    { ...frame(-1, [item("road", 10)]), surround: [proxy], horizon: 3 },
+    create,
+  );
+  const next: FrameData = {
+    ...frame(0, [
+      item("late", 170),
+      building("west", -320),
+      building("further", 228),
+      building("nearest", 130),
+    ]),
+    horizon: 3,
+  };
+  const draw = lease.templates.get(batch);
+  if (!draw) throw Error("Missing old survey");
+  const drawn = () =>
+    draw.subMeshes.map((d) => [d.indexStart, d.indexCount]).sort(([a], [b]) => (a ?? 0) - (b ?? 0));
+  return { lookup, draw, drawn, lease, next, stream, drain, readiness };
+}
+
+describe("nearest signed façade previews", () => {
+  it("shows whole owners nearest first while another shader is pending; restores precise ranges after reversal", async () => {
+    const { lookup, draw, drawn, lease, next, stream, drain, readiness } = previewFixture();
+    const calls: string[] = [];
+    readiness.mockImplementation(function (this: Mesh) {
+      calls.push(this.name);
+      return this.name !== "late" && this.name !== "further-glass";
+    });
+    const original = draw.getIndices();
+    const request = stream.prepare(Promise.resolve(next), lease);
+    await Promise.resolve();
+    drain(35);
+    expect(calls.slice(0, 2)).toEqual(["nearest-wall", "nearest-glass"]);
+    expect(lookup("nearest-wall")?.isEnabled()).toBe(true);
+    expect(lookup("nearest-glass")?.isPickable).toBe(false);
+    expect(lookup("nearest-wall")?.getWorldMatrix().getTranslation().x).toBe(194);
+    expect(lookup("west-wall")?.isEnabled()).toBe(false);
+    expect(lookup("further-wall")?.isEnabled()).toBe(false);
+    expect(drawn()).toEqual([
+      [0, 3],
+      [6, 9],
+    ]);
+    expect(draw.getIndices()).toBe(original);
+    expect(lease.origin).toEqual([-64, 64]);
+    expect(lease.binding.size).toBe(2);
+    expect(() => stream.commit(next)).toThrow(/not ready/u);
+    stream.cancel();
+    expect(drawn()).toEqual([[0, 15]]);
+    expect(lookup("nearest-wall")?.isEnabled()).toBe(false);
+    await expect(request).rejects.toMatchObject({ name: "AbortError" });
+    drain();
+    expect(lookup("nearest-wall")).toBeUndefined();
+  });
+  it("restores publication space and picking exactly once, even after a partial shader pass", async () => {
+    const { lookup, draw, drawn, lease, next, stream, drain, readiness } = previewFixture();
+    readiness.mockImplementation(function (this: Mesh) {
+      return this.name !== "late";
+    });
+    const request = stream.prepare(Promise.resolve(next), lease);
+    await Promise.resolve();
+    drain(30);
+    expect(drawn()).toEqual([
+      [0, 3],
+      [6, 6],
+    ]);
+    const preview = lookup("nearest-glass");
+    readiness.mockReturnValue(true);
+    drain();
+    const current = stream.commit(await request);
+    expect(draw.isEnabled()).toBe(false);
+    expect(current.origin).toEqual([64, 64]);
+    expect(preview?.getWorldMatrix().getTranslation().x).toBe(66);
+    expect(preview?.isPickable).toBe(true);
+    expect(preview?.isEnabled()).toBe(true);
+    expect(stream.stats?.facades).toBe(2);
+    expect(stream.stats?.firstFacadeMs).toBeLessThan(stream.stats?.elapsedMs ?? 0);
+  });
+  it("skips oversized or shared owner draws without suppressing an unrelated proxy", async () => {
+    const { lookup, drawn, lease, next, stream, drain } = previewFixture();
+    const revised = {
+      ...next,
+      instances: next.instances.flatMap((i) => {
+        if (i.id === "further") return [i, { ...i, id: "other" }];
+        if (i.id !== "nearest") return [i];
+        return [{ ...i, meshes: i.meshes.map((m) => ({ ...m, indices: new Uint16Array(96003) })) }];
+      }),
+    };
+    const ready = stream.prepare(Promise.resolve(revised), lease);
+    await Promise.resolve();
+    drain(35);
+    await ready;
+    expect(stream.previewCount).toBe(0);
+    expect(drawn()).toEqual([[0, 15]]);
+    expect(lookup("nearest-glass")?.isEnabled()).toBe(false);
+    expect(lookup("further-wall")?.isEnabled()).toBe(false);
+    stream.cancel();
+  });
+  it("does not preview a different revision or leave a cutout if late warming fails", async () => {
+    const { lookup, drawn, lease, next, stream, drain, readiness } = previewFixture();
+    const changed = { ...next, stats: { ...next.stats, revision: 2 } };
+    const stale = stream.prepare(Promise.resolve(changed), lease);
+    await Promise.resolve();
+    drain(30);
+    await stale;
+    expect(drawn()).toEqual([[0, 15]]);
+    stream.cancel();
+    drain();
+    readiness.mockImplementation(function (this: Mesh) {
+      if (this.name === "late") throw Error("refused shader");
+      return true;
+    });
+    const failed = stream.prepare(Promise.resolve(next), lease);
+    await Promise.resolve();
+    drain(32);
+    await expect(failed).rejects.toThrow(/refused shader/u);
+    expect(drawn()).toEqual([[0, 15]]);
+    expect(lookup("nearest-glass")?.isEnabled()).not.toBe(true);
+  });
 });

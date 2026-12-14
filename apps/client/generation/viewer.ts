@@ -172,6 +172,8 @@ export function present(
               canvas.dataset.uploadSlices = String(stream.stats.slices);
               canvas.dataset.uploadPeakMs = stream.stats.longestMs.toFixed(2);
               canvas.dataset.uploadPeakBytes = String(stream.stats.largestBytes);
+              canvas.dataset.earlyFacades = String(stream.stats.facades ?? 0);
+              canvas.dataset.firstFacadeMs = stream.stats.firstFacadeMs?.toFixed(2) ?? "";
             }
             session?.clearSelection();
             lease = updated;
@@ -311,6 +313,7 @@ export function present(
           const eye = session.position();
           const active = scene.activeCamera;
           canvas.dataset.eye = eye.map((n) => n.toFixed(4)).join(",");
+          canvas.dataset.previewFacades = String(stream.previewCount);
           canvas.dataset.follow = session.expansion?.status();
           if (active) {
             canvas.dataset.projected = active.position
