@@ -12,6 +12,8 @@ import shoppingCentre from "./shopping-centre/gallery";
 
 import tvTower from "./tv-tower/gallery";
 
+import theatre from "./theatre/gallery";
+
 /** One cross-pack daylight stage. Geometry is constructed only on selection. */
 export default stagedGallery(
   [
@@ -23,6 +25,7 @@ export default stagedGallery(
     ...church,
     ...shoppingCentre,
     ...tvTower,
+    ...theatre,
   ],
   {
     profile: "landscape",

@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 0,
+      "file": "opera.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [-12, 8.5, 67, 0, 14.35, -3, 0.555]
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 1,
+      "file": "loggia.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [4, 7, 51, 0, 10, -3, 0.55]
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 2,
+      "file": "white.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [1, 8, 56, 0, 9, -4, 0.5]
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 3,
+      "file": "arcade.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [-35, 8.2, 58, 0, 8, -9, 0.57]
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 4,
+      "file": "hall.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [13, 9.5, 87, 0, 13.6, -4, 0.62]
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 5,
+      "file": "shuttered.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [19, 5.5, 43, 0, 7, -4, 0.56]
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 0,
+      "file": "close.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [-6, 3, 14, 0, 5.5, 0.5, 0.9]
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 0,
+      "file": "roof.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [-51, 39, 51, 0, 9, -13, 0.65]
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [-12, 8.5, 67, 0, 14.35, -3, 0.555],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "camera": [-12, 8.5, 67, 0, 14.35, -3, 0.555],
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "theatre",
+      "preset": 0,
+      "file": "eco.jpg",
+      "quality": "eco",
+      "geometryQuality": "eco",
+      "camera": [-6, 3, 14, 0, 5.5, 0.5, 0.9]
+    }
+  ]
+}

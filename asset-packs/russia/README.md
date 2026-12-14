@@ -14,6 +14,7 @@ Open **Models → Russia** and select a builder category. Each builder represent
 - [Orthodox church / Православный храм](church/README.md): adjustable nave, apses, domes, belfries, arcades, stairways and connected compounds in **Sacred architecture**.
 - [Shopping centre / Торговый центр](shopping-centre/README.md): district shops, bowed glazed entrances, multi-wing malls, modular tenant signs and loading bays in **Commercial buildings**.
 - [Television tower / Телевышка](tv-tower/README.md): configurable steel lattices, concrete cores, service decks, beacons and antenna arrays in **Communications**.
+- [Theatre / Театр](theatre/README.md): composable porticoes, vestibules, stagehouse volumes and articulated entrances in **Public buildings**.
 
 ## Integration boundary
 
