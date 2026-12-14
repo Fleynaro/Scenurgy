@@ -486,7 +486,9 @@ test("car side doors open independently without a new Gallery build", async ({ p
   await page.getByLabel("Rendering quality").selectOption("hd");
   await button("Interact").click();
   const control = page.getByLabel("Control", { exact: true });
-  await expect(control.locator("option")).toHaveCount(6);
+  await expect(
+    control.locator("option").filter({ hasText: /^(Hood|Trunk|(Front|Rear) (left|right) door)$/ }),
+  ).toHaveCount(6);
   const read = async () => {
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -519,5 +521,41 @@ test("car side doors open independently without a new Gallery build", async ({ p
     await settled(0);
   }
   expect(await read()).toBe(closed);
+  await noRebuild();
+});
+
+test("car running gear composes steering, rolling and suspension on retained geometry", async ({
+  page,
+}, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(page, "vehicles%2Fmodern-car");
+  await page.getByLabel("Camera angle").selectOption("right");
+  await button("Interact").click();
+  const control = page.getByLabel("Control", { exact: true });
+  const read = async () => {
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    return frame();
+  };
+  const poses = new Set([await read()]);
+  for (const [label, action] of [
+    [/Roll wheels/, "Forward"],
+    [/Steer$/, "Right"],
+    [/frontRight.*Wheel travel/, "Compress"],
+  ] as const) {
+    const option = control.locator("option").filter({ hasText: label });
+    await expect(option).toHaveCount(1);
+    const value = await option.getAttribute("value");
+    if (!value) throw Error("Missing running gear control");
+    await control.selectOption(value);
+    await button(action).click();
+    await settled(1);
+    poses.add(await read());
+  }
+  expect(poses.size).toBe(4);
+  await page.getByLabel("3D model").screenshot({ path: info.outputPath("wheel-side.jpg") });
+  await page.getByLabel("Camera angle").selectOption("perspective");
+  await read();
+  await page.getByLabel("3D model").screenshot({ path: info.outputPath("wheel-perspective.jpg") });
   await noRebuild();
 });

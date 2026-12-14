@@ -41,34 +41,40 @@ test("Models picks an exact shared-mesh tyre, mirror and window and the selected
     await expect(inspect).toHaveAttribute("data-part", part);
     await ready();
   };
-  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => {
-    // Compare actual framebuffer colors at fixed framing; no overlays or
-    // inspector pixels flow into this independent readback.
-    const copy = document.createElement("canvas");
-    copy.width = 224;
-    copy.height = 160;
-    const ctx = copy.getContext("2d");
-    if (!ctx) throw Error("Missing color readback");
-    ctx.drawImage(el, 0, 0, copy.width, copy.height);
-    return [...ctx.getImageData(0, 0, copy.width, copy.height).data];
-  });
-  const digest = async () => createHash("sha256")
-    .update(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).digest("hex");
+  const pixels = () =>
+    canvas.evaluate((el: HTMLCanvasElement) => {
+      // Compare actual framebuffer colors at fixed framing; no overlays or
+      // inspector pixels flow into this independent readback.
+      const copy = document.createElement("canvas");
+      copy.width = 224;
+      copy.height = 160;
+      const ctx = copy.getContext("2d");
+      if (!ctx) throw Error("Missing color readback");
+      ctx.drawImage(el, 0, 0, copy.width, copy.height);
+      return [...ctx.getImageData(0, 0, copy.width, copy.height).data];
+    });
+  const digest = async () =>
+    createHash("sha256")
+      .update(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL()))
+      .digest("hex");
 
   const clean = await pixels();
   await pick(0.207, 0.531, "frontRight.tyre");
   await expect(inspect.locator("strong")).toContainText(/tyre/i);
-  await expect(stageAction).toHaveCount(0);
-  await expect(inspectorAction).toHaveCount(0);
+  await expect(stageAction).toHaveText("Forward · Roll wheels");
+  await expect(inspectorAction).toHaveText("Forward · Roll wheels");
   const colored = await pixels();
   let changed = 0;
   for (let k = 0; k < clean.length; k += 4) {
-    if ([0, 1, 2].some((channel) =>
-      Math.abs(Number(clean[k + channel]) - Number(colored[k + channel])) > 12)) {
+    if (
+      [0, 1, 2].some(
+        (channel) => Math.abs(Number(clean[k + channel]) - Number(colored[k + channel])) > 12,
+      )
+    ) {
       changed++;
       const x = ((k / 4) % 224) / 224;
-      // The rear tyre, neighboring tread and all body paint use other owners
-      // although they share the worker's native draw with this selection.
+      // Only the selected sidewall lights up. Its adjacent tread is part of
+      // the very same moving material draw, but has its own semantic owner.
       expect(x).toBeLessThan(0.31);
       expect(x).toBeGreaterThan(0.13);
     }
@@ -76,9 +82,9 @@ test("Models picks an exact shared-mesh tyre, mirror and window and the selected
   expect(changed).toBeGreaterThan(10);
   await page.screenshot({ path: info.outputPath("exact-front-right-tyre.jpg"), type: "jpeg" });
 
-  await pick(0.380, 0.431, "cabin.right.mirror.signal");
+  await pick(0.38, 0.431, "cabin.right.mirror.signal");
   await expect(inspect.locator("strong")).toContainText(/mirror indicator/i);
-  await pick(0.380, 0.440, "cabin.right.mirror");
+  await pick(0.38, 0.44, "cabin.right.mirror");
   await expect(inspect.locator("strong")).toContainText(/wing mirror/i);
   await pick(0.499, 0.446, "cabin.right.front");
   await expect(inspect.locator("strong")).toContainText(/side window/i);
@@ -93,7 +99,10 @@ test("Models picks an exact shared-mesh tyre, mirror and window and the selected
   await expect(inspect).toHaveAttribute("data-part", "rightFrontDoor");
   // Let the actual low-cost live clock finish before saving a visual proof.
   await page.waitForTimeout(870);
-  await page.screenshot({ path: info.outputPath("selected-front-right-door-open.jpg"), type: "jpeg" });
+  await page.screenshot({
+    path: info.outputPath("selected-front-right-door-open.jpg"),
+    type: "jpeg",
+  });
   await inspectorAction.click();
   await expect(stageAction).toHaveText("Open · Front right door");
   await expect.poll(digest).toBe(closed);

@@ -9,6 +9,8 @@ export interface GalleryLightControl extends MechanismAddress {
   readonly kind: "light";
   readonly label: string;
   readonly initial: 0 | 1;
+  /** Opt into fractional power targets. Ordinary switches retain named stops. */
+  readonly continuous?: boolean;
   readonly durationTicks: number;
   readonly light: string;
   /** Primary physical emitter whose location supplies this practical. */
@@ -33,7 +35,7 @@ export const lightStops = [
  * not object bounds, guessed material names or positions synthesized by UI. */
 export interface GalleryPracticalHead
   extends Practical,
-    Pick<GalleryLightControl, "linkedLenses" | "hideWhenOff"> {
+    Pick<GalleryLightControl, "linkedLenses" | "hideWhenOff" | "continuous"> {
   readonly id: string;
   readonly lens: string;
   readonly label: string;
@@ -84,6 +86,7 @@ export function galleryLightRig(heads: readonly GalleryPracticalHead[], circuits
       bank.some(
         (head) =>
           head.on !== pilot.on ||
+          head.continuous !== pilot.continuous ||
           head.hideWhenOff !== pilot.hideWhenOff ||
           head.color !== pilot.color ||
           head.emission !== pilot.emission ||
@@ -100,7 +103,7 @@ export function galleryLightRig(heads: readonly GalleryPracticalHead[], circuits
       ...(head.linkedLenses ?? []),
     ]);
     if (linkedLenses.length > 31) throw Error("Too many lenses on a practical circuit");
-    const rated = { at, color, range, intensity };
+    const rated = { at, color, range, intensity, ...(pilot.beam && { beam: pilot.beam }) };
     if (on) lights.push({ id, ...rated });
     lightControls.push({
       kind: "light",
@@ -112,6 +115,7 @@ export function galleryLightRig(heads: readonly GalleryPracticalHead[], circuits
       light: id,
       lens,
       ...(linkedLenses.length > 0 && { linkedLenses }),
+      ...(pilot.continuous && { continuous: true }),
       ...(pilot.hideWhenOff && { hideWhenOff: true }),
       ...(!on && { standby: rated }),
       ratedEmission: emission,
@@ -150,7 +154,14 @@ export function prepareGalleryLightRig(model: GalleryModel): GalleryModel {
     if (!record(standby) || control.initial !== 0 || lights.length >= 2)
       throw Error("Invalid dormant practical");
     const { at, color, range, intensity } = standby;
-    lights.push({ id: control.light, at, color, range, intensity });
+    lights.push({
+      id: control.light,
+      at,
+      color,
+      range,
+      intensity,
+      ...(standby.beam && { beam: standby.beam }),
+    });
     return rest;
   });
   return lights.length === stage.lights.length
@@ -172,8 +183,14 @@ function record(value: unknown): value is Record<string, unknown> {
  * establish a point-light owner. A dimming binding may not simultaneously
  * move the lens until the light has an authored spatial-follow contract. */
 export function validateGalleryLightControls(model: GalleryModel, owners: ReadonlySet<string>) {
-  const controls = model.lightControls;
-  if (controls === undefined) return;
+  // A dimmer may own real lights without using the fixed-lens switch
+  // format. Check those sources as strictly as a switched practical.
+  const controls = model.lightControls === undefined ? [] : model.lightControls;
+  if (
+    model.lightControls === undefined &&
+    !model.emissionControls?.some((c) => c.practicals !== undefined)
+  )
+    return;
   const points = model.stage?.lights;
   if (!array(controls) || controls.length > 2 || !points || !array(points) || points.length > 2)
     throw Error("Invalid practical light controls");
@@ -211,6 +228,7 @@ export function validateGalleryLightControls(model: GalleryModel, owners: Readon
       "outputs" in c ||
       "stops" in c ||
       c.standby !== undefined ||
+      (c.continuous !== undefined && typeof c.continuous !== "boolean") ||
       (c.hideWhenOff !== undefined && typeof c.hideWhenOff !== "boolean") ||
       !isMechanismAddress(c) ||
       typeof c.label !== "string" ||
@@ -243,5 +261,22 @@ export function validateGalleryLightControls(model: GalleryModel, owners: Readon
     }
     bound.add(c.light);
     addresses.add(mechanismAddressKey(c));
+  }
+  for (const c of model.emissionControls ?? []) {
+    if (c.practicals === undefined) continue;
+    // Unlit chrome may share an owner with the lens, but no transform
+    // may drag any head out from underneath its fixed light source.
+    if (
+      !array(c.practicals) ||
+      c.practicals.length < 1 ||
+      c.practicals.length > 2 ||
+      !array(c.parts) ||
+      c.parts.some((part) => moved.has(part))
+    )
+      throw Error("Invalid practical dimmer");
+    for (const id of c.practicals) {
+      if (!lights.has(id) || bound.has(id)) throw Error("Unbound or shared practical dimmer");
+      bound.add(id);
+    }
   }
 }

@@ -1,10 +1,8 @@
-import { composePoses, type GalleryMotionParent, type LocalPose } from "@scenurgy/asset-sdk";
+import type { GalleryMotionParent } from "@scenurgy/asset-sdk";
 import type { MechanismManifest, MechanismControl } from "@scenurgy/asset-sdk/mechanisms";
 import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
-import type { MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
+import { createRigidPoseHierarchy } from "@scenurgy/asset-runtime/mechanisms";
 import { routes } from "./continuity";
-
-const identity: LocalPose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
 
 /** Build only explicitly linked rigid chains admitted by the worker. Do not
  * parent one Babylon mesh to another: hiding or isolating a painted carrier
@@ -15,36 +13,14 @@ export function motionFrames(
   manifest: MechanismManifest | undefined,
 ) {
   if (!links?.length) return;
-  const up = new Map<string, string>(),
-    children = new Map<string, string[]>(),
-    nodes = new Set<string>();
-  for (const { part, parent } of links) {
-    up.set(part, parent);
-    nodes.add(part);
-    nodes.add(parent);
-    const list = children.get(parent) ?? [];
-    list.push(part);
-    children.set(parent, list);
-  }
+  const up = new Map(links.map(({ part, parent }) => [part, parent] as const));
+  const nodes = new Set(links.flatMap(({ part, parent }) => [part, parent]));
+  const state = createRigidPoseHierarchy(links);
   const paths = new Map<string, string>();
   for (const control of manifest?.controls ?? []) {
     for (const [part, route] of routes(control))
       if (nodes.has(part))
         paths.set(part, JSON.stringify([mechanismAddressKey(control), control.initial, route]));
-  }
-  const local = new Map<string, LocalPose>(),
-    dirty = new Set<string>();
-  function invalidate(part: string) {
-    if (dirty.has(part)) return;
-    dirty.add(part);
-    for (const child of children.get(part) ?? []) invalidate(child);
-  }
-  /** The worker rejects cycles and depths above eight. Computing only dirty
-   * paths avoids visiting independent siblings during a single stroke. */
-  function world(part: string): LocalPose {
-    const parent = up.get(part),
-      pose = local.get(part) ?? identity;
-    return parent ? composePoses(world(parent), pose) : pose;
   }
   return {
     signature(control: MechanismControl) {
@@ -58,20 +34,7 @@ export function motionFrames(
       }
       return dependencies.sort();
     },
-    stage(pose: MechanismPose) {
-      if (!nodes.has(pose.part)) return false;
-      local.set(pose.part, { position: pose.translation, rotation: pose.rotation });
-      invalidate(pose.part);
-      return true;
-    },
-    flush(place: (pose: MechanismPose) => void) {
-      // Resolve after every changed actuator has been sampled for this tick:
-      // updating the base before the child must give the same answer as after.
-      for (const part of dirty) {
-        const pose = world(part);
-        place({ part, translation: pose.position, rotation: pose.rotation });
-      }
-      dirty.clear();
-    },
+    stage: state.stage,
+    flush: state.flush,
   };
 }

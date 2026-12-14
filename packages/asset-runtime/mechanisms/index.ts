@@ -16,6 +16,12 @@ import { compileMechanismParts, type MechanismPose } from "./pose";
 export { MECHANISM_TICKS_PER_SECOND } from "@scenurgy/asset-sdk/mechanisms";
 export { mechanismOutputFraction } from "./pose";
 export type { MechanismLinear, MechanismPose, MechanismRotation } from "./pose";
+export {
+  compileDirectMechanismRig,
+  createRigidPoseHierarchy,
+  cyclicMechanismFraction,
+} from "./direct";
+export type { MechanismParentLink } from "./direct";
 
 export interface MechanismReading {
   readonly current: number;

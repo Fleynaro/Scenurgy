@@ -17,8 +17,8 @@ export interface GalleryEmissionRating {
   readonly slots?: readonly string[];
 }
 
-/** Dimmable material, not a point light. The same owner may move independently;
- * a translating luminous strip still belongs to its moving panel. */
+/** A dimmable material can move with its panel. Only fixed, opt-in
+ * installations can additionally drive named practicals on the stage. */
 export interface GalleryEmissionControl extends MechanismAddress {
   readonly kind: "emission";
   readonly label: string;
@@ -31,6 +31,9 @@ export interface GalleryEmissionControl extends MechanismAddress {
   readonly materials?: readonly string[];
   /** Alternative to materials: explicit ratings, including off-state stock. */
   readonly ratings?: readonly GalleryEmissionRating[];
+  /** IDs of rated stage sources sharing this surface circuit. No implicit
+   * lamp for a self-lit display or underglow; two per stage, not per draw. */
+  readonly practicals?: readonly string[];
   /** Fraction of the hot albedo left on cold hardware. Defaults to unity. */
   readonly coldReflectance?: number;
 }
@@ -40,6 +43,39 @@ export interface GalleryEmissionControl extends MechanismAddress {
 export interface GalleryMotionParent {
   readonly part: string;
   readonly parent: string;
+  /** True only for an explicitly non-visual joint. The parent is a control
+   * output, NOT an extra mesh, selectable part, collider or fracture owner.
+   * Every chain must ultimately carry actual visible geometry. */
+  readonly frame?: true;
+}
+
+/** @param links - Provider-authored rigid hierarchy in the current representation.
+ * @param owners - Exact surviving triangle owners (not batch labels).
+ * @returns Owners admissible for mechanical outputs only. Virtual parents
+ * have no material or hit area, so do not admit them to lights, picking or
+ * damage. A frame is admitted only by **being the parent of another output**.
+ * Combined with the cycle/depth checks in validateGalleryOverlays, any such
+ * chain necessarily ends in visible geometry, even on the coarsest LOD. */
+export function galleryMotionOwners(
+  links: readonly GalleryMotionParent[] | undefined,
+  owners: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (links === undefined) return owners;
+  if (!Array.isArray(links) || links.length > 4096) throw Error("Invalid motion hierarchy");
+  let augmented: Set<string> | undefined;
+  for (const link of links as readonly GalleryMotionParent[]) {
+    if (typeof link !== "object" || Object.is(link, null)) throw Error("Invalid rigid mount");
+    if (link.frame === undefined) {
+      // A typo must not implicitly promote a missing visual part into a frame.
+      if (!owners.has(link.parent)) throw Error("Missing rigid parent");
+    } else {
+      if (!Object.is(link.frame, true) || owners.has(link.parent))
+        throw Error("Invalid non-visual joint");
+      augmented ??= new Set(owners);
+      augmented.add(link.parent);
+    }
+  }
+  return augmented ?? owners;
 }
 
 /** Test a single material batch, not arbitrary neighbours on the same owner. */
@@ -132,6 +168,7 @@ export function validateGalleryOverlays(model: GalleryModel) {
         (c.coldReflectance !== undefined && !isMechanismFraction(c.coldReflectance)) ||
         (c.ratings !== undefined && (c.materials !== undefined || !validRatings(c.ratings))) ||
         !ids(c.parts, 128) ||
+        (c.practicals !== undefined && !ids(c.practicals, 2)) ||
         (c.materials !== undefined && !ids(c.materials, 32)) ||
         addresses.has(mechanismAddressKey(c))
       )

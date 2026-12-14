@@ -1133,6 +1133,7 @@ export function createViewer(
             model,
             (control, value) => {
               dimmers.set(control, value);
+              for (const id of control.practicals ?? []) stage.setPracticalPower(id, value);
             },
           );
         if (model.rig)

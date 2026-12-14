@@ -165,6 +165,13 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
       if (
         !l ||
         !coordinates(l.at, 3) ||
+        (l.beam !== undefined &&
+          (Object.is(l.beam, null) ||
+            !coordinates(l.beam.direction, 3) ||
+            Math.hypot(...l.beam.direction) < 1e-6 ||
+            !Number.isFinite(l.beam.angle) ||
+            l.beam.angle < 0.02 ||
+            l.beam.angle >= Math.PI)) ||
         !Number.isInteger(l.color) ||
         l.color < 0 ||
         l.color > 0xffffff ||
@@ -187,9 +194,10 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
     ...(intensity !== undefined && { intensity }),
     ...(camera && { camera: [...camera] }),
     ...(lights && {
-      lights: lights.map(({ id, at, color, range, intensity }) => ({
+      lights: lights.map(({ id, at, color, range, intensity, beam }) => ({
         ...(id && { id }),
         at: [...at] as const,
+        ...(beam && { beam: { direction: [...beam.direction] as const, angle: beam.angle } }),
         color,
         range,
         intensity,

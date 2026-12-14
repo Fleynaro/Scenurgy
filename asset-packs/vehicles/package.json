@@ -9,6 +9,7 @@
     "./motorcycles/parameters": "./motorcycles/parameters.ts",
     "./motorcycles/layout": "./motorcycles/layout.ts",
     "./gallery": "./gallery.ts",
+    "./motion": "./fabrication/drive.ts",
     "./manifest": "./manifest.ts",
     "./ships": "./ships/index.ts",
     "./buses": "./buses/index.ts",

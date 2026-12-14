@@ -318,6 +318,13 @@ export interface GalleryStage {
     readonly color: number;
     /** Finite falloff cut-off in metres, strictly positive. */
     readonly range: number;
+    /** Optional fixed beam in local model axes. Direction is normalized
+     * by the host. Angle is the entire outer cone in radians; without a
+     * beam this remains a point source. Both share the same two-light cap. */
+    readonly beam?: {
+      readonly direction: readonly [number, number, number];
+      readonly angle: number;
+    };
     /** Luminous intensity in candela, from 0 through 1,000,000. */
     readonly intensity: number;
   }[];
@@ -327,7 +334,7 @@ export interface GalleryModel {
   readonly mechanisms?: MechanismManifest;
   /** Independently authored presentation controls for practical lamps. */
   readonly lightControls?: readonly GalleryLightControl[];
-  /** Continuous luminous stock, independent of the two actual stage lights. */
+  /** Continuous luminous stock; only explicit bindings drive stage lights. */
   readonly emissionControls?: readonly GalleryEmissionControl[];
   /** Rigid design-frame mounting relationships between independent joints. */
   readonly motionParents?: readonly GalleryMotionParent[];

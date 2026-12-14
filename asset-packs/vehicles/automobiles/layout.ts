@@ -175,3 +175,15 @@ export function layout(p: CarParameters) {
 }
 /** Coherent frame shared by the provider, render passes and contact proxies. */
 export type Layout = ReturnType<typeof layout>;
+
+/** @param d - Dimensions used by both tyre construction and motion.
+ * @param side - Signed outboard X. @param z - Front or rear axle, in metres.
+ * @returns Hub, outboard ball joint and the two inboard pivots' common line.
+ * The spindle extends to −1.12 half widths; the bearing is at −1.03, just
+ * outside the casing. The underfloor starts 510 mm inboard of the flank. */
+export function wishbone(d: Layout, side: number, z: number) {
+  const hub: Vec3 = [side * d.track, d.r, z];
+  const joint: Vec3 = [side * (d.track - (1.03 * d.tyre) / 2), d.r, z];
+  const mount: Vec3 = [side * (d.half - 0.51), d.floor + 0.065, z];
+  return { hub, joint, mount };
+}

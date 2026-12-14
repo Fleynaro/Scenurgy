@@ -1,5 +1,6 @@
 import {
   galleryFlowStride,
+  galleryMotionOwners,
   emissionRating,
   validateGalleryOverlays,
   galleryLensOwners,
@@ -107,7 +108,7 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
     } else owners.add(mesh.part);
   }
   if (model.mechanisms) {
-    validateMechanismManifest(model.mechanisms, owners);
+    validateMechanismManifest(model.mechanisms, galleryMotionOwners(model.motionParents, owners));
     // Extra provider fields are legal in a portable mechanical manifest,
     // but must not route a rigid control into the Gallery-only light path.
     if (
@@ -120,7 +121,11 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
   // Optional stage hints normally fall back silently. A declared practical
   // depends on that stage: accepting a fallback would leave a glowing lens
   // with no installed light. Use the exact viewer admission rule here too.
-  if (model.lightControls?.length && !admittedStage(model.stage))
+  if (
+    (model.lightControls?.length ||
+      model.emissionControls?.some((c) => c.practicals !== undefined)) &&
+    !admittedStage(model.stage)
+  )
     throw Error("The practical light control requires an admitted Gallery stage.");
   validateGalleryLightControls(model, owners);
   const dimmers = validateGalleryOverlays(model);
@@ -128,9 +133,10 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
   // Emission ranges get their own material owner, not a fictitious transform.
   for (const control of model.lightControls ?? [])
     for (const lens of galleryLensOwners(control)) moving.set(lens, control.lens);
-  // Child deltas are expressed relative to their exact (possibly moving)
-  // carrier. Never merge them merely because their local coefficients agree.
-  const linked = new Set(model.motionParents?.flatMap(({ part, parent }) => [part, parent]));
+  // Siblings with identical local coefficients AND the same immediate
+  // frame share the full ancestor chain. Keep them batched (e.g. a wheel's
+  // alloy spokes); matching only the coefficient would weld different axles.
+  const parent = new Map(model.motionParents?.map((link) => [link.part, link.parent]));
   const meshes: GalleryMesh[] = [];
   for (const mesh of model.meshes) {
     const groups = new Map<string | undefined, Range[]>();
@@ -145,7 +151,7 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
         rating || domain !== undefined
           ? JSON.stringify([
               domain,
-              linked.has(id) ? id : null,
+              parent.get(id),
               rating && dimmer.parts[0],
               rating?.rgb,
               rating?.emission,

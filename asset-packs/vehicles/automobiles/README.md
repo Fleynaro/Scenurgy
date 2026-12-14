@@ -133,7 +133,7 @@ Local runs built all 28 examples at each level through the linked provider and c
 | Medium | 12,250–15,456 | 25,334–31,940 |     681,516–859,296 |   23–26 |       155–239 |       22,000 |
 | Far    |   5,100–6,266 | 10,580–13,032 |     284,520–350,364 |   17–23 |       120–183 |        9,000 |
 
-These baseline measurements are for static kinematic assets. Steering, deformation, engine simulation and projected headlights are outside this builder. The collision proxies intentionally simplify the silhouette. Software-rendered browser checks do not measure mobile frame rates.
+These baseline measurements are for static kinematic assets. The drive channels below are visual kinematics, not an engine, collision or tyre solver. The collision proxies intentionally simplify the silhouette. Software-rendered browser checks do not measure mobile frame rates.
 
 Run `npm run test:builder -- --provider modern-car` for the recipe, contact, optics, random recombination and gallery checks. Run `npm run test:browser -- automobile.spec.ts` for the actual editor and camera exports.
 
@@ -152,3 +152,9 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Modern car · Carmine S · Sports sedan**
 
 ![Modern car, Carmine S · Sports sedan, rendered in the asset inspector](../previews/hd/modern-car.jpg)
+
+### Live road contact
+
+The preview and the host use the same immutable mechanism channels. **Roll wheels** moves both tyres, rims, hubs and brake rotors forward along +Z, not the brake calipers. **Steer** turns both front uprights about their bearings and the installed steering wheel about its column. Each corner has its own **Wheel travel** channel; the two arms swing on a common inboard line, the carrier counter-rotates at the ball joint, then steering and wheel rotation follow. Wheel orientation is not reset by a suspension update. The body is the reference frame.
+
+For playback, compile `compileVehicleDrive(model.mechanisms)` from `@scenurgy/vehicles-pack/motion` once per installed rig. Each tick, pass `{ distanceMetres, steering, compressionMetres: { frontLeft, frontRight, rearLeft, rearRight } }` to its `sample`. Feed the returned canonical address/fraction pairs to the direct pose sampler alongside non-drive controls. Use **signed accumulated distance**, not speed or a per-frame increment. Supply steering in [−1,1] and non-negative travel in metres, clamped at `stations.get(id)`. A quarter circumference rotates a tyre by a quarter turn. The phase resets after a whole turn; never ease this wrap with a slider tween. Motion is relative to the vehicle mount: a game or physics controller still owns road contact, body pose, acceleration and slip.

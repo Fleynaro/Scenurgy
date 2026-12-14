@@ -8,6 +8,7 @@ import { decodeAutomobileRecipe, AutomobileBuilder } from "./builder";
 import { automobilesManifest } from "./catalog";
 import { palette } from "./materials";
 import { design, key, operation, parameters } from "./parameters";
+import { carRunningGear } from "./running-gear";
 import { carMechanisms } from "./service-bays";
 import { serviceDefaults, serviceSettings } from "./service-settings";
 import { Car } from "./mesh";
@@ -83,5 +84,6 @@ export async function buildAutomobilePreview(
     undefined,
     geometryQuality,
   );
-  return { ...model, mechanisms: carMechanisms(new Car(p), model.meshes) };
+  const car = new Car(p);
+  return carRunningGear({ ...model, mechanisms: carMechanisms(car, model.meshes) }, car.d);
 }

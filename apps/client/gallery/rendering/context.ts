@@ -1,5 +1,6 @@
 import { Light } from "@babylonjs/core/Lights/light";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import type { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration";
 import { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
@@ -149,12 +150,13 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
     skyKind = "none",
     probe: RawCubeTexture | undefined;
   let probeKind: GalleryStage["profile"] | undefined;
-  const lamps: PointLight[] = [];
+  type Bulb = PointLight | SpotLight;
+  const lamps: Bulb[] = [];
   let hints: GalleryStage | undefined;
   let lightScale = 1;
   const power = new Map<string, number>();
-  const named = new Map<string, { bulb: PointLight; rated: number }>();
-  function brightness(bulb: PointLight, rated: number, id?: string) {
+  const named = new Map<string, { bulb: Bulb; rated: number }>();
+  function brightness(bulb: Bulb, rated: number, id?: string) {
     bulb.intensity = rated * lightScale * (id ? (power.get(id) ?? 1) : 1);
   }
   return {
@@ -198,8 +200,23 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
       named.clear();
       while (lamps.length > lights.length) lamps.pop()?.dispose();
       for (const [i, light] of lights.entries()) {
-        const bulb =
-          lamps[i] ?? new PointLight("Practical " + String(i + 1), Vector3.Zero(), scene);
+        const beam = light.beam;
+        const name = "Practical " + String(i + 1);
+        let bulb = lamps[i];
+        // Only replace the retained source when its class changes. A power
+        // command adjusts intensity, never the scene graph or shader variant.
+        if (!bulb || bulb instanceof SpotLight !== !!beam) {
+          bulb?.dispose();
+          bulb = beam
+            ? new SpotLight(name, Vector3.Zero(), Vector3.Forward(), beam.angle, 1, scene)
+            : new PointLight(name, Vector3.Zero(), scene);
+        }
+        if (beam && bulb instanceof SpotLight) {
+          bulb.direction.set(...beam.direction).normalize();
+          bulb.angle = beam.angle;
+          // The inner half is at rated intensity; glTF falloff softens the rim.
+          bulb.innerAngle = beam.angle / 2;
+        }
         lamps[i] = bulb;
         bulb.position.set(...light.at);
         bulb.diffuse = Color3.FromInts(

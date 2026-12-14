@@ -1,3 +1,4 @@
+import { wishbone } from "./layout";
 import { curveSamples } from "../fabrication/curves";
 import type { Car, Paint, Pen, V } from "./mesh";
 
@@ -475,12 +476,12 @@ function brakes(car: Car, id: string, w: Station): void {
 
 /** @param car - Chassis datums and part registry. @param id - Wheel key.
  * @param w - Wheel frame. @returns Nothing. Connect the hub to two inboard
- * pivots. This is a static visual assembly without suspension kinematics. */
+ * pivots. Motion uses the exact same inboard and outboard bearings. */
 function suspension(car: Car, id: string, w: Station): void {
   // The spindle overlaps the return of the hub at -0.89 half-widths.
   // Extend the joint past the tyre before turning the links towards the
   // floor. This keeps even sharply inclined links clear of the sidewall.
-  const joint = point(w, -1.03);
+  const { joint, mount: pivot } = wishbone(car.d, w.side, w.at[2]);
   car.add(
     id + ".spindle",
     "WheelSpindle",
@@ -496,11 +497,7 @@ function suspension(car: Car, id: string, w: Station): void {
   // separation. Keeping the signed vertical difference also handles a
   // lifted chassis where the floor is higher than the spindle.
   for (const direction of [1, -1]) {
-    const mount: V = [
-      w.side * (car.d.half - 0.51),
-      car.d.floor + 0.065,
-      joint[2] + 0.14 * direction,
-    ];
+    const mount: V = [pivot[0], pivot[1], pivot[2] + 0.14 * direction];
     const key = direction > 0 ? ".forwardArm" : ".trailingArm";
     car.add(
       id + key,

@@ -111,7 +111,8 @@ it("carries the rear glass only with the hatch, and gives a pickup a genuine ope
   expect(hatch?.outputs.some((x) => x.part.startsWith("spoiler"))).toBe(false);
   expect(
     must(truck)
-      .mechanisms?.controls.map((c) => c.id)
+      .mechanisms?.controls.filter((c) => !("drive" in c))
+      .map((c) => c.id)
       .sort(),
   ).toEqual(["hood", "leftFrontDoor", "leftRearDoor", "rightFrontDoor", "rightRearDoor"]);
   expect(placed(must(truck).meshes).some((draw) => draw.part === "bed")).toBe(true);
@@ -160,7 +161,7 @@ it.each(["near", "mid", "far"])(
     const armed = bindMechanisms(await car.build({ ...values, destructible: true }));
     expect(armed.mechanisms).toEqual(dry.mechanisms);
     const closed = placed(model.meshes);
-    const controls = must(model.mechanisms).controls;
+    const controls = must(model.mechanisms).controls.filter((c) => !("drive" in c));
     expect(controls).toHaveLength(6);
     for (const sign of [-1, 1] as const) {
       const side = sign < 0 ? "left" : "right";
@@ -239,7 +240,7 @@ it.each(["sedan", "hatchback", "wagon", "coupe", "suv", "offroad", "pickup", "su
       lod: "mid",
       seed: 17,
     });
-    const controls = must(model.mechanisms).controls;
+    const controls = must(model.mechanisms).controls.filter((c) => !("drive" in c));
     expect(controls.map((c) => c.id).sort()).toEqual([
       "hood",
       "leftFrontDoor",

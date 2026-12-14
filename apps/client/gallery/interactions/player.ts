@@ -38,7 +38,7 @@ export interface InteractionContinuation {
 
 /** @param control - Stable, validated provider declaration. @returns Conservative
  * exact check: changing the label is harmless, changing a pivot is not. */
-type PowerControl = GalleryLightControl & { readonly stops: typeof lightStops };
+type PowerControl = GalleryLightControl & { readonly stops?: typeof lightStops };
 type Dimmer = GalleryEmissionControl & { readonly stops?: never };
 type GalleryControl = MechanismControl | PowerControl | Dimmer;
 const dimmer = (c: GalleryControl): c is Dimmer => "kind" in c && c.kind === "emission";
@@ -58,7 +58,14 @@ function signature(control: GalleryControl, frames: ReturnType<typeof motionFram
           control.ratedEmission,
         ]
       : dimmer(control)
-        ? ["emission", control.parts, control.materials, control.ratings, control.coldReflectance]
+        ? [
+            "emission",
+            control.parts,
+            control.materials,
+            control.ratings,
+            control.coldReflectance,
+            control.practicals,
+          ]
         : ["geometry", control.pulse, frames?.signature(control)],
   ]);
 }
@@ -123,7 +130,7 @@ export function createInteractionPlayer(
   }
   const controls: readonly GalleryControl[] = [
     ...(manifest?.controls ?? []),
-    ...effects.map((effect) => ({ ...effect, stops: lightStops })),
+    ...effects.map((effect) => (effect.continuous ? effect : { ...effect, stops: lightStops })),
     ...(overlay?.emissionControls ?? []),
   ];
   const frames = motionFrames(overlay?.motionParents, manifest);

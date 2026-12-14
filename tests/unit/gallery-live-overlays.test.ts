@@ -215,3 +215,62 @@ it("rejects nonexistent or ambiguous material targets, cycles, and absent rigid 
       }),
     ).toThrow();
 });
+
+it("mounts siblings on non-visual joints without inventing draws or welding other frames", () => {
+  const leaves = ["one", "two", "three"];
+  const stock: GalleryModel = {
+    meshes: [
+      {
+        ...panel,
+        surfaces: leaves.map((id, i) => ({
+          part: id,
+          slot: parseLocalId(id, "slot"),
+          firstIndex: i * 3,
+          indexCount: 3,
+        })),
+      },
+    ],
+    mechanisms: {
+      schemaVersion: 1,
+      controls: [
+        base,
+        arm,
+        {
+          ...slide,
+          outputs: leaves.map((part) => ({ kind: "translate", part, delta: [1, 0, 0] })),
+        },
+      ],
+    },
+    motionParents: [
+      { part: "arm", parent: "base", frame: true },
+      ...leaves.map((part) => ({
+        part,
+        parent: part === "three" ? "base" : "arm",
+        frame: true as const,
+      })),
+    ],
+  };
+  const model = bindMechanisms(stock);
+  expect(model.meshes.map((m) => m.surfaces?.map((s) => s.part))).toEqual([
+    ["one", "two"],
+    ["three"],
+  ]);
+  // Omitting a joint declaration, colliding with a visible owner and
+  // disconnecting the last physical child must all fail admission.
+  expect(() => bindMechanisms({ ...stock, meshes: [...stock.meshes, part("base")] })).toThrow();
+  expect(() =>
+    bindMechanisms({ ...stock, motionParents: stock.motionParents?.slice(0, 1) ?? [] }),
+  ).toThrow();
+  expect(() =>
+    bindMechanisms({
+      ...stock,
+      motionParents: stock.motionParents?.map(({ part, parent }) => ({ part, parent })) ?? [],
+    }),
+  ).toThrow();
+  expect(() =>
+    bindMechanisms({
+      ...stock,
+      motionParents: [...(stock.motionParents ?? []), { part: "base", parent: "arm", frame: true }],
+    }),
+  ).toThrow();
+});
