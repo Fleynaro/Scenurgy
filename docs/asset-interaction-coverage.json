@@ -669,9 +669,11 @@
     },
     "star-wars/cr90": {
       "controls": [
-        "communications array bearing"
+        "communications array bearing",
+        "independent display turn, lift and return stroke",
+        "engine material brightness"
       ],
-      "evidence": "tests/integration/assets/cr90.test.ts"
+      "evidence": "tests/integration/assets/cr90-controls.test.ts"
     },
     "star-wars/delta-7": {
       "controls": [

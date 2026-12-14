@@ -58,6 +58,24 @@ between nacelles remain space. This is not a new persistent World lock:
 the inspection manifest opts into `star-wars:cr90Corvette`, while the
 durable base recipe stays kinematic.
 
+## Live inspection
+
+**Interact** operates on the existing model without a new build. Select
+an individual tip, sleeve or base in the viewport or use its occurrence
+path in the inspector. [The CR90 display rig](controls.ts) has a separate
+turn, lift and short **Preview** action per mount. The tip slides back
+and returns once, carrying the current lift and turn with it. Only the
+selected assembly moves. Near and Mid include two central twin mounts
+and four small shoulder mounts. Far drops the small finials and their
+controls. The paired mounts and the optional antenna stay available.
+
+The **Engine power** slider independently dims the 11 core disks and
+their 11 rims together, not the service lamps. The generated `driveLight`
+is the initial fraction in percent. The dark Studio preset can be brought
+back to full brightness without replacing the geometry. These controls
+only pose a display model and change material emission. They do not drive
+flight or spawn projectiles.
+
 ## Controls
 
 [Source of truth](parameters.ts). Ranges are inclusive integers; percentage
@@ -83,7 +101,9 @@ fields are packed RGB. The design edition is `star-wars:cr90-v1`.
 ## Measured cost and render checks
 
 Same default parameters, HD, 1280 × 720, orbital context in Babylon.
-Bytes are generated geometry, not total GPU residency or process memory.
+These counts refer to the source material batches before live controls
+partition the independent moving groups. Bytes are generated geometry,
+not total GPU residency or process memory.
 One background draw is excluded. No phone FPS claim.
 
 | Range | Triangles / limit | Bytes | Geometry draws |
@@ -106,11 +126,14 @@ Reproduce from the repository root with installed workspace dependencies
 and Playwright Chromium:
 
 ```sh
-npm exec -- vitest run tests/integration/assets/cr90.test.ts tests/integration/assets/spacecraft-fracture.test.ts tests/integration/assets/gallery-render-evidence.test.ts --maxWorkers=1 --no-file-parallelism
+npm exec -- vitest run tests/integration/assets/cr90.test.ts tests/integration/assets/cr90-controls.test.ts tests/integration/assets/spacecraft-fracture.test.ts tests/integration/assets/gallery-render-evidence.test.ts --maxWorkers=1 --no-file-parallelism
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1280 node tools/provider-fixtures/asset-review.mjs .review-cr90 asset-packs/star-wars/spacecraft/ships/cr90/hd-review.json
 ```
 
 The [focused probes](../../../../../tests/integration/assets/cr90.test.ts) exercise
 deterministic replay, real bow and stern triangle hits, alternate settings,
 LOD ownership, retained motion, exact length, refusal and cancellation.
-Review each captured angle before changing the catalog evidence hash.
+[Retained-player tests](../../../../../tests/integration/assets/cr90-controls.test.ts)
+check independent articulated matrices, pulse return and re-lighting from
+zero on an intentionally stretched model at each LOD. Review each
+captured angle before changing the catalog evidence hash.

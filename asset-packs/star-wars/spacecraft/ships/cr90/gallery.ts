@@ -1,10 +1,9 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { AssetConstruction, GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
-import { galleryArticulation } from "../../shared/articulation";
+import { withCorvetteControls, coreRating, haloRating } from "./controls";
 import { levels } from "../../shared/carrier-gallery";
 import { cr90Symbols, paint, type Finish } from "./identity";
 import { linkCr90 } from "./builder";
-import { axle, dimensions } from "./drawing";
 import {
   cr90Defaults,
   cr90Fields,
@@ -40,7 +39,7 @@ export function cr90Finishes(p: P) {
   const lamp = (rgb: number, level: number): GalleryFinish => ({
     rgb: level ? rgb : 0x282625,
     roughness: 0.38,
-    emission: level * 0.025,
+    emission: level,
   });
   const swatches: Record<Finish, GalleryFinish> = {
     hull: enamel(p.paint),
@@ -52,9 +51,9 @@ export function cr90Finishes(p: P) {
     glass: { rgb: p.glass, roughness: 0.16, metallic: 0.31, clearFinish: 0.58 },
     // Use a hotter inner disk and a separate illuminated annulus;
     // each is a real face and neither casts a painted halo on metal.
-    glow: lamp(p.core, p.driveLight),
-    corona: lamp(p.core, p.driveLight * 0.38),
-    lamp: lamp(0xffc687, p.beacon),
+    glow: lamp(p.core, (coreRating * p.driveLight) / 100),
+    corona: lamp(p.core, (haloRating * p.driveLight) / 100),
+    lamp: lamp(0xffc687, 0.025 * p.beacon),
   };
   return Object.fromEntries(Object.entries(swatches).map(([key, v]) => [paint(key as Finish), v]));
 }
@@ -127,32 +126,12 @@ export const cr90Gallery = {
     ),
   ],
   /** @param values - Editor settings. @returns Real worker projection plus
-   * one retained bearing around the installed mast, not a regeneration. */
+   * retained pose and dimmer controls, not a regeneration. */
   async build(values) {
     const { lod = "near", ...raw } = values,
       p = decodeCr90Parameters(raw),
       r = p.length / 100;
-    const motion = galleryArticulation(
-      p.receiver
-        ? [
-            {
-              id: "receiver",
-              label: "Communications array",
-              initial: 0,
-              durationTicks: 100,
-              motions: [
-                {
-                  root: "turntable",
-                  kind: "hinge",
-                  pivot: dimensions(p).metric([0, 11, axle]),
-                  axis: [0, 1, 0],
-                  radians: Math.PI * 1.5,
-                },
-              ],
-            },
-          ]
-        : [],
-    );
+    let survey: AssetConstruction | undefined;
     const model = await buildGalleryProvider(
       await cr90InspectionManifest(),
       linkCr90,
@@ -163,9 +142,10 @@ export const cr90Gallery = {
       { min: [-r, -r, -r], max: [r, r, r] },
       "standard",
       (construction) => {
-        motion.capture(construction);
+        survey = construction;
       },
     );
-    return motion.publish(model);
+    if (!survey) throw Error("Missing CR90 construction");
+    return withCorvetteControls(p, survey, model);
   },
 } satisfies GalleryBuilder;

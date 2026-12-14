@@ -3,6 +3,12 @@ import { mul, add } from "../../shared/sheet-metal";
 import { signs, side, wedge, plate, foil, grain, type Frame, type Put } from "./drawing";
 import type { Cr90Controls as P } from "./parameters";
 
+/** @param sign - Dorsal/ventral or port/starboard sign.
+ * @param paired - Long central trim vs small angled shoulder trim.
+ * @returns The same stroke line used by geometry and the live visual pose. */
+export const finialVector = (sign: number, paired: boolean): Vec3 =>
+  paired ? [0, sign * 1.3, 5.67] : [sign * 3.65, 1.08, 1.33];
+
 /** @param p - Low-level design. @param f - Shared stations. @param put - Survey sink.
  * Three successive waist radii; the fore cylinder tapers BACK toward the
  * paired drum, while the aft one necks down into the docking cross-tube. */
@@ -42,10 +48,13 @@ export function hull(p: P, f: Frame, put: Put) {
     put(mount + ".plate", "cover", mount, [0, sign * 11.63, z - 0.28], "hull", (s) => {
       s.tube([0, sign * 11.1, z - 0.28], [0, sign * 11.91, z - 0.28], 2.66, 2.21, s.n(18, 10, 6));
     });
-    // Silhouette-only fixed miniature details. No firing control or simulation.
+    // Separate the sculpted sleeves from the two cosmetic sliding tips.
+    // Their centres are also the as-built pivots for Gallery inspection.
     for (const k of signs) {
-      const centre: Vec3 = [k * 1.14, sign * 12.26, z];
-      put(mount + ".trim" + side(k), "rod", mount, centre, "trim", (s) => {
+      const centre: Vec3 = [k * 1.14, sign * 11.75, z + 0.145],
+        sleeve = mount + ".trim" + side(k),
+        tip: Vec3 = [k * 1.14, sign * 12.12, z + 0.87];
+      put(sleeve, "drum", mount, centre, "trim", (s) => {
         s.tube(
           [k * 1.14, sign * 11.42, z - 0.95],
           [k * 1.14, sign * 12.07, z + 1.24],
@@ -53,13 +62,9 @@ export function hull(p: P, f: Frame, put: Put) {
           1.13,
           s.n(12, 8, 5),
         );
-        s.tube(
-          [k * 1.14, sign * 12.12, z + 0.87],
-          [k * 1.14, sign * 13.42, z + 6.54],
-          0.37,
-          0.235,
-          s.n(8, 6, 4),
-        );
+      });
+      put(sleeve + ".tip", "rod", sleeve, tip, "trim", (s) => {
+        s.tube(tip, add(tip, finialVector(sign, true)), 0.37, 0.235, s.n(8, 6, 4));
       });
     }
     // Broken ridges and offset paired panel strips run down the top of
@@ -299,16 +304,26 @@ export function shoulders(p: P, f: Frame, put: Put) {
           put(name + ".cap", "cover", name, o(high + 0.11), "cover", (s) => {
             s.tube(o(high - 0.18), o(high + 0.24), 1.93, 1.78, s.n(20, 12, 6));
           });
+          const pivot = o(high + 0.48);
           put(
             name + ".pin",
-            "rod",
+            "drum",
             name,
-            o(high + 0.39),
+            pivot,
             "iron",
             (s) => {
-              const a = o(high + 0.48);
-              s.tube(o(high + 0.06), a, 0.74, 0.56, 10);
-              s.tube(a, add(a, [sign * 3.65, 1.08, 1.33]), 0.137, 0.096, 6);
+              s.tube(o(high + 0.06), pivot, 0.74, 0.56, 10);
+            },
+            1,
+          );
+          put(
+            name + ".pin.tip",
+            "rod",
+            name + ".pin",
+            pivot,
+            "iron",
+            (s) => {
+              s.tube(pivot, add(pivot, finialVector(sign, false)), 0.137, 0.096, 6);
             },
             1,
           );
