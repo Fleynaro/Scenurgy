@@ -60,7 +60,7 @@ function assemble(
       list.push({ edge: edge.id, strips });
       openings.set(node.id, list);
     }
-    markings(row);
+    markings(row, edge.oneWay);
     const structure = edge.bridge ? bridgeSettings(edge.bridge) : undefined;
     // Reserve the full wearing section plus the actual lateral stock. A
     // girder, flange or handrail must not gain free clearance merely because

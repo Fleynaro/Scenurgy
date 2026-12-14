@@ -18,6 +18,22 @@ import type { RouteSpec, StreetLink } from "./types";
 export function allocate(span: StreetLink): NonNullable<RoadLink["section"]> {
   const w = span.width;
   if (!Number.isFinite(w) || w < 2 || w > 30) throw new RangeError("Road corridor outside 2–30 m");
+  if (span.use === "ramp") {
+    // Budget the motor lane and lateral clearance together before choosing
+    // the lane count. A van must fit between the edge lines; a shoulder is
+    // not another lane. Never widen an invalid route past its reserved area.
+    const lanes = Math.floor((w - 1.2 + 1e-8) / 3.6);
+    if (!lanes) throw new RangeError("Motor ramp needs a 3.6 m lane and two 0.6 m margins");
+    const laneWidth = Math.min(4, (w - 1.2) / lanes);
+    return {
+      lanes,
+      laneWidth,
+      shoulder: (w - lanes * laneWidth) / 2,
+      walkLeft: 0,
+      walkRight: 0,
+      opposing: 0,
+    };
+  }
   const walk = span.use || w < 4 ? 0 : Math.min(2, (w - 3.2) * 0.25);
   const shoulder = Math.min(span.use === "trunk" ? 0.3 : 0.25, (w - 2 * walk - 1.8) / 2);
   const carriage = w - 2 * (walk + shoulder);
@@ -30,6 +46,38 @@ export function allocate(span: StreetLink): NonNullable<RoadLink["section"]> {
     walkRight: walk,
     ...(lanes === 1 && { opposing: 0 }),
   };
+}
+
+/**
+ * @param route - The complete local transfer assembly, in station indices.
+ * A generated slip is internal to the exchange, never a loose terminal.
+ * Starting on any of its ramps the other level must be able to return, even
+ * when that return goes via another hub. Independent street sections and
+ * arbitrary authored one-way graphs in Routes have no such constraint.
+ */
+function verifyTransfers(route: RouteSpec) {
+  if (!route.links.some((span) => span.use === "ramp")) return;
+  const through = new Set<number>();
+  const outgoing = route.nodes.map(() => new Set<number>());
+  for (const { from, to, use } of route.links) {
+    outgoing[from]?.add(to);
+    if (use === "ramp") continue;
+    outgoing[to]?.add(from);
+    through.add(from);
+    through.add(to);
+  }
+  for (const { from, to, use } of route.links) {
+    if (use !== "ramp") continue;
+    if (!through.has(from) || !through.has(to))
+      throw new RangeError("Motor ramp needs a receiving street at each end");
+    // At most 128 links in a native graph; no world or neighbour lookup.
+    const reached = new Set([to]);
+    for (const i of reached) {
+      if (i === from) break;
+      for (const n of outgoing[i] ?? []) reached.add(n);
+    }
+    if (!reached.has(from)) throw new RangeError("Motor ramp has no return route");
+  }
 }
 
 /** @param route - Typed local station graph. @returns A native, local-metre graph. */
@@ -46,6 +94,7 @@ function graph(route: RouteSpec): RoadNetwork {
       to: "n" + String(span.to),
       ...(span.bend && { bend: span.bend }),
       section: allocate(span),
+      ...(span.use === "ramp" && { oneWay: true }),
       ...(span.deck && {
         bridge: {
           piers: span.deck.piers,
@@ -103,6 +152,8 @@ export function projectStreet(route: RouteSpec, context: Context, lod: Lod, sign
   const network = graph(route);
   const edits = finish(context);
   const { spans } = planNetwork(network, roadSettings(edits));
+  // Validate graph size and node indices before traversing the transfer network.
+  verifyTransfers(route);
   let grade = 0;
   for (const { path, p } of spans) {
     // The inner lane travels a shorter arc than the road centreline. Include

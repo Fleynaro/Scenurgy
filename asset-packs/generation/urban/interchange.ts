@@ -15,6 +15,8 @@ export interface Crossing {
 /** Widths include the same kerbs and shoulders at the receiving street. */
 export const collectorWidth = 10.6;
 export const trunkWidth = 13;
+/** One 4 m lane with a separate 0.8 m paved recovery strip at each guardrail. */
+const slipWidth = 5.6;
 
 /**
  * @param layout - Block dimensions, free span height and ramp curvature.
@@ -55,12 +57,18 @@ export function raisedCrossing(layout: Crossing): RouteSpec {
         to: add(high.side * 0.5 * across, side * along),
         width: collectorWidth,
       });
+      // Alternate climbing and descending links about the crossing. At
+      // either end of either through road a driver has one on-ramp and
+      // one off-ramp, not four ascents and no way down. Reversing both
+      // traversal and signed curvature in the opposite quadrants leaves
+      // the same sweep magnitude and sign in each driver's local frame.
+      const enter = side === high.side;
       links.push({
-        from: hub,
-        to: high.hub,
-        width: 3.6,
+        from: enter ? hub : high.hub,
+        to: enter ? high.hub : hub,
+        width: slipWidth,
         use: "ramp",
-        bend: turn * side * high.side,
+        bend: turn,
         deck: pier,
       });
     }
