@@ -56,6 +56,10 @@ export class WorldAccess<OrdinaryResult> {
       request,
       {
         tick: session.tick,
+        // Each UI/transport delivery addresses this exact revision. Retrying
+        // a declined command reconciles its receipt rather than moving later.
+        singleUse: true,
+        permit: (binding, command, head) => session.authorize(command, binding, head),
         resolve: async (binding, command, head) => {
           // Reject before resolving: otherwise an unauthorized caller can probe installed metadata.
           if (!session.authorize(command, binding, head)) return undefined;

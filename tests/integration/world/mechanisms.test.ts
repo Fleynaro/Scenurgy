@@ -55,7 +55,7 @@ function sample(journal: WorldJournal, where: typeof left, tick: number): number
 it("reverses and stops without rewriting construction or crossing into a sibling, including cold save and replay mid-motion", async () => {
   const { journal, authority, setTick, command } = await setup();
   const initial = journal.read();
-  const legacy = WorldJournal.recover(genesis, JSON.parse(JSON.stringify(journal.captureRootCheckpoint())));
+  const legacy = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()));
   expect(legacy.read().mechanism(left)).toBeUndefined();
   const open = command("openWest", 1);
   expect((await executeMechanismCommand(journal, open, authority)).kind).toBe("Committed");
@@ -63,7 +63,7 @@ it("reverses and stops without rewriting construction or crossing into a sibling
   setTick(15);
   await executeMechanismCommand(journal, command("openEast", 2, { address: right }), authority);
   setTick(30);
-  const cold = WorldJournal.recover(genesis, JSON.parse(JSON.stringify(journal.captureRootCheckpoint())));
+  const cold = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()));
   expect(sample(cold, left, 30)).toBe(0.5);
   expect(sample(cold, right, 30)).toBe(0.25);
   expect((await executeMechanismCommand(cold, open, authority)).kind).toBe("Duplicate");
@@ -72,7 +72,7 @@ it("reverses and stops without rewriting construction or crossing into a sibling
   expect(sample(cold, right, 45)).toBe(0.5);
   setTick(45);
   await executeMechanismCommand(cold, command("stopWest", 4, { action: { kind: "stop" } }), authority);
-  const stopped = WorldJournal.recover(genesis, JSON.parse(JSON.stringify(cold.captureRootCheckpoint())));
+  const stopped = WorldJournal.recover(genesis, structuredClone(cold.captureRootCheckpoint()));
   expect(sample(stopped, left, 1060)).toBe(0.25);
   expect(sample(stopped, right, 1060)).toBe(1);
   expect(stopped.read().asset(owner)).toEqual(initial.asset(owner));
@@ -92,6 +92,8 @@ it("rejects stale, unregistered, mutated and time-travel commands with no public
   expect(journal.head().revision).toBe(2);
   expect(journal.batches(undefined, 10)).toHaveLength(2);
   expect(sample(journal, left, 50)).toBe(0.5);
+  // A deterministic refusal never reserves a claim which blocks every later save.
+  expect(journal.captureRootCheckpoint().receipts).toHaveLength(2);
 });
 
 it("keeps tombstone history but never admits or projects interactions on a destroyed owner", async () => {

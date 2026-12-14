@@ -9,12 +9,10 @@ import {
   parseWorldSeed,
 } from "@scenurgy/contracts";
 import { sampleWorldMechanism, WorldJournal } from "@scenurgy/world";
-import type { WorldGenesis } from "@scenurgy/world";
+import type { CommandPhase, WorldGenesis } from "@scenurgy/world";
 import { InstalledWorldMechanisms, WorldAccess } from "../../../apps/world-host/world-access";
 import type { WorldInteractionDraft } from "../../../apps/world-host/world-access";
-import { gate } from "../../../asset-packs/levels/shell/opening";
-import { Skin } from "../../../asset-packs/levels/shell/surface";
-import { baseFinish } from "../../../asset-packs/levels/plan/spec";
+import { baseFinish, buildModule } from "@scenurgy/levels-pack";
 
 const id = (key: string) => parseDurableId(`test:${key}`, "");
 const symbol = (key: string) => parseSymbol(`fixture:${key}`, "");
@@ -45,42 +43,64 @@ const stops = [
 ] as const;
 
 async function install(
-  options: { static?: boolean; badPart?: boolean; namedStops?: boolean } = {},
+  options: {
+    static?: boolean;
+    badPart?: boolean;
+    namedStops?: boolean;
+    observe?: (phase: CommandPhase) => void;
+  } = {},
 ) {
-  const journal = new WorldJournal(genesis);
+  const journal = new WorldJournal(genesis, {
+    instrumentation: {
+      start(phase) {
+        options.observe?.(phase);
+        return { finish: () => undefined };
+      },
+    },
+  });
   const parts = new Set<string>();
   // Exercise the real Levels gate geometry twice, but under a new TEST
   // provider pin. This never changes the signed, static Levels World edition.
-  const controls: MechanismManifest["controls"] = ["west", "east"].map((side, i) => {
-    const skin = new Skin(side, baseFinish, 0, 42);
-    gate(
-      skin,
-      { width: 1.8, height: 2.5, profile: "chamfer", yaw: 0, at: [i * 8, 0, 0], via: side },
-      "swing",
-      false,
+  const controls: MechanismManifest["controls"][number][] = [];
+  for (const [i, side] of ["west", "east"].entries()) {
+    const common = { width: 2, height: 2.5, profile: "chamfer", via: side } as const;
+    const { mesh, mechanism } = await buildModule(
+      {
+        id: side,
+        from: "source",
+        to: "sink",
+        door: "swing",
+        open: false,
+        turn: 0,
+        length: 3,
+        steps: 0,
+        finish: baseFinish,
+        a: { ...common, yaw: 0, at: [i * 8, 0, 0] },
+        b: { ...common, yaw: Math.PI, at: [i * 8 + 3, 0, 0] },
+      },
+      42,
+      2,
+      signal,
+      true,
     );
-    for (const draw of skin.meshes())
-      for (const surface of draw.surfaces ?? []) parts.add(surface.part);
-    const leaf = `${side}.door.swing.0`;
-    expect(parts.has(leaf)).toBe(true);
-    return {
+    if (!mechanism) throw Error("Missing public Levels mechanism");
+    for (const draw of mesh)
+      for (const surface of draw.surfaces ?? [])
+        if (surface.part.startsWith("link." + side + ".door.")) parts.add(surface.part);
+    for (const output of mechanism.outputs) expect(parts.has(output.part)).toBe(true);
+    controls.push({
+      ...mechanism,
       id: "open",
       path: [side],
       label: "Open",
       initial: 0,
       durationTicks: 60,
       ...(options.namedStops ? { stops } : {}),
-      outputs: [
-        {
-          kind: "hinge",
-          axis: [0, 1, 0],
-          pivot: [i * 8, 0, 0.9],
-          radians: Math.PI / 2,
-          part: options.badPart ? "missing.part" : leaf,
-        },
-      ],
-    };
-  });
+      outputs: options.badPart
+        ? mechanism.outputs.map((output) => ({ ...output, part: "missing.part" }))
+        : mechanism.outputs,
+    });
+  }
   const definitions = [...parts].map((name) => ({
     id: parseLocalId(name, ""),
     type: symbol("DoorPart"),
@@ -180,9 +200,7 @@ function capabilities(modify = recipePin) {
   ]);
 }
 
-const unsupported = async () => {
-  throw Error("Mistakenly dispatched to generation");
-};
+const unsupported = () => Promise.reject(Error("Mistakenly dispatched to generation"));
 
 it("dispatches a reusable door occurrence from cold World data, accepting wire retries without regenerating a level", async () => {
   const original = await install();
@@ -249,7 +267,7 @@ it("does not promote read-only sessions, locked-out actors, legacy static geomet
 it("refuses client-supplied authority and preserves the original ordinary admission wire", async () => {
   const authenticated = { installed: capabilities(), tick: () => 0, authorize: () => true };
   const live = await install();
-  const access = new WorldAccess(live, async (source) => source, authenticated);
+  const access = new WorldAccess(live, (source) => Promise.resolve(source), authenticated);
   const ordinary = '{"op":"World.Generate","selector":123.00000000000000001}';
   await expect(access.handle(ordinary, signal)).resolves.toBe(ordinary);
   for (const injected of [{ acceptedTick: 11 }, { profile: { durationTicks: 1, initial: 1 } }]) {
@@ -330,7 +348,11 @@ it("reconciles a pre-stop-field receipt without conversion and enriches only fut
         const manifest = recipe.mechanisms as MechanismManifest;
         return {
           ...manifest,
-          controls: manifest.controls.map(({ stops: _, ...control }) => control),
+          controls: manifest.controls.map((control) => {
+            const copy = { ...control };
+            delete copy.stops;
+            return copy;
+          }),
         };
       },
     },
@@ -367,4 +389,58 @@ it("reconciles a pre-stop-field receipt without conversion and enriches only fut
     outdated.handle({ ...wire(), commandId: id("downgrade"), expectedRevision: 3 }, signal),
   ).rejects.toThrow("profile or time disagrees");
   expect(cold.head().revision).toBe(3);
+});
+
+it("checks access inside the publication barrier and leaves no stranded one-shot delivery", async () => {
+  let allowed = true,
+    revoke = false;
+  const live = await install({
+    observe: (phase) => {
+      // Deterministically simulate a player stepping into the gate after async
+      // profile resolution and preparation but before its effect is applied.
+      if (revoke && phase === "world.command.commit") allowed = false;
+    },
+  });
+  const access = new WorldAccess(live, unsupported, {
+    installed: capabilities(),
+    tick: () => 47,
+    authorize: () => allowed,
+  });
+  revoke = true;
+  await expect(access.handle(wire(), signal)).rejects.toMatchObject({ code: "Unauthorized" });
+  expect(live.head().revision).toBe(1);
+  expect(live.read().mechanism(wire().address)).toBeUndefined();
+  const saved = live.captureRootCheckpoint();
+  expect(saved.receipts.at(-1)?.kind).toBe("Cancelled");
+  allowed = true;
+  revoke = false;
+  await expect(access.handle(wire(), signal)).resolves.toMatchObject({ kind: "Cancelled" });
+  await expect(
+    access.handle({ ...wire(), commandId: id("afterRevocation") }, signal),
+  ).resolves.toMatchObject({ kind: "Committed" });
+});
+
+it("settles only the interrupted interaction after admission, so a checkpoint can still close", async () => {
+  const controller = new AbortController();
+  let interrupt = false;
+  const live = await install({
+    observe: (phase) => {
+      if (interrupt && phase === "world.command.commit") controller.abort();
+    },
+  });
+  const access = new WorldAccess(live, unsupported, {
+    installed: capabilities(),
+    tick: () => 21,
+    authorize: () => true,
+  });
+  interrupt = true;
+  await expect(access.handle(wire(), controller.signal)).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  const checkpoint = live.captureRootCheckpoint();
+  expect(checkpoint.head.revision).toBe(1);
+  expect(checkpoint.receipts.at(-1)?.kind).toBe("Cancelled");
+  expect(
+    WorldJournal.recover(genesis, checkpoint).read().mechanism(wire().address),
+  ).toBeUndefined();
 });

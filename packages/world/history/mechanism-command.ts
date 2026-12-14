@@ -24,6 +24,10 @@ export interface MechanismCommandRequest {
  * Return undefined when the actor, path, action, or asset recipe is not authorized/installed. */
 export interface MechanismCommandAuthority {
   readonly resolve: (binding: AssetBinding, command: MechanismCommandRequest, head: WorldHead) => WorldMechanismProfile | undefined | Promise<WorldMechanismProfile | undefined>;
+  /** Recheck transient actor policy synchronously after preparation and inside the writer barrier. */
+  readonly permit?: (binding: AssetBinding, command: MechanismCommandRequest, head: WorldHead) => boolean;
+  /** Trusted opt-in for one-shot actors. A failure after claim writes only a cancellation receipt. */
+  readonly singleUse?: boolean;
   /** Authoritative simulation clock in 60Hz ticks, including the restored time on cold resume. */
   readonly tick: () => number;
 }
@@ -75,28 +79,46 @@ export async function executeMechanismCommand(
   signal?.throwIfAborted();
   if (!profile) throw new WorldFault("Unauthorized", "Mechanism unavailable to caller");
   const verifiedProfile = decodeMechanismProfile(profile);
-  // Older hosts could accept continuous targets before this retained provider's
-  // destinations were enforced. Only a matched journal receipt reconciles such
-  // a retry; preparing any new write still requires an installed destination.
-  if (!journal.receipt(command.commandId)) checkMechanismDestination(verifiedProfile, command.action);
+  const { world, timeline, catalog, commandId, expectedRevision } = command;
+  const intent = { world, timeline, catalog, commandId, expectedRevision, hash };
+  const grant = {
+    world: head.world, timeline: head.timeline, continuity: head.world,
+    genesisTypes: [], subjectGenesis: [], destroyIds: [], roles: [],
+  };
+  // Reconcile historical replies before invoking a new clock or imposing a
+  // newer provider's named stops. Still check actor and exact command hash.
+  if (journal.receipt(commandId)) {
+    const replay = journal.begin(intent, grant, head);
+    if (replay.kind === "Attempt") throw new WorldFault("InvalidProposal", "Receipt disappeared");
+    return replay;
+  }
+  checkMechanismDestination(verifiedProfile, command.action);
   const write: WorldMechanismWrite = {
     schemaVersion: 1, address: command.address, recipe: binding.recipe.digest,
     acceptedTick: mechanismTick(authority.tick()), profile: verifiedProfile, action: command.action,
   };
-  const { world, timeline, catalog, commandId, expectedRevision } = command;
-  const begun = journal.begin({ world, timeline, catalog, commandId, expectedRevision, hash }, {
-    world: head.world, timeline: head.timeline, continuity: head.world,
-    genesisTypes: [], subjectGenesis: [], destroyIds: [], roles: [], mechanismWrite: write,
-  }, head);
+  // Refuse a deterministic bad destination, clock or track BEFORE reserving
+  // the command identity. Even retired claims fence checkpoint publication.
+  if (write.acceptedTick < view.latestMechanismTick)
+    throw new WorldFault("InvalidProposal", "Mechanism command predates the World interaction clock");
+  const expected = advanceWorldMechanism(write, view.mechanism(command.address));
+  signal?.throwIfAborted();
+  const begun = journal.begin(intent, { ...grant, mechanismWrite: write }, head);
   if (begun.kind !== "Attempt") return begun;
   const { attempt } = begun;
   try {
-    const expected = advanceWorldMechanism(write, view.mechanism(command.address));
     const prepared = await journal.prepare(attempt, { events: [{ kind: "Mechanism.Command", mechanism: write }], bindings: {} },
       ({ after }) => canonicalJson(after.mechanism(command.address)) === canonicalJson(expected));
     signal?.throwIfAborted();
-    return { kind: "Committed", outcome: journal.commit(prepared) };
+    const outcome = journal.commit(prepared, undefined, () => {
+      const allowed = authority.permit === undefined || authority.permit(binding, command, journal.head());
+      signal?.throwIfAborted();
+      return allowed;
+    });
+    return { kind: "Committed", outcome };
   } catch (error) {
+    if (authority.singleUse)
+      journal.settleUnpublished(attempt, { world, timeline, commandId, writerEpoch: head.writerEpoch });
     journal.cancel(attempt);
     throw error;
   }

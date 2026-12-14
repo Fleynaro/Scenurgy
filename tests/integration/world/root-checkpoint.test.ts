@@ -286,3 +286,33 @@ it("reopens the exact before and after of an admitted publication without lendin
   // The root implementation deliberately cannot flatten child-owned history.
   expect(fork.readPublicationBoundary(childBatch, "before")).toBeUndefined();
 }, 8_000);
+
+it("settles a single-use stale claim only under the same token and writer", async () => {
+  const journal = new WorldJournal(genesis);
+  const source = claim(journal, 70);
+  const grant = { ...genesis, commandId: source.attempt.intent.commandId };
+  journal.cancel(source.attempt);
+  const replacement = claim(journal, 70);
+  expect(journal.settleUnpublished(source.attempt, grant)).toBeUndefined();
+  const next = await admit(journal, "advance", ["made"]);
+  const owner = id("fixture:competingWinner");
+  await publish(journal, next, {
+    bindings: { made: owner },
+    events: [{ kind: "Entity.Genesis", entity: { id: owner, types: ["frames:Object"] } }],
+  });
+  expect(journal.settleUnpublished(replacement.attempt, grant)).toMatchObject({
+    kind: "Cancelled",
+    cursor: 2,
+    outcome: { revision: 1 },
+  });
+  expect(journal.captureRootCheckpoint().batches).toHaveLength(1);
+  const retired = claim(journal, 71);
+  const commandId = retired.attempt.intent.commandId;
+  const epoch = journal.acquireWriter();
+  expect(journal.settleUnpublished(retired.attempt, { ...grant, commandId })).toBeUndefined();
+  expect(journal.receipt(commandId)).toBeUndefined();
+  expect(
+    journal.cancelCommand(retired.attempt.intent, { ...grant, commandId, writerEpoch: epoch }).kind,
+  ).toBe("Cancelled");
+  expect(journal.captureRootCheckpoint().receipts).toHaveLength(3);
+});

@@ -161,3 +161,48 @@ it("cannot use the standalone edition to ignore added requirements or forge late
   expect(imported.head().revision).toBe(2);
   expect(await restoreDresserWorld(imported, signal)).toBeUndefined();
 });
+
+it("keeps one monotone interaction clock across siblings, retries and writable continuations", async () => {
+  const { genesis, journal, layouts, installed } = await open();
+  let tick = 31;
+  const session = { installed, authorize: () => true, tick: () => tick };
+  const access = openInstalledWorldAccess(journal, layouts, session);
+  const draft = await dresserWorldDraft(journal.head(), { rows: 4, split: 2, columns: 2 }, signal);
+  await expect(access.handle(draft, signal)).resolves.toMatchObject({ kind: "Committed" });
+  const first: WorldInteractionDraft = {
+    op: "World.Interact",
+    schemaVersion: 1,
+    world: genesis.world,
+    timeline: genesis.timeline,
+    catalog: genesis.catalog,
+    commandId: id("first"),
+    expectedRevision: 1,
+    address: {
+      owner: dresserScenario.owner,
+      occurrencePath: ["drawer", "tier", "0", "0"],
+      controlId: "open",
+    },
+    action: { kind: "target", target: 1 },
+  };
+  await expect(access.handle(first, signal)).resolves.toMatchObject({ kind: "Committed" });
+  tick = 30;
+  await expect(access.handle(first, signal)).resolves.toMatchObject({ kind: "Duplicate" });
+  const root = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()));
+  const child = root.fork(id("clockFork"));
+  const next = openInstalledWorldAccess(child, layouts, session);
+  const sibling = {
+    ...first,
+    timeline: child.head().timeline,
+    commandId: id("sibling"),
+    expectedRevision: 2,
+    address: { ...first.address, occurrencePath: ["drawer", "tier", "0", "1"] },
+  };
+  await expect(next.handle(sibling, signal)).rejects.toMatchObject({ code: "InvalidProposal" });
+  expect(child.captureForkCheckpoint().receipts).toHaveLength(0);
+  tick = 31;
+  await expect(next.handle(sibling, signal)).resolves.toMatchObject({ kind: "Committed" });
+  const cold = WorldJournal.recoverFork(root, structuredClone(child.captureForkCheckpoint()));
+  expect((await restoreDresserWorld(cold, signal))?.revision).toBe(3);
+  expect(cold.read().mechanism(first.address)?.startTick).toBe(31);
+  expect(cold.read().mechanism(sibling.address)?.startTick).toBe(31);
+});

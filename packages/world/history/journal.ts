@@ -571,6 +571,24 @@ export class WorldJournal {
   }
 
   /**
+   * A host may preauthorize a single-use delivery: if it loses its publication
+   * race, settle its exact claim rather than leaving an impossible retry that
+   * would pin every subsequent save. A competing writer or a replacement
+   * attempt must settle its own claim. Existing reviewed cancellation keeps
+   * its stricter unchanged-head fence.
+   * @param attempt - The original dispatch token, not just the command ID.
+   * @param grant - Authority to record a terminal refusal under this writer.
+   * @returns The cancellation receipt, or undefined if this token lost custody.
+   */
+  public settleUnpublished(attempt:Attempt, grant:CommandCancellationGrant):CommandReceipt|undefined {
+    return observeCommand(this.instrumentation,"world.command.cancel",()=>{
+      if (this.state.claims.get(attempt.intent.commandId) !== attempt ||
+          attempt.head.writerEpoch !== this.state.head.writerEpoch) return;
+      return this.finalizeCancellation(attempt.intent, grant);
+    },receipt=>receipt?.kind ?? "Retired",()=>({"scenurgy.world.command_cursor":this.state.head.commandCursor}));
+  }
+
+  /**
    * Serialize terminal command cancellation against publication. The host
    * authorizes this command rather than passing a worker cancellation flag.
    *
@@ -721,6 +739,9 @@ export class WorldJournal {
         attempt.intent.expectedRevision === undefined)
       throw new WorldFault("InvalidProposal", "Mechanism commands require an exact World revision");
     const before=this.state.view;
+    if (snapshot.events.some(event => event.kind === "Mechanism.Command" &&
+        event.mechanism.acceptedTick < before.latestMechanismTick))
+      throw new WorldFault("InvalidProposal", "Mechanism command predates the World interaction clock");
     const selected=this.selectGrant(snapshot,state.grant);
     const resultingCatalog=catalogAfter(attempt.head,snapshot,attempt.intent.hash);
     // A receipt-only result and an isolated catalog update both preserve the
@@ -772,11 +793,15 @@ export class WorldJournal {
    * together. No network, worker, renderer or verifier is awaited here.
    * @param handle - Journal-issued prepared candidate.
    * @param reviewed - Optional exact host review baseline, not a wire precondition.
+   * @param permit - Optional synchronous restriction at effect time. It may
+   * deny but never replace an existing grant or bypass a writer/attempt fence.
    * @returns Stored outcome, including idempotent retry.
    */
-  public commit(handle:Prepared,reviewed?:WorldHead):CommandOutcome {
+  public commit(handle:Prepared,reviewed?:WorldHead,permit?:()=>boolean):CommandOutcome {
     const previousCatalog=this.state.head.catalog;
     return observeCommand(this.instrumentation,"world.command.commit",()=>{
+      if (permit && !permit())
+        throw new WorldFault("Unauthorized", "Command no longer permitted at publication");
       this.checkReview(reviewed);
       return this.publish(handle);
     },

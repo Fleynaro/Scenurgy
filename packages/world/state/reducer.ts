@@ -27,13 +27,15 @@ export class WorldView {
    * @param assets - Exact original construction bound by logical owner.
    * @param constraints - Last witness per owner and language. Earlier entries stay in the journal.
    * @param mechanisms - Sparse latest tracks for exact logical child occurrences.
+   * @param latestMechanismTick - Highest accepted actor tick in this lineage, not a running clock.
    * @param placed - Live bindings indexed by frame and owner for bounded construction surveys.
    */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
     private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>,private readonly closed:PersistentIndex<ScopeEvidence>,
     private readonly reservations:ReservationIndex<PlanarReservation>,private readonly reservationUses:ReservationIndex<PlanarReservationUse>,private readonly assets:PersistentIndex<AssetBinding>,private readonly placed:PersistentIndex<AssetBinding>,
     private readonly constraints:PersistentIndex<ConstraintWitness>,
-    private readonly mechanisms:PersistentIndex<WorldMechanismTrack>) { Object.freeze(this); }
+    private readonly mechanisms:PersistentIndex<WorldMechanismTrack>,
+    public readonly latestMechanismTick = 0) { Object.freeze(this); }
   /** @returns Empty logical projection. */
   public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */
@@ -120,7 +122,7 @@ export class WorldView {
   public reduce(events:readonly WorldEvent[]):WorldView {
     let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming,closed=this.closed,assets=this.assets,placed=this.placed;
     let constraints=this.constraints;
-    let mechanisms=this.mechanisms;
+    let mechanisms=this.mechanisms, latestMechanismTick=this.latestMechanismTick;
     const supplements:ConstraintWitness[]=[];
     const claims:PlanarReservation[]=[];
     const uses:PlanarReservationUse[]=[];
@@ -150,6 +152,9 @@ export class WorldView {
         if (events.length !== 1 || this.entity(write.address.owner)?.status !== "live" ||
             this.asset(write.address.owner)?.recipe.digest !== write.recipe)
           throw new WorldFault("InvalidProposal", "Mechanism command requires an isolated write to the exact live asset binding");
+        // Fold a watermark, not a clock. Retain older independently accepted
+        // tracks as recorded; new commands must not precede ANY sibling.
+        latestMechanismTick = Math.max(latestMechanismTick, write.acceptedTick);
         const key = mechanismKey(write.address);
         mechanisms = mechanisms.set(key, advanceWorldMechanism(write, mechanisms.get(key)));
       } else if(event.kind==="Constraint.Append") {
@@ -238,6 +243,6 @@ export class WorldView {
       // Frozen values are stored separately; every old enclosure stays intact.
       used = used.add(uses.map((use) => ({ ...use, claims: Object.freeze([...use.claims]) })));
     }
-    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),used,assets,placed,constraints,mechanisms);
+    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),used,assets,placed,constraints,mechanisms,latestMechanismTick);
   }
 }
