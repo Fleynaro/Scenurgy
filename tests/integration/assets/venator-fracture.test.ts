@@ -523,3 +523,28 @@ it("reveals a pre-existing deck beneath the tower, then reaches farther inside t
   expect(cut.changed.some(({ mesh }) => mesh.part === "venatorCompartment")).toBe(true);
   expect(through()?.part).not.toBe(inside.part);
 }, 30000);
+
+it("releases one real multipart bow only when a cut severs it from the main carrier", async () => {
+  const model = await inspect({ destructible: true });
+  const idle = fingerprint(model.meshes);
+  const moderate = createGalleryDamageSession(model);
+  const central = moderate.pick([-34, 400, -49], [0, -1, 0]);
+  if (!central) throw Error("Cannot probe the ordinary centre deck hit");
+  expect(moderate.impact(central, 0.85, 1.3).detached ?? []).toEqual([]);
+
+  const flight = createGalleryDamageSession(model);
+  const strike = flight.pick([0, 400, 365], [0, -1, 0]);
+  if (!strike) throw Error("Cannot probe the bow separation line");
+  const intact = flight.pick([0, 400, 500], [0, -1, 0]);
+  expect(intact).toBeDefined();
+  const result = flight.impact(strike, 1, 2);
+  expect(result.detached).toHaveLength(1);
+  const bow = result.detached?.[0];
+  if (!bow) throw Error("The severed bow is missing");
+  expect(bow.position[2]).toBeGreaterThan(365);
+  expect(bow.velocity[2]).toBeGreaterThan(0);
+  expect(new Set(bow.meshes.map(({ material }) => material)).size).toBeGreaterThan(3);
+  expect(bow.meshes.reduce((sum, m) => sum + m.indices.length / 3, 0)).toBeGreaterThan(1_500);
+  expect(flight.pick([0, 400, 500], [0, -1, 0])).toBeUndefined();
+  expect(fingerprint(model.meshes)).toBe(idle);
+}, 30000);

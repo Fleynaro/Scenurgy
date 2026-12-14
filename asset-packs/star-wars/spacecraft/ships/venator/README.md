@@ -166,6 +166,23 @@ to the keel rails, and narrower workshops fit between stations. Decks
 and fittings can be cut or displaced independently but never hold two
 severed hull sections together.
 
+### Inspect the opening and the detached bow
+
+| Same contact, compartments off                                                 | Same contact, compartments on                                                                                    |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| [![Empty shell after the contact](compartments-off.jpg)](compartments-off.jpg) | [![Floors, partitions and equipment exposed below the command island](compartments-on.jpg)](compartments-on.jpg) |
+
+| Bow section just released                                                                    | Same section drifting farther with no camera movement                                    |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [![Detached bow with the original hull materials](section-release.jpg)](section-release.jpg) | [![The same section farther away at a later time](section-drift.jpg)](section-drift.jpg) |
+
+These four HD Babylon captures are from the actual **Flight mode**. The
+first pair uses the same center-deck contact and camera. The second pair
+records one detached structural group, separate from transient debris, in
+two successive frames after a wider contact. The stock is no longer part
+of the hull's picking geometry; the [integration tests](../../../../../tests/integration/assets/venator-fracture.test.ts)
+verify the missing bow and preserve the source model.
+
 ### Structural frame density in Models
 
 Under **Interiors**, set **Structural frame density** (`frameDensity`, 0–100%)
