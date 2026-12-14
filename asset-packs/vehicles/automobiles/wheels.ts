@@ -478,9 +478,10 @@ function brakes(car: Car, id: string, w: Station): void {
  * @param w - Wheel frame. @returns Nothing. Connect the hub to two inboard
  * pivots. Motion uses the exact same inboard and outboard bearings. */
 function suspension(car: Car, id: string, w: Station): void {
-  // The spindle overlaps the return of the hub at -0.89 half-widths.
-  // Extend the joint past the tyre before turning the links towards the
-  // floor. This keeps even sharply inclined links clear of the sidewall.
+  // Live front spindles reach the centre bearing. The wishbone stays
+  // attached to the fixed end as the hub turns around its own centre.
+  // Keep the short static spindle in the signed recipe and rear axle.
+  const tip = car.previewOptics && w.at[2] === car.d.front ? 0 : -0.84;
   const { joint, mount: pivot } = wishbone(car.d, w.side, w.at[2]);
   car.add(
     id + ".spindle",
@@ -488,11 +489,11 @@ function suspension(car: Car, id: string, w: Station): void {
     joint,
     ["disc"],
     (m) => {
-      m.rod("disc", point(w, -0.84), point(w, -1.12), w.rim * 0.139, m.level === 0 ? 10 : 6);
+      m.rod("disc", point(w, tip), point(w, -1.12), w.rim * 0.139, m.level === 0 ? 10 : 6);
     },
     1,
   );
-  // The underbody covers the centre strip 510 mm inboard of either flank.
+  // The underbody covers the centre strip between the well liners.
   // Anchor both pivots 65 mm above its underside, with 280 mm fore-aft
   // separation. Keeping the signed vertical difference also handles a
   // lifted chassis where the floor is higher than the spindle.

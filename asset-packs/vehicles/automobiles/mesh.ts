@@ -208,14 +208,14 @@ export class Car {
   readonly parts: Part[] = [];
   readonly d: ReturnType<typeof layout>;
   /** @param p - Canonical dimensions, finish and equipment. @param seed - Deterministic plate serial.
-   * @param previewOptics - Use independent rear lenses and a reduced
+   * @param previewOptics - Fit live wheel wells, independent rear lenses and a reduced
    * Far matrix light. Signed recipes retain the exact stock geometry. */
   constructor(
     readonly p: CarParameters,
     readonly seed = 75,
     readonly previewOptics = false,
   ) {
-    this.d = layout(p);
+    this.d = layout(p, previewOptics);
   }
   /** @param id - Stable hierarchical address. @param type - Registered type.
    * @param at - Absolute asset datum, converted to parent space by construction.

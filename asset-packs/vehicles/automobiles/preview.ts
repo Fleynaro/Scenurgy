@@ -85,6 +85,6 @@ export async function buildAutomobilePreview(
     undefined,
     geometryQuality,
   );
-  const car = new Car(p);
+  const car = new Car(p, seed, true);
   return carRunningGear({ ...model, mechanisms: carMechanisms(car, model.meshes) }, car);
 }

@@ -9,7 +9,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { layout, wishbone } from "@scenurgy/vehicles-pack/automobiles/layout";
 import { defaults, parameters } from "@scenurgy/vehicles-pack/automobiles/parameters";
 import gallery from "@scenurgy/vehicles-pack/gallery";
-import { compileVehicleDrive } from "@scenurgy/vehicles-pack/motion";
+import { compileVehicleDrive, vehicleChassis } from "@scenurgy/vehicles-pack/motion";
 import { expect, it } from "vitest";
 import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
 import { createInteractionPlayer } from "../../../apps/client/gallery/interactions/player";
@@ -20,7 +20,7 @@ function must<T>(value: T | undefined): T {
 }
 
 const car = must(gallery.find((c) => c.id === "modern-car"));
-const d = layout(parameters(defaults));
+const d = layout(parameters(defaults), true);
 const equal = (a: Vec3, b: Vec3) => {
   expect(a[0]).toBeCloseTo(b[0], 5);
   expect(a[1]).toBeCloseTo(b[1], 5);
@@ -70,6 +70,11 @@ it.each(["near", "mid", "far"] as const)(
     }
     const focus = placement("frontRight.tyre", hub);
     const moved = placement("frontRight.tyre", top);
+    // Steering about the inboard arm joint would shift the hub fore/aft
+    // at lock, despite the solver probing a fixed longitudinal station.
+    const angle = must(vehicleChassis(model)).maxSteer;
+    expect(focus[2]).toBeCloseTo(hub[2], 7);
+    expect(Math.atan2(moved[0] - focus[0], moved[2] - focus[2])).toBeCloseTo(angle, 7);
     expect(focus[1] - hub[1]).toBeCloseTo(y, 7);
     expect(moved[1]).toBeCloseTo(focus[1], 7);
     expect(moved[0]).toBeGreaterThan(focus[0]);
@@ -149,4 +154,76 @@ it("rejects unknown or malformed telemetry and clips over-travel at each mechani
   expect(() =>
     drive.sample({ distanceMetres: 0, compressionMetres: { rearRight: NaN } }),
   ).toThrow();
+});
+
+it("keeps wide tyres inside the live arch throughout a loaded steering sweep", async () => {
+  // Extremely inset, low-profile front stock needs both a deeper liner
+  // and a larger opening. Measure the actual Far chord and transformed
+  // indexed rubber rather than reproducing the layout bounds here.
+  const values = {
+    ...defaults,
+    tyreWidth: 345,
+    track: 0,
+    clearance: 70,
+    rimSize: 83,
+    wheelSize: 0,
+    width: 1.58,
+  };
+  const model = await car.build({ ...values, seed: 31, lod: "far" });
+  const data = must(vehicleChassis(model));
+  const manifest = must(model.mechanisms);
+  const channels = compileVehicleDrive(manifest);
+  const rig = compileDirectMechanismRig(manifest, model.motionParents);
+  const wheel = must(data.wheels.find((w) => w.station === "frontRight"));
+  const vertices = (part: string) => {
+    const points: Vec3[] = [];
+    for (const mesh of model.meshes) {
+      for (const range of mesh.surfaces ?? []) {
+        if (range.part !== part) continue;
+        const indices = mesh.indices.subarray(
+          range.firstIndex,
+          range.firstIndex + range.indexCount,
+        );
+        for (const index of new Set(indices)) {
+          const i = index * 3;
+          points.push([
+            Number(mesh.positions[i]),
+            Number(mesh.positions[i + 1]),
+            Number(mesh.positions[i + 2]),
+          ]);
+        }
+      }
+    }
+    expect(points.length).toBeGreaterThan(0);
+    return points;
+  };
+  const liner = vertices("rightFrontWell");
+  const inner = Math.min(...liner.map((p) => p[0]));
+  const top = liner.filter((p) => p[0] === inner).sort((a, b) => a[2] - b[2]);
+  let margin = Infinity;
+  for (const part of ["frontRight.tyre", "frontRight.tyre.tread"]) {
+    const points = vertices(part);
+    for (const steering of [-1, -0.5, 0, 0.5, 1]) {
+      const sample = rig.sample(
+        channels.sample({
+          distanceMetres: 0.07,
+          compressionMetres: { frontRight: wheel.stroke },
+          steering,
+        }),
+      );
+      const pose = must(sample.find((p) => p.part === part));
+      for (const vertex of points) {
+        const [x, y, z] = applyPose(vertex, {
+          position: pose.translation,
+          rotation: pose.rotation,
+        });
+        const i = top.findIndex((p) => p[2] >= z);
+        const a = must(top[i - 1]),
+          b = must(top[i]);
+        const ceiling = a[1] + ((b[1] - a[1]) * (z - a[2])) / (b[2] - a[2]);
+        margin = Math.min(margin, x - inner, ceiling - y);
+      }
+    }
+  }
+  expect(margin).toBeGreaterThan(0.001);
 });

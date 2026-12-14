@@ -265,7 +265,7 @@ function well(car: Car, sign: number, prefix: string, axle: number, articulated:
   const path = (m: Pen) =>
     sections(car, m, articulated).filter((z) => Math.abs(z - axle) <= r + 0.0051);
   const at = (z: number) => side(car, sign, z, bottom(car, z));
-  const inset = (z: number): V => [sign * (d.half - 0.49), at(z)[1], at(z)[2]];
+  const inset = (z: number): V => [sign * d.inner, at(z)[1], at(z)[2]];
   car.add(id, "WheelWell", fix, ["void"], (m) => {
     pairs(path(m), (a, b) => {
       const A = at(a),
@@ -493,7 +493,7 @@ function panels(car: Car, sign: number, prefix: string, articulated: boolean) {
  * below the belt to leave the seating and instrument panel visible. */
 export function body(car: Car, service?: ServiceSettings) {
   const { d } = car;
-  const inner = d.half - 0.49;
+  const inner = d.inner;
   car.add("body", "CarBody", [0, 0, 0], ["plastic", "void", "dash"], (m) => {
     const zs = sections(car, m, !!service);
     const span = d.frontBase - d.rearBase;

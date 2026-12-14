@@ -43,14 +43,14 @@ export function seatStation(car: Car, at: Canopy, rear: boolean, articulated: bo
 }
 
 /** @param car - Installed preview recipe. @param at - Same section as fabrication.
- * @param stock - Exact active addresses at this LOD. @param limit - Front lock in radians.
+ * @param stock - Exact active addresses at this LOD. @param columnLock - Signed hand-wheel lock, radians.
  * @returns Only usable seat ports. An absent cushion or insufficient clearance
  * is not a request to put a person in midair. The next row limits rear footwell travel. */
 export function seatPorts(
   car: Car,
   at: Canopy,
   stock: readonly string[],
-  limit: number,
+  columnLock: number,
 ): SeatPort[] {
   const { floor, seat } = previewCabinDatums(car.d);
   const column = steeringColumn(car);
@@ -68,7 +68,7 @@ export function seatPorts(
       if (toeStop - support[2] < 0.47 || ceiling - support[1] < 0.48) continue;
       const steering =
         !rear && sign < 0 && stock.includes(column.part)
-          ? { ...column, lock: -14 * limit }
+          ? { ...column, lock: columnLock }
           : undefined;
       seats.push({ part, support, floor, ceiling, toeStop, ...(steering && { steering }) });
     }

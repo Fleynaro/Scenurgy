@@ -25,6 +25,9 @@ const limit = (n: number, max: number) => Math.max(-max, Math.min(max, n));
 /** Four tyre force generators around one native body. Reuse force and
  * velocity scratch in the hot path; never allocate a rounded mesh per wheel. */
 export class Tyres {
+  /** Wheelbase × dry lateral acceleration, m²/s². Independent of visual LOD. */
+  private readonly cornering: number;
+  private readonly lockSpeedSquared: number;
   private readonly stations: Station[];
   private readonly center = new Vector3();
   private readonly up = new Vector3();
@@ -46,6 +49,14 @@ export class Tyres {
     private readonly tune: DriveTuning,
     private readonly centreHeight: number,
   ) {
+    // Wheelbase, not body length: the overhang plays no part in the
+    // rolling curvature. Calibration guarantees two axles of two stations.
+    let wheelbase = 0;
+    for (const wheel of rig.wheels) wheelbase += Math.abs(wheel.z) / 2;
+    // Keep ~0.8 g of lateral authority on a dry road, reserving some grip
+    // for traction. This is a steering assist, not extra grip on loose soil.
+    this.cornering = wheelbase * 8;
+    this.lockSpeedSquared = this.cornering / Math.tan(rig.maxSteer);
     this.stations = rig.wheels.map((w) => ({
       id: w.station,
       hub: new Vector3(w.x, w.radius, w.z),
@@ -122,8 +133,16 @@ export class Tyres {
   ): number {
     const { tune, n, side, tangent, impulse, velocity } = this;
     const speed = this.speed(linear);
-    const demand = limit(input.steering, 1) / (1 + 0.0028 * speed * speed);
-    const rack = lastSteer + limit(demand - lastSteer, dt * 3.7);
+    // a = v² tan(steer) / wheelbase. Use the actual mechanical stop at
+    // parking speed, then reduce lock as 1/v², including in reverse.
+    // Scale the slew rate too: a key press at speed should not slam the
+    // entire reduced rack range into the suspension in a single tick.
+    const range =
+      speed * speed <= this.lockSpeedSquared
+        ? 1
+        : Math.atan2(this.cornering, speed * speed) / this.rig.maxSteer;
+    const demand = limit(input.steering, 1) * range;
+    const rack = lastSteer + limit(demand - lastSteer, range * dt * 3.7);
     const steer = rack * this.rig.maxSteer;
     const gas = limit(input.throttle, 1);
     const braking = Math.max(

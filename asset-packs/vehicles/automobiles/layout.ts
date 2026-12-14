@@ -49,11 +49,61 @@ export function ease(t: number) {
   return x * x * (3 - 2 * x);
 }
 
+/** Steering and suspension travel are specified relative to the wheel
+ * centre. Keep the same arm limit in both the swept volume and the rig. */
+export const maxArmSwing = 0.25;
+const streetLock = (34 * Math.PI) / 180;
+
+/** @param d - Unsteered wheel and body datums, metres.
+ * @returns Width and crown of the articulated opening, and its safe lock.
+ * This fits the live liner to the tyre, never the tyre size to its animation.
+ * The signed static provider does not install moving steering stock. */
+function movingWell(d: {
+  r: number;
+  rim: number;
+  track: number;
+  half: number;
+  tyre: number;
+  floor: number;
+  gap: number;
+}) {
+  const { r, rim, track, half, tyre, floor, gap } = d;
+  const b = tyre / 2;
+  // With the kingpin through the wheel centre, steer and roll preserve
+  // each vertex's radius around that centre. Include all outer meridian
+  // stations in wheels.ts (crown, shoulder, sidewall, bead). Their largest
+  // 3D radius bounds the YZ projection through the entire steering sweep.
+  const wall = r - rim;
+  const envelope = Math.max(
+    Math.hypot(0.54 * b, r),
+    Math.hypot(0.86 * b, r - 0.1 * wall),
+    Math.hypot(0.972 * b, r - 0.26 * wall),
+    Math.hypot(b, r - 0.5 * wall),
+  );
+  // A Far arch uses ten chords per semicircle. Its inradius must contain
+  // the swept rubber at full jounce plus 2 mm for merged section knots.
+  const opening = (envelope + 0.35 * gap + 0.002) / Math.cos(Math.PI / 20);
+  // In X a cylinder sweeps b*cos(a)+r*sin(a). The wishbone can also pull
+  // it inboard: for available depth t from hub to liner, arm reach ≤ t,
+  // so at least t*cos(swing)-rise*sin(swing) remains. Keep a 320 mm
+  // central floor even on an unusually narrow car with very inset wheels.
+  const c = Math.cos(maxArmSwing);
+  const margin = Math.max(0, r - floor - 0.065) * Math.sin(maxArmSwing) + 0.003;
+  const room = (track - 0.16) * c - margin;
+  const lock = Math.min(
+    streetLock,
+    Math.asin(Math.min(1, room / Math.hypot(b, r))) - Math.atan2(b, r),
+  );
+  const depth = (b * Math.cos(lock) + r * Math.sin(lock) + margin) / c;
+  return { gap: Math.max(gap, opening - r), inner: Math.min(half - 0.49, track - depth), lock };
+}
+
 /** @param p - Complete, validated assignment.
+ * @param articulated - Only live Models and Games have steerable stock.
  * @returns Shared design datums in right-handed metres. A new level may
  * resample the surfaces but never moves an axle, window sill or panel joint.
  */
-export function layout(p: CarParameters) {
+export function layout(p: CarParameters, articulated = false) {
   const [cowl, back, rake, slope, ratio] = profiles[p.body];
   const q = p.boxiness / 100,
     age = p.era / 100,
@@ -157,6 +207,9 @@ export function layout(p: CarParameters) {
       side * (nose - round - chin + offset),
     ];
   }
+  const well = articulated
+    ? movingWell({ r, rim, track, half, tyre, floor, gap })
+    : { gap, inner: half - 0.49, lock: 0 };
   return {
     cabinTop: p.height,
     half,
@@ -176,7 +229,12 @@ export function layout(p: CarParameters) {
     r,
     tyre,
     rim,
-    gap,
+    gap: well.gap,
+    inner: well.inner,
+    maxSteer: well.lock,
+    // A larger liner must not feed back into a larger spring stroke.
+    travel: gap * 0.35,
+    mountX: articulated ? well.inner - 0.02 : half - 0.51,
     shoulder,
     flank,
     end,
@@ -189,10 +247,10 @@ export type Layout = ReturnType<typeof layout>;
  * @param side - Signed outboard X. @param z - Front or rear axle, in metres.
  * @returns Hub, outboard ball joint and the two inboard pivots' common line.
  * The spindle extends to −1.12 half widths; the bearing is at −1.03, just
- * outside the casing. The underfloor starts 510 mm inboard of the flank. */
+ * outside the casing. The pivots stay 20 mm inside the liner. */
 export function wishbone(d: Layout, side: number, z: number) {
   const hub: Vec3 = [side * d.track, d.r, z];
   const joint: Vec3 = [side * (d.track - (1.03 * d.tyre) / 2), d.r, z];
-  const mount: Vec3 = [side * (d.half - 0.51), d.floor + 0.065, z];
+  const mount: Vec3 = [side * d.mountX, d.floor + 0.065, z];
   return { hub, joint, mount };
 }
