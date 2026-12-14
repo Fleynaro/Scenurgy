@@ -8,6 +8,23 @@ Open **Vehicles → Modular motorcycle** at `/models.html?model=vehicles%2Fmotor
 
 The visual starting points included a light orange competition single, an exposed black street bike, a vintage sprung front end with auxiliary lamps and whitewalls, silver/cyan and black/brass concepts and a comparison of road, touring and trail silhouettes. These are original procedural interpretations. No photos, logos, imported meshes or brand-specific dimensions enter the builder. The atlas uses near meshes and the [Gallery thumbnail rasterizer](../../../apps/client/gallery/rendering/thumbnail.ts), not the live lighting rig. It holds six columns of 300 × 180 cells in [preset order](presets.ts); changing a card requires regenerating its cell.
 
+## Geometry quality at a fixed distance
+
+Apex · Supersport, seed 201, **Near** distance and **HD** materials in the same Babylon.js studio, camera and viewport. The previous version assigned one normal per quad. Look at the reflection in the windscreen and the blue front mudguard.
+
+| Before (faceted) | Ultra geometry (continuous highlights) |
+| --- | --- |
+| [![Before: blocky glints on clear plastic](apex-before.jpg)](apex-before.jpg) | [![Ultra: curved highlights on the blade and pane](apex-ultra.jpg)](apex-ultra.jpg) |
+
+Select **Geometry** separately from the distance and material controls. The [sampling profiles](../fabrication/curves.ts) refine turned and swept surfaces, not the number of spokes or the physical mounting points. The [glass](cockpit.ts) uses the parametric surface derivatives at each corner; even Eco removes the discontinuity across neighbouring quads. Folded fairings, flat end faces and rim edges keep their intentional creases.
+
+| Apex · Near | Eco | Standard | High | Ultra |
+| --- | ---: | ---: | ---: | ---: |
+| Windscreen triangles | 96 | 320 | 768 | 1,920 |
+| Whole motorcycle triangles | 24,916 | 30,692 | 36,428 | 43,276 |
+
+At **Mid** the same controls select lower sampling budgets. At **Far** all four share one 5,352-triangle representation on this preset. In all twelve combinations this assembly keeps 413 parts, five attachments, two supports and five colliders. These counts describe this preset, not performance guarantees. The geometry control changes neither the saved construction recipe nor the material tier.
+
 ## One operation, independent choices
 
 The [manifest](catalog.ts) provides type `motorcycles:Motorcycle`, design `motorcycles:road-and-trail-v1` and provider `motorcycles:modularMotorcycle`. The [worker](../worker-assets.ts) links it only for the exact pin. The [Gallery](gallery.ts) calls that provider; there is no separate preview geometry. A host can instead supply sparse pins to the normal registry prepare call:
