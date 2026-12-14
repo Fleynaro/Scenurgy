@@ -1,3 +1,6 @@
+import { metres } from "../../ships/cruiser/mesh";
+import { bay } from "../../ships/invisible-hand/loft";
+import { defaults as handDefaults } from "../../ships/invisible-hand/parameters";
 import { starKey } from "../../ships/cruiser/identity";
 import * as acclamator from "../../ships/acclamator/identity";
 import * as arc from "../../ships/arc-170/identity";
@@ -113,9 +116,27 @@ export const frames = {
     optics: keys("beacon", "ion", "core"),
   },
   hand: {
+    // The saddle and keel intentionally penetrate the paired loft. Their
+    // hidden end caps do not designate rooms. Only the actual transverse
+    // flight deck is empty, including with its independently movable doors.
+    composite: true,
+    machinery: { kind: "machinery", pitch: 0.0068 },
+    clearances: ({ length, beam }) => {
+      const size = {
+        length: Number(length ?? handDefaults.length),
+        beam: Number(beam ?? handDefaults.beam),
+      };
+      return [
+        {
+          min: metres(size, [-bay.radius, bay.floor, bay.aft]),
+          max: metres(size, [bay.radius, bay.top, bay.fore]),
+        },
+      ];
+    },
+    inlays: ["hull", "keel", "bridge", "engines", "hangar", ...wingPanels],
     roots: ["hull", "keel"],
-    solid: ["hull", "keel", ...wingPanels],
-    members: ["bridge", "hangar"],
+    solid: ["hull", "keel", "bridge", ...wingPanels],
+    members: ["hangar"],
     drives: ["engines"],
     glass: keys("ih-window", "ih-glass"),
     optics: keys("ih-signal", "ih-core", "ih-ion"),
