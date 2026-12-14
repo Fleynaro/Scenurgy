@@ -5,7 +5,7 @@ import type { Car, Pen, V } from "./mesh";
 /** @param d - Resolved roof and belt stations.
  * @returns Whether a fixed rear quarter pane fits behind the rear side light. */
 export function hasQuarter(d: Layout): boolean {
-  return Math.min(d.pillar - d.rearBase, d.pillar - d.roofRear) > 0.72;
+  return d.survey?.quarter ?? Math.min(d.pillar - d.rearBase, d.pillar - d.roofRear) > 0.72;
 }
 
 /** @param d - Resolved glass feet. @param t - Rear-to-front canopy fraction.
@@ -31,7 +31,7 @@ export function doorBays({ p, d }: Car) {
   return [{ front: false, from: beltStation(d, rearPost(hasQuarter(d))), to: d.pillar }, front];
 }
 
-/** @param car - Body datums, +Z forward and +X to the right.
+/** @param car - Body datums and physical side convention, +Z forward.
  * @param owners - Surfaces actually emitted at this level of detail.
  * @returns One rigid hinge per built leaf. The rear light of a two-door
  * body is fixed. Never sweep a whole side, a shared paint, or a pillar. */
@@ -40,7 +40,7 @@ export function sideDoorControls(car: Car, owners: ReadonlySet<string>): Mechani
   const bays = doorBays(car);
   for (const [i, bay] of [...bays.entries()].reverse()) {
     for (const sign of [-1, 1]) {
-      const side = sign < 0 ? "left" : "right";
+      const side = car.isLeft(sign) ? "left" : "right";
       const id = side + (bay.front ? "FrontDoor" : "RearDoor");
       const glazing = "cabin." + side;
       const roots = [

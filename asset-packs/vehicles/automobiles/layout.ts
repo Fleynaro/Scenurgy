@@ -98,12 +98,40 @@ function movingWell(d: {
   return { gap: Math.max(gap, opening - r), inner: Math.min(half - 0.49, track - depth), lock };
 }
 
+/** Measured hard points for a particular coachbuilder (metres, +Z forwards).
+ * Unlike a styling percentage, the glass feet and axle positions on an
+ * existing platform must not move when paint or hardware options change. */
+export interface CoachSurvey {
+  readonly front: number;
+  readonly rear: number;
+  readonly frontBase: number;
+  readonly rearBase: number;
+  readonly roofFront: number;
+  readonly roofRear: number;
+  readonly pillar: number;
+  readonly belt: number;
+  readonly radius: number;
+  readonly frontDrop: number;
+  readonly rearDrop: number;
+  readonly glassWidth: number;
+  readonly quarter: boolean;
+  /** Measured left side facing +Z. The original provider signs left as
+   * -X; a native RH camera looking along +Z has left at +X. */
+  readonly leftX?: -1 | 1;
+  readonly frontHinged?: boolean;
+  readonly lugCount?: number;
+  readonly stampedVent?: number;
+  readonly contrastBonnet?: boolean;
+  readonly plateFractions?: readonly [front: number, rear: number];
+}
+
 /** @param p - Complete, validated assignment.
+ * @param survey - Optional factory drawing; no effect on signed legacy assemblies.
  * @param articulated - Only live Models and Games have steerable stock.
  * @returns Shared design datums in right-handed metres. A new level may
  * resample the surfaces but never moves an axle, window sill or panel joint.
  */
-export function layout(p: CarParameters, articulated = false) {
+export function layout(p: CarParameters, articulated = false, survey?: CoachSurvey) {
   const [cowl, back, rake, slope, ratio] = profiles[p.body];
   const q = p.boxiness / 100,
     age = p.era / 100,
@@ -115,32 +143,33 @@ export function layout(p: CarParameters, articulated = false) {
     floor = p.clearance / 1000;
   // Keep 320 mm for the shallowest greenhouse. The short-body limit keeps a
   // usable rocker and a high enough scuttle even on a raised, low-roof coupe.
-  const belt = clamp(
-    floor + (p.height - floor) * (ratio + 0.0014 * (p.beltLine - 50)),
-    Math.max(floor + 0.49, 0.738 + floor * 0.19),
-    p.height - 0.32,
-  );
+  const belt =
+    survey?.belt ??
+    clamp(
+      floor + (p.height - floor) * (ratio + 0.0014 * (p.beltLine - 50)),
+      Math.max(floor + 0.49, 0.738 + floor * 0.19),
+      p.height - 0.32,
+    );
   // The free cabin length is allocated before either glass rake. On a short
   // pickup the forward screen foot advances to make up the lost rear seat width.
-  const rearBase = back * length;
-  const frontBase = Math.max(
-    rearBase + 1.5,
-    (cowl + 0.03 * (age - 0.5) - 0.0011 * (p.hoodLength - 50)) * length,
-  );
+  const rearBase = survey?.rearBase ?? back * length;
+  const frontBase =
+    survey?.frontBase ??
+    Math.max(rearBase + 1.5, (cowl + 0.03 * (age - 0.5) - 0.0011 * (p.hoodLength - 50)) * length);
   const cabin = frontBase - rearBase;
   const frontRun = rake * (0.65 + 0.007 * p.windscreen) * length;
   const backRun = slope * (0.53 + 0.0094 * p.rearSlope) * length;
   // Preserve at least 720 mm of continuous roof. Scaling the two requests
   // together keeps their relative rake on an unusually short glasshouse.
   const k = Math.min(1, (cabin - 0.72) / (frontRun + backRun));
-  const roofFront = frontBase - frontRun * k,
-    roofRear = rearBase + backRun * k;
-  const pillar = rearBase + cabin * (p.doors === "two" ? 0.37 : 0.515);
-  const glassWidth = half * (0.831 + 0.048 * q - 0.024 * attack);
+  const roofFront = survey?.roofFront ?? frontBase - frontRun * k,
+    roofRear = survey?.roofRear ?? rearBase + backRun * k;
+  const pillar = survey?.pillar ?? rearBase + cabin * (p.doors === "two" ? 0.37 : 0.515);
+  const glassWidth = survey?.glassWidth ?? half * (0.831 + 0.048 * q - 0.024 * attack);
   const base = (length * p.wheelbase) / 100;
   const shift = (p.bias - 50) * 0.00023 * length;
-  const front = shift + base / 2,
-    rear = shift - base / 2;
+  const front = survey?.front ?? shift + base / 2,
+    rear = survey?.rear ?? shift - base / 2;
   // The shoulders blend into a rolled nose. Keep enough metal above a tyre
   // at the axle by reserving a full lip, an air gap and a narrow paint band.
   // Reserve 270 mm minimum tyre radius and 60 mm of fascia return
@@ -152,8 +181,8 @@ export function layout(p: CarParameters, articulated = false) {
     nose + rearBase - 0.045,
     nose - frontBase - 0.045,
   );
-  const dropFront = 0.075 + 0.116 * attack + 0.031 * (1 - q);
-  const dropRear = 0.025 + 0.046 * (1 - q);
+  const dropFront = survey?.frontDrop ?? 0.075 + 0.116 * attack + 0.031 * (1 - q);
+  const dropRear = survey?.rearDrop ?? 0.025 + 0.046 * (1 - q);
   /** @param z - Nominal body section. @returns Height at the outer shoulder.
    * Start the roll late so the bonnet slopes gently over the wheel arch. */
   function shoulder(z: number): number {
@@ -166,7 +195,7 @@ export function layout(p: CarParameters, articulated = false) {
     (Math.min(shoulder(front), shoulder(rear)) - 0.042 - gap) / 2,
     nose - Math.max(front, -rear) - rounding - gap - 0.06,
   );
-  const r = mix(0.27, wheelLimit, p.wheelSize / 100),
+  const r = survey?.radius ?? mix(0.27, wheelLimit, p.wheelSize / 100),
     tyre = p.tyreWidth / 1000;
   const rim = (r * p.rimSize) / 100;
   // The tread stays tucked beneath the widest fender. Tyre width therefore
@@ -211,6 +240,7 @@ export function layout(p: CarParameters, articulated = false) {
     ? movingWell({ r, rim, track, half, tyre, floor, gap })
     : { gap, inner: half - 0.49, lock: 0 };
   return {
+    ...(survey && { survey }),
     cabinTop: p.height,
     half,
     nose,

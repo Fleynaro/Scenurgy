@@ -16,7 +16,7 @@ import { defaultCabinDetail, interiorTypes, readCabinDetail } from "./cabin-inte
 
 /** Distinct preview-only semantic vocabulary. Do not add these to the signed
  * v1 World catalog: that lock and every old construction remain untouched. */
-const serviceTypes = [
+export const serviceTypes = [
   "BonnetSurround",
   "BootSurround",
   "EngineBay",

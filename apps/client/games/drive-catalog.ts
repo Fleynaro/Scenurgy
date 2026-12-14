@@ -3,10 +3,11 @@ import type { GalleryValues } from "@scenurgy/asset-sdk";
 /** Lightweight admission for editor handoffs. Importing the authored vehicle
  * gallery here would add mesh builders to the world editor and open route. */
 export const roadModels = {
-  "vehicles/modern-car": { card: "modern-car", title: "Car", passengers: 3 },
-  "vehicles/motorcycle": { card: "motorcycle", title: "Motorcycle", passengers: 2 },
-  "vehicles/modular-truck": { card: "modular-truck", title: "Truck", passengers: 3 },
-  "vehicles/passenger-bus": { card: "passenger-bus", title: "Bus", passengers: 3 },
+  "vehicles/modern-car": { title: "Car", passengers: 3 },
+  "russia/vaz-2105": { title: "VAZ-2105", passengers: 3 },
+  "vehicles/motorcycle": { title: "Motorcycle", passengers: 2 },
+  "vehicles/modular-truck": { title: "Truck", passengers: 3 },
+  "vehicles/passenger-bus": { title: "Bus", passengers: 3 },
 } as const;
 
 export type RoadModel = keyof typeof roadModels;

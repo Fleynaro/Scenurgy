@@ -3,6 +3,8 @@ import type { GalleryModel, MotionVec } from "@scenurgy/asset-sdk";
 /** Post-build places, in asset-local metres (+Z forward). Each index addresses
  * a real piece of furniture, not an inferred seating capacity. */
 export interface SeatPort {
+  /** Exact side door control on the same physical side, if directly accessible. */
+  readonly entryDoor?: string;
   /** Stable semantic owner of the load-bearing cushion. */
   readonly part: string;
   /** Cushion top, just forward of the back, directly below the hip pivot. */

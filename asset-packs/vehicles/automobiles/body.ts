@@ -205,7 +205,17 @@ function lids(car: Car, end: number, service?: ServiceSettings) {
               if (Math.abs(row - (s > 0 ? 0.9 : 0.09)) < 0.001)
                 m.face("black", [0, 0, s], lid(x, row), lid(r, row), rim(r, row), rim(x, row));
             }
-          } else patch(m, painted(car, u) ? "accent" : "body", top, lid, x, r, a, b);
+          } else
+            patch(
+              m,
+              (front && d.survey?.contrastBonnet) || painted(car, u) ? "accent" : "body",
+              top,
+              lid,
+              x,
+              r,
+              a,
+              b,
+            );
           if (!split) return;
           // A folded inner skin, joined at the four perimeter edges. This
           // follows the outer profile rather than showing paper-thin paint.
@@ -595,7 +605,7 @@ export function body(car: Car, service?: ServiceSettings) {
   });
   for (const s of [-1, 1]) {
     lids(car, s, service);
-    const name = s > 0 ? "right" : "left";
+    const name = car.isLeft(s) ? "left" : "right";
     panels(car, s, name, !!service);
     for (const axle of [d.front, d.rear]) well(car, s, name, axle, !!service);
   }

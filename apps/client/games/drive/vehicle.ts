@@ -5,7 +5,7 @@ import {
   type GalleryValues,
 } from "@scenurgy/asset-sdk";
 import { performer, type Performer } from "../performer";
-import gallery from "@scenurgy/vehicles-pack/gallery";
+import { resolveRoadCard } from "./providers";
 import {
   centerRoadVehicle,
   vehicleChassis,
@@ -55,8 +55,8 @@ export async function buildDriveVehicle(
     Math.min(stock.passengers, geometryQuality === "high" || geometryQuality === "ultra" ? 3 : 1);
   if (!Number.isInteger(count) || count < 0 || count > stock.passengers)
     throw RangeError("Invalid passenger count");
-  const card = gallery.find((item) => item.id === stock.card);
-  if (!card?.buildGeometry) throw Error("Missing drive provider");
+  const card = resolveRoadCard(model);
+  if (!card.buildGeometry) throw Error("Missing drive provider");
   const parameters = checkedGalleryValues(card, values);
   const limitation = driveConfigurationError(model, parameters);
   if (limitation) throw Error(limitation);
@@ -77,20 +77,22 @@ export async function buildDriveVehicle(
   };
   const source = centerRoadVehicle(await card.buildGeometry(assignment, { geometryQuality }));
   const rig = vehicleChassis(source);
-  if (!source.mechanisms || !rig || !rig.seats.some(isDriverSeat))
-    throw Error("Vehicle has no usable driving position");
+  const seat = rig?.seats.find(isDriverSeat);
+  if (!source.mechanisms || !rig || !seat) throw Error("Vehicle has no usable driving position");
   // Partition the ephemeral mount by the channels this game will consume.
   // Closed doors and dormant lamps keep their surfaces, materials and exact
   // part ranges but need no extra transform draws or per-frame hinge solve.
   // Never remove controls from the provider or mutate the user's Models build.
-  const seat = rig.seats.find(isDriverSeat);
-  const boardingDoor =
-    boarding && model === "vehicles/modern-car"
-      ? (Number(seat?.support[0]) > 0 ? "right" : "left") + "FrontDoor"
-      : undefined;
+  // The seat owns the entry port. Names such as “left” are not a
+  // coordinate convention: imported meshes may use either handedness.
+  const boardingDoor = boarding ? seat.entryDoor : undefined;
   if (
     boarding &&
-    !source.mechanisms.controls.some((c) => c.id === boardingDoor && c.outputs.length)
+    !source.mechanisms.controls.some(
+      (control) =>
+        control.id === boardingDoor &&
+        control.outputs.some((out) => out.kind === "hinge" && out.pivot[0] * seat.support[0] > 0),
+    )
   )
     throw Error("The city garage requires an installed driver-side door.");
   const linked = new Set(source.motionParents?.flatMap(({ part, parent }) => [part, parent]));
@@ -109,10 +111,7 @@ export async function buildDriveVehicle(
   });
   const driver = await performer(true, geometryQuality === "eco" ? 2 : 1);
   const places = rig.seats.filter((seat) => !isDriverSeat(seat)).slice(0, count);
-  const crew = rig.seats
-    .filter(isDriverSeat)
-    .slice(0, 1)
-    .map((seat) => ({ seat, actor: driver }));
+  const crew = [{ seat, actor: driver }];
   if (places.length) {
     const actor = await performer(false, 2);
     for (const seat of places) crew.push({ seat, actor });

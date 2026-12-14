@@ -127,7 +127,7 @@ function raisedBonnet(car: Car): void {
  * @returns Nothing. The paired inserts follow the bonnet ridge and taper
  * towards the nose. Each transverse louvre has a separate stable owner. */
 function extractor(car: Car, sign: number): void {
-  const id = sign < 0 ? "bonnet.leftVent" : "bonnet.rightVent";
+  const id = car.isLeft(sign) ? "bonnet.leftVent" : "bonnet.rightVent";
   // Set the inner edge outside the centre stripe. The outward skew of the
   // blades echoes the diagonal of a pressed return along the fender.
   const at = (s: number, t: number, h: number): V =>
@@ -326,7 +326,7 @@ function rearAero(car: Car): void {
     track ? "carbon" : "body",
   );
   for (const sign of [-1, 1]) {
-    const name = sign < 0 ? "spoiler.left" : "spoiler.right";
+    const name = car.isLeft(sign) ? "spoiler.left" : "spoiler.right";
     const x = sign * footX;
     // Set both upper corners inside the foil even at the far linear
     // chord. Sink the 84 mm base into the sheet to absorb crown curvature.

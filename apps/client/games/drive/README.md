@@ -99,6 +99,19 @@ both snapshots and the local displacement set. No save or packet is edited.
 
 ## Vehicle and scope
 
+Select **VAZ-2105** in the garage or open **Test drive** from that car in
+**Models → Russia**. A tuned car uses its applied settings and the installed
+seat count (one driver, up to three passengers). Adjust **Test drive** in the
+car’s parameter groups for mass, acceleration, braking, speed limits and
+tyre grip. This changes the simulated response, not just the preview.
+The [road catalogue](../drive-catalog.ts)
+admits full Models keys without loading builders. Both the garage and the
+assembly worker use the [same provider lookup](providers.ts), including
+[Russia’s automobile cards](../../../../asset-packs/russia/automobiles/gallery.ts)
+but not its buildings. A missing provider or invalid recipe is an error, not
+a request for a generic sedan. The [integration check](../../../../tests/integration/assets/drive-vaz.test.ts)
+covers the handoff, steering, occupants and repair.
+
 [DrivePhysics](physics.ts) provides `create`, `step`, `sample`, `reset` and
 `dispose`. A private Havok V2 scene uses a NullEngine, not a second render
 pass. One rigid chassis receives one [suspension and grip](physics-tyres.ts)

@@ -9,6 +9,7 @@ test("the driving garage selects each supported family and uses its own preset a
   await expect(type).toHaveValue("vehicles/modern-car");
   await passengers.selectOption("3");
   for (const [id, label, maximum] of [
+    ["russia/vaz-2105", "VAZ-2105", 3],
     ["vehicles/motorcycle", "Motorcycle", 2],
     ["vehicles/modular-truck", "Truck", 3],
     ["vehicles/passenger-bus", "Bus", 3],
@@ -29,6 +30,7 @@ test("the driving garage selects each supported family and uses its own preset a
 });
 
 for (const [model, label] of [
+  ["russia/vaz-2105", "VAZ-2105"],
   ["vehicles/motorcycle", "Motorcycle"],
   ["vehicles/modular-truck", "Truck"],
   ["vehicles/passenger-bus", "Bus"],
@@ -87,7 +89,9 @@ for (const [model, label] of [
     await expect(canvas).not.toHaveAttribute("data-position", start ?? "");
     await info.attach(label.toLowerCase() + "-drive", {
       body: JSON.stringify(
-        await canvas.evaluate((el) => (el instanceof HTMLCanvasElement ? { ...el.dataset } : {})),
+        await canvas.evaluate((el) =>
+          el instanceof HTMLCanvasElement ? Object.fromEntries(Object.entries(el.dataset)) : {},
+        ),
       ),
       contentType: "application/json",
     });

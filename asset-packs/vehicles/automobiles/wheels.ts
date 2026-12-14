@@ -246,7 +246,7 @@ function blade(car: Car, fork: number): readonly [Blade, Blade, Blade] {
       // A pressed dish with scalloped ventilation rather than thin arms.
       return [
         [0.27, 0, 0.5, 0.72],
-        [0.72, 0, 0.31, 0.82],
+        [0.72, 0, car.d.survey?.stampedVent ?? 0.31, 0.82],
         [0.95, 0, 0.49, 0.85],
       ];
   }
@@ -372,10 +372,10 @@ function hub(car: Car, id: string, w: Station): void {
     },
     1,
   );
-  // Five fasteners sit on the hub, independently of decorative spoke count.
-  // Scale the head with the bolt circle so the cap always clears each nut.
-  for (let i = 0; i < 5; i++) {
-    const angle = (tau * i) / 5;
+  // The platform's bolt circle is independent of the decorative spokes.
+  const bolts = car.d.survey?.lugCount ?? 5;
+  for (let i = 0; i < bolts; i++) {
+    const angle = (tau * i) / bolts;
     const position = (u: number): V => point(w, u, 0.205 * r, angle);
     car.add(
       id + ".hub.nut" + String(i + 1),
@@ -533,7 +533,7 @@ export function wheels(car: Car): void {
     ["rear", d.rear],
   ] as const) {
     for (const side of [-1, 1]) {
-      const id = axle + (side < 0 ? "Left" : "Right");
+      const id = axle + (car.isLeft(side) ? "Left" : "Right");
       const w: Station = {
         at: [side * d.track, d.r, z],
         side,

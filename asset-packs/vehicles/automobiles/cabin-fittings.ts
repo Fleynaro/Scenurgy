@@ -17,7 +17,7 @@ type Ring = readonly [station: number, scale: number, shade: Paint];
  * @returns Nothing. A zero scale forms a triangular fan to a single pole.
  * A closed cap can belong to a different part, e.g. a mirror's silver face.
  */
-function loft(
+export function loft(
   m: Pen,
   n: number,
   alongY: boolean,
@@ -56,7 +56,7 @@ function loft(
 }
 
 /** @param car - Body width and appearance controls. @param at - Upper shell.
- * @param side - Mirror attachment side, negative on the driver's door.
+ * @param side - Mirror attachment side, signed outboard direction.
  * @returns Nothing. Pods use a tapered forward shell with a rear insert.
  * Sizes are artistic half-dimensions in metres. Cameras use a smaller oval
  * body, vintage mirrors a near-circular polished surround.
@@ -74,7 +74,7 @@ export function mirrors(car: Car, at: Canopy, side: number): void {
   const x = side * (d.half + (camera ? 0.077 : 0.104)),
     y = foot[1] + 0.084,
     z = foot[2] - 0.044;
-  const id = side < 0 ? "cabin.left.mirror" : "cabin.right.mirror";
+  const id = car.isLeft(side) ? "cabin.left.mirror" : "cabin.right.mirror";
   const exponent = round ? 1 : sport ? 0.72 : 0.63;
   const coat: Paint = round ? "chrome" : sport ? "carbon" : camera ? "black" : "body";
   const sectors = (m: Pen) => (m.level === 0 ? 24 : m.level === 1 ? 12 : 6);
@@ -148,7 +148,7 @@ export function roofEquipment(car: Car, at: Canopy): void {
   const rail = roof + 0.043,
     bar = rail + 0.034;
   for (const sign of [-1, 1]) {
-    const id = sign < 0 ? "cabin.left.rail" : "cabin.right.rail";
+    const id = car.isLeft(sign) ? "cabin.left.rail" : "cabin.right.rail";
     car.add(id, "RoofRail", [sign * x, rail, mid], ["trim", "plastic"], (m) => {
       // Incline the 18 mm rail ends towards their mounts. Both mounts
       // enter the metal by a few mm to account for roof chord error.

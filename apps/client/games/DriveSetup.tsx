@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { checkedGalleryValues, type GalleryGeometryQuality } from "@scenurgy/asset-sdk";
-import vehicles from "@scenurgy/vehicles-pack/gallery";
+import { resolveRoadCard } from "./drive/providers";
 import { Icon } from "../ui/Icon";
 import { readDrive, type DriveSelection, type DriveRequest } from "./launch";
 import type { GameDescriptor } from "./registry";
@@ -19,21 +19,15 @@ const qualities = ["eco", "standard", "high", "ultra"] as const;
 
 /** Read one handoff before mounting; neither React renders nor retries
  * consume sessionStorage. Validate custom settings against the public card.
- * The atlas belongs to the pack. Do not build 28 warm-up cars to browse. */
+ * The atlas belongs to the pack. Do not build warm-up cars to browse. */
 export function entry(game: GameDescriptor) {
   const choice = readDrive() ?? {};
   const initial = choice.model ?? defaultRoadModel;
-  const card = resolveCard(initial);
+  const card = resolveRoadCard(initial);
   const staged = choice.values
     ? { ...choice, model: initial, values: checkedGalleryValues(card, choice.values) }
     : choice;
   return <DriveSetup game={game} staged={staged} worlds={terrainOptions(choice.world)} />;
-}
-
-function resolveCard(model: RoadModel) {
-  const card = vehicles.find((entry) => entry.id === roadModels[model].card);
-  if (!card?.presets.length) throw Error("The selected road vehicle is not installed.");
-  return card;
 }
 
 function DriveSetup({
@@ -47,7 +41,9 @@ function DriveSetup({
 }) {
   const [model, selectModel] = useState(staged.model ?? defaultRoadModel);
   function firstPreset(id: RoadModel) {
-    return resolveCard(id).presets.findIndex((entry) => !driveConfigurationError(id, entry.values));
+    return resolveRoadCard(id).presets.findIndex(
+      (entry) => !driveConfigurationError(id, entry.values),
+    );
   }
   const [preset, choose] = useState(
     staged.values ? -1 : firstPreset(staged.model ?? defaultRoadModel),
@@ -72,7 +68,7 @@ function DriveSetup({
       />
     );
 
-  const car = resolveCard(model);
+  const car = resolveRoadCard(model);
   const product = roadModels[model];
   const custom = model === (staged.model ?? defaultRoadModel) ? staged.values : undefined;
   const sheet = car.presetSheet,
@@ -195,7 +191,9 @@ function DriveSetup({
             <select
               aria-label="Passengers"
               value={passengers}
-              onChange={(e) => seatCount(Number(e.currentTarget.value))}
+              onChange={(e) => {
+                seatCount(Number(e.currentTarget.value));
+              }}
             >
               <option value={-1}>Automatic</option>
               {Array.from({ length: product.passengers + 1 }, (_, count) => (

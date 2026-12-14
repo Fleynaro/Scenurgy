@@ -2,7 +2,7 @@ import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
-import { layout } from "./layout";
+import { layout, type CoachSurvey } from "./layout";
 import type { CarParameters } from "./parameters";
 import type { Paint } from "./materials";
 export type { Paint } from "./materials";
@@ -214,8 +214,14 @@ export class Car {
     readonly p: CarParameters,
     readonly seed = 75,
     readonly previewOptics = false,
+    survey?: CoachSurvey,
   ) {
-    this.d = layout(p, previewOptics);
+    this.d = layout(p, previewOptics, survey);
+  }
+  /** @param sign - Signed outboard direction in the asset frame.
+   * @returns The same physical side for parts, hinges, impacts and IK. */
+  isLeft(sign: number): boolean {
+    return sign === (this.d.survey?.leftX ?? -1);
   }
   /** @param id - Stable hierarchical address. @param type - Registered type.
    * @param at - Absolute asset datum, converted to parent space by construction.

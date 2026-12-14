@@ -2,11 +2,13 @@
 
 [First-party packs](../README.md) · [Authoring rules](AGENTS.md) · [Asset SDK](../../packages/asset-sdk/README.md) · [Models](../../apps/client/gallery/README.md)
 
-Open **Models → Russia** and select a builder category. Each builder represents an architectural system, not a list of fixed replicas. Pick an example, edit the dimensions and finishes, and change the seed to vary repairs, glazing and other repeated details. The labels describe construction, not an attribution to a specific official design series.
+Open **Models → Russia** and select a builder category. Each builder represents a construction system, not a list of fixed replicas. Pick an example, edit the dimensions and finishes, and change the seed to vary repairs, glazing and other repeated details. The labels describe construction, not an attribution to a specific official design series.
 
 Sealed window panes use the [same aperture projection](../buildings/surface.ts) as Buildings. Shops and stair landings can override residential glazing on the same elevation; mixed-use Historic and Civic-commercial facades expose separate ground and upper occupancies. Broken lights, transparent hall glass and damage inspections do not receive fictional rooms.
 
 ## Families
+
+- [Automobiles / Автомобили](automobiles/README.md): VAZ-2105 four-door sedan. Includes cockpit, engine compartment, boot, drive and damage fixtures.
 
 - [Khrushchyovka / Хрущёвка](khrushchyovka/README.md): walk-up sections, stair strips, projecting balconies, panel, plaster or masonry finishes, flat or pitched roofs.
 - [Brezhnevka / Брежневка](brezhnevka/README.md): taller lift blocks and towers with per-section offsets, projecting or recessed loggias, service roofs and shopfronts.

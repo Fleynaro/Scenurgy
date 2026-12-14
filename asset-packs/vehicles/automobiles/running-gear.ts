@@ -43,7 +43,7 @@ export function carRunningGear(
     ["rear", d.rear],
   ] as const)
     for (const side of [-1, 1]) {
-      const id = axle + (side < 0 ? "Left" : "Right");
+      const id = axle + (car.isLeft(side) ? "Left" : "Right");
       const { hub, joint, mount } = wishbone(d, side, z);
       const rotating = stock.filter(
         (part) =>

@@ -1,4 +1,5 @@
 import { stagedGallery } from "@scenurgy/asset-sdk";
+import automobiles from "./automobiles/gallery";
 import khrushchyovka from "./khrushchyovka/gallery";
 
 import brezhnevka from "./brezhnevka/gallery";
@@ -33,6 +34,7 @@ export default stagedGallery(
     ...theatre,
     ...civic,
     ...skyscrapers,
+    ...automobiles,
   ],
   {
     profile: "landscape",

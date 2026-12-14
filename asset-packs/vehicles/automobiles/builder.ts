@@ -139,7 +139,7 @@ function contacts(car: Car): Pick<AssetConstruction, "colliders" | "supports"> {
  * Dotted names encode ancestry at declaration time. Group nodes (last = −1)
  * retain their poses without claiming any triangles. Slot names use the same
  * formatter as the range writer, including multiple materials on one part. */
-function construction(car: Car): AssetConstruction {
+export function construction(car: Car): AssetConstruction {
   const { p, d } = car;
   const datums = new Map(car.parts.map(({ id, at }) => [id, at]));
   const parts: AssetPart[] = [];

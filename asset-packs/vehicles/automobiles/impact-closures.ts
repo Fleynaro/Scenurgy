@@ -40,13 +40,21 @@ export function impactClosures(manifest: MechanismManifest | undefined, car: Car
       half: [0.84 * d.half, 0.43 * car.p.height, 0.12],
       yield: 0.22,
       fold: lift ? 0 : 0.72,
-      latch: deck(car, end, 0, closureLimits(car, end).outer, 0),
+      latch: deck(
+        car,
+        end,
+        0,
+        end > 0 && d.survey?.frontHinged
+          ? closureLimits(car, end).inner
+          : closureLimits(car, end).outer,
+        0,
+      ),
       compliance: lift ? 0.43 : 0.8,
     });
   }
   for (const bay of doorBays(car))
     for (const side of [-1, 1]) {
-      add((side < 0 ? "left" : "right") + (bay.front ? "FrontDoor" : "RearDoor"), 0.26, {
+      add((car.isLeft(side) ? "left" : "right") + (bay.front ? "FrontDoor" : "RearDoor"), 0.26, {
         outward: [side, 0, 0],
         centre: [side * d.half, d.belt * 0.85, (bay.from + bay.to) / 2],
         half: [0.1, 0.4 * car.p.height, (bay.to - bay.from) / 2],

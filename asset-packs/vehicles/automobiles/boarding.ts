@@ -11,7 +11,11 @@ export function steeringColumn({ d, p }: Car) {
   // Extend a telescopic column on long-rake bodies. Otherwise the seat can
   // be inside the shell at belt height with its occupant's head above glass.
   const reach = Math.max(0.32, d.frontBase - 0.235 - (d.roofFront + 0.17));
-  const hub: V = [-d.glassWidth * 0.46, d.belt - 0.028 + rise, d.frontBase - 0.235 - reach];
+  const hub: V = [
+    (d.survey?.leftX ?? -1) * d.glassWidth * 0.46,
+    d.belt - 0.028 + rise,
+    d.frontBase - 0.235 - reach,
+  ];
   const drop = 0.041 + rise;
   const length = Math.hypot(drop, reach);
   const up: V = [0, reach / length, drop / length];
@@ -58,8 +62,10 @@ export function seatPorts(
   const front = seatStation(car, at, false, true);
   for (const rear of [false, true]) {
     const t = rear ? seatStation(car, at, true, true) : front;
-    for (const sign of [-1, 1]) {
-      const part = "cabin.interior." + (rear ? "rear" : "front") + (sign < 0 ? "Left" : "Right");
+    const driverSide = car.d.survey?.leftX ?? -1;
+    for (const sign of [driverSide, -driverSide]) {
+      const part =
+        "cabin.interior." + (rear ? "rear" : "front") + (car.isLeft(sign) ? "Left" : "Right");
       if (!stock.includes(part)) continue;
       const [x, , back] = at(sign * 0.48, t, 0.48);
       const support: V = [x, seat + 0.074 + 0.046, back + 0.203];
@@ -67,10 +73,19 @@ export function seatPorts(
       const ceiling = at(0.65, t, 1)[1] - 0.025;
       if (toeStop - support[2] < 0.47 || ceiling - support[1] < 0.48) continue;
       const steering =
-        !rear && sign < 0 && stock.includes(column.part)
+        !rear && car.isLeft(sign) && stock.includes(column.part)
           ? { ...column, lock: columnLock }
           : undefined;
-      seats.push({ part, support, floor, ceiling, toeStop, ...(steering && { steering }) });
+      const entryDoor = (car.isLeft(sign) ? "left" : "right") + (rear ? "RearDoor" : "FrontDoor");
+      seats.push({
+        part,
+        support,
+        floor,
+        ceiling,
+        toeStop,
+        ...(steering && { steering }),
+        ...(stock.includes(entryDoor) && { entryDoor }),
+      });
     }
   }
   return seats;

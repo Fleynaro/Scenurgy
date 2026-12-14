@@ -1,0 +1,9 @@
+# Automobiles / Автомобили
+
+[Russia pack](../README.md) · [Models entry point](gallery.ts) · [VAZ-2105](vaz-2105/README.md)
+
+This subcategory imports no buildings. Each design supplies its own body
+survey and equipment to the [common coachbuilder](../../vehicles/automobiles/coachbuilder.ts).
+Use the same narrow gallery in the garage worker and in Models: seats, handling,
+lighting, closure pivots and fracture ownership come from the actual build.
+An editable preset is just a complete parameter assignment, not a separate vehicle.

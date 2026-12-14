@@ -194,7 +194,7 @@ function windscreen(car: Car, at: Canopy, end: number): void {
       return [x, y + 0.005, z + 0.006];
     };
     car.add(
-      id + (sign < 0 ? ".left" : ".right"),
+      id + (car.isLeft(sign) ? ".left" : ".right"),
       "Wiper",
       blade(0.5),
       ["plastic"],
@@ -249,13 +249,13 @@ function columns(m: Pen, { a, b, pillar }: Bay): number[] {
 }
 
 /** @param car - Resolved recipe. @param at - Continuous section evaluator.
- * @param parts - Ordered bays. @param side - Left (-X) or right (+X).
+ * @param parts - Ordered bays. @param side - Signed outboard direction.
  * @param articulated - Split the waist and upper seal by actual door leaf
  * in Models only. The continuous cant rail above h=0.93 belongs to the roof.
  * @returns Nothing. The installed v1 projection retains uninterrupted rails.
  */
 function sideLight(car: Car, at: Canopy, parts: Bay[], side: number, articulated: boolean): void {
-  const id = side < 0 ? "cabin.left" : "cabin.right";
+  const id = car.isLeft(side) ? "cabin.left" : "cabin.right";
   const trim = car.p.windowTrim,
     normal: V = [side, 0, 0];
   const point: Patch = (s, h) => at(side, s, h);
@@ -340,6 +340,17 @@ function sideLight(car: Car, at: Canopy, parts: Bay[], side: number, articulated
  * fitted with a luggage rack or an upright, short-wheelbase panoramic car.
  */
 export function cabin(car: Car, detail?: CabinDetail, articulated = false): void {
+  glazedShell(car, articulated, mirrors);
+  const at = glasshouse(car);
+  cockpit(car, at, articulated);
+  if (detail) detailedInterior(car, at, detail, articulated);
+}
+
+/** @param car - Plan owning the roof, glazing and fixed posts.
+ * @param articulated - Carry the pane on its own door leaf.
+ * @param mirror - Mirror assembly for this particular greenhouse.
+ * Leave the occupant area clear for independent coachbuilders. */
+export function glazedShell(car: Car, articulated: boolean, mirror: typeof mirrors): void {
   const { p, d } = car,
     at = glasshouse(car);
   // The second fixed upright must leave usable glass behind it. The shorter
@@ -387,9 +398,7 @@ export function cabin(car: Car, detail?: CabinDetail, articulated = false): void
   for (const sign of [-1, 1]) {
     windscreen(car, at, sign);
     sideLight(car, at, parts, sign, articulated);
-    mirrors(car, at, sign);
+    mirror(car, at, sign);
   }
   roofEquipment(car, at);
-  cockpit(car, at, articulated);
-  if (detail) detailedInterior(car, at, detail, articulated);
 }

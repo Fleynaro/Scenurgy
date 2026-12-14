@@ -37,10 +37,10 @@ interface Well {
 /** Register a full continuous bucket. Lining slopes from the actual curved
  * aperture to a rectangular floor; it cannot be seen outside the rocker.
  * At LOD2 the well still opens, with fewer strips and no small fittings. */
-function well(car: Car, end: number, depth: number): Well {
+export function well(car: Car, end: number, depth: number, liner?: Paint): Well {
   const front = end > 0;
   const root = front ? "engineBay" : "cargoWell";
-  const trim: Paint = front ? "gunmetal" : "plastic";
+  const trim: Paint = liner ?? (front ? "gunmetal" : "plastic");
   const { half: u, inner: a, outer: b } = closureLimits(car, end);
   const lip = (x: number, t: number): V => deck(car, end, x, t, -0.022);
   const z0 = lip(0, a)[2],
@@ -84,13 +84,13 @@ function well(car: Car, end: number, depth: number): Well {
         );
       }
     }
-    m.face("plastic", [0, 1, 0], lower(-1, 0), lower(1, 0), lower(1, 1), lower(-1, 1));
+    m.face(liner ?? "plastic", [0, 1, 0], lower(-1, 0), lower(1, 0), lower(1, 1), lower(-1, 1));
   });
   if (front)
     for (const side of [-1, 1]) {
-      const [x, y, zz] = lip(side * u * 0.62, a);
+      const [x, y, zz] = lip(side * u * 0.62, car.d.survey?.frontHinged ? b : a);
       car.add(
-        "engineBay.hinge" + (side < 0 ? "Left" : "Right"),
+        "engineBay.hinge" + (car.isLeft(side) ? "Left" : "Right"),
         "PanelHinge",
         [x, y - 0.02, zz],
         ["gunmetal"],
@@ -383,8 +383,19 @@ export function carMechanisms(car: Car, meshes: readonly GalleryMesh[]): Mechani
       .sort()
       .map((id) => ({ part: id, kind: "hinge", pivot, axis: [1, 0, 0], radians: angle })),
   });
+  // A front-hinged lid lifts the scuttle edge, reversing both the pivot
+  // and the sign. Damage latches must follow its opposite free edge.
+  const forward = car.d.survey?.frontHinged;
+  const aperture = closureLimits(car, 1);
   const controls = [
-    hinge("bonnet", "hood", "Hood", deck(car, 1, 0, closureLimits(car, 1).inner, -0.01), -1.02, []),
+    hinge(
+      "bonnet",
+      "hood",
+      "Hood",
+      deck(car, 1, 0, forward ? aperture.outer : aperture.inner, -0.01),
+      forward ? 1.18 : -1.02,
+      [],
+    ),
   ];
   if (car.p.body !== "pickup") {
     const hatch = liftgateBody(car);

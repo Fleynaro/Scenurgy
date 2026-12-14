@@ -12,7 +12,8 @@ export function plateMount(car: Car, end: number) {
   const height = p.at(0, 1, 0)[1] - p.at(0, 0, 0)[1];
   const w = Math.min(0.474, 0.536 * car.d.half, 0.92 * height);
   const h = w / 4.7;
-  const [x, y, z] = p.at(0, end === 1 ? 0.429 : 0.47, 54);
+  const row = car.d.survey?.plateFractions?.[end === 1 ? 0 : 1] ?? (end === 1 ? 0.429 : 0.47);
+  const [x, y, z] = p.at(0, row, 54);
   return {
     x,
     y,
@@ -31,7 +32,7 @@ export function plateMount(car: Car, end: number) {
  * surrounding trim this is planar. Scale the compact 4.7:1 aspect ratio down
  * when either the face height or the available central width is limiting.
  * Front and rear use the same decorative serial, with no jurisdiction claim. */
-function numberPlate(car: Car, end: number, name: string): void {
+export function numberPlate(car: Car, end: number, name: string): void {
   const { x, y, z, w, h, normal } = plateMount(car, end);
   // Mirror the local reading direction for a viewer at the tail. Relief is
   // measured from the face of the rectangular plate, not the curved bumper.
