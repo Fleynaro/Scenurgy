@@ -1,4 +1,5 @@
 import { SolidSection } from "./solid";
+import { bindLining } from "./lining";
 import { separate } from "./detached";
 import { galleryContactRadius } from "@scenurgy/asset-sdk";
 import { prepareBend } from "./deform";
@@ -196,8 +197,12 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     bulk?.finish(stock, meshes, pages, profiles, release.dropped, recipe);
     if (stock.positions.length) next[stockCount] = stock.finish(next[stockCount]);
     const result = { radius, debris: ejecta.emit(), removed };
-    if (!assembly) return publish(next, result);
+    if (!assembly && !next[stockCount]) return publish(next, result);
     const current = next.map((m, i) => (meshes[i] === m ? at(pages, i) : survey(m, profiles)));
+    if (!assembly) {
+      bindLining({ current, stockCount, profiles, scale, next }, new Map());
+      return publish(next, result);
+    }
     const detached = separate(
       {
         original: meshes,

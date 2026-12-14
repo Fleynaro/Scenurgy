@@ -1,6 +1,6 @@
 import type { FractureComponent, GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { face, touches, type Facet } from "./contact";
+import { face, type Facet } from "./contact";
 import { at, vertex } from "./geometry";
 import { label, tree } from "./joins";
 import type { Cut } from "./section";
@@ -24,42 +24,6 @@ interface Group {
   parent: number;
   area: number;
   root: number;
-}
-
-/** Group a newly exposed wall separately from the structural graph.
- * A chip can be much closer to the centre of a deep recess than the skin
- * actually supporting it. Assigning individual triangles to that chip
- * would open windows through solid matter. A continuous patch travels only
- * if it touches a released carrier and no fixed one. This is a *read-only*
- * attachment query: the cut wall cannot weld two carriers back together.
- */
-function attachWalls(
-  strips: Facet[],
-  stock: Facet[],
-  fixed: ReturnType<typeof tree>,
-  free: ReturnType<typeof tree>,
-  owner: (i: number) => number,
-  tags: Int32Array,
-  tolerance: number,
-) {
-  const { after } = label(strips, strips.length, tolerance);
-  const support = new Map<number, number>();
-  // A real edge is required, not just a corner or overlapping bounds.
-  // The attached assembly wins an ambiguous contact; tiny detached
-  // details are not evidence of a missing wall behind them.
-  for (const [k, strip] of strips.entries()) {
-    const id = at(after, k);
-    if (support.get(id) === 0) continue;
-    fixed.visit(strip, tolerance, (i) => {
-      if (touches(strip, at(stock, i), tolerance)) support.set(id, 0);
-    });
-    if (support.has(id)) continue;
-    free.visit(strip, tolerance, (i) => {
-      if (touches(strip, at(stock, i), tolerance)) support.set(id, owner(i));
-    });
-  }
-  for (const [k, strip] of strips.entries())
-    tags[strip.offset / 3] = support.get(at(after, k)) ?? 0;
 }
 
 /** @param input - Live geometry and prior local witnesses.
@@ -170,18 +134,11 @@ export function split(input: SeparationInput, query: boolean) {
   const loose = tree(facets, Int32Array.from(free)),
     principal = tree(facets, Int32Array.from(fixed));
   for (const [i, list] of current.entries()) {
+    if (i === stockCount) continue; // The final lining pass uses actual rim contact.
     const m = at(next, i);
     let map = tags.get(i);
-    const walls: Facet[] = [];
     for (const page of list)
-      if (i === stockCount && profiles.get(page.range.part)?.solid) {
-        for (let k = page.first; k < page.end; k += 3) {
-          const strip = face(m, i, k, page.range.part);
-          if (strip) walls.push(strip);
-          if (walls.length > 160000)
-            throw new RangeError("Fracture section attachment budget exceeded");
-        }
-      } else if (affected.has(page.range.part)) {
+      if (affected.has(page.range.part)) {
         for (let k = page.first; k < page.end; k += 3) {
           if (map?.[k / 3]) continue;
           const a = vertex(m, k),
@@ -205,10 +162,6 @@ export function split(input: SeparationInput, query: boolean) {
           }
         }
       }
-    if (walls.length) {
-      map ??= new Int32Array(m.indices.length / 3);
-      attachWalls(walls, facets, principal, loose, group, map, scale * 0.00000035);
-    }
     if (map?.some((value) => value > 0)) tags.set(i, map);
     else tags.delete(i);
   }

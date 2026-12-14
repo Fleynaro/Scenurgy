@@ -128,6 +128,7 @@ export function followMounts(input: SeparationInput, tags: Tags, assigned: Map<s
         assigned.set(child, group);
     }
   for (const [i, list] of current.entries()) {
+    if (i === input.stockCount) continue; // Lining follows a measured surviving rim.
     let map = tags.get(i);
     for (const page of list) {
       const group = assigned.get(page.range.part);

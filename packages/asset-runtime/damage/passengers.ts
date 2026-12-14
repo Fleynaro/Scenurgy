@@ -47,8 +47,7 @@ export function releasePassengers(
   const { next, stockCount, pages, current, original, drafts, dropped, scale } = input;
   const gap = scale * 0.00001;
   const stock = layer(),
-    trim = layer(),
-    edges = layer();
+    trim = layer();
   const select = (part: string) => (candidates.get(part)?.structure === "trim" ? trim : stock);
   const queue = new Set<number>(),
     boxes: (Page & { center: Vec3; draw: number })[] = [];
@@ -73,7 +72,7 @@ export function releasePassengers(
     const part = page.range.part,
       edits = drafts.get(draw),
       lost = dropped.has(part);
-    const group = draw === stockCount ? edges : select(part);
+    const group = select(part);
     for (let k = page.first; k < page.end; k += 3) {
       if (old && !lost && !edits?.has(k)) continue;
       const f = face(at(old ? original : next, draw), draw, k, part);
@@ -107,7 +106,7 @@ export function releasePassengers(
 
   let serial = MAX_CARRIER_FACETS + input.profiles.size + 1;
   const moved = new Map<string, number>();
-  function assign(group: Layer, leaf: boolean, lining = false) {
+  function assign(group: Layer, leaf: boolean) {
     const faces = group.current,
       live = faces.length;
     if (!live && !group.history.length) return;
@@ -132,7 +131,6 @@ export function releasePassengers(
       if (id >= 0 ? route.get(id) === 0 : mounted.has(parent)) continue;
       bounds.visit(f, gap, (j) => {
         const support = at(supports, j);
-        if (lining && support.part !== f.part) return;
         if (!bearing(f, support, gap)) return;
         mounted.add(parent);
         const tag = at(status, j);
@@ -147,13 +145,13 @@ export function releasePassengers(
         tag = route.get(id) ?? serial++;
         route.set(id, tag);
         if (tag > 0) {
-          if (!lining) moved.set(f.part, tag);
+          moved.set(f.part, tag);
           const map = tags.get(f.draw) ?? new Int32Array(at(next, f.draw).indices.length / 3);
           map[f.offset / 3] = tag;
           tags.set(f.draw, map);
         }
       }
-      if (!lining) {
+      if (!leaf) {
         supports.push(f);
         status.push(tag);
       }
@@ -161,12 +159,7 @@ export function releasePassengers(
   }
   assign(stock, false);
   assign(trim, true);
-  // Section walls are passive passengers of their own surviving rim, never
-  // a new bridge across the opening. Keep their entire connected patch.
   if (moved.size) {
-    for (const page of current[stockCount] ?? [])
-      if (moved.has(page.range.part)) collect(stockCount, page, false);
-    assign(edges, true, true);
     // A whole inferred mount can carry named detail (even a light with a
     // deliberate air gap). A remote surviving patch or another release
     // group with the same name vetoes this owner-wide shortcut.
