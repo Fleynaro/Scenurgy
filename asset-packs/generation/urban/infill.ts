@@ -249,12 +249,15 @@ function stockRequest(
 }
 
 /** @param lot - Exact same site as the active generator.
- * @param input - Local survey. @returns Unbuilt candidates, empty for a public garden. */
-export function massingOptions(lot: Parcel, input: PageInput) {
-  const building = divide(lot, input).find((slot) => slot.id === lot.id);
-  if (!building) return [];
-  const context = input.contextAt(building.at);
-  return building.options.map((k) => stockRequest(input, lot, building, k, context));
+ * @param input - Local survey. @returns Unbuilt candidates; a tree across
+ * the page line belongs to its root, not to the centre of the parcel. */
+export function* massingOptions(lot: Parcel, input: PageInput) {
+  for (const slot of divide(lot, input)) {
+    if (slot.id !== lot.id && slot.options[0]?.classId !== "tree") continue;
+    if (!inBounds(input.bounds, slot.at)) continue;
+    const context = input.contextAt(slot.at);
+    yield { slot, options: slot.options.map((k) => stockRequest(input, lot, slot, k, context)) };
+  }
 }
 
 /**

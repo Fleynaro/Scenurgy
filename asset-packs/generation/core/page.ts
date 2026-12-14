@@ -22,6 +22,7 @@ import {
   surfaceMeshes,
 } from "../terrain";
 import { buildUrban, routeProviders, streetReservations } from "../urban";
+import { portraits } from "../resolver/vegetation";
 import { horizon } from "./horizon";
 import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
@@ -119,6 +120,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   const { issues, prepared } = prepareMap(map);
   const survey = prepared ? prepareExcavations(prepared.map, prepared.featuresFor) : undefined;
   const defaults = options.includeDefaults ?? options.providers === undefined;
+  const crowns = portraits();
   const resolve = createResolver(
     [...(defaults ? [...routeProviders, ...interiorProviders] : []), ...(options.providers ?? [])],
     { includeDefaults: defaults },
@@ -274,7 +276,12 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         ];
         if (job.horizon) {
           if (signal?.aborted) return stop();
-          const level = horizon({ ...request, reservations, surveyAt }, surface, committedPlan);
+          const level = horizon(
+            { ...request, reservations, surveyAt },
+            surface,
+            committedPlan,
+            crowns,
+          );
           return packet(address, bounds, [level]);
         }
         const required = await projectRequired(

@@ -1,5 +1,12 @@
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
-import { graft, growth, growthPresets, treeModel } from "@scenurgy/nature-pack/trees";
+import {
+  graft,
+  growth,
+  growthPresets,
+  treeModel,
+  treePortrait,
+  type Growth,
+} from "@scenurgy/nature-pack/trees";
 import { grass, shrub, rock, rosette } from "@scenurgy/nature-pack/understory";
 import type { Provider, ResolveRequest, Values } from "../contracts";
 import { dice } from "../core/geometry";
@@ -30,20 +37,22 @@ const warm = living.filter(
 );
 const temperate = living.filter((g) => !warm.includes(g));
 
-/** @param r - Admitted stock request. @returns One checked, worker-local representation. */
-function shape(r: ResolveRequest) {
-  const warmth = r.context?.warmth ?? 0.5;
-  if (!Number.isFinite(warmth) || warmth < 0 || warmth > 1)
-    return rejection(r, "invalid", "Tree warmth must be between 0 and 1");
+/** @param seed - Stock seed. @param warmth - Inherited climate.
+ * @returns Selected nursery; variation is stable across all projections. */
+function nursery(seed: number, warmth: number) {
   // Probabilistic ecotone: changing warmth gradually replaces cohorts rather
   // than switching an entire district when an arbitrary threshold is crossed.
-  const pool =
-    dice(r.seed, "specialist") < Math.abs(2 * warmth - 1)
-      ? warmth < 0.5
-        ? cold
-        : warm
-      : temperate;
-  const a = pool[Math.floor(dice(r.seed, "crown") * pool.length)];
+  return dice(seed, "specialist") < Math.abs(2 * warmth - 1)
+    ? warmth < 0.5
+      ? cold
+      : warm
+    : temperate;
+}
+
+/** @param seed - Native tree template seed. @param pool - Climate cohort.
+ * @param params - Final native pins. @returns The complete shared phenotype. */
+function treeRecipe(seed: number, pool: readonly Growth[], params?: Values) {
+  const a = pool[Math.floor(dice(seed, "crown") * pool.length)];
   // Don't graft wide scaffold forks onto a terminal plume, or needle sprays
   // into a large-leaf crown, unless a director explicitly asks for a hybrid.
   const donors =
@@ -51,16 +60,39 @@ function shape(r: ResolveRequest) {
     pool.filter(
       (g) => Math.abs(g.pinnate - a.pinnate) < 0.5 && Math.abs(g.needle - a.needle) < 0.5,
     );
-  const b = donors?.[Math.floor(dice(r.seed, "scaffold") * donors.length)];
-  if (!a || !b) return rejection(r, "failed", "Missing tree morphology");
-  const hybrid = graft(a, b, 0.05 + 0.3 * dice(r.seed, "hybrid"));
+  const b = donors?.[Math.floor(dice(seed, "scaffold") * donors.length)];
+  if (!a || !b) throw Error("Missing tree morphology");
+  const hybrid = graft(a, b, 0.05 + 0.3 * dice(seed, "hybrid"));
+  return growth({ ...hybrid, seed: 1 + Math.floor(dice(seed, "tree") * 999999), ...params });
+}
+
+/** @returns Bounded worker-session cache. The stock key depends on the
+ * selected climate pool, never on a moving camera or a raw position.
+ * A continuous warmth field still has only three distinct nursery pools. */
+export function portraits() {
+  const cache = new Map<string, ReturnType<typeof treePortrait>>();
+  return (seed: number, warmth = 0.5, params?: Values) => {
+    const pool = nursery(seed, warmth);
+    const key = JSON.stringify([seed, pool === temperate ? 0 : pool === cold ? 1 : 2, params]);
+    let portrait = cache.get(key);
+    if (!portrait) {
+      portrait = treePortrait(treeRecipe(seed, pool, params), params !== undefined);
+      const oldest = cache.keys().next().value;
+      if (cache.size >= 64 && oldest !== undefined) cache.delete(oldest);
+      cache.set(key, portrait);
+    }
+    return portrait;
+  };
+}
+
+/** @param r - Admitted stock request. @returns One checked, worker-local representation. */
+function shape(r: ResolveRequest) {
+  const warmth = r.context?.warmth ?? 0.5;
+  if (!Number.isFinite(warmth) || warmth < 0 || warmth > 1)
+    return rejection(r, "invalid", "Tree warmth must be between 0 and 1");
   let recipe;
   try {
-    recipe = growth({
-      ...hybrid,
-      seed: 1 + Math.floor(dice(r.seed, "tree") * 999999),
-      ...r.params,
-    });
+    recipe = treeRecipe(r.seed, nursery(r.seed, warmth), r.params);
   } catch (error) {
     return rejection(
       r,

@@ -122,3 +122,19 @@ The urban generator supplies pavement and usable frontages, not pedestrians,
 traffic, a parcel title system, or guaranteed reachability for every entrance.
 An authored conflict is reported rather than moving a hard pin or loosening
 the specified road width. Narrow strips and unusable lots can remain empty.
+
+## Trees at the survey boundary
+
+The sector survey keeps the **same planting**, not a second procedural
+forest. Street and park slots come from the same parcel division and
+supplier seeds as native infill, even when the tree's root belongs to the
+next page. Wild trees use the same climate nursery, seed and graft. The
+worker caches at most 64 local portraits per map. For the street fit it
+measures native LOD 2/3/4 positions without building their atlases or
+retaining index buffers. A portrait is only a distant silhouette, not a
+playable asset, a collider, a reservation or a shadow baked into the map.
+
+Each portrait has its own occurrence run in the existing opaque skyline
+draw, so a foreground tree removes the entire matching silhouette. See
+[the sector tests](../../../tests/integration/vector/horizon.test.ts) for
+placement, tip heights, deterministic replay, mesh budgets and displacement.

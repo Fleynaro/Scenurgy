@@ -16,3 +16,4 @@ export {
   bindWoodland,
   treeCovered,
 } from "./forest";
+export { treePortrait } from "./skyline";

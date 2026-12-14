@@ -123,6 +123,74 @@ describe("Two-scale exterior projections", () => {
     expect(displace(draw, new Set())).toBe(draw);
     expect(digest(batch)).toBe(before);
   }, 15_000);
+  it("seats roadside and wild portraits on their native sockets without a draw per tree", async () => {
+    let street = 0,
+      wild = 0;
+    for (const map of [examples[0]?.map, examples[1]?.map]) {
+      if (!map) throw Error("Missing exterior map");
+      const session = openVectorGeneration(map);
+      const page = { x: 0, z: 0 };
+      const batch = await distant(session, page);
+      const native = await session.page({ page, lod: 2 });
+      expect(native.issues).toEqual([]);
+      const cell = batch.instances.find((i) => i.at.x === 0 && i.at.z === 0);
+      const draw = cell?.meshes.find((m) => m.part === "horizon");
+      if (!cell || !draw?.surfaces || !draw.normals) throw Error("No skyline batch");
+      expect(cell.meshes.filter((m) => m.part === "horizon")).toHaveLength(1);
+      for (const tree of native.instances.filter((i) => i.classId === "tree")) {
+        if (tree.source) street++;
+        else wild++;
+        const runs = draw.surfaces.filter((s) => s.part === tree.id);
+        expect(runs).toHaveLength(1);
+        const run = runs[0];
+        if (!run) throw Error("Missing crown");
+        expect(run.indexCount / 3).toBeLessThanOrEqual(36);
+        const v = new Set(draw.indices.subarray(run.firstIndex, run.firstIndex + run.indexCount));
+        expect(v.size).toBeLessThanOrEqual(33);
+        const c = Math.cos(tree.yaw),
+          s = Math.sin(tree.yaw);
+        let top = -Infinity,
+          width = 0,
+          depth = 0;
+        const stem = [...v].sort((a, b) => a - b).slice(0, 3);
+        for (const index of v) {
+          const j = index * 3;
+          const y = cell.at.y + Number(draw.positions[j + 1]);
+          top = Math.max(y, top);
+          // An offset lobe must not protrude beyond a surveyed tree's
+          // local half-extents, even on non-axis-aligned streets.
+          const x = cell.at.x + Number(draw.positions[j]) - tree.at.x;
+          const z = cell.at.z + Number(draw.positions[j + 2]) - tree.at.z;
+          width = Math.max(width, Math.abs(c * x - s * z));
+          depth = Math.max(depth, Math.abs(s * x + c * z));
+          expect(Math.hypot(...draw.normals.subarray(j, j + 3))).toBeCloseTo(1, 5);
+        }
+        // The first three vertices make a triangular stem ring. With
+        // lean its plane is tilted but its centre is still the soil socket.
+        const centre = (axis: number) =>
+          stem.reduce((sum, i) => sum + Number(draw.positions[i * 3 + axis]), 0) / 3;
+        expect(cell.at.x + centre(0)).toBeCloseTo(tree.at.x, 4);
+        expect(cell.at.y + centre(1)).toBeCloseTo(tree.at.y, 4);
+        expect(cell.at.z + centre(2)).toBeCloseTo(tree.at.z, 4);
+        let tip = 0,
+          spanX = 0,
+          spanZ = 0;
+        for (const m of tree.meshes)
+          for (let i = 1; i < m.positions.length; i += 3) {
+            tip = Math.max(tip, Number(m.positions[i]));
+            spanX = Math.max(spanX, Math.abs(Number(m.positions[i - 1])));
+            spanZ = Math.max(spanZ, Math.abs(Number(m.positions[i + 1])));
+          }
+        expect(width).toBeLessThanOrEqual(spanX + 0.0001);
+        expect(depth).toBeLessThanOrEqual(spanZ + 0.0001);
+        expect(top - tree.at.y).toBeCloseTo(tip, 4);
+        const rest = displace(draw, new Set([tree.id]));
+        expect(rest?.surfaces?.some((s) => s.part === tree.id)).toBe(false);
+      }
+    }
+    expect(street).toBeGreaterThan(0);
+    expect(wild).toBeGreaterThan(0);
+  }, 20000);
   it("stitches the coarse terrain to every sample at the populated edge and keeps the centre empty", async () => {
     const session = openVectorGeneration({
       version: 1,

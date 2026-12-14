@@ -58,7 +58,15 @@ export class TreeMesh {
    * @param pigment - Intrinsic stain, grain or local mottling. @param tile - Atlas quadrant.
    * @param u - Horizontal. @param v - Vertical. @returns Vertex index.
    * Padding protects low mip levels near a quadrant boundary. */
-  private vertex(p: Vec3, n: Vec3, rgb: Vec3, pigment: number, tile: number, u: number, v: number) {
+  protected vertex(
+    p: Vec3,
+    n: Vec3,
+    rgb: Vec3,
+    pigment: number,
+    tile: number,
+    u: number,
+    v: number,
+  ) {
     const index = this.xyz.length / 3;
     this.xyz.push(Math.fround(p[0]), Math.fround(p[1]), Math.fround(p[2]));
     this.normals.push(n[0], n[1], n[2]);
@@ -73,7 +81,7 @@ export class TreeMesh {
   /** @param a - First. @param b - Second. @param c - Last index.
    * Bent sections can reverse the local diagonal. Orient each quantized
    * face against its own authored normal, then verify via SDK readback. */
-  private face(a: number, b: number, c: number) {
+  protected face(a: number, b: number, c: number) {
     // One tree contributes hundreds of faces. Read each typed coordinate
     // once rather than allocating two closures per triangle. Keep addition
     // and cross-product order exact, including near-tangent archived faces.

@@ -1,3 +1,4 @@
+import type { treePortrait } from "@scenurgy/nature-pack/trees";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { ProjectedMesh, Context, XYZ, XZ, Values } from "../contracts";
@@ -161,19 +162,35 @@ export class Skyline {
   }
 
   /** @param id - Original planting site. @param at - Ground in metres.
-   * @param yaw - Native planting yaw. @param variation - Stable cohort tint. */
-  tree(id: string, at: XYZ, yaw: number, variation: number) {
+   * @param yaw - Native planting yaw. @param tree - Local cohort silhouette.
+   * Keep planting and streets in a single opaque page draw. The white map
+   * margin gives native pigments without window UVs on the canopy. */
+  tree(id: string, at: XYZ, yaw: number, tree: ReturnType<typeof treePortrait>) {
     const start = this.indices.length;
-    const h = 6 + 7 * variation,
-      r = 2.6 + 2.2 * variation;
-    const bark = pigment(0x68533b);
-    const leaf: Color = [
-      0.049 + variation * 0.04,
-      0.125 + variation * 0.081,
-      0.027 + variation * 0.023,
-    ];
-    this.shell(at, yaw, 0.37, 0.37, h * 0.29, [0.8, 0.8], bark, bark);
-    this.shell({ ...at, y: at.y + h * 0.27 }, yaw, r, r, h * 0.73, [0.4, 0.4], leaf, leaf);
+    const n = this.xyz.length / 3;
+    if (n + tree.positions.length / 3 > 65535)
+      throw RangeError("Distant geometry exceeds the page budget");
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      p = tree.positions,
+      normal = tree.normals,
+      color = tree.colors;
+    for (let i = 0, j = 0; i < p.length; i += 3, j += 4) {
+      const x = Number(p[i]),
+        z = Number(p[i + 2]),
+        nx = Number(normal[i]),
+        nz = Number(normal[i + 2]);
+      this.xyz.push(
+        at.x - this.origin.x + c * x + s * z,
+        at.y + Number(p[i + 1]),
+        at.z - this.origin.z - s * x + c * z,
+      );
+      this.normals.push(c * nx + s * nz, Number(normal[i + 1]), -s * nx + c * nz);
+      this.rgb.push(Number(color[j]), Number(color[j + 1]), Number(color[j + 2]), 1);
+      this.widths?.push(1);
+      this.uv.push(0, 0);
+    }
+    for (const i of tree.indices) this.indices.push(n + i);
     this.record(id, start);
   }
 

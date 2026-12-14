@@ -9,11 +9,13 @@ import { offset } from "../urban/metric";
 import { type SurveyInput } from "../urban/district";
 import { skylineRecipe } from "../resolver/buildings";
 import type { RequiredPlan } from "./placements";
-import { dice, inBounds, owner, PAGE_SIZE, pageBounds } from "./geometry";
+import type { portraits } from "../resolver/vegetation";
+import { inBounds, owner, PAGE_SIZE, pageBounds } from "./geometry";
 
 /** @param input - Aligned 2x2 survey and the ordinary placement exclusions.
  * @param surface - The foreground land kernel. @param required - Once-per-map
  * required sites, not a second allocation of the director's quota.
+ * @param crowns - Shared nursery portraits for this drawing.
  * @returns Non-interactive preview batches separated by owner page. Never
  * submit these as native instances, physics, picking or semantic evidence.
  *
@@ -25,6 +27,7 @@ export function horizon(
   input: PageInput & SurveyInput,
   surface: ReturnType<typeof surfaceFor>,
   required: RequiredPlan,
+  crowns: ReturnType<typeof portraits>,
 ): Parts {
   const { bounds, signal, contextAt } = input;
   signal?.throwIfAborted();
@@ -53,9 +56,20 @@ export function horizon(
       batch(piece.at).road(piece, contextAt(piece.at));
     }
   for (const lot of lots)
-    if (inBounds(bounds, lot.at)) {
+    for (const { slot, options } of massingOptions(lot, input)) {
       signal?.throwIfAborted();
-      for (const option of massingOptions(lot, input)) {
+      for (const option of options) {
+        if (option.classId === "tree") {
+          const tree = crowns(option.seed, option.context?.warmth, option.params);
+          if (tree.width <= slot.width * 0.5 + 0.0001 && tree.depth <= slot.depth * 0.5 + 0.0001)
+            batch(slot.at).tree(
+              slot.id,
+              { ...slot.at, y: surface.groundAt(slot.at) + (slot.step ?? 0) },
+              lot.yaw,
+              tree,
+            );
+          break;
+        }
         const values = skylineRecipe(option);
         if (!values) continue;
         const porch = option.classId === "house" || option.classId === "tavern";
@@ -69,8 +83,13 @@ export function horizon(
       const values = skylineRecipe(p.request);
       if (values) batch(p.pivot).building(p.reservation.id, p.at, p.yaw, values);
     }
-  for (const { id, p, site } of planting({ ...input, reservations }, surface, true)) {
-    batch(p).tree(id, { ...p, y: surface.groundAt(p) }, site.yaw, dice(site.seed, "crown"));
+  for (const { id, p, site, context } of planting({ ...input, reservations }, surface, true)) {
+    batch(p).tree(
+      id,
+      { ...p, y: surface.groundAt(p) },
+      site.yaw,
+      crowns(site.seed, context.warmth),
+    );
   }
   const instances = [];
   for (let x = bounds.min.x; x < bounds.max.x; x += PAGE_SIZE)
