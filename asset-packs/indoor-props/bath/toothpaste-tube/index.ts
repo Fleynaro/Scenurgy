@@ -1,3 +1,4 @@
+import type { MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
 import { design } from "../../home/design";
 import { around, orbit, origin, tau, type P } from "../../home/forge";
 
@@ -36,12 +37,35 @@ export default design({
     const { radius: r, height: h, cap: c } = p;
     const n = (r * p.neck) / 100,
       b = c + 14;
-    f.cyl("cap", "grip", n, 0, c);
+    if (!f.live) f.cyl("cap", "grip", n, 0, c);
+    else {
+      // Real open socket; the narrower neck seats inside the cap. In
+      // this standing presentation the cap stays put and the tube moves.
+      f.turn("cap", "grip", [
+        [0, 0],
+        [n, 0],
+        [n, c],
+        [n * 0.69, c],
+        [n * 0.69, 3],
+        [0, 3],
+      ]);
+    }
     if (f.level < 2)
       around(p.ribs, (a, i) => {
         f.rod("knurl." + String(i), "stripe", orbit(n, 3, a), orbit(n, c - 3, a), 1.2);
       });
-    f.cyl("shoulder", "resin", n * 0.82, c, b, origin, r);
+    const fixed = f.live ? new Set(f.owners()) : undefined;
+    if (!f.live) f.cyl("shoulder", "resin", n * 0.82, c, b, origin, r);
+    else
+      f.turn("shoulder", "resin", [
+        [0, c + 8],
+        [n * 0.32, c + 8],
+        [n * 0.32, c - 8],
+        [n * 0.57, c - 8],
+        [n * 0.57, c],
+        [n * 0.82, c],
+        [r, b],
+      ]);
     // Flatten Z as X spreads. Printing uses the same function so the label
     // conforms even when the rate of collapse is edited after a preset.
     const surface = (t: number, a: number, offset = 0): P => {
@@ -61,5 +85,25 @@ export default design({
         surface(0.067 + 0.05 * i + t * 0.026, v * tau, 0.6),
       );
     f.panel("crimp", "resin", [0, b + h + p.seam / 2, 0], [r * 2.98, p.seam, 4.5], 1.9);
+    if (f.live && fixed) {
+      // Lift the nozzle clear before moving sideways to avoid dragging
+      // the narrow collar through a closed cap. Reverse follows the same path.
+      const travel = (part: string): MechanismOutput[] => [
+        { part, kind: "translate", delta: [0, 13, 0], phase: [0, 0.23] },
+        { part, kind: "translate", delta: [n + 1.5 * r + 11, 0, 0], phase: [0.23, 0.67] },
+        { part, kind: "translate", delta: [0, -c - 5, 0], phase: [0.67, 1] },
+      ];
+      f.live.add({
+        id: "open",
+        path: ["cap"],
+        label: "Uncap tube",
+        initial: 0,
+        durationTicks: 47,
+        outputs: f
+          .owners()
+          .filter((part) => !fixed.has(part))
+          .flatMap(travel),
+      });
+    }
   },
 });

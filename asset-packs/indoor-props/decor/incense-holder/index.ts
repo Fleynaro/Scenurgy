@@ -56,6 +56,24 @@ export default design({
       const end = add(root, [p.stick * Math.cos(u), p.stick * Math.sin(u), 0]);
       f.rod("stick", "handle", root, end, 2.1);
       f.orb("ash", "iron", end, [2.4, 2.4, 2.4], true);
+      if (f.live) {
+        // The glowing tip sits ahead of the cold ash, not at the centre
+        // of the stand. No stick means no ember and no light or switch.
+        const hot = add(end, [1.7 * Math.cos(u), 1.7 * Math.sin(u), 0]);
+        f.orb("ember", "ember", hot, [2.25, 2.25, 2.25], true);
+        f.live.practical({
+          id: "ember",
+          lens: "ember",
+          at: hot,
+          color: 0xe75724,
+          emission: 0.95,
+          on: true,
+          range: 0.14,
+          intensity: 0.007,
+          hideWhenOff: true,
+          label: "Incense ember",
+        });
+      }
     }
     if (f.level < 2)
       for (let i = 0; i < p.dots; i++)

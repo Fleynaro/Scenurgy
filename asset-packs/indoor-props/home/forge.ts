@@ -1,3 +1,4 @@
+import { HomewareOperations } from "./interactions";
 import type { GalleryMesh, GeometryBatch } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import { finish, type Finish, type SurfaceSettings } from "./materials";
@@ -125,13 +126,21 @@ export class Forge {
   /** Vertical datum for items placed on their own stand or dock. */
   lift = 0;
   private readonly groups = new Map<Finish, Batch>();
+  readonly live?: HomewareOperations;
+  /** Exact owners emitted at the requested tier so optional strips or
+   * clasps never point to a missing LOD. A fixed neighbour is not implied. */
+  owners(): string[] {
+    return [...this.groups.values()].flatMap((b) => b.surfaces.map((s) => s.part));
+  }
   readonly sides: number;
   readonly wire: number;
   readonly steps: number;
   constructor(
     readonly level: Level,
     private readonly values: SurfaceSettings,
+    live = false,
   ) {
+    if (live) this.live = new HomewareOperations(values);
     // Cardinal directions are present at every level; contact points remain fixed.
     this.sides = ([32, 16, 8] as const)[level];
     this.wire = ([12, 8, 4] as const)[level];

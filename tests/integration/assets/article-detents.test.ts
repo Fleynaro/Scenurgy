@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { applyPose, type GalleryModel } from "@scenurgy/asset-sdk";
+import { interval } from "./live-geometry";
 import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
-import { createMechanismState, type MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
+import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { articles } from "@scenurgy/indoor-props-pack/technical";
 import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
 
@@ -27,43 +27,6 @@ function bind(id: string, lod: Level, edits: Record<string, number> = {}) {
   const first = manifest.controls[0];
   if (!first) throw Error("Absent controller");
   return { model, manifest, first, state: createMechanismState(manifest) };
-}
-
-/** @param model - Projected stock with semantic triangle ranges.
- * @param part - Exact stock identity, never the outer proxy.
- * @param poses - Current model-space deltas. @param axis - Measurement direction.
- * @returns Actual occupied interval, including telescope scaling where applicable. */
-function interval(
-  model: GalleryModel,
-  part: string,
-  poses: readonly MechanismPose[],
-  axis: 0 | 1 | 2 = 0,
-) {
-  const pose = poses.find((v) => v.part === part);
-  let lo = Infinity,
-    hi = -Infinity;
-  for (const m of model.meshes)
-    for (const range of m.surfaces ?? []) {
-      if (range.part !== part) continue;
-      for (const i of m.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount)) {
-        const p = [
-          m.positions[3 * i] ?? NaN,
-          m.positions[3 * i + 1] ?? NaN,
-          m.positions[3 * i + 2] ?? NaN,
-        ] as const;
-        // The only scales under test are axial X. Read real vertices also for
-        // the rotary parts, where a centre and a symmetric envelope can lie.
-        const value = !pose
-          ? p[axis]
-          : pose.linear && axis === 0
-            ? p[0] * pose.linear[0] + pose.translation[0]
-            : applyPose(p, { position: pose.translation, rotation: pose.rotation })[axis];
-        lo = Math.min(lo, value);
-        hi = Math.max(hi, value);
-      }
-    }
-  if (!Number.isFinite(lo + hi)) throw Error("Missing or invalid geometry: " + part);
-  return [lo, hi] as const;
 }
 
 it.each(lods)("keeps every bead ordered through a mid-stroke reversal at LOD %d", (lod) => {

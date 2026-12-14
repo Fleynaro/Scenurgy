@@ -1,9 +1,10 @@
+import { first } from "./live-geometry";
 import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
 import { articles } from "@scenurgy/indoor-props-pack/technical";
 import { expect, it } from "vitest";
-import { applyPose, type GalleryModel } from "@scenurgy/asset-sdk";
+import { applyPose } from "@scenurgy/asset-sdk";
 import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
-import { createMechanismState, type MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
+import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
 
 /** @param id - Installed technical card. @returns The same builder the Gallery can load. */
@@ -19,52 +20,6 @@ const microwave = installed("microwave"),
   blender = installed("blender"),
   inkwell = installed("inkwell"),
   stapler = installed("stapler");
-
-/** Ray along negative depth or height. Read exact moved triangles, not an
- * enclosing stock proxy. The interior must really become visible. */
-function first(
-  model: GalleryModel,
-  poses: readonly MechanismPose[],
-  axis: 1 | 2,
-  X: number,
-  V: number,
-) {
-  const index = new Map(poses.map((p) => [p.part, p]));
-  const cross = axis === 1 ? 2 : 1;
-  let depth = -Infinity,
-    owner: string | undefined;
-  for (const mesh of model.meshes) {
-    for (const { part, firstIndex, indexCount } of mesh.surfaces ?? []) {
-      const transform = index.get(part);
-      const pt = (i: number): Vec3 => {
-        const at = 3 * (mesh.indices[i] ?? NaN);
-        const a: Vec3 = [
-          mesh.positions[at] ?? NaN,
-          mesh.positions[at + 1] ?? NaN,
-          mesh.positions[at + 2] ?? NaN,
-        ];
-        return transform
-          ? applyPose(a, { position: transform.translation, rotation: transform.rotation })
-          : a;
-      };
-      for (let i = firstIndex; i < firstIndex + indexCount; i += 3) {
-        const a = pt(i),
-          b = pt(i + 1),
-          c = pt(i + 2);
-        const det = (b[0] - a[0]) * (c[cross] - a[cross]) - (c[0] - a[0]) * (b[cross] - a[cross]);
-        if (Math.abs(det) < 1e-12) continue;
-        const u = ((X - a[0]) * (c[cross] - a[cross]) - (V - a[cross]) * (c[0] - a[0])) / det;
-        const v = ((b[0] - a[0]) * (V - a[cross]) - (b[cross] - a[cross]) * (X - a[0])) / det;
-        const d = a[axis] + u * (b[axis] - a[axis]) + v * (c[axis] - a[axis]);
-        if (u >= 0 && v >= 0 && u + v <= 1 && d > depth) {
-          owner = part;
-          depth = d;
-        }
-      }
-    }
-  }
-  return owner;
-}
 
 it.each([0, 1, 2] as const)("opens a real microwave cavity and tool-case tray at LOD %d", (lod) => {
   for (const [asset, axis, point, opened, closed] of [

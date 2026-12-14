@@ -137,6 +137,12 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/candlestick": {
+      "controls": [
+        "extinguish and relight taper when present"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
     "indoor-props/cooker": {
       "controls": [
         "fold-down oven door and exposed racks",
@@ -146,17 +152,42 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/curtain": {
+      "controls": [
+        "draw drape and its suspension loops"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
     "indoor-props/desk-lamp": {
       "controls": [
         "practical lamp power: rated candela and lens emission"
       ],
       "evidence": "tests/browser/gallery-interactions.spec.ts"
     },
+    "indoor-props/hourglass": {
+      "controls": [
+        "invert entire timer"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/incense-holder": {
+      "controls": [
+        "extinguish and relight incense when present"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
     "indoor-props/inkwell": {
       "controls": [
         "optional stopper hinge"
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/kettle": {
+      "controls": [
+        "remove fitted lid",
+        "switch lit dock indicators when present"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
     },
     "indoor-props/lantern": {
       "controls": [
@@ -219,11 +250,29 @@
       ],
       "evidence": "tests/integration/assets/article-detents.test.ts"
     },
+    "indoor-props/soap-dispenser": {
+      "controls": [
+        "compress pump"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
     "indoor-props/stapler": {
       "controls": [
         "press lever engaging through the magazine"
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/tabletop-chest": {
+      "controls": [
+        "hinged lid with fittings"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/teapot": {
+      "controls": [
+        "remove fitted lid"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
     },
     "indoor-props/toaster": {
       "controls": [
@@ -237,6 +286,12 @@
         "lid"
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/toothpaste-tube": {
+      "controls": [
+        "uncap and park tube"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
     },
     "indoor-props/typewriter": {
       "controls": [

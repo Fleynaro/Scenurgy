@@ -10,7 +10,7 @@ if (start) {
   const values = { ...start, dock: 24, lightRings: 2, bailGauge: 0, sideLoop: 56 };
   const descriptor = prepareHomeware("kettle", values);
   const { geometry, model } = buildHomeware("kettle", values, 1);
-  // descriptor.slots binds each geometry surface range; model is the Gallery projection.
+  // descriptor.slots binds each geometry surface range; model is the static projection; await kettle.build(values) for Gallery controls.
 }
 ```
 
@@ -24,3 +24,17 @@ if (start) {
 ## Local checks
 
 Run `npx vitest run tests/integration/assets/homewares.test.ts --maxWorkers=1 --minWorkers=1` from the checkout. It exercises real Gallery presets, held-out edits, deterministic typed geometry, SDK validators, slot coverage and measured LOD reduction. Leaf pages show the first close preset in Chromium/Babylon. Additional visual reviews use matching front/back CPU projections at all levels. Neither desktop run establishes physical-device performance.
+
+## Retained controls
+
+[Homeware operations](interactions.ts) bind the same millimetre datums as Forge to exact
+emitted ranges in the live Gallery build. Only the fitted article opts in: use the
+lid on the kettle, teapot or chest, uncap the tube, press the dispenser, turn
+the timer over or draw the drape. The powered kettle can also switch its dock
+indicators. Candles and incense have a removable flame or ember only when
+the taper or stick was built. These inspectable actions do not simulate
+elapsed sand, fluids, combustion or electrical loads. Native render and
+preparation remain unchanged.
+
+Run `npx vitest run tests/integration/assets/homeware-mechanisms.test.ts tests/unit/gallery-practical-power.test.ts --minWorkers=1 --maxWorkers=1` for
+geometry, reversal, fit and practical-light checks across three LODs.

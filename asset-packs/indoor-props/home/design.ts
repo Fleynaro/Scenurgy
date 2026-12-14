@@ -92,16 +92,16 @@ export function design<const F extends Controls>(recipe: Recipe<F>): Article {
       values: { ...base, ...edit },
     })),
   ];
-  function render(values: GalleryValues, level?: Level) {
+  function forge(values: GalleryValues, level: Level | undefined, live: boolean) {
     const admitted = checkedGalleryValues({ fields }, values);
     // Every field is generated above as an integral range. No string or option
     // can pass that admission boundary, including when values arrive from JSON.
     const settings = admitted as Dimensions<F>;
     const lod = level ?? settings.detail;
     if (lod !== 0 && lod !== 1 && lod !== 2) throw Error("Unsupported homeware LOD");
-    const f = new Forge(lod, settings);
+    const f = new Forge(lod, settings, live);
     recipe.draw(f, settings);
-    return f.output();
+    return f;
   }
   return {
     id: recipe.id,
@@ -112,7 +112,14 @@ export function design<const F extends Controls>(recipe: Recipe<F>): Article {
     tags: ["interior", recipe.category, ...recipe.tags],
     fields,
     presets,
-    render,
-    build: (v) => render(v).model,
+    // World/native preparation still sees the exact historical stock.
+    // A live Gallery projection can add a liner or hidden underside without
+    // invalidating a recipe pin or generating the other two LODs.
+    render: (v, level) => forge(v, level, false).output(),
+    build: (v) => {
+      const f = forge(v, undefined, true);
+      const { model } = f.output();
+      return f.live?.present(model) ?? model;
+    },
   };
 }

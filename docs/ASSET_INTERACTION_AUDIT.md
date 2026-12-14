@@ -185,3 +185,12 @@ split, iris, shutter and hinged varieties. Each live opening matches the
 separately synthesized open leaves, with no frame, hinge or control pad
 accidentally assigned to the moving stock. The existing composed layout has
 its own browser witness for two independently placed bulkheads.
+
+The **kettle** and **teapot** expose their real liners beneath removable
+covers. The powered kettle's pilot and fitted rings share one switch.
+A **tabletop chest** opens on its rear pin, the **toothpaste tube** lifts
+from a bored cap, and the **soap dispenser** compresses at the collar.
+The **curtain** slides its hangers along the rod; the **hourglass** clears
+the table to invert its rigid stock. An installed **candlestick** taper or
+**incense holder** stick has its own extinguishable practical. These are
+Gallery inspections; no sand, cloth, fluid or combustion solver is implied.

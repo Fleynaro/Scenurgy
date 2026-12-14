@@ -1,3 +1,4 @@
+import type { MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
 import { design } from "../../home/design";
 import { around, orbit, origin, pair, samples } from "../../home/forge";
 
@@ -79,5 +80,34 @@ export default design({
       ]);
     if (ratio > 0 && ratio < 1 && p.stream)
       f.cyl("stream", "sand", p.stream, t + 0.62 * a * (1 - ratio), y, origin, p.stream, 1, f.wire);
+    if (f.live) {
+      // Raise the widest swept corner before inverting the rigid instrument
+      // about its centre. Neither end plate crosses the table during the
+      // turn. The sand is a visual snapshot, not elapsed-time simulation.
+      const up = Math.hypot(h / 2, Math.max(r, 0.88 * r + 1.5 * p.shaft)) - h / 2 + 3;
+      const travel = (part: string): MechanismOutput[] => [
+        { part, kind: "translate", delta: [0, up, 0], phase: [0, 0.2] },
+        {
+          part,
+          kind: "hinge",
+          pivot: [0, h / 2 + up, 0],
+          axis: [0, 0, 1],
+          radians: Math.PI,
+          phase: [0.2, 0.8],
+        },
+        { part, kind: "translate", delta: [0, -up, 0], phase: [0.8, 1] },
+      ];
+      f.live.add({
+        id: "invert",
+        label: "Turn timer over",
+        initial: 0,
+        durationTicks: 76,
+        stops: [
+          { id: "base", value: 0, label: "On base" },
+          { id: "top", value: 1, label: "Inverted" },
+        ],
+        outputs: f.owners().flatMap(travel),
+      });
+    }
   },
 });

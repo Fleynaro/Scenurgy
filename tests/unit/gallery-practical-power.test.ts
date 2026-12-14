@@ -1,3 +1,4 @@
+import home from "@scenurgy/indoor-props-pack/home";
 import { describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
@@ -394,3 +395,36 @@ it("operates the stationary oven practical independently of the moving door and 
     engine.dispose();
   }
 });
+it.each([0, 1, 2] as const)(
+  "only lights installed wick, stick and powered kettle emitters, LOD %d",
+  async (detail) => {
+    for (const [id, key] of [
+      ["incense-holder", "stick"],
+      ["candlestick", "wax"],
+      ["kettle", "dock"],
+    ] as const) {
+      const b = home.find((v) => v.id === id);
+      if (!b) throw Error("Missing " + id);
+      const deck = {
+        ...b.presets[0]?.values,
+        detail,
+        scale: 154,
+        depth: 80,
+        ...(id === "kettle" ? { lightRings: 3, switches: 4, dock: 26, footHeight: 15 } : {}),
+      };
+      const model = bindMechanisms(await b.build(deck));
+      expect(model.lightControls).toHaveLength(1);
+      expect(!!model.lightControls?.[0]?.hideWhenOff).toBe(id !== "kettle");
+      checkFixture(model, id === "kettle" ? 4 : 1);
+      const absent = await b.build({ ...deck, [key]: 0 });
+      expect(absent.lightControls).toBeUndefined();
+      if (id === "kettle") {
+        checkFixture(bindMechanisms(await b.build({ ...deck, switches: 0 })), 3);
+        expect((await b.build({ ...deck, trim: 0 })).lightControls).toBeUndefined();
+        expect(
+          (await b.build({ ...deck, switches: 0, lightRings: 0 })).lightControls,
+        ).toBeUndefined();
+      }
+    }
+  },
+);

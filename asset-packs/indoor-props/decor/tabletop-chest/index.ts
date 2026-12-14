@@ -54,7 +54,27 @@ export default design({
             0,
             j * 0.36 * d,
           ]);
-    f.panel("coffer", "wood", [0, b + h / 2, 0], [l, h, d], 7);
+    if (!f.live) f.panel("coffer", "wood", [0, b + h / 2, 0], [l, h, d], 7);
+    else {
+      const wall = Math.min(9, d * 0.074);
+      f.panel("coffer", "wood", [0, b + wall / 2, 0], [l, wall, d], 4);
+      for (const s of pair) {
+        f.panel(
+          "end." + String(s),
+          "wood",
+          [(s * (l - wall)) / 2, b + (wall + h) / 2, 0],
+          [wall, h - wall, d],
+          1,
+        );
+        f.panel(
+          "wall." + String(s),
+          "wood",
+          [0, b + (wall + h) / 2, (s * (d - wall)) / 2],
+          [l - 2 * wall, h - wall, wall],
+          1,
+        );
+      }
+    }
     f.panel("rim", "handle", [0, y, 0], [l + 3, 8, d + 2], 4);
     // Project all trims and end cheeks from the same elliptic arc so a deep
     // crown never exposes open ends or strips hovering above the shell.
@@ -95,5 +115,31 @@ export default design({
             [3, 3, 2],
             true,
           );
+
+    if (f.live) {
+      // The clasp is attached to the case. The rim, domed lid, end
+      // cheeks and metal bands share the same rear pin, even after Z fit.
+      const lid = [
+        "rim",
+        "lid",
+        "cheek.-1",
+        "cheek.1",
+        ...Array.from({ length: p.straps }, (_, i) => "strap." + String(i)),
+      ];
+      f.live.add({
+        id: "open",
+        path: ["lid"],
+        label: "Chest lid",
+        initial: 0,
+        durationTicks: 48,
+        outputs: lid.map((part) => ({
+          part,
+          kind: "hinge",
+          pivot: [0, y, -d / 2 - 1],
+          axis: [-1, 0, 0],
+          radians: Math.PI * 0.55,
+        })),
+      });
+    }
   },
 });
