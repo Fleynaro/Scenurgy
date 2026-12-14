@@ -234,6 +234,35 @@ describe("staged flight projection", () => {
   });
 });
 
+it("does not miss a non-finite scalar or invalid final triangle after the full worker scan", () => {
+  const part = item("deck", 0).meshes[0];
+  if (!part) throw Error("Missing fixture");
+  const stamp = { revision: 1, epoch: 1, page: { x: 0, z: 0 }, lod: 2 as const };
+  const scan = (m: GalleryMesh) =>
+    readPacket(
+      {
+        stamp,
+        elapsedMs: 1,
+        result: {
+          version: 1,
+          page: stamp.page,
+          bounds: pageBounds(stamp.page),
+          dependencies: [],
+          issues: [],
+          instances: [item("deck", 0, [m])],
+        },
+      },
+      stamp,
+    );
+  expect(scan(part).result.instances).toHaveLength(1);
+  const colors = new Float32Array(12);
+  colors[11] = NaN;
+  expect(() => scan({ ...part, colors })).toThrow("non-finite vertex");
+  for (const indices of [new Uint16Array([0, 2, 3]), new Uint32Array([0, 2, 3])]) {
+    expect(() => scan({ ...part, indices })).toThrow("index outside positions");
+  }
+});
+
 it("computes vertex alpha in the transfer clone without mutating pinned template data", () => {
   const base = item("deck", 0);
   const mesh = base.meshes[0];

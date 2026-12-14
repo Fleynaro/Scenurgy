@@ -5,6 +5,19 @@ import {
 } from "@scenurgy/asset-sdk";
 import type { Issue, ResolveRequest, Resolved, Values, XYZ } from "../contracts";
 
+/** These complete scans run at both provider boundaries. Avoid a callback
+ * per scalar without weakening either independent validation. */
+function finite(values: Float32Array): boolean {
+  if (
+    !values.length ||
+    Object.getPrototypeOf(values) !== Float32Array.prototype ||
+    Object.hasOwn(values, "every")
+  )
+    return values.every(Number.isFinite);
+  for (let i = 0; i < values.length; i++) if (!Number.isFinite(values[i])) return false;
+  return true;
+}
+
 /** @param request - Caller-owned occurrence. @param code - Recovery category.
  * @param message - Reason, not a claim about rejected alternatives.
  * @returns A failure traceable even outside the page that owns this occurrence. */
@@ -46,11 +59,10 @@ export function assetResult(
     if (
       !part ||
       !color.every(Number.isFinite) ||
-      (normals && !normals.every(Number.isFinite)) ||
-      (colors && !colors.every(Number.isFinite)) ||
+      (normals && !finite(normals)) ||
+      (colors && !finite(colors)) ||
       (surfaceMap &&
-        (surfaceMap.uv.length !== (2 * positions.length) / 3 ||
-          !surfaceMap.uv.every(Number.isFinite))) ||
+        (surfaceMap.uv.length !== (2 * positions.length) / 3 || !finite(surfaceMap.uv))) ||
       !material ||
       !positions.length ||
       positions.length % 3 ||
@@ -73,7 +85,16 @@ export function assetResult(
       max.y = Math.max(max.y, y);
       max.z = Math.max(max.z, z);
     }
-    for (const index of indices) if (index >= positions.length / 3) return invalid();
+    const count = positions.length / 3;
+    const proto: unknown = Object.getPrototypeOf(indices);
+    if (
+      (proto === Uint16Array.prototype || proto === Uint32Array.prototype) &&
+      !Object.hasOwn(indices, Symbol.iterator)
+    ) {
+      for (let j = 0; j < indices.length; j++) if ((indices[j] ?? count) >= count) return invalid();
+    } else {
+      for (const index of indices) if (index >= count) return invalid();
+    }
   }
   // One tenth of a millimetre covers Float32 conversion on large town assets.
   if (

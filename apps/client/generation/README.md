@@ -484,3 +484,25 @@ later streets have different costs and the original view is the only
 matched workload. This isolates a compositor stall on the test host,
 not proof of a universal speedup, continuous motion or mobile performance.
 Recheck both modes on the actual target hardware before choosing.
+
+#### Isolating validation cost
+
+A separate Node 22 run generated Metropolis 321, Far, x=−2 and z=−1,0,1
+once (231 occurrences; 254,424 triangles). Replaying identical streams
+through the two validator versions in ten alternating-order pairs gave
+these median **process CPU** times across the entire three-page input:
+
+| Check                                     | Original | Indexed loops |
+| ----------------------------------------- | -------: | ------------: |
+| One provider envelope scan per occurrence | 30.62 ms |       8.86 ms |
+| Full worker checks on the three packets   | 50.71 ms |      31.64 ms |
+
+SHA-256 of the results, including typed-array contents, matched in each
+comparison. The same scans run at provider and worker boundaries: direct
+indexing avoids a callback or iterator for every scalar on ordinary dense
+typed arrays. Nonstandard views keep their original traversal. The measured
+variant includes those guards and the first timed pair after a parity check.
+The ten-pair CPU totals were 288 → 120 ms and 486 → 364 ms respectively.
+These samples are not full window times: some payloads bypass the resolver
+and some pass through it twice. No validation was skipped and no extra
+per-vertex work runs on the UI thread.

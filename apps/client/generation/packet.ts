@@ -111,9 +111,20 @@ export function packetBytes(packet: Packet): number {
   return (checked.get(packet) ?? measure(packet)).bytes;
 }
 
+// Use counted loops for the full worker scans. The frame admission
+// path is still shape-only; no per-scalar work migrates to the UI.
 function floats(array: Float32Array, size: number, full: boolean): void {
   if (!(array instanceof Float32Array) || array.length !== size) invalid("vertex stream length");
-  if (full) for (const n of array) if (!Number.isFinite(n)) invalid("non-finite vertex");
+  if (!full) return;
+  if (
+    Object.getPrototypeOf(array) !== Float32Array.prototype ||
+    Object.hasOwn(array, Symbol.iterator)
+  ) {
+    for (const n of array) if (!Number.isFinite(n)) invalid("non-finite vertex");
+    return;
+  }
+  for (let j = 0; j < array.length; j++)
+    if (!Number.isFinite(array[j])) invalid("non-finite vertex");
 }
 
 function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boolean): void {
@@ -138,7 +149,18 @@ function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boo
       invalid("facade course widths");
   }
   if (flow !== undefined) floats(flow, galleryFlowStride(mesh.detail) * vertices, full);
-  if (full) for (const i of indices) if (i >= vertices) invalid("index outside positions");
+  if (full) {
+    const proto: unknown = Object.getPrototypeOf(indices);
+    if (
+      (proto === Uint16Array.prototype || proto === Uint32Array.prototype) &&
+      !Object.hasOwn(indices, Symbol.iterator)
+    ) {
+      for (let j = 0; j < indices.length; j++)
+        if ((indices[j] ?? vertices) >= vertices) invalid("index outside positions");
+    } else {
+      for (const i of indices) if (i >= vertices) invalid("index outside positions");
+    }
+  }
   if (surfaceMap !== undefined) {
     if (
       !(surfaceMap.rgba instanceof Uint8Array) ||

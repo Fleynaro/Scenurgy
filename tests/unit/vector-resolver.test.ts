@@ -39,6 +39,26 @@ describe("Isolated vector provider selection", () => {
     ).toBe("failed");
     expect(assetResult({ ...need, maxWidth: 2 }, "frame", {}, [mesh]).issue?.code).toBe("conflict");
   });
+  it("checks the final scalar of every streamed vertex channel and both index widths", () => {
+    const normals = new Float32Array(9);
+    const colors = new Float32Array(12);
+    const uv = new Float32Array(6);
+    const surfaceMap = { width: 1, height: 1, rgba: new Uint8Array(4), uv };
+    for (const indices of [new Uint16Array([0, 1, 2]), new Uint32Array([0, 1, 2])]) {
+      const check = () =>
+        assetResult(need, "frame", {}, [{ ...mesh, indices, normals, colors, surfaceMap }]);
+      expect(check().issue).toBeUndefined();
+      for (const channel of [normals, colors, uv]) {
+        for (const n of [NaN, Infinity, -Infinity]) {
+          channel[channel.length - 1] = n;
+          expect(check().issue?.code).toBe("failed");
+        }
+        channel[channel.length - 1] = 0;
+      }
+      indices[2] = 3;
+      expect(check().issue?.code).toBe("failed");
+    }
+  });
   it("rejects duplicate identities and refuses a provider without the requested class", async () => {
     expect(() => registry([compatible, compatible])).toThrow();
     expect((await registry([compatible])({ ...need, classId: "desk" })).issue?.source).toBe(
