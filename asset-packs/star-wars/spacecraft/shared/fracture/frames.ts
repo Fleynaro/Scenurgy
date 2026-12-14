@@ -67,9 +67,35 @@ const twinIon = {
   panels: [tie.paint("cell")],
   ...finishes(tie.stocks, tie.paint, "glass"),
 };
-// In the TIE family the pilot pod is a hollow pressure shell. The side
-// foils need both a structural rail and a separate compliant collector.
+// The Interceptor's canted arrays use separate mitred rails around each
+// cell. The cells are thin non-bearing foil; the diagonal braces contact
+// the rails, not the centre spar. Join all four edges of each quadrilateral
+// and all three edges of each triangular tip at every detail level.
+const interceptorRails = [
+  ...[".waist", ".lower.aft", ".upper.aft"].flatMap((panel) =>
+    [0, 1, 2, 3].map((edge) => panel + ".rail" + String(edge)),
+  ),
+  ...[".lower.sweep", ".upper.sweep"].flatMap((panel) =>
+    [0, 1, 2].map((edge) => panel + ".rail" + String(edge)),
+  ),
+];
 const twinSide = pair(".lower", ".upper");
+// On this folded collector each panel is drawn deliberately 6 mm proud of
+// its substrate to avoid z fighting. Rims and traces also have a small air
+// gap. Never enlarge the contact tolerance for this: the exact local band
+// owns its laminate even when a lower LOD omits the tiny physical clips.
+// The decorative hinge slots are sheets 40 mm off the surface too, not
+// pivots. The solid divider underneath still relies on measured contact.
+const collectorSkins = new Map<string, string>();
+for (const substrate of pair("", ".lower", ".upper"))
+  for (const face of [".inside", ".outside"]) {
+    for (const detail of [".stripe", ".strip", ".hinge"])
+      collectorSkins.set(substrate + face + detail, substrate);
+    for (const zone of [".aft", ".fore"])
+      for (const layer of ["", ".rim", ".traces"])
+        collectorSkins.set(substrate + face + zone + layer, substrate);
+  }
+
 const wedgeSides = pair("Deck", "Belly");
 const transportSides = pair(".deck", ".belly", ".rim", ".transom", ".belt");
 const freighterSides = pair("Mandible");
@@ -244,23 +270,13 @@ export const frames = {
   },
   interceptor: {
     ...twinIon,
-    members: [
-      ...twinIon.members,
-      ...pair(
-        ".waist",
-        ".lower.aft",
-        ".lower.sweep",
-        ".upper.aft",
-        ".upper.sweep",
-        ".lower.brace",
-        ".upper.brace",
-      ),
-    ],
+    members: [...twinIon.members, ...pair(...interceptorRails, ".lower.brace", ".upper.brace")],
   },
   bomber: {
     ...twinIon,
     members: [...twinIon.members, ...twinSide, "bridge", "bridge.beam", "sleeve", "cap"],
     solid: ["aux", "aux.end"],
+    laminates: collectorSkins,
   },
   lambda: {
     roots: ["body", "keel"],

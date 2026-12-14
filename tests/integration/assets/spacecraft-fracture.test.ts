@@ -201,3 +201,76 @@ it("derives span and roots from the real ring or the independent core, not a pre
     createGalleryDamageSession(ring).scale * 0.5,
   );
 }, 15000);
+
+// A separated wing may look convincing while leaving narrow rails or
+// films behind. Inspect the original, surviving and moving index ranges
+// independently. Neither a puff of chips nor disappearance is a release.
+function arrayOwners(meshes: GalleryModel["meshes"], side: string) {
+  const ids = meshes.flatMap(
+    (mesh) => mesh.surfaces?.map((range) => range.part) ?? (mesh.indices.length ? [mesh.part] : []),
+  );
+  // The cut itself crosses the spar, so both halves may retain part of it.
+  // Adjacent cockpit controls (e.g. portBank) do not belong to the array.
+  return new Set(
+    ids.filter(
+      (id) => (id === side || id.startsWith(side + ".")) && !id.startsWith(side + ".spar"),
+    ),
+  );
+}
+
+it.each(["near", "mid", "far"])(
+  "canted collectors at %s: carry the mitred braces and stand-off skins without taking the opposite side",
+  async (lod) => {
+    // Mirror the contact with a different fold, opening and conductor count.
+    // The Bomber's second pod is offset; its inner attachment is not mirrored
+    // about the pilot origin. All probes hit the fitted structural crossbar.
+    for (const { id, side, x, patch } of [
+      { id: "tie-interceptor", side: "starboard", x: 2.48, patch: {} },
+      {
+        id: "tie-interceptor",
+        side: "port",
+        x: -2.48,
+        patch: { cant: 19, notch: 1.67, channels: 17, parked: true },
+      },
+      { id: "tie-bomber", side: "port", x: -2.05, patch: {} },
+      {
+        id: "tie-bomber",
+        side: "starboard",
+        x: 4.87,
+        patch: { upperFold: 47, lowerFold: 69, ribStation: 51, channels: 21 },
+      },
+    ] as const) {
+      const model = await inspect(id).build({ lod, ...patch });
+      const session = createGalleryDamageSession(model);
+      const interceptor = id === "tie-interceptor";
+      const opposite = side === "starboard" ? "port" : "starboard";
+      // Approach from above the notch or through the open fore gap.
+      const hit = interceptor
+        ? session.pick([x, 9, 0], [0, -1, 0])
+        : session.pick([x, 2.41, 9], [0, 0, -1]);
+      if (!hit || !hit.part.startsWith(side + ".spar")) throw Error(id + ": missing spar");
+      const cut = session.impact(hit, 1, 1.8);
+      expect(arrayOwners(session.meshes, side), id).toEqual(new Set());
+      const kept = arrayOwners(model.meshes, opposite);
+      expect(kept.size).toBeGreaterThan(0);
+      expect(arrayOwners(session.meshes, opposite), id).toEqual(kept);
+
+      // The complete upper and lower detail must move on ONE transform.
+      // Components at the hub can be partly cut away; the remote folded
+      // panels and diagonal rails must not be silently dropped instead.
+      const moving = cut.detached?.find((group) =>
+        arrayOwners(group.meshes, side).has(side + (interceptor ? ".upper.brace" : ".upper")),
+      );
+      if (!moving) throw Error(id + ": no moving array");
+      expect(Math.hypot(...moving.velocity)).toBeGreaterThan(0);
+      const remote = (meshes: GalleryModel["meshes"]) =>
+        new Set(
+          [...arrayOwners(meshes, side)].filter(
+            (part) => part.startsWith(side + ".upper") || part.startsWith(side + ".lower"),
+          ),
+        );
+      expect(remote(moving.meshes), id).toEqual(remote(model.meshes));
+    }
+  },
+  20000,
+);

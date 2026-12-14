@@ -65,6 +65,9 @@ export interface Airframe {
   /** Load paths, including members with intentionally hollow interiors. */
   readonly members?: readonly string[];
   readonly drives?: readonly string[];
+  /** Air-gapped surface layer → precise local panel. Render separation for
+   * depth precision is not a mechanical gap. Neither ID may be inferred. */
+  readonly laminates?: ReadonlyMap<string, string>;
   /** Family-local SDK appearance IDs. The same finish can occur in many
    * draws. Never deduce a material from RGB, transparency or a text search. */
   readonly panels?: readonly string[];
@@ -135,6 +138,7 @@ export function fractureShip(model: GalleryModel, frame: Airframe): GalleryModel
     const glass = kind === "pane" || kind === "lens";
     const sheet = kind !== "metal" ? special[kind] : metal(main, drive, solid, strut);
     const [toughness, gauge, roughness, dent, coreColor] = sheet;
+    const substrate = frame.laminates?.get(id);
     const profile: FractureComponent = {
       part,
       toughness,
@@ -144,6 +148,7 @@ export function fractureShip(model: GalleryModel, frame: Airframe): GalleryModel
       coreColor,
       coreKind: glass ? "glass" : kind === "vinyl" ? "polymer" : "metal",
       ...(solid && { solid: true }),
+      ...(substrate && { supports: [substrate] }),
       ...(main
         ? { structure: "root" }
         : solid || strut || drive
