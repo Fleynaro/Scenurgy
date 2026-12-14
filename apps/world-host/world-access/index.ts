@@ -1,3 +1,4 @@
+import type { RestSession } from "@scenurgy/generation/rest";
 import { InstalledLayoutRegistry } from "@scenurgy/generation";
 import type { GenerationResult, InstalledLayoutCapability } from "@scenurgy/generation";
 import { canonicalJson, decodeStrictJson } from "@scenurgy/contracts";
@@ -15,6 +16,8 @@ export type { InstalledMechanismCapability } from "./mechanisms";
 
 /** An authenticated session's host policy. A discovery/read grant is not an interaction grant. */
 export interface WorldInteractionSession {
+  /** Actor-scoped posture authority; a rigid motion grant never grants a seat. */
+  readonly rest?: RestSession;
   readonly installed: InstalledWorldMechanisms;
   readonly tick: () => number;
   readonly authorize: (
@@ -51,6 +54,16 @@ export class WorldAccess<OrdinaryResult> {
     if (op !== "World.Interact") return this.ordinary(source, signal);
     const session = this.session;
     if (!session) throw new WorldFault("Unauthorized", "No World interaction grant");
+    if (
+      "action" in request &&
+      request.action &&
+      typeof request.action === "object" &&
+      "kind" in request.action &&
+      (request.action.kind === "occupy" || request.action.kind === "vacate")
+    ) {
+      if (!session.rest) throw new WorldFault("Unauthorized", "No admitted actor for occupancy");
+      return session.rest.execute(this.journal, request, session.tick, signal);
+    }
     return executeMechanismCommand(
       this.journal,
       request,

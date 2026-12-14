@@ -9,7 +9,7 @@ import type { WorldMechanismAction, WorldMechanismAddress, WorldMechanismProfile
 import { digest, freezeWorldData } from "../state/proposal";
 
 /** Versioned data usable by Player and Director adapters. No function, pose, or time from the client. */
-export interface MechanismCommandRequest {
+export interface WorldInteractionRequest<Action> {
   readonly schemaVersion: 1;
   readonly world: DurableId;
   readonly timeline: DurableId;
@@ -17,8 +17,10 @@ export interface MechanismCommandRequest {
   readonly commandId: DurableId;
   readonly expectedRevision: number;
   readonly address: WorldMechanismAddress;
-  readonly action: WorldMechanismAction;
+  readonly action: Action;
 }
+
+export type MechanismCommandRequest = WorldInteractionRequest<WorldMechanismAction>;
 
 /** Host-owned and actor-scoped. Resolve the EXACT retained recipe, not a current gallery model.
  * Return undefined when the actor, path, action, or asset recipe is not authorized/installed. */
@@ -37,7 +39,7 @@ export type MechanismCommandResult = Exclude<BeginResult, {readonly kind: "Attem
   { readonly kind: "Committed"; readonly outcome: CommandOutcome };
 
 /** @returns Strict canonical command data. Reject authority fields even if their values seem valid. */
-export function decodeMechanismCommand(input: unknown): MechanismCommandRequest {
+export function decodeWorldInteraction<Action>(input:unknown, decode:(value:unknown)=>Action): WorldInteractionRequest<Action> {
   const value = decodeStrictJson(canonicalJson(input));
   const keys = ["schemaVersion", "world", "timeline", "catalog", "commandId", "expectedRevision", "address", "action"];
   if (typeof value !== "object" || value === null || Array.isArray(value) ||
@@ -50,8 +52,13 @@ export function decodeMechanismCommand(input: unknown): MechanismCommandRequest 
     schemaVersion: 1, world: parseDurableId(raw.world, "/world"), timeline: parseDurableId(raw.timeline, "/timeline"),
     commandId: parseDurableId(raw.commandId, "/commandId"), catalog: raw.catalog,
     expectedRevision: mechanismTick(raw.expectedRevision),
-    address: decodeMechanismAddress(raw.address), action: decodeMechanismAction(raw.action),
+    address: decodeMechanismAddress(raw.address), action: decode(raw.action),
   };
+}
+
+/** The rigid-mechanism edition still admits target/stop actions only. */
+export function decodeMechanismCommand(input:unknown): MechanismCommandRequest {
+  return decodeWorldInteraction(input, decodeMechanismAction);
 }
 
 /**
