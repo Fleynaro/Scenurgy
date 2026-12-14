@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import type { GalleryGeometryQuality, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
+import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import cards from "@scenurgy/star-wars-pack/gallery";
 
 // Exercise the installed card, including the stock, stage, live circuit and
@@ -54,6 +55,28 @@ for (const id of ["x-wing", "y-wing"]) {
         expect(model.stage).toEqual(baseline.stage);
         expect(model.stage?.profile).toBe("orbit");
         expect(model.mechanisms).toEqual(baseline.mechanisms);
+        // Comparing against the default builder alone is not enough: a
+        // wrapper could accidentally drop the same mechanism on both paths.
+        if (id === "x-wing") {
+          const manifest = model.mechanisms;
+          const control = manifest?.controls.find((c) => c.id === "s-foils");
+          if (!manifest || !control) throw Error("Missing airborne S-foils");
+          const live = createMechanismState(manifest);
+          live.setTarget(control, 0, 0);
+          const moving = new Set(
+            live
+              .poses(control.durationTicks)
+              .filter((pose) => Math.abs(pose.rotation[2]) > 0.01)
+              .map((pose) => pose.part),
+          );
+          for (const flank of ["port", "starboard"])
+            for (const bank of ["upper", "lower"]) {
+              const panel = flank + "." + bank;
+              expect(moving.has(panel)).toBe(true);
+              expect(moving.has(panel + ".pod.light")).toBe(true);
+            }
+          expect(moving.has("canopy")).toBe(false);
+        }
         expect(model.emissionControls).toEqual(baseline.emissionControls);
         expect(model.emissionControls?.length).toBeGreaterThan(0);
         expect(
@@ -106,6 +129,8 @@ for (const id of ["x-wing", "y-wing"]) {
       const values = { gear: true, astromech: false, canopy: 71, ...hardware };
       const first = await build("ultra", values);
       expect(first.stage?.profile).toBe("deck");
+      if (id === "x-wing")
+        expect(first.mechanisms?.controls.some((c) => c.id === "s-foils")).toBe(false);
       expect(triangles(first)).toBeLessThanOrEqual(id === "y-wing" ? 28500 : 24000);
       expect(digest(await build("ultra", values))).toBe(digest(first));
     },

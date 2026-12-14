@@ -8,6 +8,7 @@ import {
   type GalleryModel,
   type GalleryValues,
 } from "@scenurgy/asset-sdk";
+import { etaLampEmission } from "../ships/eta-2-jedi-starfighter/preview";
 import { starKey } from "../ships/cruiser/identity";
 import { shoulderPoses } from "../ships/venator/refit-poses";
 import { driveParts } from "../ships/venator/drives";
@@ -112,12 +113,16 @@ function circuit(frame: Frame, p: GalleryValues): GalleryEmissionControl | undef
         "driveLight",
         "throat",
       );
-    case "eta":
-      return lens(
+    case "eta": {
+      // The original lens paint includes standby output. Transfer actual
+      // brightness at hand-off; the live slider is linear down to black.
+      const maximum = etaLampEmission(100);
+      return power(
         ["left.pod.glow", "right.pod.glow"],
-        p.exhaust ? "eta2-coat.lamp" : "eta2-coat.joint",
-        2.58,
+        p.exhaust ? etaLampEmission(Number(p.exhaust)) / maximum : 0,
+        [coat(p.exhaust ? "eta2-coat.lamp" : "eta2-coat.joint", maximum, Number(p.glowColor))],
       );
+    }
     case "delta":
       return lens(pair("engine.aperture"), "delta7-coat.exhaust", 3.9, "power");
     case "arc":

@@ -1,4 +1,4 @@
-import { boardCanopy, galleryArticulation } from "../../shared/articulation";
+import { boardCanopy, galleryArticulation, linkedLeaves } from "../../shared/articulation";
 import { cabin, frame } from "./frames";
 import { mul } from "../../shared/sheet-metal";
 import type { GalleryBuilder, GalleryValues, GalleryBuildContext } from "@scenurgy/asset-sdk";
@@ -10,7 +10,7 @@ import {
 } from "../../shared/astromech-well";
 import { withAstromech } from "../../shared/astromech-bay";
 import { xWingAnchors } from "./construction";
-import { scale } from "./surfaces";
+import { scale, sides } from "./surfaces";
 import { levels } from "../../shared/carrier-gallery";
 import { platedAlloy } from "../../shared/plated-alloy";
 import { linkXWing } from "./builder";
@@ -167,8 +167,28 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
   const p = decodeXWingParameters(params),
     lodIndex = levels.findIndex((level) => level.value === lod);
   const f = frame(p);
+  // In a parked drawing the lower nacelles support the weight of the
+  // fuselage. They cannot roll their feet through the deck. In flight
+  // each foil transports its own engine, lens, trim and tip as one body.
+  const foils = linkedLeaves(
+    "s-foils",
+    "S-foils",
+    p.opening / 100,
+    p.spread,
+    sides.flatMap((side) =>
+      sides.map((bank) => {
+        const plane = f.foil(side, bank);
+        return {
+          root: plane.id,
+          pivot: mul(plane.at(0, 0, 0), scale(p)),
+          direction: side * bank,
+        };
+      }),
+    ),
+  );
   const motion = galleryArticulation([
     boardCanopy("canopy", "Canopy", mul(cabin(p, f).pivot, scale(p)), [1, 0, 0], p.canopy, 90, -1),
+    ...(!p.gear ? [foils] : []),
   ]);
   const ship = await buildGalleryProvider(
     await xWingInspectionManifest(),

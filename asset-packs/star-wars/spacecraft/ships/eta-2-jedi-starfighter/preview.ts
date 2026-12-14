@@ -5,6 +5,11 @@ import { drawing } from "./construction";
 import { fabricate, type Detail } from "./surfaces";
 import { decodeEta2Parameters, type Eta2Controls } from "./parameters";
 
+/** @param exhaust - Initial setting from the authored recipe, in percent.
+ * @returns Intensity of the lamp coating. The pilot instruments retain a
+ * standby level; a fully cold aft aperture uses joint metal instead. */
+export const etaLampEmission = (exhaust: number) => 0.48 + exhaust * 0.021;
+
 /** @param p - Material controls. @returns PBR coefficients. The glass has
  * independent coverage, not a metallic black shell painted over an empty seat. */
 function palette(p: Eta2Controls): Record<Finish, GalleryFinish> {
@@ -34,7 +39,7 @@ function palette(p: Eta2Controls): Record<Finish, GalleryFinish> {
     joint: { rgb: 0x51545a, roughness: 0.58, metallic: 0.33 },
     upholstery: { rgb: p.seatColor, roughness: 0.657 },
     inset: { ...enamel, rgb: p.insertColor },
-    lamp: { rgb: p.glowColor, roughness: 0.177, emission: 0.48 + p.exhaust * 0.021 },
+    lamp: { rgb: p.glowColor, roughness: 0.177, emission: etaLampEmission(p.exhaust) },
   };
 }
 /** @param p - Validated assignment. @returns Presentation keyed by construction appearance. */

@@ -208,3 +208,22 @@ it("does not offer invisible controls on stripped or parked drawings", async () 
     );
   }
 }, 15000);
+
+it.each([0, 52, 91, 100])(
+  "retains the authored Eta-2 lens brightness at %s percent during hand-off",
+  async (exhaust) => {
+    const model = await build("eta-2-jedi-starfighter", { exhaust, lod: "mid" });
+    const drive = model.emissionControls?.find((c) => c.path?.[0] === "engines");
+    if (!drive) throw Error("Missing Eta-2 circuit");
+    const dimmer = new EmissionBank();
+    dimmer.install([drive]);
+    const lamps = model.meshes.filter((m) => dimmer.forMesh(m) === drive);
+    expect(lamps.length).toBeGreaterThan(0);
+    for (const lamp of lamps) {
+      const rating = emissionRating(drive, lamp);
+      if (!rating) throw Error("Missing Eta-2 coating");
+      expect(rating.emission * drive.initial).toBeCloseTo(lamp.emission ?? 0, 5);
+    }
+  },
+  15000,
+);
