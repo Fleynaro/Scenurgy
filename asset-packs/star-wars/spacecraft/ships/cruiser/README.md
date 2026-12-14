@@ -18,6 +18,12 @@ Run `npm ci` then `npm run dev`. Open `/models.html?model=star-wars%2Farclight-c
 
 The [registered operation](builder.ts) is `star-wars:arclightCruiser`, producing `star-wars:Cruiser` in `star-wars:galaxy`. The trusted link constructs one stateless provider from the host-verified package digest. No dependencies on other packs, external model files, runtime renderer or World objects are needed. The host selects and places an instance. The builder solves the local exterior only.
 
+## Flight inspection
+
+Enable **Destructible** in Models. The raked bridge contains pressure equipment, the keel and island have bundled conduits, and the sponsons use cellular stock. These are procedural section finishes, not hidden models. The original [tower drawing](decks.ts) emits its mast boundaries to a [range-only counter](inspection.ts) on request. Each mast, its livery and its lens have local ownership without a second mesh. The mounting feet enter the tower lid: they are real external attachments, not the opposite wall of an empty tower.
+
+The deck well remains open from the pan to the underside of the sliding doors. The gap between the bow prongs is real too. [Flight tests](../../../../../tests/integration/assets/arclight-fracture.test.ts) verify both openings, two overlapping contacts on the tower, and unchanged geometry and finish identities in the inspected and registered editions.
+
 ## Native assignments
 
 Pass any subset of these inputs, for instance `{"length":835.5,"beam":115,"engineCount":4,"bayOpening":40}`. The [decoder](parameters.ts) and the gallery use shared domains. Unknown assignments, explicit null, invalid choices and out-of-range measurements fail with `InvalidRequirement`. The optional `design` pin must equal [the Arclight edition](identity.ts).

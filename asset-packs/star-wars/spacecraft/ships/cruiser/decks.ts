@@ -3,14 +3,25 @@ import type { Deck, Plating } from "./mesh";
 import type { Paint } from "./materials";
 import type { Vec3 } from "@scenurgy/contracts";
 
+/** Aperture in authored drawing units, before length and beam scaling.
+ * The inner edge of each rib, not the decorative wall, bounds free space. */
+export const well = {
+  halfWidth: 33.7,
+  rib: 1.2,
+  pan: -6.9,
+  cover: 32.2,
+  aft: -70,
+  fore: 232,
+} as const;
+
 /** @param m - Common flight deck. The forward flight well has a real floor,
  * two retaining walls, recessed cradles and a lip below the sliding covers.
  */
 export function hull(m: Plating): void {
   tier(m, "steel", [-7, 68, -386, 277, 34], [-32, 60, -360, 248, 30], "ash");
-  tier(m, "trench", [-7, 68, -386, 277, 34], [-6.9, 68, -386, 277, 34], "trench");
-  m.box("ash", [-64, -16, -338], [64, 32, -70]);
-  m.box("steel", [-63, -16, 232], [63, 31, 262]);
+  tier(m, "trench", [-7, 68, -386, 277, 34], [well.pan, 68, -386, 277, 34], "trench");
+  m.box("ash", [-64, -16, -338], [64, 32, well.aft]);
+  m.box("steel", [-63, -16, well.fore], [63, 31, 262]);
   tier(m, "steel", [21, 65, 227, 275, 17], [33, 51, 229, 268, 14], "ceramic");
   m.tile("stripe", 33.2, -18, 18, 230, 268);
   tier(m, "trench", [-29, 167, -414, -266, 27], [29, 167, -414, -266, 27], "steel");
@@ -43,7 +54,7 @@ export function hull(m: Plating): void {
     }
     const x = 34 * side;
     m.box("ash", [Math.min(x * 2, x), -14, -70], [Math.max(x * 2, x), 31.2, 232]);
-    const inner = side * 33.7;
+    const inner = side * well.halfWidth;
     m.face(
       "carbon",
       side > 0 ? inside : out,
@@ -58,7 +69,7 @@ export function hull(m: Plating): void {
     const decks = m.level === 2 ? 5 : 16;
     for (let i = 0; i < decks; i++) {
       const z = -68 + (i * 298) / decks;
-      m.box("steel", [inner - 1.2, -7, z], [inner + 1.2, 31.4, z + 2]);
+      m.box("steel", [inner - well.rib, -7, z], [inner + well.rib, 31.4, z + 2]);
       const glass = side * 33.45;
       m.face(
         i % 4 === 0 ? "signal" : "window",
@@ -105,7 +116,7 @@ export function covers(m: Plating): void {
   const gap = doorTravel(m.params.bayOpening);
   for (const side of [-1, 1]) {
     const x = side * (gap + 17);
-    m.box("steel", [x - 17, 32.2, -70], [x + 17, 35, 229]);
+    m.box("steel", [x - 17, well.cover, well.aft], [x + 17, 35, 229]);
     m.tile("stripe", 35.1, x - 16, x + 16, -69, 228);
     m.tile("ceramic", 35.2, x - 14 * side, x - 12.8 * side, -69, 228);
     const count = m.level === 2 ? 4 : 13;
@@ -130,6 +141,14 @@ export const bridgeY = (height: number, y: number) => 38 + ((y - 38) * height) /
  * wraparound bridge windows, sensor fins and a swept asymmetrical antenna group.
  */
 export function bridge(m: Plating): void {
+  towerDrawing(m);
+}
+
+/** @param m - The ordinary tower writer or a face counter.
+ * @param select - Optional inspection-only assembly labels. The regular
+ * builder keeps exactly its original owner and ordering. A separate
+ * entry point avoids interpreting the provider's variation as a callback. */
+export function towerDrawing(m: Plating, select?: (part: string) => void): void {
   /** @param v - Reference deck elevation. @returns Height after the tower-only stretch. */
   const y = (v: number) => bridgeY(m.params.bridgeHeight, v);
   const steps: readonly (readonly [Paint, Deck])[] = [
@@ -158,11 +177,13 @@ export function bridge(m: Plating): void {
   }
   for (const side of [-1, 1]) {
     const x = side * 16;
+    select?.(side < 0 ? "bridge.portMast" : "bridge.starboardMast");
     m.box("ash", [x - 5, y(137), -295], [x + 5, y(143), -259]);
     m.tile("stripe", y(143.2), x - 4, x + 4, -292, -261);
     const h = side === 1 ? 162 : 154;
     m.box("steel", [x - 1.5, y(143), -286], [x + 1.5, y(h), -282]);
     m.box("signal", [x - 1.7, y(h), -286.2], [x + 1.7, y(h + 2), -281.8]);
+    select?.("bridge");
     const count = m.level === 2 ? 1 : 11;
     for (let i = 0; i < count; i++) {
       const z = -297 + (64 * i) / count;

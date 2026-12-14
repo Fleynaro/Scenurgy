@@ -62,6 +62,8 @@ const lens: Sheet = [0.18, 0.25, 0.94, 0, [0.4, 0.46, 0.48]];
 const foil: Sheet = [0.35, 0.98, 0.62, 0.88, [0.21, 0.22, 0.25]];
 
 export interface Airframe {
+  /** Optional Flight-only refinement of legacy single-owner batches. */
+  readonly survey?: (model: GalleryModel, values: GalleryValues) => GalleryModel;
   /** Stable semantic owners, never appearance names or a mesh index. An
    * independently inspectable pod can be a second, disconnected root. */
   readonly roots: readonly string[];
@@ -138,6 +140,7 @@ export function fractureShip(
   frame: Airframe,
   values: GalleryValues = {},
 ): GalleryModel {
+  model = frame.survey?.(model, values) ?? model;
   const scale = span(model.meshes);
   const components = new Map<string, FractureComponent>();
   const roots = new Set(frame.roots),

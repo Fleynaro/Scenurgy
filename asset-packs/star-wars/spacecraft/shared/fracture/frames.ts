@@ -1,6 +1,9 @@
 import { metres } from "../../ships/cruiser/mesh";
 import { bay } from "../../ships/invisible-hand/loft";
 import { defaults as handDefaults } from "../../ships/invisible-hand/parameters";
+import { defaults as arcDefaults } from "../../ships/cruiser/parameters";
+import { well } from "../../ships/cruiser/decks";
+import { surveyTower } from "../../ships/cruiser/inspection";
 import { starKey } from "../../ships/cruiser/identity";
 import * as acclamator from "../../ships/acclamator/identity";
 import * as arc from "../../ships/arc-170/identity";
@@ -109,9 +112,44 @@ const freighterSides = pair("Mandible");
 // survey below uses actual surviving IDs and fails closed if no root exists.
 export const frames = {
   arclight: {
+    // The command tower is a solid tapered loft. Its windows and marker
+    // strips follow the actual local metal rather than bridging a tear.
     roots: ["hull", "keel"],
-    solid: ["hull", "keel", ...wingPanels],
-    members: ["bridge", "hangar"],
+    solid: ["hull", "keel", "bridge", ...wingPanels],
+    survey: surveyTower,
+    inlays: [
+      "hull",
+      "keel",
+      "bridge",
+      "bridge.portMast",
+      "bridge.starboardMast",
+      "engines",
+      ...wingPanels,
+    ],
+    members: ["hangar", "bridge.portMast", "bridge.starboardMast"],
+    composite: true,
+    machinery: { kind: "honeycomb", pitch: 0.0034 },
+    courses: new Map([
+      ["bridge", { kind: "machinery" as const, color: [0.29, 0.3, 0.305] as const }],
+      ["keel", { kind: "bundles" as const, color: [0.26, 0.27, 0.29] as const }],
+      ["hull", { kind: "bundles" as const, color: [0.32, 0.32, 0.34] as const }],
+    ]),
+    // Side frames project to x=32.5 in the 1 km drawing. Reserve the
+    // free channel from the pan to the underside of the sliding leaves.
+    // Beam scales X only; tower height never changes the hangar.
+    clearances: ({ length, beam }) => {
+      const size = {
+        length: Number(length ?? arcDefaults.length),
+        beam: Number(beam ?? arcDefaults.beam),
+      };
+      const width = well.halfWidth - well.rib;
+      return [
+        {
+          min: metres(size, [-width, well.pan, well.aft]),
+          max: metres(size, [width, well.cover, well.fore]),
+        },
+      ];
+    },
     drives: ["engines"],
     glass: keys("glass", "aqua"),
     optics: keys("beacon", "ion", "core"),
