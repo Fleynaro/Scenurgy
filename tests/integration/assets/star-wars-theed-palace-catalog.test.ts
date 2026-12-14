@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { canonicalHash, canonicalJson } from "@scenurgy/contracts";
 import { starWarsManifest, starWarsManifest1_9, starWarsSetting } from "@scenurgy/star-wars-pack";
 import { palaceSymbols } from "@scenurgy/star-wars-pack/props/theed-palace";
-import { loadWorkerCatalog } from "../../../apps/client/compute/logic/logic-input";
+import { loadWorkerCatalog } from "../../../apps/client/assets/committed/worker-catalog";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 
 async function install(manifest: typeof starWarsManifest | typeof starWarsManifest1_9) {

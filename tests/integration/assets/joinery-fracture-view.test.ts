@@ -23,7 +23,7 @@ import {
   type Vec3,
   type WorldSeed,
 } from "@scenurgy/contracts";
-import { measureStaticPlacement } from "@scenurgy/generation";
+import { measureStaticPlacement } from "@scenurgy/asset-sdk";
 import {
   WorldJournal,
   type AssetBinding,

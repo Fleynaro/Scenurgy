@@ -2,20 +2,9 @@
 
 [Asset packs](../README.md) · [Builder requirements](AGENTS.md) · [Inventory](../../docs/INDOOR_OBJECTS_CATALOG.md)
 
-The optional [Site connector](site-stock.ts) exposes seven independent offers: `furnish:WritingDesk`, `furnish:LeafTable`, `furnish:SpindleChair`, `furnish:Stool`, `furnish:PanelBed`, `furnish:LinenChest` and `furnish:Bookcase`. Local period, richness and palette drive the existing Workshop controls and the native support ports remain authoritative. See [furnishing a measured room](../levels/site/README.md).
-
-The optional [silvered storage connector](site-mirror.ts) selects a
-separate `furnish` 1.2.0 edition: the seven original offers plus a
-[Dressing table](tables/dressing-table/README.md) with a closed drawer
-bank (`site:Storage`). It varies joinery, drawer count, mirror width and
-finish with the local palette, not a fixed era. Its opaque mirror glass
-can share a material page with transmissive architectural glass. This is
-an alternative to the tabletop edition, not an automatic upgrade. See the
-[cold signed daylight check](../../tests/integration/settlement/site-glazing.test.ts).
-
 Furniture owns independently configurable seating, bedding, work surfaces, storage, and room fixtures. The [versioned stock API](catalog/README.md) supplies physical construction evidence and a separate [Gallery](gallery.ts) projection. The pack is additive: historical recipes in the Interior pack retain their existing types and pins.
 
-The [standalone joinery installations](world/README.md) support independently addressed moving stock in Models and dedicated Worlds. Their tilt, slide and lid controls do not modify historical signed Site offers or grant actor seating.
+Models supports independently addressed tilt, slide and lid controls on compatible furniture. These controls move the built geometry without regenerating it. Actor seating and Vector World interaction are not claimed.
 
 Start with [seating](seating/README.md). Each item's README documents its low-level controls, editable examples, actual LOD measures and generated screenshots. Selection in the Gallery is not approval to place that model in a World.
 

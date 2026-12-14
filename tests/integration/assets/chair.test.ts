@@ -4,8 +4,8 @@ import type { AssetBounds, GeometryBatch } from "@scenurgy/asset-sdk";
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import { chairFixture } from "./chair-fixture";
-import { measureStaticPlacement } from "@scenurgy/generation";
-import type { StaticPlacement } from "@scenurgy/generation";
+import { measureStaticPlacement } from "@scenurgy/asset-sdk";
+import type { StaticPlacement } from "@scenurgy/asset-sdk";
 import { WorldJournal } from "@scenurgy/world";
 import type { AssetBinding, CheckedProposal, MutationGrant, Proposal } from "@scenurgy/world";
 

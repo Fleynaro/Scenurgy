@@ -1,20 +1,11 @@
-import { isFloorWork, executeFloorWork } from "../assets/committed/floor-work";
 import { Telemetry } from "@scenurgy/telemetry";
 import { telemetryOptions } from "../diagnostics/telemetry-config";
 import { isEchoRequest, probeSeedDigest } from "./echo-protocol";
 import type { EchoReply } from "./echo-protocol";
-import { isLandscapeWork } from "../terrain/generation/landscape-wire";
-import { isCanopyWork, isCoverWork } from "../terrain/generation/stock-wire";
-import { isTerrainWork } from "../terrain/generation/terrain-work";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
-import { isSiteJob } from "./site/wire";
-import { isRoadSeatWork } from "./road-seats/wire";
-import { isWalkWork } from "./walk-approach/wire";
 import { isOpticalWork } from "../perception/worker/wire";
-import { isLogicalWork } from "./logic/logic-protocol";
 import { isAssetPreviewWork } from "../assets/preview/asset-preview-protocol";
-import { isStaticAssetWork } from "../assets/committed/static-asset-protocol";
 import { isAssetViewWork } from "../assets/committed/asset-view-protocol";
 
 // This module runs in a separate realm; no DOM or Babylon handles cross the wire.
@@ -63,43 +54,12 @@ async function handle(id: number, input: unknown, controller: AbortController): 
   let transfer: ArrayBuffer[] = [];
   try {
     let output: unknown;
-    if (isLogicalWork(input)) {
-      // Keep the probe path lightweight. The solver loads only when the
-      // persistent compute realm receives a task that needs it.
-      const { executeLogicalWork } = await import("./logic/logic-worker");
-      output = await executeLogicalWork(input, telemetry, controller.signal);
-    } else if (isSiteJob(input)) {
-      const { executeSiteWork } = await import("./site/worker");
-      ({ output, transfer } = await executeSiteWork(input, telemetry, controller.signal));
-    } else if (isWalkWork(input)) {
-      const { executeWalkWork } = await import("./walk-approach/worker");
-      ({ output, transfer } = await executeWalkWork(input, telemetry, controller.signal));
-    } else if (isRoadSeatWork(input)) {
-      const { executeRoadSeatWork } = await import("./road-seats/worker");
-      output = await executeRoadSeatWork(input, telemetry, controller.signal);
-    } else if (isOpticalWork(input)) {
+    if (isOpticalWork(input)) {
       const { executeOpticalWork } = await import("../perception/worker/kernel");
       output = await executeOpticalWork(input, telemetry, controller.signal);
-    } else if (isCanopyWork(input)) {
-      const { runCanopyWork } = await import("../terrain/generation/stock-work");
-      ({ output, transfer } = await runCanopyWork(input, telemetry, controller.signal));
-    } else if (isCoverWork(input)) {
-      const { runCoverWork } = await import("../terrain/generation/stock-work");
-      ({ output, transfer } = await runCoverWork(input, telemetry, controller.signal));
-    } else if (isLandscapeWork(input)) {
-      const { runLandscapeWork } = await import("../terrain/generation/landscape-work");
-      ({ output, transfer } = await runLandscapeWork(input, telemetry, controller.signal));
-    } else if (isTerrainWork(input)) {
-      const { runTerrainWork } = await import("../terrain/generation/terrain-work");
-      ({ output, transfer } = await runTerrainWork(input, telemetry, controller.signal));
     } else if (isAssetPreviewWork(input)) {
       const { executeAssetPreview } = await import("../assets/preview/asset-preview-worker");
       ({ output, transfer } = await executeAssetPreview(input, telemetry, controller.signal));
-    } else if (isFloorWork(input)) {
-      output = await executeFloorWork(input, telemetry, controller.signal);
-    } else if (isStaticAssetWork(input)) {
-      const { executeStaticAsset } = await import("../assets/committed/static-asset-worker");
-      output = await executeStaticAsset(input, telemetry, controller.signal);
     } else if (isAssetViewWork(input)) {
       const { executeAssetView } = await import("../assets/committed/asset-view-worker");
       ({ output, transfer } = await executeAssetView(input, telemetry, controller.signal));

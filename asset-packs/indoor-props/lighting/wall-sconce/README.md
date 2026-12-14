@@ -58,22 +58,6 @@ The complete native backing rectangle is measured on both sides and in
 both native tiers; changed glazing, a shifted plate, or a missing
 coarse rear cap cannot be excused by a matching proxy ID.
 
-The [retained Site wall read](../../../settlement/specialists/site/vertical-wall.ts)
-checks an independently verified current native wall, the entire projected
-body, and its unobstructed forward/use volumes. First support is a single
-cardinal opaque, mechanically solid panel. It requires oppositely facing
-continuous wall skin at the same thickness in both tiers, not guessed
-coverage at a door or window. On the body volume only, the exact contact
-plane leaves a one-micrometre normal skin; no lateral or vertical room is
-created. The reader adds no World owner, relationship, support lease,
-active menu, scene light, heat/electrical simulation or rated load.
-
-Run [the native wall test](../../../../tests/integration/generation/site-native-wall-mount.test.ts)
-with `npx vitest run tests/integration/generation/site-native-wall-mount.test.ts --minWorkers=1 --maxWorkers=1 --no-file-parallelism`.
-Two native branch/size combinations and their actual wall survive a cold
-authenticated read. Real glazing, door cutout, corner obstruction,
-whole-object-only backing, shifted datum and near-only plate are refused.
-
 ### Optional reference-seat edition
 
 The retained two-tier seat is intentionally not a reference pose proof:

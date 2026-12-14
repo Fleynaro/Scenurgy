@@ -1,8 +1,8 @@
 # Asset SDK
 
-[Engine packages](../README.md) · [Builder architecture](../../docs/BUILDER_ARCHITECTURE_PLAN.md#4-common-sdk-and-provider-lifecycle) · [Construction contract](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#construction-data-from-provider-to-runtime)
+[Engine packages](../README.md) · [Builder architecture](../../docs/BUILDER_ARCHITECTURE_PLAN.md#4-common-sdk-and-provider-lifecycle) · [Vector World design](../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
-`@scenurgy/asset-sdk` defines the versioned TypeScript boundary between trusted asset packs, the generation coordinator and runtime adapters. The SDK owns descriptor contracts and verification of construction references, geometry and resource budgets. It depends on public contracts and a structural telemetry port. It has no World mutation, playback, provider registration or Babylon dependency. Packs must export focused implementations of the [provider interface](provider.ts) through a separately validated registration.
+`@scenurgy/asset-sdk` defines the versioned TypeScript boundary between trusted asset packs, asset consumers and runtime adapters. The SDK owns descriptor contracts and verification of construction references, geometry and resource budgets. It depends on public contracts and a structural telemetry port. It has no World mutation, playback, provider registration or Babylon dependency. Packs must export focused implementations of the [provider interface](provider.ts) through a separately validated registration.
 
 ## Model library
 
@@ -20,37 +20,17 @@ Context is not model content: no stage geometry in construction meshes, collider
 
 ## Lifecycle
 
-1. The coordinator supplies an immutable `ProviderInput` with independently resolved context, selected parameter values, exact dependency fingerprint, World seed and a separate writer/job fence. Missing context stays incomplete. A provider calls only local helpers and returns declarative dependencies when it needs another operation.
-2. Optional `plan` can propose a dependency or construction envelope. `prepare` specifies `AssetConstruction` and content-addressed recipe metadata. A provider result distinguishes a candidate witness, required dependencies, a scoped cut, one rejected assignment and unknown evidence. The coordinator remains responsible for checking proofs and choosing alternatives.
+1. The caller supplies an immutable `ProviderInput` with independently resolved context, selected parameter values, exact dependency fingerprint, World seed and a separate writer/job fence. Missing context stays incomplete. A provider calls only local helpers and returns declarative dependencies when it needs another operation.
+2. Optional `plan` can propose a dependency or construction envelope. `prepare` specifies `AssetConstruction` and content-addressed recipe metadata. A provider result distinguishes a candidate witness, required dependencies, a scoped cut, one rejected assignment and unknown evidence. The caller remains responsible for checking proofs and choosing alternatives.
 3. `build` receives a validated prepared recipe, requested level and current job token. It returns CPU geometry only. The caller owns output buffers after return, and transfer releases ownership in the worker. Actual shape and typed resource counts are validated before installation. Runtime adapters own GPU, physics and readiness resources and must dispose them separately.
 
-### A bounded static support read
+### A bounded static support measurement
 
-A trusted provider can declare `planReads: [staticFloorSupportQuery.contract]` in its
-versioned manifest. To request a room's host-owned horizontal plane, return
-`{ kind: "NeedsDependencies", reads: [staticFloorSupportQuery] }` from `plan`.
-A compatible static host may call `plan` once more within the same lease, with a
-complete read whose value is `{ frame, height, min, max }`; coordinates are
-metres in the exact room frame, and `min` and `max` are the full XZ corners.
-There is no lookup by arbitrary coordinates or owner. A declaration alone does
-not grant access, and incompatible hosts or repeated requests remain unresolved.
-Only a payload-free plan witness can continue; preparation sees the same read.
-
-That read describes the observed plane, not support at any particular point.
-The host binds it to the exact durable owner, frame, provider and catalog in
-the recipe's dependency fingerprint. The ordinary placement probe still
-requires actual same-part geometry/solid contact and independent fit checks.
-Cold recovery reproduces the fingerprint from the installed host and rebuilds
-the saved recipe, without calling `plan` or `prepare`.
-
-A separate [placed floor query](floor-support.ts) is opt-in for receivers that need
-a plane actually donated by a different, committed native owner. Validate the
-payload with `decodePlacedFloorRead`; it carries the exact source owner, package,
-recipe version and digest, pose, stable surface identity and supported window.
-This decoder does not confer authority. The [generation lease](../generation/spatial/placed-floor-support.ts)
-checks the live issuer and the exact receiver's manifest; never select this
-contract by guessing from a support part label. The old whole-room read and
-all historical manifest or recipe bytes remain unchanged.
+A caller can pass a [horizontal floor witness](floor-support.ts) to the
+[placement probe](static-placement.ts): an exact frame, a height, and the
+inclusive XZ rectangle in metres. The probe separately requires actual
+same-part mesh contact and checks that solid geometry does not penetrate the
+plane. Supplying the plane does not prove load capacity or authorize a write.
 
 ## Construction and coordinates
 
@@ -64,7 +44,7 @@ For a simple one-part mesh, prepare a part with an identity pose and assign its 
 
 An [`AssetRecipeRecord`](provider.ts) is the common durable envelope. The World retains the full canonical payload so provider-native inputs survive replay. `validatePreparedAsset(record)` checks construction and returns the typed recipe for the registry's exact provider, dependency and digest checks. The owner and asset-to-frame placement are separate World facts. This allows identical construction to be rebuilt at different placements without changing its content address.
 
-[Pose helpers](pose.ts) apply the shared right-handed XYZW convention to points and directions. Validate a placement pose at its boundary. Direction rotation preserves its units, while point placement adds the parent-frame translation in metres. The generation placement verifier uses these helpers in the exact authority frame. Authored import composes the parent and child transforms before assigning each mesh to the asset frame.
+[Pose helpers](pose.ts) apply the shared right-handed XYZW convention to points and directions. Validate a placement pose at its boundary. Direction rotation preserves its units, while point placement adds the parent-frame translation in metres. [Static placement checks](static-placement.ts) use these helpers in the exact evidence frame. Authored import composes the parent and child transforms before assigning each mesh to the asset frame.
 
 ### Receiving transferable display bindings
 
@@ -83,7 +63,7 @@ Those claims still require independent provider/physical evidence.
 
 ## Evidence and next dependencies
 
-Run `npm exec vitest run tests/unit/asset-validation.test.ts` for independent buffer counts, limits and negative controls, or `npm run test:coverage` for the whole SDK validation path. These tests use in-memory construction fixtures. Pack registration, provider parameter decoding, actual builder algorithms, visible/physical cross-object probes and provider LOD review belong to the connected Stage 1 vertical slice. Per-part transformed geometry association and artifact-byte comparisons will be checked independently when authored and procedural fixtures connect.
+Run `npm exec vitest run tests/unit/asset-validation.test.ts` for independent buffer counts, limits and negative controls, or `npm run test:coverage` for the whole SDK validation path. These tests use in-memory construction fixtures. Pack registration, provider parameter decoding, actual builder algorithms, visible/physical cross-object probes and provider LOD review belong to their independent consumer or provider tests. Per-part transformed geometry association and artifact-byte comparisons will be checked independently when authored and procedural fixtures connect.
 
 Trusted pack exports use the [typed link helper](link.ts) to preserve their specialized decoders behind the common registry interface. [Recipe hashing](recipe.ts) includes provider-specific prepared fields, catalog and dependencies while leaving the job fence in the invocation envelope. The [runtime registry](../asset-runtime/README.md) verifies the exact result again before materializing it.
 
@@ -91,11 +71,11 @@ For a provider with several declared products, `ProviderInput.outputType` names 
 
 [Static terrain contact resources](terrain-contact.ts) implement the existing SDK `ContactShape {kind:"mesh", digest}` for one bounded upward-facing terrain patch. The **STC1** binary contract is little-endian: four ASCII magic bytes, two unsigned 32-bit counts (vertices, indices), packed float32 XYZ metre positions, then uint32 counterclockwise triangle indices. Source indices may be 16 or 32 bits. Render normals, textures, feature keys and visual LOD are not contact data. Choose the physical tessellation explicitly, encode it off-thread where appropriate and store the returned SHA-256 in the accepted construction. The same pin restores the same diagonals/holes even when a different visual LOD is resident. The decoder checks actual bytes against this separate pin, exact lengths, limits, finite coordinates, index range and upward nondegenerate winding. It does not certify topology coverage, origin placement, collision readiness or a traversable route.
 
-For worker deployment a pack may contribute an `AssetProviderPack` as the default export of `worker-assets.ts`. Each current or retained edition pairs its data-only manifest with a factory list receiving its exact verified pin. The [interior registration](../../asset-packs/interior/worker-assets.ts) retains all three manifest editions. The [worker composition root](../../apps/client/assets/committed/worker-asset-registry.ts) checks each edition before opening a provider through the existing asset registry.
+For worker deployment a pack may contribute an `AssetProviderPack` as the default export of `worker-assets.ts`. Each current or retained edition pairs its data-only manifest with a factory list receiving its exact verified pin. The [interior registration](../../asset-packs/interior/worker-assets.ts) retains all three manifest editions. The [runtime registry](../asset-runtime/registry.ts) checks each edition before opening a provider through the existing asset registry.
 
 Gallery finishes can request a studio highlight with `clearFinish` from zero to one. Omitting the field disables it. The numeric range editor supports `display: "color"` for packed sRGB8 integers from 0 through 16777215. This remains an ordinary number in a provider recipe.
 
-The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). For settings migration, a builder can declare `previousSettings` with each complete earlier field schema and defaults for exactly the added keys. Each schema needs a distinct set of field names. For a revision published both with and without the optional damage switch, explicitly mark that revision `alsoDestructible: true` before applying [the fracture decorator](gallery-fracture-card.ts); this does not admit arbitrary mixed revisions. Only file import accepts historical values. Import validates the old schema before dropping explicitly named `retired` keys. Both old and current domains must admit each retained choice. The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
+The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). For settings migration, a builder can declare `previousSettings` with each complete earlier field schema and defaults for exactly the added keys. Each schema needs a distinct field count. Only file import accepts historical values. Import validates the old schema before dropping explicitly named `retired` keys. Both old and current domains must admit each retained choice. The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
 
 ## Articulated geometry
 
@@ -134,7 +114,7 @@ An `EnvironmentProjection` may also supply a non-physical optical carrier using 
 
 ## Timed presentation
 
-[Motion contracts](motion.ts) use the same [bind rig](rig.ts) as embedded clips. A provider compiles validated data into a stateless absolute-time sampler. Translations are offsets from local bind positions. A sample includes independent contact residuals, actor and prop data, and diagnostic markers. No result grants a World interaction or changes an event log. Trusted [installation](../generation/planning/installation.ts) discovers providers lazily by namespace and rejects ambiguous keys. For replay retain the provider ID and version, validated score, exact rig recipe, frame inputs and playhead. Registering a provider never installs semantic rules implicitly.
+[Motion contracts](motion.ts) use the same [bind rig](rig.ts) as embedded clips. A provider compiles validated data into a stateless absolute-time sampler. Translations are offsets from local bind positions. A sample includes independent contact residuals, actor and prop data, and diagnostic markers. No result grants a World interaction or changes an event log. Trusted [installation](../asset-runtime/installation.ts) discovers providers lazily by namespace and rejects ambiguous keys. For replay retain the provider ID and version, validated score, exact rig recipe, frame inputs and playhead. Registering a provider does not grant execution or World authority.
 
 ## Modular character equipment
 
@@ -144,41 +124,13 @@ The [equipment binding](equipment/README.md) links this admission result to actu
 
 The optional [skinned mesh writer](skinned-mesh.ts) supplies parent-first joints, indexed optical ranges, sparse facial deformations and material batching without a renderer.
 
-[Gallery fracture metadata](gallery-fracture.ts) is an optional builder declaration for the [transient inspection runtime](../asset-runtime/damage/README.md). It binds stable surface owners rather than pigment, triangle numbers or named asset branches. Omit the field entirely for ordinary builds. When the projection refines a material-specific `surfaces[].part`, keep its original semantic owner as `sourcePart` on that range. This keeps interaction and light draws identical before and after arming, without mixing physical substrates. Large independent anchored surface sets may opt into `surfaceWindows: true`; the [window contract](../asset-runtime/damage/windows.ts) excludes movable stock, solid sections and any structural graph rather than ignoring off-screen supports.
+[Gallery fracture metadata](gallery-fracture.ts) is an optional builder declaration for the [transient inspection runtime](../asset-runtime/damage/README.md). It binds stable surface owners rather than pigment, triangle numbers or named asset branches. Omit the field entirely for ordinary builds.
 
-## Object mechanism manifests
+### Independent geometry evidence
 
-Use [mechanisms.ts](mechanisms.ts) to declare post-build controls over stable
-semantic owners, as opposed to asking for a fresh build when a door moves.
-`GalleryModel.mechanisms` is optional and can cross the worker boundary; validate
-it against the exact owners for that LOD. Keep baked geometry at the specified
-initial fraction. Assembly builders use distinct occurrence paths for repeated
-children and remap the referenced semantic IDs and anchors into their output
-frame. The [runtime contract](../asset-runtime/mechanisms/README.md) explains
-the sampling law and current interaction boundaries.
-
-### Interactive fixture survey
-
-[The fixture provider](rigid-fixture.ts) seals a v2 assignment, construction
-and joint inventory together. On profile read the same parameter parser and
-analytical plan must reproduce the complete assignment and control graph;
-only a requested build runs the materializer and validates actual buffers.
-An opt-in [rigid fixture receiver](../generation/rigid-fixture/README.md)
-supplies the separate installation and publication checks. For providers
-using [articulation](gallery-articulation.ts), `capture(construction)` then
-`inventory()` binds every authored joint to the full slot survey. Unlike
-render LODs, durable ownership cannot silently drop a memberless joint, and
-output order is independent of the user's sorting locale.
-
-### Analytic rigid travel
-
-Group a validated control's outputs by part, keeping their original order.
-`compileRigidStroke(outputs, initial)` from [mechanisms](mechanisms.ts)
-returns a reusable function from bind-pose position to a swept AABB in the
-same metre frame. The [implementation](rigid-stroke.ts) unwinds the
-authored partial pose, sweeps ordered phases and checks stationary points
-on signed rotations, including arbitrary non-unit axes. Translation,
-rotation, pauses and serial combinations are supported. A missing result
-means unsupported motion (such as simultaneous rotation and translation
-or scaling), never zero movement. This is an enclosing-volume test, not a
-claim that the trajectory is free of obstacles.
+[Placement](static-placement.ts) tests a measured pose against actual reference
+triangles, requested samples and native contact backing. The SDK also offers
+[horizontal datum verification](horizontal-datum.ts), [mesh hashes](mesh-witness.ts),
+[triangle-box incidence](clearance-box.ts) and
+[indexed route measurements](geometry-evidence/README.md). These functions verify
+specific data supplied by the caller. They do not choose layouts or authorize writes.

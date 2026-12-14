@@ -34,13 +34,6 @@
     "./levels/theed-power-core": "./levels/naboo/theed-palace/power-core/index.ts",
     "./levels/walkway": "./levels/walkway/index.ts",
     "./props/console": "./props/console/index.ts",
-    "./levels/jedi-temple/corridors": "./levels/jedi-temple/corridors/index.ts",
-    "./levels/jedi-temple/halls": "./levels/jedi-temple/halls/index.ts",
-    "./levels/jedi-temple/lift": "./levels/jedi-temple/lift/index.ts",
-    "./levels/jedi-temple/assembly": "./levels/jedi-temple/assembly/index.ts",
-    "./levels/jedi-temple/annex": "./levels/jedi-temple/annex/index.ts",
-    "./levels/jedi-temple/hangar": "./levels/jedi-temple/hangar/index.ts",
-    "./levels/jedi-temple/towers": "./levels/jedi-temple/towers/index.ts",
     "./levels/naboo-hangar": "./levels/naboo/theed-palace/hangar/index.ts",
     "./levels/invisible-hand/generals-quarters": "./levels/invisible-hand/generals-quarters/index.ts",
     "./levels/invisible-hand/observation-route": "./levels/invisible-hand/observation-route/index.ts",
@@ -99,7 +92,7 @@
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
     "@scenurgy/contracts": "0.1.0",
-    "@scenurgy/generation": "0.1.0",
-    "@scenurgy/levels-pack": "0.1.0"
+    "@scenurgy/levels-pack": "0.1.0",
+    "@scenurgy/asset-runtime": "0.1.0"
   }
 }

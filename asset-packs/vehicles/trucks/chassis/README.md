@@ -1,6 +1,6 @@
 # Frame and running gear
 
-[Trucks](../README.md) · [SDK](../../../../packages/asset-sdk/README.md) · [Construction and LOD](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory) · [Optical attribution](../../../../docs/SEMANTIC_VISION_PLAN.md#3-builder-output-and-semantic-surface-attribution)
+[Trucks](../README.md) · [SDK](../../../../packages/asset-sdk/README.md) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Optical attribution](../../../../docs/SEMANTIC_VISION_PLAN.md#3-builder-output-and-semantic-surface-attribution)
 
 The truck provider calls [chassis](index.ts) once for the powered unit and once for each follower. All units use the same rail, running gear, equipment and lamp algorithms. The [layout](../layout.ts) supplies axle locations, road height, frame width, effective tyre section, deck and exclusion distances. A rigid, a tractor and a drawbar trailer can therefore change axle counts and body shapes independently. The [cab](../cab/README.md) supplies the primary steering wings. The shared [mesh writer](../mesh.ts) applies scale and articulation once, associates each draw range with the correct part and batches by finish. These helpers do no I/O, own no browser resources and retain no state across worker jobs.
 

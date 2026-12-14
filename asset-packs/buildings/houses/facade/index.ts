@@ -27,14 +27,13 @@ export function resolvedCladding(p: House): Exclude<House["cladding"], "auto"> {
 /**
  * @param d - Provider-owned geometry and semantics sink for the requested LOD.
  * @param p - Resolved residential shape, circulation and material preferences.
- * @param entryX - Ground entrance centre along the frontage; never moves an upper balcony.
  * @returns Nothing. Emits four walls per floor, including every physically present filling.
  */
-export function facade(d: Draft, p: House, entryX = 0): void {
+export function facade(d: Draft, p: House): void {
   for (let floor = 0; floor < p.floors; floor++) {
     for (const side of ["front", "right", "back", "left"] as const) {
       const wall = new Wall(d, p, side, floor);
-      const cuts = openings(wall, entryX);
+      const cuts = openings(wall);
       const { id, half } = wall;
       // The structure is the exact complement of the cuts. Each vertical strip is either a
       // full-height pier, or the union of a spandrel and a lintel. All share one depth range.

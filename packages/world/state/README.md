@@ -20,7 +20,7 @@ no such events and replay with no tracks, leaving the retained provider's
 initial values unchanged. A tombstone has no live mechanism projection.
 
 `executeMechanismCommand` is a trusted-host entry point, separate from the
-existing public generation/query gateway. A Player or Director adapter can
+public read/query boundary. A Player or Director adapter can
 submit the same strict data request (command ID, exact World revision and
 catalog, target fraction or stop). The authenticated host resolves that exact
 occurrence against the owner's original pinned recipe and authorizes the
@@ -44,5 +44,4 @@ lookup, and `sampleWorldMechanism` is a pure sample; no scan or generated mesh
 is needed. This does not move Havok colliders, update nav/optical projections,
 or mount an HTTP endpoint: those consumers need an explicit projection/authority
 adapter and must not silently reuse static construction geometry as moving state.
-The [public host dispatch](../../../apps/world-host/README.md#runtime-world-interactions)
-is a separate authenticated composition seam.
+The Vector editor and the optional Models prompt server do not install this journal command dispatcher.

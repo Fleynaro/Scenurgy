@@ -2,14 +2,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { GalleryField, GalleryValues } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import {
-  browserTranslationTransport,
+  browserModelPromptTransport,
   translationTimeout,
-} from "@scenurgy/world-host/director-translation/browser";
+} from "@scenurgy/world-host/model-prompt/browser";
 import {
   modelPayload,
   modelPromptBytes,
   readModelReply,
-} from "@scenurgy/world-host/director-translation/model";
+} from "@scenurgy/world-host/model-prompt/model";
 import { Icon } from "../ui/Icon";
 import { checkedValues } from "./catalog";
 import type { Card } from "./catalog";
@@ -81,7 +81,7 @@ export function ModelPrompt({
     try {
       const input = modelPayload(item, values, prompt);
       const probe = AbortSignal.any([controller.signal, AbortSignal.timeout(translationTimeout())]);
-      const transport = await browserTranslationTransport(probe);
+      const transport = await browserModelPromptTransport(probe);
       probe.throwIfAborted();
       if (!transport) {
         setFeedback({

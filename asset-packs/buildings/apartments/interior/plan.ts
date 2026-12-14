@@ -51,7 +51,7 @@ export interface FloorPlan {
 export const deck = 0.22;
 /** Casing projection on each face, outside the advertised corridor and lobby width. */
 export const reveal = 0.014;
-/** Horizontal step depth, within the Stage 1 reference profile of 250–320 mm. */
+/** Horizontal step depth, within the reference profile of 250–320 mm. */
 export const going = 0.27;
 
 /** @param height - Finished floor spacing, 2.8 to 5 m across building families.

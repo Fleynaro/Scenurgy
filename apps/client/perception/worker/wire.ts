@@ -8,7 +8,7 @@ import {
 import type { Vec3 } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
-import { logicalCount, logicalFields } from "../../compute/logic/logic-input";
+import { wireCount, wireFields } from "../../compute/wire-fields";
 import type { StaticOpticalInstance } from "../geometry";
 import { countOpticalWork } from "../work";
 import type { OpticalStamp, OpticalRayResult, OpticalSegment } from "../static-rays";
@@ -83,7 +83,7 @@ export function isOpticalWork(raw: unknown): raw is OpticalWork {
 
 /** @param raw - Structured-cloned stamp. @returns Checked exact World and transient generation fields. */
 export function decodeOpticalStamp(raw: unknown): OpticalStamp {
-  const s = logicalFields(raw, [
+  const s = wireFields(raw, [
     "world",
     "timeline",
     "frame",
@@ -95,9 +95,9 @@ export function decodeOpticalStamp(raw: unknown): OpticalStamp {
     world: parseDurableId(s.world, "/optics/world"),
     timeline: parseDurableId(s.timeline, "/optics/timeline"),
     frame: parseDurableId(s.frame, "/optics/frame"),
-    worldRevision: logicalCount(s.worldRevision),
-    tick: logicalCount(s.tick),
-    snapshotEpoch: logicalCount(s.snapshotEpoch),
+    worldRevision: wireCount(s.worldRevision),
+    tick: wireCount(s.tick),
+    snapshotEpoch: wireCount(s.snapshotEpoch),
   };
 }
 
@@ -122,7 +122,7 @@ export function decodeOpticalSegments(raw: unknown): readonly OpticalSegment[] {
   const rows = opticalList(raw, opticalWorkerLimits.rays);
   if (!rows.length) throw new RangeError("Empty optical batch");
   return rows.map((row) => {
-    const p = logicalFields(row, ["from", "to"]);
+    const p = wireFields(row, ["from", "to"]);
     return { from: opticalPoint(p.from), to: opticalPoint(p.to) };
   });
 }
@@ -140,7 +140,7 @@ export function decodeOpticalRayResult(
   if (typeof raw !== "object" || !raw || !("kind" in raw))
     throw new RangeError("Invalid optical outcome");
   if (raw.kind === "Unknown") {
-    const { reason } = logicalFields(raw, ["kind", "reason"]);
+    const { reason } = wireFields(raw, ["kind", "reason"]);
     switch (reason) {
       case "StaleSnapshot":
       case "CoverageGap":
@@ -154,14 +154,14 @@ export function decodeOpticalRayResult(
         throw new RangeError("Invalid optical refusal");
     }
   }
-  const v = logicalFields(
+  const v = wireFields(
     raw,
     raw.kind === "Blocked"
       ? ["kind", "transmission", "crossings", "surface", "distance"]
       : ["kind", "transmission", "crossings"],
     raw.kind === "Blocked" ? ["incidentTransmission", "facet"] : [],
   );
-  const crossings = logicalCount(v.crossings);
+  const crossings = wireCount(v.crossings);
   if (crossings > 512) throw new RangeError("Optical hit count outside profile");
   if (
     raw.kind === "Clear" &&
@@ -192,7 +192,7 @@ export function decodeOpticalRayResult(
   const incident = v.incidentTransmission;
   if (incident !== undefined && (typeof incident !== "number" || !(incident > 0 && incident <= 1)))
     throw new RangeError("Invalid incident light transmission");
-  const s = logicalFields(v.surface, ["instance", "slot", "part"]);
+  const s = wireFields(v.surface, ["instance", "slot", "part"]);
   const result = {
     kind: "Blocked" as const,
     crossings,

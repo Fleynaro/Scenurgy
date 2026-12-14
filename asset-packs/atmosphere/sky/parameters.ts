@@ -62,7 +62,7 @@ function settings(input: unknown): input is Record<string, unknown> {
 }
 
 /**
- * @param input - Explicit presentation overrides, not semantic solver facts.
+ * @param input - Explicit presentation overrides, not scene placement facts.
  * @returns Frozen, isolated primitive values. Reject malformed input rather
  * than making an invalid sparse request appear to have used defaults.
  */

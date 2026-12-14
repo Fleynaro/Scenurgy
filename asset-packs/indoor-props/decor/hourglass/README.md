@@ -48,22 +48,6 @@ The first preset resolves 18 surface parts under `object`, including `bottom`, `
 |   1 |              1408 |        38400 |           18 |
 |   2 |               352 |        11520 |           10 |
 
-## Optional Site stock
-
-The [opt-in Site recipe](../../site-display.ts) has a standing 0.47 m high
-configuration, a 0.42 × 0.42 m surveyed parcel and no timed motion. The same
-underlying part kernels serve both display tiers. Its base must have actual
-indexed bearing; glass is optically transmissive and has rigid contact, while
-the visible sand is opaque and does not form a separate rigid body. This is
-a passive object, not a clock, light source or attached tabletop award. The
-existing Gallery images above document the native source, not the new World
-stock view.
-
-Run
-`npm exec vitest run tests/integration/assets/site-native-material.test.ts`
-to exercise explicit host linking, both detail tiers, cold recovery and
-material absence or substitution refusal.
-
 ## Native Models review
 
 ![Hourglass · Walnut timer · native Babylon HD](context.jpg)

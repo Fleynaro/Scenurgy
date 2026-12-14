@@ -9,7 +9,7 @@ import {
 } from "./profile";
 import type { HallStair, HallStairOptions, HallStairPart, HallStairRequest } from "./profile";
 
-/** Stateless Stage 1 straight-flight builder. Both outputs contain the same boundary, but only
+/** Stateless straight-flight builder. Both outputs contain the same boundary, but only
  * the physical mesh welds vertices globally; the visible mesh must keep normals at nosings sharp. */
 export class StraightHallStairBuilder {
   /** @param request - Finished hall threshold and its frame. @param options - Optional host telemetry.

@@ -82,56 +82,13 @@ For S wings, F floors and E wall edges, the neighbouring footprint and blocked-f
 
 The common problem is preserving a physical route while the design changes around it. A mirrored street walk-up and a rotating oval share the same stair and partition reservations, aperture sweep and mesh compiler. Closing the plan removes the demand for entrance ports. Blocking the remaining stair opening fails the independent sweep. Another compatible supplier needs its own verified catalog pin, operation and geometric evidence. It does not need a new viewer or prompt dispatch branch. The floor fitter depends on convex individual sections, and composes concave buildings from multiple sections. The gallery examples contain only input data.
 
-The [registry tests](../../../tests/integration/assets/apartment.test.ts) check replay, catalog selection, invalid inputs, a limited site, a 100-storey exterior and cancellation. The [house tests](../../../tests/integration/assets/house.test.ts) replay historical pins. Run the commands below from the repository root. These checks are provider evidence for the [goal-driven gates](../../../docs/GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates). Global rule activation, alternate-supplier planning, cross-provider retries and authoritative publication remain outside this operation. No full GD01–GD06 pass is claimed.
+The [registry tests](../../../tests/integration/assets/apartment.test.ts) check replay, catalog selection, invalid inputs, a limited site, a 100-storey exterior and cancellation. The [house tests](../../../tests/integration/assets/house.test.ts) replay historical pins. Run the commands below from the repository root. These checks are provider evidence for the [Vector World design](../../../docs/VECTOR_WORLD_GENERATION_PLAN.md). Global rule activation, alternate-supplier planning, cross-provider retries and authoritative publication remain outside this operation. No full GD01–GD06 pass is claimed.
 
 ```sh
 npm run test:builder -- --provider apartment
 npx vitest run tests/unit/apartment-*.test.ts tests/integration/assets/apartment*.test.ts
 npm run test:browser -- apartment.spec.ts
 ```
-
-### Site shared core
-
-[This optional Site profile](../README.md#shared-apartment-access) uses a
-single straight 23–26 × 18–20 m wing on a dry parcel of at least 31 × 25 m.
-The ground floor meets the approach 45 mm above grade. Two to four storeys
-rise 2.95–3.30 m each. Richness trades four smaller cells per floor for two
-larger ones; period shifts the partition station and façade treatment.
-The seed can reflect the circulation well without moving the street door.
-
-[The host](shared-core.ts) opens the real double entrance, keeps the
-ground slab intact, and cuts only the approved rectangle from each upper
-220 mm deck. [Readback](measure-core.ts) measures the retained strips,
-soffits, aperture rims, folded leaves and jambs at both detail tiers.
-[Levels](../../levels/site/README.md#shared-circulation-on-retained-decks)
-supplies the common route and room walls, not another floor or outer shell.
-The initial `built:1.3.0` edition supplies empty single-room cells.
-Its [opt-in successor](../README.md#furnishing-a-private-cell) can bind
-separate furniture to a particular floor and cell. Neither includes lift
-service, multi-wing plans or arbitrary towers. The Gallery and
-exterior-only editions do not use this opening policy.
-
-The [stepped editions](../README.md#stepped-apartment-wings) partition
-the [ground finish](slab.ts) around a single tread rather than laying a
-second surface over a solid plinth. The tread fills the centre; the host
-keeps both 290 mm edge strips, underside and rim. On the upper floors
-the original slab ends are the landings. Each end supplies the two
-triangles of an actual floor panel, not an extra cap. The [reader](measure-core.ts)
-checks their extent against the slab, its cut and the guest's ground
-tread. The cutaway below shows the earlier incline edition.
-
-![CPU cutaway of the cold-restored apartment wing](shared-core-cut.jpg)
-
-CPU diagnostic cutaway of the cold-restored three-storey test wing: the
-camera cuts away the roof to show the retained deck, room openings and
-shared incline. This is not a Babylon render or a mobile performance test.
-
-![Cold World exterior stock in Babylon](private-units-exterior.jpg)
-![View of the furnished private room from the corridor](private-units-doorway.jpg)
-
-Babylon.js/Chromium diagnostics of transferred near-tier stock after
-cold restore. These are geometry inspections, not a Player UI or mobile
-performance measurement.
 
 ## HD inspection
 

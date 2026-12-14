@@ -1,0 +1,61 @@
+import type { Instance, Issue, PageInput, Parts, Reservation, Surface } from "../contracts";
+import { inBounds, owner } from "../core";
+import { hits } from "./metric";
+import type { SurveyInput } from "./district";
+import { streets } from "./network";
+import { infill } from "./infill";
+
+/**
+ * @param input - Immutable worker request, owning rectangle and registry.
+ * @param surface - Global signed shore and graded ground.
+ * @returns Owner-only indexed geometry plus the non-recursive ghost demand.
+ * A requested page can intersect both of a route's far ends without ever
+ * owning its centre; it reads the same demand, not a second private copy.
+ */
+export async function buildUrban(input: PageInput & SurveyInput, surface: Surface): Promise<Parts> {
+  input.signal?.throwIfAborted();
+  const plan = streets(input, surface);
+  const { pieces, paved, issues } = plan;
+  const instances: Instance[] = [],
+    reservations: Reservation[] = [];
+  const dependencies = new Map<string, ReturnType<typeof owner>>();
+  const visible = new Set<string>();
+  for (const { id, run } of paved) {
+    reservations.push({ id, bounds: run.bounds });
+    if (hits(input.bounds, run)) visible.add(id);
+  }
+  for (const piece of pieces) {
+    const { at, yaw, id, classId, source, route } = piece;
+    if (!inBounds(input.bounds, at)) {
+      if (visible.has(id)) {
+        const page = owner(at);
+        dependencies.set(JSON.stringify(page), page);
+      }
+      continue;
+    }
+    input.signal?.throwIfAborted();
+    const context = input.contextAt(at);
+    const result = await input.resolve({
+      id,
+      classId,
+      seed: input.map.seed,
+      route,
+      context,
+      lod: input.lod,
+      ...(input.signal && { signal: input.signal }),
+    });
+    if (result.issue) {
+      const problem: Issue = { ...result.issue, source };
+      issues.push(problem);
+      continue;
+    }
+    const { providerId, meshes, params } = result.asset;
+    instances.push({ id, source, classId, providerId, meshes, at, yaw, params, context });
+  }
+  const district = await infill(input, surface, plan);
+  instances.push(...district.instances);
+  reservations.push(...district.reservations);
+  issues.push(...district.issues);
+  for (const page of district.dependencies) dependencies.set(JSON.stringify(page), page);
+  return { instances, reservations, dependencies: [...dependencies.values()], issues };
+}

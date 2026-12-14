@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import gallery from "@scenurgy/buildings-pack/gallery";
 import { checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
-import { modelPayload, readModelReply } from "../../apps/world-host/director-translation/model";
+import { modelPayload, readModelReply } from "../../apps/world-host/model-prompt/model";
 
 const card = gallery.find((b) => b.id === "apartments");
 if (!card) throw Error("Apartment gallery missing");

@@ -6,6 +6,10 @@ Shared Havok construction and query fixtures. Scenario-specific traversal oracle
 
 **Representative test:** [capsule-sweep.test.ts](capsule-sweep.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/physics`.
 
-[Grounded traversal](grounded-traversal.test.ts) uses the same Havok chamber to exercise the [runtime controller](../../../apps/client/physics/traversal/README.md) against cold World passage colliders, analytic slopes, gaps and stale ownership. Its oracle reads real native metres, not a camera position or render pick.
-
 [Static contact leases](static-contacts.test.ts) test the [production adapter](../../../apps/client/physics/static-contacts/README.md) with a real cold World, tampered or mutable resources, crossed frames, a competing body, and explicit native cleanup.
+
+[Grounded stairs](grounded-flights.test.ts) and [seams](grounded-seams.test.ts)
+exercise the runtime controller with real indexed geometry, including signed
+reorientation, missing support and intentional obstruction. [Static contact
+leases](static-contacts.test.ts) verify tampered and mutable resources, crossed
+frames, competing bodies and native cleanup without creating a World.

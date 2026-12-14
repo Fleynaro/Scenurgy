@@ -16,7 +16,7 @@ Default visible component families: `leg`, `apron`, `top`, `back`, `divider`, `t
 
 ### Post-build interactions
 
-[Models and the isolated World edition](../../world/README.md) expose two independent controls:
+Models exposes two independent controls:
 
 - `tambour / close` moves the entire roll and its grip, from retracted (0) to shut (1), over 100 full-stroke ticks. The original `closure` construction dial sets its start: 0.18 is fully retracted and 1 is shut.
 - `writing / shelf / extend` projects the writing board up to 45% of cabinet depth in 48 full-stroke ticks. `pullout` sets its initial projection. The shutter closes above the board even at maximum extension.

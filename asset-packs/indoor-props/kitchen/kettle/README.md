@@ -75,28 +75,6 @@ to place an object on an existing table.
 
 ### Preparing a kettle from a generated worktop
 
-The exact optional Site Workbench supplier declares its real countertop
-datum. The [tabletop reader](../../../settlement/specialists/site/tabletop.ts)
-reopens its already published pose and both native tiers, measures the full
-requested surface and vacant volumes, and uses the common bounded placed
-support lease for an independent receiver. A copy of its World binding or a
-detached builder preview cannot issue that lease.
-
-The [native recipients](../../site-kettles.ts) implement one abstract
-`cookware:Kettle` interface. The hearth receiver has three actual soles.
-The electric receiver has an actual dock and requires the explicit
-`cookware:ElectricalHeat` capability across the proposed occupied cells in
-the retained `technology:availableIn` map. Denial or an uncertified cell
-cannot be licensed by colour, period, wealth, or a reader's choice of output.
-The [focused World read tests](../../../../tests/integration/generation/site-tabletop-use.test.ts)
-exercise both prepared receivers and reject legacy impostors. The distinct
-[optional joined edition](../../../../apps/client/composition/site/README.md#join-an-appliance-to-a-retained-native-worktop)
-adds the same ordinary F11 entity, asset binding and directed relationship
-to the actual worktop. It repeats each dependency from the authenticated
-before-publication state when it reopens a saved kettle. A detached
-preparation still cannot publish. Neither edition simulates electricity,
-heating, structural loading or electrical connection dynamics.
-
 ## Native Models review
 
 ![Kettle · Lagoon enamel · native Babylon HD](context.jpg)

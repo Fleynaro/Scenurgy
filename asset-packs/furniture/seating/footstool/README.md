@@ -12,7 +12,7 @@ A deep piped ottoman seat carries a quilted grid of cloth buttons on four squat 
 
 Lift the hinged cushion through 80° to expose the shallow well. The fabric, welt and buttons travel together. This is not an actor seating command.
 
-The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+Models retains the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
 
 ## Construction and use
 

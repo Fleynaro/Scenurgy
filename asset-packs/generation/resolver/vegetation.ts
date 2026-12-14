@@ -1,0 +1,120 @@
+import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import { graft, growth, growthPresets, treeModel } from "@scenurgy/nature-pack/trees";
+import { grass, shrub, rock, rosette } from "@scenurgy/nature-pack/understory";
+import type { Provider, ResolveRequest, Values } from "../contracts";
+import { dice } from "../core/geometry";
+import { assetResult, rejection } from "./assets";
+
+const root = { x: 0, y: 0, z: 0 };
+
+/** World-level tiers deliberately begin at individual-tree LOD 2. The delegate
+ * keeps live branches and alpha foliage with its woodland-size shared atlas;
+ * hundreds of stands must not eagerly allocate inspection-grade crowns. */
+const trees: Provider = {
+  id: "nature.branching-tree",
+  classes: ["tree"],
+  variableFootprint: true,
+  build: (r) => Promise.resolve(shape(r)),
+};
+
+// A stand needs a shared growing season. Derive nurseries from independent
+// physical controls, never a named species, seed range or preset position.
+// Bare, dying, flowering and autumn stock stay available via explicit pins;
+// don't sprinkle all four through an otherwise healthy summer forest.
+const living = growthPresets
+  .map((p) => p.values)
+  .filter((g) => g.leafDensity >= 0.55 && g.autumn < 0.4 && g.blossom < 0.4 && g.infection < 0.4);
+const cold = living.filter((g) => g.needle > 0.7 && g.leader > 0.9 && g.upper > 0.6);
+const warm = living.filter(
+  (g) => g.pinnate > 0.7 || g.trunkRadius > 1 || g.windsweep > 0.6 || g.rootExposure > 0.9,
+);
+const temperate = living.filter((g) => !warm.includes(g));
+
+/** @param r - Admitted stock request. @returns One checked, worker-local representation. */
+function shape(r: ResolveRequest) {
+  const warmth = r.context?.warmth ?? 0.5;
+  if (!Number.isFinite(warmth) || warmth < 0 || warmth > 1)
+    return rejection(r, "invalid", "Tree warmth must be between 0 and 1");
+  // Probabilistic ecotone: changing warmth gradually replaces cohorts rather
+  // than switching an entire district when an arbitrary threshold is crossed.
+  const pool =
+    dice(r.seed, "specialist") < Math.abs(2 * warmth - 1)
+      ? warmth < 0.5
+        ? cold
+        : warm
+      : temperate;
+  const a = pool[Math.floor(dice(r.seed, "crown") * pool.length)];
+  // Don't graft wide scaffold forks onto a terminal plume, or needle sprays
+  // into a large-leaf crown, unless a director explicitly asks for a hybrid.
+  const donors =
+    a &&
+    pool.filter(
+      (g) => Math.abs(g.pinnate - a.pinnate) < 0.5 && Math.abs(g.needle - a.needle) < 0.5,
+    );
+  const b = donors?.[Math.floor(dice(r.seed, "scaffold") * donors.length)];
+  if (!a || !b) return rejection(r, "failed", "Missing tree morphology");
+  const hybrid = graft(a, b, 0.05 + 0.3 * dice(r.seed, "hybrid"));
+  let recipe;
+  try {
+    recipe = growth({
+      ...hybrid,
+      seed: 1 + Math.floor(dice(r.seed, "tree") * 999999),
+      ...r.params,
+    });
+  } catch (error) {
+    return rejection(
+      r,
+      "unsupported",
+      error instanceof Error ? error.message : "Invalid tree controls",
+    );
+  }
+  const level = ([2, 3, 4] as const)[r.lod];
+  const model = treeModel(recipe, level, 256);
+  const checked = assetResult(r, "nature.branching-tree", recipe, model.meshes, 0, root);
+  // The trunk carries this template. The canopy is a clearance envelope,
+  // not dozens of square metres of foundation requiring a level cliff.
+  return checked.asset
+    ? { asset: { ...checked.asset, bearingRadius: recipe.trunkRadius } }
+    : checked;
+}
+
+/** @param classId - Request vocabulary. @param card - Actual native foliage or rock geometry.
+ * @returns Stock anchored at soil level, not the lowest root or buried vertex. */
+function understory(classId: string, card: GalleryBuilder): Provider {
+  const id = "nature." + card.id;
+  return {
+    id,
+    classes: [classId],
+    variableFootprint: true,
+    async build(r) {
+      const preset = card.presets[Math.floor(dice(r.seed, id) * card.presets.length)];
+      if (!preset) return rejection(r, "failed", "Missing understory morphology");
+      const seed = card.fields.find((f) => f.key === "seed");
+      if (seed?.kind !== "range") return rejection(r, "failed", "Missing native scatter seed");
+      let recipe: Values;
+      try {
+        recipe = checkedGalleryValues(card, {
+          ...preset.values,
+          seed: seed.min + Math.floor(dice(r.seed, id + ":shape") * (seed.max - seed.min + 1)),
+          detail: r.lod + 1,
+          ...r.params,
+        });
+      } catch (error) {
+        return rejection(
+          r,
+          "unsupported",
+          error instanceof Error ? error.message : "Invalid understory controls",
+        );
+      }
+      const model = await card.build(recipe);
+      return assetResult(r, id, recipe, model.meshes, 0, root);
+    },
+  };
+}
+export const vegetationProviders: readonly Provider[] = [
+  trees,
+  understory("shrub", shrub.gallery),
+  understory("grass", grass.gallery),
+  understory("rock", rock.gallery),
+  understory("flower", rosette.gallery),
+];

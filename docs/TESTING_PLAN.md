@@ -2,14 +2,14 @@
 
 > **Status:** Adopted planning requirements; implementation and measured evidence pending. Command names, directory names, sample counts and initial thresholds below are proposed bootstrap defaults, not existing APIs or measured capabilities.
 > **Parent:** [Engine plan §16](IMPLEMENTATION_PLAN.md#16-testing-and-visual-validation).
-> **First delivery:** [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order), M0–M3, G01–G24 plus the cross-cutting requirements in this document.
-> **Related:** [Builder SDK](BUILDER_ARCHITECTURE_PLAN.md), [Semantic layer](SEMANTIC_LAYER_PLAN.md), [Catalog](SEMANTIC_CATALOG_PLAN.md), [World/ECS](WORLD_ENTITY_ECS_PLAN.md), [Spatial layout](SPATIAL_LAYOUT_PLAN.md), [Destruction](DESTRUCTION_PLAN.md), [Vision](SEMANTIC_VISION_PLAN.md), [Issue register](PROJECT_ISSUES.md), [reference gallery](images/README.md), [design-level E2E tests](tests/).
+> **Generation:** [Vector foundation and acceptance](VECTOR_WORLD_GENERATION_PLAN.md#fixed-acceptance-matrix-independent-of-implementation-presets).
+> **Related:** [Builder SDK](BUILDER_ARCHITECTURE_PLAN.md), [Generation catalog and contracts](../asset-packs/generation/README.md), [World/ECS](WORLD_ENTITY_ECS_PLAN.md), [Spatial layout](SPATIAL_LAYOUT_PLAN.md), [Destruction](DESTRUCTION_PLAN.md), [Vision](SEMANTIC_VISION_PLAN.md), [Issue register](PROJECT_ISSUES.md), [reference gallery](images/README.md), [design-level E2E tests](tests/).
 
 ## 1. Principles and scope
 
-**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+**Fundamental director freedom requirement (MANDATORY): The director may specify any supported characteristics of the future world at any supported level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context and physical constraints.**
 
-Test autonomous completion at multiple abstraction levels independently of asset placement. A manually expanded input list, a translator that guesses every ordinary object, a fixture-specific generator or a successful screenshot alone is not evidence that the engine can infer the required composition. Assert that sparse intent is respected, unspecified details are chosen by reusable rules, and exact constraints are not lost.
+Test autonomous completion at multiple abstraction levels independently of asset placement. A manually expanded input list, a translator that guesses every ordinary object, a fixture-specific generator or a successful screenshot alone is not evidence that the engine can infer the required composition. Assert that sparse intent is respected, unspecified details are chosen by reusable local geometry and provider mechanisms, and exact constraints are not lost.
 
 A procedural generator is not correct merely because it compiles, returns a mesh, or matches yesterday's image. Scenurgy must produce believable, physically and semantically usable assets and worlds across a broad input space without sacrificing responsiveness. Test three independent dimensions: (1) contractual correctness, (2) regression stability for equivalent inputs, (3) visual plausibility and intended appearance. A new beautiful design may differ substantially from an old design; a visually identical chair with an invalid sit anchor is broken. Passing one dimension cannot waive another.
 
@@ -18,16 +18,16 @@ A procedural generator is not correct merely because it compiles, returns a mesh
 - Hard requirements (safety, identity, collision policy, support, reachability, authority, budgets, schema, finite geometry) fail automatically. Visual style, perceived quality and intentional aesthetic differences require an explicit review, not an invented mathematical oracle.
 - Implement tests with the corresponding feature, not in a final cleanup milestone. Every bug gets a minimized permanent reproducer. Every new provider ships its test manifest and visual cases, including maintained third-party packs.
 - No test-only production shortcuts, unconditional fixture-specific branches, live LLM dependency, internet textures or time-based random inputs in required CI. Test-only inspection and capture entry points are isolated from production bundles.
-- Preserve the existing F/N/B/SL/D/V/G gate identifiers; this document supplies shared tooling and additional verification requirements rather than replacing normative specifications. Future mechanisms are tested when implemented, not declared working today.
+- Preserve the existing N/B/SL/D/V gate identifiers; this document supplies shared tooling and additional verification requirements rather than replacing normative specifications. Future mechanisms are tested when implemented, not declared working today.
 
 ## 2. Tooling and execution layers
 
 | Layer | Tool / environment | Main purpose |
 | --- | --- | --- |
 | Static | TypeScript strict typecheck, lint, package boundary checks | Schema exhaustiveness, SDK isolation, no forbidden core-to-pack or browser-to-Node dependency |
-| Unit | Vitest, Node | Pure math, semantic IR, rules, seeded sampling, graph algorithms, reducers, geometry and validation |
+| Unit | Vitest, Node | Pure math, authoring admission, seeded sampling, graph algorithms, reducers, geometry and validation |
 | Property and model-based | fast-check with Vitest | Seeded valid/invalid inputs, shrinking, permutations, state-machine traces |
-| Integration | Vitest, real SDK exports and coordinator with deterministic adapters | Provider composition, independent CPU probes, transactions, controllable task scheduling, storage failure injection |
+| Integration | Vitest, real SDK exports and deterministic adapters | Provider composition, independent CPU probes, transactions, controllable task scheduling, storage failure injection |
 | Browser | Playwright Test, actual Babylon.js renderer, actual Web Workers and IndexedDB | Rendering, GPU upload, optical/collision queries, storage, readiness, UI and user journeys |
 | Visual regression | Playwright Test, pinned Chromium reference environment; shared image comparison helper if needed | Per-view PNG, golden comparisons, diffs and review sheets |
 | Performance | Vitest work/byte/counter tests; Playwright benchmark; physical phone | Complexity, frame/input tails, streaming, thermal and memory budgets |
@@ -108,7 +108,7 @@ Example manifest (illustrative, use actual SDK names and normalized values):
 
 Values above are fixture requirements, not universal chair dimensions or mandatory armrests for all chairs. The harness resolves actual catalog keys, checks declared capabilities and measures emitted geometry. Expected semantics come from the test/request, not from whatever roles the producer happens to emit. Chair cases include plain wooden chair, royal throne, futuristic seat, mixed style, armless design if supported, tall/low feasible proportions, pedestal versus legs if supported, an impossible seat clearance, and a chair placed on actual flooring. Do not require four legs for a pedestal chair.
 
-Other Stage 1 examples: table with support and usable top; doors/windows with true apertures and opening/handle bindings where supported; house exterior and furnished stair-connected floors; bridge supported on both banks with road access; authored asset with correct pins, actual scale and labeled geometry; river/city/forest with several seeds and neighboring tiles; natural cave and dungeon with continuous usable entrance.
+Other representative examples: table with support and usable top; doors/windows with true apertures and opening/handle bindings where supported; house exterior and furnished stair-connected floors; bridge supported on both banks with road access; authored asset with correct pins, actual scale and labeled geometry; river/city/forest with several seeds and neighboring tiles; natural cave and dungeon with continuous usable entrance.
 
 ## 5. Geometry and semantic correctness oracles
 
@@ -151,7 +151,7 @@ For seating, probe actual sitting surface, usable width/depth/height, supported 
 
 Keep small hand-authored analytic fixtures with known coordinates and outcomes. Inject controlled defects into copies of real outputs through test adapters: missing part binding, corrupt index, inverted face, flipped port, wrong seed, stale revision, floating support, penetration, sealed opening, material mismatch, LOD resurrection, duplicate collider and resource leak. Each associated oracle must fail with the intended reason; valid counterexamples must pass. Never commit corrupted fixture outputs as golden successes. This is more valuable than a large coverage number alone.
 
-Material providers and material-dependent geometry/scene providers additionally exercise [MAT01–MAT08](MATERIALS_PLAN.md#8-stage-1-scope-studio-and-verification): actual per-slot bindings, material swatches and room cohesion/intentional exception, copied design, shared-resource isolation, channel/color-space/UV defects, graph capability validation, save/LOD/chunk continuity and mobile resource budgets. Validate against actual Babylon-bound values and independently inspected images; use the existing fixture runner rather than a separate material test harness.
+Material providers and material-dependent geometry/scene providers additionally exercise [MAT01–MAT08](MATERIALS_PLAN.md#8-studio-and-verification): actual per-slot bindings, material swatches and room cohesion/intentional exception, copied design, shared-resource isolation, channel/color-space/UV defects, graph capability validation, save/LOD/chunk continuity and mobile resource budgets. Validate against actual Babylon-bound values and independently inspected images; use the existing fixture runner rather than a separate material test harness.
 
 ## 6. Visual capture infrastructure: the asset laboratory
 
@@ -220,100 +220,73 @@ Artifacts for each run:
 
 Generate a self-contained local HTML index and a compact Markdown summary linking files; no dashboard service required. JSON contains case IDs, status (passed/failed/review-required/not-applicable/not-run), expected and actual values, diagnostic IDs, artifact paths, exact reproduce command and stable witness coordinates. Record reviewed image digests and actual findings, not just a checkbox. Review is bound to captured candidate hashes, so a later code change invalidates stale review. Upload failure artifacts and changed visual evidence in CI even if test execution fails; keep bounded retention, compress reports and retain useful selected goldens. Agents can immediately reopen local files without needing CI or downloading artifacts.
 
-### Mandatory goal-driven / anti-specialization test protocol
+### Generalization and anti-specialization protocol
 
-**Mandatory mixed-abstraction regression matrix (shared production path).**
-
-Use the same production pipeline and installed rules/providers for all of these acceptance cases, without a scene recognizer, prompt expansion into a hand-authored list of ordinary objects, or new core case per combination:
-
-- An isolated field with exactly two houses, no coordinates for either, and no additional buildings allowed. Preserve the exact count and demonstrate automatic placement and terrain completion without inventing a settlement.
-- The same scope with a bounded high housing density or a count range, not a list of houses. Derive the required multiplicity and feasible placement from the registered metric and context. A density value must have defined units/denominator; do not substitute a fixed count for every scope.
-- A settlement with an authored river and a few pinned landmarks, a regional style/default, and a deliberately different named building or part. Infer ordinary buildings, parcels, appropriate infrastructure and demanded contents from applicable rules and aggregate requirements, preserve pins and scoped exceptions, and check the final counts, density, containment, and connectivity as applicable. Include a smaller room-scale case using the same semantic mechanisms.
-- A negative control with incompatible hard marks or impossible capacity, and a missing-provider control. Neither may silently weaken requirements, create forbidden content, or report a completed witness. Vary seeds, scope sizes, role names and order; independently inspect the generated state and actual geometry, not just the expanded input.
-
-Run [GD01–GD06](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) on the real public generation path using actual catalog registration, rule expansion, provider selection, geometry and independent readback. Add metamorphic tests that alter role count, names, order, nesting, explicit versus inferred goals, compatible implementations and context under the same applicable installed lock. For independent-pack tests compare two properly pinned catalogs, without changing core or peer code. Assert semantic relationships and feasibility rather than identical meshes for non-equivalent inputs. Use fixed seeds and bounded counters; verify that an alternative is considered after specialist rejection, a hard explicit implementation cannot be substituted, missing capability remains unknown/unsupported, and rule-derived obligations are not treated as physical evidence. Every relevant agent report contains the [main-plan anti-specialization self-review](IMPLEMENTATION_PLAN.md#mandatory-anti-specialization-review--how-to-detect-architectural-drift) and actual results. A fixture replay or screenshot alone cannot pass these gates.
+Keep the same public editor/Worker and native resolver across sparse, dense,
+mixed-scale and impossible maps. A preset name must not select a different
+layout algorithm. Vary seed, input order, axes, extent, floor, exact native
+control, rotation and compatible provider. Compare topology and measured
+animal-independent geometry instead of asking for identical images under
+different admitted requirements. Try missing class and unsupported controls,
+contradictory marks, insufficient clearance and exhausted work; verify that
+the diagnostic is attributable and no invalid partial frame gets installed.
 
 ## 9. Subsystem coverage and executable scenarios
 
-The following matrix supplements existing named gates. Test positive, negative, boundary, cancellation and restart cases as applicable. Use real adapters for integration boundaries at least once.
-
-| Subsystem | Mandatory test families |
+| Scope | Evidence |
 | --- | --- |
-| Catalog and asset delivery | Registration collisions, type cycles, unit/domain validation, discovery scope/aliases, independent pack extension, incompatible version/hash, missing resource, malformed payload, untrusted package rejection, old pin retention, migration |
-| Semantic layer F03–F06/F10 | JSON/TS parity, exhaustive finite reference enumerator, distinct/shared references, cardinality and incomplete sets, rule support/retraction, hard/soft and local override, family composition, contradictory/unknown/budget outcomes, specialist feedback and proof scope, no runtime mutation from generation |
-| Entity/ECS | Stable identity and lifecycle, component dependencies, indexed queries vs scan, relation inverse and integrity, frame transforms, authority and read views, despawn/cold vs nonexistent, capability compatibility |
-| Coordinator and worker pool | Dependency DAG and cyclic rejection, one-worker progress, bounded fan-out, cancellation/stale reply, timeout/exception, dedup, transfer ownership, malformed result, cold/warm cache equivalence and invalidation including negative reads |
-| Spatial and streaming B/SL/G | Exact small reference geometry, negative chunk indices, order-independent seams, mixed LOD edges, overlapping envelopes and vertical separation, feature ownership, non-grid roads, parcel/stair/portal feasibility, hydrology/terrain agreement, cold scope completeness, lazy detail and eviction |
-| Authoritative events and persistence F11 | Pure replay, idempotency, atomic event/outcome commit, same-revision races, stale writer/timeline, cancel before/after commit, crash at every publication barrier, lost reply, quota/transaction abort, migration, branching, missing historical asset, no replay of side effects |
-| Rendering and Babylon adapter | Real resource/mesh/material binding, picking and semantic hit, PBR import, normal/tangent behavior, instancing, LOD, resource disposal, context loss/recovery where supported, camera transitions and device resizing |
-| Vision V gates | Actual surface reference on small scenes, FOV/range, opaque blocker, aperture, glass, partial and self-occlusion, unloaded coverage, recognition vs hidden truth, same tick and stale fences, demand-only scheduling, bounded ray/candidate budgets, post-fracture invalidation |
-| Destruction D gates | Piece/bond recipe validation, zero/local/repeated/full damage, attached/detached graph, material caps, actual colliders/optics, unsupported policy, one authorized effect, no resurrection, reload and LOD, bounded fragment work |
-| Interaction and mechanics (later beyond Stage 1 subset) | Action state machine, capability dispatch, preconditions, reservation and competing actors, real animation/physics barriers, interrupt, timeout, moving frames, cancellation, idempotency, camera not changing actor knowledge |
-| Director/player/cinematic (later) | Scripted director through public protocol, missing/unsupported capability, constrained outcomes, choice epochs, observation disclosure, activation barriers, save/restart and causal history, bounded negotiation, no omniscience; optional live LLM smoke separate and never required CI |
-| Studio/UI and telemetry | Browser input/selection/inspection, schema-driven parameters, export/repro, trace propagation, span cleanup, telemetry disabled/exporter failure does not change World or frame budget, diagnostic privacy and bounded labels |
+| Authoring | Signed large coordinates, exact input units, simple vs crossed rings, optional axes, import/export, error preservation and source identity |
+| Providers | Alternate independent registered implementation through the same class, actual construction/material and geometry measures, hard provider pin refuses substitution, resource budgets |
+| Terrain/urban/interior | Dry bridge approaches and real openings, rotated/seamed measured placement, room clearance/support and stairs; independent triangle/surface oracles |
+| Worker and viewer | Real production Home/editor/worker, transfer aliases, single-worker progress, cancellation, stale epochs, bounded owners, frame/viewport resource retirement and real picking |
+| Model/browser renderer | Actual material/meshes and resource cleanup, camera views, input and representative LOD/quality without changing physical semantics |
+| Separate runtime features | Check claimed physics, optics, damage, persistence and interactions through their public paths, not inferred from a render or a terrain-packet test |
 
-Use one requirements-to-test manifest. Key each assertion by source suite, gate ID and a stable assertion name (for example `catalog/V02/new-type` and `vision/V02/two-panes`, or `presets/P10/sparse-cells` and `issues/P10/negative-cache`). Keep the historical IDs in the plans. Each record declares full or stage-limited scope, oracle, executable case, applicable profiles and required artifacts. A single run can supply several assertions if each has its own checked result. Physics assertions use the physics/PHYxx namespace and distinguish independent descriptor oracles from actual browser/Havok evidence. Track verdicts per assertion and evidence type. A passing vision V02 must never satisfy catalog V02. An unrun, stale or zero-case result cannot satisfy a release requirement.
-
-The Stage 1 manifest explicitly enumerates G01–G24, [GD01–GD06](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates), Q01–Q05, UI01–UI07, GP01–GP05, MAT01–MAT08, PHY01–PHY05, the ten first-party presets and the applicable B/SL/catalog/vision/destruction/semantic/narrative/E2E assertions in Stage 1 §8. Include evidence references for the [joined fixture](STAGE_1_WORLD_GENERATOR_PLAN.md#cross-system-window-fixture), [independent pack installation](STAGE_1_WORLD_GENERATOR_PLAN.md#independent-pack-installation-test) and G24 physical-device run. Verify build identity, lock digests, profile, oracle/fixture versions and declared scope before consuming an artifact. Later assertions are explicitly scheduled in their own milestone. Deliberately supply only the other V02, remove one MAT assertion, or attach an older device run and check the release verifier fails with the exact missing/mismatched key.
-
-Map the [pre-T05 cases](STAGE_1_WORLD_GENERATOR_PLAN.md#before-integrating-the-first-builders) individually under the existing gate IDs. Use stable assertion names such as `generation/G01/metric-equivalence`, `generation/G02/shared-first-genesis`, `generation/G11/cancel-duplicate`, `generation/G11/unchanged-receipt`, `generation/G13/revision-precondition` and `generation/G14/partial-dependencies`. Keep isolated decoder, solver and writer results separate from integrated gateway and browser results. A successful isolated check covers only its declared layer.
-
-Convert existing [semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md), [narrative stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) and [E2E thought experiments](tests/) into deterministic executable fixtures incrementally. Start with Stage 1 river-town request, exact counts/ports/route, independent generated geometry, stale worker and reload. Add semantic-only alternate layout, cave entrance and basement tunnel, lazy interior demand, optical/damage/LOD sequence and missing pinned resource. For each assert reply class, actual committed facts, independently measured geometry and negative counterexample. Later extend the same fixtures through action scheduling, director feedback, knowledge and cinematic state. Do not test natural-language exact output as an engine contract; use scripted typed director messages and structured response validators.
+See the [adversarial design cases](tests/README.md), corresponding
+[unit tests](../tests/unit/README.md), and
+[integration tests](../tests/integration/README.md). Keep requirement IDs
+source-qualified where different suites use similar labels. Separate
+implemented runtime proof from design-only records such as N01–N08.
+An unrun, stale or empty result is not pass evidence.
 
 ## 10. Property, differential and concurrency testing
 
-Use fixed reference vectors, exhaustive enumeration of tiny domains and simplified test-only state models. Compare feasible sets, evidence classes and canonical projections; the reference model must not call the same production algorithm it checks. Check metamorphic properties: changing an unrelated rule does not change a pinned subject; reordering unordered inputs does not change canonical semantics; rotating/translating the same local construction transforms ports and contact witnesses consistently; changing LOD does not change authoritative state; changing logging or worker count does not change logical output; a seed change may alter unconstrained choices but cannot violate hard constraints. Do not demand different output for every different seed.
+Use fixed reference vectors, exhaustive enumeration of tiny domains and simplified test-only state models. Compare feasible sets, evidence classes and canonical projections; the reference model must not call the same production algorithm it checks. Check metamorphic properties: changing an unrelated source does not change a pinned subject; reordering unordered inputs does not change canonical input or result; rotating/translating the same local construction transforms ports and contact witnesses consistently; changing LOD does not change authoritative state; changing logging or worker count does not change logical output; a seed change may alter unconstrained choices but cannot violate hard constraints. Do not demand different output for every different seed.
 
 Use generated command sequences for entity lifecycle, generation, cancellation, queue scheduling, load/evict/restore and authorized damage. Model small states independently, include duplicate operations, conflicting commands, faults before/after durable commit, stale session/revision and delayed completion. Assert invariants after each step, not only at the end. Shrink failures and preserve exact seed/path, normalized sequence and schedule. Cover real asynchronous browser workers and IndexedDB in separate integration tests so a deterministic fake cannot hide actual structured-clone, transfer or transaction behavior. Use bounded retries and stable explicit barriers; a flaky failure is still a failure until root-caused.
 
 Track the World revision, event sequence and command cursor independently in the test model. Interleave an unrelated prepared write with a receipt-only command. Verify that the write remains eligible, then mutate the referenced entity and redeliver the earlier command. Require the historical receipt under authorized access, a current read of the changed state and correct deduplication after reopening and forking. A denied caller gets no stored bindings. Abort the receipt write and verify that no terminal acknowledgement escapes.
 
-At T06d and T10a use the [joined fixture](STAGE_1_WORLD_GENERATOR_PLAN.md#cross-system-window-fixture) and [D07 recovery schedule](DESTRUCTION_PLAN.md#71-recovery-between-split-and-settlement). Compare the pending group's first installed pose and velocities with the durable state before stepping. Check the settled state after restart, with no extra impulse, body or effect. Inject stale callbacks and a failed settlement write.
+For any authoritative destruction integration, use the independent [D07 recovery schedule](DESTRUCTION_PLAN.md#71-recovery-between-split-and-settlement). Compare the pending group's first installed pose and velocities with the durable state before stepping. Check the settled state after restart, with no extra impulse, body or effect. Inject stale callbacks and a failed settlement write.
 
 ## 11. Coverage, CI and performance policy
 
-Coverage is a floor, not a proof. Include all implemented production packages, including files not imported by existing tests. Exclude generated code, declaration-only files and test fixtures by documented patterns; do not exclude difficult branches. Start from a high coverage floor as code is introduced: proposed global 90% lines/statements/functions and 85% branches, critical pure semantic/transaction/geometry kernels 95% lines and 90% branches or higher, and 100% coverage of explicitly enumerated critical invariant/failure cases. Aim for all reachable meaningful behavior; document genuinely unreachable defensive branches rather than writing meaningless assertions for a percentage. Track per-package results and ratchet; no aggregate score masking a neglected package. Collect Node coverage and instrumented browser/worker coverage where feasible separately; report unsupported worker/GPU code as an evidence gap, not as covered. Do not merge incompatible reports or double-count. Review branch gaps and use targeted mutation/defect injection first; automated mutation testing optional later.
+Coverage is a floor, not a proof. Include all implemented production packages, including files not imported by existing tests. Exclude generated code, declaration-only files and test fixtures by documented patterns; do not exclude difficult branches. Start from a high coverage floor as code is introduced: proposed global 90% lines/statements/functions and 85% branches, critical transaction/geometry kernels 95% lines and 90% branches or higher, and 100% coverage of explicitly enumerated critical invariant/failure cases. Aim for all reachable meaningful behavior; document genuinely unreachable defensive branches rather than writing meaningless assertions for a percentage. Track per-package results and ratchet; no aggregate score masking a neglected package. Collect Node coverage and instrumented browser/worker coverage where feasible separately; report unsupported worker/GPU code as an evidence gap, not as covered. Do not merge incompatible reports or double-count. Review branch gaps and use targeted mutation/defect injection first; automated mutation testing optional later.
 
 | Run | Scope |
 | --- | --- |
 | Local targeted | One provider/case, fast unit/property and geometry tests, one browser reused for sequential visual cases, report/preview available offline |
 | Every PR / push | Typecheck/lint, all unit and integration, fixed regressions, baseline browser smoke and changed provider/dependency visual cases, coverage, deterministic work budgets; required impacted gates cannot be skipped |
 | Nightly / full | Full provider/style and browser matrix, larger property/model schedules, cache/stream churn, resilience and cross-browser smoke, performance trend and visual artifact generation |
-| Stage/release | All required scoped gates, full curated visual review, complete positive/negative E2E, physical mobile G24 evidence, manifest completeness and known issue status |
+| Stage/release | All required scoped gates, full curated visual review, complete positive/negative E2E, physical mobile evidence, manifest completeness and known issue status |
 
-Select impacted providers by dependency graph (shared schema, resolver, materializer, lighting or oracle changes expand scope conservatively); if dependency selection is uncertain, run the full relevant suite. Shard only independent cases, bound browser concurrency by CPU/GPU memory; reuse browser processes with fresh isolated scene/context/storage as appropriate. Dispose assets, workers, clocks, DBs and render targets after each case even on failure. Cap total screenshot bytes and test runtime; optimize harness rather than skipping required tests. Keep ordinary PR suite practical (initial goal under 10 minutes on named CI runner, calibrate). Separate heavy full matrices from fast feedback, but never defer required Stage 1 release evidence to an unspecified future.
+Select impacted providers by dependency graph (shared schema, resolver, materializer, lighting or oracle changes expand scope conservatively); if dependency selection is uncertain, run the full relevant suite. Shard only independent cases, bound browser concurrency by CPU/GPU memory; reuse browser processes with fresh isolated scene/context/storage as appropriate. Dispose assets, workers, clocks, DBs and render targets after each case even on failure. Cap total screenshot bytes and test runtime; optimize harness rather than skipping required tests. Keep ordinary PR suite practical (initial goal under 10 minutes on named CI runner, calibrate). Separate heavy full matrices from fast feedback, but keep physical-device gates explicit where mobile readiness is claimed.
 
-Performance: Vitest asserts deterministic work/counter budgets, e.g. number of candidates, ray samples, triangles, bytes, cache entries, leases, retries, queue bounds, no unsolicited per-frame perception, no eager unrelated interiors. Measure wall-clock distributions only in controlled repeated benchmarks (warm-up plus enough samples, median/p95/p99 as appropriate), not hard millisecond assertions on arbitrary shared CI machines. Browser benchmark measures frame/input tails, long tasks, upload stalls, main thread slices, worker waits, peak and post-warm resource estimates, and repeatable workload. Real physical phone tests follow Stage 1 §6/G24, record device/browser/GPU/quality/resolution, sustained thermal trend and exact conditions. Software-rendered screenshots and desktop CPU throttling are not phone evidence. Use existing Stage 1 budgets as authoritative; do not invent a second conflicting mobile FPS target. A budget exceedance must preserve a safe frontier/structured outcome and responsiveness. Check profiling and telemetry overhead, disabled and exporter failure modes. No test tooling in production frame hot path.
+Performance: Vitest asserts deterministic work/counter budgets, e.g. number of candidates, ray samples, triangles, bytes, cache entries, leases, retries, queue bounds, no unsolicited per-frame perception, no eager unrelated interiors. Measure wall-clock distributions only in controlled repeated benchmarks (warm-up plus enough samples, median/p95/p99 as appropriate), not hard millisecond assertions on arbitrary shared CI machines. Browser benchmark measures frame/input tails, long tasks, upload stalls, main thread slices, worker waits, peak and post-warm resource estimates, and repeatable workload. Physical-phone tests record device, browser, GPU, quality, resolution, sustained thermal trend and exact conditions. Software-rendered screenshots and desktop CPU throttling are not phone evidence. Compare against agreed thresholds for that physical profile. A budget exceedance must preserve a safe frontier/structured outcome and responsiveness. Check profiling and telemetry overhead, disabled and exporter failure modes. No test tooling in production frame hot path.
 
-For [G24 and GP04](STAGE_1_WORLD_GENERATOR_PLAN.md#entry-and-traversal-timing), preserve the profile limits, requested input timeline, first usable frame, actual checkpoints, movement and blocked intervals. Recompute elapsed traversal, effective speed and waits from those observations. Feed the verifier a smooth frame trace with a stalled crossing, a skipped checkpoint and a missing cold run as separate negative controls. None may pass. Run deterministic checks with virtual time and require the matching physical run for sign-off.
+For physical-device tests, preserve the immutable input timeline, actual checkpoints, first usable frame, peak resources, movement and blocked intervals. Recompute traversal, effective speed and waits from those observations. Check thermal degradation over repeated and sustained tours; desktop and emulated-mobile traces are not physical-device evidence.
 
-## 12. Commands and first-stage implementation
+## 12. Focused commands
 
-Keep the Stage 1 existing commands. Suggested additional scripts (names may adapt but behavior is required):
+- TypeScript admission and linkage: `npm run typecheck`.
+- All current vector unit and integration boundaries: `npx vitest run --silent --minWorkers=1 --maxWorkers=2 tests/unit/vector-*.test.ts tests/integration/vector/ tests/integration/vector-interiors.test.ts tests/integration/vector-terrain.test.ts`.
+- Actual production browser path: `npm run test:browser -- tests/browser/vector-editor.spec.ts --project chromium-production`.
+- Local Markdown file and anchor validation: `npm run test:docs`.
 
-| Command | Behavior |
-| --- | --- |
-| npm run test:property | Vitest property/model suite; normal fast subset also runs through unit/integration |
-| npm run test:coverage | Vitest coverage on all implemented packages, enforce documented floors |
-| npm run test:builder -- --provider chair --case royal-throne | Run production-provider contract + selected cases and report exact results |
-| npm run test:visual -- --provider chair | Run Playwright reference capture/comparisons, generate contact sheets and diff artifacts without modifying baselines |
-| npm run test:visual:accept -- --case ID --reason "..." | Explicit scoped candidate approval; require matching evidence and no hard oracle failure |
-| npm run test:reproduce -- --report PATH | Recreate exact case/seed/parameters/pins/schedule/profile; fail explicitly if dependencies unavailable |
-| npm run test:browser | Existing browser E2E command, actual workers/storage |
-| npm run test:perf | Existing deterministic and browser/physical performance workflows |
-| npm run verify:stage1 | Read-only against reviewed baselines. Aggregate required tests, coverage, scoped manifest verdicts, reviewed captures and matching physical-device evidence. Fail on missing evidence, zero-case selections or auto-update mode. Baseline promotion and targeted reproduction are separate commands. |
+Start with the smallest applicable checks when iterating. Geometry, viewer and
+worker regressions, native Chromium and real device evidence answer different
+questions. Do not interpret an absent or unsupported fixture as passing.
 
-Commands are examples, not claims that scripts already exist. Build a small CLI around fixture selection and report output; no separate server/database for testing. Use a single Playwright configuration with tagged projects/cases or equivalent filtering, so browser and visual commands reuse the same tests rather than run them twice in the aggregate.
-
-| Gate | Earliest task | Required proof |
-| --- | --- | --- |
-| Q01 Harness & reproducibility | T01 | Vitest/Playwright/fast-check/coverage configured; one real screenshot, one pinned fixture, explicit readiness, structured report and repro; one injected failure produces readable evidence |
-| Q02 Independent contracts & test-the-tester | T02–T05, expand T06–T09 | Typed fixture registration, independent math/geometry probes; bad floating, penetration, wrong mapping and valid intentional contact controls; coverage floors |
-| Q03 Provider visual feedback | T05, expand with every pack | Chair/table/authored representative matrix, four sides + perspective, fixed and fit views where useful, actual inspected sheets and overlays, baseline candidates/diffs, intentional-change approval and nonvisual stability test |
-| Q04 Cross-system determinism & failure | T03–T10a | Finite reference oracles, property schedules, independent geometry, semantic/worker/storage fixtures with exact reproduction, scoped G/B/SL/D/V/F/N gate mapping |
-| Q05 Quality/performance/release | T11 | Full required coverage manifest, curated visual review, browser/world composition evidence, no unresolved hard failures, physical G24 evidence, CI artifacts and documented commands |
-
-Build Q01's small capture/report path before content. T05 starts real provider previews, T05m/T05l add material and LOD probes, and T06v/T06d add analytic optical and fracture cases. Extend world-space probes through T06–T09, public preset/extension tests through T09p and real browser race/restore through T10/T10a. T10u covers all three entry modes. T11 verifies the whole candidate with existing suites. [Stage 1 task dependencies](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order)
 
 ## 13. Definition of done and limitations
 

@@ -1,25 +1,29 @@
-# ADR 0002 — Setting-specific content and the first generator release
+# ADR 0002 — Setting-specific content and authored designs
 
-**Date** 2026-12-10
-
-**Design authority** The owner requested recognizable authored objects, independently installable setting packs and a complete first-stage world generator driven by declarative director requirements. Implementation and runtime verification are pending.
-
-## Context
-
-The previous roadmap placed a terrain/tavern slice in M2–M3, broad city and cave content in M6, and the director gateway in M5. A GLB could be loaded, but a request for a particular fictional ship could still select a generic procedural freighter through style ranking. Installing two universes could also make the rules of both eligible in the same scene.
+**Date:** 2026-12-10. **Status:** Accepted design, with pack-level evidence
+recorded separately from persistent runtime identity. The owner requested
+recognizable authored objects and independently installable setting packs.
 
 ## Decision
 
-1. Represent a setting and edition in the existing scoped design context. Use the trusted catalog lock and explicit eligible exports for discovery and rule expansion. Neutral dependencies, exact authored designs, procedural families and explicitly permitted crossovers use the same resolver. Historical queries follow World identity and authority.
-2. Let assets declare fixed representations or pinned construction recipes, locked features, allowable variants and stable parts. Bind a named individual once per continuity instance in a timeline. A repeatable model or class can have arbitrarily many distinct entities within ordinary generation budgets. Identity, edition and geometry pins each answer a different question.
-3. Ship the first generator across M0–M3. Bring forward the JSON discovery/query/generation gateway, representative terrain, settlements, houses, furnished rooms, dungeons, caves, authored-content selection and the browser streaming viewer. Later cinematic milestones retain the runtime action, scene-entry, player and director-recovery gates. Use Vitest for unit/integration and Playwright for browser evidence.
+Scope eligibility by a declared setting/edition where the catalog supports
+it; installing a pack does not mean every provider is appropriate everywhere.
+Distinguish a repeatable class or design from an exact native recipe/variant
+and from a unique individual in a durable timeline. A hard design/provider
+pin cannot be satisfied by a similar-looking asset. Check allowed differences
+by real shape, materials, parts, protected features, and measured ports.
 
-## Alternatives and consequences
+Use the native pack's shared contracts and explicit ID; avoid a parallel
+per-setting registry or a total style score that can select the wrong body.
+General stock may legitimately coexist with a pinned recognizable design.
+Not every installed setting provider is eligible for procedural world
+generation. See the [generator's inventory](../VECTOR_WORLD_GENERATION_PLAN.md#5-native-provider-boundary).
 
-A separate franchise registry or prefab resolver would duplicate the existing type, role, precedence and version machinery. A global style score admits the wrong design even when an exact identity is required. Making all imported rules globally active also lets unrelated installed packs change generation. The chosen scopes allow a neutral tree and a highly specific vehicle to coexist, with a traceable reason for each selection.
+## Consequences and verification
 
-The change advances concrete content and a generation entry point. It preserves the Entity/Constraint/Rule model, independent asset delivery, F03–F06/F10–F11 and N01–N08. F11 publication and restore still use a single authoritative World writer. A request can always receive a classified response. Successful generation requires realizable hard requirements, sufficient evidence and resources. The first-stage fixtures establish a measurable supported domain which future packs can extend.
-
-## Verification
-
-The [Stage 1 handoff](../STAGE_1_WORLD_GENERATOR_PLAN.md) specifies execution order, positive required fixtures, counterexamples and release evidence. [B15](../BUILDER_ARCHITECTURE_PLAN.md#121-builder-regression-gates) covers exact design, continuity, mixing and restore. [P12](../PROJECT_ISSUES.md#p12) tracks implementation and verification. [P11](../PROJECT_ISSUES.md#p11) retains its previous status for continuously valid live obligations. The conservative static generator can deliver the requested world before that runtime policy is chosen.
+Check two independent packs, equivocal names, explicit compatible and
+incompatible designs, and stable parts across LOD. Keep validated recipes
+exact when upgrading packs. A display case does not certify persistent
+uniqueness, history or gameplay; those require a separate authoritative runtime.
+See [builder identity](../BUILDER_ARCHITECTURE_PLAN.md#43-authored-designs-and-permitted-variation)
+and [P12](../PROJECT_ISSUES.md#p12).

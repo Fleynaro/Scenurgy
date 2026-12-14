@@ -10,7 +10,7 @@ import type { AssetPreviewReply } from "../assets/preview/asset-preview-protocol
 import { decodeAssetViewReply } from "../assets/committed/asset-view-protocol";
 import type { AssetViewInput, AssetViewWork } from "../assets/committed/asset-view-protocol";
 import type { ComputePool } from "../compute/compute-pool";
-import type { LogicalManifest } from "../compute/logic/logic-input";
+import type { WorkerManifest } from "../assets/committed/worker-catalog";
 
 /** CPU-owned data ready for the exact preview scene after demand validation. */
 export interface WorldAssetView {
@@ -24,7 +24,7 @@ export interface WorldAssetViewDemand {
   /** Live owner requested by the viewer. */ readonly owner: DurableId;
   /** Exact bound type the viewer can request from the retained provider. */ readonly type: QualifiedSymbol;
   /** Exact historical setting from which the provider remains eligible. */ readonly setting: QualifiedSymbol;
-  /** Verified manifest byte source for the original recipe lock. */ readonly manifests: readonly LogicalManifest[];
+  /** Verified manifest byte source for the original recipe lock. */ readonly manifests: readonly WorkerManifest[];
   /** Desired provider level. */ readonly level: number;
 }
 

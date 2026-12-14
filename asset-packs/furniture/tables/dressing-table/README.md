@@ -12,7 +12,7 @@ A raised silvered mirror with side columns stands over a make-up ledge and an in
 
 Only the middle tray takes the initial travel. Operate any tray separately; the silvered glass, frame and posts stay stationary.
 
-The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+Models retains the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
 
 ## Construction and use
 

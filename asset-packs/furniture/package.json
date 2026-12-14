@@ -4,21 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./site-stock": "./site-stock.ts",
-    "./site-tabletop": "./retained-site-stock.ts",
-    "./site-mirror": "./site-mirror.ts",
-    "./site-lounge": "./site-lounge.ts",
     ".": "./index.ts",
-    "./gallery": "./gallery.ts",
-    "./world/fields": "./world/fields.ts",
-    "./world/interactions": "./world/interactions.ts",
-    "./world/scenario": "./world/scenario.ts"
+    "./gallery": "./gallery.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
-    "@scenurgy/contracts": "0.1.0",
-    "@scenurgy/generation": "0.1.0",
-    "@scenurgy/settlement-pack": "0.1.0",
-    "@scenurgy/world": "0.1.0"
+    "@scenurgy/contracts": "0.1.0"
   }
 }

@@ -80,7 +80,7 @@ export async function preview(values: GalleryValues, destructible = false): Prom
   const p = decodeHouse(params);
   // The original inspection seed path is part of all sixteen saved designs.
   const variation = await variationKey(parseWorldSeed(seed), legacyHouses.provider);
-  const d = survey(p, variation, level, true, undefined, 0, true);
+  const d = survey(p, variation, level, true, true);
   const cut = p.interior && level === 0 ? Math.min(cutaway, p.floors) : 0;
   if (cut) {
     // Compact the local stock list in place. No partial physical construction is published.

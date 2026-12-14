@@ -10,27 +10,6 @@ Near includes relief ribs; guards, collars, crown and braces survive mid; far ke
 
 ## Physical emitter boundary
 
-`emission` is display self-light, not photometric power. The existing
-mount is a non-required `streetscape:datum` in the centre of each
-closed diffuser. The diffuser is an opaque, solid SDK slot. Installing a
-point source at that mount would bypass the fixture's measured enclosure.
-The [cold Site checks](../../../tests/integration/assets/site-street-light-boundary.test.ts)
-observe actual opaque exits at all six probe directions on hanging and
-upright heads at both detail tiers, including guards when they occlude
-first. They also identify an exterior diffuser face with a short clear
-probe. This only identifies a candidate surface for an explicitly authored
-area emitter; it does not measure or publish light.
-
-A future provider would need to declare a separate versioned emitter
-record tied to a stable verified face, or a real optical aperture. The
-World must pin the source's frame, owner, state and bounded photometric
-profile before a matching renderer and observer may consume it. These
-are not fields in the current [SDK construction](../../../packages/asset-sdk/construction.ts)
-or the [Site surface reader](../../../apps/client/rendering/site/physical-surfaces.ts).
-Adding the record to old construction bytes, even with a recomputed digest,
-does not make the linked fixture accept it. Landmark availability, glow
-at dusk and line of sight do not demonstrate illumination of nearby assets.
-
 ## Parameters
 
 The [builder](index.ts) owns these public values. Domains are inclusive; slash in a numeric interval gives the step. Colour is a packed integer, shown in hex below. Fractions have no unit.

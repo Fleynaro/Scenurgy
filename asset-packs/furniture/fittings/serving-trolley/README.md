@@ -18,7 +18,7 @@ Default visible component families: `wheel`, `grip`, `hub`, `post`, `guard`, `ha
 
 The `handle` occurrence folds both fitted arms and the push bar down around an outboard transverse pin. The standby grip clears the tray edge by two tube radii measured to the centreline. Very short handles are extended to accommodate the offset and a three-radius bearing arm. The two brackets, knuckles, trays and caster posts remain stationary. This is not rolling transport or object pickup.
 
-Models and the [independently installed World](../../world/README.md) share this joint. A World additionally leases moving collision boxes. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts) and [native contacts](../../../../tests/integration/world/furniture-interactions.test.ts).
+Models exposes this joint after construction. The preview does not promise moving native collision. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts).
 
 ### Editable examples
 

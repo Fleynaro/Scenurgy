@@ -1,0 +1,140 @@
+# Vector terrain
+
+This is an observed, page-local geometry source for [Vector World](../README.md), **not**
+a new World save or a request to the original site planner. The map is metric XZ, +Y up.
+The caller supplies the same intersecting features and bounded halo for every job.
+
+## Relief and water
+
+- A fixed 4 m absolute lattice defines support at every visual tier. A 128 m page uses
+  32 × 32 cells; each cell shares its high-X/low-Z to low-X/high-Z diagonal with
+  `groundAt`. Heights are rounded to Float32 **before** interpolation. One stencil sample
+  outside the page on every side prevents normal seams. Final positions are local to page min.
+- Smooth signed noise, independent domain warps, high-frequency subsidiary ridges and low
+  valleys are keyed to world coordinates. Mountain and field polygons modify the elevation
+  field independently of tree cover. Dry town and surface-road centres grade at +5 m.
+  Feathering happens outside the parcel and beyond the full road width plus shoulders.
+- A lake uses its polygon, a river its line swept by half the **full** width in metres
+  (default 18, minimum 8). Negative signed distance is water. The bank is affine within
+  6 m of shore, wider than one lattice diagonal. A wet/dry face therefore shares its
+  height-zero contour with the interpolated wet field. `waterAt` returns zero when wet
+  and undefined when dry; `wetDistance` is positive on land and +Infinity without sources.
+  This is a still-water stage and sampled bed, not fluid dynamics or survey-accurate
+  sub-grid shore geometry. Narrow sub-cell details of a polygon can be smoothed.
+- Only the wetted polygon of each triangle is emitted. Ground, deposited sediment, rock,
+  high snow and vegetation pigments are linear multipliers; lighting and reflections belong
+  to the observer. Typed buffers are new per page, with no detached module cache.
+- A job touches the nearby authored/derived edges, not the area inside their bounding boxes.
+  The maximum uncut soil is 2,048 triangles. Each wet face yields at most two water triangles.
+  Work is linear in page knots × active feature edges before broad-phase pruning.
+
+Run `npm exec -- vitest run tests/integration/vector-terrain.test.ts`. The checks read
+the actual indexed surfaces at signed boundaries and independently interpolate random
+interiors, including an oblique river meeting a lake and a road that must not dam it.
+This slice alone is neither a camera/render validation nor a playable traversal claim.
+
+## Entering the ground
+
+A point with role `cave` denotes the **start** of the open approach. The optional
+yaw rotates +Z towards +X in radians; the exact XZ origin is not moved to the
+nearest grid point. A cave polygon asks for one placement of the whole portal and
+chamber in it. Each placement has at most 64 geometric trials. Authored points
+precede areas; synthetic cave regions are optional. Obstructed fixed portals return
+a source-specific conflict. An exhausted area search is a budget failure, not
+evidence of mathematical impossibility.
+
+The physical leaf is Nature's [graded gallery](../../nature/landscape/caves/README.md).
+The supported envelope is **16 m wide × 40 m long**. Height is the provider's vault,
+not an authored height. The 16 m launch descends 4.7 m, then the buried 24 m drops
+a further 1.1 m. The dry collar starts at +7 m or above. The generator reserves the
+whole support prism, checks roads, water, pins and other excavations, removes
+soil inside the outer rim and zips its actual lattice vertices to the arch, ramp and
+shoulders. The extra rock above the chamber remains; this is one blind gallery,
+not a route between separate maps. One shared physical tessellation across display
+tiers avoids mismatched seam topology inside the tunnel.
+
+Interior and rim triangles clip into each page that receives them. Local position,
+normal and color streams retain per-range **collar, approach, arch, vault, floor and
+endwall** attribution. `groundAt` reports the apron/walking strip across the cut,
+then the upper land above the buried section. For an underground query, inspect
+the actual multi-surface triangles instead of treating a height field as a volume.
+Each cave contribution carries its world-space `x`, `y`, `z` and `yaw` in params.
+
+The focused test joins separately generated pages west/east of zero at different
+visual tiers. It cancels opposite half-edges, shoots 477 vertical probes across
+three travel lanes, and checks low and eye-height rays along both inclines, with
+the forward rays hitting the 40 m terminal wall. It separately checks 120 rotated
+sub-grid anchors and explicit wet/road conflicts. This is geometric evidence, not
+an assertion about simulated character movement or collision response.
+
+## Vegetation
+
+Two world-space strata (8 m for trees, 6 m for ground cover) jitter within
+their own cells. The same stand survives page reordering and display-tier
+changes; a lower density thins it instead of shuffling unrelated plants.
+Elevation, measured slope, shore distance, moisture, neighbouring forest and
+field masks determine which sites survive. Roads, city footprints, water,
+cave access and prior reservations exclude conflicting sites. Set local
+`density: 0` to clear spontaneous cover. An explicit `warmth` is passed to the
+native provider without baking climate into the planting lattice.
+
+One page samples at most a 20 m halo for neighbouring canopies. Ownership is
+half-open at the root. A nearby crown entering the page requests the owner's
+page instead of duplicating its tree. Native meshes keep their soil anchor
+rather than being lifted until their lowest root tip touches the ground.
+Within one climate, the seed palette shares up to four canopy and two each of
+grass, rock, flower and shrub templates per visual tier. Rotation and placement
+remain per occurrence. Reservations protect pre-existing structures; this is
+not a crown-intersection prohibition or a simulated forest growth model.
+
+Run `npm exec -- vitest run tests/integration/vector/vegetation.test.ts`.
+These checks use the package entry, real Nature geometry and actual transfer
+buffers. They compare signed neighbours, clipped wet channels, multiple tiers
+and a dense forest packet after transferring its buffers. This bounds the
+tested fixture, not renderer throughput or a phone memory budget.
+
+## Long-range and edge cases
+
+The public entry creates one lazy `prepareExcavations(map, featuresFor)`
+per immutable revision and supplies it to every `surfaceFor` call. Filters
+and blockers are queried at the candidate's own signed address. Authored
+sites compete before local inferred ones, and only active source issues are
+surfaced. The reference test crosses a border after a wet rejection more
+than 300 km away within the same 640 × 640 km polygon. No page enumeration
+or page-order dependency is needed. A separate crown-edge test uses an
+isolated test provider to distinguish a branch crossing a page corner from
+an empty visual bounding-box corner, with no in-page vertices in either.
+
+## Visible ground and stone
+
+The entrance now uses the graded provider's real lip profile and a broken
+crest, with an unchanged dry walking strip. Both the top-height query and
+renderer consume one indexed angular stitch to the outer land ring. The
+slope follows the passage axis; the square cut only controls which lattice
+faces to retire, never the final soil height or colour. A warped sediment
+stock uses a 128² repeating sheet shared by the natural surface, collar and
+approach. One additional bank draw at the entrance continues its normals,
+colour and UV phase exactly. Rock gets a 256² mineral stock with a
+cylindrical coordinate along the vault, frontal coordinates at the cut
+walls, and non-periodic variation in the underground frame. Both request native HD grain. No direct, indirect or
+ambient lighting is encoded in either. Warm clay yards or neutral mineral
+hardscape follow settlement type and period without changing the bearing
+plane or flattening a wet channel. Tests check the actual physical cover,
+the queried crest, pigment variance, native material bytes after a real
+transfer and the unchanged apron across era controls.
+
+## CLI check: can this lake be represented?
+
+Run `npm exec -- vitest run tests/integration/vector-terrain.test.ts -t 'accountable small water bodies'`.
+The 4 m support lattice is common to all LODs. A pond needs a **strictly
+interior** sample on that lattice to produce any submerged ground. A
+2 m square spanning 65…67 m along both coordinates cannot, whereas the
+same square shifted to 67…69 m in each direction can. The generator does
+not move, enlarge or reject an outline simply because it is narrow. It
+tests crossing intervals of the actual polygon and excludes horizontal
+edges and isolated tangencies. If no such point exists after all candidate
+rows, the page reports `unsupported` with the lake ID; if a larger search
+is inconclusive after 64 rows, it reports `budget`. Only pages crossed by
+the source region carry these issues. Another overlapping water feature
+cannot mask a missing pond. Smaller shoreline features can still be smoothed;
+this is a representability check, not a guarantee of surveyed area fidelity.

@@ -1,4 +1,4 @@
-import { array, reject } from "../admission/decode";
+import { array, reject } from "../values/decode";
 import { parseSymbol } from "../values/identity";
 
 /**

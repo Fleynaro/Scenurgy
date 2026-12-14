@@ -20,7 +20,6 @@ import {
   type PackPin,
   type Vec3,
 } from "@scenurgy/contracts";
-import type { SiteProviderPack } from "@scenurgy/settlement-pack/specialists";
 import type { ArticleModel } from "../../technical/plan";
 import sconce from "./index";
 
@@ -30,26 +29,6 @@ const output = parseSymbol(namespace + ":WallSconce", "");
 const part = parseLocalId("plate.back", "");
 const datum = parseLocalId("rear.seat", "");
 const rotation = [0, 0, 0, 1] as const;
-
-/** Native candidate stock only. There is no automatic generator, editor menu,
- * fitting authority, circuit/scene light or legacy Gallery substitution. */
-export const nativeSconceMountStock: SiteProviderPack = {
-  namespace,
-  version: "1.0.0",
-  symbols: [
-    { id: output, kind: "type", label: "Native wall-mounted sconce" },
-    { id: provider, kind: "provider", label: "Prepare a real sconce rear seat", outputs: [output] },
-  ],
-  recipes: [],
-  externalStock: [{ provider, output, version: "sconce-rear-seat/v1" }],
-};
-
-/** New optional measured seat, not a rewrite of the retained two-tier recipe. */
-export const nativeSconceSeatStock: SiteProviderPack = {
-  ...nativeSconceMountStock,
-  version: "1.1.0",
-  externalStock: [{ provider, output, version: "sconce-reference-seat/v1" }],
-};
 
 /** @param batches - Original model geometry. @returns Actual extremes of
  * the named rear cap, not the placeholder bounds of the whole fixture. */

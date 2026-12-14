@@ -1,0 +1,292 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
+import type { Instance, Page } from "@scenurgy/generation-pack";
+import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
+import type { PageWork } from "../../apps/client/generation/generation.worker";
+import { VectorGateway, type WindowRequest } from "../../apps/client/generation/gateway";
+import type { Packet } from "../../apps/client/generation/packet";
+import {
+  intersects,
+  pageKey,
+  visiblePages,
+  windowBounds,
+} from "../../apps/client/generation/window";
+
+const request: WindowRequest = {
+  map: { version: 1, mode: "exterior", seed: 1247, features: [] },
+  center: { x: -2, z: 1 },
+  radius: 1,
+  lod: 2,
+  hour: 9,
+};
+const quiet = () => undefined;
+
+function tile(page: Page, positions = new Float32Array([1, 0, 1, 1, 0, 2, 2, 0, 1])): Instance {
+  return {
+    id: pageKey(page),
+    providerId: "fixture.paving",
+    classId: "paving",
+    at: { ...pageBounds(page).min, y: 0 },
+    yaw: 0,
+    meshes: [
+      {
+        part: "surface",
+        material: "concrete",
+        color: [0.6, 0.7, 0.8],
+        positions,
+        indices: new Uint16Array([0, 1, 2]),
+      },
+    ],
+  };
+}
+
+function reply({ stamp, sky }: PageWork, dependencies: readonly Page[] = []): Packet {
+  const { page } = stamp;
+  return {
+    stamp,
+    elapsedMs: 2,
+    result: {
+      version: 1,
+      page,
+      bounds: pageBounds(page),
+      instances: [tile(page)],
+      dependencies,
+      issues: [],
+    },
+    ...(sky && {
+      sky: { sun: { x: 0, y: 1, z: 0 }, intensity: sky.hour, color: [1, 1, 1], stars: [] },
+    }),
+  };
+}
+
+const gateways: VectorGateway[] = [];
+afterEach(() => {
+  for (const g of gateways.splice(0)) g.dispose();
+});
+
+/** Keep the real ComputePool, decoder, clock, request stamps and cache. Only
+ * replace the Worker endpoint so test ordering never depends on sleeps. */
+function transport(workers: 1 | 2, produce: (work: PageWork) => Packet = reply, invert = false) {
+  const sent: PageWork[] = [],
+    delivered: number[] = [],
+    cancelled: number[] = [];
+  let retired = 0;
+  let first: (() => void) | undefined;
+  const launch = (): ComputeWorkerPort => {
+    let receive: (value: unknown) => void;
+    return {
+      listen(listener) {
+        receive = listener;
+      },
+      dispose() {
+        retired++;
+      },
+      send(command) {
+        const { id } = command;
+        if (command.kind === "compute.cancel") {
+          cancelled.push(id);
+          return;
+        }
+        const work = structuredClone(command.input) as PageWork;
+        sent.push(work);
+        const deliver = () => {
+          delivered.push(id);
+          receive({ kind: "compute.completed", version: 1, id, output: produce(work) });
+        };
+        if (invert && sent.length === 1) first = deliver;
+        else {
+          queueMicrotask(deliver);
+          if (first) {
+            queueMicrotask(first);
+            first = undefined;
+          }
+        }
+      },
+    };
+  };
+  const gateway = new VectorGateway(workers, launch);
+  gateways.push(gateway);
+  return { gateway, sent, delivered, cancelled, retired: () => retired };
+}
+
+describe("Vector generation window with a scheduled transport", () => {
+  it("publishes in stable spatial order, resolving a shared cropped owner only once and only one hop", async () => {
+    const owners = [
+      { x: 7, z: 0 },
+      { x: -4, z: 0 },
+    ];
+    const generate = (work: PageWork) => reply(work, work.crop ? [{ x: 807, z: 0 }] : owners);
+    const slow = transport(1, generate);
+    const fast = transport(2, generate, true);
+    const a = await slow.gateway.generate(request, quiet);
+    const b = await fast.gateway.generate(request, quiet);
+    expect(fast.delivered.slice(0, 2)).toEqual([2, 1]);
+    const query = ({ stamp, crop, sky }: PageWork) => ({ stamp, crop, sky });
+    expect(fast.sent.map(query)).toEqual(slow.sent.map(query));
+    expect(b.instances).toEqual(a.instances);
+    expect(b.instances.map((o) => o.id)).toEqual([
+      "-2:1",
+      "-3:1",
+      "-2:0",
+      "-2:2",
+      "-1:1",
+      "-3:0",
+      "-3:2",
+      "-1:0",
+      "-1:2",
+      "-4:0",
+      "7:0",
+    ]);
+    expect(b.stats).toMatchObject({ workers: 2, pages: 9, owners: 2, cacheHits: 0, workerMs: 22 });
+    expect(fast.sent.filter((job) => job.sky)).toHaveLength(1);
+    expect(fast.sent.filter((job) => job.crop).map((job) => job.crop)).toEqual(
+      Array(2).fill({
+        min: { x: -384, z: 0 },
+        max: { x: 0, z: 384 },
+      }),
+    );
+  });
+
+  it("retains only the last good window, and keys it by revision, LOD, observer and time", async () => {
+    const g = transport(2, (work) => {
+      const packet = reply(work);
+      if (work.stamp.lod !== 0) return packet;
+      return {
+        ...packet,
+        result: {
+          ...packet.result,
+          instances: [],
+          issues: [{ code: "budget", source: "plaza", message: "Too detailed." }],
+        },
+      };
+    });
+    const next = (patch: Partial<WindowRequest> = {}) =>
+      g.gateway.generate({ ...request, ...patch }, quiet);
+    await next();
+    expect((await next()).stats).toMatchObject({
+      cacheHits: 9,
+      workerMs: 0,
+      epoch: 2,
+      revision: 1,
+    });
+    await expect(next({ lod: 0 })).rejects.toMatchObject({
+      issues: [{ code: "budget", source: "plaza" }],
+    });
+    expect((await next()).stats.cacheHits).toBe(9);
+    const dusk = await next({ hour: 19 });
+    expect(dusk.stats.cacheHits).toBe(8);
+    expect(dusk.sky?.intensity).toBe(19);
+    // Six overlapping addresses, but both the old and new observer need a different sample.
+    expect((await next({ center: { x: -1, z: 1 } })).stats.cacheHits).toBe(4);
+    expect((await next({ lod: 1 })).stats.cacheHits).toBe(0);
+    expect((await next({ lod: 1, map: { ...request.map, seed: 9246 } })).stats).toMatchObject({
+      cacheHits: 0,
+      revision: 2,
+    });
+  });
+
+  it("retires live realms, ignores both late completions and admits the immediate replacement", async () => {
+    const g = transport(2);
+    const events: string[] = [];
+    const old = g.gateway.generate(request, (s) => events.push(s));
+    const replacement = g.gateway.generate(
+      { ...request, radius: 0, center: { x: 12, z: -8 } },
+      quiet,
+    );
+    await expect(old).rejects.toMatchObject({ name: "AbortError" });
+    expect((await replacement).instances.map((o) => o.id)).toEqual(["12:-8"]);
+    expect(g.cancelled).toEqual([1, 2]);
+    expect(g.retired()).toBe(2);
+    expect(g.delivered).toEqual([1, 2, 3]);
+    expect(events).toEqual([]);
+  });
+
+  it("rejects a fresh transport envelope with a stale generation stamp or missing observer light", async () => {
+    const stale = transport(1, (work) => ({ ...reply(work), stamp: { ...work.stamp, epoch: 0 } }));
+    await expect(stale.gateway.generate(request, quiet)).rejects.toThrow(
+      /invalid compute result/iu,
+    );
+    const dark = transport(1, (work) => ({
+      stamp: work.stamp,
+      result: reply(work).result,
+      elapsedMs: 1,
+    }));
+    await expect(dark.gateway.generate(request, quiet)).rejects.toThrow(/light/iu);
+    const room = await dark.gateway.generate(
+      { ...request, map: { ...request.map, mode: "interior" } },
+      quiet,
+    );
+    expect(room.sky).toBeUndefined();
+  });
+
+  it("detects different page packets claiming one instance before a frame can be published", async () => {
+    const g = transport(1, (work) => {
+      const p = reply(work, work.crop ? [] : [{ x: 8, z: 0 }]);
+      return {
+        ...p,
+        result: { ...p.result, instances: [{ ...tile(work.stamp.page), id: "duplicate" }] },
+      };
+    });
+    await expect(g.gateway.generate({ ...request, radius: 0 }, quiet)).rejects.toMatchObject({
+      issues: [{ source: "duplicate", code: "conflict" }],
+    });
+    expect(g.sent).toHaveLength(2);
+  });
+
+  it("counts the union of external owners across pages before launching the next phase", async () => {
+    const g = transport(1, (work) =>
+      reply(
+        work,
+        Array.from({ length: LIMITS.dependencyPages }, (_, i) => ({
+          x: 30 + i,
+          z: work.stamp.page.x,
+        })),
+      ),
+    );
+    const failed = g.gateway.generate(request, quiet);
+    await expect(failed).rejects.toMatchObject({ issues: [{ code: "budget" }] });
+    await expect(failed).rejects.toThrow(/owners/u);
+    expect(g.sent.filter((w) => w.crop)).toHaveLength(0);
+  });
+
+  it("refuses an aggregate geometry overflow even if each view fits its own packet ceiling", async () => {
+    const g = transport(1, (work) => {
+      const p = reply(work);
+      // Only the first triangle is drawn; the full backing store remains resident.
+      const view = new Float32Array(new ArrayBuffer(LIMITS.pageBytes - 4096), 0, 9);
+      return { ...p, result: { ...p.result, instances: [tile(work.stamp.page, view)] } };
+    });
+    const failed = g.gateway.generate(request, quiet);
+    await expect(failed).rejects.toMatchObject({ issues: [{ code: "budget" }] });
+    await expect(failed).rejects.toThrow(/resident/u);
+    expect(g.sent.length).toBe(Math.floor(LIMITS.residentBytes / LIMITS.pageBytes) + 1);
+  });
+});
+
+describe("Physical crop independent of orientation and origin", () => {
+  it("supports signed single-page extremes but never wraps a wider window or truncates a fraction", () => {
+    const p = { x: -LIMITS.pageIndex, z: LIMITS.pageIndex };
+    expect(visiblePages(p, 0)).toEqual([p]);
+    expect(() => visiblePages(p, 1)).toThrow(RangeError);
+    expect(() => visiblePages({ x: 0, z: -0.1 }, 0)).toThrow(RangeError);
+  });
+  it("checks native projected triangles, not just bounds, vertices or the occurrence pivot", () => {
+    for (const p of [
+      { x: 0, z: 0 },
+      { x: 8000, z: -8000 },
+    ]) {
+      const w = windowBounds(p, 0);
+      const check = (points: number[], yaw = 0) =>
+        intersects({ ...tile(p, new Float32Array(points)), yaw }, w);
+      // AABB grazes the southwest corner but the physical triangle misses.
+      expect(check([-2, 0, 1, 1, 0, -2, -2, 0, -2])).toBe(false);
+      // Vertical wall crossing the window, with no projected vertex inside.
+      expect(check([-1, 0, 35, 129, 0, 35, -1, 3, 35])).toBe(true);
+      expect(check([128, 0, 32, 128, 1, 32, 128, 1, 45])).toBe(false);
+      expect(check([-0.001, 0, 40, -0.001, 1, 40, -0.001, 1, 45])).toBe(false);
+      expect(check([0.001, 0, 40, 0.001, 1, 40, 0.001, 1, 45])).toBe(true);
+      expect(check([-20, 0, 40, -20, 1, 40, -19, 1, 45], Math.PI / 2)).toBe(true);
+      expect(check([-20, 0, 40, -20, 1, 40, -19, 1, 45])).toBe(false);
+    }
+  });
+});

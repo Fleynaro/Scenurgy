@@ -1,0 +1,55 @@
+import type { Provider, Resolve } from "../contracts";
+import { buildingProviders } from "./buildings";
+import { vegetationProviders } from "./vegetation";
+import { furnishingProviders } from "./furnishings";
+import { registry } from "./registry";
+import { templateCache } from "./cache";
+import { rejection } from "./assets";
+
+/** Registrations only. Importing this module does not build a single mesh. */
+export const exteriorProviders: readonly Provider[] = [
+  ...buildingProviders,
+  ...vegetationProviders,
+  ...furnishingProviders,
+];
+
+/**
+ * @param providers - Additional trusted offers; identity collisions are errors.
+ * @param options - An isolated catalog can replace, rather than augment, built-in stock.
+ * @returns A per-job resolver. Never reuse it after transferring the page's buffers.
+ * Native foliage is cohort-based: equal physical inputs share one template despite
+ * different occurrence IDs. Never cache third-party, route or level payloads this way.
+ */
+export function createResolver(
+  providers: readonly Provider[] = [],
+  options: { includeDefaults?: boolean } = {},
+): Resolve {
+  const defaults = options.includeDefaults !== false;
+  const resolve = registry(defaults ? [...exteriorProviders, ...providers] : providers);
+  const foreign = new Set(providers.flatMap((provider) => provider.classes));
+  const cache = templateCache();
+  return async (r) => {
+    if (r.signal?.aborted) return rejection(r, "cancelled", "Cancelled before resolution");
+    if ([r.maxWidth, r.maxDepth].some((x) => x !== undefined && (!Number.isFinite(x) || x <= 0)))
+      return rejection(r, "invalid", "Footprint limits must be finite and positive");
+    for (const key of ["lod", "cutaway", "detail"])
+      if (Object.hasOwn(r.params ?? {}, key))
+        return rejection(r, "unsupported", "Representation is not an object control: " + key);
+    if (!defaults || foreign.has(r.classId) || r.route) return resolve(r);
+    const key = JSON.stringify([
+      r.seed,
+      r.classId,
+      r.providerId,
+      r.params,
+      r.context,
+      r.maxWidth,
+      r.maxDepth,
+      r.lod,
+      r.reserveLods,
+    ]);
+    return cache(key, r, resolve);
+  };
+}
+
+export { assetResult } from "./assets";
+export type { Provider, ResolveRequest } from "../contracts";

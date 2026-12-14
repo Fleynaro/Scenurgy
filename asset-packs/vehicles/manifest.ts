@@ -1,7 +1,7 @@
-import type { GenerationPack } from "@scenurgy/generation/planning";
+import type { AssetPackRegistration } from "@scenurgy/asset-runtime";
 
-/** Trusted installation metadata. Gallery examples are never generation rules. */
+/** Trusted installation metadata. Gallery examples do not install providers. */
 export default {
   id: "vehicles",
   assets: async () => (await import("./worker-assets")).default,
-} satisfies GenerationPack;
+} satisfies AssetPackRegistration;

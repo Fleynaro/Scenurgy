@@ -6,7 +6,7 @@ This is an inventory and migration backlog, **not a catalog of implemented contr
 
 ## Scope and status
 
-The inventory uses the same trusted pack and wearable discovery as the Gallery worker. It validates installed descriptors without building any meshes or loading a Babylon scene. It contains 453 canonical builder keys in 22 packs, including synthesized wearable cards and the separate Coruscant civic rotunda. Cosmetic presets, old bookmark aliases and the seven outfit presets are not additional builder identities. The audit is for what was actually registered, not a promise about every generated mesh or a claim that a runtime migration passed.
+The inventory uses the same trusted pack and wearable discovery as the Gallery worker. It validates installed descriptors without building any meshes or loading a Babylon scene. The live inventory includes synthesized wearable cards and the separate Coruscant civic rotunda. Cosmetic presets, old bookmark aliases and the seven outfit presets are not additional builder identities. The audit is for what was actually registered, not a promise about every generated mesh or a claim that a runtime migration passed.
 
 | Classification | Meaning |
 | --- | --- |
@@ -237,21 +237,6 @@ short clip, independent blinks, jaw motion and jaw-gated tongue extension.
 The matrix checks three LODs including a retained pose across rebuilds. Fitted
 dog and horse gear follows the owning bone, not a new controller. This is
 evidence for existing pose interaction only, not riding, AI or World actions.
-
-### Settlement stock in Models
-
-The [independent stock cards](../asset-packs/settlement/builders/site/README.md#operating-the-stock-in-models)
-have two retained canvas leaves, a geared well hoist and a switched lantern,
-respectively. These are the three standalone tent, well and lamp cards,
-not controls on the entire settlement or a change to signed site geometry.
-[Surface and light readback](../tests/integration/assets/settlement-operations.test.ts)
-and [HD browser checks](../tests/browser/gallery-settlement-interactions.spec.ts)
-exercise the generated members, retained playhead and light, not a parameter rebuild.
-
-The **boat** card adds working articulation, not transport simulation. Its
-rudder and tiller share one fixed pin axis. Only the rigged stock exposes
-the additional canvas control. No boarding, propulsion or World movement
-is inferred from this evidence.
 
 ### Outfit: retained actor, refitted layers
 

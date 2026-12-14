@@ -1,6 +1,6 @@
 # Apartment circulation
 
-[Apartment buildings](../README.md) · [Stage 1 building layout](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#houses-rooms-stairs-and-furnishing) · [Construction contract](../../../../packages/asset-sdk/README.md) · [Visual targets](../../../../docs/images/README.md#4-building-shells-rooms-furniture-and-vertical-circulation)
+[Apartment buildings](../README.md) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Construction contract](../../../../packages/asset-sdk/README.md) · [Visual targets](../../../../docs/images/README.md#4-building-shells-rooms-furniture-and-vertical-circulation)
 
 [The floor planner](plan.ts) runs once per storey in the wing frame, before cutting horizontal slabs or placing windows. Coordinates use right-handed metres with +Y up and the public entrance on +Z. Storey zero stands at Y = 0. Wall centrelines terminate on the convex inner perimeter. Its common inscribed 17 × 13 m rectangle keeps the stair and elevator in the same position through setbacks. Invalid partition spans fail explicitly. No scene objects, global caches, furniture or runtime controls are allocated here.
 

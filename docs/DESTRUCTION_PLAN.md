@@ -3,7 +3,7 @@
 > **Status:** Proposed companion design, requested by the owner; implementation, numerical tuning and verification pending. API names and example budgets are illustrative.
 > **Scope:** Destructible non-living objects, building structures, vehicles and environmental features. Preserve the governing simplicity requirement and the existing World, ECS, semantic, generation, action and event contracts.
 > **Parent:** [Engine plan §7](IMPLEMENTATION_PLAN.md#7-asset-sdk-packages-and-delivery), [§10](IMPLEMENTATION_PLAN.md#10-interactions-perception-and-cinematic-presentation), [roadmap](IMPLEMENTATION_PLAN.md#18-implementation-roadmap).
-> **Related:** [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [Entity/ECS](WORLD_ENTITY_ECS_PLAN.md), [Semantic catalog](SEMANTIC_CATALOG_PLAN.md), [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md), [Spatial layout](SPATIAL_LAYOUT_PLAN.md), [Project issues P13](PROJECT_ISSUES.md#p13). Baseline: [d12244ef](https://github.com/Fleynaro/Scenurgy/commit/d12244ef2079526e17d7171d29dabf05c2c81814).
+> **Related:** [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [Entity/ECS](WORLD_ENTITY_ECS_PLAN.md), [Asset SDK](../packages/asset-sdk/README.md), [Spatial layout](SPATIAL_LAYOUT_PLAN.md), [Project issues P13](PROJECT_ISSUES.md#p13). Baseline: [d12244ef](https://github.com/Fleynaro/Scenurgy/commit/d12244ef2079526e17d7171d29dabf05c2c81814).
 
 The first Models-only pilot has a separate [architecture decision](adr/0004-gallery-local-fracture.md). The wider World-level design below is not a claim of pilot support.
 
@@ -57,7 +57,7 @@ For large structures, compose coarse construction sections from existing buildin
 
 ## 3. Minimal SDK and state contracts
 
-Extend the existing generated descriptor with a mandatory explicit fracture policy for Stage 1 providers and a versioned fracture reference/descriptor for applicable destructible assets. Reuse existing coordinate, material, collider, semantic part, property, capability and asset-resource types. The following pseudocode illustrates the minimum information, not frozen field names.
+Extend the existing generated descriptor with a mandatory explicit fracture policy for participating asset providers and a versioned fracture reference/descriptor for applicable destructible assets. Reuse existing coordinate, material, collider, semantic part, property, capability and asset-resource types. The following pseudocode illustrates the minimum information, not frozen field names.
 
 ```ts
 interface FractureDescriptor {
@@ -182,7 +182,7 @@ If a provider has no internal fracture capability it may support ordinary whole-
 2. For a free object, every connected component is a rigid island; the intact object is one island. An attachment to an independently moving entity keeps the declared relation/constraint rather than making it static. For a structure, an island with a valid foundation/support path can remain supported; an island with no such path is detached and becomes dynamic (or an explicitly approved abstract result).
 3. V1 uses connectivity-based collapse. It does **not** infer real load-bearing adequacy from mere graph reachability. Where a fixture needs a partially supported floor to fail, use an explicit bounded provider support rule, e.g. a section requires a minimum count of distinct valid supporting ports. Re-evaluate affected sections in stable rounds, applying only monotonic additional failures up to a work budget. Anchored cycles without a path to an external valid support do not support themselves. Validate support dependencies against the existing coarse structural plan. If closure exceeds the budget, pause/defer or report a classified failure; do not commit a half-resolved result as a proven collapse. More accurate load redistribution is an optional future specialist.
 4. Compute resulting intact remainder and detached groups, affected parts, supports, colliders, topology changes and required simulation resources. Check that every active piece belongs to exactly one group and total mass is conserved except explicitly authorized removal/abstraction. Build a canonical group signature from sorted source piece keys within the pinned instance/recipe. A surviving independent entity keeps its ID. Record split lineage in the accepted outcome so retries, rebuilds and changes in traversal order cannot create another group or another entity for the same split.
-5. Prepare replacement resources within the shared byte/body budget. Commit all affected bonds, groups, [initial motion](#71-recovery-between-split-and-settlement), support/attachment changes and the deduplicated outcome in one F11 batch. On publication mark old query/navigation and collision coverage dirty over the old and new envelopes, including shared boundaries. Gate affected live steps until the fenced adapter transition is safe. Install each surviving collider once and release old reader leases. A late intact LOD, a canceled job or a failed GPU upload cannot restore a collider or reapply the impulse. The [Stage 1 fixture](STAGE_1_WORLD_GENERATOR_PLAN.md#cross-system-window-fixture) specifies the ordering and independent probes.
+5. Prepare replacement resources within the shared byte/body budget. Commit all affected bonds, groups, [initial motion](#71-recovery-between-split-and-settlement), support/attachment changes and the deduplicated outcome in one authorized transaction. On publication mark old query/navigation and collision coverage dirty over the old and new envelopes, including shared boundaries. Gate affected live steps until the fenced adapter transition is safe. Install each surviving collider once and release old reader leases. A late intact LOD, a canceled job or a failed GPU upload cannot restore a collider or reapply the impulse. Follow the [split recovery sequence](#71-recovery-between-split-and-settlement) and physically probe every changed coverage channel.
 
 For a graph with V pieces and E connections, a full connectivity pass costs O(V+E); use affected subgraphs where safe. V1 bounded support propagation may require multiple passes. Do not use one live physics constraint for every intact seam. Use actual physics constraints only for meaningful articulated or flexible attachments. For rigid pieces, a connected group is normally one compound body. Validate any residual support and constraints after splitting.
 
@@ -242,11 +242,11 @@ Detailed and abstract simulation cannot own the same fragment set simultaneously
 
 ### 7.1 Recovery between split and settlement
 
-A crash can occur before the first physics step. Recover the latest durable journal even when a manual save would have been deferred. Keep manual saves at [safe barriers](IMPLEMENTATION_PLAN.md#authoritative-commit-and-recovery-f11). Event names below are illustrative.
+A crash can occur before the first physics step. Recover the latest durable journal even when a manual save would have been deferred. Keep manual saves at [safe barriers](IMPLEMENTATION_PLAN.md#12-persistence-and-save-games). Event names below are illustrative.
 
-1. **Split.** At the effect barrier, atomically publish `DamageApplied`, `FractureResolved` and the command outcome through F11. Record the normalized input, source, pinned recipe and partition, wear, broken bonds, group lineage, affected parts, supports, ownership and topology. For moving groups record a stable transition ID, `pending` state, tick, frame, pose and **post-impulse** linear velocity at the center of mass (m/s) and angular velocity (rad/s) in that frame (§5.3). Initialize bodies from those values on both first activation and recovery. Acknowledging the split establishes no landing pose.
-2. **Motion.** Hold dependent durable effects until settlement or commit a coherent checkpoint of all affected bodies and dependencies in the same transaction as the effects. Stage 1 can isolate the moving groups and defer dependent writes. Keep live collision and optical readiness gated until the replacement resources agree. Check current geometry before declaring a route clear.
-3. **Settlement.** At a later barrier recheck the pending transition ID, current group ownership, tick and F11 fences. Append `FragmentStateCommitted` once with `settled` state, measured final poses, cleanup, ownership and dependent results. An aborted write leaves the previous durable state in force. Fence late callbacks and preserve the original command outcome.
+1. **Split.** At the effect barrier, atomically publish `DamageApplied`, `FractureResolved` and the command outcome through the authority boundary. Record the normalized input, source, pinned recipe and partition, wear, broken bonds, group lineage, affected parts, supports, ownership and topology. For moving groups record a stable transition ID, `pending` state, tick, frame, pose and **post-impulse** linear velocity at the center of mass (m/s) and angular velocity (rad/s) in that frame (§5.3). Initialize bodies from those values on both first activation and recovery. Acknowledging the split establishes no landing pose.
+2. **Motion.** Hold dependent durable effects until settlement or commit a coherent checkpoint of all affected bodies and dependencies in the same transaction as the effects. A minimal runtime can isolate the moving groups and defer dependent writes. Keep live collision and optical readiness gated until the replacement resources agree. Check current geometry before declaring a route clear.
+3. **Settlement.** At a later barrier recheck the pending transition ID, current group ownership, tick and current authority fences. Append `FragmentStateCommitted` once with `settled` state, measured final poses, cleanup, ownership and dependent results. An aborted write leaves the previous durable state in force. Fence late callbacks and preserve the original command outcome.
 
 On restart, replay pure reducers first. For a pending transition rebuild all interacting groups from their latest common durable state, discard uncommitted motion and resume simulation. For a settled transition restore the recorded result directly. Never replay the command, impulse, sound or particles. No per-frame journal or identical numerical trajectory is required. If a pin is missing (F12), the contact set cannot be restored coherently, or recovery exhausts its budget, retain the committed split, gate affected use and report a recoverable failure. Never restore the intact body as a fallback.
 
@@ -277,7 +277,7 @@ These are test specifications, not executed tests. All actions use the same publ
 
 **D — Moving spaceship.** A local hull section detaches while the ship translates/rotates. The new group inherits velocity and angular motion in the common frame; the remaining hull keeps its named identity. A damaged doorway does not automatically imply pressure loss: if the pack implements atmosphere and actual breach connectivity, its registered mechanic may derive subsequent effects. Otherwise report the missing capability. No universal hard-coded spacecraft branch.
 
-**E — River-city courier regression extension.** [E2E-001](tests/E2E_001_RIVER_CITY_COURIER.md) currently closes a bridge through a gate/control fixture, not structural destruction. Preserve that original test. Add a separate variant where a registered destruction mechanic changes a span at the authorized effect tick while the courier is still on the safe approach. Invalidate the traversability witness and related action before crossing; director negotiates another route. Unload both chunks, restore and revisit; the span remains broken and the route stays invalid until an actual repair or alternate path is authorized. Exercise P11 and N06/N07 without pretending the original gate fixture verifies fracture.
+**E — Traversal becomes unsafe after a span is damaged.** A prospective gameplay fixture changes a span at the authorized effect tick while an actor is still on the safe approach. Invalidate the traversability witness and related action before crossing; director negotiates another route. Unload both chunks, restore and revisit; the span remains broken and the route stays invalid until an actual repair or alternate path is authorized. Exercise P11 and N06/N07 without pretending the original gate fixture verifies fracture.
 
 Illustrative response after a committed effect (actual statuses/schema follow the mechanic and existing protocol):
 
@@ -299,15 +299,18 @@ Distinguish accepted request, prepared effect, committed fracture, runtime-ready
 
 ## 10. Implementation sequence and verification gates
 
-**Stage 1 (M0–M3), mandatory:** implement the [builder construction contract and G20–G23](STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory). Providers describe applicable seams, pieces, bonds, support/attachment and semantic coverage at construction time, with explicit policy for unsupported cases. Pinned lazy fine-fracture recipes are sufficient; eager fragmentation of every instance is not required. Deliver a shared flat-graph mechanic on pane, chair and small wall: local/repeated/whole damage, partial and complete failure, actual collision/rigid groups, optical and support updates, minimal authorized event-backed commit and safe restore. Validate scoped D01–D05, D07, D09–D10 assertions; advanced runtime and cross-chunk cases remain later gates. Do not advertise unsupported capabilities.
+**Baseline:** Validate applicable seams, pieces, bonds, support ports and
+semantic coverage at construction. Declare unsupported behavior instead of
+generating a hidden substitute. Use bounded lazy fine-fracture recipes, not
+eager fragmentation on every intact instance. The [Models decision](adr/0004-gallery-local-fracture.md)
+covers session-only damage. Durable support, physics, actual actions and safe
+restore require separate evidence.
 
-**After M4 action/physics foundations, at M7, extend the Stage 1 baseline:**
-
-1. Reuse the validated Stage 1 flat graph, group lineage and pane/chair/wall fixtures when introducing live action scheduling. Run existing tests through the real action lifecycle and check effect-time authority.
-2. Extend rigid-body, material-cap and motion checks to occupied supports, articulated attachments and moving frames.
-3. Check capability invalidation and actual action interruption against P08/P11 before claiming a live dependent action is safe. Extend safe-point restore to the new action state.
-4. Add composite cross-chunk structures, richer support-port rules, lazy fine preparation, bounded coarse offscreen outcomes and budget/quality controls.
-5. Expand provider coverage as needed. Introduce more realistic deformation, fatigue, terrain editing, arbitrary cuts or flexible connections only as independent validated extensions.
+**Future runtime:** Extend independent panel/chair/wall fixtures through
+effect-time authority, contact updates, interrupted and moved groups,
+coherent optical/navigation readiness, and safe save/replay. Only add
+continuum stress, richer terrain deformation or offscreen fidelity under a
+separately verified scope.
 
 | Gate | Required executable oracle |
 | --- | --- |
@@ -316,8 +319,8 @@ Distinguish accepted request, prepared effect, committed fracture, runtime-ready
 | D03 — Connectivity/support | Fixture graph separates exact groups, mass accounted once; ungrounded cycles detach, retained support stays, provider minimum support rule works; bounded cascade termination. |
 | D04 — Body transition | No old collider/body remains active with replacement; correct inherited linear/angular velocity, zero-gravity case, exactly-once motion and settled pose; adapter failure leaves non-ready recoverable committed facts. |
 | D05 — Semantic/function | Missing leg, pane and door/handle exercise coverage, identity and capability truth; actual clearance and rubble check; occupied support and interrupted actions respect P08/P11. |
-| D06 — Structure/chunks | Cross-chunk partial and full collapse, protected room conflict, canonical port ownership, no duplicate bodies, correct lazy interior generation and route witness invalidation (E2E-001 variant). |
-| D07 — Save and replay | In T06d interrupt the journal before split, after split before activation, after the first step, and immediately before and after settlement commits. Repeat in T10a with fresh pages and IndexedDB (G22/PHY04). Verify intact, pending or settled state as appropriate, stable lineage, a single outcome on duplicate delivery, stale callbacks rejected, missing pin recovery, safe saves and no repeated impulses or resurrection. |
+| D06 — Structure/chunks | Cross-chunk partial and full collapse, protected room conflict, canonical port ownership, no duplicate bodies, correct lazy interior generation and route witness invalidation. |
+| D07 — Save and replay | Interrupt the journal before split, after split before activation, after the first step, and immediately before and after settlement commits. Repeat with fresh pages and durable storage (PHY04). Verify intact, pending or settled state as appropriate, stable lineage, a single outcome on duplicate delivery, stale callbacks rejected, missing pin recovery, safe saves and no repeated impulses or resurrection. |
 | D08 — Budget/offscreen | Force caps on bodies, graph work and bytes; authorized coarse outcome persists; camera movement does not unload live contacts; no unapproved cosmetic downgrade; resource accounting and cleanup. |
 | D09 — Provider interoperability | Two independent object providers and one composed structural provider use identical mechanic/adapter interfaces; style variation preserves valid seams; no type-name conditionals in core. |
 | D10 — Browser/Studio | Playwright deterministic camera/seed fixtures, before/after screenshots and actual physics/nav assertions; inspect cap PBR, gaps, rubble, LOD and reload; benchmark on representative desktop/mobile budgets. |

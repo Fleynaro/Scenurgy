@@ -16,9 +16,7 @@ The [static authored GLB importer](static-glb.ts) verifies the original artifact
 
 Run `npm exec vitest run tests/integration/assets/static-glb.test.ts` for an independently written binary fixture with a rotated parent, re-pinned but displaced child, bad digest, corrupt chunk length, bad index and allocation exhaustion.
 
-The [linked surface palette](surface-palette.ts) snapshots constant metallic/roughness factors independently of geometry and Babylon. Tagged sRGB bytes use the exact piecewise transfer; tagged linear inputs, roughness and metallic factors never pass through color decoding. Unknown appearances and out-of-range factors fail before allocating a GPU material. The [preview adapter](../../apps/client/rendering/preview-finishes.ts) uses these profiles for both Studio objects and the recovered World viewport; triangle picks inspect the actual installed PBR factors. The [unit swatches](../../tests/unit/surface-palette.test.ts) and [chair browser probes](../../tests/browser/chair.spec.ts) cover constant factors only. Image textures, packed ORM, graph/fallback negotiation, persisted repaints and swatch lighting remain separate gates.
-
-An [asset edition](../asset-sdk/link.ts) may also supply a bounded `surfaceProfiles` list in its exact manifest. An existing `profile` symbol in that manifest must own each name. The ordinary furnishing host [links](surface-palette.ts) local manifest bytes against the receiving World's actual catalog, not the current pack name, worker data or Director text. The sampled factors are scene-only; a missing or conflicting ID cannot substitute a finish or modify a World fact. Existing stock manifests omit this field. [Native material tests](../../tests/integration/generation/furnishing-appearance-pack.test.ts) commit independent geometry and pigment packs, rebuild near and far, and inspect live and restored Babylon material factors. The test uses NullEngine, not a pixel or handset comparison.
+The [linked surface palette](surface-palette.ts) snapshots constant metallic/roughness factors independently of geometry and Babylon. Tagged sRGB bytes use the exact piecewise transfer; tagged linear inputs, roughness and metallic factors never pass through color decoding. Unknown appearances and out-of-range factors fail before allocating a GPU material. The [preview adapter](../../apps/client/rendering/preview-finishes.ts) uses these profiles for individual Studio objects; triangle picks inspect the actual installed PBR factors. The [unit swatches](../../tests/unit/surface-palette.test.ts) and [chair browser probes](../../tests/browser/chair.spec.ts) cover constant factors only. Image textures, packed ORM, graph/fallback negotiation, persisted repaints and swatch lighting remain separate gates.
 
 The [bundled GLB reader](bundled-glb.ts) accepts a pack-owned resource URL and expected length. It caps streamed bytes before copying, releases the reader even on errors and leaves digest validation to the importer. Both original courier packs use it.
 
@@ -49,7 +47,7 @@ use independently prepared chair and table stock with measured near/far foot
 surfaces, recover sparse wear with a fresh exact SDK materializer, and compare
 varied graphs with an independent transitive-closure oracle. Run
 `npm exec -- vitest run tests/integration/assets/flat-fracture.test.ts`.
-This is part of D02/D03, *not* a damage action or Stage 1 release pass. The
+This preparation alone is not a damage action or a release gate. The
 World still needs authorization and effect-time fences, a deduplicated
 journal transition, verified cap/body geometry and visibility, runtime leases,
 and split/settlement recovery before exposing damage.
@@ -103,8 +101,13 @@ Use `cueOnContact(provider, response, markerId, targetId, current, previous)` to
 
 The [Gallery damage session](damage/README.md) edits an opt-in local instance in the viewer worker. It uses the existing indexed drawing and semantic ownership, independently of the durable prepared fracture graphs and replay.
 
-## Object interactions
+### Local asset and motion registration
 
-The [mechanism reducer](mechanisms/README.md) samples reusable asset-authored
-parts from fixed-tick commands. The reducer and its snapshots contain no
-rendering, simulation-authority or provider objects.
+[installAssetPacks](installation.ts) links a trusted set of checked-in, independent
+asset and motion modules by unique ID. Call its loaders only when the corresponding
+consumer needs them, such as Models motion inspection. An asset or motion manifest
+cannot select a scene layout or authorize changes to the World journal.
+
+## Mechanism playback
+
+[Mechanisms](mechanisms/README.md) evaluates sparse pose changes on existing asset instances. It is separate from builder admission and world generation. The Models worker also owns [damage](damage/README.md) state for eligible assets; material/fracture part ownership and the original moving source part are distinct.

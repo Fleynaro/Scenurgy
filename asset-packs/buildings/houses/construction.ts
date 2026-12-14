@@ -1,4 +1,4 @@
-import { frontage, type HouseCanopyReserve } from "./frontage";
+import { frontage } from "./frontage";
 import { rotateVector } from "@scenurgy/asset-sdk";
 import type {
   AssetBounds,
@@ -22,24 +22,16 @@ import type { House } from "./parameters";
 
 /** @param p - Resolved controls. @param variation - Addressable decoration seed.
  * @param extended - False only for the original pinned 1.0 envelope.
- * @param level - Requested representation. @param reserve - Exact canopy stock envelope.
- * @param entryX - Signed ground-floor cut in metres for a measured open plate.
+ * @param level - Requested representation.
+ * @param interactive - Allocate the optional live Gallery leaf groups, not a site contribution.
  * @returns One transient measured draft. */
-export function survey(
-  p: House,
-  variation: number,
-  level: number,
-  extended = true,
-  reserve?: HouseCanopyReserve,
-  entryX = 0,
-  interactive = false,
-) {
+export function survey(p: House, variation: number, level: number, extended = true, interactive = false) {
   const d = new Draft(level, variation, interactive);
   terraces(d, p);
   annex(d, p);
-  facade(d, p, entryX);
+  facade(d, p);
   roof(d, p);
-  if (extended) frontage(d, p, reserve);
+  if (extended) frontage(d, p);
   if (p.interior && level === 0) interior(d, p);
   return d;
 }
@@ -73,10 +65,9 @@ function include(d: Draft, min: number[], max: number[]) {
 }
 
 /** @param p - Native controls after admission. @param symbols - Exact edition.
- * @param entryX - The station used when the corresponding façade was cut.
  * @returns The same root-local port for SDK inventories and provider composition.
  * A folded leaf, not a bounding-box estimate, makes this port available. */
-export function houseEntry(p: House, symbols = houses, entryX = 0): AttachmentPort {
+export function houseEntry(p: House, symbols = houses): AttachmentPort {
   if (!p.interior) throw RangeError("A closed façade has no walkable entry");
   return {
     id: local("entrance"),
@@ -85,7 +76,7 @@ export function houseEntry(p: House, symbols = houses, entryX = 0): AttachmentPo
     version: 1,
     required: true,
     tolerance: 0.001,
-    pose: { position: [entryX, p.plinth, p.depth / 2], rotation: identity },
+    pose: { position: [0, p.plinth, p.depth / 2], rotation: identity },
     clearance: { min: [-p.doorWidth / 2, 0, -0.24], max: [p.doorWidth / 2, 2.25, 0.24] },
   };
 }
@@ -115,7 +106,6 @@ export function houseSlot(
 /** @param p - Complete normalized controls. @param variation - Feature-keyed variation.
  * @param extended - Use the same pinned frontage algorithm for every measured LOD.
  * @param symbols - Vocabulary of the pinned edition, including all optical and support contracts.
- * @param reserve - The same native canopy envelope for every visual tier and collider.
  * @returns A stable description shared by all residency levels. The survey records
  * possible optical targets and static stock once. No positions/normals/index streams
  * or renderer resources are built until the worker receives a specific demand. */
@@ -124,10 +114,9 @@ export function construction(
   variation: number,
   extended = true,
   symbols = houses,
-  reserve?: HouseCanopyReserve,
 ): AssetConstruction {
   const { key } = symbols;
-  const near = survey(p, variation, 0, extended, reserve);
+  const near = survey(p, variation, 0, extended);
   const material = substances(p);
   const parts: AssetPart[] = [
     { id: local("house"), type: key("House"), pose: { position: origin, rotation: identity } },
@@ -181,7 +170,7 @@ export function construction(
   const min: [number, number, number] = [Infinity, Infinity, Infinity],
     max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   const lods = [0, 1, 2].map((level) => {
-    const d = level === 0 ? near : survey(p, variation, level, extended, reserve);
+    const d = level === 0 ? near : survey(p, variation, level, extended);
     include(d, min, max);
     const exact = new Set<string>();
     for (const shape of d.shapes) {

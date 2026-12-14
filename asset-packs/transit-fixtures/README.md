@@ -31,8 +31,9 @@ local to this inspection; signed Site geometry and contacts stay static.
 
 Not verified on phones; geometry does not certify passenger safety, structural support, watertightness, payment processing or marine performance. Compare [Routes](../routes/README.md) for network alignments and [Streetscape](../streetscape/README.md) for public seating, shelters and fences.
 
-## World Composer stock
+## Use in a generated world
 
-The [Standard Site link](site-stock.ts) installs only the genuinely freestanding ticket machine, wheel stop and fare gate on verified dry ground. It grants no train, station, pier, payment, animated gate or route. Platform edges/screens, stair hoods and berth fittings retain their independent builders but require a measured host edge, aperture or marine bearing to participate in World construction.
-
-See the [native Site placement matrix](../../tests/integration/assets/site-native-fixtures.test.ts) for scoped keyed builds, cold readback and negative contact checks.
+The [Vector World asset catalog](../generation/resolver/README.md) adapts independent
+native fixtures by class. Builders own real geometry, fit controls and LOD. The caller
+supplies available space and verifies the placement; a Models preset does not select a
+world layout or grant physical support.

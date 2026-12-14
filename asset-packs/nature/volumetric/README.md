@@ -1,6 +1,6 @@
 # Subtractive rock volumes and physical terrain entrances
 
-[Nature pack](../README.md) · [Spatial layout](../../../docs/SPATIAL_LAYOUT_PLAN.md) · [T09 / G09](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#8-verification-fixtures-and-oracles)
+[Nature pack](../README.md) · [Spatial layout](../../../docs/SPATIAL_LAYOUT_PLAN.md) · [Vector World design](../../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
 ![Exterior of the terraced subtraction example](subtractive-volume.jpg)
 
@@ -20,14 +20,14 @@ This is **geometry**, not a semantic rule, path planner, scene-specific builder,
 2. [Readback](readback.ts) measures each actual stream separately. Decode frame metres without snapping, validate unit square winding and complementary triangle coverage, reject duplicates, bad shading normals, unused vertices and off-grid surfaces. Integrate signed crossings along every X row to **recover the enclosed solid**, then check every reconstructed boundary on _all three_ axes. The result must also agree with the independently supplied current materialization grant. A sealed collider cannot borrow an open visible mouth.
 3. [Portal verification](portal.ts) reads the recovered volume. Every transverse cell over the requested walking sweep needs continuous native ground below and empty body space above. The exterior approach must see sky, the interior must have actual solid cover, and both jambs and the lintel must surround an open face at the same gate with no step. Report world-space floor, gate plane, width, headroom, length and minimum solid thickness above the interior. An upper void can reduce cover without deleting the separating solid. These facts are bounded to the submitted geometry; no other object, slope, actor, dynamic fluid or destination is silently attested.
    The optional [measured walk](portal.ts) exposes its two supported frame-millimetre endpoints.
-   Another provider can try a [physical join](../../../packages/generation/spatial/routes/README.md)
+   Another provider can try a [physical join](../../../packages/asset-sdk/geometry-evidence/joint.ts)
    at one end, but still needs a common grant and independent floor/clearance proof in both streams.
 4. Bounds are checked before allocating. Surface work is capped at 4,096 quads (or a lower caller budget) and 32 boxes. Memory and work depend on the bounded local cells, box intersections and exposed surface, not world area. Optional cancellation throws; optional low-cardinality OpenTelemetry callbacks classify build and verification without logging geometry or creating authority. `Built` does not imply `Verified`; `Rejected` excludes only this assignment, while unknown inputs and budget exhaustion do not prove infeasibility.
 
 ## A continuous void boundary
 
 [traceVoidBoundary](implicit.ts) is a separate **numerical primitive** for
-[bounded scalar fields](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#dungeons-caves-and-terrain-openings).
+[Vector World design](../../../docs/VECTOR_WORLD_GENERATION_PLAN.md).
 It does not replace the voxel grant, admit a site, allocate identities,
 install materials or supply contacts. The caller owns the field, grant,
 feature attribution and LOD. A closed output does **not** establish

@@ -7,9 +7,9 @@ import {
   parseLocalId,
   parseWorldSeed,
 } from "@scenurgy/contracts";
-import { measureStaticPlacement } from "@scenurgy/generation";
+import { measureStaticPlacement } from "@scenurgy/asset-sdk";
 import { interiorManifest, interiorManifest1_0 } from "@scenurgy/interior-pack";
-import { loadWorkerCatalog } from "../../../apps/client/compute/logic/logic-input";
+import { loadWorkerCatalog } from "../../../apps/client/assets/committed/worker-catalog";
 import { loadWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 
 /** @param value - Fixture durable ID. @returns Branded identity. */

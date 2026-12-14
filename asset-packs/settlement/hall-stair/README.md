@@ -1,6 +1,6 @@
 # Straight hall stair: a measured, welded flight
 
-[Settlement pack](../README.md) · [Public pack operation](index.ts) · [Stage 1](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Independent fixture](../../../tests/integration/assets/hall-stair.test.ts)
+[Settlement pack](../README.md) · [Public pack operation](index.ts) · [Vector World design](../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Independent fixture](../../../tests/integration/assets/hall-stair.test.ts)
 
 The stateless [StraightHallStairBuilder](builder.ts) supplies a fixed straight flight and upper landing for the 16 × 14 m, two-floor hall reference. It writes neither World state nor scene/physics objects. The two adjacent floors, open stairwell, outside access, headroom and readiness belong to the composition, not to a stand-alone staircase certificate.
 

@@ -3,7 +3,6 @@ import { expect, it } from "vitest";
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import { TerrainTileBuilder } from "@scenurgy/nature-pack";
-import { terrainDomain, terrainRecipe } from "@scenurgy/nature-pack/elevation/terrain-design";
 import {
   LandscapeSampler,
   gradedGallery,
@@ -24,8 +23,22 @@ const field: CaveField = {
 };
 const grant = { protected: [], complete: true },
   cell = { x: 3, z: -1 };
+// Keep these terrain cases on the same signed relief fixture without bringing back
+// the retired World coordinator's catalog, discovery, or published design identity.
 const landscape = (seed: number) =>
-  LandscapeSampler.prepare(terrainRecipe(parseWorldSeed(seed)), terrainDomain());
+  LandscapeSampler.prepare(
+    {
+      seed: parseWorldSeed(seed),
+      frame: parseDurableId("terrain:surface", ""),
+      featureKey: "reference/upland",
+      datumMm: 0,
+      bands: [
+        { kind: "smooth", wavelengthM: 96, amplitudeMm: 16000 },
+        { kind: "ridge", wavelengthM: 28, amplitudeMm: 6500 },
+      ],
+    },
+    { min: { x: -1, z: 0 }, maxExclusive: { x: 2, z: 1 } },
+  );
 
 it("cuts supported level ground in all directions at three distinct LODs, without moving the throat", () => {
   for (const toward of ["north", "south", "east", "west"] as const) {

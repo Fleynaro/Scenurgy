@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { galleryJson, type GalleryField, type GalleryMesh } from "@scenurgy/asset-sdk";
 import { checkedValues, measure, readSettings } from "../../apps/client/gallery/catalog";
 import { measureModel } from "../../apps/client/gallery/rendering/bounds";
-import { modelPayload, readModelReply } from "../../apps/world-host/director-translation/model";
+import { modelPayload, readModelReply } from "../../apps/world-host/model-prompt/model";
 
 const builder = {
   key: "proof/preview",

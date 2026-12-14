@@ -3,7 +3,7 @@ import type { SurfaceRange } from "@scenurgy/asset-sdk";
 import type { LocalId, QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
-import { logicalCount, logicalDigest, logicalFields } from "../../compute/logic/logic-input";
+import { wireCount, wireDigest, wireFields } from "../../compute/wire-fields";
 
 /** Controls common to the furniture operation previews. */
 interface FurnitureFinish {
@@ -66,7 +66,7 @@ export interface PreviewPart {
 export interface AssetPreviewReply {
   /** Reply discriminant. */ readonly kind: "asset.preview.result";
   /** Worker recomputed immutable recipe pin. */ readonly digest: string;
-  /** Original solve trace across browser realms. */ readonly traceId: string;
+  /** Original preview trace across browser realms. */ readonly traceId: string;
   /** Asset frame limits used to position the preview camera. */ readonly bounds: {
     readonly min: Vec3;
     readonly max: Vec3;
@@ -130,7 +130,7 @@ function vector(raw: unknown): Vec3 {
  * @returns Valid preview buffers under the requested allocation budget.
  */
 export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewReply {
-  const reply = logicalFields(raw, [
+  const reply = wireFields(raw, [
     "kind",
     "digest",
     "traceId",
@@ -146,7 +146,7 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
     reply.meshes.length > 32
   )
     throw new RangeError("Asset preview correlation mismatch");
-  const box = logicalFields(reply.bounds, ["min", "max"]);
+  const box = wireFields(reply.bounds, ["min", "max"]);
   const bounds = { min: vector(box.min), max: vector(box.max) };
   if (bounds.min.some((component, index) => component > (bounds.max[index] ?? -Infinity)))
     throw new RangeError("Inverted preview bounds");
@@ -156,7 +156,7 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
   const slotOwners = new Map<LocalId, Pick<PreviewSurface, "part" | "appearance">>();
   let surfaceCount = 0;
   const meshes = reply.meshes.map((rawMesh: unknown): PreviewMesh => {
-    const mesh = logicalFields(rawMesh, ["id", "surfaces", "positions", "normals", "indices"]);
+    const mesh = wireFields(rawMesh, ["id", "surfaces", "positions", "normals", "indices"]);
     const { positions, normals, indices } = mesh;
     if (
       !(positions instanceof Float32Array) ||
@@ -187,15 +187,15 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
       throw new RangeError("Invalid preview surface budget");
     let next = 0;
     const surfaces = mesh.surfaces.map((rawRange: unknown): PreviewSurface => {
-      const entry = logicalFields(rawRange, [
+      const entry = wireFields(rawRange, [
         "firstIndex",
         "indexCount",
         "slot",
         "part",
         "appearance",
       ]);
-      const firstIndex = logicalCount(entry.firstIndex);
-      const indexCount = logicalCount(entry.indexCount);
+      const firstIndex = wireCount(entry.firstIndex);
+      const indexCount = wireCount(entry.indexCount);
       if (
         firstIndex !== next ||
         indexCount === 0 ||
@@ -231,11 +231,11 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
     meshes.some((mesh) => mesh.surfaces.some((range) => !ids.has(range.part)))
   )
     throw new RangeError("Preview draw has no unique construction attribution");
-  if (triangles !== logicalCount(reply.triangles) || triangles > 12000)
+  if (triangles !== wireCount(reply.triangles) || triangles > 12000)
     throw new RangeError("Preview triangle allowance mismatch");
   return {
     kind: "asset.preview.result",
-    digest: logicalDigest(reply.digest),
+    digest: wireDigest(reply.digest),
     traceId,
     bounds,
     meshes,
@@ -254,7 +254,7 @@ function decodeParts(raw: unknown): readonly PreviewPart[] {
   if (!Array.isArray(raw) || raw.length > 32)
     throw new RangeError("Preview part table exceeds budget");
   const parts = raw.map((entry: unknown): PreviewPart => {
-    const part = logicalFields(entry, ["id", "type", "ports"], ["parent"]);
+    const part = wireFields(entry, ["id", "type", "ports"], ["parent"]);
     if (!Array.isArray(part.ports) || part.ports.length > 16)
       throw new RangeError("Preview port table exceeds budget");
     return {

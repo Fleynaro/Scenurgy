@@ -2,7 +2,7 @@
 
 [Streetscape](../README.md) · [Fence builder](index.ts) · [Survey validator](layout.ts)
 
-A vertical barrier, not an automatic property-boundary or path solver. The [urban reference gallery](../../../docs/images/README.md#3-settlements-and-cities) motivates clear silhouettes and real gaps. No image is sampled by the builder. The static installation preserves its authored angle. Models and a [separately installed World gate](../world/README.md) also support a live signed swing after generation. Neither is a safety or navigation proof.
+A vertical barrier, not an automatic property-boundary or path solver. The [urban reference gallery](../../../docs/images/README.md#3-settlements-and-cities) motivates clear silhouettes and real gaps. No image is sampled by the builder. The static installation preserves its authored angle. Models also supports a live signed swing after construction. This is not a safety or navigation proof.
 
 **Layout.** Regular runs start at (-bays × pitch / 2, 0, 0), initially advance along X and optionally turn toward Z after half the spans. The alternative `survey` accepts two to six [x,y,z] post feet in asset-local metres, for example `[[-2,0,0],[0,0.3,0],[1,0.2,2]]`. It takes precedence over the four regular layout fields. Keep coordinates within ±32 m, horizontal spacing between 1 and 4 m, grade within ±35% and non-neighbouring feet at least 0.55 m apart. Empty or duplicate segments fail; use `[]` for regular placement. Survey errors are not replaced by a default run. One post belongs to each survey station, including turns; end and pier datums are stable. The host still checks non-adjacent panels, neighbouring features and swept gate clearances.
 
@@ -70,37 +70,6 @@ Manor ironwork, measured on the actual SDK gallery path. The stable logical inve
 | Far    |       896 |        40320 |            3 |
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
-
-
-## Optional dry verge entry
-
-One separately installed [Site adapter](site-gate.ts) offers a measured
-pedestrian opening in a three-bay fence. It reuses the original native
-builder: two fixed panels and a real centre leaf held at 90 degrees share
-four level piers. Period, richness and hue change post and rail substances,
-pitch, height, pier width, picket fill, hardware and coating, without
-selecting a style-specific geometry path.
-
-Both returned tiers retain the native foot, indexed member and slot
-identities. Starting from the actual two middle ground datums, the reader
-requires a conservatively empty 0.84 m × 2.10 m prism through the whole
-assembly, with a 10 mm margin beyond its observed depth. Each drawn
-triangle and posed solid box must separate on at least one axis. A
-conservative overlap refuses rather than inferring a missing clearance;
-an ambiguous grazing case is not rounded into empty space.
-
-The existing [signed V3 verge receiver](../../../apps/client/composition/transport/sidewalk-fixtures/README.md)
-still checks the complete native terrain bearing and both public walks.
-It cannot attach fence owners across separate cells. The single dry
-station budget, explicit review, exact cold reader, and no-on-walk rule
-are unchanged. A static open leaf is not an animation, a locked door or
-automatic access to any unrelated property.
-
-[Ordinary World verification](../../../tests/integration/spatial/signed-gated-fence.test.ts)
-checks cold publication beside independent civic stock, the physical
-opening and solid neighbouring panels at both tiers, and refusal on
-insufficient soil or a substituted closed gate. The images above remain
-the separate native Gallery source, not a new World screenshot.
 
 ## HD inspection
 

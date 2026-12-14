@@ -18,7 +18,7 @@ Default visible component families: `leg`, `apron`, `moulding`, `leaf`, `insert`
 
 `table / leaves / extend` moves both end assemblies together, then brings the centre bank up to the table plane. The first 72 ticks separate the two halves on parallel metal rails. The remaining 28 lift the inserts, attached trim, posts and tray. Reverse anywhere: the centre bank must clear both lower edge mouldings before the end assemblies can slide in. The feet and frame stay in place.
 
-A non-zero `extension` sets the added length as a ratio of width and starts at the extended stop. A zero value starts folded, with the standard 0.29-width kit already stowed underneath. Changing `leaves` divides the same span into one to four physical panels. No part is spawned during travel. The [telescoping workshop](extension.ts) is used by Models and the [isolated World installation](../../world/README.md), not earlier signed v1 tables. [Geometry tests](../../../../tests/unit/furniture-runtime-storage.test.ts) compare both authored poses and check overlap throughout the shortest and longest extension range.
+A non-zero `extension` sets the added length as a ratio of width and starts at the extended stop. A zero value starts folded, with the standard 0.29-width kit already stowed underneath. Changing `leaves` divides the same span into one to four physical panels. No part is spawned during travel. The [telescoping workshop](extension.ts) is used by Models, not earlier signed v1 tables. [Geometry tests](../../../../tests/unit/furniture-runtime-storage.test.ts) compare both authored poses and check overlap throughout the shortest and longest extension range.
 
 ### Editable examples
 

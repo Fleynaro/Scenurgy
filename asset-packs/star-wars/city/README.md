@@ -3,8 +3,8 @@
 [Pack index](../README.md) · [Public exports](index.ts) · [Composition tests](../../../tests/integration/assets/coruscant.test.ts)
 
 Choose **Models → Star Wars → City**. Each scale is a separate card.
-A district is an arrangement, not a kind of mesh. There is no Stage 1
-planner or new persistent World operation here.
+A district is an arrangement, not a kind of mesh. This builder assembles
+a static district; it is not a persistent World operation.
 
 | Card                                                    | Reusable piece                                                                                   |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

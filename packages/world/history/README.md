@@ -2,7 +2,7 @@
 
 [Parent module and public entry](../README.md)
 
-When a host explicitly passes a reviewed head to `begin` and `commit`, its identity must still match after instrumentation starts and before the synchronous writer operation runs. This narrows a reviewed command without changing the ordinary writer grant or serialized intent. See [generation execution](../../generation/execution/README.md).
+When a host explicitly passes a reviewed head to `begin` and `commit`, its identity must still match after instrumentation starts and before the synchronous writer operation runs. This narrows a reviewed command without changing the ordinary writer grant or serialized intent.
 
 Owns exact-revision transaction publication, deduplicated receipts, replay and pin checks. The same journal receives authorized proposals from any installed provider.
 
@@ -10,7 +10,7 @@ Owns exact-revision transaction publication, deduplicated receipts, replay and p
 
 A trusted host can pre-authorize up to 32 complete alternatives on the same World, timeline and continuity. [Preparation](journal.ts) checks the exact role set and all writes against a single immutable grant before the independent verifier runs. The worker cannot choose an index, mix rights, nest choices or change the delivery fence. Only the winning proposal enters history. See the [transaction tests](../../../tests/integration/world/transactions.test.ts).
 
-`batchAtRevision` retrieves the exact event batch that produced a known logical revision in a live, replayed or inherited prefix. A specialist can remeasure a stored witness at the original timeline and prior revision without scanning unrelated commands. Receipt-only success and cancellation advance only the receipt cursor.
+`batchAtRevision` retrieves the exact event batch that produced a known logical revision in a live, replayed or inherited prefix. A caller can remeasure a stored witness at the original timeline and prior revision without scanning unrelated commands. Receipt-only success and cancellation advance only the receipt cursor.
 
 `birthBatch(owner)` retrieves the first event batch containing the owner's genesis, including on a recovered timeline and after destruction. Looking up the first batch in a journal would attribute every later object to the wrong request.
 
@@ -22,7 +22,7 @@ through the same event/receipt codec, returning only frozen read functions.
 Before a publication includes receipt-only bindings and cancellations in
 their original order, even when they finished during that attempt. It does
 not restore the earlier admission-time cursor, a worker lease, or a write
-grant. The same originating prefix can be read on a Continue fork; this
+grant. The same originating prefix can be read on a child timeline fork; this
 reader refuses a child-owned cut rather than flattening its ancestry.
 An intervening catalog transition uses the earlier pin before the cut.
 The default and maximum are 100 terminal records, not a scanned scene or an
@@ -47,6 +47,6 @@ The [live command boundary](mechanism-command.ts) checks time before claiming
 an ID and the journal checks it again when preparing a write. A retired
 attempt is not a terminal receipt. An authenticated single-use delivery may
 settle only its own token under the same writer; superseded tokens cannot
-cancel later attempts. [Authority tests](../../../tests/integration/world/mechanism-access.test.ts)
+cancel later attempts. [Journal mechanism tests](../../../tests/integration/world/mechanisms.test.ts)
 and [checkpoint tests](../../../tests/integration/world/root-checkpoint.test.ts)
 cover the publication and continuation fences.

@@ -5,7 +5,7 @@ import { buildHallStair } from "@scenurgy/settlement-pack/hall-stair";
 import { expect, it } from "vitest";
 import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
 import type { StairFlight } from "../../../apps/client/physics/traversal";
-import { capOwner, obstructedOpening } from "../hall/hall-native-world";
+import { capOwner, obstructedOpening } from "./hall-fixture";
 import { withNativeContacts } from "./native-contact-chamber";
 import type { IndexedContact } from "./native-contact-chamber";
 

@@ -1,5 +1,4 @@
-import { parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
-import { planSurfaceDemand, prepareSurfaceFace } from "@scenurgy/generation";
+import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler, TerrainTileBuilder, terrainEdgeProfile } from "@scenurgy/nature-pack";
 import type { TerrainTile, TerrainDetail, TerrainSide } from "@scenurgy/nature-pack";
 import { describe, it, expect } from "vitest";
@@ -15,13 +14,6 @@ const recipe = {
     { kind: "ridge" as const, amplitudeMm: 1200, wavelengthM: 32 },
   ],
 };
-const crossing = {
-  frame,
-  feature: parseDurableId("fixture:terrain", "/feature"),
-  slot: parseLocalId("heightProfile", "/slot"),
-  revision: 9,
-};
-
 /** The test reconstructs seam incidence from real indexed triangles, independently of the provider's edge table. */
 function meshOracle(tile: TerrainTile): {
   open: Set<string>;
@@ -131,7 +123,7 @@ describe("first T07 reference terrain mesh", () => {
       expect(terrainEdgeProfile(tile, "west").every((p) => p.heightMm === 1250)).toBe(true);
     }
   });
-  it("preserves actual edge positions, shading normals and the same T06 pin across mixed detail and reversed jobs", async () => {
+  it("preserves actual edge positions, shading normals across mixed detail and reversed demand", async () => {
     const s = await ReliefSampler.prepare(recipe),
       b = new TerrainTileBuilder(s);
     const cells = [
@@ -139,15 +131,9 @@ describe("first T07 reference terrain mesh", () => {
       { x: 0, z: -1 },
       { x: -1, z: 0 },
     ];
-    const plan = planSurfaceDemand(
-      { frame, min: { x: -20, z: -20 }, maxExclusive: { x: 20, z: 20 } },
-      cells,
-      0,
-    );
-    if (plan.kind !== "Planned") throw new Error("Unexpected blocked terrain demand");
     const make = (reverse: boolean) =>
       new Map(
-        (reverse ? [...plan.cells].reverse() : plan.cells).map((cell) => [
+        (reverse ? [...cells].reverse() : cells).map((cell) => [
           [cell.x, cell.z].join(":"),
           b.build(cell, cell.x === -1 && cell.z === -1 ? 4 : 64),
         ]),
@@ -176,16 +162,7 @@ describe("first T07 reference terrain mesh", () => {
       expect(edge).toEqual(readEdge(neighbor, c));
       // This is actual elevation change (not a flat mesh with differing metadata).
       expect(new Set(edge.map((p) => p[1])).size).toBeGreaterThan(12);
-      expect(
-        await prepareSurfaceFace(core.cell, neighbor.cell, crossing, terrainEdgeProfile(core, a)),
-      ).toEqual(
-        await prepareSurfaceFace(
-          neighbor.cell,
-          core.cell,
-          crossing,
-          terrainEdgeProfile(neighbor, c),
-        ),
-      );
+      expect(terrainEdgeProfile(core, a)).toEqual(terrainEdgeProfile(neighbor, c));
     }
   });
   it("charges exact typed-buffer and sampler budgets and exports one bounded span per tile", async () => {

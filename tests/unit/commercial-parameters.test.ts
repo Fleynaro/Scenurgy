@@ -6,10 +6,7 @@ import {
   decodeCommercial,
 } from "@scenurgy/buildings-pack/commercial/parameters";
 import { checkedValues } from "../../apps/client/gallery/catalog";
-import {
-  modelPayload,
-  validateModelRequest,
-} from "../../apps/world-host/director-translation/model";
+import { modelPayload, validateModelRequest } from "../../apps/world-host/model-prompt/model";
 
 it("shares all commercial pins with the editor and isolated model relay", () => {
   const descriptor = {

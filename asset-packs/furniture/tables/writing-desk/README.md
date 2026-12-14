@@ -12,7 +12,7 @@ A kneehole pedestal fixes an independently fitted drawer bank beneath a leather-
 
 Slide a pedestal drawer independently on the selected bank. Closed trays retain their sides and bottom under the desktop.
 
-The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+Models retains the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
 
 ## Construction and use
 

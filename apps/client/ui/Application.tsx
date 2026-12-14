@@ -5,10 +5,9 @@ import { Home } from "./Home";
 import { applySavedAppearance } from "./shell";
 import "./shell.css";
 
-// These routes also have HTML entries for bookmarks and static hosting. Keep both the
-// generator registry and diagnostic worker imports out of the initial menu graph.
+// The world editor has its own document and worker lifecycle. Keep that graph,
+// Gallery and the diagnostics worker out of the first menu paint.
 const GalleryScreen = lazy(() => import("../gallery/GalleryScreen"));
-const WorldScreen = lazy(() => import("../player/WorldScreen"));
 const ProbeScreen = lazy(() => import("../diagnostics/ProbeScreen"));
 
 /** @returns The address including any typed preset or checkpoint request. */
@@ -21,8 +20,7 @@ function currentRoute(): string {
 function Application() {
   const [route, setRoute] = useState(currentRoute);
   const path = route.split("?")[0];
-  const player = path === "/world.html",
-    probe = path === "/probe.html",
+  const probe = path === "/probe.html",
     gallery = path === "/models.html";
 
   useLayoutEffect(() => {
@@ -38,13 +36,11 @@ function Application() {
   useLayoutEffect(() => {
     document.title = gallery
       ? "Scenurgy | Asset Browser"
-      : player
-        ? "Scenurgy | Explore a world"
-        : probe
-          ? "Scenurgy | Foundation probe"
-          : "Scenurgy";
+      : probe
+        ? "Scenurgy | Foundation probe"
+        : "Scenurgy";
     if (!gallery) window.scrollTo(0, 0);
-  }, [route, player, probe, gallery]);
+  }, [route, probe, gallery]);
 
   /** @param event - Only intercept ordinary in-tab links belonging to this shell.
    * Native downloads, fragments, new tabs and other software keep browser handling. */
@@ -67,7 +63,7 @@ function Application() {
       anchor.hasAttribute("download") ||
       anchor.origin !== location.origin ||
       anchor.hash ||
-      !["/", "/index.html", "/world.html", "/probe.html", "/models.html"].includes(anchor.pathname)
+      !["/", "/index.html", "/probe.html", "/models.html"].includes(anchor.pathname)
     )
       return;
     event.preventDefault();
@@ -86,15 +82,7 @@ function Application() {
           </main>
         }
       >
-        {gallery ? (
-          <GalleryScreen route={route} />
-        ) : player ? (
-          <WorldScreen />
-        ) : probe ? (
-          <ProbeScreen />
-        ) : (
-          <Home />
-        )}
+        {gallery ? <GalleryScreen route={route} /> : probe ? <ProbeScreen /> : <Home />}
       </Suspense>
     </div>
   );

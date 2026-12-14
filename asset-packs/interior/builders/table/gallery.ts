@@ -47,7 +47,7 @@ export default {
     },
   ],
   async build(values) {
-    const { interiorManifest, linkInteriorTable } = await import("../../index");
+    const { interiorManifest, linkInteriorTable } = await import("../../joinery");
     const { lod, seed, ...dimensions } = values;
     return buildGalleryProvider(
       interiorManifest,

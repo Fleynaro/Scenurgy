@@ -1,8 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
-import { verifyExclusiveLayout } from "@scenurgy/generation";
-import { placeForeignBody } from "../generation/occupied-fixture";
-import type { AreaPlacement, ExclusiveLayoutScope } from "@scenurgy/generation";
+import { placeForeignBody } from "./obstacle-fixture";
 import { columnConflict, occupiedAssetBounds, surveyColumns, WorldJournal } from "@scenurgy/world";
 import type {
   CheckedProposal,
@@ -29,7 +27,9 @@ it("publishes a checked layout with its owner and protects the reserved footprin
   const journal = new WorldJournal(genesis, {
     instrumentation: {
       start: (phase) => ({
-        finish: (status, reason, counters) => { events(phase, status, reason, counters); },
+        finish: (status, reason, counters) => {
+          events(phase, status, reason, counters);
+        },
       }),
     },
   });
@@ -41,24 +41,16 @@ it("publishes a checked layout with its owner and protects the reserved footprin
     parseLocalId("north", ""),
     parseLocalId("south", ""),
   ] as const;
-  const scope: ExclusiveLayoutScope = {
-    frame,
-    usable: { min: [-5, 0], max: [2, 6] },
-    requires: [
-      { id: names[0], minSquareMillimetres: 20_000_000 },
-      { id: names[1], minSquareMillimetres: 12_000_000 },
-      { id: names[2], minSquareMillimetres: 10_000_000 },
-    ],
-  };
-  const offered: readonly AreaPlacement[] = [
+  const usable = { min: [-5, 0], max: [2, 6] } as const;
+  // A fixed independent layout belongs to the test, not to a planner or to
+  // the journal. The trusted verifier checks the witness from applied claims.
+  const offered = [
     { id: names[0], bounds: { min: [-3, 0], max: [2, 4] } },
     { id: names[1], bounds: { min: [-5, 0], max: [-3, 6] } },
     { id: names[2], bounds: { min: [-3, 4], max: [2, 6] } },
-  ];
-  const checked = verifyExclusiveLayout(scope, { frame, placements: offered });
-  if (checked.kind !== "Witnessed") throw new Error("Expected a feasible floor partition");
-  const witness = await canonicalHash({ scope, layout: checked.layout });
-  const reservations: readonly PlanarReservation[] = checked.layout.placements.map((placement) => ({
+  ] as const;
+  const witness = await canonicalHash({ frame, usable, offered });
+  const reservations: readonly PlanarReservation[] = offered.map((placement) => ({
     id: id(`reservation:${placement.id}`),
     obligation,
     owner,
@@ -77,7 +69,7 @@ it("publishes a checked layout with its owner and protects the reserved footprin
     destroyIds: [],
     roles: [],
   };
-  const allowed = { ...grant, planarClaims: [{ owner, obligation, frame, bounds: scope.usable }] };
+  const allowed = { ...grant, planarClaims: [{ owner, obligation, frame, bounds: usable }] };
   const intent = { ...base, commandId: id("command:rooms"), hash: witness };
   const proposal: Proposal = {
     events: [
@@ -103,11 +95,10 @@ it("publishes a checked layout with its owner and protects the reserved footprin
       const record = candidate.after.reservation(id(`reservation:${name}`));
       return record === undefined ? [] : [{ id: name, bounds: record.bounds }];
     });
-    const independent = verifyExclusiveLayout(scope, { frame, placements: applied });
     return (
-      independent.kind === "Witnessed" &&
+      applied.length === offered.length &&
       candidate.after.entity(owner)?.status === "live" &&
-      (await canonicalHash({ scope, layout: independent.layout })) === witness
+      (await canonicalHash({ frame, usable, offered: applied })) === witness
     );
   });
   // A future revision stamp cannot describe the proposed R0 -> R1 state.
@@ -131,8 +122,13 @@ it("publishes a checked layout with its owner and protects the reserved footprin
   expect(verifier).toHaveBeenCalledOnce();
   expect(journal.head().revision).toBe(1);
   expect(previous.occupancy(frame, 1)).toEqual({ assets: [], reservations: [] });
-  expect(journal.read().occupancy(frame, 3).reservations.map((claim) => claim.id).sort())
-    .toEqual(reservations.map((claim) => claim.id).sort());
+  expect(
+    journal
+      .read()
+      .occupancy(frame, 3)
+      .reservations.map((claim) => claim.id)
+      .sort(),
+  ).toEqual(reservations.map((claim) => claim.id).sort());
   expect(() => journal.read().occupancy(frame, 2)).toThrow("Reservation survey exceeds budget");
   expect(journal.read().occupancy(id("other:plane"), 1).reservations).toEqual([]);
   expect(journal.batchAtRevision(0)).toBeUndefined();

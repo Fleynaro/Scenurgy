@@ -1,5 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import { triangleTouchesBox, type ClearanceBox } from "@scenurgy/spatial-solver";
+import { triangleTouchesBox, type ClearanceBox } from "@scenurgy/asset-sdk";
 import { expect, it } from "vitest";
 
 /**

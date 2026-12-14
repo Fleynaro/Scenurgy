@@ -12,7 +12,7 @@ A freestanding full-length mirror sits between turned pivot posts carried on lon
 
 Tilt the framed glass through −18° to +18°. The midpoint is vertical. The shaft and posts stay fixed; the lower rail clears the stretcher.
 
-The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+Models retains the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
 
 ## Construction and use
 

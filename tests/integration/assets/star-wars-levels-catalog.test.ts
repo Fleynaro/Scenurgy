@@ -6,7 +6,7 @@ import { walkwayProvider } from "@scenurgy/star-wars-pack/levels/walkway";
 import { consoleProvider } from "@scenurgy/star-wars-pack/props/console";
 import { discover } from "../../../apps/client/gallery/catalog";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
-import { loadWorkerCatalog } from "../../../apps/client/compute/logic/logic-input";
+import { loadWorkerCatalog } from "../../../apps/client/assets/committed/worker-catalog";
 
 it("discovers separate editable hall, walkway and console cards without replacing old keys", async () => {
   const { builders, catalog } = await discover({

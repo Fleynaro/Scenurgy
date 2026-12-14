@@ -1,6 +1,6 @@
 # Runtime object interactions
 
-Status: implementation branch. This plan records the target and gates, not features already shipped.
+Models supports runtime controls on verified assets. The Vector world preview does not execute these commands. This plan distinguishes the current Models/journal evidence from future simulation integration.
 
 ## Contract
 
@@ -53,18 +53,16 @@ unauthorized denials, and consistent moving-body, visibility and traversal probe
 
 ## Current acceptance surfaces
 
-Check these gates independently. A green Gallery test is not a passing World
-test, and a clear aperture probe is not a route planner.
+Check these gates independently. A green Models test is not a World simulation
+pass, and a clear aperture probe is not a route planner.
 
 | Surface | Available behavior | Evidence or remaining boundary |
 | --- | --- | --- |
-| Models → Interact | Existing model varies its owned leaves/joints without a new worker build. Different copies and actuator phases stay independent. | [Browser tests](../tests/browser/gallery-interactions.spec.ts) and [catalog evidence](asset-interaction-coverage.json). |
-| World → Levels with interactions | Commands target a pinned child occurrence; native moving contacts and renderer consume the same tick. Save/Continue resumes at the captured pose and admits subsequent commands in the continued lineage. | [Browser tests](../tests/browser/levels-interactions.spec.ts). Legacy static Levels is intentionally unchanged. Continued lineage has a bounded archive-depth limit, not unlimited compaction. |
-| Passage clearance | On-demand local upright-capsule sweep through the chosen aperture against current native geometry; missing coverage never implies clearance. | Works only where validated native contact admission succeeded. No floor, full-route, multi-actor or future-tick claim. |
-| Aperture visibility | Probe a selected nearby aperture from the current camera against the verified exact optical surfaces, using current committed mechanism state. | [Browser test](../tests/browser/levels-optics.spec.ts). Beyond admitted coverage the result is Unknown; this is not NPC sight or automatic visibility updates every frame. |
-| Remaining rollout | Expand independent child controls and add verified adapters for other World providers. | [Audit](ASSET_INTERACTION_AUDIT.md) separates implemented Gallery motion from candidate controls, passive assets and unresolved designs. |
+| Models → Interact | An existing model varies its owned leaves or joints without a worker rebuild. Mechanisms at separate occurrence paths remain independent. | [Browser tests](../tests/browser/gallery-interactions.spec.ts) and [catalog evidence](asset-interaction-coverage.json). |
+| Models → Flight / Damage | Eligible supported assets retain their material/fracture ownership separately from the moving parts and allow return to their intact view. | [Joint and damage checks](../tests/browser/gallery-surface-damage.spec.ts) and [vehicle geometry](../tests/integration/assets/vehicle-fracture.test.ts). |
+| Journal mechanics | Authorized commands can replay sparse occurrence state. | [Journal tests](../tests/integration/world/mechanisms.test.ts); the Vector editor does not host this dispatcher. |
+| Native contact and optics primitives | Independent mechanisms update actual local contact/optical projections when given a certified placement and pose. | [Native contacts](../tests/integration/physics/mechanism-contacts.test.ts) and [optical rays](../tests/integration/perception/mechanism-rays.test.ts); this does not establish route clearance in Vector World. |
+| Remaining rollout | Verify additional controls and install adapters for durable scenes. | [Audit](ASSET_INTERACTION_AUDIT.md) distinguishes implemented Models motion from candidates and passive assets. |
 
-Run only the affected browser group after the local build, for example
-`npm run test:browser -- tests/browser/levels-interactions.spec.ts tests/browser/levels-optics.spec.ts --workers=1`.
-The corresponding local test files avoid building the browser bundle while
-checking descriptor validation, real geometry, native contacts and replay.
+Run the affected browser group after the local build, for example
+`npm run test:browser -- tests/browser/gallery-interactions.spec.ts tests/browser/gallery-surface-damage.spec.ts --workers=1`.

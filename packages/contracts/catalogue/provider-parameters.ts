@@ -1,4 +1,4 @@
-import { array, record, reject, text } from "../admission/decode";
+import { array, record, reject, text } from "../values/decode";
 import { ContractFault } from "../values/fault";
 import { parseLocalId, parseSymbol } from "../values/identity";
 

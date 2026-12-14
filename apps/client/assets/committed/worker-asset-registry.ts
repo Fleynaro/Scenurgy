@@ -2,8 +2,8 @@ import { AssetRegistry } from "@scenurgy/asset-runtime";
 import type { AssetProviderPack, InstalledProvider } from "@scenurgy/asset-sdk";
 import { canonicalHash } from "@scenurgy/contracts";
 import type { Catalog } from "@scenurgy/contracts";
-import { loadWorkerCatalog } from "../../compute/logic/logic-input";
-import type { LogicalManifest } from "../../compute/logic/logic-input";
+import { loadWorkerCatalog } from "./worker-catalog";
+import type { WorkerManifest } from "./worker-catalog";
 
 /**
  * Open the worker-local registry from the exact retained catalog. A linked
@@ -16,7 +16,7 @@ import type { LogicalManifest } from "../../compute/logic/logic-input";
  * @returns Verified registry with trusted factories for this execution realm.
  */
 export async function loadWorkerAssetRegistry(
-  manifests: readonly LogicalManifest[],
+  manifests: readonly WorkerManifest[],
   expected: string,
   signal: AbortSignal,
   supplied?: readonly AssetProviderPack[],
@@ -39,7 +39,9 @@ export async function linkWorkerAssetRegistry(
   supplied?: readonly AssetProviderPack[],
 ): Promise<AssetRegistry> {
   signal.throwIfAborted();
-  const packs = supplied ?? (await import("./installed-packs")).bundledAssetPacks;
+  const packs =
+    supplied ??
+    (await import("../installed-packs").then(({ installation }) => installation.assets()));
   const links: InstalledProvider[] = [];
   const linked = new Set<string>();
   for (const pack of packs) {

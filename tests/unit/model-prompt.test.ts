@@ -5,7 +5,7 @@ import {
   modelPayload,
   readModelReply,
   validateModelRequest,
-} from "@scenurgy/world-host/director-translation/model";
+} from "@scenurgy/world-host/model-prompt/model";
 import { checkedValues } from "../../apps/client/gallery/catalog";
 
 const fields: readonly GalleryField[] = [

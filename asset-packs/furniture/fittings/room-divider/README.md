@@ -18,7 +18,7 @@ Default visible component families: `screen`, `stile`, `muntin`, `rail`, `hinge`
 
 The `fold` joint belongs to each exposed end leaf. A two-panel divider has a fixed left panel and one right hinge. Longer screens have a fixed centre span and independent end controls. The inner corner is the shared axle: projected panel pitch includes the thickness times the sine of yaw. At fraction zero the selected leaf is coplanar with its neighbour; at one the relative angle is 116°. The initial relative angle is twice the authored leaf yaw. This is not an accordion simulation of the central span.
 
-Models and the [independently installed World](../../world/README.md) share this joint. A World additionally leases moving collision boxes. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts) and [native contacts](../../../../tests/integration/world/furniture-interactions.test.ts).
+Models exposes this joint after construction. The preview does not promise moving native collision. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts).
 
 ### Editable examples
 

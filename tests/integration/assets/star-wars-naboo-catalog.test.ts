@@ -11,7 +11,7 @@ import {
   nabooN1Design,
   nabooN1Provider,
 } from "@scenurgy/star-wars-pack/spacecraft/naboo-n1-starfighter";
-import { loadWorkerCatalog } from "../../../apps/client/compute/logic/logic-input";
+import { loadWorkerCatalog } from "../../../apps/client/assets/committed/worker-catalog";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 
 async function install(manifest: typeof starWarsManifest | typeof starWarsManifest1_8) {

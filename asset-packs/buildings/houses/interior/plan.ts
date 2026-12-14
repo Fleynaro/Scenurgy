@@ -40,7 +40,7 @@ export interface Plan {
 const wall = 0.24;
 /** A shoulder-width path fits between the central balustrade and outside wall in each lane. */
 export const lane = 1.15;
-/** Fixed going in the 0.25–0.32 m Stage 1 test interval, compact enough for the shallowest lot. */
+/** Fixed going in the 0.25–0.32 m reference interval, compact enough for the shallowest lot. */
 export const going = 0.27;
 /** Casing projection on each wall face, reserved outside the requested hall clearance. */
 export const reveal = 0.018;

@@ -1,0 +1,71 @@
+import type { PageInput, Parts, Reservation, VectorMap, XZ } from "../contracts";
+import { Landscape, LandSurface } from "./fields";
+import { prepareExcavations, reservations, surveyCaves } from "./caves";
+import { excavate } from "./gallery";
+import { surfaceMeshes } from "./surface";
+import { populate } from "./vegetation";
+import { unresolvedBasins } from "./basins";
+import { surveyBearing } from "./bearing";
+
+export { prepareExcavations, surfaceMeshes };
+
+/** @returns One job's functional terrain/water sampler and fixed excavation
+ * grants. It is not durable state or a renderer object. */
+export function surfaceFor(
+  map: VectorMap,
+  surveyLocal: ReturnType<typeof prepareExcavations> = surveyCaves,
+) {
+  const landscape = new Landscape(map),
+    survey = surveyLocal(map, landscape);
+  const surface = new LandSurface(landscape, survey.portals);
+  return Object.assign(surface, survey, {
+    bearing: (footprint: readonly XZ[]) => surveyBearing(surface, footprint),
+  });
+}
+
+/** @returns Reserved excavation columns, available before any infill pass. */
+export function caveReservations(
+  map: VectorMap,
+  surface = surfaceFor(map),
+): readonly Reservation[] {
+  return reservations(surface.portals);
+}
+
+export async function buildTerrain(
+  input: PageInput,
+  surface: ReturnType<typeof surfaceFor>,
+): Promise<Parts> {
+  const { bounds, signal } = input;
+  const basins = unresolvedBasins(input.map, bounds, signal);
+  const portals = surface.portals.filter(
+    (p) =>
+      p.bounds.min.x < bounds.max.x &&
+      p.bounds.min.z < bounds.max.z &&
+      p.bounds.max.x >= bounds.min.x &&
+      p.bounds.max.z >= bounds.min.z,
+  );
+  const instances = surfaceMeshes(
+    bounds,
+    surface,
+    (x, z) =>
+      portals.some(
+        ({ collar }) =>
+          x > collar.min.x && x < collar.max.x && z > collar.min.z && z < collar.max.z,
+      ),
+    signal,
+    input.contextAt,
+  );
+  for (const p of portals) {
+    signal?.throwIfAborted();
+    const cut = excavate(p, surface, bounds, input.contextAt);
+    if (cut) instances.push(cut);
+  }
+  const cover = await populate(input, surface);
+  instances.push(...cover.instances);
+  return {
+    instances,
+    issues: [...surface.issues, ...basins, ...cover.issues],
+    dependencies: cover.dependencies,
+    reservations: reservations(portals),
+  };
+}

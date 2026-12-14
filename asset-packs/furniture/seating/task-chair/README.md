@@ -18,7 +18,7 @@ Default visible component families: `wheel`, `piston`, `spine`, `arm`, `fork`, `
 
 The `seat/bearing` swivel turns the mounted plate, cushion, back, lumbar support and installed arms and headrest by up to 90° to either side. The neutral position is 0.5. The wheel forks, spokes and piston stay put. On the lowest, widest combinations the plate clears the caster hub by reserving two wheel radii above the spoke origin, plus the plate thickness and 2 mm. Seat occupancy and rolling are not provided by this control.
 
-Models and the [independently installed World](../../world/README.md) share this joint. A World additionally leases moving collision boxes. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts) and [native contacts](../../../../tests/integration/world/furniture-interactions.test.ts).
+Models exposes this joint after construction. The preview does not promise moving native collision. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts).
 
 ### Editable examples
 

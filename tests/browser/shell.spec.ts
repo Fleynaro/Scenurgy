@@ -13,12 +13,10 @@ test("cold menu stays renderer-free and restores keyboard focus after settings",
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "New world" })).toHaveAttribute(
     "href",
-    "/world.html",
+    "/generation.html",
   );
-  await expect(page.getByRole("link", { name: "Continue" })).toHaveAttribute(
-    "href",
-    "/world.html?continue=1",
-  );
+  await expect(page.getByRole("link", { name: "World composer" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Continue" })).toHaveCount(0);
   const settings = page.getByRole("button", { name: "Settings" });
   await settings.focus();
   await page.keyboard.press("Enter");
@@ -57,44 +55,32 @@ test("cold menu stays renderer-free and restores keyboard focus after settings",
   await page.screenshot({ path: testInfo.outputPath("shell-desktop.png"), fullPage: true });
 });
 
-// These checks cover the handoff, not terrain rendering, which has its own
-// browser fixture. Disabling script here proves that no shell logic, WebGL
-// context or worker is needed just to discover and enter the demo.
-test.describe("native terrain demo link", () => {
+// The only world authoring entrance is navigable without a client bootstrap,
+// eager renderer, local storage check, or an installed worker.
+test.describe("native world generator link", () => {
   test.use({ javaScriptEnabled: false });
 
   test("is keyboard reachable and fits narrow and desktop menus", async ({ page }) => {
     await page.goto("/");
     const menu = page.getByRole("navigation", { name: "Main menu" });
-    const demo = menu.getByRole("link", { name: "Explore terrain demo" });
-    // The handoff selects a reproducible showcase, without rewriting arbitrary user seeds.
-    await expect(demo).toHaveAttribute("href", "/probe.html?terrain=1&seed=41017");
+    const generate = menu.getByRole("link", { name: "New world" });
+    await expect(generate).toHaveAttribute("href", "/generation.html");
     for (const width of [240, 360, 1280]) {
       await page.setViewportSize({ width, height: 800 });
-      // Body scrollWidth alone can miss text clipped inside the decorative
-      // hero. Check the actual control and its content, not just the viewport.
-      const bounds = await demo.boundingBox();
-      if (bounds === null) throw new Error("Missing terrain demo control");
+      const bounds = await generate.boundingBox();
+      if (bounds === null) throw new Error("Missing world generator control");
       expect(bounds.x).toBeGreaterThanOrEqual(0);
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(800);
       expect(bounds.height).toBeGreaterThanOrEqual(44);
-      expect(await demo.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
+      expect(await generate.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
     }
-    await expect(menu.getByRole("link", { name: "New world" })).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Continue" })).toBeVisible();
-    // Start in ordinary document tab order, rather than forcing focus on
-    // the target: a link buried behind an unreachable control would fail.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Scenurgy home" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(menu.getByRole("link", { name: "New world" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(menu.getByRole("link", { name: "Continue" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(demo).toBeFocused();
+    await expect(generate).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/probe\.html\?terrain=1&seed=41017$/u);
+    await expect(page).toHaveURL(/\/generation\.html$/u);
   });
 });
 

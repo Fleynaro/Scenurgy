@@ -12,7 +12,7 @@ A breakfast overhang sits above a working cupboard, independent drawers and an e
 
 Operate cupboard leaves and side trays separately. The worktop, rack, dividers and hinge pins stay in place.
 
-The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+Models retains the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
 
 ## Construction and use
 

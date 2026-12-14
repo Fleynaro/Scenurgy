@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { installGenerationPacks } from "@scenurgy/generation/installation";
+import { installAssetPacks } from "@scenurgy/asset-runtime";
 import type { MotionProvider } from "@scenurgy/asset-sdk";
 
-it("links timed presentation lazily in dependency order and refuses shadowed providers", async () => {
+it("links timed presentation lazily in stable pack order and refuses shadowed providers", async () => {
   let loads = 0;
   const link = (id: string): MotionProvider => ({
     id,
@@ -23,17 +23,18 @@ it("links timed presentation lazily in dependency order and refuses shadowed pro
       return Promise.resolve([link("z:one")]);
     },
   };
-  const root = installGenerationPacks([
-    pack,
-    { id: "a", requires: ["z"], motions: () => Promise.resolve([link("a:one")]) },
-  ]);
+  const a = { id: "a", motions: () => Promise.resolve([link("a:one")]) };
+  const root = installAssetPacks([pack, a]);
   expect(loads).toBe(0);
-  expect((await root.motions()).map((p) => p.id)).toEqual(["z:one", "a:one"]);
+  expect((await root.motions()).map((p) => p.id)).toEqual(["a:one", "z:one"]);
   expect(loads).toBe(1);
+  expect((await installAssetPacks([a, pack]).motions()).map((p) => p.id)).toEqual([
+    "a:one",
+    "z:one",
+  ]);
+  expect(() => installAssetPacks([a, a])).toThrow(/duplicate/);
   for (const ids of [["q:one"], ["x:one", "x:one"], ["x:"]])
     await expect(
-      installGenerationPacks([
-        { id: "x", motions: () => Promise.resolve(ids.map(link)) },
-      ]).motions(),
+      installAssetPacks([{ id: "x", motions: () => Promise.resolve(ids.map(link)) }]).motions(),
     ).rejects.toThrow(/motion provider/);
 });

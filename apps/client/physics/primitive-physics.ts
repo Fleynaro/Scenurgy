@@ -51,7 +51,7 @@ function positive(value: number): void {
 
 /**
  * Resolve hierarchy offsets in linear bounded work before allocating any native handle.
- * Stage 1 may not silently fill a mesh opening or turn a trigger into a solid box.
+ * The adapter must not silently fill a mesh opening or turn a trigger into a solid box.
  * @param recipe - Already checked SDK construction (or an equivalent trusted host projection).
  * @param limit - Maximum number of source records in this activation.
  */

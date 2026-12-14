@@ -1,10 +1,8 @@
 # Levels · joined architectural shells
 
-[Asset packs](../README.md) · [Director freedom](../../docs/GOAL_DRIVEN_GENERATION_PLAN.md) · [Spatial contracts](../../docs/SPATIAL_LAYOUT_PLAN.md) · [Pack rules](AGENTS.md)
+[Asset packs](../README.md) · [Vector World design](../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Spatial contracts](../../docs/SPATIAL_LAYOUT_PLAN.md) · [Pack rules](AGENTS.md)
 
-[Modular room offers inside a Site](site/README.md) share the Levels graph and shell compiler. A road-connected wing can supply a measured floor to other installed packs, including separate furniture and prop providers.
-
-A level is a single architectural assembly, not a set of rooms positioned by a browser preset. The [public entry](index.ts) accepts an aggregate room/deck demand, an exact directed graph, or a mixture. Its [planner](plan/README.md) chooses missing coordinates and returns a provisional witness. Its API knows nothing about individual example names, camera poses, player permissions or saved worlds. The solver does not publish events or infer permission to replace existing assets.
+A level is a single architectural assembly, not a set of rooms positioned by a browser preset. The [public entry](index.ts) accepts an aggregate room/deck demand, an exact directed graph, or a mixture. Its [planner](plan/README.md) chooses missing coordinates and returns a provisional witness. Its API does not depend on an example name, camera, player permissions or saved worlds. The planner builds geometric layouts, not events or commands.
 
 Example: request two floors and a circular hall, leaving destinations unspecified. A room or passage finish overrides only the supplied scalar keys.
 
@@ -26,9 +24,11 @@ Explicit geometry: `{"rooms":[{"id":"a"},{"id":"b"}],"links":[{"id":"elbow","fro
 
 A custom room builder leaves the opening clear in both its visual shell and collision data. Expose its finished floor centre, outward yaw, aperture profile and clear dimensions in a `Socket`. [The shared connection interface](plan/connection.ts) publishes that opening as a version 1 `levels:Passage` attachment and matches it to an independently planned corridor endpoint. Use an ordinary Levels adapter when the two outer profiles or sizes differ; never move or scale an emitted corridor to conceal a gap. Preserve the same port through every LOD.
 
-## Generate a complete World
+## Use in a generated world
 
-Choose **World → Ready-made examples → Meridian observatory → Generate world**, or choose **World type → Levels** and edit the graph directly. [Actual restored interiors, controls and a custom design](../../apps/client/player/capabilities/levels/README.md) · [Publication, limits and read-only recovery](world/README.md). Models and World share their compiler but only World publishes and saves an assembly.
+[Vector World interiors](../generation/interiors/README.md) consume the same shell
+and connection primitives for vector-drawn rooms, passages and floor transitions.
+The Models entry remains useful for editing and evaluating a standalone module or graph.
 
 ## Explore real geometry
 
@@ -36,7 +36,7 @@ Choose **World → Ready-made examples → Meridian observatory → Generate wor
 
 Local Babylon / Chromium captures of intact shell output; the two rows show a 58° square-to-round adapter, a circular two-mouth hall with one iris shut, a curved ascending flight with damaged services and vines, and a straight utility spine. These are intermediate survey views, not photographs or copied reference artwork. [Shell, optical ranges, cost and LOD comparisons](shell/README.md).
 
-Open **Models → Levels**. [The pack](gallery.ts) registers six heavy cards: Passage, Section adapter, Bulkhead, Deck connector, Hall & junction, and Connected level. Choose a preset, edit its values and select Regenerate. The first five display a single occurrence with independent geometry controls; the sixth accepts a complete editable graph under Director intent → Apply JSON. The [starting graphs](examples.ts) are ordinary documents, not modes in the solver. Change the inspection cut to 1 to restore all walls and ceilings. A closed door has physical leaves and two control pads. The inspector edits the static open state, not an animation.
+Open **Models → Levels**. [The pack](gallery.ts) registers six heavy cards: Passage, Section adapter, Bulkhead, Deck connector, Hall & junction, and Connected level. Choose a preset, edit its values and select Regenerate. The first five display a single occurrence with independent geometry controls; the sixth accepts a complete editable graph under Director intent → Apply JSON. The [starting graphs](examples.ts) are ordinary documents, not modes in the planner. Change the inspection cut to 1 to restore all walls and ceilings. A closed door has physical leaves and two control pads. The inspector edits the static open state, not an animation.
 
 - For clear apertures, split lights and tapered glazing, see [exterior sightlines](shell/README.md#exterior-sightlines). Change entry and exit width, height and profile independently. Sweep horizontally by signed angle and vertically by rise; use stairs for steeper links. Chambers can be rectangular or round; change port count and angular spacing to experiment with a T, cross, oblique fork or hub. To specify each bearing separately, use a graph.
 - Shared [parameter domains](plan/spec.ts) expose 76 channels including fitted services, independent lights, guidance, pipes, metallic response and roughness, seven paint swatches plus control colour, breakage, abandonment, glazing, vines and relief. Each row lists minimum, maximum, inspector step, default and label. Packed RGB values are decimal numbers in JSON. A room or passage can override a subset of the global finish. Architecture comes from the composition, not a hard-coded style name.
@@ -55,9 +55,7 @@ Each frame shows the **same shell compiler**, sampled through a Models inspector
 
 These are intact standalone modules in the local Babylon viewer, not a World or an exterior backdrop. Dark openings at the end of a passage lead to its free socket. Glazing looks out onto the viewer's empty background; a blind niche has a physical back. See [the same modules across detail levels](shell/README.md#stone-and-architectural-finishes).
 
-Choose **Models → Levels → Passage → Hospital ward**. To convert it into a deserted passage, turn up abandonment and broken fittings, remove some glazing, then increase growth, leaf density and vine length. To make the other wall rough, set rock relief near 0.6. Neither the card nor the solver switches to a different builder. A window replaces a patch of wall, never the floor, portal or opposite wall. To change structural starts and ends, edit each section separately.
-
-In **World → Ready-made examples**, choose **Karst descent**, **Under the cloister**, **North ward**, or **Converted mill**. Each is a complete three-room, two-link input, not a Gallery link. [See the four Worlds from inside the Player](world/README.md#four-generated-worlds). Open **Level layout · JSON** to extend the graph. The [exported portable requests](../../apps/client/player/examples/README.md#connected-interiors) use the same World identity and restore checks as the first five examples. A [complete channel reference](plan/README.md#material-and-construction-channels), [construction notes](shell/README.md#stone-and-architectural-finishes) and [held-out contact tests](../../tests/unit/assets/levels-fabric.test.ts) cover the controls. Existing v1 Models files import with validated neutral additions, and [regression tests](../../tests/unit/assets/levels-window.test.ts) pin the original room and passage recipes.
+Choose **Models → Levels → Passage → Hospital ward**. To convert it into a deserted passage, turn up abandonment and broken fittings, remove some glazing, then increase growth, leaf density and vine length. To make the other wall rough, set rock relief near 0.6. Neither the card nor the planner switches to a different builder. A window replaces a patch of wall, never the floor, portal or opposite wall. To change structural starts and ends, edit each section separately.
 
 A mix not shipped as a preset: the same left bank carries alternately tapered openings, some without glass, while the right bank is excavated. The centreline remains the planner's arc, not a drawing stamped on a flat corridor.
 
@@ -192,4 +190,4 @@ This opt-in, local visual state does not edit traversal, physics or a signed
 World recipe. The World worker explicitly requests the ordinary projection;
 only the exact Gallery mineral-grain display hint is omitted from its native
 surface survey. See [structural probes](../../tests/integration/assets/structure-fracture.test.ts)
-and [World projection checks](../../tests/integration/player/levels.test.ts).
+and [Vector interior integration checks](../../tests/integration/vector-interiors.test.ts).

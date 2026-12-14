@@ -1,0 +1,241 @@
+import { LIMITS } from "@scenurgy/generation-pack/authoring";
+import type { Instance, Issue, Lod, Page, VectorMap } from "@scenurgy/generation-pack";
+import { Telemetry } from "@scenurgy/telemetry";
+import { ComputePool } from "../compute/compute-pool";
+import type { ComputeWorkerPort } from "../compute/compute-pool";
+import { telemetryOptions } from "../diagnostics/telemetry-config";
+import type { PageWork } from "./generation.worker";
+import { readPacket, packetBytes } from "./packet";
+import type { Packet, PacketSky, Stamp } from "./packet";
+import { pageKey, visiblePages, windowBounds } from "./window";
+
+export type Focus = Readonly<{ center: Page; radius: 0 | 1; lod: Lod; hour: number }>;
+export interface WindowRequest extends Focus {
+  readonly map: VectorMap;
+}
+export interface FrameData extends WindowRequest {
+  readonly instances: readonly Instance[];
+  readonly sky?: PacketSky;
+  readonly stats: Readonly<{
+    epoch: number;
+    revision: number;
+    pages: number;
+    owners: number;
+    bytes: number;
+    workers: number;
+    workerMs: number;
+    wallMs: number;
+    cacheHits: number;
+  }>;
+}
+
+export class RequestIssue extends Error {
+  constructor(readonly issues: readonly Issue[]) {
+    super(issues.map((i) => [i.source, i.message].filter(Boolean).join(": ")).join(" · "));
+  }
+}
+
+/** A single coordinator per MPA document. Unrelated World compute handlers
+ * cannot be installed here, even by a stale page or a malformed Worker. */
+function connect(): ComputeWorkerPort {
+  const worker = new Worker(new URL("./generation.worker.ts", import.meta.url), { type: "module" });
+  return {
+    listen(receive, fail) {
+      worker.onmessage = (event: MessageEvent<unknown>) => {
+        receive(event.data);
+      };
+      worker.onmessageerror = worker.onerror = fail;
+    },
+    send(command, transfer) {
+      worker.postMessage(command, [...transfer]);
+    },
+    dispose() {
+      worker.terminate();
+    },
+  };
+}
+
+/** Foreground first. Extra owners are one hop, ordered and clipped. Each
+ * job can own a packet, a transfer clone and a bounded source document.
+ * Only a successful request replaces the last live geometry cache. */
+export class VectorGateway {
+  private epoch = 0;
+  private revision = 0;
+  private document: VectorMap | undefined;
+  private active: AbortController | undefined;
+  private cache = new Map<string, Packet>();
+  private readonly pool: ComputePool;
+  private readonly telemetry = new Telemetry(
+    "scenurgy.vector",
+    import.meta.env.DEV,
+    telemetryOptions(),
+  );
+  constructor(
+    workers: 1 | 2 = navigator.hardwareConcurrency >= 4 ? 2 : 1,
+    launch: () => ComputeWorkerPort = connect,
+  ) {
+    this.pool = new ComputePool(launch, {
+      workers,
+      jobs: workers,
+      bytes: LIMITS.residentBytes,
+      watchdogMs: 45000,
+    });
+  }
+  cancel() {
+    if (!this.active) return;
+    this.active.abort();
+    this.active = undefined;
+    // Dedicated pool: no other client or root job can lose a lease here.
+    this.pool.retireUnusedRealm();
+  }
+  dispose() {
+    this.cancel();
+    this.pool.dispose();
+    this.cache.clear();
+    void this.telemetry.shutdown();
+  }
+
+  async generate(request: WindowRequest, progress: (status: string) => void): Promise<FrameData> {
+    this.cancel();
+    const { map, center, lod, radius, hour } = request;
+    const started = performance.now();
+    const visible = visiblePages(center, radius);
+    const bounds = windowBounds(center, radius);
+    const keys = new Set(visible.map(pageKey));
+    if (this.document !== map) {
+      this.document = map;
+      this.revision++;
+    }
+    const epoch = ++this.epoch,
+      revision = this.revision;
+    const span = this.telemetry.start("vector.window", { lod, radius });
+    const controller = new AbortController();
+    this.active = controller;
+    const { signal } = controller;
+    const trace = this.telemetry.inject(span);
+    const workers = this.pool.parallelism;
+    const next = new Map<string, Packet>();
+    const owners = new Map<string, Page>();
+    const byPage = new Map<string, Packet>();
+    const ids = new Set<string>();
+    let bytes = 0,
+      workerMs = 0,
+      cacheHits = 0;
+    let outcome: "ok" | "error" | "cancelled" = "error";
+    const fetchPages = async (addresses: readonly Page[], extra: boolean) => {
+      let index = 0;
+      const perform = async () => {
+        for (let page = addresses[index++]; page; page = addresses[index++]) {
+          signal.throwIfAborted();
+          const key = pageKey(page);
+          const observer = key === pageKey(center) && map.mode === "exterior";
+          const id = [
+            revision,
+            lod,
+            key,
+            observer ? hour : "",
+            extra ? [pageKey(center), radius].join(":") : "",
+          ].join("/");
+          const stamp: Stamp = { epoch, revision, page, lod };
+          const input: PageWork = {
+            stamp,
+            map,
+            trace,
+            ...(extra && { crop: bounds }),
+            ...(observer && { sky: { seed: map.seed, hour } }),
+          };
+          let packet = this.cache.get(id);
+          if (!packet) {
+            packet = await this.pool.submit({
+              key: id,
+              priority: observer ? 3 : extra ? 1 : 2,
+              portable: true,
+              reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
+              input,
+              signal,
+              decode: (value) => readPacket(value, stamp, "frame"),
+            });
+            workerMs += packet.elapsedMs;
+          } else cacheHits++;
+          signal.throwIfAborted();
+          if (packet.result.issues.length) throw new RequestIssue(packet.result.issues);
+          if (observer && !packet.sky) throw Error("Missing light sample for the observer page.");
+          bytes += packetBytes(packet);
+          if (bytes > LIMITS.residentBytes)
+            throw new RequestIssue([
+              {
+                code: "budget",
+                message: "The visible set exceeds the resident byte limit.",
+                bounds,
+              },
+            ]);
+          for (const item of packet.result.instances) {
+            if (ids.has(item.id))
+              throw new RequestIssue([
+                {
+                  code: "conflict",
+                  source: item.id,
+                  message: "Two pages returned the same owner.",
+                  bounds,
+                },
+              ]);
+            ids.add(item.id);
+          }
+          if (!extra)
+            for (const p of packet.result.dependencies) {
+              const owner = pageKey(p);
+              if (!keys.has(owner)) owners.set(owner, p);
+            }
+          if (owners.size > LIMITS.dependencyPages)
+            throw new RequestIssue([
+              { code: "budget", message: "Too many external owners in the visible set.", bounds },
+            ]);
+          next.set(id, packet);
+          byPage.set(key, packet);
+          progress(
+            [
+              extra ? "Resolving owners" : "Building pages",
+              byPage.size,
+              "of",
+              visible.length + owners.size,
+            ].join(" "),
+          );
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(workers, addresses.length) }, perform));
+    };
+    try {
+      await fetchPages(visible, false);
+      signal.throwIfAborted();
+      const external = [...owners.values()].sort((a, b) => a.x - b.x || a.z - b.z);
+      await fetchPages(external, true);
+      signal.throwIfAborted();
+      // Ordering is spatial, not dependent on wall time or the worker count.
+      const instances = [...visible, ...external].flatMap(
+        (p) => byPage.get(pageKey(p))?.result.instances ?? [],
+      );
+      const sky = byPage.get(pageKey(center))?.sky;
+      this.cache = next;
+      outcome = "ok";
+      const stats = {
+        epoch,
+        revision,
+        pages: visible.length,
+        owners: external.length,
+        workers,
+        bytes,
+        cacheHits,
+        wallMs: performance.now() - started,
+        workerMs,
+      };
+      return { ...request, instances, stats, ...(sky && { sky }) };
+    } catch (e) {
+      if (signal.aborted) outcome = "cancelled";
+      if (this.active === controller) this.cancel();
+      throw e;
+    } finally {
+      if (this.active === controller) this.active = undefined;
+      this.telemetry.finish(span, outcome);
+    }
+  }
+}

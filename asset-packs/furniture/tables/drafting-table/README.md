@@ -12,7 +12,7 @@ A pair of triangular standards, central axle and stay bars carry an inclined dra
 
 Incline the board from 5° to 52° about a stationary axle. The paper lip, guides and underside shoes rotate with the board. The floor supports do not.
 
-The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+Models retains the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
 
 ## Construction and use
 

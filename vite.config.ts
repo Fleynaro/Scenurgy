@@ -1,7 +1,6 @@
 import { defineConfig, runnerImport } from "vite";
-import { productionBoundary } from "./tools/stage1/production-boundary";
 import type { PreviewServer } from "vite";
-import type * as LocalEndpoint from "./apps/world-host/director-translation/local-endpoint";
+import type * as LocalEndpoint from "./apps/world-host/model-prompt/local-endpoint";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,9 +11,9 @@ const repositoryRoot = fileURLToPath(new URL(".", import.meta.url));
  * @returns Once the loopback relay is installed. The module runner resolves workspace TypeScript
  * in its own server graph and closes after import. The client environment never receives the key. */
 async function installLocalTranslation(server: Pick<PreviewServer, "config" | "middlewares">) {
-  const filename = join(repositoryRoot, "apps/world-host/director-translation/local-endpoint.ts");
+  const filename = join(repositoryRoot, "apps/world-host/model-prompt/local-endpoint.ts");
   const { module } = await runnerImport<typeof LocalEndpoint>(filename, { root: repositoryRoot });
-  const local = module.configuredLocalEndpoint((message) => {
+  const local = module.configuredModelPromptEndpoint((message) => {
     server.config.logger.warn(message);
   }, repositoryRoot);
   server.middlewares.use((request, response, next) => {
@@ -46,12 +45,11 @@ const otlpProxy = {
 export default defineConfig({
   root: fileURLToPath(new URL("./apps/client", import.meta.url)),
   plugins: [
-    productionBoundary(),
     {
-      name: "local-director-translation",
+      name: "local-model-prompt",
       apply(config, { isPreview }) {
         // Vite reports a missing build only when no plugin claims preview. A relay alone cannot
-        // serve the player. Leave that normal CLI diagnostic intact before the first build.
+        // serve the app. Leave that normal CLI diagnostic intact before the first build.
         const output = config.environments?.client?.build?.outDir ?? config.build?.outDir ?? "dist";
         return !isPreview || existsSync(resolve(config.root ?? repositoryRoot, output));
       },
@@ -67,13 +65,13 @@ export default defineConfig({
       input: {
         player: fileURLToPath(new URL("./apps/client/index.html", import.meta.url)),
         models: fileURLToPath(new URL("./apps/client/models.html", import.meta.url)),
-        world: fileURLToPath(new URL("./apps/client/world.html", import.meta.url)),
+        generation: fileURLToPath(new URL("./apps/client/generation.html", import.meta.url)),
         probe: fileURLToPath(new URL("./apps/client/probe.html", import.meta.url)),
         studio: fileURLToPath(new URL("./apps/client/studio.html", import.meta.url)),
       },
     },
   },
-  worker: { format: "es", plugins: () => [productionBoundary()] },
+  worker: { format: "es" },
   // Havok locates its adjacent WASM via import.meta.url. Vite dev prebundling
   // relocates its JS without that binary, so the package must stay in place.
   optimizeDeps: {
@@ -87,6 +85,18 @@ export default defineConfig({
       "react/jsx-dev-runtime",
       "react-dom",
       "react-dom/client",
+      // Vector editing deliberately keeps telemetry behind Generate. Discover its
+      // dev dependencies up front, or Vite reloads and discards unsaved shapes.
+      "@opentelemetry/api",
+      "@opentelemetry/api-logs",
+      "@opentelemetry/core",
+      "@opentelemetry/exporter-logs-otlp-http",
+      "@opentelemetry/exporter-metrics-otlp-http",
+      "@opentelemetry/exporter-trace-otlp-http",
+      "@opentelemetry/resources",
+      "@opentelemetry/sdk-logs",
+      "@opentelemetry/sdk-metrics",
+      "@opentelemetry/sdk-trace-base",
       // The isolated viewer is loaded only after selecting a card.
       "@babylonjs/core/Cameras/arcRotateCamera",
       "@babylonjs/core/Animations/animation",
@@ -102,6 +112,7 @@ export default defineConfig({
       "@babylonjs/core/Lights/hemisphericLight",
       "@babylonjs/core/Materials/PBR/pbrMaterial",
       "@babylonjs/core/Materials/shaderMaterial",
+      "@babylonjs/core/Materials/Textures/texture",
       "@babylonjs/core/Materials/Textures/rawTexture",
       // Keep the optional inspector treatment inside the initial optimizer
       // graph so opening Models cannot replace the active shader registry.
@@ -123,7 +134,7 @@ export default defineConfig({
       // The isolated hall assessment imports these before compiling PBR shaders. Discovering
       // them mid-render can split the shader registry across old and new optimization hashes.
       "@babylonjs/core/Lights/pointLight",
-      // The first materialized site can request a shadow pass while the editor
+      // The first generated window can request a shadow pass while the editor
       // is still mounted. Keep both lazy shaders on one optimizer generation.
       "@babylonjs/core/Events/pointerEvents",
       "@babylonjs/core/Lights/Shadows/shadowGenerator",
@@ -163,7 +174,7 @@ export default defineConfig({
         ".env.*",
         "*.{crt,pem}",
         "**/.git/**",
-        "**/director-translation/{host,operator-config,local-endpoint}.ts",
+        "**/model-prompt/{host,operator-config,local-endpoint}.ts",
       ],
     },
   },

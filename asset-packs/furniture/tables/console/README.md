@@ -12,7 +12,7 @@ A narrow entry console pairs a bank of small drawers with a shaped lower gallery
 
 Each front drawer has a separate **Open** target. The initial travel dial sets only the first drawer, not a shared motor.
 
-The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+Models retains the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
 
 ## Construction and use
 

@@ -1,16 +1,53 @@
 {
   "schemaVersion": 1,
   "entries": {
-    "animals/bird": { "classification": "direct", "families": ["pose"] },
-    "animals/crocodilian": { "classification": "direct", "families": ["pose"] },
-    "animals/dog": { "classification": "direct", "families": ["pose"] },
-    "animals/felid": { "classification": "direct", "families": ["pose"] },
-    "animals/horse": { "classification": "direct", "families": ["pose"] },
-    "animals/ruminant": { "classification": "direct", "families": ["pose"] },
-    "animals/snake": { "classification": "direct", "families": ["pose"] },
+    "animals/bird": {
+      "classification": "direct",
+      "families": [
+        "pose"
+      ]
+    },
+    "animals/crocodilian": {
+      "classification": "direct",
+      "families": [
+        "pose"
+      ]
+    },
+    "animals/dog": {
+      "classification": "direct",
+      "families": [
+        "pose"
+      ]
+    },
+    "animals/felid": {
+      "classification": "direct",
+      "families": [
+        "pose"
+      ]
+    },
+    "animals/horse": {
+      "classification": "direct",
+      "families": [
+        "pose"
+      ]
+    },
+    "animals/ruminant": {
+      "classification": "direct",
+      "families": [
+        "pose"
+      ]
+    },
+    "animals/snake": {
+      "classification": "direct",
+      "families": [
+        "pose"
+      ]
+    },
     "atlas/kestrel": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "base/beveled-box": {
       "classification": "passive",
@@ -19,43 +56,67 @@
     },
     "buildings/apartments": {
       "classification": "composite",
-      "families": ["access", "light"],
+      "families": [
+        "access",
+        "light"
+      ],
       "reason": "Entrances, shutters and lights only when a distinct moving/emissive child is actually built; open portals and cutaways are not controls."
     },
     "buildings/commercial": {
       "classification": "composite",
-      "families": ["access", "light"],
+      "families": [
+        "access",
+        "light"
+      ],
       "reason": "Entrances, shutters and lights only when a distinct moving/emissive child is actually built; open portals and cutaways are not controls."
     },
     "buildings/houses": {
       "classification": "composite",
-      "families": ["access", "light"],
+      "families": [
+        "access",
+        "light"
+      ],
       "reason": "Entrances, shutters and lights only when a distinct moving/emissive child is actually built; open portals and cutaways are not controls."
     },
     "buildings/industrial": {
       "classification": "composite",
-      "families": ["access", "light"],
+      "families": [
+        "access",
+        "light"
+      ],
       "reason": "Entrances, shutters and lights only when a distinct moving/emissive child is actually built; open portals and cutaways are not controls."
     },
     "characters/human": {
       "classification": "direct",
-      "families": ["pose", "equipment"]
+      "families": [
+        "pose",
+        "equipment"
+      ]
     },
     "characters/species": {
       "classification": "direct",
-      "families": ["pose", "equipment"]
+      "families": [
+        "pose",
+        "equipment"
+      ]
     },
     "characters/wear-characters-base-bottom": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "characters/wear-characters-base-top": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "characters/wear-characters-headwear": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "cosmos/galaxy": {
       "classification": "unresolved",
@@ -79,7 +140,9 @@
     },
     "cosmos/space-system": {
       "classification": "composite",
-      "families": ["scene"]
+      "families": [
+        "scene"
+      ]
     },
     "cosmos/star": {
       "classification": "unresolved",
@@ -91,26 +154,59 @@
       "families": [],
       "reason": "No reviewed occurrence-level control; orbital/spin dynamics need an explicit simulation clock and ownership outside the current static asset builder."
     },
-    "furniture/armchair": { "classification": "direct", "families": ["seat"] },
-    "furniture/bar-stool": { "classification": "direct", "families": ["seat"] },
-    "furniture/bed": { "classification": "direct", "families": ["rest"] },
+    "furniture/armchair": {
+      "classification": "direct",
+      "families": [
+        "seat"
+      ]
+    },
+    "furniture/bar-stool": {
+      "classification": "direct",
+      "families": [
+        "seat"
+      ]
+    },
+    "furniture/bed": {
+      "classification": "direct",
+      "families": [
+        "rest"
+      ]
+    },
     "furniture/bookcase": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
-    "furniture/bunk-bed": { "classification": "direct", "families": ["rest"] },
+    "furniture/bunk-bed": {
+      "classification": "direct",
+      "families": [
+        "rest"
+      ]
+    },
     "furniture/canopy-bed": {
       "classification": "direct",
-      "families": ["rest"]
+      "families": [
+        "rest"
+      ]
     },
-    "furniture/chaise": { "classification": "direct", "families": ["seat"] },
+    "furniture/chaise": {
+      "classification": "direct",
+      "families": [
+        "seat"
+      ]
+    },
     "furniture/cheval-mirror": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "furniture/china-cabinet": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/clothes-valet": {
       "classification": "passive",
@@ -134,46 +230,82 @@
     },
     "furniture/console": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
-    "furniture/crib": { "classification": "direct", "families": ["rest"] },
-    "furniture/daybed": { "classification": "direct", "families": ["seat"] },
+    "furniture/crib": {
+      "classification": "direct",
+      "families": [
+        "rest"
+      ]
+    },
+    "furniture/daybed": {
+      "classification": "direct",
+      "families": [
+        "seat"
+      ]
+    },
     "furniture/drafting-table": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "furniture/dresser": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/dressing-table": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/filing-cabinet": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/footstool": {
       "classification": "direct",
-      "families": ["seat", "articulation"]
+      "families": [
+        "seat",
+        "articulation"
+      ]
     },
     "furniture/hall-bench": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
-    "furniture/hammock": { "classification": "direct", "families": ["rest"] },
+    "furniture/hammock": {
+      "classification": "direct",
+      "families": [
+        "rest"
+      ]
+    },
     "furniture/high-chair": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "furniture/kitchen-island": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/leaf-table": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "furniture/lectern": {
       "classification": "passive",
@@ -182,22 +314,33 @@
     },
     "furniture/linen-chest": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/milking-stool": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "furniture/nightstand": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/pedestal-table": {
       "classification": "passive",
       "families": [],
       "reason": "Static furniture without an identified moving compartment or participant action; dimensions, style and finish stay construction inputs."
     },
-    "furniture/pew": { "classification": "direct", "families": ["seat"] },
+    "furniture/pew": {
+      "classification": "direct",
+      "families": [
+        "seat"
+      ]
+    },
     "furniture/plant-stand": {
       "classification": "passive",
       "families": [],
@@ -205,24 +348,40 @@
     },
     "furniture/rocking-chair": {
       "classification": "direct",
-      "families": ["rock"]
+      "families": [
+        "rock"
+      ]
     },
     "furniture/rocking-cradle": {
       "classification": "direct",
-      "families": ["rock"]
+      "families": [
+        "rock"
+      ]
     },
     "furniture/rolltop": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/room-divider": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
-    "furniture/sectional": { "classification": "direct", "families": ["seat"] },
+    "furniture/sectional": {
+      "classification": "direct",
+      "families": [
+        "seat"
+      ]
+    },
     "furniture/serving-trolley": {
       "classification": "direct",
-      "families": ["articulation", "transport"]
+      "families": [
+        "articulation",
+        "transport"
+      ]
     },
     "furniture/shoe-rack": {
       "classification": "passive",
@@ -231,16 +390,28 @@
     },
     "furniture/sideboard": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
-    "furniture/sofa": { "classification": "direct", "families": ["seat"] },
+    "furniture/sofa": {
+      "classification": "direct",
+      "families": [
+        "seat"
+      ]
+    },
     "furniture/spindle-chair": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "furniture/task-chair": {
       "classification": "direct",
-      "families": ["articulation", "seat"]
+      "families": [
+        "articulation",
+        "seat"
+      ]
     },
     "furniture/towel-stand": {
       "classification": "passive",
@@ -254,7 +425,9 @@
     },
     "furniture/wardrobe": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "furniture/wine-rack": {
       "classification": "passive",
@@ -268,11 +441,15 @@
     },
     "furniture/writing-desk": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "indoor-props/abacus": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/bath-sponge": {
       "classification": "passive",
@@ -281,11 +458,15 @@
     },
     "indoor-props/bench-vise": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "indoor-props/blender": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/bowl": {
       "classification": "passive",
@@ -299,7 +480,9 @@
     },
     "indoor-props/bucket": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "indoor-props/butter-spreader": {
       "classification": "passive",
@@ -308,15 +491,22 @@
     },
     "indoor-props/calculator": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/camera": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/candlestick": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "indoor-props/clothes-hanger": {
       "classification": "passive",
@@ -325,7 +515,10 @@
     },
     "indoor-props/coffee-maker": {
       "classification": "direct",
-      "families": ["operate", "storage"]
+      "families": [
+        "operate",
+        "storage"
+      ]
     },
     "indoor-props/colander": {
       "classification": "passive",
@@ -334,15 +527,24 @@
     },
     "indoor-props/computer": {
       "classification": "direct",
-      "families": ["operate", "storage"]
+      "families": [
+        "operate",
+        "storage"
+      ]
     },
     "indoor-props/cooker": {
       "classification": "direct",
-      "families": ["access", "operate", "light"]
+      "families": [
+        "access",
+        "operate",
+        "light"
+      ]
     },
     "indoor-props/curtain": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "indoor-props/cutting-board": {
       "classification": "passive",
@@ -351,7 +553,9 @@
     },
     "indoor-props/desk-lamp": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "indoor-props/dinner-plate": {
       "classification": "passive",
@@ -385,7 +589,10 @@
     },
     "indoor-props/hair-dryer": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/hammer": {
       "classification": "passive",
@@ -394,23 +601,36 @@
     },
     "indoor-props/hand-drill": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/headphones": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/hourglass": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/incense-holder": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "indoor-props/inkwell": {
       "classification": "direct",
-      "families": ["operate", "storage"]
+      "families": [
+        "operate",
+        "storage"
+      ]
     },
     "indoor-props/integrated-circuit": {
       "classification": "passive",
@@ -419,15 +639,24 @@
     },
     "indoor-props/iron": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/kettle": {
       "classification": "direct",
-      "families": ["operate", "storage"]
+      "families": [
+        "operate",
+        "storage"
+      ]
     },
     "indoor-props/keyboard": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/ladle": {
       "classification": "passive",
@@ -436,11 +665,16 @@
     },
     "indoor-props/lantern": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "indoor-props/laptop": {
       "classification": "direct",
-      "families": ["articulation", "operate"]
+      "families": [
+        "articulation",
+        "operate"
+      ]
     },
     "indoor-props/laundry-basket": {
       "classification": "passive",
@@ -449,19 +683,31 @@
     },
     "indoor-props/light-bulb": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "indoor-props/loudspeaker": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/microwave": {
       "classification": "direct",
-      "families": ["access", "operate", "light"]
+      "families": [
+        "access",
+        "operate",
+        "light"
+      ]
     },
     "indoor-props/monitor": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/mop": {
       "classification": "passive",
@@ -470,22 +716,34 @@
     },
     "indoor-props/mouse": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/notebook": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/oil-lamp": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "indoor-props/paintbrush": {
       "classification": "passive",
       "families": [],
       "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
     },
-    "indoor-props/pen": { "classification": "direct", "families": ["operate"] },
+    "indoor-props/pen": {
+      "classification": "direct",
+      "families": [
+        "operate"
+      ]
+    },
     "indoor-props/pencil": {
       "classification": "passive",
       "families": [],
@@ -493,7 +751,9 @@
     },
     "indoor-props/pendant-light": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "indoor-props/picture-frame": {
       "classification": "passive",
@@ -512,7 +772,9 @@
     },
     "indoor-props/pliers": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "indoor-props/potted-plant": {
       "classification": "passive",
@@ -521,11 +783,18 @@
     },
     "indoor-props/radio": {
       "classification": "direct",
-      "families": ["operate", "articulation"]
+      "families": [
+        "operate",
+        "articulation"
+      ]
     },
     "indoor-props/refrigerator": {
       "classification": "direct",
-      "families": ["access", "operate", "light"]
+      "families": [
+        "access",
+        "operate",
+        "light"
+      ]
     },
     "indoor-props/rolled-towel": {
       "classification": "passive",
@@ -539,7 +808,9 @@
     },
     "indoor-props/rotary-phone": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/rug": {
       "classification": "passive",
@@ -553,7 +824,9 @@
     },
     "indoor-props/salt-shaker": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "indoor-props/saucepan": {
       "classification": "passive",
@@ -567,7 +840,9 @@
     },
     "indoor-props/scissors": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "indoor-props/screwdriver": {
       "classification": "passive",
@@ -581,11 +856,16 @@
     },
     "indoor-props/sewing-machine": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/smartphone": {
       "classification": "direct",
-      "families": ["operate", "storage"]
+      "families": [
+        "operate",
+        "storage"
+      ]
     },
     "indoor-props/soap-dish": {
       "classification": "passive",
@@ -594,7 +874,9 @@
     },
     "indoor-props/soap-dispenser": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/spirit-level": {
       "classification": "passive",
@@ -608,19 +890,28 @@
     },
     "indoor-props/stapler": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/stockpot": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "indoor-props/table-fan": {
       "classification": "direct",
-      "families": ["operate", "rotor"]
+      "families": [
+        "operate",
+        "rotor"
+      ]
     },
     "indoor-props/tabletop-chest": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "indoor-props/tankard": {
       "classification": "passive",
@@ -629,7 +920,9 @@
     },
     "indoor-props/tape-measure": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "indoor-props/teacup": {
       "classification": "passive",
@@ -638,7 +931,10 @@
     },
     "indoor-props/teapot": {
       "classification": "direct",
-      "families": ["operate", "storage"]
+      "families": [
+        "operate",
+        "storage"
+      ]
     },
     "indoor-props/throw-pillow": {
       "classification": "passive",
@@ -647,11 +943,16 @@
     },
     "indoor-props/toaster": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/tool-case": {
       "classification": "direct",
-      "families": ["operate", "storage"]
+      "families": [
+        "operate",
+        "storage"
+      ]
     },
     "indoor-props/toothbrush": {
       "classification": "passive",
@@ -660,7 +961,9 @@
     },
     "indoor-props/toothpaste-tube": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/towel-rail": {
       "classification": "passive",
@@ -669,7 +972,9 @@
     },
     "indoor-props/typewriter": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": [
+        "operate"
+      ]
     },
     "indoor-props/vase": {
       "classification": "passive",
@@ -683,7 +988,9 @@
     },
     "indoor-props/wall-sconce": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "indoor-props/washboard": {
       "classification": "passive",
@@ -692,7 +999,11 @@
     },
     "indoor-props/washing-machine": {
       "classification": "direct",
-      "families": ["access", "operate", "light"]
+      "families": [
+        "access",
+        "operate",
+        "light"
+      ]
     },
     "indoor-props/whisk": {
       "classification": "passive",
@@ -716,7 +1027,9 @@
     },
     "interior/joinery-chair": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "interior/joinery-table": {
       "classification": "passive",
@@ -725,32 +1038,54 @@
     },
     "levels/adapter": {
       "classification": "composite",
-      "families": ["access", "light"],
+      "families": [
+        "access",
+        "light"
+      ],
       "reason": "Targets are the optional door and fixture children, not the whole passage, stair or room."
     },
     "levels/chamber": {
       "classification": "composite",
-      "families": ["access", "light"],
+      "families": [
+        "access",
+        "light"
+      ],
       "reason": "Targets are the optional door and fixture children, not the whole passage, stair or room."
     },
     "levels/corridor": {
       "classification": "composite",
-      "families": ["access", "light"],
+      "families": [
+        "access",
+        "light"
+      ],
       "reason": "Targets are the optional door and fixture children, not the whole passage, stair or room."
     },
-    "levels/gate": { "classification": "direct", "families": ["access"] },
+    "levels/gate": {
+      "classification": "direct",
+      "families": [
+        "access"
+      ]
+    },
     "levels/layout": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "levels/stairs": {
       "classification": "composite",
-      "families": ["access", "light"],
+      "families": [
+        "access",
+        "light"
+      ],
       "reason": "Targets are the optional door and fixture children, not the whole passage, stair or room."
     },
     "meridian/tidemark": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "nature/branching-tree": {
       "classification": "passive",
@@ -819,11 +1154,16 @@
     },
     "public-space/fountain": {
       "classification": "direct",
-      "families": ["flow", "light"]
+      "families": [
+        "flow",
+        "light"
+      ]
     },
     "public-space/memorial": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "public-space/pergola": {
       "classification": "passive",
@@ -837,11 +1177,17 @@
     },
     "public-space/street-clock": {
       "classification": "direct",
-      "families": ["time-display", "light"]
+      "families": [
+        "time-display",
+        "light"
+      ]
     },
     "public-space/swing": {
       "classification": "direct",
-      "families": ["rock", "seat"]
+      "families": [
+        "rock",
+        "seat"
+      ]
     },
     "routes/bridges": {
       "classification": "passive",
@@ -875,11 +1221,15 @@
     },
     "rural-stock/draw-well": {
       "classification": "direct",
-      "families": ["hoist"]
+      "families": [
+        "hoist"
+      ]
     },
     "rural-stock/greenhouse": {
       "classification": "composite",
-      "families": ["access"]
+      "families": [
+        "access"
+      ]
     },
     "rural-stock/hay-bale": {
       "classification": "passive",
@@ -893,7 +1243,9 @@
     },
     "rural-stock/stock-trough": {
       "classification": "direct",
-      "families": ["flow"]
+      "families": [
+        "flow"
+      ]
     },
     "rural-stock/trellis": {
       "classification": "passive",
@@ -902,11 +1254,16 @@
     },
     "rural-stock/wheelbarrow": {
       "classification": "direct",
-      "families": ["transport"]
+      "families": [
+        "transport"
+      ]
     },
     "rural-stock/windpump": {
       "classification": "direct",
-      "families": ["rotor", "flow"]
+      "families": [
+        "rotor",
+        "flow"
+      ]
     },
     "settlement/crossing-deck": {
       "classification": "passive",
@@ -933,101 +1290,29 @@
       "families": [],
       "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
     },
-    "settlement/site-bed": { "classification": "direct", "families": ["rest"] },
-    "settlement/site-bench": {
-      "classification": "direct",
-      "families": ["seat"]
-    },
-    "settlement/site-boat": {
-      "classification": "direct",
-      "families": ["articulation", "transport"]
-    },
-    "settlement/site-cave": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-hall": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-house": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-lamp": {
-      "classification": "direct",
-      "families": ["light"]
-    },
-    "settlement/site-pad": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-rock": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-room": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-seat": {
-      "classification": "direct",
-      "families": ["seat"]
-    },
-    "settlement/site-shelf": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-stall": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-surface": {
-      "classification": "composite",
-      "families": ["light", "access", "hoist"]
-    },
-    "settlement/site-table": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-tent": {
-      "classification": "direct",
-      "families": ["access"]
-    },
-    "settlement/site-tower": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-tree": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
-    "settlement/site-well": {
-      "classification": "direct",
-      "families": ["hoist"]
-    },
     "star-wars/acclamator": {
       "classification": "direct",
-      "families": ["flight", "light"]
+      "families": [
+        "flight",
+        "light"
+      ]
     },
     "star-wars/arc-170": {
       "classification": "direct",
-      "families": ["flight", "access", "light", "docking"]
+      "families": [
+        "flight",
+        "access",
+        "light",
+        "docking"
+      ]
     },
     "star-wars/arclight-cruiser": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/city-building": {
       "classification": "passive",
@@ -1041,11 +1326,16 @@
     },
     "star-wars/console": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "star-wars/coruscant": {
       "classification": "composite",
-      "families": ["scene", "light"]
+      "families": [
+        "scene",
+        "light"
+      ]
     },
     "star-wars/coruscant-terrain": {
       "classification": "passive",
@@ -1054,123 +1344,215 @@
     },
     "star-wars/death-star": {
       "classification": "composite",
-      "families": ["access", "light", "lift"]
+      "families": [
+        "access",
+        "light",
+        "lift"
+      ]
     },
     "star-wars/death-star-deck": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-flight-bay": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-flight-overlook": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-light-gallery": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-briefing": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-control": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-corridor": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-instrument": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-operations": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-service": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-shaft": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-spine": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/death-star-station-stair": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/delta-7": {
       "classification": "direct",
-      "families": ["flight", "access", "light", "docking"]
+      "families": [
+        "flight",
+        "access",
+        "light",
+        "docking"
+      ]
     },
     "star-wars/droid-astromech": {
       "classification": "direct",
-      "families": ["pose", "equipment", "access", "light"]
+      "families": [
+        "pose",
+        "equipment",
+        "access",
+        "light"
+      ]
     },
     "star-wars/droid-b1-battle-droid": {
       "classification": "direct",
-      "families": ["pose", "light"]
+      "families": [
+        "pose",
+        "light"
+      ]
     },
     "star-wars/eta-2-jedi-starfighter": {
       "classification": "direct",
-      "families": ["flight", "access", "light", "docking"]
+      "families": [
+        "flight",
+        "access",
+        "light",
+        "docking"
+      ]
     },
     "star-wars/hand-beacon-stand": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "star-wars/hand-observation-seat": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "star-wars/hand-tactical-table": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "star-wars/hand-walk-in-console": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "star-wars/hand-wing-console": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "star-wars/invisible-hand": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-aft-bulkhead": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-bridge-console": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "star-wars/invisible-hand-bridge-pendant": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-bridge-seat": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "star-wars/invisible-hand-bridge-shell": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/invisible-hand-bridge-shell-bulkhead": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/invisible-hand-bridge-shell-visor": {
       "classification": "passive",
@@ -1179,7 +1561,9 @@
     },
     "star-wars/invisible-hand-bridge-terminal": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "star-wars/invisible-hand-broadside-canisters": {
       "classification": "passive",
@@ -1188,15 +1572,23 @@
     },
     "star-wars/invisible-hand-broadside-festoon": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-broadside-gun-deck": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/invisible-hand-broadside-station": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "star-wars/invisible-hand-broadside-window": {
       "classification": "passive",
@@ -1210,47 +1602,77 @@
     },
     "star-wars/invisible-hand-ceiling-arm": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "star-wars/invisible-hand-command-bridge": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-command-chair": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "star-wars/invisible-hand-duct-fan": {
       "classification": "direct",
-      "families": ["rotor"]
+      "families": [
+        "rotor"
+      ]
     },
     "star-wars/invisible-hand-escape-gallery": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-escape-pod-access": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-escape-pod-hatch": {
       "classification": "direct",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-escape-pod-interior": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-express-turbolift": {
       "classification": "direct",
-      "families": ["lift", "access", "light"]
+      "families": [
+        "lift",
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-generals-quarters": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-ground-arm": {
       "classification": "direct",
-      "families": ["articulation"]
+      "families": [
+        "articulation"
+      ]
     },
     "star-wars/invisible-hand-inlay-deck": {
       "classification": "passive",
@@ -1259,15 +1681,26 @@
     },
     "star-wars/invisible-hand-main-hangar": {
       "classification": "composite",
-      "families": ["access", "light", "flight"]
+      "families": [
+        "access",
+        "light",
+        "flight"
+      ]
     },
     "star-wars/invisible-hand-main-hangar-gate": {
       "classification": "direct",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-main-hangar-scene": {
       "classification": "composite",
-      "families": ["access", "light", "flight"]
+      "families": [
+        "access",
+        "light",
+        "flight"
+      ]
     },
     "star-wars/invisible-hand-main-hangar-truss": {
       "classification": "passive",
@@ -1276,19 +1709,32 @@
     },
     "star-wars/invisible-hand-main-hangar-wall": {
       "classification": "composite",
-      "families": ["access", "light", "flight"]
+      "families": [
+        "access",
+        "light",
+        "flight"
+      ]
     },
     "star-wars/invisible-hand-observation-bay": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-observation-route": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-portal-rib": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-service-panel": {
       "classification": "passive",
@@ -1297,7 +1743,11 @@
     },
     "star-wars/invisible-hand-ship-layout": {
       "classification": "composite",
-      "families": ["access", "light", "lift"]
+      "families": [
+        "access",
+        "light",
+        "lift"
+      ]
     },
     "star-wars/invisible-hand-shoulder-grille": {
       "classification": "passive",
@@ -1311,23 +1761,39 @@
     },
     "star-wars/invisible-hand-transfer-corridor": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-transfer-junction": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-turbolift-cabin": {
       "classification": "direct",
-      "families": ["lift", "access", "light"]
+      "families": [
+        "lift",
+        "access",
+        "light"
+      ]
     },
     "star-wars/invisible-hand-turbolift-lobby": {
       "classification": "composite",
-      "families": ["lift", "access"]
+      "families": [
+        "lift",
+        "access"
+      ]
     },
     "star-wars/invisible-hand-turbolift-shaft": {
       "classification": "composite",
-      "families": ["lift", "access"]
+      "families": [
+        "lift",
+        "access"
+      ]
     },
     "star-wars/invisible-hand-utility-cylinder": {
       "classification": "passive",
@@ -1341,39 +1807,64 @@
     },
     "star-wars/jedi-archives": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-analysis-room": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-assembly": {
       "classification": "composite",
-      "families": ["access", "light", "lift"]
+      "families": [
+        "access",
+        "light",
+        "lift"
+      ]
     },
     "star-wars/jedi-temple-beacon-room": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-blue-colonnade": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-briefing-room": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-cargo-case": {
       "classification": "direct",
-      "families": ["storage"]
+      "families": [
+        "storage"
+      ]
     },
     "star-wars/jedi-temple-council-seat": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "star-wars/jedi-temple-downlight": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "star-wars/jedi-temple-exterior": {
       "classification": "passive",
@@ -1382,67 +1873,120 @@
     },
     "star-wars/jedi-temple-flight-aperture": {
       "classification": "direct",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-gilded-arcade": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-hangar": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-high-council-chamber": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-lantern-passage": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-lift": {
       "classification": "direct",
-      "families": ["lift", "access", "light"]
+      "families": [
+        "lift",
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-processional-hall": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-processional-stair": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-skylight-hall": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-stack-hall": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-star-map-rotunda": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-terminal-colonnade": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/jedi-temple-window-gallery": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/laat-gunship": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/lambda": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/lucrehulk": {
       "classification": "direct",
-      "families": ["flight", "access", "light", "docking"]
+      "families": [
+        "flight",
+        "access",
+        "light",
+        "docking"
+      ]
     },
     "star-wars/main-hangar-deck": {
       "classification": "passive",
@@ -1461,51 +2005,93 @@
     },
     "star-wars/millennium-falcon": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/mtt": {
       "classification": "direct",
-      "families": ["transport", "access", "light"]
+      "families": [
+        "transport",
+        "access",
+        "light"
+      ]
     },
     "star-wars/munificent": {
       "classification": "direct",
-      "families": ["flight", "light"]
+      "families": [
+        "flight",
+        "light"
+      ]
     },
     "star-wars/naboo-n1-starfighter": {
       "classification": "direct",
-      "families": ["flight", "access", "light", "docking"]
+      "families": [
+        "flight",
+        "access",
+        "light",
+        "docking"
+      ]
     },
     "star-wars/naboo-royal-starship": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/observation-dais": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/observation-deck": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/observation-runway": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/observation-station": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "star-wars/observation-transfer": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/slave-i": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/star-destroyer": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/theed-boarding-stair": {
       "classification": "passive",
@@ -1519,15 +2105,23 @@
     },
     "star-wars/theed-docking-alcove": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/theed-high-back-chair": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "star-wars/theed-palace": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/theed-palace-bay": {
       "classification": "passive",
@@ -1541,11 +2135,17 @@
     },
     "star-wars/theed-palace-hangar": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/theed-palace-interiors": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/theed-palace-stairs": {
       "classification": "passive",
@@ -1554,15 +2154,24 @@
     },
     "star-wars/theed-power-core": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/theed-sconce": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "star-wars/theed-service-deck": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/theed-statue": {
       "classification": "passive",
@@ -1571,7 +2180,9 @@
     },
     "star-wars/theed-throne": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "star-wars/theed-urn": {
       "classification": "passive",
@@ -1580,71 +2191,138 @@
     },
     "star-wars/theed-vault-bay": {
       "classification": "composite",
-      "families": ["access", "light"]
+      "families": [
+        "access",
+        "light"
+      ]
     },
     "star-wars/tie-bomber": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/tie-fighter": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/tie-interceptor": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/venator": {
       "classification": "direct",
-      "families": ["flight", "access", "light"]
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ]
     },
     "star-wars/venator-aft-hangar": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-briefing": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-command-bridge": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-companionway": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-escape-gallery": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-junction": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-layout": {
       "classification": "composite",
-      "families": ["access", "light", "lift"]
+      "families": [
+        "access",
+        "light",
+        "lift"
+      ]
     },
     "star-wars/venator-main-hangar": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-passage": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-relay-hall": {
       "classification": "composite",
-      "families": ["access", "light", "console"]
+      "families": [
+        "access",
+        "light",
+        "console"
+      ]
     },
     "star-wars/venator-turbolift": {
       "classification": "direct",
-      "families": ["lift", "access", "light"]
+      "families": [
+        "lift",
+        "access",
+        "light"
+      ]
     },
     "star-wars/vulture-droid": {
       "classification": "direct",
-      "families": ["flight", "pose", "light"]
+      "families": [
+        "flight",
+        "pose",
+        "light"
+      ]
     },
     "star-wars/walkway": {
       "classification": "passive",
@@ -1653,91 +2331,141 @@
     },
     "star-wars/wear-star-wars-classic-belt": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-classic-boots": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-classic-cuirass": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-classic-gauntlets": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-classic-gloves": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-classic-greaves": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-classic-helmet": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-classic-pauldrons": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-classic-undersuit": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-belt": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-boots": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-crest": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-cuirass": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-gauntlets": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-gloves": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-greaves": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-helmet": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-pauldrons": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/wear-star-wars-patrol-undersuit": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "star-wars/x-wing": {
       "classification": "direct",
-      "families": ["flight", "access", "light", "docking"]
+      "families": [
+        "flight",
+        "access",
+        "light",
+        "docking"
+      ]
     },
     "star-wars/y-wing": {
       "classification": "direct",
-      "families": ["flight", "access", "light", "docking"]
+      "families": [
+        "flight",
+        "access",
+        "light",
+        "docking"
+      ]
     },
     "streetscape/bollard": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "streetscape/cycle-rack": {
       "classification": "passive",
@@ -1751,7 +2479,9 @@
     },
     "streetscape/fence": {
       "classification": "composite",
-      "families": ["access"]
+      "families": [
+        "access"
+      ]
     },
     "streetscape/litter-bin": {
       "classification": "passive",
@@ -1765,15 +2495,21 @@
     },
     "streetscape/shelter": {
       "classification": "composite",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "streetscape/street-light": {
       "classification": "direct",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "streetscape/waiting-seats": {
       "classification": "direct",
-      "families": ["seat"]
+      "families": [
+        "seat"
+      ]
     },
     "transit-fixtures/dock-fender": {
       "classification": "passive",
@@ -1782,7 +2518,9 @@
     },
     "transit-fixtures/fare-gate": {
       "classification": "direct",
-      "families": ["access"]
+      "families": [
+        "access"
+      ]
     },
     "transit-fixtures/mooring-cleat": {
       "classification": "passive",
@@ -1796,15 +2534,21 @@
     },
     "transit-fixtures/platform-screen": {
       "classification": "direct",
-      "families": ["access"]
+      "families": [
+        "access"
+      ]
     },
     "transit-fixtures/stair-hood": {
       "classification": "composite",
-      "families": ["light"]
+      "families": [
+        "light"
+      ]
     },
     "transit-fixtures/ticket-machine": {
       "classification": "direct",
-      "families": ["console"]
+      "families": [
+        "console"
+      ]
     },
     "transit-fixtures/wheel-stop": {
       "classification": "passive",
@@ -1813,19 +2557,27 @@
     },
     "utilities/access-cover": {
       "classification": "direct",
-      "families": ["access"]
+      "families": [
+        "access"
+      ]
     },
     "utilities/condenser": {
       "classification": "direct",
-      "families": ["rotor"]
+      "families": [
+        "rotor"
+      ]
     },
     "utilities/drain-grate": {
       "classification": "direct",
-      "families": ["access"]
+      "families": [
+        "access"
+      ]
     },
     "utilities/hydrant": {
       "classification": "direct",
-      "families": ["operate"],
+      "families": [
+        "operate"
+      ],
       "reason": "Separate seated external caps and hex ends permit retained indexing only while present. The sealed casting contains no moving valve or fluid path."
     },
     "utilities/pipe-section": {
@@ -1835,7 +2587,9 @@
     },
     "utilities/service-cabinet": {
       "classification": "direct",
-      "families": ["access"]
+      "families": [
+        "access"
+      ]
     },
     "utilities/service-pole": {
       "classification": "passive",
@@ -1844,70 +2598,115 @@
     },
     "utilities/water-stand": {
       "classification": "direct",
-      "families": ["flow"]
+      "families": [
+        "flow"
+      ]
     },
     "vehicles/civil-aircraft": {
       "classification": "direct",
-      "families": ["flight", "access", "light"],
+      "families": [
+        "flight",
+        "access",
+        "light"
+      ],
       "reason": "Feature-gated by generated moving parts, with vehicle and per-component IDs; preview controls do not imply driving/flight physics."
     },
     "vehicles/modern-car": {
       "classification": "direct",
-      "families": ["transport", "access", "light"],
+      "families": [
+        "transport",
+        "access",
+        "light"
+      ],
       "reason": "Feature-gated by generated moving parts, with vehicle and per-component IDs; preview controls do not imply driving/flight physics."
     },
     "vehicles/modular-train": {
       "classification": "direct",
-      "families": ["transport", "access", "light"],
+      "families": [
+        "transport",
+        "access",
+        "light"
+      ],
       "reason": "Feature-gated by generated moving parts, with vehicle and per-component IDs; preview controls do not imply driving/flight physics."
     },
     "vehicles/modular-truck": {
       "classification": "direct",
-      "families": ["transport", "access", "articulation", "light"],
+      "families": [
+        "transport",
+        "access",
+        "articulation",
+        "light"
+      ],
       "reason": "Feature-gated by generated moving parts, with vehicle and per-component IDs; preview controls do not imply driving/flight physics."
     },
     "vehicles/motorcycle": {
       "classification": "direct",
-      "families": ["transport", "articulation", "light"],
+      "families": [
+        "transport",
+        "articulation",
+        "light"
+      ],
       "reason": "Feature-gated by generated moving parts, with vehicle and per-component IDs; preview controls do not imply driving/flight physics."
     },
     "vehicles/passenger-bus": {
       "classification": "direct",
-      "families": ["transport", "access", "light"],
+      "families": [
+        "transport",
+        "access",
+        "light"
+      ],
       "reason": "Feature-gated by generated moving parts, with vehicle and per-component IDs; preview controls do not imply driving/flight physics."
     },
     "vehicles/procedural-ships": {
       "classification": "direct",
-      "families": ["transport", "access", "light"],
+      "families": [
+        "transport",
+        "access",
+        "light"
+      ],
       "reason": "Feature-gated by generated moving parts, with vehicle and per-component IDs; preview controls do not imply driving/flight physics."
     },
     "wardrobe/wear-wardrobe-backpack": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "wardrobe/wear-wardrobe-gaiters": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "wardrobe/wear-wardrobe-glasses": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "wardrobe/wear-wardrobe-jacket": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "wardrobe/wear-wardrobe-runners": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "wardrobe/wear-wardrobe-tee": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     },
     "wardrobe/wear-wardrobe-trousers": {
       "classification": "direct",
-      "families": ["equipment"]
+      "families": [
+        "equipment"
+      ]
     }
   }
 }

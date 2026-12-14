@@ -1,6 +1,6 @@
 # Bus end assemblies
 
-[Bus provider](../README.md) · [Vehicle pack](../../README.md) · [Asset SDK](../../../../packages/asset-sdk/README.md) · [Construction and LOD](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory)
+[Bus provider](../README.md) · [Vehicle pack](../../README.md) · [Asset SDK](../../../../packages/asset-sdk/README.md) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
 This private part of the bus builder closes an exposed body section. Its job starts at the transverse side seam and ends at the bumper, including the front wheel opening only when the steering axle sits in a projecting bonnet. A middle section has two joint faces and receives neither cap. The builder owns section placement, steering-axle location, material swatches, scale and publication.
 

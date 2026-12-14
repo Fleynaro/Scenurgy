@@ -1,6 +1,6 @@
-import type { GenerationPack } from "@scenurgy/generation/installation";
-/** No solver or mesh code at composition-root discovery time. */
+import type { AssetPackRegistration } from "@scenurgy/asset-runtime";
+/** Discovery does not construct meshes. */
 export default {
   id: "animals",
   assets: async () => (await import("./index")).animals,
-} satisfies GenerationPack;
+} satisfies AssetPackRegistration;

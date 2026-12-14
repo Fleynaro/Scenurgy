@@ -6,7 +6,7 @@ import {
 import type { GeometryBatch, LocalPose } from "@scenurgy/asset-sdk";
 import { decodeStrictJson, parseDurableId, parseLocalId } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
-import { logicalCount, logicalDigest, logicalFields } from "../../compute/logic/logic-input";
+import { wireCount, wireDigest, wireFields } from "../../compute/wire-fields";
 import { createStaticOpticalRays, sameOpticalStamp } from "../static-rays";
 import type { OpticalStamp, OpticalRayResult } from "../static-rays";
 import type { OpticalFacet } from "../geometry";
@@ -28,7 +28,7 @@ let resident:
 /** @param raw - Bounded pose record from a transferred static capture.
  * @returns Valid finite translation and unit quaternion in the supplied metre frame. */
 function pose(raw: unknown): LocalPose {
-  const v = logicalFields(raw, ["position", "rotation"]),
+  const v = wireFields(raw, ["position", "rotation"]),
     r = opticalList(v.rotation, 4);
   if (r.length !== 4 || !r.every((x) => typeof x === "number" && Number.isFinite(x)))
     throw new RangeError("Invalid optical rotation");
@@ -44,19 +44,19 @@ function pose(raw: unknown): LocalPose {
  * @returns Geometry backed solely by this worker's owned transfers; shape/LOD validation runs in the reference capture. */
 function unpack(work: OpticalWork, raw: unknown): WorkerOpticalSnapshot {
   const cap = opticalWorkerLimits,
-    v = logicalFields(raw, ["stamp", "covered", "instances"]);
+    v = wireFields(raw, ["stamp", "covered", "instances"]);
   const used = new Set<number>();
   let triangles = 0;
   /** Each buffer belongs to precisely one field, so aliasing or trailing extra allocation is rejected. */
   function take(rawIndex: unknown): ArrayBuffer {
-    const index = logicalCount(rawIndex),
+    const index = wireCount(rawIndex),
       b = work.buffers[index];
     if (!b || used.has(index)) throw new RangeError("Invalid optical buffer reference");
     used.add(index);
     return b;
   }
   function batch(data: unknown): GeometryBatch {
-    const b = logicalFields(data, [
+    const b = wireFields(data, [
       "id",
       "positions",
       "normals",
@@ -65,7 +65,7 @@ function unpack(work: OpticalWork, raw: unknown): WorkerOpticalSnapshot {
       "mapping",
       "surfaces",
     ]);
-    const m = logicalFields(b.mapping, ["kind"], ["uv", "metresPerUnit"]);
+    const m = wireFields(b.mapping, ["kind"], ["uv", "metresPerUnit"]);
     if (b.indexWidth !== 2 && b.indexWidth !== 4)
       throw new RangeError("Invalid optical index width");
     const index = take(b.indices),
@@ -82,11 +82,11 @@ function unpack(work: OpticalWork, raw: unknown): WorkerOpticalSnapshot {
       normals: new Float32Array(take(b.normals)),
       indices,
       surfaces: opticalList(b.surfaces, 2048).map((s) => {
-        const x = logicalFields(s, ["slot", "firstIndex", "indexCount"]);
+        const x = wireFields(s, ["slot", "firstIndex", "indexCount"]);
         return {
           slot: parseLocalId(x.slot, "/optics/slot"),
-          firstIndex: logicalCount(x.firstIndex),
-          indexCount: logicalCount(x.indexCount),
+          firstIndex: wireCount(x.firstIndex),
+          indexCount: wireCount(x.indexCount),
         };
       }),
       mapping:
@@ -96,8 +96,8 @@ function unpack(work: OpticalWork, raw: unknown): WorkerOpticalSnapshot {
     };
   }
   const instances = opticalList(v.instances, cap.instances).map((row) => {
-    const x = logicalFields(row, ["id", "pose", "prepared", "built", "thinSheets"]);
-    const b = logicalFields(x.built, ["schemaVersion", "recipe", "level", "geometry"]);
+    const x = wireFields(row, ["id", "pose", "prepared", "built", "thinSheets"]);
+    const b = wireFields(x.built, ["schemaVersion", "recipe", "level", "geometry"]);
     if (b.schemaVersion !== 1 || b.level !== 0)
       throw new RangeError("Optics requires reference geometry");
     return {
@@ -108,7 +108,7 @@ function unpack(work: OpticalWork, raw: unknown): WorkerOpticalSnapshot {
       built: {
         schemaVersion: 1 as const,
         level: 0,
-        recipe: logicalDigest(b.recipe),
+        recipe: wireDigest(b.recipe),
         geometry: opticalList(b.geometry, cap.buffers).map(batch),
       },
     };
@@ -117,7 +117,7 @@ function unpack(work: OpticalWork, raw: unknown): WorkerOpticalSnapshot {
   return {
     stamp: decodeOpticalStamp(v.stamp),
     covered: opticalList(v.covered, cap.cells).map((row) => {
-      const x = logicalFields(row, ["min", "max"]);
+      const x = wireFields(row, ["min", "max"]);
       return { min: opticalPoint(x.min), max: opticalPoint(x.max) };
     }),
     instances,
@@ -163,7 +163,7 @@ export async function executeOpticalWork(
         span.setAttribute("scenurgy.optics.instances", s.instances.length);
         return { kind: "Installed" as const, stamp: s.stamp };
       }
-      const x = logicalFields(payload, ["expected", "segments"]),
+      const x = wireFields(payload, ["expected", "segments"]),
         expected = decodeOpticalStamp(x.expected);
       const segments = decodeOpticalSegments(x.segments),
         slot = resident;

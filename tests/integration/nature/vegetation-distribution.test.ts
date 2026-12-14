@@ -1,6 +1,5 @@
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { SurfaceCell } from "@scenurgy/contracts";
-import { planSurfaceDemand, surfaceOwner } from "@scenurgy/generation";
 import { VegetationContextMissing, VegetationDistribution } from "@scenurgy/nature-pack";
 import type { VegetationGround, VegetationRecipe } from "@scenurgy/nature-pack";
 import { describe, expect, it, vi } from "vitest";
@@ -62,16 +61,11 @@ describe("bounded vegetation candidate distribution", () => {
   });
   it("matches exhaustive two-cell reference acceptance under reversed sparse demand and cold rebuild", async () => {
     const d = await VegetationDistribution.prepare(recipe);
-    const demand = planSurfaceDemand(
-      { frame, min: { x: -1, z: 0 }, maxExclusive: { x: 1, z: 1 } },
-      [east, west, east],
-      0,
-    );
-    if (demand.kind !== "Planned") throw new Error("Demand should span two cells only");
-    const forward = demand.cells.map((c) => d.distribute(c, ground));
+    const demand = [west, east];
+    const forward = demand.map((c) => d.distribute(c, ground));
     const cold = await VegetationDistribution.prepare(recipe);
     expect(
-      [...demand.cells]
+      [...demand]
         .reverse()
         .map((c) => cold.distribute(c, ground))
         .reverse(),
@@ -85,7 +79,7 @@ describe("bounded vegetation candidate distribution", () => {
     for (const tile of forward)
       for (const c of tile.candidates) {
         // The owning generation layer, not the scatter provider, computes half-open ownership here.
-        expect(surfaceOwner([c.xM, c.zM])).toEqual(tile.owner);
+        expect({ x: Math.floor(c.xM / 64), z: Math.floor(c.zM / 64) }).toEqual(tile.owner);
         expect(c.heightMm).toBe(500 + 20 * c.xM - 12 * c.zM);
         for (const other of merged)
           if (c.key !== other.key)

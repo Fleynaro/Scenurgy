@@ -4,6 +4,4 @@
 
 [Foundation CI](foundation.yml) installs pinned direct dependencies, runs the initial verification commands, and uploads evidence even on failures. CI installs the committed dependency tree with npm ci. No visual baseline is automatically updated.
 
-The one-time Stage 1 lock bootstrap has completed and was removed. Normal CI is read-only.
-
 The one-time telemetry dependency refresh completed; its write-enabled workflow has been removed. The committed lockfile is installed with npm ci.

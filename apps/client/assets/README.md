@@ -1,9 +1,13 @@
-# Browser asset preparation
+# Browser asset work
 
 [Parent overview](../README.md)
 
-Routes build and reconstruction work through the compute layer without importing concrete pack internals. Preview requests and committed-world requests have different authority.
+[Studio preview](preview/README.md) and [committed view](committed/README.md)
+share a bounded display contract and the browser compute transport.
+Studio accepts predefined native preview controls; the committed asset path
+only projects already accepted recipes. Neither is a world generator, and
+neither can change a caller's map or acquire a World writer grant.
 
-**Entry point:** [preview/asset-preview-protocol.ts](preview/asset-preview-protocol.ts). See the Studio and static-probe cases for the worker-to-Babylon boundary.
-
-Submodules: [preview](preview/README.md), [committed](committed/README.md).
+[Installed packs](installed-packs.ts) connect trusted native bindings and
+motion providers through a static manifest list. [Asset Browser](../gallery/README.md)
+independently discovers the editable builder gallery and shares the motion catalogue.

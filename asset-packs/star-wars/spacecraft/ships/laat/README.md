@@ -6,7 +6,7 @@ Two empty tandem seats are visible through the stepped canopies. The open troop 
 
 [Reproduce the cabin views](cabins.json) · [Native Gallery review](../../README.md#native-gallery-review)
 
-[Star Wars pack](../../../README.md) · [Asset SDK](../../../../../packages/asset-sdk/README.md) · [Model library](../../../../../apps/client/gallery/README.md) · [Generation contract](../../../../../docs/GOAL_DRIVEN_GENERATION_PLAN.md)
+[Star Wars pack](../../../README.md) · [Asset SDK](../../../../../packages/asset-sdk/README.md) · [Model library](../../../../../apps/client/gallery/README.md) · [Vector World design](../../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
 ## Four empty stations in Models
 

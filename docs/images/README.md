@@ -2,9 +2,9 @@
 
 [Documentation index](../README.md) · [Repository root](../../README.md)
 
-The numbered references describe the visual direction. The separate P20 section contains actual engine captures. Read this before implementing or reviewing a generation provider. The aim is believable, explorable, visually coherent 3D environments with actual semantic structure, not disconnected colored cuboids. Procedural output need not be a pixel-perfect copy of any scene. Some references are artist-authored, offline-rendered or AI-generated; they establish visual vocabulary only, not proof of real-time generation, physics, or achievable frame rate.
+The numbered references describe the visual direction. See the [editor gallery](../../apps/client/generation/README.md) for actual Babylon frames, separate from these artistic references. Read this before implementing or reviewing a generation provider. The aim is believable, explorable, visually coherent 3D environments with actual semantic structure, not disconnected colored cuboids. Procedural output need not be a pixel-perfect copy of any scene. Some references are artist-authored, offline-rendered or AI-generated; they establish visual vocabulary only, not proof of real-time generation, physics, or achievable frame rate.
 
-The [Stage 1 plan](../STAGE_1_WORLD_GENERATOR_PLAN.md) defines the mandatory release fixtures, G01–G19 and browser gates. The [engine plan](../IMPLEMENTATION_PLAN.md) defines the wider roadmap. Reference pictures never supersede those contracts, and aspirational examples do not move later-stage content or mechanics into Stage 1.
+The [Vector World plan](../VECTOR_WORLD_GENERATION_PLAN.md) defines geometry acceptance and browser gates. The [engine plan](../IMPLEMENTATION_PLAN.md) defines the wider roadmap. Reference pictures never supersede those contracts, and aspirational examples do not imply currently supported content or mechanics.
 
 ## 1. Terrain, water, forests and biomes
 
@@ -26,7 +26,7 @@ The [Stage 1 plan](../STAGE_1_WORLD_GENERATOR_PLAN.md) defines the mandatory rel
 
 Additional procedural reference: [SideFX forest river environment](https://www.sidefx.com/gallery/procedural-forest-river-environment-houdini-solaris-karma/), [terrain and erosion tools](https://www.sidefx.com/products/houdini/world-building/terrain/).
 
-**Expected output:** connected terrain, believable slopes/valleys, rivers with actual beds and downhill flow, lakes where appropriate, forests with coherent density and clearings, grass/rocks at the appropriate scale. Inspect both distant and ground-level views. No terrain cracks, trees in roads or water surfaces standing vertically at tile boundaries. See G07/G10/G18.
+**Expected output:** connected terrain, believable slopes/valleys, rivers with actual beds and downhill flow, lakes where appropriate, forests with coherent density and clearings, grass/rocks at the appropriate scale. Inspect both distant and ground-level views. No terrain cracks, trees in roads or water surfaces standing vertically at tile boundaries.
 
 ## 2. Woodland retreat, roads, paths and bridges
 
@@ -34,7 +34,7 @@ Additional procedural reference: [SideFX forest river environment](https://www.s
 
 *Forest cabin with a bridge and approach path — [original publication](https://thegdwc.com/games/2bd2ab04-0532-4e47-bf45-8a7b6cd24be8). External preview only.* House Flipper 2 by Frozen District; example of a composed scene, not an asset to copy.
 
-**Expected output:** a house in a clearing, connected paths, a bridge with supported approaches that meet the trail, a realistic shoreline, foundations fitted to the terrain and coherent local vegetation. The route must work on generated geometry and colliders, not merely in a graph. Boats, carts and vehicles may be added as pack coverage grows. See G07/G08.
+**Expected output:** a house in a clearing, connected paths, a bridge with supported approaches that meet the trail, a realistic shoreline, foundations fitted to the terrain and coherent local vegetation. The route must work on generated geometry and colliders, not merely in a graph. Boats, carts and vehicles may be added as pack coverage grows.
 
 ## 3. Settlements and cities
 
@@ -52,11 +52,11 @@ Additional procedural reference: [SideFX forest river environment](https://www.s
 
 ![Modern urban street](https://mir-s3-cdn-cf.behance.net/project_modules/max_3840_webp/fd9325243658255.69ad66ff1d923.jpg)
 
-*Modern urban street — [original publication](https://www.behance.net/gallery/243658255/Lennon-City-Unreal-Engine-5). External preview only.* Lennon City; an example of modern-style facades and street furniture, not mandatory Stage 1 content.
+*Modern urban street — [original publication](https://www.behance.net/gallery/243658255/Lennon-City-Unreal-Engine-5). External preview only.* Lennon City; an example of modern-style facades and street furniture, not a mandatory output.
 
 See also [Esri CityEngine](https://www.esri.com/en-us/arcgis/products/arcgis-cityengine/overview) and [Cellscape varied procedural city styles](https://blenderprocedural.github.io/cellscape/index.html).
 
-**Expected output:** a legible street network, plots with access, buildings of varied shape/height/style, roofs and meaningful facades, real openings, appropriate public space. A 2D map is a planning reference only, not the final 3D output. Avoid arbitrary overlap, identical boxes, floating buildings, disconnected roads and blocked entrances. Larger modern districts, parks, transit stations, airports and other specialized providers are extension targets, not a change to the release scope. See G08/G17/G18.
+**Expected output:** a legible street network, plots with access, buildings of varied shape/height/style, roofs and meaningful facades, real openings, appropriate public space. A 2D map is a planning reference only, not the final 3D output. Avoid arbitrary overlap, identical boxes, floating buildings, disconnected roads and blocked entrances. Larger modern districts, parks, transit stations, airports and other specialized providers are extension targets, not a change to the release scope.
 
 ## 4. Building shells, rooms, furniture and vertical circulation
 
@@ -68,7 +68,7 @@ See also [Esri CityEngine](https://www.esri.com/en-us/arcgis/products/arcgis-cit
 
 *Medieval furnished tavern — [original publication](https://www.fab.com/listings/32ba409c-4425-41c2-b8f1-0a582778969b). External preview only.* Reference for readable use of a room, furniture spacing, stone, timber, fireplace and props.
 
-**Expected output:** actual shells and physically connected interiors, rooms divided by real walls, windows matching inside and outside, stairs with headroom and a real slab aperture, accessible furniture, room-specific objects and appropriate material scale. Furnish only demanded/required scopes; keep semantic identity, feasibility witnesses and openings stable. A cutaway is an inspection mode, not the normal world representation. See G08/G17–G19.
+**Expected output:** actual shells and physically connected interiors, rooms divided by real walls, windows matching inside and outside, stairs with headroom and a real slab aperture, accessible furniture, room-specific objects and appropriate material scale. Furnish only demanded/required scopes; keep semantic identity, feasibility witnesses and openings stable. A cutaway is an inspection mode, not the normal world representation.
 
 ## 5. Natural caves and constructed underground levels
 
@@ -84,7 +84,7 @@ See also [Esri CityEngine](https://www.esri.com/en-us/arcgis/products/arcgis-cit
 
 *Stone dungeon passage — [original publication](https://www.pakutaso.com/en/20231200337post-49279.html). External preview only.* AI-generated concept image; use for arches, masonry, floor and light vocabulary only.
 
-**Expected output:** real three-dimensional tunnels and chambers at different depths, physical entrances cut into terrain, continuous walkable connections, realistic surface detail, and constructed dungeons with rooms, loops, stairs and corridors. Basement, cave and dungeon interfaces share real openings and colliders. No obligatory teleport, fake dark door decal or invisible terrain cap. Verify a continuous route across an exterior mouth and streaming boundary. See G09/G19.
+**Expected output:** real three-dimensional tunnels and chambers at different depths, physical entrances cut into terrain, continuous walkable connections, realistic surface detail, and constructed dungeons with rooms, loops, stairs and corridors. Basement, cave and dungeon interfaces share real openings and colliders. No obligatory teleport, fake dark door decal or invisible terrain cap. Verify a continuous route across an exterior mouth and streaming boundary.
 
 ## 6. Semantic parts and material attribution
 
@@ -92,7 +92,7 @@ See also [Esri CityEngine](https://www.esri.com/en-us/arcgis/products/arcgis-cit
 
 *Window, door and wall boundary annotation — [original publication](https://www.mdpi.com/2072-4292/14/16/3848). External preview only.* Research figure, illustrative of meaningful facade regions only. Scenurgy labels parts at construction/import rather than requiring computer-vision reconstruction.
 
-**Expected output:** click any meaningful visible part (window, frame, glass, door leaf, handle, roof, stair, chair seat, bridge deck) and resolve actual geometry to its stable logical owner/key, type and material. Display debug overlays separately from final visuals. Preserve mapping across instancing, batching, LOD and restore. See G17.
+**Expected output:** click any meaningful visible part (window, frame, glass, door leaf, handle, roof, stair, chair seat, bridge deck) and resolve actual geometry to its stable logical owner/key, type and material. Display debug overlays separately from final visuals. Preserve mapping across instancing, batching, LOD and restore.
 
 ## 7. PBR materials and reusable object families
 
@@ -118,7 +118,7 @@ See also [Esri CityEngine](https://www.esri.com/en-us/arcgis/products/arcgis-cit
 
 More material examples: [Khronos PBR guide](https://www.khronos.org/gltf/pbr/) and [sample asset gallery](https://github.khronos.org/glTF-Assets/).
 
-**Expected output:** physically based surfaces with plausible metallic/roughness response, texture scale, lighting, normals and material distinctions. Furniture and object families vary geometry, proportions, construction and style under compatible parameters; a chair should still have usable support/contact parts. The hybrid example is a visual direction, not a guarantee of arbitrary combinations. See G17/G18.
+**Expected output:** physically based surfaces with plausible metallic/roughness response, texture scale, lighting, normals and material distinctions. Furniture and object families vary geometry, proportions, construction and style under compatible parameters; a chair should still have usable support/contact parts. The hybrid example is a visual direction, not a guarantee of arbitrary combinations.
 
 ## 8. Setting-specific and authored assets
 
@@ -130,37 +130,24 @@ More material examples: [Khronos PBR guide](https://www.khronos.org/gltf/pbr/) a
 
 *Science-fiction hangar with a ship — [original publication](https://www.fab.com/listings/e56926ea-a37c-40b6-8312-4930a0fba4ac). External preview only.* An example of coherent setting-specific architecture, ship silhouette, ports and material palette.
 
-**Expected output:** the same core contracts handle historical, fantasy, contemporary and science-fiction settings. Exact authored designs retain silhouette, dimensions, approved variants and part/port bindings; generic objects remain procedural. The first release proves this with original test setting packs, not licensed franchise models. Starships, cockpits, vehicles, character designs and franchise-scale worlds are later content targets. See G05/G15/G17.
+**Expected output:** the same core contracts handle historical, fantasy, contemporary and science-fiction settings. Exact authored designs retain silhouette, dimensions, approved variants and part/port bindings; generic objects remain procedural. The first release proves this with original test setting packs, not licensed franchise models. Starships, cockpits, vehicles, character designs and franchise-scale worlds are later content targets.
 
 ## 9. Destruction and cinematic extensions (later stages)
 
 ![Real-time partial building destruction](https://i.vimeocdn.com/video/947134126-aa0d07b5c3a1419abcc34d56b9fe668d8bdbf836a5a5874204df15a9d96fcc9d-d?f=webp)
 
-*Real-time partial building destruction — [original publication](https://www.sidefx.com/tutorials/destruction-fx-for-realtime/). External preview only.* Observe distinct fragments, exposed interior and surviving structure. This is a later-stage visual goal, not an additional Stage 1 release requirement.
+*Real-time partial building destruction — [original publication](https://www.sidefx.com/tutorials/destruction-fx-for-realtime/). External preview only.* Observe distinct fragments, exposed interior and surviving structure. This is a later-stage visual goal, not a generator acceptance gate.
 
-Read the destruction design in the engine plan before implementing damage. Character actions, motion, cinematography, vehicle mechanics and dynamic destruction have separate gates. Stable parts, colliders and recipes in Stage 1 support later extensions, but a picture of an explosion does not demonstrate mechanics.
+Read the destruction design in the engine plan before implementing damage. Character actions, motion, cinematography, vehicle mechanics and dynamic destruction have separate gates. Stable parts, colliders and recipes support later extensions, but a picture of an explosion does not demonstrate mechanics.
 
 ## 10. How to use the gallery for implementation and review
 
 1. Select relevant examples and document their observable attributes before writing the provider. Use original procedural outputs or authorized assets, never the external image as a billboard, skybox substitute for geometry, or fixture output.
 2. Submit the public director request, capture the actual Babylon scene at fixed seed/camera/light settings, and inspect at both overview and human scale. For buildings and underground areas capture exterior and interior in the same world. For streaming test approach, entry, departure, reload and seam crossing.
-3. Keep visual and diagnostic screenshots separate. Check geometry/part IDs, collider sweeps, support, connectivity, actual material descriptors and residency/provider counters against the Stage 1 oracles.
+3. Keep visual and diagnostic screenshots separate. Check geometry/part IDs, collider sweeps, support, connectivity, actual material descriptors and residency/provider counters against the corresponding independent geometry oracles.
 4. Reject debug-only boxes, flat colors in place of required PBR, repeated placeholder assets, inaccessible shells, fake entrances and eager background interior generation. A technically correct map without usable 3D geometry is insufficient; a pretty render without semantic/physical correctness is also insufficient.
 5. Record the relevant reference, generated screenshot, seed/lock, assertions and limitations with the acceptance evidence. Use the images as visual direction, not an exact pixel-comparison oracle; reviewed **Scenurgy-generated** screenshots become regression baselines. Do not claim AAA fidelity or device performance without measurement.
 
 ## Attribution and availability
 
 See [SOURCES.md](SOURCES.md) for local file provenance and licenses. The other images above are remote previews linked to their original publications; they are not vendored or licensed for incorporation into Scenurgy's runtime assets. If a host blocks hotlinking, open the source publication. Do not redistribute third-party models/textures or commercial screenshots without appropriate permission. The local images are unmodified documentation references, not runtime dependencies.
-
-
-## P20 engine captures
-
-These review sheets were captured in local Chromium with Babylon and software WebGL. Use them alongside the [integration checks](../GOAL_DRIVEN_MIGRATION.md#integrated-recovery-audit). Hiding enclosure faces for inspection has no effect on the generated journal.
-
-| Comparison | Review question |
-| --- | --- |
-| [Original hall, joined route and cutaway](p20-crossing.webp) | Does the second publication retain the shell and banks while supplying the interior service and the new approach? |
-| [Furnished floor before and after](p20-floor.webp) | Does a new seat leave the existing table and other seat in place? |
-| [Occupied survey before and after](p20-occupied.webp) | Can another customer use the same supply without a duplicate? |
-| [Interior near detail](p20-interior.webp) and [far detail](p20-far.webp) | Does the nested object stand on the support and leave a clear aisle in the cutaway? |
-| [Recovered circulation](../../asset-packs/settlement/specialists/circulation/recovered-circulation.webp) | Are the independently committed parts still visible after recovery? |

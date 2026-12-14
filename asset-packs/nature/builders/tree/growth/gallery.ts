@@ -13,13 +13,19 @@ import { treeGeometry, treeLevels } from "./build";
 import type { GrowthLevel } from "./build";
 
 /** @param shape - Editable morphology, independent of camera placement.
- * @param level - Requested provider detail. @returns A fresh, transferable
+ * @param level - Requested provider detail.
+ * @param atlasSide - Existing 256px woodland or 512px inspection atlas.
+ * @returns A fresh, transferable
  * projection of the same SDK ranges and UV charts used for woodland stock. */
-export function treeModel(shape: Growth, level: GrowthLevel): GalleryModel {
+export function treeModel(
+  shape: Growth,
+  level: GrowthLevel,
+  atlasSide: 256 | 512 = 512,
+): GalleryModel {
   const p = growth(shape);
   const g = treeGeometry(p, level);
   if (g.mapping.kind !== "uv0" || !g.colors) throw Error("Missing bark and leaf chart");
-  const { side, pixels } = treeAtlas(p);
+  const { side, pixels } = treeAtlas(p, atlasSide);
   return {
     meshes: [
       {

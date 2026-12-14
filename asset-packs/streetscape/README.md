@@ -17,7 +17,7 @@ Outdoor, surveyable fixtures; not a road planner, traffic simulator or substitut
 - [Route posts](direction-post/README.md) — clocked pointers carrying two-sided route digits.
 - [Construction](construction/README.md) — validated inputs, static physics, supports, damage policy, material batching and LOD.
 
-- [Standalone World gate](world/README.md) — a separate interactive installation with signed bidirectional swing and moving contacts.
+- [Fence gate](fence/README.md) — an independently addressed gate preview with signed bidirectional swing.
 
 ## Placement
 
@@ -25,16 +25,9 @@ The public `curbMount(frame, lateral, lift = 0, flip = false)` accepts four stru
 
 Reproduce locally with `npm run dev` then the builder routes below. In Chromium open Models, use Day, hide Grid and retain Perspective. Save PNG after the triangle count settles; reset presets before changing the level. The contact sheets are real Gallery captures, not reference art. Browser review includes the four side views and comparison of near, mid and far where stated. Run `npx vitest run tests/integration/assets/streetscape.test.ts` and `npm run test:docs`. SwiftShader captures do not establish mobile performance, ride safety, traffic behaviour, gameplay interactions or legal engineering compliance.
 
-## World Composer stock
+## Use in a generated world
 
-The [Standard Site link](site-stock.ts) independently installs these nine stock families for World Composer. Use a precise type such as `street-fixtures:Fence`, or ask for an abstract `street-fixtures:Barrier` and let parcel constraints and context choose a fence or a bollard. Site panel widths and grades are measured; a fence is a bounded segment, not a computed property boundary. The installation can vary material stock, geometry and finish in the same native kernel without choosing a whole named style. Road routing, gate actuation and runtime lighting still require their own hosts.
-
-See the [native Site placement matrix](../../tests/integration/assets/site-native-fixtures.test.ts) for scoped keyed builds, cold readback and negative contact checks.
-
-The Standard Site 1.1 edition fits a single bollard into a 1 × 1 m dry
-reservation. A constrained abstract `street-fixtures:Barrier` can therefore
-substitute it for a fence without weakening an explicit fence requirement.
-This is a Site linkage change, not a change to the independently configured
-gallery builder (which can still emit a row of posts). Already released Site
-1.0 worlds retain the original three-post appearance through their exact
-compatibility reader.
+The [Vector World asset catalog](../generation/resolver/README.md) adapts independent
+native fixtures by class. Builders own real geometry, fit controls and LOD. The caller
+supplies available space and verifies the placement; a Models preset does not select a
+world layout or grant physical support.

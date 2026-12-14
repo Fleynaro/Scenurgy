@@ -27,8 +27,9 @@ From the workspace root after dependency installation, run `npx vitest run tests
 
 Each leaf README embeds two compressed sheets made from actual Models **Save PNG** output: four near examples, then four orthographic sides and three perspective levels. The former doubles as the Models preset atlas. Capture conditions: Chromium software WebGL, 1240 × 872 window, Day, intensity 1, Grid off, Fit model and the first preset unless specified. These are inspector views, not art references, a World screenshot or a mobile benchmark. No simulated distribution, water, electricity, thermal behaviour, breakage, actuation or device performance is implied.
 
-## World Composer stock
+## Use in a generated world
 
-The [Standard Site link](site-stock.ts) equips dry grade with hydrants, water standpipes, service cabinets, poles and condenser shells. `utility-fixtures:WaterFixture` describes a recognizable exterior fitting, not a water supply. Covers and grates are not advertised as dry stock because correct installation requires a cut in existing pavement; pipe runs need joined terminals. These unsupported cases remain available to individual native callers with their original physical ports.
-
-See the [native Site placement matrix](../../tests/integration/assets/site-native-fixtures.test.ts) for scoped keyed builds, cold readback and negative contact checks.
+The [Vector World asset catalog](../generation/resolver/README.md) adapts independent
+native fixtures by class. Builders own real geometry, fit controls and LOD. The caller
+supplies available space and verifies the placement; a Models preset does not select a
+world layout or grant physical support.

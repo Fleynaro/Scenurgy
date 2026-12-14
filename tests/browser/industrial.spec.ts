@@ -190,7 +190,7 @@ test("Industrial accepts a roof and storage prompt as one checked edit and rejec
   // installed schema and the real gallery worker regenerates the building.
   let request: unknown;
   let reply: Record<string, number | string> = { roof: "barrel", silos: 3, stacks: 0 };
-  await page.route("**/api/director/translate", async (route) => {
+  await page.route("**/api/models/prompt", async (route) => {
     if (route.request().method() === "HEAD")
       return route.fulfill({ status: 204, headers: { "x-scenurgy-translation": "1" } });
     request = route.request().postDataJSON();
