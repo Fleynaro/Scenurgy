@@ -17,6 +17,14 @@ export const palaceType = (kind: PalaceProp) => symbol(nouns[kind]);
 export const palaceProvider = (kind: PalaceProp) => symbol("make" + nouns[kind]);
 export const paletteRoles = ["stone", "trim", "dark", "cloth", "seam", "glow"] as const;
 export type Finish = (typeof paletteRoles)[number];
+export const substances: Record<Finish, string> = {
+  stone: "marble",
+  trim: "bronze",
+  glow: "opal",
+  dark: "wood",
+  cloth: "velvet",
+  seam: "velvet",
+};
 const anatomy = [
   "base",
   "plinth",

@@ -30,6 +30,16 @@ export function hullFinishes(
     label: name,
   }));
 
+  /** @param name - Paint recipe, including arbitrary user livery swatches.
+   * @returns The *outermost* treatment, not the load-bearing alloy behind
+   * it. Newly mixed lacquers and their worn variants also belong to enamel.
+   * Reuse existing panel courses, never stamp another panel grid on top. */
+  function skin(name: string) {
+    if (name === "ceramic") return "ceramic";
+    if (name === "steel" || name === "gold" || name === "trench") return "metal";
+    return "enamel";
+  }
+
   /** @param engineGlow - Percentage of the maximum luminous exit power.
    * @param density - Detail amount also controls wear on non-luminous metal.
    * @returns PBR swatches local to a preview, with independent navigation and engine circuits.
@@ -42,7 +52,13 @@ export function hullFinishes(
           ? { ...value, emission: ((value.emission ?? 0) * engineGlow) / 100 }
           : value.emission || name === "glass"
             ? value
-            : { ...value, weathering: 0.12 + density * 0.0086 },
+            : {
+                ...value,
+                weathering: 0.12 + density * 0.0086,
+                weatheringScale: 1,
+                stock: skin(name),
+                stockStrength: 0.34 + 0.58 * value.roughness,
+              },
       ]),
     );
   }

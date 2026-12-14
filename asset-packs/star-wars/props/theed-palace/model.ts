@@ -100,15 +100,19 @@ export function model<const T extends Rules>(
           metallic: k === "trim" ? 0.62 : 0,
           weathering: lamp ? 0 : Number(p.wear) * (fabric ? 0.4 : 1),
           clearFinish: fabric || lamp ? 0 : Number(p.polish),
-          // Material-local millimetre detail perturbs the live PBR response.
-          // It must not touch emitters, bronze trim or the hidden substrate.
-          ...(close && (fabric || k === "stone")
+          // Stone uses the actual metre-scale mineral stock at every LOD.
+          // Polishing reduces its contrast, not the vein size. Avoid the old
+          // rigid grain chart, which allocated a stream even in Eco. Velvet
+          // alone needs a bind chart on the near standalone inspection.
+          ...(k === "stone"
             ? {
-                detail: fabric
-                  ? { kind: "weave" as const, strength: 0.78 }
-                  : { kind: "grain" as const, strength: 0.57 - 0.21 * Number(p.polish) },
+                stock: "stone" as const,
+                stockStrength: 0.57 - 0.21 * Number(p.polish),
+                weatheringScale: 1,
               }
-            : {}),
+            : close && fabric
+              ? { detail: { kind: "weave" as const, strength: 0.78 } }
+              : {}),
           ...(lamp ? { emission: Number(p.intensity) } : {}),
         };
       }

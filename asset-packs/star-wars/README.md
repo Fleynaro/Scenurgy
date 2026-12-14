@@ -10,7 +10,7 @@
 - [Equipment](equipment/README.md): independent wearable pieces and outfit presets.
 - [Levels](levels/README.md): architecture assembled from independent hall and walkway builders.
 - [Props](props/README.md): standalone interior objects such as the [console](props/console/README.md).
-- [Shared geometry](shared/README.md): pack-local geometry utilities, not model builders.
+- [Shared geometry and material inspection](shared/README.md): pack-local utilities, material rules and reproducible HD views.
 
 The [Jedi Temple modules](levels/jedi-temple/README.md) include independently adjustable rooms and corridors and a connected, multi-storey layout under **Model library → Star Wars → Levels**. The standalone modules expose native passage mouths for compatible Levels corridors and custom layouts. Edition 1.17.0 adds their semantic vocabulary without replacing any saved provider recipe.
 

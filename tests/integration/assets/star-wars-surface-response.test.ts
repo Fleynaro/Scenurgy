@@ -59,6 +59,59 @@ describe("Mounted and furnished inspections", () => {
     if (!card || !preset) throw Error("Missing fixture: " + key);
     return card.build(checkedGalleryValues(card, { ...preset.values, ...overrides }));
   }
+  it("keeps shell treatment, maker's markings and engine lights separate through LOD", async () => {
+    for (const lod of ["near", "mid", "far"]) {
+      const result = await inspect("venator", { lod, livery: "cobalt", panelDensity: 44 });
+      const shell = result.meshes.find((m) => m.material === "star-wars:vnt-shell");
+      expect(shell?.stock).toBe("enamel");
+      expect(shell?.weatheringScale).toBe(1);
+      expect(shell?.weathering).toBeCloseTo(0.12 + 0.0086 * 44);
+      expect(result.meshes.some((m) => m.stock === "metal")).toBe(true);
+      expect(result.meshes.some((m) => m.emission)).toBe(true);
+      for (const draw of result.meshes) {
+        if (draw.emission) expect(draw.stock).toBeUndefined();
+        if (draw.material === "star-wars:vnt-cobalt") expect(draw.stock).toBe("enamel");
+      }
+      measure(result);
+    }
+  });
+  it("distinguishes a tiled inlay from its surround, isolators and powered fittings", async () => {
+    const lobby = await inspect("invisible-hand-turbolift-lobby");
+    const stock = (slot: string) =>
+      lobby.meshes.find((m) => m.material === "star-wars:turbolift.finish." + slot)?.stock;
+    expect([stock("frame"), stock("inlay"), stock("stripe"), stock("seam")]).toEqual([
+      "metal",
+      "ceramic",
+      "enamel",
+      "rubber",
+    ]);
+    const hatch = await inspect("invisible-hand-escape-pod-hatch");
+    expect(hatch.meshes.some((m) => m.stock === "rubber")).toBe(true);
+    expect(hatch.meshes.some((m) => m.stock === "metal")).toBe(true);
+    expect(hatch.mechanisms).toBeDefined();
+    for (const m of hatch.meshes.filter((m) => m.emission)) expect(m.stock).toBeUndefined();
+  });
+  it("keeps installed upholstery and frame finishes off the bridge maps and glazing", async () => {
+    // Check the actual composed projection. Its frame, padding, mapped walls
+    // and glass share a room but not a treatment or a chart.
+    const model = await inspect("invisible-hand-command-bridge");
+    const draws = model.meshes;
+    const mapped = draws.filter((m) => m.surfaceMap);
+    const optical = draws.filter((m) => (m.opacity ?? 1) < 1);
+    expect(mapped.length).toBeGreaterThan(0);
+    expect(optical.length).toBeGreaterThan(0);
+    for (const m of [...mapped, ...optical]) expect(m.stock).toBeUndefined();
+    expect(draws.find((m) => m.material === "star-wars:bridgeFit.finish.pad")?.stock).toBe(
+      "polymer",
+    );
+    expect(draws.find((m) => m.material === "star-wars:bridgeFit.finish.frame")?.stock).toBe(
+      "metal",
+    );
+    expect(draws.find((m) => m.material === "star-wars:bridgeFit.finish.skin")?.stock).toBe(
+      "enamel",
+    );
+    measure(model);
+  });
   it("follows the overhead attachment, not the room, level or pose", async () => {
     const prefix = "invisible-hand-";
     for (const id of ["ceiling-arm", "duct-fan", "cable-harness", "bridge-pendant"]) {
@@ -79,11 +132,18 @@ describe("Mounted and furnished inspections", () => {
     expect(half?.lights?.[0]?.range).toBeCloseTo((normal?.lights?.[0]?.range ?? 0) * 0.5);
     expect(half?.lights?.[0]?.intensity).toBeCloseTo((normal?.lights?.[0]?.intensity ?? 0) * 0.25);
   });
-  it("reserves grain and weave for the actual near stock", async () => {
+  it("uses mineral grain for marble and reserves the velvet chart for near upholstery", async () => {
     const seat = await inspect("theed-throne");
     expect(seat.stage?.floor).toBe("matte");
     expect(seat.meshes.some((m) => m.detail?.kind === "weave")).toBe(true);
-    expect((await inspect("theed-urn")).meshes.some((m) => m.detail?.kind === "grain")).toBe(true);
+    for (const lod of ["near", "mid", "far"]) {
+      const marble = (await inspect("theed-urn", { lod })).meshes.find(
+        (m) => m.material === "star-wars:palace.finish.stone",
+      );
+      expect(marble?.stock).toBe("stone");
+      expect(marble?.detail).toBeUndefined();
+      expect(marble?.stockStrength).toBeGreaterThan(0);
+    }
     const lamp = await inspect("theed-sconce");
     expect(lamp.meshes.some((m) => Boolean(m.emission) && !m.detail)).toBe(true);
     for (const lod of ["mid", "far"])

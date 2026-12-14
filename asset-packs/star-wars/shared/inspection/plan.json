@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "venator-hd.jpg",
+      "camera": [-209, 16.43, -100, -134, 25.43, -139, 0.85]
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-star-map-rotunda",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "rotunda-hd.jpg",
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-escape-pod-hatch",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "hatch-hd.jpg",
+      "camera": [1.19, 0.46, 1.6, 0.31, 0.09, -0.07, 0.55]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-turbolift-lobby",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "lobby-hd.jpg",
+      "camera": [-0.25, 1.49, -0.13, 0.28, 2.11, -5.6, 1.23],
+      "values": {
+        "cutaway": false
+      }
+    }
+  ]
+}

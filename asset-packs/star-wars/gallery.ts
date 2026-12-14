@@ -176,11 +176,14 @@ const cards: readonly GalleryBuilder[] = [
 ] satisfies readonly GalleryBuilder[];
 
 import { inspectLevel } from "./levels/shared/view";
+import { finishInspection } from "./shared/finish";
 
 // Only this pack's interior cards share the module finish dictionaries.
 // Keep the spacecraft's own fracture recipe and the separate Props cards.
 export default cards.map((card) =>
-  card.category === "Levels"
-    ? withGalleryFracture(card, { buildEnabled: (values) => inspectLevel(card, values) })
-    : card,
+  finishInspection(
+    card.category === "Levels"
+      ? withGalleryFracture(card, { buildEnabled: (values) => inspectLevel(card, values) })
+      : card,
+  ),
 );

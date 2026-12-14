@@ -194,7 +194,11 @@ export function classicBelt(ctx: WearableFitContext, mesh: WearableMesh, p: Fini
     d = b.depth / 2 + gap;
   const h = value(ctx.values, "height") / 1000,
     y = b.top - h * 0.228;
-  mesh.panel("strap", p.stripe, joint, [b.x, y, b.z], [2.046 * w, h, 2.089 * d], 0.87);
+  // This continuous webbing flexes under the tiles. Keep its authored dye
+  // but read yarn from the immutable bind chart, not the deformed position.
+  // The tiles and tabs remain smooth enamel in their original draw.
+  const webbing = { ...p.stripe, detail: { kind: "weave" as const, strength: 0.48 } };
+  mesh.panel("strap", webbing, joint, [b.x, y, b.z], [2.046 * w, h, 2.089 * d], 0.87);
   const count = value(ctx.values, "tiles"),
     step = 2.72 / count;
   for (let i = 0; i < count; i++) {
