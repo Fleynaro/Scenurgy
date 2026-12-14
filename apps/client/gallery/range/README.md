@@ -89,6 +89,33 @@ during approach; the burst originates at the current scene point. A miss or
 a refused edit cannot cause recoil. Disarm preserves motion and scars.
 Reset/exit remove the borrowed parent and release the temporary draws.
 
+### Floor contact in Flight
+
+The display stage supplies its Y-up receiver height and the original
+anti-z-fighting clearance. Hiding the floor by flying beneath it doesn't
+remove that support. Orbit, ungrounded and explicitly floorless subjects
+keep free recoil. Provider-anchored stock never gains a moving root.
+
+For mobile stock on a receiver the [worker survey](bearing.ts) keeps five
+lower support values per draw, updated only for edited indices. Removed
+tyres, low trim or a new underside change the next stance; the receiver
+itself never moves. [Sliding](receiver.ts) preserves tangential response,
+yaw and a short damped rock instead of integrating downward velocity
+through the floor. Projection is conservative while tilted, exact at rest.
+The five signed slopes bound at most 0.02 radians of roll/pitch. Detached
+groups and chips still have independent velocity and optional gravity.
+[Landing](landing.ts) stops tumbling at the first potential box contact,
+measures the actual indexed low point once, and allows horizontal skid and
+yaw. This is a flat receiver for Models, **not** World physics, uneven-ground
+collision, inter-fragment collision or a rollover simulation.
+
+**What if?** A replacement provider needs only the existing stage and
+damage contracts, no name or wheel tags. [Receiver tests](../../../../tests/unit/gallery-floor.test.ts)
+use an offset plane, a removed low draw, a tilted multi-material release,
+both gravity settings and an absent floor. The [vehicle regression](../../../../tests/integration/assets/vehicle-fracture.test.ts)
+measures real surviving vertices after three downward contacts and 65 seconds
+of motion, independently of the worker's cache.
+
 ### Contact and lighting
 
 The [contact guide](contact.ts) adds two reusable, non-pickable draws only
