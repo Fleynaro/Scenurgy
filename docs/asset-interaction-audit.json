@@ -9,9 +9,8 @@
     "animals/ruminant": { "classification": "direct", "families": ["pose"] },
     "animals/snake": { "classification": "direct", "families": ["pose"] },
     "atlas/kestrel": {
-      "classification": "unresolved",
-      "families": [],
-      "reason": "Legacy display/projection mesh; runtime motion, doors and controls require authored moving occurrences and cannot be inferred from visual parts."
+      "classification": "direct",
+      "families": ["articulation"]
     },
     "base/beveled-box": {
       "classification": "passive",
@@ -750,9 +749,8 @@
       "reason": "Targets are the optional door and fixture children, not the whole passage, stair or room."
     },
     "meridian/tidemark": {
-      "classification": "unresolved",
-      "families": [],
-      "reason": "Legacy display/projection mesh; runtime motion, doors and controls require authored moving occurrences and cannot be inferred from visual parts."
+      "classification": "direct",
+      "families": ["storage"]
     },
     "nature/branching-tree": {
       "classification": "passive",
