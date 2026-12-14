@@ -1,3 +1,4 @@
+import { flightProfile } from "./flight-profile";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import { LIMITS } from "@scenurgy/generation-pack/authoring";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -355,12 +356,13 @@ export class WindowStream {
     });
   }
 
-  private *retire(meshes: readonly AbstractMesh[]) {
+  private *retire(meshes: readonly AbstractMesh[], epoch?: number) {
     for (const mesh of meshes) {
       mesh.dispose();
       yield;
     }
     yield* this.create.sweep();
+    if (epoch !== undefined) flightProfile?.push("retired", { epoch });
   }
 
   /** Revoke a late Worker delivery, in-flight upload or prepared speculation.
@@ -393,6 +395,7 @@ export class WindowStream {
   pump(idle = false, clear = true) {
     if (this.pending?.needsDrain) {
       if (!clear) return;
+      flightProfile?.push("warm", { epoch: this.pending.frame.stats.epoch });
       this.pending.needsDrain = false;
     }
     if (!this.retirement && (!this.pending || this.pending.ready)) return;
@@ -416,10 +419,15 @@ export class WindowStream {
               pending.ready = step.value;
               pending.stats.overlapBytes = step.value.overlapBytes;
               pending.stats.elapsedMs = this.now() - pending.started;
+              flightProfile?.push("prepared", { epoch: pending.frame.stats.epoch });
               pending.resolve(pending.frame);
               return;
             }
             if (step.value === "drain") {
+              flightProfile?.push("uploaded", {
+                epoch: pending.frame.stats.epoch,
+                fresh: pending.fresh.length,
+              });
               pending.needsDrain = true;
               return;
             }
@@ -473,7 +481,7 @@ export class WindowStream {
     for (const mesh of job.fresh) mesh.setEnabled(true);
     this.pending = undefined;
     this.last = job.stats;
-    if (departed.length) this.retirement = this.retire(departed);
+    if (departed.length) this.retirement = this.retire(departed, frame.stats.epoch);
     return next;
   }
 }

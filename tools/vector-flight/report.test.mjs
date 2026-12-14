@@ -1,0 +1,77 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { summarize } from "./report.mjs";
+
+// Different windows overlap: receiving a successor is not proof that
+// the GPU or the visible canvas has finished the previous one.
+const sample = (event, at, epoch, data = {}) => ({ event, at, epoch, ...data });
+const rows = [
+  sample("start", 1),
+  sample("request", 2, 4, { x: 0, z: -1 }),
+  sample("page", 4, 4, {
+    build: 1,
+    check: 0.5,
+    clone: 0.25,
+    channels: 0.25,
+    receivedAt: 400,
+    sendAt: 399,
+    decode: 0.25,
+  }),
+  sample("packet", 6, 4),
+  sample("uploaded", 8, 4, { fresh: 3 }),
+  sample("warm", 11, 4),
+  sample("prepared", 13, 4),
+  sample("commit", 16, 4, { workMs: 3, meshes: 9, triangles: 113 }),
+  sample("render", 18, 4, { eye: "10,2,20" }),
+  sample("request", 19, 5, { x: 1, z: -1 }),
+  sample("packet", 24, 5),
+  sample("blit", 27, 4, { ms: 0.5 }),
+  sample("retired", 28, 4),
+  sample("blit", 31, 4, { ms: 0.2 }),
+  sample("stop", 32),
+];
+test("resolves the first copied frame by epoch and distinguishes incomplete requests", () => {
+  const [first, pending] = summarize(rows).handoffs;
+  assert.equal(first.total, 25);
+  assert.equal(first.eye, "10,2,20");
+  assert.equal(first.pack, 1);
+  assert.equal(first.delivery, 1);
+  assert.equal(first.admit, 0.3);
+  assert.equal(first.stage, 7);
+  assert.equal(first.allocate, 2);
+  assert.equal(first.drain, 3);
+  assert.equal(first.warm, 2);
+  assert.equal(first.activation, 3);
+  assert.equal(first.submit, 2);
+  assert.equal(first.presentation, 9);
+  assert.equal(first.retire, 12);
+  assert.equal(pending.wall, 5);
+  assert.equal(pending.stage, null);
+  assert.equal(pending.total, null);
+});
+test("a render submission without a receipt is not a presentation", () => {
+  const [direct] = summarize(rows.filter((row) => row.event !== "blit")).handoffs;
+  assert.equal(direct.submit, 2);
+  assert.equal(direct.presentation, null);
+  assert.equal(direct.total, null);
+  assert.throws(() => summarize(rows.slice(0, -1)), /Missing start or stop/u);
+});
+
+test("counts clipped ticks once and stops charging on released input", () => {
+  const result = summarize([
+    sample("start", 1),
+    sample("tick", 9, 1, { x: 0 }),
+    sample("clipped", 15),
+    sample("clipped", 16),
+    sample("tick", 17, 1, { x: 128 }),
+    sample("clipped", 22),
+    sample("tick", 24, 1, { x: 128 }),
+    sample("tick", 30, 1, { x: 260 }),
+    sample("stop", 31),
+  ]);
+  assert.equal(result.heldMs, 15);
+  assert.deepEqual(result.checkpoints, [
+    { x: 128, elapsed: 16, held: 8 },
+    { x: 256, elapsed: 29, held: 15 },
+  ]);
+});

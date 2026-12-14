@@ -506,3 +506,61 @@ The ten-pair CPU totals were 288 → 120 ms and 486 → 364 ms respectively.
 These samples are not full window times: some payloads bypass the resolver
 and some pass through it twice. No validation was skipped and no extra
 per-vertex work runs on the UI thread.
+
+#### Timing a full handoff
+
+Run `node tools/vector-flight/probe.mjs --buffered --handoffs` to stop at
+the second **copied** replacement window, independent of how many frames
+have been submitted. In this mode a PNG checksum is calculated only after
+the stop marker, outside the timed sample. Set `SNAPSHOT=1` to retain this
+PNG as well. Compare only matching camera positions, native epochs and
+checksums. Traffic crosses a real admission guard: faster machines may
+receive different windows or show different views at the second swap.
+
+Each `handoffs` entry tracks one request epoch, including cancelled or
+still-running requests. Missing endpoints yield null intervals, not zeros.
+`wall` is request to admitted window. Job counts, generation, validation +
+clone + channel packing, delivery and receive checks are totals over jobs,
+not serial durations; transport includes worker scheduling and browser
+delivery. Never add those overlapping sums to wall time. `stage` covers
+incremental retirement, allocation, driver drain and material readiness up
+to a prepared candidate. `stageWork` counts only CPU-side calls to advance
+it. Upload milestones refer to **submission**, never GPU completion.
+`activation` waits for and includes the origin/lease swap; `submit` ends
+after the first render call. `presentation` lasts until its completed
+fence and copy into the visible canvas; `total` measures that first copy
+from request. A copy is not proof of when a monitor refreshed. Direct has
+no equivalent receipt, so its copy-based intervals remain null.
+
+`checkpoints` marks the first logical eastbound crossing of each 128 m
+boundary. `held` and `heldMs` sum the **observed time of clipped ticks**,
+including partially clipped segments and their scheduling delays. They
+are not wall time spent in a blocking call. `copied.eye` follows the
+submitted camera of the copied epoch; `after.eye` can be newer. To test
+the report, run `node --test tools/vector-flight/report.test.mjs`.
+
+On the route above, one Buffered Chromium/SwiftShader run on this branch
+produced the following times in milliseconds. The last two columns measure
+the GPU queue and copy after first submission, and request to first copy.
+
+| Page | Packet wall | Staging | Activation | Submit | Presentation | Total |
+| ---- | ----------: | ------: | ---------: | -----: | -----------: | ----: |
+| 0, 0 | 1,659 | 2,075 | 21 | 34 | 421 | 4,210 |
+| 4, −1 | 1,730 | 1,606 | 19 | 47 | 1,790 | 5,191 |
+
+The first window used 19 jobs. Worker urban stages totalled 2,466 ms
+of 2,698 ms generation across two workers. Main-thread admission checks
+totalled 20 ms. Only 472 ms of the 2,075 ms staging interval was spent
+in upload/retirement calls, with the rest split across presentation ticks.
+The first new frame showed x=512 m over a window centred at x=64 m; the
+next guard at x=640 m left little time for the second window.
+
+Across three runs to x=896 m, elapsed time was 8.46–8.70 s including
+2.99–3.14 s in clipped ticks. An extra idle upload slice behind a fence
+gave 8.48 s; batching disposal gave 9.02 s. Neither was retained. These
+five runs copied the same nonempty 900 × 409 PNG at x=640 m. A longer
+velocity forecast skipped a swap and changed the rendered route; it
+needed 30 jobs for the first request instead of 19. Its first new frame
+took 7.07–8.57 s with variable load. Reaching a waypoint sooner is not
+enough if distant content stays stale. None of these experiments changes
+normal flight, the native guard, the admitted radius or geometry.

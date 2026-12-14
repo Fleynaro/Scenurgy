@@ -112,7 +112,7 @@ export class VectorGateway {
     this.cancel();
     const { map, center, lod, radius, hour } = request;
     const started = performance.now();
-    function decode(value: unknown, stamp: Stamp) {
+    function decode(value: unknown, stamp: Stamp, owner = false) {
       const at = traceFlight ? performance.now() : 0;
       const carrier = value as { profile?: Record<string, number> } | undefined;
       const d = traceFlight && carrier?.profile;
@@ -124,7 +124,7 @@ export class VectorGateway {
             epoch: stamp.epoch,
             x: stamp.page.x,
             z: stamp.page.z,
-            layer: stamp.apron ? "apron" : stamp.horizon ? "survey" : "native",
+            layer: stamp.apron ? "apron" : stamp.horizon ? "survey" : owner ? "owner" : "native",
             build: p.elapsedMs,
             ...d,
             receivedAt: performance.timeOrigin + at,
@@ -189,7 +189,7 @@ export class VectorGateway {
               reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
               input,
               signal,
-              decode: (value) => decode(value, stamp),
+              decode: (value) => decode(value, stamp, extra),
             });
             workerMs += reply.elapsedMs;
             signal.throwIfAborted();

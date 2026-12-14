@@ -177,6 +177,7 @@ export function present(
                 ms: performance.now() - then,
                 retained: updated.retained,
                 meshes: updated.binding.size,
+                triangles: updated.triangles,
               });
               canvas.dataset.overlapBytes = String(stream.stats.overlapBytes);
               canvas.dataset.uploadSlices = String(stream.stats.slices);
@@ -281,7 +282,11 @@ export function present(
     const spare = spareSlice(() => {
       if (disposed || document.hidden || !session || dirty || !settled || !queue.clear) return;
       try {
-        if (stream.canUseSpareTime) stream.pump(true, true);
+        if (stream.canUseSpareTime) {
+          const at = traceFlight ? performance.now() : 0;
+          stream.pump(true, true);
+          traceFlight?.push("spare", { ms: performance.now() - at });
+        }
       } catch (error) {
         engine.stopRenderLoop();
         onFail(error);
@@ -345,7 +350,16 @@ export function present(
           );
         const renderAt = traceFlight ? performance.now() : 0;
         scene.render();
-        traceFlight?.push("render", { ms: performance.now() - renderAt, epoch: frame.stats.epoch });
+        traceFlight?.push("render", {
+          ms: performance.now() - renderAt,
+          epoch: frame.stats.epoch,
+          ...(session && {
+            eye: session
+              .position()
+              .map((n) => n.toFixed(4))
+              .join(","),
+          }),
+        });
         if (buffered) display.submit(queue.submit(at));
         else if (settled || firstReady) queue.submit(at);
         if (session) {

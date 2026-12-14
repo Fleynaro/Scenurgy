@@ -1,10 +1,18 @@
 import { chromium } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 const args = [process.argv.includes("--buffered") ? "buffered" : "base"];
+const handoffs = process.argv.includes("--handoffs");
+if (handoffs && args[0] !== "buffered") throw Error("Measured blits require --buffered.");
 const out = process.env.OUTPUT_DIR ?? ".";
 for (const mode of args) {
   const b = await chromium.launch({
-    args: ["--enable-unsafe-swiftshader", "--enable-precise-memory-info"],
+    args: [
+      "--renderer-process-limit=1",
+      "--disable-extensions",
+      "--enable-unsafe-swiftshader",
+      "--enable-precise-memory-info",
+    ],
   });
   try {
     const page = await b.newPage({ viewport: { width: 900, height: 620 } });
@@ -80,19 +88,80 @@ for (const mode of args) {
     const finish = process.env.TRACE ? await (await import("./cdp.mjs")).capture(page) : undefined;
     await page.keyboard.down("Shift");
     await page.keyboard.down("d");
-    await page.waitForTimeout(Number(process.env.FLIGHT_MS ?? 33500));
+    let endpoint;
+    if (handoffs) {
+      // End on the second completed swap, not after an arbitrary timer.
+      // The successor may already be loading. Capture after timing only.
+      const capture = await page.waitForFunction(
+        () => {
+          const profile = window.scenurgyFlight;
+          const commit = profile.rows.filter((r) => r.event === "commit")[1];
+          if (!commit || !profile.rows.some((r) => r.event === "blit" && r.epoch === commit.epoch))
+            return false;
+          window.sample = false;
+          profile.push("stop", { used: performance.memory?.usedJSHeapSize ?? 0 });
+          const rows = profile.rows.slice();
+          const canvas = document.querySelector("canvas[data-follow]");
+          if (!canvas || !canvas.clientWidth || !canvas.clientHeight)
+            throw Error("Expected the visible flight canvas");
+          // dataset.eye may already describe the NEXT camera submitted on this
+          // tick. Only the signalled frame has been copied into this canvas.
+          const copied = rows.find((r) => r.event === "render" && r.epoch === commit.epoch);
+          if (!copied?.eye) throw Error("No recorded pose for the copied frame");
+          return {
+            rows,
+            origin: performance.timeOrigin,
+            after: { ...canvas.dataset },
+            copied: {
+              eye: copied.eye,
+              epoch: commit.epoch,
+              page: [commit.x, commit.z],
+              width: canvas.width,
+              height: canvas.height,
+            },
+            image: canvas.toDataURL("image/png"),
+          };
+        },
+        null,
+        { timeout: 65000 },
+      );
+      endpoint = await capture.jsonValue();
+      await capture.dispose();
+    } else await page.waitForTimeout(Number(process.env.FLIGHT_MS ?? 33500));
     await page.keyboard.up("d");
     await page.keyboard.up("Shift");
-    const { rows, origin } = await page.evaluate(() => {
-      window.sample = false;
-      const f = window.scenurgyFlight;
-      f.push("stop", { used: performance.memory?.usedJSHeapSize ?? 0 });
-      return { rows: f.rows, origin: performance.timeOrigin };
-    });
-    const after = await canvas.evaluate((c) => ({ ...c.dataset }));
+    const { rows, origin } =
+      endpoint ??
+      (await page.evaluate(() => {
+        window.sample = false;
+        const f = window.scenurgyFlight;
+        f.push("stop", { used: performance.memory?.usedJSHeapSize ?? 0 });
+        return { rows: f.rows, origin: performance.timeOrigin };
+      }));
+    const after = endpoint?.after ?? (await canvas.evaluate((c) => ({ ...c.dataset })));
     const name = out + "/flight-" + Date.now() + ".json";
+    let pngSha256;
+    if (endpoint) {
+      const image = endpoint.image;
+      const data = Buffer.from(image.split(",")[1], "base64");
+      pngSha256 = createHash("sha256").update(data).digest("hex");
+      console.log("COPIED FRAME", endpoint.copied, pngSha256);
+      if (process.env.SNAPSHOT) writeFileSync(name + ".png", data);
+    }
     if (finish) writeFileSync(name + ".cdp", JSON.stringify(await finish()));
-    writeFileSync(name, JSON.stringify({ mode, before, after, rows, origin, errors }));
+    writeFileSync(
+      name,
+      JSON.stringify({
+        mode,
+        before,
+        after,
+        rows,
+        origin,
+        errors,
+        copied: endpoint?.copied,
+        pngSha256,
+      }),
+    );
     console.log("TRACE", name);
     const { summarize } = await import("./report.mjs");
     console.log(JSON.stringify(summarize(rows)));

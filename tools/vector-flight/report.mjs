@@ -13,17 +13,77 @@ export function summarize(rows) {
       trim(v.at(-1) ?? 0),
     ];
   };
-  const gap = (e) =>
-    stats(
-      t(e)
-        .slice(1)
-        .map((n, i) => n.at - t(e)[i].at),
-    );
+  const gap = (e) => {
+    const events = t(e);
+    return stats(events.slice(1).map((n, i) => n.at - events[i].at));
+  };
   if (!start || !t("stop").length)
     throw Error("Missing start or stop: shorten the run to stay inside the sample cap.");
   const ticks = t("tick"),
     pages = t("page");
+  // One observerGuard sample precedes each clipped movement. Time is
+  // charged once per affected tick, including the first partially clipped
+  // segment, not inferred from key duration or render submissions.
+  let before = start.at;
+  let blocked = false;
+  let heldMs = 0;
+  const checkpoints = [];
+  for (const row of rows) {
+    if (row.at < start.at) continue;
+    if (row.event === "clipped") blocked = true;
+    if (row.event !== "tick") continue;
+    if (blocked) heldMs += row.at - before;
+    before = row.at;
+    blocked = false;
+    while (row.x >= (checkpoints.length + 1) * 128 && checkpoints.length < 64) {
+      checkpoints.push({
+        x: (checkpoints.length + 1) * 128,
+        elapsed: trim(before - start.at),
+        held: trim(heldMs),
+      });
+    }
+  }
+  const handoffs = t("request").map((r) => {
+    const byEpoch = (event) => t(event).find((item) => item.epoch === r.epoch);
+    const packet = byEpoch("packet"),
+      prepared = byEpoch("prepared"),
+      commit = byEpoch("commit"),
+      uploaded = byEpoch("uploaded"),
+      warm = byEpoch("warm"),
+      render = byEpoch("render"),
+      blit = byEpoch("blit");
+    const interval = (a, b) => (a && b ? trim(b.at - a.at) : null);
+    const own = pages.filter((row) => row.epoch === r.epoch);
+    const sum = (f) => trim(own.reduce((v, row) => v + f(row), 0));
+    return {
+      page: [r.x, r.z],
+      epoch: r.epoch,
+      wall: interval(r, packet),
+      jobs: own.length,
+      retire: interval(commit, byEpoch("retired")),
+      build: sum((p) => p.build),
+      pack: sum((p) => p.check + p.clone + p.channels),
+      delivery: sum((p) => p.receivedAt - p.sendAt),
+      admit: sum((p) => p.decode),
+      stage: interval(packet, prepared),
+      allocate: interval(packet, uploaded),
+      drain: interval(uploaded, warm),
+      warm: interval(warm, prepared),
+      fresh: uploaded?.fresh,
+      stageWork: commit ? trim(commit.workMs) : null,
+      activation: interval(prepared, commit),
+      submit: interval(commit, render),
+      presentation: interval(render, blit),
+      total: interval(r, blit),
+      eye: render?.eye,
+      meshes: commit?.meshes,
+      triangles: commit?.triangles,
+    };
+  });
   return {
+    handoffs,
+    heldMs: trim(heldMs),
+    checkpoints,
     initial: rows.find((r) => r.event === "packet")?.wall,
     memory: [start.used, t("stop")[0].used],
     end: ticks.at(-1)?.x,
@@ -31,6 +91,7 @@ export function summarize(rows) {
     renders: gap("render"),
     renderTime: stats(t("render").map((r) => r.ms)),
     pump: stats(ticks.map((r) => r.pump)),
+    spare: stats(t("spare").map((r) => r.ms)),
     tasks: stats(t("task").map((r) => r.ms)),
     clipped: t("clipped").length,
     queue: ticks.filter((r) => r.queue).length,
