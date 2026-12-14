@@ -1,4 +1,4 @@
-import { applyPose } from "@scenurgy/asset-sdk";
+import { applyPose, type AssetBounds } from "@scenurgy/asset-sdk";
 import { canonicalHash, freezeData } from "@scenurgy/contracts";
 import type { DurableId, QualifiedSymbol } from "@scenurgy/contracts";
 import { decodeWorldInteraction, WorldFault } from "@scenurgy/world";
@@ -9,7 +9,7 @@ import type {
   WorldJournal,
   WorldView,
 } from "@scenurgy/world";
-import { clearRestLanes, restMotionTicks, restPose } from "./lane";
+import { clearRestLanes, restMotionTicks, restPose, restTravelBounds } from "./lane";
 import type { RestActor, RestPose } from "./lane";
 import { resolveRestPort } from "./port";
 import type { RestContract, RestPort, RestReference } from "./port";
@@ -51,6 +51,8 @@ export interface RestSession {
 export interface RestRuntime {
   readonly port: RestPort;
   readonly actors: readonly DurableId[];
+  /** For presentation only, not a clearance grant or checkpoint field. */
+  readonly travelBounds: AssetBounds;
   session(actor: DurableId, authorize: () => boolean): RestSession;
   sample(tick: number): RestState & { readonly actors: readonly RestPose[] };
 }
@@ -341,5 +343,6 @@ export async function restoreRestRuntime(
       },
     };
   }
-  return Object.freeze({ port, actors: proof.actors, session, sample });
+  const travelBounds = freezeData(restTravelBounds(port, floor, actors));
+  return Object.freeze({ port, actors: proof.actors, travelBounds, session, sample });
 }

@@ -30,8 +30,10 @@ export function createMechanismStudio(
     const target = new Vector3(...bounds.center);
     const camera = new ArcRotateCamera(
       "inspection",
-      1.04,
-      Math.PI / 2 - reviewElevation(bounds.size),
+      // With participants, observe the support in profile rather than
+      // looking straight through a waiting body at the seated occupant.
+      scope ? 0.53 : 1.04,
+      Math.PI / 2 - (scope ? 0.23 : reviewElevation(bounds.size)),
       bounds.span * 2,
       target,
       scene,

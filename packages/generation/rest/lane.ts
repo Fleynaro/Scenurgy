@@ -163,6 +163,24 @@ function swept([x, z]: Vec2, height: number) {
   };
 }
 
+/** @param port - Verified world-space support.
+ * @param floor - Ground height measured in the same frame.
+ * @param actors - The exact admitted participant lanes.
+ * @returns Read-only display bounds derived from the same conservative
+ * sweeps as the obstruction checks. Even a cold seated recovery therefore
+ * includes the entire trip back to the actor's original waiting position. */
+export function restTravelBounds(port: RestPort, floor: number, actors: readonly RestActor[]) {
+  const height = port.placed.position[1] - floor;
+  return extrema(
+    actors.flatMap(({ waiting }) =>
+      swept(waiting, height).path.flatMap((box) => {
+        const bounds = transformed(box, port.placed);
+        return [bounds.min, bounds.max];
+      }),
+    ),
+  );
+}
+
 /** Check an entire isolated installation. A larger host must supply additional
  * evidence for other obstacles and actors; this edition never infers an empty
  * lane from an unloaded World. The caller first verifies the typed contact.

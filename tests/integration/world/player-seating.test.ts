@@ -70,6 +70,8 @@ it.each([
       const source = { kind: "fresh", request } as const;
       const { journal, runtime, model, floor } = await receiveSeat(source, signal, observe);
       const [a, b] = runtime.actors;
+      expect(Object.isFrozen(runtime.travelBounds.min)).toBe(true);
+      expect(runtime.travelBounds.max[2]).toBeLessThan(floor.max[1]);
       if (!a || !b) throw Error("Expected two participants");
       expect(runtime.port.address.occurrencePath).toEqual(
         style === "upholstered" ? ["seat", "seatPad"] : ["seat"],
@@ -94,9 +96,21 @@ it.each([
       expect(await motion.act(b)).toBe(false);
       expect(await walk).toBe(true);
       expect(motion.read().phase).toBe("approaching");
-      let worst = error(scene, initial);
+      let worst = error(scene, initial),
+        outside = 0;
       function check(poses: readonly RestPose[]) {
         project(poses);
+        // A cold recovery in mid-motion must frame egress, not just the
+        // bodies presently visible. Include the curved tips of every limb.
+        for (const actor of poses)
+          for (const c of actor.capsules)
+            for (const p of [c.from, c.to])
+              for (const d of [0, 1, 2] as const)
+                outside = Math.max(
+                  outside,
+                  runtime.travelBounds.min[d] - p[d] + c.radius,
+                  p[d] + c.radius - runtime.travelBounds.max[d],
+                );
         worst = Math.max(worst, error(scene, poses));
       }
       for (let i = 0; i < 63; i++) check(motion.advance().actors);
@@ -111,6 +125,7 @@ it.each([
       const thaw = { kind: "restored", journal: cold, simulation: saved } as const;
       const recovered = await receiveSeat(thaw, signal, observe);
       expect(recovered.runtime.port.recipe).toBe(runtime.port.recipe);
+      expect(recovered.runtime.travelBounds).toEqual(runtime.travelBounds);
       const muted = seatingMotion(cold, recovered.runtime, thaw, () => true, signal);
       expect(muted.read()).toEqual(motion.read());
       for (let i = 0; i < restMotionTicks; i++) muted.advance();
@@ -171,6 +186,7 @@ it.each([
       expect(resumed.read().phase).toBe("seated");
       expect(resumed.read().actors[0]).toEqual(initial[0]);
       expect(worst).toBeLessThan(2e-6);
+      expect(outside).toBeLessThan(1e-7);
       expect(scene.meshes.length).toBe(geometries.length);
       scene.meshes.forEach((m, i) => {
         expect(m instanceof Mesh && m.geometry).toBe(geometries[i]);

@@ -18,6 +18,19 @@ centre and orientation; the head uses a sphere. A small shadow map updates
 with the pose and lights the bounded support without baking highlights or
 shadows into any texture.
 
+## Player · on the same chair
+
+The inspector frames the full admitted motion, including the way back to
+each waiting position. The camera stays still when the actor changes.
+These are native Babylon captures through the same control panel, not
+separately posed examples.
+
+![Both waiting beside the vacant seat](seat-vacant.png)
+
+![A seated before checkpoint](seat-blue.png)
+
+![B seated after Continue and A's verified exit](seat-amber.png)
+
 ## Where state lives
 
 - [Installation](../seating.player.ts) registers a distinct catalog through

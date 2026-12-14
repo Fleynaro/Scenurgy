@@ -46,7 +46,7 @@ export async function receiveSeat(
     verified.binding.recipe.digest !== verified.runtime.port.recipe
   )
     throw new PlayerRefusal("Could not verify this seating arrangement.");
-  const { binding, runtime, prepared, scope, floor } = verified;
+  const { binding, runtime, prepared, floor } = verified;
   // The current isolated installation guarantees an identity placement.
   // A future placed provider must project the chair in the same world
   // frame as the capsules; never silently draw it at the asset origin.
@@ -56,7 +56,9 @@ export async function receiveSeat(
   )
     throw new PlayerRefusal("This seating frame is unavailable.");
   const model = projectBuiltAsset(prepared, near, joineryFinishes);
-  return { journal, head, binding, runtime, model, scope, floor };
+  // Keep the contact readable. Empty floor beyond the actor lanes is
+  // context, not a subject, and should not shrink the participants.
+  return { journal, head, binding, runtime, model, scope: runtime.travelBounds, floor };
 }
 
 /** @returns A single inspection, not a navigable surface or a character controller. */
@@ -90,6 +92,12 @@ export async function openSeating(
         const sheet = supportSheet(view.scene, floor);
         // Real participants cast dynamic shadows on the verified support.
         // Reuse a small map until the next authoritative movement tick.
+        // Put the key outside the complete actor envelope, not in front of
+        // a waiting body. A near plane behind the subject loses its shadow.
+        view.key.position.set(3.5, 5.2, 4.6);
+        view.key.setDirectionToTarget(sheet.position);
+        view.key.shadowMinZ = 0.1;
+        view.key.shadowMaxZ = 14;
         const shadow = new ShadowGenerator(512, view.key);
         shadow.bias = 0.001;
         shadow.normalBias = 0.012;
@@ -107,7 +115,10 @@ export async function openSeating(
             map?.resetRefreshCounter();
             painted = sample;
           },
-          attach: () => seatControls(controls.canvas, motion),
+          attach: () => {
+            map?.resetRefreshCounter();
+            return seatControls(controls.canvas, motion);
+          },
         };
       },
     );
