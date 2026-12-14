@@ -339,10 +339,15 @@ it("guards the lift well with physical, visible landing and car leaves at both p
   if (!card) throw Error("Missing lift in Models");
   expect(card.presets).toHaveLength(3);
   for (const p of card.presets) {
+    // Models alone owns the transient inspection switch. Keep the strict
+    // physical provider free of preview-only controls at every LOD.
+    const { destructible, ...construction } = p.values;
+    expect(destructible).toBe(false);
+    expect(construction).toEqual(templeLiftCard.presets.find((q) => q.name === p.name)?.values);
     const hashes = new Set<string>();
     let count = Infinity;
     for (const lod of [0, 1, 2] as const) {
-      const t = await buildTempleLift(lod, p.values);
+      const t = await buildTempleLift(lod, construction);
       expect((await verifyJediHall(t)).triangles).toBe(t.facts.Triangles);
       expect(t.facts.Triangles).toBeLessThan(count);
       count = t.facts.Triangles;

@@ -136,3 +136,39 @@ it.each(["theed-palace", "jedi-temple-assembly", "invisible-hand-ship-layout"])(
   },
   40000,
 );
+
+// In a complete station the pane belongs to the bay, not to the lookout.
+// The two observation walks share source buffers. Verify edits only affect
+// the intended occurrence, and a sightline reaches real stock past it.
+it("exposes the connected bay through the host pane while retaining both upper decks", async () => {
+  const model = await build("death-star-deck", { lod: 1, cutaway: false });
+  expect(model.facts?.["Joined thresholds"]).toBe(49);
+  const state = createGalleryDamageSession(model);
+  const east: Vec3 = [1, 0, 0];
+  const pane = () => required(state.pick([64, 9.2, 44], east));
+  const opposite = () => required(state.pick([-64, 9.2, 44], [-1, 0, 0]));
+  const sill = (z: number) => required(state.pick([64, 7.49, z], east));
+  const deck = () => required(state.pick([66.58, 7.7, 44], [0, -1, 0]));
+  const before = pane();
+  expect(before.part).toBe("east.bay.west.observation");
+  const westWindow = opposite();
+  expect(westWindow.part).toBe("west.bay.east.observation");
+  for (const pick of [() => sill(44), () => sill(44.37), deck]) {
+    const outer = pick();
+    expect(outer.part.startsWith("east.lookout.")).toBe(true);
+    expect(state.impact(outer, 1, 0.65).removed).toBeGreaterThan(0);
+    expect(pick().distance - outer.distance).toBeCloseTo(0.091, 4);
+    expect(state.impact(pick(), 1, 2).changed).toHaveLength(0);
+  }
+  expect(pane().distance).toBe(before.distance);
+  const burst = state.impact(pane(), 1, 0.65);
+  expect(burst.debris.length).toBeGreaterThan(2);
+  expect(burst.debris.every((d) => d.mesh.opacity === 0.16)).toBe(true);
+  expect(pane().part).toBe("east.bay.east.closed");
+  expect(pane().distance).toBeCloseTo(54.7, 4);
+  expect(opposite().distance).toBe(westWindow.distance);
+  expect(opposite().part).toBe(westWindow.part);
+  expect(sill(44.18).distance).toBeCloseTo(2.851, 4);
+  expect(deck().distance).toBeCloseTo(0.591, 4);
+  expect(state.meshes).toHaveLength(model.meshes.length + 1);
+}, 20000);
