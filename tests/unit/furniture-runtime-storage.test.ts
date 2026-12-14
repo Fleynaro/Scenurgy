@@ -526,3 +526,75 @@ it.each([
     );
   },
 );
+
+it.each(["near", "mid", "far"])(
+  "telescopes both %s end leaves before raising the retained centre kit",
+  async (lod) => {
+    const before = await build("leaf-table", { lod, extension: 0 });
+    const after = await build("leaf-table", { lod, extension: 0.29 });
+    const manifest = controls(before);
+    const control = manifest.controls[0];
+    if (!control) throw Error("Missing table actuator");
+    expect(control.initial).toBe(0);
+    const owners = new Set(control.outputs.map((o) => o.part));
+    expect(owners.has("insert.0")).toBe(true);
+    expect(owners.has("insert.1")).toBe(true);
+    expect(owners.has("moulding.centre.left")).toBe(lod !== "far");
+    expect([...owners].some((id) => /^(apron|leg|slide\.guide)\./u.test(id))).toBe(false);
+    const state = createMechanismState(manifest);
+    const all = new Set(trace(before).map(({ part }) => part));
+    state.setTarget(control, 1, 0);
+    const t = control.durationTicks;
+    const closed = state.poses(0);
+    const middle = state.poses(t / 2);
+    const first = member(before, closed, "insert.0");
+    expect(member(before, middle, "insert.0").y.hi).toBeCloseTo(first.y.hi, 6);
+    expect(member(before, middle, "leaf.right").x.lo).toBeGreaterThan(0.1);
+    const raised = state.poses(t);
+    precisePose(before, after, raised, all);
+    expect(member(before, raised, "insert.0").y.hi).toBeCloseTo(
+      member(before, raised, "leaf.right").y.hi,
+      6,
+    );
+    state.setTarget(control, 0, t);
+    const lowering = state.poses(t + 12);
+    expect(member(before, lowering, "leaf.left").x.hi).toBeCloseTo(
+      member(before, raised, "leaf.left").x.hi,
+      6,
+    );
+    expect(member(before, lowering, "insert.0").y.hi).toBeLessThan(
+      member(before, raised, "insert.0").y.hi,
+    );
+    precisePose(before, before, state.poses(2 * t), all);
+  },
+);
+
+it.each([0.01, 0.65])(
+  "keeps four stored extension leaves clear of the descending edge mouldings at ratio %s",
+  async (extension) => {
+    const model = await build("leaf-table", {
+      extension,
+      leaves: 4,
+      slab: 0.1,
+      lip: 0.45,
+      overhang: 0.2,
+      width: 1.12,
+      height: 0.53,
+      depth: 1.29,
+    });
+    const manifest = controls(model);
+    const control = manifest.controls[0];
+    if (!control) throw Error("Missing leaf bank");
+    expect(control.initial).toBe(1);
+    const state = createMechanismState(manifest);
+    state.setTarget(control, 0, 0);
+    for (let tick = 0; tick <= control.durationTicks; tick += 2) {
+      const current = state.poses(tick);
+      const edge = member(model, current, "insert.3");
+      const half = member(model, current, "leaf.right");
+      const trim = member(model, current, "moulding.right.right");
+      // No tick may put the insert inside an end slab or its lower trim.
+      expect(edge.x.hi < half.x.lo || edge.y.hi < trim.y.lo).toBe(true);
+    }
+  },
+);

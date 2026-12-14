@@ -328,6 +328,7 @@ it("moves pivoting, sliding and rolling contacts off their original native hit, 
       ["room-divider", "screen.3", "screen.1", 0, [0, 0, 0.12]],
       ["rolltop", "shutter.16", "back.panel", 0, [0, 0.021, 0.015]],
       ["rolltop", "shelf.writing", "top.desk", 1, [0, 0.04, 0]],
+      ["leaf-table", "insert.0", "apron.long.left", 0, [0, 0.027, 0]],
     ] as const) {
       const item = furnitureWorldScenarios.find((s) => s.id === id);
       if (!item) throw Error("Missing native installation " + id);

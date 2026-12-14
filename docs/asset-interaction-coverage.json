@@ -137,6 +137,12 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "furniture/leaf-table": {
+      "controls": [
+        "telescoping leaf pair with coordinated insert lift"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
     "furniture/linen-chest": {
       "controls": [
         "lid"

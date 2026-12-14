@@ -22,6 +22,7 @@ import roomDivider from "../fittings/room-divider";
 import rolltop from "../tables/rolltop";
 import rockingChair from "../seating/rocking-chair";
 import rockingCradle from "../lounge/rocking-cradle";
+import leafTable from "../tables/leaf-table";
 import { key } from "../catalog/stock";
 import { furnitureWorldFields } from "./fields";
 
@@ -178,5 +179,6 @@ export const furnitureWorldEditions = Object.freeze([
     rolltop,
     rockingChair,
     rockingCradle,
+    leafTable,
   ].map((item) => edition(item)),
 ] as const);

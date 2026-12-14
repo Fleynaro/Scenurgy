@@ -21,6 +21,7 @@ import { controls as taskChair } from "../seating/task-chair/controls";
 import { controls as servingTrolley } from "../fittings/serving-trolley/controls";
 import { controls as roomDivider } from "../fittings/room-divider/controls";
 
+import { controls as leafTable } from "../tables/leaf-table/controls";
 import { controls as rolltop } from "../tables/rolltop/controls";
 import { controls as rockingChair } from "../seating/rocking-chair/controls";
 import { controls as rockingCradle } from "../lounge/rocking-cradle/controls";
@@ -91,6 +92,7 @@ export const furnitureWorldFields: readonly FurnitureWorldFields[] = Object.free
   expose("rolltop", "Roll-top secretary", rolltop),
   expose("rocking-chair", "Rocking chair", rockingChair),
   expose("rocking-cradle", "Rocking cradle", rockingCradle),
+  expose("leaf-table", "Extension dining table", leafTable),
 ]);
 
 /** Lightweight, non-authoritative routing hints for opening the matching
@@ -118,4 +120,5 @@ export const furnitureWorldCatalogs: Readonly<Record<string, string>> = Object.f
   rolltop: "7ecb746671208f3d6c73610eb0ea10f4f9d6196ace1cb135f20d3ee7254a0183",
   "rocking-chair": "f4ca8d54370b950ec1908eb5fbcc0eaa239186d42a315e71c2d38b3b9c14e4e8",
   "rocking-cradle": "d2345a74f752104c16a1d4db075057a5b8135458131e8fc9296f6d05b393f096",
+  "leaf-table": "1ffbc8713e0cccfaba7304f0e1b1635136b543d002a3308ba94053be4e9da0f5",
 });

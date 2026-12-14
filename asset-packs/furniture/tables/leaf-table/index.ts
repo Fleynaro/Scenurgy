@@ -1,34 +1,20 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  turning,
-  hardware,
-  ash,
-  oak,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, oak, walnut, type Inputs } from "../../catalog/stock";
 import { type Workshop, row, side, sides } from "../../catalog/workshop";
 import { legs, apron } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.6, 0.77, 0.92]),
-  ...turning,
-  ...hardware,
-  extension: dial("Extra length / width", 0.29, 0, 0.65),
-  leaves: count("Inserted leaves", 2, 1, 4),
-  slab: dial("Slab depth / height", 0.058, 0.04, 0.1, 0.002),
-  overhang: dial("End setback / width", 0.11, 0.06, 0.2),
-  rail: dial("Apron depth / height", 0.14, 0.08, 0.24),
-  lip: dial("Lower edge moulding / slab", 0.26, 0, 0.45),
-};
+import { controls } from "./controls";
+import { telescopingTable } from "./extension";
+
 /** Two sliding end leaves bracket a removable centre section over a paired set of extension rails. */
 export class LeafTableBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
   override compose(b: Workshop, p: Inputs<typeof controls>) {
+    if (b.interactive) {
+      telescopingTable(b, p);
+      return;
+    }
+    // Signed v1 assets retain their original fixed split top.
     const { width: w, height: h, depth: d } = p;
     const extra = w * p.extension,
       span = w + extra,
@@ -81,6 +67,7 @@ export default register(new LeafTableBuilder(controls), {
   category: "Tables",
   description:
     "Two sliding end leaves bracket a removable centre section over a paired set of extension rails.",
+  galleryMotion: true,
   mass: 46,
   examples: [
     ["Banquet", "Two centre leaves on sculpted mahogany feet.", { ...walnut, turn: 0.86 }],
