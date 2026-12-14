@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [49, 9, 124, 0, 64.823, 0, 1.0391],
+      "preset": 0,
+      "file": "flared.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [15, 2.5, 54, 0, 40.283, 0, 1.4286],
+      "preset": 1,
+      "file": "network.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [-56, 18, 205, 0, 89.939, 0, 0.9204],
+      "preset": 2,
+      "file": "relay.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [17, 15, 126, 0, 59.909, 0, 1.0236],
+      "preset": 3,
+      "file": "country.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [20, 135, 34, 0, 132, 0, 0.59],
+      "preset": 4,
+      "file": "lantern.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [14, 2.4, 15, 10.93, 2, 10.8, 0.79],
+      "preset": 0,
+      "file": "footing.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [15, 191, 21, 0, 187, 0, 0.78],
+      "preset": 2,
+      "file": "radomes.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [5, 20, 29, 0, 34, 0, 1.18],
+      "preset": 1,
+      "file": "truss.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [25, 52, 52, 0, 38, 0, 0.92],
+      "preset": 0,
+      "file": "taper.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [11, 94, 12, 0, 87, 0, 0.79],
+      "preset": 2,
+      "file": "gallery.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [13, 46, 11, 0, 40, 0, 1.1],
+      "preset": 5,
+      "file": "weathering.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [22, 12, 44, 0, 31, 0, 1.36],
+      "preset": 5,
+      "file": "patina.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    },
+    {
+      "pack": "russia",
+      "model": "tv-tower",
+      "camera": [7.75, 89.6, 6.15, 4.05, 86.48, 4.05, 0.66],
+      "preset": 2,
+      "file": "access.jpg",
+      "quality": "ultra",
+      "geometryQuality": "ultra"
+    }
+  ]
+}
