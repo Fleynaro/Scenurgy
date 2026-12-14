@@ -1,4 +1,4 @@
-import type { AssetConstruction, GeometryBatch } from "@scenurgy/asset-sdk";
+import type { AssetConstruction, GalleryGeometryQuality, GeometryBatch } from "@scenurgy/asset-sdk";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import type { Detail } from "./stock";
 
@@ -9,7 +9,7 @@ export interface PropModel {
   readonly kind: string;
   readonly design: (p: Controls) => {
     describe(): AssetConstruction;
-    build: (lod: Detail, signal?: AbortSignal) => GeometryBatch[];
+    build: (lod: Detail, signal?: AbortSignal, quality?: GalleryGeometryQuality) => GeometryBatch[];
   };
   readonly settings: (raw: unknown, fresh?: boolean) => Controls;
   readonly finishes: (p: Controls) => Record<string, GalleryFinish>;

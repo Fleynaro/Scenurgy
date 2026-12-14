@@ -1,4 +1,4 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryBuildContext, GalleryValues } from "@scenurgy/asset-sdk";
 import type { PackPin } from "@scenurgy/contracts";
 import type { Controls } from "../../shared/contract";
 import { buildProp } from "../../shared/mount";
@@ -9,7 +9,7 @@ import { broadsideKinds, propProvider, propType, type BroadsideKind } from "./id
 import { display } from "./station";
 import { festoon } from "./festoon";
 import { canisters } from "./canisters";
-import { propMount } from "./workshop";
+import { propMount, inspectionModel } from "./workshop";
 
 export {
   broadsideKinds,
@@ -71,21 +71,41 @@ export function broadsidePropCards(manifest: {
         values: { ...m.settings(edits, true), lod: "near" },
       })),
       presetSheet: { url: images[kind], columns: 3, aspect: 1.25 },
-      async build({ lod, ...edits }) {
-        const i = levels.findIndex((v) => v === lod);
-        if (i < 0) throw RangeError("Unknown decorative fitting detail");
-        const p = m.settings(edits);
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(
-          manifest,
-          (pin) => linkProp(pin, m, propProvider(kind), propType(kind), "deckArt"),
-          p,
-          i,
-          27,
-          m.finishes(p),
-          { min: [-22, -22, -22], max: [22, 22, 22] },
-        );
-      },
+      build: (values) => render(values),
+      buildGeometry: render,
     };
+    async function render({ lod, ...edits }: GalleryValues, context?: GalleryBuildContext) {
+      const i = levels.findIndex((v) => v === lod);
+      if (i < 0) throw RangeError("Unknown decorative fitting detail");
+      const p = m.settings(edits);
+      const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
+      const result = await buildGalleryProvider(
+        manifest,
+        (pin) =>
+          linkProp(
+            pin,
+            context ? inspectionModel(m) : m,
+            propProvider(kind),
+            propType(kind),
+            "deckArt",
+          ),
+        p,
+        i,
+        27,
+        m.finishes(p),
+        { min: [-22, -22, -22], max: [22, 22, 22] },
+        "standard",
+        undefined,
+        context?.geometryQuality,
+      );
+      if (!context) return result;
+      return {
+        ...result,
+        facts: {
+          ...result.facts,
+          "Geometry (effective)": i === 0 ? context.geometryQuality : "Distance LOD",
+        },
+      };
+    }
   });
 }

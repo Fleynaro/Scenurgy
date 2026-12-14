@@ -62,6 +62,10 @@ export const canisters = workshop(
     if (p.horizontal && p.tiers > 1) throw RangeError("Side cases need their own deck contact");
     if (p.columns * p.rows * p.tiers > 24)
       throw RangeError("Split large case banks into independently mounted occurrences");
+    // Split the 50k inspection allowance among all requested cases. Even a
+    // 24-case bank with five inset bands keeps one uint16 batch per finish.
+    const count = p.columns * p.rows * p.tiers;
+    const sides = d.samples(24, count > 16 ? 32 : 40, count > 16 ? 44 : 64);
     const dx = (p.horizontal ? h : 2 * r) + p.clearance,
       dz = 2 * r + p.clearance;
     for (let row = 0; row < p.rows; row++)
@@ -80,7 +84,7 @@ export const canisters = workshop(
                   [a, r * size, r * size],
                   [b, r * end, r * end],
                 ],
-                24,
+                sides,
               ),
             );
           d.group(name, "case", local(0, h * 0.5, 0));

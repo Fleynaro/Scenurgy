@@ -63,10 +63,11 @@ export const festoon = workshop(
       t = p.depth / 2,
       span = p.run,
       rise = p.rise;
+    const bendSteps = d.samples(24, 40, 64);
     const hoop = (u: number, v: number, lo: number, hi: number) => ({
       bend: true,
-      rows: Array.from({ length: 25 }, (_, k) => {
-        const a = (Math.PI * k) / 48;
+      rows: Array.from({ length: bendSteps + 1 }, (_, k) => {
+        const a = (Math.PI * k) / (2 * bendSteps);
         // Parallel elliptical rails all touch the lower X=0 and upper Y=rise
         // planes. No rail sticks out through either mounting surface.
         const point = (offset: number, z: number): readonly [number, number, number] => [
@@ -153,7 +154,7 @@ export const festoon = workshop(
               [-0.88 * b, pitch * 0.47, t * 0.77],
               [0.88 * b, pitch * 0.47, t * 0.77],
             ],
-            12,
+            d.samples(12, 24, 40),
           ),
           ([u, z, v]) => along(u, v, z),
         ),

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-station",
+      "preset": 0,
+      "file": "plate-stock.jpg",
+      "camera": [-8, 4.7, 14, -0.75, 2.36, 0, 0.45],
+      "quality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-station",
+      "preset": 0,
+      "file": "plate-ultra.jpg",
+      "camera": [-8, 4.7, 14, -0.75, 2.36, 0, 0.45],
+      "quality": "standard",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-station",
+      "preset": 0,
+      "file": "plate-close.jpg",
+      "camera": [-7.25, 4.3, 5.2, -3.4, 2.55, 0, 0.38],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-station",
+      "preset": 1,
+      "file": "plate-copper.jpg",
+      "camera": [-5, 5, 9, 0, 2.64, 0, 0.46],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    }
+  ]
+}

@@ -134,7 +134,7 @@ export function linkProp(
                 schemaVersion: 1,
                 recipe: digest,
                 level,
-                geometry: stock.build(level, control.signal),
+                geometry: stock.build(level, control.signal, input.geometryQuality),
               },
             };
           });

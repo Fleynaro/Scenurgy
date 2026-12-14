@@ -1,5 +1,6 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { arc, block, mapProfile, medallion, slab, turned } from "../../../shared/profiles";
+import { dressCasing } from "./trim";
 import { ornamentSeat, workshop } from "../workshop";
 
 /** Static set dressing. The contours are a visual study of a silhouette,
@@ -76,6 +77,11 @@ export const display = workshop(
     const b = p.breadth / 2,
       h = p.crownHeight,
       edge = p.baseLength / 2;
+    // Keep the steel and paint registration exact: stacked silhouettes share
+    // identical angular stations; a small inset does not need a full arch budget.
+    const sweep = d.samples(24, 36, 64),
+      rim = d.samples(24, 64, 128),
+      button = d.samples(24, 36, 56);
     const slabFoot = (l: number, y: number, dy: number, w: number) =>
       block(0.17, y, 0, l, dy, w, p.corner);
     d.group("foot", "plinth");
@@ -184,7 +190,7 @@ export const display = workshop(
         "hood.curve" + j,
         "cover",
         finish,
-        arc("front", [cx, cy], [sx, sy], [0, Math.PI / 2], inset, -side, side, 24),
+        arc("front", [cx, cy], [sx, sy], [0, Math.PI / 2], inset, -side, side, sweep),
         { solid: i === 0 },
       );
       d.add(
@@ -224,7 +230,7 @@ export const display = workshop(
             "hood.hem" + String(s),
             "edge",
             "lip",
-            arc("front", [cx, cy], [sx, sy], [0, Math.PI / 2], 0.979, z - 0.018, z + 0.018, 24),
+            arc("front", [cx, cy], [sx, sy], [0, Math.PI / 2], 0.979, z - 0.018, z + 0.018, sweep),
             { last: 1 },
           );
           d.add(
@@ -279,14 +285,14 @@ export const display = workshop(
         id + ".border",
         "ring",
         "steel",
-        medallion(-0.24, 2.33, ring * 1.57, ring, side, side + s * 0.16),
+        medallion(-0.24, 2.33, ring * 1.57, ring, side, side + s * 0.16, rim),
         { solid: true },
       );
       d.add(
         id + ".recess",
         "inset",
         "shadow",
-        medallion(-0.24, 2.33, ring * 1.49, ring * 0.925, side + s * 0.155, side + s * 0.201),
+        medallion(-0.24, 2.33, ring * 1.49, ring * 0.925, side + s * 0.155, side + s * 0.201, rim),
       );
       d.add(
         id + ".colonnade",
@@ -300,6 +306,7 @@ export const display = workshop(
           0.85,
           side + s * 0.195,
           side + s * 0.279,
+          d.samples(24, 36, 64),
         ),
       );
       for (let j = 0; j < p.ribs; j++) {
@@ -330,13 +337,13 @@ export const display = workshop(
           id + ".boss" + String(k),
           "boss",
           "brass",
-          medallion(x, y, r, r, side + s * 0.201, side + s * 0.36),
+          medallion(x, y, r, r, side + s * 0.201, side + s * 0.36, button),
         );
         d.add(
           id + ".plug" + String(k),
           "inset",
           "shadow",
-          medallion(x, y, r * 0.7, r * 0.7, side + s * 0.36, side + s * 0.392),
+          medallion(x, y, r * 0.7, r * 0.7, side + s * 0.36, side + s * 0.392, button),
           { last: 1 },
         );
       }
@@ -390,7 +397,14 @@ export const display = workshop(
     // Horizontal stepped forms read as one dark display silhouette in the long
     // perspective. Its front is deliberately capped with a solid polygon.
     d.group("relief", "relief", [-3, 2.48, 0]);
-    const rail = (x: number, y: number, z: number, length: number, r: number, n = 20) =>
+    const rail = (
+      x: number,
+      y: number,
+      z: number,
+      length: number,
+      r: number,
+      n = d.samples(20, 48, 96),
+    ) =>
       mapProfile(
         turned(
           [
@@ -411,8 +425,9 @@ export const display = workshop(
         const shift = (2 * Math.PI * i) / p.grooves;
         // A closed strip follows the decorative helical scoring on the casing.
         // Uniform stations let far geometry discard three in four rings.
-        const rows = Array.from({ length: 13 }, (_, k) => {
-          const a = shift + (1.47 * k) / 12;
+        const intervals = d.samples(12, 20, 32);
+        const rows = Array.from({ length: intervals + 1 }, (_, k) => {
+          const a = shift + (1.47 * k) / intervals;
           return [
             [-0.081, 0.493],
             [0.081, 0.493],
@@ -420,7 +435,7 @@ export const display = workshop(
             [-0.081, 0.538],
           ].map(
             ([v = 0, r = 0]): Vec3 => [
-              -4.68 + k * 0.164,
+              -4.68 + ((k * 12) / intervals) * 0.164,
               2.46 + r * Math.cos(a + v),
               r * Math.sin(a + v),
             ],
@@ -439,6 +454,7 @@ export const display = workshop(
       solid: true,
     });
     d.add("hood.catch", "edge", "brass", block(sx - 0.12, sy, 0, 0.11, 1.06, 1.75), { last: 1 });
+    if (d.detailed) dressCasing(d, p, ring, cx, cy, rx, ry);
     d.seat();
   },
 );

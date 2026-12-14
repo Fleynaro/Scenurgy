@@ -112,12 +112,16 @@ export function medallion(
   ry: number,
   z0: number,
   z1: number,
+  segments = 24,
 ): Profile {
   return mapProfile(
-    turned([
-      [z0, rx, ry],
-      [z1, rx, ry],
-    ]),
+    turned(
+      [
+        [z0, rx, ry],
+        [z1, rx, ry],
+      ],
+      segments,
+    ),
     ([a, b, c]) => [a + x, c + y, b],
   );
 }

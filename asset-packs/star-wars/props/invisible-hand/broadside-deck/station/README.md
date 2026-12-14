@@ -67,3 +67,13 @@ Numbers are metres where marked. The value in parentheses is the accepted step; 
 |   2 |     6 |      1212 |     2792 |      74280 |                   50 |                   56355 |
 
 ¹ These are the logical parts with emitted triangle ranges in the intact representation, not a claim that all can be seen from one camera. The recipe has 130 parts, 124 surface slots, 23 collision records and 2 attachment frames. Draw buffers and 9936 bytes of unindexed contact triangles are separate. Metadata is the uncompressed ASCII construction serialized without whitespace; it does not measure JS heap overhead. The isolated card uses its own palette; the host can apply a shared metal grain map.
+
+### Close inspection
+
+In Models choose **Near** and change **Geometry**, not material quality. At Standard the round casing still has 20 sides but the highlight flows across the duplicate face boundaries; its end stays flat. High and Ultra use 48 and 96 sides, respectively. The side rim reaches 128 segments at Ultra. Raised segmented surrounds, chamfered brow plates, pressed inserts and fasteners belong to their original surface owners, not extra draw calls. Deliberate panel edges are not rounded away.
+
+![Graphite crown, Ultra geometry on the standard deck](plate-ultra.jpg)
+
+![Casing curvature and hard cap, Ultra geometry with HD lighting](plate-close.jpg)
+
+These 1104 × 621 Babylon captures use the [review cameras](geometry-review.json) with the [native gallery capture tool](../../../README.md#native-gallery-review). The first preset has 8 subject draws across all four tiers. Ultra uses 1,363,680 draw bytes versus 373,008 at Standard. See [tier costs for the full set](../README.md#geometry-in-models).

@@ -1,6 +1,7 @@
 import {
   checkedGalleryValues,
   type GalleryField,
+  type GalleryGeometryQuality as Quality,
   type AssetConstruction,
   type AssetPart,
   type AttachmentPort,
@@ -9,6 +10,7 @@ import {
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { parseSymbol, parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import type { Controls, PropModel } from "../../shared/contract";
+import type { Profile } from "../../shared/profiles";
 import { CutList } from "../../shared/stock";
 import { mark, pigments, propType, type Feature, type Dye, type BroadsideKind } from "./identity";
 
@@ -44,13 +46,46 @@ export function propMount(kind: BroadsideKind): AttachmentPort {
 export class Decor extends CutList<BroadsideKind, Feature, Dye> {
   private readonly centres = new Map<string, AssetPart>();
   private readonly extras: AttachmentPort[] = [];
-  constructor(kind: BroadsideKind) {
-    super(kind, [1, 1, 1], {
-      type: propType,
-      mount: propMount,
-      symbol: mark,
-      substances: pigments,
-    });
+  constructor(
+    kind: BroadsideKind,
+    readonly quality?: Quality,
+  ) {
+    super(
+      kind,
+      [1, 1, 1],
+      {
+        type: propType,
+        mount: propMount,
+        symbol: mark,
+        substances: pigments,
+      },
+      quality !== undefined,
+    );
+  }
+  /** @param standard - Native number of subdivisions.
+   * @param high - Curvature budget at close range.
+   * @param ultra - Upper bound for the largest intended on-screen view.
+   * @returns A sample count divisible by four, preserving cardinal points. */
+  samples(standard: number, high: number, ultra: number) {
+    switch (this.quality) {
+      case "eco":
+        return Math.max(8, Math.ceil(standard / 8) * 4);
+      case "high":
+        return high;
+      case "ultra":
+        return ultra;
+      default:
+        return standard;
+    }
+  }
+  /** @param owner - Existing finish/semantic identity. @param profiles - Near
+   * surface treatments. These have no independent slots, joints or support. */
+  relief(owner: string, ...profiles: readonly Profile[]) {
+    this.inlay(owner, ...profiles);
+  }
+  /** Features with small projected sizes are never allocated on cheap tiers. */
+  get detailed() {
+    return this.quality === "high" || this.quality === "ultra";
   }
   /** Group a repeated detail by local datum; positions use metres. */
   group(name: string, type: Feature, position: Vec3 = zero) {
@@ -118,6 +153,7 @@ type Values<T extends Table> = {
 };
 type Example = readonly [string, string, Controls];
 export interface ScenicModel extends PropModel {
+  readonly inspect: (p: Controls, tier: Quality) => Decor;
   readonly kind: BroadsideKind;
   readonly name: string;
   readonly description: string;
@@ -176,6 +212,11 @@ export function workshop<const T extends Table>(
         throw TypeError("Invalid deck fitting settings");
       return checkedGalleryValues({ fields }, fresh ? { ...defaults, ...raw } : raw) as Controls;
     },
+    inspect(p, tier) {
+      const d = new Decor(kind, tier);
+      write(d, p as Values<T>);
+      return d;
+    },
     design(p) {
       const d = new Decor(kind);
       write(d, p as Values<T>);
@@ -196,6 +237,36 @@ export function workshop<const T extends Table>(
         };
       }
       return out;
+    },
+  };
+}
+
+/** @param model - Installed cut list; its original recipe and the assembly
+ * renderer never receive this wrapper. @returns A Gallery projection with
+ * one stable Near ceiling across *all* display tiers. The requested quality
+ * reaches only build, not the physical or semantic preparation. No other LOD
+ * incurs close-up cost; the SDK still verifies owner ranges and actual bytes. */
+export function inspectionModel(model: ScenicModel): PropModel {
+  return {
+    ...model,
+    design(p) {
+      const original = model.design(p);
+      return {
+        describe() {
+          const construction = original.describe();
+          return {
+            ...construction,
+            lods: construction.lods.map((lod) =>
+              lod.level === 0 ? { ...lod, maxTriangles: 50_000, maxBytes: 50_000 * 78 } : lod,
+            ),
+          };
+        },
+        build(level, signal, quality) {
+          if (level !== 0 || !quality) return original.build(level, signal);
+          signal?.throwIfAborted();
+          return model.inspect(p, quality).build(level, signal);
+        },
+      };
     },
   };
 }

@@ -9,6 +9,7 @@ import type {
   SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import { parseLocalId, type LocalId, type Vec3 } from "@scenurgy/contracts";
+import { skinNormal } from "./skin-normal";
 import { Facets } from "../../shared/facets";
 import { mapProfile, type Profile } from "./profiles";
 
@@ -54,6 +55,10 @@ function bounds(profiles: readonly Profile[]): AssetBounds {
 /** Each piece owns one optical surface. Repeated pieces deliberately never
  * share slot identities, even if the dictionary assigns identical coatings. */
 interface Stock extends Profile {
+  /** Close-up inlay emitted into its existing optical owner, never an extra slot. */
+  readonly inlay?: true;
+  /** Smooth only an explicitly continuous skin, never caps or section corners. */
+  readonly smoothSkin?: boolean;
   /** Outward side normal in scaled coordinates. End caps remain planar. */
   readonly sideNormal?: (point: Vec3) => Vec3;
   readonly part: LocalId;
@@ -99,8 +104,14 @@ class Writer extends Facets<readonly Stock[], string> {
         // A four-rail bend is inside-low, outside-low, outside-high,
         // inside-high. Only edge 1 forms the smooth exterior. Never
         // smear its normals over an end face or the thickness of a trim.
-        const smooth = p.bend && i !== 1 ? false : p.sideNormal;
-        this.face(p.finish, delta(centre([u, v, w, x]), centre([ca, cb])), u, v, w, x, smooth);
+        const outside = delta(centre([u, v, w, x]), centre([ca, cb]));
+        const smooth =
+          p.smoothSkin && lod === 0 && (p.round || p.bend)
+            ? skinNormal(p, j, i, outside)
+            : p.bend && i !== 1
+              ? false
+              : p.sideNormal;
+        this.face(p.finish, outside, u, v, w, x, smooth);
       }
     }
     // The same convex profile can be used in any orientation. Use its next
@@ -158,6 +169,7 @@ export class CutList<K extends string, R extends string, F extends string> {
     readonly kind: K,
     private readonly size: Vec3,
     private readonly vocabulary: Vocabulary<K, F>,
+    private readonly smoothSkin = false,
   ) {
     this.parts = [{ id: local(kind), type: vocabulary.type(kind), pose: pose() }];
   }
@@ -188,6 +200,7 @@ export class CutList<K extends string, R extends string, F extends string> {
       : undefined;
     this.items.push({
       ...profile,
+      ...(this.smoothSkin ? { smoothSkin: true } : {}),
       part,
       finish,
       last: options.last ?? 2,
@@ -231,6 +244,26 @@ export class CutList<K extends string, R extends string, F extends string> {
       });
     }
   }
+  /** @param owner - Previously added feature, relative to the root.
+   * @param profiles - Optional close-up trim cut in the same stock coordinates.
+   * These are relief on an existing finish, not separate functional pieces.
+   * The owner retains its bounds, collision and a single optical range. */
+  protected inlay(owner: string, ...profiles: readonly Profile[]) {
+    const part = local(this.kind + "." + owner);
+    const item = this.items.find((p) => p.part === part);
+    if (!item) throw Error("Missing trim owner " + owner);
+    const [w, h, d] = this.size;
+    for (const profile of profiles) {
+      this.items.push({
+        ...mapProfile(profile, ([x, y, z]) => [x * w, y * h, z * d]),
+        part,
+        finish: item.finish,
+        last: 0,
+        inlay: true,
+        ...(this.smoothSkin ? { smoothSkin: true } : {}),
+      });
+    }
+  }
   /** @returns The common construction. Each quad has two triangles, plus
    * two convex caps. Seventy-eight bytes bounds a fully split triangle
    * (3 XYZ positions, 3 normals, 3 uint16 indices). */
@@ -256,7 +289,7 @@ export class CutList<K extends string, R extends string, F extends string> {
           if (level <= item.last) {
             const { n, intervals } = sampling(item, level);
             maxTriangles += 2 * (n * intervals + (n === 4 ? 2 : n));
-            exactParts.push(item.part);
+            if (!item.inlay) exactParts.push(item.part);
           }
         return {
           level,
