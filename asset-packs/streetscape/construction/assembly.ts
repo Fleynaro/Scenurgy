@@ -1,5 +1,6 @@
 import type {
   AssetConstruction,
+  GalleryGeometryQuality as Tier,
   AssetPart,
   ColliderRecipe,
   SurfaceSlot,
@@ -247,12 +248,31 @@ export class Assembly {
       solid: o.solid ?? last === 2,
     });
   }
+  /** @param tier - Preferred close-up quality. Allow only a whole
+   * profile: never cut the final gate, planter or lamp out of the batch.
+   * Even a split wall costs at most two vertices per triangle here, plus
+   * two centres per sweep. 50k faces therefore also fit the 8 MiB lease. */
+  admit(tier: Tier): Tier {
+    if (tier === "eco" || tier === "standard") return tier;
+    for (const candidate of ["ultra", "high"] as const) {
+      if (tier === "high" && candidate === "ultra") continue;
+      let count = 0;
+      for (const m of this.members) {
+        count += cost(m, 0, candidate).triangles;
+        if (count > 50000) break;
+      }
+      if (count <= 50000) return candidate;
+    }
+    return "standard";
+  }
+
   /** @param object - Catalog key. @param kg - Nominal supported mass.
    * @param articulated - Opt into tighter box axes on the interactive survey.
+   * @param inspect - Reserve a shared Gallery-only lease for Near samples.
    * @returns Immutable-in-recipe member hierarchy, metre envelopes and one
    * conservative box per structural member. Contact proxies do not fill
    * passage openings and are not used for ray identification. */
-  describe(object: string, kg: number, articulated = false): AssetConstruction {
+  describe(object: string, kg: number, articulated = false, inspect = false): AssetConstruction {
     if (!this.feet.size || !this.datums.size || !this.members.length)
       throw Error("Unanchored street fixture");
     const root = local("fixture");
@@ -318,14 +338,18 @@ export class Assembly {
     // diagonal bounds its deviation without pretending that proxy is exact.
     const deviation = Math.hypot(...add(max, min, -1));
     const lods = ([0, 1, 2] as const).map((level) => {
+      const tier = level === 0 && inspect ? this.admit("ultra") : "standard";
       const exactParts: LocalId[] = [];
       let maxTriangles = 0,
         vertices = 0;
       for (const m of this.members)
         if (m.last >= level) {
-          const counts = cost(m, level);
+          const counts = cost(m, level, tier);
           maxTriangles += counts.triangles;
-          vertices += counts.vertices;
+          // Smooth milled corners share vertices: High can use fewer
+          // than Standard even while its silhouette has more segments.
+          vertices +=
+            tier === "high" ? Math.max(counts.vertices, cost(m, level).vertices) : counts.vertices;
           exactParts.push(m.id);
         }
       // 6 Float32 attributes plus, conservatively, three Uint32 indices per triangle.
@@ -354,14 +378,15 @@ export class Assembly {
     };
   }
   /** @param level - Demand. @param signal - Worker lease. @returns Ownable
-   * buffers, one draw per used finish even for repeated or damaged parts. */
-  emit(level: Level, signal: AbortSignal) {
+   * buffers, one draw per used finish even for repeated or damaged parts.
+   * @param tier - Admitted sampling budget for isolated inspection. */
+  emit(level: Level, signal: AbortSignal, tier: Tier = "standard") {
     const batches = new Map<Stock, SweepBatch>();
     for (const m of this.members)
       if (m.last >= level) {
         signal.throwIfAborted();
         const batch = batches.get(m.material) ?? new SweepBatch();
-        batch.append(m, level);
+        batch.append(m, level, tier);
         batches.set(m.material, batch);
       }
     return Array.from(batches, ([name, batch]) => batch.seal(name));

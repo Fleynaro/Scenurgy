@@ -12,6 +12,7 @@ import {
   type BuiltAsset,
   type GalleryBuilder,
   type GalleryField,
+  type GalleryGeometryQuality as Tier,
   type GalleryModel,
   type GalleryValues,
   type PreparedAsset,
@@ -147,6 +148,7 @@ class StreetOperation implements Provider<GalleryValues, RecordV1, BuiltAsset> {
   constructor(
     private readonly e: Entry,
     private readonly pin: PackPin,
+    private readonly onTier?: (tier: Tier) => void,
   ) {}
   /** @param input - Validated sparse request. @param control - Current worker.
    * @returns Sealed analytical construction. No LOD mesh is prepared speculatively. */
@@ -157,7 +159,7 @@ class StreetOperation implements Provider<GalleryValues, RecordV1, BuiltAsset> {
       if (input.budget.work < 1 || input.budget.bytes < 1024)
         return { kind: "Unknown", reason: "BudgetExceeded" };
       const settings = input.params,
-        construction = this.e.plan(settings).describe(this.e.id, this.e.kg);
+        construction = this.e.plan(settings).describe(this.e.id, this.e.kg, false, !!this.onTier);
       const value = await sealAssetRecipe({
         provider: this.e.operation,
         outputType: this.e.kind,
@@ -197,16 +199,19 @@ class StreetOperation implements Provider<GalleryValues, RecordV1, BuiltAsset> {
         record.packageDigest !== this.pin.digest ||
         (await hashAssetRecipe(record)) !== digest ||
         canonicalAssetRecipe(record.construction) !==
-          canonicalAssetRecipe(work.describe(this.e.id, this.e.kg))
+          canonicalAssetRecipe(work.describe(this.e.id, this.e.kg, false, !!this.onTier))
       )
         throw new ContractFault("InvalidAsset", "/streetscape", "Street recipe changed");
+      const tier =
+        this.onTier && level === 0 ? work.admit(request.geometryQuality ?? "standard") : "standard";
+      this.onTier?.(tier);
       return {
         kind: "Witness",
         value: {
           schemaVersion: 1,
           recipe: digest,
           level,
-          geometry: work.emit(level, control.signal),
+          geometry: work.emit(level, control.signal, tier),
         },
       };
     });
@@ -258,14 +263,15 @@ export function register<D extends Dials>(
       return work;
     },
   };
-  const link = (pin: PackPin) =>
+  const connect = (pin: PackPin, onTier?: (tier: Tier) => void) =>
     linkAssetProvider({
       pin,
       id: operation,
       params: (raw) => parse(raw),
       prepared: (r) => unpack(entry, r),
-      create: () => new StreetOperation(entry, pin),
+      create: () => new StreetOperation(entry, pin, onTier),
     });
+  const link = (pin: PackPin) => connect(pin);
   const symbols: SymbolDefinition[] = [
     { id: kind, kind: "type", label: name },
     { id: operation, kind: "provider", label: "Build " + name, outputs: [kind] },
@@ -291,40 +297,54 @@ export function register<D extends Dials>(
         description,
         values: { ...parse(p), lod: "near" },
       })),
-      async build({ lod, ...input }) {
-        if (lod !== "near" && lod !== "mid" && lod !== "far")
-          throw RangeError("Unsupported street detail");
-        const level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
-        const p = parse(input, true);
-        const { buildGalleryProvider, galleryArticulation } = await import(
-          "@scenurgy/asset-sdk/gallery-provider"
-        );
-        let stock: AssetConstruction | undefined;
-        const model = await buildGalleryProvider(
-          manifest,
-          link,
-          p,
-          level,
-          0,
-          palette(p),
-          { min: [-48, -48, -48], max: [48, 48, 48] },
-          "standard",
-          design.joints || design.practicals
-            ? (construction) => {
-                stock = construction;
-              }
-            : undefined,
-        );
-        if (!stock) return model;
-        const projected = design.practicals
-          ? { ...model, ...design.practicals(p, stock, level) }
-          : model;
-        if (!design.joints) return projected;
-        const motion = galleryArticulation(design.joints(p, stock));
-        motion.capture(stock);
-        return motion.publish(projected);
-      },
+      geometryQuality: true,
+      build: (values) => inspect(values),
+      buildGeometry: (values, context) => inspect(values, context.geometryQuality),
     };
+    async function inspect({ lod, ...input }: GalleryValues, requested: Tier = "standard") {
+      if (lod !== "near" && lod !== "mid" && lod !== "far")
+        throw RangeError("Unsupported street detail");
+      const level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
+      const p = parse(input, true);
+      const { buildGalleryProvider, galleryArticulation } = await import(
+        "@scenurgy/asset-sdk/gallery-provider"
+      );
+      let stock: AssetConstruction | undefined;
+      let effective = requested;
+      const built = await buildGalleryProvider(
+        manifest,
+        level === 0
+          ? (pin) =>
+              connect(pin, (tier) => {
+                effective = tier;
+              })
+          : link,
+        p,
+        level,
+        0,
+        palette(p),
+        { min: [-48, -48, -48], max: [48, 48, 48] },
+        "standard",
+        design.joints || design.practicals
+          ? (construction) => {
+              stock = construction;
+            }
+          : undefined,
+        level === 0 ? requested : undefined,
+      );
+      const model =
+        effective === requested
+          ? built
+          : { ...built, facts: { ...built.facts, "Geometry (budget limit)": effective } };
+      if (!stock) return model;
+      const projected = design.practicals
+        ? { ...model, ...design.practicals(p, stock, level) }
+        : model;
+      if (!design.joints) return projected;
+      const motion = galleryArticulation(design.joints(p, stock));
+      motion.capture(stock);
+      return motion.publish(projected);
+    }
   }
   /** Build a requested native survey for a trusted static host using the same
    * analytical plan, checked controls and material slots as the pinned SDK operation.
