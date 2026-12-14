@@ -143,3 +143,33 @@ export function distanceToFace(f: Facet, p: Vec3) {
   const h = span(f.n, p, f.p[0]);
   return outside ? best : h * h;
 }
+
+/** @param a - First face. @param b - Second face. @param gap - Maximum shallow seam gap.
+ * @returns A positive contact segment, or a nearly parallel pair with a
+ * finite interior patch. Never turn a corner, a shared material, a near
+ * vertex, or just overlapping page boxes into an inferred attachment. */
+export function bearing(a: Facet, b: Facet, gap: number) {
+  // A complete T-seam need not have opposing normals or shared vertices.
+  if (touches(a, b, gap * 0.035)) return true;
+  if (Math.abs(dot(a.n, b.n)) < 0.9999) return false;
+  // Separating axes of both projected triangles. Use *negative* padding:
+  // a near-parallel pair must actually overlap beyond the drawing tolerance.
+  for (const [left, right] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    for (const p of right.p) if (Math.abs(span(left.n, p, left.p[0])) > gap) return false;
+    for (let i = 0; i < 3; i++) {
+      const p = at(left.p, i),
+        edge = sub(at(left.p, (i + 1) % 3), p);
+      const axis = cross(left.n, edge),
+        margin = gap * 2 * Math.sqrt(dot(edge, edge));
+      if (
+        Math.max(span(axis, right.p[0], p), span(axis, right.p[1], p), span(axis, right.p[2], p)) <=
+        margin
+      )
+        return false;
+    }
+  }
+  return true;
+}

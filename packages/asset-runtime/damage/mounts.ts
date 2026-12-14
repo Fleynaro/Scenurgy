@@ -12,7 +12,7 @@ type Tags = Map<number, Int32Array>;
  * their actual joint as the witness, not an arbitrary shard of their finish
  * and not the existence of any geometry with the supporting owner's ID. */
 export function releaseMounts(input: SeparationInput, tags: Tags): void {
-  const { profiles, dependents, dropped, drafts, original, pages, next, current, scale } = input;
+  const { profiles, dropped, drafts, original, pages, next, current, scale } = input;
   const mounts = Array.from(profiles.values()).filter(
     (p) => p.contactMount && !dropped.has(p.part),
   );
@@ -59,25 +59,24 @@ export function releaseMounts(input: SeparationInput, tags: Tags): void {
     return facets;
   }
   function contacts(support: Facet[], child: Facet[], live: boolean) {
-    let fixed = false,
-      group = 0;
-    if (!support.length || !child.length) return { fixed, group };
+    const result = { fixed: false, group: 0 };
+    if (!support.length || !child.length) return result;
     const bounds = tree(
       support,
       Int32Array.from({ length: support.length }, (_, i) => i),
     );
     for (const f of child) {
-      if (fixed) break;
+      if (result.fixed) break;
       bounds.visit(f, epsilon, (i) => {
-        if (fixed) return;
+        if (result.fixed) return;
         const b = at(support, i);
         if (!touches(f, b, epsilon)) return;
         const g = live ? (assigned.get(b.part) ?? tags.get(b.draw)?.[b.offset / 3] ?? 0) : 0;
-        if (g <= 0) fixed = true;
-        else if (!group || g < group) group = g;
+        if (g <= 0) result.fixed = true;
+        else if (!result.group || g < result.group) result.group = g;
       });
     }
-    return { fixed, group };
+    return result;
   }
   for (const mount of mounts) {
     const supports = mount.supports ?? [];
@@ -110,6 +109,16 @@ export function releaseMounts(input: SeparationInput, tags: Tags): void {
     );
     if (previous.fixed) assigned.set(mount.part, serial++);
   }
+  followMounts(input, tags, assigned);
+}
+
+/** @param input - Published owners, live pages and authored dependency graph.
+ * @param tags - Output assignments. @param assigned - Only WHOLE mounts
+ * already moving. A partly split owner cannot claim a remote installation.
+ * @returns Nothing. Traverse the same DAG for authored and inferred parents. */
+export function followMounts(input: SeparationInput, tags: Tags, assigned: Map<string, number>) {
+  if (!assigned.size) return;
+  const { profiles, dependents, dropped, current, next } = input;
   // Keep glazing, lights and other attached details with the rigid fitting
   // unless another live support is still holding them to the assembly.
   for (const [parent, group] of assigned)
@@ -118,7 +127,6 @@ export function releaseMounts(input: SeparationInput, tags: Tags): void {
       if (profiles.get(child)?.supports?.every((s) => assigned.has(s) || dropped.has(s)))
         assigned.set(child, group);
     }
-  if (!assigned.size) return;
   for (const [i, list] of current.entries()) {
     let map = tags.get(i);
     for (const page of list) {

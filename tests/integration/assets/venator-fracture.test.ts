@@ -654,3 +654,46 @@ it.each(["near", "mid", "far"])(
   },
   30000,
 );
+
+it.each(["near", "mid", "far"])(
+  "releases a drive which the builder never marked as a support member at %s",
+  async (lod) => {
+    const model = await inspect({ destructible: true, lod });
+    const recipe = model.fracture;
+    if (!recipe) throw Error("Missing recipe");
+    const target = "starboardOuterDrive";
+    const session = createGalleryDamageSession({
+      ...model,
+      fracture: {
+        ...recipe,
+        components: recipe.components.map((part) => {
+          if (part.part !== target) return part;
+          // Exercise the actual same gallery model with the omitted setup that
+          // previously left a bell floating. Do not move, join or replace a mesh.
+          const { supports, structure, contactMount, ...plain } = part;
+          expect(supports?.length).toBeGreaterThan(0);
+          expect(structure).toBe("carrier");
+          expect(contactMount).toBe(true);
+          return plain;
+        }),
+      },
+    });
+    const nearAft = [107 * 1.137, -4 * 1.137, -550] as const,
+      forward = [0, 0, 1] as const;
+    const farAft = [-nearAft[0], nearAft[1], nearAft[2]] as const;
+    expect(session.pick(nearAft, forward, 72)?.part).toBe(target);
+    const hit = session.pick([123 * 1.137, 150, -391 * 1.137], [0, -1, 0]);
+    if (!hit) throw Error("Missing shaft");
+    expect(hit.part).toBe(target);
+    const result = session.impact(hit, 0.83);
+    const found = result.detached?.find((piece) =>
+      piece.meshes.some(
+        (mesh) => mesh.surfaces?.some((range) => range.part === target) ?? mesh.part === target,
+      ),
+    );
+    expect(Math.hypot(...(found?.velocity ?? [0, 0, 0]))).toBeGreaterThan(0);
+    expect(session.pick(nearAft, forward, 72)?.part).not.toBe(target);
+    expect(session.pick(farAft, forward, 72)?.part).toBe("portOuterDrive");
+  },
+  30000,
+);

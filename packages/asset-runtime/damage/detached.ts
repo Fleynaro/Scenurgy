@@ -3,6 +3,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { at, jitter, offset, sub, unit } from "./geometry";
 import { project } from "./projection";
 import { split, type SeparationInput } from "./islands";
+import { unmounted, releasePassengers } from "./passengers";
 import { releaseMounts } from "./mounts";
 import type { DetachedSection, FractureHit } from "./types";
 import type { Page } from "./survey";
@@ -78,9 +79,11 @@ export function separate(
   revision: number,
 ) {
   const { original, pages, next, current, profiles, dropped, drafts, scale } = input;
-  const tags = split(input),
+  const passengers = unmounted(profiles);
+  const { tags, carriers } = split(input, passengers.size > 0),
     pieces = new Map<string | number, Piece>();
   releaseMounts(input, tags);
+  if (carriers && passengers.size) releasePassengers(input, tags, carriers, passengers);
   let total = 0;
   function append(id: string | number, draw: number, mesh: GalleryMesh) {
     const n = mesh.indices.length / 3;

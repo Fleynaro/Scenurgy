@@ -63,10 +63,11 @@ function attachWalls(
 }
 
 /** @param input - Live geometry and prior local witnesses.
+ * @param query - Keep the rooted carrier evidence for passive stock.
  * @returns Per-draw triangle assignments: zero remains with the original
  * assembly. A previous edge/area connection must cease to exist before
  * any new split can be reported; a hole alone does not imply separation. */
-export function split(input: SeparationInput) {
+export function split(input: SeparationInput, query: boolean) {
   const {
     original,
     pages,
@@ -104,7 +105,8 @@ export function split(input: SeparationInput) {
   collect(next, current, false);
   const live = facets.length;
   collect(original, pages, true);
-  if (!live || facets.length === live) return tags;
+  if (!facets.length || (!query && (!live || facets.length === live)))
+    return { tags, carriers: undefined };
   const { after, before } = label(facets, live, scale * 0.00000035);
   const area = new Map<number, Group>(),
     winner = new Map<number, number>();
@@ -131,12 +133,16 @@ export function split(input: SeparationInput) {
   const anchored = new Set<number>();
   for (const [i, f] of facets.entries())
     if (profiles.get(f.part)?.structure === "root") anchored.add(at(before, i));
+  // Hold the existing evidence through the passenger pass only. Do not
+  // infer a support from a disconnected patch with a shared carrier ID.
+  const result = { tags, carriers: { facets, live, anchored, before } };
   const splitParents = new Set<number>();
   for (const [id, g] of area)
     if (anchored.has(g.parent) && winner.get(g.parent) !== id && g.area >= scale * scale * 0.000025)
       splitParents.add(g.parent);
-  if (!splitParents.size) return tags;
-  const affected = new Set<string>(),
+  if (!splitParents.size) return result;
+  const moving = new Set<string>(),
+    affected = new Set<string>(),
     fixed: number[] = [],
     free: number[] = [];
   const group = (i: number) => (at(after, i) === winner.get(at(before, i)) ? 0 : at(after, i) + 1);
@@ -145,6 +151,7 @@ export function split(input: SeparationInput) {
     (group(i) ? free : fixed).push(i);
     const f = at(facets, i);
     affected.add(f.part);
+    if (group(i)) moving.add(f.part);
     const map = tags.get(f.draw) ?? new Int32Array(at(next, f.draw).indices.length / 3);
     // Negative values reserve the still-attached measured component so
     // cosmetic attachment resolution below cannot move a real carrier.
@@ -154,10 +161,12 @@ export function split(input: SeparationInput) {
   // Only authored dependents and other patches of the affected owner can
   // follow it. Their nearest actual carrier face chooses which side; these
   // secondary surfaces never participate in the union itself.
-  for (const part of affected)
+  for (const part of moving)
     for (const child of dependents.get(part) ?? [])
-      if (profiles.get(child)?.supports?.every((id) => affected.has(id) || dropped.has(id)))
+      if (profiles.get(child)?.supports?.every((id) => moving.has(id) || dropped.has(id))) {
+        moving.add(child);
         affected.add(child);
+      }
   const loose = tree(facets, Int32Array.from(free)),
     principal = tree(facets, Int32Array.from(fixed));
   for (const [i, list] of current.entries()) {
@@ -203,5 +212,5 @@ export function split(input: SeparationInput) {
     if (map?.some((value) => value > 0)) tags.set(i, map);
     else tags.delete(i);
   }
-  return tags;
+  return result;
 }
