@@ -67,6 +67,36 @@ class PlatformScreen {
         turn(1, (side * Math.PI) / 2),
       );
       w.port(hand + ".base", [side * (half + wing / 2), 0, -0.078], "bearing");
+      if (w.close) {
+        // The motor hatch is fixed over each return. Keep its rolled seam
+        // above the track rail even with the shallowest motor housing.
+        const cx = side * (half + wing / 2),
+          cy = h + p.header * 0.62;
+        w.piece(
+          `${hand}.seal.motor`,
+          "rubber",
+          [cx, cy, 0.16],
+          [wing * 0.9, p.header * 0.47, 0.006],
+          { last: 0 },
+        );
+        w.piece(
+          `${hand}.plate.motor`,
+          "alloy",
+          [cx, cy, 0.164],
+          [wing * 0.88, p.header * 0.41, 0.006],
+          { last: 0, bevel: 0.002 },
+        );
+        if (w.ultra)
+          for (let i = 0; i < 6; i++) {
+            w.piece(
+              `${hand}.vent.motor${String(i)}`,
+              "rubber",
+              [cx + wing * (i - 2.5) * 0.073, cy, 0.167],
+              [wing * 0.036, p.header * 0.223, 0.003],
+              { rotation: turn(2, -side * 0.25), last: 0 },
+            );
+          }
+      }
       for (const moving of [false, true]) {
         const group = hand + (moving ? "Leaf" : "Return"),
           b = moving ? half : wing,
@@ -103,6 +133,53 @@ class PlatformScreen {
               "pin",
             );
         }
+        if (w.close) {
+          // The screen and the leaf each get their own glazing stops.
+          // No strip bridges the two tracks; each stays in its assembly.
+          for (const t of [-1, 1]) {
+            const n = String(t + 1);
+            w.piece(
+              `${group}.seal.glass${n}`,
+              "rubber",
+              [cx + t * (b / 2 - g - 0.006), (kick + h - g) / 2, z],
+              [0.015, h - g - kick, 0.033],
+              { last: 0 },
+            );
+            w.piece(
+              `${group}.rail.sill${n}`,
+              "alloy",
+              [cx, kick + 0.008, z + 0.019 * t],
+              [b - 2 * g, 0.021, 0.019],
+              { last: 0, bevel: 0.003 },
+            );
+          }
+          w.piece(
+            `${group}.plate.shoe`,
+            "alloy",
+            [cx, y0 + (kick - y0) * 0.21, z + 0.032],
+            [b - 2 * g, (kick - y0) * 0.31, 0.009],
+            { last: 0, bevel: 0.003 },
+          );
+          if (w.ultra)
+            for (const t of [-1, 1]) {
+              const x = cx + t * (b / 2 - g - 0.028);
+              w.piece(
+                `${group}.bolt.shoe${String(t + 1)}`,
+                "steel",
+                [x, y0 + (kick - y0) * 0.21, z + 0.038],
+                [0.014, 0.014, 0.005],
+                { last: 0 },
+                "pin",
+              );
+              w.piece(
+                `${group}.rail.bead${String(t + 1)}`,
+                "steel",
+                [cx, kick + (t < 0 ? 0.018 : -0.018) + (t < 0 ? 0 : h - g - kick), z + 0.014],
+                [b - 2 * g, 0.012, 0.014],
+                { last: 0 },
+              );
+            }
+        }
         if (moving && p.pull) {
           const x = cx - side * (b / 2 - g / 2),
             py = 0.54 * h;
@@ -118,6 +195,18 @@ class PlatformScreen {
               [0.026, 0.026, 0.047],
               { last: 1 },
             );
+          if (w.ultra) {
+            // The ferrules sit around, not over, the passenger touch point.
+            for (const t of [-1, 1])
+              w.piece(
+                `${group}.collar.pull${String(t + 1)}`,
+                "steel",
+                [x, py + t * 0.176, z + 0.04],
+                [Math.min(g * 0.96, 0.045), 0.045, 0.012],
+                { last: 0 },
+                "pin",
+              );
+          }
           w.port(hand + ".handle", [x, py, z + 0.078], "touchpoint");
         }
         if (!moving)

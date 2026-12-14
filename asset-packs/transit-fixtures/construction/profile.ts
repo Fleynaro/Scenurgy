@@ -3,6 +3,7 @@ import {
   applyPose,
   rotateVector,
   type GeometryBatch,
+  type GalleryGeometryQuality,
   type LocalPose,
   type SurfaceRange,
 } from "@scenurgy/asset-sdk";
@@ -13,6 +14,7 @@ export type Detail = 0 | 1 | 2;
 /** A factory shape has a proper pose and a full local bounding box. For an
  * arch the origin is on its springline, so the actual shell occupies [0,h]. */
 export interface Shape {
+  readonly tier: GalleryGeometryQuality;
   /** Asset-local semantic surface. */ readonly id: LocalId;
   /** Local section X,Y and extrusion length Z, metres. */ readonly size: Vec3;
   /** Part frame after yaw. */ readonly pose: LocalPose;
@@ -23,22 +25,38 @@ export interface Shape {
 /** @param s - Member. @param l - Selected LOD. @returns Bevel recipe for the
  * public Base kernel. Corners retain full planes; distant facets are squared. */
 function plate(s: Shape, l: Detail) {
+  // A corner band grows quadratically. Spend the extra samples on actual
+  // broad rolled returns, never on a repeated 2 mm lens or a flat blank.
+  const steps =
+    l !== 0 || (s.tier === "eco" && s.profile < 0.012) || s.profile < 0.008
+      ? 1
+      : s.tier === "ultra"
+        ? 4
+        : s.tier === "high"
+          ? 3
+          : 2;
   return {
     id: s.id,
     slot: s.id,
     size: s.size,
     pose: s.pose,
     radius: l === 2 ? 0 : s.profile,
-    steps: l === 0 && s.profile >= 0.008 ? 2 : 1,
+    steps,
     materialScale: 1,
   };
 }
-/** @param s - Stock dimensions. @param l - LOD. @returns Cardinal-aligned
- * chords. Sub-centimetre stud caps need just an octagon: their repeated
- * silhouette is less prominent than a full barrel or a long handrail. */
+/** @param s - Stock dimensions. @param l - LOD. @returns Section chords.
+ * Small end caps can use a hexagonal head at Eco. Short seats and cast
+ * badges also need far fewer facets than a canopy on the same fixture. */
 function segments(s: Shape, l: Detail) {
-  if (s.section === "pin" && s.size[2] <= 0.01) return 8;
-  return l === 0 ? 24 : l === 1 ? 12 : 8;
+  const stud = s.section === "pin" && s.size[2] <= 0.01;
+  if (l !== 0) return l === 1 && !stud ? 12 : 8;
+  if (stud) return s.tier === "ultra" ? 16 : s.tier === "high" ? 12 : s.tier === "eco" ? 6 : 8;
+  if (s.size[0] < 0.095 && s.size[2] < 0.018) {
+    if (s.tier === "ultra") return 32;
+    if (s.tier === "high") return 28;
+  }
+  return s.tier === "ultra" ? 48 : s.tier === "high" ? 36 : s.tier === "eco" ? 16 : 24;
 }
 /** @param s - Analytical stock. @param l - Requested LOD.
  * @returns Exact vertices and triangles before allocating. Each sector has

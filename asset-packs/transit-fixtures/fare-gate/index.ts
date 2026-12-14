@@ -84,6 +84,55 @@ class FareGate {
             [b * 0.57, 0.014, 0.005],
             { last: 0 },
           );
+        if (w.close) {
+          // The end badge wraps the status lamp; it ends behind the
+          // diffuser, never receives its light circuit and clears all vents.
+          const tx = (s: number) => cx + s * b * 0.236;
+          w.piece(
+            `${groupEnd}.seal.gasket`,
+            "rubber",
+            [cx, h - p.rim - 0.074, end * (z + 0.001)],
+            [b * 0.69, 0.076, 0.009],
+            { bevel: 0.004, last: 0 },
+          );
+          w.piece(
+            `${groupEnd}.plate.access`,
+            "alloy",
+            [cx, h * 0.52, end * (z + 0.001)],
+            [b * 0.61, h * 0.175, 0.006],
+            { bevel: 0.002, last: 0 },
+          );
+          w.piece(
+            `${groupEnd}.plate.inlay`,
+            "steel",
+            [cx, h * 0.52, end * (z + 0.005)],
+            [b * 0.53, h * 0.154, 0.003],
+            { last: 0 },
+          );
+          if (w.ultra) {
+            for (const s of [-1, 1]) {
+              w.piece(
+                `${groupEnd}.bolt.${String(s + 1)}`,
+                "alloy",
+                [tx(s), h * 0.583, end * (z + 0.007)],
+                [0.008, 0.008, 0.004],
+                { last: 0 },
+                "pin",
+              );
+              for (const [k, ratio] of [0.37, 0.61].entries()) {
+                // Two stacked chevrons printed on the service plate.
+                const arm = b * 0.166;
+                w.piece(
+                  `${groupEnd}.glyph.${String(s + 1)}.${String(k)}`,
+                  "stripe",
+                  [cx + s * arm * 0.42, h * 0.52 + h * 0.106 * (ratio - 0.5), end * (z + 0.007)],
+                  [arm, 0.009, 0.002],
+                  { rotation: turn(2, -s * 0.54), last: 0 },
+                );
+              }
+            }
+          }
+        }
         if (p.reader) {
           const rz = end * d * 0.305;
           w.piece(
@@ -102,6 +151,33 @@ class FareGate {
             { bore: 0.78, rotation: up, last: 1 },
             "sleeve",
           );
+          if (w.close) {
+            w.piece(
+              `${groupEnd}.seal.reader`,
+              "rubber",
+              [cx, h + 0.001, rz],
+              [b * 0.82, 0.01, d * 0.262],
+              { last: 0, bevel: 0.004 },
+            );
+            // A raised tap symbol on the pad. No invented controls or more
+            // glowing polygons: the outer halo is still the wired indicator.
+            if (w.ultra)
+              for (let j = 0; j < 3; j++) {
+                const radius = size * (0.08 + j * 0.086);
+                w.piece(
+                  `${groupEnd}.glyph.tap${String(j)}`,
+                  "alloy",
+                  [cx, h + 0.019, rz + end * size * 0.09],
+                  [2 * radius, radius, 0.002],
+                  {
+                    last: 0,
+                    bore: 1 - (0.033 * size) / radius,
+                    rotation: turn(0, (-end * Math.PI) / 2),
+                  },
+                  "vault",
+                );
+              }
+          }
           w.port(groupEnd + ".reader", [cx, h + 0.024, rz], "touchpoint", up);
         }
       }
@@ -148,6 +224,37 @@ class FareGate {
         [0.017, height, 0.032],
         { rotation, solid: false },
       );
+      if (w.close) {
+        // The metal saddle rotates with the leaf. In plan its spine is
+        // offset from the fixed axle, not from the tip of the paddle.
+        const grip = group + "Grip",
+          reach = Math.min(0.125, leaf * 0.42);
+        for (const s of [-1, 1]) {
+          const dy = y + s * height * 0.277,
+            id = String(s + 1);
+          const at = (amount: number): [number, number, number] => [
+            pivot - side * amount * Math.cos(a),
+            dy,
+            -amount * Math.sin(a),
+          ];
+          w.piece(
+            `${grip}.plate.${id}`,
+            "alloy",
+            at(reach * 0.56),
+            [reach, height * 0.118, 0.045],
+            { rotation, last: 0, bevel: 0.005 },
+          );
+          if (w.ultra)
+            w.piece(
+              `${grip}.bolt.${id}`,
+              "steel",
+              at(reach * 0.83),
+              [0.014, 0.014, 0.05],
+              { rotation, last: 0 },
+              "pin",
+            );
+        }
+      }
       w.port(group + ".pivot", [pivot, y, 0], "axle", up);
     }
     w.port("aisle", [0, 0, z], "threshold");
@@ -183,13 +290,16 @@ export default fixture({
           stops: stops.sort((a, b) => a.value - b.value),
           durationTicks: 72,
           motions: sides.flatMap((side) => {
-            const pivot = stock.attachments.find(({ id }) => id === "port." + side + ".pivot")
-              ?.pose.position;
+            const pivot = stock.attachments.find(({ id }) => id === "port." + side + ".pivot")?.pose
+              .position;
             if (!pivot) throw Error("Missing fare-gate axle");
             // There are housings, pins and moving parts in the same parent.
             // Explicit owners keep the shaft and the reader at their posts.
-            return ["paddle.leaf", "stripe.band", "seal.tip"].map((id) => ({
-              root: side + "." + id,
+            const roots = ["paddle.leaf", "stripe.band", "seal.tip"].map((id) => side + "." + id);
+            const grip = "assembly." + side + "Grip";
+            if (stock.parts.some((p) => p.id === grip)) roots.push(grip);
+            return roots.map((root) => ({
+              root,
               kind: "hinge" as const,
               pivot,
               axis: [0, 1, 0] as const,

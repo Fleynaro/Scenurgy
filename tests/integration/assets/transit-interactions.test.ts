@@ -8,15 +8,20 @@ import { rigidPoseError } from "./retained-pose-survey";
 
 /** @param id - Installed card. @param changes - Unseen combinations.
  * @returns Real worker draw partitions, not a synthetic panel model. */
-async function build(id: string, changes: GalleryValues) {
+async function build(id: string, changes: GalleryValues, detailed = false) {
   const card = cards.find((entry) => entry.id === id);
   if (!card) throw Error("Uninstalled fixture");
-  return bindMechanisms(await card.build({ ...card.presets[0]?.values, ...changes }));
+  const values = { ...card.presets[0]?.values, ...changes };
+  if (!detailed) return bindMechanisms(await card.build(values));
+  if (!card.buildGeometry) throw Error("Missing close-up fixture");
+  return bindMechanisms(await card.buildGeometry(values, { geometryQuality: "ultra" }));
 }
 
-it.each(["near", "mid", "far"])(
+it.each(["near", "mid", "far", "close"])(
   "matches every retained fare and platform surface to independent pose builds at %s",
-  async (lod) => {
+  async (profile) => {
+    const detailed = profile === "close",
+      lod = detailed ? "near" : profile;
     for (const [id, dial, initial, targets, extra] of [
       [
         "fare-gate",
@@ -35,7 +40,7 @@ it.each(["near", "mid", "far"])(
     ] as const) {
       for (const heading of [-129, 0, 47, 90, 163]) {
         const options = { lod, heading, ...extra };
-        const live = await build(id, { ...options, [dial]: initial });
+        const live = await build(id, { ...options, [dial]: initial }, detailed);
         const plan = live.mechanisms,
           control = plan?.controls[0];
         if (!plan || !control) throw Error("Missing passenger actuator");
@@ -43,10 +48,16 @@ it.each(["near", "mid", "far"])(
         expect(control.outputs.some((out) => /hinge|housing|Return|lamp/u.test(out.part))).toBe(
           false,
         );
+        if (detailed)
+          expect(
+            control.outputs.some((out) =>
+              out.part.endsWith(id === "fare-gate" ? "Grip.bolt.2" : "Leaf.plate.shoe"),
+            ),
+          ).toBe(true);
         const state = createMechanismState(plan);
         let tick = 0;
         for (const target of targets) {
-          const oracle = await build(id, { ...options, [dial]: target });
+          const oracle = await build(id, { ...options, [dial]: target }, detailed);
           state.setTarget(control, dial === "action" ? (target + 90) / 180 : target, tick);
           tick += control.durationTicks;
           expect(rigidPoseError(live, state.poses(tick), oracle)).toBeLessThan(0.000002);

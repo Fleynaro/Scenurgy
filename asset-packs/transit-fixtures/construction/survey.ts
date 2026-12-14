@@ -115,8 +115,17 @@ export class Survey {
   constructor(
     heading: number,
     private readonly transmission: number,
+    readonly tier: Shape["tier"] = "standard",
   ) {
     this.frame = { position: [0, 0, 0], rotation: turn(1, (heading * Math.PI) / 180) };
+  }
+  /** Optical trims never become load-bearing just because the observer
+   * can now resolve them. Author them with last: 0 (no solid proxy). */
+  get close() {
+    return this.tier === "high" || this.tier === "ultra";
+  }
+  get ultra() {
+    return this.tier === "ultra";
   }
   /** @param id - Stable interface name. @param point - In unrotated local metres.
    * @param mode - Support type or optional alignment/interaction marker.
@@ -166,6 +175,7 @@ export class Survey {
     const last = o.last ?? 2;
     this.samples.push({
       id: local(label),
+      tier: this.tier,
       role,
       assembly: local("assembly." + group),
       stock,

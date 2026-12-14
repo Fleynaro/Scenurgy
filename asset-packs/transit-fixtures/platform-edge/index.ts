@@ -85,6 +85,41 @@ class PlatformEdge {
         [p.length, 0.004, 0.048],
         { solid: false },
       );
+    if (w.close) {
+      // The nosing wears a replaceable edge strip below the paving line.
+      // Stop each length short of its splice and keep all hardware off the
+      // walking surface (including with one unusually short module).
+      for (let i = 0; i < p.blocks; i++) {
+        const cx = -x + dx * (i + 0.5),
+          h0 = y - 0.55 * t,
+          group = "edge" + String(i);
+        w.piece(
+          `${group}.plate.fascia`,
+          "alloy",
+          [cx, h0, z + 0.003],
+          [dx - p.joint, 0.52 * t, 0.009],
+          { last: 0, bevel: 0.0025 },
+        );
+        w.piece(
+          `${group}.stripe.return`,
+          "stripe",
+          [cx, h0, z + 0.008],
+          [(dx - p.joint) * 0.75, t * 0.185, 0.002],
+          { last: 0 },
+        );
+        if (w.ultra)
+          for (const s of [-1, 1]) {
+            w.piece(
+              `${group}.bolt.${String(s + 1)}`,
+              "steel",
+              [cx + s * (dx - p.joint) * 0.431, h0, z + 0.009],
+              [0.011, 0.011, 0.005],
+              { last: 0 },
+              "pin",
+            );
+          }
+      }
+    }
     const pitch = p.length / p.studs,
       row = p.belt / Math.max(1, p.rows),
       d = p.radius * Math.min(row, pitch);
@@ -110,6 +145,18 @@ class PlatformEdge {
         { last: 1 },
         "pin",
       );
+      if (w.close) {
+        // The existing bars sit inside the flanged recess, never over a
+        // second simulated hole. The wall remains continuous behind them.
+        w.piece(
+          `drain${String(j)}.collar.inlet`,
+          "alloy",
+          [u, h / 2, front + 0.01],
+          [1.16 * diameter, 1.16 * diameter, 0.009],
+          { bore: 0.835, last: 0 },
+          "sleeve",
+        );
+      }
       for (let k = -1; k <= 1; k++)
         w.piece(
           `drain${String(j)}.bar.${String(k + 1)}`,

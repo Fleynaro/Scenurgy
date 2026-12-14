@@ -71,6 +71,20 @@ class StairHood {
         "vault",
       );
     }
+    if (w.close)
+      for (const side of [-1, 1]) {
+        // Folded barge trim seats over the actual vault rim, and deliberately
+        // follows the overhang instead of an assumed final bay position.
+        const edge = side * (z + p.lip - 0.018);
+        w.piece(
+          `canopy.band.${String(side + 1)}`,
+          "alloy",
+          [0, y, edge],
+          [span + 0.066, p.crown + 0.047, 0.042],
+          { bore: 1 - p.liner - 0.037, last: 0 },
+          "vault",
+        );
+      }
     for (const side of [-1, 1]) {
       const group = side < 0 ? "west" : "east",
         cx = side * x;
@@ -100,6 +114,38 @@ class StairHood {
           [g + 0.017, 0.084, g + 0.015],
           { last: 0 },
         );
+        if (w.close) {
+          w.piece(
+            `${group}.plate.saddle${String(j)}`,
+            "alloy",
+            [cx, y - 0.113, station],
+            [g + 0.028, 0.066, g + 0.012],
+            { last: 0, bevel: 0.004 },
+          );
+          if (w.ultra)
+            for (const [k, dy] of [p.wall + 0.092, y - 0.113].entries()) {
+              const edge = side * (x + g / 2 + (k === 0 ? 0.009 : 0.015));
+              w.piece(
+                `${group}.bolt.${String(j)}.${String(k)}`,
+                "steel",
+                [edge, dy, station],
+                [0.025, 0.025, 0.009],
+                { last: 0, rotation: turn(1, Math.PI / 2) },
+                "pin",
+              );
+            }
+          // Avoid clamping through an absent pane. Each pressure strip is
+          // centred on the real post, never beyond its clear bay width.
+          if (w.ultra && p.panes) {
+            w.piece(
+              `${group}.rail.cap${String(j)}`,
+              "alloy",
+              [side * (x + g / 2 + 0.001), (p.wall + y) / 2, station],
+              [0.006, y - p.wall - 0.32, g * 0.45],
+              { last: 0, bevel: 0.002 },
+            );
+          }
+        }
         if (j < p.bays && p.panes)
           w.piece(
             `${group}.pane.${String(j)}`,
@@ -148,6 +194,22 @@ class StairHood {
           [0.4 - j * 0.1, 0.019, 0.014],
           { last: 1 },
         );
+      if (w.close) {
+        w.piece("entry.plate.legend", "alloy", [0, y - 0.139, z + 0.001], [0.5, 0.105, 0.008], {
+          last: 0,
+        });
+        if (w.ultra)
+          for (const s of [-1, 1])
+            for (let i = 0; i < 4; i++) {
+              w.piece(
+                `entry.bar.${String(s + 1)}.${String(i)}`,
+                "alloy",
+                [s * (span * 0.38 - 0.039 * i), y - 0.139, z + 0.003],
+                [0.018, 0.083, 0.011],
+                { last: 0, rotation: turn(2, s * 0.3) },
+              );
+            }
+      }
       w.port("sign", [0, y, front], "splice");
     }
     // Supported strips attach to the underside of the side beams.

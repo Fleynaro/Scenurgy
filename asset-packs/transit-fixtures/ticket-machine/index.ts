@@ -90,6 +90,79 @@ class TicketMachine {
       [width, height, 0.006],
       { solid: false },
     );
+    if (w.close) {
+      // The door gasket sits behind the existing service plate. Leave the
+      // pocket, scanner centre and ticket pick-up point directly readable.
+      w.piece(
+        "case.seal.service",
+        "rubber",
+        [0, h * 0.44, z + 0.002],
+        [b * 0.87, h * 0.392, 0.011],
+        { last: 0, bevel: 0.004 },
+      );
+      w.piece(
+        "case.plate.drawer",
+        "alloy",
+        [0, h * 0.17, z + 0.001],
+        [b * 0.81, h * 0.113, 0.012],
+        { last: 0, bevel: 0.005 },
+      );
+      w.piece("case.plate.flap", "steel", [0, h * 0.17, z + 0.007], [b * 0.785, h * 0.102, 0.005], {
+        last: 0,
+      });
+      for (const t of [-1, 1]) {
+        const id = String(t + 1);
+        w.piece(
+          `outlet.guide.${id}`,
+          "alloy",
+          [t * b * 0.348, h * 0.302 + 0.018, face + 0.047],
+          [0.013, 0.035, 0.081],
+          { last: 0, bevel: 0.004 },
+        );
+        w.piece(
+          `display.rail.${id}`,
+          "alloy",
+          [t * (width / 2 + 0.005), h * 0.761, face],
+          [0.009, height * 0.97, 0.008],
+          { last: 0, bevel: 0.003 },
+        );
+        if (w.ultra) {
+          w.piece(
+            `case.hinge.${id}`,
+            "alloy",
+            [-s * b * 0.412, h * (0.44 + t * 0.105), z + 0.023],
+            [0.019, 0.047, 0.019],
+            { last: 0, bevel: 0.005 },
+          );
+          for (const j of [-1, 1])
+            w.piece(
+              `case.bolt.access${id}.${String(j + 1)}`,
+              "steel",
+              [t * b * 0.37, h * (0.44 + j * 0.164), z + 0.026],
+              [0.015, 0.015, 0.005],
+              { last: 0 },
+              "pin",
+            );
+        }
+      }
+      if (w.ultra) {
+        w.piece(
+          "case.collar.service",
+          "alloy",
+          [s * b * 0.32, h * 0.17, z + 0.012],
+          [0.039, 0.039, 0.006],
+          { last: 0 },
+          "pin",
+        );
+        w.piece(
+          "case.slot.lock",
+          "display",
+          [s * b * 0.32, h * 0.17, z + 0.016],
+          [0.006, 0.024, 0.003],
+          { last: 0 },
+        );
+      }
+    }
     // Abstract rows made of distinct pixels avoid text or imported decals.
     // Each row stays inside the same relative border even on narrow units.
     for (let i = 0; i < p.lines; i++) {
@@ -131,8 +204,31 @@ class TicketMachine {
             i === p.rows - 1 && j === p.columns - 1 ? "lamp" : "alloy",
             [x, y, face + 0.019],
             [(b * 0.202) / p.columns, (h * 0.099) / p.rows, 0.011],
-            { last: 1 },
+            { last: 1, bevel: w.close ? 0.002 : 0 },
           );
+          if (w.ultra) {
+            // A moulded key well surrounds the button; use a tactile line
+            // only on the home key, not a printed decal at every cell.
+            w.piece(
+              `keys${String(i)}.seal.${String(j)}`,
+              "rubber",
+              [x, y, face + 0.015],
+              [(b * 0.236) / p.columns, (h * 0.12) / p.rows, 0.004],
+              { last: 0 },
+            );
+            if (
+              i === Math.floor(p.rows / 2) &&
+              j === Math.floor(p.columns / 2) &&
+              (i !== p.rows - 1 || j !== p.columns - 1)
+            )
+              w.piece(
+                `keys${String(i)}.bar.index`,
+                "steel",
+                [x, y, face + 0.025],
+                [Math.min(0.022, (b * 0.106) / p.columns), 0.003, 0.002],
+                { last: 0 },
+              );
+          }
         }
     }
     if (p.card) {
@@ -150,6 +246,16 @@ class TicketMachine {
         [b * 0.23, 0.012, 0.012],
         { solid: false },
       );
+      if (w.close)
+        for (const t of [-1, 1]) {
+          w.piece(
+            `payment.rail.slot${String(t + 1)}`,
+            "alloy",
+            [-pad, h * 0.55 + t * 0.012, face + 0.027],
+            [b * 0.237, 0.009, 0.01],
+            { last: 0, bevel: 0.003 },
+          );
+        }
       w.port("card", [-pad, h * 0.55, face + 0.032], "touchpoint");
     }
     if (p.returns) {
@@ -193,6 +299,16 @@ class TicketMachine {
           [0.007, h * 0.007, d * 0.46],
           { last: 0 },
         );
+      if (w.ultra)
+        for (let i = 0; i < p.vents; i++) {
+          w.piece(
+            `${group}.rail.slit${String(i)}`,
+            "alloy",
+            [side * (b / 2 + 0.005), h * (0.243 + 0.016 * i), 0],
+            [0.011, h * 0.0028, d * 0.47],
+            { last: 0, rotation: turn(2, side * 0.34) },
+          );
+        }
       for (const j of [-1, 1])
         w.piece(
           `${group}.bolt.${String(j + 1)}`,

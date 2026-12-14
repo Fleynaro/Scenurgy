@@ -132,6 +132,30 @@ for (const c of cards)
           expect(actual.triangles).toBeLessThanOrEqual(50000);
           expect(actual.bytes).toBeLessThan(8 * 1024 * 1024);
           expect(model.meshes.length).toBeLessThanOrEqual(9);
+          if (!c.geometryQuality || !c.buildGeometry) throw Error("Missing fixture tooling");
+          if (lod === "near") {
+            let previous = 0;
+            for (const geometryQuality of ["eco", "standard", "high", "ultra"] as const) {
+              const variant = await c.buildGeometry({ ...p, lod }, { geometryQuality }),
+                stats = measure(variant);
+              expect(stats.triangles).toBeGreaterThan(previous);
+              expect(stats.triangles).toBeLessThan(50000);
+              expect(stats.bytes).toBeLessThan(8 * 1024 * 1024);
+              expect(variant.meshes.length).toBeLessThanOrEqual(9);
+              if (geometryQuality === "standard") expect(stats.hash).toBe(actual.hash);
+              for (const id of actual.ids)
+                if (!stats.ids.has(id)) throw Error("Lost visible owner " + id);
+              for (const key of ["Supports", "Attachments", "Colliders"])
+                expect(variant.facts?.[key]).toEqual(model.facts?.[key]);
+              expect(variant.lightControls).toEqual(model.lightControls);
+              previous = stats.triangles;
+            }
+          } else if (i === 0) {
+            for (const geometryQuality of ["eco", "ultra"] as const)
+              expect(measure(await c.buildGeometry({ ...p, lod }, { geometryQuality })).hash).toBe(
+                actual.hash,
+              );
+          }
           if (before) {
             expect(actual.triangles).toBeLessThan(before.triangles);
             expect(actual.bytes).toBeLessThan(before.bytes);
@@ -315,4 +339,38 @@ it("rotates all splice surfaces together and refuses forged pins, absent effort 
   await expect(
     op.build({ ...request, prepared: { ...fake, digest: await hashAssetRecipe(fake) } }, control),
   ).rejects.toThrow();
+});
+
+it("keeps real Near openings and addressable trims without installing omitted controls", async () => {
+  async function inspect(id: string, edits: GalleryValues) {
+    const card = cards.find((c) => c.id === id);
+    if (!card?.buildGeometry) throw Error("Missing adjustable fixture");
+    return card.buildGeometry(
+      { ...card.presets[0]?.values, ...edits },
+      { geometryQuality: "ultra" },
+    );
+  }
+  expect(ray(await inspect("platform-screen", { travel: 1 }), 0.18, 1.64)).toBe("");
+  expect(ray(await inspect("fare-gate", { action: 90 }), 0.16, 0.46)).toBe("");
+  expect(ray(await inspect("stair-hood", { rear: false }), 0.02, 0.8)).toBe("");
+  expect(
+    ray(
+      await inspect("dock-fender", {
+        diameter: 0.4,
+        projection: 0.1,
+        flange: 0.25,
+        thickness: 0.03,
+      }),
+      0.25,
+      0.3,
+      [2, 1, 0],
+    ),
+  ).toBe("");
+  expect(ray(await inspect("mooring-cleat", { length: 1 }), 0.013, 0.14)).toBe("");
+  const gate = measure(await inspect("fare-gate", { reader: false }));
+  expect([...gate.ids].some((id) => id.includes("reader") || id.includes("glyph.tap"))).toBe(false);
+  const kiosk = measure(await inspect("ticket-machine", { rows: 0, card: false, returns: false }));
+  expect([...kiosk.ids].some((id) => id.startsWith("payment.") || id.startsWith("keys"))).toBe(
+    false,
+  );
 });

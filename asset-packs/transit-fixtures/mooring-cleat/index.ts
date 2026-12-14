@@ -1,3 +1,4 @@
+import { ferrule } from "../construction/fastener";
 import { count, dial, finish, flag, m, markings, type Assignment } from "../construction/controls";
 import { across, up, type Survey } from "../construction/survey";
 import { fixture } from "../construction/provider";
@@ -53,6 +54,18 @@ class MooringCleat {
         { rotation: up },
         "pin",
       );
+      if (w.close) {
+        // Stepped turned necks stop at the bar; no decorative bridge
+        // across the central fairlead or the floor mounting plane.
+        w.piece(
+          `${group}.collar.neck`,
+          "steel",
+          [side * x, t + d * 0.204, 0],
+          [neck * 1.08, neck * 1.08, d * 0.083],
+          { last: 0, rotation: up, bore: 0.915 },
+          "sleeve",
+        );
+      }
       // A 90-degree rotation about Z cross the desired axis sends +Z along
       // (side*cos(a),sin(a),0). Parameterise on length, not projected X,
       // so increasing horn lift shortens the horizontal footprint naturally.
@@ -83,6 +96,15 @@ class MooringCleat {
           { rotation },
           "pin",
         );
+      if (w.ultra && p.caps)
+        w.piece(
+          `${group}.plate.spigot`,
+          "alloy",
+          at(span + d * 0.099),
+          [d * 0.76, d * 0.76, d * 0.045],
+          { rotation, last: 0 },
+          "pin",
+        );
       if (p.warning)
         w.piece(
           `${group}.band.tip`,
@@ -96,6 +118,7 @@ class MooringCleat {
         const bx = base * 0.83 * (i / (p.bolts - 1) - 0.5),
           bz = side * b * 0.392,
           diam = 0.047 * L;
+        if (w.close) ferrule(w, group, i, [bx, t + diam * 0.085, bz], diam, diam * 0.315, true);
         w.port(group + "." + String(i), [bx, 0, bz], "bearing");
         w.piece(
           `${group}.washer.${String(i)}`,

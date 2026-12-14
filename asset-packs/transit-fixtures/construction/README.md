@@ -17,6 +17,21 @@ A bearing or rear backplate port requests support at 2 mm positional tolerance. 
 
 ## Limits and verification
 
-The highest detail uses up to two bevel steps, with a single step for radii below 8 mm; radius is bounded to 45% of the thinnest dimension so the centre face survives. Mid uses one step, Far square edges. Curved stock uses 24 / 12 / 8 chords; pins at most 10 mm thick use eight. A shape may omit fine members earlier. Level costs count all retained sections exactly for triangles and reserve 32-bit indices plus one temporary piece for geometry bytes. The level deviation bound is intentionally the whole survey diagonal after any simplification; not a calibrated pixel-error estimate.
+Standard Near uses up to two bevel steps, with a single step for radii below 8 mm; radius is bounded to 45% of the thinnest dimension so the centre face survives. Mid uses one step, Far square edges. Curved stock uses 24 / 12 / 8 chords; pins at most 10 mm thick use eight. A shape may omit fine members earlier. Level costs count all retained sections exactly for triangles and reserve 32-bit indices plus one temporary piece for geometry bytes. The level deviation bound is intentionally the whole survey diagonal after any simplification; not a calibrated pixel-error estimate.
+
+**Inspection tooling.** Only Models at Near can request different stock:
+a request-local provider seals the exact visible members, their measured
+budget and picking owners, then checks the same declaration on replay. World
+and native links stay on Standard. Neither materials nor the authored
+settings select geometry. Mid and Far skip the close-up survey altogether.
+
+Eco uses 16 chords for full-size turned stock and six for small pins,
+and reduces most plate bevels to one step. High / Ultra use three / four
+steps on broad bevels, 36 / 48 chords on primary turned stock and 12 / 16 on
+short pins. Slim collars and cast marks cap at 28 / 32. Cosmetic hardware
+owns distinct optical ranges, not new anchors. The [seated fastener](fastener.ts)
+uses the same washer frame on the deck and quay. The fare paddles carry their
+own moving saddle groups. Door beads, kick strips and ferrules inherit their
+own leaf, while fixed glazing keeps its own seals.
 
 Work is linear in pieces plus emitted vertices and indices, with finite repetition caps. Inputs select no additional task, recursion or scene. Standard Models lease: 50,000 triangles, 8 MiB; an insufficient job returns BudgetExceeded and an unsupported output or LOD returns Unsupported. The provider checks cancellation before and after work and between materialized pieces. Diagnostics use the host's optional operation spans; telemetry errors do not affect replay. The [local matrix](../../../tests/integration/assets/transit-fixtures.test.ts) exercises the public pack, actual draw ranges, transparent slots, ray depth, contact stability, budget failures and restored records. See the [builder index](../README.md) for exact controls, native camera evidence and measured geometry bytes. GPU/physics cost, mobile limits and World activation remain outside these preview checks.

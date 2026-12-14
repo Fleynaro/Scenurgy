@@ -1,3 +1,4 @@
+import { ferrule } from "../construction/fastener";
 import {
   count,
   dial,
@@ -73,6 +74,24 @@ class DockFender {
         "sleeve",
       );
     }
+    if (w.close)
+      for (const side of [-1, 1]) {
+        // Raised mould marks follow both cheek faces. Their through diameter
+        // never intrudes into the through-bore, including the thinnest wall.
+        const ident = side === 1 ? "right" : "left";
+        const pitch = (1 - p.bore) * d;
+        for (let j = 0; j < (w.ultra ? 2 : 1); j++) {
+          const outside = d - (0.16 + j * 0.4) * pitch;
+          w.piece(
+            `${ident}.band.${String(j)}`,
+            "rubber",
+            [side * (len / 2 + d * 0.003), y, z],
+            [outside, outside, d * 0.009],
+            { last: 0, rotation: across, bore: 1 - (0.13 * pitch) / outside },
+            "sleeve",
+          );
+        }
+      }
     for (const side of [-1, 1])
       for (let j = 0; j < p.bolts; j++) {
         const group = side === 1 ? "upper" : "lower",
@@ -95,6 +114,7 @@ class DockFender {
           { last: 0 },
           "pin",
         );
+        if (w.close) ferrule(w, group, j, [x, v, b + 0.006], width, 0.0105, false);
         w.port(group + "." + String(j), [x, v, 0], "backplate");
       }
     // This datum describes the central rubber, not the crest of a rib.

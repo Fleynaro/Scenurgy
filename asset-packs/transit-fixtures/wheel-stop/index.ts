@@ -1,3 +1,4 @@
+import { ferrule } from "../construction/fastener";
 import {
   cement,
   choice,
@@ -68,6 +69,26 @@ class WheelStop {
         // Offset half the plate gauge along the true face normal (sin,cos)
         // to avoid both floating paint and polygon fighting on steep kerbs.
         const z = (d + t) / 4 + 0.002 * Math.cos(slope);
+        if (w.close) {
+          // Reveal a backing ridge around the reflector. Its gauge is
+          // measured normal to the actual ramp, not along world Z.
+          const land = sign > 0 ? "front" : "back";
+          w.piece(
+            `${land}.plate.${String(i)}`,
+            "steel",
+            [
+              -x + edge + (i + 0.5) * step,
+              y + 0.0005 * Math.sin(slope),
+              sign * ((d + t) / 4 + 0.0005 * Math.cos(slope)),
+            ],
+            [
+              step * Math.min(0.974, p.fill + 0.092),
+              Math.min(0.98, p.cover + 0.08) * Math.hypot(run, h),
+              0.003,
+            ],
+            { rotation: turn(0, -sign * slope), last: 0, bevel: 0.001 },
+          );
+        }
         w.piece(
           `${sign > 0 ? "front" : "back"}.reflector.${String(i)}`,
           "stripe",
@@ -96,6 +117,7 @@ class WheelStop {
         { rotation: up, last: 0 },
         "pin",
       );
+      if (w.close) ferrule(w, "anchors", i, [u, p.height + 0.0045, 0], diam, 0.0065, true);
       w.port("pad." + String(i), [u, 0, 0], "bearing");
     }
     w.port("face", [0, y, (d + t) / 4], "bumper", turn(0, -slope));

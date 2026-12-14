@@ -8,6 +8,7 @@ import {
   type BuiltAsset,
   type GalleryBuilder,
   type GalleryField,
+  type GalleryGeometryQuality,
   type GalleryValues,
   type PreparedAsset,
   type Provider,
@@ -90,13 +91,16 @@ export function fixture<S extends Schema>(spec: Specification<S>) {
       sparse ? { ...defaults, ...raw } : raw,
     ) as Assignment<S>;
   };
-  const survey = (p: GalleryValues) => {
+  const survey = (p: GalleryValues, tier: GalleryGeometryQuality = "standard") => {
     const checked = parse(p),
-      work = new Survey(Number(checked.heading), Number(checked.transmission ?? 0));
+      work = new Survey(Number(checked.heading), Number(checked.transmission ?? 0), tier);
     spec.draw(work, checked);
     return work;
   };
-  const link = (pin: PackPin) =>
+  // Only a local Models inspection may request different tooling. Neither
+  // World replay nor buildNative can reinterpret a signed fixture's budget.
+  const link = (pin: PackPin) => linkAt(pin, "standard");
+  const linkAt = (pin: PackPin, tier: GalleryGeometryQuality) =>
     linkAssetProvider({
       pin,
       id: operation,
@@ -122,7 +126,7 @@ export function fixture<S extends Schema>(spec: Specification<S>) {
               if (input.budget.work < 1 || input.budget.bytes < 1024)
                 return { kind: "Unknown", reason: "BudgetExceeded" };
               const settings = input.params,
-                construction = survey(settings).describe(id, spec.kg);
+                construction = survey(settings, tier).describe(id, spec.kg);
               const value = await sealAssetRecipe({
                 provider: operation,
                 outputType: kind,
@@ -143,7 +147,7 @@ export function fixture<S extends Schema>(spec: Specification<S>) {
               if (level !== 0 && level !== 1 && level !== 2)
                 return { kind: "Unknown", reason: "Unsupported" };
               const { digest, ...data } = prepared,
-                work = survey(data.settings),
+                work = survey(data.settings, tier),
                 actual = work.describe(id, spec.kg);
               // Check authentic replay *and* the regenerated physical evidence;
               // a caller can otherwise reseal a recipe with invented port data.
@@ -203,15 +207,28 @@ export function fixture<S extends Schema>(spec: Specification<S>) {
         description,
         values: { ...parse(p, true), lod: "near" },
       })),
-      async build({ lod, ...params }) {
-        if (lod !== "near" && lod !== "mid" && lod !== "far")
-          throw RangeError("Unsupported transit detail");
-        const p = parse(params),
-          level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
-        const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryFixture(manifest, link, p, level, 0, palette(p), spec);
-      },
+      geometryQuality: true,
+      build: (values) => inspect(values, "standard"),
+      buildGeometry: (values, { geometryQuality }) => inspect(values, geometryQuality),
     };
+    async function inspect({ lod, ...params }: GalleryValues, tier: GalleryGeometryQuality) {
+      if (lod !== "near" && lod !== "mid" && lod !== "far")
+        throw RangeError("Unsupported transit detail");
+      const p = parse(params),
+        level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
+      const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+      // Seal and validate the exact vertices/slots in the same request-local
+      // pipeline; a non-near LOD never even plans close-up hardware.
+      return buildGalleryFixture(
+        manifest,
+        level === 0 && tier !== "standard" ? (pin) => linkAt(pin, tier) : link,
+        p,
+        level,
+        0,
+        palette(p),
+        spec,
+      );
+    }
   }
   /** Build a requested native survey for a trusted static host using the same
    * analytical plan, checked controls and material slots as the pinned SDK operation.
