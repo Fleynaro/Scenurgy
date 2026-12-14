@@ -9,6 +9,7 @@
 - [Spacecraft](spacecraft/README.md): ship and station builders, plus their private exterior helpers.
 - [Equipment](equipment/README.md): independent wearable pieces and outfit presets.
 - [Levels](levels/README.md): architecture assembled from independent hall and walkway builders.
+- [Mustafar](levels/mustafar/README.md): a connected mining site, independent rooms and fittings, exterior decks and lava terrain.
 - [Props](props/README.md): standalone interior objects such as the [console](props/console/README.md).
 - [Shared geometry and material inspection](shared/README.md): pack-local utilities, material rules and reproducible HD views.
 

@@ -732,6 +732,18 @@
       ],
       "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
     },
+    "star-wars/mustafar-facility": {
+      "controls": [
+        "Four separately addressed sliding thresholds, including both rotated mounts"
+      ],
+      "evidence": "tests/integration/assets/mustafar-doors.test.ts"
+    },
+    "star-wars/mustafar-portal": {
+      "controls": [
+        "Opposed sliding leaves and local trim"
+      ],
+      "evidence": "tests/integration/assets/mustafar-doors.test.ts"
+    },
     "star-wars/naboo-n1-starfighter": {
       "controls": [
         "canopy"

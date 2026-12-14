@@ -1,6 +1,8 @@
 import { airframe } from "./spacecraft/shared/fracture/card";
 import { stagedGallery, withGalleryFracture, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { cityCards } from "./city";
+import { terrainCards } from "./levels/mustafar/terrain";
+import { mustafarCards } from "./levels/mustafar";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
 import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
 import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
@@ -108,6 +110,8 @@ const cards: readonly GalleryBuilder[] = [
     profile: gear === 1 && ring === false ? "deck" : "orbit",
   })),
   ...cityCards,
+  ...terrainCards,
+  ...mustafarCards,
   powerHallGallery,
   theedPalaceGallery,
   generalsQuartersGallery,
