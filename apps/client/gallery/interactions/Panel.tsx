@@ -3,7 +3,7 @@ import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
 import type { InteractionPlayer } from "./player";
 import "./style.css";
 
-const percent = (fraction: number) => `${String(Math.round(fraction * 100))}%`;
+const percent = (fraction: number) => `${String(Math.round(fraction * 1000) / 10)}%`;
 
 /** @param props - One viewer-owned instance. Selection here is local to this
  * panel and never resets this or another occurrence's actuation.
@@ -116,8 +116,8 @@ export function InteractionPanel({
                 type="range"
                 min="0"
                 max="100"
-                step="1"
-                value={Math.round(target * 100)}
+                step="any"
+                value={target * 100}
                 aria-valuetext={percent(target)}
                 onChange={(event) => {
                   player.target(control, event.currentTarget.valueAsNumber / 100);

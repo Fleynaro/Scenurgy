@@ -110,6 +110,10 @@ test("hangar travel, stop, neutral and flight preserve pose and guard the damage
   expect(stopped).toBeGreaterThan(0);
   expect(stopped).toBeLessThan(1);
   await settled(stopped);
+  // Stop may land just above half travel. A rounded controlled value of
+  // "50" would swallow the next explicit request for exactly 50%.
+  const thumb = await page.getByLabel("Target position").inputValue();
+  expect(Number(thumb)).toBeCloseTo(stopped * 100, 8);
   expect(await frame()).not.toBe(original);
   await page.getByLabel("Target position").fill("50");
   await settled(0.5);
