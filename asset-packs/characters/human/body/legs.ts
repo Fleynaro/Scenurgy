@@ -1,4 +1,5 @@
 import { measured } from "../base/registration";
+import { defaults } from "../parameters";
 import type { Draft, Mesh, Skin, V } from "../mesh";
 import {
   along,
@@ -78,17 +79,41 @@ export function legSection(
   // The source stance is wider. Keep the target hip and knee axes,
   // transferring the contour around them. Feather the sample through
   // the explicit pelvic saddle and the ankle/sock transition.
+  const w = p.femininity;
+  const crossRadius = (u: number) =>
+    0.5 * (measured("leg", w, u, 20 * t) + measured("leg", w, u + 16, 20 * t));
+  const side = r.studio ? crossRadius(8) : 0;
+  const taper = smooth(1.91, 1.67, t);
   const ridge = r.studio
-    ? (measured("leg", p.femininity, u * 32, t * 20) -
-        0.5 *
-          (measured("leg", p.femininity, 8, t * 20) + measured("leg", p.femininity, 24, t * 20))) *
-      smooth(0.08, 0.37, t) *
-      smooth(1.91, 1.67, t) *
-      0.68 *
-      relief
+    ? (measured("leg", w, u * 32, t * 20) - side) * smooth(0.08, 0.37, t) * taper * 0.68 * relief
     : 0;
-  const width = (t <= 1 ? femur : shin) + relief * (ankleBone - notch) + ridge;
-  const depth = width * (1 + quad * (0.08 + 0.045 * outer)) + quad * 4 * inner;
+  const analytic = (t <= 1 ? femur : shin) + relief * (ankleBone - notch) + ridge;
+  // The original calf retains volume lower down than the legacy analytic
+  // taper. Transfer the measured transverse and sagittal *diameters*, not
+  // just their directional relief. Subtract the neutral analytic diameter
+  // so the independent calf pin, body mass, muscle and boot cut still work.
+  // Fade before the joint and cuff, where other authored pieces mate.
+  const fit = r.studio ? smooth(1.06, 1.26, t) * smooth(1.88, 1.7, t) : 0;
+  let width = analytic;
+  let depth = analytic * (1 + quad * (0.08 + 0.045 * outer)) + quad * 4 * inner;
+  if (fit) {
+    const neutralCalf = 45 - 2 * w + 12 * defaults.muscle + 10 * defaults.fat;
+    const neutralThigh = 67 + 6 * w + 17 * defaults.muscle + 25 * defaults.fat;
+    const neutralKnee = 40 - 3 * w + 0.1 * neutralThigh + 5 * defaults.fat;
+    const neutralAnkle = 28 * (1 - 0.08 * w) + 3 * defaults.fat;
+    const neutralShin = mix(
+      mix(neutralKnee, neutralCalf, smooth(1.06, peak, t)),
+      neutralAnkle,
+      smooth(peak, 1.84, t),
+    );
+    width += fit * (side - neutralShin);
+    // Existing Studio relief already uses the difference to the transverse
+    // radius. Correct the neutral depth for that contribution once.
+    const fore = crossRadius(0);
+    depth +=
+      fit *
+      (fore - neutralShin - 6 * bulge - (fore - side) * 0.68 * (1 - 0.62 * defaults.fat) * taper);
+  }
   // Fabric prevents the lower leg from following the Achilles too
   // closely. Pressed slacks hang from the thigh and bridge more of the
   // knee hollow. Denim tracks the lower leg, with a shorter taper and

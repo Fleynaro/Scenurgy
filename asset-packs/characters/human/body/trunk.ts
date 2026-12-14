@@ -1,3 +1,5 @@
+import { cervical } from "../head/cervical";
+import { heights } from "../head/shell";
 import { measured } from "../base/registration";
 import { proportions } from "../base/edition";
 import { defaults } from "../parameters";
@@ -555,6 +557,12 @@ export function trunk(d: Draft, r: Frame) {
           s === -1,
         );
       }
+    // The current chart shares its upper contour with the jaw and skull.
+    // Legacy installations keep their buried primitive byte-for-byte.
+    if (r.studio) {
+      cervical(m, r, l, heights(l), (q, side) => point(trunkPoint(r, q, 680), side));
+      return;
+    }
     // The upper ring ends within the skull. Narrow the throat at mid-height
     // and bring it forwards under the jaw, keeping the skin flexible.
     loft(m, n, l === 2 ? [0, 0.38, 1] : [0, 0.14, 0.32, 0.52, 0.72, 1], (u, t) => {

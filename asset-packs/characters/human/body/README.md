@@ -85,9 +85,25 @@ second skin hiding inside a garment.
   cuff sections tilt with the bones. Each section samples the outer trunk
   at its own height, including the waist and hip garment allowances. An
   extra 4–13 reference mm accounts for binding and loose fabric folds.
-  A tight medial arc compresses towards the outside of the sleeve, then
-  shifts the whole section if needed. This correction fades at the wrist.
-  On current bare bodies, a short axillary sweep can put an interior
+  Studio arms use transverse measurements, **not** the wider horizontal
+  projection of the source A-pose. At 68% down the upper arm the source
+  measures 95.6 / 79.6 mm (male / female); at 23% down the forearm,
+  90.7 / 82.2 mm. These calibrate the neutral contours; the frame, muscle,
+  fat, species and local size edits are still applied. The forearm tapers
+  back to the same hand socket. The [proportions tests](../../../../tests/unit/human-proportions.test.ts)
+  intersect both source cages independently of the registered relief and
+  check the emitted arms, including their midpoint blend.
+  At the ribs, allow 3% of the skin diameter and up to 80% of one cloth
+  allowance to compress; move the section by the remaining clearance
+  instead of pinching the sleeve thinner than the bare arm. Carry the
+  shift up the outer deltoid rail, preserving the welded rim and both
+  joint centres. The correction fades at the wrist; it does not add a
+  runtime collision solve. Earlier pinned editions retain their drawing.
+  On bare Studio bodies the first free strip can run almost along the
+  horizontal edge of the armhole. Where the heights approach within
+  0.5 reference mm, round the interior vertex outward by at most 0.8 mm
+  to give an offset layer room to turn without folding the triangle.
+  A short axillary sweep can also put an interior
   shoulder face through the polygonal rib edge before a garment is fitted.
   The builder tests that edge against the second strip at the requested
   detail. Only a piercing activates the medial relief: at most 10 reference

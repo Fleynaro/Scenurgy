@@ -52,18 +52,23 @@ test("a built human combines motion and expression and keeps both across detail 
   await page.goto("/models.html?model=characters%2Fhuman");
   const near = await ready();
   const initialBuilds = await builds();
-  await button("Browse 15 presets").click();
+  await button("Browse 16 presets").click();
   const previews = page.getByRole("group", { name: "Preset previews" });
-  await expect(previews.getByRole("button")).toHaveCount(15);
-  await expect(previews.locator("img").first()).toHaveJSProperty("complete", true);
+  await expect(previews.getByRole("button")).toHaveCount(16);
+  const archive = previews.getByRole("button", { name: "Archive", exact: true }).locator("img");
+  await expect(archive).toHaveJSProperty("complete", true);
   await expect
     .poll(() =>
-      previews
-        .locator("img")
-        .first()
-        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      archive.evaluate((img: HTMLImageElement) => {
+        const { width, height } = img.getBoundingClientRect();
+        const tile = img.parentElement?.getBoundingClientRect();
+        if (!tile?.height || !tile.width || !img.naturalWidth) return [];
+        return [img.naturalWidth / img.naturalHeight, width / tile.width, height / tile.height].map(
+          (x) => Math.round(x * 10) / 10,
+        );
+      }),
     )
-    .toBeGreaterThan(0);
+    .toEqual([1, 4, 4]);
   await button("Hide previews").click();
   expect(await builds()).toBe(initialBuilds);
   expect(initialBuilds).toBeGreaterThan(0);

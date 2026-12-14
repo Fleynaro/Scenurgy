@@ -8,13 +8,30 @@ const turn = 2 * Math.PI;
 
 /**
  * @param angle - Signed angle around the head in radians.
+ * @param receding - Keep the sides and back but expose the upper forehead.
+ * @param part - Parting position; 0.5 is centred.
  * @returns Hairline elevation. A frontal peak, recessed temples, sideburns,
  * ear cutouts and the nape form one periodic function without cut seams.
  */
-function hairline(angle: number): number {
+function hairline(angle: number, receding: boolean, part: number): number {
   const a = Math.acos(Math.cos(angle));
+  // Recede more at each temple than at the centre. Blend back into
+  // the standard sideburn before the ear. Both caps and locks sample
+  // this root curve, so a higher forehead never lifts the entire cut.
+  // The central peak sits six sculpt mm higher. A further twelve
+  // taper in across the temple arc (about 40 degrees to either side)
+  // and fade to zero by the 69-degree sideburn. Use the shortest arc
+  // so the azimuth seam is continuous on close and distant models.
+  // A side part exposes more of that temple; the fuller opposite side
+  // covers the same amount. Bound this small imbalance to three mm and
+  // use the signed sine so there is no jump across the central peak.
+  const retreat = receding
+    ? (6 + (12 + 6 * (part - 0.5) * Math.sin(angle)) * bell(a - 0.69, 0.33)) *
+      ramp((1.2 - a) / 0.48)
+    : 0;
   return (
-    182 -
+    182 +
+    retreat -
     4 * bell(a, 0.22) -
     3 * bell(a - 0.8, 0.17) -
     49 * ramp((a - 0.68) / 0.62) -
@@ -46,6 +63,7 @@ function loft(f: Face): number {
     case "quiff":
       return 12 + 16 * p.hairVolume + 7 * p.hairLength;
     case "undercut":
+    case "receding":
     case "swept":
       return 7 + 11 * p.hairVolume + 5 * p.hairLength;
     case "curly":
@@ -53,6 +71,12 @@ function loft(f: Face): number {
     default:
       return 4.5 + 5 * p.hairVolume;
   }
+}
+
+/** @param style - Selected haircut. @returns Whether to brush the locks
+ * away from the parting and add a small crest above the frontal roots. */
+function brushed(style: string): boolean {
+  return style === "swept" || style === "receding" || style === "quiff" || style === "undercut";
 }
 
 /**
@@ -66,7 +90,7 @@ function loft(f: Face): number {
  */
 function scalp(f: Face, a: number, v: number, offset = 0): V {
   const p = f.p,
-    swept = p.hair === "swept" || p.hair === "quiff" || p.hair === "undercut",
+    swept = brushed(p.hair),
     clipped = p.hair === "fade" || p.hair === "undercut",
     curly = p.hair === "curly";
   // Raise the back of a faded cut by up to 32 mm. A tighter
@@ -74,7 +98,7 @@ function scalp(f: Face, a: number, v: number, offset = 0): V {
   const parted = p.hair === "long" || p.hair === "waves" || p.hair === "bob";
   // Keep the foundation behind the natural V of a parted curtain.
   const h =
-    hairline(a) +
+    hairline(a, p.hair === "receding", p.hairPart) +
     (clipped ? 32 * ramp(-Math.cos(a)) : 0) +
     (parted ? 3 * Math.max(0, Math.cos(a)) ** 4 : 0);
   if (p.headwear !== "none") {
@@ -184,7 +208,7 @@ function cap(m: Mesh, f: Face, lod: Level): void {
 function locks(m: Mesh, f: Face, lod: Level): void {
   const p = f.p,
     curly = p.hair === "curly",
-    swept = p.hair === "swept" || p.hair === "quiff" || p.hair === "undercut";
+    swept = brushed(p.hair);
   // Shared angular samples leave budget for a second, much finer
   // fringe of edge hairs on the near model only.
   const count = ([53, 27, 14] as const)[lod];

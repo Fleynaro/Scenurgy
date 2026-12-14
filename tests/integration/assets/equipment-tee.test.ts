@@ -7,6 +7,13 @@ import {
   type GalleryModel,
   type WearablePoint as V,
 } from "@scenurgy/asset-sdk";
+import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
+import {
+  charactersManifest1_3,
+  linkSpecies,
+  speciesParameters,
+  speciesPalette,
+} from "@scenurgy/characters-pack";
 import cards from "@scenurgy/characters-pack/gallery";
 import wardrobe, { outfits } from "@scenurgy/wardrobe-pack/wearables";
 
@@ -162,6 +169,16 @@ for (const [name, lod, sides] of [
     const source = skin(body.model);
     const outfit = composeOutfit(body, wardrobe, tee);
     const welds = new Map<number, V>();
+    // Exact face counts from the original unrelieved fit, per owner.
+    // A material batch also carries head and neck; growth there should
+    // neither trip this budget nor mask missing faces under a sleeve.
+    const faces = (part: string) =>
+      (source.surfaces?.find((entry) => entry.part === part)?.indexCount ?? NaN) / 3;
+    expect(faces("chest")).toBe(lod === "mid" ? 720 : 1472);
+    for (const side of ["left", "right"]) {
+      expect(faces(side + "UpperArm")).toBe(lod === "mid" ? 576 : 960);
+      expect(faces(side + "Forearm")).toBe(lod === "mid" ? 336 : 704);
+    }
     const chest = checkRegion(source, outfit, "chest", welds);
     for (const part of ["leftUpperArm", "rightUpperArm"]) {
       // Two triangles per quad and two strips including the former fold.
@@ -181,7 +198,6 @@ for (const [name, lod, sides] of [
         [0.15495377779006958, 0.9644678235054016, 0.029421383515000343],
       );
       expect(hits([folded], chest.body, true)).toBe(3);
-      expect(source.indices.length / 3).toBe(12984);
       expect(composeOutfit(body, wardrobe, [{ provider: "wardrobe.jacket" }]).facts?.Equipped).toBe(
         1,
       );
@@ -196,15 +212,37 @@ for (const [name, lod, sides] of [
     }
   });
 
-it("leaves an unaffected broad frame byte-equivalent at every level", async () => {
-  // Short SHA-256 fingerprints of the original c51610b skin draw.
+it("retains the pre-Studio broad frame and fits the current tee at all levels", async () => {
+  // Short SHA-256 fingerprints of the original c51610b skin draw. Bind
+  // those bytes to the pre-Studio edition, not the editable gallery body.
+  // The latter still has to support the same three wardrobe compositions.
+  const stock = speciesParameters({
+    orc: 1,
+    hair: "ponytail",
+    hairColor: 0x201b1d,
+    top: "none",
+    bottom: "none",
+    shoes: "none",
+  });
   for (const [lod, hash] of [
     ["near", "052a1b76a8f5e318"],
     ["mid", "bb03214808db14cc"],
     ["far", "b71e023fb025dc05"],
   ] as const) {
     const body = await figure("Orc", lod);
-    const m = skin(body.model);
+    const level = ["near", "mid", "far"].indexOf(lod);
+    const m = skin(
+      await buildGalleryProvider(
+        charactersManifest1_3,
+        (pin) => linkSpecies(pin, false, false),
+        stock,
+        level,
+        1,
+        speciesPalette(stock, level),
+        undefined,
+        "assembly",
+      ),
+    );
     if (!m.normals) throw Error("Missing normals");
     expect(
       createHash("sha256")

@@ -1,3 +1,4 @@
+import { skullSteps } from "./cervical";
 import type { Draft, Mesh, V } from "../mesh";
 import { border, type Opening } from "./apertures";
 import { expressions } from "./expression";
@@ -286,16 +287,22 @@ function front(m: Mesh, f: Face, lod: Level, nose: boolean): void {
 export function skull(d: Draft, f: Face): void {
   d.part("head", "head", "neck", f.pos([0, 105, 0]), "skin", 2, (m, lod) => {
     front(m, f, lod, false);
-    const ys = heights(lod),
-      n = ([23, 16, 9] as const)[lod];
-    m.grid(n, ys.length - 1, (s, v) => {
+    // The Studio neck closes the posterior mandible through the ear
+    // plane. Retain the anterior chin pad and vault, not a second closed
+    // skull receding through that same skin.
+    const ys = heights(lod).filter((y) => !f.studio || y >= 78);
+    const steps = (y: number) => (f.studio ? skullSteps(lod, y) : ([23, 16, 9] as const)[lod]);
+    m.grid(steps(230), ys.length - 1, (s, v) => {
       const y = ys[Math.round(v * (ys.length - 1))];
       if (y === undefined) throw new Error("Invalid cranial latitude");
       const at = f.shell((0.5 + s) * Math.PI, y);
       return m.weld(f.pos(at), "head", expressions(f, at, 70));
     });
     for (const y of [0, 230]) {
-      const centre = m.vertex(f.pos([0, y, f.ring(y)[4]]));
+      const n = steps(y);
+      // The small chin fan follows the same jaw morph as its perimeter.
+      const at: V = [0, y, f.ring(y)[4]];
+      const centre = m.vertex(f.pos(at), "head", f.studio && y === 0 ? expressions(f, at, 0) : {});
       const half = widths(lod);
       const boundary = [
         ...half

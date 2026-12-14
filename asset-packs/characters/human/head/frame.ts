@@ -282,15 +282,19 @@ export class Face {
         row = y * 0.5,
         weight = this.contact(y),
         w = p.femininity;
-      // The imported neck continues to the skull. Below the pinna our
-      // articulated neck occupies that space: keep the closed lower cap.
-      const occiput = ramp((y - 48) / 47);
+      // The jaw pad still needs its own small return under the chin.
+      // Match the full measured rear depth before the nape blends into
+      // the vault, so neither the skin nor the hair tucks into a notch.
+      const occiput = ramp((y - 8) / 26);
+      // Release the tiny chin cap into the oval underside. Above 9 mm
+      // the imported mandibular contour takes over without correction.
+      const undercut = 8 * ramp(y / 2) * ramp((9 - y) / 7);
       s = [
         y,
         s[1] + weight * (measured("portrait", w, 0, row) - ref[1]),
         s[2],
         s[3] + weight * occiput * (measured("portrait", w, 1, row) - ref[3]),
-        s[4] + weight * (measured("portrait", w, 2, row) - ref[4]),
+        s[4] + weight * (measured("portrait", w, 2, row) - ref[4]) - undercut,
       ];
     }
     // Store repeated latitudes, bound scratch space for irregular hair paths.

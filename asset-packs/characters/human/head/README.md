@@ -165,7 +165,13 @@ poses, optical recognition or mobile timing.
 A bald choice emits no scalp hair. Other choices start at a periodic curve
 with a central peak, recessed temples, ear clearance and a lower nape.
 `buzz` uses this layer alone. `crop`, `swept` and `curly` add tightly
-sampled raised locks. `bun` and `ponytail` add a separately addressed knot
+sampled raised locks. `receding` retains the comb, part, length and volume
+controls of `swept` but exposes more forehead. The hairline rises about
+6 mm at the centre and 18 mm at the temples in the 230 mm head frame.
+Moving the part exposes more of one temple and covers the opposite one.
+The roots blend back to the usual sideburns while the nape stays put.
+This changes the existing cap and locks, not the skull, rig or draw count.
+`bun` and `ponytail` add a separately addressed knot
 or hanging taper behind the head. `long` and `bob` use two continuous
 surfaces running from the part to the tips with inner returns and separate
 temple locks. The far level omits raised scalp ribbons. The two sides, knot

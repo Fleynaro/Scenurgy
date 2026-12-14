@@ -14,7 +14,7 @@ The local frame uses metres, Y up, Z forward, positive X on the figure's left. P
 
 The active edition uses the [Blender Studio body and face fitting pipeline](base/README.md).
 Two independent source forms anchor the ends of the original morphology blend.
-See the [15 current full-body presets](../figures.jpg) and [their HD portraits](../portraits.jpg).
+See the [16 current full-body presets](../figures.jpg) and [their HD portraits](../portraits.jpg).
 The same semantic charts, motion fields and clothing controls remain editable.
 
 The [mesh writer](mesh.ts) declares a semantic tree and a parent-first bind skeleton in metres. Hierarchy-only groups have no triangles. Each physical part registers a draw function, a palette role and the last visible level. Materialization executes only the requested level and emits one hardware draw per occupied finish. Adjacent surfaces retain separate stable index intervals. Shared anatomical joins can reuse a vertex with identical weights. Poles omit collapsed triangles. Thin sharp folds use isolated facet normals where a smoothed normal would face inward.

@@ -17,7 +17,10 @@ render budgets. It does not display a second avatar under the current body.
   and why hair and brows fit the same frame as the face.
 - The source sockets are open and the lips static. The fitted face uses the
   animated eye and lip inserts, not a duplicate closed shell behind the
-  opening. Chin cap, pinnae and the throat transition remain procedural.
+  opening. The posterior skin runs from the collar through the nape to the
+  measured skull. It shares the mandible and vault vertices, normals, bone
+  weights and jaw morphs rather than intersecting two closed volumes. The
+  chin pad and pinnae remain procedural.
   Muzzle, crest, horns, eye enlargement and long limbs still come from
   species morphology. A strong muzzle reduces the transferred nasal bridge.
 - Radial sections transfer waist, abdomen, back and limb relief. The bind
@@ -63,3 +66,14 @@ upright neck. The waist is in the 1.76 m reference body, in mm.
 
 Numbers are representative, rounded before display; tests allow for the
 actual interpolation, chart quantization and triangle station spacing.
+
+`tests/integration/assets/human-neck.test.ts` compares posterior depth at
+three stations to independent sections of both original sculpts and their
+blend. All LODs must share one closed edge loop between jaw, neck and skull.
+The gallery rig exercises that loop in Babylon with opposing head turns,
+a walking clip and an open jaw.
+
+Measured tibial sections transfer width and depth independently, retaining
+heel, knee and cuff anchors: neutral low-calf diameters are now 107/106 mm
+versus 110/108 mm at the source (formerly 93/89 mm); see
+`tests/integration/assets/human-studio-calves.test.ts`.

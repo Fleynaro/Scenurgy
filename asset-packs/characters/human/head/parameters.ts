@@ -149,6 +149,7 @@ export const headFields: readonly GalleryField[] = [
     "ponytail",
     "bun",
     "curly",
+    "receding",
   ]),
   style("beard", "Beard", [
     "none",

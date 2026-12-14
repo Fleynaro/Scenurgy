@@ -18,7 +18,7 @@ See the [host sampler](../../packages/asset-runtime/README.md) for signed input.
 
 The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md), the 1.1.0 edition, both 1.2.0 manifests and the original 1.3.0 edition by digest, and supplies [characters 1.4.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human`, `characters:species` for `characters:Humanoid`, or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
 
-Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. The Studio source data ships with the pack; there is no external model, texture download or service at runtime.
+Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides sixteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. The Studio source data ships with the pack; there is no external model, texture download or service at runtime.
 
 ## Independent equipment
 
@@ -26,7 +26,7 @@ The optional [fitting-body adapter](equipment/README.md) builds neutral anatomy 
 
 ## Mix a character
 
-Open [Alien & fantasy species](species/README.md) at `/models.html?model=characters%2Fspecies`. **Browse 36 presets** shows [30 profiles, five hybrids and the human starting point](species/portraits.jpg). The fifteen original human examples remain on their own card.
+Open [Alien & fantasy species](species/README.md) at `/models.html?model=characters%2Fspecies`. **Browse 36 presets** shows [30 profiles, five hybrids and the human starting point](species/portraits.jpg). The sixteen Human examples remain on their own card.
 
 1. Select **Human base** to clear all 30 weights. In **Species mix**, set Saurian to 0.39 and Lynxkin to 0.61. With less than one total, the remaining share stays human. With more than one, the weights are normalized.
 2. Use **Trait tuning** to shorten the muzzle, grow a fin or remove horns. Each control inherits at 0.5. **Inheritance** adjusts body proportions and pigments separately.
@@ -44,6 +44,7 @@ There are 82 appearance controls plus the preview detail selector. Start with **
 
 | Start with    | Change                                                                                            | Look for                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Archive       | Vary **Outer corner tilt**, **Lid opening**, **Brow arch** and **Jaw width**                      | All facial proportions are ordinary editable settings; the preset contains no separate head or photo.      |
 | Leon          | Switch between suit and shirt, toggle the tie and try Oxford shoes                                | The inset shirt, lapels, tie and leather uppers have independent material assignments.                     |
 | Robin or Maks | Swap jacket cuts, jeans, full gloves and fingerless gloves                                        | Finger animation and shoe contacts survive the change in coverage.                                         |
 | Carmen        | Try a cap, beanie, fedora and bucket hat over waves or a braid                                    | The band seats the hair. The brim slider applies only to brimmed cuts.                                     |
@@ -67,11 +68,11 @@ existing builder with two Studio endpoints, not clay renders of the donors.
 
 [Studio-source fitting notes and checkpoints](human/base/REGISTRATION.md) explain the new body and face.
 
-![All fifteen Human presets in full-body Babylon HD captures](figures.jpg)
+![All sixteen Human presets in full-body Babylon HD captures](figures.jpg)
 
-[All 15 Human portraits](portraits.jpg) · [All 36 Species portraits](species/portraits.jpg) · [All 36 Species figures](species/figures.jpg)
+[All 16 Human portraits](portraits.jpg) · [All 36 Species portraits](species/portraits.jpg) · [All 36 Species figures](species/figures.jpg)
 
-The portrait and full-body sheets use the fitted 1.4.0 builds, in gallery order. Both pickers use the updated portraits. To reproduce the Human sheets, use Near geometry, HD materials, studio light, a neutral pose, and no context, grid or automatic rotation. Capture the live Babylon viewer on a 720 × 720 canvas: use **Animate → Face close-up** for portraits and **Front** for the full figure. Centre-crop portraits to 604 × 604 and resize to 368 × 368; centre-crop front views to 338 × 630 and resize to 254 × 474. Tile row by row, five columns by three rows. These images are not model textures.
+The portrait and full-body sheets use the fitted 1.4.0 builds, in gallery order. Both pickers use the updated portraits. To reproduce the Human sheets, use Near geometry, HD materials, studio light, a neutral pose, and no context, grid or automatic rotation. Capture the live Babylon viewer on a 720 × 720 canvas: use **Animate → Face close-up** for portraits and **Front** for the full figure. Centre-crop portraits to 604 × 604 and resize to 368 × 368; centre-crop front views to 338 × 630 and resize to 254 × 474. Tile row by row, four columns by four rows. These images are not model textures.
 
 ### Historical comparisons
 
