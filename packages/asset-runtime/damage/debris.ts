@@ -114,7 +114,12 @@ export class Ejecta {
         mesh: {
           part: mesh.part,
           material: mesh.material,
-          color: mesh.color,
+          // Chips have no atlas bind. For tinted stock prefer its declared
+          // inner pigment to the parent's often-white atlas multiplier.
+          color:
+            (mesh.colors || mesh.surfaceMap) && component?.coreColor
+              ? component.coreColor
+              : mesh.color,
           roughness: mesh.roughness ?? 0.8,
           metallic: mesh.metallic ?? 0,
           ...(component?.coreKind === "glass" && mesh.opacity !== undefined

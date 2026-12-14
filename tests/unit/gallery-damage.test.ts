@@ -421,3 +421,17 @@ it("will not bend protected stock through the back of a different flexible part"
   expect(state.meshes[1]).toBe(frame);
   expect(state.meshes[2]).toBe(wall);
 });
+
+it("uses the authored wood pigment for atlas-free chips instead of its white base multiplier", () => {
+  const oak = { ...sheet("timber"), color: [1, 1, 1] as const };
+  const coreColor = [0.47, 0.29, 0.14] as const;
+  const state = createGalleryDamageSession(
+    build([oak], [profile("timber", { coreKind: "wood", coreColor })]),
+  );
+  const result = state.impact(above(state), 1);
+  expect(result.debris.length).toBeGreaterThan(0);
+  for (const { mesh } of result.debris) {
+    expect(mesh.surfaceMap).toBeUndefined();
+    expect(mesh.color).toEqual(coreColor);
+  }
+});
