@@ -31,6 +31,9 @@ interface Demand {
    * Only the active lease can currently grant observer movement. */
   runway?(candidate?: FrameData): ReturnType<typeof surveyRunway>;
   readonly anticipate?: boolean;
+  /** Optional camera-clock interval and speculative page sink. This is
+   * not a second source of authoritative coverage. */
+  forecast?: { seconds: () => number; warm: (page: Page) => void; close(): void };
   /** A prepared candidate can replace picking, shadows and origin only
    * on the same presentation opportunity as its first submitted draw. */
   canPublish?(): boolean;
@@ -183,6 +186,34 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
         if (nearer && Math.max(Math.abs(px - x), Math.abs(pz - z)) <= reach) next = pending;
       }
     }
+    // Estimate where this high, fast observer will encounter the current
+    // guard while the lease for the existing request is still uploading.
+    // Never cancel that request, extend a guard, or install a forecast.
+    if (demand.forecast && airborne && strip && pending && !accepted && y >= strip.height) {
+      const dt = demand.forecast.seconds();
+      if (dt > 0 && Math.hypot(...travel) > dt * PAGE_SIZE) {
+        const u = travel[0] / dt,
+          v = travel[1] / dt;
+        const edge = (offset: number, speed: number) =>
+          speed ? (strip.reach - Math.sign(speed) * offset) / Math.abs(speed) : Infinity;
+        const tx = edge(x - origin[0], u),
+          tz = edge(z - origin[1], v);
+        // Only speculate over the last 1.25 s. Use the exact signed boundary
+        // coordinate for the first axis to avoid negative-floor drift.
+        const eta = Math.min(tx, tz);
+        if (eta >= 0 && eta <= 1.25) {
+          const ahead = (pos: number, speed: number, origin: number, t: number, other: number) =>
+            Math.floor(
+              (t <= other ? origin + Math.sign(speed) * strip.reach : pos + speed * other) /
+                PAGE_SIZE,
+            );
+          demand.forecast.warm({
+            x: ahead(x, u, origin[0], tx, tz),
+            z: ahead(z, v, origin[1], tz, tx),
+          });
+        }
+      }
+    }
     const key = pageKey(next);
     const vx = x - prior[0],
       vz = z - prior[2];
@@ -263,6 +294,7 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     close() {
       alive = false;
       cancel();
+      demand.forecast?.close();
       demand.notice("");
     },
   };

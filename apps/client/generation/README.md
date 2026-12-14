@@ -564,3 +564,43 @@ needed 30 jobs for the first request instead of 19. Its first new frame
 took 7.07–8.57 s with variable load. Reaching a waypoint sooner is not
 enough if distant content stays stale. None of these experiments changes
 normal flight, the native guard, the admitted radius or geometry.
+
+#### One predicted packet (Buffered experiment only)
+
+Open `/generation.html?flightProfile=buffered&flightWarm=1` to enable the
+experiment. Use the Metropolis route above; remove `&flightWarm=1` and
+reload for the Buffered control. Direct, ordinary Buffered and the normal
+editor URL are unchanged. The equivalent CLI is
+`node tools/vector-flight/probe.mjs --buffered --handoffs --warm`.
+
+On a high, fast flight (>128 m/s), project velocity to the **existing**
+survey guard. If within 1.25 s and a validated window is still staging,
+a two-worker gateway may spend one idle slot building the expected next
+centre. This is one native CPU packet, not a new GPU window, apron or
+source of coverage. Charge one worst-case page (16 MiB) against the
+candidate's 96 MiB resident budget; worker transport, old-window overlap
+and GPU budgets remain separate. The normal request still owns the light,
+external owners, survey, safety checks and swap. A miss is discarded;
+turning before completion can retire a worker and cost more than no hint.
+`forecast`, `forecastReady`, `forecastUsed` trace the attempt, its cost and
+whether the next request got a hit. This cost is outside demand job totals.
+
+Two reversed-order pairs in Linux Chromium/SwiftShader, seconds since
+Shift+D except for the clipped time through x=896 m:
+
+| Trial | First copy | Second copy | Reach x=896 m | Clipped through x=896 m |
+| ---- | ----: | ----: | ----: | ----: |
+| Warm A | 4.418 | 8.624 | 8.484 | 2.991 |
+| Control A | 4.350 | 10.124 | 9.162 | 3.716 |
+| Control B | 4.453 | 10.990 | 9.641 | 4.083 |
+| Warm B | 4.660 | 9.649 | 9.178 | 3.662 |
+
+Each warm run reused a 4,769,524-byte packet for (4, −1). The second
+request to admission fell from 2.075 to 1.649 s and 2.407 to 1.879 s.
+The first replacement appeared **68 and 207 ms later**, with differences
+already present before speculation began. Both replacements matched
+submitted poses, triangle counts and packet bytes; the second copies
+matched the same x=640 m PNG checksum. One additional control hit a
+harness timeout before the second copy and yielded no complete sample.
+These are observations from a short fixed route, not proof of a speedup
+on arbitrary paths, graphics devices or mobile hardware.

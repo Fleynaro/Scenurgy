@@ -139,6 +139,20 @@ export function present(
       expand: (eye) =>
         follow(eye, frame.center, frame.radius, {
           anticipate: !!frame.horizon,
+          ...(buffered &&
+            traceFlight?.warm &&
+            frame.horizon && {
+              forecast: {
+                close: () => {
+                  gateway.discardForecast();
+                },
+                seconds: () => Math.min(0.05, engine.getDeltaTime() / 1000),
+                warm: (page) => {
+                  const incoming = stream.staging;
+                  if (incoming) gateway.warm(incoming, page);
+                },
+              },
+            }),
           canPublish: () => presentable,
           runway: (candidate) => (candidate ? stream.preparedRunway(candidate) : lease.runway),
           load: (center) =>

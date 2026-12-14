@@ -432,3 +432,81 @@ it("evicts optional sector storage before refusing a real ring, with identical v
   await expect(build(next, 1, 2, budget.packets)).rejects.toThrow(/resident budget/iu);
   expect([...budget.packets.keys()]).toEqual(keys);
 });
+
+describe("single native forecast lease", () => {
+  it("uses one checked packet even if the observer overtakes the worker", async () => {
+    const { gateway, sent, retired } = transport(2);
+    const frame = await gateway.generate({ ...request, horizon: 5 }, quiet);
+    const center = { x: 4, z: -1 };
+    const count = sent.length;
+    gateway.warm(frame, center);
+    gateway.warm(frame, { x: 5, z: -2 });
+    expect(sent.length - count).toBe(1);
+    const next = await gateway.generate({ ...request, horizon: 5, center }, quiet);
+    expect(next.stats.cacheHits).toBe(1);
+    expect(
+      sent
+        .slice(count)
+        .filter(
+          (w) => !w.stamp.horizon && !w.stamp.apron && pageKey(w.stamp.page) === pageKey(center),
+        ),
+    ).toHaveLength(1);
+    expect(retired()).toBe(0);
+    const control = transport(2).gateway;
+    await control.generate({ ...request, horizon: 5 }, quiet);
+    const cold = await control.generate({ ...request, horizon: 5, center }, quiet);
+    expect(next.instances).toEqual(cold.instances);
+    expect(next.stats.bytes).toBe(cold.stats.bytes);
+    expect(next.surround).toEqual(cold.surround);
+  });
+  it("does not speculate over the window budget or with only one worker", async () => {
+    const center = { x: 4, z: -1 };
+    for (const count of [1, 2] as const) {
+      const { gateway, sent } = transport(count);
+      const frame = await gateway.generate({ ...request, horizon: 5 }, quiet);
+      const before = sent.length;
+      gateway.warm(
+        {
+          ...frame,
+          stats: {
+            ...frame.stats,
+            bytes: count === 1 ? 0 : LIMITS.residentBytes - LIMITS.pageBytes + 1,
+          },
+        },
+        center,
+      );
+      expect(sent).toHaveLength(before);
+    }
+  });
+  it("keeps the previous lease and retries demand after a malformed forecast", async () => {
+    const center = { x: 4, z: -1 };
+    let fail = true;
+    const { gateway, sent } = transport(2, (work) => {
+      const packet = reply(work);
+      if (fail && pageKey(work.stamp.page) === pageKey(center) && !work.stamp.horizon) {
+        fail = false;
+        return { ...packet, stamp: { ...packet.stamp, revision: 1234 } };
+      }
+      return packet;
+    });
+    const frame = await gateway.generate({ ...request, horizon: 5 }, quiet);
+    const before = sent.length;
+    gateway.warm(frame, center);
+    const cold = await gateway.generate({ ...request, center }, quiet);
+    expect(cold.stats.cacheHits).toBe(0);
+    expect(
+      sent.slice(before).filter((w) => pageKey(w.stamp.page) === pageKey(center)),
+    ).toHaveLength(2);
+  });
+  it("rejects stale or mismatched requests without admitting them", async () => {
+    const center = { x: 4, z: -1 };
+    const { gateway, sent } = transport(2);
+    const frame = await gateway.generate({ ...request, horizon: 5 }, quiet);
+    gateway.warm(frame, center);
+    const next = await gateway.generate({ ...request, center, lod: 1 }, quiet);
+    const before = sent.length;
+    expect(next.stats.cacheHits).toBe(0);
+    gateway.warm(frame, center);
+    expect(sent).toHaveLength(before);
+  });
+});

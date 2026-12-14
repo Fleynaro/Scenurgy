@@ -8,11 +8,13 @@ export interface Sample {
 
 function attach() {
   if (typeof window === "undefined") return;
-  const mode = new URLSearchParams(location.search).get("flightProfile");
+  const query = new URLSearchParams(location.search);
+  const mode = query.get("flightProfile");
   if (mode !== "base" && mode !== "buffered") return;
   const rows: Sample[] = [];
   const profile = {
     mode,
+    warm: mode === "buffered" && query.get("flightWarm") === "1",
     rows,
     push(event: string, data: Record<string, number | string>) {
       if (rows.length < 24_000) rows.push({ event, ...data, at: performance.now() });

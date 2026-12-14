@@ -376,6 +376,11 @@ export class WindowStream {
     pending.reject(new DOMException("Cancelled window", "AbortError"));
   }
 
+  /** The CPU packet has already passed admission. Its GPU lease is not
+   * active yet and grants no additional travel while the Worker is idle. */
+  get staging() {
+    return this.pending?.ready ? undefined : this.pending?.frame;
+  }
   /** No second readiness retry in the same frame, even on an idle host. */
   get canUseSpareTime() {
     const job = this.pending;

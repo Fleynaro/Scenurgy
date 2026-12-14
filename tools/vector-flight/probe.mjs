@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 const args = [process.argv.includes("--buffered") ? "buffered" : "base"];
 const handoffs = process.argv.includes("--handoffs");
+const warm = process.argv.includes("--warm");
+if (warm && args[0] !== "buffered") throw Error("Forecast trials require --buffered.");
 if (handoffs && args[0] !== "buffered") throw Error("Measured blits require --buffered.");
 const out = process.env.OUTPUT_DIR ?? ".";
 for (const mode of args) {
@@ -30,7 +32,10 @@ for (const mode of args) {
     });
     await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
     await page.goto(
-      (process.env.ORIGIN ?? "http://127.0.0.1:5173") + "/generation.html?flightProfile=" + mode,
+      (process.env.ORIGIN ?? "http://127.0.0.1:5173") +
+        "/generation.html?flightProfile=" +
+        mode +
+        (warm ? "&flightWarm=1" : ""),
     );
     const cb = (name, label) => page.getByRole("combobox", { name }).selectOption(label);
     const button = (name) => page.getByRole("button", { name, exact: true }).click();
@@ -153,6 +158,7 @@ for (const mode of args) {
       name,
       JSON.stringify({
         mode,
+        warm,
         before,
         after,
         rows,

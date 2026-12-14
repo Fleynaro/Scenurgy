@@ -76,6 +76,13 @@ export class VectorGateway {
   // centre page invalidated two otherwise identical pages at every handoff.
   private light: { key: string; sky: PacketSky; bytes: number } | undefined;
   private readonly pool: ComputePool;
+  private forecast:
+    | {
+        key: string;
+        task: Promise<Packet | undefined>;
+        done: boolean;
+      }
+    | undefined;
   private readonly telemetry = new Telemetry(
     "scenurgy.vector",
     import.meta.env.DEV,
@@ -92,7 +99,70 @@ export class VectorGateway {
       watchdogMs: 45000,
     });
   }
+  /** One entirely optional full native page, never a second GPU window.
+   * @param current - Already admitted candidate whose upload blocks the next request.
+   * @param page - Estimate of the catch-up address, not permission to move. */
+  warm(current: FrameData, page: Page) {
+    if (
+      current.map.mode !== "exterior" ||
+      !current.radius ||
+      !current.horizon ||
+      this.active ||
+      this.forecast ||
+      this.pool.parallelism < 2 ||
+      this.epoch !== current.stats.epoch ||
+      this.revision !== current.stats.revision ||
+      this.document !== current.map ||
+      current.stats.bytes + LIMITS.pageBytes > LIMITS.residentBytes ||
+      !Number.isSafeInteger(page.x) ||
+      !Number.isSafeInteger(page.z) ||
+      Math.max(Math.abs(page.x), Math.abs(page.z)) >= LIMITS.pageIndex
+    )
+      return;
+    const { lod, map } = current;
+    const key = [this.revision, lod, pageKey(page), ""].join("/");
+    if (this.cache.has(key)) return;
+    const stamp: Stamp = { lod, page, revision: this.revision, epoch: this.epoch };
+    const span = this.telemetry.start("vector.forecast", { lod });
+    traceFlight?.push("forecast", { x: page.x, z: page.z, epoch: stamp.epoch });
+    const task = this.pool
+      .submit({
+        key,
+        priority: 0,
+        portable: true,
+        reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
+        input: { stamp, map, trace: this.telemetry.inject(span) } satisfies PageWork,
+        decode: (value) => readPacket(value, stamp, "frame"),
+      })
+      .then(
+        (p) => (p.result.issues.length || p.sky ? undefined : p),
+        () => undefined,
+      );
+    const candidate = { key, task, done: false };
+    this.forecast = candidate;
+    void task.then((packet) => {
+      candidate.done = true;
+      traceFlight?.push("forecastReady", {
+        x: page.x,
+        z: page.z,
+        epoch: stamp.epoch,
+        bytes: packet ? packetBytes(packet) : 0,
+        build: packet?.elapsedMs ?? 0,
+      });
+      this.telemetry.finish(span, packet ? "ok" : "error");
+    });
+  }
+  /** Exit may fall in the one-tick gap after publishing the current
+   * candidate but before requesting the next one. Revoke only our slot. */
+  discardForecast() {
+    if (this.forecast) {
+      const running = !this.forecast.done;
+      this.forecast = undefined;
+      if (running) this.pool.retireUnusedRealm();
+    }
+  }
   cancel() {
+    this.discardForecast();
     if (!this.active) return;
     this.active.abort();
     this.active = undefined;
@@ -109,8 +179,13 @@ export class VectorGateway {
   }
 
   async generate(request: WindowRequest, progress: (status: string) => void): Promise<FrameData> {
-    this.cancel();
     const { map, center, lod, radius, hour } = request;
+    // A match takes the first (observer) job's slot, never an uncharged
+    // third inflight job. Mismatches and aborted experiments are retired.
+    const key = [this.revision, lod, pageKey(center), ""].join("/");
+    const warm = map === this.document && this.forecast?.key === key ? this.forecast : undefined;
+    if (warm) this.forecast = undefined;
+    this.cancel();
     const started = performance.now();
     function decode(value: unknown, stamp: Stamp, owner = false) {
       const at = traceFlight ? performance.now() : 0;
@@ -170,6 +245,11 @@ export class VectorGateway {
             "/",
           );
           let packet = this.cache.get(id);
+          if (!packet && warm?.key === id) {
+            packet = await warm.task;
+            signal.throwIfAborted();
+            traceFlight?.push("forecastUsed", { epoch, hit: +!!packet });
+          }
           const sample = observer && !light;
           if (packet) cacheHits++;
           const stamp: Stamp = { epoch, revision, page, lod };

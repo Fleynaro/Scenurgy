@@ -10,12 +10,14 @@ function fixture(
   canPublish = () => true,
   runway: (candidate?: FrameData) => { height: number; reach: number } | undefined = () =>
     undefined,
+  forecast?: { seconds(): number; warm(page: Page): void; close(): void },
 ) {
   const requests: { page: Page; accept(): void; reject(): void }[] = [];
   const installed: Page[] = [];
   let cancelled = 0;
   const range = follow({ position: [0, 8, 0], yaw: 0.31, pitch: -0.2 }, center, radius, {
     anticipate,
+    ...(forecast && { forecast }),
     canPublish,
     runway,
     load(page) {
@@ -246,4 +248,36 @@ describe("high observer sweep", () => {
     expect(range.project([64, 244, 64], [0, 0]).origin).toEqual([64, 64]);
     expect(installed).toHaveLength(0);
   });
+});
+
+it("predicts only imminent high-speed contact, never expands the actual guard", () => {
+  const calls: Page[] = [];
+  let closed = false;
+  const { range, requests } = fixture(
+    { x: -1, z: 0 },
+    1,
+    true,
+    () => true,
+    () => ({ height: 240, reach: 576 }),
+    {
+      seconds: () => 0.02,
+      warm: (p) => calls.push(p),
+      close: () => {
+        closed = true;
+      },
+    },
+  );
+  range.project([-64, 244, 64], [0, 1]);
+  range.project([-15, 244, 64], [3, -0.5]);
+  range.project([64, 244, 64], [3, -0.5]);
+  range.project([225, 244, 64], [3, -0.5]);
+  range.project([360, 244, 64], [1, 0]);
+  expect(calls).toEqual([]);
+  range.project([396, 244, 64], [3, -0.5]);
+  expect(calls).toEqual([{ x: 4, z: 0 }]);
+  expect(requests).toHaveLength(1);
+  expect(range.observerGuard?.([1000, 64])).toEqual([512, 64]);
+  expect(range.guard([1000, 64])).toEqual([128, 64]);
+  range.close();
+  expect(closed).toBe(true);
 });
