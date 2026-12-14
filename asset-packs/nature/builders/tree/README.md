@@ -66,3 +66,26 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../..
 **Evergreen prototype · Ridge spruce**
 
 ![Evergreen prototype, Ridge spruce, rendered in the asset inspector](../../previews/hd/evergreen.jpg)
+
+## Local damage in the Models flight inspector
+
+The [pack card](../../gallery.ts) provides an optional `destructible` switch
+(default **off**) on the branching tree, coarse evergreen and vegetation
+survey. This is a session projection, **not** a new World recipe. On
+ordinary inspection no damage geometry, graph or chart is constructed.
+When enabled, [the projection](fracture.ts) partitions only the original
+index ranges. CPU shape, atlas, UVs, draw order and triangles are unchanged.
+
+The buried collar (or the coarse trunk’s bottom cap) and survey tile are
+immovable. Above them, boughs can separate at real seams. Twig and leaf
+fans follow their named branch; overlapping leaves are not load paths.
+The stem and its cavity use opposing bark faces for exposed wood. Sparse
+branch ribbons have wooden edges, not an invented solid. The active scale
+depends on trunk radius and height, not on how many other trees the tile
+contains. Cuts use the common worker budgets and the shared procedural
+section material without baked lighting.
+
+Run `npm exec vitest run tests/integration/nature/tree-fracture.test.ts`
+to exercise a complete crown separation on five real LODs, a hollow bare
+trunk, a coarse conifer and an isolated edit in a planted stand. These
+are mesh checks, not a simulation of tree growth or timber mechanics.
