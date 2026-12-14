@@ -1,5 +1,7 @@
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
-import type { GalleryMesh, GallerySurfaceMap } from "@scenurgy/asset-sdk";
+import type { ProjectedMesh } from "@scenurgy/generation-pack";
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
+import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
@@ -12,6 +14,47 @@ import { ClearFinish, ApertureEmission } from "../gallery/rendering/clear-finish
 import { Microstructure, StockGrain } from "../gallery/rendering/microstructure";
 import { PanelPatina } from "../gallery/rendering/patina";
 import type { sampling } from "../gallery/rendering/quality";
+
+/** Interpolate width and U times width in wall space. Their quotient
+ * reconstructs the fraction along *this* floor, independent of the diagonal
+ * or the observer. Never divide V: the floors have equal physical height.
+ * Babylon still picks the mip from the corrected coordinates in its single
+ * albedo fetch. No additional material pass, lighting or depth changes. */
+class WindowCourses extends MaterialPluginBase {
+  constructor(material: PBRMaterial) {
+    super(material, "WindowCourses", 194, {}, true, true);
+  }
+  override getClassName() {
+    return "WindowCourses";
+  }
+  override getAttributes(attributes: string[]) {
+    attributes.push("courseWidth");
+  }
+  override getCustomCode(stage: string): Record<string, string> | null {
+    const varying = "varying float vCourseWidth;";
+    if (stage === "vertex")
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: varying + "\nattribute float courseWidth;",
+        CUSTOM_VERTEX_UPDATE_POSITION: `
+          vCourseWidth = courseWidth;
+          #ifdef UV1
+          uvUpdated.x *= courseWidth;
+          #endif
+        `,
+      };
+    if (stage !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: varying,
+      CUSTOM_FRAGMENT_MAIN_BEGIN: `
+        #ifdef ALBEDO
+        vec2 courseUV = vec2(vAlbedoUV.x / vCourseWidth, vAlbedoUV.y);
+        #undef vAlbedoUV
+        #define vAlbedoUV courseUV
+        #endif
+      `,
+    };
+  }
+}
 
 /** Native SDK channels. Reuse neutral material plugins without importing any
  * gallery catalogue, model recipe selector or legacy World renderer. A map
@@ -42,7 +85,7 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     }
     return image;
   }
-  function finish(p: GalleryMesh) {
+  function finish(p: ProjectedMesh) {
     const map = p.surfaceMap;
     const image = map && texture(map);
     const key = [
@@ -52,6 +95,7 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
       p.opacity,
       p.emission,
       p.unlit,
+      !!p.courseWidth,
       p.frontFacesOnly,
       p.background,
       p.clearFinish,
@@ -80,6 +124,7 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     material.enableSpecularAntiAliasing = hd && derivatives;
     if (image) {
       material.albedoTexture = image;
+      if (p.courseWidth) new WindowCourses(material);
       if (map.emissionMask && p.emission) new ApertureEmission(material);
       if (map.alpha) {
         material.useAlphaFromAlbedoTexture = true;
@@ -107,7 +152,7 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     finishes.set(key, material);
     return material;
   }
-  function make(p: GalleryMesh) {
+  function make(p: ProjectedMesh) {
     const mesh = new Mesh(p.part, scene);
     const data = new VertexData();
     data.positions = p.positions;
@@ -125,6 +170,7 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     }
     if (p.surfaceMap) data.uvs = p.surfaceMap.uv;
     data.applyToMesh(mesh);
+    if (p.courseWidth) mesh.setVerticesData("courseWidth", p.courseWidth, false, 1);
     if (p.detail?.strength)
       mesh.setVerticesData(
         "detailCoord",

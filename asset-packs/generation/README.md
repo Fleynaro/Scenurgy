@@ -36,7 +36,6 @@ polygon. Districts wholly inside an authored city only refine its context.
 A district crossing a different hard zoning boundary reports both sources
 instead of building the same space twice.
 
-
 ## Exterior observer survey
 
 For the default exterior catalog, use
@@ -57,3 +56,12 @@ the observer page, **not** the sector lower corner. The inner hole is the
 corresponding populated square, so never mix these two radii or centres.
 The result only provides terrain and optional water. See the
 [editor policy](../../apps/client/generation/README.md#distant-survey).
+
+A tapered facade keeps a single quad per side. If any facade in the batch
+changes width, `courseWidth` supplies one float per vertex: the local width
+divided by the width at ground level. Interpolate `u * courseWidth` and
+`courseWidth` separately, then divide them in the fragment shader. Leave
+`v` linear in elevation. Otherwise the diagonal of the trapezoid bends the
+window columns, or the upper floors shrink vertically. Solid stock uses
+unit widths; pages with no taper omit the channel entirely. See the
+[measured course tests](../../tests/unit/vector-window-courses.test.ts).

@@ -1,6 +1,6 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
-import type { Context, XYZ, XZ, Values } from "../contracts";
+import type { ProjectedMesh, Context, XYZ, XZ, Values } from "../contracts";
 import { corners, offset } from "./metric";
 import { allocate, finish } from "./projection";
 import { intervals } from "./network";
@@ -35,6 +35,7 @@ export class Skyline {
   private readonly rgb: number[] = [];
   private readonly normals: number[] = [];
   private readonly uv: number[] = [];
+  private widths?: number[];
   private readonly indices: number[] = [];
   private readonly surfaces: Range[] = [];
   constructor(private readonly origin: XZ) {}
@@ -53,8 +54,10 @@ export class Skyline {
   /** @param a - First corner. @param b - Second corner. @param c - Third
    * corner. @param d - Fourth corner. @param color - Linear pigment.
    * @param u - Repetitions along AB. @param v - Repetitions along AD.
+   * @param span - Top width divided by base width. Only the window grid
+   * needs this projective coordinate; opaque stock gets the identity.
    * A flat face owns its vertices; the UI never recalculates normals. */
-  private face(a: XYZ, b: XYZ, c: XYZ, d: XYZ, color: Color, u = 0, v = 0) {
+  private face(a: XYZ, b: XYZ, c: XYZ, d: XYZ, color: Color, u = 0, v = 0, span = 1) {
     const ax = b.x - a.x,
       ay = b.y - a.y,
       az = b.z - a.z;
@@ -73,6 +76,11 @@ export class Skyline {
       this.normals.push(x / length, y / length, z / length);
       this.rgb.push(...color, 1);
     }
+    // Two triangles interpolate the same rectangular chart differently
+    // on a trapezoid. Supply the ratio at their corners, not more triangles
+    // per floor. Defer allocation entirely for pages without such a face.
+    if (span !== 1) this.widths ??= Array<number>(n).fill(1);
+    this.widths?.push(1, 1, span, span);
     this.uv.push(0, 0, u, 0, u, v, 0, v);
     this.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
@@ -113,6 +121,7 @@ export class Skyline {
           wall,
           floors ? Math.max(1, Math.round((i % 2 ? depth : width) / 3.2)) : 0,
           floors,
+          floors ? top[i % 2 ? 1 : 0] : 1,
         );
     }
     const [a, b, c, d] = cap;
@@ -212,7 +221,7 @@ export class Skyline {
   }
 
   /** @returns One immutable opaque batch, or no GPU work for an empty page. */
-  finish(): GalleryMesh | undefined {
+  finish(): ProjectedMesh | undefined {
     if (!this.indices.length) return;
     return {
       part: "horizon",
@@ -230,6 +239,7 @@ export class Skyline {
         uv: new Float32Array(this.uv),
         repeatV: true,
       },
+      ...(this.widths && { courseWidth: new Float32Array(this.widths) }),
       surfaces: this.surfaces,
     };
   }

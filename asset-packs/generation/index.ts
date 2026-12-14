@@ -9,6 +9,7 @@ export type {
   PageJob,
   PageResult,
   Parts,
+  ProjectedMesh,
   Provider,
   Resolve,
   ResolveRequest,

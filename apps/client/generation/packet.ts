@@ -7,7 +7,7 @@ import {
   apronBounds,
   PAGE_SIZE,
 } from "@scenurgy/generation-pack/authoring";
-import type { Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
+import type { ProjectedMesh, Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
 
 export interface Stamp {
   readonly revision: number;
@@ -111,7 +111,7 @@ function floats(array: Float32Array, size: number, full: boolean): void {
   if (full) for (const n of array) if (!Number.isFinite(n)) invalid("non-finite vertex");
 }
 
-function checkMesh(mesh: GalleryMesh, maps: GallerySurfaceMapBudget, full: boolean): void {
+function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boolean): void {
   const { positions, indices, colors, normals, flow, surfaceMap, surfaces } = mesh;
   if (!label(mesh.part) || !label(mesh.material) || !tint(mesh.color)) invalid("material or part");
   if (!(positions instanceof Float32Array) || positions.length < 9 || positions.length % 3)
@@ -126,6 +126,11 @@ function checkMesh(mesh: GalleryMesh, maps: GallerySurfaceMapBudget, full: boole
   floats(positions, positions.length, full);
   if (normals !== undefined) floats(normals, positions.length, full);
   if (colors !== undefined) floats(colors, 4 * vertices, full);
+  if (mesh.courseWidth !== undefined) {
+    floats(mesh.courseWidth, vertices, false);
+    if (!surfaceMap?.repeatV || (full && mesh.courseWidth.some((w) => !(w >= 0.25 && w <= 2))))
+      invalid("facade course widths");
+  }
   if (flow !== undefined) floats(flow, galleryFlowStride(mesh.detail) * vertices, full);
   if (full) for (const i of indices) if (i >= vertices) invalid("index outside positions");
   if (surfaceMap !== undefined) {

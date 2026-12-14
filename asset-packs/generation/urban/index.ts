@@ -5,3 +5,4 @@ export type { RouteSpec, StreetLink } from "./types";
 export { streetReservations, streets } from "./network";
 export { routeProviders } from "./provider";
 export { buildUrban } from "./build";
+export { Skyline } from "./skyline";

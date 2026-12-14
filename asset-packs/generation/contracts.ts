@@ -80,13 +80,17 @@ export type Issue = Readonly<{
   bounds?: Bounds;
 }>;
 export type Lod = 0 | 1 | 2;
+/** Vector-only preview attribute. One positive, dimensionless span per
+ * vertex corrects horizontal UV interpolation on trapezoidal walls.
+ * Native stock keeps its ordinary SDK layout and never needs this stream. */
+export type ProjectedMesh = GalleryMesh & Readonly<{ courseWidth?: Float32Array }>;
 export type Instance = Readonly<{
   id: string;
   classId: string;
   providerId: string;
   at: XYZ;
   yaw: number;
-  meshes: readonly GalleryMesh[];
+  meshes: readonly ProjectedMesh[];
   source?: string;
   params?: Values;
   context?: Context;

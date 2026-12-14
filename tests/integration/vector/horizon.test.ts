@@ -28,7 +28,14 @@ function digest(result: PageResult) {
     hash.update(item.id);
     for (const m of item.meshes) {
       hash.update(JSON.stringify(m.surfaces ?? []));
-      for (const data of [m.positions, m.indices, m.normals, m.colors, m.surfaceMap?.uv])
+      for (const data of [
+        m.positions,
+        m.indices,
+        m.normals,
+        m.colors,
+        m.surfaceMap?.uv,
+        m.courseWidth,
+      ])
         if (data) hash.update(data);
     }
   }
@@ -102,9 +109,12 @@ describe("Two-scale exterior projections", () => {
     for (const i of major) expect(ids.has(i.id)).toBe(true);
     const crossing = major.find((i) => i.classId === "interchange");
     if (!crossing) throw Error("Expected crossing");
+    expect(draw.courseWidth?.some((weight) => weight < 1)).toBe(true);
+    expect(major.every((i) => i.meshes.every((m) => !m.courseWidth))).toBe(true);
     const before = digest(batch);
     const trimmed = displace(draw, new Set([crossing.id]));
     expect(trimmed?.positions).toBe(draw.positions);
+    expect(trimmed?.courseWidth).toBe(draw.courseWidth);
     expect(trimmed?.surfaces?.some((r) => r.part === crossing.id)).toBe(false);
     expect(trimmed?.surfaces?.length).toBe(draw.surfaces.length - 1);
     expect(trimmed?.surfaces?.[0]?.firstIndex).toBe(0);

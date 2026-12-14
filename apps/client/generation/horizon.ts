@@ -1,6 +1,5 @@
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { LIMITS, owner } from "@scenurgy/generation-pack/authoring";
-import type { Instance, Page } from "@scenurgy/generation-pack";
+import type { Instance, Page, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { Packet, Stamp } from "./packet";
 import { packetBytes } from "./packet";
 import { pageKey } from "./window";
@@ -43,7 +42,10 @@ export function sectors(center: Page, radius: HorizonRadius) {
  * @param native - Already clipped foreground including external owners.
  * @returns A draw with no duplicate ownership. Only affected index runs
  * change; arrays shared with the retained packet remain immutable. */
-export function displace(mesh: GalleryMesh, native: ReadonlySet<string>): GalleryMesh | undefined {
+export function displace(
+  mesh: ProjectedMesh,
+  native: ReadonlySet<string>,
+): ProjectedMesh | undefined {
   const ranges = mesh.surfaces;
   if (!ranges?.some((r) => native.has(r.part))) return mesh;
   const keep = ranges.filter((r) => !native.has(r.part));
@@ -136,7 +138,7 @@ export async function survey(demand: SurveyDemand): Promise<SurveyState> {
       if (demand.detail.has(address)) continue;
       if (cells.has(address)) throw Error("Duplicate horizon page " + address);
       cells.add(address);
-      const meshes: GalleryMesh[] = [];
+      const meshes: ProjectedMesh[] = [];
       for (const mesh of item.meshes) {
         const admitted = displace(mesh, demand.native);
         if (!admitted) continue;
