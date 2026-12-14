@@ -299,9 +299,8 @@
       "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
     },
     "indoor-props/bucket": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
+      "classification": "direct",
+      "families": ["articulation"]
     },
     "indoor-props/butter-spreader": {
       "classification": "passive",
@@ -513,9 +512,8 @@
       "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
     },
     "indoor-props/pliers": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
+      "classification": "direct",
+      "families": ["articulation"]
     },
     "indoor-props/potted-plant": {
       "classification": "passive",
@@ -555,9 +553,8 @@
       "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
     },
     "indoor-props/salt-shaker": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
+      "classification": "direct",
+      "families": ["storage"]
     },
     "indoor-props/saucepan": {
       "classification": "passive",
@@ -615,9 +612,8 @@
       "families": ["operate"]
     },
     "indoor-props/stockpot": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
+      "classification": "direct",
+      "families": ["storage"]
     },
     "indoor-props/table-fan": {
       "classification": "direct",
@@ -715,8 +711,9 @@
       "reason": "Static prop. Inventory/pick-up, when available, belongs to the generic world/entity system; no independently authored moving or switchable mechanism."
     },
     "indoor-props/wrench": {
-      "classification": "direct",
-      "families": ["articulation"]
+      "classification": "passive",
+      "families": [],
+      "reason": "Fixed combination spanner: both jaws are forged into the same shank. The design opening is a stock dimension, not an adjustable screw."
     },
     "interior/joinery-chair": {
       "classification": "direct",

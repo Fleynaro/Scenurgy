@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { interval } from "./live-geometry";
+import { first, interval } from "./live-geometry";
 import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { articles } from "@scenurgy/indoor-props-pack/technical";
@@ -166,25 +166,124 @@ it.each(lods)(
   },
 );
 
-it.each(["abacus", "rotary-phone", "typewriter", "pen", "bench-vise", "sewing-machine", "toaster"])(
-  "restores the exact initial pose and retains the static native recipe: %s",
-  (id) => {
-    const b = article(id);
-    for (const lod of lods)
-      for (const { values } of b.presets) {
-        expect(b.buildNative(values, lod).mechanisms).toBeUndefined();
-        const { mechanisms } = bindMechanisms(b.build({ ...values, lod }));
-        if ((id === "rotary-phone" && lod === 2) || (id === "pen" && values.cap === 0)) {
-          expect(mechanisms).toBeUndefined();
-          continue;
-        }
-        validateMechanismManifest(mechanisms);
-        const state = createMechanismState(mechanisms);
-        const initial = state.poses(0);
-        for (const c of mechanisms.controls) state.setTarget(c, c.initial === 1 ? 0 : 1, 0);
-        expect(state.poses(160)).not.toEqual(initial);
-        for (const c of mechanisms.controls) state.setTarget(c, c.initial, 161);
-        expect(state.poses(330)).toEqual(initial);
+it.each([
+  "abacus",
+  "rotary-phone",
+  "typewriter",
+  "pen",
+  "bench-vise",
+  "sewing-machine",
+  "toaster",
+  "pliers",
+  "notebook",
+  "scissors",
+  "tape-measure",
+])("restores the exact initial pose and retains the static native recipe: %s", (id) => {
+  const b = article(id);
+  for (const lod of lods)
+    for (const { values } of b.presets) {
+      expect(b.buildNative(values, lod).mechanisms).toBeUndefined();
+      const { mechanisms } = bindMechanisms(b.build({ ...values, lod }));
+      if ((id === "rotary-phone" && lod === 2) || (id === "pen" && values.cap === 0)) {
+        expect(mechanisms).toBeUndefined();
+        continue;
       }
+      validateMechanismManifest(mechanisms);
+      const state = createMechanismState(mechanisms);
+      const initial = state.poses(0);
+      for (const c of mechanisms.controls) state.setTarget(c, c.initial === 1 ? 0 : 1, 0);
+      expect(state.poses(160)).not.toEqual(initial);
+      for (const c of mechanisms.controls) state.setTarget(c, c.initial, 161);
+      expect(state.poses(330)).toEqual(initial);
+    }
+});
+
+it.each(lods)("opens the real cover only once the elastic clears the leaves at LOD %d", (lod) => {
+  for (const strap of [0, 25]) {
+    const {
+      model,
+      first: control,
+      state,
+    } = bind("notebook", lod, { width: 75, loops: strap ? 14 : 0, strap, pages: 500, cover: 8 });
+    const stock = state.poses(0);
+    expect(first(model, stock, 1, 0.001, 0.002)).toBe("book.board1");
+    state.setTarget(control, 1, 0);
+    const after = state.poses(17);
+    if (strap) {
+      expect(interval(model, "elastic.cross1", after)[0]).toBeGreaterThan(
+        interval(model, "book.board1", after)[1],
+      );
+      expect(interval(model, "book.board1", after)).toEqual(interval(model, "book.board1", []));
+    }
+    const opened = state.poses(80);
+    expect(first(model, opened, 1, 0.001, 0.002)).toBe("book.leaves");
+    expect(opened.length).toBe(strap ? 5 : 1);
+    state.setTarget(control, 0, 81);
+    expect(state.poses(160)).toEqual(stock);
+  }
+});
+it.each(lods)(
+  "uses a fixed pin, mirrored half-strokes and only fitted jaw hardware, LOD %d",
+  (lod) => {
+    for (const id of ["scissors", "pliers"]) {
+      const pliers = id === "pliers";
+      const {
+        model,
+        first: control,
+        state,
+      } = pliers
+        ? bind(id, lod, { teeth: 13, gap: 12 })
+        : bind(id, lod, { spread: 27, handle: 93, loopWidth: 23, fingerRatio: 1.77 });
+      const stock = state.poses(0),
+        tip = pliers ? "jaw.tip" : "arms.end",
+        grip = pliers ? "grip.sleeve" : "grip.ring";
+      state.setTarget(control, 0, 0);
+      const closed = state.poses(50);
+      state.setTarget(control, 1, 51);
+      const opened = state.poses(110);
+      expect(opened.some((p) => p.part.startsWith(pliers ? "pivot." : "joint."))).toBe(false);
+      const gap = (pose: typeof opened) =>
+        interval(model, tip + "1", pose, 2)[0] - interval(model, tip + "-1", pose, 2)[1];
+      expect(gap(opened)).toBeGreaterThan(gap(closed) + 0.02);
+      expect(interval(model, grip + "1", opened, 2)[1]).toBeLessThan(
+        interval(model, grip + "1", closed, 2)[1],
+      );
+      if (pliers)
+        expect(opened.filter((p) => p.part.includes("ridge"))).toHaveLength(lod === 0 ? 26 : 0);
+      state.setTarget(control, control.initial, 111);
+      expect(state.poses(165)).toEqual(stock);
+    }
+  },
+);
+it.each(lods)(
+  "pays out actual constant-pitch graduations without stretching the hook, LOD %d",
+  (lod) => {
+    for (const extension of [18, 107, 365]) {
+      const size = 1.3,
+        r = 26;
+      const {
+        model,
+        state,
+        first: control,
+      } = bind("tape-measure", lod, { size, extension, radius: r, spacing: 3, major: 3 });
+      expect(model.meshes.length).toBeLessThan(75);
+      for (const [i, t] of [1, 0, 0.53, control.initial].entries()) {
+        state.setTarget(control, t, i * 100);
+        const moved = state.poses(i * 100 + 90);
+        const length = 18 + 347 * t;
+        const end = (r + length) * 0.001 * size;
+        expect(interval(model, "tape.scale", moved)[1]).toBeCloseTo(end, 6);
+        const [a, b] = interval(model, "tape.hook", moved);
+        expect((a + b) / 2).toBeCloseTo(end, 6);
+        expect(b - a).toBeCloseTo(0.002 * size, 6);
+        for (const p of moved) {
+          if (!p.part.startsWith("scale.mark")) continue;
+          const n = Number(p.part.slice("scale.mark".length));
+          const [lo, hi] = interval(model, p.part, moved);
+          if (n * 3 <= length) expect((lo + hi) / 2).toBeCloseTo(end - n * 0.003 * size, 6);
+          else expect((lo + hi) / 2).toBeLessThanOrEqual(r * 0.001 * size + 1e-7);
+        }
+      }
+    }
   },
 );

@@ -155,6 +155,12 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/bucket": {
+      "controls": [
+        "folding bail and grip"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
     "indoor-props/candlestick": {
       "controls": [
         "extinguish and relight taper when present"
@@ -231,6 +237,12 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/notebook": {
+      "controls": [
+        "elastic release and cover hinge"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/oil-lamp": {
       "controls": [
         "extinguishable flame with retained wick and chimney"
@@ -249,6 +261,12 @@
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
     },
+    "indoor-props/pliers": {
+      "controls": [
+        "opposed jaws and handles"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/refrigerator": {
       "controls": [
         "doors",
@@ -259,6 +277,18 @@
     "indoor-props/rotary-phone": {
       "controls": [
         "finger wheel detents on near and middle models"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/salt-shaker": {
+      "controls": [
+        "lift dispensing cap"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/scissors": {
+      "controls": [
+        "paired pivoting blades and loops"
       ],
       "evidence": "tests/integration/assets/article-detents.test.ts"
     },
@@ -280,11 +310,23 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/stockpot": {
+      "controls": [
+        "optional domed lid"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
     "indoor-props/tabletop-chest": {
       "controls": [
         "hinged lid with fittings"
       ],
       "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/tape-measure": {
+      "controls": [
+        "fixed-pitch tape extension"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
     },
     "indoor-props/teapot": {
       "controls": [

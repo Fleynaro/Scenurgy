@@ -10,9 +10,9 @@ The inventory uses the same trusted pack and wearable discovery as the Gallery w
 
 | Classification | Count | Meaning                                                                                                                                                                                                                                           |
 | -------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Direct         |   215 | The builder is a sensible owner of one or more _candidate_ capabilities. A moving part may still require extraction, a pivot, an implementation or a test.                                                                                        |
+| Direct         |   218 | The builder is a sensible owner of one or more _candidate_ capabilities. A moving part may still require extraction, a pivot, an implementation or a test.                                                                                        |
 | Composite      |    88 | Relevant capabilities belong to independently addressable children or the scene. A composite forwards their identity and availability; no duplicate controller on the parent. Families are an upper bound, not guaranteed in every configuration. |
-| Passive        |   141 | No useful authored mechanism was identified. Camera inspection, generic pickup (when supported), damage and world traversal are separate.                                                                                                         |
+| Passive        |   138 | No useful authored mechanism was identified. Camera inspection, generic pickup (when supported), damage and world traversal are separate.                                                                                                         |
 | Unresolved     |     9 | The entry has an explicit blocker. Do not expose a fictional or inert control.                                                                                                                                                                    |
 
 `animations` and `atmosphere` have no Models builder cards. The former publishes humanoid and animal motion providers; playback/pose and facial controls attach to the target rig, not an `animations/*` object. The latter supplies sky and canopy/environment systems; lighting, time and weather attach to scene/region services, not to each model. This audit does not enumerate World-only recipes, compatibility projections, or individual generated occurrences. Audit those separately against installed World providers as part of durable command/replay integration.
@@ -194,3 +194,13 @@ The **curtain** slides its hangers along the rod; the **hourglass** clears
 the table to invert its rigid stock. An installed **candlestick** taper or
 **incense holder** stick has its own extinguishable practical. These are
 Gallery inspections; no sand, cloth, fluid or combustion solver is implied.
+
+Four originally passive cards also contain real independent stock.
+The **bucket** swings its bail around the installed pins, the **stockpot**
+uses a cover only when fitted, the **salt shaker** lifts its cap and
+dispensing inserts, and both arms of the **pliers** rotate about one pin.
+The **scissors** use opposed rigid arms too. The **notebook** releases its
+optional elastic before lifting the board. The **tape measure** feeds
+constant-pitch marks out of its housing instead of stretching the ink.
+A fixed combination **wrench** has no moving jaw: its nominal opening
+remains a manufacturing dimension, not an interaction.

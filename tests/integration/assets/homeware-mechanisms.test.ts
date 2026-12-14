@@ -179,6 +179,9 @@ it.each([
   "hourglass",
   "candlestick",
   "incense-holder",
+  "bucket",
+  "stockpot",
+  "salt-shaker",
 ])(
   "keeps all native %s recipes static while the Gallery accepts every LOD and restores exactly",
   async (id) => {
@@ -193,14 +196,73 @@ it.each([
           expect(!!m.lightControls?.length).toBe(!!(values.wax ?? values.stick));
           continue;
         }
+        if (id === "stockpot" && !values.dome) {
+          expect(m.mechanisms).toBeUndefined();
+          continue;
+        }
         const controls = m.mechanisms;
         validateMechanismManifest(controls);
         const state = createMechanismState(controls);
         const initial = state.poses(0);
-        for (const c of controls.controls) state.setTarget(c, 1, 0);
+        for (const c of controls.controls) state.setTarget(c, c.initial === 1 ? 0 : 1, 0);
         expect(state.poses(110)).not.toEqual(initial);
-        for (const c of controls.controls) state.setTarget(c, 0, 111);
+        for (const c of controls.controls) state.setTarget(c, c.initial, 111);
         expect(state.poses(240)).toEqual(initial);
       }
+  },
+);
+
+it.each(lods)(
+  "only lifts fitted pot and shaker covers including all dispensing inserts, LOD %d",
+  async (lod) => {
+    const noLid = item("stockpot");
+    expect(
+      (await noLid.build({ ...noLid.presets[0]?.values, dome: 0, detail: lod })).mechanisms,
+    ).toBeUndefined();
+    for (const pot of [true, false]) {
+      const { model, state, control } = pot
+        ? await setup("stockpot", lod, { belly: 21, dome: 1, radius: 90 })
+        : await setup("salt-shaker", lod, { holes: 12, rib: 4 });
+      const id = pot ? "cover" : "cap",
+        body = pot ? "vessel" : "body";
+      const x = 0.005,
+        z = 0.004;
+      expect(first(model, state.poses(0), 1, x, z)).toBe(id);
+      state.setTarget(control, 1, 0);
+      const end = state.poses(70);
+      expect(first(model, end, 1, x, z)).toBe(body);
+      expect(interval(model, id, end, 1)[0]).toBeCloseTo(0, 6);
+      expect(interval(model, id, end, 2)[1]).toBeLessThan(interval(model, body, end, 2)[0]);
+      expect(end).toHaveLength(pot ? 3 : 15);
+      expect(end.every((p) => p.translation[2] === end[0]?.translation[2])).toBe(true);
+    }
+  },
+);
+
+it.each(lods)(
+  "rotates the bail about its seated pins even with extreme depth and pre-fold, LOD %d",
+  async (lod) => {
+    for (const depth of [65, 140]) {
+      const { model, state, control } = await setup("bucket", lod, {
+        angle: 65,
+        bail: 104,
+        wire: 8,
+        grip: 22,
+        depth,
+        height: 360,
+        radius: 211,
+      });
+      const initial = state.poses(0);
+      state.setTarget(control, 0, 0);
+      const up = state.poses(50);
+      state.setTarget(control, 1, 51);
+      const folded = state.poses(110);
+      expect(folded).toHaveLength(2);
+      expect(interval(model, "grip", up, 1)[0]).toBeGreaterThan(interval(model, "lip", [], 1)[1]);
+      expect(interval(model, "grip", folded, 2)[1]).toBeLessThan(interval(model, "lip", [], 2)[0]);
+      expect(interval(model, "pivot.1", folded)).toEqual(interval(model, "pivot.1", []));
+      state.setTarget(control, control.initial, 111);
+      expect(state.poses(170)).toEqual(initial);
+    }
   },
 );

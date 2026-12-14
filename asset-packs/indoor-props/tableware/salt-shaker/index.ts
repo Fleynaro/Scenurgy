@@ -54,14 +54,28 @@ export default design({
       [r, y],
       [a, h - 5],
       [a, h],
-      [0, h],
+      ...(f.live
+        ? ([
+            [a - 2.5, h],
+            [a - 2.5, h - 6],
+            [r - 3, y],
+            [r - 3, 7],
+            [0, 7],
+          ] as const)
+        : ([[0, h]] as const)),
     ]);
     if (f.level < 2)
       around(p.flutes, (u, i) => {
         f.rod("flute." + String(i), "slip", orbit(r, 6, u), orbit(r, y, u), p.rib);
       });
     f.turn("cap", "edge", [
-      [0, h],
+      ...(f.live
+        ? ([
+            [0, h + c - 3],
+            [a, h + c - 3],
+            [a, h],
+          ] as const)
+        : ([[0, h]] as const)),
       [a + 3, h],
       [a + 3, h + c - 4],
       [a - 1, h + c],
@@ -77,5 +91,17 @@ export default design({
     around(p.holes, (u, i) => {
       marker("aperture." + String(i), orbit(a * 0.58, h + c, u));
     });
+    // All dispensing inserts travel with the same removable cap. This
+    // exposes the actual liner; it does not imply a particle simulation.
+    f.live?.parkLid(
+      [
+        "cap",
+        "collar",
+        "centre",
+        ...Array.from({ length: p.holes }, (_, i) => "aperture." + String(i)),
+      ],
+      h,
+      r + a + p.rib + 18,
+    );
   },
 });
