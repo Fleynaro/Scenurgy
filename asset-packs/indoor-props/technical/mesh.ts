@@ -292,6 +292,41 @@ export class Batch {
       );
     }
   }
+  /** A square cabinet plate or circular sleeve drilled through along Z.
+   * Sectors use a multiple of eight: every corner of a square outer profile
+   * is sampled exactly. The inner loop stays a circle. Sharing chord rays
+   * across plates, seals and drum avoids cracks without triangulating solid
+   * booleans. Normals face the shaft on the inside and out on the casing. */
+  frontBore(
+    centre: Point,
+    depth: number,
+    inner: number,
+    outer: number,
+    sides: number,
+    square: boolean,
+  ) {
+    const point = (index: number, front: number, rim: boolean): Point => {
+      const a = (turn * (index % sides)) / sides;
+      const x = Math.cos(a),
+        y = Math.sin(a);
+      const r = rim ? outer / (square ? Math.max(Math.abs(x), Math.abs(y)) : 1) : inner;
+      return add(centre, [r * x, r * y, (front * depth) / 2]);
+    };
+    for (let i = 0; i < sides; i++) {
+      const a = point(i, -1, false),
+        b = point(i + 1, -1, false),
+        c = point(i + 1, 1, false),
+        d = point(i, 1, false);
+      const e = point(i, -1, true),
+        f = point(i + 1, -1, true),
+        g = point(i + 1, 1, true),
+        h = point(i, 1, true);
+      this.face([0, 0, 1], d, h, g, c);
+      this.face([0, 0, -1], a, b, f, e);
+      this.face([f[1] - e[1], e[0] - f[0], 0], e, f, g, h);
+      this.face([a[1] - b[1], b[0] - a[0], 0], a, d, c, b);
+    }
+  }
   /** Ellipsoid with unique poles, not a collapsed end ring. The inverse radii give the
    * normalized gradient of x²/rx² + y²/ry² + z²/rz², including flattened mouse shells. */
   oval(c: Point, r: Point, sides: number): void {

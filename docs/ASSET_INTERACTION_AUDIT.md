@@ -120,6 +120,12 @@ a count of all implemented gameplay/World interactions. An entry can still
 qualify its supported presets, LOD or geometry variants; each case
 must be checked by the linked test, independently of this inventory guard.
 
+The **washing machine** exposes a bored flange, gasket and drum behind
+its loading door. A separate divided detergent tray extends from the
+console. The **cooker** has an independent fold-down door, rack chamber,
+light and, on sufficiently tall variants, a warming drawer. Marked selectors
+can turn at near LOD. This does not simulate washing cycles or heat.
+
 The **abacus** has an independent count per row. Only one bead at a time
 crosses the gap, even during a reversal. Other retained operations are the
 **bench vise** (jaw, handle and telescoping members), **typewriter** carriage,

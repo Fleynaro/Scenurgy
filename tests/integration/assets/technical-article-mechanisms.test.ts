@@ -1,15 +1,24 @@
+import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
+import { articles } from "@scenurgy/indoor-props-pack/technical";
 import { expect, it } from "vitest";
 import { applyPose, type GalleryModel } from "@scenurgy/asset-sdk";
 import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { createMechanismState, type MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
-import microwave from "../../../asset-packs/indoor-props/appliances/microwave";
-import toolbox from "../../../asset-packs/indoor-props/workshop/tool-case";
-import laptop from "../../../asset-packs/indoor-props/electronics/laptop";
-import refrigerator from "../../../asset-packs/indoor-props/appliances/refrigerator";
-import blender from "../../../asset-packs/indoor-props/appliances/blender";
-import inkwell from "../../../asset-packs/indoor-props/office/inkwell";
-import stapler from "../../../asset-packs/indoor-props/office/stapler";
+
+/** @param id - Installed technical card. @returns The same builder the Gallery can load. */
+function installed(id: string) {
+  const item = articles.find((a) => a.id === id);
+  if (!item) throw Error("Missing " + id);
+  return item;
+}
+const microwave = installed("microwave"),
+  toolbox = installed("tool-case"),
+  laptop = installed("laptop"),
+  refrigerator = installed("refrigerator"),
+  blender = installed("blender"),
+  inkwell = installed("inkwell"),
+  stapler = installed("stapler");
 
 /** Ray along negative depth or height. Read exact moved triangles, not an
  * enclosing stock proxy. The interior must really become visible. */
@@ -246,5 +255,76 @@ it.each([0, 1, 2] as const)(
     expect(before - lowest).toBeGreaterThan(0.019);
     expect(lowest - 0.0155).toBeGreaterThan(0.0002);
     expect(lowest - 0.0155).toBeLessThan(0.0015);
+  },
+);
+
+it.each([0, 1, 2] as const)(
+  "exposes a real drum or oven, with independent pull-outs at LOD %d",
+  (lod) => {
+    for (const id of ["washing-machine", "cooker"]) {
+      const item = installed(id);
+      const washer = id === "washing-machine";
+      const dimensions = washer
+        ? { plinth: 97, diameter: 640, rim: 9, handle: 39 }
+        : { drawer: 219, dialCount: 7 };
+      const h = 650,
+        size = 1.35,
+        w = 470,
+        d = 476;
+      const model = bindMechanisms(
+        item.build({
+          ...item.presets[0]?.values,
+          ...dimensions,
+          width: w,
+          height: h,
+          depth: d,
+          size,
+          lod,
+        }),
+      );
+      const manifest = model.mechanisms;
+      validateMechanismManifest(manifest);
+      const door = manifest.controls.find((c) => c.path?.[0] === (washer ? "porthole" : "oven"));
+      const tray = manifest.controls.find((c) => c.path?.[0] === "drawer");
+      if (!door || !tray) throw Error("Missing moving stock");
+      expect(item.buildNative({}, lod).mechanisms).toBeUndefined();
+      expect(manifest.controls).toHaveLength(washer || lod !== 0 ? 2 : 9);
+      const state = createMechanismState(manifest);
+      const y = washer ? (97 + h * 0.81) / 2 : h * 0.058 + 219 + (h * 0.8 - 219) * 0.5;
+      const middle = (y * size) / 1000;
+      const hit = (t: number) => first(model, state.poses(t), 2, 0.009, middle);
+      expect(hit(0)).toBe(washer ? "door.glass" : "oven.window");
+      state.setTarget(door, 1, 0);
+      expect(hit(52)).toBe(washer ? "cabinet.back" : "case.back");
+      const front = washer ? "drawer.front" : "drawer.panel";
+      const dx = ((washer ? -w * 0.326 : 0) * size) / 1000;
+      const dy = ((washer ? h * 0.904 : h * 0.041 + 219 / 2) * size) / 1000;
+      expect(first(model, state.poses(52), 2, dx, dy)).toBe(
+        washer && lod !== 2 ? "drawer.recess" : front,
+      );
+      state.setTarget(tray, 1, 55);
+      const extended = state.poses(110);
+      expect(hit(110)).toBe(washer ? "cabinet.back" : "case.back");
+      expect(extended.find((p) => p.part === front)?.translation[2]).toBeGreaterThan(0.3);
+      expect(extended.find((p) => p.part === "drawer.tray")?.translation).toEqual(
+        extended.find((p) => p.part === front)?.translation,
+      );
+      state.setTarget(door, 0, 111);
+      expect(hit(164)).toBe(washer ? "door.glass" : "oven.window");
+      expect(first(model, state.poses(164), 1, dx, ((d / 2 + 104) * size) / 1000)).toBe(
+        "drawer.tray",
+      );
+      if (!washer) {
+        expect(model.lightControls?.[0]?.initial).toBe(0);
+        expect(model.lightControls?.[0]?.lens).toBe("liner.light");
+        expect(model.stage?.lights?.[0]?.intensity).toBeGreaterThan(0);
+        for (const drawer of [0, 1, 21, 22]) {
+          const variant = item.build({ ...item.presets[0]?.values, lod, drawer });
+          expect(variant.mechanisms?.controls.some((c) => c.path?.[0] === "drawer")).toBe(
+            drawer === 22,
+          );
+        }
+      }
+    }
   },
 );

@@ -199,6 +199,33 @@ export class Workshop {
       },
     );
   }
+  /** Closed stock with an open, front-facing hole. A square flange uses the
+   * same aperture as the round gasket. Bounds remain identical at all LODs. */
+  frontBore(
+    name: string,
+    stock: Finish,
+    centre: Point,
+    depth: number,
+    inner: number,
+    outer: number,
+    square = false,
+  ) {
+    if (!(inner > 0 && outer > inner)) throw Error("Inverted bored stock");
+    const extents: Point = [outer, outer, depth / 2];
+    const sides = [24, 16, 8] as const;
+    this.record(
+      name,
+      stock,
+      delta(centre, extents),
+      add(centre, extents),
+      2,
+      (lod) => 8 * sides[lod],
+      (batch, lod) => {
+        batch.frontBore(centre, depth, inner, outer, sides[lod], square);
+      },
+    );
+  }
+
   /** Register one solid with its metric envelope, not a mesh-derived bound that might
    * shrink when a coarser tessellation misses a curved extremum. */
   private record(

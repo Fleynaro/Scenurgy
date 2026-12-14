@@ -119,6 +119,15 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/cooker": {
+      "controls": [
+        "fold-down oven door and exposed racks",
+        "warming drawer when deep enough",
+        "independent interior light",
+        "near marked selectors"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
     "indoor-props/desk-lamp": {
       "controls": [
         "practical lamp power: rated candela and lens emission"
@@ -222,6 +231,13 @@
         "independent power for one or two heads, two circuits for larger arrays"
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/washing-machine": {
+      "controls": [
+        "loading door with open-bore drum",
+        "separate divided detergent tray"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
     "levels/gate": {
       "controls": [

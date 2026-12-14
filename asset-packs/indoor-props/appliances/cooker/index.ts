@@ -1,3 +1,5 @@
+import { pullout, recess } from "../../technical/recesses";
+import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 
 /** Oven with ceramic cooktop rings, control rail, plinth and an independent warming drawer. The recipe uses right-handed millimetres, +Y up.
@@ -56,7 +58,72 @@ export default article({
     const { width: w, height: h, depth: d, columns, rows, drawer, dialCount, guard } = p;
     const z = d / 2,
       opening = h * 0.8 - drawer;
-    g.box("case.body", "shell", [0, h / 2, 0], [w, h, d], 10);
+    if (!g.interactive) g.box("case.body", "shell", [0, h / 2, 0], [w, h, d], 10);
+    else {
+      // The two bays have independent clearances, including room for the
+      // projecting handle over an extended tray at the lowest cabinet height.
+      const low = h * 0.058 + drawer,
+        c = h * 0.041 + drawer / 2,
+        split = drawer ? c + drawer / 2 : 0;
+      const width = w * 0.88,
+        y = low + opening / 2;
+      const clearHeight = opening * 0.94;
+      recess(g, "case", {
+        width: w,
+        depth: d,
+        bottom: split,
+        top: h,
+        x: 0,
+        y,
+        clearWidth: width,
+        clearHeight,
+      });
+      for (const side of [-1, 1]) {
+        const yRack = y + side * clearHeight * 0.16;
+        for (const edge of [-1, 1]) {
+          g.box(
+            "racks.edge" + String(side) + "rail" + String(edge),
+            "steel",
+            [(edge * (width - 7)) / 2, yRack - 4, -5],
+            [7, 6, d - 38],
+            1,
+          );
+        }
+        g.box("racks.pan" + String(side), "steel", [0, yRack, -5], [width - 4, 3, d - 42], 1);
+      }
+      // The interior practical belongs to the stationary liner, not the
+      // moving glazing or a guessed material. It starts off. Real light
+      // and lens emission are toggled together by the retained light rig.
+      const lightY = y + clearHeight * 0.36;
+      g.rod(
+        "liner.light",
+        "glass",
+        [0, lightY, -z + 12],
+        [0, lightY, -z + 24],
+        Math.min(26, width * 0.05),
+      );
+      g.practical(
+        "oven-lamp",
+        "liner.light",
+        [0, lightY, -z + 31],
+        0xffdeb0,
+        d * 0.00108,
+        0.17,
+        0.68,
+        false,
+        "Oven light",
+      );
+      g.hinge("oven", "Oven door", [0, low, z + 13], [1, 0, 0], Math.PI * 0.45, ["oven"]);
+      if (drawer) {
+        // Very shallow decorative plinths cannot house a working tray.
+        if (drawer < 22) g.box("plinth.base", "shell", [0, split / 2, 0], [w, split, d]);
+        else {
+          const aperture = { x: 0, y: c, clearWidth: w * 0.88, clearHeight: drawer - 8 };
+          recess(g, "plinth", { ...aperture, width: w, depth: d, bottom: 0, top: split });
+          pullout(g, "drawer", "Warming drawer", { ...aperture, z: z - 11, depth: d * 0.87 });
+        }
+      }
+    }
     g.box("hob.glass", "ink", [0, h, 0], [w - 15, 9, d - 14], 3);
     if (guard) g.box("hob.guard", "shell", [0, h + guard / 2, -z + 8], [w, guard, 19], 5);
     // The smaller cell dimension limits the ring. Three zones never overlap on a compact hob.
@@ -120,6 +187,27 @@ export default article({
         0,
         0,
       );
+      // This is a physical index, not a heat model. The marking is
+      // near-only; coarser dials remain passive without a pointer.
+      if (g.interactive)
+        g.joint(
+          {
+            id: "set",
+            path: ["selector" + String(i)],
+            label: "Selector " + String(i + 1),
+            initial: 0,
+            durationTicks: 28,
+            stops: detents(["Off", "1", "2", "3", "4", "5"]),
+            motions: ["control.mark" + String(i), "control.dial" + String(i)].map((root) => ({
+              root,
+              kind: "hinge",
+              pivot: [x, h * 0.92, z],
+              axis: [0, 0, 1],
+              radians: -Math.PI * 1.47,
+            })),
+          },
+          0,
+        );
     }
   },
 });

@@ -347,3 +347,50 @@ it.each(["near", "mid", "far"] as const)(
     }
   },
 );
+it("operates the stationary oven practical independently of the moving door and tray", () => {
+  const oven = fixture("cooker");
+  const original = oven.build({ ...oven.presets[0]?.values, lod: 0 });
+  expect(original.stage?.lights).toEqual([]);
+  const m = bindMechanisms(original);
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const host = contextHost(scene, new DirectionalLight("key", Vector3.Down(), scene));
+    if (!m.stage) throw Error("Missing oven scene");
+    host.apply(m.stage, false);
+    const player = createInteractionPlayer(
+      m.mechanisms,
+      [],
+      () => undefined,
+      undefined,
+      m.lightControls,
+      (effect, value) => {
+        host.setPracticalPower(effect.light, value);
+      },
+    );
+    const door = player.controls.find((c) => c.path?.[0] === "oven"),
+      tray = player.controls.find((c) => c.path?.[0] === "drawer");
+    const power = player.controls.find((c) => "kind" in c);
+    const bulb = scene.lights.find((l) => l instanceof PointLight);
+    if (!bulb || !door || !power || !tray) throw Error("Missing joint or practical");
+    const centre = bulb.position.clone();
+    expect(bulb.intensity).toBe(0);
+    player.target(power, 1);
+    player.target(door, 1);
+    player.advance(1);
+    expect(bulb.intensity).toBeGreaterThan(0);
+    expect(player.read(door).current).toBe(1);
+    expect(player.read(tray).current).toBe(0);
+    expect(bulb.position.equals(centre)).toBe(true);
+    player.target(power, 0);
+    player.target(tray, 1);
+    player.advance(1);
+    expect(bulb.intensity).toBe(0);
+    expect(player.read(door).current).toBe(1);
+    expect(player.read(tray).current).toBe(1);
+    player.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
