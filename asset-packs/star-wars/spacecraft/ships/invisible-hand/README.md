@@ -28,17 +28,18 @@ The worker links `star-wars:providenceCruiser` under the `star-wars:galaxy` sett
 
 A caller can supply sparse assignments such as `{"length":1000,"bayOpening":37,"livery":"blockade","bridgeHeight":93}`. The [codec](parameters.ts) validates every explicit assignment and seals the full set for replay. The gallery also supplies `seed` (1–99,999) and `lod` (near, mid or far). These select a variation and a representation via the SDK.
 
-| Field         | Range                          | Default    | Effect                                                                                        |
-| ------------- | ------------------------------ | ---------- | --------------------------------------------------------------------------------------------- |
-| length        | 800–1,500 m                    | 1,088      | Distance between the forward cutwater and the rearmost cowl.                                  |
-| beam          | 90–110%                        | 100        | Transverse scale of the hull, bay and fittings.                                               |
-| bridgeHeight  | 85–115%                        | 100        | Vertical stretch of the observation spire about its foundation.                               |
-| bayOpening    | 0–100%                         | 100        | Retract both pairs of lateral shutters. At full travel the passage is 150 drawing units wide. |
-| panelDensity  | 0–100%                         | 85         | Seeded maintenance panels and object-space weathering.                                        |
-| livery        | separatist, blockade, graphite | separatist | Forward pennants, recognition bands and pigmented enamel.                                     |
-| insignia      | boolean                        | true       | Hexagonal shoulder crests, independent of the main livery.                                    |
-| runningLights | boolean                        | true       | Windows and guide lamps.                                                                      |
-| engineGlow    | 0–100%                         | 85         | PBR emission of the three drive throats and their annuli.                                     |
+| Field         | Range                          | Default    | Effect                                                                                                        |
+| ------------- | ------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------- |
+| length        | 800–1,500 m                    | 1,088      | Distance between the forward cutwater and the rearmost cowl.                                                  |
+| beam          | 90–110%                        | 100        | Transverse scale of the hull, bay and fittings.                                                               |
+| bridgeHeight  | 85–115%                        | 100        | Vertical stretch of the observation spire about its foundation.                                               |
+| bayOpening    | 0–100%                         | 100        | Retract both pairs of lateral shutters. At full travel the passage is 150 drawing units wide.                 |
+| panelDensity  | 0–100%                         | 85         | Seeded maintenance panels and object-space weathering.                                                        |
+| livery        | separatist, blockade, graphite | separatist | Forward pennants, recognition bands and pigmented enamel.                                                     |
+| insignia      | boolean                        | true       | Hexagonal shoulder crests, independent of the main livery.                                                    |
+| runningLights | boolean                        | true       | Windows and guide lamps.                                                                                      |
+| engineGlow    | 0–100%                         | 85         | PBR emission of the three drive throats and their annuli.                                                     |
+| destructible  | boolean (Models only)          | false      | Enable flight damage metadata. The ordinary build allocates neither this survey nor hidden interior geometry. |
 
 ## Geometry
 
@@ -49,6 +50,26 @@ Six supplied views establish the silhouette and two different paint schemes. The
 - [Markings](markings.ts) split the skin at rail crossings. This keeps the teardrop edge continuous across plate boundaries. [Finishes](materials.ts) select hull alloys, paint and emitting glass. [Panel weathering](../../../../../apps/client/gallery/rendering/patina.ts) adds wear without a mesh for each scratch.
 - [Deck and keel](fittings.ts), [bridge](bridge.ts) and [drives](drives.ts) preserve the divided bow, inclined observation tower and three independently visible exhausts in every representation. The central outlet sits farther forward than the other two.
 - [Construction](construction.ts) binds seven selectable assemblies, a downward ventral docking frame, approximate kinematic box contacts and a rigid fracture policy. This exterior models the transverse flight bay. It provides no personnel interiors or flight simulation.
+
+## Flight: occupied stock and open bays
+
+Enable **Destructible** on the exterior card and enter **Flight**. The flight deck is real geometry. Its unobstructed volume follows the beam and length settings even with the shutters closed. The separate Invisible Hand Levels cards are **not** secretly installed elsewhere in the model.
+
+Where the keel and dorsal fittings overlap the filled side shells, their buried caps do not indicate an empty corridor. The [flight registration](../../shared/fracture/frames.ts) requires another pair of enclosing surfaces from one surviving owner before exposing stock across that apparent gap. The [equipment finish](../../../../../apps/client/gallery/rendering/machinery.ts) shades the resulting cuts with folded metal and crushed cable runs in one object-space PBR draw. A second edit cuts the live surface, not a decal. No prebuilt partitions, texture allocation or baked light are involved.
+
+![Two adjacent waist cuts, with the open flight deck still visible at left](flight-waist.jpg)
+
+[Close-up of the equipment finish](flight-close.jpg) · [After recutting the same exposed surface](flight-repeat.jpg)
+
+![After the spire separates, only the deck windows on the lower structure remain](flight-spire.jpg)
+
+The inlaid windows keep their own glass response while following their local metal owner. The [regressions](../../../../../tests/integration/assets/providence-fracture.test.ts) count the actual moving upper panes (36/12/8 triangles on Near/Mid/Far), check that none remain above the severed pylon, and strike a window directly without removing its opposite partner.
+
+**Capture notes.** Native Babylon Flight renderer, local Chromium, Near + HD, seed 1729, 1360 × 768, Orbit context, fixed 1/60 s presentation ticks. These are deterministic in-process renderer captures, not measurements of input or Worker latency. Replay the test's ordered waist contacts from the port side, holding the camera at `[-482,64,338]` looking at `[-29,0,174]` (FOV 0.69). The close view uses `[-219,2,270]` toward `[-40,3,250]` (0.79); the spire uses `[-373,193,-290]` toward `[0,150,-362]` (0.72). The first two openings were inspected after a further 211 ticks and the spire after 322.
+
+The Near build started at 42,076 triangles. The single fresh-section draw held 1,971, 4,811 and 5,311 triangles respectively after the two adjacent edits and the recut. These are measurements of this sequence, not a limit on future edits. Restoring the model reproduced the original framebuffer hash in each of the three camera views.
+
+In the test, 169 picks per central patch must reach the new opaque cut on all three detail levels. An additional **offline** projected-depth sweep checked a 220 × 60 m waist strip on a 1,100 × 300 sample grid from three bearings after each of the three edits. None of those samples exposed the opposite painted shell. This sweep is not run by the viewer, and it does not certify arbitrary contact locations.
 
 ## Local verification
 
