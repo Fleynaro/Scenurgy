@@ -1826,9 +1826,9 @@
       "families": ["access"]
     },
     "utilities/hydrant": {
-      "classification": "unresolved",
-      "families": [],
-      "reason": "Current sealed casting has no operating plumbing or valve child; flow would require a new verified provider, not a fictional control."
+      "classification": "direct",
+      "families": ["operate"],
+      "reason": "Separate seated external caps and hex ends permit retained indexing only while present. The sealed casting contains no moving valve or fluid path."
     },
     "utilities/pipe-section": {
       "classification": "passive",

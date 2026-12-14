@@ -6,7 +6,15 @@ Closed weatherproof exterior with separately modelled leaves, vents and hardware
 
 The base is centred on the floor. With a nonzero plinth the body and doors rise together. Bay width is `width / bays`; border, hinges, handles, indicators and light shields use that local scale. Repeated vent banks have separate recessed panels and true tilted slats, not a texture suggesting cuts into the case. `datum.front` is the cover face at the vertical centre of the leaves. The near profile rounds corners, mid simplifies stock while retaining louvers and hardware, and far keeps the doors, visor, service stripe and grille backings.
 
-Set either `slots` or `vents` to zero to omit the grilles. Indicators are opaque emissive geometry without scene lights. No functional electronics, movable door, interior or placement is provided.
+Set either `slots` or `vents` to zero to omit the grilles. Indicators are opaque emissive geometry without scene lights. No functional electronics, hollow interior or placement is provided.
+
+## After building in Models
+
+Each protective cover opens separately over the **sealed backing**.
+Its handle, stripe, indicator inserts and every fitted vent bank travel together.
+The gasket, hinge blocks, visor and other bays stay still. Simplifying away a
+visible hinge block does not move the bearing line. No controls are inferred
+from the coloured indicators.
 
 ## Editable examples
 

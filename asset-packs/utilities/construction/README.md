@@ -10,3 +10,14 @@ This private toolkit turns the same typed controls into an SDK recipe and a Mode
 4. [Section](section.ts) extrudes stock along local Y. For solid stock, each sector contributes two outer triangles plus two cap triangles. For bored members the inside has reversed winding, and an annular quad closes each end without spanning the opening. Outer taper never constricts the bore. Rounded walls use smooth tangent normals and rectangular or hexagonal cuts preserve hard normals. Each level reduces station counts (round 32/16/8, narrow turned stock 12/8/6, milled 12/8/4); true six-sided fittings retain their flats until omitted. A diagonal of the analytic enclosure bounds the coarse deviation conservatively when an ornament disappears.
 
 Planning and budgets are linear in the number of declared members. Build sizes each used material once, emits in linear time in requested sectors, and transfers independent Float32 positions and normals with 16-bit indices when possible. Cost bounds reserve 24 bytes per vertex plus up to 12 per triangle. These are CPU geometry limits; recipe storage, temporary objects, GPU upload, shader and device costs are separate. The host still verifies actual output and owns disposal. No plot registration, global planning or connectivity is performed here.
+
+## Retained Models projection
+
+[Motion](motion.ts) resolves the checked frame of a bearing, contact or
+pivot from the same survey used to emit its members. [Registration](provider.ts)
+passes only the builder-declared controls to the [shared Gallery
+adapter](../../../packages/asset-sdk/gallery-provider.ts). Independent fan,
+panel, cap and tap instances retain their own child path. Removable members
+rise clear of all fittings before sliding and return to grade even when
+the closed resting position was above it. These are local inspection poses,
+not alterations to static support proxies, plumbing, road links or World saves.

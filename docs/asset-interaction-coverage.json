@@ -728,6 +728,42 @@
       ],
       "evidence": "tests/integration/assets/transit-interactions.test.ts"
     },
+    "utilities/access-cover": {
+      "controls": [
+        "three-phase lift, slide and seat of the actual plate"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/condenser": {
+      "controls": [
+        "independent fan spin and rotor indexing"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/drain-grate": {
+      "controls": [
+        "hinged casting or removable rack according to installed hardware"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/hydrant": {
+      "controls": [
+        "independent sealed cap indexing where hex heads exist"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/service-cabinet": {
+      "controls": [
+        "individual protective panels and attached vent banks over sealed backing"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/water-stand": {
+      "controls": [
+        "visible front and rear crosshead turns only"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
     "vehicles/civil-aircraft": {
       "controls": [
         "hinged or sliding passenger doors",

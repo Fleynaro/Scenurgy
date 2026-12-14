@@ -6,7 +6,14 @@ Exterior tap pedestal, optional opposing spout, relief ribs and open catch bowls
 
 A tapered base and trim support a round, hexagonal or square post. For each rib the builder intersects a radial ray with the actual cross-section: circular radius, square face or hexagonal apothem. This seats the ribs instead of leaving them floating. `column=body` selects the steel coating; the stone option uses the concrete substrate. The independent opposite spout mirrors the local Z station. A disk below an annular wall forms a real recessed catch basin with a separately addressable drain.
 
-If a requested basin leaves insufficient clearance below the spout, preparation refuses rather than moving either component. `datum.front` and the optional rear datum face down from the lip. Disabling bowls also removes their brackets. Mid reduces profile sampling, far omits flutes, handles and ornamental bands but retains the post, spouts, basins and permanent supports. Dry exterior only; no water, actions or moving mechanisms.
+If a requested basin leaves insufficient clearance below the spout, preparation refuses rather than moving either component. `datum.front` and the optional rear datum face down from the lip. Disabling bowls also removes their brackets. Mid reduces profile sampling, far omits flutes, handles and ornamental bands but retains the post, spouts, basins and permanent supports. Dry exterior only; no fluid simulation.
+
+## After building in Models
+
+Front and optional rear crossheads turn independently around their own stems.
+A short stand-off limits the sweep to protect the column. The delivery arm,
+spout and basin remain fixed. Far detail has no handles and therefore no
+control. Turning a handle does not simulate running water.
 
 ## Editable examples
 

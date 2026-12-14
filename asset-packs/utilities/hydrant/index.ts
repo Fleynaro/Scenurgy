@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { pivots } from "../construction/motion";
 import { composePoses } from "@scenurgy/asset-sdk";
 import { count, dial, finishes, metres, option, type Inputs } from "../construction/controls";
 import { type Fixture, phase, pitch, roll, up, yaw, type V } from "../construction/fixture";
@@ -25,6 +27,44 @@ const fields = {
 /** A decorative sealed hydrant silhouette. No flow, controls or infrastructure. */
 class HydrantBuilder {
   readonly fields = fields;
+  /** @param p - Number of sealed decorative outlets. @param stock - Actual radial cap axes.
+   * Only index the exposed external caps and their hex ends. Each stays
+   * seated on its own stub; the keeper never stretches or follows another
+   * branch. No supply, pressure, interior valve or flow is inferred here. */
+  preview(p: Inputs<typeof fields>, stock: AssetConstruction, level: number) {
+    // Without the hex heads at Far a revolved cap is rotationally symmetric.
+    // Do not offer a detent that would amount to spinning a featureless disk.
+    if (level === 2) return {};
+    const at = pivots(stock);
+    return {
+      joints: Array.from({ length: p.branches }, (_, i) => {
+        const key = "outlet." + String(i),
+          cover = key + ".cap.cover";
+        const pivot = at(cover),
+          radius = Math.hypot(pivot[0], pivot[2]);
+        const axis = [pivot[0] / radius, 0, pivot[2] / radius] as const;
+        return {
+          id: "index",
+          path: [key],
+          label: "Cap " + String(i + 1),
+          initial: 0,
+          durationTicks: 49,
+          stops: [
+            { id: "start", label: "Original index", value: 0 },
+            { id: "offset", label: "Offset index", value: 1 },
+          ],
+          motions: [cover, key + ".nut.end"].map((root) => ({
+            root,
+            kind: "hinge" as const,
+            pivot,
+            axis,
+            radians: Math.PI / 2,
+          })),
+        };
+      }),
+    };
+  }
+
   /** @param f - Local assembly. @param p - Sculptural casting proportions. */
   compose(f: Fixture, p: Inputs<typeof fields>) {
     const h = p.height,
