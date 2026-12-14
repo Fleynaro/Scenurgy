@@ -63,6 +63,13 @@ test("installed Levels moves only one reusable gate and admits grounded passage 
 }) => {
   test.setTimeout(180000);
   await launch(page);
+  const passage = page.getByLabel("Passage to check");
+  const probe = page.getByRole("button", { name: "Check capsule clearance" });
+  const clearance = page.getByLabel("Passage clearance result");
+  await passage.selectOption("alpha");
+  await probe.click();
+  await expect(clearance).toHaveAttribute("data-result", "Blocked");
+  await expect(clearance).toHaveAttribute("data-native-tick", /^\d+$/u);
   await page.getByRole("button", { name: "Walk on ground" }).click();
   await page.keyboard.down("w");
   try {
@@ -75,6 +82,11 @@ test("installed Levels moves only one reusable gate and admits grounded passage 
   await expect(status(page)).toHaveAttribute("data-world-revision", "2");
   await expect(opening(page, "alpha")).toHaveText("100%", { timeout: 45000 });
   await expect(opening(page, "beta")).toHaveText("0%");
+  await probe.click();
+  await expect(clearance).toHaveAttribute("data-result", "Clear");
+  await passage.selectOption("beta");
+  await probe.click();
+  await expect(clearance).toHaveAttribute("data-result", "Blocked");
   const origin = closed?.split(",").map(Number);
   if (!origin?.length) throw Error("Missing blocked capsule centre");
   await page.getByLabel("Generated interior").focus();

@@ -2,7 +2,8 @@ import { levelsMechanismCapability, levelsScope } from "@scenurgy/levels-pack/wo
 import type { PlayerControls, PlayerSource, SimulationBookmark } from "@scenurgy/player-sdk";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { AssetBounds } from "@scenurgy/asset-sdk";
-import { createGroundedView } from "../../grounded-view";
+import { createGroundedView, groundedActorHalfExtents } from "../../grounded-view";
+import { mountPassageClearance } from "./passage-clearance";
 import { mountInteractionPanel } from "./interaction-panel";
 import { levelMotion, levelStaticPins, mountLevelMovers, supportsMovingContact } from "./runtime";
 import type { ReceivedLevels } from "./receive";
@@ -43,6 +44,8 @@ export async function mountLiveLevel(
   };
   view.project(motion.poses());
   if (source.kind === "restored") status.dataset.resumedSimulationTick = String(motion.tick());
+  let movers: ReturnType<typeof mountLevelMovers> | undefined;
+  let grounded: ReturnType<typeof createGroundedView> | undefined;
   const panel = mountInteractionPanel(
     canvas,
     journal,
@@ -53,17 +56,24 @@ export async function mountLiveLevel(
     motion,
     source.kind === "restored" && source.checkpointWritable === true,
     current,
+    (control) => {
+      const actor = grounded?.viewpoint();
+      return (
+        !actor || movers?.clearForActor(control, actor.centre, groundedActorHalfExtents) === true
+      );
+    },
     signal,
   );
   let disposeGround: (() => void) | undefined, disposeFallback: (() => void) | undefined;
+  let removeClearance: (() => void) | undefined;
   const dispose = () => {
     disposeFallback?.();
+    removeClearance?.();
     disposeGround?.();
     panel.dispose();
     delete status.dataset.simulationTick;
     delete status.dataset.resumedSimulationTick;
   };
-  let grounded: ReturnType<typeof createGroundedView> | undefined;
   try {
     signal.throwIfAborted();
     if (supportsMovingContact(construction, manifest))
@@ -83,7 +93,6 @@ export async function mountLiveLevel(
           max: levelsScope.max,
         };
         const yaw = room.ports[0]?.yaw ?? 0;
-        let movers: ReturnType<typeof mountLevelMovers> | undefined;
         grounded = createGroundedView(
           {
             grant: { frame, epoch: head.writerEpoch, tick: motion.tick(), covered, pins },
@@ -94,6 +103,7 @@ export async function mountLiveLevel(
             current,
             ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
             inspectLabel: "Inspect level",
+            allowWalkingInput: () => !panel.pending() && !motion.moving(),
             attachMovers(scene) {
               movers = mountLevelMovers(
                 scene,
@@ -121,6 +131,13 @@ export async function mountLiveLevel(
         // Unsupported native coverage or larger contact budgets may still be
         // inspected; neither renders nor gate controls certify a walking route.
         disposeGround = await grounded.install(view.scene, view.camera);
+        removeClearance = mountPassageClearance(
+          canvas,
+          view.scene,
+          plan.links,
+          grounded.contactDomain,
+          motion.tick,
+        );
       } catch (error) {
         signal.throwIfAborted();
         console.warn("Native Levels contact admission refused.", error);

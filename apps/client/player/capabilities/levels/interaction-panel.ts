@@ -20,6 +20,7 @@ export function mountInteractionPanel(
   motion: LevelMotion,
   checkpointWritable: boolean,
   live: () => boolean,
+  clear: (control: MechanismControl) => boolean,
   signal: AbortSignal,
 ) {
   const panel = document.createElement("fieldset");
@@ -30,7 +31,9 @@ export function mountInteractionPanel(
   const installed = new InstalledWorldMechanisms([provider]);
   const writable = () =>
     !signal.aborted && live() && (!journal.head().parent || checkpointWritable);
-  const known = new Set(mechanisms.controls.map(mechanismAddressKey));
+  const known = new Map(
+    mechanisms.controls.map((control) => [mechanismAddressKey(control), control]),
+  );
   const access = new WorldAccess(
     journal,
     async () => {
@@ -39,16 +42,21 @@ export function mountInteractionPanel(
     {
       installed,
       tick: motion.tick,
-      authorize: (request, binding) =>
-        writable() &&
-        binding.owner === owner &&
-        binding.recipe.digest === recipe &&
-        known.has(
+      authorize: (request, binding) => {
+        const control = known.get(
           mechanismAddressKey({
             id: request.address.controlId,
             path: request.address.occurrencePath,
           }),
-        ),
+        );
+        return (
+          writable() &&
+          binding.owner === owner &&
+          binding.recipe.digest === recipe &&
+          !!control &&
+          (request.action.kind === "stop" || clear(control))
+        );
+      },
     },
   );
   let pending = false;
@@ -57,6 +65,10 @@ export function mountInteractionPanel(
   if (!writable()) message.textContent = "Saved motion replays here. Continue is read-only.";
   async function command(control: MechanismControl, action: WorldMechanismAction) {
     if (!writable() || pending) return;
+    if (action.kind === "target" && !clear(control)) {
+      message.textContent = "Step back from the opening before moving this gate.";
+      return;
+    }
     pending = true;
     update();
     try {
@@ -78,7 +90,7 @@ export function mountInteractionPanel(
       if (live())
         message.textContent =
           result.kind === "Committed" || result.kind === "Duplicate"
-            ? "Interaction saved to the World."
+            ? "Interaction applied. Save checkpoint to keep it."
             : "Interaction refused: " + result.kind + ".";
     } catch {
       if (live()) message.textContent = "Interaction refused by the World.";
@@ -147,5 +159,5 @@ export function mountInteractionPanel(
   }
   if (rows.length) canvas.before(panel);
   update();
-  return { update, dispose: () => panel.remove() };
+  return { update, pending: () => pending, dispose: () => panel.remove() };
 }

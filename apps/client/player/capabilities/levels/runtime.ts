@@ -8,7 +8,7 @@ import type { MechanismPose, MechanismSnapshot } from "@scenurgy/asset-runtime/m
 import type { MechanismControl, MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import type { AssetBounds, AssetConstruction, LocalPose } from "@scenurgy/asset-sdk";
 import { canonicalHash, parseDurableId } from "@scenurgy/contracts";
-import type { DurableId, LocalId } from "@scenurgy/contracts";
+import type { DurableId, LocalId, Vec3 } from "@scenurgy/contracts";
 import { sealNumericMeshBuffer } from "@scenurgy/generation";
 import type { SimulationBookmark } from "@scenurgy/player-sdk";
 import type { WorldJournal, WorldMechanismAddress } from "@scenurgy/world";
@@ -126,6 +126,10 @@ export function levelMotion(
       refresh();
       return state.poses(tick);
     },
+    moving() {
+      refresh();
+      return manifest.controls.some((control) => state.read(control, tick).moving);
+    },
     advance() {
       refresh();
       if (tick < 2 ** 31) tick++;
@@ -172,7 +176,10 @@ export function mountLevelMovers(
   bounds: AssetBounds,
   motion: LevelMotion,
   project: (poses: readonly MechanismPose[]) => void,
-): AttachedContacts & { step(): void } {
+): AttachedContacts & {
+  step(): void;
+  clearForActor(control: MechanismControl, centre: Vec3, extents: Vec3): boolean;
+} {
   const engine = scene.getPhysicsEngine();
   if (!(engine instanceof PhysicsEngine)) throw Error("Native level motion unavailable.");
   const initialPoses = motion.poses();
@@ -205,6 +212,13 @@ export function mountLevelMovers(
       },
     },
     intact: () => !disposed && (!lease || lease.intact()),
+    clearForActor: (control, centre, extents) =>
+      !disposed &&
+      !!lease?.clearForActor(
+        control.outputs.map(({ part }) => part),
+        centre,
+        extents,
+      ),
     step() {
       if (disposed) throw Error("Retired level motion.");
       // The grounded controller runs 30 fixed input ticks, the trajectory

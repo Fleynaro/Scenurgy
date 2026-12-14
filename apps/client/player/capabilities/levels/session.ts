@@ -169,6 +169,10 @@ async function display(
         telemetry.observe(phase),
       );
       if (runtime.walking) step.removeEventListener("click", move);
+      else {
+        step.textContent = "Next viewpoint";
+        step.hidden = step.disabled = camera.length < 2;
+      }
     }
     return {
       journal,

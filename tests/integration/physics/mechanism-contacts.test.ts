@@ -131,6 +131,13 @@ it("moves separate sliding and hinged door contacts natively, releases only owne
       };
       step();
       expect(lease.colliderIds).toEqual(["left.box", "right.box"]);
+      const actor = [0.35, 0.9, 0.35] as const;
+      // The open plate path (not merely its current pose) occupies x=1.
+      expect(lease.clearForActor(["left"], [1, 1, 0], actor)).toBe(false);
+      expect(lease.clearForActor(["right"], [1, 1, 0], actor)).toBe(true);
+      // Swept hinge reaches past endpoint rectangles and is conservative.
+      expect(lease.clearForActor(["right"], [4.9, 1, -0.4], actor)).toBe(false);
+      expect(lease.clearForActor(["unknown"], [10, 1, 0], actor)).toBe(false);
       expect(owner(0)).toBe("left.box");
       expect(owner(5)).toBe("right.box");
       expect(ray(9).body).toBe(foreign);

@@ -62,12 +62,18 @@ plays the rest of the stroke without issuing a command. In this edition,
 new interactions can be saved on the continuation as a verified child
 suffix of the archive, leaving the original prefix immutable. A bookmark
 cannot substitute another recipe, revision, parent history or new provider
-authority.
+authority. Up to 32 saved continuation links are accepted in a lineage;
+this is not an unlimited branch archive.
 
 Walking is refused when the exact static contact set or moving proxies
 cannot be installed within the native budgets. Iris leaves still lack an
 admitted solid proxy; mixed arrangements containing them are inspection
-only. This path does not yet supply dynamic route planning, optical
-perception, stair rehearsal for Levels, or safe actor obstruction/reversal
-behaviour for powered gates. Do not reuse this prototype as a safety
-controller.
+only. A local walking actor inside a supported gate's conservative swept
+volume blocks new travel before the host accepts the command. Walking input
+waits out an in-flight stroke rather than racing a closing panel.
+This does not yet implement multi-actor scheduling or automatic reversal,
+dynamic route planning, optical perception, or stair rehearsal for Levels.
+**Check capsule clearance** probes the selected passage from one side of
+its aperture to the other, using the same native domain and profile as the
+walking Player. It reports a tick-scoped result, not route authority, floor
+support, or clearance after later commands.

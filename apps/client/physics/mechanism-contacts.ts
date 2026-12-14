@@ -6,10 +6,10 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Scene } from "@babylonjs/core/scene";
 import type { MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
-import { composePoses, validateLocalPose } from "@scenurgy/asset-sdk";
+import { applyPose, composePoses, rotateVector, validateLocalPose } from "@scenurgy/asset-sdk";
 import type { AssetBounds, AssetConstruction, AssetPart, LocalPose } from "@scenurgy/asset-sdk";
 import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
-import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import type { MechanismManifest, MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
 import { ContractFault } from "@scenurgy/contracts";
 import type { LocalId, Vec3 } from "@scenurgy/contracts";
 
@@ -38,6 +38,9 @@ export interface MechanismContactLease {
   colliderOf(body: PhysicsBody): LocalId | undefined;
   /** Validate body and shape identity before a host publishes composite coverage. */
   intact(): boolean;
+  /** Unknown/multiaxis sweeps fail closed. Check the complete travel envelope
+   * before accepting motion while an upright actor is nearby. */
+  clearForActor(parts: readonly string[], centre: Vec3, halfExtents: Vec3): boolean;
   /** Queue changed target transforms before one fixed physics step. Omitted owners retain their pose.
    * Results count updated bodies, not contacts. Callers must not read target contacts until after the step. */
   update(poses: readonly MechanismPose[]): number;
@@ -203,6 +206,61 @@ function nativeAtTarget(entry: NativeEntry): boolean {
   return positionError + rotationError <= nativeError;
 }
 
+/** Conservative continuous envelope; endpoints suffice only for slides.
+ * Hinges contain the whole circle regardless of opening direction or retarget. */
+function sweptBox(
+  entry: Entry,
+  placement: LocalPose,
+  output: MechanismOutput,
+  initial: number,
+): AssetBounds | undefined {
+  if (output.kind === "axialScale") return;
+  const placed = composePoses(placement, entry.rest);
+  const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  if (output.kind === "hinge") {
+    const pivot = applyPose(output.pivot, placement);
+    const [ux, uy, uz] = rotateVector(output.axis, placement.rotation);
+    const length = Math.hypot(ux, uy, uz);
+    const axis: Vec3 = [ux / length, uy / length, uz / length];
+    const d = subtract(placed.position, pivot);
+    const along = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2];
+    const centre: Vec3 = [
+      pivot[0] + along * axis[0],
+      pivot[1] + along * axis[1],
+      pivot[2] + along * axis[2],
+    ];
+    const radial = Math.hypot(...subtract(placed.position, centre));
+    const ext: Vec3 = [
+      radial * Math.sqrt(Math.max(0, 1 - axis[0] ** 2)) + entry.radius,
+      radial * Math.sqrt(Math.max(0, 1 - axis[1] ** 2)) + entry.radius,
+      radial * Math.sqrt(Math.max(0, 1 - axis[2] ** 2)) + entry.radius,
+    ];
+    return {
+      min: subtract(centre, ext),
+      max: [centre[0] + ext[0], centre[1] + ext[1], centre[2] + ext[2]],
+    };
+  }
+  const v = rotateVector(output.delta, placement.rotation);
+  const halfX = rotateVector([entry.size[0] / 2, 0, 0], placed.rotation);
+  const halfY = rotateVector([0, entry.size[1] / 2, 0], placed.rotation);
+  const halfZ = rotateVector([0, 0, entry.size[2] / 2], placed.rotation);
+  const axes = [0, 1, 2] as const;
+  const min: Vec3 = [
+    placed.position[0] + Math.min(-initial * v[0], (1 - initial) * v[0]),
+    placed.position[1] + Math.min(-initial * v[1], (1 - initial) * v[1]),
+    placed.position[2] + Math.min(-initial * v[2], (1 - initial) * v[2]),
+  ];
+  const max: Vec3 = [
+    placed.position[0] + Math.max(-initial * v[0], (1 - initial) * v[0]),
+    placed.position[1] + Math.max(-initial * v[1], (1 - initial) * v[1]),
+    placed.position[2] + Math.max(-initial * v[2], (1 - initial) * v[2]),
+  ];
+  const ext = axes.map((i) => Math.abs(halfX[i]) + Math.abs(halfY[i]) + Math.abs(halfZ[i]));
+  const m = (i: (typeof axes)[number], sign: -1 | 1) =>
+    (sign < 0 ? min[i] : max[i]) + sign * (ext[i] ?? Infinity);
+  return { min: [m(0, -1), m(1, -1), m(2, -1)], max: [m(0, 1), m(1, 1), m(2, 1)] };
+}
+
 /** Activate only the kinematic contacts authored for installed mechanisms.
  * The host owns tick scheduling, coverage, static contacts and actor closing rules. */
 export function activateMechanismContacts(
@@ -239,6 +297,22 @@ export function activateMechanismContacts(
       );
 
   const shapes = entries(source, controlled);
+  const simple = new Map<string, { output: MechanismOutput; initial: number } | false>();
+  for (const control of source.mechanisms.controls)
+    for (const output of control.outputs)
+      simple.set(
+        output.part,
+        simple.has(output.part) ? false : { output, initial: control.initial },
+      );
+  const sweeps = shapes.map((entry) => {
+    const definition = simple.get(entry.controller);
+    return {
+      controller: entry.controller,
+      bounds: definition
+        ? sweptBox(entry, placement, definition.output, definition.initial)
+        : undefined,
+    };
+  });
   const start = new Map<string, LocalPose>();
   const reported = new Set<string>();
   const physicalParts = new Set(shapes.map((shape) => shape.controller));
@@ -339,6 +413,31 @@ export function activateMechanismContacts(
       !scene.isDisposed &&
       scene.getPhysicsEngine() === engine &&
       owned.every(({ body, shape }) => !body.isDisposed && body.shape === shape),
+    clearForActor(parts: readonly string[], centre: Vec3, halfExtents: Vec3): boolean {
+      if (
+        disposed ||
+        !centre.every(Number.isFinite) ||
+        !halfExtents.every((size) => Number.isFinite(size) && size > 0)
+      )
+        return false;
+      let matched = false;
+      const targets = new Set(parts);
+      for (const sweep of sweeps) {
+        if (!targets.has(sweep.controller)) continue;
+        matched = true;
+        const bounds = sweep.bounds;
+        if (
+          !bounds ||
+          ([0, 1, 2] as const).every(
+            (axis) =>
+              centre[axis] + halfExtents[axis] + nativeError >= bounds.min[axis] &&
+              centre[axis] - halfExtents[axis] - nativeError <= bounds.max[axis],
+          )
+        )
+          return false;
+      }
+      return matched;
+    },
     update(poses: readonly MechanismPose[]): number {
       if (disposed || scene.isDisposed || scene.getPhysicsEngine() !== engine)
         unsupported("Mechanism contact lease retired");

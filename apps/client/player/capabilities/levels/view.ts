@@ -103,11 +103,12 @@ export function createLevelView(canvas: HTMLCanvasElement, model: GalleryModel) 
       light.intensity = energy;
       light.range = 11;
       scene.onBeforeRenderObservable.add(() => {
-        const direction = camera.getForwardRay().direction;
+        const active = scene.activeCamera ?? camera;
+        const direction = active.getForwardRay().direction;
         light.position.copyFromFloats(
-          camera.position.x + direction.x * depth,
-          camera.position.y + height,
-          camera.position.z + direction.z * depth,
+          active.position.x + direction.x * depth,
+          active.position.y + height,
+          active.position.z + direction.z * depth,
         );
       });
     }

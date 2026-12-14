@@ -5,6 +5,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { DurableId, Vec2, Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import type { SolidRayDomain } from "../physics/physical-ray";
 import { enableNativePhysics } from "../physics/native-scene";
 import { activateStaticContacts } from "../physics/static-contacts";
 import type {
@@ -44,11 +45,13 @@ export interface WalkingWorld {
   attachMovers?(scene: Scene): AttachedContacts;
   /** Update and validate the combined domain before querying the player capsule. */
   stepMovers?(actor: Vec3): void;
+  /** Hold movement outside an active swept contact envelope, never move the actor as a side effect. */
+  allowWalkingInput?(): boolean;
   /** Label for non-walking mode; may be an interior survey camera. */
   readonly inspectLabel?: string;
 }
 
-const profile = Object.freeze({
+export const groundedCapsuleProfile = Object.freeze({
   radius: 0.35,
   height: 1.8,
   stepMetres: 0.1,
@@ -57,6 +60,12 @@ const profile = Object.freeze({
   groundSearchMetres: 0.3,
   endpointError: 1e-5,
 });
+/** Bounding box of the grounded capsule; conservative for transition admission. */
+export const groundedActorHalfExtents: Vec3 = [
+  groundedCapsuleProfile.radius,
+  groundedCapsuleProfile.height / 2,
+  groundedCapsuleProfile.radius,
+];
 const tickMs = 1000 / 30;
 // Page-local activation counter for diagnostics. Not a grant, native handle,
 // World stamp or bookmark; cold runs and different tabs are incomparable.
@@ -75,8 +84,10 @@ export function createGroundedView(
 ) {
   const { canvas, step, status } = controls;
   let bookmark: GroundViewpoint | undefined;
+  let contactDomain: (() => SolidRayDomain) | undefined;
   return {
     viewpoint: () => (!signal.aborted && world.current() ? bookmark : undefined),
+    contactDomain: () => (!signal.aborted && world.current() ? contactDomain?.() : undefined),
     /** @param scene - Renderer-owned scene attached to the player canvas.
      * @param orbit - Existing inspection camera, retained when walking is unavailable.
      * @returns Cleanup before scene retirement, including controls, query shape and contact lease. */
@@ -110,6 +121,7 @@ export function createGroundedView(
         unbind?.();
         walk?.dispose();
         contacts.dispose();
+        if (contactDomain === contacts.current) contactDomain = undefined;
         clearRevision();
         bookmark = undefined;
         // A retired async installer may finish after a new attempt has claimed these shared controls.
@@ -124,7 +136,7 @@ export function createGroundedView(
         const controller = createGroundedTraversal(
           scene,
           contacts.current,
-          profile,
+          groundedCapsuleProfile,
           observe("physics.grounded-traversal"),
           world.stairs,
         );
@@ -153,6 +165,7 @@ export function createGroundedView(
           dispose();
           return () => {};
         }
+        contactDomain = contacts.current;
         revision = String(++activated);
         status.dataset.contactRevision = revision;
         status.dataset.collisionReady = "true";
@@ -234,6 +247,7 @@ export function createGroundedView(
           status.textContent = active ? "Walking on checked ground." : "Inspecting the terrain.";
         }
         const toggle = (): void => {
+          if (!active && world.allowWalkingInput?.() === false) return;
           if (scene.activeCamera !== camera && scene.activeCamera !== orbit) return;
           mode(!active);
         };
@@ -282,10 +296,11 @@ export function createGroundedView(
             }
             if (!active) continue;
             const move = input.sample();
+            const admitted = world.allowWalkingInput?.() !== false;
             yaw += move.turn * 0.055 + move.lookX;
             yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
             pitch = Math.max(-1.35, Math.min(1.35, pitch + move.lookY));
-            if (move.forward !== 0 || move.right !== 0) {
+            if (admitted && (move.forward !== 0 || move.right !== 0)) {
               // In a right-handed frame forward × up is screen-right. Normalize diagonal input
               // before rotating; otherwise the rotated axes could exceed the native [-1,1] contract.
               const scale = Math.max(1, Math.hypot(move.forward, move.right));
