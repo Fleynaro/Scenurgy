@@ -51,6 +51,12 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "indoor-props/laptop": {
+      "controls": [
+        "fitted clamshell lid"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
     "indoor-props/microwave": {
       "controls": [
         "door"

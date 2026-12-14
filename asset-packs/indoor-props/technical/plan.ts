@@ -97,13 +97,14 @@ export class Workshop {
     axis: Point,
     radians: number,
     roots: readonly string[],
+    initial = 0,
   ): void {
     if (!this.interactive) return;
     this.joints.push({
       path: [path],
       id: "open",
       label,
-      initial: 0,
+      initial,
       durationTicks: 48,
       motions: roots.map((root) => ({ root, kind: "hinge", pivot, axis, radians })),
     });

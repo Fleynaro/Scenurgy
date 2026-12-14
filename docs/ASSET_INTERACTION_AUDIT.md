@@ -116,3 +116,7 @@ each credited card exists and has a focused witness file. The reported
 a count of all implemented gameplay/World interactions. An entry can still
 qualify its supported presets, LOD or geometry variants; each case
 must be checked by the linked test, independently of this inventory guard.
+
+The **laptop** lid and display close onto the keyboard deck as one rigid
+module. Moving stock is fitted to the base length and clears the keys even
+on the shallowest held-out model. The knuckles and their supports stay fixed.

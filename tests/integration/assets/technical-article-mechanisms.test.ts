@@ -5,6 +5,7 @@ import { createMechanismState, type MechanismPose } from "@scenurgy/asset-runtim
 import type { Vec3 } from "@scenurgy/contracts";
 import microwave from "../../../asset-packs/indoor-props/appliances/microwave";
 import toolbox from "../../../asset-packs/indoor-props/workshop/tool-case";
+import laptop from "../../../asset-packs/indoor-props/electronics/laptop";
 import refrigerator from "../../../asset-packs/indoor-props/appliances/refrigerator";
 
 /** Ray along negative depth or height. Read exact moved triangles, not an
@@ -104,5 +105,58 @@ it.each([0, 1, 2] as const)(
     expect(first(model, state.poses(108), 1, 0.031, 0.525)).toBe("liners.tray1.bottom");
     const bottom = state.poses(108).find(({ part }) => part === "liners.tray0.bottom");
     expect(bottom?.translation).toEqual([0, 0, 0]);
+  },
+);
+
+it.each([0, 1, 2] as const)(
+  "closes a laptop onto its base without passing through the keys (LOD %d)",
+  (lod) => {
+    const settings = {
+      ...laptop.presets[0]?.values,
+      depth: 165,
+      screenHeight: 300, // Fitted Gallery lid cannot extend beyond the base depth.
+      thickness: 8,
+      size: 1.71,
+      lod,
+    };
+    const model = laptop.build(settings);
+    const native = laptop.buildNative(settings, lod);
+    expect(native.mechanisms).toBeUndefined();
+    expect(Number(native.facts?.components)).toBeLessThan(Number(model.facts?.components));
+    const manifest = model.mechanisms;
+    validateMechanismManifest(manifest);
+    const lid = manifest.controls[0];
+    if (!lid) throw Error("Missing fitted notebook lid");
+    expect(lid.initial).toBe(1);
+    expect(lid.outputs.every(({ part }) => part.startsWith("lid."))).toBe(true);
+    const state = createMechanismState(manifest);
+    expect(first(model, state.poses(0), 1, 0.021, -0.04)?.startsWith("input.") ?? false).toBe(true);
+    state.setTarget(lid, 0, 0);
+    const closed = state.poses(48);
+    expect(first(model, closed, 1, 0.021, -0.04)).toBe("lid.cover");
+    expect(first(model, closed, 1, 0.022, 0.11)).toBe("lid.cover");
+    for (const m of model.meshes)
+      for (const { part, firstIndex, indexCount } of m.surfaces ?? []) {
+        const pose = closed.find((c) => c.part === part);
+        if (!pose) continue;
+        let minY = Infinity,
+          maxZ = -Infinity;
+        for (const i of m.indices.subarray(firstIndex, firstIndex + indexCount)) {
+          const v: Vec3 = [
+            m.positions[3 * i] ?? NaN,
+            m.positions[3 * i + 1] ?? NaN,
+            m.positions[3 * i + 2] ?? NaN,
+          ];
+          const p = applyPose(v, { position: pose.translation, rotation: pose.rotation });
+          minY = Math.min(minY, p[1]);
+          maxZ = Math.max(maxZ, p[2]);
+        }
+        expect(minY).toBeGreaterThan(0.011 * settings.size); // Keys stop at 10.95 mm.
+        expect(maxZ).toBeLessThan((settings.depth / 2000) * settings.size);
+      }
+    state.setTarget(lid, 1, 50);
+    expect(first(model, state.poses(100), 1, 0.021, -0.04)?.startsWith("input.") ?? false).toBe(
+      true,
+    );
   },
 );
