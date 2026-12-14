@@ -46,7 +46,10 @@ Run `npm exec vitest run tests/unit/vector-urban.test.ts`. The
 [probes](../../../tests/unit/vector-urban.test.ts) trace the native
 optical triangles, test the through routes with and without the ramps,
 vary LOD and dimensions, and sweep 101 different widths. This verifies
-a bounded physical building block, not yet a connected city or World save.
+a bounded physical building block. Another probe assembles eight signed
+pages, matches physical road-mouth centres, widths and opposed tangents, then
+traces a route from both town fabrics through the same skew river crossing.
+This is not a promise that every incomplete drawing forms one connected graph.
 
 ## Bounded routing
 
@@ -67,3 +70,37 @@ owner demand. The service is not a traffic simulator. It declines crowding
 that cannot fit the trimmed mouths; area and arm budgets prevent unbounded
 work. The tests cover wet versus bank-parallel courses and identical stations
 on overlapping signed pages of a two-million-metre stroke.
+
+
+## Page-stable blocks and pavement
+
+An exchange is one assembly owned at its central station. An observer on
+one approach can be too far away to see a road or water cut blocking the
+opposite approach. For nearby assemblies each observer reads the **same
+owner source window** for that decision, never calling another page build
+or waiting for it. Beyond 540 m no such lookup is necessary. The absolute
+street pitch depends on the zone, not whether this exchange was admitted.
+
+[Frontage allocation](frontage.ts) bisects opposing edges of each block.
+Shallow hamlets instead use a single row with a rear setback. Skew lots
+must fit the four half-planes, surveyed channel and native street margins,
+required object reservations and sampled foundation elevation. A narrower
+or shallower building can fill a residual wedge. [Infill](infill.ts)
+selects ranked sets of public classes from cost, culture, use, distance to
+the centre, available space and seed. A residential fringe is not just
+shorter versions of office towers. Optional planted pockets, pedestrian
+courts, street lights, fences, services and street seating reserve their
+own local envelopes. Satellite pieces and cross-page buildings are requested
+by their actual ownership points; no neighbour is generated recursively.
+
+Modern [paving](forecourt.ts) spans from the native building to the back of
+the sidewalk. Only matching at-grade collinear edges may touch. Preserve
+clearance at a curve, on a bridge or at a hard obstruction; these can leave
+a narrower forecourt. The inner four ramp blocks never get upper-deck
+driveways. A physical triangle probe checks both sides of the lower collector
+2 cm either side of the kerb, not just nominal route heights.
+
+The urban generator supplies pavement and usable frontages, not pedestrians,
+traffic, a parcel title system, or guaranteed reachability for every entrance.
+An authored conflict is reported rather than moving a hard pin or loosening
+the specified road width. Narrow strips and unusable lots can remain empty.

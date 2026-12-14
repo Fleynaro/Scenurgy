@@ -107,6 +107,17 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     [...(defaults ? [...routeProviders, ...interiorProviders] : []), ...(options.providers ?? [])],
     { includeDefaults: defaults },
   );
+  // An observer at one end of a long interchange cannot see an obstruction
+  // beyond the opposite end of its own feature halo. Read the same bounded
+  // source window at the central owner on every observer. This never calls
+  // page(), requests assets or reruns mandatory placement.
+  function surveyAt(p: XZ) {
+    if (!prepared) throw new Error("Cannot survey an invalid drawing");
+    const page = owner(p);
+    const map = prepared.forPage(page);
+    const surface = surfaceFor(map, survey);
+    return { map, bounds: pageBounds(page), surface, reservations: caveReservations(map, surface) };
+  }
   let prepass: ReturnType<typeof placeRequired> | undefined;
   async function plan(signal?: AbortSignal): ReturnType<typeof placeRequired> {
     if (prepass) {
@@ -136,7 +147,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         const map = sampler.forPage(page);
         const surface = surfaceFor(map, survey);
         const caves = caveReservations(map, surface);
-        const footprint = { map, bounds: pageBounds(page), reservations: caves };
+        const footprint = { map, bounds: pageBounds(page), reservations: caves, surveyAt };
         const authored = [
           ...caves,
           ...streetReservations(footprint, surface, { authoredOnly: true }),
@@ -216,7 +227,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         };
         const urban =
           defaults || map.features.some((f) => f.role === "road" && !f.id.startsWith("~auto:"))
-            ? await buildUrban(input, surface)
+            ? await buildUrban({ ...input, surveyAt }, surface)
             : { instances: [], dependencies: [], reservations: [], issues: [] };
         if (signal?.aborted) return stop();
         const terrain = await buildTerrain(

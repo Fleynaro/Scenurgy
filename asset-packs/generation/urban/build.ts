@@ -1,6 +1,7 @@
 import type { Instance, Issue, PageInput, Parts, Reservation, Surface } from "../contracts";
 import { inBounds, owner } from "../core";
 import { hits } from "./metric";
+import type { SurveyInput } from "./district";
 import { streets } from "./network";
 import { infill } from "./infill";
 
@@ -11,7 +12,7 @@ import { infill } from "./infill";
  * A requested page can intersect both of a route's far ends without ever
  * owning its centre; it reads the same demand, not a second private copy.
  */
-export async function buildUrban(input: PageInput, surface: Surface): Promise<Parts> {
+export async function buildUrban(input: PageInput & SurveyInput, surface: Surface): Promise<Parts> {
   input.signal?.throwIfAborted();
   const plan = streets(input, surface);
   const { pieces, paved, issues } = plan;

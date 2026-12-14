@@ -14,8 +14,14 @@ import {
   within,
 } from "./metric";
 import type { RoadPiece, StreetLink, Sweep } from "./types";
+import { strokes } from "./strokes";
 
-export type SurveyInput = Pick<PageInput, "bounds" | "map" | "reservations">;
+type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations">;
+export type SurveyInput = SurveyWindow & {
+  /** Look up ground and source vectors at the owner's page. Never a generated
+   * page: reading one observer must not enqueue or depend on another worker. */
+  readonly surveyAt?: (center: XZ) => SurveyWindow & { readonly surface: Surface };
+};
 export const roadY = 5.08;
 /** A linear demand before the junctions are physically trimmed. */
 export interface Run extends Sweep {
@@ -98,24 +104,37 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
   const span = 2 * (candidate.along + pitch + 11);
   const boundary = corners(center, yaw, 6 * pitch + 24, span);
   const reserve = boundsOf(boundary);
-  const crossing =
+  // The city-wide collector pitch is intrinsic to the drawing. A remote
+  // street page cannot tell whether a creek or protected building blocks
+  // construction of the exchange; that decision must not move the lattice.
+  const planned =
     large &&
     density >= 0.58 &&
     size >= 480 &&
-    boundary.every((p, i) => within(zone.points, p, boundary[(i + 1) % 4] ?? p, 1)) &&
-    !input.reservations.some((r) => touches(r.bounds, reserve)) &&
-    !roads.some((run) => hits(reserve, run)) &&
-    surface.wetDistance(center) > Math.hypot(pitch * 3 + 12, span * 0.5)
-      ? candidate
-      : undefined;
+    boundary.every((p, i) => within(zone.points, p, boundary[(i + 1) % 4] ?? p, 1));
+  let crossing: Crossing | undefined;
+  // Include the furthest socket (~252 m), a 128 m page half-diagonal,
+  // the 80 m approach halo and one adjacent block. Beyond that no local
+  // structure can observe the crossing and no secondary query is needed.
+  if (planned && distance(center, interpolate(input.bounds.min, input.bounds.max, 0.5)) <= 540) {
+    const local = input.surveyAt?.(center);
+    const drawings = local ? strokes(local) : roads;
+    if (
+      !input.reservations.some((r) => touches(r.bounds, reserve)) &&
+      !local?.reservations.some((r) => touches(r.bounds, reserve)) &&
+      !drawings.some((run) => hits(reserve, run)) &&
+      (local?.surface ?? surface).wetDistance(center) > Math.hypot(pitch * 3 + 12, span * 0.5)
+    )
+      crossing = candidate;
+  }
   function at(i: number, j: number) {
     // At the interchange the last station before each socket is tangent to
     // its axis. Beyond that transition, locally perturbed block corners
     // share the same address in all four incident cells.
     const x = i * pitch;
-    const z = j * pitch + (crossing ? Math.sign(j) * (crossing.along - pitch) : 0);
+    const z = j * pitch + (planned ? Math.sign(j) * (candidate.along - pitch) : 0);
     const amp =
-      crossing && ((Math.abs(i) <= 3 && Math.abs(j) <= 1) || (Math.abs(i) <= 1 && Math.abs(j) <= 2))
+      planned && ((Math.abs(i) <= 3 && Math.abs(j) <= 1) || (Math.abs(i) <= 1 && Math.abs(j) <= 2))
         ? 0
         : Math.min(1, Math.hypot(i, j)) * pitch;
     const phase = rand("wave") * 6.28;
@@ -149,7 +168,7 @@ export function cells(
       relative(d.center, d.yaw, p),
     ),
   );
-  const spare = d.crossing ? 1.7 : 1.2;
+  const spare = d.pitch >= 60 ? 1.7 : 1.2;
   for (
     let i = Math.ceil(b.min.x / d.pitch - spare);
     i <= Math.floor(b.max.x / d.pitch + spare);
@@ -204,7 +223,7 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
   for (const zone of zones) {
     const d = frame(input, surface, zone, roads);
     const { at, center, yaw, crossing } = d;
-    if (crossing && distance(center, interpolate(input.bounds.min, input.bounds.max, 0.5)) < 420) {
+    if (crossing) {
       const route = raisedCrossing(crossing);
       exchanges.push({
         id: address(zone.id, "exchange"),

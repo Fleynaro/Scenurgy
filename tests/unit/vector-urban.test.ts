@@ -460,3 +460,100 @@ describe("native urban frontage", () => {
     expect(instances.some((i) => i.classId === "road")).toBe(true);
   }, 15000);
 });
+
+describe("consistent long assemblies at feature halos", () => {
+  it("does not resurrect a blocked exchange at the opposite approach", async () => {
+    // The observer at x=256 receives source vectors back to x=-128. Both
+    // obstructions are in the central reserve, but only the second fits its
+    // halo. The far eastern service street is outside the reserve.
+    const line = (id: string, x: number) => ({
+      kind: "line" as const,
+      id,
+      role: "road" as const,
+      width: 7,
+      points: [
+        { x, z: 23 },
+        { x, z: 103 },
+      ],
+    });
+    async function observe(block?: number) {
+      const doc: VectorMap = {
+        version: 1,
+        seed: 321,
+        mode: "exterior",
+        context: { era: "modern", density: 0.93 },
+        features: [
+          {
+            kind: "area",
+            id: "A",
+            role: "city",
+            points: [
+              { x: -1388, z: -1136 },
+              { x: -1388, z: 1264 },
+              { x: 1612, z: 1264 },
+              { x: 1612, z: -1136 },
+            ],
+          },
+          ...(block === undefined ? [] : [line("hold", block)]),
+          line("distal", 530),
+        ],
+      };
+      const open = openVectorGeneration(doc, { providers: routeProviders, includeDefaults: false });
+      const page = await open.page({ page: { x: 2, z: 0 }, lod: 2 });
+      expect(page.issues).toEqual([]);
+      return {
+        owners: page.dependencies,
+        streets: page.instances
+          .filter((i) => i.classId === "road" || i.classId === "junction")
+          .map((i) => ({ id: i.id, at: i.at, yaw: i.yaw, params: i.params })),
+      };
+    }
+    const far = await observe(-145),
+      near = await observe(-125),
+      free = await observe();
+    expect(far.streets.length).toBeGreaterThan(0);
+    expect(far).toEqual(near);
+    expect(far.owners).not.toContainEqual({ x: 0, z: 0 });
+    expect(free.owners).toContainEqual({ x: 0, z: 0 });
+  }, 15000);
+  it("keeps the distal lattice invariant with a truncated central survey", () => {
+    const field: VectorMap = {
+      version: 1,
+      seed: 321,
+      mode: "exterior",
+      features: [
+        {
+          kind: "area",
+          id: "A",
+          role: "city",
+          points: [
+            { x: -1388, z: -1136 },
+            { x: -1388, z: 1264 },
+            { x: 1612, z: 1264 },
+            { x: 1612, z: -1136 },
+          ],
+        },
+      ],
+    };
+    const masked: VectorMap = {
+      ...field,
+      features: [
+        ...field.features,
+        {
+          kind: "line",
+          id: "hold",
+          role: "road",
+          points: [
+            { x: -145, z: 23 },
+            { x: -145, z: 103 },
+          ],
+        },
+      ],
+    };
+    const local = survey(masked, { x: 0, z: 0 }).towns[0],
+      remote = survey(field, { x: 7, z: 3 }).towns[0];
+    expect(local?.crossing).toBeUndefined();
+    if (!local || !remote) throw Error("Missing district frame");
+    expect(local.at(10, 6)).toEqual(remote.at(10, 6));
+  });
+});
