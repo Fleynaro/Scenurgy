@@ -1,4 +1,4 @@
-import type { AssetBounds, GalleryMesh, LocalPose } from "@scenurgy/asset-sdk";
+import type { AssetBounds, GalleryMesh, GalleryModel, LocalPose } from "@scenurgy/asset-sdk";
 import {
   mountMechanismControl,
   validateMechanismManifest,
@@ -133,12 +133,14 @@ export class DeckAssembly {
           return mask === true ? [m] : mask ? [{ ...m, ...mask }] : [];
         })
       : full.complete;
-    if (!this.controls.length) return { ...full, meshes, joins };
-    const mechanisms = { schemaVersion: 1, controls: this.controls } as const;
-    const owners = new Set(
-      meshes.flatMap((draw) => draw.surfaces?.map(({ part }) => part) ?? [draw.part]),
-    );
-    validateMechanismManifest(mechanisms, owners);
-    return { ...full, meshes, joins, mechanisms };
+    let mechanisms: GalleryModel["mechanisms"];
+    if (this.controls.length) {
+      mechanisms = { schemaVersion: 1, controls: this.controls };
+      const owners = new Set(
+        meshes.flatMap((draw) => draw.surfaces?.map(({ part }) => part) ?? [draw.part]),
+      );
+      validateMechanismManifest(mechanisms, owners);
+    }
+    return { ...full, meshes, joins, ...(mechanisms && { mechanisms }) };
   }
 }
