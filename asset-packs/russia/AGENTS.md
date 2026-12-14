@@ -15,3 +15,7 @@ Inherit the [repository rules](../../AGENTS.md), the complete [asset-pack gates]
 ## Device budgets and geometry quality
 
 - Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
+
+## Game-facing control checklist
+
+- Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Review doors, operable shutters/windows, lift and stairwell signals and independently installed lighting. No gameplay claim for sealed mock-up interiors or invisible doors. Verify installed live behavior and distinguish it from recipe parameters.

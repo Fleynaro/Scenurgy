@@ -22,3 +22,7 @@ Apply the mandatory [solid-fracture and object-specific section-material contrac
 ## Device budgets and geometry quality
 
 - Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
+
+## Game-facing control checklist
+
+- Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Expose equipment, fastening and attachment sockets only when backed by actual state and fitting semantics. Dressing and player authorization belong to the actor/item host, not material or appearance knobs. Verify installed live behavior and distinguish it from recipe parameters.

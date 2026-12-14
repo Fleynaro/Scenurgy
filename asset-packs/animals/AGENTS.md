@@ -56,3 +56,7 @@ Apply the mandatory [solid-fracture and object-specific section-material contrac
 ## Device budgets and geometry quality
 
 - Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
+
+## Game-facing control checklist
+
+- Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Separate gait, head/look, ears, eyes/jaw and sickness/alert poses where the rig really supports them. Seats, reins and nearby actors have their own authoritative gameplay bindings. Verify installed live behavior and distinguish it from recipe parameters.

@@ -56,3 +56,7 @@ Apply the mandatory [solid-fracture and object-specific section-material contrac
 ## Device budgets and geometry quality
 
 - Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
+
+## Game-facing control checklist
+
+- Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Separate environmental bend, wind, biological animation and damage from generic player actuation. Static shrubs, rocks, land and foliage are not actionable just because they have many build controls. Verify installed live behavior and distinguish it from recipe parameters.

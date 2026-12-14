@@ -56,3 +56,7 @@ Apply the mandatory [solid-fracture and object-specific section-material contrac
 ## Device budgets and geometry quality
 
 - Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
+
+## Game-facing control checklist
+
+- Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Expose locomotion composition, gaze and head aiming for attention, hand/seat/attachment ports and gestures. Actor position, inventory, occupancy and gameplay authority stay outside the mesh builder. Verify installed live behavior and distinguish it from recipe parameters.

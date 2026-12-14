@@ -64,3 +64,7 @@ Apply the mandatory [solid-fracture and object-specific section-material contrac
 ## Device budgets and geometry quality
 
 - Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
+
+## Game-facing control checklist
+
+- Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Review doors, lifts, landing gear, boarding ramps, canopies, flight surfaces, steering, hangar fixtures and separately controllable glow. Showcase motion and cosmetic props do not implement targeting, weapons or flight dynamics. Verify installed live behavior and distinguish it from recipe parameters.

@@ -22,3 +22,7 @@ Apply the mandatory [solid-fracture and object-specific section-material contrac
 ## Device budgets and geometry quality
 
 - Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
+
+## Game-facing control checklist
+
+- Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Review movable bridge or gate machinery, crossing signals and switch points if modeled. The route topology and dispatch logic belong to the host; static roads and painted lanes have no fake controls. Verify installed live behavior and distinguish it from recipe parameters.

@@ -13,3 +13,7 @@ Keep actual Babylon visual evidence and independent PBR/LOD controls. Follow the
 ## Device budgets and geometry quality
 
 - Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
+
+## Game-facing control checklist
+
+- Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Separate admitted World events and player/controller state from procedural requests. Carry actual child links, capabilities and ports through instancing; never add an action merely because there is a recipe knob. Verify installed live behavior and distinguish it from recipe parameters.
