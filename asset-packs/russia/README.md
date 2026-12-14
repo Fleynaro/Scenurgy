@@ -14,6 +14,7 @@ Sealed window panes use the [same aperture projection](../buildings/surface.ts) 
 - [Izba / Деревянная изба](izba/README.md): crossed log tails, boarded timber or a masonry lower level, carved windows, shutters and editable roof settlement.
 - [Historic urban house / Исторический городской дом](historic/README.md): merchant mansions, long institutional fronts and apartment houses with curved lights, balconies, domed corner oriels and separate condition controls.
 - [Orthodox church / Православный храм](church/README.md): adjustable nave, apses, domes, belfries, arcades, stairways and connected compounds in **Sacred architecture**.
+- [Saint Basil’s Cathedral / Покровский собор](saint-basil/README.md): a separately configurable landmark with polychrome crowns, belfry, porches and paired doors in **Sacred architecture**.
 - [Shopping centre / Торговый центр](shopping-centre/README.md): district shops, bowed glazed entrances, multi-wing malls, modular tenant signs and loading bays in **Commercial buildings**.
 - [Television tower / Телевышка](tv-tower/README.md): configurable steel lattices, concrete cores, service decks, beacons and antenna arrays in **Communications**.
 - [Theatre / Театр](theatre/README.md): composable porticoes, vestibules, stagehouse volumes and articulated entrances in **Public buildings**.

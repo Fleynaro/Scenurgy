@@ -15,6 +15,8 @@ import { historic, linkHistoric } from "./historic";
 export * from "./historic";
 import { church, linkChurch } from "./church";
 export * from "./church";
+import { saintBasil, linkSaintBasil } from "./saint-basil";
+export * from "./saint-basil";
 
 import { shoppingCentre, linkShoppingCentre } from "./shopping-centre";
 export * from "./shopping-centre";
@@ -37,6 +39,7 @@ const families = [
   izba,
   historic,
   church,
+  saintBasil,
   shoppingCentre,
   tvTower,
   theatre,
@@ -91,6 +94,7 @@ export const russiaPack = {
       linkIzba(pin),
       linkHistoric(pin),
       linkChurch(pin),
+      linkSaintBasil(pin),
       linkShoppingCentre(pin),
       linkTvTower(pin),
       linkTheatre(pin),

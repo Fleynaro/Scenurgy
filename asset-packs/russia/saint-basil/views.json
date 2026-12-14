@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "saint-basil",
+      "preset": 0,
+      "file": "square.jpg",
+      "camera": [39, 15, 165, 0, 30.25, 0, 0.433],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "saint-basil",
+      "preset": 0,
+      "file": "east.jpg",
+      "camera": [-30, 16, -135, 0, 30, 0, 0.545],
+      "quality": "standard",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "saint-basil",
+      "preset": 0,
+      "file": "gate.jpg",
+      "camera": [4, 4, 46, 11.6, 7.7, 22, 0.97],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "saint-basil",
+      "preset": 0,
+      "file": "enamel.jpg",
+      "camera": [28, 32, 66, 0, 41, 0, 0.74],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "saint-basil",
+      "preset": 0,
+      "file": "distant.jpg",
+      "camera": [39, 15, 165, 0, 30.25, 0, 0.433],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "saint-basil",
+      "preset": 0,
+      "file": "mid.jpg",
+      "camera": [39, 15, 165, 0, 30.25, 0, 0.433],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      }
+    }
+  ]
+}

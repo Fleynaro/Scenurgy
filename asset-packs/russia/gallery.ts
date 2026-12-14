@@ -7,6 +7,7 @@ import historic from "./historic/gallery";
 import stalinka from "./stalinka/gallery";
 
 import church from "./church/gallery";
+import saintBasil from "./saint-basil/gallery";
 
 import shoppingCentre from "./shopping-centre/gallery";
 
@@ -26,6 +27,7 @@ export default stagedGallery(
     ...izba,
     ...historic,
     ...church,
+    ...saintBasil,
     ...shoppingCentre,
     ...tvTower,
     ...theatre,
