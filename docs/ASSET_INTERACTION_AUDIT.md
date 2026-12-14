@@ -79,3 +79,8 @@ hatches, including the freight hatch, plus a separate aft cargo ramp. The
 older initial opening selection still governs the authored initial pose, not
 which physical exit a user can operate. A stair whose stringers telescope
 nonlinearly is deliberately not exposed as a rigid hinge.
+
+The **surveyed fence gate** swings about its real hinge as an independent bay;
+the adjoining fences, piers and hinge pins stay anchored. Signed survey recipes
+and the existing World pedestrian opening are unchanged. A gate-free fence
+does not publish a control.

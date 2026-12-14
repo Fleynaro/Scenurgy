@@ -1,3 +1,4 @@
+import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   checkedGalleryValues,
   hashAssetRecipe,
@@ -5,6 +6,7 @@ import {
   sealAssetRecipe,
   validatePreparedAsset,
   canonicalAssetRecipe,
+  type AssetConstruction,
   type BuildRequest,
   type BuiltAsset,
   type GalleryBuilder,
@@ -31,6 +33,8 @@ interface Design<D extends Dials> {
   /** @param work - This job's analytic model. @param p - Admitted assignments.
    * Only materialization can turn these records into transferable buffers. */
   compose(work: Assembly, p: Values<D>): void;
+  /** Optional interactive projection of existing checked construction. */
+  joints?(p: Values<D>, stock: AssetConstruction): readonly GalleryJoint[];
 }
 interface Entry {
   /** Semantic capability and its sole installed output. */ readonly operation: ReturnType<
@@ -248,11 +252,29 @@ export function register<D extends Dials>(
           throw RangeError("Unsupported street detail");
         const level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
         const p = parse(input, true);
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(manifest, link, p, level, 0, palette(p, level), {
-          min: [-48, -48, -48],
-          max: [48, 48, 48],
-        });
+        const { buildGalleryProvider, galleryArticulation } = await import(
+          "@scenurgy/asset-sdk/gallery-provider"
+        );
+        let stock: AssetConstruction | undefined;
+        const model = await buildGalleryProvider(
+          manifest,
+          link,
+          p,
+          level,
+          0,
+          palette(p, level),
+          { min: [-48, -48, -48], max: [48, 48, 48] },
+          "standard",
+          design.joints
+            ? (construction) => {
+                stock = construction;
+              }
+            : undefined,
+        );
+        if (!design.joints || !stock) return model;
+        const motion = galleryArticulation(design.joints(p, stock));
+        motion.capture(stock);
+        return motion.publish(model);
       },
     };
   }

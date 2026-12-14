@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import type { Assembly } from "../construction/assembly";
 import { add, sample, type V } from "../construction/frame";
 import {
@@ -61,6 +63,34 @@ type Settings = Values<typeof controls>;
  * there. The end contacts remain valid even if the whole bay is damaged. */
 class FenceBuilder {
   readonly controls = controls;
+  /** Use the native surveyed datum, not a guessed hinge at the post centre.
+   * Signed static bounds/ports remain unchanged: this only drives Gallery. */
+  joints(p: Settings, stock: AssetConstruction): readonly GalleryJoint[] {
+    if (!p.gate) return [];
+    const pivot = stock.attachments?.find(({ id }) => id === "mount.hinge")?.pose.position;
+    if (!pivot) return [];
+    const count = layout(p.survey, p.bays, p.pitch, p.rise, p.corner).length;
+    const group = "gate." + String(Math.round(p.gateAt * (count - 2)));
+    return [
+      {
+        path: [group],
+        id: "swing",
+        label: "Gate swing (center is closed)",
+        initial: (p.opening + 95) / 190,
+        durationTicks: 100,
+        fixed: ["0", "1", "tab.0", "tab.1"].map((id) => group + ".hinge." + id),
+        motions: [
+          {
+            root: "assembly." + group,
+            kind: "hinge",
+            pivot,
+            axis: [0, -1, 0],
+            radians: (190 * Math.PI) / 180,
+          },
+        ],
+      },
+    ];
+  }
   /** @param w - Local survey assembly. @param p - Admitted controls. */
   compose(w: Assembly, p: Settings) {
     const points = layout(p.survey, p.bays, p.pitch, p.rise, p.corner);
