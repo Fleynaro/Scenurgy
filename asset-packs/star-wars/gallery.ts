@@ -190,3 +190,7 @@ export default cards.map((card) =>
       : card,
   ),
 );
+
+// Game hosts composing provider draws can install the same bounded service
+// buses without a Models screen. The helper never constructs a Babylon scene.
+export { wireServiceCircuits } from "./shared/circuits";

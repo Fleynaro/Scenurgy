@@ -1306,19 +1306,22 @@
       ]
     },
     "star-wars/city-building": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Exterior form, materials and window masks are construction inputs; day/dusk/night belong to the scene. No bank of per-window controls."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/city-rotunda": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Exterior form, materials and window masks are construction inputs; day/dusk/night belong to the scene. No bank of per-window controls."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/console": {
       "classification": "direct",
       "families": [
-        "console"
+        "console",
+        "light"
       ]
     },
     "star-wars/coruscant": {
@@ -1484,25 +1487,29 @@
     "star-wars/hand-observation-seat": {
       "classification": "direct",
       "families": [
-        "seat"
+        "seat",
+        "light"
       ]
     },
     "star-wars/hand-tactical-table": {
       "classification": "direct",
       "families": [
-        "console"
+        "console",
+        "light"
       ]
     },
     "star-wars/hand-walk-in-console": {
       "classification": "direct",
       "families": [
-        "console"
+        "console",
+        "light"
       ]
     },
     "star-wars/hand-wing-console": {
       "classification": "direct",
       "families": [
-        "console"
+        "console",
+        "light"
       ]
     },
     "star-wars/invisible-hand": {
@@ -1523,7 +1530,8 @@
     "star-wars/invisible-hand-bridge-console": {
       "classification": "direct",
       "families": [
-        "console"
+        "console",
+        "light"
       ]
     },
     "star-wars/invisible-hand-bridge-pendant": {
@@ -1535,7 +1543,8 @@
     "star-wars/invisible-hand-bridge-seat": {
       "classification": "direct",
       "families": [
-        "seat"
+        "seat",
+        "light"
       ]
     },
     "star-wars/invisible-hand-bridge-shell": {
@@ -1555,14 +1564,16 @@
       ]
     },
     "star-wars/invisible-hand-bridge-shell-visor": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-bridge-terminal": {
       "classification": "direct",
       "families": [
-        "console"
+        "console",
+        "light"
       ]
     },
     "star-wars/invisible-hand-broadside-canisters": {
@@ -1587,13 +1598,15 @@
     "star-wars/invisible-hand-broadside-station": {
       "classification": "direct",
       "families": [
-        "console"
+        "console",
+        "light"
       ]
     },
     "star-wars/invisible-hand-broadside-window": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-cable-harness": {
       "classification": "passive",
@@ -1616,7 +1629,8 @@
     "star-wars/invisible-hand-command-chair": {
       "classification": "direct",
       "families": [
-        "seat"
+        "seat",
+        "light"
       ]
     },
     "star-wars/invisible-hand-duct-fan": {
@@ -1703,9 +1717,10 @@
       ]
     },
     "star-wars/invisible-hand-main-hangar-truss": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-main-hangar-wall": {
       "classification": "composite",
@@ -1737,9 +1752,10 @@
       ]
     },
     "star-wars/invisible-hand-service-panel": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-ship-layout": {
       "classification": "composite",
@@ -1750,14 +1766,16 @@
       ]
     },
     "star-wars/invisible-hand-shoulder-grille": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-support-strut": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-transfer-corridor": {
       "classification": "composite",
@@ -1785,20 +1803,23 @@
       "classification": "composite",
       "families": [
         "lift",
-        "access"
+        "access",
+        "light"
       ]
     },
     "star-wars/invisible-hand-turbolift-shaft": {
       "classification": "composite",
       "families": [
         "lift",
-        "access"
+        "access",
+        "light"
       ]
     },
     "star-wars/invisible-hand-utility-cylinder": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/invisible-hand-wall-tanks": {
       "classification": "passive",
@@ -1867,9 +1888,10 @@
       ]
     },
     "star-wars/jedi-temple-exterior": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Exterior form, materials and window masks are construction inputs; day/dusk/night belong to the scene. No bank of per-window controls."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/jedi-temple-flight-aperture": {
       "classification": "direct",
@@ -2067,7 +2089,8 @@
     "star-wars/observation-station": {
       "classification": "direct",
       "families": [
-        "console"
+        "console",
+        "light"
       ]
     },
     "star-wars/observation-transfer": {
@@ -2326,9 +2349,10 @@
       ]
     },
     "star-wars/walkway": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+      "classification": "direct",
+      "families": [
+        "light"
+      ]
     },
     "star-wars/wear-star-wars-classic-belt": {
       "classification": "direct",
@@ -2470,14 +2494,18 @@
       ]
     },
     "streetscape/cycle-rack": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
+      "classification": "direct",
+      "families": [
+        "light"
+      ],
+      "reason": "An authored optional fixture bank owns its own retained brightness."
     },
     "streetscape/direction-post": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
+      "classification": "direct",
+      "families": [
+        "light"
+      ],
+      "reason": "An authored optional fixture bank owns its own retained brightness."
     },
     "streetscape/fence": {
       "classification": "composite",

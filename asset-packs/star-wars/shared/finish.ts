@@ -1,3 +1,4 @@
+import { wireServiceCircuits } from "./circuits";
 import type {
   GalleryBuilder,
   GalleryBuildContext,
@@ -163,7 +164,8 @@ export function finishDraw(mesh: GalleryMesh): GalleryMesh {
 /** @param value - Worker result, immediately available or still preparing.
  * @returns The same synchronous/asynchronous contract, without a second build. */
 function result(value: ReturnType<GalleryBuilder["build"]>) {
-  const apply = (m: GalleryModel) => ({ ...m, meshes: m.meshes.map(finishDraw) });
+  const apply = (m: GalleryModel) =>
+    wireServiceCircuits({ ...m, meshes: m.meshes.map(finishDraw) });
   return "then" in value ? value.then(apply) : apply(value);
 }
 

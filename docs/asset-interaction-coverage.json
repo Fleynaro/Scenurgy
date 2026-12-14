@@ -53,26 +53,30 @@
     },
     "buildings/apartments": {
       "controls": [
-        "independent residential lobby entrances"
+        "independent residential lobby entrances",
+        "independent continuous architectural brightness"
       ],
       "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
     },
     "buildings/commercial": {
       "controls": [
-        "independent storefront entrances"
+        "independent storefront entrances",
+        "independent continuous architectural brightness"
       ],
       "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
     },
     "buildings/houses": {
       "controls": [
-        "front door"
+        "front door",
+        "independent continuous architectural brightness"
       ],
       "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
     },
     "buildings/industrial": {
       "controls": [
         "personnel doors",
-        "narrow rigid loading doors"
+        "narrow rigid loading doors",
+        "independent continuous architectural brightness"
       ],
       "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
     },
@@ -567,6 +571,24 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "levels/adapter": {
+      "controls": [
+        "independently dimmable fitted light banks"
+      ],
+      "evidence": "tests/integration/assets/built-module-lights.test.ts"
+    },
+    "levels/chamber": {
+      "controls": [
+        "independently dimmable fitted light banks"
+      ],
+      "evidence": "tests/integration/assets/built-module-lights.test.ts"
+    },
+    "levels/corridor": {
+      "controls": [
+        "independently dimmable fitted light banks"
+      ],
+      "evidence": "tests/integration/assets/built-module-lights.test.ts"
+    },
     "levels/gate": {
       "controls": [
         "split, iris, shutter and swing bulkheads"
@@ -578,6 +600,12 @@
         "independent bulkhead leaves"
       ],
       "evidence": "tests/browser/gallery-interactions.spec.ts"
+    },
+    "levels/stairs": {
+      "controls": [
+        "independently dimmable fitted light banks"
+      ],
+      "evidence": "tests/integration/assets/built-module-lights.test.ts"
     },
     "public-space/fountain": {
       "controls": [
@@ -681,6 +709,30 @@
       ],
       "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
+    "star-wars/city-building": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/city-rotunda": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/console": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/coruscant": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
     "star-wars/cr90": {
       "controls": [
         "communications array bearing",
@@ -688,6 +740,90 @@
         "engine material brightness"
       ],
       "evidence": "tests/integration/assets/cr90-controls.test.ts"
+    },
+    "star-wars/death-star": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-deck": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-flight-bay": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-flight-overlook": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-light-gallery": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-briefing": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-control": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-corridor": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-instrument": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-operations": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-service": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-shaft": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-spine": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/death-star-station-stair": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
     "star-wars/delta-7": {
       "controls": [
@@ -705,11 +841,131 @@
       ],
       "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
+    "star-wars/hand-beacon-stand": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/hand-observation-seat": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/hand-tactical-table": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/hand-walk-in-console": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/hand-wing-console": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
     "star-wars/invisible-hand": {
       "controls": [
         "engine emission brightness"
       ],
       "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/invisible-hand-aft-bulkhead": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-bridge-console": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-bridge-pendant": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-bridge-seat": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-bridge-shell": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-bridge-shell-bulkhead": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-bridge-shell-visor": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-bridge-terminal": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-broadside-festoon": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-broadside-gun-deck": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-broadside-station": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-broadside-window": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-command-bridge": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-command-chair": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-escape-gallery": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
     "star-wars/invisible-hand-escape-pod-access": {
       "controls": [
@@ -723,11 +979,77 @@
       ],
       "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
     },
+    "star-wars/invisible-hand-escape-pod-interior": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
     "star-wars/invisible-hand-express-turbolift": {
       "controls": [
         "retained installed cabin travel between two sealed landings"
       ],
       "evidence": "tests/integration/assets/invisible-hand-lift-interactions.test.ts"
+    },
+    "star-wars/invisible-hand-generals-quarters": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-main-hangar": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-main-hangar-gate": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-main-hangar-scene": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-main-hangar-truss": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-main-hangar-wall": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-observation-bay": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-observation-route": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-portal-rib": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-service-panel": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
     "star-wars/invisible-hand-ship-layout": {
       "controls": [
@@ -735,11 +1057,65 @@
       ],
       "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
     },
+    "star-wars/invisible-hand-shoulder-grille": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-support-strut": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-transfer-corridor": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-transfer-junction": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-turbolift-cabin": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-turbolift-lobby": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
     "star-wars/invisible-hand-turbolift-shaft": {
       "controls": [
         "service cabin travel to multiple measured sealed landings"
       ],
       "evidence": "tests/integration/assets/invisible-hand-lift-interactions.test.ts"
+    },
+    "star-wars/invisible-hand-utility-cylinder": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-archives": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-analysis-room": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
     "star-wars/jedi-temple-assembly": {
       "controls": [
@@ -747,11 +1123,41 @@
       ],
       "evidence": "tests/integration/assets/jedi-temple-lift-motion.test.ts"
     },
+    "star-wars/jedi-temple-beacon-room": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-blue-colonnade": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-briefing-room": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
     "star-wars/jedi-temple-cargo-case": {
       "controls": [
         "hinged lid with an open, modeled cargo volume"
       ],
       "evidence": "tests/integration/assets/jedi-temple-cargo-case-interactions.test.ts"
+    },
+    "star-wars/jedi-temple-downlight": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-exterior": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
     "star-wars/jedi-temple-flight-aperture": {
       "controls": [
@@ -759,11 +1165,59 @@
       ],
       "evidence": "tests/integration/assets/jedi-temple-approach-lights.test.ts"
     },
+    "star-wars/jedi-temple-gilded-arcade": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-hangar": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-lantern-passage": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
     "star-wars/jedi-temple-lift": {
       "controls": [
         "Council lift cabin, door thresholds closed"
       ],
       "evidence": "tests/integration/assets/jedi-temple-lift-motion.test.ts"
+    },
+    "star-wars/jedi-temple-processional-hall": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-processional-stair": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-stack-hall": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-terminal-colonnade": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/jedi-temple-window-gallery": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
     "star-wars/laat-gunship": {
       "controls": [
@@ -792,6 +1246,12 @@
       ],
       "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
+    "star-wars/mtt": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
     "star-wars/munificent": {
       "controls": [
         "engine emission brightness"
@@ -811,6 +1271,36 @@
       ],
       "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
+    "star-wars/observation-dais": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/observation-deck": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/observation-runway": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/observation-station": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/observation-transfer": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
     "star-wars/slave-i": {
       "controls": [
         "fitted boarding panels",
@@ -823,6 +1313,54 @@
         "engine emission brightness"
       ],
       "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/theed-docking-alcove": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/theed-palace": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/theed-palace-hangar": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/theed-palace-interiors": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/theed-power-core": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/theed-sconce": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/theed-service-deck": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/theed-vault-bay": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
     "star-wars/tie-bomber": {
       "controls": [
@@ -854,11 +1392,83 @@
       ],
       "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
     },
+    "star-wars/venator-aft-hangar": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-briefing": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-command-bridge": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-companionway": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-escape-gallery": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-junction": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-layout": {
+      "controls": [
+        "mounted shaft transfer and paired gates"
+      ],
+      "evidence": "tests/integration/assets/venator-lift-trip.test.ts"
+    },
+    "star-wars/venator-main-hangar": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-passage": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-relay-hall": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/venator-turbolift": {
+      "controls": [
+        "two-stop cabin transfer with phased car and landing gates"
+      ],
+      "evidence": "tests/integration/assets/venator-lift-trip.test.ts"
+    },
     "star-wars/vulture-droid": {
       "controls": [
         "optical lens brightness"
       ],
       "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+    },
+    "star-wars/walkway": {
+      "controls": [
+        "retained fixture emission brightness on installed optical stock"
+      ],
+      "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
     "star-wars/wear-star-wars-classic-belt": {
       "controls": [
@@ -994,6 +1604,18 @@
         "marker banks across all luminous rings"
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "streetscape/cycle-rack": {
+      "controls": [
+        "continuous optional lamp bank"
+      ],
+      "evidence": "tests/integration/assets/built-emitter-banks.test.ts"
+    },
+    "streetscape/direction-post": {
+      "controls": [
+        "continuous optional lamp bank"
+      ],
+      "evidence": "tests/integration/assets/built-emitter-banks.test.ts"
     },
     "streetscape/fence": {
       "controls": [
