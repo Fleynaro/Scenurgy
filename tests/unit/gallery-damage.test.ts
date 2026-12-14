@@ -396,3 +396,28 @@ it("keeps wood and masonry in one bounded, stable material chart across edits", 
     }
   }
 });
+
+it("will not bend protected stock through the back of a different flexible part", () => {
+  const frame = sheet("frame", -0.06, 0, 1);
+  const wall = sheet("wall", -0.06, -2.4, 0.5);
+  const body = sheet("skin");
+  const state = createGalleryDamageSession({
+    fracture: {
+      scale: 10,
+      body: "anchored",
+      components: [
+        profile("skin", { dent: 1 }),
+        profile("frame", { structure: "root", fixed: true }),
+        profile("wall", { recessDepth: 0.04 }),
+      ],
+    },
+    meshes: [body, frame, wall],
+  });
+  for (const x of [0, -2.4]) {
+    expect(state.deform(above(state, x), 1)).toMatchObject({ reason: "rigid", changed: [] });
+    expect(state.meshes).toEqual([body, frame, wall]);
+  }
+  expect(state.deform(above(state, 3), 1).changed.map(({ index }) => index)).toEqual([0]);
+  expect(state.meshes[1]).toBe(frame);
+  expect(state.meshes[2]).toBe(wall);
+});

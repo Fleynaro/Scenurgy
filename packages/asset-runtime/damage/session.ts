@@ -28,7 +28,7 @@ interface PressPose {
   readonly site: PressSite;
   readonly anchor: FractureHit;
   readonly depth: number;
-  readonly warp: ReturnType<typeof prepareBend>;
+  readonly warp: NonNullable<ReturnType<typeof prepareBend>>;
 }
 
 /** @param model - Immutable opt-in Gallery build. @returns One worker-owned
@@ -101,7 +101,13 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     if (more <= capacity * 1e-9) return { ...noChange, reason: "saturated" };
     const anchor = pose?.anchor ?? hit;
     const depth = (pose?.depth ?? 0) + more;
-    const warp = pose?.warp ?? prepareBend(meshes, pages, anchor, radius);
+    const warp =
+      pose?.warp ??
+      prepareBend(meshes, pages, anchor, radius, (part) => {
+        const owner = response(part);
+        return !owner.fixed && owner.recessDepth === undefined;
+      });
+    if (!warp) return { ...noChange, reason: "rigid" };
     const result = publish(warp(depth), { radius, debris: [], removed: 0 });
     if (result.changed.length) {
       if (old) recent.splice(recent.indexOf(old), 1);

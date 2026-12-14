@@ -169,6 +169,9 @@ function displace(
 /** @param meshes - Latest live stock, including previous lining.
  * @param pages - Current bounded pages. @param hit - Current contact.
  * @param radius - Nominal display radius.
+ * @param permitted - Whether a triangle owner may move. Refuse the entire
+ * press on real overlap with protected stock: moving just one side of
+ * a welded vertex could tear open a sealed wall or fixed support.
  * @returns A rest-pose projection. Surfaces and UVs follow each new
  * barycentric vertex. No subtraction, support release or filling across gaps. */
 export function prepareBend(
@@ -176,6 +179,7 @@ export function prepareBend(
   pages: readonly Page[][],
   hit: FractureHit,
   radius: number,
+  permitted: (part: string) => boolean,
 ) {
   const axes = axesFor(hit);
   const volume = {
@@ -196,6 +200,7 @@ export function prepareBend(
       for (let i = page.first; i < page.end; i += 3) {
         const cut = partition(mesh, i, volume);
         if (!cut) continue;
+        if (!permitted(page.range.part)) return;
         active = true;
         if (++faces > 100000) throw new RangeError("Deformation face budget exceeded");
         sectors(cut.inside, axes, hit.point, radius, cut.retained);
