@@ -1,3 +1,4 @@
+import type { GalleryFixture } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   checkedGalleryValues,
   canonicalAssetRecipe,
@@ -22,7 +23,7 @@ import { key, palette, type Schema, type Settings } from "./settings";
 
 /** A single builder family decides all measurements. It receives no scene
  * query, style word, catalog label or example index. */
-interface Builder<D extends Schema> {
+interface Builder<D extends Schema> extends GalleryFixture<Settings<D>> {
   /** Versioned field schema. */ readonly controls: D;
   /** @param yard - Temporary member list. @param settings - Fully checked assignment. */
   compose(yard: Yard, settings: Settings<D>): void;
@@ -212,14 +213,15 @@ export function register<D extends Schema>(builder: Builder<D>, p: Presentation<
           throw RangeError("Unknown rural detail");
         const level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
         const settings = parse(raw),
-          { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(
+          { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+        return buildGalleryFixture(
           manifest,
           link,
           settings,
           level,
           Number(settings.seed ?? 0),
           palette(settings, level),
+          builder,
         );
       },
     };

@@ -6,11 +6,17 @@ Open masonry shaft with independently optional roof, hand drum and bucket. The s
 
 ![Four generated draw well configurations](examples.jpg)
 
+## Models controls
+
+Change **Interact → Bucket drop** to turn the crank and drum, pay out rope and lower the pail with both bands and the bail. At 0% the pail is raised. At 100% its base stays 120 mm above local zero. Only the free rope span stretches, about its upper end; length changes by exactly the movement of the bail. With no bucket you can still turn the crank. The bare curb has no control.
+
+[Travel checks and retained costs](../README.md#operate-the-installed-hardware)
+
 ## Construction and limits
 
 A real polygonal opening in XZ. Each block uses distinct inner and outer chord widths derived from the same angular interval. Staggering alternate courses by half a block breaks vertical seams. The cap extends outwards only. The bore is the guaranteed diameter between parallel supporting lines, not the diameter across corners. Every bottom segment supplies a ground bearing. The seed controls mixed stone finishes.
 
-The mouth datum does not cut terrain. Removing both canopy and drum leaves only the open curb. Either can keep the posts independently. Roof rise, overhang and overlapping courses determine the canopy. When fitted, a wound drum carries an optional open staved pail and bail whose lowest setting stays above zero. Metal bands on the posts retire at far, and bevels and turned sections simplify. Work grows as masonry courses times blocks, plus covering rows, rope wraps and fixed bucket wedges. No water source, winch mechanics or terrain shaft is created.
+The mouth datum does not cut terrain. Removing both canopy and drum leaves only the open curb. Either can keep the posts independently. Roof rise, overhang and overlapping courses determine the canopy. When fitted, a wound drum carries an optional open staved pail and bail whose lowest setting stays above zero. Metal bands on the posts retire at far, and bevels and turned sections simplify. Work grows as masonry courses times blocks, plus covering rows, rope wraps and fixed bucket wedges. No water source, load simulation or terrain shaft is created.
 
 The [pack contract](../README.md) defines local metres, bearings, semantic and optical identities, conservative collision, deterministic generation and unsupported gameplay. All four examples are edits to these same controls, not style selectors.
 

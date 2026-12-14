@@ -1,3 +1,4 @@
+import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import type { Yard } from "../workshop/assembly";
 import {
   choice,
@@ -9,7 +10,7 @@ import {
   pigment,
   type Settings,
 } from "../workshop/settings";
-import { sides, X, Z } from "../workshop/stock";
+import { Y, sides, X, Z } from "../workshop/stock";
 import { register } from "../workshop/provider";
 
 const controls = {
@@ -38,6 +39,61 @@ type Params = Settings<typeof controls>;
  * cap taper and liquid width derive from the same cross-section. */
 class TroughBuilder {
   readonly controls = controls;
+  /** @param p - Measured lip thickness, standpipe and basin width.
+   * The rotating elbow must stay above the water and inside the tank at
+   * either hand. Leave room for the 24.5 mm outside tip radius and the lip.
+   * The valve spindle is stationary: only the transverse hand bar turns. */
+  preview(p: Params) {
+    if (!p.plumbing) return {};
+    const side = p.valveSide ? 1 : -1;
+    const x = (side * (p.length - p.gauge)) / 2,
+      rim = p.lift + p.depth;
+    const lip = p.lip ? 0.79 * p.gauge : 0;
+    const reach = Math.min(0.32, p.length / 4);
+    const limit = Math.asin(Math.min(0.93, (p.width / 2 - lip - 0.0245 - 0.01) / reach));
+    // The falling end of the 124 × 22 mm crosshead sweeps a tilted
+    // rectangle. Its lowest corner must remain at least 1 mm above the rim.
+    const sweep = Math.asin((0.059 - lip) / Math.hypot(0.062, 0.011)) - Math.atan2(0.011, 0.062);
+    const joints: GalleryJoint[] = [
+      {
+        id: "swing",
+        path: ["inlet"],
+        label: "Spout direction",
+        initial: 0.5,
+        durationTicks: 90,
+        stops: [
+          { id: "back", label: "Back", value: 0 },
+          { id: "centre", label: "Centre", value: 0.5 },
+          { id: "front", label: "Front", value: 1 },
+        ],
+        motions: ["fill.inlet.arc", "fill.spout.0"].map((root) => ({
+          root,
+          kind: "hinge",
+          axis: Y,
+          pivot: [x, rim + p.spout, 0],
+          radians: 2 * side * limit,
+        })),
+      },
+      {
+        id: "turn",
+        path: ["inlet"],
+        label: "Valve lever",
+        initial: 0,
+        durationTicks: 34,
+        motions: [
+          {
+            root: "fill.handle.0",
+            kind: "hinge",
+            axis: Z,
+            pivot: [x, rim + 0.06, 0],
+            radians: sweep,
+          },
+        ],
+      },
+    ];
+    return { joints };
+  }
+
   /** @param w - One measured object. @param p - Controls in metres and fractions. */
   compose(w: Yard, p: Params) {
     const a = p.length / 2,
@@ -132,8 +188,8 @@ class TroughBuilder {
         0.062,
       );
     if (!p.plumbing) return;
-    // Keep the valve rigidly on the inlet rather than pretending to simulate
-    // the water or float. The free end deliberately overhangs the inner tank.
+    // The valve spindle remains rigidly seated on the inlet. The measured
+    // crossbar can turn on that spindle without changing the water volume.
     const x = side * (a - t / 2),
       tip = x - side * Math.min(0.32, a / 2),
       v = u + p.spout;

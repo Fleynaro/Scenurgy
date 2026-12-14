@@ -617,6 +617,36 @@
       ],
       "evidence": "tests/integration/assets/public-space-interactions.test.ts"
     },
+    "rural-stock/draw-well": {
+      "controls": [
+        "crank with synchronized drum, variable rope span and optional suspended pail"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "rural-stock/greenhouse": {
+      "controls": [
+        "front leaves and independent optional rear entrance"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "rural-stock/stock-trough": {
+      "controls": [
+        "tank-bounded swivelling spout and separate inlet lever"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "rural-stock/wheelbarrow": {
+      "controls": [
+        "tip handles, tray and shoes around wheel axle"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "rural-stock/windpump": {
+      "controls": [
+        "bounded rotor index with ground clearance check"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
     "settlement/site-boat": {
       "controls": [
         "rudder and linked tiller",

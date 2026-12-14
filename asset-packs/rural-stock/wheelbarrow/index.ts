@@ -1,3 +1,5 @@
+import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
 import type { Yard } from "../workshop/assembly";
 import {
   choice,
@@ -40,6 +42,36 @@ type Params = Settings<typeof controls>;
  * pickable and supported; no traction or rigid-body simulation is implied. */
 class WheelbarrowBuilder {
   readonly controls = controls;
+  /** @param _p - Geometry is already checked. @param stock - Measured pivot.
+   * Tip the tray and undercarriage around the real axle, not the tray floor.
+   * Keeping both wheel sectors and the axle fixed avoids dipping a polygon
+   * wheel below grade. The operator holds this pose; no traction is implied. */
+  preview(_p: Params, stock: AssetConstruction) {
+    const pivot = stock.parts.find((part) => part.id === "frame.axle.0")?.pose.position;
+    if (!pivot) throw Error("Missing wheelbarrow axle");
+    const joint: GalleryJoint = {
+      id: "tip",
+      path: ["frame"],
+      label: "Lift handles",
+      initial: 0,
+      durationTicks: 108,
+      fixed: ["frame.axle.0"],
+      stops: [
+        { id: "park", label: "Park", value: 0 },
+        { id: "carry", label: "Raise feet", value: 0.2 },
+        { id: "tip", label: "Tip tray", value: 1 },
+      ],
+      motions: ["group.tray", "group.frame", "group.left", "group.right"].map((root) => ({
+        root,
+        kind: "hinge",
+        pivot,
+        axis: Z,
+        radians: (5 * Math.PI) / 18,
+      })),
+    };
+    return { joints: [joint] };
+  }
+
   /** @param w - Measured assembly. @param p - Geometry controls. */
   compose(w: Yard, p: Params) {
     const a = p.length / 2,

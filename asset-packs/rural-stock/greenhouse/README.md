@@ -6,6 +6,12 @@ Empty glazed gable with independent bay rhythm, door travel and missing sheets. 
 
 ![Four generated glasshouse configurations](examples.jpg)
 
+## Models controls
+
+Each entrance owns one pair of sliding leaves. Open **Interact → Front doors** and slide them together or apart. Set **Second entrance** before generation to operate the rear pair separately. The two stiles, rails, pane and handle move as a leaf. The track, posts and remaining glass do not follow. **Door travel** supplies only the starting pose.
+
+[Travel checks and retained costs](../README.md#operate-the-installed-hardware)
+
 ## Construction and limits
 
 The glazed bays run on Z and the entry faces +Z. Clear span, eaves and ridge rise place both inclined rafters and glass sheets; the gable panel tapers towards a real ridge. Length is `bays × pitch`, not a preset-specific footprint. One opaque knee sits below each clear wall. On each end, a jamb pair straddles the centre. Two leaves travel outwards on a raised track when `opening` increases. A second entrance replaces the rear centre wall, not the entire end.

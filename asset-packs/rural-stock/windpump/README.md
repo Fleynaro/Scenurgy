@@ -2,9 +2,15 @@
 
 [Rural stock](../README.md) · [Construction](index.ts) · [Shared geometry](../workshop/README.md) · [Provider tests](../../../tests/integration/assets/rural-stock.test.ts)
 
-Standing lattice frame, pitched rotor, vane and optional wellhead. Static geometry only. The stable operation is `rural-stock:make.windpump`; its single output is `rural-stock:kind.windpump`.
+Standing lattice frame, indexable rotor, vane and optional static wellhead. The stable operation is `rural-stock:make.windpump`; its single output is `rural-stock:kind.windpump`.
 
 ![Four generated windpump configurations](examples.jpg)
+
+## Models controls
+
+Choose **Interact → Rotor index → Spin rotor**. The hub, spokes, fitted sails, rim and shaft rotate about the measured rotor axis. Two complete turns plus half the blade spacing leave a visible change of phase. Missing blades stay absent. A sail whose swept tip would reach the ground disables the stroke, even if the starting phase clears it. There is no wind, water or drivetrain simulation.
+
+[Travel checks and retained costs](../README.md#operate-the-installed-hardware)
 
 ## Construction and limits
 

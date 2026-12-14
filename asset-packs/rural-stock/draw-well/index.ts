@@ -1,3 +1,4 @@
+import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import type { Yard } from "../workshop/assembly";
 import {
   choice,
@@ -11,7 +12,7 @@ import {
   variation,
   type Settings,
 } from "../workshop/settings";
-import { sides, X, type V } from "../workshop/stock";
+import { Y, sides, X, type V } from "../workshop/stock";
 import { annulus } from "../workshop/wedges";
 import { register } from "../workshop/provider";
 const controls = {
@@ -45,6 +46,53 @@ type Params = Settings<typeof controls>;
  * would have to cut a terrain opening or provide an actual water source. */
 class DrawWellBuilder {
   readonly controls = controls;
+  /** @param p - Winding geometry, not a mutable replay of the builder.
+   * At full lift the bare span is 0.21 m (pail base to eye = 0.46 m).
+   * The rope unrolls on the +Z tangent about +X, so increasing drop turns
+   * the crank by paid-out length / tangent radius. Only the free span scales:
+   * a child output on the drop overrides the rotating winch assembly. */
+  preview(p: Params) {
+    if (!p.windlass) return {};
+    const axis = p.height + p.lift,
+      travel = axis - 0.79,
+      tangent = 0.089;
+    const suspended: GalleryJoint["motions"] = p.bucket
+      ? [
+          {
+            root: "winch.rope.drop",
+            kind: "axialScale",
+            axis: Y,
+            anchor: [0, axis, tangent],
+            initialScale: 0.21,
+            finalScale: 0.21 + travel,
+          },
+          ...["group.pail", "group.upper", "group.lower"].map((root) => ({
+            root,
+            kind: "translate" as const,
+            delta: [0, -travel, 0] as const,
+          })),
+        ]
+      : [];
+    const control: GalleryJoint = {
+      id: "wind",
+      path: ["winch"],
+      label: p.bucket ? "Bucket drop" : "Unloaded crank",
+      initial: p.bucket ? p.drop : 0,
+      durationTicks: p.bucket ? Math.ceil(travel * 148) : 120,
+      motions: [
+        {
+          root: "group.winch",
+          kind: "hinge",
+          pivot: [0, axis, 0],
+          axis: X,
+          radians: p.bucket ? travel / tangent : 2.5 * Math.PI,
+        },
+        ...suspended,
+      ],
+    };
+    return { joints: [control] };
+  }
+
   /** @param w - Local construction. @param p - Admitted dimensions. */
   compose(w: Yard, p: Params) {
     const r = p.bore / 2,

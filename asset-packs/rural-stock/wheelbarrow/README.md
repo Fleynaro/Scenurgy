@@ -6,11 +6,17 @@ Open flared tray, parking shoes, projecting grips and disc or spoked running sto
 
 ![Four generated wheelbarrow configurations](examples.jpg)
 
+## Models controls
+
+Choose **Interact → Lift handles** and select **Park**, **Raise feet** or **Tip tray**. The hands would hold the tray, grips and shoes together as a rigid assembly. The wheel or wheel pair stays on the ground, with the measured axle as the pivot. This is a supported inspection pose, not autonomous travel or evidence of a balanced load.
+
+[Travel checks and retained costs](../README.md#operate-the-installed-hardware)
+
 ## Construction and limits
 
 The tray extends along X with handles at the positive end. Four flared sheets meet along their corner lines; changing end rake and side flare alters the floor footprint independently. An open bed datum, optional lip and two grip datums remain distinct from the parked bearings. Two parking shoes and one or two tyres meet Y=0. Paired tyres sit outboard of the fork, allowing wide treads on a narrow pan.
 
-A ring of tyre sectors surrounds an independently finished rim. The bottom sector is horizontal, so contact does not depend on radial sampling. With zero spokes a solid metal disc fills the opening. Otherwise rods run from the hub to the rim and the intervening holes are real. Near adds frame bolts. Coarser LODs retain the wheel topology but reduce section detail. Work grows as wheel count times sectors and spokes. No contents, kinematics, push action or balance simulation.
+A ring of tyre sectors surrounds an independently finished rim. The bottom sector is horizontal, so contact does not depend on radial sampling. With zero spokes a solid metal disc fills the opening. Otherwise rods run from the hub to the rim and the intervening holes are real. Near adds frame bolts. Coarser LODs retain the wheel topology but reduce section detail. Work grows as wheel count times sectors and spokes. No contents, push action, load physics or balance simulation.
 
 The [pack contract](../README.md) defines local metres, bearings, semantic and optical identities, conservative collision, deterministic generation and unsupported gameplay. All four examples are edits to these same controls, not style selectors.
 
