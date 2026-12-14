@@ -302,7 +302,7 @@ export class Kinematics {
   /** Job-local scratch. */
   private readonly body: Skeleton;
   /** @param rig - Validated rest skeleton with canonical role names. */
-  constructor(rig: AssetRig) {
+  constructor(rig: Pick<AssetRig, "joints" | "stature" | "channels">) {
     this.body = new Skeleton(rig);
     this.joints = this.body.order.map((j) => j.limit);
   }

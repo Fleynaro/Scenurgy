@@ -13,6 +13,9 @@ export interface WalkInput {
   readonly running: boolean;
 }
 
+/** Nominal horizontal metres per second, shared by integration and gait retiming. */
+export const footSpeed = { walk: 1.65, run: 5.4 } as const;
+
 const radius = 0.31,
   height = 1.85,
   stepHeight = 0.27;
@@ -141,7 +144,7 @@ export function stepWalk(
     return { ...pose, speed: 0, blocked: true };
   if (!magnitude) return { ...pose, speed: 0, blocked: false };
   const heading = yaw + Math.atan2(right, forward);
-  const distance = Math.min(1, magnitude) * (input.running ? 5.4 : 1.65) * dt;
+  const distance = Math.min(1, magnitude) * (input.running ? footSpeed.run : footSpeed.walk) * dt;
   // Collision is continuous. Only terrain height needs subdivision, to
   // distinguish a kerb from walking off a bridge even on a coarse fixed clock.
   const count = Math.ceil(distance / 0.14);

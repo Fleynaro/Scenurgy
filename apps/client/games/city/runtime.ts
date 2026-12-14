@@ -99,7 +99,7 @@ export function streetPlay(
   let walker = start;
   let facing = start.yaw;
   let speed = 0;
-  let walked = 0;
+  let stridePhase = 0;
   let seconds = 0;
   let active = 0;
   let mode: CityMode = "walking";
@@ -191,7 +191,7 @@ export function streetPlay(
       door.latch
         ? { pivot: door.hinge.pivot, latch: door.latch, radians: door.hinge.radians }
         : undefined,
-      pedestrian(walked, entering ? speed : 0, seconds),
+      pedestrian.atPhase(stridePhase, entering ? speed : 0, seconds),
     );
     chosen.physics.park();
     blocks[index] = parkedBlock("city-parked-" + index, pose, chosen.vehicle.rig);
@@ -251,7 +251,10 @@ export function streetPlay(
       dt,
       blocks,
     );
-    walked += Math.hypot(next.x - walker.x, next.z - walker.z);
+    // Integrate only actual distance in this tick's gait. Retiming all past
+    // metres at sprint cadence would teleport the supporting foot on Shift.
+    const travel = Math.hypot(next.x - walker.x, next.z - walker.z);
+    stridePhase = (stridePhase + travel / pedestrian.stride(next.speed)) % 1;
     seconds += dt;
     speed = next.speed;
     walker = next;
@@ -278,7 +281,7 @@ export function streetPlay(
     avatar.root.position.set(walker.x - origin[0], walker.y, walker.z - origin[1]);
     avatar.root.rotation.y = walker.yaw;
     avatar.root.scaling.setAll(1);
-    avatar.solve(pedestrian(walked, speed, seconds));
+    avatar.solve(pedestrian.atPhase(stridePhase, speed, seconds));
   }
 
   return {
@@ -333,7 +336,7 @@ export function streetPlay(
       active = 0;
       walker = start;
       facing = start.yaw;
-      speed = walked = seconds = 0;
+      speed = stridePhase = seconds = 0;
       walkEye.chase();
       pedals.clear();
     },

@@ -4,21 +4,56 @@ import type { Gait, GaitControls, Waypoint } from "./input";
 
 /** Intentional medium walk. Position values are metres, cadence is steps/s,
  * speed is signed m/s, swing and heading are radians, slope is rise/run.
- * Stance occupies 62% of a full stride, overlapping the opposite stance. */
+ * Stance occupies 51% of a full stride, overlapping the opposite stance. */
 const defaults: Required<GaitControls> = {
   speed: 1.2,
   cadence: 1.9,
   width: 0.16,
-  lift: 0.085,
-  stance: 0.62,
+  lift: 0.155,
+  stance: 0.51,
   heading: 0,
-  swing: 0.4,
+  swing: 0.135,
   limp: 0,
   load: 0,
   slope: 0,
   stepHeight: 0,
   stepDepth: 0.35,
 };
+
+/** @param leg - Hip-to-ankle height in bind metres.
+ * @param run - Jog rather than walking.
+ * @param pace - Optional target travel in m/s when retiming a live cycle.
+ * @returns A level, repeatable gait
+ * in the same authored units as an arbitrary Director track. The stride
+ * length scales with the leg, not with a hat, torso or long-necked head.
+ * See README for the capture and why stance is the flat plant only. */
+export function levelStride(leg: number, run: boolean, pace?: number) {
+  const normal = leg * (run ? 1.365 : 0.77);
+  const reference = (2 * normal) / (run ? 0.75 : 1.125);
+  const speed = pace ?? reference;
+  if (!(speed > 0 && Number.isFinite(speed))) throw RangeError("Expected a positive gait speed");
+  // A brisk walk or sprint is not just a sped-up jog. Allocate part of the
+  // speed increase to longer strides, bounded by the planted leg's reach.
+  const step = normal * (1 + clamp((speed / reference - 1) * 0.25, -0.14, 0.15));
+  const cadence = speed / step;
+  const duration = 2 / cadence;
+  return {
+    step,
+    duration,
+    controls: {
+      speed,
+      cadence,
+      swing: run ? 0.33 : defaults.swing,
+      lift: leg * (run ? 0.3 : 0.18),
+      stance: run ? 0.16 : defaults.stance,
+      width: leg * (run ? 0.09 : 0.14),
+    },
+  };
+}
+
+/** @param stance - Fraction of a stride with the ankle pinned.
+ * @returns Continuous walking-to-running style, even during a limp. */
+const running = (stance: number) => clamp((0.5 - stance) / 0.18);
 
 /** Route integrals at a common quadrature knot. */
 interface Knot {
@@ -145,15 +180,40 @@ export function footfall(gait: Gait, side: Side, ankle: number) {
     b = gait.anchor(from + 2);
   const start = pivot(a),
     end = pivot(b);
-  const t = ease(swing),
-    path = mix(start, end, t);
-  // Clear a higher tread before crossing its edge. On a descent the same
-  // profile runs backwards. Separate toe-off and heel preparation from lift.
+  const run = running(c.stance);
+  // Ankle travel lags hip travel: the knee comes through before the
+  // heel. Fit a monotone quintic, with zero velocity at both contacts,
+  // to the normalised heel-to-heel displacement (about 1/3 at mid-swing).
+  // Keep authored stair clearance and reversed movement independent.
+  // Fade the asymmetry through a stop instead of jumping when reversing.
+  const forward = c.stepHeight === 0 ? ease(c.speed / 0.35) : 0;
+  const arch = swing * (1 - swing);
+  const recovery =
+    swing * swing * (3 - 2 * swing) -
+    (3 - 0.45 * run + (5.4 - 3 * run) * (swing - 0.5)) * arch * arch;
+  const t = forward === 1 ? recovery : forward * recovery + (1 - forward) * ease(swing);
+  const path = mix(start, end, t);
   const rise = end[1] - start[1];
   const ramp = c.stepHeight === 0 ? t : ease(rise > 0 ? 2 * swing : 2 * swing - 1);
-  const wave = Math.sin(Math.PI * swing) ** 2;
+  // Broader recovery than a squared sine, especially just after toe-off.
+  // A short quintic shoulder makes takeoff and landing C1. Ankle height
+  // bounds plantar flexion on short or fading steps.
+  const u = swing + (0.38 - 0.23 * run) * arch;
+  const plateau = 4 * u * (1 - u);
+  const arc = plateau * (1 - (0.52 - 0.61 * run) * (1 - plateau)) * ease(arch * 9);
+  const wave = forward === 1 ? arc : forward * arc + (1 - forward) * Math.sin(Math.PI * swing) ** 2;
   const lift = wave * c.lift * (1 - 0.32 * sign * c.limp);
-  const pitch = 0.28 * Math.sin(2 * Math.PI * swing) * wave * Math.sign(c.speed);
+  // Account for the toe lever while the ankle is rising. A cubic bound
+  // approximates the available rotation before the toe reaches the floor;
+  // avoid a high pitch just after push-off on short or lightly lifted feet.
+  const clearance = lift / Math.max(0.001, 2.6 * ankle);
+  const roll = wave * (1.12 + 0.31 * run - (1.85 - 0.25 * run) * ease((swing - 0.37) / 0.62));
+  const limited = Math.min(roll, clearance * (1 + clearance * (0.16 + 0.27 * clearance)));
+  const pitch =
+    forward === 1
+      ? limited
+      : forward * limited +
+        (1 - forward) * 0.28 * Math.sin(2 * Math.PI * swing) * wave * clamp(c.speed / 0.35, -1, 1);
   const turn: V = [
     pitch - Math.atan(a.slope + (b.slope - a.slope) * t),
     a.heading + (b.heading - a.heading) * t,
@@ -178,18 +238,21 @@ export function stride(gait: Gait, leg: number) {
     lateral = Math.cos(Math.PI * phase);
   // Short contact gives spring-like compression, while walking vaults over
   // the supporting leg and drops at double support. Blend continuously.
-  const run = clamp((0.56 - c.stance) / 0.18);
+  const run = running(c.stance);
+  // Compression follows, rather than anticipates, the supporting foot.
+  // Reuse the two carriers for the small phase delays (one cycle/stride).
+  const spring = 0.81 * s - 0.586 * lateral;
   const crouch =
-    0.012 +
-    0.049 * s * s +
-    run * (0.11 - 0.135 * s * s) +
+    (1 - run) * (0.013 + 0.028 * s * s) +
+    run * (0.099 - 0.108 * spring * spring) +
     0.025 * c.load +
     0.026 * c.limp * lateral;
-  const offset: V = [(0.051 - 0.027 * run) * leg * lateral, -leg * crouch, 0];
+  const transfer = (0.027 - 0.033 * run) * lateral + (0.016 - 0.005 * run) * s;
+  const offset: V = [leg * transfer, -leg * crouch, 0];
   const rotations: Record<string, V> = {
-    hips: [0, 0.096 * s, 0.032 * lateral],
-    spine: [0.035 + 0.1 * run + 0.08 * c.load + 0.19 * c.slope, -0.121 * s, -0.054 * lateral],
-    chest: [0.026 * c.load, -0.067 * s, -0.017 * lateral],
+    hips: [0, 0.052 * s, 0.026 * lateral],
+    spine: [0.015 + 0.122 * run + 0.08 * c.load + 0.19 * c.slope, -0.089 * s, -0.043 * lateral],
+    chest: [0.026 * c.load, -0.037 * s, -0.014 * lateral],
     neck: [-0.021 - 0.065 * run, 0.076 * s, 0.03 * lateral],
   };
   for (const side of ["left", "right"] as const) {
@@ -198,9 +261,9 @@ export function stride(gait: Gait, leg: number) {
     // actor reduces swing amplitude without freezing the shoulder girdle.
     const swing = sign * s * c.swing * (1 - 0.46 * c.load - 0.25 * sign * c.limp);
     rotations[side + "Shoulder"] = [0, -0.035 * s, sign * (0.025 + 0.025 * run)];
-    rotations[side + "UpperArm"] = [0.06 + 0.3 * run - swing, 0, 0.035 * sign];
+    rotations[side + "UpperArm"] = [0.032 + 0.395 * run - swing, 0, 0.035 * sign];
     rotations[side + "Forearm"] = [
-      -0.18 - 0.82 * run - 0.14 * sign * Math.sin(Math.PI * phase - 0.44),
+      -0.105 - 1.48 * run - 0.13 * sign * (0.91 * s - 0.42 * lateral),
       0,
       0,
     ];

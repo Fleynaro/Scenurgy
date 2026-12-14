@@ -20,9 +20,41 @@ Run `npx vitest run tests/unit/motion-kinematics.test.ts` from the repository ro
 
 `compileGait(duration, controls)` builds midpoint integrals of signed speed (m/s), heading (radians from +Z towards +X), slope (rise per horizontal metre) and cadence (positive steps/s) over the entire window. Uniform intervals at 60 Hz are capped at 4096. Cost is linear in interval count on compilation. Each foot uses two binary searches at sample time, independent of elapsed time. Forward and reverse seeking use identical knots. Rapid key changes inside one interval may be undersampled.
 
-The root follows the integrated route. Integer phase is the centre of stance, even on the left and odd on the right. Feet plant at fixed positions, widths and headings sampled by inverse cadence. An interval shorter than a half stride allows flight. Foot paths use a quintic swing and squared-sine clearance. Discrete treads rise by `stepHeight` metres every `stepDepth` horizontal metres, centred at integer multiples of depth. The root follows their average grade. Align speed divided by cadence to the tread depth to step on successive centres. A continuous slope can be superimposed. Terrain is an explicit profile, with no mesh raycasts.
+The root follows the integrated route. Integer phase is the centre of stance, even on the left and odd on the right. Feet plant at fixed positions, widths and headings sampled by inverse cadence. An interval shorter than a half stride allows flight. Foot paths use a delayed quintic on forward strides, retaining symmetric recovery and squared-sine clearance on stairs and in reverse. Discrete treads rise by `stepHeight` metres every `stepDepth` horizontal metres, centred at integer multiples of depth. The root follows their average grade. Align speed divided by cadence to the tread depth to step on successive centres. A continuous slope can be superimposed. Terrain is an explicit profile, with no mesh raycasts.
 
-Defaults are 1.2 m/s at 1.9 steps/s, 0.16 m between ankle centres, lift 0.085 m, stance 0.62 of a stride, arm swing 0.4 radians, no limp or load, level ground with a 0.35 m tread depth. Signed limp in [−1,1] shortens left support for positive values and right for negative values. Load in [0,1] adds crouch and lean while reducing arm swing. The support fraction is bounded internally to [0.05,0.95] after limp compensation. Walk and run share a continuous compression model. At the authored route boundaries foot anchors are clamped to the route endpoints.
+Defaults are 1.2 m/s at 1.9 steps/s, 0.16 m between ankle centres, lift 0.155 m, stance 0.51 of a stride, arm swing 0.135 radians, no limp or load, level ground with a 0.35 m tread depth. Signed limp in [−1,1] shortens left support for positive values and right for negative values. Load in [0,1] adds crouch and lean while reducing arm swing. The support fraction is bounded internally to [0.05,0.95] after limp compensation. Walk and run share a continuous compression model. At the authored route boundaries foot anchors are clamped to the route endpoints.
+
+### Calibrating level walking and running
+
+The source of the measurements is the [CMU Graphics Lab Motion Capture Database, subject 35](https://mocap.cs.cmu.edu/search.php?subjectnumber=35). The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. See [CMU's use terms](https://mocap.cs.cmu.edu/) and [capture and unit notes](https://mocap.cs.cmu.edu/info.php). Do not distribute or resell motion files with this tool. Neither the originals nor a converted sequence is needed by the game.
+
+[Offline analysis](../../../tools/gait-reference.py) uses one ASF and three AMC files. It verifies SHA-256, walks the parent graph, composes each bone's axis basis × ordered DOF rotation × inverse basis, then applies the offset. CMU units are scaled by `0.0254 / 0.45` metres, time by 120 Hz. The knee is the **end** of the femur, not its origin. The ankle is the end of the tibia. Project horizontal travel onto +Z, subtract the mean of the two hip pivots from each limb position, and measure bend between the actual link vectors. Divide distances by hip-to-knee plus knee-to-ankle length to compare different bodies.
+
+- Fit: 35_06 walk, zero-based left midstance to midstance 137→272 (1.190 m/s, 1.778 steps/s); 35_17 jog, 39→129 (3.174 m/s, 2.667 steps/s). The step is 0.767 / 1.363 leg lengths. The recovering knee leads the ankle; peak ankle lift is 17.8 / 26.9 cm. Elbow bend spans 15–31° walking but 99–119° jogging. The pelvis rises over the supporting leg while walking, but compresses after contact while running.
+- Check: next 35_06 cycle 272→409 and separate 35_18 jog 37→130. These are **not** additional subjects. There is no claim of biomechanical accuracy on other motion styles, stairs, grades or sprints.
+- [Procedural fit](gait.ts): use the two carrier phases for pelvic transfer and arm lag, a delayed monotone swing, early ankle lift and a toe-clearance bound. A pinned ankle (`stance` 0.51 / 0.16) is only the flat part, not the full time in contact: at push-off and landing the heel or toe can still be near the ground. Contact here is a kinematic estimate, not a force-plate measurement. On the level launch skin, at 64 samples including half-keys, both shoes cleared 1 cm for 0% of the walking cycle and 44% of the running cycle. Maximum observed floor penetration was under 2 mm.
+- [Cycle compilation](cycle.ts) runs ordinary procedural IK over the middle of three strides, removing only route travel. Gallery uses 32 keys and a repeated endpoint. City uses 32 keys on its clip-free palette, with a bounded step extension to accommodate its 1.65 / 5.4 m/s speeds. Advance a single phase by **actual horizontal travel this tick** divided by current stride length, not by wall time or by re-timing cumulative past travel when Shift changes. Blend poses at the same phase. There is no capture parser or per-frame IK in these two playback paths. Arbitrary authored routes still use the live solver, not a loop.
+
+#### Reproduction
+
+Save the original `35.asf`, `35_06.amc`, `35_17.amc` and `35_18.amc` from the [subject directory](http://mocap.cs.cmu.edu/subjects/35/) outside the checkout, preserving line endings. From the repository root with dev dependencies, Python 3, NumPy and SciPy:
+
+```sh
+npx vite-node tools/gait-probe.ts > /tmp/gait-probe.json
+python tools/gait-reference.py /path/to/35 /tmp/gait-probe.json
+npx vitest run tests/integration/assets/gait-calibration.test.ts tests/unit/motion-kinematics.test.ts tests/unit/city-walk.test.ts tests/unit/city-boarding.test.ts
+```
+
+The Python command also works with just the input folder. The optional [FK probe](../../../tools/gait-probe.ts) compares 64 equal phases, aligned to left midstance on the 1.74 m launch performer, using actual gallery tracks and the City pose sampler. Original Gallery started at foot strike: align by 19/64 (walk) or 12/64 (run); all other paths start at midstance. These are **phase-normalised trajectory** comparisons at the donor's leg length, not measurements of travel speed. Values are RMS errors, old → calibrated:
+
+| Reference   | Gallery ankle Z (cm) | City ankle Z (cm) | Gallery knee (°) | City knee (°) |
+| ----------- | -------------------: | ----------------: | ---------------: | ------------: |
+| Walk, fit   |           14.0 → 3.5 |        18.5 → 5.5 |       10.8 → 8.0 |    20.3 → 7.2 |
+| Jog, fit    |           21.6 → 2.3 |        35.0 → 6.3 |      24.8 → 12.2 |    23.0 → 8.9 |
+| Walk, check |           15.6 → 3.6 |        19.0 → 4.9 |       11.8 → 8.6 |    21.0 → 7.9 |
+| Jog, check  |           23.5 → 2.4 |        35.5 → 4.7 |      25.1 → 13.5 |   23.5 → 10.3 |
+
+Not every component improved. On held-out walking, Gallery vertical wrist error rose from 12.4 to 14.1 cm and the pelvis bob error from 0.7 to 1.7 cm, though the wrist's fore-aft error fell from 13.2 to 4.3 cm. Keep the actor's own limb lengths rather than extending joints to force agreement. [Regression tests](../../../tests/integration/assets/gait-calibration.test.ts) check skinned floor contact, plant drift, cycle retiming, rig scale, and continuous reversal without downloading anything.
 
 ## Coupled pose evaluation
 
