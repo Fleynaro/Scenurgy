@@ -482,6 +482,32 @@
       ],
       "evidence": "tests/browser/gallery-interactions.spec.ts"
     },
+    "public-space/fountain": {
+      "controls": [
+        "rotary nozzle distributor with retained jets",
+        "coping inlay circuit"
+      ],
+      "evidence": "tests/integration/assets/public-space-interactions.test.ts"
+    },
+    "public-space/memorial": {
+      "controls": [
+        "powered shaft ring circuit"
+      ],
+      "evidence": "tests/integration/assets/public-space-interactions.test.ts"
+    },
+    "public-space/street-clock": {
+      "controls": [
+        "synchronized time setting on installed faces",
+        "independent dial backlights"
+      ],
+      "evidence": "tests/integration/assets/public-space-interactions.test.ts"
+    },
+    "public-space/swing": {
+      "controls": [
+        "individual rigid cradles on fixed axle"
+      ],
+      "evidence": "tests/integration/assets/public-space-interactions.test.ts"
+    },
     "star-wars/arc-170": {
       "controls": [
         "pilot canopy",

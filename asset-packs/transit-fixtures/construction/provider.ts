@@ -5,8 +5,6 @@ import {
   linkAssetProvider,
   sealAssetRecipe,
   validatePreparedAsset,
-  type AssetConstruction,
-  type GalleryModel,
   type BuiltAsset,
   type GalleryBuilder,
   type GalleryField,
@@ -18,7 +16,7 @@ import {
 } from "@scenurgy/asset-sdk";
 import { ContractFault, type PackPin, type SymbolDefinition } from "@scenurgy/contracts";
 import { key, namespace, palette, type Schema, type Assignment } from "./controls";
-import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
+import type { GalleryFixture } from "@scenurgy/asset-sdk/gallery-provider";
 import { Survey } from "./survey";
 
 /** This synchronous projection runs inside the consuming host's bounded job. */
@@ -26,7 +24,7 @@ const inert = new AbortController();
 
 /** Constraints attach to actual dimensions. Human labels, not style flags,
  * are intentionally kept out of the analytical recipe. */
-interface Specification<S extends Schema> {
+interface Specification<S extends Schema> extends GalleryFixture<Assignment<S>> {
   /** Two columns of measured near-detail captures in preset order. */ readonly sheet: string;
   /** Unique public key. */ readonly id: string;
   /** Card title. */ readonly name: string;
@@ -41,15 +39,6 @@ interface Specification<S extends Schema> {
   ])[];
   /** @param work - Ephemeral assembly. @param p - Fully checked values. */
   readonly draw: (work: Survey, p: Assignment<S>) => void;
-  /** @param p - Admitted settings. @param stock - Same-job measured assembly.
-   * @param level - Actual representation. No signed stock or Site grant changes. */
-  readonly preview?: (
-    p: Assignment<S>,
-    stock: AssetConstruction,
-    level: number,
-  ) => Pick<GalleryModel, "stage" | "lightControls"> & {
-    readonly joints?: readonly GalleryJoint[];
-  };
 }
 type Recipe = PreparedAsset & { readonly settings: GalleryValues };
 /** @param c - Operation lease. @param phase - Fixed diagnostic key. @param run -
@@ -219,33 +208,8 @@ export function fixture<S extends Schema>(spec: Specification<S>) {
           throw RangeError("Unsupported transit detail");
         const p = parse(params),
           level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
-        const { buildGalleryProvider, galleryArticulation } = await import(
-          "@scenurgy/asset-sdk/gallery-provider"
-        );
-        let stock: AssetConstruction | undefined;
-        const model = await buildGalleryProvider(
-          manifest,
-          link,
-          p,
-          level,
-          0,
-          palette(p),
-          undefined,
-          undefined,
-          spec.preview
-            ? (verified) => {
-                stock = verified;
-              }
-            : undefined,
-        );
-        if (!spec.preview || !stock) return model;
-        // Keep motion roots worker-local. Only real owners at this LOD leave the worker.
-        const { joints, ...lighting } = spec.preview(p, stock, level);
-        const projected = { ...model, ...lighting };
-        if (!joints) return projected;
-        const motion = galleryArticulation(joints);
-        motion.capture(stock);
-        return motion.publish(projected);
+        const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+        return buildGalleryFixture(manifest, link, p, level, 0, palette(p), spec);
       },
     };
   }

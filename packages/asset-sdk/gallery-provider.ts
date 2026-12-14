@@ -1,3 +1,4 @@
+import { galleryArticulation, type GalleryJoint } from "./gallery-articulation";
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { PackPin } from "@scenurgy/contracts";
 import type { GalleryDetail, GalleryMesh, GalleryModel } from "./gallery";
@@ -253,4 +254,60 @@ export function projectBuiltAsset(
   };
 }
 
-export { galleryArticulation, type GalleryJoint } from "./gallery-articulation";
+export { galleryArticulation, type GalleryJoint };
+
+/** Worker-local opt-in. Builders, rather than a card-name lookup, declare
+ * exact member roots and practical emitters. The SDK checks the same geometry
+ * once whether or not the card has movable members. */
+export interface GalleryFixture<T> {
+  /** @param settings - Already admitted pack inputs, never free-form edits.
+   * @param stock - Same-build measured hierarchy. @param level - Emitted LOD.
+   * @returns Runtime supplements only; this cannot replace geometry or its facts. */
+  preview?(
+    settings: T,
+    stock: AssetConstruction,
+    level: number,
+  ): Pick<GalleryModel, "stage" | "lightControls"> & { readonly joints?: readonly GalleryJoint[] };
+}
+
+/** @param manifest - Installed signed manifest. @param link - Checked provider link.
+ * @param params - Typed provider settings. @param level - Actual representation.
+ * @param seed - Deterministic replay seed. @param finishes - Builder swatches.
+ * @param fixture - Optional motion and emitter policies on the same builder.
+ * @returns A single static-SDK projection plus Models-only controls. No second
+ * survey, persisted mutable state, extra World grant, or renderer dependency. */
+export async function buildGalleryFixture<T extends ProviderData>(
+  manifest: Parameters<typeof buildGalleryProvider>[0],
+  link: Parameters<typeof buildGalleryProvider>[1],
+  params: T,
+  level: number,
+  seed: number,
+  finishes: Readonly<Record<string, GalleryFinish>>,
+  fixture: GalleryFixture<T>,
+): Promise<GalleryModel> {
+  if (!fixture.preview) return buildGalleryProvider(manifest, link, params, level, seed, finishes);
+  let stock: AssetConstruction | undefined;
+  const model = await buildGalleryProvider(
+    manifest,
+    link,
+    params,
+    level,
+    seed,
+    finishes,
+    undefined,
+    undefined,
+    (verified) => {
+      stock = verified;
+    },
+  );
+  if (!stock) throw Error("Missing checked fixture survey");
+  const { joints, stage, lightControls } = fixture.preview(params, stock, level);
+  const projected =
+    stage || lightControls
+      ? { ...model, ...(stage && { stage }), ...(lightControls && { lightControls }) }
+      : model;
+  if (!joints?.length) return projected;
+  const motion = galleryArticulation(joints);
+  motion.capture(stock);
+  return motion.publish(projected);
+}

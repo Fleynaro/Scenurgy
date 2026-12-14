@@ -38,6 +38,45 @@ const controls = {
  * rail and seat datum but does not claim a live joint or a rider clearance. */
 class SwingBuilder {
   readonly controls = controls;
+  /** @param p - Independent seat assemblies and the authored starting offsets.
+   * A live seat is suspended as one rigid cradle. The local hanger branches
+   * preserve their exact lengths, unlike re-running the horizontal rest-pose
+   * generator at another angle. The bearing sleeves remain fixed on the axle. */
+  preview(p: Spec<typeof controls>) {
+    return {
+      joints: Array.from({ length: p.seats }, (_, i) => {
+        const key = "seat" + String(i),
+          angle = p.swing * (i % 2 && p.stagger ? -1 : 1);
+        const initial = (angle + 35) / 70;
+        const stops = [
+          { id: "rear", label: "Rear", value: 0 },
+          { id: "rest", label: "Vertical", value: 0.5 },
+          { id: "front", label: "Forward", value: 1 },
+        ];
+        if (!stops.some((stop) => stop.value === initial))
+          stops.push({ id: "start", label: "Initial tilt", value: initial });
+        return {
+          id: "swing",
+          path: [key],
+          label: "Swing " + String(i + 1),
+          initial,
+          durationTicks: 84,
+          fixed: [key + ".-1.sleeve", key + ".1.sleeve"],
+          stops: stops.sort((a, b) => a.value - b.value),
+          motions: [
+            {
+              root: "group." + key,
+              kind: "hinge" as const,
+              axis: [1, 0, 0] as const,
+              pivot: [0, p.height, 0] as const,
+              radians: (-70 * Math.PI) / 180,
+            },
+          ],
+        };
+      }),
+    };
+  }
+
   /** @param f - Fixture plan. @param p - Authored frame and rest pose. */
   compose(f: Fixture, p: Spec<typeof controls>) {
     const pitch = p.width + p.gap,

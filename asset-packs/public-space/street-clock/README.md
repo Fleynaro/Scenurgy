@@ -6,9 +6,17 @@ A freestanding pedestal clock with a true rear dial, user-set display time and i
 
 ## Construction and limits
 
-The case is a Z-axis drum with an annular bezel. X reverses on the optional rear face so both dials read clockwise. The hour hand includes the fractional hour, and the two hands occupy separate depth planes. Minor ticks are near-only, while hour marks and hands survive all levels. Backlight changes the face stock and emissions, not scene lighting. One support at the socket and a front hub datum are provided. Time is a static setting, never the system clock. No live movement or time service is installed.
+The case is a Z-axis drum with an annular bezel. X reverses on the optional rear face so both dials read clockwise. The hour hand includes the fractional hour, and the two hands occupy separate depth planes. Minor ticks are near-only, while hour marks and hands survive all levels. Backlight installs luminous face stock. One support at the socket and a front hub datum are provided. The provider always reproduces the authored time, never the system clock.
 
 Representative surface addresses (when enabled): `column.foot`, `case.drum`, `front.dial`, `front.tick.0`, `front.minute`, `rear.hour`. Every displayed occurrence maps to its own surface slot even when a draw binds many siblings. The default preparation declares 143 logical nodes, 5 static proxies, 1 required ground contact and 1 optional reference port. The [workshop](../workshop/README.md) explains physical approximations, optical bindings, bounds, failure cases, deterministic replay and the absence of damage rules.
+
+## After building in Models
+
+The **Set clock** control drives both hands at a 12:1 ratio from the supplied
+hour and minute, including the optional mirrored dial. Choose quarter hours,
+11:59 or the exact original minute. Backlit editions expose independent front
+and rear power; a painted dial has no fictitious switch. This is an adjustable
+display, not a wall-clock service.
 
 ## Actual Models previews
 

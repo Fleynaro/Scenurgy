@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { inlays } from "../workshop/lighting";
 import {
   count,
   metres,
@@ -43,6 +45,37 @@ const controls = {
  * bores; fluid is a visible, non-solid volume, not a particle simulation. */
 class FountainBuilder {
   readonly controls = controls;
+  /** @param p - Admitted nozzle ring. @param stock - Actual inlay owners.
+   * @param level - Emitted detail. Each stream belongs to the same occurrence
+   * as its orifice: moving either alone could detach a jet from its feed.
+   * With no water this still turns the physical distributor, never fabricating fluid. */
+  preview(p: Spec<typeof controls>, stock: AssetConstruction, level: number) {
+    return {
+      joints: p.jets
+        ? [
+            {
+              id: "distributor",
+              label: "Nozzle ring azimuth",
+              initial: p.phase / 360,
+              durationTicks: 330,
+              motions: Array.from({ length: p.jets }, (_, i) => ({
+                root: "group.jet" + String(i),
+                kind: "hinge" as const,
+                axis: [0, 1, 0] as const,
+                pivot: [0, p.height + p.lip + p.rise, 0] as const,
+                radians: -turn,
+              })),
+            },
+          ]
+        : [],
+      ...inlays(p, stock, level, "Coping bands", p.radius * 1.65, ([x, y]) => [
+        x,
+        y,
+        p.radius * 1.009 + 0.01,
+      ]),
+    };
+  }
+
   /** @param f - Survey model. @param p - Dimensions and optional dressing. */
   compose(f: Fixture, p: Spec<typeof controls>) {
     const r = p.radius,

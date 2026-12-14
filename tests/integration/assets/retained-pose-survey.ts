@@ -38,3 +38,38 @@ export function rigidPoseError(
   }
   return error;
 }
+
+/** @param model - Real display model after partitioning.
+ * @param part - Exact semantic owner (not necessarily the batch representative).
+ * @param poses - Optional retained frame deltas.
+ * @returns The member's indexed positions, after applying its actual rigid pose. */
+export function retainedMember(
+  model: GalleryModel,
+  part: string,
+  poses: readonly MechanismPose[] = [],
+) {
+  const pose = poses.find((o) => o.part === part);
+  if (pose?.linear) throw Error("Expected rigid member");
+  const points: (readonly [number, number, number])[] = [];
+  for (const mesh of model.meshes) {
+    const ranges = mesh.surfaces?.length
+      ? mesh.surfaces
+      : [{ part: mesh.part, firstIndex: 0, indexCount: mesh.indices.length }];
+    for (const range of ranges) {
+      if (range.part !== part) continue;
+      const unique = new Set<number>();
+      for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i++) {
+        const index = 3 * Number(mesh.indices[i]);
+        if (unique.has(index)) continue;
+        unique.add(index);
+        const p = mesh.positions;
+        const xyz = [Number(p[index]), Number(p[index + 1]), Number(p[index + 2])] as const;
+        points.push(
+          pose ? applyPose(xyz, { position: pose.translation, rotation: pose.rotation }) : xyz,
+        );
+      }
+    }
+  }
+  if (!points.length) throw Error("Missing surveyed geometry for " + part);
+  return points;
+}
