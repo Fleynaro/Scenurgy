@@ -4,19 +4,26 @@ import { writeFileSync } from "node:fs";
 const args = [process.argv.includes("--buffered") ? "buffered" : "base"];
 const handoffs = process.argv.includes("--handoffs");
 const warm = process.argv.includes("--warm");
+const peakHeap = process.argv.includes("--peak-heap");
 if (warm && args[0] !== "buffered") throw Error("Forecast trials require --buffered.");
 if (handoffs && args[0] !== "buffered") throw Error("Measured blits require --buffered.");
 const out = process.env.OUTPUT_DIR ?? ".";
 for (const mode of args) {
   const b = await chromium.launch({
     args: [
-      "--renderer-process-limit=1",
+      ...(!peakHeap ? ["--renderer-process-limit=1"] : []),
       "--disable-extensions",
       "--enable-unsafe-swiftshader",
       "--enable-precise-memory-info",
     ],
+    ...(peakHeap && { ignoreDefaultArgs: ["--disable-dev-shm-usage"] }),
   });
   try {
+    // Identify the renderer without creating a second WebGL context beside the world.
+    const system = peakHeap ? await b.newBrowserCDPSession() : undefined;
+    const gpu = system ? (await system.send("SystemInfo.getInfo")).gpu : undefined;
+    await system?.detach();
+    const renderer = gpu?.auxAttributes?.glRenderer ?? gpu?.devices?.[0]?.deviceString;
     const page = await b.newPage({ viewport: { width: 900, height: 620 } });
     page.setDefaultTimeout(45_000);
     page.on("requestfailed", (req) => console.log("request error", req.url().slice(0, 85)));
@@ -73,7 +80,7 @@ for (const mode of args) {
       context: c.getContext("webgl2")?.getContextAttributes(),
     }));
     console.log("ORIGIN", before);
-    await page.evaluate(() => {
+    await page.evaluate((peakHeap) => {
       const f = window.scenurgyFlight;
       if (!f) throw Error("Flight profiling not enabled");
       f.push("start", { used: performance.memory?.usedJSHeapSize ?? 0 });
@@ -82,14 +89,20 @@ for (const mode of args) {
         for (const row of batch.getEntries())
           f.push("task", { start: row.startTime, ms: row.duration });
       }).observe({ type: "longtask" });
-      function sample() {
+      let lastHeap = -Infinity;
+      function sample(stamp) {
         if (window.sample) {
           f.push("raf", {});
+          if (peakHeap && stamp - lastHeap >= 100) {
+            lastHeap = stamp;
+            const used = performance.memory?.usedJSHeapSize;
+            if (Number.isFinite(used) && used > 0) f.push("heap", { used });
+          }
           requestAnimationFrame(sample);
         }
       }
       requestAnimationFrame(sample);
-    });
+    }, peakHeap);
     const finish = process.env.TRACE ? await (await import("./cdp.mjs")).capture(page) : undefined;
     await page.keyboard.down("Shift");
     await page.keyboard.down("d");
@@ -159,6 +172,8 @@ for (const mode of args) {
       JSON.stringify({
         mode,
         warm,
+        renderer,
+        chromium: b.version(),
         before,
         after,
         rows,

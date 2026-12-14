@@ -19,6 +19,16 @@ export function summarize(rows) {
   };
   if (!start || !t("stop").length)
     throw Error("Missing start or stop: shorten the run to stay inside the sample cap.");
+  const stop = t("stop")[0];
+  const heapSamples = t("heap")
+    .filter((r) => r.at <= stop.at)
+    .map((r) => r.used)
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const heapStart = Number.isFinite(start.used) && start.used > 0 ? start.used : null;
+  const heapStop = Number.isFinite(stop.used) && stop.used > 0 ? stop.used : null;
+  const peakObserved = heapSamples.length
+    ? Math.max(...heapSamples, heapStart ?? 0, heapStop ?? 0)
+    : null;
   const ticks = t("tick"),
     pages = t("page");
   // One observerGuard sample precedes each clipped movement. Time is
@@ -85,7 +95,12 @@ export function summarize(rows) {
     heldMs: trim(heldMs),
     checkpoints,
     initial: rows.find((r) => r.event === "packet")?.wall,
-    memory: [start.used, t("stop")[0].used],
+    memory: [start.used, stop.used],
+    heap: {
+      samples: heapSamples.length,
+      peakObserved,
+      increase: peakObserved !== null && heapStart !== null ? peakObserved - heapStart : null,
+    },
     end: ticks.at(-1)?.x,
     raf: gap("raf"),
     renders: gap("render"),

@@ -604,3 +604,69 @@ matched the same x=640 m PNG checksum. One additional control hit a
 harness timeout before the second copy and yielded no complete sample.
 These are observations from a short fixed route, not proof of a speedup
 on arbitrary paths, graphics devices or mobile hardware.
+
+#### Rechecking the forecast against a matched control
+
+Start the same build once. Keep the Chromium build, device, map, quality
+and viewport fixed; run a fresh browser for each trial. Alternate control
+and warm order across pairs. The probe stops at the second copied
+replacement and records the renderer when `--peak-heap` is supplied.
+
+```sh
+OUTPUT_DIR=./control node tools/vector-flight/probe.mjs --buffered --handoffs --peak-heap
+OUTPUT_DIR=./warm node tools/vector-flight/probe.mjs --buffered --handoffs --peak-heap --warm
+node tools/vector-flight/compare.mjs ./control/flight-*.json ./warm/flight-*.json
+node --test tools/vector-flight/*.test.mjs
+```
+
+Create the output directories first and keep one trace per directory.
+The comparator rejects incomplete captures and does not award a speedup
+for a different route, geometry count, renderer or second copied PNG.
+It reports elapsed time from the launch of movement separately from
+request-to-first-copy for each matching route. The optional memory number
+is the maximum observed renderer JavaScript heap, sampled at roughly
+100 ms plus the endpoints. It is not process RSS, worker memory, VRAM or
+a guaranteed high-water mark: garbage collection and frames which do not
+run can change the sampled peak. Use it alongside latency, not in place of
+process and GPU measurements on the target device.
+
+Six fresh Chromium/SwiftShader runs on the same Metropolis route (AB, BA,
+AB) copied the same 900 × 409 PNG at x=640 m. The first two replacement
+poses and mesh and triangle counts matched within every pair. Figures
+below are seconds from starting the flight and MiB of observed JS heap,
+not measurements from the user's GPU.
+
+| Pair | First copy, control → warm | Second copy, control → warm | Peak JS, control → warm |
+| ---- | -------------------------: | --------------------------: | ----------------------: |
+| A    |              4.165 → 4.188 |               8.856 → 8.789 |           231.6 → 275.3 |
+| B    |              4.156 → 4.097 |               8.692 → 8.363 |           265.3 → 235.2 |
+| C    |              4.808 → 4.741 |              10.038 → 9.524 |           238.3 → 275.2 |
+
+The paired median gain was 0.329 s at the second visible copy. At that
+handoff packet admission improved by 0.103–0.585 s, but the complete
+request-to-copy gain ranged from 0.094 to 0.669 s. The first visible
+replacement barely moved, and sampled memory rose in two pairs. This
+supports keeping the forecast opt-in on the experiment branch, not
+enabling it in the normal viewer. Retest on the target GPU and include
+sharp turns (forecast misses) before considering promotion.
+
+A separate warm-first verification using the committed probe recorded the
+same second copied PNG, with second copy at 10.075 → 9.198 s and sampled
+heap at 231.0 → 231.7 MiB (control → warm). It used the renderer reported
+by Chromium CDP, not a second WebGL context. Do not pool this pair with
+the earlier three: the memory instrumentation and test ordering differ.
+
+On Linux, wrap each command in
+`python3 tools/vector-flight/linux-pss.py node tools/vector-flight/probe.mjs …`
+to also sample the browser process tree from readiness until the second
+copy. It writes `process-pss.json`. PSS apportions shared pages instead of
+counting the same mapping in full in each process. It includes Chromium's
+native resident memory, not the Node runner or dedicated VRAM; inaccessible
+or partial samples are omitted.
+
+In one further matched A/B pair with this sampler, the second copy took
+9.998 → 9.272 s and sampled browser-tree PSS peaked at
+1,266.4 → 1,369.3 MiB (49 / 43 full samples, six processes at each peak).
+The same figure was copied, but this is a **0.726 s gain with 102.9 MiB more
+observed resident memory** on this software renderer, not a low-cost
+general win. Keep normal generation unchanged.

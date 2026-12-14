@@ -75,3 +75,17 @@ test("counts clipped ticks once and stops charging on released input", () => {
     { x: 256, elapsed: 29, held: 15 },
   ]);
 });
+
+test("measures the sampled peak only inside a completed flight, without assuming an absent heap", () => {
+  const measured = summarize([
+    sample("heap", 0, 3, { used: 999 }),
+    sample("start", 1, 3, { used: 100 }),
+    sample("heap", 3, 3, { used: 250 }),
+    sample("heap", 7, 3, { used: 130 }),
+    sample("heap", 8, 3, { used: 0 }),
+    sample("stop", 12, 3, { used: 190 }),
+    sample("heap", 15, 3, { used: 999 }),
+  ]);
+  assert.deepEqual(measured.heap, { samples: 2, peakObserved: 250, increase: 150 });
+  assert.deepEqual(summarize(rows).heap, { samples: 0, peakObserved: null, increase: null });
+});
