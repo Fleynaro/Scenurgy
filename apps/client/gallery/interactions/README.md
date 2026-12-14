@@ -1,0 +1,18 @@
+# Live part controls in Models
+
+[Asset Browser](../README.md) · [Rendering](../rendering/README.md) · [SDK data](../../../../packages/asset-sdk/mechanisms.ts) · [Runtime](../../../../packages/asset-runtime/mechanisms/README.md)
+
+**Interact** appears only for an installed model that declares controls.
+**Parameters** still describes the model to build, including initial openings.
+A live **Target** (0–100%), endpoint buttons and **Stop** affect the selected occurrence, not its siblings or the generated recipe. **Initial** returns it to its authored pose. Try the **Independent bulkheads** preset in **Connected level**: choose the first gate, open it, then select the second and set a partial target. Both may move at once. The labels can be identical; the occurrence path and local control ID are the address.
+
+## Ownership and work
+
+- The [worker](../gallery.worker.ts) checks the provider output before transfer. [Partitioning](partition.ts) validates the manifest against exact semantic owners and requires indexed ranges to cover their draw once. It splits only mixed transform domains, remaps vertices at seams and keeps the same surface slots and image pixels. Identical ordered operations **in the same controller** can share a material draw; a second occurrence must remain independent. Both ordinary and damage preparation use the same partition. The resulting model still fits the existing 4,096-draw and 64 MiB admission caps or the build fails. Background and skinned geometry are not rigid actuators.
+- The [instance adapter](player.ts) has no model names or provider imports. It drives only active controls in the retained Babylon paint loop, advancing the shared portable reducer at 60 fixed ticks per visible second. It applies absolute deltas from the generated pose to existing draws, including affine pre-transforms with the nonuniform normal shader. No per-frame geometry, index or texture upload, worker build or separate animation loop is needed. Once parked, a control stops scheduling paints. Hidden-tab time is discarded. Replacing the model or leaving the viewer disposes the adapter and stale callbacks cannot move a newer instance.
+- The [panel](Panel.tsx) follows the same instance through lighting, contextual/neutral presentation and [flight](../range/README.md). The damage-worker snapshot is built from the initial pose: return all controls to that pose before enabling damage. Once a damage copy is loaded, controls stay unavailable even after disarming. Reset damage while disarmed, or exit the temporary flight, to restore interaction. Opening the panel never discards damage.
+- A change only to the conventional `lod` field can hand off active or stopped moves whose occurrence, initial fraction, travel duration and ordered outputs are unchanged. Absent or changed bindings do not inherit a stale pose. Changing another value, loading a different asset, regenerating the same recipe or leaving Models starts a fresh preview. Saved settings contain the build recipe only. This is a local inspection session, **not** World event persistence, navigation, collision certification or a Semantic Vision update.
+
+## Reproduce
+
+Run `npx vitest run tests/unit/gallery-interactions.test.ts` for [mixed-material boundaries, independent instances, affine transforms, replacement and disposal](../../../../tests/unit/gallery-interactions.test.ts). Run `npm run test:browser -- gallery-interactions.spec.ts --project chromium-reference` for [the native Models route](../../../../tests/browser/gallery-interactions.spec.ts). It observes worker build requests and compares real canvas output as the controls change. These are functional checks, not a mobile GPU performance gate.

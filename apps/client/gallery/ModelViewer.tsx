@@ -10,6 +10,8 @@ import { ModelPrompt } from "./ModelPrompt";
 import type { Output } from "./jobs";
 import { Parameters, DraftTools, variation } from "./Parameters";
 import type { GallerySession } from "./session";
+import { InteractionPanel } from "./interactions/Panel";
+import type { InteractionPlayer } from "./interactions/player";
 import { RigInspector } from "./RigInspector";
 import type { RigPlayer } from "./rendering/rig";
 import { createViewer } from "./rendering";
@@ -43,6 +45,7 @@ const defaultView: ViewOptions = {
 type Displayed = Extract<Output, { kind: "build" }> & {
   look: Look;
   player: RigPlayer | undefined;
+  interactions: InteractionPlayer | undefined;
 };
 type Edit = { look: Look; before: Look[]; after: Look[] };
 const titleCase = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
@@ -101,9 +104,9 @@ export default function ModelViewer({
       initialPreset === null ? "Preset unavailable. Showing the default instead." : "",
     );
   const [index, highlight] = useState<number | null>(null);
-  const [tab, open] = useState<"parameters" | "outfit" | "animation" | "motion" | "details">(
-    motion ? "motion" : entry.wearable ? "outfit" : "parameters",
-  );
+  const [tab, open] = useState<
+    "parameters" | "outfit" | "animation" | "motion" | "details" | "interact"
+  >(motion ? "motion" : entry.wearable ? "outfit" : "parameters");
   const saved = useRef<{ draft: Draft; time: number } | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const capture = motion && new URLSearchParams(location.search).get("capture") === "1";
@@ -117,7 +120,7 @@ export default function ModelViewer({
     file = useRef<HTMLInputElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const lastEdit = useRef({ key: "", time: 0 });
-  const original = useRef(true);
+  const applied = useRef<Look | undefined>(undefined);
   const pending = !sameLook(target, look);
   const dirty = !displayed || !sameLook(displayed.look, look);
   const worn = tab === "outfit" && selected ? cards.get(selected.provider) : undefined;
@@ -219,15 +222,28 @@ export default function ModelViewer({
       }
       if (r.kind !== "build" || !engine.current) return;
       try {
-        const player = engine.current.setModel(r.model, original.current);
+        const prior = applied.current;
+        // Do not transplant a live door onto a different object, seed or
+        // loaded preset. Only an explicit representation change is a handoff.
+        const carry =
+          prior &&
+          target.values.lod !== undefined &&
+          prior.values.lod !== undefined &&
+          target.values.lod !== prior.values.lod &&
+          sameLook({ ...prior, values: { ...prior.values, lod: target.values.lod } }, target)
+            ? engine.current.interactions?.checkpoint()
+            : undefined;
+        const player = engine.current.setModel(r.model, !prior, carry);
         if (!player)
           open((current) =>
             current === "animation" || current === "motion" ? "parameters" : current,
           );
-        original.current = false;
+        const { interactions } = engine.current;
+        if (!interactions) open((current) => (current === "interact" ? "parameters" : current));
+        applied.current = target;
         highlight(null);
         configure((o) => (o.isolate ? { ...o, isolate: false } : o));
-        display({ ...r, look: target, player });
+        display({ ...r, look: target, player, interactions });
       } catch {
         fail("Could not display the new geometry. Try another preset.");
       }
@@ -554,7 +570,8 @@ export default function ModelViewer({
             className={
               "inspector-tabs" +
               (displayed?.player ? " with-rig" : "") +
-              (canDress ? " with-outfit" : "")
+              (canDress ? " with-outfit" : "") +
+              (displayed?.interactions ? " with-interactions" : "")
             }
           >
             <button
@@ -567,6 +584,18 @@ export default function ModelViewer({
               <Icon name="sliders" size={17} />
               Parameters
             </button>
+            {displayed?.interactions && (
+              <button
+                aria-pressed={tab === "interact"}
+                onClick={() => {
+                  choose(null);
+                  open("interact");
+                  scroll.current?.scrollTo(0, 0);
+                }}
+              >
+                Interact
+              </button>
+            )}
             {canDress && (
               <button
                 aria-pressed={tab === "outfit"}
@@ -645,6 +674,9 @@ export default function ModelViewer({
                   />
                 </Suspense>
               )}
+            {!range && tab === "interact" && displayed?.interactions && (
+              <InteractionPanel player={displayed.interactions} />
+            )}
             {tab === "animation" && displayed?.player && (
               <RigInspector player={displayed.player} camera={camera} />
             )}

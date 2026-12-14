@@ -23,6 +23,10 @@ The **Star Wars** pack filter contains four cruisers, a light freighter, a Repub
 - **Munificent-class star frigate** opens at `/models.html?model=star-wars%2Fmunificent`. Start with the 825 m Separatist hull, select **Banking Clan** to see the broader ochre variant or choose **Silent picket** for clipped wings and a dark bridge. Compare **Wing span** from above and **Fin height** from the side. [Frigate builder](../../../asset-packs/star-wars/spacecraft/ships/munificent/README.md)
 - **Imperial Star Destroyer** opens at `/models.html?model=star-wars%2Fstar-destroyer`. Compare **Imperial fleet** and **Sealed hangar** from the underside to see both door leaves on the same 1,600 m hull. Choose **Silent running** for dark drive outlets and unlit windows. Switch the two light circuits independently or edit the hull length and panel density. [Imperial builder](../../../asset-packs/star-wars/spacecraft/ships/star-destroyer/README.md)
 
+## Live controls
+
+Use [**Interact**](interactions/README.md) on a capable model to move a part after generation. Set a target, stop mid-stroke or return to the generated position. Repeated children are selected by their own paths. The same controls are available in **Flight mode** before loading a damage snapshot. **Parameters** and saved settings remain the construction recipe.
+
 ## Browse and inspect
 
 - Press **/** to search names, descriptions, tags, identifiers, presets and controls. Every word must match somewhere. Combine category, pack, preview mode and favorites. Favorites use browser storage when available.

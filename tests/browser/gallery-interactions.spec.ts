@@ -1,0 +1,171 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createHash } from "node:crypto";
+
+/** @param page - Real Models workbench. @param model - Installed card and preset.
+ * @returns Live controls and a native canvas witness. Count real build messages
+ * without changing request data, worker execution, transfers or return values. */
+async function workbench(page: Page, model: string) {
+  if (process.env.SCENURGY_NO_GAMEPADS === "1")
+    await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+  await page.addInitScript(() => {
+    const method = Object.getOwnPropertyDescriptor(Worker.prototype, "postMessage")
+      ?.value as Worker["postMessage"];
+    Worker.prototype.postMessage = new Proxy(method, {
+      apply(original, worker, args: unknown[]) {
+        const task = args[0];
+        if (task && typeof task === "object" && "kind" in task && task.kind === "build")
+          performance.mark("gallery-build-request");
+        Reflect.apply(original, worker, args);
+      },
+    });
+  });
+  await page.goto("/models.html?model=" + model);
+  const canvas = page.getByLabel("3D model");
+  const ready = () => expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 45000 });
+  await ready();
+  const builds = () =>
+    page.evaluate(() => performance.getEntriesByName("gallery-build-request").length);
+  const resident = await builds();
+  expect(resident).toBeGreaterThan(0);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const current = page.getByLabel("Current position");
+  async function settled(fraction: number) {
+    await expect(page.locator(".interaction-card")).toHaveAttribute("data-moving", "false", {
+      timeout: 15000,
+    });
+    await expect(current).toHaveAttribute("data-current", String(fraction));
+  }
+  async function frame() {
+    await ready();
+    const pixels = await canvas.evaluate((el) =>
+      el instanceof HTMLCanvasElement ? el.toDataURL() : "",
+    );
+    expect(pixels.length).toBeGreaterThan(2500);
+    return createHash("sha256").update(pixels).digest("hex");
+  }
+  return {
+    button,
+    current,
+    settled,
+    frame,
+    noRebuild: async () => {
+      expect(await builds()).toBe(resident);
+    },
+  };
+}
+
+test("live bulkheads use independent occurrence paths and one retained model", async ({
+  page,
+}, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(
+    page,
+    "levels%2Flayout&preset=Independent+bulkheads",
+  );
+  await button("Interact").click();
+  const choice = page.getByLabel("Control", { exact: true });
+  await expect(choice.locator("option")).toHaveCount(2);
+  await expect(choice.locator("option:checked")).toContainText("alpha");
+  await settled(0);
+  const bothShut = await frame();
+  await button("Open").click();
+  await settled(1);
+  const firstOpen = await frame();
+  expect(firstOpen).not.toBe(bothShut);
+  await choice.selectOption({ index: 1 });
+  await expect(choice.locator("option:checked")).toContainText("beta");
+  await settled(0);
+  await page.getByLabel("Target position").fill("45");
+  await settled(0.45);
+  expect(await frame()).not.toBe(firstOpen);
+  await page.screenshot({ path: info.outputPath("bulkheads-100-45.png") });
+  await choice.selectOption({ index: 0 });
+  await settled(1);
+  await button("Close").click();
+  await settled(0);
+  await choice.selectOption({ index: 1 });
+  await settled(0.45);
+  await button("Close").click();
+  await settled(0);
+  expect(await frame()).toBe(bothShut);
+  await noRebuild();
+});
+
+test("hangar travel, stop, neutral and flight preserve pose and guard the damage snapshot", async ({
+  page,
+}, info) => {
+  const { button, current, settled, frame, noRebuild } = await workbench(
+    page,
+    "star-wars%2Fvenator",
+  );
+  await page.getByLabel("Camera angle").selectOption("top");
+  await button("Interact").click();
+  await settled(0);
+  const original = await frame();
+  await button("Open").click();
+  await expect
+    .poll(async () => Number(await current.getAttribute("data-current")))
+    .toBeGreaterThan(0);
+  await button("Stop").click();
+  const stopped = Number(await current.getAttribute("data-current"));
+  expect(stopped).toBeGreaterThan(0);
+  expect(stopped).toBeLessThan(1);
+  await settled(stopped);
+  expect(await frame()).not.toBe(original);
+  await page.getByLabel("Target position").fill("50");
+  await settled(0.5);
+  await page.screenshot({ path: info.outputPath("hangar-half.png") });
+  await button("Parameters").click();
+  await expect(page.getByLabel("Hangar opening value")).toHaveValue("0");
+  await page.getByLabel("Rendering quality").selectOption("hd");
+  await button("Contextual scene").click();
+  await button("Interact").click();
+  await settled(0.5);
+  await button("Flight mode").click();
+  const damage = page.getByLabel("Enable damage");
+  await expect(damage).toBeDisabled();
+  await button("Interact").click();
+  await settled(0.5);
+  await button("Return all to Initial to enable damage").click();
+  await settled(0);
+  await expect(damage).toBeEnabled();
+  await noRebuild();
+  await damage.check();
+  await expect(page.locator(".flight")).toHaveAttribute("data-damage", "armed", { timeout: 25000 });
+  await expect(page.getByText(/locked to the damage snapshot/u)).toBeVisible();
+  await damage.uncheck();
+  await expect(page.getByText(/locked to the damage snapshot/u)).toBeVisible();
+  await button("Reset damage").click();
+  await settled(0);
+  await page.getByLabel("Target position").fill("25");
+  await settled(0.25);
+  await button("Exit flight").click();
+  await settled(0.25);
+  await noRebuild();
+  // A different tessellation of this same instance may carry the gesture.
+  // An explicit rebuild of an unchanged recipe is a fresh instance instead.
+  await button("Parameters").click();
+  await page.getByLabel("Live update").uncheck();
+  await page.getByLabel("Geometry detail").selectOption("mid");
+  const status = page.locator(".stage-info[data-triangles]");
+  const before = await status.getAttribute("data-triangles");
+  await button("Regenerate").click();
+  await expect
+    .poll(() => status.getAttribute("data-triangles"), { timeout: 25000 })
+    .not.toBe(before);
+  await button("Interact").click();
+  await settled(0.25);
+  await button("Parameters").click();
+  await button("Regenerate").click();
+  await expect(button("Regenerate")).toBeEnabled({ timeout: 25000 });
+  await button("Interact").click();
+  await settled(0);
+});
+
+test("ordinary non-interactive assets expose no inert control in either view", async ({ page }) => {
+  const { button, noRebuild } = await workbench(page, "buildings%2Fapartments");
+  await expect(button("Interact")).toHaveCount(0);
+  await button("Flight mode").click();
+  await expect(page.locator(".flight")).toBeVisible();
+  await expect(button("Interact")).toHaveCount(0);
+  await noRebuild();
+});

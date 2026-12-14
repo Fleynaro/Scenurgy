@@ -8,6 +8,7 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { rigBuffers } from "@scenurgy/asset-sdk";
 import type { GalleryBuilder, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import { buildPreview, discoverWardrobe, type WardrobeModule } from "./wardrobe-registry";
+import { bindMechanisms } from "./interactions/partition";
 import { discover, measure } from "./catalog";
 import type { Output, Task } from "./jobs";
 import { columns, rows, frames } from "./jobs";
@@ -142,11 +143,13 @@ async function run(task: Task): Promise<void> {
     }
     if (task.kind === "range.open") {
       range = undefined;
-      const model = await buildPreview(registry, task.key, {
+      const raw = await buildPreview(registry, task.key, {
         ...task,
         values: { ...task.values, destructible: true },
       });
-      measure(model);
+      measure(raw);
+      const model = bindMechanisms(raw);
+      if (model !== raw) measure(model);
       // A capable builder may add concealed geometry at the tail. A missed
       // prefix would bind an edited surface to the wrong material or hide
       // the wrong intact draw. Reject it before installing any live session.
@@ -167,8 +170,10 @@ async function run(task: Task): Promise<void> {
       send({ kind: task.kind, epoch: task.token, scale: damage.scale, extra });
       return;
     }
-    const model = await buildPreview(registry, task.key, task.kind === "build" ? task : undefined);
-    const summary = measure(model);
+    const raw = await buildPreview(registry, task.key, task.kind === "build" ? task : undefined);
+    const metrics = measure(raw);
+    const model = task.kind === "build" ? bindMechanisms(raw) : raw;
+    const summary = raw === model ? metrics : measure(model);
     if (task.kind === "build") {
       const buffers = rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024);
       for (const mesh of model.meshes)

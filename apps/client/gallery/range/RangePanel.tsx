@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { FlightControls } from "../interactions/Panel";
 import { Icon } from "../../ui/Icon";
 import type { Viewer } from "../rendering";
 import type { GallerySession } from "../session";
@@ -6,6 +7,8 @@ import type { Look } from "../wardrobe";
 import type { Settings } from "./flight";
 import { mountFlight, type FlightState } from "./inspection";
 import "./range.css";
+const noSubscription = () => () => {};
+const noControls = () => true;
 
 /** @param props - A clean worker recipe, not unapplied inspector controls.
  * @returns A disposable flight mode. Reset, leaving Models and unmounting
@@ -21,6 +24,13 @@ export default function RangePanel({
   readonly session: GallerySession;
   readonly viewer: Viewer;
 }) {
+  const controls = viewer.interactions;
+  // The damage worker binds the original build once. Never arm its picker
+  // against a displaced shell or move a surface behind an existing cut.
+  const atInitial = useSyncExternalStore(
+    controls?.subscribe ?? noSubscription,
+    controls?.atRest ?? noControls,
+  );
   const [settings, edit] = useState<Settings>({
     profile: "burst",
     intensity: 0.88,
@@ -104,12 +114,25 @@ export default function RangePanel({
             <input
               type="checkbox"
               checked={armed || preparing}
+              disabled={!atInitial}
               onChange={(event) => {
-                actions.current?.enable(event.currentTarget.checked);
+                if (!event.currentTarget.checked || !controls || controls.atRest())
+                  actions.current?.enable(event.currentTarget.checked);
               }}
             />
             Enable damage
           </label>
+        )}
+        {controls && <FlightControls player={controls} locked={preparing || state.loaded} />}
+        {controls && supportsDamage && !atInitial && (
+          <button
+            className="flight-enable flight-initial"
+            onClick={() => {
+              controls.initial();
+            }}
+          >
+            Return all to Initial to enable damage
+          </button>
         )}
         {preparing && (
           <div className="flight-report" role="status">

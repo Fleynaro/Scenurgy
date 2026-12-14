@@ -28,6 +28,13 @@ import { ScatteringShell } from "./scattering-shell";
 import { ClearFinish, ApertureEmission } from "./clear-finish";
 import { Microstructure, StockGrain } from "./microstructure";
 import { PanelPatina } from "./patina";
+import {
+  AffineDraw,
+  createInteractionPlayer,
+  ownerOf,
+  type InteractionPlayer,
+  type InteractionContinuation,
+} from "../interactions/player";
 import { RigPlayer } from "./rig";
 import { influenced } from "./isolation";
 import { createProps } from "./props";
@@ -82,12 +89,19 @@ export interface MotionLayer {
 
 /** One scene/context reused across parameter edits, picks and camera changes. */
 export interface Viewer {
+  /** Local actuators for this exact installed instance, if any. */
+  readonly interactions: InteractionPlayer | undefined;
   /** @param start - Start a transient layer on the current model.
    * @returns Release it without writing to the source model. */
   flight(start: (host: FlightHost) => FlightLayer): () => void;
   /** @param model - Complete worker projection. @param fit - Reset the camera and pose when true.
+   * @param carry - Compatible strokes for an LOD-only rebuild of the same instance.
    * @returns Preview controls for a rig, valid until the next successful replacement or disposal. */
-  setModel(model: GalleryModel, fit: boolean): RigPlayer | undefined;
+  setModel(
+    model: GalleryModel,
+    fit: boolean,
+    carry?: InteractionContinuation,
+  ): RigPlayer | undefined;
   /** @param options - Complete desired inspection state. */
   setOptions(options: ViewOptions): void;
   /** @param view - Reset framing and target to this named orientation. */
@@ -179,6 +193,7 @@ export function createViewer(
   const listeners = new AbortController();
   let items: { source: GalleryMesh; mesh: Mesh }[] = [];
   let player: RigPlayer | undefined;
+  let interactions: InteractionPlayer | undefined;
   let flight: FlightLayer | undefined;
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
@@ -390,6 +405,8 @@ export function createViewer(
   function paint(now: number): void {
     frame = 0;
     if (!alive || document.hidden) return;
+    if (interactions?.moving && last && interactions.advance(Math.max(0, now - last) / 1000))
+      stage.shadows.getShadowMap()?.resetRefreshCounter();
     if (player?.playing && last) {
       player.advance(Math.max(0, Math.min(now - last, 80)) / 1000);
       stage.shadows.getShadowMap()?.resetRefreshCounter();
@@ -409,6 +426,7 @@ export function createViewer(
     }
     if (
       activeFlight ||
+      interactions?.moving ||
       awaitingShaders ||
       player?.playing ||
       options.rotate ||
@@ -620,6 +638,8 @@ export function createViewer(
   /** Release only the installed projection; scene and camera survive a parameter rebuild. */
   function clearModel(): void {
     flight?.dispose();
+    interactions?.dispose();
+    interactions = undefined;
     layer?.dispose();
     for (const { mesh } of items) {
       stage.shadows.removeShadowCaster(mesh);
@@ -753,7 +773,7 @@ export function createViewer(
     signal.throwIfAborted();
     // The manual painter consumes the pending wake, avoiding duplicate GPU work
     // while exporting a large sheet on an otherwise idle stage.
-    if (!flight && !options.rotate && !player?.playing) {
+    if (!flight && !options.rotate && !player?.playing && !interactions?.moving) {
       cancelAnimationFrame(frame);
       frame = last = 0;
     }
@@ -766,6 +786,9 @@ export function createViewer(
   }
   stage.light(options.light, options.intensity);
   return {
+    get interactions() {
+      return interactions;
+    },
     flight(start) {
       if (!alive || layer || flight || !items.length)
         throw Error("Flight requires a loaded model.");
@@ -863,7 +886,7 @@ export function createViewer(
         throw error;
       }
     },
-    setModel(model, fit) {
+    setModel(model, fit, carry) {
       const measured = measureModel(model);
       const previous = fit ? undefined : player?.pose;
       const previousFocus = view === "portrait" ? player?.rig.focus : undefined;
@@ -880,8 +903,14 @@ export function createViewer(
         backgroundRadius = Math.hypot(...sky.center) + Math.hypot(...sky.size) / 2 || 1;
       }
       try {
+        const affine = new Set(
+          model.mechanisms?.controls.flatMap((c) =>
+            c.outputs.filter((o) => o.kind === "axialScale").map((o) => o.part),
+          ),
+        );
         for (const source of model.meshes) {
-          const mesh = new Mesh(source.part, scene);
+          const Draw = affine.has(ownerOf(source)) ? AffineDraw : Mesh;
+          const mesh = new Draw(source.part, scene);
           items.push({ source, mesh });
           geometry(mesh, source);
           if (space) {
@@ -892,6 +921,8 @@ export function createViewer(
             } else mesh.renderingGroupId = 1;
           } else stage.shadows.addShadowCaster(mesh);
         }
+        if (model.mechanisms?.controls.length)
+          interactions = createInteractionPlayer(model.mechanisms, items, wake, carry);
         if (model.rig)
           player = new RigPlayer(
             scene,

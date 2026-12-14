@@ -1,0 +1,193 @@
+import { Matrix, Quaternion } from "@babylonjs/core/Maths/math.vector";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import {
+  mechanismAddressKey,
+  type MechanismManifest,
+  type MechanismControl,
+} from "@scenurgy/asset-sdk/mechanisms";
+import {
+  createMechanismState,
+  MECHANISM_TICKS_PER_SECOND,
+  type MechanismPose,
+  type MechanismSnapshot,
+} from "@scenurgy/asset-runtime/mechanisms";
+
+/** A representation handoff pins both occurrence and motion definition.
+ * No renderer object or vertex array is retained by the continuation. */
+export interface InteractionContinuation {
+  readonly tick: number;
+  readonly states: ReadonlyMap<
+    string,
+    { readonly signature: string; readonly travel: MechanismSnapshot }
+  >;
+}
+
+/** @param control - Stable, validated provider declaration. @returns Conservative
+ * exact check: changing the label is harmless, changing a pivot is not. */
+function signature(control: MechanismControl) {
+  return JSON.stringify([control.initial, control.durationTicks, control.outputs]);
+}
+
+/** A pre-transform may include shear after composing a hinge and an axial
+ * scale. Babylon detects nonuniform TRS but not arbitrary pre-transforms.
+ * Request its normal-matrix shader for these draws only, even while parked. */
+export class AffineDraw extends Mesh {
+  override get nonUniformScaling() {
+    return true;
+  }
+}
+
+/** @param source - Worker partition, with exact ranges taking precedence over the group.
+ * @returns One possible owner; no mixed-domain batch is admitted by the worker. */
+export function ownerOf(source: GalleryMesh) {
+  return source.surfaces?.[0]?.part ?? source.part;
+}
+
+/** @param mesh - Retained rigid draw. @param pose - Delta from its generated state.
+ * @param matrix - Scratch storage, copied by Babylon. Batches, textures, indices
+ * and the provider's original vertex stream stay immutable throughout travel. */
+function transform(mesh: Mesh, pose: MechanismPose, matrix: Matrix) {
+  if (mesh instanceof AffineDraw) {
+    if (pose.linear) {
+      const [a, b, c, d, e, f, g, h, i] = pose.linear;
+      // Convert runtime row-major coefficients to Babylon's column layout.
+      Matrix.FromValuesToRef(a, d, g, 0, b, e, h, 0, c, f, i, 0, 0, 0, 0, 1, matrix);
+    } else Matrix.IdentityToRef(matrix);
+    mesh.setPreTransformMatrix(matrix);
+  }
+  mesh.position.set(...pose.translation);
+  mesh.rotationQuaternion ??= Quaternion.Identity();
+  if (pose.linear) mesh.rotationQuaternion.set(0, 0, 0, 1);
+  else mesh.rotationQuaternion.set(...pose.rotation);
+  mesh.markAsDirty();
+}
+
+/** @param manifest - Validated metadata for this occurrence only.
+ * @param draws - Domain-separated Babylon resources of this model.
+ * @param redraw - Wakes the existing renderer; it refreshes shadows on actual travel.
+ * @param previous - Optional running/stopped strokes from the same model at another LOD.
+ * @returns A disposable local preview; no World authority, worker request,
+ * geometry upload or React rebuild of the surrounding inspector per tick. */
+export function createInteractionPlayer(
+  manifest: MechanismManifest,
+  draws: readonly { source: GalleryMesh; mesh: Mesh }[],
+  redraw: () => void,
+  previous?: InteractionContinuation,
+) {
+  const byPart = new Map<string, Mesh[]>();
+  for (const { source, mesh } of draws) {
+    const owner = ownerOf(source);
+    const group = byPart.get(owner);
+    if (group) group.push(mesh);
+    else byPart.set(owner, [mesh]);
+  }
+  const controls = manifest.controls;
+  // Separate clocks share a tick origin. Only in-flight owners are sampled,
+  // even if thousands of parked sibling doors are present in a layout.
+  const states = new Map(
+    controls.map((control) => {
+      const matched = previous?.states.get(mechanismAddressKey(control));
+      const travel =
+        matched && matched.signature === signature(control) ? matched.travel : undefined;
+      return [
+        control,
+        createMechanismState({ schemaVersion: 1, controls: [control] }, travel),
+      ] as const;
+    }),
+  );
+  const active = new Set<MechanismControl>();
+  const displaced = new Set<MechanismControl>();
+  const matrix = Matrix.Identity();
+  let tick = previous?.tick ?? 0,
+    remainder = 0,
+    revision = 0,
+    disposed = false;
+  const subscribers = new Set<() => void>();
+  function publish() {
+    revision++;
+    for (const notify of subscribers) notify();
+  }
+  function state(control: MechanismControl) {
+    const controller = states.get(control);
+    if (!controller) throw Error("Expired mechanism owner.");
+    return controller;
+  }
+  function read(control: MechanismControl) {
+    return state(control).read(control, tick);
+  }
+  function update(control: MechanismControl) {
+    const { moving, current } = read(control);
+    if (moving) active.add(control);
+    else active.delete(control);
+    if (current === control.initial) displaced.delete(control);
+    else displaced.add(control);
+  }
+  function target(control: MechanismControl, fraction?: number) {
+    if (disposed) return;
+    if (fraction === undefined) state(control).stop(control, tick);
+    else state(control).setTarget(control, fraction, tick);
+    update(control);
+    publish();
+    redraw();
+  }
+  function apply(control: MechanismControl) {
+    for (const pose of state(control).poses(tick))
+      for (const mesh of byPart.get(pose.part) ?? []) transform(mesh, pose, matrix);
+    update(control);
+  }
+  if (previous) {
+    for (const control of controls)
+      if (previous.states.has(mechanismAddressKey(control))) apply(control);
+  }
+  return {
+    checkpoint(): InteractionContinuation {
+      const changes = new Map<string, { signature: string; travel: MechanismSnapshot }>();
+      for (const control of new Set([...active, ...displaced]))
+        changes.set(mechanismAddressKey(control), {
+          signature: signature(control),
+          travel: state(control).snapshot(),
+        });
+      return { tick, states: changes };
+    },
+    controls,
+    read,
+    target,
+    get moving() {
+      return active.size > 0;
+    },
+    atRest: () => !active.size && !displaced.size,
+    initial() {
+      for (const control of new Set([...active, ...displaced])) target(control, control.initial);
+    },
+    revision: () => revision,
+    subscribe: (notify: () => void) => {
+      subscribers.add(notify);
+      return () => {
+        subscribers.delete(notify);
+      };
+    },
+    /** @param seconds - Visible-frame delta, excluding tab suspension.
+     * @returns Whether shadows and the retained canvas need repainting. */
+    advance(seconds: number) {
+      if (disposed || !active.size) return false;
+      remainder += seconds * MECHANISM_TICKS_PER_SECOND;
+      const steps = Math.floor(remainder);
+      if (!steps) return false;
+      remainder -= steps;
+      tick += steps;
+      for (const control of active) apply(control);
+      publish();
+      return true;
+    },
+    dispose() {
+      disposed = true;
+      byPart.clear();
+      active.clear();
+      displaced.clear();
+      subscribers.clear();
+    },
+  };
+}
+
+export type InteractionPlayer = ReturnType<typeof createInteractionPlayer>;
