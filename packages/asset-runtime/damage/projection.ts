@@ -138,6 +138,7 @@ const materialCodes: Readonly<Record<FractureCoreKind, number>> = {
   polymer: 4,
   machinery: 5,
   bundles: 6,
+  honeycomb: 7,
 };
 /** Single PBR draw with varying pigment, no extra material per component. */
 export class SectionStock {
@@ -166,11 +167,12 @@ export class SectionStock {
     );
     this.positions.push(...a, ...b, ...c);
     if (this.materialChart) {
-      // Ordinary materials use physical metres. The two built-up stocks
+      // Ordinary materials use physical metres. The built-up stocks
       // are scale-aware: keep the field continuous through later cuts and
       // recentring, independently of the complexity of the new surface.
       const code = materialCodes[kind ?? "metal"];
-      const unit = kind === "machinery" || kind === "bundles" ? (this.pitch ?? 1) : 1;
+      const unit =
+        kind === "machinery" || kind === "bundles" || kind === "honeycomb" ? (this.pitch ?? 1) : 1;
       for (const p of [a, b, c]) this.chart.push(p[0] / unit, p[1] / unit, p[2] / unit, code);
     } else if (this.pitch) {
       // Preserve ALL three bind coordinates: a fold must expose the

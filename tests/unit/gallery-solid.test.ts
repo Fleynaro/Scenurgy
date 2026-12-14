@@ -224,7 +224,7 @@ it("resolves embedded caps only through a complete, opted-in enclosing owner", (
   expect(side([outer, ...pair.map((m) => ({ ...m, part: "slab" }))], true)?.mesh).not.toBe(3);
 });
 
-it.each(["machinery", "bundles"] as const)(
+it.each(["machinery", "bundles", "honeycomb"] as const)(
   "keeps %s pigment bound to the live pitch, even after overlapping cuts",
   (coreKind) => {
     const components = recipe.components.map((c) => ({ ...c, coreKind }));
@@ -240,7 +240,7 @@ it.each(["machinery", "bundles"] as const)(
         const expected = section.positions[i * 3 + axis] ?? NaN;
         expect((section.flow[i * 4 + axis] ?? NaN) * 0.15).toBeCloseTo(expected, 5);
       }
-      expect(section.flow[i * 4 + 3]).toBe(coreKind === "machinery" ? 5 : 6);
+      expect(section.flow[i * 4 + 3]).toBe({ machinery: 5, bundles: 6, honeycomb: 7 }[coreKind]);
     }
     expect(() =>
       edit({

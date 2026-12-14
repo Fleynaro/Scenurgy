@@ -24,6 +24,8 @@ The [ring](ring.ts) sweeps a bevelled section around the open centre. Each [hang
 
 At zero release the capped **seat** of the wider arm touches the smaller socket on the sphere. Damage uses that real contact, not a permanent relationship to the ring. A shallow mark keeps the joint intact. A complete break releases the remaining Core Ship as a moving assembly, including its window strips, raised repair patches, command tower and landing gear. The [drawing projection](docking.ts) gives offset coatings a local parent without making them load-bearing. A core that has already separated cannot be pulled loose a second time by damage to the arm. [Native geometry checks](../../../../../tests/integration/assets/lucrehulk-fracture.test.ts) cover all three detail levels and both sides of the joint.
 
+The ring and Core Ship expose [crushed cellular stock](../../../../../apps/client/gallery/rendering/honeycomb.ts). The same spatial pattern continues across subsequent cuts without additional texture images. The hangar's inward-facing ceiling and deck bound actual empty space. The [native roof probes](../../../../../tests/integration/assets/ship-section-materials.test.ts) must see both the exposed ceiling edge and the original floor below it, never a wall across the passage.
+
 ## Service galleries and rim
 
 ![Looking across the docked core towards the inner wall](ring.jpg)

@@ -176,14 +176,31 @@ export const frames = {
   },
   munificent: {
     roots: ["hull", "hull.keel", "waist", "waist.stringer"],
-    solid: ["hull.port", "hull.starboard", ...pair("Shell"), "hood.port", "hood.starboard"],
-    members: [
+    machinery: { kind: "bundles", pitch: 0.0053 },
+    composite: true,
+    // Resolve both sides of closed lofts and the actual curved canopies.
+    // The enamel skin and the return are separately addressable; using
+    // only the return provides no opposing face for an overhead cut.
+    solid: [
+      "hull",
+      "hull.keel",
+      "hull.chin",
+      "hull.port",
+      "hull.starboard",
+      ...pair("Shell"),
+      "hood.port",
+      "hood.starboard",
+      ...Array.from({ length: 6 }, (_, i) => "hull.web" + String(i)),
+      ...Array.from({ length: 8 }, (_, i) => pair("Shell.bay" + String(i))).flat(),
+      ...Array.from({ length: 5 }, (_, i) => [
+        "hood.port.bay" + String(i),
+        "hood.starboard.bay" + String(i),
+      ]).flat(),
+      "waist",
+      "waist.stringer",
       "waist.saddle",
-      "wings.port",
-      "wings.starboard",
-      "bridge",
-      "bridge.head",
-      "bridge.neck",
+      "engines",
+      "engines.sump",
       "fins",
       "fins.upper",
       "fins.lower",
@@ -198,6 +215,13 @@ export const frames = {
       "engines.manifold",
       "engines.upright",
       "engines.sump.shoe",
+    ],
+    members: [
+      "wings.port",
+      "wings.starboard",
+      "bridge",
+      "bridge.head",
+      "bridge.neck",
       "engines.bulkhead",
     ],
     drives: [
@@ -259,7 +283,25 @@ export const frames = {
     // Either half is a complete inspectable model. The docking arm may retract
     // and the Core Ship may translate; never assert a permanent support link.
     roots: ["carrier", "core"],
-    solid: ["carrier", "core", "wall", "trench"],
+    machinery: { kind: "honeycomb", pitch: 0.0046 },
+    // Include the actual inward-facing bay surfaces. The opposed deck
+    // and ceiling are negative witnesses: a section through the roof
+    // must look down onto the built deck, not a plug over the hangar.
+    solid: [
+      "carrier",
+      "core",
+      "wall",
+      "trench",
+      "stern",
+      ...pair(
+        ".hangar",
+        ".hangar.inner",
+        ".hangar.outer",
+        ".hangar.deck",
+        ".hangar.ceiling",
+        ".hangar.stop",
+      ),
+    ],
     laminateDrawing: coreLaminates,
     members: [
       "arm",
@@ -268,14 +310,12 @@ export const frames = {
       // release zero. Let contact disappear with the arm or the pose.
       "arm.seat",
       "arm.sleeve",
-      "stern",
       "core.neck",
       "core.socket",
       "core.bridge0",
       "core.bridge1",
       "core.mast",
       "core.crossbar",
-      ...pair(".hangar", ".hangar.inner", ".hangar.outer", ".hangar.deck", ".hangar.ceiling"),
     ],
     drives: ["drive", ...pair(".drive")],
     ...finishes(lucrehulk.stocks, lucrehulk.paint),

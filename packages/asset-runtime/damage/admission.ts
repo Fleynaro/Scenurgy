@@ -10,6 +10,7 @@ const coreKinds = new Set<string>([
   "polymer",
   "machinery",
   "bundles",
+  "honeycomb",
 ]);
 const enabled = (value: unknown) => value === true;
 const bodyModes = new Set<string>(["anchored"]);
@@ -65,7 +66,8 @@ export function profilesFor(recipe: FractureRecipe) {
       (c.structure !== undefined && !structure.has(c.structure)) ||
       (c.coreKind !== undefined &&
         (!coreKinds.has(c.coreKind) ||
-          ((c.coreKind === "machinery" || c.coreKind === "bundles") && !section))) ||
+          ((c.coreKind === "machinery" || c.coreKind === "bundles" || c.coreKind === "honeycomb") &&
+            !section))) ||
       (c.fixed !== undefined &&
         (!enabled(c.fixed) ||
           recipe.body !== "anchored" ||

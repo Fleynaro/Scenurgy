@@ -6,7 +6,8 @@ export type FractureCoreKind =
   | "glass"
   | "polymer"
   | "machinery"
-  | "bundles";
+  | "bundles"
+  | "honeycomb";
 
 /** One builder-owned response per stable semantic owner. No copied geometry
  * or changes to signed World recipes are needed for this transient preview. */

@@ -75,7 +75,10 @@ export interface Airframe {
     values: GalleryValues,
   ) => NonNullable<FractureRecipe["section"]>["clearances"];
   /** Section texture in relative units, never selected by asset or mesh name. */
-  readonly machinery?: { readonly kind: "machinery" | "bundles"; readonly pitch: number };
+  readonly machinery?: {
+    readonly kind: "machinery" | "bundles" | "honeycomb";
+    readonly pitch: number;
+  };
   /** Inlaid panes share the metal's semantic ID until the flight survey. */
   readonly inlays?: readonly string[];
   /** Load paths, including members with intentionally hollow interiors. */

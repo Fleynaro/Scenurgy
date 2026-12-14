@@ -1,3 +1,4 @@
+import { cellularFinish } from "./honeycomb";
 import { bundleFinish } from "./bundles";
 import { machineryFinish } from "./machinery";
 /** Fresh section, in authored model metres. The fourth coordinate selects
@@ -9,7 +10,23 @@ export const sectionFinish = `
   vec3 coreDx=dFdx(coreP),coreDy=dFdy(coreP);
   float corePixel=max(length(coreDx),length(coreDy));
   if(coreKind>5.5) {
-    ${bundleFinish}
+    vec2 slopes;
+    if(coreKind>6.5) {
+      ${cellularFinish}
+    } else {
+      ${bundleFinish}
+    }
+    // Shared chart metric: the same physical slope on both the exposed
+    // stock and the detached piece, even if their transforms now differ.
+    vec3 wx=dFdx(vPositionW),wy=dFdy(vPositionW);
+    float ratio=sqrt((dot(coreDx,coreDx)+dot(coreDy,coreDy))/
+      max(1.e-16,dot(wx,wx)+dot(wy,wy)));
+    wx*=ratio; wy*=ratio;
+    vec3 tx=cross(wy,normalW),ty=cross(normalW,wx);
+    float jac=dot(wx,tx);
+    vec3 slope=(tx*slopes.x+ty*slopes.y)*sign(jac)/
+      max(1.e-16,max(abs(jac),.055*(dot(wx,wx)+dot(wy,wy))));
+    normalW=normalize(normalW-detailAmount*slope*inversesqrt(1.+.55*dot(slope,slope)));
   } else if(coreKind>4.5) {
     ${machineryFinish}
   } else {

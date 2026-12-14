@@ -33,16 +33,7 @@ export const bundleFinish = `
   // Scale the output-space derivatives back to the local section pitch.
   // A capital ship and a scale model expose equally deep virtual relief;
   // subpixel strands disappear *before* they can shimmer under a moving light.
-  vec2 slopes=detailBand(.21*pipe+.16*buckling.x).yz*pipeBand
+  slopes=detailBand(.21*pipe+.16*buckling.x).yz*pipeBand
     +detailBand(.051*cuff*pipe+.041*insulation+.068*ceramic.y).yz*braidBand
     +detailBand(.012*strand+.012*grit.z).yz*wireBand;
-  vec3 wx=dFdx(vPositionW),wy=dFdy(vPositionW);
-  float ratio=sqrt((dot(coreDx,coreDx)+dot(coreDy,coreDy))/
-    max(1.e-16,dot(wx,wx)+dot(wy,wy)));
-  wx*=ratio; wy*=ratio;
-  vec3 tx=cross(wy,normalW),ty=cross(normalW,wx);
-  float jac=dot(wx,tx);
-  vec3 slope=(tx*slopes.x+ty*slopes.y)*sign(jac)/
-    max(1.e-16,max(abs(jac),.055*(dot(wx,wx)+dot(wy,wy))));
-  normalW=normalize(normalW-detailAmount*slope*inversesqrt(1.+.55*dot(slope,slope)));
 `;
