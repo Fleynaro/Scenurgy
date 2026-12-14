@@ -7,16 +7,18 @@ import type {
   PageInput,
   PageJob,
   PageResult,
+  Parts,
   Provider,
   Reservation,
   XZ,
 } from "../contracts";
+import { buildInterior, interiorProviders } from "../interiors";
 import { createResolver } from "../resolver";
 import { buildTerrain, caveReservations, surfaceFor } from "../terrain";
 import { buildUrban, routeProviders, streetReservations } from "../urban";
 import { LIMITS, owner, pageBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
-import { prepareMap } from "./prepare";
+import { ContextConflict, prepareMap } from "./prepare";
 import { compareId } from "./spatial";
 
 type PageOptions = Readonly<{ providers?: readonly Provider[]; includeDefaults?: boolean }>;
@@ -56,6 +58,29 @@ function bytes(instances: readonly Instance[]): number {
   return total;
 }
 
+function packet(address: Page, bounds: Bounds, parts: readonly Parts[]): PageResult {
+  const instances = parts.flatMap((part) => part.instances).sort(compareId);
+  const dependencies = [
+    ...new Map(
+      parts.flatMap((part) => part.dependencies).map((p) => [JSON.stringify(p), p]),
+    ).values(),
+  ].sort((a, b) => a.x - b.x || a.z - b.z);
+  const issues = parts.flatMap((part) => part.issues);
+  if (
+    instances.length > LIMITS.instancesPerPage ||
+    bytes(instances) > LIMITS.pageBytes ||
+    dependencies.length > LIMITS.dependencyPages
+  )
+    return bad(address, bounds, [
+      { code: "budget", message: "Page geometry or owner dependency budget exceeded.", bounds },
+    ]);
+  if (new Set(instances.map((i) => i.id)).size !== instances.length)
+    return bad(address, bounds, [
+      { code: "failed", message: "Duplicate native occurrence ownership in page.", bounds },
+    ]);
+  return { version: 1, page: address, bounds, instances, dependencies, issues };
+}
+
 export type PageGeneration = Readonly<{
   page: (job: LocalJob, signal?: AbortSignal) => Promise<PageResult>;
 }>;
@@ -69,7 +94,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   const { issues, prepared } = prepareMap(map);
   const defaults = options.includeDefaults ?? options.providers === undefined;
   const resolve = createResolver(
-    [...(defaults ? routeProviders : []), ...(options.providers ?? [])],
+    [...(defaults ? [...routeProviders, ...interiorProviders] : []), ...(options.providers ?? [])],
     { includeDefaults: defaults },
   );
   let prepass: ReturnType<typeof placeRequired> | undefined;
@@ -142,15 +167,21 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         bad(address, bounds, [{ code: "cancelled", message: "Page request was cancelled." }]);
       if (signal?.aborted) return stop();
       if (!prepared) return bad(address, bounds, issues);
-      if (prepared.map.mode === "interior")
-        return bad(address, bounds, [
-          {
-            code: "unsupported",
-            message: "The native interior generator is not connected in this checkpoint.",
-          },
-        ]);
       try {
         const map = prepared.forPage(address);
+        const request = {
+          page: address,
+          map,
+          bounds,
+          lod: job.lod,
+          contextAt: prepared.contextAt,
+          resolve,
+          ...(signal ? { signal } : {}),
+        };
+        if (map.mode === "interior") {
+          const interior = await buildInterior({ ...request, reservations: [] });
+          return signal?.aborted ? stop() : packet(address, bounds, [interior]);
+        }
         const surface = surfaceFor(map);
         const committedPlan = await plan(signal);
         const required = await projectRequired(
@@ -163,19 +194,13 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         );
         if (signal?.aborted) return stop();
         const input: PageInput = {
-          page: address,
-          map,
-          bounds,
-          lod: job.lod,
-          contextAt: prepared.contextAt,
-          resolve,
+          ...request,
           // Every candidate (not just owners in this page) participates in
           // exact road setbacks and vegetation clearance at the border.
           reservations: [
             ...caveReservations(map, surface),
             ...committedPlan.placements.map((p) => p.reservation),
           ],
-          ...(signal ? { signal } : {}),
         };
         const urban =
           defaults || map.features.some((f) => f.role === "road" && !f.id.startsWith("~auto:"))
@@ -186,56 +211,11 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           { ...input, reservations: [...input.reservations, ...urban.reservations] },
           surface,
         );
-        const instances = [...terrain.instances, ...required.instances, ...urban.instances].sort(
-          compareId,
-        );
-        const dependencies = [
-          ...new Map(
-            [...required.dependencies, ...terrain.dependencies, ...urban.dependencies].map((p) => [
-              `${p.x}:${p.z}`,
-              p,
-            ]),
-          ).values(),
-        ];
-        const explicitPending: Issue[] = map.features.flatMap((f) =>
-          !f.id.startsWith("~auto:") &&
-          (f.role === "city" ||
-            f.role === "settlement" ||
-            f.role === "district" ||
-            f.role === "forest")
-            ? [
-                {
-                  source: f.id,
-                  code: "unsupported" as const,
-                  message:
-                    "This authoring role is accepted, but its native geometry is not connected in this checkpoint.",
-                },
-              ]
-            : [],
-        );
         if (signal?.aborted) return stop();
-        if (
-          instances.length > LIMITS.instancesPerPage ||
-          bytes(instances) > LIMITS.pageBytes ||
-          dependencies.length > LIMITS.dependencyPages
-        )
-          return bad(address, bounds, [
-            {
-              code: "budget",
-              message: "Page geometry or owner dependency budget exceeded.",
-              bounds,
-            },
-          ]);
-        return {
-          version: 1,
-          page: address,
-          bounds,
-          instances,
-          dependencies,
-          issues: [...required.issues, ...terrain.issues, ...urban.issues, ...explicitPending],
-        };
+        return packet(address, bounds, [required, urban, terrain]);
       } catch (error) {
         if (signal?.aborted) return stop();
+        if (error instanceof ContextConflict) return bad(address, bounds, [error.issue]);
         return bad(address, bounds, [
           {
             code: "failed",

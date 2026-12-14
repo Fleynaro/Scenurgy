@@ -1,4 +1,14 @@
-import type { Area, Bounds, Context, Feature, Need, Page, VectorMap, XZ } from "../contracts";
+import type {
+  Area,
+  Bounds,
+  Context,
+  Feature,
+  Issue,
+  Need,
+  Page,
+  VectorMap,
+  XZ,
+} from "../contracts";
 import { validateMap } from "./admission";
 import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
 import { completionReach, extendRoad, macroFeatures } from "./macro";
@@ -146,12 +156,58 @@ function requirements(map: VectorMap): readonly Obligation[] {
   return list;
 }
 
-function areaSize(feature: Feature): number {
-  if (feature.kind !== "area") return 0;
-  const box = boundsOf(feature.points);
-  return (box.max.x - box.min.x) * (box.max.z - box.min.z);
+function areaSize(feature: Area): number {
+  const p = feature.points[0];
+  if (!p) return 0;
+  let area = 0;
+  for (let i = 1; i + 1 < feature.points.length; ++i) {
+    const a = feature.points[i];
+    const b = feature.points[i + 1];
+    if (!a || !b) continue;
+    area += cross(p, a, b);
+  }
+  return Math.abs(area / 2);
 }
 
+const cross = (a: XZ, b: XZ, c: XZ) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+
+function proper(a: XZ, b: XZ, c: XZ, d: XZ): boolean {
+  const across = (x: number, y: number) => Math.min(x, y) < -1e-9 && Math.max(x, y) > 1e-9;
+  return across(cross(a, b, c), cross(a, b, d)) && across(cross(c, d, a), cross(c, d, b));
+}
+
+function nested(inner: Area, outer: Area): boolean {
+  if (areaSize(inner) >= areaSize(outer)) return false;
+  for (let i = 0; i < inner.points.length; ++i) {
+    const a = inner.points[i];
+    const b = inner.points[(i + 1) % inner.points.length];
+    if (
+      !a ||
+      !b ||
+      !pointInPolygon(a, outer.points) ||
+      !pointInPolygon({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, outer.points)
+    )
+      return false;
+    for (let j = 0; j < outer.points.length; ++j) {
+      const c = outer.points[j];
+      const d = outer.points[(j + 1) % outer.points.length];
+      if (c && d && proper(a, b, c, d)) return false;
+    }
+  }
+  return true;
+}
+
+function layer(feature: Feature): number {
+  if (feature.kind === "point") return 3;
+  if (feature.kind === "line") return 2;
+  return feature.role === "district" || feature.role === "context" ? 1 : 0;
+}
+
+export class ContextConflict extends Error {
+  constructor(readonly issue: Issue) {
+    super(issue.message);
+  }
+}
 function widthOf(feature: Extract<Feature, { kind: "line" }>): number {
   return feature.width ?? (feature.role === "road" ? 7 : feature.role === "river" ? 18 : 2.6);
 }
@@ -171,7 +227,7 @@ function contains(feature: Feature, point: XZ): boolean {
 
 export type Prepared = Readonly<{
   map: VectorMap;
-  contextAt: (p: XZ, floor?: number) => Context;
+  contextAt: (p: XZ, floor?: number, inherited?: Context) => Context;
   featuresFor: (bounds: Bounds) => VectorMap;
   forPage: (page: Page) => VectorMap;
   obligations: readonly Obligation[];
@@ -216,21 +272,66 @@ export function prepareMap(input: unknown): {
       .filter((f) => f.context !== undefined)
       .map((value) => ({ value, bounds: featureBounds(value) })),
   );
-  const ranks = new Map(canonical.features.map((f) => [f.id, areaSize(f)]));
-  const contextAt = (p: XZ, floor?: number): Context => {
+  const containCache = new Map<string, boolean>();
+  function moreSpecific(inner: Feature, outer: Feature): boolean {
+    if (inner.kind !== "area" || outer.kind !== "area") return false;
+    const key = JSON.stringify([inner.id, outer.id]);
+    const cached = containCache.get(key);
+    if (cached !== undefined) return cached;
+    const contained = nested(inner, outer);
+    if (containCache.size < 4096) containCache.set(key, contained);
+    return contained;
+  }
+  const contextAt = (p: XZ, floor?: number, inherited?: Context): Context => {
     const scopes = contextual(pointBounds(p)).filter(
       (f) => contains(f, p) && (canonical.mode !== "interior" || (f.floor ?? 0) === (floor ?? 0)),
     );
-    // Wide defaults first, then more specific geometry; explicit higher
-    // priority wins even in overlap. Zero-valued axes remain own values.
-    scopes.sort(
-      (a, b) =>
-        (a.priority ?? 0) - (b.priority ?? 0) ||
-        (ranks.get(b.id) ?? 0) - (ranks.get(a.id) ?? 0) ||
-        { area: 0, line: 1, point: 2 }[a.kind] - { area: 0, line: 1, point: 2 }[b.kind] ||
-        compareId(a, b),
-    );
-    return Object.assign({}, canonical.context, ...scopes.map((f) => f.context)) as Context;
+    if (!scopes.length)
+      return inherited ? { ...canonical.context, ...inherited } : (canonical.context ?? {});
+    if (scopes.length > 96)
+      throw new ContextConflict({
+        code: "budget",
+        message: "Too many overlapping context scopes at one location (limit 96).",
+        bounds: pointBounds(p),
+      });
+    type Axis = { layer: number; priority: number; candidates: Feature[] };
+    const axes = new Map<string, Axis>();
+    for (const scope of scopes) {
+      const l = layer(scope);
+      const priority = scope.priority ?? 0;
+      for (const key of Object.keys(scope.context ?? {})) {
+        const prior = axes.get(key);
+        if (!prior || l > prior.layer || (l === prior.layer && priority > prior.priority)) {
+          axes.set(key, { layer: l, priority, candidates: [scope] });
+        } else if (l === prior.layer && priority === prior.priority) prior.candidates.push(scope);
+      }
+    }
+    const effective = { ...canonical.context, ...inherited };
+    for (const [key, axis] of axes) {
+      const eligible = axis.candidates
+        .filter((f) => !axis.candidates.some((other) => other !== f && moreSpecific(other, f)))
+        .sort(compareId);
+      const first = eligible[0];
+      const value = first?.context?.[key];
+      if (!first || value === undefined) continue;
+      const other = eligible.find((f) => f.context?.[key] !== value);
+      if (other)
+        throw new ContextConflict({
+          code: "conflict",
+          source: first.id,
+          bounds: pointBounds(p),
+          message:
+            "Incompatible " +
+            key +
+            " in equal-rank contexts " +
+            first.id +
+            " and " +
+            other.id +
+            ".",
+        });
+      Object.assign(effective, { [key]: value });
+    }
+    return effective;
   };
   function featuresFor(bounds: Bounds): VectorMap {
     if (map.mode === "interior") return map;

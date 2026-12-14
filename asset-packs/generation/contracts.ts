@@ -138,7 +138,7 @@ export type Surface = Readonly<{
   groundAt: (p: XZ) => number;
   waterAt: (p: XZ) => number | undefined;
 }>;
-export type ContextAt = (p: XZ, floor?: number) => Context;
+export type ContextAt = (p: XZ, floor?: number, inherited?: Context) => Context;
 export type Reservation = Readonly<{ id: string; bounds: Bounds; floor?: number }>;
 export type PageInput = Readonly<{
   map: VectorMap;
