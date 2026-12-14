@@ -104,7 +104,18 @@ export class InstalledWorldMechanisms {
     return new Map(
       manifest.controls.map((control) => [
         mechanismAddressKey(control),
-        Object.freeze({ initial: control.initial, durationTicks: control.durationTicks }),
+        Object.freeze({
+          initial: control.initial,
+          durationTicks: control.durationTicks,
+          ...(control.stops === undefined
+            ? {}
+            : {
+                // The decoder may reuse mutable provider scratch; retain only detached fields.
+                stops: Object.freeze(
+                  control.stops.map(({ id, label, value }) => Object.freeze({ id, label, value })),
+                ),
+              }),
+        }),
       ]),
     );
   }

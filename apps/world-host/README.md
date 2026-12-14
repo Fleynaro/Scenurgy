@@ -17,7 +17,9 @@ ID as a World write. It requires `expectedRevision`, an address
 `{ owner, occurrencePath, controlId }`, and an action
 `{ kind: "target", target: 0.75 }` or `{ kind: "stop" }`. An unchanged retry
 uses the same command ID and request; never generate a new ID after losing a
-response. The route returns the journal's committed, duplicate, cancelled,
+response. For a control with named destinations, use the exact normalized
+value from its installed manifest, not a rounded percentage or label. Stop
+can hold between destinations. The route returns the journal's committed, duplicate, cancelled,
 or active-delivery result. It does not go through the reviewed generation
 protocol and cannot turn a text-to-world review into an interaction.
 

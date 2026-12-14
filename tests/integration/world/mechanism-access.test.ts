@@ -38,7 +38,15 @@ const recipePin = {
   recipeVersion: 3,
 };
 
-async function install(options: { static?: boolean; badPart?: boolean } = {}) {
+const stops = [
+  { id: "lower", label: "Lower deck", value: 0 },
+  { id: "mezzanine", label: "Mezzanine", value: 0.6 },
+  { id: "upper", label: "Upper deck", value: 1 },
+] as const;
+
+async function install(
+  options: { static?: boolean; badPart?: boolean; namedStops?: boolean } = {},
+) {
   const journal = new WorldJournal(genesis);
   const parts = new Set<string>();
   // Exercise the real Levels gate geometry twice, but under a new TEST
@@ -61,6 +69,7 @@ async function install(options: { static?: boolean; badPart?: boolean } = {}) {
       label: "Open",
       initial: 0,
       durationTicks: 60,
+      ...(options.namedStops ? { stops } : {}),
       outputs: [
         {
           kind: "hinge",
@@ -249,4 +258,113 @@ it("refuses client-supplied authority and preserves the original ordinary admiss
     });
   }
   expect(live.head().revision).toBe(1);
+});
+
+it("accepts only installed named destinations but holds between floors and restarts from cold replay", async () => {
+  const live = await install({ namedStops: true });
+  let tick = 0;
+  const session = { installed: capabilities(), tick: () => tick, authorize: () => true };
+  const access = new WorldAccess(live, unsupported, session);
+  const start = wire();
+  await expect(
+    access.handle({ ...start, action: { kind: "target", target: 0.6 + Number.EPSILON } }, signal),
+  ).rejects.toThrow("not an installed mechanism destination");
+  expect(live.receipt(start.commandId)).toBeUndefined();
+  await expect(access.handle(start, signal)).resolves.toMatchObject({ kind: "Committed" });
+  tick = 15;
+  const stopped = {
+    ...start,
+    commandId: id("halt"),
+    expectedRevision: 2,
+    action: { kind: "stop" },
+  } as const;
+  await expect(access.handle(stopped, signal)).resolves.toMatchObject({ kind: "Committed" });
+
+  const checkpoint = live.captureRootCheckpoint();
+  const cold = WorldJournal.recover(genesis, structuredClone(checkpoint));
+  const held = cold.read().mechanism(start.address);
+  if (!held) throw Error("Missing stopped track");
+  expect(held.profile.stops).toEqual(stops);
+  expect(Object.isFrozen(held.profile.stops?.[0])).toBe(true);
+  expect(sampleWorldMechanism(held, 85)).toBe(0.25);
+
+  const restored = new WorldAccess(cold, unsupported, session);
+  tick = 85;
+  const restart = {
+    ...start,
+    commandId: id("mezzanine"),
+    expectedRevision: 3,
+    action: { kind: "target", target: 0.6 },
+  } as const;
+  await expect(restored.handle(restart, signal)).resolves.toMatchObject({ kind: "Committed" });
+  const resumed = cold.read().mechanism(start.address);
+  if (!resumed) throw Error("Missing resumed track");
+  expect(sampleWorldMechanism(resumed, 85)).toBe(0.25);
+  expect(sampleWorldMechanism(resumed, 140)).toBe(0.6);
+
+  const tampered = checkpoint.batches.map((batch) => ({
+    ...batch,
+    events: batch.events.map((event) =>
+      event.kind === "Mechanism.Command" && event.mechanism.action.kind === "target"
+        ? {
+            ...event,
+            mechanism: { ...event.mechanism, action: { kind: "target", target: 0.34 } as const },
+          }
+        : event,
+    ),
+  }));
+  expect(() => WorldJournal.recover(genesis, { ...checkpoint, batches: tampered })).toThrow(
+    "not an installed mechanism destination",
+  );
+});
+
+it("reconciles a pre-stop-field receipt without conversion and enriches only future commands under its original recipe", async () => {
+  const live = await install({ namedStops: true });
+  // Emulate an older host which had the exact recipe but projected only the
+  // original initial+duration profile into the journal.
+  const legacy = new InstalledWorldMechanisms([
+    {
+      ...recipePin,
+      read: (recipe) => {
+        if (!("mechanisms" in recipe)) return undefined;
+        const manifest = recipe.mechanisms as MechanismManifest;
+        return {
+          ...manifest,
+          controls: manifest.controls.map(({ stops: _, ...control }) => control),
+        };
+      },
+    },
+  ]);
+  const access = new WorldAccess(live, unsupported, {
+    installed: legacy,
+    tick: () => 0,
+    authorize: () => true,
+  });
+  const old = { ...wire(), action: { kind: "target", target: 0.3 } } as const;
+  await expect(access.handle(old, signal)).resolves.toMatchObject({ kind: "Committed" });
+  const cold = WorldJournal.recover(genesis, structuredClone(live.captureRootCheckpoint()));
+  const originalTrack = cold.read().mechanism(old.address);
+  if (!originalTrack) throw Error("Missing legacy mechanism");
+  expect(originalTrack.profile).toEqual({ initial: 0, durationTicks: 60 });
+  expect(sampleWorldMechanism(originalTrack, 31)).toBe(0.3);
+
+  const modern = new WorldAccess(cold, unsupported, {
+    installed: capabilities(),
+    tick: () => 31,
+    authorize: () => true,
+  });
+  await expect(modern.handle(old, signal)).resolves.toMatchObject({ kind: "Duplicate" });
+  await expect(
+    modern.handle({ ...wire(), commandId: id("modern"), expectedRevision: 2 }, signal),
+  ).resolves.toMatchObject({ kind: "Committed" });
+  expect(cold.read().mechanism(old.address)?.profile.stops).toEqual(stops);
+  const outdated = new WorldAccess(cold, unsupported, {
+    installed: legacy,
+    tick: () => 50,
+    authorize: () => true,
+  });
+  await expect(
+    outdated.handle({ ...wire(), commandId: id("downgrade"), expectedRevision: 3 }, signal),
+  ).rejects.toThrow("profile or time disagrees");
+  expect(cold.head().revision).toBe(3);
 });

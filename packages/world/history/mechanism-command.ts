@@ -4,7 +4,7 @@ import type { AssetBinding } from "./asset-binding";
 import type { BeginResult, WorldJournal } from "./journal";
 import { WorldFault } from "../state/model";
 import type { CommandOutcome, WorldHead } from "../state/model";
-import { advanceWorldMechanism, decodeMechanismAction, decodeMechanismAddress, decodeMechanismProfile, mechanismTick } from "../state/mechanism";
+import { advanceWorldMechanism, checkMechanismDestination, decodeMechanismAction, decodeMechanismAddress, decodeMechanismProfile, mechanismTick } from "../state/mechanism";
 import type { WorldMechanismAction, WorldMechanismAddress, WorldMechanismProfile, WorldMechanismWrite } from "../state/mechanism";
 import { digest, freezeWorldData } from "../state/proposal";
 
@@ -74,9 +74,14 @@ export async function executeMechanismCommand(
   const profile = await authority.resolve(binding, command, head);
   signal?.throwIfAborted();
   if (!profile) throw new WorldFault("Unauthorized", "Mechanism unavailable to caller");
+  const verifiedProfile = decodeMechanismProfile(profile);
+  // Older hosts could accept continuous targets before this retained provider's
+  // destinations were enforced. Only a matched journal receipt reconciles such
+  // a retry; preparing any new write still requires an installed destination.
+  if (!journal.receipt(command.commandId)) checkMechanismDestination(verifiedProfile, command.action);
   const write: WorldMechanismWrite = {
     schemaVersion: 1, address: command.address, recipe: binding.recipe.digest,
-    acceptedTick: mechanismTick(authority.tick()), profile: decodeMechanismProfile(profile), action: command.action,
+    acceptedTick: mechanismTick(authority.tick()), profile: verifiedProfile, action: command.action,
   };
   const { world, timeline, catalog, commandId, expectedRevision } = command;
   const begun = journal.begin({ world, timeline, catalog, commandId, expectedRevision, hash }, {

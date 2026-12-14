@@ -25,7 +25,12 @@ submit the same strict data request (command ID, exact World revision and
 catalog, target fraction or stop). The authenticated host resolves that exact
 occurrence against the owner's original pinned recipe and authorizes the
 actor's action. The actor does not get to choose the accepted simulation tick,
-movement duration, or start pose. The existing writer fence and terminal
+movement duration, named destinations, or start pose. A discrete control
+addresses an exact authored numeric destination, not a rounded percentage
+or user-facing label. Stop still holds any intermediate fraction. Once
+recorded, the exact stop metadata cannot be removed or changed within a
+mechanism's track; older receipts and continuous trajectories remain
+replayable. The existing writer fence and terminal
 receipt apply; redelivery uses the same command ID and exact request. The
 underlying transaction admits only an isolated event with the exact host grant.
 
