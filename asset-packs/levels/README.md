@@ -118,6 +118,34 @@ Inspect each resulting image before replacing the corresponding documentation im
 
 ![Bulkhead · split door · native Babylon HD](context-gate.jpg)
 
+#### Runtime bulkheads in Models
+
+Use **Models → Levels → Bulkhead** for one gate or **Connected level → Independent
+bulkheads** for two reused split leaves in different passage frames. Use the
+asset's interaction control rather than editing the generation-time `Open` field.
+That boolean now determines the preview's **initial** state. The live fraction
+can be reversed or stopped without generation, and operates from the same
+accepted initial geometry.
+
+The gate has one scalar `open` owned by the child occurrence, with 90 fixed
+ticks of full travel. In a layout its address is `link / <link ID> / gate`;
+moving one occurrence never moves another instance or the jamb, floors,
+control pads, or indicator housings. The link's finished aperture determines
+the allowed contour at all three LODs. The split variant uses true left/right
+leaf solids; a swing rotates around its own jamb, a shutter rigidly lifts, and
+iris wedges retract individually under one control. The leaf volume contributes
+front/back faces and capped edges, while accessories are independent semantic
+owners that inherit the same transform. Far shutters omit intermediate decorative
+ribs. Shape and placement are stable across LOD. Cutaways intentionally retain
+only outputs whose owners survived clipping.
+
+These are renderer mechanisms, not Havok or World commands. The leaves are
+omitted from the Gallery's static contact envelope so it cannot expose a stale
+closed panel. Persistent/signed World editions still build the original static
+doors and are unchanged. The preview does not generate concealed storage
+pockets, dynamic navigation or button-driven World events. A shutter is a
+rigid lift (not a simulated roll-up curtain) and the iris is a radial slider.
+
 **Bulkhead · split door** · 1,062 triangles · 2 live practicals.
 
 ![Deck connector · Bridge climb · native Babylon HD](context-stairs.jpg)

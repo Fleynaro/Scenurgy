@@ -10,6 +10,7 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { sealAssetRecipe, validateBuiltAsset } from "@scenurgy/asset-sdk";
 import { canonicalHash, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import type { MechanismControl } from "@scenurgy/asset-sdk/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Cell, Run, Socket } from "../plan/spatial";
 import type { LevelPlan } from "../plan/search";
@@ -153,12 +154,13 @@ export async function buildModule(
   seed: number,
   lod: Detail,
   signal?: AbortSignal,
+  galleryGate = false,
 ) {
   signal?.throwIfAborted();
   const skin = new Skin(address(module), module.finish, lod, seed),
     room = "outline" in module;
+  const mechanism = room ? undefined : corridor(skin, module, false, galleryGate);
   if (room) chamber(skin, module);
-  else corridor(skin, module);
   const mesh = skin.meshes(),
     contact = new Float32Array(skin.contact);
   if (!contact.length) throw new RangeError("Missing static envelope");
@@ -199,7 +201,15 @@ export async function buildModule(
   });
   signal?.throwIfAborted();
   if (!stats.bounds) throw new RangeError("Empty module");
-  return { mesh, contact, digest, construction: declared, stats, recipe };
+  return {
+    mesh,
+    contact,
+    digest,
+    construction: declared,
+    stats,
+    recipe,
+    ...(mechanism ? { mechanism } : {}),
+  };
 }
 /** @param plan - Certified dimensional witness. @param lod - Demand.
  * @param only - Optional exact individual occurrence. @param signal -
@@ -209,8 +219,10 @@ export async function levelModel(
   lod: Detail,
   only?: string,
   signal?: AbortSignal,
+  galleryGate = false,
 ): Promise<GalleryModel> {
-  const meshes: GalleryMesh[] = [];
+  const meshes: GalleryMesh[] = [],
+    controls: MechanismControl[] = [];
   let triangles = 0,
     bytes = 0,
     parts = 0,
@@ -218,7 +230,8 @@ export async function levelModel(
     contacts = 0;
   for (const module of [...plan.rooms, ...plan.links]) {
     if (only !== undefined && only !== address(module)) continue;
-    const out = await buildModule(module, plan.seed, lod, signal);
+    const out = await buildModule(module, plan.seed, lod, signal, galleryGate);
+    if (out.mechanism) controls.push(out.mechanism);
     triangles += out.stats.triangles;
     bytes += out.stats.bytes;
     parts += out.construction.parts.length;
@@ -231,6 +244,7 @@ export async function levelModel(
   if (!meshes.length) throw new RangeError("Unknown module address");
   return {
     meshes,
+    ...(controls.length ? { mechanisms: { schemaVersion: 1, controls } } : {}),
     facts: {
       LOD: lod,
       Parts: parts,
