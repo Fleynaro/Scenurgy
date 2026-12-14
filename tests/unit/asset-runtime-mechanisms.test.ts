@@ -6,6 +6,8 @@ import {
 } from "@scenurgy/asset-runtime/mechanisms";
 import {
   validateMechanismManifest,
+  isMechanismTarget,
+  MAX_MECHANISM_STOPS,
   type MechanismManifest,
   type MechanismVector,
 } from "@scenurgy/asset-sdk/mechanisms";
@@ -258,5 +260,100 @@ describe("mechanism shape contract", () => {
     expect(() => {
       validateMechanismManifest({ ...manifest, schemaVersion: 2 });
     }).toThrow("Invalid mechanism manifest");
+  });
+});
+
+describe("named mechanism destinations", () => {
+  function stops() {
+    return [
+      { id: "concourse", label: "Concourse", value: 0 },
+      { id: "mezzanine", label: "Mezzanine", value: 0.3 },
+      { id: "roof", label: "Roof", value: 1 },
+    ] as const;
+  }
+
+  function lift() {
+    return {
+      schemaVersion: 1,
+      controls: [
+        {
+          id: "level",
+          label: "Elevator",
+          initial: 0.3,
+          durationTicks: 100,
+          stops: stops(),
+          outputs: [{ part: "cabin", kind: "translate", delta: [0, 25, 0] }],
+        },
+      ],
+    } as const satisfies MechanismManifest;
+  }
+
+  it("admits exact authored fractions only and leaves continuous controls unchanged", () => {
+    const control = lift().controls[0];
+    expect(isMechanismTarget(control, 0.3)).toBe(true);
+    expect(isMechanismTarget(control, 0.1 + 0.2)).toBe(false);
+    expect(isMechanismTarget(control, "mezzanine")).toBe(false);
+    expect(isMechanismTarget({}, 0.4)).toBe(true);
+    const state = createMechanismState(lift());
+    expect(() => {
+      state.setTarget(control, 0.4, 50);
+    }).toThrow("Invalid mechanism target");
+    // A rejected off-stop target must not fence subsequent commands.
+    state.setTarget(control, 1, 0);
+    expect(state.read(control, 69).moving).toBe(true);
+    expect(state.read(control, 70).current).toBe(1);
+    expect(state.poses(70)[0]?.translation[1]).toBeCloseTo(17.5);
+  });
+
+  it("restores an intermediate hold and reverses course without snapping to a stop", () => {
+    const manifest = lift();
+    const address = { id: "level" };
+    const state = createMechanismState(manifest);
+    state.setTarget(address, 1, 0);
+    state.stop(address, 20);
+    const snapshot = state.snapshot();
+    const detached: unknown = JSON.parse(JSON.stringify(snapshot));
+    const restored = createMechanismState(manifest, detached);
+    expect(restored.read(address, 200).current).toBeCloseTo(0.5);
+    expect(restored.poses(200)).toEqual(state.poses(200));
+    expect(() => {
+      restored.setTarget(address, 0.5, 201);
+    }).toThrow("Invalid mechanism target");
+    restored.setTarget(address, 0, 220);
+    expect(restored.read(address, 220).current).toBeCloseTo(0.5);
+    expect(restored.read(address, 270).current).toBe(0);
+    expect(() =>
+      createMechanismState(manifest, {
+        ...snapshot,
+        changes: [{ id: "level", tick: 20, from: 0.6, target: 0.5 }],
+      }),
+    ).toThrow("Invalid mechanism snapshot target");
+  });
+
+  it("rejects unsorted, duplicate, unbounded or invalid stop metadata", () => {
+    const manifest = lift();
+    const values = stops();
+    const invalid = [
+      [],
+      [values[2], values[0]],
+      [values[0], { ...values[1], id: values[0].id }],
+      [values[0], { ...values[1], value: 0 }],
+      [{ ...values[0], value: NaN }],
+      [{ ...values[0], id: "unscoped path" }],
+      [{ ...values[0], label: " " }],
+      [{ ...values[0], value: 1.1 }],
+      Array.from({ length: MAX_MECHANISM_STOPS + 1 }, (_, i) => ({
+        id: String(i),
+        label: "Landing",
+        value: i / MAX_MECHANISM_STOPS,
+      })),
+      Array(1),
+      null,
+    ];
+    for (const stops of invalid) {
+      expect(() => {
+        validateMechanismManifest({ ...manifest, controls: [{ ...manifest.controls[0], stops }] });
+      }).toThrow("Invalid mechanism control");
+    }
   });
 });

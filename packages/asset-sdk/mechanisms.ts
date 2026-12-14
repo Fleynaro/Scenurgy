@@ -38,12 +38,21 @@ export type MechanismOutput = OutputPart &
       }
   );
 
+/** A stable destination within a control's normalized travel. Labels are presentation only. */
+export interface MechanismStop {
+  readonly id: string;
+  readonly label: string;
+  readonly value: number;
+}
+
 export interface MechanismControl extends MechanismAddress {
   readonly label: string;
   readonly initial: number;
   /** Full-range travel time in fixed ticks. Partial moves scale by distance. */
   readonly durationTicks: number;
   readonly outputs: readonly MechanismOutput[];
+  /** Omit for continuous targets. A stop command may still hold between destinations. */
+  readonly stops?: readonly MechanismStop[];
 }
 
 export interface MechanismManifest {
@@ -123,6 +132,7 @@ export function sampleMechanismSegment(
 
 const maxControls = 4096;
 const maxOutputs = 32768;
+export const MAX_MECHANISM_STOPS = 64;
 export const MAX_MECHANISM_DURATION_TICKS = MECHANISM_TICKS_PER_SECOND * 60 * 60;
 const localId = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
 
@@ -158,6 +168,43 @@ export function isMechanismAddress(value: unknown): value is MechanismAddress {
 
 export function isMechanismFraction(value: unknown): value is number {
   return typeof value === "number" && value >= 0 && value <= 1;
+}
+
+/** Admit a command destination for an already validated control. This is
+ * deliberately exact: clients choose declared values rather than resampling
+ * them from labels, rounded percentages or displayed geometry. */
+export function isMechanismTarget(
+  control: Pick<MechanismControl, "stops">,
+  candidate: unknown,
+): candidate is number {
+  return (
+    isMechanismFraction(candidate) &&
+    (control.stops === undefined || control.stops.some(({ value }) => value === candidate))
+  );
+}
+
+function label(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 256;
+}
+
+function validStops(stops: unknown): boolean {
+  if (!Array.isArray(stops) || stops.length < 1 || stops.length > MAX_MECHANISM_STOPS) return false;
+  let previous = -1;
+  const ids = new Set<string>();
+  for (const stop of stops as readonly unknown[]) {
+    if (
+      !record(stop) ||
+      !id(stop.id) ||
+      !label(stop.label) ||
+      !isMechanismFraction(stop.value) ||
+      stop.value <= previous ||
+      ids.has(stop.id)
+    )
+      return false;
+    previous = stop.value;
+    ids.add(stop.id);
+  }
+  return true;
 }
 
 /** A tuple encoding avoids collisions even if a provider uses delimiters in IDs. */
@@ -213,9 +260,8 @@ export function validateMechanismManifest(
     if (
       !record(control) ||
       !isMechanismAddress(control) ||
-      typeof control.label !== "string" ||
-      control.label.trim().length === 0 ||
-      control.label.length > 256 ||
+      !label(control.label) ||
+      (control.stops !== undefined && !validStops(control.stops)) ||
       !isMechanismFraction(control.initial) ||
       typeof control.durationTicks !== "number" ||
       !Number.isInteger(control.durationTicks) ||

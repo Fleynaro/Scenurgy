@@ -1,6 +1,8 @@
 import {
   isMechanismAddress,
   isMechanismFraction,
+  isMechanismTarget,
+  type MechanismStop,
   mechanismAddressKey,
   sampleMechanismSegment,
   type MechanismSegment,
@@ -38,6 +40,7 @@ interface ControlState {
   readonly address: MechanismAddress;
   readonly durationTicks: number;
   readonly initial: number;
+  readonly stops?: readonly MechanismStop[];
   readonly parts: readonly ((fraction: number) => MechanismPose)[];
   travel?: MechanismSegment;
 }
@@ -78,6 +81,7 @@ export function createMechanismState(
         ...(control.path?.length ? { path: [...control.path] } : {}),
       },
       initial: control.initial,
+      ...(control.stops ? { stops: control.stops.map((stop) => ({ ...stop })) } : {}),
       durationTicks: control.durationTicks,
       parts: Array.from(byPart, ([part, chain]) =>
         compileMechanismPart(part, chain, control.initial),
@@ -116,6 +120,10 @@ export function createMechanismState(
       }
       const control = find(change);
       if (control.travel) throw new Error("Duplicate mechanism snapshot change");
+      // A zero-length segment comes from Stop and may be between destinations.
+      if (change.from !== change.target && !isMechanismTarget(control, change.target)) {
+        throw new Error("Invalid mechanism snapshot target");
+      }
       control.travel = {
         from: change.from,
         target: change.target,
@@ -139,8 +147,8 @@ export function createMechanismState(
   return {
     setTarget(address, target, tick) {
       checkTick(tick);
-      if (!isMechanismFraction(target)) throw new Error("Invalid mechanism target");
       const control = find(address);
+      if (!isMechanismTarget(control, target)) throw new Error("Invalid mechanism target");
       const live = progress(control, tick);
       if (target !== live.target) update(control, live.current, target, tick);
       else commandTick = tick; // An accepted idempotent command still fences stale writes.

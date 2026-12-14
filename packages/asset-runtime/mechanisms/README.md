@@ -48,3 +48,12 @@ gameplay. New assets can use the existing primitives without adding a registry
 branch in core. Independent copies, moving-target reversals, a non-origin hinge,
 a compound scaled/translating part and contradictory ownership are covered by
 the [focused tests](../../../tests/unit/asset-runtime-mechanisms.test.ts).
+
+**Named destinations.** A lift or any other position-controlled object may
+declare up to 64 named `stops` with stable IDs, nonblank presentation labels
+and strictly ascending values in [0, 1]. Use `isMechanismTarget` for command
+admission: choose a declared value exactly instead of rounding a display
+percentage. If no stops are declared, the control accepts every normalized
+fraction as before. A `stop` command can hold between destinations; another
+command restarts travel from that held position. Snapshots preserve both
+moving-to-an-exact-stop and stopped-between-destinations states.
