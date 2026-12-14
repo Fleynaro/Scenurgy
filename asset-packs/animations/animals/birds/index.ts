@@ -1,3 +1,4 @@
+import { grounded } from "../balance";
 import type { MotionTrack, MotionVec as V } from "@scenurgy/asset-sdk";
 import { add, clamp, inverse, multiply, sub } from "../../kinematics/geometry";
 import { solveLinks } from "../../kinematics/links";
@@ -96,7 +97,8 @@ export const birdFlight: Locomotion = {
   id: "animations:avian",
   name: "Wings & talons",
   required: ["leftWing", "rightWing", "leftFan", "rightFan", "leftLeg", "rightFoot", "head"],
-  stride: wade,
+  stride: grounded(false),
+  registeredStride: wade,
   presets: [
     example(
       "flap",

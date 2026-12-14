@@ -1,3 +1,4 @@
+import { grounded } from "../balance";
 import type { MotionTrack } from "@scenurgy/asset-sdk";
 import { example, scan, wink, type Locomotion } from "../score";
 import { fourFeet } from "../quadrupeds";
@@ -39,7 +40,8 @@ export const sprawl: Locomotion = {
     "neck",
     "head",
   ],
-  stride: fourFeet,
+  stride: grounded(true),
+  registeredStride: fourFeet,
   presets: [
     example(
       "walk",

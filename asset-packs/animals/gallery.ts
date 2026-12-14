@@ -1,3 +1,4 @@
+import { locomotionClips } from "@scenurgy/animations-pack/animals";
 import { stagedGallery } from "@scenurgy/asset-sdk";
 import { families, animalsManifest } from "./index";
 
@@ -17,4 +18,16 @@ const cards = families.map((f) => {
   return previewImage ? { ...card, previewImage } : card;
 });
 
-export default stagedGallery(cards, { profile: "landscape" });
+const previews = cards.map((card) => ({
+  ...card,
+  async build(...args: Parameters<typeof card.build>) {
+    const model = await card.build(...args);
+    const rig = model.rig;
+    if (!rig) return model;
+    // Models can improve authored playback without altering the native
+    // clips stored by the immutable released animal recipe.
+    const clips = locomotionClips(rig);
+    return clips === rig.clips ? model : { ...model, rig: { ...rig, clips } };
+  },
+}));
+export default stagedGallery(previews, { profile: "landscape" });

@@ -1,3 +1,4 @@
+import { grounded } from "../balance";
 import type { MotionTrack, MotionVec as V } from "@scenurgy/asset-sdk";
 import { add, clamp, euler, inverse, multiply, scale, sub } from "../../kinematics/geometry";
 import { solveLinks } from "../../kinematics/links";
@@ -87,7 +88,8 @@ export const quadruped: Locomotion = {
     "head",
     "leftEar",
   ],
-  stride: fourFeet,
+  stride: grounded(true),
+  registeredStride: fourFeet,
   presets: [
     example(
       "walk",

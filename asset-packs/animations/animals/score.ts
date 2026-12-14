@@ -32,6 +32,9 @@ export class Pose {
   readonly support = new Map<string, V>();
   readonly diagnostics: MotionFrame["diagnostics"][number][] = [];
   move: V = zero;
+  /** Root-local weight transfer. Travel and heading must transport this
+   * offset, not replace it when an authored root track is evaluated last. */
+  balance?: LocalPose;
   /** @param rig - Immutable palette. @param slots - Compiled role index. */
   constructor(
     readonly rig: AssetRig,
@@ -54,6 +57,15 @@ export class Pose {
   /** @param time - Seconds. @param events - Passed markers. @returns The same
    * parent-first FK as the renderer, including the root's bind offset. */
   finish(time: number, events: string[]): MotionFrame {
+    if (this.balance) {
+      const root = this.index("root");
+      const travel = composePoses(
+        { position: this.move, rotation: this.angles[root] ?? rest },
+        this.balance,
+      );
+      this.move = travel.position;
+      this.angles[root] = travel.rotation;
+    }
     const poses: LocalPose[] = [],
       translations: V[] = [];
     for (const [i, j] of this.rig.joints.entries()) {
@@ -103,6 +115,9 @@ export interface Locomotion {
   /** Capabilities, not breed/asset identifiers. */ required: readonly string[];
   /** Editable demonstrations. */ presets: readonly MotionPreset[];
   /** Intrinsic cycle, e.g. gait or a travelling spine wave. */ stride?: Stride;
+  /** Retained rig clip synthesis for previously installed World recipes.
+   * Never used for new editable scores or Models presentation. */
+  registeredStride?: Stride;
 }
 type Layer = (pose: Pose, u: number, w: number) => void;
 /** @param spec - Family solver. @param rig - Compatible skeleton. @param window -
@@ -185,6 +200,11 @@ export class AnimalMotion implements MotionProvider {
     this.id = spec.id;
     this.name = spec.name;
     this.presets = spec.presets;
+  }
+  /** A registered solver signals that Models has a newer, live gait.
+   * Do not infer preview eligibility by matching a particular limb name. */
+  get hasPresentationStride() {
+    return this.spec.registeredStride !== undefined;
   }
   supportsRig(rig: AssetRig) {
     return this.spec.required.every((id) => rig.joints.some((j) => j.id === id));
