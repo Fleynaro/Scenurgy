@@ -452,3 +452,27 @@ test("Jedi Temple approach banks operate independently on the actual viewport", 
   expect(await frame()).toBe(both);
   await noRebuild();
 });
+
+test("surveyed service lift stops select lower, middle and upper on a retained car", async ({
+  page,
+}) => {
+  const { button, settled, frame, noRebuild } = await workbench(
+    page,
+    "star-wars%2Finvisible-hand-turbolift-shaft&preset=Sealed+three-stop+travel",
+  );
+  await button("Interact").click();
+  const destination = page.getByLabel("Destination", { exact: true });
+  await expect(destination).toHaveValue("deck-2");
+  await settled(0.5);
+  const middle = await frame();
+  await destination.selectOption("upper");
+  await settled(1);
+  expect(await frame()).not.toBe(middle);
+  await destination.selectOption("lower");
+  await settled(0);
+  expect(await frame()).not.toBe(middle);
+  await destination.selectOption("deck-2");
+  await settled(0.5);
+  expect(await frame()).toBe(middle);
+  await noRebuild();
+});

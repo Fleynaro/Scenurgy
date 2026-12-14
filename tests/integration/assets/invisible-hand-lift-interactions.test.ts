@@ -4,6 +4,7 @@ import {
   buildExpressTurbolift,
   expressTurboliftGallery,
 } from "@scenurgy/star-wars-pack/levels/invisible-hand/turbolift-shaft";
+import { turboliftGallery } from "@scenurgy/star-wars-pack/levels/invisible-hand/turbolifts";
 import { shipLayoutGallery } from "@scenurgy/star-wars-pack/levels/invisible-hand/ship-layout";
 
 function surveyCar(preview: GalleryModel, seats: ReadonlySet<string>) {
@@ -101,4 +102,29 @@ describe("retained sealed express turbolift", () => {
       true,
     );
   });
+});
+
+it.each([0, 1, 2] as const)("keeps three sealed measured service stops at LOD %i", async (lod) => {
+  const card = turboliftGallery.find(({ id }) => id === "invisible-hand-turbolift-shaft");
+  const preset = card?.presets.find(({ name }) => name === "Sealed three-stop travel");
+  if (!card || !preset) throw Error("Missing installed service shaft");
+  const raw = { ...preset.values, lod, deckRise: 11.3, dockedBay: 1, bays: 2, legends: false };
+  const models = await Promise.all(
+    [1, 2, 3].map((dockedLevel) => card.build({ ...raw, dockedLevel })),
+  );
+  const samples = models.map((view, deck) => {
+    const ctl = view.mechanisms?.controls[0];
+    if (!ctl) throw Error("Missing sealed service lift control");
+    expect(ctl.path).toEqual(["well-1"]);
+    expect(ctl.initial).toBe(deck * 0.5);
+    expect(ctl.stops?.map(({ id, value }) => [id, value])).toEqual([
+      ["lower", 0],
+      ["deck-2", 0.5],
+      ["upper", 1],
+    ]);
+    return surveyCar(view, new Set(ctl.outputs.map(({ part }) => part)));
+  });
+  expect((samples[1]?.[0][1] ?? NaN) - (samples[0]?.[0][1] ?? NaN)).toBeCloseTo(11.3, 4);
+  expect((samples[2]?.[1][1] ?? NaN) - (samples[1]?.[1][1] ?? NaN)).toBeCloseTo(11.3, 4);
+  expect((await card.build({ ...raw, dockedOpen: true })).mechanisms).toBeUndefined();
 });

@@ -648,6 +648,12 @@
       ],
       "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
     },
+    "star-wars/invisible-hand-turbolift-shaft": {
+      "controls": [
+        "service cabin travel to multiple measured sealed landings"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-lift-interactions.test.ts"
+    },
     "star-wars/jedi-temple-assembly": {
       "controls": [
         "Council lift cabin, door thresholds closed"
