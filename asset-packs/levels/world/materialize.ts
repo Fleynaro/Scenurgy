@@ -290,6 +290,7 @@ async function survey(
         path.length !== 3 ||
         kind !== "link" ||
         part !== "gate" ||
+        id === undefined ||
         !occurrenceIds.has(`link.${id}`) ||
         control.outputs.some((output) => observedMoving.get(output.part) !== `link.${id}`)
       )

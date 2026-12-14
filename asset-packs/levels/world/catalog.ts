@@ -74,7 +74,11 @@ async function install(kind: LevelsWorldEdition) {
       kind: "design",
       id: c.design,
       label: "Authored module graph and structural contact",
-      design: { type: c.type, edition: `v${recipeVersion}`, artifactDigest: packageDigest },
+      design: {
+        type: c.type,
+        edition: kind === "static" ? "v1" : "v2",
+        artifactDigest: packageDigest,
+      },
     },
     {
       kind: "provider",

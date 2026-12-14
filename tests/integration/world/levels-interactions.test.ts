@@ -121,9 +121,7 @@ it("opens one reusable child via the public World transport and cold-continues w
   tick = 68;
   const coldAccess = new WorldAccess(
     continued,
-    async () => {
-      throw Error("No generation on Continue");
-    },
+    () => Promise.reject(Error("No generation on Continue")),
     {
       ...session,
       authorize: (command) => session.authorize({ ...command, op: "World.Interact" }),
@@ -145,17 +143,11 @@ it("does not retrofit interactive capability or moving contacts into an existing
   const { genesis, journal } = await publish("static");
   expect(genesis.catalog).not.toBe((await levelsWorld("interactive")).catalog);
   expect((await restoreLevels(journal, signal))?.model.mechanisms).toBeUndefined();
-  const access = new WorldAccess(
-    journal,
-    async () => {
-      throw Error("Wrong dispatch");
-    },
-    {
-      installed: new InstalledWorldMechanisms([await levelsMechanismCapability()]),
-      tick: () => 0,
-      authorize: () => true,
-    },
-  );
+  const access = new WorldAccess(journal, () => Promise.reject(Error("Wrong dispatch")), {
+    installed: new InstalledWorldMechanisms([await levelsMechanismCapability()]),
+    tick: () => 0,
+    authorize: () => true,
+  });
   await expect(access.handle(delivery(journal), signal)).rejects.toMatchObject({
     code: "Unauthorized",
   });
@@ -165,17 +157,11 @@ it("does not retrofit interactive capability or moving contacts into an existing
 it("refuses forged historical child paths, profiles or delivery identities before projection", async () => {
   const { genesis, journal } = await publish("interactive");
   const installed = new InstalledWorldMechanisms([await levelsMechanismCapability()]);
-  const access = new WorldAccess(
-    journal,
-    async () => {
-      throw Error("Wrong dispatch");
-    },
-    {
-      installed,
-      tick: () => 20,
-      authorize: () => true,
-    },
-  );
+  const access = new WorldAccess(journal, () => Promise.reject(Error("Wrong dispatch")), {
+    installed,
+    tick: () => 20,
+    authorize: () => true,
+  });
   await expect(access.handle(delivery(journal), signal)).resolves.toMatchObject({
     kind: "Committed",
   });
