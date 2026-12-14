@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   openVectorGeneration,
   type Page,
+  type PageResult,
   type PageGeneration,
   type VectorMap,
 } from "@scenurgy/generation-pack";
@@ -74,4 +75,35 @@ describe("Gross occupied ground on a signed city", () => {
     );
     expect(residential.length).toBeGreaterThan(outer.measurements.length / 2);
   }, 45_000);
+  it("changes detail, never ownership or stock placement, on the same core page", async () => {
+    const page = { x: -3, z: 0 };
+    const session = openVectorGeneration(drawing);
+    const poses = (result: PageResult) =>
+      result.instances.map(({ id, classId, providerId, at, yaw }) => ({
+        id,
+        classId,
+        providerId,
+        at,
+        yaw,
+      }));
+    const far = await session.page({ page, lod: 2 });
+    expect(far.issues).toEqual([]);
+    expect(far.instances.length).toBeGreaterThan(8);
+    for (const lod of [1, 0] as const) {
+      const frame = await session.page({ page, lod });
+      // A near page may refuse the entire projection if it exceeds the
+      // bounded worker envelope. This is not a successful near render.
+      if (lod === 0 && frame.issues.length) {
+        expect(frame.issues).toEqual([
+          expect.objectContaining({ code: "budget", bounds: far.bounds }),
+        ]);
+        expect(frame.instances).toEqual([]);
+        expect(frame.dependencies).toEqual([]);
+        continue;
+      }
+      expect(frame.issues).toEqual([]);
+      expect(frame.dependencies).toEqual(far.dependencies);
+      expect(poses(frame)).toEqual(poses(far));
+    }
+  }, 30_000);
 });
