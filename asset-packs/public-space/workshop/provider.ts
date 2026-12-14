@@ -10,6 +10,7 @@ import {
   type BuiltAsset,
   type GalleryBuilder,
   type GalleryField,
+  type GalleryGeometryQuality as Tier,
   type GalleryValues,
   type PreparedAsset,
   type Provider,
@@ -91,8 +92,9 @@ export function register<D extends Schema>(
     design.compose(f, parse(settings));
     return f;
   }
-  /** @param pin - Verified manifest identity. @returns One isolated provider. */
-  function link(pin: PackPin) {
+  /** @param pin - Verified manifest identity. @param inspection - Optional Models-only geometry preference and measured result.
+   * @returns One isolated provider. */
+  function constructLink(pin: PackPin, inspection?: { requested: Tier; effective: Tier }) {
     class Operation implements Provider<GalleryValues, Saved, BuiltAsset> {
       /** @param job - Validated request. @param lease - Host budget and cancellation. */
       prepare(job: ProviderInput<GalleryValues>, lease: ProviderControl) {
@@ -102,7 +104,7 @@ export function register<D extends Schema>(
           if (job.budget.work < 1 || job.budget.bytes < 1024)
             return { kind: "Unknown", reason: "BudgetExceeded" };
           const settings = job.params,
-            construction = plan(settings).describe(id, meta.kg);
+            construction = plan(settings).describe(id, meta.kg, !!inspection);
           const value = await sealAssetRecipe({
             provider: op,
             outputType: kind,
@@ -130,7 +132,7 @@ export function register<D extends Schema>(
           if ((await hashAssetRecipe(record)) !== digest)
             throw new ContractFault("InvalidAsset", "/public-space", "Wrong fixture digest");
           const f = plan(record.settings),
-            construction = f.describe(id, meta.kg);
+            construction = f.describe(id, meta.kg, !!inspection);
           if (canonicalAssetRecipe(construction) !== canonicalAssetRecipe(record.construction))
             throw new ContractFault(
               "InvalidAsset",
@@ -145,13 +147,18 @@ export function register<D extends Schema>(
             l.maxTriangles > budget.triangles
           )
             return { kind: "Unknown", reason: "BudgetExceeded" };
+          const tier =
+            inspection && level === 0
+              ? f.inspectionTier(inspection.requested, l.maxTriangles)
+              : "standard";
+          if (inspection) inspection.effective = tier;
           return {
             kind: "Witness",
             value: {
               schemaVersion: 1,
               recipe: digest,
               level,
-              geometry: f.build(level, lease.signal),
+              geometry: f.build(level, lease.signal, tier),
             },
           };
         });
@@ -176,6 +183,9 @@ export function register<D extends Schema>(
       create: () => new Operation(),
     });
   }
+  // Only an explicit Models request may bind an inspection lease. The
+  // production link and native Site path retain their original ceilings.
+  const link = (pin: PackPin) => constructLink(pin);
   const symbols: SymbolDefinition[] = [
     { id: kind, kind: "type", label: name },
     { id: op, kind: "provider", outputs: [kind], label: "Build " + name },
@@ -202,14 +212,36 @@ export function register<D extends Schema>(
         description,
         values: { ...parse(changes, true), lod: "near" },
       })),
-      async build({ lod, ...settings }) {
-        if (lod !== "near" && lod !== "mid" && lod !== "far") throw Error("Invalid fixture detail");
-        const p = parse(settings),
-          level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
-        const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryFixture(manifest, link, p, level, 0, finishes(p), design);
-      },
+      geometryQuality: true,
+      build: (values) => inspect(values),
+      buildGeometry: (values, context) => inspect(values, context.geometryQuality),
     };
+    async function inspect({ lod, ...settings }: GalleryValues, requested: Tier = "standard") {
+      if (lod !== "near" && lod !== "mid" && lod !== "far") throw Error("Invalid fixture detail");
+      const p = parse(settings),
+        level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
+      const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+      const inspection = { requested, effective: requested };
+      const model = await buildGalleryFixture(
+        manifest,
+        level === 0 && requested !== "standard" ? (pin) => constructLink(pin, inspection) : link,
+        p,
+        level,
+        0,
+        finishes(p),
+        design,
+      );
+      const effective = level === 0 ? inspection.effective : "standard";
+      return effective === requested
+        ? model
+        : {
+            ...model,
+            facts: {
+              ...model.facts,
+              [level === 0 ? "Geometry (budget limit)" : "Geometry (distance limit)"]: effective,
+            },
+          };
+    }
   }
   /** Build a requested native survey for a trusted static host using the same
    * analytical plan, checked controls and material slots as the pinned SDK operation.

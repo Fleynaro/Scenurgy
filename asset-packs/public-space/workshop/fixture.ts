@@ -1,12 +1,14 @@
 import {
   rotateVector,
   type AssetConstruction,
+  type GalleryGeometryQuality as Tier,
   type AssetPart,
   type ColliderRecipe,
   type SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import type { LocalId } from "@scenurgy/contracts";
 import { local, symbol, substances, transmission, type Finish } from "./controls";
+import { profileCost } from "./inspection";
 import { Draw, cost, mix, pose, turn, type Section, type V, type Level } from "./section";
 
 /** Semantic vocabulary shared across families. Occurrences get distinct addresses. */
@@ -59,6 +61,7 @@ interface Detail {
   /** Orientation of vertical rectangular stock, radians. */ yaw?: number;
 }
 interface Feature {
+  /** Original station centreline; never recovered from overlapping cut caps. */ path?: readonly V[];
   /** Stable addressed member. */ id: LocalId;
   /** Single semantic role; not its batch ID. */ role: Role;
   /** Group path in part hierarchy. */ group: string;
@@ -156,7 +159,7 @@ export class Fixture {
     }
     const first = cuts.shift();
     if (!first) throw Error("Empty strand");
-    this.record(key, role, finish, [first, ...cuts], { solid: false, last });
+    this.record(key, role, finish, [first, ...cuts], { solid: false, last }, path);
   }
   /** @param key - Unique path. @param role - Named type. @param finish - Substrate/appearance.
    * @param sections - Emission plan. @param detail - Contact and visibility policy. */
@@ -166,6 +169,7 @@ export class Fixture {
     finish: Finish,
     sections: Feature["sections"],
     detail: Detail,
+    path?: readonly V[],
   ) {
     const group = key.split(".")[0];
     if (!group || group === key) throw Error("Member needs an assembly");
@@ -176,13 +180,15 @@ export class Fixture {
       role,
       finish,
       sections,
+      ...(path && { path }),
       last,
       solid: detail.solid ?? (last === 2 && finish !== "water" && finish !== "cord"),
     });
   }
   /** @param id - Catalog object key. @param kg - Nominal supported fixture mass.
+   * @param inspection - Separate, quality-independent editor reservation. No change to native facts.
    * @returns LOD-independent SDK contract. Plan only; no mesh arrays are allocated. */
-  describe(id: string, kg: number): AssetConstruction {
+  describe(id: string, kg: number, inspection = false): AssetConstruction {
     const root = local("fixture"),
       zero = pose([0, 0, 0]);
     const parts: AssetPart[] = [{ id: root, type: symbol("kind." + id), pose: zero }],
@@ -303,8 +309,11 @@ export class Fixture {
         ports,
         exactParts,
         deviation: level ? diagonal : 0,
-        maxTriangles,
-        maxBytes: vertices * 24 + maxTriangles * 12,
+        // All high profiles use a shared vertex strip and at most two
+        // split end seams per stock. Under 2 vertices/triangle, so even
+        // 32-bit indices fit within 60 B per triangle at the gallery cap.
+        maxTriangles: inspection && level === 0 ? 50000 : maxTriangles,
+        maxBytes: inspection && level === 0 ? 50000 * 60 : vertices * 24 + maxTriangles * 12,
       };
     });
     return {
@@ -321,14 +330,30 @@ export class Fixture {
       fracture: { kind: "none", reason: symbol("static-only") },
     };
   }
-  /** @param level - Requested LOD. @param signal - Cancel between logical features. */
-  build(level: Level, signal: AbortSignal) {
+  /** @param tier - An inspection preference, never a semantic dimension.
+   * @param limit - Hard single-fixture allocation ceiling. Fail over as a
+   * whole: never drop a late cord, nozzle or seating surface for detail. */
+  inspectionTier(tier: Tier, limit: number): Tier {
+    while (tier === "ultra" || tier === "high") {
+      let count = 0;
+      for (const f of this.features) {
+        count += profileCost(f.sections[0], f.role, f.path, tier);
+        if (count > limit) break;
+      }
+      if (count <= limit) return tier;
+      tier = tier === "ultra" ? "high" : "standard";
+    }
+    return tier;
+  }
+  /** @param level - Requested LOD. @param signal - Cancel between logical features.
+   * @param tier - Resolved, measured editor profile for Near only. */
+  build(level: Level, signal: AbortSignal, tier: Tier = "standard") {
     const batches = new Map<Finish, Draw>();
     for (const f of this.features)
       if (f.last >= level) {
         signal.throwIfAborted();
         const d = batches.get(f.finish) ?? new Draw();
-        d.add(f.id, f.sections, level);
+        d.add(f.id, f.sections, level, tier, f.role, f.path);
         batches.set(f.finish, d);
       }
     return Array.from(batches, ([key, draw]) => draw.seal(key));

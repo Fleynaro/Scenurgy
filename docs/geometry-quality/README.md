@@ -33,3 +33,19 @@ hangar pendant, and eight Utilities fixtures. Standard or Eco keeps low-cost
 representations; the close-up paths refine contours and authored components.
 The remaining fixed cards are candidates for visual review, not confirmed
 defects. A low triangle count alone doesn't make a model a candidate.
+
+## Catalogue pass: streets, transit, public spaces and Theed
+
+Geometry is exposed on 221 of 432 Models cards after this pass, up from 190.
+The new cohort comprises 9 Streetscape cards, 8 Transit Fixtures cards,
+8 Public Space cards and 6 standalone Theed Palace furnishings.
+
+- [Street lamp with pressed canopy and prismatic diffuser](../../asset-packs/streetscape/construction/README.md#inspection-geometry)
+- [Station and harbour fittings](../../asset-packs/transit-fixtures/README.md)
+- [Public plaza fixtures and curved fountain streams](../../asset-packs/public-space/README.md)
+- [Theed Palace furniture, vessels and lamps](../../asset-packs/star-wars/props/theed-palace/README.md)
+
+These settings refine close inspection. Standard and distant profiles stay
+stable, and native signed physical recipes are unchanged. Exact capture
+costs are fixture-specific; linked moving surfaces can add retained draws
+even if the provider's material batch count is unchanged.

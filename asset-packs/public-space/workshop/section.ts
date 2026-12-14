@@ -2,10 +2,12 @@ import {
   applyPose,
   rotateVector,
   type GeometryBatch,
+  type GalleryGeometryQuality as Tier,
   type LocalPose,
   type SurfaceRange,
 } from "@scenurgy/asset-sdk";
 import type { Vec3, LocalId } from "@scenurgy/contracts";
+import { inspectSection } from "./inspection";
 import { local, type Finish } from "./controls";
 export type V = Vec3;
 export type Level = 0 | 1 | 2;
@@ -66,10 +68,24 @@ export class Draw {
     return i;
   }
   /** @param id - Immutable feature address. @param sections - Segments of one
-   * continuous logical member. @param level - Requested fidelity only. */
-  add(id: LocalId, sections: readonly Section[], level: Level) {
+   * continuous logical member. @param level - Requested fidelity only.
+   * @param tier - Independent profile budget. @param role - Installed function.
+   * @param path - Original stations of a strand, including its two endpoints. */
+  add(
+    id: LocalId,
+    sections: readonly [Section, ...Section[]],
+    level: Level,
+    tier: Tier,
+    role: string,
+    path?: readonly V[],
+  ) {
     const firstIndex = this.faces.length;
-    for (const s of sections) this.cut(s, level);
+    if (level === 0 && (tier === "high" || tier === "ultra")) {
+      inspectSection(sections[0], role, path, tier, (p, v) => this.vertex(p, v), this.faces);
+    } else {
+      // Eco uses the lighter section cutter, not Mid's inventory of parts.
+      for (const s of sections) this.cut(s, level === 0 && tier === "eco" ? 1 : level);
+    }
     this.ranges.push({ slot: id, firstIndex, indexCount: this.faces.length - firstIndex });
   }
   /** @param s - Section in its own frame. @param level - Radial resolution.
