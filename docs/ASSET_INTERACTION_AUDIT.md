@@ -228,3 +228,10 @@ with its rigid dust cap and the **iron** indexes a selector against fixed
 ticks. These controls do not claim operating-system input, arithmetic, sound
 or temperature simulation. Only the three named keys are independently
 animated, so a large key matrix stays batched.
+
+**Animals** keep their existing **Animate** owner, not a second rigid
+mechanism. All seven cards now have indexed Babylon skin readbacks for each
+short clip, independent blinks, jaw motion and jaw-gated tongue extension.
+The matrix checks three LODs including a retained pose across rebuilds. Fitted
+dog and horse gear follows the owning bone, not a new controller. This is
+evidence for existing pose interaction only, not riding, AI or World actions.

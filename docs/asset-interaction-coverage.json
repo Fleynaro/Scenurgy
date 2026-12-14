@@ -2,6 +2,55 @@
   "schemaVersion": 1,
   "scope": "gallery-retained-runtime",
   "entries": {
+    "animals/bird": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/crocodilian": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/dog": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/felid": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/horse": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/ruminant": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/snake": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
     "buildings/apartments": {
       "controls": [
         "independent residential lobby entrances"

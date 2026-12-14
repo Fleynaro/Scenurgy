@@ -39,6 +39,22 @@ it is not a perception or recognition model. A bounded camera survey also
 uses the indexed [skin envelope](../../apps/client/gallery/rendering/motion-bounds.ts)
 rather than assuming the last joint is the tip of a feather or the nose.
 
+### After generation: use Animate
+
+Select a clip and scrub or play it on the existing skin, or choose a neutral
+pose and vary either eye or the jaw. The tongue extension is a corrective
+morph: open the jaw first, or use **Pant**. The eyes retract behind the lids
+independently. For score-driven facial timing use **Motion**; **Animate** keeps
+manual expression weights separate from its short skeletal clips.
+
+The [retained pose check](../../tests/integration/assets/animal-retained-pose.test.ts)
+reads indexed surfaces from Babylon at Near, Mid and Far for all seven cards.
+It checks pause/seek, returns to rest, compatible pose restoration and
+attachment fit. A dog's coat follows the body and its collar the neck; the
+horse's saddle follows the trunk and its noseband follows the head. The
+[Models browser check](../../tests/browser/gallery-animal-integration.spec.ts)
+also compares HD dog and horse frames after a seek or expression reset.
+
 To regenerate a review sheet, open the ordinary client on
 `/models.html?model=animals%2Fbird&motion=1&capture=1`, then use
 `await window.motionPreview.load("flap")` followed by
