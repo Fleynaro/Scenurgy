@@ -15,14 +15,6 @@ import gallery from "@scenurgy/vehicles-pack/gallery";
 import vehicles from "@scenurgy/vehicles-pack/manifest";
 import { defaults, fields, parameters } from "@scenurgy/vehicles-pack/automobiles/parameters";
 import {
-  defaultCabinDetail,
-  readCabinDetail,
-} from "../../../asset-packs/vehicles/automobiles/cabin-interior";
-import {
-  serviceDefaults,
-  serviceSettings,
-} from "../../../asset-packs/vehicles/automobiles/service-settings";
-import {
   canonicalHash,
   canonicalJson,
   loadCatalog,
@@ -440,14 +432,12 @@ for (const parity of [0, 1]) {
       for (const [i, entry] of item.presets.entries()) {
         names.add(entry.name);
         const { seed, lod, ...preview } = entry.values;
-        const settings = serviceSettings(preview);
-        expect(Object.keys(readCabinDetail(preview))).toEqual(Object.keys(defaultCabinDetail));
-        if (entry.name.includes("Electric")) expect(settings.powerUnit).toBe("electric");
+        expect(preview.cabinDetails).toBe(true);
+        if (entry.name.includes("Electric")) expect(preview.powerUnit).toBe("electric");
+        // The signed provider admits the public road-car fields, not the
+        // optional service and visibility inputs owned by this Models card.
         const pins = Object.fromEntries(
-          Object.entries(preview).filter(
-            ([key]) =>
-              !Object.hasOwn(serviceDefaults, key) && !Object.hasOwn(defaultCabinDetail, key),
-          ),
+          Object.entries(preview).filter(([key]) => Object.hasOwn(defaults, key)),
         );
         expect(lod).toBe("near");
         expect(typeof seed).toBe("number");
