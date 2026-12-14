@@ -382,3 +382,23 @@ test("abacus counts beads on one real row without rebuilding another", async ({ 
   expect(await frame()).toBe(start);
   await noRebuild();
 });
+
+for (const id of ["tabletop-chest", "curtain", "notebook"]) {
+  test(
+    "retained household fittings: " + id + " opens and returns without a rebuild",
+    async ({ page }, info) => {
+      const { button, settled, frame, noRebuild } = await workbench(page, "indoor-props%2F" + id);
+      await button("Interact").click();
+      await settled(0);
+      const shut = await frame();
+      await button("Open").click();
+      await settled(1);
+      expect(await frame()).not.toBe(shut);
+      await page.screenshot({ path: info.outputPath(id + "-open.png") });
+      await button("Close").click();
+      await settled(0);
+      expect(await frame()).toBe(shut);
+      await noRebuild();
+    },
+  );
+}
