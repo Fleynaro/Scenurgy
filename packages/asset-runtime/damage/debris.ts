@@ -2,7 +2,7 @@ import type { FractureComponent, FractureCoreKind, GalleryMesh } from "@scenurgy
 import type { Vec3 } from "@scenurgy/contracts";
 import type { FractureHit, FractureShard } from "./types";
 import { at, cross, dot, jitter, offset, sub, unit } from "./geometry";
-import { freshEdge, type Cut } from "./section";
+import { freshEdge, type Cut, type Stamp } from "./section";
 import type { SectionStock } from "./projection";
 
 const neutral: Vec3 = [0.29, 0.29, 0.29];
@@ -24,6 +24,24 @@ export function pigment(component: FractureComponent): Vec3 {
   const [r, g, b] =
     component.coreColor ?? (component.coreKind ? corePigments[component.coreKind] : neutral);
   return [linear(r), linear(g), linear(b)];
+}
+
+/** @param point - A new, exposed boundary point, not an interior tile edge.
+ * @param stamp - Shared cross-face frame. The third plane is the first
+ * tangent plane, with a deterministic direction per edit.
+ * @returns Intermediate shoulder of a chipped lip. Its inset and depth
+ * vary smoothly by position, never by face index. The original mouth and
+ * the parallel, closed back still have exactly the same outlines. */
+function shoulder(point: Vec3, stamp: Stamp): Vec3 {
+  const delta = sub(point, stamp.point);
+  const tangent = offset(delta, stamp.normal, -dot(delta, stamp.normal));
+  const extent = dot(tangent, at(stamp.planes, 2).axis) / stamp.radius;
+  const inset = (stamp.depth / stamp.radius) * (0.24 + 0.08 * extent);
+  return offset(
+    offset(point, tangent, -inset),
+    stamp.normal,
+    -stamp.depth * (0.32 - 0.09 * extent),
+  );
 }
 
 /** @param stock - New walls only, never the original outer pigment.
@@ -58,8 +76,18 @@ export function expose(
     const x = at(inner, i),
       y = at(inner, j);
     if (freshEdge(a, next, s)) {
-      stock.add(component.part, color, a.p, next.p, y, component.coreKind);
-      stock.add(component.part, color, a.p, y, x, component.coreKind);
+      // Only the perimeter needs a second pair of triangles. Leave large
+      // backing polygons and the ordinary through-cut path untouched.
+      let left = a.p,
+        right = next.p;
+      if (recess && !lipOnly) {
+        left = shoulder(left, s);
+        right = shoulder(right, s);
+        stock.add(component.part, color, a.p, next.p, right, component.coreKind);
+        stock.add(component.part, color, a.p, right, left, component.coreKind);
+      }
+      stock.add(component.part, color, left, right, y, component.coreKind);
+      stock.add(component.part, color, left, y, x, component.coreKind);
     }
     if (!lipOnly && (s.dent || recess) && i > 1)
       stock.add(component.part, color, at(inner, 0), at(inner, i - 1), x, component.coreKind);

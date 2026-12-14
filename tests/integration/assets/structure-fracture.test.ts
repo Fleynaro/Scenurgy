@@ -118,7 +118,24 @@ it.each([
       const rear = pick();
       expect(rear.mesh).toBeGreaterThanOrEqual(model.meshes.length);
       expect(rear.distance).toBeCloseTo(front.distance + depth, 5);
-      expect(session.meshes[rear.mesh]?.detail?.kind).toBe("section");
+      const section = required(session.meshes[rear.mesh]);
+      expect(section.detail?.kind).toBe("section");
+      // The first reveal has an intermediate chipped shoulder, never
+      // another draw, an outward bulge or a deeper accidental opening.
+      if (direction[2] === 1) {
+        expect(session.meshes.length).toBe(model.meshes.length + 1);
+        const offsets = section.positions
+          .filter((_, i) => i % 3 === 2)
+          .map((z) => z - front.point[2]);
+        expect(offsets.some((d) => d > 1e-4 && d < depth - 1e-4)).toBe(true);
+        expect(offsets.every((d) => d > -1e-5 && d <= depth + 1e-5)).toBe(true);
+        for (let i = 0; i < 11; i++) {
+          const sample = required(
+            session.pick([eye[0] + (i - 5) * 0.095, eye[1], eye[2]], direction),
+          );
+          expect(sample.distance).toBeLessThanOrEqual(front.distance + depth + 1e-5);
+        }
+      }
       for (let i = 0; i < 3; i++) {
         expect(session.impact(pick(), 1, 2).changed).toHaveLength(0);
         expect(pick().distance).toBeCloseTo(rear.distance, 5);

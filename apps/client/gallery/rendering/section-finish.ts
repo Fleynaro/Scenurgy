@@ -15,12 +15,15 @@ export const sectionFinish = `
     mass=detailNoise(coreP*vec3(47.,25.,41.));
     grain=detailNoise((coreP.yzx+coreP*.31)*vec3(217.,96.,176.));
   } else if(coreKind<1.5) {
-    // Y is the fibre axis: broad end-grain rings and elongated split fibre.
-    float rings=length(coreP.xz+.012*vec2(sin(coreP.y*2.),cos(coreP.y*2.4)));
-    float warped=rings*331.+.39*detailNoise(coreP*vec3(23.,3.,21.));
-    mass=.47*sin(warped)+.18*sin(warped*1.93);
-    grain=detailNoise(coreP*vec3(307.,13.,287.));
-    tint=vec3(1.,.78,.5);
+    // Split timber is mostly long fibres. A lightly wandering growth
+    // line is a secondary hint, not evenly spaced dark stripes across
+    // every cut. Preserve the same bind-space field across triangles.
+    float fibres=detailNoise(coreP*vec3(51.,3.8,43.));
+    float rings=length(coreP.xz+.004*vec2(sin(coreP.y*2.),cos(coreP.y*2.4)));
+    float warped=rings*189.+1.5*fibres;
+    mass=.25*fibres+.065*sin(warped);
+    grain=.56*detailNoise(coreP*vec3(275.,10.,253.));
+    tint=vec3(.92,.97,1.);
   } else if(coreKind<2.5) {
     // Mineral inclusions at two scales, with dark voids between grains.
     float aggregate=detailNoise(coreP*63.);
