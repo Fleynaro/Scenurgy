@@ -101,3 +101,10 @@ vestibules and baggage shutters are not yet part of this freight pilot.
 Lambda's paired side wings fold together about the original coaxial hubs.
 The dorsal fin and hub rings stay fixed. The boarding staircase changes
 geometry as it telescopes and is not represented as a rigid actuator.
+
+The **microwave**, **tool case** and **refrigerator** have real Gallery-only
+chambers/trays, not moving facade planes over solid volumes. Hinges and
+drawers are scaled with the article; the appliance's remaining controls,
+hardware and other doors retain their own frames. All three retain their
+unchanged native static recipe and collider semantics. No power, cooking
+simulation, latching or World access is implied.

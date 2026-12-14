@@ -1,3 +1,4 @@
+import { galleryArticulation, type GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { LocalId } from "@scenurgy/contracts";
 import type {
@@ -83,6 +84,42 @@ const thread = [12, 8, 4] as const;
  * its own hierarchy and topology. The same plan then backs three budgeted representations. */
 export class Workshop {
   private readonly pieces: Piece[] = [];
+  private readonly joints: GalleryJoint[] = [];
+  /** Native providers retain their authored variants and never acquire live state. */
+  constructor(readonly interactive = false) {}
+
+  /** Emit one real rigid hinge. The occurrence and its roots match the
+   * declared construction hierarchy. The hinge datum is in authoring mm. */
+  hinge(
+    path: string,
+    label: string,
+    pivot: Point,
+    axis: Point,
+    radians: number,
+    roots: readonly string[],
+  ): void {
+    if (!this.interactive) return;
+    this.joints.push({
+      path: [path],
+      id: "open",
+      label,
+      initial: 0,
+      durationTicks: 48,
+      motions: roots.map((root) => ({ root, kind: "hinge", pivot, axis, radians })),
+    });
+  }
+  /** Translate real drawer stock in millimetres with the same ownership. */
+  slide(path: string, label: string, delta: Point, roots: readonly string[]): void {
+    if (!this.interactive) return;
+    this.joints.push({
+      path: [path],
+      id: "open",
+      label,
+      initial: 0,
+      durationTicks: 48,
+      motions: roots.map((root) => ({ root, kind: "translate", delta })),
+    });
+  }
   /** Register one solid with its metric envelope, not a mesh-derived bound that might
    * shrink when a coarser tessellation misses a curved extremum. */
   private record(
@@ -415,7 +452,7 @@ export class Workshop {
         surfaces,
       });
     }
-    return {
+    const model: ArticleModel = {
       meshes,
       geometry,
       construction,
@@ -428,5 +465,20 @@ export class Workshop {
         "Envelope (mm)": extents.map((x) => (x * 1000).toFixed(1)).join(" × "),
       },
     };
+    if (!this.joints.length) return model;
+    const motion = galleryArticulation(
+      this.joints.map((joint) => ({
+        ...joint,
+        motions: joint.motions.map((v) =>
+          v.kind === "hinge"
+            ? { ...v, pivot: local(v.pivot) }
+            : v.kind === "translate"
+              ? { ...v, delta: mul(v.delta, scale) }
+              : v,
+        ),
+      })),
+    );
+    motion.capture(construction);
+    return { ...model, ...motion.publish(model) };
   }
 }

@@ -48,7 +48,43 @@ export default article({
     const { width: w, height: h, depth: d, console: c, rim, keys, vents, standOff } = p;
     const z = d / 2,
       y = h / 2;
-    g.box("case.housing", "shell", [0, y, 0], [w, h, d], 7);
+    if (!g.interactive) g.box("case.housing", "shell", [0, y, 0], [w, h, d], 7);
+    else {
+      // Plate cabinet, not a moving decoration over a solid cube. The sill,
+      // header and 2 side returns frame a true open cooking compartment.
+      const skin = 12,
+        clear = w - c,
+        x = -c / 2;
+      g.box("case.back", "shell", [x, y, -z + skin / 2], [clear, h, skin], 2);
+      for (const side of [-1, 1]) {
+        g.box(
+          "case.wall" + String(side),
+          "shell",
+          [x + (side * (clear - skin)) / 2, y, 0],
+          [skin, h, d],
+          2,
+        );
+        g.box(
+          "case.deck" + String(side),
+          "shell",
+          [x, y + (side * (h - skin)) / 2, 0],
+          [clear - 2 * skin, skin, d],
+          2,
+        );
+      }
+      g.box("case.controls", "shell", [(w - c) / 2, y, 0], [c, h, d], 4);
+      g.rod(
+        "chamber.turntable",
+        "glass",
+        [x, skin, -d * 0.06],
+        [x, skin + 4, -d * 0.06],
+        Math.min(clear * 0.38, d * 0.39),
+      );
+      g.hinge("door", "Microwave door", [-w / 2 + 6, 0, z + 6], [0, -1, 0], 1.82, [
+        "door",
+        "handle",
+      ]);
+    }
     g.box("door.frame", "rubber", [-c / 2, y, z + 6], [w - c - 12, h - 15, 18], 4);
     g.box("door.glass", "screen", [-c / 2, y, z + 16], [w - c - 2 * rim, h - 2 * rim, 3], 1);
     const x = w / 2 - c / 2;

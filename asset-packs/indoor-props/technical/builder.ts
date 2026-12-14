@@ -99,11 +99,11 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
     description,
     values: checkedGalleryValues({ fields }, { ...baseline, ...changes }),
   }));
-  function build(values: GalleryValues) {
+  function build(values: GalleryValues, interactive = false) {
     // All registered fields here are numeric ranges. SDK admission checks every key,
     // interval and increment before narrowing the public untrusted editor dictionary.
     const p = checkedGalleryValues({ fields }, values) as Controls<T>;
-    const plan = new Workshop();
+    const plan = new Workshop(interactive);
     recipe.make(plan, p);
     return plan.realize(recipe.id, p.lod === 0 ? 0 : p.lod === 1 ? 1 : 2, p.size, p);
   }
@@ -120,7 +120,7 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
      * bindings keep their pinned construction and palette, and even here
      * the native positions, normals, optical slots and UVs stay shared. */
     build(values) {
-      const model = build(values);
+      const model = build(values, true);
       if (values.lod !== 0) return model;
       return {
         ...model,

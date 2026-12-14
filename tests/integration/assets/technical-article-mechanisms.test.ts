@@ -1,0 +1,108 @@
+import { expect, it } from "vitest";
+import { applyPose, type GalleryModel } from "@scenurgy/asset-sdk";
+import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import { createMechanismState, type MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
+import type { Vec3 } from "@scenurgy/contracts";
+import microwave from "../../../asset-packs/indoor-props/appliances/microwave";
+import toolbox from "../../../asset-packs/indoor-props/workshop/tool-case";
+import refrigerator from "../../../asset-packs/indoor-props/appliances/refrigerator";
+
+/** Ray along negative depth or height. Read exact moved triangles, not an
+ * enclosing stock proxy. The interior must really become visible. */
+function first(
+  model: GalleryModel,
+  poses: readonly MechanismPose[],
+  axis: 1 | 2,
+  X: number,
+  V: number,
+) {
+  const index = new Map(poses.map((p) => [p.part, p]));
+  const cross = axis === 1 ? 2 : 1;
+  let depth = -Infinity,
+    owner: string | undefined;
+  for (const mesh of model.meshes) {
+    for (const { part, firstIndex, indexCount } of mesh.surfaces ?? []) {
+      const transform = index.get(part);
+      const pt = (i: number): Vec3 => {
+        const at = 3 * (mesh.indices[i] ?? NaN);
+        const a: Vec3 = [
+          mesh.positions[at] ?? NaN,
+          mesh.positions[at + 1] ?? NaN,
+          mesh.positions[at + 2] ?? NaN,
+        ];
+        return transform
+          ? applyPose(a, { position: transform.translation, rotation: transform.rotation })
+          : a;
+      };
+      for (let i = firstIndex; i < firstIndex + indexCount; i += 3) {
+        const a = pt(i),
+          b = pt(i + 1),
+          c = pt(i + 2);
+        const det = (b[0] - a[0]) * (c[cross] - a[cross]) - (c[0] - a[0]) * (b[cross] - a[cross]);
+        if (Math.abs(det) < 1e-12) continue;
+        const u = ((X - a[0]) * (c[cross] - a[cross]) - (V - a[cross]) * (c[0] - a[0])) / det;
+        const v = ((b[0] - a[0]) * (V - a[cross]) - (b[cross] - a[cross]) * (X - a[0])) / det;
+        const d = a[axis] + u * (b[axis] - a[axis]) + v * (c[axis] - a[axis]);
+        if (u >= 0 && v >= 0 && u + v <= 1 && d > depth) {
+          owner = part;
+          depth = d;
+        }
+      }
+    }
+  }
+  return owner;
+}
+
+it.each([0, 1, 2] as const)("opens a real microwave cavity and tool-case tray at LOD %d", (lod) => {
+  for (const [asset, axis, point, opened, closed] of [
+    [microwave, 2, [-0.061, 0.168], "case.back", "door.glass"],
+    [toolbox, 1, [0.036, 0.041], "tray.foam", "body.lid"],
+  ] as const) {
+    const values = { ...asset.presets[0]?.values, lod, size: 1.12 };
+    const m = asset.build(values);
+    const native = asset.buildNative(values, lod);
+    expect(native.mechanisms).toBeUndefined();
+    expect(
+      native.meshes.flatMap(({ surfaces }) => surfaces ?? []).some(({ part }) => part === opened),
+    ).toBe(false);
+    const manifest = m.mechanisms;
+    validateMechanismManifest(manifest);
+    const control = manifest.controls[0];
+    if (!control) throw Error("Missing live actuator");
+    expect(control.outputs.some(({ part }) => part === opened)).toBe(false);
+    const state = createMechanismState(manifest);
+    const [x, z] = point;
+    expect(first(m, state.poses(0), axis, x, z)).toBe(closed);
+    state.setTarget(control, 1, 0);
+    expect(first(m, state.poses(48), axis, x, z)).toBe(opened);
+    state.setTarget(control, 0, 50);
+    expect(first(m, state.poses(100), axis, x, z)).toBe(closed);
+  }
+});
+
+it.each([0, 1, 2] as const)(
+  "exposes separate refrigerated doors and freezer liners at LOD %d",
+  (lod) => {
+    const settings = { ...refrigerator.presets[0]?.values, lod, doors: 2, drawers: 2 };
+    const model = refrigerator.build(settings);
+    const native = refrigerator.buildNative(settings, lod);
+    expect(native.mechanisms).toBeUndefined();
+    const manifest = model.mechanisms;
+    validateMechanismManifest(manifest);
+    const left = manifest.controls.find((c) => c.path?.[0] === "door0");
+    const freezer = manifest.controls.find((c) => c.path?.[0] === "drawer1");
+    if (!left || !freezer) throw Error("Missing real refrigerator mechanisms");
+    expect(manifest.controls).toHaveLength(4);
+    const state = createMechanismState(manifest);
+    expect(first(model, state.poses(0), 2, -0.225, 1.333)).toBe("doors.leaf0.skin");
+    expect(first(model, state.poses(0), 2, 0.225, 1.333)).toBe("doors.leaf1.skin");
+    state.setTarget(left, 1, 0);
+    expect(first(model, state.poses(48), 2, -0.225, 1.333)).toBe("cabinet.back");
+    expect(first(model, state.poses(48), 2, 0.225, 1.333)).toBe("doors.leaf1.skin");
+    expect(first(model, state.poses(48), 1, 0.031, 0.525)).toBeUndefined();
+    state.setTarget(freezer, 1, 60);
+    expect(first(model, state.poses(108), 1, 0.031, 0.525)).toBe("liners.tray1.bottom");
+    const bottom = state.poses(108).find(({ part }) => part === "liners.tray0.bottom");
+    expect(bottom?.translation).toEqual([0, 0, 0]);
+  },
+);

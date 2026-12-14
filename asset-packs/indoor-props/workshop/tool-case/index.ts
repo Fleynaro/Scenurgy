@@ -58,7 +58,42 @@ export default article({
     const seam = h * (1 - lidShare),
       z = d / 2,
       b = w * gripWidth;
-    g.box("body.lower", "shell", [0, seam / 2, 0], [w, seam, d], 8);
+    if (!g.interactive) g.box("body.lower", "shell", [0, seam / 2, 0], [w, seam, d], 8);
+    else {
+      // The case is open upward behind its lid. Keep ribs and catches from
+      // the existing design, with a simple protective foam liner underneath.
+      const wall = Math.min(8, seam * 0.16);
+      g.box("tray.bottom", "shell", [0, wall / 2, 0], [w, wall, d], 2);
+      g.box(
+        "tray.foam",
+        "rubber",
+        [0, wall * 1.37, 0],
+        [w - wall * 2, wall * 0.74, d - wall * 2],
+        1,
+      );
+      for (const side of [-1, 1]) {
+        g.box(
+          "tray.wall" + String(side),
+          "shell",
+          [(side * (w - wall)) / 2, seam / 2, 0],
+          [wall, seam, d],
+          2,
+        );
+        g.box(
+          "tray.end" + String(side),
+          "shell",
+          [0, seam / 2, (side * (d - wall)) / 2],
+          [w - wall * 2, seam, wall],
+          2,
+        );
+      }
+      g.hinge("lid", "Tool case lid", [0, seam, -z], [1, 0, 0], -1.86, [
+        "body.lid",
+        "body.seal",
+        "carry",
+        ...Array.from({ length: catches }, (_, i) => "latch.tab" + String(i)),
+      ]);
+    }
     g.box("body.lid", "shell", [0, (h + seam) / 2, 0], [w, h - seam, d], 8);
     g.box("body.seal", "rubber", [0, seam, 0], [w + 3, 7, d + 3], 2);
     for (const side of [-1, 1])
@@ -72,7 +107,8 @@ export default article({
     g.box("carry.grip", "rubber", [0, h + lift, 0], [b + 17, 16, 28], 6);
     for (let i = 0; i < catches; i++) {
       const x = w * 0.87 * ((i + 0.5) / catches - 0.5);
-      g.box("latch.plate" + String(i), "steel", [x, seam, z], [26, h * 0.224, 12], 2);
+      const plateY = g.interactive ? seam - h * 0.112 : seam;
+      g.box("latch.plate" + String(i), "steel", [x, plateY, z], [26, h * 0.224, 12], 2);
       g.box("latch.tab" + String(i), "accent", [x, seam, z + 7], [23, h * 0.184, 9], 2, 1);
     }
     for (let i = 0; i < ribs; i++)
