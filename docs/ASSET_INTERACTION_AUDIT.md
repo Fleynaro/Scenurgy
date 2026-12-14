@@ -268,3 +268,21 @@ The [native browser check](../tests/browser/classic-stormtrooper.spec.ts)
 removes and re-equips one helmet without replacing the prepared actor or
 canvas. It does not establish inventory persistence, pose coverage or a
 World action. See [worker ownership and limits](../apps/client/gallery/README.md#retained-outfit-body).
+
+### Fitted vehicle parts (Models only)
+
+[Retained geometry checks](../tests/integration/assets/vehicle-fittings.test.ts)
+cover articulated trucks, motorcycle running gear and vessel fittings.
+The control belongs to the actual mirror, hitch, wheel, lever, stand,
+oar bank, paddle assembly, hoist or light. A missing member never becomes
+a control. These are inspection poses, not driving, boarding, load handling
+or a change to signed World physics.
+
+A local sweep admitted 48 presets per family at three LODs (432 builds).
+In that sample 42 truck builds admitted first-hitch travel; 64 of 144
+vessel builds intentionally had no applicable control. The largest extra
+draw-batch counts were 25 (truck), 11 (motorcycle) and 52 (ship, separate
+rowlocks and finishes). These are sample observations, not device timings.
+The [native truck check](../tests/browser/gallery-vehicle-fittings.spec.ts)
+compares the same canvas before travel, after travel and at reset, and
+counts Gallery worker build requests.

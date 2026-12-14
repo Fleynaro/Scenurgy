@@ -70,20 +70,20 @@ const motorcycle: GalleryBuilder = {
         "Invalid detail or seed",
       );
     const p = parameters(raw);
-    const [{ motorcyclesManifest, linkMotorcycle }, { palette }] = await Promise.all([
-      import("./index"),
-      import("./materials"),
-    ]);
-    return buildGalleryProvider(
+    const [{ motorcyclesManifest, linkMotorcycle }, { palette }, { motorcycleFittings }] =
+      await Promise.all([import("./index"), import("./materials"), import("./showroom")]);
+    const finishes = palette(p);
+    const model = await buildGalleryProvider(
       motorcyclesManifest,
       linkMotorcycle,
       { ...p, design },
       level,
       seed,
-      palette(p),
+      finishes,
       { min: [-8, 0, -8], max: [8, 8, 8] },
       "assembly",
     );
+    return motorcycleFittings(model, p);
   },
 };
 export default [motorcycle] satisfies readonly GalleryBuilder[];

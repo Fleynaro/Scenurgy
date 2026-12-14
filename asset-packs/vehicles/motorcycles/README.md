@@ -90,3 +90,13 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Modular motorcycle · Apex · Supersport**
 
 ![Modular motorcycle, Apex · Supersport, rendered in the asset inspector](../previews/hd/motorcycle.jpg)
+
+## Live showroom fittings
+
+Turn the front wheel on its spindle in Models. The tyre, rim, spokes and
+brake rotors move together; the pin, guard and calipers stay fixed.
+Fitted hand levers move independently at Near and Mid. Lift the fitted
+side or centre stand partway to inspect its pivot, not to enter a riding
+mode. These are retained presentation poses, not changes to signed World
+physics. [Geometry checks](../../../tests/integration/assets/vehicle-fittings.test.ts)
+exercise both stand designs and verify the shoe clears the ground.

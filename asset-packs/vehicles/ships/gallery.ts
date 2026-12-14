@@ -65,20 +65,23 @@ const ships: GalleryBuilder = {
         "Invalid seed or geometry detail",
       );
     const p = parameters(source);
-    const [{ shipsManifest, linkShip }, { palette }] = await Promise.all([
+    const [{ shipsManifest, linkShip }, { palette }, { shipFittings }] = await Promise.all([
       import("./index"),
       import("./materials"),
+      import("./showroom"),
     ]);
-    return buildGalleryProvider(
+    const finishes = palette(p);
+    const model = await buildGalleryProvider(
       shipsManifest,
       linkShip,
       { ...p, design },
       level,
       seed,
-      palette(p),
+      finishes,
       { min: [-600, -300, -600], max: [600, 400, 600] },
       "assembly",
     );
+    return shipFittings(model, p, level, finishes);
   },
 };
 export default [ships] satisfies readonly GalleryBuilder[];

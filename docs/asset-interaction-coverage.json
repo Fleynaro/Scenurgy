@@ -1021,11 +1021,32 @@
       ],
       "evidence": "tests/integration/assets/train-door-mechanisms.test.ts"
     },
+    "vehicles/modular-truck": {
+      "controls": [
+        "Fold fitted side mirrors independently",
+        "Articulate the first hitch with the downstream train where clearance permits"
+      ],
+      "evidence": "tests/integration/assets/vehicle-fittings.test.ts"
+    },
+    "vehicles/motorcycle": {
+      "controls": [
+        "Turn the front wheel on its spindle",
+        "Pull fitted hand levers and partially lift the fitted parking stand"
+      ],
+      "evidence": "tests/integration/assets/vehicle-fittings.test.ts"
+    },
     "vehicles/passenger-bus": {
       "controls": [
         "swing, folding, single and split plug doors"
       ],
       "evidence": "tests/integration/assets/bus-door-mechanisms.test.ts"
+    },
+    "vehicles/procedural-ships": {
+      "controls": [
+        "Raise fitted oars, turn paddle wheels or retrieve fitted hoist lines",
+        "Switch fitted port and starboard running lights independently"
+      ],
+      "evidence": "tests/integration/assets/vehicle-fittings.test.ts"
     },
     "wardrobe/wear-wardrobe-backpack": {
       "controls": [
