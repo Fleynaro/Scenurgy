@@ -26,6 +26,46 @@ Room names follow the map author's [Duel of the Fates development notes](https:/
 Geometry is procedural; no map meshes or textures are distributed here. The central capture
 marker is not a chair, a desk or part of the floor and is not included in this kit.
 
+## Close inspection
+
+In **Models**, set **LOD → Near**, then vary **Geometry** independently of the
+material setting. Eco uses fewer sections. Standard keeps the construction
+silhouette and smooths the continuous surfaces. High and Ultra reconstruct
+rounded edges, upholstery, flutes and turned mouldings from the current
+dimensions. The additional geometry belongs to the original visible parts,
+not to new draws. The [profile tools](relief.ts) keep the hard boundaries
+between adjoining pieces. No relief is applied to a Mid or Far representation.
+
+This is an opt-in [Gallery projection](../shared/inspection.ts), not a
+change to the pinned provider: placed assemblies, saved parameters, support
+datums and collision shapes still use the original construction. The selector
+does not spend extra polygons on nearby furniture in a palace-wide build.
+
+First preset, Near. Counts are subject triangles, draws and indexed position +
+normal + index bytes, not the cost of the review stage or textures.
+
+| Prop            |  Eco | Standard | High | Ultra | Draws | Eco → Ultra bytes |
+| --------------- | ---: | -------: | ---: | ----: | ----: | ----------------: |
+| Throne          | 1312 |     1696 | 4144 | 11472 |     5 |    80880 → 670224 |
+| High-back chair |  636 |      956 | 2892 |  8268 |     4 |    38712 → 475608 |
+| Council desk    | 1168 |     2096 | 5036 | 11108 |     3 |    65376 → 607896 |
+| Foyer urn       |  368 |      704 | 2168 |  7712 |     2 |    21600 → 429312 |
+| Hooded votive   | 1192 |     1640 | 4692 | 13360 |     2 |    72480 → 750864 |
+| Palace sconce   |  636 |     1164 | 3852 | 10988 |     4 |    39528 → 621384 |
+
+Each linked prop page shows the Ultra frame. To reproduce both Standard and
+Ultra from the same angle with the same HD material, use this [review plan](geometry-review.json)
+from the repository root, with a new output directory:
+
+```sh
+SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=992 node tools/provider-fixtures/asset-review.mjs review-palace asset-packs/star-wars/props/theed-palace/geometry-review.json
+npx vitest run tests/integration/assets/theed-geometry.test.ts
+```
+
+The [inspection tests](../../../../tests/integration/assets/theed-geometry.test.ts)
+check increasing detail across all 18 presets, visible picks, empty space,
+replay, normals, extreme parameters and byte-identical distance fallback.
+
 ## Placement
 
 ```ts

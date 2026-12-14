@@ -1,5 +1,6 @@
+import { pad } from "../relief";
 import { model } from "../model";
-import { arc, block, slab, turned } from "../profiles";
+import { arc, block, slab, medallion } from "../profiles";
 
 /** Tall, thin back and low casters are independent from the stacked squab.
  * Frame silhouette and warm upholstery stay recognisable when piping drops. */
@@ -56,7 +57,7 @@ export const chair = model(
           id,
           "foot",
           "dark",
-          turned(
+          d.lathe(
             [
               [0, r * 0.64, r * 0.64, x, z],
               [0.042, r, r, x, z],
@@ -71,7 +72,7 @@ export const chair = model(
             id + ".ring",
             "band",
             "trim",
-            turned(
+            d.lathe(
               [
                 [0.065, r * 0.97, r * 0.97, x, z],
                 [0.083, r * 0.97, r * 0.97, x, z],
@@ -82,11 +83,16 @@ export const chair = model(
           );
       }
     const course = (y - foot) / p.piping;
+    // Recess the body behind the welts. Their leading planes otherwise
+    // coincide with the seat front and produce broken stitching in Models.
+    const bodyDepth = d.quality ? 0.906 : 0.918;
     d.add(
       "squab",
       "cushion",
       "cloth",
-      block(0, (y + foot) / 2, 0.041, 0.957, y - foot, 0.918, 0.115),
+      d.relief
+        ? pad("top", 0, 0.041, 0.957, bodyDepth, foot, y, 0.063, d.relief)
+        : block(0, (y + foot) / 2, 0.041, 0.957, y - foot, bodyDepth, 0.115),
       { solid: true },
     );
     for (let k = 1; k < p.piping; k++)
@@ -99,9 +105,17 @@ export const chair = model(
       );
     // Upper seat pad rolls over the front apron. The crest has a shallow
     // central pitch rather than a generic rectangular board.
-    d.add("seatLip", "piping", "cloth", block(0, y - 0.017, 0.039, 0.965, 0.035, 0.921, 0.132), {
-      last: 1,
-    });
+    d.add(
+      "seatLip",
+      "piping",
+      "cloth",
+      d.relief
+        ? pad("top", 0, 0.039, 0.965, 0.921, y - 0.0345, y + 0.0005, 0.067, d.relief)
+        : block(0, y - 0.017, 0.039, 0.965, 0.035, 0.921, 0.132),
+      {
+        last: 1,
+      },
+    );
     d.add(
       "back",
       "frame",
@@ -126,7 +140,7 @@ export const chair = model(
       low = y - 0.004;
     for (const hand of [1, -1]) {
       if (hand < 0 && !p.pad) continue;
-      const pad = hand > 0 ? ([-0.375, -0.342] as const) : ([-0.5, -0.483] as const);
+      const padPlanes = hand > 0 ? ([-0.375, -0.342] as const) : ([-0.5, -0.483] as const);
       d.add(
         hand > 0 ? "backPad" : "rearPad",
         "cushion",
@@ -140,10 +154,41 @@ export const chair = model(
             [-a + 0.02, b],
             [-a, b - 0.008],
           ],
-          pad[0],
-          pad[1],
+          padPlanes[0],
+          padPlanes[1],
         ),
       );
+    }
+    if (d.relief) {
+      // Tightly packed quilted channels and pressed fastening dots. Their
+      // divisions follow the number of seat courses, not the material tier.
+      const count = 3 + p.piping;
+      const pitch = (2 * a - 0.092) / count;
+      const height = b - low - 0.051;
+      for (let j = 0; j < count; j++) {
+        const x = (j - (count - 1) / 2) * pitch;
+        d.emboss(
+          "backPad",
+          pad(
+            "front",
+            x,
+            (low + b) / 2,
+            pitch * 0.97,
+            height,
+            -0.349,
+            -0.312,
+            pitch * 0.32,
+            d.relief,
+          ),
+        );
+        if (d.relief === 4)
+          for (const v of [0.21, 0.79]) {
+            d.emboss(
+              "backPad",
+              medallion(x, low + v * (b - low), 0.019, 0.008, -0.314, -0.301, 16),
+            );
+          }
+      }
     }
     if (!p.arms) return;
     for (const i of [-1, 1]) {
@@ -168,7 +213,7 @@ export const chair = model(
           1 - 0.014 / (0.42 * t),
           x - 0.033,
           x + 0.033,
-          16,
+          d.samples(16),
         ),
       );
       d.add(

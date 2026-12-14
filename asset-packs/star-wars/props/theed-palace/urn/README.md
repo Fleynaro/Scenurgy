@@ -1,5 +1,10 @@
 # Foyer urn
 
+![Foyer urn · Ultra geometry, HD material, Near](ultra.jpg)
+
+The shoulder follows a smooth axial profile. Eight shallow channels fade back into the stone before the raised collar.
+[Compare geometry tiers and costs](../README.md#close-inspection).
+
 ![Foyer urn · Stair finial · Babylon HD, deck](hd.jpg)
 
 Switch the light from Studio to Day to inspect the shoulder. The surface grain is evaluated in object metres and fades with distance rather than stretching over the plinth.

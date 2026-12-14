@@ -1,5 +1,10 @@
 # High-back chair
 
+![High-back chair · Ultra geometry, HD material, Near](ultra.jpg)
+
+Rounded seat courses, individually quilted back channels and upholstery buttons follow the seat and piping controls.
+[Compare geometry tiers and costs](../README.md#close-inspection).
+
 ![High-back chair · Throne room · Babylon HD, deck](hd.jpg)
 
 The tall cushion and the dark curved arms use different surface responses. The cloth detail applies to the upholstery, not to the wooden supports.

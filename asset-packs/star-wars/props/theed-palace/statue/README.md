@@ -1,5 +1,10 @@
 # Hooded votive
 
+![Hooded votive · Ultra geometry, HD material, Near](ultra.jpg)
+
+A second carved ridge traces the hood opening. A turned hem and curved mantle folds frame the base without widening the foot.
+[Compare geometry tiers and costs](../README.md#close-inspection).
+
 ![Hooded votive · Northern Hall · Babylon HD, deck](hd.jpg)
 
 The face opening and folded sleeves stay darker than the exposed robe. Inspect the relief at the edge of the hood under different lighting modes.

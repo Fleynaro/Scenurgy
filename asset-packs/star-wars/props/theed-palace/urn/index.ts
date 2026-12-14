@@ -1,5 +1,6 @@
+import { reeded } from "../relief";
 import { model } from "../model";
-import { block, turned } from "../profiles";
+import { block } from "../profiles";
 
 /** A turned baluster finial on its own stepped foot, not a copied stair mesh. */
 export const urn = model(
@@ -50,7 +51,7 @@ export const urn = model(
       "plinth",
       "stone",
       p.roundBase
-        ? turned([
+        ? d.lathe([
             [0, b, b],
             [a, b, b],
           ])
@@ -62,38 +63,76 @@ export const urn = model(
       "socle",
       "foot",
       "dark",
-      turned([
+      d.lathe([
         [a, b * 0.69, b * 0.69],
         [a + 0.024, r, r],
       ]),
     );
     const m = (h + a) / 2;
+    const vessel = d.lathe(
+      [
+        [a + 0.01, r, r],
+        [m, r * 0.43 + 0.29, r * 0.43 + 0.29],
+        [h - 0.068, 0.49, 0.49],
+        [h, 0.5, 0.5],
+        [h + (1 - h) * 0.47, 0.47, 0.47],
+        [h + (1 - h) * 0.7, 0.42, 0.42],
+        [0.971, t + 0.068, t + 0.068],
+        [0.99, t, t],
+        [1, 0.105, 0.105],
+      ],
+      32,
+    );
+    // Fade the cannelures out before the brass rings. They remove stone
+    // instead of expanding the shoulder or changing its radial footprint.
     d.add(
       "vessel",
       "body",
       "stone",
-      turned(
-        [
-          [a + 0.01, r, r],
-          [m, r * 0.43 + 0.29, r * 0.43 + 0.29],
-          [h - 0.068, 0.49, 0.49],
-          [h, 0.5, 0.5],
-          [h + (1 - h) * 0.47, 0.47, 0.47],
-          [h + (1 - h) * 0.7, 0.42, 0.42],
-          [0.971, t + 0.068, t + 0.068],
-          [0.99, t, t],
-          [1, 0.105, 0.105],
-        ],
-        32,
-      ),
+      d.relief
+        ? reeded(vessel, 0, 0.154, (y) => {
+            const t = (y - a - 0.01) / (h - 0.045 - a);
+            return t < 0 || t > 1 ? 0 : Math.sin(Math.PI * t) ** 2;
+          })
+        : vessel,
       { solid: true },
     );
+    if (d.relief) {
+      // A quoited rim picks up grazing light; the ring penetrates the stock
+      // at the socle and the top sits inside the existing foot diameter.
+      const lip = b * 0.72;
+      d.emboss(
+        "socle",
+        d.lathe(
+          [
+            [a - 0.003, lip, lip],
+            [a + 0.006, lip + 0.025, lip + 0.025],
+            [a + 0.014, lip, lip],
+          ],
+          24,
+        ),
+      );
+      if (d.relief === 4) {
+        const w = t + 0.068;
+        d.emboss(
+          "vessel",
+          d.lathe(
+            [
+              [0.961, w * 0.94, w * 0.94],
+              [0.969, w + 0.01, w + 0.01],
+              [0.979, w * 0.93, w * 0.93],
+            ],
+            24,
+          ),
+        );
+      }
+    }
     if (p.lip)
       d.add(
         "collar",
         "lip",
         "stone",
-        turned([
+        d.lathe([
           [0.964, t, t],
           [0.992, t * 1.12, t * 1.12],
           [1, t * 1.12, t * 1.12],
@@ -107,7 +146,7 @@ export const urn = model(
           "line" + String(i),
           "band",
           "trim",
-          turned(
+          d.lathe(
             [
               [y, 0.505, 0.505],
               [y + 0.009, 0.505, 0.505],

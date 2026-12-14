@@ -1,4 +1,8 @@
-import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
+import {
+  checkedGalleryValues,
+  type GalleryField,
+  type GalleryGeometryQuality,
+} from "@scenurgy/asset-sdk";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import type { Vec3 } from "@scenurgy/contracts";
 import { type Finish, type PalaceProp, symbol } from "./identity";
@@ -16,6 +20,8 @@ export interface Model {
   readonly fields: readonly GalleryField[];
   readonly defaults: Controls;
   readonly examples: readonly (readonly [string, string, Controls])[];
+  /** One explicit geometry tier, independent of coating quality. */
+  readonly inspect: (p: Controls, tier: GalleryGeometryQuality) => Workshop;
   readonly design: (p: Controls) => Workshop;
   /** Opt in only for standalone, near inspection. Nested rooms and coarser
    * projections keep their original transfer and vertex budgets. */
@@ -75,6 +81,12 @@ export function model<const T extends Rules>(
       throw TypeError("Invalid palace controls");
     return checkedGalleryValues({ fields }, fresh ? { ...defaults, ...raw } : raw) as Controls;
   }
+  // An absent tier means the installed stock, not the viewer's Standard.
+  function cut(p: Controls, tier?: GalleryGeometryQuality) {
+    const draft = new Workshop(kind, [Number(p.width), Number(p.height), Number(p.depth)], tier);
+    emit(draft, p as Values<T>);
+    return draft;
+  }
   return {
     kind,
     name,
@@ -83,12 +95,8 @@ export function model<const T extends Rules>(
     defaults,
     examples,
     settings,
-    design(p) {
-      const draft = new Workshop(kind, [Number(p.width), Number(p.height), Number(p.depth)]);
-      // T is the same schema that produced the checked field table above.
-      emit(draft, p as Values<T>);
-      return draft;
-    },
+    design: (p) => cut(p),
+    inspect: cut,
     finishes(p, close = false) {
       const result: Record<string, GalleryFinish> = {};
       for (const k of Object.keys(paint)) {

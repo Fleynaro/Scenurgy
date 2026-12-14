@@ -1,3 +1,4 @@
+import { fan, pad } from "../relief";
 import { model } from "../model";
 import { arc, block, curve, medallion, slab } from "../profiles";
 
@@ -54,7 +55,7 @@ export const throne = model(
           [-rx * a, 0.135],
           [rx * a, 0.135],
           ...curve(
-            32,
+            d.samples(32),
             (t) => [rx * a * Math.cos(t * Math.PI), h + ry * a * Math.sin(t * Math.PI)] as const,
           ),
         ],
@@ -98,33 +99,95 @@ export const throne = model(
         "bow" + String(i),
         "segment",
         "cloth",
-        arc("front", [0, h], [rx * a, ry * a], span, p.ring / a, -0.18, -0.063, 8),
+        d.relief
+          ? fan(h, rx * a, ry * a, span, p.ring / a, d.relief)
+          : arc("front", [0, h], [rx * a, ry * a], span, p.ring / a, -0.18, -0.063, d.samples(8)),
       );
       if (p.gilding)
         d.add(
           "edge" + String(i),
           "piping",
           "trim",
-          arc("front", [0, h], [rx * a, ry * a], span, 0.98, -0.063, -0.057, 8),
+          arc(
+            "front",
+            [0, h],
+            [rx * a, ry * a],
+            span,
+            0.98,
+            d.relief ? -0.085 : -0.063,
+            -0.057,
+            d.samples(8),
+          ),
           { last: 1 },
         );
     }
     const x = 0.431 - p.armWidth / 2;
     const width = 2 * (x - p.armWidth / 2);
+    // The installed seam box ends on the very same plane as the front
+    // fabric. Rebate just the optical stock so the quilt wraps over it
+    // without depth fighting at grazing angles. Keep the floor datum.
+    const riser = d.quality ? p.seat - 0.023 : p.seat;
     d.add(
       "seat",
       "cushion",
       "seam",
-      block(0, (p.seat + 0.16) / 2, 0.145, width, p.seat - 0.16, 0.56, 0.12),
+      block(0, (riser + 0.16) / 2, 0.145, width, riser - 0.16, d.quality ? 0.539 : 0.56, 0.12),
       { solid: true },
     );
     d.add(
       "quilt",
       "cushion",
       "cloth",
-      block(0, p.seat - 0.013, 0.151, width * 0.994, 0.035, 0.548, 0.1),
+      d.relief
+        ? pad(
+            "top",
+            0,
+            0.151,
+            width * 0.994,
+            0.548,
+            p.seat - 0.0305,
+            p.seat + 0.0045,
+            0.034,
+            d.relief,
+          )
+        : block(0, p.seat - 0.013, 0.151, width * 0.994, 0.035, 0.548, 0.1),
       { last: 1 },
     );
+    if (d.relief) {
+      // The concentric welt traces the same inner arch as the upholstery.
+      // Keep the terminal beads clear of the arm columns even at max width.
+      const seam = p.ring - 0.052;
+      d.emboss(
+        "roundel",
+        arc(
+          "front",
+          [0, h],
+          [rx * seam, ry * seam],
+          [0, Math.PI],
+          0.965,
+          -0.121,
+          -0.105,
+          d.samples(32),
+        ),
+      );
+      if (d.relief === 4) {
+        for (let i = 0; i < p.petals; i++) {
+          const theta = step * (i + 0.5);
+          d.emboss(
+            "roundel",
+            medallion(
+              rx * seam * 0.84 * Math.cos(theta),
+              h + ry * seam * 0.84 * Math.sin(theta),
+              0.009,
+              0.01,
+              -0.118,
+              -0.107,
+              16,
+            ),
+          );
+        }
+      }
+    }
     for (const side of [-1, 1]) {
       const name = side < 0 ? "left" : "right",
         u = x * side;
@@ -141,10 +204,39 @@ export const throne = model(
         p.gilding ? "trim" : "stone",
         block(u, h - 0.025, 0.129, p.armWidth * 0.94, 0.055, 0.643, 0.16),
       );
+      if (d.relief) {
+        // Recessed-looking reeds are rounded lobes let into the front post;
+        // stop below the roundel and above the last plinth course.
+        const low = 0.184,
+          high = h - 0.173;
+        const count = d.relief === 4 ? 5 : 3;
+        for (let j = 0; j < count; j++) {
+          const pitch = (p.armWidth * 0.74) / count;
+          d.emboss(
+            name + ".arm",
+            pad(
+              "front",
+              u + (j - (count - 1) / 2) * pitch,
+              (low + high) / 2,
+              pitch * 0.69,
+              high - low,
+              0.452,
+              0.465,
+              pitch * 0.26,
+              d.relief,
+            ),
+          );
+        }
+      }
       const y = h - 0.09,
         r = p.armWidth * 0.294;
       if (p.disk) {
-        d.add(name + ".roundel", "inset", "dark", medallion(u, y, r, r * 1.1, 0.456, 0.466));
+        d.add(
+          name + ".roundel",
+          "inset",
+          "dark",
+          medallion(u, y, r, r * 1.1, 0.456, 0.466, d.samples(24)),
+        );
         d.add(
           name + ".insert",
           "knob",
@@ -152,9 +244,15 @@ export const throne = model(
           block(u, y + 0.017, 0.475, r * 0.61, 0.151, 0.042, 0.22),
           { last: 1 },
         );
-        d.add(name + ".pin", "knob", "trim", medallion(u, y - 0.044, 0.009, 0.011, 0.495, 0.5), {
-          last: 0,
-        });
+        d.add(
+          name + ".pin",
+          "knob",
+          "trim",
+          medallion(u, y - 0.044, 0.009, 0.011, 0.495, 0.5, d.samples(24)),
+          {
+            last: 0,
+          },
+        );
       }
     }
   },

@@ -1,5 +1,10 @@
 # Palace sconce
 
+![Palace sconce · Ultra geometry, HD material, Near](ultra.jpg)
+
+Look at the ribbed stone cuff between the annular mouldings. The two opal diffusers still share their original emission setting.
+[Compare geometry tiers and costs](../README.md#close-inspection).
+
 ![Palace sconce · Marble column · Babylon HD, deck](hd.jpg)
 
 The opal housing remains luminous above and below the dark wall bracket. It does not contribute a painted pool of light to any wall.

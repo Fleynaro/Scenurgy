@@ -1,5 +1,6 @@
+import { reeded } from "../relief";
 import { model } from "../model";
-import { block, turned } from "../profiles";
+import { block } from "../profiles";
 
 /** This item alone uses a wall-centred datum. The rear plate is at Z=0;
  * its outward normal is +Z. A luminous finish does not allocate a light. */
@@ -44,15 +45,50 @@ export const sconce = model(
       "cuff",
       "band",
       "stone",
-      turned(
-        [
-          [-t / 2, 0.5, 0.356, 0, z],
-          [t / 2, 0.5, 0.356, 0, z],
-        ],
-        24,
-      ),
+      d.relief
+        ? reeded(
+            d.lathe(
+              [
+                [-t / 2, 0.476, 0.34, 0, z],
+                [-t * 0.35, 0.478, 0.34, 0, z],
+                [0, 0.5, 0.356, 0, z],
+                [t * 0.35, 0.478, 0.34, 0, z],
+                [t / 2, 0.476, 0.34, 0, z],
+              ],
+              32,
+            ),
+            z,
+            0.128,
+            (y) => Math.cos((Math.PI * y) / t) ** 2,
+          )
+        : d.lathe(
+            [
+              [-t / 2, 0.5, 0.356, 0, z],
+              [t / 2, 0.5, 0.356, 0, z],
+            ],
+            24,
+          ),
       { solid: true },
     );
+    if (d.relief) {
+      // Eight scallops on the recessed central band between two annular
+      // mouldings. Cut the channels into the body instead of laying over an
+      // opaque smooth cuff; the original maximum projection remains Z = 1.
+      for (const k of [-1, 1]) {
+        const edge = (k * t) / 2;
+        d.emboss(
+          "cuff",
+          d.lathe(
+            [
+              [edge - k * 0.026, 0.467, 0.334, 0, z],
+              [edge - k * 0.012, 0.5, 0.356, 0, z],
+              [edge + k * 0.004, 0.484, 0.346, 0, z],
+            ],
+            24,
+          ),
+        );
+      }
+    }
     for (const k of [-1, 1]) {
       const id = k < 0 ? "lower" : "upper",
         a = 0.5 - p.end;
@@ -60,7 +96,7 @@ export const sconce = model(
         id,
         "shade",
         "glow",
-        turned(
+        d.lathe(
           [
             [(k * t) / 2, r, b, 0, z],
             [k * a, r, b, 0, z],
@@ -87,7 +123,7 @@ export const sconce = model(
           id + ".ring" + String(i),
           "band",
           "trim",
-          turned([
+          d.lathe([
             [y - 0.002, r + 0.012, b + 0.009, 0, z],
             [y + 0.002, r + 0.012, b + 0.009, 0, z],
           ]),

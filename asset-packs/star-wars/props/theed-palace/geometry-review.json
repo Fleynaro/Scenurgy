@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "theed-throne",
+      "preset": 0,
+      "file": "throne-standard.jpg",
+      "camera": [1.85, 2.41, 5.7, 0, 0.734, 0, 0.43],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-throne",
+      "preset": 0,
+      "file": "throne-ultra.jpg",
+      "camera": [1.85, 2.41, 5.7, 0, 0.734, 0, 0.43],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-high-back-chair",
+      "preset": 0,
+      "file": "high-back-chair-standard.jpg",
+      "camera": [1.62, 1.44, 4.25, 0, 0.854, 0, 0.47],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-high-back-chair",
+      "preset": 0,
+      "file": "high-back-chair-ultra.jpg",
+      "camera": [1.62, 1.44, 4.25, 0, 0.854, 0, 0.47],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-council-desk",
+      "preset": 0,
+      "file": "council-desk-standard.jpg",
+      "camera": [2.28, 2.45, 4.4, 0.297, 0.46, -0.14, 0.384],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-council-desk",
+      "preset": 0,
+      "file": "council-desk-ultra.jpg",
+      "camera": [2.28, 2.45, 4.4, 0.297, 0.46, -0.14, 0.384],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-urn",
+      "preset": 0,
+      "file": "urn-standard.jpg",
+      "camera": [0.775, 0.615, 1.29, 0, 0.261, 0, 0.5],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-urn",
+      "preset": 0,
+      "file": "urn-ultra.jpg",
+      "camera": [0.775, 0.615, 1.29, 0, 0.261, 0, 0.5],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-statue",
+      "preset": 0,
+      "file": "statue-standard.jpg",
+      "camera": [2.6, 1.92, 5.94, 0, 1.224, 0, 0.475],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-statue",
+      "preset": 0,
+      "file": "statue-ultra.jpg",
+      "camera": [2.6, 1.92, 5.94, 0, 1.224, 0, 0.475],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-sconce",
+      "preset": 0,
+      "file": "sconce-standard.jpg",
+      "camera": [1.24, 0.18, 2.9, 0, 0, 0.17, 0.453],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-sconce",
+      "preset": 0,
+      "file": "sconce-ultra.jpg",
+      "camera": [1.24, 0.18, 2.9, 0, 0, 0.17, 0.453],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-throne",
+      "preset": 1,
+      "file": "indigo.jpg",
+      "camera": [-2.6, 2.05, 5.96, 0, 0.886, 0, 0.446],
+      "quality": "standard",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-urn",
+      "preset": 1,
+      "file": "krater.jpg",
+      "camera": [-0.64, 0.56, 1.84, 0, 0.38, 0, 0.5],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-throne",
+      "preset": 0,
+      "file": "throne-detail-standard.jpg",
+      "camera": [1.23, 1.65, 2.67, 0, 1.46, -0.137, 0.338],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-throne",
+      "preset": 0,
+      "file": "throne-detail-ultra.jpg",
+      "camera": [1.23, 1.65, 2.67, 0, 1.46, -0.137, 0.338],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-sconce",
+      "preset": 0,
+      "file": "sconce-detail-standard.jpg",
+      "camera": [0.523, 0.161, 0.993, 0, 0.014, 0.159, 0.342],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-sconce",
+      "preset": 0,
+      "file": "sconce-detail-ultra.jpg",
+      "camera": [0.523, 0.161, 0.993, 0, 0.014, 0.159, 0.342],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    }
+  ]
+}

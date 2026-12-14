@@ -1,5 +1,12 @@
-import type { GalleryBuilder, GalleryField } from "@scenurgy/asset-sdk";
-import { palaceKinds } from "./identity";
+import type {
+  GalleryBuilder,
+  GalleryField,
+  GalleryBuildContext,
+  GalleryValues,
+} from "@scenurgy/asset-sdk";
+import { linkProp } from "../shared/provider";
+import { inspectionModel } from "../shared/inspection";
+import { palaceKinds, palaceProvider, palaceType } from "./identity";
 import { models } from "./models";
 import { linkPalaceProp } from "./provider";
 const modes = ["near", "mid", "far"] as const;
@@ -35,23 +42,47 @@ export function palaceGallery(manifest: {
         description,
         values: { ...model.settings(overrides, true), lod: "near" },
       })),
-      async build({ lod, ...raw }) {
-        const level = modes.findIndex((v) => v === lod);
-        if (level < 0) throw RangeError("Invalid palace prop detail");
-        const p = model.settings(raw);
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        const subject = await buildGalleryProvider(
-          manifest,
-          (pin) => linkPalaceProp(pin, kind),
-          p,
-          level,
-          1,
-          model.finishes(p, level === 0),
-        );
-        // A quiet receiver preserves stone and fabric contrast without putting
-        // a spacecraft parking stripe through the palace furnishings.
-        return { ...subject, stage: { profile: "deck", floor: "matte" } as const };
-      },
+      build: (values) => render(values),
+      buildGeometry: render,
     };
+    async function render({ lod, ...raw }: GalleryValues, context?: GalleryBuildContext) {
+      const level = modes.findIndex((v) => v === lod);
+      if (level < 0) throw RangeError("Invalid palace prop detail");
+      const p = model.settings(raw);
+      const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
+      const subject = await buildGalleryProvider(
+        manifest,
+        (pin) =>
+          context && level === 0
+            ? linkProp(
+                pin,
+                inspectionModel(model),
+                palaceProvider(kind),
+                palaceType(kind),
+                "palace",
+              )
+            : linkPalaceProp(pin, kind),
+        p,
+        level,
+        1,
+        model.finishes(p, level === 0),
+        undefined,
+        "standard",
+        undefined,
+        level === 0 ? context?.geometryQuality : undefined,
+      );
+      // A quiet receiver preserves stone and fabric contrast without putting
+      // a spacecraft parking stripe through the palace furnishings.
+      return {
+        ...subject,
+        ...(context && {
+          facts: {
+            ...subject.facts,
+            "Geometry (effective)": level === 0 ? context.geometryQuality : "Distance LOD",
+          },
+        }),
+        stage: { profile: "deck", floor: "matte" } as const,
+      };
+    }
   });
 }

@@ -1,5 +1,10 @@
 # Council desk
 
+![Council desk · Ultra geometry, HD material, Near](ultra.jpg)
+
+Follow the ribs from the plinth to the underside of the slab. They lean with the curved apron and leave the operator’s recess open.
+[Compare geometry tiers and costs](../README.md#close-inspection).
+
 ![Council desk · Royal council · Babylon HD, deck](hd.jpg)
 
 The bowed desk front has a deliberate contrasting triangular inset. The surrounding stone and narrow metallic line catch the light differently.

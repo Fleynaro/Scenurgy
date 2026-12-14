@@ -1,5 +1,5 @@
 import { model } from "../model";
-import { arc, block, slab, turned } from "../profiles";
+import { arc, block, slab } from "../profiles";
 
 /** An architectural sculpture, carved as a set of sections rather than a
  * costumed body. The dark hood opening is a recessed stone panel. */
@@ -45,7 +45,7 @@ export const statue = model(
       "mantle",
       "robe",
       "stone",
-      turned(
+      d.lathe(
         [
           [p.foot, b, 0.336, 0, -0.052],
           [0.38, w + 0.019, 0.294, 0, -0.056],
@@ -68,7 +68,7 @@ export const statue = model(
           "drape" + String(i),
           "fold",
           "stone",
-          turned(
+          d.lathe(
             [
               [p.foot, f, f, cu * b, 0.336 * v - 0.052],
               [0.384, f * 0.81, f * 0.94, cu * (w + 0.017), 0.292 * v - 0.056],
@@ -85,7 +85,7 @@ export const statue = model(
       "cowl",
       "hood",
       "stone",
-      turned(
+      d.lathe(
         [
           [0.773, r * 1.35, 0.286, 0, -0.071],
           [0.876, r * 1.1, 0.227, 0, -0.036],
@@ -117,15 +117,43 @@ export const statue = model(
       "brow",
       "carving",
       "stone",
-      arc("front", [0, 0.877], [a + 0.065, 0.105], [0, Math.PI], 0.76, 0.108, 0.293, 20),
+      arc("front", [0, 0.877], [a + 0.065, 0.105], [0, Math.PI], 0.76, 0.108, 0.293, d.samples(20)),
     );
+    if (d.relief) {
+      // Double-carved brow tracing the aperture and an integral turned hem.
+      // Both are proud of their parent by less than the plinth overhang.
+      const bead = (r: number) =>
+        arc(
+          "front",
+          [0, 0.877],
+          [(a + 0.065) * r, 0.105 * r],
+          [0, Math.PI],
+          0.943,
+          0.29,
+          0.302,
+          d.samples(20),
+        );
+      d.emboss("brow", bead(0.976));
+      if (d.relief === 4) d.emboss("brow", bead(0.836));
+      d.emboss(
+        "mantle",
+        d.lathe(
+          [
+            [p.foot, b, 0.336, 0, -0.052],
+            [p.foot + 0.012, b + 0.014, 0.353, 0, -0.052],
+            [p.foot + 0.028, b - 0.002, 0.333, 0, -0.052],
+          ],
+          24,
+        ),
+      );
+    }
     for (const k of [-1, 1]) {
       const id = k < 0 ? "left" : "right";
       d.add(
         id + ".veil",
         "fold",
         "stone",
-        turned(
+        d.lathe(
           [
             [0.772, 0.092, 0.159, k * (a + 0.041), 0.136],
             [0.88, 0.057, 0.098, k * (a + 0.023), 0.2],
@@ -137,7 +165,7 @@ export const statue = model(
         id + ".sleeve",
         "sleeve",
         "stone",
-        turned(
+        d.lathe(
           [
             [0.548, 0.077, 0.064, k * 0.319, 0.11],
             [0.609, 0.148, 0.154, k * 0.328, 0.086],
@@ -151,7 +179,7 @@ export const statue = model(
         id + ".forearm",
         "sleeve",
         "stone",
-        turned(
+        d.lathe(
           [
             [0.572, 0.072, 0.072, k * 0.303, 0.183],
             [0.627, 0.132, 0.131, k * 0.293, 0.208],
@@ -165,7 +193,7 @@ export const statue = model(
         id + ".palm",
         "hands",
         "stone",
-        turned(
+        d.lathe(
           [
             [0.707, 0.101, 0.099, k * 0.099, 0.312],
             [0.753, 0.094, 0.076, k * 0.072, 0.331],
@@ -180,7 +208,7 @@ export const statue = model(
         "staff",
         "staff",
         p.bronze ? "trim" : "stone",
-        turned(
+        d.lathe(
           [
             [p.foot, 0.023, 0.023, 0, 0.381],
             [0.978, 0.023, 0.023, 0, 0.381],

@@ -1,5 +1,10 @@
 # Palace throne
 
+![Palace throne · Ultra geometry, HD material, Near](ultra.jpg)
+
+Each segment has a convex face with a rolled return. The welt follows the arch, and the fluted posts stop below the medallions.
+[Compare geometry tiers and costs](../README.md#close-inspection).
+
 ![Palace throne · Council throne · Babylon HD, deck](hd.jpg)
 
 Compare the red upholstery with the curved outer shell. The seat uses a fine procedural weave; the mineral surround receives a separate grain.
