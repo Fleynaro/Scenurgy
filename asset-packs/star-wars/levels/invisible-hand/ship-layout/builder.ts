@@ -1,6 +1,7 @@
 import { buildModule } from "@scenurgy/levels-pack";
 import { buildCommandBridgeScene } from "../command-bridge/scene";
 import { buildEscapePodScene } from "../escape-pod-gallery/scene";
+import { escapePodModel } from "../escape-pod-gallery/scene/motion";
 import { buildGeneralsQuarters } from "../generals-quarters";
 import { buildMainHangarScene } from "../main-hangar-scene";
 import { upright } from "../main-hangar-scene/placement";
@@ -78,7 +79,7 @@ async function crossDeck(deck: DeckAssembly, doors: readonly Door[], sign: Sign)
  * latter publishes its far end can we determine the bridge's translation.
  * The bridge and pod banks remain separate reusable occurrences, rather
  * than a second, coincident bridge inside the capsule scene. */
-async function bow(deck: DeckAssembly, fore: Door) {
+async function bow(deck: DeckAssembly, fore: Door, inspectMechanisms: boolean) {
   const c = deck.c;
   const bridge = await buildCommandBridgeScene(c.lod, {
     shell: { spaceView: false, cutaway: false },
@@ -98,7 +99,10 @@ async function bow(deck: DeckAssembly, fore: Door) {
     c.cutaway ? { ...bridge, meshes: bridgeView(bridge.complete) } : bridge,
     pose,
   );
-  const podSeat = deck.install("pods", pods, pose);
+  const podControls = inspectMechanisms
+    ? escapePodModel(pods, pods).mechanisms?.controls
+    : undefined;
+  const podSeat = deck.install("pods", pods, pose, podControls);
   passage.join(podSeat(pods.exit.socket));
   deck.connections.push({
     door: bridgeSeat(bridge.aft.socket),
@@ -163,6 +167,9 @@ async function tower(deck: DeckAssembly, aft: Door) {
 export async function buildInvisibleHandLayout(
   lod: Detail = 1,
   edits: Partial<ShipLayoutControls> = {},
+  // Only Models mounts preview controls. Static builders retain the same
+  // construction, geometry and contact digests without any extra scans.
+  inspectMechanisms = false,
 ) {
   const c = readShipControls(lod, edits);
   const deck = new DeckAssembly(c);
@@ -192,7 +199,7 @@ export async function buildInvisibleHandLayout(
   const doors = hall.crewDoors.map((d) => aboard(d.socket));
   const fore = await crossDeck(deck, doors, 1);
   const aft = await crossDeck(deck, doors, -1);
-  const front = await bow(deck, fore);
+  const front = await bow(deck, fore, inspectMechanisms);
   const rear = await tower(deck, aft);
   const result = deck.finish();
   return {

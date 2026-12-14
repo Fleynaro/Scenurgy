@@ -513,6 +513,12 @@
       ],
       "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
     },
+    "star-wars/invisible-hand-ship-layout": {
+      "controls": [
+        "nested, independently addressed escape-pod hatches"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
+    },
     "star-wars/jedi-temple-assembly": {
       "controls": [
         "Council lift cabin, door thresholds closed"

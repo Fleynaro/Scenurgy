@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
 import type { MechanismControl } from "@scenurgy/asset-sdk/mechanisms";
 import { escapePodCards } from "@scenurgy/star-wars-pack/props/invisible-hand/escape-pod-hatch";
+import { shipLayoutGallery } from "@scenurgy/star-wars-pack/levels/invisible-hand/ship-layout";
 import { escapePodSceneGallery } from "@scenurgy/star-wars-pack/levels/invisible-hand/escape-pod-gallery/scene/gallery";
 
 const [hatch, cabin] = escapePodCards({ namespace: "star-wars", version: "1.0.0" });
@@ -103,4 +104,26 @@ describe("retained Invisible Hand escape hatch", () => {
       "pod.port-2",
     ]);
   });
+
+  it.each([false, true])(
+    "mounts retained hatch geometry on the complete ship (cutaway %s)",
+    async (cutaway) => {
+      const raw = { ...shipLayoutGallery.presets[0]?.values, lod: 2, podPairs: 2, cutaway };
+      const initial = 0.45;
+      const bind = await shipLayoutGallery.build({ ...raw, hatchOpening: initial });
+      const controls = bind.mechanisms?.controls ?? [];
+      expect(controls.map(({ id, initial: pose }) => [id, pose])).toEqual(
+        Array.from({ length: cutaway ? 2 : 4 }, () => ["hatch", initial]),
+      );
+      expect(
+        controls.every(({ path }) => path?.[0] === "pods" && path[1]?.startsWith("pod.")),
+      ).toBe(true);
+      const outputs = controls.flatMap((x) => x.outputs);
+      expect(new Set(outputs.map(({ part }) => part)).size).toBe(outputs.length);
+      // The construction preset changes all hatches at once. Overlay their
+      // independently addressed disjoint sets to compare the actual geometry.
+      const all = { id: "comparison", label: "Comparison", initial, durationTicks: 1, outputs };
+      checkStroke(bind, await shipLayoutGallery.build({ ...raw, hatchOpening: 1 }), all, 1);
+    },
+  );
 });

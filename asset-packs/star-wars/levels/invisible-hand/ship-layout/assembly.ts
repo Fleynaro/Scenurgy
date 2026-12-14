@@ -1,4 +1,9 @@
 import type { AssetBounds, GalleryMesh, LocalPose } from "@scenurgy/asset-sdk";
+import {
+  mountMechanismControl,
+  validateMechanismManifest,
+  type MechanismControl,
+} from "@scenurgy/asset-sdk/mechanisms";
 import type { Socket } from "@scenurgy/levels-pack";
 import { fixed, LevelAssembly, scopedLevelId, type LevelOccurrence } from "../../shared/assembly";
 import { parkedBounds } from "../main-hangar-scene/placement";
@@ -48,6 +53,7 @@ function surveyMask(id: string, source: Complete): Mask[] {
 export class DeckAssembly {
   readonly connections: Connection[] = [];
   private readonly masks: Mask[] = [];
+  private readonly controls: MechanismControl[] = [];
   private readonly bounds = new Map<string, AssetBounds>();
   private readonly stock = new LevelAssembly({
     label: "Invisible Hand",
@@ -59,11 +65,26 @@ export class DeckAssembly {
   constructor(readonly c: ReturnType<typeof readShipControls>) {}
 
   /** @returns A projector for this occurrence’s native local door sockets. */
-  install(id: string, source: Complete, pose: LocalPose = fixed) {
+  install(
+    id: string,
+    source: Complete,
+    pose: LocalPose = fixed,
+    controls?: readonly MechanismControl[],
+  ) {
     if (id.includes(".")) throw RangeError("Expected atomic ship occurrence ID");
     this.bounds.set(id, parkedBounds(source.construction.bounds, pose));
     this.stock.append(id, pose, { ...source, meshes: source.complete });
     if (this.c.cutaway) this.masks.push(...surveyMask(id, source));
+    // Use the deck's *same* rigid placement and semantic IDs as the draws.
+    // Installed sibling modules can have the same child IDs without collisions.
+    for (const control of controls ?? [])
+      this.controls.push(
+        mountMechanismControl(control, {
+          pose,
+          path: [id],
+          part: (local) => scopedLevelId(id, local, path),
+        }),
+      );
     return (socket: Socket): Door => ({ owner: id, socket: placeSocket(socket, pose) });
   }
 
@@ -112,6 +133,12 @@ export class DeckAssembly {
           return mask === true ? [m] : mask ? [{ ...m, ...mask }] : [];
         })
       : full.complete;
-    return { ...full, meshes, joins };
+    if (!this.controls.length) return { ...full, meshes, joins };
+    const mechanisms = { schemaVersion: 1, controls: this.controls } as const;
+    const owners = new Set(
+      meshes.flatMap((draw) => draw.surfaces?.map(({ part }) => part) ?? [draw.part]),
+    );
+    validateMechanismManifest(mechanisms, owners);
+    return { ...full, meshes, joins, mechanisms };
   }
 }
