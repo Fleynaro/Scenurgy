@@ -19,7 +19,7 @@ export default defineConfig({
         "asset-packs/star-wars/**/*.ts",
         "asset-packs/characters/**/*.ts",
         "asset-packs/animations/**/*.ts",
-        "asset-packs/interior/builders/chair/*.ts",
+        "asset-packs/furniture/seating/spindle-chair/*.ts",
         "asset-packs/nature/terrain/*.ts",
         "asset-packs/nature/builders/*.ts",
         "asset-packs/nature/hydrology/*.ts",

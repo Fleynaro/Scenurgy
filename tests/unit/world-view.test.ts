@@ -27,20 +27,20 @@ it("keeps old revisions immutable while inserting and replacing balanced index e
 
 it("keeps named subject and type identity after destruction without creating facts on reads",()=>{
   const initial=WorldView.empty();
-  const subject={continuity:id("story:one"),subject:"atlas:ship"};
-  const created=initial.reduce([{kind:"Entity.Genesis",entity:{id:id("ship:1"),types:["atlas:Courier"],subject}}]);
+  const subject={continuity:id("story:one"),subject:"fixture:ship"};
+  const created=initial.reduce([{kind:"Entity.Genesis",entity:{id:id("ship:1"),types:["fixture:Courier"],subject}}]);
   expect(initial.subject(subject)).toBeUndefined();
   expect(created.subject(subject)).toBe("ship:1");
-  expect(created.byType("atlas:Courier",undefined,10).map(e=>e.id)).toEqual(["ship:1"]);
+  expect(created.byType("fixture:Courier",undefined,10).map(e=>e.id)).toEqual(["ship:1"]);
   const destroyed=created.reduce([{kind:"Entity.Destroy",entity:id("ship:1")}]);
   expect(created.entity(id("ship:1"))?.status).toBe("live");
   expect(destroyed.entity(id("ship:1"))?.status).toBe("destroyed");
   expect(destroyed.subject(subject)).toBe("ship:1");
-  expect(()=>destroyed.reduce([{kind:"Entity.Genesis",entity:{id:id("ship:2"),types:["atlas:Courier"],subject}}])).toThrow("Named subject is already bound");
-  expect(()=>destroyed.reduce([{kind:"Entity.Genesis",entity:{id:id("ship:1"),types:["atlas:Courier"]}}])).toThrow("Entity ID already reserved");
+  expect(()=>destroyed.reduce([{kind:"Entity.Genesis",entity:{id:id("ship:2"),types:["fixture:Courier"],subject}}])).toThrow("Named subject is already bound");
+  expect(()=>destroyed.reduce([{kind:"Entity.Genesis",entity:{id:id("ship:1"),types:["fixture:Courier"]}}])).toThrow("Entity ID already reserved");
   expect(()=>destroyed.reduce([{kind:"Entity.Destroy",entity:id("ship:1")}])).toThrow();
-  expect(()=>destroyed.byType("atlas:Courier",undefined,101)).toThrow();
-  expect(destroyed.byType("atlas:Courier",id("ship:1"),10)).toEqual([]);
+  expect(()=>destroyed.byType("fixture:Courier",undefined,101)).toThrow();
+  expect(destroyed.byType("fixture:Courier",id("ship:1"),10)).toEqual([]);
 });
 
 

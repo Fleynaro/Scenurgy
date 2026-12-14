@@ -30,7 +30,7 @@ const excluded = [
   /(?:^|\/)apps\/world-host\/(?:director-translation|request-editor)\//u,
   /(?:^|\/)asset-packs\/[^/]+\/(?:semantics|specialists|world)\//u,
   /(?:^|\/)asset-packs\/settlement\/compatibility\//u,
-  /(?:^|\/)asset-packs\/(?:animals|animations|atlas|characters|meridian|star-wars|vehicles|wardrobe)\//u,
+  /(?:^|\/)asset-packs\/(?:animals|animations|characters|star-wars|vehicles|wardrobe)\//u,
   // Catch a workspace package that was externalized, rather than resolved.
   /^@scenurgy\//u,
 ];

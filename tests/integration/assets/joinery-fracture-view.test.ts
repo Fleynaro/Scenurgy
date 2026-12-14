@@ -18,7 +18,6 @@ import {
 import { projectJoineryFracture, type JoineryFractureRequest } from "@scenurgy/asset-runtime";
 import {
   parseDurableId,
-  parseLocalId,
   canonicalHash,
   type Vec3,
   type WorldSeed,
@@ -30,7 +29,6 @@ import {
   type MutationGrant,
   type ProposalVerifier,
 } from "@scenurgy/world";
-import { loadWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 import {
   createStaticOpticalRays,
   type OpticalStamp,
@@ -39,7 +37,7 @@ import {
   activateSolidBody,
   type SolidBodyLease,
 } from "../../../apps/client/physics/primitive-physics";
-import { chairFixture } from "./chair-fixture";
+import { connectedStock, section } from "./connected-stock-fixture";
 
 const id = (value: string) => parseDurableId("stock:" + value, "");
 const owner = id("original");
@@ -157,33 +155,12 @@ async function retained(
   };
 }
 
-it.each([
-  {
-    type: "chair",
-    provider: "interior:joineryChair",
-    concrete: "interior:Chair",
-    params: { style: "ladder", lean: 0.18, width: 0.54, depth: 0.49 },
-    loose: "lowerSlat",
-  },
-  {
-    type: "table",
-    provider: "interior:joineryTable",
-    concrete: "interior:Table",
-    params: { style: "trestle", width: 2.05, depth: 0.92, surfaceHeight: 0.81 },
-    loose: "stretcher",
-  },
-])(
-  "verifies the real $type joint faces and a finite solid/optical opening from its cold installed stock",
-  async (d) => {
-    const f = await chairFixture();
-    const open = async () =>
-      (await loadWorkerAssetRegistry(f.manifests, f.input.catalog, f.control.signal)).open(
-        d.type,
-        d.provider,
-        { setting: "test:home" },
-      );
-    const op = await open();
-    const initial = await op.prepare({ ...f.input, params: d.params }, f.control);
+it.each([0.64, 0.81])(
+  "verifies real join faces and a finite solid/optical opening from cold stock at beam height %f",
+  async (height) => {
+    const f = await connectedStock(height);
+    const op = f.open();
+    const initial = await op.prepare(f.input, f.control);
     if (initial.kind !== "Witness") throw Error("Expected pinned prepared stock");
     const build = {
       level: 0,
@@ -193,7 +170,7 @@ it.each([
     } satisfies BuildRequest<PreparedAsset>;
     const floor = { frame: f.input.frame, height: 0, min: [-2, -2], max: [2, 2] } as const;
     const placed = { ...f.input, pose, floor };
-    const apertureTarget = parseLocalId(d.loose, "");
+    const apertureTarget = f.aperturePart;
     const intact = await materialize(op, build, f.control);
     const originalPiece = intact.geometry.find((mesh) => mesh.id === apertureTarget + ".mesh");
     if (!originalPiece) throw Error("Missing visible source stock");
@@ -223,7 +200,7 @@ it.each([
     if (before.kind !== "Witness") throw Error("Physical projection was " + before.reason);
     const { cold, command, grant } = await retained(
       build,
-      d.concrete,
+      f.frameType,
       f.input.frame,
       f.input.seed,
       async ({ after }) => {
@@ -242,7 +219,7 @@ it.each([
     const retainedAsset = cold.read().asset(owner);
     if (!retainedAsset) throw Error("Cold writer lost the underlying recipe");
     const coldBuild = { ...build, prepared: validatePreparedAsset(retainedAsset.recipe) };
-    const coldOp = await open();
+    const coldOp = f.open();
     const projection = await projectJoineryFracture(coldOp, coldBuild, request, f.control);
     expect(projection).toEqual(before);
     if (projection.kind !== "Witness") throw Error("Missing cold projection");
@@ -260,7 +237,7 @@ it.each([
     const first = cap?.firstIndices[0];
     if (!cap || first === undefined) throw Error("Missing actual pre-existing cap triangle");
     expect(loose.prepared.construction.slots.find((s) => s.id === cap.slot)?.appearance).toBe(
-      "interior:endGrain",
+      section,
     );
     const opticalStamp: OpticalStamp = {
       world: command.world,

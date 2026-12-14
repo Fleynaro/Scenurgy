@@ -8,8 +8,8 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
 
     npm run test:builder -- --list
     npm run test:builder -- --provider chair
-    npm run test:builder -- --provider table --case trestle-walnut
-    npm run test:builder -- --case chair/transformed-support
+    npm run test:builder -- --provider table --case compact
+    npm run test:builder -- --case chair/cold-readback
     npm run test:builder -- --provider arclight
     npm run test:builder -- --provider venator
     npm run test:builder -- --provider invisible-hand
@@ -33,10 +33,10 @@ Without a selector all **registered** cases run, not all engine tests. The [type
 
 | Case                                           | Observations on real output                                                                                                                                                                     |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chair/ladder-oak`, `chair/upholstered-walnut` | Distinct chair stock assemblies: measure emitted extents/foot contacts, point-test joined convex meshes and compare near/far triangle counts and slots.                                         |
-| `chair/transformed-support`                    | Independently check a translated quarter-turn on four real feet. A forged contact with a self-consistent recipe pin, insufficient work and missing floor evidence must not pass.                |
-| `table/apron-oak`, `table/trestle-walnut`      | Intersect actual indexed top triangles at five points, inspect contact and knee-approach clearance, and check coarse slot identities.                                                           |
-| `table/thin-long-boundary`                     | A long, thin admissible tabletop keeps extents and load/attachment contracts across seeds; excess width and a deliberately tiny budget are rejected. This case alone does not certify geometry. |
+| `chair/windsor`, `chair/country-ash` | Measure the three actual mesh deliveries, seat top and four visible contacts. |
+| `chair/cold-readback` | Restore the exact independent recipe and refuse explicit null fields. |
+| `table/banquet`, `table/compact` | Read both real leaves, compare the envelope and check clear under-table space. |
+| `table/thin-long-boundary` | Compare explicit size and thickness endpoints and independently refused budgets. |
 
 The [chair oracles](../../tests/integration/assets/chair.test.ts) and [table oracles](../../tests/integration/assets/table.test.ts) remain their canonical implementations and already belong to the full integration suite. Keep both their tests and the selectors together when renaming a title. Do not count a second invocation of the same cases as additional release coverage.
 

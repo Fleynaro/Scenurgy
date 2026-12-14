@@ -94,45 +94,35 @@ export const builderCases: readonly BuilderCase[] = [
     probes:
       "Unseen angle, widths, negative grade and taper: all real tread elevations, contact identity, opposing socket rotations, buffer and cancellation checks at three LODs.",
   },
-  ...(
-    [
-      ["ladder", "oak"],
-      ["upholstered", "walnut"],
-    ] as const
-  ).map(([style, wood]) => ({
+  ...["windsor", "country-ash"].map((name) => ({
     ...chair,
-    name: style + "-" + wood,
-    title: `materializes '${style}'/'${wood}' stock, preserves its contacts and checks emitted construction joins`,
+    name,
+    title:
+      "materializes spindle chair " + name + " with measured contacts and three representations",
     probes:
-      "Emitted stock extents, floor contact, convex joint overlap and near/far triangles and surface slots.",
+      "Emitted chair width, occupied seat, four floor contacts and independent tessellation at all three levels.",
   })),
   {
     ...chair,
-    name: "transformed-support",
-    title: "checks transformed floor support on the emitted triangles of the actual chair",
+    name: "cold-readback",
+    title:
+      "rebuilds spindle chair from an independently admitted cold recipe and rejects null controls",
     probes:
-      "Rotated/translated bounds and contacts, missing context, forged foot contact, cancellation and bounded work.",
+      "Exact installed provider, canonical restored geometry and malformed explicit assignments.",
   },
-  ...(
-    [
-      ["apron", "oak"],
-      ["trestle", "walnut"],
-    ] as const
-  ).map(([style, wood]) => ({
+  ...["banquet", "compact"].map((name) => ({
     ...table,
-    name: style + "-" + wood,
-    title: `builds '${style}' joinery with a real flat tabletop and clear long-side approach`,
+    name,
+    title: "builds extension table " + name + " with real tabletop and clear approach",
     probes:
-      "Indexed tabletop ray/triangle intersections, knee clearance, foot support and part-to-slot preservation.",
+      "Indexed rays on both leaves, real under-table clearance and width measured at all levels.",
   })),
   {
     ...table,
     name: "thin-long-boundary",
-    seeds: [1729, 1730],
     title:
-      "keeps the thinnest long tabletop usable and preserves seed-independent assignment and bounds",
-    probes:
-      "Extreme valid dimensions and load contract, repeated seeds, out-of-domain width and insufficient work.",
+      "preserves a thin extension tabletop at both valid dimension boundaries and refuses smaller leases",
+    probes: "Length and thickness endpoints, independent LOD buffers and work limit.",
   },
   {
     ...arclight,

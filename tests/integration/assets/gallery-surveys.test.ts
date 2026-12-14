@@ -32,7 +32,6 @@ describe("Standalone land surveys", () => {
     ["relief-tile", false],
     ["lake-surface", true],
     ["river-reach", true],
-    ["vegetation-scatter", false],
   ] as const)(
     "retains one finite ground and bounded opaque surface charts: %s",
     async (id, water) => {

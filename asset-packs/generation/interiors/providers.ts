@@ -2,7 +2,6 @@ import { checkedGalleryValues, type GalleryBuilder, type GalleryValues } from "@
 import furniture from "@scenurgy/furniture-pack/gallery";
 import home from "@scenurgy/indoor-props-pack/home";
 import technical from "@scenurgy/indoor-props-pack/technical";
-import joinery from "@scenurgy/interior-pack/gallery";
 import type { Context, Provider, ResolveRequest, Values } from "../contracts";
 import { dice } from "../core";
 import { assetResult } from "../resolver/assets";
@@ -12,8 +11,6 @@ import { assetResult } from "../resolver/assets";
 // not choices made by placement. Multiple providers may expose a class.
 const aliases: ReadonlyMap<string, readonly string[]> = new Map([
   ["spindle-chair", ["chair"]],
-  ["joinery-chair", ["chair"]],
-  ["joinery-table", ["table"]],
   ["leaf-table", ["table"]],
   ["pedestal-table", ["table"]],
   ["sectional", ["sofa"]],
@@ -70,8 +67,8 @@ function controls(item: GalleryBuilder, input: ResolveRequest): GalleryValues {
   const wood = blend(blend(0xad7752, 0x43271f, gothic), 0x637585, tech);
   const piping = blend(blend(0x887463, 0xe2b366, royal), 0x9ebac8, tech * 0.56);
   const values: Record<string, string | number | boolean> = { ...base };
-  // The joinery and furniture packs deliberately expose different units and
-  // vocabularies. Apply influences in normalized space, then quantize once.
+  // Registered stock exposes different units and vocabularies. Apply
+  // inherited influences in normalized space and then quantize once.
   const dials: Record<string, number> = {
     wear: (1 - cost) * 0.38 + 0.07 * noise,
     polish: 0.15 + 0.69 * luxury + 0.09 * tech,
@@ -171,7 +168,6 @@ function provider(pack: string, item: GalleryBuilder): Provider {
 /** Only register geometry providers. No historical furnishing planners,
  * room/expression adapters, rule catalogs or World handles here. */
 export const interiorProviders: readonly Provider[] = [
-  ...joinery.map((item) => provider("interior", item)),
   ...furniture.filter((item) => !hanging.has(item.id)).map((item) => provider("furniture", item)),
   ...[...home, ...technical]
     .filter((item) => !hanging.has(item.id))

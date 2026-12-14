@@ -4,7 +4,7 @@
 
 [Outfit workbench](outfit.spec.ts) enters a clothing card, switches body, edits ancestry and dye, adds another piece, checks undo, restores a saved file and exercises the original canvas in motion and on a narrow viewport. Run `npm run test:browser -- outfit.spec.ts`.
 
-[Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).
+[Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/README.md) and [workbench](../../apps/client/gallery/workbench.png).
 
 [Species mixing](species.spec.ts) loads the [36 portraits](../../asset-packs/characters/species/portraits.jpg), edits two weights, changes to a suit with gloves, then verifies the walk phase and smile on a far mesh and checks the narrow viewport. Run `npm run test:browser -- species.spec.ts`. Inspect `species-picker.png` and `hybrid-smile.png` for both module delivery paths.
 
@@ -44,13 +44,12 @@ The opt-in logical probe performs a real finite solve against detached World fac
 
 The static asset probe in [foundation.spec.ts](foundation.spec.ts) checks the public generation path through that same single worker. It publishes a real four-contact chair and queries the entity at revision one. The separate raised candidate has no floor contact and cannot change the observed revision. The browser recovers the accepted prefixes, then captures the rebuilt and placed chair under five cameras. A triangle pick checks where the World translation actually puts the seat. Run `npm run test:browser -- --grep "publishes a supported asset"` to exercise the real dev and production worker and viewport paths.
 
-[Chair review](chair.spec.ts) renders real worker-generated ladder/oak and upholstered/walnut assets from four orthographic sides and a perspective. It checks actual uploaded part, material and triangle counts, reopens the upholstered recipe at the far level, and verifies worker cleanup after each preview. `chair-report.json` records the version pins and capture filenames. Run `npm run test:browser -- --grep "Studio reviews the actual chair"` to regenerate the PNGs in both profiles. Inspect the contact and material appearance separately from pass/fail assertions.
+[Chair review](chair.spec.ts) captures two editable Spindle dining chair examples and exercises real seat hits, independently transferred geometry levels and explicit worker release.
 
 The front-view pick asserts the seat slot, finish, semantic type, parent chain, sitting port and an asset-local intersection. An empty corner must miss. Repeating the upholstered probe at the cheaper LOD checks identity against different triangle buffers.
 
-[Table review](table.spec.ts) captures two actual joinery families at four canonical sides and a perspective. The front hit resolves the tabletop's material, placement and load ports. The far variant keeps those contracts with 96 emitted triangles.
+[Table review](table.spec.ts) does the same on the Extension dining table, with tabletop hit attribution preserved across detail levels.
 
-[Courier review](courier.spec.ts) captures both original Atlas liveries from four orthographic sides and a perspective. Both GPU and worker paths are exercised from the pinned GLB bytes. The coarse Rescue ship renders 540 triangles and retains the attributed hull slot. Run `npm run test:browser -- --grep "reviews the pinned original Atlas courier"`.
 
 Both the dev server and built production preview are exercised with one Chromium worker at a time. `npm run test:browser` builds before launching both servers. This explicitly catches WASM delivery differences. The software WebGL profile is not a mobile GPU result.
 

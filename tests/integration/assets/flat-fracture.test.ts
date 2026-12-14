@@ -20,8 +20,7 @@ import {
   parseSymbol,
   type LocalId,
 } from "@scenurgy/contracts";
-import { loadWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
-import { chairFixture } from "./chair-fixture";
+import { connectedStock, section } from "./connected-stock-fixture";
 
 const owner = parseDurableId("test:structure", "");
 const budget = { work: 4096 };
@@ -65,21 +64,12 @@ function supported(recipe: PreparedAsset, near: BuiltAsset, far: BuiltAsset) {
   });
 }
 
-it.each([
-  { type: "chair", output: "interior:joineryChair", params: { style: "ladder", wood: "oak" } },
-  { type: "table", output: "interior:joineryTable", params: { style: "trestle", wood: "walnut" } },
-])(
-  "prepares local and whole failure against a real $type and resumes sparse wear on its cold SDK recipe",
-  async (design) => {
-    const f = await chairFixture();
-    const open = async () =>
-      (await loadWorkerAssetRegistry(f.manifests, f.input.catalog, f.control.signal)).open(
-        design.type,
-        design.output,
-        { setting: "test:home" },
-      );
-    const op = await open();
-    const prepared = await op.prepare({ ...f.input, params: design.params }, f.control);
+it.each([0.64, 0.81])(
+  "prepares local and whole solid failure, then resumes wear from a cold recipe at beam height %f",
+  async (height) => {
+    const f = await connectedStock(height);
+    const op = f.open();
+    const prepared = await op.prepare(f.input, f.control);
     if (prepared.kind !== "Witness") throw new Error("Expected provider stock");
     const recipe = prepared.value;
     const build = async (operation: typeof op, asset: PreparedAsset, level: number) => {
@@ -112,7 +102,7 @@ it.each([
     const coldRecipe = validatePreparedAsset(
       decodeAssetRecipeRecord(JSON.parse(canonicalAssetRecipe(recipe)) as unknown),
     );
-    const coldOp = await open();
+    const coldOp = f.open();
     expect(await build(coldOp, coldRecipe, 1)).toEqual(await build(op, recipe, 1));
     const noOp = witness(
       await prepareFlatFracture(coldRecipe, { ...hit, previous: coldState, amount: 0 }, budget),
@@ -143,7 +133,7 @@ it.each([
     );
     for (const bond of result.brokenBonds) {
       const actual = recipe.construction.slots.find((slot) => slot.id === bond.cap);
-      expect(actual?.appearance).toBe("interior:endGrain");
+      expect(actual?.appearance).toBe(section);
     }
     const total = witness(
       await prepareFlatFracture(

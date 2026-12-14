@@ -44,12 +44,12 @@ it("checks budgets before materializing a wire object graph", () => {
 });
 
 it("keeps local, durable and qualified identities distinct at their boundaries", () => {
-  expect(parseSymbol("atlas:Courier", "/type")).toBe("atlas:Courier");
+  expect(parseSymbol("fixture:Courier", "/type")).toBe("fixture:Courier");
   expect(parseLocalId("hall", "/id")).toBe("hall");
   expect(parseDurableId("fixture:world-1", "/world")).toBe("fixture:world-1");
   for (const [parser, invalid] of [
-    [parseSymbol, "Courier"], [parseLocalId, "atlas:Courier"], [parseDurableId, "a b"],
-    [parseSymbol, "atlas:Courier\n"], [parseLocalId, "a\n"], [parseDurableId, "a\n"],
+    [parseSymbol, "Courier"], [parseLocalId, "fixture:Courier"], [parseDurableId, "a b"],
+    [parseSymbol, "fixture:Courier\n"], [parseLocalId, "a\n"], [parseDurableId, "a\n"],
   ] as const) {
     expectFault(() => parser(invalid, "/id"), { path: "/id" });
     expect(() => parser(1, "/id")).toThrow(ContractFault);

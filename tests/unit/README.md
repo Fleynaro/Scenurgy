@@ -34,8 +34,6 @@
 
 [Beveled stock geometry](beveled-box.test.ts) welds actual vertex positions for independent closed-surface checks, measures the analytic bevel radius and checks cost and transformed extents. It covers collapsed core axes, a cheaper sharp level and preallocation failures. Provider visuals require their own fixture captures.
 
-[Coarse tree](coarse-tree.test.ts) reconstructs closed triangle topology, winding, normals, coverage and normalized bounds from the actual trunk and crown buffers.
-
 [Crossing deck tests](crossing-deck.test.ts) traverse indexed triangles in both real surface streams to measure open end portals, underside, footing seats and guard spacing. They corrupt one stream at a time and check equivalent triangulations, fixed memory bounds, placement precision and telemetry isolation.
 
 [Static surface projections](static-surface-projection.test.ts) validate actual render indices, frame translations and backing-store bounds before any GPU allocation.

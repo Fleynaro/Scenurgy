@@ -5,9 +5,9 @@ import type { Attempt,CommandIntent,MutationGrant,Proposal,WorldHead } from "@sc
 
 const id=(value:string)=>parseDurableId(value,"");
 const head:WorldHead={world:id("test:world"),timeline:id("test:timeline"),catalog:"a".repeat(64),seed:parseWorldSeed(41017),revision:0,nextSequence:1,writerEpoch:1,commandCursor:0};
-const grant:MutationGrant={world:head.world,timeline:head.timeline,continuity:id("test:story"),genesisTypes:["atlas:Courier"],subjectGenesis:["atlas:ship"],destroyIds:[],roles:["ship"]};
+const grant:MutationGrant={world:head.world,timeline:head.timeline,continuity:id("test:story"),genesisTypes:["fixture:Courier"],subjectGenesis:["fixture:ship"],destroyIds:[],roles:["ship"]};
 const intent=async (key:string,revision=0):Promise<CommandIntent>=>({world:head.world,timeline:head.timeline,catalog:head.catalog,commandId:id(key),hash:await canonicalHash({key,revision}),expectedRevision:revision});
-const proposal=(key:string):Proposal=>({events:[{kind:"Entity.Genesis",entity:{id:id(key),types:["atlas:Courier"],subject:{continuity:grant.continuity,subject:"atlas:ship"}}}],bindings:{ship:id(key)}});
+const proposal=(key:string):Proposal=>({events:[{kind:"Entity.Genesis",entity:{id:id(key),types:["fixture:Courier"],subject:{continuity:grant.continuity,subject:"fixture:ship"}}}],bindings:{ship:id(key)}});
 
 /** @param journal - Journal under test. @param command - Command identity. @param scope - Trusted grant. @returns Fresh attempt. */
 function begin(journal:WorldJournal,command:CommandIntent,scope=grant):Attempt {
@@ -36,7 +36,7 @@ it("publishes exactly one of two same-revision named-subject candidates and dedu
   expect(()=>journal.begin(b,grant)).toThrow("Explicit revision mismatch");
   expect(journal.batches(undefined,10)).toHaveLength(1);
   expect(journal.head().nextSequence).toBe(2);
-  expect(journal.read().subject({continuity:grant.continuity,subject:"atlas:ship"})).toBe("ship:a");
+  expect(journal.read().subject({continuity:grant.continuity,subject:"fixture:ship"})).toBe("ship:a");
   expect(journal.read().entity(id("ship:b"))).toBeUndefined();
   const retry=begin(journal,await intent("cmd:c",1));
   await expect(journal.prepare(retry,proposal("ship:b"),()=>true)).rejects.toMatchObject({code:"SubjectBound"});
@@ -78,7 +78,7 @@ it("rejects undeclared worker event fields and named genesis without explicit au
   const a=begin(journal,await intent("cmd:a"),{...grant,subjectGenesis:[]});
   await expect(journal.prepare(a,proposal("ship:a"),()=>true)).rejects.toMatchObject({code:"Unauthorized"});
   const b=begin(journal,await intent("cmd:b"));
-  const extra={...proposal("ship:b"),events:[{kind:"Entity.Genesis",entity:{id:id("ship:b"),types:["atlas:Courier"],arbitraryState:{x:1}}}]} as const;
+  const extra={...proposal("ship:b"),events:[{kind:"Entity.Genesis",entity:{id:id("ship:b"),types:["fixture:Courier"],arbitraryState:{x:1}}}]} as const;
   await expect(journal.prepare(b,extra,()=>true)).rejects.toMatchObject({code:"InvalidProposal"});
   expect(journal.head().revision).toBe(0);
 });
@@ -110,7 +110,7 @@ it("purely replays event batches and historical outcomes including destroyed sub
   const restored=WorldJournal.replay(head,batches,epoch);
   expect(restored.head()).toEqual(journal.head());
   expect(restored.read().entity(id("ship:a"))).toEqual(journal.read().entity(id("ship:a")));
-  expect(restored.read().subject({continuity:grant.continuity,subject:"atlas:ship"})).toBe("ship:a");
+  expect(restored.read().subject({continuity:grant.continuity,subject:"fixture:ship"})).toBe("ship:a");
   expect(restored.begin(a,grant)).toEqual({kind:"Duplicate",outcome:journal.outcome(a.commandId)});
   expect(restored.batches(1,100)).toEqual(batches.slice(1));
   expect(()=>WorldJournal.replay(head,[...batches].reverse(),epoch)).toThrow("Invalid replay batch chain");
@@ -440,13 +440,13 @@ it("checks each alternative as an indivisible grant before a verifier can run",a
   expect(checks).toBe(0);
   expect(journal.head().revision).toBe(0);
   const candidate=await journal.prepare(attempt,{
-    events:[{kind:"Entity.Genesis",entity:{id:owner,types:["atlas:Courier"]}}],bindings,
+    events:[{kind:"Entity.Genesis",entity:{id:owner,types:["fixture:Courier"]}}],bindings,
   },()=>true);
   expect(journal.commit(candidate).bindings).toEqual(bindings);
 });
 
 it("keeps authorized constraint appendices immutable through projection, replay and redelivery",async()=>{
-  const journal=new WorldJournal(head), owner=id("ship:keel"), type="atlas:cargo";
+  const journal=new WorldJournal(head), owner=id("ship:keel"), type="fixture:cargo";
   const creation=begin(journal,await intent("cmd:keel"));
   journal.commit(await journal.prepare(creation,proposal(owner),()=>true));
   const before=journal.read(), command=await intent("cmd:load",1);
@@ -476,13 +476,13 @@ it("keeps authorized constraint appendices immutable through projection, replay 
 });
 
 it("requires exact subject and language grants, a single live owner, a valid body and a fenced command",async()=>{
-  const journal=new WorldJournal(head), owner=id("ship:keel"),type="atlas:cargo";
+  const journal=new WorldJournal(head), owner=id("ship:keel"),type="fixture:cargo";
   journal.commit(await journal.prepare(begin(journal,await intent("cmd:keel")),proposal(owner),()=>true));
   const data={maximum:7}, digest=await canonicalHash(data);
   const allowed={owner,type};
   let index=0;
   for(const [change,reason] of [
-    [{owner:id("ship:other")},"outside grant"],[{type:"atlas:crew"},"outside grant"],
+    [{owner:id("ship:other")},"outside grant"],[{type:"fixture:crew"},"outside grant"],
     [{revision:3},"command head"],[{catalog:"d".repeat(64)},"command head"],
     [{intent:"e".repeat(64)},"command head"],[{data:{maximum:8}},"digest mismatch"],
     [{schemaVersion:2},"Invalid constraint"],[{data:[]},"Invalid constraint"],

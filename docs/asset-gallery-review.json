@@ -37,16 +37,6 @@
       "sha256": "1159c0b83847031092f5e1f89b85882ae64244bc319e62437575cbb15132befe"
     },
     {
-      "key": "atlas/kestrel",
-      "image": "asset-packs/atlas/previews/hd/kestrel.jpg",
-      "sha256": "e3a83cb5d068378d464dc043d14dfa662360c51dd7febc68a962b7d99b120bfd"
-    },
-    {
-      "key": "base/beveled-box",
-      "image": "asset-packs/base/previews/hd/beveled-box.jpg",
-      "sha256": "ab0935c33c8603c2337dffeaec9e0e99b2e4419e30ba3de9784849a60d911757"
-    },
-    {
       "key": "buildings/apartments",
       "image": "asset-packs/buildings/previews/hd/apartments.jpg",
       "sha256": "6798855a1d21ae9c6dac7b132ad3551a83e77de58224f9e63104094fb7486acb"
@@ -877,16 +867,6 @@
       "sha256": "6bfe39e087f86ecfc1ab24be5a39677b176a6054d9f0f4c5f47bb27c4f375e3a"
     },
     {
-      "key": "interior/joinery-chair",
-      "image": "asset-packs/interior/builders/chair/context.jpg",
-      "sha256": "ff57bd0dfa475333161c2b58469fa272495f8865d5ea76f2335d394080ab6f66"
-    },
-    {
-      "key": "interior/joinery-table",
-      "image": "asset-packs/interior/builders/table/context.jpg",
-      "sha256": "5de74fc565274db8eb10b8c22a377f1b32e604a768959d7a775af5d952763698"
-    },
-    {
       "key": "levels/adapter",
       "image": "asset-packs/levels/context-adapter.jpg",
       "sha256": "5bb5f52987ca0d3e5cb7357a8ce85234ae9ae37a4bfc8baf4021755c7318d881"
@@ -917,19 +897,9 @@
       "sha256": "a0ed40f009caaf6c5127cd602cf8ee973a8be675781366a80840863f1aef51e9"
     },
     {
-      "key": "meridian/tidemark",
-      "image": "asset-packs/meridian/previews/hd/tidemark.jpg",
-      "sha256": "c93d18efd5e4546f56ef31c2e3fb0f6d7f7f0b0a2972f8f3ba932ac24ad721e5"
-    },
-    {
       "key": "nature/branching-tree",
       "image": "asset-packs/nature/previews/hd/branching-tree.jpg",
       "sha256": "36a90814c293808ae419fe55e2e53f3fadc6c1637868489e3ee0252a07c988f3"
-    },
-    {
-      "key": "nature/evergreen",
-      "image": "asset-packs/nature/previews/hd/evergreen.jpg",
-      "sha256": "87af9dd4f9adae8a486955590c3541ec33f1760068a067de85003a0d297d2f74"
     },
     {
       "key": "nature/grass",
@@ -970,11 +940,6 @@
       "key": "nature/subtractive-volume",
       "image": "asset-packs/nature/previews/hd/subtractive-volume.jpg",
       "sha256": "805cbc1ac832d76d11653452a38b9b24890efc783d0a244b3603aa540b74849d"
-    },
-    {
-      "key": "nature/vegetation-scatter",
-      "image": "asset-packs/nature/previews/hd/vegetation-scatter.jpg",
-      "sha256": "17b1eea4c106f0b42f14301278194f24d25face8ac3a19339ed8bf7ab9a7d9b0"
     },
     {
       "key": "public-space/basketball-hoop",

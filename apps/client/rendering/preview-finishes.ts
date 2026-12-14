@@ -20,20 +20,6 @@ interface PreviewFinish {
 
 const finishes: Readonly<Record<string, PreviewFinish>> = Object.freeze({
   "rock:neutralStone": { srgb: "#bcb0a1", roughness: 0.87, detail: "stone" },
-  "interior:oakOil": { srgb: "#ac7344", roughness: 0.44, detail: "wood" },
-  "interior:walnutOil": { srgb: "#70452e", roughness: 0.46, detail: "wood" },
-  "interior:saddleLeather": { srgb: "#944426", roughness: 0.61, detail: "leather" },
-  "meridian:postal": { srgb: "#ce7435", roughness: 0.39, metallic: 0.22 },
-  "meridian:harbor": { srgb: "#258d89", roughness: 0.39, metallic: 0.22 },
-  "meridian:alloy": { srgb: "#8f9faa", roughness: 0.38, metallic: 0.63 },
-  "meridian:sealedGlass": { srgb: "#233c5b", roughness: 0.21, metallic: 0.31 },
-  "atlas:surveyEnamel": { srgb: "#9eafb6", roughness: 0.34, metallic: 0.27 },
-  "atlas:rescueEnamel": { srgb: "#a93e2b", roughness: 0.33, metallic: 0.22 },
-  "atlas:ochreCargo": { srgb: "#b8662e", roughness: 0.43, metallic: 0.15 },
-  "atlas:arcticCargo": { srgb: "#d1c6a5", roughness: 0.46, metallic: 0.16 },
-  "atlas:alloy": { srgb: "#5d6973", roughness: 0.38, metallic: 0.66 },
-  "atlas:glass": { srgb: "#34666c", roughness: 0.2, metallic: 0.38 },
-  "atlas:emitter": { srgb: "#409e9e", roughness: 0.32, metallic: 0.29, emission: "#39a4a2" },
 });
 
 // Studio and a recovered World use the same recipe symbols and adapter. The

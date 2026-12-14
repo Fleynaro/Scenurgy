@@ -5,32 +5,12 @@ import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
 import { wireCount, wireDigest, wireFields } from "../../compute/wire-fields";
 
-/** Controls common to the furniture operation previews. */
-interface FurnitureFinish {
-  /** Resolved frame treatment. */ readonly wood: "oak" | "walnut";
-  /** Selected provider-owned level. */ readonly level: 0 | 1;
+/** Select an installed editable recipe; choice labels never cross the worker boundary. */
+export interface AssetPreviewChoice {
+  /** Maintained furniture builder ID. */ readonly object: "spindle-chair" | "leaf-table";
+  /** Index into the selected builder's complete example parameters. */ readonly preset: 0 | 1 | 2;
+  /** Selected provider-owned geometry level. */ readonly level: 0 | 1 | 2;
 }
-
-/** Construction family discriminates across provider codecs. */
-type FurniturePreviewChoice = FurnitureFinish &
-  (
-    | { readonly object: "chair"; readonly style: "ladder" | "upholstered" }
-    | { readonly object: "table"; readonly style: "apron" | "trestle" }
-  );
-
-/** Isolated provider forms covering the currently materialized operation families. */
-export type AssetPreviewChoice =
-  | FurniturePreviewChoice
-  | {
-      readonly object: "courier";
-      readonly livery: "survey" | "rescue";
-      readonly level: 0 | 1;
-    }
-  | {
-      readonly object: "tidemark";
-      readonly finish: "postal" | "harbor";
-      readonly level: 0 | 1;
-    };
 
 /** Bounded preview-only task. It has no World mutation authority. */
 export type AssetPreviewWork = AssetPreviewChoice & {
@@ -79,6 +59,12 @@ export interface AssetPreviewReply {
 /** Geometry allowance common to both sides of this bounded preview task. */
 export const previewByteLimit = 1024 * 1024;
 
+/** Studio's bounded compute lease for Furniture's declared Near construction budget.
+ * It is separate from the stricter upload envelope shared with committed World views. */
+export const studioPreviewBuildBudget = { bytes: 6_000_000, triangles: 48_000, work: 128 } as const;
+/** Logical ancestry rows may outnumber the actual visible furniture ranges. */
+export const studioPreviewPartLimit = 96;
+
 /** @param value - Unknown cloned worker message. @returns Bounded preview task in the supported version. */
 export function isAssetPreviewWork(value: unknown): value is AssetPreviewWork {
   return (
@@ -89,20 +75,11 @@ export function isAssetPreviewWork(value: unknown): value is AssetPreviewWork {
     "schemaVersion" in value &&
     value.schemaVersion === 1 &&
     "object" in value &&
-    ((value.object === "courier" &&
-      "livery" in value &&
-      (value.livery === "survey" || value.livery === "rescue")) ||
-      (value.object === "tidemark" &&
-        "finish" in value &&
-        (value.finish === "postal" || value.finish === "harbor")) ||
-      ("style" in value &&
-        "wood" in value &&
-        (value.wood === "oak" || value.wood === "walnut") &&
-        ((value.object === "chair" &&
-          (value.style === "ladder" || value.style === "upholstered")) ||
-          (value.object === "table" && (value.style === "apron" || value.style === "trestle"))))) &&
+    (value.object === "spindle-chair" || value.object === "leaf-table") &&
+    "preset" in value &&
+    (value.preset === 0 || value.preset === 1 || value.preset === 2) &&
     "level" in value &&
-    (value.level === 0 || value.level === 1) &&
+    (value.level === 0 || value.level === 1 || value.level === 2) &&
     "trace" in value &&
     isWorkerTrace(value.trace)
   );
@@ -127,9 +104,14 @@ function vector(raw: unknown): Vec3 {
  * semantic and geometric checks have already run under the worker budget.
  * @param raw - Unknown returned structured data.
  * @param traceId - Exact main-side trace for the retired dispatch.
+ * @param partLimit - Independent trusted metadata limit; World display keeps its original budget.
  * @returns Valid preview buffers under the requested allocation budget.
  */
-export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewReply {
+export function decodeAssetPreview(
+  raw: unknown,
+  traceId: string,
+  partLimit = 32,
+): AssetPreviewReply {
   const reply = wireFields(raw, [
     "kind",
     "digest",
@@ -224,7 +206,7 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
       indices,
     };
   });
-  const parts = decodeParts(reply.parts);
+  const parts = decodeParts(reply.parts, partLimit);
   const ids = new Set(parts.map((part) => part.id));
   if (
     new Set(meshes.map((mesh) => mesh.id)).size !== meshes.length ||
@@ -248,10 +230,11 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
  * Bound the hierarchy before any picker follows its links. The worker has
  * already verified its general SDK construction references.
  * @param raw - Small metadata table from the matched preview job.
+ * @param partLimit - Maximum rows for this trusted viewer.
  * @returns Typed validated construction records.
  */
-function decodeParts(raw: unknown): readonly PreviewPart[] {
-  if (!Array.isArray(raw) || raw.length > 32)
+function decodeParts(raw: unknown, partLimit: number): readonly PreviewPart[] {
+  if (!Array.isArray(raw) || raw.length > partLimit)
     throw new RangeError("Preview part table exceeds budget");
   const parts = raw.map((entry: unknown): PreviewPart => {
     const part = wireFields(entry, ["id", "type", "ports"], ["parent"]);

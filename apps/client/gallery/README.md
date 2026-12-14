@@ -40,7 +40,7 @@ Use [**Interact**](interactions/README.md) on a capable model to move a part aft
 - Click a part or search for it under [Inspect](Details.tsx). Isolate its geometry, inspect material data and compare overall dimensions and triangle counts. Fixed assemblies expose their authored components and inspection surfaces. A shared draw, such as the five illuminated cores of the frigate, selects an assembly in the viewer. The [provider adapter](../../../packages/asset-sdk/README.md) retains the individual surface owners. The inspector moves below the viewport on phones.
 - Use **Models** to return to the same filters and scroll position. **Esc** first exits fullscreen. Outside form controls it also returns to the grid from a windowed view.
 
-[Catalog capture](library.png) · [House workbench](workbench.png) · [Camera views](rendering/camera-review.jpg)
+[House workbench](workbench.png) · [Camera views](rendering/README.md#workbench)
 
 ## Fitting room
 
@@ -76,7 +76,7 @@ Open a rigged model, let the first build finish and select [**Animate**](RigInsp
 
 ## Generate from a model prompt
 
-Open a builder, describe the change under [**Model prompt**](model-prompt.png), then choose **Generate from prompt** or press Ctrl+Enter (⌘+Enter on macOS). For example, ask for a 63 cm wide upholstered walnut chair in the joinery viewer, or closer tree spacing in the vegetation viewer. A successful reply updates the controls together and immediately sends those values to the normal gallery worker, including for a heavy builder with **Live update** off. **View parameter changes** shows previous and new values with their units or option labels. **Undo** restores the preceding draft in one step. In manual mode, **Regenerate** renders an undone or manually edited draft.
+Open a builder, describe the change under **Model prompt**, then choose **Generate from prompt** or press Ctrl+Enter (⌘+Enter on macOS). For example, ask for a 63 cm wide spindle chair with a walnut-coloured frame in the joinery viewer, or closer tree spacing in the vegetation viewer. A successful reply updates the controls together and immediately sends those values to the normal gallery worker, including for a heavy builder with **Live update** off. **View parameter changes** shows previous and new values with their units or option labels. **Undo** restores the preceding draft in one step. In manual mode, **Regenerate** renders an undone or manually edited draft.
 
 The [prompt form](ModelPrompt.tsx) checks the [configured translation service](../../world-host/model-prompt/README.md) only after submission. A static or disabled host receives a body-free availability probe. The [model wire contract](../../world-host/model-prompt/model.ts) sends the exact prompt, the opened builder's key and description, and each control's current value and domain. Numeric domains include minimum, maximum, step and unit. Choice IDs retain their display labels. Prompt size is limited to 4 KiB of UTF-8. The current values include pending manual settings even if the canvas still shows an older build.
 
@@ -84,8 +84,8 @@ The translator returns a partial parameter patch or a brief clarification or uns
 
 ## Add a builder
 
-1. Place a [GalleryBuilder](../../../packages/asset-sdk/gallery.ts) beside the builder, including its field schema, complete named examples with descriptions and a local geometry function. The first example supplies the card. See the [joinery chair](../../../asset-packs/interior/builders/chair/gallery.ts).
-2. Export the descriptors as the default array in `asset-packs/<pack>/gallery.ts`, following the [interior entry](../../../asset-packs/interior/gallery.ts). Mark expensive entries `heavy`. Set `previewImage` to a representative local render of that builder (or its exact tile in a source atlas). Declare a matching `presetSheet` to show the builder’s first preset. Never use concept art or a render from a different builder. Use fresh typed arrays for every build because the worker transfers their buffers. Include stable part and material identities.
+1. Place a [GalleryBuilder](../../../packages/asset-sdk/gallery.ts) beside the builder, including its field schema, complete named examples with descriptions and a local geometry function. The first example supplies the card. See the [joinery chair](../../../asset-packs/furniture/seating/spindle-chair/index.ts).
+2. Export the descriptors as the default array in `asset-packs/<pack>/gallery.ts`, following the [Furniture entry](../../../asset-packs/furniture/gallery.ts). Mark expensive entries `heavy`. Set `previewImage` to a representative local render of that builder (or its exact tile in a source atlas). Declare a matching `presetSheet` to show the builder’s first preset. Never use concept art or a render from a different builder. Use fresh typed arrays for every build because the worker transfers their buffers. Include stable part and material identities.
 3. Rebuild for deployment. Vite discovers installed modules at build time. The [worker](gallery.worker.ts) imports them on opening the library and keeps executable code on its side of the [message boundary](jobs.ts). The [catalog](catalog.ts) checks identities and examples and reports rejected entries. Only trusted local code participates. Imported JSON cannot install a pack or invoke arbitrary modules.
 
 Examples belong solely to this tool. They supply no semantic defaults, provider registrations, World commands or save-game data. Geometry comes from the pack. Layout-only algorithms without a renderable projection need a pack adapter before the library can display them.

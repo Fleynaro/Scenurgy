@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { NoProvider } from "@scenurgy/asset-runtime";
 import type { AssetConstruction, ProviderData } from "@scenurgy/asset-sdk";
-import { atlasManifest, atlasSetting } from "@scenurgy/atlas-pack";
 import {
   canonicalHash,
   canonicalJson,
@@ -50,6 +49,16 @@ import {
 import { walkInConsoleSymbols } from "@scenurgy/star-wars-pack/props/invisible-hand/walk-in-console";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 import { loadWorkerCatalog } from "../../../apps/client/assets/committed/worker-catalog";
+
+/** Independent non-Star-Wars setting without a physical provider. */
+const foreignSetting = "foreign:fixture";
+const foreignManifest = {
+  schemaVersion: 1,
+  namespace: "foreign",
+  version: "1.0.0",
+  dependencies: [],
+  symbols: [{ id: foreignSetting, kind: "setting", label: "Independent fixture setting" }],
+} as const;
 
 /** @param packs - Selected manifest data. @returns The live worker catalog and its digest-checked executable registry. */
 async function install(...packs: readonly Pick<PackPin, "namespace" | "version">[]) {
@@ -124,7 +133,7 @@ function checkConstructionSymbols(catalog: Catalog, construction: AssetConstruct
 }
 
 it("discovers four cruiser designs and the named Invisible Hand within their setting", async () => {
-  const { catalog, registry } = await install(starWarsManifest, atlasManifest);
+  const { catalog, registry } = await install(starWarsManifest, foreignManifest);
   expect(registry.discover("cruiser", scope)).toMatchObject(
     cruisers.map((id) => ({
       availability: "Linked",
@@ -142,9 +151,9 @@ it("discovers four cruiser designs and the named Invisible Hand within their set
       design: { type: "star-wars:Cruiser", edition: "v1" },
     });
     expect(typeof registry.open("cruiser", operation, scope).build).toBe("function");
-    expect(() => catalog.resolve(design, "design", { setting: atlasSetting }, "")).toThrow();
+    expect(() => catalog.resolve(design, "design", { setting: foreignSetting }, "")).toThrow();
     expect(() =>
-      registry.open("star-wars:Cruiser", operation, { setting: atlasSetting }),
+      registry.open("star-wars:Cruiser", operation, { setting: foreignSetting }),
     ).toThrow();
   }
   expect(catalog.resolve("Invisible Hand", "subject", scope, "")).toMatchObject({
@@ -153,11 +162,13 @@ it("discovers four cruiser designs and the named Invisible Hand within their set
   });
   expect(() => catalog.resolve(invisibleHand, "design", scope, "")).toThrow();
   expect(() => catalog.resolve(providenceDesign, "subject", scope, "")).toThrow();
-  expect(() => catalog.resolve(invisibleHand, "subject", { setting: atlasSetting }, "")).toThrow();
+  expect(() =>
+    catalog.resolve(invisibleHand, "subject", { setting: foreignSetting }, ""),
+  ).toThrow();
 });
 
 it("binds the Imperial class to the cruiser operation and rejects a Venator pin", async () => {
-  const { catalog, registry } = await install(atlasManifest, starWarsManifest);
+  const { catalog, registry } = await install(foreignManifest, starWarsManifest);
   expect(catalog.packPin("star-wars")?.version).toBe(starWarsManifest.version);
   expect(imperialDesign).toBe("star-wars:imperial-v1");
   expect(imperialProvider).toBe("star-wars:imperialCruiser");
@@ -251,7 +262,7 @@ it("accepts discrete Imperial settings and refuses malformed pins before constru
 });
 
 it("links the YT-1300 freighter separately from the Falcon subject and cruiser class", async () => {
-  const { catalog, registry } = await install(atlasManifest, starWarsManifest);
+  const { catalog, registry } = await install(foreignManifest, starWarsManifest);
   expect(millenniumFalcon).toBe("star-wars:millennium-falcon");
   expect(falconDesign).toBe("star-wars:yt-1300-v1");
   expect(registry.discover("freighter", scope)).toMatchObject([
@@ -272,14 +283,14 @@ it("links the YT-1300 freighter separately from the Falcon subject and cruiser c
   expect(() => catalog.resolve(falconDesign, "subject", scope, "")).toThrow();
   expect(() => registry.open("cruiser", falcon, scope)).toThrow(NoProvider);
   expect(() => registry.open("freighter", providence, scope)).toThrow(NoProvider);
-  const other = { setting: atlasSetting };
+  const other = { setting: foreignSetting };
   expect(() => catalog.resolve(falconDesign, "design", other, "")).toThrow();
   expect(() => catalog.resolve(millenniumFalcon, "subject", other, "")).toThrow();
   expect(() => registry.open("star-wars:Freighter", falcon, other)).toThrow();
 });
 
 it("resolves actual part, material and attachment symbols for a custom YT-1300 in the pinned catalog", async () => {
-  const { catalog, registry } = await install(starWarsManifest, atlasManifest);
+  const { catalog, registry } = await install(starWarsManifest, foreignManifest);
   const { input, control } = await shipRequest(catalog.lock);
   // Direct measurements can be more precise than the centimetre step in the gallery.
   const params = {
@@ -301,7 +312,7 @@ it("resolves actual part, material and attachment symbols for a custom YT-1300 i
 });
 
 it("resolves the Death Star as a named station independently of ship and Atlas offers", async () => {
-  const { catalog, registry } = await install(atlasManifest, starWarsManifest);
+  const { catalog, registry } = await install(foreignManifest, starWarsManifest);
   const type = "star-wars:BattleStation";
   expect(catalog.resolve("battle station", "type", scope, "").id).toBe(type);
   expect(deathStarDesign).toBe("star-wars:death-star-v1");
@@ -325,14 +336,14 @@ it("resolves the Death Star as a named station independently of ship and Atlas o
   expect(() => registry.open(type, falcon, scope)).toThrow(NoProvider);
   expect(() => catalog.resolve(deathStar, "design", scope, "")).toThrow();
   expect(() => catalog.resolve(deathStarDesign, "subject", scope, "")).toThrow();
-  const outside = { setting: atlasSetting };
+  const outside = { setting: foreignSetting };
   expect(() => catalog.resolve(deathStar, "subject", outside, "")).toThrow();
   expect(() => catalog.resolve(deathStarDesign, "design", outside, "")).toThrow();
   expect(() => registry.open(type, station, outside)).toThrow();
 });
 
 it("discovers the LAAT/i design and opens its gunship operation in the Star Wars setting", async () => {
-  const { catalog, registry } = await install(starWarsManifest, atlasManifest);
+  const { catalog, registry } = await install(starWarsManifest, foreignManifest);
   for (const alias of ["laat/i", "LAAT/i", "Republic Gunship LAAT/i"]) {
     expect(catalog.resolve(alias, "design", scope, "")).toMatchObject({
       id: laatDesign,
@@ -350,14 +361,14 @@ it("discovers the LAAT/i design and opens its gunship operation in the Star Wars
   expect(() => registry.open("battle station", laatProvider, scope)).toThrow(NoProvider);
   expect(() => registry.open("gunship", station, scope)).toThrow(NoProvider);
   expect(() => catalog.resolve(laatDesign, "subject", scope, "")).toThrow();
-  expect(() => catalog.resolve(laatDesign, "design", { setting: atlasSetting }, "")).toThrow();
+  expect(() => catalog.resolve(laatDesign, "design", { setting: foreignSetting }, "")).toThrow();
   expect(() =>
-    registry.open("star-wars:Gunship", laatProvider, { setting: atlasSetting }),
+    registry.open("star-wars:Gunship", laatProvider, { setting: foreignSetting }),
   ).toThrow();
 });
 
 it("offers a repeatable Munificent class only for frigates in the Star Wars setting", async () => {
-  const { catalog, registry } = await install(starWarsManifest, atlasManifest);
+  const { catalog, registry } = await install(starWarsManifest, foreignManifest);
   expect(catalog.packPin("star-wars")?.version).toBe(starWarsManifest.version);
   const type = "star-wars:Frigate";
   expect(catalog.resolve("frigate", "type", scope, "").id).toBe(type);
@@ -389,7 +400,7 @@ it("offers a repeatable Munificent class only for frigates in the Star Wars sett
     expect(() => registry.open(other, munificent, scope)).toThrow(NoProvider);
     expect(() => registry.open(type, operation, scope)).toThrow(NoProvider);
   }
-  const outside = { setting: atlasSetting };
+  const outside = { setting: foreignSetting };
   expect(() => catalog.resolve(munificentDesign, "design", outside, "")).toThrow();
   expect(() => registry.open(type, munificent, outside)).toThrow();
 });
@@ -421,7 +432,7 @@ it("distinguishes omitted Munificent controls from explicit invalid values", () 
 });
 
 it("preserves a sparse frigate assignment and resolves its actual construction symbols", async () => {
-  const { catalog, registry } = await install(atlasManifest, starWarsManifest);
+  const { catalog, registry } = await install(foreignManifest, starWarsManifest);
   const { input, control } = await shipRequest(catalog.lock);
   // A fractional survey with a narrow span and tall fins is deliberately
   // outside the gallery examples. A repeatable class needs no named subject.

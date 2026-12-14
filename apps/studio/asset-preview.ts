@@ -1,8 +1,18 @@
+import { createSurfacePalette } from "@scenurgy/asset-runtime";
+import { furnitureFinishes } from "@scenurgy/furniture-pack";
+import { furnitureSelection } from "../client/assets/preview/furniture-selection";
 import { Telemetry } from "@scenurgy/telemetry";
 import { createBrowserComputePool } from "../client/compute/compute-browser";
 import { telemetryOptions } from "../client/diagnostics/telemetry-config";
-import { decodeAssetPreview, previewByteLimit } from "../client/assets/preview/asset-preview-protocol";
-import type { AssetPreviewWork, AssetPreviewChoice } from "../client/assets/preview/asset-preview-protocol";
+import {
+  decodeAssetPreview,
+  studioPreviewBuildBudget,
+  studioPreviewPartLimit,
+} from "../client/assets/preview/asset-preview-protocol";
+import type {
+  AssetPreviewWork,
+  AssetPreviewChoice,
+} from "../client/assets/preview/asset-preview-protocol";
 import type { AssetPreviewRenderer } from "../client/assets/preview/asset-preview-renderer";
 
 /** Required Studio controls scoped to this one preview lifetime. */
@@ -39,9 +49,8 @@ export async function startAssetPreview(
   const trace = telemetry.inject(span);
   let renderer: AssetPreviewRenderer | undefined;
   let spanFinished = false;
-  const name = { chair: "Chair", table: "Table", courier: "Courier", tidemark: "Tidemark" }[
-    choice.object
-  ];
+  const { card, params } = furnitureSelection(choice);
+  const name = card.name;
   status.textContent = `Building ${choice.object} preview`;
   diagnosis.textContent = "";
   delete status.dataset.view;
@@ -97,16 +106,39 @@ export async function startAssetPreview(
       priority: 0,
       input: work,
       signal,
-      reserveBytes: previewByteLimit,
+      reserveBytes: studioPreviewBuildBudget.bytes,
       observe: () => telemetry.observe("compute.dispatch", telemetry.extract(trace)),
-      decode: (value) => decodeAssetPreview(value, span.spanContext().traceId),
+      decode: (value) =>
+        decodeAssetPreview(value, span.spanContext().traceId, studioPreviewPartLimit),
     });
     signal.throwIfAborted();
-    const { createAssetPreviewRenderer, previewViews } = await import(
+    const { createAssetGroupRenderer, previewViews } = await import(
       "../client/assets/preview/asset-preview-renderer"
     );
     signal.throwIfAborted();
-    renderer = await createAssetPreviewRenderer(canvas, asset, telemetry, signal, trace);
+    // Resolve the provider's intrinsic palette from the same example parameters.
+    // The Studio reference scene only needs the basic PBR factors; Models
+    // additionally owns optional surface textures and context composition.
+    const surface = createSurfacePalette(
+      Object.entries(furnitureFinishes(choice.object, params, choice.level)).map(
+        ([appearance, finish]) => ({
+          appearance,
+          version: 1,
+          albedo: { space: "srgb8", hex: "#" + finish.rgb.toString(16).padStart(6, "0") },
+          roughness: finish.roughness,
+          metallic: finish.metallic ?? 0,
+        }),
+      ),
+    );
+    renderer = await createAssetGroupRenderer(
+      canvas,
+      [{ geometry: asset }],
+      telemetry,
+      signal,
+      trace,
+      undefined,
+      surface,
+    );
     const active = renderer;
     await active.setView("Perspective");
     signal.throwIfAborted();

@@ -18,8 +18,8 @@ const read = (assertions, file = name, status = "passed", success = true) =>
 
 test("qualified case IDs and provider-local names select exactly the same existing oracle", () => {
   assert.deepEqual(
-    selectBuilderCases(["--case", "table/trestle-walnut"]),
-    selectBuilderCases(["--provider", "table", "--case", "trestle-walnut"]),
+    selectBuilderCases(["--case", "table/compact"]),
+    selectBuilderCases(["--provider", "table", "--case", "compact"]),
   );
   const list = selectBuilderCases(["--list", "--provider", "chair"]);
   assert.equal(list.kind, "list");

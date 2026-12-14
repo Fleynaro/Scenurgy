@@ -37,13 +37,7 @@ function source() {
 it("renders true package pictures, a sibling enlarge action and a separate manual choice", async () => {
   const { catalog } = await discover(packs);
   const { port } = source();
-  for (const key of [
-    "animals/dog",
-    "buildings/houses",
-    "nature/vegetation-scatter",
-    "levels/corridor",
-    "cosmos/space-system",
-  ]) {
+  for (const key of ["animals/dog", "buildings/houses", "levels/corridor", "cosmos/space-system"]) {
     const item = catalog.items.find((card) => card.key === key);
     assert(item?.heavy, key);
     const poster = packagedPicture(structuredClone(item));

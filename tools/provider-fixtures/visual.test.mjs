@@ -59,7 +59,7 @@ test("hashes actual isolated production files including names, and rejects missi
     const group = join(dir, "captures", "chair-production");
     mkdirSync(group, { recursive: true });
     assert.throws(() => inspectCaptureImages(dir, ["chair"]), /Missing original image/);
-    writeFileSync(join(group, "ladder-front.png"), "not a PNG");
+    writeFileSync(join(group, "windsor-front.png"), "not a PNG");
     assert.throws(() => inspectCaptureImages(dir, ["chair"]), /Invalid PNG header/);
   } finally {
     rmSync(dir, { force: true, recursive: true });

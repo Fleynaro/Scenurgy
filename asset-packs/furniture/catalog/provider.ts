@@ -297,6 +297,9 @@ export function register<S extends Dials>(
     link,
     symbols,
     card,
+    /** @param edits - Admitted item parameters. @param level - Geometry detail.
+     * @returns The same intrinsic swatches used by the Gallery path. */
+    finishes: (edits: GalleryValues, level: Lod) => palette(parse(edits) as Studio, level),
     buildNative,
     ...interaction,
   };

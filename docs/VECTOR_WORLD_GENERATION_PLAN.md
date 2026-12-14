@@ -77,7 +77,6 @@ Use a typed registry keyed by requested class, filtered by explicit provider and
 | utilities | Compatible ground-supported service fittings. |
 | rural-stock | Farm details at field edges and appropriate settlements. |
 | levels | Native Cell/Run module shells and passage joins, with directly measured native connections. |
-| interior | Clean furniture/joinery construction leaf, using native schemas and output contracts. |
 | furniture | Contextual chairs, tables, storage, sofa alternatives and other usable native classes. |
 | indoor-props | Placeable room/home and technical objects on verified supports. |
 | animals | Excluded actor content. |
@@ -85,8 +84,6 @@ Use a typed registry keyed by requested class, filtered by explicit provider and
 | characters | Excluded NPCs. |
 | wardrobe | Excluded character attachments. |
 | vehicles | Excluded transport. |
-| atlas | Excluded authored courier ship transport. |
-| meridian | Excluded authored courier ship transport. |
 | star-wars | Explicitly excluded setting. |
 
 ## 6. Editor and runtime

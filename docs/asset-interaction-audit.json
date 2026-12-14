@@ -43,17 +43,6 @@
         "pose"
       ]
     },
-    "atlas/kestrel": {
-      "classification": "direct",
-      "families": [
-        "articulation"
-      ]
-    },
-    "base/beveled-box": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
     "buildings/apartments": {
       "classification": "composite",
       "families": [
@@ -1025,17 +1014,6 @@
       "families": [],
       "reason": "Fixed combination spanner: both jaws are forged into the same shank. The design opening is a stock dimension, not an adjustable screw."
     },
-    "interior/joinery-chair": {
-      "classification": "direct",
-      "families": [
-        "seat"
-      ]
-    },
-    "interior/joinery-table": {
-      "classification": "passive",
-      "families": [],
-      "reason": "No independently moving, switchable or useful interaction target in the installed model; geometry and finish stay construction inputs."
-    },
     "levels/adapter": {
       "classification": "composite",
       "families": [
@@ -1081,18 +1059,7 @@
       ],
       "reason": "Targets are the optional door and fixture children, not the whole passage, stair or room."
     },
-    "meridian/tidemark": {
-      "classification": "direct",
-      "families": [
-        "storage"
-      ]
-    },
     "nature/branching-tree": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Environment geometry or distribution; seed, terrain, species and wind treatment are construction or scene inputs, not controls on individual occurrences."
-    },
-    "nature/evergreen": {
       "classification": "passive",
       "families": [],
       "reason": "Environment geometry or distribution; seed, terrain, species and wind treatment are construction or scene inputs, not controls on individual occurrences."
@@ -1133,11 +1100,6 @@
       "reason": "Environment geometry or distribution; seed, terrain, species and wind treatment are construction or scene inputs, not controls on individual occurrences."
     },
     "nature/subtractive-volume": {
-      "classification": "passive",
-      "families": [],
-      "reason": "Environment geometry or distribution; seed, terrain, species and wind treatment are construction or scene inputs, not controls on individual occurrences."
-    },
-    "nature/vegetation-scatter": {
       "classification": "passive",
       "families": [],
       "reason": "Environment geometry or distribution; seed, terrain, species and wind treatment are construction or scene inputs, not controls on individual occurrences."

@@ -51,12 +51,6 @@
       ],
       "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
     },
-    "atlas/kestrel": {
-      "controls": [
-        "hinged canopy inspection above the sealed hull"
-      ],
-      "evidence": "tests/integration/assets/courier-interactions.test.ts"
-    },
     "buildings/apartments": {
       "controls": [
         "independent residential lobby entrances"
@@ -584,12 +578,6 @@
         "independent bulkhead leaves"
       ],
       "evidence": "tests/browser/gallery-interactions.spec.ts"
-    },
-    "meridian/tidemark": {
-      "controls": [
-        "lift, transfer and set down the sealed mail chest between the runners"
-      ],
-      "evidence": "tests/integration/assets/courier-interactions.test.ts"
     },
     "public-space/fountain": {
       "controls": [

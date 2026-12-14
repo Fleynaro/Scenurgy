@@ -35,10 +35,20 @@ test("a lazy catalog keeps stills, enlargement, optional azimuth and generation 
   const count = await page.getByRole("article").count();
   expect(count).toBeGreaterThanOrEqual(35);
   expect(await page.locator(".model-cover img").count()).toBeLessThan(count);
-  for (const pack of ["base", "nature", "interior", "settlement", "atlas", "meridian"])
+  for (const pack of ["nature", "furniture", "settlement", "levels", "star-wars", "vehicles"])
     await expect(page.getByLabel("Asset pack").locator('option[value="' + pack + '"]')).toHaveCount(
       1,
     );
+  for (const key of [
+    "atlas/kestrel",
+    "meridian/tidemark",
+    "base/beveled-box",
+    "nature/evergreen",
+    "nature/vegetation-scatter",
+    "interior/joinery-chair",
+    "interior/joinery-table",
+  ])
+    await expect(page.locator('[data-builder="' + key + '"]')).toHaveCount(0);
   await expect(page.locator(".model-cover img").nth(3)).toBeVisible({ timeout: 15000 });
   await page.screenshot({ path: info.outputPath("library.png") });
   const slot = page.locator(cover);
@@ -76,23 +86,23 @@ test("a lazy catalog keeps stills, enlargement, optional azimuth and generation 
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.getByRole("button", { name: "Clear all" }).click();
   const search = page.getByLabel("Search models");
-  await search.fill("Asymmetrical CARGO");
+  await search.fill("Spindle dining CHAIR");
   await expect(page.getByRole("article")).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Kestrel courier" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Spindle dining chair" })).toBeVisible();
   await search.fill("zzzzz");
   await expect(page.getByText("No matching models")).toBeVisible();
   await page.getByRole("button", { name: "Reset filters" }).click();
   await page.getByLabel("Preview loading").selectOption("manual");
   const heavy = page.locator('[data-builder="cosmos/space-system"]');
-  const trees = page.locator('[data-builder="nature/vegetation-scatter"]');
-  await expect(trees.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
-  const treesPreview = trees.getByRole("button", { name: /^Enlarge preview for/u });
-  await treesPreview.click();
-  const treesDialog = page.getByRole("dialog");
-  await expect(treesDialog.getByRole("img")).toBeVisible();
-  await expect(treesDialog.getByRole("button", { name: "Enable turntable" })).toHaveCount(0);
-  await treesDialog.getByRole("button", { name: "Close preview" }).click();
-  await expect(trees.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
+  const corridor = page.locator('[data-builder="levels/corridor"]');
+  await expect(corridor.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
+  const corridorPreview = corridor.getByRole("button", { name: /^Enlarge preview for/u });
+  await corridorPreview.click();
+  const corridorDialog = page.getByRole("dialog");
+  await expect(corridorDialog.getByRole("img")).toBeVisible();
+  await expect(corridorDialog.getByRole("button", { name: "Enable turntable" })).toHaveCount(0);
+  await corridorDialog.getByRole("button", { name: "Close preview" }).click();
+  await expect(corridor.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
   await expect(heavy.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
   await expect(heavy.locator("img")).toHaveCount(1);
   const generate = heavy.getByRole("button", { name: "Generate preview for Space system" });
@@ -183,23 +193,23 @@ test("narrow cards remain reachable and custom settings stay separate from built
       .evaluateAll((buttons) => buttons.every((b) => b.scrollWidth <= b.clientWidth + 1)),
   ).toBe(true);
   await page.screenshot({ path: info.outputPath("library-mobile.png") });
-  await page.getByRole("link", { name: "Joinery chair", exact: true }).click();
+  await page.getByRole("link", { name: "Spindle dining chair", exact: true }).click();
   await painted(page);
-  await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Reading chair" });
-  await expect(page.getByLabel("Wood finish")).toHaveValue("walnut");
+  await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Country ash" });
+  await expect(page.getByLabel("Frame stain hex", { exact: true })).toHaveValue("#D1AC7C");
   const exported = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save settings" }).click();
   const file = await (await exported).path();
   await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(page.getByLabel("Wood finish")).toHaveValue("oak");
+  await expect(page.getByLabel("Frame stain hex", { exact: true })).toHaveValue("#884A2D");
   await page.getByLabel("Load settings file").setInputFiles(file);
-  await expect(page.getByLabel("Wood finish")).toHaveValue("walnut");
+  await expect(page.getByLabel("Frame stain hex", { exact: true })).toHaveValue("#D1AC7C");
   await page.getByLabel("Load settings file").setInputFiles({
     name: "foreign.json",
     mimeType: "application/json",
     buffer: Buffer.from('{"builder":"foreign/chair","version":1,"values":{}}'),
   });
   await expect(page.getByText("Choose a settings file for this builder.")).toBeVisible();
-  await expect(page.getByLabel("Wood finish")).toHaveValue("walnut");
+  await expect(page.getByLabel("Frame stain hex", { exact: true })).toHaveValue("#D1AC7C");
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390);
 });

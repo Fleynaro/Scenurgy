@@ -12,8 +12,11 @@ import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import type { SolidRayDomain } from "../../../apps/client/physics/physical-ray";
 import { parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { LocalPose } from "@scenurgy/asset-sdk";
-import type { PhysicalConstruction, SolidBodyLease } from "../../../apps/client/physics/primitive-physics";
-import { chairFixture } from "../assets/chair-fixture";
+import type {
+  PhysicalConstruction,
+  SolidBodyLease,
+} from "../../../apps/client/physics/primitive-physics";
+import { furnitureFixture } from "../assets/furniture-fixture";
 
 /**
  * Babylon uses a headless renderer here, but the shape creation, compound indexing,
@@ -21,10 +24,10 @@ import { chairFixture } from "../assets/chair-fixture";
  * No render triangles or Babylon picking calls can make a failed ray test pass.
  */
 it("activates the authentic chair as one translated compound, preserves knee clearance and retires it", async () => {
-  const { input, prepare } = await chairFixture();
+  const { input, prepare } = await furnitureFixture();
   const { construction } = await prepare({
     ...input,
-    params: { style: "ladder", seatHeight: 0.5 },
+    params: { height: 1, seat: 0.48, thickness: 0.04 },
   });
   const bytes = await readFile(
     join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),

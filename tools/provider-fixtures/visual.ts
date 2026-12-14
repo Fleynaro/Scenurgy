@@ -13,8 +13,8 @@ import type { readFixtureSource, runBuilderCases } from "./builder";
 
 /** Each existing Studio fixture visits both feasible families; splitting it would silently change the benchmark. */
 const cases = {
-  chair: { styles: ["ladder", "upholstered"], far: "upholstered" },
-  table: { styles: ["apron", "trestle"], far: "trestle" },
+  chair: { styles: ["windsor", "country-ash"], far: "country-ash" },
+  table: { styles: ["banquet", "compact"], far: "compact" },
 } as const;
 export type VisualProvider = keyof typeof cases;
 

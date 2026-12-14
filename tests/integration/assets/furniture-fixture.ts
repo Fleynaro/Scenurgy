@@ -9,17 +9,17 @@ import {
   parseLocalId,
   parseWorldSeed,
 } from "@scenurgy/contracts";
-import { interiorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
+import { furniture, furnitureManifest } from "@scenurgy/furniture-pack";
 
 /** @param value - Fixture durable ID. @returns Exact branded identity. */
 const id = (value: string) => parseDurableId(value, "");
 
 /** @returns Exact registry operation and bounded worker input fixture. */
-export async function chairFixture() {
+export async function furnitureFixture(model: "spindle-chair" | "leaf-table" = "spindle-chair") {
   const pin = {
-    namespace: interiorManifest.namespace,
-    version: interiorManifest.version,
-    digest: await canonicalHash(interiorManifest),
+    namespace: furnitureManifest.namespace,
+    version: furnitureManifest.version,
+    digest: await canonicalHash(furnitureManifest),
   };
   const setting = {
     schemaVersion: 1,
@@ -34,7 +34,7 @@ export async function chairFixture() {
     digest: await canonicalHash(setting),
   };
   const sources = new Map([
-    [pin.digest, canonicalJson(interiorManifest)],
+    [pin.digest, canonicalJson(furnitureManifest)],
     [settingPin.digest, canonicalJson(setting)],
   ]);
   const catalog = await loadCatalog([pin, settingPin], {
@@ -46,9 +46,11 @@ export async function chairFixture() {
     },
   });
   const scope = { setting: "test:home", continuity: id("fixture:story") };
-  const registry = new AssetRegistry(catalog, [linkInteriorChair(pin)]);
-  expect(registry.discover("chair", scope)).toMatchObject([{ availability: "Linked" }]);
-  const operation = registry.open("chair", "interior:joineryChair", scope);
+  const registry = new AssetRegistry(catalog, furniture.current.link(pin));
+  const type = "furniture:kind." + model;
+  const provider = "furniture:make." + model;
+  expect(registry.discover(type, scope)).toMatchObject([{ availability: "Linked" }]);
+  const operation = registry.open(type, provider, scope);
   const token = {
     world: id("fixture:world"),
     timeline: id("fixture:main"),
@@ -56,9 +58,9 @@ export async function chairFixture() {
     writerEpoch: 1,
     session: id("fixture:session"),
     branch: parseLocalId("root", ""),
-    job: parseLocalId("chair", ""),
+    job: parseLocalId(model, ""),
   };
-  const budget = { bytes: 2 * 1024 * 1024, triangles: 10000, work: 128 };
+  const budget = { bytes: 6_000_000, triangles: 48_000, work: 128 };
   const input: ProviderInput<ProviderData> = {
     params: {},
     scope: { min: [-2, 0, -2], max: [2, 2, 2] },
@@ -67,25 +69,25 @@ export async function chairFixture() {
     dependencyFingerprint: await canonicalHash([]),
     catalog: catalog.lock,
     seed: parseWorldSeed(1729),
-    feature: "hall/furniture/chair4",
+    feature: "hall/furniture/" + model,
     token,
     budget,
   };
   const control = { signal: new AbortController().signal };
-  /** @param proposal - Assigned chair shape and scope. @returns Pinned stock recipe. */
+  /** @param proposal - Assigned furniture shape and scope. @returns Pinned stock recipe. */
   async function prepare(proposal: ProviderInput<ProviderData>): Promise<PreparedAsset> {
     const result = await operation.prepare(proposal, control);
-    if (result.kind !== "Witness") throw new Error("Expected prepared chair, got " + result.kind);
+    if (result.kind !== "Witness") throw new Error("Expected prepared furniture, got " + result.kind);
     return result.value;
   }
   /** @param prepared - Previously checked recipe. @param level - Requested LOD. @returns Actual closed stock meshes. */
   async function build(prepared: PreparedAsset, level: number): Promise<BuiltAsset> {
     const result = await operation.build({ prepared, level, budget, token }, control);
-    if (result.kind !== "Witness") throw new Error("Expected built chair, got " + result.kind);
+    if (result.kind !== "Witness") throw new Error("Expected built furniture, got " + result.kind);
     return result.value;
   }
   const manifests = [
-    { pin, text: canonicalJson(interiorManifest) },
+    { pin, text: canonicalJson(furnitureManifest) },
     { pin: settingPin, text: canonicalJson(setting) },
   ];
   return { input, prepare, build, control, operation, manifests };

@@ -191,7 +191,6 @@ it("covers all registered indoor, level and outfit cards with reproducible HD pl
     discover({
       "asset-packs/furniture/gallery.ts": () => import("@scenurgy/furniture-pack/gallery"),
       "asset-packs/indoor-props/gallery.ts": () => import("@scenurgy/indoor-props-pack/gallery"),
-      "asset-packs/interior/gallery.ts": () => import("@scenurgy/interior-pack/gallery"),
       "asset-packs/characters/gallery.ts": () => import("@scenurgy/characters-pack/gallery"),
       "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
     }),
@@ -223,7 +222,7 @@ it("covers all registered indoor, level and outfit cards with reproducible HD pl
   // per-geometry suites live with each builder, not in this indexing check.
   for (const key of [
     "furniture/sofa",
-    "interior/joinery-chair",
+    "furniture/spindle-chair",
     "characters/human",
     "wardrobe/wear-wardrobe-backpack",
     "star-wars/wear-star-wars-patrol-helmet",

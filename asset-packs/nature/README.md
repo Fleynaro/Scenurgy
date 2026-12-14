@@ -8,7 +8,7 @@ The [terrain kernel](terrain/README.md) implements reusable seeded base relief i
 
 The [vegetation distribution kernel](vegetation/README.md) proposes bounded, owned sites from explicit final ground and density reads, independently of mesh LOD. It does not instantiate trees.
 
-The [coarse evergreen](builders/tree/README.md) supplies bounded trunk and crown geometry for accepted decorative sites.
+The [woody stock](builders/tree/README.md) supplies independent, bounded canopy stock for accepted wooded sites.
 
 [Subtractive rock volumes and terrain openings](volumetric/README.md) share a single bounded exterior/interior material boundary, independently welded contact mesh and measured cardinal passage. This is a physical capability, not a cave preset or global terrain modifier.
 
@@ -16,7 +16,7 @@ The [coarse evergreen](builders/tree/README.md) supplies bounded trunk and crown
 
 [Local terrain for model previews](gallery/README.md)
 
-[Relief tiles](terrain/gallery.ts), [evergreens](builders/tree/gallery.ts), [subtractive rock](volumetric/gallery.ts), [lake surfaces](hydrology/gallery-lake.ts), [river reaches](hydrology/gallery-river.ts) and [vegetation distribution](vegetation/gallery.ts) use their respective pack builders. Water examples display the same indexed bank supplied to the solver. Scatter examples instantiate the tree prototype at the accepted sites. The tree prototype has one authored level of detail. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.
+[Relief tiles](terrain/gallery.ts), [branching trees](builders/tree/growth/README.md), [subtractive rock](volumetric/gallery.ts), [lake surfaces](hydrology/gallery-lake.ts) and [river reaches](hydrology/gallery-river.ts) use their respective pack builders. Water examples display the same indexed bank supplied to the solver. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.
 
 [Signed landscapes](landscape/README.md) extend a relief source with an analytic watershed, continuous climate and an optional immutable legacy footprint. They are independent of camera position and asset residency.
 

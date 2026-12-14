@@ -16,7 +16,7 @@ The [static authored GLB importer](static-glb.ts) verifies the original artifact
 
 Run `npm exec vitest run tests/integration/assets/static-glb.test.ts` for an independently written binary fixture with a rotated parent, re-pinned but displaced child, bad digest, corrupt chunk length, bad index and allocation exhaustion.
 
-The [linked surface palette](surface-palette.ts) snapshots constant metallic/roughness factors independently of geometry and Babylon. Tagged sRGB bytes use the exact piecewise transfer; tagged linear inputs, roughness and metallic factors never pass through color decoding. Unknown appearances and out-of-range factors fail before allocating a GPU material. The [preview adapter](../../apps/client/rendering/preview-finishes.ts) uses these profiles for individual Studio objects; triangle picks inspect the actual installed PBR factors. The [unit swatches](../../tests/unit/surface-palette.test.ts) and [chair browser probes](../../tests/browser/chair.spec.ts) cover constant factors only. Image textures, packed ORM, graph/fallback negotiation, persisted repaints and swatch lighting remain separate gates.
+The [linked surface palette](surface-palette.ts) snapshots constant metallic/roughness factors independently of geometry and Babylon. Tagged sRGB bytes use the exact piecewise transfer; tagged linear inputs, roughness and metallic factors never pass through color decoding. Unknown appearances and out-of-range factors fail before allocating a GPU material. The [preview adapter](../../apps/client/rendering/preview-finishes.ts) uses linked profiles for Studio furniture and committed inspection; triangle picks inspect the actual installed PBR factors. The [unit swatches](../../tests/unit/surface-palette.test.ts) and [chair browser probes](../../tests/browser/chair.spec.ts) cover constant factors only. Image textures, packed ORM, graph/fallback negotiation, persisted repaints and swatch lighting remain separate gates.
 
 The [bundled GLB reader](bundled-glb.ts) accepts a pack-owned resource URL and expected length. It caps streamed bytes before copying, releases the reader even on errors and leaves digest validation to the importer. Both original courier packs use it.
 
@@ -78,7 +78,7 @@ The result is a bounded scratch projection using normal optical slots and
 native primitive recipes, not a provider pin, spawn event or World-wide
 clearance proof. No body is installed by this function.
 
-The [joined chair and table tests](../../tests/integration/assets/joinery-fracture-view.test.ts)
+The [closed-stock fixture tests](../../tests/integration/assets/joinery-fracture-view.test.ts)
 recover the original normal World bindings, verify both real joinery caps,
 and exercise finite-width before/after ray grids in reference optics and
 actual headless Havok. Wider just-outside scope, a changed cap owner, a

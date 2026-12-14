@@ -18,7 +18,7 @@ async function answer(route: Route, reply: unknown) {
 
 /** @param page - Live browser workbench. @param builder - Installed pack and gallery ID.
  * @returns The prompt and the rendered geometry status after the default model is painted. */
-async function open(page: Page, builder = "interior/joinery-chair") {
+async function open(page: Page, builder = "furniture/spindle-chair") {
   await page.goto("/models.html?model=" + encodeURIComponent(builder));
   await expect(page.getByLabel("3D model")).toHaveAttribute("data-ready", "true", {
     timeout: 30_000,
@@ -45,15 +45,15 @@ test("a model prompt uses the current draft and regenerates one undoable batch i
     if (route.request().method() === "POST") payload = route.request().postDataJSON();
     await answer(route, {
       kind: "patch",
-      values: { style: "upholstered", wood: "walnut", width: 0.63 },
+      values: { spindles: 12, wood: 0x70452e, width: 0.63 },
     });
   });
   const ui = await open(page);
   await page.getByLabel("Live update").uncheck();
-  const depth = page.getByLabel("Depth value", { exact: true });
+  const depth = page.getByLabel("Depth (m) value", { exact: true });
   await depth.fill("0.55");
   await depth.press("Enter");
-  const prompt = "Сделай мягкий стул, сделай раму из ореха шириной 63 см.";
+  const prompt = "Сделай 12 стоек спинки и раму из ореха шириной 63 см.";
   await ui.prompt.fill(prompt);
   expect(methods).toEqual([]);
   await ui.start.click();
@@ -61,12 +61,12 @@ test("a model prompt uses the current draft and regenerates one undoable batch i
   expect(methods).toEqual(["HEAD", "POST"]);
   expect(payload).toMatchObject({
     kind: "model",
-    builder: "interior/joinery-chair",
+    builder: "furniture/spindle-chair",
     prompt,
     parameters: {
       depth: { value: 0.55 },
-      width: { range: [0.42, 0.69, 0.001], unit: "m" },
-      wood: { value: "oak", options: { walnut: "Oiled walnut" } },
+      width: { range: [0.35, 0.7, 0.01] },
+      wood: { value: 0x884a2d },
     },
   });
   expect(JSON.stringify(payload)).not.toMatch(
@@ -75,19 +75,23 @@ test("a model prompt uses the current draft and regenerates one undoable batch i
   // Both constructions can have equal triangle counts. Check actual rendered measurements below.
   await expect(ui.geometry).toContainText("triangles");
   await expect(page.getByLabel("Live update")).not.toBeChecked();
-  await expect(page.getByLabel("Width value", { exact: true })).toHaveValue("0.63");
+  await expect(page.getByLabel("Width (m) value", { exact: true })).toHaveValue("0.63");
   await page.getByText("View parameter changes", { exact: true }).click();
-  await expect(page.getByText("Oiled oak → Oiled walnut", { exact: true })).toBeVisible();
+  const changes = page.locator(".model-prompt-changes");
+  await expect(changes.getByText("Frame stain", { exact: true })).toBeVisible();
+  await expect(
+    changes.getByText(String(0x884a2d) + " → " + String(0x70452e), { exact: true }),
+  ).toBeVisible();
   await page.screenshot({ path: info.outputPath("model-prompt.png") });
   await page.getByRole("button", { name: "Inspect", exact: true }).click();
   await expect(page.locator(".model-details dl dd").first()).toHaveText(/^0\.63 ×/u);
   await page.getByRole("button", { name: "Parameters", exact: true }).click();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(page.getByLabel("Wood finish")).toHaveValue("oak");
-  await expect(page.getByLabel("Width value", { exact: true })).toHaveValue("0.51");
+  await expect(page.getByLabel("Frame stain hex", { exact: true })).toHaveValue("#884A2D");
+  await expect(page.getByLabel("Width (m) value", { exact: true })).toHaveValue("0.5");
   await expect(depth).toHaveValue("0.55");
   await page.getByRole("button", { name: "Redo", exact: true }).click();
-  await expect(page.getByLabel("Wood finish")).toHaveValue("walnut");
+  await expect(page.getByLabel("Frame stain hex", { exact: true })).toHaveValue("#70452E");
 });
 
 test("a heavy builder accepts a prompt from its own schema on a narrow screen", async ({
@@ -97,22 +101,22 @@ test("a heavy builder accepts a prompt from its own schema on a narrow screen", 
   let payload: unknown;
   await page.route(endpoint, async (route) => {
     if (route.request().method() === "POST") payload = route.request().postDataJSON();
-    await answer(route, { kind: "patch", values: { density: 36, spacing: 4 } });
+    await answer(route, { kind: "patch", values: { run: 28, turn: 42 } });
   });
-  const ui = await open(page, "nature/vegetation-scatter");
+  const ui = await open(page, "levels/corridor");
   await expect(page.getByLabel("Live update")).not.toBeChecked();
-  await ui.prompt.fill("Plant more trees just 4 metres apart");
+  await ui.prompt.fill("Give the corridor a 42-degree bend over 28 metres");
   await ui.prompt.press("Control+Enter");
   await expect(ui.status).toHaveText("Updated 2 parameters.");
   expect(payload).toMatchObject({
-    builder: "nature/vegetation-scatter",
-    parameters: { spacing: { value: 12, range: [2, 14, 1], unit: "m" } },
+    builder: "levels/corridor",
+    parameters: { turn: { range: [-150, 150, 1] }, run: { value: 18 } },
   });
   await expect(ui.geometry).not.toHaveAttribute("data-triangles", ui.triangles, {
     timeout: 30_000,
   });
   await expect(ui.geometry).toContainText("triangles");
-  await expect(page.getByLabel("Minimum spacing value")).toHaveValue("4");
+  await expect(page.getByLabel("Bend (°) value")).toHaveValue("42");
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390);
   await ui.prompt.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("model-prompt-mobile.png") });
@@ -139,14 +143,15 @@ test("offline, clarification and rejected replies preserve manual editing and th
   await expect(ui.status).toContainText("Lighter wood or narrower legs?");
   await page.unroute(endpoint);
   await page.route(endpoint, (route) =>
-    answer(route, { kind: "patch", values: { wood: "walnut", width: 77 } }),
+    answer(route, { kind: "patch", values: { wood: 0x70452e, width: 77 } }),
   );
   await ui.start.click();
   await expect(ui.status).toContainText("Parameter request rejected");
   await expect(ui.geometry).toHaveAttribute("data-triangles", ui.triangles);
-  await expect(page.getByLabel("Wood finish")).toHaveValue("oak");
+  await expect(page.getByLabel("Frame stain hex", { exact: true })).toHaveValue("#884A2D");
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
-  await page.getByLabel("Wood finish").selectOption("walnut");
+  await page.getByLabel("Frame stain hex", { exact: true }).fill("#70452E");
+  await page.getByLabel("Frame stain hex", { exact: true }).press("Enter");
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
 });
 
@@ -162,7 +167,7 @@ test("editing a prompt or a pending numeric field and cancelling fence late mode
     });
     await page.route(endpoint, async (route) => {
       if (route.request().method() === "POST") await gate;
-      await answer(route, { kind: "patch", values: { wood: "walnut" } });
+      await answer(route, { kind: "patch", values: { wood: 0x70452e } });
     });
     await ui.prompt.fill("Use a darker wood");
     const sent = page.waitForRequest(
@@ -172,12 +177,12 @@ test("editing a prompt or a pending numeric field and cancelling fence late mode
     await sent;
     if (interruption === "prompt") await ui.prompt.fill("Keep my current wood");
     else if (interruption === "parameter")
-      await page.getByLabel("Width value", { exact: true }).fill("0.6");
+      await page.getByLabel("Width (m) value", { exact: true }).fill("0.6");
     else await page.getByRole("button", { name: "Cancel request" }).click();
     release?.();
     await page.unrouteAll({ behavior: "wait" });
     await expect(ui.start).toBeEnabled();
-    await expect(page.getByLabel("Wood finish")).toHaveValue("oak");
+    await expect(page.getByLabel("Frame stain hex", { exact: true })).toHaveValue("#884A2D");
     await expect(ui.geometry).toHaveAttribute("data-triangles", ui.triangles);
   }
 });

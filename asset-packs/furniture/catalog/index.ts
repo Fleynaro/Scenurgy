@@ -1,3 +1,4 @@
+import type { GalleryValues } from "@scenurgy/asset-sdk";
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { key, substrates } from "./stock";
@@ -247,3 +248,12 @@ export const furnitureManifest = {
 export const furniture = {
   current: { manifest: furnitureManifest, link: (pin) => designs.map((item) => item.link(pin)) },
 } satisfies AssetProviderPack;
+
+/** @param id - Installed furniture builder ID. @param values - Sparse item controls.
+ * @param level - Display detail. @returns The pack-owned constant finish factors.
+ * Studio can resolve recipe colours without building a second copy of the geometry. */
+export function furnitureFinishes(id: string, values: GalleryValues, level: 0 | 1 | 2) {
+  const design = designs.find((item) => item.id === id);
+  if (design === undefined) throw new RangeError("Unknown furniture builder");
+  return design.finishes(values, level);
+}

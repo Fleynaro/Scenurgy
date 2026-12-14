@@ -1,6 +1,6 @@
 # Vector interior generation
 
-[Generation pack](../README.md) · [Native Levels](../../levels/README.md) · [Furniture](../../furniture/README.md) · [Joinery](../../interior/README.md) · [Loose objects](../../indoor-props/README.md)
+[Generation pack](../README.md) · [Native Levels](../../levels/README.md) · [Furniture](../../furniture/README.md) · [Loose objects](../../indoor-props/README.md)
 
 This worker-only module fits a bounded, independent indoor drawing. It does not install
 old World services, solve semantic relations or link an outdoor cave to another map.

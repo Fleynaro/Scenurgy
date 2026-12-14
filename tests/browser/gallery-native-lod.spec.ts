@@ -118,13 +118,13 @@ test("viewport LOD rebuilds the resident without submitting unrelated draft fiel
   await page.screenshot({ path: info.outputPath("toolbar-draft.png") });
 });
 
-test("the Kestrel toolbar exposes only the two authored mesh levels", async ({ page }) => {
-  await page.goto("/models.html?model=atlas%2Fkestrel");
+test("the spindle-chair toolbar exposes the three provider mesh levels", async ({ page }) => {
+  await page.goto("/models.html?model=furniture%2Fspindle-chair");
   const canvas = page.getByLabel("3D model");
   const toolbar = page.getByLabel("Mesh LOD", { exact: true });
   const status = page.locator(".stage-info");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30000 });
-  await expect(toolbar.locator("option")).toHaveText(["Refined", "Coarse"]);
+  await expect(toolbar.locator("option")).toHaveText(["near", "mid", "far"]);
   const triangles = Number(await status.getAttribute("data-triangles"));
   await page.getByLabel("Live update").uncheck();
   await toolbar.press("End");
@@ -139,7 +139,7 @@ test("single-detail cards expose no fake levels and keep the toolbar usable on n
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 810 });
-  await page.goto("/models.html?model=nature%2Fevergreen");
+  await page.goto("/models.html?model=nature%2Fsubtractive-volume");
   const canvas = page.getByLabel("3D model");
   const toolbar = page.getByLabel("Mesh LOD", { exact: true });
   const quality = page.getByLabel("Rendering quality", { exact: true });
@@ -196,19 +196,19 @@ test("viewport LOD targets the body while an Outfit piece is selected", async ({
 });
 
 test("a native non-LOD choice is one undoable edit in another pack", async ({ page }) => {
-  await page.goto("/models.html?model=interior%2Fjoinery-chair");
+  await page.goto("/models.html?model=nature%2Fsubtractive-volume");
   await expect(page.getByLabel("3D model")).toHaveAttribute("data-ready", "true", {
     timeout: 30000,
   });
-  const wood = page.getByLabel("Wood finish");
+  const excavation = page.getByLabel("Excavation");
   await page.getByLabel("Live update").uncheck();
-  await expect(wood).toHaveValue("oak");
-  await wood.press("ArrowDown");
-  await expect(wood).toHaveValue("walnut");
+  await expect(excavation).toHaveValue("tunnel");
+  await excavation.press("ArrowDown");
+  await expect(excavation).toHaveValue("alcove");
   await expect(page.locator(".stage-info")).toHaveText("Draft not applied");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(wood).toHaveValue("oak");
+  await expect(excavation).toHaveValue("tunnel");
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Redo", exact: true }).click();
-  await expect(wood).toHaveValue("walnut");
+  await expect(excavation).toHaveValue("alcove");
 });

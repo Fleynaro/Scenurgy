@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { canonicalHash, parseDurableId, parseSymbol } from "@scenurgy/contracts";
+import {
+  canonicalHash,
+  canonicalJson,
+  parseDurableId,
+  parseLocalId,
+  parseSymbol,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import type { MutationGrant } from "@scenurgy/world";
@@ -8,7 +15,10 @@ import { isAssetViewWork } from "../../../apps/client/assets/committed/asset-vie
 import { ComputePool } from "../../../apps/client/compute/compute-pool";
 import type { ComputeReply } from "../../../apps/client/compute/compute-protocol";
 import { materializeWorldAssetView } from "../../../apps/client/world/world-asset-view";
-import { chairFixture } from "./chair-fixture";
+import { starWarsManifest, starWarsSetting } from "@scenurgy/star-wars-pack";
+import { loadWorkerCatalog } from "../../../apps/client/assets/committed/worker-catalog";
+import { loadWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
+import { previewByteLimit } from "../../../apps/client/assets/preview/asset-preview-protocol";
 
 /** @param value - Local test identity. @returns Canonical durable key. */
 const id = (value: string) => parseDurableId(value, "");
@@ -16,11 +26,56 @@ const id = (value: string) => parseDurableId(value, "");
 it.each(["entity", "writer", "receipt"] as const)(
   "fences returned view geometry after a change to the %s",
   async (change) => {
-    const { input, manifests, prepare } = await chairFixture();
-    const recipe = await prepare(input);
-    const { world, timeline, writerEpoch } = input.token;
-    const type = parseSymbol("interior:Chair", "");
-    const setting = parseSymbol("test:home", "");
+    const manifest = starWarsManifest;
+    const pin = {
+      namespace: manifest.namespace,
+      version: manifest.version,
+      digest: await canonicalHash(manifest),
+    };
+    const manifests = [{ pin, text: canonicalJson(manifest) }];
+    // Cold link a real compact prop that fits the committed reader's original
+    // budget. A 20 m apartment requires a different representation envelope.
+    const frame = id("fixture:frame");
+    const world = id("fixture:world");
+    const timeline = id("fixture:timeline");
+    const writerEpoch = 1;
+    const control = { signal: new AbortController().signal };
+    const catalog = (await loadWorkerCatalog(manifests, control.signal)).lock;
+    const input = {
+      frame,
+      seed: parseWorldSeed(1729),
+      catalog,
+      feature: "fixture/walkway",
+      reads: [],
+      scope: { min: [-8, -2, -8], max: [8, 5, 8] } as const,
+      budget: { bytes: previewByteLimit, triangles: 12000, work: 128 },
+      token: {
+        world,
+        timeline,
+        writerEpoch,
+        revision: 0,
+        session: id("fixture:stock"),
+        branch: parseLocalId("base", ""),
+        job: parseLocalId("plan", ""),
+      },
+      dependencyFingerprint: await canonicalHash([]),
+      params: { shape: "span", length: 4, width: 1.6, stripePattern: "none" },
+    };
+    const type = parseSymbol("star-wars:walkway.Deck", "");
+    const setting = starWarsSetting;
+    const operation = (await loadWorkerAssetRegistry(manifests, catalog, control.signal)).open(
+      type,
+      "star-wars:walkway.make",
+      { setting },
+    );
+    const prepared = await operation.prepare(input, control);
+    if (prepared.kind !== "Witness")
+      throw Error("Cannot prepare view fixture: " + JSON.stringify(prepared));
+    const recipe = prepared.value;
+    const built = await operation.build({ ...input, prepared: recipe, level: 2 }, control);
+    if (built.kind !== "Witness") throw Error("Cannot materialize view fixture");
+    const triangles = built.value.geometry.reduce((n, mesh) => n + mesh.indices.length / 3, 0);
+    expect(triangles).toBeGreaterThan(0);
     const owner = id("fixture:owner");
     const journal = new WorldJournal({
       world,
@@ -121,7 +176,7 @@ it.each(["entity", "writer", "receipt"] as const)(
     try {
       const pending = materializeWorldAssetView(
         journal,
-        { setting, owner, manifests, type, level: 1 },
+        { setting, owner, manifests, type, level: 2 },
         pool,
         telemetry,
         controller.signal,
@@ -161,7 +216,7 @@ it.each(["entity", "writer", "receipt"] as const)(
         // Pure receipt order is independent of the binding. The exact
         // accepted far representation is still usable at the same revision.
         expect(result).toMatchObject({
-          value: { geometry: { digest: recipe.digest, triangles: 168 } },
+          value: { geometry: { digest: recipe.digest, triangles } },
         });
         expect(journal.head()).toMatchObject({ revision: 1, commandCursor: 2 });
       } else {

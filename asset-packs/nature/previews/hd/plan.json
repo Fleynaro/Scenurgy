@@ -11,14 +11,6 @@
     },
     {
       "pack": "nature",
-      "model": "evergreen",
-      "preset": 0,
-      "file": "evergreen.jpg",
-      "quality": "hd",
-      "context": true
-    },
-    {
-      "pack": "nature",
       "model": "relief-tile",
       "preset": 0,
       "file": "relief-tile.jpg",
@@ -46,14 +38,6 @@
       "model": "river-reach",
       "preset": 0,
       "file": "river-reach.jpg",
-      "quality": "hd",
-      "context": true
-    },
-    {
-      "pack": "nature",
-      "model": "vegetation-scatter",
-      "preset": 0,
-      "file": "vegetation-scatter.jpg",
       "quality": "hd",
       "context": true
     },
