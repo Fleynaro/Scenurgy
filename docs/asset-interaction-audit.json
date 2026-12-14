@@ -1241,6 +1241,13 @@
       ],
       "reason": "Exterior entrances own their open controls. The sealed envelope is not a traversable interior."
     },
+    "russia/stalinka": {
+      "classification": "composite",
+      "families": [
+        "access"
+      ],
+      "reason": "Exterior entrances own their open controls. The sealed envelope is not a traversable interior."
+    },
     "settlement/crossing-deck": {
       "classification": "passive",
       "families": [],

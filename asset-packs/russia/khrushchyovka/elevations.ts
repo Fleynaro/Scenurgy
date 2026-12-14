@@ -179,7 +179,9 @@ function balcony(
           t,
         );
     }
-    if (!d.level) {
+    // At Far the infill bars are gone. Retain *both* load paths on an
+    // open guard; a clad guard already stands on its own continuous panel.
+    if (!d.level || (d.level === 2 && !covered)) {
       e.box(
         id,
         id + "." + side + "Post",
@@ -192,7 +194,7 @@ function balcony(
         h,
         0.052,
       );
-      if (!covered)
+      if (!covered && !d.level)
         for (let i = 1; i < 5; i++)
           e.box(
             id,

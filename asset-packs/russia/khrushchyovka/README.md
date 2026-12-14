@@ -157,7 +157,7 @@ For the first preset, seed 5318, the same geometry survey yields:
 | -------- | --------: | -------: | -------------: | ---------------: | ---------------------------------------------------------------------------- |
 | Near     |    42,156 |   84,312 |      3,175,368 |               18 | Openings, sills, guards, individual folds, braces, clips, vents and aerials  |
 | Mid      |    12,410 |   24,820 |        843,388 |               17 | Front panels, pane and sash proxies, fewer pickets, simplified service stock |
-| Far      |     2,812 |    5,624 |        189,992 |               16 | Facade and pane sheets, balcony slab, leading rail and glazing, roof masses  |
+| Far      |     2,956 |    5,912 |        197,768 |               16 | Facade and pane sheets, balcony slab, supported rail and glass, roof masses  |
 
 The two 1536×864 Babylon/Chromium captures above use the shared daylight landscape context. Panel: 18 geometry + 2 stage draws. Brick: 31,130 triangles, 2,327,052 geometry bytes, 17 geometry + 2 stage draws. Both used Ultra HD, a 2,048 shadow size, 16× requested anisotropy, 32,760 probe bytes and zero builder texture-map uploads: stock and rooms are procedural shaders. Measured bytes exclude semantic metadata and unreported GPU allocations. These are not mobile timings.
 

@@ -1062,6 +1062,11 @@
       "sha256": "049e58ecf9169b76090f7c7b21fe5260662236268c91919d1bef38e0aa2294b9"
     },
     {
+      "key": "russia/stalinka",
+      "image": "asset-packs/russia/stalinka/corner.jpg",
+      "sha256": "aa8b43488db68c631620da64814059d7cffb033f72a12eeaa4ce8c7e0ea6cedb"
+    },
+    {
       "key": "settlement/crossing-deck",
       "image": "asset-packs/settlement/previews/hd/crossing-deck.jpg",
       "sha256": "bc795078579db36a2088ef9b5470a725f4ce1f5fc8a335ec9b1f9fe056dffa3f"

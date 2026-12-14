@@ -289,3 +289,33 @@ it("keeps settings independent at both survey extremes", async () => {
     ).toBe(true);
   }
 }, 20000);
+
+it("keeps both physical supports under open balcony rails when Far drops the pickets", () => {
+  const p = decodeBlock({
+    sections: 1,
+    bays: 1,
+    frontRate: 1,
+    interval: 1,
+    offset: 0,
+    enclosure: 0,
+    solidGuard: 0,
+  });
+  const { shapes } = survey(p, 345, 2).d;
+  const rails = shapes.filter((s) => s.id.endsWith(".balcony.rail"));
+  expect(rails.length).toBeGreaterThan(0);
+  for (const rail of rails) {
+    const owner = rail.id.slice(0, -4);
+    const slab = shapes.find((s) => s.id === owner + "slab");
+    if (!slab) throw Error("missing slab");
+    for (const side of ["left", "right"]) {
+      const post = shapes.find((s) => s.id === owner + side + "Post");
+      if (!post) throw Error("unsupported handrail");
+      expect(post.center[1] - post.size[1] / 2).toBeCloseTo(slab.center[1] + slab.size[1] / 2);
+      expect(post.center[1] + post.size[1] / 2).toBeCloseTo(rail.center[1]);
+      for (const k of [0, 2] as const) {
+        expect(Math.abs(rail.center[k] - post.center[k])).toBeLessThan(rail.size[k] / 2);
+        expect(Math.abs(slab.center[k] - post.center[k])).toBeLessThan(slab.size[k] / 2);
+      }
+    }
+  }
+});

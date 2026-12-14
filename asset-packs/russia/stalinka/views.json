@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "stalinka",
+      "preset": 0,
+      "file": "corner.jpg",
+      "quality": "ultra",
+      "camera": [-65, 10, 54, -10, 10, -4, 0.51]
+    },
+    {
+      "pack": "russia",
+      "model": "stalinka",
+      "preset": 1,
+      "file": "parade.jpg",
+      "quality": "ultra",
+      "camera": [20, 12, 77, 0, 14, 0, 0.64]
+    },
+    {
+      "pack": "russia",
+      "model": "stalinka",
+      "preset": 3,
+      "file": "portal.jpg",
+      "quality": "ultra",
+      "camera": [-6, 3, 19, -12, 5, 6, 0.86]
+    },
+    {
+      "pack": "russia",
+      "model": "stalinka",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "ultra",
+      "camera": [-65, 10, 54, -10, 10, -4, 0.51],
+      "values": { "lod": "mid" }
+    },
+    {
+      "pack": "russia",
+      "model": "stalinka",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "ultra",
+      "camera": [-65, 10, 54, -10, 10, -4, 0.51],
+      "values": { "lod": "far" }
+    },
+    {
+      "pack": "russia",
+      "model": "stalinka",
+      "preset": 3,
+      "file": "eco.jpg",
+      "quality": "eco",
+      "camera": [-6, 3, 19, -12, 5, 6, 0.86]
+    },
+    {
+      "pack": "russia",
+      "model": "stalinka",
+      "preset": 3,
+      "file": "standard.jpg",
+      "quality": "standard",
+      "camera": [-6, 3, 19, -12, 5, 6, 0.86]
+    },
+    {
+      "pack": "russia",
+      "model": "stalinka",
+      "preset": 3,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "camera": [-6, 3, 19, -12, 5, 6, 0.86]
+    }
+  ]
+}

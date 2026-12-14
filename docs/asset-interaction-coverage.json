@@ -647,6 +647,12 @@
       ],
       "evidence": "tests/integration/assets/russia-khrushchyovka.test.ts"
     },
+    "russia/stalinka": {
+      "controls": [
+        "Independent entrance leaves in Models"
+      ],
+      "evidence": "tests/integration/assets/russia-stalinka.test.ts"
+    },
     "star-wars/arc-170": {
       "controls": [
         "pilot canopy",
