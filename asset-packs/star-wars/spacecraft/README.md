@@ -14,6 +14,30 @@ Folder paths do not form part of saved recipe identities. Public operations, sta
 
 The [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md) and [Vulture Droid](ships/vulture-droid/README.md) are standalone ships used in the [Invisible Hand Main Hangar](../levels/invisible-hand/main-hangar-scene/README.md).
 
+## Standalone flight profiles
+
+A game can query [the light catalog](flight-catalog.ts) without importing the Models registry or building an entire hangar. Each ship owns its own profile next to its construction, for example [the T-65](ships/x-wing/flight.ts) and [the LAAT/i](ships/laat/flight.ts). The loader is not in the menu DTO. To add another ship, author its tuning, visual cue and optional seat adapter in its own folder, then register it explicitly. A generic station or a deck prop is not a playable ship.
+
+```ts
+import { flightProfiles, supportsFlight } from "@scenurgy/star-wars-pack/spacecraft/flight-catalog";
+import { flightCard, buildFlight } from "@scenurgy/star-wars-pack/spacecraft/flight";
+
+const id = "x-wing";
+if (supportsFlight("star-wars/" + id)) {
+  const card = await flightCard(id);
+  const ship = await buildFlight(id, {
+    preset: "Blue · Cruise", geometry: "high", lod: "near",
+  });
+  // ship.pilot is absent unless this exact drawing contains its seat.
+}
+```
+
+- **Recipe.** [The assembler](flight.ts) accepts a bare card ID. It validates a named preset and any edited `values` against the same fields as Models. A fresh launch can retract landing gear or close a troop door. An explicit preset or edited value takes precedence. `lod` picks a distance schedule independently of `geometry` (Eco, Standard, High, Ultra). `damage: true` requests the existing transient fracture projection; otherwise it is absent. No saved World recipe or manifest changes.
+- **Handling.** `thrust`, `speedLimit`, `turnRate` and `mass` are authored game acceleration, maximum speed, angular response and relative weight. `emission` is a fictional visual motif: RGB, shape, repeat interval and lifetime in seconds. The separate `engines` field contains only installed throttle circuits, never a navigation or cockpit light. The autonomous Vulture and Royal Starship have no matching engine circuit.
+- **Placement.** Builder-local metres, +Y up and +Z forward. Subtract the same `center` from meshes, seat, eye and contact boxes when using a centred game pivot. [The survey](shared/flight-survey.ts) bounds indexed triangles in a 4 × 4 horizontal grid once during preparation. Each triangle contributes to one box including all three corners, so bounds may overlap. These are conservative arcade envelopes, not triangle contacts. Rebuild after a different pose or assembly; they do not follow moving joints or reflect live breakage.
+- **Crew.** On the default Near drawings the X-wing, Y-wing, ARC-170, three TIE variants, Delta-7, Eta-2, N-1, Lambda, Slave I and LAAT/i expose a pilot station. Use the returned `pilot`, **not** the profile capability flag, before mounting an occupant. Omitted interiors and cheaper distance schedules can remove it. The other eleven craft have only exterior flight; a bridge level, a docking cradle or a painted viewport is not a chair. `floor` and `toeStop` are optional absolute Y and Z limits of the local footwell, not offsets or a full cabin collision model.
+- **Checks.** [Flight integration tests](../../../tests/integration/assets/star-wars-flight.test.ts) cover registration, opt-in damage, presets, pilot mounting, engine isolation and near/far regions. The 23 fresh Standard geometry samples contained 6–83 Near batches, 5–56 Mid and 4–39 Far before service partitioning. These are provider mesh counts, not frame-rate estimates or rendered draw totals.
+
 ## Flight damage
 
 In **Models**, open a standalone spacecraft, choose **Flight mode** and switch

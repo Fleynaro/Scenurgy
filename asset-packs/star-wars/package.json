@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./spacecraft/flight": "./spacecraft/flight.ts",
+    "./spacecraft/flight-catalog": "./spacecraft/flight-catalog.ts",
     "./gallery": "./gallery.ts",
     "./city": "./city/index.ts",
     "./city/buildings": "./city/buildings/index.ts",

@@ -1,0 +1,27 @@
+import { pilot, type FlightDrawing } from "../../shared/flight-contract";
+
+/** The forward pod owns the cushion; the tail socket belongs to a separate droid. */
+const drawing: FlightDrawing = {
+  frame: "ywing",
+  profile: {
+    id: "y-wing",
+    name: "BTL-A4 Y-wing starfighter",
+    cockpit: true,
+    thrust: 60,
+    speedLimit: 237,
+    turnRate: 1.22,
+    mass: 7,
+    emission: { rgb: 0xff973e, shape: "halo", period: 0.36, duration: 0.27 },
+  },
+  load: async () => (await import("./index")).yWingGallery,
+  cabin: {
+    cushion: "pilot.pad",
+    floor: { part: "pod.floor", edge: "max" },
+    front: { part: "pod.floor", edge: "max" },
+    async locate(inputs) {
+      const { yWingAnchors } = await import("./index");
+      return pilot(yWingAnchors(inputs));
+    },
+  },
+};
+export default drawing;

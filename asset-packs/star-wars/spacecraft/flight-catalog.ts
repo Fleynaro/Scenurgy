@@ -1,0 +1,63 @@
+import xwing from "./ships/x-wing/flight";
+import ywing from "./ships/y-wing/flight";
+import arc from "./ships/arc-170/flight";
+import fighter from "./ships/tie-fighter/flight";
+import interceptor from "./ships/tie-interceptor/flight";
+import bomber from "./ships/tie-bomber/flight";
+import delta from "./ships/delta-7/flight";
+import eta from "./ships/eta-2-jedi-starfighter/flight";
+import n1 from "./ships/naboo-n1-starfighter/flight";
+import lambda from "./ships/lambda/flight";
+import firespray from "./ships/slave-i/flight";
+import laat from "./ships/laat/flight";
+import falcon from "./ships/millennium-falcon/flight";
+import vulture from "./ships/vulture-droid/flight";
+import royal from "./ships/naboo-royal-starship/flight";
+import cr90 from "./ships/cr90/flight";
+import venator from "./ships/venator/flight";
+import imperial from "./ships/star-destroyer/flight";
+import hand from "./ships/invisible-hand/flight";
+import acclamator from "./ships/acclamator/flight";
+import munificent from "./ships/munificent/flight";
+import lucrehulk from "./ships/lucrehulk/flight";
+import arclight from "./ships/cruiser/flight";
+import type { FlightProfile, FlightDrawing } from "./shared/flight-contract";
+export type { FlightProfile, FlightEmission, PilotStation } from "./shared/flight-contract";
+/** Only standalone craft. No scenery, stations or workshop mounts. */
+const drawings: readonly FlightDrawing[] = [
+  xwing,
+  ywing,
+  arc,
+  fighter,
+  interceptor,
+  bomber,
+  delta,
+  eta,
+  n1,
+  lambda,
+  firespray,
+  laat,
+  falcon,
+  vulture,
+  royal,
+  cr90,
+  venator,
+  imperial,
+  hand,
+  acclamator,
+  munificent,
+  lucrehulk,
+  arclight,
+];
+const entries = new Map(drawings.map((d) => [d.profile.id, d]));
+if (entries.size !== drawings.length) throw Error("Duplicate flight profile");
+/** Menu DTOs carry no functions and can be cloned without the assembly graph. */
+export const flightProfiles: readonly FlightProfile[] = drawings.map((d) => d.profile);
+/** @param key - Qualified Gallery key. @returns True for an admitted launch. */
+export function supportsFlight(key: string) {
+  return key.startsWith("star-wars/") && entries.has(key.slice("star-wars/".length));
+}
+/** @param id - Bare builder id. @returns Trusted loader metadata, never a user path. */
+export function flightDrawing(id: string) {
+  return entries.get(id);
+}
