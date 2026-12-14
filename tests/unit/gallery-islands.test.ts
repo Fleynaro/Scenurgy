@@ -96,6 +96,66 @@ describe("Gallery fracture • connected sections", () => {
     const replay = session(model);
     expect(replay.impact(hit(replay), 1).detached).toEqual(d.detached);
   });
+  it("carries a distant dependency chain only on one whole, unambiguous moving support", () => {
+    const model = beam();
+    const s = session(
+      assembly(
+        [
+          ...model.meshes,
+          // The positive owner is split across draws but wholly moving. In
+          // contrast, rim has one unrelated surviving patch at x = 5..6.
+          plate("paint", 1.2, 1.8, 0.2, 0.4),
+          plate("fan", 2, 3, 1, 1.4),
+          plate("tag", 2, 3, 1.4, 1.6),
+          plate("split", 2, 3, 2, 2.4),
+          plate("braced", 2, 3, 3, 3.4),
+          plate("ownEvidence", 2, 3, 4, 4.4),
+          plate("joint", 2, 3, 5, 5.4),
+        ],
+        [
+          ...requireValue(model.fracture).components,
+          stock("fan", "trim", ["paint"]),
+          stock("tag", "trim", ["fan"]),
+          stock("split", "trim", ["rim"]),
+          stock("braced", "trim", ["paint", "base"]),
+          stock("ownEvidence", "carrier", ["paint"]),
+          { ...stock("joint", "trim", ["paint"]), contactMount: true },
+        ],
+      ),
+    );
+    const result = s.impact(hit(s), 1);
+    expect(result.detached?.[0]?.sources).toEqual(expect.arrayContaining([6, 7, 8]));
+    const remaining = (y: number) => s.pick([2.5, y, 4], [0, 0, -1])?.part;
+    expect(remaining(1.2)).toBeUndefined();
+    expect(remaining(1.5)).toBeUndefined();
+    expect(remaining(2.2)).toBe("split");
+    expect(remaining(3.2)).toBe("braced");
+    expect(remaining(4.2)).toBe("ownEvidence");
+    expect(remaining(5.2)).toBe("joint");
+  });
+  it("does not pick an arbitrary moving group when two arms detach in different directions", () => {
+    const s = session(
+      assembly(
+        [
+          plate("base", -1, 1, -2, -0.8),
+          plate("joint", -0.2, 0.2, -0.8, 0.2),
+          plate("left", -3, -0.2),
+          plate("right", 0.2, 3),
+          plate("pair", -1, 1, 2, 2.4),
+        ],
+        [
+          stock("base", "root"),
+          stock("joint"),
+          stock("left"),
+          stock("right"),
+          stock("pair", "trim", ["left", "right"]),
+        ],
+      ),
+    );
+    const result = s.impact(hit(s), 1);
+    expect(result.detached?.length).toBeGreaterThanOrEqual(2);
+    expect(s.pick([0, 2.2, 4], [0, 0, -1])?.part).toBe("pair");
+  });
   it("sees a crossing interrupted by damage only after its last true alternate route is gone", () => {
     const road = (structural: boolean) =>
       session(

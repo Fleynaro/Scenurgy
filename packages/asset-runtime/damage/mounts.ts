@@ -8,11 +8,45 @@ import type { Page } from "./survey";
 type DrawPage = readonly [number, Page];
 type Tags = Map<number, Int32Array>;
 
+/** @param input - Post-cut pages, including untagged surviving patches.
+ * @param tags - Measured assignments from the structural survey.
+ * @returns Owners whose every surviving structural triangle belongs to ONE
+ * moving group. A missing map or an unrelated unmeasured patch vetoes the
+ * entire owner, even if another draw for it contains thousands of free faces.
+ * An explicit child (e.g. a leaf spray) can extend beyond the survey's
+ * proximity radius. Its parent is the authority, not the fan's far edge. */
+function wholeCarriers(input: SeparationInput, tags: Tags) {
+  const whole = new Map<string, number>();
+  if (!tags.size || !input.dependents.size) return whole;
+  for (let draw = 0; draw < input.stockCount; draw++) {
+    const map = tags.get(draw);
+    for (const {
+      range: { part },
+      first,
+      end,
+    } of at(input.current, draw)) {
+      if (!input.dependents.has(part) || whole.get(part) === 0) continue;
+      const kind = input.profiles.get(part)?.structure;
+      if (kind !== "carrier" && kind !== "root") continue;
+      const group = whole.get(part) ?? map?.[first / 3] ?? 0;
+      // Keep zero as a veto through the entire pass; deleting immediately
+      // would allow a later positive page to resurrect a split owner.
+      whole.set(
+        part,
+        group > 0 && map?.subarray(first / 3, end / 3).every((g) => g === group) ? group : 0,
+      );
+    }
+  }
+  for (const [part, group] of whole) if (!group) whole.delete(part);
+  return whole;
+}
+
 /** Authored mechanical fittings can have several disjoint render shells. Treat
  * their actual joint as the witness, not an arbitrary shard of their finish
  * and not the existence of any geometry with the supporting owner's ID. */
 export function releaseMounts(input: SeparationInput, tags: Tags): void {
   const { profiles, dropped, drafts, original, pages, next, current, scale } = input;
+  followMounts(input, tags, wholeCarriers(input, tags), true);
   const mounts = Array.from(profiles.values()).filter(
     (p) => p.contactMount && !dropped.has(p.part),
   );
@@ -115,8 +149,14 @@ export function releaseMounts(input: SeparationInput, tags: Tags): void {
 /** @param input - Published owners, live pages and authored dependency graph.
  * @param tags - Output assignments. @param assigned - Only WHOLE mounts
  * already moving. A partly split owner cannot claim a remote installation.
+ * @param fromCarrier - Resolve only secondary, explicitly attached riders.
  * @returns Nothing. Traverse the same DAG for authored and inferred parents. */
-export function followMounts(input: SeparationInput, tags: Tags, assigned: Map<string, number>) {
+export function followMounts(
+  input: SeparationInput,
+  tags: Tags,
+  assigned: Map<string, number>,
+  fromCarrier = false,
+) {
   if (!assigned.size) return;
   const { profiles, dependents, dropped, current, next } = input;
   // Keep glazing, lights and other attached details with the rigid fitting
@@ -124,7 +164,14 @@ export function followMounts(input: SeparationInput, tags: Tags, assigned: Map<s
   for (const [parent, group] of assigned)
     for (const child of dependents.get(parent) ?? []) {
       if (assigned.has(child) || dropped.has(child)) continue;
-      if (profiles.get(child)?.supports?.every((s) => assigned.has(s) || dropped.has(s)))
+      const c = profiles.get(child);
+      // A carrier has its own geometric evidence. A contact mount has a
+      // real joint that is checked below. Neither can be swept up merely
+      // because a declarative parent moved. Two disagreeing live mounts
+      // cannot provide a common rigid transform for a remote dependent.
+      if (fromCarrier && (c?.contactMount || c?.structure === "root" || c?.structure === "carrier"))
+        continue;
+      if (c?.supports?.every((s) => dropped.has(s) || assigned.get(s) === group))
         assigned.set(child, group);
     }
   for (const [i, list] of current.entries()) {
