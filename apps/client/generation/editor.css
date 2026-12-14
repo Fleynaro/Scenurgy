@@ -575,3 +575,15 @@
     padding: 8px;
   }
 }
+
+.world-preview .follow-state {
+  position: absolute;
+  bottom: 16px;
+  left: 14px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  max-width: min(75%, 480px);
+  color: #eef5ea;
+  background: #0f231eee;
+  pointer-events: none;
+}

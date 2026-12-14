@@ -113,3 +113,83 @@ test("Generate reaches native workers, supports flight, fences invalid edits and
   await expect(page.getByText(/Previous result · Draft changed/)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+for (const radius of ["0", "1"])
+  test(
+    "Fly follows a signed seam both ways without spawning a second scene or losing heading · radius " +
+      radius,
+    async ({ page, context }) => {
+      test.setTimeout(135000);
+      if (process.env.SCENURGY_NO_GAMEPADS === "1")
+        await context.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+      const errors: string[] = [];
+      page.on("pageerror", (e) => {
+        errors.push(e.message);
+      });
+      await page.goto("/");
+      await page.getByRole("link", { name: "Vector world generator" }).click();
+      await page
+        .getByRole("combobox", { name: "Example" })
+        .selectOption({ label: "Seed only · exterior" });
+      await page.getByRole("combobox", { name: "Extent" }).selectOption(radius);
+      const wide = radius === "1";
+      if (wide) {
+        await page.getByLabel("Page X").fill("-1");
+        await page.getByLabel("Page X").blur();
+      }
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const canvas = page.getByLabel("Generated 3D world");
+      await button("Generate").click();
+      await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 70000 });
+      await button("Fly").click();
+      await expect(canvas).toHaveAttribute("data-follow", "streaming", { timeout: 12000 });
+      const pose = () =>
+        canvas.evaluate(({ dataset: d }) => ({
+          page: d.page,
+          look: d.look,
+          eye: d.eye,
+          projected: d.projected,
+          displayedMeshes: d.displayedMeshes,
+          activeMeshes: d.activeMeshes,
+          instances: d.instances,
+        }));
+      const start = await pose();
+      expect(start.page).toBe(wide ? "-1:0" : "0:0");
+      const fixed = Number(start.displayedMeshes) - Number(start.activeMeshes);
+      const move = async (key: string, destination: string) => {
+        await page.keyboard.down("Shift");
+        await page.keyboard.down(key);
+        try {
+          await expect(canvas).toHaveAttribute("data-page", destination, { timeout: 30000 });
+        } finally {
+          await page.keyboard.up(key);
+          await page.keyboard.up("Shift");
+        }
+        await expect(canvas).toHaveAttribute("data-follow", "streaming", { timeout: 15000 });
+        await expect(canvas).toHaveCount(1);
+        const next = await pose();
+        expect(next.look).toBe(start.look);
+        expect(Number(next.displayedMeshes) - Number(next.activeMeshes)).toBe(fixed);
+        const world = (next.eye ?? "").split(",").map(Number);
+        const local = (next.projected ?? "").split(",").map(Number);
+        expect((world[0] ?? NaN) - (local[0] ?? NaN)).toBeCloseTo(
+          destination === "-1:0" ? -64 : 64,
+          3,
+        );
+        expect(world[1]).toBeCloseTo(Number(start.eye?.split(",")[1]), 3);
+        expect((world[2] ?? NaN) - (local[2] ?? NaN)).toBeCloseTo(64, 3);
+        return next;
+      };
+      const across = wide ? await move("d", "0:0") : await move("a", "-1:0");
+      if (wide) expect(Number(across.eye?.split(",")[0])).toBeGreaterThan(8);
+      else expect(Number(across.eye?.split(",")[0])).toBeLessThanOrEqual(0);
+      const back = wide ? await move("a", "-1:0") : await move("d", "0:0");
+      expect(back.instances).toBe(start.instances);
+      expect(back.activeMeshes).toBe(start.activeMeshes);
+      await page.keyboard.press("Escape");
+      await expect(button("Fly")).toHaveAttribute("aria-pressed", "false");
+      await button("Edit map").click();
+      await expect(page.getByLabel("Page X")).toHaveValue(wide ? "-1" : "0");
+      expect(errors).toEqual([]);
+    },
+  );

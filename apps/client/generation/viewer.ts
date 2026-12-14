@@ -1,23 +1,25 @@
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import type { Instance } from "@scenurgy/generation-pack";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { SceneInstrumentation } from "@babylonjs/core/Instrumentation/sceneInstrumentation";
-import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Plane } from "@babylonjs/core/Maths/math.plane";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+
 import "@babylonjs/core/Culling/ray";
-import "@babylonjs/core/Meshes/thinInstanceMesh";
+
 import { createStage } from "../gallery/rendering/stage";
 import { sampling } from "../gallery/rendering/quality";
 import type { ViewingQuality } from "../gallery/rendering/quality";
 import { createFlightView } from "../rendering/flight";
 import type { FlightSession } from "../rendering/flight";
-import { observer, viewpoints } from "./cameras";
+import { viewpoints } from "./cameras";
 import { surfaces } from "./materials";
-import type { FrameData } from "./gateway";
+import type { FrameData, VectorGateway } from "./gateway";
+import { follow } from "./follow";
+import { install } from "./residency";
+import { pageKey } from "./window";
+import { PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
 
 export interface Info {
   readonly draws: number;
@@ -44,8 +46,11 @@ export function present(
   onPick: (description: string | null) => void,
   onReady: (stats: Info) => void,
   onFail: (error: unknown) => void,
+  gateway: VectorGateway,
+  publish: (frame: FrameData) => void,
+  notice: (status: string) => void,
 ): Controls {
-  const start = performance.now();
+  let start = performance.now();
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: false });
   try {
     const scene = new Scene(engine);
@@ -83,59 +88,26 @@ export function present(
       scene.clearColor = new Color4(...sky.color, 1);
     }
     const create = surfaces(scene, q);
-    const toLocal = observer(frame.center);
-    const groups = new Map<GalleryMesh, Instance[]>();
-    const binding = new Map<AbstractMesh, { part: GalleryMesh; instances: Instance[] }>();
-    let triangles = 0;
-    for (const item of frame.instances)
-      for (const source of item.meshes) {
-        const previous = groups.get(source);
-        if (previous) previous.push(item);
-        else groups.set(source, [item]);
-        triangles += source.indices.length / 3;
-      }
-    if (!groups.size)
-      throw Error("No visible objects on this page. Fit your features or request another page.");
-    const low = new Vector3(Infinity, Infinity, Infinity),
-      high = low.negate();
-    for (const [part, instances] of groups) {
-      const mesh = create(part);
-      const first = instances[0];
-      if (!first) throw Error("Empty template group");
-      if (instances.length === 1) {
-        mesh.position = toLocal(first.at);
-        mesh.rotation.y = first.yaw;
-      } else {
-        const matrix = new Float32Array(16 * instances.length);
-        for (const [k, item] of instances.entries()) {
-          Matrix.RotationY(item.yaw)
-            .setTranslation(toLocal(item.at))
-            .copyToArray(matrix, k * 16);
-        }
-        mesh.thinInstanceSetBuffer("matrix", matrix, 16, true);
-        mesh.thinInstanceEnablePicking = true;
-      }
-      mesh.computeWorldMatrix(true);
-      const box = mesh.getBoundingInfo().boundingBox;
-      low.minimizeInPlace(box.minimumWorld);
-      high.maximizeInPlace(box.maximumWorld);
-      binding.set(mesh, { part, instances });
-      mesh.receiveShadows = !part.unlit;
-      if ((part.opacity ?? 1) >= 0.98 && !part.unlit && !part.background)
-        stage.shadows.addShadowCaster(mesh, false);
-      mesh.freezeWorldMatrix();
-    }
+    let lease = install(frame, create);
     const stars = (sky?.stars ?? []).map((part) => {
       const mesh = create(part);
       mesh.isPickable = false;
       mesh.infiniteDistance = true;
       return mesh;
     });
-    const center = high.add(low).scale(0.5),
-      size = high.subtract(low),
-      span = Math.max(1, size.x, size.y, size.z);
-    stage.frame({ center: [center.x, center.y, center.z], size: [size.x, size.y, size.z], span });
-    stage.shadows.frustumEdgeFalloff = 0.03;
+    function refresh() {
+      const { center, size, span, casters } = lease;
+      const map = stage.shadows.getShadowMap();
+      if (map) map.renderList = casters;
+      stage.frame({ center: [center.x, center.y, center.z], size: [size.x, size.y, size.z], span });
+      stage.shadows.frustumEdgeFalloff = 0.03;
+      canvas.dataset.page = pageKey(frame.center);
+      canvas.dataset.instances = String(frame.instances.length);
+      canvas.dataset.activeMeshes = String(lease.binding.size);
+      canvas.dataset.displayedMeshes = String(scene.meshes.length);
+      return viewpoints(frame, center, size, floor);
+    }
+    let shots = refresh();
     scene.onBeforeRenderObservable.add(() => {
       const view = scene.activeCamera ?? camera;
       stage.visibility(view.position, view.maxZ, true, false);
@@ -146,10 +118,36 @@ export function present(
     const flight = createFlightView<string>({
       canvas,
       scene,
-      span,
-      accepts: (m) => binding.has(m),
+      // A distant owner might extend far outside the page. It must not
+      // make movement speed depend on whether a particular mesh was culled.
+      span: frame.map.mode === "exterior" ? PAGE_SIZE : Math.min(32, lease.span),
+      expand: (eye) =>
+        follow(eye, frame.center, frame.radius, {
+          load: (center) =>
+            gateway.generate(
+              { map: frame.map, center, radius: frame.radius, lod: frame.lod, hour: frame.hour },
+              notice,
+            ),
+          cancel: () => {
+            gateway.cancel();
+          },
+          notice,
+          replace(next) {
+            const then = performance.now();
+            const updated = install(next, create, lease);
+            session?.clearSelection();
+            lease = updated;
+            frame = next;
+            shots = refresh();
+            start = then;
+            settled = false;
+            dirty = 2;
+            publish(next);
+          },
+        }),
+      accepts: (m) => lease.binding.has(m),
       resolve: (hit) => {
-        const pick = hit.pickedMesh && binding.get(hit.pickedMesh);
+        const pick = hit.pickedMesh && lease.binding.get(hit.pickedMesh);
         const i = pick?.instances[Math.max(0, hit.thinInstanceIndex)];
         if (!pick || !i) return null;
         const range = pick.part.surfaces?.find(
@@ -171,12 +169,12 @@ export function present(
     let disposed = false,
       settled = false;
     let dirty = 2;
-    const shots = viewpoints(frame, center, size, floor);
+
     const stats = () => {
       onReady({
         draws: instrumentation.drawCallsCounter.current,
-        triangles,
-        templates: groups.size,
+        triangles: lease.triangles,
+        templates: lease.binding.size,
         width: engine.getRenderWidth(),
         height: engine.getRenderHeight(),
         readyMs: performance.now() - start,
@@ -185,7 +183,8 @@ export function present(
     function show(name: string) {
       session?.exit();
       session = undefined;
-      const view = shots.find((v) => v.name === name);
+      delete canvas.dataset.follow;
+      const view = shots.find((v) => v.name === name) ?? shots[0];
       if (!view) return;
       restoreSlice = null;
       const wasCut = !!scene.clipPlane;
@@ -236,6 +235,25 @@ export function present(
         // and terrain sheets, despite their actual eight-centimetre gap.
         camera.minZ = Math.max(0.035, Math.min(4, camera.radius * 0.008));
         scene.render();
+        if (session) {
+          // Logical and projected coordinates allow visual QA to distinguish
+          // genuine travel from a reset or an apparent origin jump.
+          const eye = session.position();
+          const active = scene.activeCamera;
+          canvas.dataset.eye = eye.map((n) => n.toFixed(4)).join(",");
+          canvas.dataset.follow = session.expansion?.status();
+          if (active) {
+            canvas.dataset.projected = active.position
+              .asArray()
+              .map((n) => n.toFixed(4))
+              .join(",");
+            canvas.dataset.look = active
+              .getForwardRay()
+              .direction.asArray()
+              .map((n) => n.toFixed(6))
+              .join(",");
+          }
+        }
         if (!settled && scene.isReady()) {
           settled = true;
           clearTimeout(deadline);
@@ -249,11 +267,14 @@ export function present(
       }
     });
     return {
-      shots: shots.map((shot) => shot.name),
+      get shots() {
+        return shots.map((shot) => shot.name);
+      },
       show,
       fly(active) {
         session?.exit();
         session = undefined;
+        delete canvas.dataset.follow;
         if (active) {
           // A clipped floor plan is a drafting aid, not a hole in the level.
           restoreSlice = scene.clipPlane;
@@ -263,6 +284,7 @@ export function present(
           }
           canvas.focus();
           session = flight.enter(onPick);
+          session.expansion?.toggle();
         } else if (restoreSlice) {
           scene.clipPlane = restoreSlice;
           restoreSlice = null;
@@ -282,6 +304,7 @@ export function present(
         scene.dispose();
         engine.dispose();
         delete canvas.dataset.ready;
+        delete canvas.dataset.follow;
       },
     };
   } catch (e) {

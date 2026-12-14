@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FrameData } from "./gateway";
+import type { FrameData, VectorGateway } from "./gateway";
 import type { Controls, Info } from "./viewer";
 import type { ViewingQuality } from "../gallery/rendering/quality";
 import { Icon } from "../ui/Icon";
@@ -13,14 +13,22 @@ export function Preview({
   floor,
   stale,
   leave,
+  gateway,
+  rebase,
 }: {
   frame: FrameData;
   floor: number;
   stale: boolean;
   leave: () => void;
+  gateway: VectorGateway;
+  rebase: (next: FrameData) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     controls = useRef<Controls | undefined>(undefined);
+  const latest = useRef(frame),
+    publish = useRef(rebase);
+  publish.current = rebase;
+  const [status, notice] = useState("");
   const [tier, setTier] = useState<ViewingQuality>("hd");
   const [info, setInfo] = useState<Info>();
   const [shot, go] = useState("");
@@ -37,9 +45,24 @@ export function Preview({
     void import("./viewer")
       .then(({ present }) => {
         if (!current || !canvas.current) return;
-        const ui = present(canvas.current, frame, floor, tier, inspect, setInfo, (error) => {
-          showError(describe(error));
-        });
+        const ui = present(
+          canvas.current,
+          latest.current,
+          floor,
+          tier,
+          inspect,
+          setInfo,
+          (error) => {
+            showError(describe(error));
+          },
+          gateway,
+          (next) => {
+            if (!current) return;
+            latest.current = next;
+            publish.current(next);
+          },
+          notice,
+        );
         controls.current = ui;
         go(ui.shots[0] ?? "");
       })
@@ -51,7 +74,7 @@ export function Preview({
       controls.current?.dispose();
       controls.current = undefined;
     };
-  }, [tier, floor, frame]);
+  }, [tier, floor, gateway]);
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -134,6 +157,11 @@ export function Preview({
             {failure}
           </span>
         )}
+        {status && fly && (
+          <span className="follow-state" role="status">
+            {status}
+          </span>
+        )}
         {stale && <span className="outdated">Previous result · Draft changed</span>}
         {selected && <span className="picked">{selected}</span>}
       </div>
@@ -145,8 +173,9 @@ export function Preview({
         </div>
         <details>
           <summary>
-            {frame.instances.length.toLocaleString("en")} occurrences · {stats.pages} pages +{" "}
-            {stats.owners} owners · LOD {frame.lod} · {(stats.bytes / 1048576).toFixed(1)} MiB
+            X {frame.center.x} / Z {frame.center.z} · {frame.instances.length.toLocaleString("en")}{" "}
+            occurrences · {stats.pages} pages + {stats.owners} owners · LOD {frame.lod} ·{" "}
+            {(stats.bytes / 1048576).toFixed(1)} MiB
           </summary>
           <p>
             {stats.workers} worker slots · {stats.cacheHits} cached · {Math.round(stats.wallMs)} ms

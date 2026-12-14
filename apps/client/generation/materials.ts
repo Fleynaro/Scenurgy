@@ -107,7 +107,7 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     finishes.set(key, material);
     return material;
   }
-  return (p: GalleryMesh) => {
+  function make(p: GalleryMesh) {
     const mesh = new Mesh(p.part, scene);
     const data = new VertexData();
     data.positions = p.positions;
@@ -135,5 +135,24 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
     mesh.material = finish(p);
     return mesh;
-  };
+  }
+
+  /** Remove leases which only served the retired pages, never shared stage
+   * resources or a texture still referenced via a differently tinted finish. */
+  function sweep() {
+    const active = new Set(scene.meshes.map((m) => m.material));
+    const used = new Set<RawTexture>();
+    for (const [key, mat] of finishes) {
+      if (!active.has(mat)) {
+        finishes.delete(key);
+        mat.dispose();
+      } else if (mat.albedoTexture instanceof RawTexture) used.add(mat.albedoTexture);
+    }
+    for (const [key, map] of textures)
+      if (!used.has(map)) {
+        textures.delete(key);
+        map.dispose();
+      }
+  }
+  return Object.assign(make, { sweep });
 }

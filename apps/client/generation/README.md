@@ -49,8 +49,13 @@ the most recent successful window is reused, within this tab.
   before trying Mid/Near on a large district. An owner outside the window
   contributes a whole occurrence only if its geometry reaches into the
   window. Requests beyond the one-hop, packet or resident budgets report
-  a problem instead of thinning the plan. This is a bounded preview, not
-  endless background streaming: pan the map and generate again to travel.
+  a problem instead of thinning the plan. Pan the map for a remote start or
+  enter **Fly** to continue across signed page boundaries. Follow keeps the
+  current window visible while it prepares the next one. A neighbourhood
+  requests a new centre 8 m beyond a page edge; a single page transfers
+  at the edge. There is no unloaded terrain under the moving observer:
+  travel waits at the loaded limit on a slow or refused neighbouring job.
+  Returning to a prior centre regenerates its deterministic content.
 * **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
   **Standard** and **HD** are separate from geometry: they change GPU
   sampling and material quality on the same Worker result. Use **Expand**

@@ -84,12 +84,13 @@ export function Editor() {
     notify("Generation cancelled.");
   }
   useEffect(() => {
+    if (view) return;
     // No invalidated worker result may replace the visible frame. Retain
     // the last good frame, explicitly marked as a previous result.
     latest.current++;
     gateway.current?.cancel();
     progress("");
-  }, [page.x, page.z, map, lod, hour, radius]);
+  }, [page.x, page.z, map, lod, hour, radius, view]);
   useEffect(
     () => () => {
       latest.current++;
@@ -308,9 +309,19 @@ export function Editor() {
           </>
         )}
       </header>
-      {view && rendered && (
+      {view && rendered && gateway.current && (
         <Preview
           frame={rendered}
+          gateway={gateway.current}
+          rebase={(next) => {
+            publish(next);
+            if (!stale)
+              setFrame((old) => ({
+                ...old,
+                x: (next.center.x + 0.5) * PAGE_SIZE,
+                z: (next.center.z + 0.5) * PAGE_SIZE,
+              }));
+          }}
           floor={floor}
           stale={stale}
           leave={() => {
