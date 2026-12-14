@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "civic-commercial",
+      "preset": 0,
+      "file": "business.jpg",
+      "camera": [38, 14, 90, 0, 12, 2, 0.54],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "civic-commercial",
+      "preset": 1,
+      "file": "institute.jpg",
+      "camera": [-36, 12, 80, 0, 24, 2, 0.812],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "civic-commercial",
+      "preset": 2,
+      "file": "bank.jpg",
+      "camera": [-53, 17, 83, 0, 31, 3, 0.863],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "civic-commercial",
+      "preset": 3,
+      "file": "bow.jpg",
+      "camera": [21, 12, 57, 0, 14, 3, 0.745],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "civic-commercial",
+      "preset": 4,
+      "file": "arcades.jpg",
+      "camera": [39, 13, 68, 0, 14.5, 2, 0.731],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "civic-commercial",
+      "preset": 5,
+      "file": "stripe.jpg",
+      "camera": [24, 6, 41, 1, 11, 2, 0.715],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "civic-commercial",
+      "preset": 6,
+      "file": "annex.jpg",
+      "camera": [30, 9, 75, 0, 27, 3, 0.824],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "civic-commercial",
+      "preset": 7,
+      "file": "hotel.jpg",
+      "camera": [-23, 11, 99, 0, 17, 2, 0.626],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    }
+  ]
+}

@@ -15,6 +15,7 @@ Open **Models → Russia** and select a builder category. Each builder represent
 - [Shopping centre / Торговый центр](shopping-centre/README.md): district shops, bowed glazed entrances, multi-wing malls, modular tenant signs and loading bays in **Commercial buildings**.
 - [Television tower / Телевышка](tv-tower/README.md): configurable steel lattices, concrete cores, service decks, beacons and antenna arrays in **Communications**.
 - [Theatre / Театр](theatre/README.md): composable porticoes, vestibules, stagehouse volumes and articulated entrances in **Public buildings**.
+- [Urban civic and commercial buildings / Городские общественно-деловые здания](civic-commercial/README.md): office, administration and hotel volumes assembled from adjustable podiums, loggias, arcades, punched lights and curtain walls in **Public and commercial buildings**.
 
 ## Integration boundary
 
