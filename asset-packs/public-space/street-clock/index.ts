@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { inlays } from "../workshop/lighting";
 import {
   count,
   metres,
@@ -40,6 +42,53 @@ const controls = {
  * never sampled from system time during viewer reload or recipe replay. */
 class StreetClockBuilder {
   readonly controls = controls;
+  /** @param p - Authored display time and case. @param stock - Checked hands and dials.
+   * @param level - Actual display detail. Both hands share a 12:1 gear and one
+   * clock setting. The opposing dial is mirrored so it too reads clockwise. */
+  preview(p: Spec<typeof controls>, stock: AssetConstruction, level: number) {
+    const start = p.hours * 60 + p.minutes;
+    // Quarter-hour detents keep the menu finite without rounding an edited time.
+    // 0 and 719 are distinct dial positions. No host wall clock participates.
+    const minuteTicks = [
+      ...new Set([...Array.from({ length: 48 }, (_, i) => 15 * i), 719, start]),
+    ].sort((a, b) => a - b);
+    const pivot: V = [0, p.clearance + p.radius, 0];
+    return {
+      joints: [
+        {
+          id: "time",
+          label: "Set clock",
+          initial: start / 719,
+          durationTicks: 540,
+          stops: minuteTicks.map((minute) => ({
+            id: "minute." + String(minute),
+            label:
+              String(Math.floor(minute / 60) || 12) + ":" + String(minute % 60).padStart(2, "0"),
+            value: minute / 719,
+          })),
+          motions: (p.twin ? [1, -1] : [1]).flatMap((side) =>
+            (["hour", "minute"] as const).map((hand) => ({
+              root: (side === 1 ? "front." : "rear.") + hand,
+              kind: "hinge" as const,
+              pivot,
+              axis: [0, 0, 1] as const,
+              radians: (-side * turn * 719) / (hand === "hour" ? 720 : 60),
+            })),
+          ),
+        },
+      ],
+      ...inlays(
+        p,
+        stock,
+        level,
+        "dial light",
+        2.4 * p.radius,
+        ([x, y, z]) => [x, y, Math.sign(z) * (p.depth / 2 + 0.13 * p.radius)],
+        2,
+      ),
+    };
+  }
+
   /** @param f - Fixture in local metres. @param p - Checked clock configuration. */
   compose(f: Fixture, p: Spec<typeof controls>) {
     const h = p.clearance,

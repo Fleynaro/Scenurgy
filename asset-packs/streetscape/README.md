@@ -17,6 +17,8 @@ Outdoor, surveyable fixtures; not a road planner, traffic simulator or substitut
 - [Route posts](direction-post/README.md) — clocked pointers carrying two-sided route digits.
 - [Construction](construction/README.md) — validated inputs, static physics, supports, damage policy, material batching and LOD.
 
+- [Standalone World gate](world/README.md) — a separate interactive installation with signed bidirectional swing and moving contacts.
+
 ## Placement
 
 The public `curbMount(frame, lateral, lift = 0, flip = false)` accepts four structural XYZ vectors: centre (`center`) and orthonormal axes (`right`, `up`, `forward`). Feed a sampled route frame or any equivalent right-handed survey. Distances in metres start at the centre, not at either curb. Lateral follows the bank; lift follows the surface normal. The fixture stays vertical under gravity: local X follows the horizontal tangent, local Z points left unless flipped. Host placement must check clearance, load and ground contact under the entire base; this helper neither samples terrain nor grants reservations.

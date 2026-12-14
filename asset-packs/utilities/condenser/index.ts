@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { pivots } from "../construction/motion";
 import {
   colour,
   count,
@@ -33,6 +35,44 @@ const fields = {
  * Nothing moves or exchanges energy; the case is a single exterior asset. */
 class CondenserBuilder {
   readonly fields = fields;
+  /** @param p - Fan matrix. @param stock - Surveyed motor centres.
+   * This is an indexed spin, not a fictitious perpetual drive. A half-blade
+   * pitch after three turns leaves a visibly different final pose even for
+   * a symmetric fan. Neither the recess nor the grille follows the rotor. */
+  preview(p: Inputs<typeof fields>, stock: AssetConstruction) {
+    const at = pivots(stock);
+    return {
+      joints: Array.from({ length: p.rows * p.columns }, (_, index) => {
+        const row = Math.floor(index / p.columns),
+          col = index % p.columns;
+        const key = "fan." + String(row) + "." + String(col),
+          motor = key + ".hub.motor";
+        const parts = [
+          motor,
+          ...Array.from({ length: p.blades }, (_, i) => key + ".blade." + String(i)),
+        ];
+        return {
+          id: "index",
+          path: [key],
+          label: "Fan " + String(row + 1) + " / " + String(col + 1),
+          initial: 0,
+          durationTicks: 240,
+          stops: [
+            { id: "start", label: "Initial index", value: 0 },
+            { id: "turned", label: "Spin forward", value: 1 },
+          ],
+          motions: parts.map((root) => ({
+            root,
+            kind: "hinge" as const,
+            axis: [0, 0, 1] as const,
+            pivot: at(motor),
+            radians: Math.PI * (6 + 1 / p.blades),
+          })),
+        };
+      }),
+    };
+  }
+
   /** @param f - Current job. @param p - Fan array, case and finish controls. */
   compose(f: Fixture, p: Inputs<typeof fields>) {
     const r = p.diameter / 2,

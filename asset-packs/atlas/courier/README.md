@@ -19,6 +19,12 @@ The near file resolves curved section corners. The far file uses the correspondi
 
 Run `npm exec vitest run tests/integration/assets/kestrel.test.ts` for scoped metadata, measured extent and docking position, three landing contacts, slot and silhouette checks across LOD, approved variants and a wrong-source negative control. Run `npm run test:browser -- --grep "reviews the pinned original Atlas courier"` for the Studio camera fixture and hull attribution. The [Stage 1 evidence](../../../docs/STAGE_1_IMPLEMENTATION_STATUS.md#t05-atlas-kestrel-courier) records the actual review.
 
+## Models interaction
+
+In Models → Interactions, **Canopy inspection** raises the separate opaque glazing by up to 52° about the aft cross-section. The sealed hull remains visible below it. This is a retained inspection pose, not a boarding opening, an interior, or a change to the installed World body.
+
+[Retained geometry checks](../../../tests/integration/assets/courier-interactions.test.ts) use the shipped binaries at both detail levels and in both finishes, including return to the exact starting pose.
+
 ## Gallery reference
 
 ![Kestrel courier: actual Models capture](gallery-reference.jpg)

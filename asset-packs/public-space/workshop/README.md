@@ -13,3 +13,13 @@
 ## Limits
 
 Static structural members use conservative oriented boxes, with a fixed sixteen-sector annular approximation on solid bored parts. Fine decoration, soft strands and water are not solid barriers. Ground contracts use a 2 mm tolerance and equal shares of nominal mass times 9.81 m/s². These are inspection loads, not engineering certification. Datums neither reserve space nor authorize placement. Fracture is explicitly unavailable (`public-space:static-only`). Optical ownership comes from the submitted triangles, not collision proxies. Rendering a simplified or absent feature must not invent a screen hit. [Parent verification](../README.md#using-and-checking-the-pack) lists the local checks and limitations.
+
+## Retained controls
+
+The [registration](provider.ts) forwards an optional Models projection to
+[buildGalleryFixture](../../../packages/asset-sdk/gallery-provider.ts). The worker
+captures the checked assembly once. Owners omitted at a coarse level cannot
+drive a ghost draw. [Inlay wiring](lighting.ts) selects only real luminous
+slots and places at most two points outside their own emitters; fixed paint
+and masonry receive ordinary scene lighting. No second provider call, baked
+lighting, animated proxy, saved edit or World grant is implied.

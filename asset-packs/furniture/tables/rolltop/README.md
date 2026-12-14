@@ -12,7 +12,16 @@ A sliding tambour wraps around a quarter-circle return over pigeonholes and a pu
 
 This provider owns **`furniture:make.rolltop`** and yields `furniture:kind.rolltop`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `leg`, `apron`, `top`, `back`, `divider`, `track`, `cheek`, `shelf`, `shutter`, `handle`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 78 part nodes, 67 static contact proxies, 4 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `leg`, `apron`, `top`, `back`, `divider`, `track`, `cheek`, `shelf`, `shutter`, `handle`. Each repeated occurrence owns a separate surface slot. The nominal interactive recipe has 90 part nodes, 4 support ports and 1 optional bind-pose datum. Models retains 59 fixed contact proxies; the separately installed World edition also leases the 20 real moving boxes for all 18 slats, the pull, and the shelf. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+
+### Post-build interactions
+
+[Models and the isolated World edition](../../world/README.md) expose two independent controls:
+
+- `tambour / close` moves the entire roll and its grip, from retracted (0) to shut (1), over 100 full-stroke ticks. The original `closure` construction dial sets its start: 0.18 is fully retracted and 1 is shut.
+- `writing / shelf / extend` projects the writing board up to 45% of cabinet depth in 48 full-stroke ticks. `pullout` sets its initial projection. The shutter closes above the board even at maximum extension.
+
+[The guide](tambour.ts) clips each slat's travel against two bends and three straight sections. The full curtain remains resident through both returns, including its hidden end in the rear slot. The handle rides the last slat. There is no retessellation, changing count or per-frame mesh sampling. The [runtime checks](../../../../tests/unit/furniture-runtime-storage.test.ts) compare these actual transformed triangles with independently built poses across all three LODs. This does not animate an actor, simulate flexible material, or change the signed static v1 recipe.
 
 ### Editable examples
 
@@ -20,7 +29,7 @@ Default visible component families: `leg`, `apron`, `top`, `back`, `divider`, `t
 - **Merchant**: Dense closed roll with brass fittings.
 - **Secretary**: Short painted shutter, open office and extended writing shelf.
 
-The images above are actual Gallery renders of the first two examples at near detail. The worker receives numeric assignments, never a preset label. Mix individual dimensions and finish controls; there is no seed-dependent branch.
+The images above are original static v1 Gallery renders of the first two examples; they predate the hidden return and moving controls. The worker receives numeric assignments, never a preset label. Mix individual dimensions and finish controls; there is no seed-dependent branch.
 
 ### Controls
 
@@ -51,13 +60,13 @@ Values below are for **Clerk**, not a forced palette. Distances are metres where
 
 ### Measured geometry
 
-Actual default SDK buffers. Sweep peak includes all named examples, both endpoints, opposite alternating extremes and four non-preset combinations. Lower detail reuses the same ports and collider inventory. Small fittings may lose their optical hits when omitted.
+Actual interactive Models SDK buffers. Sweep peak includes all named examples, both endpoints, opposite alternating extremes and four non-preset combinations. Lower detail reuses the same ports and collider inventory. Small fittings may lose their optical hits when omitted.
 
 | Level | Triangles | Vertices | Buffer bytes | Surface ranges | Draws | Sweep peak triangles |
 | ----- | --------- | -------- | ------------ | -------------- | ----- | -------------------- |
-| Near  | 8304      | 6134     | 197040       | 67             | 3     | 11952                |
-| Mid   | 3232      | 2822     | 87120        | 67             | 3     | 4448                 |
-| Far   | 952       | 1386     | 38976        | 67             | 3     | 1180                 |
+| Near  | 9888      | 7294     | 234384       | 79             | 3     | 12576                |
+| Mid   | 3840      | 3342     | 103248       | 79             | 3     | 4736                 |
+| Far   | 1116      | 1644     | 46152        | 79             | 3     | 1284                 |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "rolltop"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Frolltop`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
 
@@ -65,6 +74,6 @@ Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "rollt
 
 ![Roll-top secretary · Clerk · native Babylon HD](context.jpg)
 
-**Roll-top secretary · Clerk** · 8,304 triangles.
+**Roll-top secretary · Clerk, original static v1 capture** · 8,304 triangles.
 
 [HD settings and reproduction](../../README.md#native-models-review)

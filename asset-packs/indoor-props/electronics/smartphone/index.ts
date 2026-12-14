@@ -39,7 +39,70 @@ export default article({
     const { width: w, length: d, thickness: h, rim, chin, cameras, lens, buttons } = p;
     // A simple packing bound keeps four wide lens barrels inside even the smallest body.
     const r = Math.min(lens, w / (2.75 * cameras + 0.6));
-    g.box("case.band", "shell", [0, h / 2, 0], [w, h, d], 2.7);
+    if (g.interactive) {
+      // Cut a real side slot in the unoccupied rail rather than dragging
+      // the trim out of a solid phone. The connector and card are exposed
+      // only once the tray has cleared its jamb. Keep the back optic cluster
+      // on the opposite end and independent of both tray and side keys.
+      const outer = -w / 2,
+        reach = w * 0.47,
+        slot = Math.min(22, d * 0.19),
+        along = d * 0.14;
+      const cut = Math.min(4, h * 0.44),
+        wall = (h - cut) / 2,
+        low = along - slot / 2,
+        high = along + slot / 2;
+      g.box("case.band.spine", "shell", [reach / 2, h / 2, 0], [w - reach, h, d]);
+      g.box(
+        "case.band.front",
+        "shell",
+        [outer + reach / 2, h / 2, (d / 2 + high) / 2],
+        [reach, h, d / 2 - high],
+      );
+      g.box(
+        "case.band.rear",
+        "shell",
+        [outer + reach / 2, h / 2, (low - d / 2) / 2],
+        [reach, h, low + d / 2],
+      );
+      for (const side of [-1, 1]) {
+        g.box(
+          "case.band.rim" + String(side),
+          "shell",
+          [outer + reach / 2, h / 2 + (side * (cut + wall)) / 2, along],
+          [reach, wall, slot],
+        );
+      }
+      const floor = h / 2 - cut * 0.38;
+      g.box(
+        "subscriber.rail",
+        "steel",
+        [outer + reach * 0.47, floor + cut * 0.1, along],
+        [reach * 0.94, cut * 0.2, slot - 1],
+      );
+      g.box("subscriber.cap", "shell", [outer, h / 2, along], [1.2, cut * 0.94, slot - 0.4], 0.18);
+      g.box(
+        "subscriber.card",
+        "dial",
+        [outer + reach * 0.37, floor + cut * 0.36, along],
+        [reach * 0.56, cut * 0.32, slot * 0.84],
+        0.2,
+      );
+      for (let i = 0; i < 6; i++)
+        g.box(
+          "subscriber.contact" + String(i),
+          "brass",
+          [
+            outer + reach * (0.21 + (i % 3) * 0.16),
+            floor + cut * 0.56,
+            along + slot * (i < 3 ? -0.15 : 0.15),
+          ],
+          [reach * 0.14, cut * 0.1, slot * 0.27],
+          0,
+          1,
+        );
+      g.slide("subscriber", "SIM tray", [-reach * 0.8, 0, 0], ["subscriber"]);
+    } else g.box("case.band", "shell", [0, h / 2, 0], [w, h, d], 2.7);
     g.box("panel.glass", "screen", [0, h, 0], [w - 2 * rim, 1, d - 2 * chin], 0.4);
     g.box("panel.speaker", "ink", [0, h, -d / 2 + chin * 0.48], [w * 0.31, 0.8, 1.3], 0.3, 1);
     g.box(

@@ -86,3 +86,9 @@ To reproduce the pictures use `npm run dev` → **Levels → Invisible Hand · E
 | Bottom | Observation tower, intact  | (0.3, 1.7, 0.8) → (0, 2.1, −10); 1.06       |
 | Top    | Observation tower, intact  | (1.4, 46.6, −0.2) → (−0.25, 47, −7); 1.15   |
 | Twin   | Upper transfer, cutaway    | (13, 39, 9) → (0, 33, −8); 1.13             |
+
+**Models interactions.** Choose **Sealed travel** to move the installed cabin
+between its surveyed lower and upper positions. Both landing doors stay closed;
+an open parked bay or a completely vacant shaft does not expose a travel control.
+This is independent of the surrounding shaft and is not World transportation or
+an automatic door interlock. The original static contact recipe is unchanged.

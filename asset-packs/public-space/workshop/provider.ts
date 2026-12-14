@@ -1,3 +1,4 @@
+import type { GalleryFixture } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   canonicalAssetRecipe,
   checkedGalleryValues,
@@ -23,7 +24,7 @@ import { Fixture } from "./fixture";
 const inert = new AbortController();
 
 /** One stateless geometry algorithm. Editor examples never enter the call. */
-interface Builder<D extends Schema> {
+interface Builder<D extends Schema> extends GalleryFixture<Spec<D>> {
   /** Complete element schema. */ readonly controls: D;
   /** @param fixture - Local assembly. @param spec - Checked controls. */
   compose(fixture: Fixture, spec: Spec<D>): void;
@@ -205,8 +206,8 @@ export function register<D extends Schema>(
         if (lod !== "near" && lod !== "mid" && lod !== "far") throw Error("Invalid fixture detail");
         const p = parse(settings),
           level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(manifest, link, p, level, 0, finishes(p, level));
+        const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+        return buildGalleryFixture(manifest, link, p, level, 0, finishes(p, level), design);
       },
     };
   }

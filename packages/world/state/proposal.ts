@@ -1,3 +1,4 @@
+import { decodeMechanismWrite } from "./mechanism";
 import { canonicalJson,decodeStrictJson,parseDurableId,parseLocalId,parseSymbol,planarTicks } from "@scenurgy/contracts";
 import type { DurableId, Vec2 } from "@scenurgy/contracts";
 import { decodeAssetRecipeRecord } from "@scenurgy/asset-sdk";
@@ -86,7 +87,11 @@ export function decodeProposal(input:unknown):Proposal {
   if(!Array.isArray(value.events))throw new WorldFault("InvalidProposal","Expected proposal event list");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
-    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation","use","binding","constraint"]);
+    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation","use","binding","constraint","mechanism"]);
+    if(tag.kind==="Mechanism.Command") {
+      const event=record(raw,["kind","mechanism"]);
+      return {kind:tag.kind,mechanism:decodeMechanismWrite(event.mechanism)};
+    }
     if(tag.kind==="Constraint.Append") {
       const event=record(raw,["kind","constraint"]);
       const value=record(event.constraint,["schemaVersion","owner","type","catalog","revision","intent","digest","data"]);

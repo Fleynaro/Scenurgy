@@ -1,6 +1,7 @@
 import { painted, stripe } from "./coachwork";
 import type { Car, Paint, Pen, V } from "./mesh";
 import { cockpit, mirrors, roofEquipment } from "./cabin-fittings";
+import { detailedInterior, type CabinDetail } from "./cabin-interior";
 export { cabinTypes } from "./cabin-types";
 
 /** Unit-square maps in metres. On an end screen X is signed across the car,
@@ -306,7 +307,7 @@ function sideLight(car: Car, at: Canopy, parts: Bay[], side: number): void {
  * selected detail level. The five patches share knots even on a low fastback
  * fitted with a luggage rack or an upright, short-wheelbase panoramic car.
  */
-export function cabin(car: Car): void {
+export function cabin(car: Car, detail?: CabinDetail): void {
   const { p, d } = car,
     at = glasshouse(car);
   // The second fixed upright must leave usable glass behind it. The shorter
@@ -358,4 +359,5 @@ export function cabin(car: Car): void {
   }
   roofEquipment(car, at);
   cockpit(car, at);
+  if (detail) detailedInterior(car, at, detail);
 }

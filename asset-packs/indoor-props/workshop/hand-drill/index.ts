@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 import { turn } from "../../technical/mesh";
 
 /** Traditional geared crank drill with a timber grip, visible drive wheel, spindle and auxiliary knob. The recipe uses right-handed millimetres, +Y up.
@@ -79,5 +80,39 @@ export default article({
       );
     g.box("crank.lever", "steel", [0, 29, (wheel * offset) / 2], [12, 7, wheel * offset + 8], 2);
     g.rod("crank.knob", "wood", [0, 29, wheel * offset], [0, 29 + knob, wheel * offset], 8, 12);
+
+    if (!g.interactive) return;
+    // A half crank drives a 3:1 pinion. A small brass inlay on the moving
+    // chuck makes its angle observable even on a rotationally symmetric cone.
+    g.rod(
+      "front.index",
+      "brass",
+      [l / 2 + 48, collar * 0.3, 0],
+      [l / 2 + 49, collar * 0.3, 0],
+      collar * 0.11,
+      collar * 0.11,
+      1,
+      true,
+    );
+    const swivel = {
+      kind: "hinge" as const,
+      pivot: [0, 0, 0] as const,
+      axis: [0, 1, 0] as const,
+      radians: Math.PI,
+    };
+    const spindle = { ...swivel, axis: [1, 0, 0] as const, radians: -3 * Math.PI };
+    g.joint({
+      path: ["drive"],
+      id: "crank",
+      label: "Hand crank",
+      initial: 0,
+      durationTicks: 72,
+      stops: detents(["0°", "45°", "90°", "135°", "180°"]),
+      motions: [
+        { root: "wheel", ...swivel },
+        { root: "crank", ...swivel },
+        { root: "front", ...spindle },
+      ],
+    });
   },
 });

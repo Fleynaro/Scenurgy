@@ -1,5 +1,6 @@
 import type { DurableId, WorldSeed } from "@scenurgy/contracts";
 import type { PlanarReservation, PlanarReservationUse } from "./reservations";
+import type { WorldMechanismWrite } from "./mechanism";
 import type { AssetBinding } from "../history/asset-binding";
 
 /** Durable authority head; a writer fence may advance without a semantic revision. */
@@ -96,6 +97,7 @@ export type WorldEvent =
   | { readonly kind: "Reservation.Claim"; readonly reservation: PlanarReservation }
   | { readonly kind: "Reservation.Use"; readonly use: PlanarReservationUse }
   | { readonly kind: "Asset.Bind"; readonly binding: AssetBinding }
+  | { readonly kind: "Mechanism.Command"; readonly mechanism: WorldMechanismWrite }
   | { readonly kind: "Catalog.Update"; readonly transition: CatalogTransition };
 
 /** Bound command result. Roles are local to this command and refer to stable IDs. */

@@ -82,3 +82,15 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Ships and boats · Riviera 27**
 
 ![Ships and boats, Riviera 27, rendered in the asset inspector](../previews/hd/procedural-ships.jpg)
+
+## Live showroom fittings
+
+Use Models to raise the oars around their rowlocks, rotate a fitted
+paddle assembly without turning its guards, or retrieve individual
+derrick lines from the tip. On mixed paddle-and-oar refits both motions are withheld because the equipment shares an envelope.
+Port and starboard running lights switch independently with
+their own lenses. Controls follow installed stock, not the vessel name:
+Far does not expose the coarse guard or absent lamps as moving parts.
+There is no cargo simulation, sailing or change to signed World physics.
+[Geometry checks](../../../tests/integration/assets/vehicle-fittings.test.ts)
+cover these controls and verify that bare configurations stay inert.

@@ -1,3 +1,4 @@
+import { placeGalleryMotion } from "../houses/gallery-motion";
 import { ContractFault } from "@scenurgy/contracts";
 import { Draft, type V } from "../houses/draft";
 import { edges, type Point } from "../apartments/massing";
@@ -33,6 +34,7 @@ export const wingTypes = {
  * translate together. Pure translation leaves sheet normals and yaw unchanged. */
 function attach(target: Draft, local: Draft, x: number) {
   const shift = ([u, y, z]: V): V => [u + x, y, z];
+  placeGalleryMotion(target, local, [x, 0, 0]);
   for (const [id, g] of local.groups) target.group(id, g.type, shift(g.position), g.parent);
   for (const s of local.shapes)
     target.shapes.push(
@@ -98,10 +100,11 @@ export function survey(
   cut = 0,
   signal?: AbortSignal,
   exterior?: "upper-surface/v1",
+  interactive = false,
 ) {
   const surface = exterior !== undefined && !p.interior && level === 1;
   const site = towers(p),
-    d = new Draft(level, seed);
+    d = new Draft(level, seed, interactive);
   const entries: { id: string; position: V; yaw: number }[] = [],
     bearings: Bearing[] = [];
   // Charge actual perimeter at a nominal three metres per bay. In particular,
@@ -113,7 +116,7 @@ export function survey(
       for (const [a, b] of edges(ring)) count += Math.hypot(a[0] - b[0], a[1] - b[1]) / 3;
   const ceiling = p.interior && !level ? Math.min(cut, p.floors) : 0;
   for (const [k, w] of site.entries()) {
-    const local = new Draft(level, seed),
+    const local = new Draft(level, seed, interactive),
       records: Bearing[] = [],
       q = w.p;
     local.group(w.id, "CommercialWing", [0, 0, 0], "building");

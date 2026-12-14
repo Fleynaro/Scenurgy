@@ -16,6 +16,7 @@ import {
 } from "@scenurgy/asset-sdk";
 import { ContractFault, type PackPin, type SymbolDefinition } from "@scenurgy/contracts";
 import { key, namespace, palette, type Schema, type Assignment } from "./controls";
+import type { GalleryFixture } from "@scenurgy/asset-sdk/gallery-provider";
 import { Survey } from "./survey";
 
 /** This synchronous projection runs inside the consuming host's bounded job. */
@@ -23,7 +24,7 @@ const inert = new AbortController();
 
 /** Constraints attach to actual dimensions. Human labels, not style flags,
  * are intentionally kept out of the analytical recipe. */
-interface Specification<S extends Schema> {
+interface Specification<S extends Schema> extends GalleryFixture<Assignment<S>> {
   /** Two columns of measured near-detail captures in preset order. */ readonly sheet: string;
   /** Unique public key. */ readonly id: string;
   /** Card title. */ readonly name: string;
@@ -207,8 +208,8 @@ export function fixture<S extends Schema>(spec: Specification<S>) {
           throw RangeError("Unsupported transit detail");
         const p = parse(params),
           level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(manifest, link, p, level, 0, palette(p));
+        const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+        return buildGalleryFixture(manifest, link, p, level, 0, palette(p), spec);
       },
     };
   }

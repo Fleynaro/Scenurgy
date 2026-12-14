@@ -1,10 +1,12 @@
+import { galleryArticulation, type GalleryJoint } from "./gallery-articulation";
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { PackPin } from "@scenurgy/contracts";
 import type { GalleryDetail, GalleryMesh, GalleryModel } from "./gallery";
 import type { AssetBounds, AssetConstruction, SurfaceSlot } from "./construction";
-import type { GeometryBatch, SurfaceRange } from "./geometry";
+import type { BuiltAsset, GeometryBatch, SurfaceRange } from "./geometry";
 import type { InstalledProvider } from "./link";
-import type { ProviderData } from "./provider";
+import type { PreparedAsset, ProviderData } from "./provider";
+import type { AssetValidationOptions } from "./validation";
 import { validateBuiltAsset } from "./validation";
 
 /** Worker-side swatch for a prepared appearance. RGB is packed sRGB8. */
@@ -132,11 +134,36 @@ export async function buildGalleryProvider(
   if (prepared.kind !== "Witness") throw new Error(`Gallery preparation returned ${prepared.kind}`);
   const built = await operation.build({ prepared: prepared.value, level, token, budget }, control);
   if (built.kind !== "Witness") throw new Error(`Gallery build returned ${built.kind}`);
-  validateBuiltAsset(prepared.value, built.value, {
-    maxBytes: budget.bytes,
-    maxTriangles: budget.triangles,
-  });
-  const construction = prepared.value.construction;
+  return projectBuiltAsset(
+    prepared.value,
+    built.value,
+    finishes,
+    {
+      maxBytes: budget.bytes,
+      maxTriangles: budget.triangles,
+    },
+    onConstruction,
+  );
+}
+
+/** Project actual admitted buffers without another build, a preview pin, or a
+ * fallback to Gallery defaults. Both off-line cards and World projections
+ * need the same complete index partition and semantic ownership.
+ * @param prepared - Retained, independently pinned provider construction.
+ * @param built - Provider result; dimensions, digest and LOD rechecked here.
+ * @param finishes - Appearance data of this exact materialization.
+ * @param limits - Host's measured validation budget.
+ * @param onConstruction - Optional observer after validation, as in the gallery.
+ * @returns Material draws which still identify the owner of every range. */
+export function projectBuiltAsset(
+  prepared: PreparedAsset,
+  built: BuiltAsset,
+  finishes: Readonly<Record<string, GalleryFinish>>,
+  limits: AssetValidationOptions = {},
+  onConstruction?: (construction: AssetConstruction) => void,
+): GalleryModel {
+  validateBuiltAsset(prepared, built, limits);
+  const construction = prepared.construction;
   onConstruction?.(construction);
   const slots = new Map(construction.slots.map((slot) => [slot.id, slot]));
   let parents: ReadonlyMap<string, string | undefined> | undefined;
@@ -186,8 +213,8 @@ export async function buildGalleryProvider(
   }
 
   return {
-    ...(built.value.rig ? { rig: built.value.rig } : {}),
-    meshes: built.value.geometry.flatMap((batch) => {
+    ...(built.rig ? { rig: built.rig } : {}),
+    meshes: built.geometry.flatMap((batch) => {
       const first = batch.surfaces[0];
       if (first && batch.surfaces.length > 1) {
         const head = binding(first);
@@ -217,12 +244,70 @@ export async function buildGalleryProvider(
       );
     }),
     facts: {
-      Provider: provider.id,
-      LOD: level,
+      Provider: prepared.provider,
+      LOD: built.level,
       Parts: construction.parts.length,
       Attachments: construction.attachments.length,
       Supports: construction.supports.length,
       Colliders: construction.colliders.length,
     },
   };
+}
+
+export { galleryArticulation, type GalleryJoint };
+
+/** Worker-local opt-in. Builders, rather than a card-name lookup, declare
+ * exact member roots and practical emitters. The SDK checks the same geometry
+ * once whether or not the card has movable members. */
+export interface GalleryFixture<T> {
+  /** @param settings - Already admitted pack inputs, never free-form edits.
+   * @param stock - Same-build measured hierarchy. @param level - Emitted LOD.
+   * @returns Runtime supplements only; this cannot replace geometry or its facts. */
+  preview?(
+    settings: T,
+    stock: AssetConstruction,
+    level: number,
+  ): Pick<GalleryModel, "stage" | "lightControls"> & { readonly joints?: readonly GalleryJoint[] };
+}
+
+/** @param manifest - Installed signed manifest. @param link - Checked provider link.
+ * @param params - Typed provider settings. @param level - Actual representation.
+ * @param seed - Deterministic replay seed. @param finishes - Builder swatches.
+ * @param fixture - Optional motion and emitter policies on the same builder.
+ * @returns A single static-SDK projection plus Models-only controls. No second
+ * survey, persisted mutable state, extra World grant, or renderer dependency. */
+export async function buildGalleryFixture<T extends ProviderData>(
+  manifest: Parameters<typeof buildGalleryProvider>[0],
+  link: Parameters<typeof buildGalleryProvider>[1],
+  params: T,
+  level: number,
+  seed: number,
+  finishes: Readonly<Record<string, GalleryFinish>>,
+  fixture: GalleryFixture<T>,
+): Promise<GalleryModel> {
+  if (!fixture.preview) return buildGalleryProvider(manifest, link, params, level, seed, finishes);
+  let stock: AssetConstruction | undefined;
+  const model = await buildGalleryProvider(
+    manifest,
+    link,
+    params,
+    level,
+    seed,
+    finishes,
+    undefined,
+    undefined,
+    (verified) => {
+      stock = verified;
+    },
+  );
+  if (!stock) throw Error("Missing checked fixture survey");
+  const { joints, stage, lightControls } = fixture.preview(params, stock, level);
+  const projected =
+    stage || lightControls
+      ? { ...model, ...(stage && { stage }), ...(lightControls && { lightControls }) }
+      : model;
+  if (!joints?.length) return projected;
+  const motion = galleryArticulation(joints);
+  motion.capture(stock);
+  return motion.publish(projected);
 }

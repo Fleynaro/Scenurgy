@@ -75,6 +75,9 @@ export function catalogAfter(head: WorldHead, proposal: Proposal, intent: string
     if (event.kind === "Asset.Bind" && event.binding.recipe.catalog !== head.catalog)
       throw new WorldFault("InvalidProposal", "Asset recipe does not match the accepted catalog");
   }
+  if (proposal.events.some(event => event.kind === "Mechanism.Command") &&
+      (proposal.events.length !== 1 || Object.keys(proposal.bindings).length !== 0))
+    throw new WorldFault("InvalidProposal", "Mechanism command requires one isolated event and no role bindings");
   const update = proposal.events.find(event => event.kind === "Catalog.Update");
   if (update === undefined) return head.catalog;
   if (proposal.events.length !== 1 || Object.keys(proposal.bindings).length !== 0 || update.transition.previous !== head.catalog)

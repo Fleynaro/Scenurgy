@@ -12,6 +12,12 @@ The CPU studio render above uses **Studio panel**, not a concept illustration. O
 - **Tall reference**: Portrait-oriented thick bezel and high support.
 - **Panoramic**: Wide low panel with an extended base.
 
+## Retained Gallery inspection
+
+**Interact**: adjustable stand height. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

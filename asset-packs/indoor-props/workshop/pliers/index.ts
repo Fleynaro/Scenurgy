@@ -87,5 +87,39 @@ export default article({
     }
     g.rod("pivot.boss", "steel", [0, -8, 0], [0, 8, 0], pivot);
     g.rod("pivot.pin", "rubber", [0, 8, 0], [0, 9, 0], pivot * 0.44, pivot * 0.44, 1);
+    if (!g.interactive) return;
+    // Travel stops at the first limit: either the working faces meet or
+    // the hand grips touch. A build with short jaws and a narrow handle
+    // cannot close like a different set of pliers. The pivot stays fixed.
+    const offset = Math.max(spread / 2, r * 1.12);
+    const jawStop = Math.atan2(Math.max(0, gap / 2 - 0.4), jaw * 1.002);
+    const heelStop = Math.atan2(Math.max(0, offset * Math.sin(1.45) - r * 1.08), l);
+    const sleeveStop = Math.atan2(Math.max(0, offset * Math.sin(0.36 * 1.45) - r * 0.83), l * 0.36);
+    const close = Math.min(jawStop, heelStop, sleeveStop);
+    const range = close + Math.PI / 11;
+    g.joint({
+      id: "spread",
+      path: ["jaw"],
+      label: "Spread pliers",
+      initial: close / range,
+      durationTicks: 35,
+      motions: [-1, 1].flatMap((side) =>
+        [
+          ...["jaw.stock", "jaw.tip", "shaft.arm", "grip.sleeve", "grip.heel"].map(
+            (id) => id + String(side),
+          ),
+          ...Array.from(
+            { length: teeth },
+            (_, i) => "jaw.side" + String(side) + "ridge" + String(i),
+          ),
+        ].map((root) => ({
+          root,
+          kind: "hinge" as const,
+          pivot: [0, 0, 0] as const,
+          axis: [0, -side, 0] as const,
+          radians: range,
+        })),
+      ),
+    });
   },
 });

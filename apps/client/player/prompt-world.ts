@@ -2,6 +2,7 @@ import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
 import type { TranslationTransport } from "@scenurgy/world-host/director-translation";
 import {
   directorRequest,
+  discoverForms,
   formRequest,
   parseWorldAnswer,
   readableIntent,
@@ -88,7 +89,20 @@ async function describe(capability: PlayerCapability) {
     }
     return summary;
   }
-  return { capability, form, encode, summarize, extensions };
+  // A compound codec may publish a shorter overview for discovery. The
+  // original descriptor and encoder remain bound to this same registration.
+  const overview = [...codecs.values()].some((codec) => codec.overview)
+    ? {
+        ...form,
+        fields: Object.fromEntries(
+          descriptors.map(([id, field]) => {
+            const brief = codecs.get(id)?.overview;
+            return [id, brief ? { required: true, object: brief } : field];
+          }),
+        ),
+      }
+    : undefined;
+  return { capability, form, encode, summarize, extensions, ...(overview && { overview }) };
 }
 
 /** @param prompt - One explicit description, sent only to the installed host.
@@ -140,10 +154,23 @@ export async function promptWorld(
   let type = selected.id;
   let packs: readonly string[] | undefined;
   if (scope !== "director") {
-    const forms = Object.fromEntries(
-      installed.map(({ capability, form }) => [capability.id, form]),
+    const discovery = discoverForms(
+      prompt,
+      Object.fromEntries(installed.map((entry) => [entry.capability.id, entry])),
     );
-    const answer = parseWorldAnswer(await query(formRequest(prompt, forms)));
+    let answer = parseWorldAnswer(await query(discovery.input));
+    // Never authorize another capability, another discovery or a foreign
+    // extension list on the follow-up. Explicit pack selections below
+    // continue to ask for the full, scoped Director grant instead.
+    if (answer.kind === "catalog" && !answer.packs && discovery.deferred.has(answer.type)) {
+      const requested = answer.type;
+      discovering?.();
+      answer = parseWorldAnswer(
+        await query(formRequest(prompt, { [requested]: lookup(requested).form })),
+      );
+      if (answer.kind !== "diagnosis" && (answer.kind !== "form" || answer.type !== requested))
+        throw new ContractFault("InvalidRequirement", "/type", "Expected the requested form");
+    }
     if (answer.kind === "diagnosis") return answer;
     if (answer.kind === "intent") throw Error("Unexpected Director reply");
     type = answer.type;

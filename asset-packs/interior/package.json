@@ -6,6 +6,7 @@
   "exports": {
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
+    "./chair-rest": "./builders/chair/rest.ts",
     "./specialists": "./specialists/furnishing/generation.ts",
     "./manifest": "./manifest.ts"
   },

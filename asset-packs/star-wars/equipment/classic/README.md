@@ -8,6 +8,14 @@ In a humanoid's Outfit editor select **Classic stormtrooper**. Remove **Classic 
 - `pauldrons`, `gauntlets` and `gloves` own the shoulder and bicep cuts, forearm rails and dorsal hand panels respectively. Fingers keep the wearer's weights.
 - `greaves` owns the two thigh flanges, tapered pelvic panel, left shin cap and right thigh strip. `boots` use the shared ankle blend with foot-rigid soles.
 
+## Live helmet removal
+
+| All nine equipped                             | Only the helmet removed                                          |
+| --------------------------------------------- | ---------------------------------------------------------------- |
+| ![HD front view with helmet](refit-front.jpg) | ![HD front view showing the original face](refit-helmet-off.jpg) |
+
+These are native Babylon HD frames from the [same browser session](../../../../tests/browser/classic-stormtrooper.spec.ts). The triangle count rises when the more detailed head returns. The test also re-equips just the helmet, checks that the mouth disappears from **Inspect** again and compares the restored provider list with the original nine.
+
 ## Construction
 
 This is a cosmetic interpretation of the supplied front costume reference. No imported geometry, prop, baked mannequin or original image is required at runtime. All points are in right-handed bind metres, +Y up, +Z forward, +X the wearer's left. [Helmet](helmet.ts) uses a measured head frame centred on actual cornea height, with a raised brow, separate dark lenses, tapering cheek tubes and sloped grille bars. Choose lens tint, cant in degrees, number of grille bars and cheek vents per side. [Armor](armor.ts) wraps horizontal sections of the fitted liner; chest depth and lengths are percentages, belt width and boot rise are millimetres. Vary the independent panel, trim and lining colours, wear and gloss in each piece.

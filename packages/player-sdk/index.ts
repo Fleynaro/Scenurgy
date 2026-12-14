@@ -10,7 +10,7 @@ import type {
   WorldSeed,
 } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
-import type { FlightView, GroundViewpoint, PlayerInspection } from "./view";
+import type { FlightView, GroundViewpoint, SimulationBookmark, PlayerInspection } from "./view";
 import type { WorldGenesis, WorldJournal } from "@scenurgy/world";
 
 export type {
@@ -19,6 +19,7 @@ export type {
   FlightSession,
   FlightView,
   GroundViewpoint,
+  SimulationBookmark,
   PlayerInspection,
 } from "./view";
 
@@ -68,6 +69,9 @@ export function playerGenesis(context: PlayerDraftContext, installedCatalog: str
 /** Presentation declarations are bounded inputs, never capability or builder dispatch names
  * accepted from a World. They describe the form, not the geometric solution. */
 export interface PromptField {
+  /** Optional brief grammar for multi-installation discovery. Only presentation:
+   * both forms must share the exact encoder, grant and admission path. */
+  readonly overview?: string;
   readonly guide: string;
   readonly encode: (value: unknown) => string;
   readonly summary: (encoded: string) => Readonly<Record<string, string>>;
@@ -79,6 +83,9 @@ export interface PlayerParameter {
   readonly id: string;
   readonly label: string;
   readonly initial: string;
+  /** A decimal keypad on some mobile devices lacks a minus key. Signed
+   * measurements can request the text keyboard while keeping strict parsing. */
+  readonly inputMode?: "text" | "decimal";
   readonly choices?: readonly string[];
   /** Install a compound authoring control in this form and return its data-only snapshot.
    * Only trusted client registrations supply this function. A changed snapshot dispatches
@@ -119,6 +126,9 @@ export type PlayerSource =
       readonly kind: "restored";
       readonly journal: WorldJournal;
       readonly viewpoint?: GroundViewpoint;
+      readonly simulation?: SimulationBookmark;
+      /** Host-granted save access to the exact restored archive lineage and slot. */
+      readonly checkpointWritable?: true;
       /** The current player session is redisplaying its own committed writer. Archive
        * recovery leaves this unset, even if its saved checkpoint describes a root. */
       readonly continueLiveEdits?: true;
@@ -180,6 +190,7 @@ export interface PlayerView {
   readonly flight?: FlightView<PlayerInspection>;
   /** @returns The active grounded observer bookmark at the save barrier, if applicable. */
   viewpoint?(): GroundViewpoint | undefined;
+  simulation?(): SimulationBookmark | undefined;
   readonly journal: WorldJournal;
   /** Idempotently release every worker, listener and GPU resource held by this view. */
   dispose(): void;
@@ -188,6 +199,8 @@ export interface PlayerView {
 /** A trusted installed **capability**, not one dispatch record per preset or story. Different
  * paths, seeds and envelopes use the same host operation and the same presentation adapter. */
 export interface PlayerCapability {
+  /** Opt in only after this recipient can survive cold save/replay of its fork suffix. */
+  readonly checkpointContinuation?: true;
   readonly id: string;
   readonly title: string;
   readonly parameters: readonly PlayerParameter[];

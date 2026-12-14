@@ -24,3 +24,9 @@ The last field maps a stable bay ID such as port-2 to a continuous open fraction
 Moving a leaf in the inspector rebuilds its solid collider as well as its mesh.
 The open aperture is meant to be entered crouching, not as a standing door. These are authored poses;
 the model does not ship an in-game door interaction or the capsule launch sequence.
+
+**Models interactions.** Each fitted hatch owns a separate retained control
+under its stable port or starboard station identity. Its four rail vectors
+follow the rotated mount. Survey cutaway only lists visible hatches; hidden
+pods and static corridor parts are not exposed as controls. This does not yet
+add a persistent World command or change the signed contact recipe.

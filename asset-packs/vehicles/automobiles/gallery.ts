@@ -1,7 +1,8 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
+import type { GalleryBuilder, GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
-import { design, fields, parameters } from "./parameters";
+import { fields } from "./parameters";
+import { cabinDetailFields, defaultCabinDetail } from "./cabin-interior";
+import { serviceDefaults, serviceFields } from "./service-settings";
 import { presets } from "./presets";
 
 /** Ordered exactly as the three provider representations. */
@@ -10,6 +11,26 @@ const levels = [
   { value: "mid", label: "Medium" },
   { value: "far", label: "Far" },
 ] as const;
+
+const oldFields = [
+  ...fields,
+  {
+    key: "seed",
+    kind: "range",
+    label: "Registration seed",
+    min: 1,
+    max: 99999,
+    step: 1,
+    group: "Representation",
+  },
+  {
+    key: "lod",
+    kind: "select",
+    label: "Geometry detail",
+    options: levels,
+    group: "Representation",
+  },
+] as const satisfies readonly GalleryField[];
 
 /** One editor entry for all body styles. Only the gallery owns the selection
  * state and camera. All mesh creation goes through the production link. */
@@ -22,26 +43,18 @@ const automobile: GalleryBuilder = {
   category: "Vehicles",
   tags: ["Automobiles", "Car", "Sedan", "Coupe", "SUV", "Pickup", "Supercar", "Van", "Procedural"],
   featured: true,
-  fields: [
-    ...fields,
+  fields: [...oldFields, ...serviceFields, ...cabinDetailFields],
+  previousSettings: [
     {
-      key: "seed",
-      kind: "range",
-      label: "Registration seed",
-      min: 1,
-      max: 99999,
-      step: 1,
-      group: "Representation",
-    },
-    {
-      key: "lod",
-      kind: "select",
-      label: "Geometry detail",
-      options: levels,
-      group: "Representation",
+      fields: oldFields,
+      additions: { ...serviceDefaults, ...defaultCabinDetail },
+      alsoDestructible: true,
     },
   ],
-  presets,
+  presets: presets.map((preset) => ({
+    ...preset,
+    values: { ...serviceDefaults, ...defaultCabinDetail, ...preset.values },
+  })),
   // Row-major thumbnails of the real near-level builds. Keep the atlas in
   // showroom order. Its URL is resolved by Vite for both worker entry points.
   presetSheet: {
@@ -66,19 +79,8 @@ const automobile: GalleryBuilder = {
         "/automobiles/preview",
         "Invalid seed or geometry detail",
       );
-    const p = parameters(source);
-    const [{ automobilesManifest, linkAutomobile }, { palette }] = await Promise.all([
-      import("./index"),
-      import("./materials"),
-    ]);
-    return buildGalleryProvider(
-      automobilesManifest,
-      linkAutomobile,
-      { ...p, design },
-      level,
-      seed,
-      palette(p),
-    );
+    const { buildAutomobilePreview } = await import("./preview");
+    return buildAutomobilePreview(source, level, seed);
   },
 };
 export default [automobile] satisfies readonly GalleryBuilder[];

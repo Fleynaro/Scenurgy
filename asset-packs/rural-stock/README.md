@@ -25,8 +25,37 @@ There are four editable examples per object. Counts exclude the common display-o
 
 - Use `@scenurgy/rural-stock-pack/gallery` for Models cards, or link the public pack at an independently checked artifact pin. The provider `rural-stock:make.<leaf>` accepts a sparse object of low-level fields and returns a sealed recipe. Each example simply supplies values for those fields. Saved settings must be complete. Invalid types, foreign fields, off-step values and inconsistent restored records fail; unsupported outputs or insufficient leases return an explicit unknown result. No default is selected by a style label.
 - Place the root in right-handed metres on Y=0. +Y is up; +Z faces a front observer. The host must supply actual level support at every required bearing and check placement independently. A 2 mm support tolerance accommodates numerical contact error, not a terrain-fitting solver. Nominal mass divided among bearings is an estimate for static display, not an engineering rating. Optional datums are references, not interaction or clearance promises.
-- Each selectable member has a stable local address, parent, oriented pose and separate substance and finish. Individual panes transmit 75%, water 37% in the optical record. All other stock is opaque. No optical query is inferred from the collision shapes. Solid members use conservative per-part boxes, which can fill a tapered corner but do not substitute a whole footprint for an open structure. Decorative sleeves, liquid and small nonstructural details are not extra supports. The SDK records static display without fracture; no animation, agent semantics, gameplay or fluid behavior is installed.
+- Each selectable member has a stable local address, parent, oriented pose and separate substance and finish. Individual panes transmit 75%, water 37% in the optical record. All other stock is opaque. No optical query is inferred from the collision shapes. Solid members use conservative per-part boxes, which can fill a tapered corner but do not substitute a whole footprint for an open structure. Decorative sleeves, liquid and small nonstructural details are not extra supports. The signed SDK and Site recipes retain static display without fracture. The Models-only mechanisms below grant neither actor semantics nor fluid simulation.
 - The [workshop](workshop/README.md) batches by finish and measures LOD costs before building one level. Demand and cancellation belong to the caller. A fresh feature requires a documented builder and pack registration, not client or semantic solver changes.
+
+## Operate the installed hardware
+
+In **Models → Interact**, the [checked workshop](workshop/provider.ts) uses the
+same admitted hierarchy and mesh buffers as the static card. A builder can opt
+into the [shared fixture adapter](../../packages/asset-sdk/gallery-provider.ts)
+without a second build, a card-name dispatch table or a change to World authority.
+The [travel checks](../../tests/integration/assets/rural-interactions.test.ts)
+cover all three LODs, hand-edited dimensions, missing fittings, independent
+entrances, a moving support assembly and the actual affine rope in Babylon.
+The [Models journey](../../tests/browser/rural-interactions.spec.ts) exercises
+each first preset at HD and writes initial and active PNGs to the test output.
+
+Measured on the first preset after the normal worker partition. The draw
+column counts model batches, not shadow passes. Bytes include positions,
+normals and indices, not shared textures, GPU overhead or the surrounding
+scene. Separate moving draws preserve the triangle counts above.
+
+| Model        | Live operation                            | Draws near / mid / far | Geometry bytes near / mid / far |
+| ------------ | ----------------------------------------- | ---------------------: | ------------------------------: |
+| Glasshouse   | Slide one pair per fitted entrance        |           10 / 10 / 10 |         276144 / 163344 / 77664 |
+| Stock trough | Swing elbow and turn valve separately     |              7 / 7 / 7 |           80496 / 40368 / 13680 |
+| Draw well    | Wind crank, wraps, rope and optional pail |           12 / 12 / 11 |        358608 / 234288 / 121872 |
+| Wheelbarrow  | Raise handles around a fixed axle         |              8 / 8 / 8 |         163008 / 106464 / 55392 |
+| Windpump     | Index rotor and shaft                     |              6 / 6 / 6 |        369216 / 217728 / 107040 |
+
+Run `npx vitest run tests/integration/assets/rural-interactions.test.ts`.
+These are local inspection controls, not dynamic Site collisions, hydraulics,
+a traction model, a walking grant or a mobile performance result.
 
 ## Reproduction and generalization
 

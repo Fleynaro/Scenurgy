@@ -2,7 +2,7 @@
 
 [Asset packs](../README.md) · [Requirements](AGENTS.md) · [Workshop](workshop/README.md) · [Public API](index.ts) · [Models](gallery.ts) · [Fixture matrix](../../tests/integration/assets/public-space.test.ts)
 
-Eight independent civic landmarks, play structures and court fixtures. Each invocation returns one measured static object. A swing with multiple seats shares one beam; a goal includes its own return and cords. There is no park, plaza, street or court layout, automatic scatter, character animation or internal placement solver here. Streetscape still owns shelters, seats and curb furniture; Routes owns connections and paths.
+Eight independent civic landmarks, play structures and court fixtures. Each invocation returns one measured object. The [Models checks](../../tests/integration/assets/public-space-interactions.test.ts) exercise post-build clock hands, individual swing seats, a coupled fountain distributor and actual powered inlays. These local controls never alter the static Site editions. A swing with multiple seats shares one beam; a goal includes its own return and cords. There is no park, plaza, street or court layout, automatic scatter, character animation or internal placement solver here. Streetscape still owns shelters, seats and curb furniture; Routes owns connections and paths.
 
 | Builder                                      | Controls excluding LOD | Editable presets | Default near / mid / far triangles |
 | -------------------------------------------- | ---------------------: | ---------------: | ---------------------------------: |

@@ -80,6 +80,28 @@ export default design({
       const y = h + 22 + p.wax;
       f.cyl("taper", "wax", w, h + 17, y);
       f.rod("wick", "wick", [0, y, 0], [2, y + 9, 0], 1.55);
+      if (f.live) {
+        // Extinguishing a taper removes only its flame; the wick and wax
+        // remain visible. There are no halos painted onto adjacent stock.
+        f.turn("flame", "flame", [
+          [0, y + 3],
+          [4.4, y + 9],
+          [3.4, y + 15],
+          [0, y + 27],
+        ]);
+        f.live.practical({
+          id: "flame",
+          lens: "flame",
+          at: [0, y + 13, 0],
+          color: 0xffb454,
+          emission: 1.55,
+          on: true,
+          range: 0.7,
+          intensity: 0.22,
+          hideWhenOff: true,
+          label: "Candle flame",
+        });
+      }
       if (f.level < 2)
         around(p.drips, (a, i) => {
           const end = orbit(w, y - p.wax * (0.07 + 0.13 * Math.sin(a + 1) ** 2), a);

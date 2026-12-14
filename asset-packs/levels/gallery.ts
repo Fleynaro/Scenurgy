@@ -262,7 +262,13 @@ class Workshop implements GalleryBuilder {
           ],
         };
     const plan = planLevel(decodeLevel(JSON.stringify({ seed, finish, ...placed })));
-    const model = await levelModel(plan, detail(v), this.room ? "cell.main" : "link.main");
+    const model = await levelModel(
+      plan,
+      detail(v),
+      this.room ? "cell.main" : "link.main",
+      undefined,
+      true,
+    );
     const module = this.room ? plan.rooms.find((r) => r.id === "main") : plan.links[0];
     if (!module) throw Error("Missing inspected module");
     const output = inspectShell(cutaway(model, plan, Number(v.cut)), module, Number(v.cut));
@@ -295,22 +301,92 @@ class Layout implements GalleryBuilder {
   // builds, not World-only furniture or terrain. Show the assembled views.
   readonly previewImage = new URL("./world/world-interiors.jpg", import.meta.url).href;
   readonly featured = true;
-  readonly fields: GalleryField[] = [
+  private readonly historicalFields: GalleryField[] = [
     { key: "layout", label: "Director intent", kind: "json", maxBytes: limits.maxBytes },
     ...inspection.slice(0, 2),
   ];
-  readonly presets = levelExamples.map((e) => ({
-    name: e.title,
-    description: e.description,
-    values: levelValues(e.intent, 1, 0.55),
-  }));
+  readonly fields: GalleryField[] = [
+    ...this.historicalFields,
+    {
+      key: "gateMotion",
+      label: "Interactive gate preview",
+      kind: "toggle",
+      group: "Inspection",
+      help: "Turn off to inspect the same fixed closed/open meshes used by signed World layouts.",
+    },
+  ];
+  // Imported inspector presets get the live preview; an exact old worker
+  // request still denotes the independently verified signed World projection.
+  readonly previousSettings = [
+    {
+      fields: this.historicalFields,
+      additions: { gateMotion: true },
+      alsoDestructible: true as const,
+    },
+  ];
+  readonly presets = [
+    {
+      name: "Independent bulkheads",
+      description:
+        "A short hub mounts the same split bulkhead on two different bearings. Each opens independently.",
+      values: {
+        gateMotion: true,
+        ...levelValues(
+          {
+            seed: 372,
+            finish: laboratory,
+            rooms: [
+              { id: "hub", at: [0, 0, 0], shape: "round", width: 10, height: 3.8 },
+              { id: "east" },
+              { id: "north" },
+            ],
+            links: [
+              {
+                id: "alpha",
+                from: "hub",
+                to: "east",
+                bearing: 0,
+                profile: "square",
+                run: 9,
+                width: 3.3,
+                door: "split",
+                open: false,
+              },
+              {
+                id: "beta",
+                from: "hub",
+                to: "north",
+                bearing: 90,
+                profile: "square",
+                run: 9,
+                width: 3.3,
+                door: "split",
+                open: false,
+              },
+            ],
+          },
+          1,
+          0.7,
+        ),
+      },
+    },
+    ...levelExamples.map((e) => ({
+      name: e.title,
+      description: e.description,
+      values: { ...levelValues(e.intent, 1, 0.55), gateMotion: true },
+    })),
+  ];
   async build(input: GalleryValues, destructible = false) {
-    const v = checkedGalleryValues(this, input),
+    const v = checkedGalleryValues(this, { gateMotion: false, ...input }),
       plan = planLevel(decodeLevel(String(v.layout)));
     const first = plan.rooms[0];
     if (!first) throw Error("Missing layout entry");
     const output = inspectShell(
-      cutaway(await levelModel(plan, detail(v)), plan, Number(v.cut)),
+      cutaway(
+        await levelModel(plan, detail(v), undefined, undefined, v.gateMotion === true),
+        plan,
+        Number(v.cut),
+      ),
       first,
       Number(v.cut),
     );
@@ -541,11 +617,11 @@ const buildings = [
   new Workshop(
     "gate",
     "Bulkhead",
-    "A static aperture, with control pads on both sides.",
+    "Operable bulkheads with independent moving leaves and fixed control pads.",
     false,
     doors.slice(1).map((door, i) => [
       door + " door",
-      "Solid partition with two labelled push pads. Retract to clear the mouth.",
+      "Solid partition with two labelled push pads. Use its runtime opening control without rebuilding.",
       {
         run: 1.4,
         door,

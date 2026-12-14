@@ -106,8 +106,11 @@ export default design({
               0,
             ] as P,
         ),
-        7,
+        f.live ? Math.min(7, 2 + 0.9 * d) : 7,
       );
+      // Omit the entire action when the design has no cover. Include
+      // the belly swell, otherwise the domed cover can land in the wall.
+      f.live?.parkLid(["cover", "lid-trim", "lid-grip"], h + 1, 2 * r + bulge + 22);
     }
     for (let i = 0; i < p.hoops && f.level < 2; i++) {
       const y = 12 + 9 * i;

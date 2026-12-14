@@ -68,7 +68,11 @@ export function readSettings(item: Card, data: unknown): GalleryValues {
   const { values } = data;
   if (item.previousSettings && values && typeof values === "object" && !Array.isArray(values)) {
     const count = Object.keys(values).length;
-    const previous = item.previousSettings.find((schema) => schema.fields.length === count);
+    const previous = item.previousSettings.find(
+      (schema) =>
+        schema.fields.length === count &&
+        schema.fields.every(({ key }) => Object.hasOwn(values, key)),
+    );
     if (previous) {
       const old = checkedValues(previous, values);
       const retained = Object.fromEntries(
@@ -128,23 +132,23 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
           if (!preset.name || !preset.description) throw Error("Incomplete example");
           checkedValues(builder, preset.values);
         }
-        // The field-count index must be unambiguous even if a later
-        // revision retires a control. Validate removals as well as additions.
-        const counts = new Set<number>();
+        // Independent revisions can add the same number of controls. Only
+        // the exact key set identifies a file, never cardinality or ordering.
+        const signatures = new Set([JSON.stringify([...names].sort())]);
         for (const previous of builder.previousSettings ?? []) {
           const keys = new Set(previous.fields.map((field) => field.key));
+          const signature = JSON.stringify([...keys].sort());
           const retired = new Set(previous.retired ?? []);
           if (
             !keys.size ||
-            keys.size === names.size ||
+            signatures.has(signature) ||
             retired.size !== (previous.retired?.length ?? 0) ||
             [...retired].some((k) => !keys.has(k) || names.has(k)) ||
             keys.size !== previous.fields.length ||
-            counts.has(keys.size) ||
             previous.fields.some((field) => !names.has(field.key) && !retired.has(field.key))
           )
             throw Error("Invalid or ambiguous previous settings schema");
-          counts.add(keys.size);
+          signatures.add(signature);
           checkedValues(
             { fields: builder.fields.filter((field) => !keys.has(field.key)) },
             previous.additions,

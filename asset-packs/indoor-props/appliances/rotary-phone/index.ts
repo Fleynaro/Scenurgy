@@ -1,3 +1,4 @@
+import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 import { turn } from "../../technical/mesh";
 
@@ -125,5 +126,33 @@ export default article({
         1,
       );
     }
+
+    if (!g.interactive) return;
+    // The centre label stays on its spindle. The asymmetric finger pattern
+    // turns one pitch per stop; omit the channel when fine holes disappear.
+    g.joint(
+      {
+        id: "turn",
+        path: ["dial"],
+        label: "Finger wheel",
+        initial: 0,
+        durationTicks: 65,
+        stops: detents([
+          "Rest",
+          ...Array.from({ length: holes }, (_, i) => "Position " + String(i + 1)),
+        ]),
+        motions: [
+          "dial.plate",
+          ...Array.from({ length: holes }, (_, i) => "dial.hole" + String(i)),
+        ].map((root) => ({
+          root,
+          kind: "hinge",
+          pivot: [0, h, d * 0.147],
+          axis: [0, 1, 0],
+          radians: (turn * holes) / (holes + 1),
+        })),
+      },
+      1,
+    );
   },
 });

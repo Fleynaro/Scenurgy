@@ -176,6 +176,14 @@ function leaf(
     );
 }
 
+/** Door runners are sized using the clear body, not coupler length. */
+export function vanAperture(length: number, cold: boolean, percent: number) {
+  const rear = -length / 2 + 0.18,
+    front = length / 2 - (cold ? 0.45 : 0.18);
+  const span = front - rear;
+  return { rear, front, span, opening: (span * percent) / 100 };
+}
+
 /** @param t - Assigned closed van or reefer. @param floor - Finished loading plane.
  * Both side walls are cut into separate segments around the doorway, with
  * independent box colliders. The moving leaves expose a genuine aperture
@@ -186,15 +194,12 @@ export function boxVan(t: Car, floor: number) {
     cold = d.kind === "reefer";
   // The condenser needs 415 mm beyond the front wall. Reserve 180 mm for
   // access hardware at both ends. All geometry uses the resulting centre.
-  const rear = -d.length / 2 + 0.18,
-    front = d.length / 2 - (cold ? 0.45 : 0.18);
-  const span = front - rear,
-    centre = (rear + front) / 2,
+  const { rear, front, span, opening } = vanAperture(d.length, cold, p.vanDoorWidth);
+  const centre = (rear + front) / 2,
     half = d.width / 2 - 0.213,
     h = d.deck + d.height - floor - p.vanRoofRise - 0.025,
     mid = floor + h / 2;
-  const opening = (span * p.vanDoorWidth) / 100,
-    travel = (opening * p.vanDoorTravel) / 200,
+  const travel = (opening * p.vanDoorTravel) / 200,
     w = opening / 2 + 0.042,
     bay = (span - opening) / 2 - 0.066;
   roof(t, "body.roof", half + 0.12, centre, span + 0.09, floor + h, p.vanRoofRise, p.vanRoofSeams);

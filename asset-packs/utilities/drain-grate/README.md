@@ -4,9 +4,16 @@
 
 Open slats and cross-ties, recessed wear strips and hinge ears.
 
-An open rectangular casting surrounds orthogonal sets of bars. Each long bar occupies `fill` of its own cell and sits above the cross-ties; `crown` narrows the independent top wearing strip. A quarter turn swaps the rack and tie directions **inside** the same frame. The rear ears are exterior hinge decoration, not joints. The two support contacts lie on opposing rails and `datum.top` is at the frame centre at rim height. The perimeter uses a deliberately solid conservative foot-contact box: a vertical optical probe can still pass between bars. No ground cut is made.
+An open rectangular casting surrounds orthogonal sets of bars. Each long bar occupies `fill` of its own cell and sits above the cross-ties; `crown` narrows the independent top wearing strip. A quarter turn swaps the rack and tie directions **inside** the same frame. The rear ears define the pin axis for Models when present. The two support contacts lie on opposing rails and `datum.top` is at the frame centre at rim height. The perimeter uses a deliberately solid conservative foot-contact box: a vertical optical probe can still pass between bars. No ground cut is made.
 
 `missing` is a 1-based occurrence index, or 0 to keep all slats. An index greater than `bars` is rejected; other bar IDs do not shift. The near level includes edge studs, mid retains the wearing strips and hinges, and far retains the actual slats, ties and open frame.
+
+## After building in Models
+
+With hinge ears, the casting and complete grating tip up on the surveyed
+rear pin. Otherwise the rack and optional ties lift out of a stationary frame
+and settle beside it. Their lowest **present** member rests on grade, even
+when the ties or a slat were omitted. No underground installation is created.
 
 ## Editable examples
 

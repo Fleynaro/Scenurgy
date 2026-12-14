@@ -178,10 +178,32 @@ const recipe = {
             2,
           );
       }
+      // The pilot and the rings are one electrical indication, not one
+      // switch per polygon. A plain unlit dock has no such capability.
+      if (f.live && p.trim && (p.lightRings || p.switches)) {
+        const rings = Array.from({ length: p.lightRings }, (_, i) => "electric.light." + String(i));
+        const firstRing = 1 / (p.lightRings + 1);
+        const z = r * (0.99 - 0.07 * firstRing);
+        const at: P = p.switches
+          ? [-(p.switches - 1) * 5.5, f.lift + h0 + 2.5, r * 1.04]
+          : [0, f.lift + h0 * firstRing, z];
+        f.live.practical({
+          id: "indicator",
+          label: "Dock indicator",
+          lens: p.switches ? "electric.switch.0" : "electric.light.0",
+          linkedLenses: p.switches ? rings : rings.slice(1),
+          at,
+          color: p.trim,
+          emission: 0.72,
+          range: 0.12,
+          intensity: 0.003,
+          on: true,
+        });
+      }
       f.lift += h0 + p.hotPlate;
     }
-    // Return the underside to the axis. The lid covers the opening; there is
-    // no hidden high-resolution liner in a vessel that is always displayed shut.
+    // Keep the historical sealed body for native builds. The live lid
+    // reveals a low-cost inside return of the very same revolved wall.
     f.turn("shell", "enamel", [
       [0, 0],
       [0.78 * r, 0],
@@ -191,7 +213,17 @@ const recipe = {
       [0.93 * r, 0.73 * h],
       [0.8 * r, 0.88 * h],
       [neck, h],
-      [0, h],
+      ...(f.live
+        ? ([
+            [neck - 4, h],
+            [r * 0.8 - 4, h * 0.88],
+            [r * 0.93 - 4, h * 0.73],
+            [r - 4, h * 0.53],
+            [r - 4, h * 0.24],
+            [r * 0.91 - 4, 7],
+            [0, 7],
+          ] as const)
+        : ([[0, h]] as const)),
     ]);
     if (p.copperSkirt > 0) {
       const t = p.copperSkirt;
@@ -299,6 +331,10 @@ const recipe = {
         1.2,
       );
     }
+
+    // Travel is perpendicular to both spout and handle. Include the
+    // actual accumulated support height (feet + optional electric dock).
+    f.live?.parkLid(["lid", "rim", "knob"], h + f.lift, r + neck + p.copperSkirt + 24);
   },
 } satisfies Parameters<typeof design<typeof controls>>[0];
 

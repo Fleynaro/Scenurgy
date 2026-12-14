@@ -131,7 +131,7 @@ export function towerStudy(c: TowerSettings): GalleryStage {
 
 /** @param p - Two distinct floor datums. The camera follows the parked
  * car, so viewing the upper stop never requires walking through the shaft. */
-export function liftStudy(p: LiftPlan): GalleryStage {
+export function liftStudy(p: LiftPlan, travel = false): GalleryStage {
   const { c, end, well } = p;
   const side = c.landing === 1 ? -1 : 1,
     y = side < 0 ? 0 : c.rise;
@@ -145,7 +145,20 @@ export function liftStudy(p: LiftPlan): GalleryStage {
     glow: c.emission * 0.54,
     tint: c.softLight,
     accent: c.coolLight,
-    camera: [-side * 0.62, y + 1.62, side * (end - 0.27), 0, y + 1.56, side * well * 0.69, 1.11],
+    // Fit the entire surveyed rail during travel, rather than looking
+    // down a closed boarding corridor at a car the player cannot see.
+    camera:
+      travel && c.cutaway
+        ? [
+            -0.96 * c.rise - 6,
+            c.rise * 0.66,
+            0.56 * c.rise + 4,
+            0,
+            (c.rise + c.height) / 2,
+            0,
+            0.83,
+          ]
+        : [-side * 0.62, y + 1.62, side * (end - 0.27), 0, y + 1.56, side * well * 0.69, 1.11],
   });
 }
 

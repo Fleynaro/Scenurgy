@@ -1,20 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import { studio, dial, count, hardware, ebony, type Inputs } from "../../catalog/stock";
+import { ebony, type Inputs } from "../../catalog/stock";
+import { controls, travelLimit } from "./controls";
 import { type Workshop, side, sides } from "../../catalog/workshop";
 import { cabinet, pull } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([0.49, 1.32, 0.63]),
-  ...hardware,
-  rows: count("File drawers", 4, 2, 6),
-  travel: dial("Selected drawer travel", 0.17, 0, 0.72),
-  target: dial("Drawer from top (fraction)", 0, 0, 1),
-  holder: dial("Label frame / width", 0.33, 0.16, 0.55),
-  pullWidth: dial("Handle / width", 0.32, 0.16, 0.58),
-  base: dial("Plinth / height", 0.06, 0.04, 0.13),
-  stock: dial("Case gauge (m)", 0.019, 0.012, 0.028, 0.001),
-};
 /** Stacked steel drawers carry card-holder frames, individual pulls and a top-edge lock boss. */
 export class FilingCabinetBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -31,41 +20,56 @@ export class FilingCabinetBuilder extends FurnitureBuilder<typeof controls> {
         z = d * 0.49 + far * d * 0.82,
         H = h - t - (i + 0.5) * step;
       const id = "file." + String(i);
-      b.board("drawer." + id, "metal", [0, H, z], [a * 0.95, step * 0.92, t]);
-      if (far > 0) {
-        for (const s of sides)
+      const build = () => {
+        b.board("drawer." + id, "metal", [0, H, z], [a * 0.95, step * 0.92, t]);
+        if (far > 0 || b.interactive) {
+          for (const s of sides)
+            b.board(
+              "liner." + id + "." + side(s),
+              "metal",
+              [s * a * 0.43, H, z - d * 0.41],
+              [t, step * 0.74, d * 0.82],
+            );
           b.board(
-            "liner." + id + "." + side(s),
+            "bottom." + id,
             "metal",
-            [s * a * 0.43, H, z - d * 0.41],
-            [t, step * 0.74, d * 0.82],
+            [0, H - step * 0.35, z - d * 0.41],
+            [a * 0.89, t, d * 0.82],
           );
+          b.board("back." + id, "metal", [0, H, z - d * 0.82], [a * 0.89, step * 0.74, t]);
+        }
+        pull(b, id, [0, H - step * 0.085, z + t * 0.48], a * p.pullWidth, t * 0.39);
         b.board(
-          "bottom." + id,
-          "metal",
-          [0, H - step * 0.35, z - d * 0.41],
-          [a * 0.89, t, d * 0.82],
+          "holder." + id,
+          "wood",
+          [0, H + step * 0.21, z + t * 0.56],
+          [a * p.holder, step * 0.22, t * 0.24],
+          [0, 0, 0],
+          1,
         );
-        b.board("back." + id, "metal", [0, H, z - d * 0.82], [a * 0.89, step * 0.74, t]);
-      }
-      pull(b, id, [0, H - step * 0.085, z + t * 0.48], a * p.pullWidth, t * 0.39);
-      b.board(
-        "holder." + id,
-        "wood",
-        [0, H + step * 0.21, z + t * 0.56],
-        [a * p.holder, step * 0.22, t * 0.24],
-        [0, 0, 0],
-        1,
-      );
-      b.board(
-        "label." + id,
-        "inset",
-        [0, H + step * 0.21, z + t * 0.69],
-        [a * p.holder * 0.86, step * 0.16, t * 0.07],
-        [0, 0, 0],
-        0,
-        0,
-      );
+        b.board(
+          "label." + id,
+          "inset",
+          [0, H + step * 0.21, z + t * 0.69],
+          [a * p.holder * 0.86, step * 0.16, t * 0.07],
+          [0, 0, 0],
+          0,
+          0,
+        );
+      };
+      if (b.interactive) {
+        b.moving(
+          {
+            path: ["drawer", String(i)],
+            id: "open",
+            label: "File drawer " + String(i + 1),
+            initial: far / travelLimit,
+            durationTicks: 34,
+            motion: { kind: "translate", delta: [0, 0, travelLimit * d * 0.82] },
+          },
+          build,
+        );
+      } else build();
       b.mount("drawer." + String(i), [0, H, z + t * 0.5]);
     }
     b.rod(
@@ -87,6 +91,7 @@ export default register(new FilingCabinetBuilder(controls), {
   category: "Storage",
   description:
     "Stacked steel drawers carry card-holder frames, individual pulls and a top-edge lock boss.",
+  galleryMotion: true,
   mass: 39,
   examples: [
     [

@@ -12,6 +12,11 @@ The CPU studio render above uses **Glass handset**, not a concept illustration. 
 - **Rugged phone**: Wide bumper with twin camera inserts.
 - **Small handset**: Single camera, short panel and large lower bezel.
 
+## Retained Gallery inspection
+
+**Interact**: recessed SIM tray, card and contacts.
+The tray retains its rear guide inside the handset.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

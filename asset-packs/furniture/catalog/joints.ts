@@ -406,30 +406,51 @@ export function drawer(
   projection: number,
   grip: number,
 ) {
-  const t = Math.min(w * 0.082, h * 0.14, d * 0.08),
-    face = z + d * projection;
-  b.board("drawer." + id, "inset", [x, y, face], [w, h, t * 1.45]);
-  b.board(
-    "panel.drawer." + id,
-    "wood",
-    [x, y, face + t * 0.72],
-    [w * 0.9, h * 0.77, t * 0.32],
-    [0, 0, 0],
-    1,
-  );
-  pull(b, id, [x, y, face + t * 0.85], w * grip, Math.min(0.014, h * 0.086, w * 0.049));
-  // Interior stock is visible only if pulled out. A closed drawer carries
-  // no fictitious visible sides or hidden handfuls of triangles.
-  if (projection === 0) return;
-  for (const s of sides)
+  // Leave a quarter of the tray on its runners at the maximum extension.
+  // Existing initial projections fit this physical range without migration.
+  const limit = 0.75;
+  const idPath = id.split(".");
+  const build = () => {
+    const t = Math.min(w * 0.082, h * 0.14, d * 0.08),
+      face = z + d * projection;
+    b.board("drawer." + id, "inset", [x, y, face], [w, h, t * 1.45]);
     b.board(
-      "liner." + id + "." + side(s),
+      "panel.drawer." + id,
       "wood",
-      [x + s * (w / 2 - t), y, face - d / 2],
-      [t, h * 0.87, d],
+      [x, y, face + t * 0.72],
+      [w * 0.9, h * 0.77, t * 0.32],
+      [0, 0, 0],
+      1,
     );
-  b.board("liner." + id + ".back", "wood", [x, y, face - d], [w - t, h * 0.87, t]);
-  b.board("bottom." + id, "inset", [x, y - h * 0.38, face - d / 2], [w - t, t, d]);
+    pull(b, id, [x, y, face + t * 0.85], w * grip, Math.min(0.014, h * 0.086, w * 0.049));
+    // Only post-build-capable trays retain the lining when closed. The
+    // front hides real side boards; they emerge together as the assembly slides.
+    if (projection === 0 && !b.interactive) return;
+    for (const s of sides)
+      b.board(
+        "liner." + id + "." + side(s),
+        "wood",
+        [x + s * (w / 2 - t), y, face - d / 2],
+        [t, h * 0.87, d],
+      );
+    b.board("liner." + id + ".back", "wood", [x, y, face - d], [w - t, h * 0.87, t]);
+    b.board("bottom." + id, "inset", [x, y - h * 0.38, face - d / 2], [w - t, t, d]);
+  };
+  if (!b.interactive) {
+    build();
+    return;
+  }
+  b.moving(
+    {
+      id: "open",
+      label: "Drawer opening",
+      path: ["drawer", ...idPath],
+      initial: projection / limit,
+      durationTicks: 30,
+      motion: { kind: "translate", delta: [0, 0, d * limit] },
+    },
+    build,
+  );
 }
 /** @param b - Assembly. @param p - Mirror plane centre and full frame span.
  * The opaque silvered panel is not a window or a ray-traced reflection. */
@@ -488,68 +509,103 @@ export function front(
     const prefix = id + "." + String(i),
       sideId = i % 2 === 0 ? 1 : -1;
     const origin = (p.offset ?? 0) - w / 2 + pitch * (sideId === 1 ? i : i + 1);
-    const a = i === 0 ? (angle * Math.PI) / 180 : 0;
-    const yaw = -a * sideId,
-      bay = pitch * 0.972,
-      f = Math.min(t * 1.52, bay * 0.14, h * 0.13);
-    const point = (x: number, Y: number, Z: number): V => [
-      origin + sideId * (Math.cos(a) * x - Math.sin(a) * Z),
-      Y,
-      z + Math.sin(a) * x + Math.cos(a) * Z,
-    ];
-    b.board(
-      "door." + prefix,
-      glazed ? "glass" : "inset",
-      point(pitch / 2, y, 0),
-      [bay - f, h - f, t * 0.62],
-      [0, yaw, 0],
-    );
-    for (const s of sides) {
+    const bay = pitch * 0.972,
+      f = Math.min(t * 1.52, bay * 0.14, h * 0.13),
+      knob = pitch - f * 0.74;
+    // Shared jambs mount the pivot on the front of the hardware; basic
+    // solid wood stays inside its own bay for the whole positive sweep.
+    // Conservative knob protrusion governs the final angle below 90°.
+    const hingeDepth = t / 2;
+    const stop = n === 1 ? (110 * Math.PI) / 180 : Math.atan2(knob - f * 0.4, t + f * 0.43);
+    const selected = i === 0 ? (angle * Math.PI) / 180 : 0;
+    const a = b.interactive ? Math.min(stop, selected) : selected;
+    const yaw = -a * sideId;
+    const point = (x: number, Y: number, Z: number): V =>
+      b.interactive
+        ? [
+            origin + sideId * (Math.cos(a) * x - Math.sin(a) * (Z - hingeDepth)),
+            Y,
+            z + hingeDepth + Math.sin(a) * x + Math.cos(a) * (Z - hingeDepth),
+          ]
+        : [
+            origin + sideId * (Math.cos(a) * x - Math.sin(a) * Z),
+            Y,
+            z + Math.sin(a) * x + Math.cos(a) * Z,
+          ];
+    const build = () => {
       b.board(
-        "stile." + prefix + "." + side(s),
-        "wood",
-        point((pitch + s * (bay - f)) / 2, y, 0),
-        [f, h, t],
+        "door." + prefix,
+        glazed ? "glass" : "inset",
+        point(pitch / 2, y, 0),
+        [bay - f, h - f, t * 0.62],
         [0, yaw, 0],
       );
-      b.board(
-        "rail." + prefix + "." + side(s),
-        "wood",
-        point(pitch / 2, y + (s * (h - f)) / 2, 0),
-        [bay - 2 * f, f, t],
-        [0, yaw, 0],
-      );
+      for (const s of sides) {
+        b.board(
+          "stile." + prefix + "." + side(s),
+          "wood",
+          point((pitch + s * (bay - f)) / 2, y, 0),
+          [f, h, t],
+          [0, yaw, 0],
+        );
+        b.board(
+          "rail." + prefix + "." + side(s),
+          "wood",
+          point(pitch / 2, y + (s * (h - f)) / 2, 0),
+          [bay - 2 * f, f, t],
+          [0, yaw, 0],
+        );
+        b.rod(
+          "hinge." + prefix + "." + side(s),
+          "metal",
+          point(0, y + s * h * 0.31 - t, b.interactive ? hingeDepth : 0),
+          point(0, y + s * h * 0.31 + t, b.interactive ? hingeDepth : 0),
+          t * 0.23,
+          1,
+          0,
+          1,
+        );
+      }
+      row(bars, ((h - 2 * f) * (bars - 1)) / (2 * Math.max(1, bars + 1)), (Y, k) => {
+        b.board(
+          "muntin." + prefix + "." + String(k),
+          "wood",
+          point(pitch / 2, y + Y, t * 0.24),
+          [bay - 2 * f, f * 0.34, t * 0.51],
+          [0, yaw, 0],
+          1,
+        );
+      });
       b.rod(
-        "hinge." + prefix + "." + side(s),
+        "knob." + prefix,
         "metal",
-        point(0, y + s * h * 0.31 - t, 0),
-        point(0, y + s * h * 0.31 + t, 0),
-        t * 0.23,
-        1,
-        0,
-        1,
-      );
-    }
-    row(bars, ((h - 2 * f) * (bars - 1)) / (2 * Math.max(1, bars + 1)), (Y, k) => {
-      b.board(
-        "muntin." + prefix + "." + String(k),
-        "wood",
-        point(pitch / 2, y + Y, t * 0.24),
-        [bay - 2 * f, f * 0.34, t * 0.51],
-        [0, yaw, 0],
+        point(knob, y, t * 0.38),
+        point(knob, y, t * 1.45),
+        f * 0.27,
+        1.25,
+        0.48,
         1,
       );
-    });
-    const x = pitch - f * 0.74;
-    b.rod(
-      "knob." + prefix,
-      "metal",
-      point(x, y, t * 0.38),
-      point(x, y, t * 1.45),
-      f * 0.27,
-      1.25,
-      0.48,
-      1,
-    );
+    };
+    if (!b.interactive) build();
+    else
+      b.moving(
+        {
+          id: "open",
+          label: "Door opening",
+          path: ["door", id, String(i)],
+          initial: a / stop,
+          durationTicks: 42,
+          // Barrel and hinges are stationary; only door parts follow their axis.
+          fixed: sides.map((s) => "hinge." + prefix + "." + side(s)),
+          motion: {
+            kind: "hinge",
+            pivot: [origin, y, z + hingeDepth],
+            axis: [0, 1, 0],
+            radians: -sideId * stop,
+          },
+        },
+        build,
+      );
   }
 }

@@ -6,6 +6,7 @@ import { seal } from "../halls/kit/seal";
 import { liftFields, liftSettings, planTempleLift, type LiftSettings } from "./plan";
 import { liftCabin, liftShaft } from "./well";
 import { liftLanding } from "./lobby";
+import { councilDoorMotion, councilLiftMotion } from "./motion";
 export { liftFields, liftSettings, planTempleLift, liftCabin, liftShaft, liftLanding };
 export type { LiftPlan, LiftStop, LiftSettings } from "./plan";
 export { liftPanel, annunciator, doorLeaves } from "./fittings";
@@ -15,11 +16,17 @@ export { liftPanel, annunciator, doorLeaves } from "./fittings";
  * @param lod - Resident visual detail, not a simulation state.
  * @param edits - Sparse dimensions, stop, callout and paint settings.
  * @returns Intact optics and contact, service targets and exact parking pose. */
-export async function buildTempleLift(lod: HallDetail = 1, edits: Partial<LiftSettings> = {}) {
+export async function buildTempleLift(
+  lod: HallDetail = 1,
+  edits: Partial<LiftSettings> = {},
+  galleryMotion = false,
+  travelSurvey = false,
+) {
   const plan = planTempleLift(lod, edits);
+  const travel = galleryMotion && !plan.c.openParked;
   const w = new Stock(plan.stock, lod);
   const shaft = w.room.child("shaft", "structure");
-  const stops = liftShaft(shaft, plan);
+  const stops = liftShaft(shaft, plan, travel && travelSurvey && plan.c.cutaway);
   const at = stops.find((s) => s.parked);
   if (!at) throw RangeError("Cabin requires one existing stop");
   for (const stop of stops) {
@@ -29,17 +36,23 @@ export async function buildTempleLift(lod: HallDetail = 1, edits: Partial<LiftSe
       [0, stop.floor, stop.side * plan.well],
       stop.side < 0 ? Math.PI : 0,
     );
-    liftLanding(lobby, plan, stop);
+    liftLanding(lobby, plan, stop, travel);
   }
   const cabin = w.room.child("cabin", "device", [0, at.floor, 0]);
-  const plug = liftCabin(cabin, plan);
+  const plug = liftCabin(cabin, plan, travel);
   const room = await seal(
     w,
     stops.map((s) => s.mouth),
   );
+  const mechanisms = travel
+    ? councilLiftMotion(plan, room.meshes)
+    : galleryMotion
+      ? councilDoorMotion(plan, at, room)
+      : undefined;
   return {
     ...room,
     plan,
+    ...(mechanisms && { mechanisms }),
     transfer: {
       mode: "static" as const,
       stops,
@@ -52,7 +65,11 @@ export async function buildTempleLift(lod: HallDetail = 1, edits: Partial<LiftSe
       "Floor separation (m)": plan.c.rise,
       "Car parked": at.id,
       "Parked doors": at.closed ? "Closed" : "Open",
-      Transfer: "Static",
+      Transfer: mechanisms
+        ? travel
+          ? "Closed-door travel (preview)"
+          : "Stationary docked doors (preview)"
+        : "Static",
     },
   };
 }
@@ -66,11 +83,14 @@ export const templeLiftCard: GalleryBuilder = {
   category: "Levels",
   heavy: true,
   description:
-    "Two separate lobbies and one parked through-car in a continuous shaft. Static only.",
+    "Two lobbies and one through-car in a continuous shaft. Travel between floors with both doors closed, or operate the doors of an open parked car.",
   tags: ["Jedi Temple", "Coruscant", "lift", "turbolift", "shaft", "Levels"],
   fields: liftFields,
   presets: [
-    example("Council lift", "Lower doors open beside the blue inlay.", { cutaway: true }),
+    example("Council lift", "A cutaway through-car with independent closed-door travel.", {
+      cutaway: true,
+      openParked: false,
+    }),
     example("Reading gallery", "Car parked at a low upper gallery with copper accents.", {
       rise: 9.6,
       landing: 2,
@@ -93,8 +113,18 @@ export const templeLiftCard: GalleryBuilder = {
   presetSheet: { url: new URL("./presets.jpg", import.meta.url).href, columns: 3, aspect: 16 / 9 },
   async build(values) {
     const s = checkedGalleryValues({ fields: liftFields }, values) as LiftSettings;
-    const { meshes, facts, plan } = await buildTempleLift(s.lod as HallDetail, s);
-    return { meshes, facts, stage: liftStudy(plan) };
+    const { meshes, facts, plan, mechanisms } = await buildTempleLift(
+      s.lod as HallDetail,
+      s,
+      true,
+      true,
+    );
+    return {
+      meshes,
+      facts,
+      stage: liftStudy(plan, !!mechanisms && !plan.c.openParked),
+      ...(mechanisms && { mechanisms }),
+    };
   },
 };
 export function jediLiftCards(manifest: { readonly namespace: string; readonly version: string }) {

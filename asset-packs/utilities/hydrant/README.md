@@ -6,7 +6,15 @@ Decorative sealed casting with clocked branches, bonnet, bolted base and keeper.
 
 The concentric foot, skirt, cylinder, collar and tapered bonnet meet at normalized height stations. An individual outlet turns its own local axis around the central stem; `spread` is the total arc when there is more than one stub. Stub radius is limited to 8.3% of casting height to preserve room around the bonnet. `datum.crown` is the top of the external silhouette. Each `datum.stub.N` records a closed cap face with outward local +Y, not an operational connection.
 
-A static U-shaped chain uses equally sized, independently pickable bored links. The count follows available clearance and stations come from inverting the arc length of the drape, so links do not shrink at the bottom of the loop. Near adds the chain and flange studs. Middle retains skirt ribs and cap hardware. Far retains the cast body and sealed branches. No actions, hydraulic behaviour or mechanical assembly are exposed.
+A static U-shaped chain uses equally sized, independently pickable bored links. The count follows available clearance and stations come from inverting the arc length of the drape, so links do not shrink at the bottom of the loop. Near adds the chain and flange studs. Middle retains skirt ribs and cap hardware. Far retains the cast body and sealed branches. The casing remains sealed; no hydraulic behaviour is exposed.
+
+## After building in Models
+
+Near and mid expose **Cap** indexing on each visible external hex fitting.
+The cover and hex head turn together about their own surveyed radial axis,
+without moving the keeper links, collar, other outlets or bonnet. The far
+representation has no indexed hardware. Nothing detaches, and the model
+has no valve, water service or fluid behaviour.
 
 ## Editable examples
 

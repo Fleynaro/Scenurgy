@@ -65,7 +65,15 @@ export default article({
     g.rod("ink.pool", "ink", [0, mouth + 4, 0], [0, mouth + 4 + fill * t, 0], a - 0.42 * t);
     g.loop("bottle.rim", "brass", [0, mouth + 4, 0], "xz", a, a, t);
     // An opened lid stands behind the opening. The hinge follows the diameter of the neck.
-    if (lid) {
+    if (lid && g.interactive) {
+      const closure = mouth + 4 + t + 0.65,
+        z = -a - t,
+        depth = Math.min(9, 2 + lid * 0.18);
+      g.rod("stopper.hinge", "brass", [-a, closure, z], [a, closure, z], 2.9);
+      g.rod("stopper.seat", "brass", [0, mouth + 2, z + 2], [0, closure, z], 2.5);
+      g.rod("stopper.lid", "accent", [0, closure, 0], [0, closure + depth, 0], a + t);
+      g.hinge("stopper", "Inkwell lid", [0, closure, z], [-1, 0, 0], 1.75, ["stopper.lid"]);
+    } else if (lid) {
       g.rod("stopper.hinge", "brass", [-a, mouth + 4, -a - t], [a, mouth + 4, -a - t], 2.9);
       g.rod(
         "stopper.lid",

@@ -12,6 +12,12 @@ The CPU studio render above uses **Cabinet shop**, not a concept illustration. O
 - **Small hand brace**: Short handle with a narrow four-spoke drive.
 - **Long frame drill**: Ten spokes and a long crank arm.
 
+## Retained Gallery inspection
+
+**Interact**: geared crank, drive wheel and spindle. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

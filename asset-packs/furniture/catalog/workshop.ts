@@ -1,4 +1,9 @@
 import type { AssetConstruction, AssetPart, ColliderRecipe, LocalPose } from "@scenurgy/asset-sdk";
+import type {
+  MechanismControl,
+  MechanismManifest,
+  MechanismOutput,
+} from "@scenurgy/asset-sdk/mechanisms";
 import { add, along, axes, Batch, euler, mix, scale, type Basis } from "./mesh";
 import { key, local, substrates, type V, type Lod, type Stock, type Studio } from "./stock";
 
@@ -14,6 +19,26 @@ export function row(count: number, halfSpan: number, emit: (x: number, index: nu
 /** @param position - Part-local position. Mesh batches already use asset space;
  * part frames remain parallel for indexing ports and axis-aligned proxies. */
 const pose = (position: V): LocalPose => ({ position, rotation: [0, 0, 0, 1] });
+/** Native boards use the same Rz Ry Rx basis as the mesh's euler() function.
+ * Never rotate an already expanded asset-space AABB around a door hinge: that
+ * leaves a phantom wedge across the opening as the door swings back. */
+function boardRotation([pitch, yaw, roll]: V): LocalPose {
+  const sx = Math.sin(pitch / 2),
+    cx = Math.cos(pitch / 2);
+  const sy = Math.sin(yaw / 2),
+    cy = Math.cos(yaw / 2);
+  const sz = Math.sin(roll / 2),
+    cz = Math.cos(roll / 2);
+  return {
+    position: [0, 0, 0],
+    rotation: [
+      sx * cy * cz - cx * sy * sz,
+      cx * sy * cz + sx * cy * sz,
+      cx * cy * sz - sx * sy * cz,
+      cx * cy * cz + sx * sy * sz,
+    ],
+  };
+}
 /** Logical leaf, represented by an analytic envelope and a deferred emitter.
  * Structural stock survives every LOD; omitted details have no render hits. */
 interface Leaf {
@@ -21,6 +46,9 @@ interface Leaf {
   readonly stock: Stock;
   readonly at: V;
   readonly size: V;
+  /** A moving angled board needs its own tight oriented contact. The enclosing
+   * asset-space AABB above is only the union bound of the resting workshop. */
+  readonly panel?: { readonly size: V; readonly angles: V };
   readonly last: Lod;
   readonly draw: (batch: Batch) => void;
 }
@@ -31,6 +59,24 @@ function envelope(basis: Basis, d: V): V {
     Math.abs(basis[0][i]) * d[0] + Math.abs(basis[1][i]) * d[1] + Math.abs(basis[2][i]) * d[2];
   return [project(0), project(1), project(2)];
 }
+/** Builders supply either one common operation or a short ordered stroke
+ * per emitted owner, e.g. successive slats turning a corner at different
+ * fractions of a shared actuator. Maps remain private to the workshop. */
+export type JointOperation =
+  | Omit<Extract<MechanismOutput, { kind: "translate" }>, "part">
+  | Omit<Extract<MechanismOutput, { kind: "hinge" }>, "part">;
+interface JointMotion extends Omit<MechanismControl, "outputs"> {
+  readonly motion:
+    | JointOperation
+    | { readonly steps: readonly JointOperation[] }
+    | ReadonlyMap<string, readonly JointOperation[]>;
+  readonly fixed?: readonly string[];
+}
+interface JointBinding {
+  readonly descriptor: Omit<JointMotion, "fixed">;
+  readonly leaves: readonly Leaf[];
+}
+
 /** A recipe is planned once as variably sized joinery, not as high-poly mesh.
  * Only materialisation allocates vertex/index arrays for the requested LOD. */
 export class Workshop {
@@ -38,9 +84,45 @@ export class Workshop {
   private readonly mounts = new Map<string, V>();
   private readonly feet = new Map<string, V>();
   private readonly edge: number;
-  /** @param params - Controls that affect all joints in this piece. */
-  constructor(params: Studio) {
+  private readonly joints: JointBinding[] = [];
+  /** @param params - Controls that affect all joints in this piece.
+   * @param interactive - True only for an independently versioned transient
+   * Gallery request or an independently installed, versioned World recipe. */
+  constructor(
+    params: Studio,
+    readonly interactive = false,
+  ) {
     this.edge = 0.012 + 0.15 * params.rounding;
+  }
+  /** Emit the joint geometry once and retain exact produced leaf ownership.
+   * Addresses come from the machining joint, not a label search on rendered
+   * data. Fixed hardware still belongs to the original material/semantic batches. */
+  moving(joint: JointMotion, emit: () => void): void {
+    const start = this.leaves.length;
+    emit();
+    if (!this.interactive) return;
+    const { fixed, ...descriptor } = joint;
+    const anchored = new Set(fixed);
+    this.joints.push({
+      descriptor,
+      leaves: this.leaves.slice(start).filter((leaf) => !anchored.has(leaf.id)),
+    });
+  }
+  /** Resolve outputs for only the actual resident LOD. A distant missing
+   * moulding has no optical geometry and therefore no phantom moving output. */
+  mechanisms(level: Lod): MechanismManifest | undefined {
+    const controls = this.joints.flatMap(({ descriptor: { motion, ...descriptor }, leaves }) => {
+      const outputs = leaves
+        .filter((leaf) => leaf.last >= level)
+        .flatMap(({ id: part }) => {
+          const operations =
+            "kind" in motion ? [motion] : "steps" in motion ? motion.steps : motion.get(part);
+          if (!operations?.length) throw Error("Missing stroke for moving stock: " + part);
+          return operations.map((operation) => ({ ...operation, part }));
+        });
+      return outputs.length ? [{ ...descriptor, outputs }] : [];
+    });
+    return controls.length ? { schemaVersion: 1, controls } : undefined;
   }
   /** @param id - Semantic role and occurrence. @param stock - Surface role.
    * @param at - Centre. @param size - Width, height and depth. @param angles -
@@ -62,6 +144,7 @@ export class Workshop {
       stock,
       at,
       size: envelope(frame, size),
+      ...(this.interactive && angles.some((v) => v !== 0) && { panel: { size, angles } }),
       last,
       draw: (batch) => {
         batch.panel(at, frame, size, soft, roundDepth);
@@ -197,16 +280,23 @@ export class Workshop {
   /** @param wall - Use wall rather than floor support. @param mass - Nominal kg.
    * @returns Stable component tree and conservative per-member broad-phase
    * proxies. A contact box is not the surface used by Semantic Vision. */
-  declare(wall: boolean, mass: number): AssetConstruction {
+  declare(wall: boolean, mass: number, leaseMovingContacts = false): AssetConstruction {
     const root = local("frame"),
       zero = pose([0, 0, 0]);
     const parts: AssetPart[] = [{ id: root, type: key("part.frame"), pose: zero }];
     const groups = new Set<string>(),
       ids = new Set<string>();
     const colliders: ColliderRecipe[] = [];
+    // Gallery preview never certifies stock as a frozen moving-body proxy.
+    // Only a separate native runtime edition may lease its analytic boxes.
+    // Signed v1 recipes have no recorded joints and retain original colliders.
+    const moving =
+      this.interactive && !leaseMovingContacts
+        ? new Set(this.joints.flatMap(({ leaves }) => leaves.map((leaf) => leaf.id)))
+        : undefined;
     const min: [number, number, number] = [Infinity, Infinity, Infinity],
       max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-    const slots = this.leaves.map(({ id, stock, at, size, last }) => {
+    const slots = this.leaves.map(({ id, stock, at, size, last, panel }) => {
       if (ids.has(id) || size.some((d) => !Number.isFinite(d) || d <= 0))
         throw Error("Invalid joinery: " + id);
       ids.add(id);
@@ -222,13 +312,13 @@ export class Workshop {
         parts.push({ id: parent, parent: root, type: key("part.assembly"), pose: zero });
       }
       parts.push({ id: part, parent, type: key("part." + role), pose: pose(at) });
-      if (last === 2)
+      if (last === 2 && !moving?.has(id))
         colliders.push({
           id: part,
           part,
           response: "solid",
-          pose: zero,
-          shape: { kind: "box", size },
+          pose: leaseMovingContacts && panel ? boardRotation(panel.angles) : zero,
+          shape: { kind: "box", size: leaseMovingContacts && panel ? panel.size : size },
         });
       return {
         id: part,

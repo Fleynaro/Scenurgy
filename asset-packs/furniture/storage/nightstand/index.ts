@@ -1,29 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  turning,
-  hardware,
-  ash,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop, side, sides } from "../../catalog/workshop";
 import { legs, drawer } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([0.49, 0.62, 0.43]),
-  ...hardware,
-  ...turning,
-  open: dial("Drawer travel", 0.27, 0, 0.74),
-  lift: dial("Shelf / height", 0.21, 0.11, 0.38),
-  face: dial("Drawer depth / height", 0.27, 0.18, 0.36),
-  rim: dial("Backstop / height", 0.045, 0, 0.13, 0.005),
-  grip: dial("Pull span / width", 0, 0, 0.4),
-  shelfCount: count("Open shelves", 1, 1, 2),
-};
 /** A single floating drawer above an open shelf sits between four tall tapered nightstand legs. */
 export class NightstandBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -70,6 +50,7 @@ export default register(new NightstandBuilder(controls), {
   category: "Storage",
   description:
     "A single floating drawer above an open shelf sits between four tall tapered nightstand legs.",
+  galleryMotion: true,
   mass: 11,
   examples: [
     ["Bedside", "Knob pull and a single open lower tray.", { ...walnut }],

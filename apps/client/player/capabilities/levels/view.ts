@@ -4,15 +4,12 @@ import { Scene } from "@babylonjs/core/scene";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Material } from "@babylonjs/core/Materials/material";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 import "@babylonjs/core/Layers/effectLayerSceneComponent";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
+import { mountMechanismDraws } from "../../../rendering/mechanism-draws";
 import type { Vec3 } from "@scenurgy/contracts";
 
 /** @param canvas - Owned by this generation only. @param model -
@@ -42,38 +39,7 @@ export function createLevelView(canvas: HTMLCanvasElement, model: GalleryModel) 
     const fill = new HemisphericLight("fill", new Vector3(0.23, 1, 0.32), scene);
     fill.intensity = 0.76;
     fill.groundColor = new Color3(0.32, 0.38, 0.48);
-    const surfaces = new Map<string, PBRMaterial>();
-    for (const batch of model.meshes) {
-      const mesh = new Mesh(batch.part, scene);
-      const data = new VertexData();
-      data.positions = batch.positions;
-      data.indices = batch.indices;
-      if (batch.normals) data.normals = batch.normals;
-      data.applyToMesh(mesh);
-      mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-      mesh.freezeWorldMatrix();
-      const key = JSON.stringify([
-        batch.color,
-        batch.opacity,
-        batch.roughness,
-        batch.metallic,
-        batch.emission,
-      ]);
-      let mat = surfaces.get(key);
-      if (!mat) {
-        mat = new PBRMaterial(batch.material, scene);
-        mat.backFaceCulling = false;
-        mat.twoSidedLighting = true;
-        mat.albedoColor = new Color3(...batch.color).toLinearSpace();
-        mat.emissiveColor = mat.albedoColor.scale(batch.emission ?? 0);
-        mat.roughness = batch.roughness ?? 0.5;
-        mat.metallic = batch.metallic ?? 0.4;
-        mat.alpha = batch.opacity ?? 1;
-        mat.maxSimultaneousLights = 5;
-        surfaces.set(key, mat);
-      }
-      mesh.material = mat;
-    }
+    const project = mountMechanismDraws(scene, model);
     const glow = new GlowLayer("diffusers", scene, { blurKernelSize: 38, mainTextureRatio: 0.5 });
     glow.intensity = 0.46;
     const bounce = [
@@ -88,11 +54,12 @@ export function createLevelView(canvas: HTMLCanvasElement, model: GalleryModel) 
       light.intensity = energy;
       light.range = 11;
       scene.onBeforeRenderObservable.add(() => {
-        const direction = camera.getForwardRay().direction;
+        const active = scene.activeCamera ?? camera;
+        const direction = active.getForwardRay().direction;
         light.position.copyFromFloats(
-          camera.position.x + direction.x * depth,
-          camera.position.y + height,
-          camera.position.z + direction.z * depth,
+          active.position.x + direction.x * depth,
+          active.position.y + height,
+          active.position.z + direction.z * depth,
         );
       });
     }
@@ -109,7 +76,7 @@ export function createLevelView(canvas: HTMLCanvasElement, model: GalleryModel) 
       scene.dispose();
       engine.dispose();
     };
-    return { scene, engine, camera, set, dispose };
+    return { scene, engine, camera, set, project, dispose };
   } catch (e) {
     scene.dispose();
     engine.dispose();

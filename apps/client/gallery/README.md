@@ -23,6 +23,10 @@ The **Star Wars** pack filter contains four cruisers, a light freighter, a Repub
 - **Munificent-class star frigate** opens at `/models.html?model=star-wars%2Fmunificent`. Start with the 825 m Separatist hull, select **Banking Clan** to see the broader ochre variant or choose **Silent picket** for clipped wings and a dark bridge. Compare **Wing span** from above and **Fin height** from the side. [Frigate builder](../../../asset-packs/star-wars/spacecraft/ships/munificent/README.md)
 - **Imperial Star Destroyer** opens at `/models.html?model=star-wars%2Fstar-destroyer`. Compare **Imperial fleet** and **Sealed hangar** from the underside to see both door leaves on the same 1,600 m hull. Choose **Silent running** for dark drive outlets and unlit windows. Switch the two light circuits independently or edit the hull length and panel density. [Imperial builder](../../../asset-packs/star-wars/spacecraft/ships/star-destroyer/README.md)
 
+## Live controls
+
+Use [**Interact**](interactions/README.md) on a capable model to move a part after generation. Set a target, stop mid-stroke or return to the generated position. Repeated children are selected by their own paths. The same controls are available in **Flight mode** before loading a damage snapshot. **Parameters** and saved settings remain the construction recipe.
+
 ## Browse and inspect
 
 - Press **/** to search names, descriptions, tags, identifiers, presets and controls. Every word must match somewhere. Combine category, pack, preview mode and favorites. Favorites use browser storage when available.
@@ -48,6 +52,16 @@ Choose **Wearables** in the Asset Browser, or open an equipment-enabled characte
 - Undo and redo cover whole outfit edits. Save settings from either tab. Version 1 remains the standalone format; version 2 stores the body key and its complete values plus every worn item's ID, version, parameter schema and values. Loading requires an installed matching provider and validates all items together. It never fetches a plugin. A worker refusal leaves the last successful model visible and the new draft unapplied.
 - [Discovery](wardrobe-registry.ts) joins the existing worker-only `gallery.ts` loading with trusted pack-local `wearables.ts` modules. The latter export a default list of SDK providers and optional `outfits` (provider ID lists). New bodies opt in through `GalleryBuilder.equipmentBody`, optionally naming starter providers and inactive controls. The [panel](OutfitPanel.tsx) only edits [recipes](wardrobe.ts). The runtime owns actual slot admission, geometry fitting and masking; the gallery still measures geometry and transfers buffers on the existing cancellable session. It is not a persistent inventory or a general cloth simulator.
 - Run `npm exec vitest run tests/unit/gallery-wardrobe.test.ts` and `npm run test:browser -- outfit.spec.ts`. [Recipe checks](../../../tests/unit/gallery-wardrobe.test.ts) substitute unrelated pins and reject lost inputs. [Browser checks](../../../tests/browser/outfit.spec.ts) cover real pack discovery, body switching, garment dye, refitting, pose and file restoration.
+
+### Retained Outfit body
+
+The first equipped look prepares a neutral actor. **Equip**, **Remove** and garment edits still send an ordinary `build` job. The worker refits the selected providers, checks slots and clearances, recomputes hidden anatomy, and returns fresh geometry for the existing viewer. It reuses the underlying body and rig, not the fitted draws. **Clear outfit** (or removing the last item) returns to the standalone preset.
+
+The [worker cache](retained-wardrobe.ts) admits one opt-in immutable body, keyed by the installed builder and its factory, card key and **all checked body values** including LOD, ancestry and any rig, seed or quality controls the provider exposes. Renderer-only quality is not a body parameter. A body change, clearing the outfit or opening a damage session evicts it. Thumbnail and source requests do not borrow it.
+
+Admission stops at 8 MiB of distinct backing allocations, 32,768 descriptor visits, depth 32 or 262,144 UTF-16 units of keys and values. Oversized or unsupported bodies still use the ordinary one-shot path. Shared allocations must remain attached in the worker: structured clone copies those streams; independent garment arrays transfer normally. The receipt reports retained backing bytes and the bytes excluded from transfer, not total JS heap or GPU cost.
+
+[Installed slot and ownership checks](../../../tests/integration/assets/retained-wardrobe.test.ts) cover both actor cards and three detail levels. [Native helmet removal and refitting](../../../tests/browser/classic-stormtrooper.spec.ts) checks the same actor and live canvas through the **Outfit** UI.
 
 ## Procedural movement
 

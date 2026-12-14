@@ -33,7 +33,7 @@ export default design({
     ],
   ],
   draw(f, p) {
-    const { height: h, radius: r, reach: a } = p;
+    const { height: h, radius: r } = p;
     const n = r * p.neck * 0.01,
       y = h * (1 - p.shoulder * 0.01);
     f.turn("bottle", "ceramic", [
@@ -52,10 +52,41 @@ export default design({
     // A shared height datum binds all three pump parts; the tip must not
     // separate from the button when extending the nozzle.
     const top = h + p.collar + p.plunger;
+    // The moving spout must clear the collar at full travel even on a
+    // short-reach bottle with the widest neck and the tallest pump.
+    const a = f.live ? Math.max(p.reach, n + 8) : p.reach,
+      drop = f.live ? Math.min(p.drop, p.collar + 5) : p.drop;
     f.cyl("cap", "edge", n + 2, h, h + p.collar);
     f.cyl("stem", "grip", n * 0.58, h + p.collar, top);
     f.panel("pump", "grip", [a * 0.45, top, 0], [a + 23, 11, 21], 9);
-    f.rod("outlet", "grip", [a, top, 0], [a, top - p.drop, 0], 5.5);
-    f.cyl("opening", "rubber", 3.9, top - p.drop - 0.3, top - p.drop, [a, 0, 0], 3.9, 1, f.wire);
+    f.rod("outlet", "grip", [a, top, 0], [a, top - drop, 0], 5.5);
+    f.cyl("opening", "rubber", 3.9, top - drop - 0.3, top - drop, [a, 0, 0], 3.9, 1, f.wire);
+
+    f.live?.add({
+      id: "press",
+      path: ["pump"],
+      label: "Dispenser",
+      initial: 0,
+      durationTicks: 14,
+      stops: [
+        { id: "up", value: 0, label: "Released" },
+        { id: "down", value: 1, label: "Pressed" },
+      ],
+      outputs: [
+        {
+          part: "stem",
+          kind: "axialScale",
+          anchor: [0, h + p.collar, 0],
+          axis: [0, 1, 0],
+          initialScale: 1,
+          finalScale: 6 / p.plunger,
+        },
+        ...["pump", "outlet", "opening"].map((part) => ({
+          part,
+          kind: "translate" as const,
+          delta: [0, 6 - p.plunger, 0] as const,
+        })),
+      ],
+    });
   },
 });

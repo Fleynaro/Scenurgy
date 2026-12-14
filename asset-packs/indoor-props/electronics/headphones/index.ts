@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 
 /** Over-ear headphones with adjustable cups, padded headband, ear seals and an optional microphone boom. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -106,7 +107,30 @@ export default article({
           1,
         );
     }
-    if (boom) {
+    if (boom && g.interactive) {
+      // Route the first arm outside the earcup and only turn in towards the
+      // mouth beyond the ear radius. A very short request gets a fitted stub:
+      // no phantom microphone passing through the ear seal during the sweep.
+      const pin = x + d + 9,
+        reach = Math.max(r + 20, boom);
+      g.rod("ears.socket", "accent", [x + d + 2, r, 0], [pin + 3, r, 0], 7);
+      g.rod("mic.arm", "steel", [pin, r, 0], [pin, r * 0.35, reach], 3.3);
+      g.rod("mic.elbow", "steel", [pin, r * 0.35, reach], [a * 0.62, r * 0.25, reach], 3.3);
+      g.oval("mic.capsule", "rubber", [a * 0.62, r * 0.25, reach], [15, 10, 10]);
+      // Do not bring the elbow right over the headband: keep positive Z
+      // clearance between it and the bridge, even on the smallest cup.
+      g.joint({
+        path: ["mic"],
+        id: "raise",
+        label: "Microphone boom",
+        initial: 0,
+        durationTicks: 38,
+        stops: detents(["Speaking", "Raised", "Stowed"]),
+        motions: [
+          { root: "mic", kind: "hinge", pivot: [pin, r, 0], axis: [1, 0, 0], radians: -1.35 },
+        ],
+      });
+    } else if (boom) {
       g.rod("mic.arm", "steel", [a, r, 0], [a * 0.62, r * 0.25, boom], 3.3);
       g.oval("mic.capsule", "rubber", [a * 0.62, r * 0.25, boom], [15, 10, 10]);
     }

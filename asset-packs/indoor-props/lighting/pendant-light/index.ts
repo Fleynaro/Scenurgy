@@ -94,6 +94,18 @@ export default article({
         [x, y - collar - h - 7, z],
         r * 0.92,
       );
+      // Survey every diffuser; larger sets share the bounded live circuits.
+      g.practical(
+        "drop" + String(i + 1),
+        name + ".lens",
+        [x, y - collar - h - 10, z],
+        p.lightColor,
+        1.15,
+        0.72,
+        p.brightness || 0.58,
+        p.brightness > 0,
+        "Pendant " + String(i + 1) + " power",
+      );
       g.loop(name + ".rim", "accent", [x, y - collar - h, z], "xz", r, r, 2.2, 1);
     }
   },

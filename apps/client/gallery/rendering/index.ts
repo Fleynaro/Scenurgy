@@ -1,4 +1,8 @@
-import { galleryFlowStride } from "@scenurgy/asset-sdk";
+import {
+  galleryFlowStride,
+  galleryLensOwners,
+  type GalleryLightControl,
+} from "@scenurgy/asset-sdk";
 import type { FlightHost, FlightLayer } from "../range/host";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -29,6 +33,13 @@ import { ScatteringShell } from "./scattering-shell";
 import { ClearFinish, ApertureEmission } from "./clear-finish";
 import { Microstructure, StockGrain } from "./microstructure";
 import { PanelPatina } from "./patina";
+import {
+  AffineDraw,
+  createInteractionPlayer,
+  ownerOf,
+  type InteractionPlayer,
+  type InteractionContinuation,
+} from "../interactions/player";
 import { RigPlayer } from "./rig";
 import { influenced } from "./isolation";
 import { createProps } from "./props";
@@ -83,12 +94,19 @@ export interface MotionLayer {
 
 /** One scene/context reused across parameter edits, picks and camera changes. */
 export interface Viewer {
+  /** Local actuators for this exact installed instance, if any. */
+  readonly interactions: InteractionPlayer | undefined;
   /** @param start - Start a transient layer on the current model.
    * @returns Release it without writing to the source model. */
   flight(start: (host: FlightHost) => FlightLayer): () => void;
   /** @param model - Complete worker projection. @param fit - Reset the camera and pose when true.
+   * @param carry - Compatible strokes for an LOD-only rebuild of the same instance.
    * @returns Preview controls for a rig, valid until the next successful replacement or disposal. */
-  setModel(model: GalleryModel, fit: boolean): RigPlayer | undefined;
+  setModel(
+    model: GalleryModel,
+    fit: boolean,
+    carry?: InteractionContinuation,
+  ): RigPlayer | undefined;
   /** @param options - Complete desired inspection state. */
   setOptions(options: ViewOptions): void;
   /** @param view - Reset framing and target to this named orientation. */
@@ -180,6 +198,10 @@ export function createViewer(
   const listeners = new AbortController();
   let items: { source: GalleryMesh; mesh: Mesh }[] = [];
   let player: RigPlayer | undefined;
+  let interactions: InteractionPlayer | undefined;
+  const lenses = new Map<string, GalleryLightControl>();
+  const emitterDraws = new Map<string, Mesh[]>();
+  const practicalPower = new Map<string, number>();
   let flight: FlightLayer | undefined;
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
@@ -247,7 +269,9 @@ export function createViewer(
       (source.opacity ?? 1) === 1
         ? (source.surfaceMap.grain ?? 0)
         : 0;
+    const lens = lenses.get(ownerOf(source));
     const key = [
+      lens?.light ?? "-",
       grain,
       ...source.color,
       source.roughness ?? 0.7,
@@ -395,6 +419,8 @@ export function createViewer(
   function paint(now: number): void {
     frame = 0;
     if (!alive || document.hidden) return;
+    if (interactions?.moving && last && interactions.advance(Math.max(0, now - last) / 1000))
+      stage.shadows.getShadowMap()?.resetRefreshCounter();
     if (player?.playing && last) {
       player.advance(Math.max(0, Math.min(now - last, 80)) / 1000);
       stage.shadows.getShadowMap()?.resetRefreshCounter();
@@ -414,6 +440,7 @@ export function createViewer(
     }
     if (
       activeFlight ||
+      interactions?.moving ||
       awaitingShaders ||
       player?.playing ||
       options.rotate ||
@@ -610,6 +637,23 @@ export function createViewer(
     if (source.scatteringShell) mesh.alphaIndex = 1;
     mesh.receiveShadows = !space;
   }
+  /** The lens gets one model-local PBR material per static selection mode.
+   * Retain that material during travel; never retint a shared nearby draw. */
+  function setLensEmission(mesh: Mesh, lens: GalleryLightControl) {
+    if (!(mesh.material instanceof PBRMaterial)) return;
+    const value = (practicalPower.get(lens.light) ?? lens.initial) * lens.ratedEmission;
+    // Visibility is separate from selection/isolation, which own setEnabled.
+    // A cold filament stays in place; an extinguished flame must vanish.
+    if (lens.hideWhenOff) mesh.isVisible = value > 0;
+    mesh.material.albedoColor.scaleToRef(value, mesh.material.emissiveColor);
+    if (selectedPart() === mesh.name)
+      mesh.material.emissiveColor.addInPlace(new Color3(0.23, 0.12, 0.025));
+  }
+  function setPractical(lens: GalleryLightControl, value: number) {
+    practicalPower.set(lens.light, value);
+    stage.setPracticalPower(lens.light, value);
+    for (const mesh of emitterDraws.get(lens.lens) ?? []) setLensEmission(mesh, lens);
+  }
   /** Apply selection, same-part visibility and real native material wireframe. */
   function present(): void {
     const part = selectedPart();
@@ -618,6 +662,8 @@ export function createViewer(
         !!source.background || !options.isolate || part === undefined || source.part === part,
       );
       mesh.material = material(source, source.part === part);
+      const lens = lenses.get(ownerOf(source));
+      if (lens) setLensEmission(mesh, lens);
     }
     stage.shadows.getShadowMap()?.resetRefreshCounter();
     dirty();
@@ -625,6 +671,12 @@ export function createViewer(
   /** Release only the installed projection; scene and camera survive a parameter rebuild. */
   function clearModel(): void {
     flight?.dispose();
+    interactions?.dispose();
+    interactions = undefined;
+    lenses.clear();
+    emitterDraws.clear();
+    practicalPower.clear();
+    stage.resetPracticalPower();
     layer?.dispose();
     for (const { mesh } of items) {
       stage.shadows.removeShadowCaster(mesh);
@@ -758,7 +810,7 @@ export function createViewer(
     signal.throwIfAborted();
     // The manual painter consumes the pending wake, avoiding duplicate GPU work
     // while exporting a large sheet on an otherwise idle stage.
-    if (!flight && !options.rotate && !player?.playing) {
+    if (!flight && !options.rotate && !player?.playing && !interactions?.moving) {
       cancelAnimationFrame(frame);
       frame = last = 0;
     }
@@ -771,6 +823,9 @@ export function createViewer(
   }
   stage.light(options.light, options.intensity);
   return {
+    get interactions() {
+      return interactions;
+    },
     flight(start) {
       if (!alive || layer || flight || !items.length)
         throw Error("Flight requires a loaded model.");
@@ -877,7 +932,7 @@ export function createViewer(
         throw error;
       }
     },
-    setModel(model, fit) {
+    setModel(model, fit, carry) {
       const measured = measureModel(model);
       const previous = fit ? undefined : player?.pose;
       const previousFocus = view === "portrait" ? player?.rig.focus : undefined;
@@ -894,9 +949,23 @@ export function createViewer(
         backgroundRadius = Math.hypot(...sky.center) + Math.hypot(...sky.size) / 2 || 1;
       }
       try {
+        const affine = new Set(
+          model.mechanisms?.controls.flatMap((c) =>
+            c.outputs.filter((o) => o.kind === "axialScale").map((o) => o.part),
+          ),
+        );
+        for (const effect of model.lightControls ?? [])
+          for (const owner of galleryLensOwners(effect)) lenses.set(owner, effect);
         for (const source of model.meshes) {
-          const mesh = new Mesh(source.part, scene);
+          const Draw = affine.has(ownerOf(source)) ? AffineDraw : Mesh;
+          const mesh = new Draw(source.part, scene);
           items.push({ source, mesh });
+          const lens = lenses.get(ownerOf(source));
+          if (lens) {
+            const group = emitterDraws.get(lens.lens) ?? [];
+            group.push(mesh);
+            emitterDraws.set(lens.lens, group);
+          }
           geometry(mesh, source);
           if (space) {
             if (source.background) {
@@ -906,6 +975,15 @@ export function createViewer(
             } else mesh.renderingGroupId = 1;
           } else stage.shadows.addShadowCaster(mesh);
         }
+        if (model.mechanisms?.controls.length || model.lightControls?.length)
+          interactions = createInteractionPlayer(
+            model.mechanisms,
+            items,
+            wake,
+            carry,
+            model.lightControls,
+            setPractical,
+          );
         if (model.rig)
           player = new RigPlayer(
             scene,

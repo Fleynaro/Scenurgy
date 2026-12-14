@@ -1,31 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  tint,
-  hardware,
-  ash,
-  ebony,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, ebony, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop, side, sides } from "../../catalog/workshop";
 import { cabinet, front } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.18, 2.07, 0.56]),
-  ...hardware,
-  glass: tint("Glazing", 0xb7dcdd),
-  base: dial("Buffet / height", 0.41, 0.31, 0.52),
-  shelves: count("Glass shelves", 3, 1, 6),
-  doors: count("Vitrine doors", 2, 1, 4),
-  angle: dial("Vitrine opening (degrees)", 24, 0, 98, 1),
-  bars: count("Transoms per door", 2, 0, 4),
-  setback: dial("Upper case / depth", 0.69, 0.51, 0.91),
-  stock: dial("Frame width (m)", 0.031, 0.021, 0.043, 0.001),
-};
 /** A shallow glazed vitrine with translucent shelves rises above a deeper two-door serving cupboard. */
 export class ChinaCabinetBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -90,6 +68,7 @@ export default register(new ChinaCabinetBuilder(controls), {
   category: "Storage",
   description:
     "A shallow glazed vitrine with translucent shelves rises above a deeper two-door serving cupboard.",
+  galleryMotion: true,
   mass: 74,
   examples: [
     ["Display", "Brass pulls and a partly opened vitrine.", { ...walnut }],

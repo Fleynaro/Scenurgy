@@ -21,6 +21,9 @@ test("classic armor removes only the helmet and reveals the original face", asyn
 
   await page.goto("/models.html?model=characters%2Fhuman");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
+  await page.getByLabel("Rendering quality", { exact: true }).selectOption("hd");
+  await expect(canvas).toHaveAttribute("data-quality", "hd");
+  const retainedCanvas = await canvas.elementHandle();
   await buttons("Outfit").click();
   const picker = page.getByLabel("Wearable or outfit");
   await picker.selectOption({ label: "Classic stormtrooper · 9 items" });
@@ -30,6 +33,9 @@ test("classic armor removes only the helmet and reveals the original face", asyn
   await expect(viewer).toHaveAttribute("data-equipped", /star-wars\.classic\.helmet/u);
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(viewer).toHaveAttribute("data-fitting-body", "prepared");
+  const actor = await viewer.getAttribute("data-fitting-actor");
+  if (!actor) throw Error("The body was not admitted for reuse");
   const worn = ((await viewer.getAttribute("data-equipped")) ?? "").split(" ").filter(Boolean);
   expect(worn.filter((piece) => piece.startsWith(core))).toHaveLength(9);
   await camera.selectOption("front");
@@ -56,6 +62,9 @@ test("classic armor removes only the helmet and reveals the original face", asyn
   );
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
   await expect(viewer).toHaveAttribute("data-character", "characters/human");
+  await expect(viewer).toHaveAttribute("data-fitting-actor", actor);
+  await expect(viewer).toHaveAttribute("data-fitting-body", "reused");
+  expect(await retainedCanvas?.evaluate((el) => el.isConnected)).toBe(true);
   await camera.selectOption("front");
   await canvas.screenshot({ path: info.outputPath("classic-stormtrooper-helmet-off.png") });
   await buttons("Inspect").click();
@@ -63,5 +72,20 @@ test("classic armor removes only the helmet and reveals the original face", asyn
   expect(await plates.allTextContents()).toEqual(chestBefore);
   await filter.fill("mouth");
   await expect(actualFace).toBeVisible();
+  await buttons("Outfit").click();
+  await picker.selectOption("star-wars/wear-star-wars-classic-helmet");
+  await buttons("Equip").click();
+  await expect(row).toBeVisible();
+  await expect(viewer).toHaveAttribute("data-equipped", /star-wars\.classic\.helmet/u, {
+    timeout: 30000,
+  });
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30000 });
+  await expect(viewer).toHaveAttribute("data-fitting-actor", actor);
+  await expect(viewer).toHaveAttribute("data-fitting-body", "reused");
+  const restored = ((await viewer.getAttribute("data-equipped")) ?? "").split(" ").filter(Boolean);
+  expect(restored.sort()).toEqual([...worn].sort());
+  await buttons("Inspect").click();
+  await filter.fill("mouth");
+  await expect(actualFace).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

@@ -1,4 +1,4 @@
-import { canonicalJson } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson } from "@scenurgy/contracts";
 import type { GenerationAuthority, GenerationDraft, GenerationIR } from "@scenurgy/contracts";
 import type { WorldHead } from "@scenurgy/world";
 
@@ -6,7 +6,14 @@ import { decodeLevel, limits } from "../plan/spec";
 import type { LevelIntent } from "../plan/spec";
 import { levelsContext, levelsIds, levelsScope } from "./catalog";
 
-export { levelsWorld, levelsIds, levelsScope, levelsContext } from "./catalog";
+export {
+  levelsWorld,
+  levelsWorldForCatalog,
+  levelsIds,
+  levelsScope,
+  levelsContext,
+} from "./catalog";
+export type { LevelsWorldEdition } from "./catalog";
 export { decodeLevel, domains } from "../plan/spec";
 export type { LevelIntent } from "../plan/spec";
 
@@ -105,4 +112,15 @@ export function readLevelLayout(ir: GenerationIR): LevelIntent | undefined {
   } catch {
     return;
   }
+}
+
+/** The full World seed participates in the installation fingerprint. A
+ * Number conversion before hashing would alias distinct 128-bit seeds.
+ * Reuse this derivation for native generation and cold joint admission. */
+export async function resolveLevelSeed(
+  authored: LevelIntent,
+  version: string,
+  seed: WorldHead["seed"],
+) {
+  return authored.seed ?? Number.parseInt((await canonicalHash([version, seed])).slice(0, 8), 16);
 }

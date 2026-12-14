@@ -61,12 +61,21 @@ export default article({
     const { width: w, length: d, pages, sheet, cover: t, loops, strap, ribbon } = p;
     const h = pages * sheet + 2 * t;
     g.box("book.leaves", "paper", [0, h / 2, 0], [w - 6, h - 2 * t, d - 6], 0.7);
+    // A retained wire-bound cover pivots just beyond its loops. Preserve
+    // the original outer board as a fixed spine tab beneath those loops.
+    const tab = g.interactive
+      ? loops
+        ? Math.min(Math.max(4, h * 0.5 + 2), w * 0.22) + 2.5
+        : 4.5
+      : 0;
+    if (g.interactive)
+      g.box("binding.tab", "shell", [(tab - w) / 2, h - t / 2, 0], [tab, t, d], 0.7);
     for (const side of [-1, 1])
       g.box(
         "book.board" + String(side),
         "shell",
-        [0, h / 2 + (side * (h - t)) / 2, 0],
-        [w, t, d],
+        [side === 1 ? tab / 2 : 0, h / 2 + (side * (h - t)) / 2, 0],
+        [side === 1 ? w - tab : w, t, d],
         0.72,
       );
     // Page count affects the true thickness. Bound micro-detail with at most nine
@@ -95,7 +104,28 @@ export default article({
         i % 2 ? 0 : 1,
       );
     }
-    if (strap)
+    if (strap && g.interactive) {
+      // The band is a strap, not a solid block through the paper. Unhook
+      // it sideways before the board moves, then park at the page edge.
+      const width = Math.min(strap, w * 0.19);
+      const x = w * 0.35;
+      for (const s of [-1, 1]) {
+        g.box(
+          "elastic.cross" + String(s),
+          "accent",
+          [x, h / 2 + s * (h + 1) * 0.5, 0],
+          [width, 1, d + 2],
+          0.3,
+        );
+        g.box(
+          "elastic.return" + String(s),
+          "accent",
+          [x, h / 2, s * (d + 1) * 0.5],
+          [width, h, 1],
+          0.3,
+        );
+      }
+    } else if (strap)
       g.box(
         "closure.elastic",
         "accent",
@@ -112,5 +142,34 @@ export default article({
         0.24,
         1,
       );
+    if (g.interactive) {
+      g.joint({
+        id: "open",
+        path: ["cover"],
+        label: "Open notebook",
+        durationTicks: 70,
+        initial: 0,
+        motions: [
+          ...(strap
+            ? [
+                {
+                  root: "elastic",
+                  kind: "translate" as const,
+                  delta: [w * 0.17 + Math.min(strap, w * 0.19) / 2, 0, 0] as const,
+                  phase: [0, 0.25] as const,
+                },
+              ]
+            : []),
+          {
+            root: "book.board1",
+            kind: "hinge",
+            pivot: [tab - w / 2, h, 0],
+            axis: [0, 0, 1],
+            radians: Math.PI * 0.85,
+            phase: [strap ? 0.25 : 0, 1],
+          },
+        ],
+      });
+    }
   },
 });

@@ -55,7 +55,9 @@ export function measureModel(model: GalleryModel): ModelBounds {
  * Sparse silhouettes waste substantial space if all eight bounds corners
  * have to fit. Apply once on fit, never in the camera/animation render loop. */
 export function orbitRadius(
-  items: readonly { source: GalleryModel["meshes"][number] }[],
+  items: readonly {
+    source: Pick<GalleryModel["meshes"][number], "positions" | "indices" | "background">;
+  }[],
   center: readonly [number, number, number],
   alpha: number,
   beta: number,

@@ -75,3 +75,10 @@ Actual Models-card builds, Babylon WebGL2 with software rendering, studio lighti
 | Material batches                 |       9 |       9 |       9 |
 
 The default has 68 semantic parts including the root and 82 conservative contact boxes. Moving seam strips follow each leaf. Peripheral hardware and fine seams drop before the primary opening, its light arc and safety lenses. LOD changes do not change the physical recipe. [Focused tests](../../../../../tests/integration/assets/escape-pod-hatch.test.ts) trace the actual draws and the physical soup, including the partially blocked state, a non-tick fraction, multiple diameters, the step and the end wall. These desktop measurements do not establish a phone frame budget or a character-controller playtest.
+
+**Models interactions.** The escape hatch has one retained stroke controlling all
+four leaves and their attached seams. The collar, cassette and separate cabin do
+not move. `openFraction` is the initial position, not a rebuild-on-change control.
+The freestanding interior has no hatch interaction of its own.
+
+![Native Models capture: closed and open on the same resident hatch](retained-gallery-hatch.jpg)

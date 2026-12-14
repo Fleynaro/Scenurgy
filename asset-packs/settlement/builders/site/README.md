@@ -1,5 +1,48 @@
 # Procedural site stock
 
+## Operating the stock in Models
+
+Select a standalone stock card and open **Interact**. These controls act on the
+current instance without issuing another worker build. They do not alter signed
+survey stock, saved scenes or the site planner. The HD frames below are
+native Models canvases captured with the same [browser test](../../../../tests/browser/gallery-settlement-interactions.spec.ts).
+
+| Tent · both leaves drawn | Well · bucket raised | Lamp · power on |
+| --- | --- | --- |
+| ![Two canvas leaves gathered to the sloping entrance seams](../../previews/interaction-tent-both.jpg) | ![The raised pail clears the stone coping](../../previews/interaction-well-open.jpg) | ![Powered lantern lens in its fixed housing](../../previews/interaction-lamp-start.jpg) |
+
+- **Left canvas flap** and **Right canvas flap** draw independently to the two
+  sloping seams. Each leaf stays anchored along its own edge. The fabric folds
+  are authored, not simulated.
+- **Draw bucket** turns the fitted spindle, drum, arm and grip together. One
+  complete turn shortens the line by its winding circumference. The bail and
+  pail rise by that distance; reversing or stopping keeps the line taut.
+  The well does not simulate water transfer.
+- **Lantern power** switches the installed lens and a point light at its
+  measured centre. The posts, cage, cap and scene lights keep their original
+  state. No lighting is baked into the housing.
+
+- **Rudder angle** on both boat presets turns the blade and tiller together
+  on fixed stern fittings. The control starts amidships and stops at ±35°.
+  The **Sailing skiff** additionally exposes **Mainsail**: draw the cloth
+  towards its fixed mast-side edge in two stages, or set it again while
+  keeping the current rudder angle. The **Open launch** has no sail control.
+  [Rig geometry](gallery-rig.ts) is local to the Models preview. These are
+  installed mechanical parts, not steering physics, boarding or propulsion.
+
+The common dry inspection deck keeps the rudder visible. Both captures show
+the same boat with the blade held to starboard and a fixed camera.
+
+| Mainsail set | Mainsail furled |
+| --- | --- |
+| ![Skiff with deployed sail](../../previews/interaction-boat-starboard.jpg) | ![The same skiff with folded sail and unchanged tiller](../../previews/interaction-boat-furled.jpg) |
+
+[Installation](gallery-fittings.ts) reads the actual construction datums.
+[Focused tests](../../../../tests/integration/assets/settlement-operations.test.ts)
+check passage, gearing, light intensity and fixed surfaces across builds.
+
+## Site geometry
+
 [Signed wet section verification](tributary-support.ts) is a postcondition
 on both sides of an opt-in tributary, not a new mesh generator. A received
 block must contain actual upward water faces with exact projected

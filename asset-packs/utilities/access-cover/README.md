@@ -6,7 +6,14 @@ Circular lid, recessed seat, gasket and polar anti-slip relief.
 
 The origin lies under the centre of the seat. Inward from its outer radius, `rim` sets the ring width and `gap` a recessed elastomer gasket. The solid plate is lowered independently, then the remaining radial interval is split into raised annuli. Clocking each tread about its own radial station leans the cast marks without rotating the stamping at the centre. Width is limited by the inner chord to avoid bunching at high counts. Two opposing foot contacts meet the ring; `datum.lid` is the unembossed disk centre.
 
-Setting `badge` false removes the plaque but leaves the underlying casting. The near profile adds bolt heads and witness ticks, the middle keeps treads and annuli, and the far profile keeps the seat, plate, seal and hub. This is a closed cover, not a movable hatch or an opening in a road.
+Setting `badge` false removes the plaque but leaves the underlying casting. The near profile adds bolt heads and witness ticks, the middle keeps treads and annuli, and the far profile keeps the seat, plate, seal and hub. The SDK stock is seated. No road cut is created.
+
+## After building in Models
+
+**Inspection cover** moves the plate, hub, badge and tread together.
+The first quarter lifts clear of the bolts, the middle half moves it
+laterally and the final quarter lowers the underside to grade. The gasket,
+ring and perimeter studs stay fixed. Reverse to seat it in the same frame.
 
 ## Editable examples
 

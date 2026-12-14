@@ -1,8 +1,9 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
+import { buildGalleryProvider, galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
 import { design, fields, parameters } from "./parameters";
 import { presets } from "./presets";
+import { boardingMechanisms } from "./sides/door-mechanisms";
 
 /** Ordered exactly as the three provider representations. */
 const levels = [
@@ -80,7 +81,8 @@ const bus: GalleryBuilder = {
       import("./index"),
       import("./materials"),
     ]);
-    return buildGalleryProvider(
+    const motion = galleryArticulation(boardingMechanisms(p));
+    const model = await buildGalleryProvider(
       busesManifest,
       linkBus,
       { ...p, design },
@@ -89,7 +91,9 @@ const bus: GalleryBuilder = {
       palette(p),
       { min: [-160, 0, -160], max: [160, 80, 160] },
       "assembly",
+      motion.capture,
     );
+    return motion.publish(model);
   },
 };
 export default [bus] satisfies readonly GalleryBuilder[];

@@ -1,3 +1,5 @@
+import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
 import type { Yard } from "../workshop/assembly";
 import {
   choice,
@@ -11,7 +13,7 @@ import {
   variation,
   type Settings,
 } from "../workshop/settings";
-import { sides, turn, Y, type V } from "../workshop/stock";
+import { Z, sides, turn, Y, type V } from "../workshop/stock";
 import { annulus } from "../workshop/wedges";
 import { register } from "../workshop/provider";
 const controls = {
@@ -44,6 +46,45 @@ type Params = Settings<typeof controls>;
  * pipe network, flow simulation, functional construction or terrain. */
 class WindpumpBuilder {
   readonly controls = controls;
+  /** @param p - Hub height and blade section.
+   * @param stock - Verified hardware. An oversized four-blade rotor may
+   * clear the ground at its initial phase but strike it during a turn. The
+   * worst projected tip includes half the pitched sheet thickness (11 mm).
+   * A stripped rotor still has its rim/spokes, but not the sail envelope. */
+  preview(p: Params, stock: AssetConstruction) {
+    const pivot = stock.attachments.find((port) => port.id === "socket.axis")?.pose.position;
+    if (!pivot) throw Error("Missing windpump axis");
+    const angle = (p.pitch * turn) / 360;
+    const reach =
+      p.radius * Math.tan(Math.PI / p.blades) * p.chord * Math.cos(angle) + 0.011 * Math.sin(angle);
+    if (
+      Math.hypot(p.radius, reach) >= pivot[1] &&
+      stock.parts.some((part) => part.type === "rural-stock:part.blade")
+    )
+      return {};
+    // End half a blade pitch away so a symmetric wheel has a visible
+    // index change. The vane and the pump rod are not rotor children.
+    const joint: GalleryJoint = {
+      id: "index",
+      path: ["rotor"],
+      label: "Rotor index",
+      initial: 0,
+      durationTicks: 300,
+      stops: [
+        { id: "rest", label: "Initial phase", value: 0 },
+        { id: "turn", label: "Spin rotor", value: 1 },
+      ],
+      motions: ["group.rotor", "drive.axle.0"].map((root) => ({
+        root,
+        kind: "hinge",
+        pivot,
+        axis: Z,
+        radians: 2 * turn + Math.PI / p.blades,
+      })),
+    };
+    return { joints: [joint] };
+  }
+
   /** @param w - Assembly. @param p - Checked geometry. */
   compose(w: Yard, p: Params) {
     const h = p.height,
@@ -162,8 +203,7 @@ export default register(new WindpumpBuilder(), {
   name: "Windpump",
   category: "Water supply",
   kg: 570,
-  description:
-    "Standing lattice frame, pitched rotor, vane and optional wellhead. Static geometry only.",
+  description: "Standing lattice frame, indexable rotor, vane and optional static wellhead.",
   sheet: new URL("./examples.jpg", import.meta.url).href,
   examples: [
     ["Prairie rotor", "Pale steel sails and a brass-edged tail.", {}],

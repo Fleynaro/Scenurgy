@@ -2,6 +2,7 @@ import { passageStudy } from "../../transfer-corridors/study";
 import { escapeGalleryDefaults } from "../controls";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryField } from "@scenurgy/asset-sdk";
 import { buildEscapePodScene } from "./index";
+import { escapePodModel } from "./motion";
 import { decodeHatchStates, hatchStateWireBudget } from "./plan";
 
 const fields: readonly GalleryField[] = [
@@ -129,7 +130,7 @@ export const escapePodSceneGallery: GalleryBuilder = {
       cutaway: values.cutaway,
     });
     const { width, height, lamp, gain } = escapeGalleryDefaults;
-    return {
+    return escapePodModel(result, {
       ...result,
       stage: passageStudy(result.run, {
         width,
@@ -138,6 +139,6 @@ export const escapePodSceneGallery: GalleryBuilder = {
         glow: gain,
         cutaway: values.cutaway,
       }),
-    };
+    });
   },
 };

@@ -39,13 +39,14 @@ export const shipLayoutGallery: GalleryBuilder = {
   async build(values, project = levelView) {
     const { lod, ...edits } = checkedGalleryValues({ fields: shipLayoutFields }, values);
     if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Unknown ship detail");
-    const source = await buildInvisibleHandLayout(lod, edits);
+    const source = await buildInvisibleHandLayout(lod, edits, true);
     const { meshes, facts } = source;
     const { width, height, depth, lamp, gain } = mainHangarDefaults;
     return project(
       {
         meshes,
         facts,
+        ...(source.mechanisms && { mechanisms: source.mechanisms }),
         stage: interiorStage({
           width,
           height,

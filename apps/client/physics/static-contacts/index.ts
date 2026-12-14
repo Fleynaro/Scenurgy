@@ -21,6 +21,14 @@ export type { StaticContactPayload, StaticContactPin } from "./source";
 
 /** The host must account for EVERY solid affecting this convex measured volume. An AABB of
  * imported meshes, camera frustum or chunk extrema is not a statement that missing space is clear. */
+/** A companion owns already validated movers, never anonymous bodies or static fallbacks. */
+export interface AttachedContacts {
+  readonly bodies: number;
+  readonly owners: SolidRayDomain["owners"];
+  intact(): boolean;
+  dispose(): void;
+}
+
 export interface StaticContactGrant extends PhysicalStamp {
   readonly covered: AssetBounds;
   readonly pins: readonly StaticContactPin[];
@@ -56,6 +64,7 @@ export async function activateStaticContacts(
   latest: () => PhysicalStamp | undefined,
   options: {
     readonly signal?: AbortSignal;
+    readonly attach?: () => AttachedContacts;
     readonly observation?: Pick<OperationObservation, "finish">;
   } = {},
 ): Promise<StaticContactActivation> {
@@ -67,8 +76,9 @@ export async function activateStaticContacts(
   // Export a lookup capability only; a JS consumer cannot cast it back to Map to rewrite attribution.
   const attribution = Object.freeze({
     get: (body: PhysicsBody): DurableId | undefined =>
-      released || revoked ? undefined : owners.get(body),
+      released || revoked ? undefined : (owners.get(body) ?? attached?.owners.get(body)),
   });
+  let attached: AttachedContacts | undefined;
   let released = false,
     revoked = false,
     triangles = 0,
@@ -77,6 +87,7 @@ export async function activateStaticContacts(
   function dispose(): void {
     if (released) return;
     released = true;
+    attached?.dispose();
     for (const b of bodies) b.dispose();
     for (const s of shapes) s.dispose();
     for (const r of roots) r.dispose();
@@ -171,14 +182,16 @@ export async function activateStaticContacts(
       owners.set(body, s.owner);
       triangles += s.indices.length / 3;
     }
+    attached = options.attach?.();
     // Do not lend a certificate to unowned bodies, even if the requested ray would miss them.
     // This is a bounded identity check (<=16); stamp changes or unexpected membership latch revocation.
     function intact(): boolean {
       if (!(engine instanceof PhysicsEngine) || !backendLive()) return false;
       const all = engine.getBodies();
       return (
-        all.length === owners.size &&
-        all.every((b) => owners.has(b)) &&
+        (!attached || attached.intact()) &&
+        all.length === owners.size + (attached?.bodies ?? 0) &&
+        all.every((b) => owners.has(b) !== (attached?.owners.get(b) !== undefined)) &&
         bodies.every((b, i) => !b.isDisposed && b.shape === shapes[i])
       );
     }
@@ -189,7 +202,7 @@ export async function activateStaticContacts(
     let lastTick = tick;
     return {
       kind: "Activated",
-      bodies: bodies.length,
+      bodies: bodies.length + (attached?.bodies ?? 0),
       triangles,
       current() {
         if (!released && !revoked) {

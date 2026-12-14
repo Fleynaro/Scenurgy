@@ -1,10 +1,12 @@
 import { buildModule } from "@scenurgy/levels-pack";
 import { buildCommandBridgeScene } from "../command-bridge/scene";
 import { buildEscapePodScene } from "../escape-pod-gallery/scene";
+import { escapePodModel } from "../escape-pod-gallery/scene/motion";
 import { buildGeneralsQuarters } from "../generals-quarters";
 import { buildMainHangarScene } from "../main-hangar-scene";
 import { upright } from "../main-hangar-scene/placement";
 import { buildExpressTurbolift } from "../turbolift-shaft";
+import { expressTravelModel } from "../turbolift-shaft/motion";
 import { planTransferJunction, type Detail } from "../transfer-corridors";
 import { cut } from "../transfer-corridors/assembly";
 import { DeckAssembly } from "./assembly";
@@ -78,7 +80,7 @@ async function crossDeck(deck: DeckAssembly, doors: readonly Door[], sign: Sign)
  * latter publishes its far end can we determine the bridge's translation.
  * The bridge and pod banks remain separate reusable occurrences, rather
  * than a second, coincident bridge inside the capsule scene. */
-async function bow(deck: DeckAssembly, fore: Door) {
+async function bow(deck: DeckAssembly, fore: Door, inspectMechanisms: boolean) {
   const c = deck.c;
   const bridge = await buildCommandBridgeScene(c.lod, {
     shell: { spaceView: false, cutaway: false },
@@ -98,7 +100,10 @@ async function bow(deck: DeckAssembly, fore: Door) {
     c.cutaway ? { ...bridge, meshes: bridgeView(bridge.complete) } : bridge,
     pose,
   );
-  const podSeat = deck.install("pods", pods, pose);
+  const podControls = inspectMechanisms
+    ? escapePodModel(pods, pods).mechanisms?.controls
+    : undefined;
+  const podSeat = deck.install("pods", pods, pose, podControls);
   passage.join(podSeat(pods.exit.socket));
   deck.connections.push({
     door: bridgeSeat(bridge.aft.socket),
@@ -112,7 +117,7 @@ async function bow(deck: DeckAssembly, fore: Door) {
 /** @returns Both landing floor datums and the independently fitted upper
  * room. The well is a physical vertical link, not a walkable graph edge:
  * only the occupied landing can open in this static representation. */
-async function tower(deck: DeckAssembly, aft: Door) {
+async function tower(deck: DeckAssembly, aft: Door, inspectMechanisms: boolean) {
   const c = deck.c;
   const lower = await deck.passage("lower-transfer", aft, c.shaftLink);
   const shaft = await buildExpressTurbolift(
@@ -126,7 +131,10 @@ async function tower(deck: DeckAssembly, aft: Door) {
     },
     lower.exit,
   );
-  const mount = deck.install("shaft", shaft);
+  const travel = inspectMechanisms
+    ? expressTravelModel(shaft, shaft).mechanisms?.controls
+    : undefined;
+  const mount = deck.install("shaft", shaft, undefined, travel);
   const bottom = mount(shaft.mouths[0].socket);
   const top = mount(shaft.mouths[1].socket);
   lower.join(bottom);
@@ -163,6 +171,9 @@ async function tower(deck: DeckAssembly, aft: Door) {
 export async function buildInvisibleHandLayout(
   lod: Detail = 1,
   edits: Partial<ShipLayoutControls> = {},
+  // Only Models mounts preview controls. Static builders retain the same
+  // construction, geometry and contact digests without any extra scans.
+  inspectMechanisms = false,
 ) {
   const c = readShipControls(lod, edits);
   const deck = new DeckAssembly(c);
@@ -192,8 +203,8 @@ export async function buildInvisibleHandLayout(
   const doors = hall.crewDoors.map((d) => aboard(d.socket));
   const fore = await crossDeck(deck, doors, 1);
   const aft = await crossDeck(deck, doors, -1);
-  const front = await bow(deck, fore);
-  const rear = await tower(deck, aft);
+  const front = await bow(deck, fore, inspectMechanisms);
+  const rear = await tower(deck, aft, inspectMechanisms);
   const result = deck.finish();
   return {
     ...result,

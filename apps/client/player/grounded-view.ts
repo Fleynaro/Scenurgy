@@ -1,12 +1,18 @@
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import type { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { DurableId, Vec2, Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import type { SolidRayDomain } from "../physics/physical-ray";
 import { enableNativePhysics } from "../physics/native-scene";
 import { activateStaticContacts } from "../physics/static-contacts";
-import type { StaticContactGrant, StaticContactPayload } from "../physics/static-contacts";
+import type {
+  AttachedContacts,
+  StaticContactGrant,
+  StaticContactPayload,
+} from "../physics/static-contacts";
 import { createGroundedTraversal } from "../physics/traversal";
 import type { GroundedTraversal, GroundPose, StairFlight } from "../physics/traversal";
 import type { GroundViewpoint } from "../world/checkpoint-slot";
@@ -34,9 +40,21 @@ export interface WalkingWorld {
   readonly saved?: GroundViewpoint;
   /** Optional authorized observer query, never an orbit or physics pick. */
   readonly observeSight?: ObserveSight;
+  /** Optional coherent moving body projection. Installs only after the static
+   * pin set is verified. The caller retires this whole walking grant if it faults. */
+  attachMovers?(scene: Scene): AttachedContacts;
+  /** Update and validate the combined domain before querying the player capsule. */
+  stepMovers?(actor: Vec3): void;
+  /** Hold movement outside an active swept contact envelope, never move the actor as a side effect. */
+  allowWalkingInput?(): boolean;
+  /** Reject even a currently clear pose when an already committed stroke will
+   * cross it. A rejected saved preference falls back to the normal checked spawn. */
+  allowPlacement?(centre: Vec3): boolean;
+  /** Label for non-walking mode; may be an interior survey camera. */
+  readonly inspectLabel?: string;
 }
 
-const profile = Object.freeze({
+export const groundedCapsuleProfile = Object.freeze({
   radius: 0.35,
   height: 1.8,
   stepMetres: 0.1,
@@ -45,6 +63,12 @@ const profile = Object.freeze({
   groundSearchMetres: 0.3,
   endpointError: 1e-5,
 });
+/** Bounding box of the grounded capsule; conservative for transition admission. */
+export const groundedActorHalfExtents: Vec3 = [
+  groundedCapsuleProfile.radius,
+  groundedCapsuleProfile.height / 2,
+  groundedCapsuleProfile.radius,
+];
 const tickMs = 1000 / 30;
 // Page-local activation counter for diagnostics. Not a grant, native handle,
 // World stamp or bookmark; cold runs and different tabs are incomparable.
@@ -63,12 +87,19 @@ export function createGroundedView(
 ) {
   const { canvas, step, status } = controls;
   let bookmark: GroundViewpoint | undefined;
+  let occupant: GroundedTraversal | undefined;
+  let contactDomain: (() => SolidRayDomain) | undefined;
   return {
+    // A temporary camera handoff drops the save preference, not the already
+    // placed capsule. Re-entering walk resumes that same physical location.
+    occupantCentre: () =>
+      !signal.aborted && world.current() ? occupant?.snapshot()?.centre : undefined,
     viewpoint: () => (!signal.aborted && world.current() ? bookmark : undefined),
+    contactDomain: () => (!signal.aborted && world.current() ? contactDomain?.() : undefined),
     /** @param scene - Renderer-owned scene attached to the player canvas.
      * @param orbit - Existing inspection camera, retained when walking is unavailable.
      * @returns Cleanup before scene retirement, including controls, query shape and contact lease. */
-    install: async (scene: Scene, orbit: ArcRotateCamera): Promise<() => void> => {
+    install: async (scene: Scene, orbit: ArcRotateCamera | FreeCamera): Promise<() => void> => {
       const live = () => !signal.aborted && !scene.isDisposed && world.current();
       let tick = world.grant.tick;
       const latest = () =>
@@ -77,8 +108,10 @@ export function createGroundedView(
       status.dataset.walkMode = "unavailable";
       if (!(await enableNativePhysics(scene, live))) return () => {};
       signal.throwIfAborted();
+      const attachMovers = world.attachMovers?.bind(world);
       const contacts = await activateStaticContacts(scene, world.grant, world.candidates, latest, {
         signal,
+        ...(attachMovers && { attach: () => attachMovers(scene) }),
         observation: observe("physics.static-contacts.activate"),
       });
       if (contacts.kind !== "Activated") return () => {};
@@ -94,8 +127,10 @@ export function createGroundedView(
         if (closed) return;
         closed = true;
         unbind?.();
+        if (occupant === walk) occupant = undefined;
         walk?.dispose();
         contacts.dispose();
+        if (contactDomain === contacts.current) contactDomain = undefined;
         clearRevision();
         bookmark = undefined;
         // A retired async installer may finish after a new attempt has claimed these shared controls.
@@ -110,7 +145,7 @@ export function createGroundedView(
         const controller = createGroundedTraversal(
           scene,
           contacts.current,
-          profile,
+          groundedCapsuleProfile,
           observe("physics.grounded-traversal"),
           world.stairs,
         );
@@ -119,7 +154,7 @@ export function createGroundedView(
         const saved = world.saved;
         // A malformed or obsolete viewpoint is just an unusable preference. Even a correctly
         // paired bookmark needs native revalidation against this continuation's new lease.
-        const restored =
+        const candidate =
           saved?.witness === world.witness &&
           saved.frame === stamp.frame &&
           saved.centre.every(
@@ -128,10 +163,15 @@ export function createGroundedView(
           )
             ? controller.restore(stamp, saved)
             : undefined;
+        const restored =
+          candidate?.kind === "Placed" && world.allowPlacement?.(candidate.pose.centre) !== false
+            ? candidate
+            : undefined;
         const initial =
           restored?.kind === "Placed" ? restored : controller.reset(stamp, world.start);
         if (
           initial.kind !== "Placed" ||
+          (!restored && world.allowPlacement?.(initial.pose.centre) === false) ||
           (restored?.kind !== "Placed" &&
             world.startOwner !== undefined &&
             initial.pose.support !== world.startOwner)
@@ -139,6 +179,8 @@ export function createGroundedView(
           dispose();
           return () => {};
         }
+        occupant = controller;
+        contactDomain = contacts.current;
         revision = String(++activated);
         status.dataset.contactRevision = revision;
         status.dataset.collisionReady = "true";
@@ -200,7 +242,9 @@ export function createGroundedView(
           debt = 0;
           active = on && contacts.kind === "Activated" && contacts.current().covered !== undefined;
           pad.hidden = !active;
-          step.textContent = active ? "Inspect from outside" : "Walk on ground";
+          step.textContent = active
+            ? (world.inspectLabel ?? "Inspect from outside")
+            : "Walk on ground";
           step.hidden = step.disabled = false;
           if (active) {
             orbit.detachControl();
@@ -218,6 +262,7 @@ export function createGroundedView(
           status.textContent = active ? "Walking on checked ground." : "Inspecting the terrain.";
         }
         const toggle = (): void => {
+          if (!active && world.allowWalkingInput?.() === false) return;
           if (scene.activeCamera !== camera && scene.activeCamera !== orbit) return;
           mode(!active);
         };
@@ -232,7 +277,9 @@ export function createGroundedView(
           pad.hidden = !active || scene.activeCamera !== camera;
         });
         const update = scene.onBeforeRenderObservable.add(() => {
-          if (active && scene.activeCamera !== camera) return;
+          // Borrowing the camera suppresses walk input, not World motion.
+          const walking = active && scene.activeCamera === camera;
+          if (active && !walking && !world.stepMovers) return;
           if (!live() || !contacts.current().covered) {
             // A changed head, native membership or ownership invalidates the complete local domain.
             // Stop projecting walkability and discard the optional bookmark before accepting another input.
@@ -246,7 +293,7 @@ export function createGroundedView(
           const now = performance.now(),
             delta = now - previous;
           previous = now;
-          if (!active || document.hidden) {
+          if ((!active && !world.stepMovers) || document.hidden) {
             debt = 0;
             return;
           }
@@ -255,11 +302,22 @@ export function createGroundedView(
           while (debt >= tickMs) {
             debt -= tickMs;
             tick++;
+            try {
+              world.stepMovers?.(pose.centre);
+            } catch {
+              // Do not query against a partly updated moving/static native domain.
+              mode(false);
+              dispose();
+              status.textContent = "Walking unavailable: moving contacts could not be verified.";
+              return;
+            }
+            if (!walking) continue;
             const move = input.sample();
+            const admitted = world.allowWalkingInput?.() !== false;
             yaw += move.turn * 0.055 + move.lookX;
             yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
             pitch = Math.max(-1.35, Math.min(1.35, pitch + move.lookY));
-            if (move.forward !== 0 || move.right !== 0) {
+            if (admitted && (move.forward !== 0 || move.right !== 0)) {
               // In a right-handed frame forward × up is screen-right. Normalize diagonal input
               // before rotating; otherwise the rotated axes could exceed the native [-1,1] contract.
               const scale = Math.max(1, Math.hypot(move.forward, move.right));

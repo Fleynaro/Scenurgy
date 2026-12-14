@@ -6,7 +6,15 @@ Exterior cooling shell with individually modelled stationary rotors, guards and 
 
 Each fan occupies one cell in the same exterior housing. The cell pitch is diameter × (1 + margin); the service strip adds width independently. A dark stationary backing, annular bezel, radial blades, raised guard wires and motor cap define distinct depths and pick targets. The two fin banks scale with casing depth, independent of the number of rotors. `datum.rear` faces outwards at the case back; one floor datum or two rail contacts bear the case.
 
-With `side=0` no access plate, label or service louvers exist. `rings=0` and `struts=0` are independent. Middle drops fine concentric wires and stamped markings, retaining guard spokes; far keeps stationary rotor silhouettes, bezel, intake backing, casing and skids. No rotation, ventilation simulation or installed machinery.
+With `side=0` no access plate, label or service louvers exist. `rings=0` and `struts=0` are independent. Middle drops fine concentric wires and stamped markings, retaining guard spokes; far keeps stationary rotor silhouettes, bezel, intake backing, casing and skids. No ventilation simulation or installed machinery.
+
+## After building in Models
+
+Each fan can **Spin forward** independently. Three turns and half a blade
+pitch leave a different visible index at rest, irrespective of blade count.
+The hub and blade set rotate about the actual motor centre while the guards,
+case, fins and neighbouring rotors stay fixed. This is a bounded inspection
+stroke, not a perpetual blower.
 
 ## Editable examples
 

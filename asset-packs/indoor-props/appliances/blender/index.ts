@@ -50,7 +50,30 @@ export default article({
       top = h + j;
     g.box("drive.case", "shell", [0, h / 2, 0], [w, h, w], 13);
     g.rod("drive.coupler", "rubber", [0, h, 0], [0, h + 15, 0], foot + 6, foot);
-    g.rod("jug.glass", "glass", [0, h + 13, 0], [0, top, 0], foot, r);
+    if (!g.interactive) g.rod("jug.glass", "glass", [0, h + 13, 0], [0, top, 0], foot, r);
+    else {
+      g.vessel("jug.glass", "glass", h + 13, top, foot, r, 3);
+      g.rod(
+        "jug.floor",
+        "glass",
+        [0, h + 13, 0],
+        [0, h + 21, 0],
+        foot,
+        foot + ((r - foot) * 8) / (top - h - 13),
+      );
+      // The lid unseats vertically, passes left of the jug and is set on
+      // the worktop (the jug's handle is on the opposite side).
+      g.trajectory(
+        "jug",
+        "Remove blender lid",
+        [
+          { delta: [0, 41, 0], phase: [0, 0.19] },
+          { delta: [-r - Math.max(w / 2, r, foot) - 38, 0, 0], phase: [0.19, 0.56] },
+          { delta: [0, -top - 41, 0], phase: [0.56, 1] },
+        ],
+        ["jug.lid", "jug.stopper"],
+      );
+    }
     g.rod("jug.lid", "rubber", [0, top, 0], [0, top + 17, 0], r + 4, r);
     g.rod("jug.stopper", "accent", [0, top + 14, 0], [0, top + 33, 0], r * 0.33);
     // Interpolate both feet of the loop onto the real cone, not onto the cylinder enclosing it.

@@ -1,3 +1,4 @@
+import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 
 /** Mechanical writing machine with a raised platen, carriage knobs, type basket and stepped round keys. The recipe uses right-handed millimetres, +Y up.
@@ -120,5 +121,18 @@ export default article({
         g.box(name + ".glyph", "ink", [x, top + 14, z], [keyRadius * 0.81, 1, 1.5], 0, 0);
       }
     g.box("keys.space", "accent", [0, h * 0.31 + 6, d * 0.43], [w * 0.43, 13, d * 0.07], 3);
+
+    if (!g.interactive) return;
+    // Keep the roller, paper and both knobs together. The usable run ends
+    // at the paper margins, not at the ends of the outer casting.
+    g.joint({
+      id: "feed",
+      path: ["carriage"],
+      label: "Carriage position",
+      initial: 0.5,
+      durationTicks: 65,
+      stops: detents(["Left margin", "Centre", "Right margin"]),
+      motions: [{ root: "carriage", kind: "translate", delta: [w * (1 - 2 * margin), 0, 0] }],
+    });
   },
 });

@@ -1,9 +1,12 @@
+import { galleryArticulation, type GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { galleryLightRig } from "@scenurgy/asset-sdk";
 import type { LocalId } from "@scenurgy/contracts";
 import type {
   AssetConstruction,
   AssetPart,
   GalleryMesh,
+  GalleryPracticalHead,
   GalleryModel,
   GeometryBatch,
   SurfaceSlot,
@@ -83,6 +86,146 @@ const thread = [12, 8, 4] as const;
  * its own hierarchy and topology. The same plan then backs three budgeted representations. */
 export class Workshop {
   private readonly pieces: Piece[] = [];
+  private readonly joints: (GalleryJoint & { readonly through?: Level })[] = [];
+  private readonly practicals: GalleryPracticalHead[] = [];
+  /** Register a fixture's actual optical centre in authored millimetres. */
+  practical(
+    id: string,
+    lens: string,
+    at: Point,
+    color: number,
+    reach: number,
+    candela: number,
+    emission: number,
+    on: boolean,
+    label = "Lamp power",
+    effect: Pick<GalleryPracticalHead, "linkedLenses" | "hideWhenOff"> = {},
+  ) {
+    if (!this.interactive || !color) return;
+    this.practicals.push({
+      id,
+      lens,
+      label,
+      at,
+      color,
+      range: reach,
+      intensity: candela,
+      emission,
+      on,
+      ...effect,
+    });
+  }
+  /** Native providers retain their authored variants and never acquire live state. */
+  constructor(
+    readonly interactive = false,
+    private readonly inspectionMount?: "ceiling" | "wall",
+  ) {}
+
+  /** @param joint - Authored motion in the same millimetre frame as its
+   * actual stock. @param through - Last LOD with visible proof of travel:
+   * a perfectly symmetric knob with a missing index mark is not an action.
+   * A signed native provider never acquires a mutable control from this. */
+  joint(joint: GalleryJoint, through: Level = 2): void {
+    if (this.interactive) this.joints.push({ ...joint, through });
+  }
+
+  /** Emit one real rigid hinge. The occurrence and its roots match the
+   * declared construction hierarchy. The hinge datum is in authoring mm. */
+  hinge(
+    path: string,
+    label: string,
+    pivot: Point,
+    axis: Point,
+    radians: number,
+    roots: readonly string[],
+    initial = 0,
+  ): void {
+    if (!this.interactive) return;
+    this.joints.push({
+      path: [path],
+      id: "open",
+      label,
+      initial,
+      durationTicks: 48,
+      motions: roots.map((root) => ({ root, kind: "hinge", pivot, axis, radians })),
+    });
+  }
+  /** Translate real drawer stock in millimetres with the same ownership. */
+  slide(path: string, label: string, delta: Point, roots: readonly string[]): void {
+    this.trajectory(path, label, [{ delta }], roots);
+  }
+  /** Translate dismantled stock along the whole clearance path. No owner
+   * position is teleported, and every stage reverses in opposite order. */
+  trajectory(
+    path: string,
+    label: string,
+    moves: readonly {
+      readonly delta: Point;
+      readonly phase?: readonly [number, number];
+    }[],
+    roots: readonly string[],
+  ): void {
+    if (!this.interactive) return;
+    this.joints.push({
+      path: [path],
+      id: "open",
+      label,
+      initial: 0,
+      durationTicks: 48,
+      motions: roots.flatMap((root) => moves.map((move) => ({ root, kind: "translate", ...move }))),
+    });
+  }
+  /** Hollow profile with geometric walls, rim and no cap over the mouth. */
+  vessel(
+    name: string,
+    stock: Finish,
+    low: number,
+    high: number,
+    a: number,
+    b: number,
+    thickness: number,
+  ) {
+    const r = Math.max(a, b);
+    if (thickness <= 0 || thickness >= Math.min(a, b)) throw Error("Inverted vessel wall");
+    this.record(
+      name,
+      stock,
+      [-r, low, -r],
+      [r, high, r],
+      2,
+      (lod) => 8 * ring[lod],
+      (batch, lod) => {
+        batch.annularWall(low, high, a, b, thickness, ring[lod]);
+      },
+    );
+  }
+  /** Closed stock with an open, front-facing hole. A square flange uses the
+   * same aperture as the round gasket. Bounds remain identical at all LODs. */
+  frontBore(
+    name: string,
+    stock: Finish,
+    centre: Point,
+    depth: number,
+    inner: number,
+    outer: number,
+    square = false,
+  ) {
+    if (!(inner > 0 && outer > inner)) throw Error("Inverted bored stock");
+    const extents: Point = [outer, outer, depth / 2];
+    const sides = [24, 16, 8] as const;
+    this.record(
+      name,
+      stock,
+      delta(centre, extents),
+      add(centre, extents),
+      2,
+      (lod) => 8 * sides[lod],
+      (batch, lod) => {
+        batch.frontBore(centre, depth, inner, outer, sides[lod], square);
+      },
+    );
+  }
+
   /** Register one solid with its metric envelope, not a mesh-derived bound that might
    * shrink when a coarser tessellation misses a curved extremum. */
   private record(
@@ -415,7 +558,34 @@ export class Workshop {
         surfaces,
       });
     }
-    return {
+    const practicals = this.practicals.filter(({ lens }) =>
+      construction.lods[lod]?.exactParts.includes(id(lens)),
+    );
+    // Author in millimetres, then survey at the final size and floor datum.
+    // A dark lamp keeps only a rating; it is not an active static light.
+    const rig = practicals.length
+      ? galleryLightRig(
+          practicals.map((q) => ({
+            ...q,
+            at: local(q.at),
+            range: q.range * ratio,
+            intensity: q.intensity * ratio * ratio,
+          })),
+        )
+      : undefined;
+    const model: ArticleModel = {
+      ...(rig
+        ? ({
+            lightControls: rig.lightControls,
+            stage: {
+              profile: "deck",
+              ...(this.inspectionMount
+                ? { floor: "none", elevation: this.inspectionMount === "ceiling" ? -0.34 : 0.06 }
+                : { floor: "matte" }),
+              lights: rig.lights,
+            },
+          } as const)
+        : {}),
       meshes,
       geometry,
       construction,
@@ -428,5 +598,22 @@ export class Workshop {
         "Envelope (mm)": extents.map((x) => (x * 1000).toFixed(1)).join(" × "),
       },
     };
+    if (!this.joints.length) return model;
+    const motion = galleryArticulation(
+      this.joints
+        .filter((joint) => lod <= (joint.through ?? 2))
+        .map((joint) => ({
+          ...joint,
+          motions: joint.motions.map((v) =>
+            v.kind === "hinge"
+              ? { ...v, pivot: local(v.pivot) }
+              : v.kind === "translate"
+                ? { ...v, delta: mul(v.delta, scale) }
+                : { ...v, anchor: local(v.anchor) },
+          ),
+        })),
+    );
+    motion.capture(construction);
+    return { ...model, ...motion.publish(model) };
   }
 }

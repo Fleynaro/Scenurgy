@@ -4,6 +4,7 @@ import type { SymbolDefinition } from "@scenurgy/contracts";
 import { starKey } from "../../ships/cruiser/identity";
 import { anchors, type TieKit, type TieAnchors } from "./construction";
 import { layout } from "./drawing";
+import { tieHatchControl } from "./hatch-mechanism";
 import { paint, tieSymbols, type Finish, tieDesign, tieProvider } from "./identity";
 import type { TieControls, TieParameters } from "./parameters";
 import { linker } from "./provider";
@@ -99,7 +100,13 @@ export async function renderTie<P extends TieParameters>(
     },
   );
   if (!built) throw Error("Missing checked TIE construction");
-  return { ...review, construction: built, anchors: anchors(kit, p) };
+  const hatch = tieHatchControl(built, review.meshes, p);
+  return {
+    ...review,
+    ...(hatch ? { mechanisms: { schemaVersion: 1, controls: [hatch] } } : {}),
+    construction: built,
+    anchors: anchors(kit, p),
+  };
 }
 /** Presentation hints only. No camera selector enters provider data. The deck
  * supports the two runners; the cockpit uses the actual fitted eye position. */

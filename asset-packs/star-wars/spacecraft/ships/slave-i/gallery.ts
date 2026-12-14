@@ -1,3 +1,5 @@
+import { galleryArticulation } from "../../shared/articulation";
+import { hand, sides, frame } from "./surfaces";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { levels } from "../../shared/carrier-gallery";
@@ -125,13 +127,38 @@ export const firesprayGallery = {
   async build(values) {
     const { lod = "near", ...controls } = values,
       p = decodeFiresprayParameters(controls);
-    return buildGalleryProvider(
+    // Closed leaves form two telescopes. Their slab and insets travel
+    // rigidly at two independent rates inside each fixed host pocket.
+    const motion = galleryArticulation(
+      p.interior
+        ? [
+            {
+              id: "boarding-hatch",
+              label: "Boarding hatch",
+              initial: p.door / 100,
+              durationTicks: 72,
+              motions: sides.flatMap((side) =>
+                [0, 1].map((leaf) => ({
+                  root: hand(side) + ".entry.leaf" + String(leaf),
+                  kind: "translate",
+                  delta: frame(p).vector([side * p.width * (leaf ? 0.25 : 0.5), 0, 0]),
+                })),
+              ),
+            },
+          ]
+        : [],
+    );
+    const ship = await buildGalleryProvider(
       await firesprayInspectionManifest(),
       linkFirespray,
       p,
       levels.findIndex((l) => l.value === lod),
       31,
       firesprayFinishes(p),
+      undefined,
+      "standard",
+      motion.capture,
     );
+    return motion.publish(ship);
   },
 } satisfies GalleryBuilder;

@@ -9,6 +9,7 @@ import type {
   GalleryModel,
   GalleryMesh,
 } from "@scenurgy/asset-sdk";
+import type { WardrobeReceipt } from "./retained-wardrobe";
 import type { Look } from "./wardrobe";
 import type { Catalog, Summary } from "./catalog";
 
@@ -37,7 +38,7 @@ export type Request =
       count: number;
     }
   | { kind: "catalog" }
-  | ({ kind: "build" } & Look)
+  | ({ kind: "build"; readonly projection?: "source" } & Look)
   | { kind: "cover" | "spin"; key: string };
 export type Task = Request & { token: number; trace?: TraceCarrier };
 export type Output =
@@ -51,7 +52,7 @@ export type Output =
   | { kind: "range.close" }
   | { kind: "motion"; frames: readonly MotionFrame[] }
   | { kind: "catalog"; catalog: Catalog }
-  | { kind: "build"; model: GalleryModel; summary: Summary }
+  | { kind: "build"; model: GalleryModel; summary: Summary; fitting?: WardrobeReceipt }
   | { kind: "cover" | "spin"; image: Blob }
   | { kind: "error"; error: string };
 export type Result = Output & { token: number };

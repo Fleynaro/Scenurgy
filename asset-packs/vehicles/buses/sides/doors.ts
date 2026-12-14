@@ -1,5 +1,6 @@
 import type { Bus, Paint, V } from "../mesh";
-import type { Door } from "../layout";
+import type { BusParameters } from "../parameters";
+import type { Door, Unit } from "../layout";
 import { light } from "./glass";
 import { stepDepth, riseCount } from "./steps";
 
@@ -167,6 +168,63 @@ function leaf(
   }
 }
 
+/** Gasket bite in construction metres; the actuator uses the sealed aperture. */
+export const frameSeal = (p: BusParameters): number => 0.026 + 0.00022 * p.doorSeal;
+/** Nominal 83.7° limit retains a finite separation between folding stock. */
+export const swingRadians = Math.PI * 0.465;
+
+/** Physical plug and pocket parameters shared by construction and actuation. */
+export const plugFraction = 0.13;
+export const plugThrow = 0.091;
+
+export function doorLeaves(p: BusParameters): number {
+  const mode = p.doorMechanism;
+  return mode === "sliding"
+    ? { single: 1, two: 2, four: 4 }[p.doorLeaves]
+    : mode === "folding" && p.foldingLeaves === "four"
+      ? 4
+      : 2;
+}
+
+export function sliderTravel(p: BusParameters, d: Unit, door: Door, i: number) {
+  const s = door.side,
+    seal = frameSeal(p),
+    split = p.doorMechanism === "split";
+  const count = doorLeaves(p),
+    length = (door.width - 2 * seal) / count;
+  /** @param module - A doorway on this side. @param direction - Travel sign.
+   * @returns Clear stock and its first competing doorway, if any. Measure
+   * from the seal line and allow an extra 2 mm gap at the stop. */
+  function pocket(module: Door, direction: number) {
+    let gap = (direction < 0 ? module.z - d.back : d.front - module.z) - module.width / 2;
+    let neighbour: Door | undefined;
+    for (const other of d.doors) {
+      const run = direction * (other.z - module.z);
+      if (other.side !== s || run <= 0) continue;
+      const clear = run - (other.width + module.width) / 2;
+      if (clear < gap) {
+        gap = clear;
+        neighbour = other;
+      }
+    }
+    return { gap, neighbour };
+  }
+  /** @param module - Single leaf. @returns Direction towards the longer
+   * parking pocket. Evaluate on the original inventory to avoid ordering
+   * dependencies when adjacent doors both prefer the same interval. */
+  const travelSign = (module: Door) => (pocket(module, -1).gap > pocket(module, 1).gap ? -1 : 1);
+  /** @param direction - Side of the aperture along Z.
+   * @returns Travel limit. Only opposing sliders split the pocket equally. */
+  function limit(direction: number) {
+    const { gap, neighbour } = pocket(door, direction);
+    const share = neighbour && (split || travelSign(neighbour) === -direction);
+    return (share ? gap / 2 : gap) + seal - 0.002;
+  }
+  const dir = split ? (i === 0 ? -1 : 1) : travelSign(door);
+  const j = split ? 0 : dir < 0 ? i : count - 1 - i;
+  return { dir, j, stroke: dir * (Math.min(length, limit(dir)) + j * length) };
+}
+
 /** @param b - Section. @param id - Stable entrance address.
  * @param door - Resolved opening. @param floor - Absolute landing height.
  * @param ceiling - End of available wall stock over this entrance.
@@ -176,7 +234,7 @@ export function boarding(b: Bus, id: string, door: Door, floor: number, ceiling:
     { side: s, width: w, z, top } = door,
     half = d.width / 2,
     x = s * half;
-  const seal = 0.026 + 0.00022 * p.doorSeal,
+  const seal = frameSeal(p),
     span = w - 2 * seal;
   const base =
     d.clearance + Math.min(0.18, (floor - d.clearance) / riseCount(floor, d.clearance)) - 0.018;
@@ -208,48 +266,15 @@ export function boarding(b: Bus, id: string, door: Door, floor: number, ceiling:
   const open = p.doorOpen / 100,
     mode = p.doorMechanism;
   const slide = mode === "sliding" || mode === "split",
-    split = mode === "split",
     fold = mode === "folding";
-  /** @param module - A doorway on this side. @param direction - Travel sign.
-   * @returns Clear stock and its first competing doorway, if any. Measure
-   * from the seal line and allow an extra 2 mm gap at the stop. */
-  function pocket(module: Door, direction: number) {
-    let gap = (direction < 0 ? module.z - d.back : d.front - module.z) - module.width / 2;
-    let neighbour: Door | undefined;
-    for (const other of d.doors) {
-      const run = direction * (other.z - module.z);
-      if (other.side !== s || run <= 0) continue;
-      const clear = run - (other.width + module.width) / 2;
-      if (clear < gap) {
-        gap = clear;
-        neighbour = other;
-      }
-    }
-    return { gap, neighbour };
-  }
-  /** @param module - Single leaf. @returns Direction towards the longer
-   * parking pocket. Evaluate on the original inventory to avoid ordering
-   * dependencies when adjacent doors both prefer the same interval. */
-  const travelSign = (module: Door) => (pocket(module, -1).gap > pocket(module, 1).gap ? -1 : 1);
-  /** @param direction - Side of the aperture along Z.
-   * @returns Travel limit. Only opposing sliders split the pocket equally. */
-  function limit(direction: number) {
-    const { gap, neighbour } = pocket(door, direction);
-    const share = neighbour && (split || travelSign(neighbour) === -direction);
-    return (share ? gap / 2 : gap) + seal - 0.002;
-  }
-  // A one-way sliding assembly uses equal telescoping plates. A
-  // two-leaf folder has one fixed jamb and a four-leaf one has two.
-  // Split sliders and swing pairs retain a leaf on either side.
-  const stack = mode === "sliding" ? { single: 1, two: 2, four: 4 }[p.doorLeaves] : 1;
-  const count = mode === "sliding" ? stack : fold && p.foldingLeaves === "four" ? 4 : 2;
+  const count = doorLeaves(p);
   // Swinging stiles stop at 83.7 degrees so the folded leaves retain
   // finite separation. A plate first ejects 91 mm (13% travel), then
   // translates along the wall without scraping the projecting fenders.
   const length = span / count,
     tilt = open * Math.PI * 0.465;
-  const travel = Math.max(0, (open - 0.13) / 0.87),
-    lift = Math.min(1, open / 0.13) * 0.091;
+  const travel = Math.max(0, (open - plugFraction) / (1 - plugFraction)),
+    lift = Math.min(1, open / plugFraction) * plugThrow;
   const start = z - span / 2;
   for (let i = 0; i < count; i++) {
     const sign = i < (fold ? 2 : 1) ? -1 : 1;
@@ -258,15 +283,12 @@ export function boarding(b: Bus, id: string, door: Door, floor: number, ceiling:
       angle = 0;
     let pull = fold && (i === 0 || i === 3) ? 0 : -sign;
     if (slide) {
-      const dir = split ? sign : travelSign(door);
-      // Plate j starts j widths behind the leading plate. Add that run
-      // to its travel so every plate ends at the same parking station.
-      // Stack them one plug throw apart so even the 55 mm pull fittings
-      // clear the 26 mm edge returns. Only the final plate needs a pull.
-      const j = split ? 0 : dir < 0 ? i : count - 1 - i;
-      station += dir * (Math.min(length, limit(dir)) + j * length) * travel;
+      // Plate j starts j widths behind the leading plate. Its extra travel
+      // and plug throw telescope behind the same parking station.
+      const { dir, j, stroke } = sliderTravel(p, d, door, i);
+      station += stroke * travel;
       offset = lift * (1 + j);
-      if (stack > 1) pull = j === count - 1 ? -dir : 0;
+      if (mode === "sliding" && count > 1) pull = j === count - 1 ? -dir : 0;
     } else {
       // Alternating rotations give a two-link accordion. Both pivots stay
       // fixed; the centre joint advances by L*sin(A), the free end by zero.

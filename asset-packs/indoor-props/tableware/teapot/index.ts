@@ -66,7 +66,19 @@ export default design({
       [r, 0.55 * h],
       [0.9 * r, 0.76 * h],
       [m, h],
-      [0, h],
+      // The original native recipe remains closed. In the interactive
+      // projection the silhouette returns down the inner wall to the foot.
+      ...(f.live
+        ? ([
+            [m - 4, h],
+            [r * 0.9 - 4, h * 0.76],
+            [r - 4, h * 0.55],
+            [r * 0.98 - 4, h * 0.39],
+            [r * 0.83 - 4, h * 0.19],
+            [r * 0.57 - 4, 7],
+            [0, 7],
+          ] as const)
+        : ([[0, h]] as const)),
     ]);
     f.turn("lid", "slip", [
       [0, h],
@@ -109,5 +121,15 @@ export default design({
       const t = 0.22 + 0.18 * i;
       f.ring("line." + String(i), "glaze", m + 4 - (m * 0.44 + 4) * t, h + 4 + 10 * t, 1.6);
     }
+
+    f.live?.parkLid(
+      [
+        "lid",
+        "finial",
+        ...Array.from({ length: f.level < 2 ? p.rings : 0 }, (_, i) => "line." + String(i)),
+      ],
+      h,
+      r + m + 19,
+    );
   },
 });

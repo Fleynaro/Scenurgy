@@ -192,7 +192,7 @@ export function Parameters({
   readonly omit?: readonly string[] | undefined;
   readonly item: Card;
   readonly values: GalleryValues;
-  readonly apply: (values: GalleryValues) => void;
+  readonly apply: (values: GalleryValues, field?: string) => void;
   /** A typed decimal can invalidate pending interpretation before it commits on blur. */
   readonly onInput: () => void;
 }) {
@@ -317,7 +317,7 @@ export function Parameters({
         {visible.map((field, i) => {
           const value = values[field.key];
           const change: Change = (v) => {
-            apply({ ...values, [field.key]: v });
+            apply({ ...values, [field.key]: v }, field.key);
           };
           return (
             <div className="parameter-field" key={field.key}>

@@ -23,7 +23,7 @@ function vertex(a: readonly Vec3[], i: number) {
  * @returns Structural
  * sweep and fittings. Stair treads replace the slope; triangular cheek walls
  * seal the residual cuts. Never put a ramp collider through a stair. */
-export function corridor(skin: Skin, run: Run, fitPanels = false) {
+export function corridor(skin: Skin, run: Run, fitPanels = false, galleryGate = false) {
   const n = divisions(run),
     f = skin.style;
   const stride = run.steps ? Math.max(1, Math.round((n * f.bay) / run.length)) : 1;
@@ -302,5 +302,12 @@ export function corridor(skin: Skin, run: Run, fitPanels = false) {
     }
     A = B;
   }
-  gate(skin, run.a, run.door, run.open);
+  return gate(
+    skin,
+    run.a,
+    run.door,
+    run.open,
+    false,
+    galleryGate ? ["link", run.id, "gate"] : undefined,
+  );
 }

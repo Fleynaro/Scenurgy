@@ -1,9 +1,9 @@
 import { isSurfaceIndex, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
-import type { GroundViewpoint } from "@scenurgy/player-sdk";
+import type { GroundViewpoint, SimulationBookmark } from "@scenurgy/player-sdk";
 import type { WorldHead } from "@scenurgy/world";
 
-export type { GroundViewpoint } from "@scenurgy/player-sdk";
+export type { GroundViewpoint, SimulationBookmark } from "@scenurgy/player-sdk";
 
 /** This prefix is an IndexedDB *array* key. It can never alias the old string SHA-256 keys. */
 const slotFormat = "scenurgy.root-checkpoint-slot.v1";
@@ -59,7 +59,9 @@ export function readGroundViewpoint(raw: unknown): GroundViewpoint | undefined {
 /** Header is read from the digest-checked immutable archive, never trusted from the slot index. */
 export interface CheckpointSlot extends CheckpointSlotStamp {
   readonly head: WorldHead;
+  readonly root?: WorldHead;
   readonly viewpoint?: GroundViewpoint;
+  readonly simulation?: SimulationBookmark;
 }
 
 /** The user can explicitly reload the current bookmark, inspect it, and retry; never overwrite implicitly. */
@@ -107,7 +109,12 @@ export function currentStamp(
   if (!fields(value) || value.format !== slotFormat)
     throw new Error("Invalid checkpoint slot record");
   const viewpoint = readGroundViewpoint(value.viewpoint);
-  return { ...slotStamp(value), ...(viewpoint && { viewpoint }) };
+  const simulation = readSimulationBookmark(value.simulation);
+  return {
+    ...slotStamp(value),
+    ...(viewpoint && { viewpoint }),
+    ...(simulation && { simulation }),
+  };
 }
 
 /** @param current - Actual row inside the serializing readwrite IDB transaction.
@@ -129,10 +136,10 @@ export function advanceSlot(
 /** @param value - Candidate header inside the hash-verified v1 archive.
  * @returns Typed discovery metadata only. The actual loader must still recover against host-approved
  * genesis/pins and fork a new timeline rather than turning a persisted head into a writer grant. */
-export function checkpointHeader(value: unknown): WorldHead {
+export function checkpointHeader(value: unknown, fork = false): WorldHead {
   if (
     !fields(value) ||
-    "parent" in value ||
+    "parent" in value !== fork ||
     !isCheckpointDigest(value.catalog) ||
     typeof value.seed !== "string"
   )
@@ -143,7 +150,25 @@ export function checkpointHeader(value: unknown): WorldHead {
       throw new Error("Invalid checkpoint counter");
     return n;
   };
+  const p = value.parent;
+  let parent: WorldHead["parent"];
+  if (fork) {
+    if (!fields(p)) throw Error("Invalid fork archive parent.");
+    const counter = (key: string, minimum: number) => {
+      const n = p[key];
+      if (typeof n !== "number" || !Number.isSafeInteger(n) || n < minimum)
+        throw Error("Invalid fork archive parent cursor.");
+      return n;
+    };
+    parent = Object.freeze({
+      timeline: parseDurableId(p.timeline, "/checkpoint/parent/timeline"),
+      revision: counter("revision", 0),
+      nextSequence: counter("nextSequence", 1),
+      commandCursor: counter("commandCursor", 0),
+    });
+  }
   return Object.freeze({
+    ...(parent && { parent }),
     world: parseDurableId(value.world, "/checkpoint/world"),
     timeline: parseDurableId(value.timeline, "/checkpoint/timeline"),
     seed: parseWorldSeed(value.seed),
@@ -152,5 +177,28 @@ export function checkpointHeader(value: unknown): WorldHead {
     nextSequence: counter("nextSequence", 1),
     writerEpoch: counter("writerEpoch", 1),
     commandCursor: counter("commandCursor", 0),
+  });
+}
+
+/** An optional clock is scoped to an independently validated recipe and exact history revision. */
+export function readSimulationBookmark(raw: unknown): SimulationBookmark | undefined {
+  if (
+    !fields(raw) ||
+    raw.schemaVersion !== 1 ||
+    !isCheckpointDigest(raw.witness) ||
+    typeof raw.revision !== "number" ||
+    !Number.isSafeInteger(raw.revision) ||
+    raw.revision < 1 ||
+    typeof raw.tick !== "number" ||
+    !Number.isSafeInteger(raw.tick) ||
+    raw.tick < 0 ||
+    raw.tick > 2 ** 31
+  )
+    return;
+  return Object.freeze({
+    schemaVersion: 1,
+    witness: raw.witness,
+    revision: raw.revision,
+    tick: raw.tick,
   });
 }

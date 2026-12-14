@@ -12,6 +12,12 @@ The CPU studio render above uses **Desktop breeze**, not a concept illustration.
 - **Workshop fan**: Large black grille, broad stand and dense spokes.
 - **Bedside air**: Small fan with a low stem and two speed keys.
 
+## Retained Gallery inspection
+
+**Interact**: manual blade index. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

@@ -1,3 +1,5 @@
+import type { MechanismControl } from "@scenurgy/asset-sdk/mechanisms";
+import { buildGalleryGate } from "./gate-mechanism";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Door } from "../plan/spec";
 import type { Socket } from "../plan/spatial";
@@ -56,14 +58,25 @@ export function opening(skin: Skin, port: Socket, start: Vec3, end: Vec3, height
  * @returns A door with a physical control pad and independent optical owners.
  * Leaves retract into
  * unmodelled pockets. No hidden opaque geometry when open. */
-export function gate(skin: Skin, shape: Socket, kind: Door, open: boolean, flush = false) {
+export function gate(
+  skin: Skin,
+  shape: Socket,
+  kind: Door,
+  open: boolean,
+  flush = false,
+  /** When supplied, build a movable Gallery edition with this occurrence path. */
+  galleryPath?: readonly string[],
+): MechanismControl | undefined {
   if (kind === "none") return;
   const { width: w, height: h, at, yaw } = shape;
   const p = (x: number, y: number, s = 0) => offset(at, yaw, s, x, y);
   const plane = flush ? 0 : 0.014;
   const points = section(shape).map(([x, y]) => p(x, y, plane)),
     center = p(0, h * 0.5, plane);
-  if (!open) {
+  const mechanism = galleryPath
+    ? buildGalleryGate(skin, shape, kind, open, galleryPath)
+    : undefined;
+  if (!galleryPath && !open) {
     for (let i = 0; i < points.length; i++) {
       const a = points[i],
         b = points[(i + 1) % points.length];
@@ -140,7 +153,7 @@ export function gate(skin: Skin, shape: Socket, kind: Door, open: boolean, flush
       for (let i = 0; i < 3; i++)
         skin.box(
           id + ".indicator." + String(i),
-          open ? "light" : "accent",
+          open && !galleryPath ? "light" : "accent",
           p(x + 0.04 * (i - 1), y + 0.106, side * 0.099),
           yaw,
           0.013,
@@ -148,4 +161,5 @@ export function gate(skin: Skin, shape: Socket, kind: Door, open: boolean, flush
           0.016,
         );
   }
+  return mechanism;
 }

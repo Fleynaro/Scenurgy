@@ -10,6 +10,7 @@ import {
 import houses from "@scenurgy/buildings-pack/gallery";
 import levels from "@scenurgy/levels-pack/gallery";
 import type { Vec3 } from "@scenurgy/contracts";
+import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
 import { bodyBalance } from "../../../apps/client/gallery/range/balance";
 
 function required<T>(value: T | undefined): T {
@@ -44,6 +45,8 @@ it.each([...houses, ...levels])(
     expect(dry.fracture).toBeUndefined();
     const active = await build(card, {});
     expect(stamp(active)).toBe(stamp(dry));
+    expect(stamp(bindMechanisms(active))).toBe(stamp(bindMechanisms(dry)));
+    expect(active.mechanisms).toEqual(dry.mechanisms);
     for (const model of [
       active,
       await build(
@@ -200,4 +203,31 @@ it("responds to actual cladding, not the preset, paint or colour of a house", as
       true,
     );
   }
+});
+
+it("imports either one-toggle layout revision by its exact keys, never by field count", async () => {
+  const { discover, readSettings } = await import("../../../apps/client/gallery/catalog");
+  const { catalog } = await discover({
+    "./levels/gallery.ts": () => Promise.resolve({ default: levels }),
+  });
+  expect(catalog.warnings).toEqual([]);
+  const layout = required(catalog.items.find((c) => c.id === "layout"));
+  const { layout: graph, lod, cut } = required(layout.presets[0]).values;
+  const initial = { layout: graph, lod, cut };
+  const restore = (values: unknown) =>
+    readSettings(layout, { builder: layout.key, version: 1, values });
+  expect(restore(initial)).toEqual({ ...initial, gateMotion: true, destructible: false });
+  expect(restore({ ...initial, gateMotion: false })).toEqual({
+    ...initial,
+    gateMotion: false,
+    destructible: false,
+  });
+  expect(restore({ ...initial, destructible: true })).toEqual({
+    ...initial,
+    gateMotion: true,
+    destructible: true,
+  });
+  expect(() => restore({ ...initial, gateMotion: 1 })).toThrow();
+  expect(() => restore({ ...initial, destructible: "false" })).toThrow();
+  expect(() => restore({ ...initial, unrelated: false })).toThrow();
 });

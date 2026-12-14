@@ -2,6 +2,8 @@ import { deck, painted, patch, run, side, stripe } from "./coachwork";
 import type { Car, V, Paint, Pen } from "./mesh";
 import { mix, clamp } from "./layout";
 import { tuning } from "./tuning";
+import { closureLimits, liftgateBody } from "./service-bays";
+import type { ServiceSettings } from "./service-settings";
 
 /** @param car - Side profile. @param axle - Wheel station in metres.
  * @param z - Longitudinal cut. @returns Unpainted lower boundary height.
@@ -93,7 +95,7 @@ function widths(car: Car, m: Pen) {
 /** @param car - Shared profile. @param end - Front +1 or back −1.
  * Close the curved bumper exactly under the relief created by fascia.ts.
  * The load bed is a hole with a lined tub, never a black decal on a boot. */
-function lids(car: Car, end: number) {
+function lids(car: Car, end: number, service?: ServiceSettings) {
   const { d, p } = car,
     front = end === 1,
     pickup = !front && p.body === "pickup";
@@ -102,6 +104,46 @@ function lids(car: Car, end: number) {
   const lid = (u: number, t: number) => deck(car, end, u, t);
   const cap = (u: number, v: number) => d.end(end, u, v);
   const name = front ? "bonnet" : pickup ? "bed" : "boot";
+  const split = service && !pickup;
+  const aperture = closureLimits(car, end);
+  // The hatch screen and deck share the glass foot; there is no stationary
+  // scuttle strip between them. A sedan's short boot instead has a sill.
+  const divider = front ? "bonnetSurround" : "bootSurround";
+  function knots(m: Pen) {
+    const rows = sections(car, m)
+      .filter((z) => end * (z - base) >= 0)
+      .map((z) => (z - base) / (tip - base))
+      .sort((a, b) => a - b);
+    const xs = widths(car, m);
+    if (!split) return { xs, rows };
+    const withBoundaries = (input: number[], fixed: number[]) =>
+      [...input.filter((v) => !fixed.some((f) => Math.abs(f - v) < 0.0005)), ...fixed].sort(
+        (a, b) => a - b,
+      );
+    return {
+      xs: withBoundaries(xs, [-aperture.half, aperture.half]),
+      rows: withBoundaries(rows, [aperture.inner, aperture.outer]),
+    };
+  }
+  const moving = (u: number, t: number) =>
+    Math.abs(u) < aperture.half && t > aperture.inner && t < aperture.outer;
+  if (split)
+    car.add(
+      divider,
+      front ? "BonnetSurround" : "BootSurround",
+      lid(0, 0.5),
+      ["body", "accent"],
+      (m) => {
+        const { xs, rows } = knots(m);
+        pairs(xs, (x, r) => {
+          pairs(rows, (a, b) => {
+            const u = (x + r) / 2;
+            if (!moving(u, (a + b) / 2))
+              patch(m, painted(car, u) ? "accent" : "body", [0, 1, 0], lid, x, r, a, b);
+          });
+        });
+      },
+    );
   car.add(
     front ? "nosePanel" : "tailPanel",
     front ? "FrontApron" : pickup ? "Tailgate" : "RearApron",
@@ -127,11 +169,7 @@ function lids(car: Car, end: number) {
     lid(0, 0.48),
     ["body", "accent", "black", "plastic", "rubber"],
     (m) => {
-      const rows = sections(car, m)
-        .filter((z) => end * (z - base) >= 0)
-        .map((z) => (z - base) / (tip - base))
-        .sort((a, b) => a - b);
-      const xs = widths(car, m);
+      const { xs, rows } = knots(m);
       const top: V = [0, 1, 0];
       const rim = (u: number, t: number): V => {
         const [x, , z] = lid(u, t);
@@ -140,6 +178,7 @@ function lids(car: Car, end: number) {
       pairs(xs, (x, r) => {
         const u = (x + r) / 2;
         pairs(rows, (a, b) => {
+          if (split && !moving(u, (a + b) / 2)) return;
           if (pickup && Math.abs(u) < 0.7 && (a + b) / 2 > 0.09 && (a + b) / 2 < 0.9) {
             m.face("plastic", top, rim(x, a), rim(r, a), rim(r, b), rim(x, b));
             // Each cutout wall follows precisely the same tangent knots as its rail.
@@ -152,9 +191,33 @@ function lids(car: Car, end: number) {
                 m.face("black", [0, 0, s], lid(x, row), lid(r, row), rim(r, row), rim(x, row));
             }
           } else patch(m, painted(car, u) ? "accent" : "body", top, lid, x, r, a, b);
+          if (!split) return;
+          // A folded inner skin, joined at the four perimeter edges. This
+          // follows the outer profile rather than showing paper-thin paint.
+          const inner = (u0: number, t: number): V => deck(car, end, u0, t, -0.014);
+          patch(m, "plastic", [0, -1, 0], inner, x, r, a, b);
+          for (const [edge, sign] of [
+            [x, -1],
+            [r, 1],
+          ] as const)
+            if (Math.abs(edge - aperture.half * sign) < 0.00001)
+              m.face(
+                "body",
+                [sign, 0, 0],
+                lid(edge, a),
+                lid(edge, b),
+                inner(edge, b),
+                inner(edge, a),
+              );
+          for (const [t, sign] of [
+            [a, -1],
+            [b, 1],
+          ] as const)
+            if (Math.abs(t - (sign < 0 ? aperture.inner : aperture.outer)) < 0.00001)
+              m.face("body", [0, 0, sign * end], lid(x, t), lid(r, t), inner(r, t), inner(x, t));
         });
         // Larger dark seals mark the transverse metal panel joins at close range.
-        if (m.level !== 2) {
+        if (m.level !== 2 && (!split || Math.abs(u) < aperture.half)) {
           const line = front ? 0.951 : 0.94;
           m.face(
             "rubber",
@@ -393,7 +456,7 @@ function panels(car: Car, sign: number, prefix: string) {
  * between the axles. A recessed, opaque inner tub prevents glazing rays
  * from seeing the road through the base of the seats. It is deliberately
  * below the belt to leave the seating and instrument panel visible. */
-export function body(car: Car) {
+export function body(car: Car, service?: ServiceSettings) {
   const { d } = car;
   const inner = d.half - 0.49;
   car.add("body", "CarBody", [0, 0, 0], ["plastic", "void", "dash"], (m) => {
@@ -406,7 +469,10 @@ export function body(car: Car) {
     const zs = sections(car, m);
     for (const s of [-1, 1]) {
       const end = s > 0 ? d.frontBase : d.rearBase;
-      m.box("dash", [0, d.belt - 0.09, end - s * 0.012], [d.glassWidth * 2, 0.18, 0.024]);
+      // A wagon's luggage floor continues into the cabin. The old fixed
+      // transverse wall remains on World v1 and on enclosed sedan boots.
+      if (!service || s > 0 || !liftgateBody(car))
+        m.box("dash", [0, d.belt - 0.09, end - s * 0.012], [d.glassWidth * 2, 0.18, 0.024]);
       m.box(
         "dash",
         [s * (d.glassWidth - 0.012), d.belt - 0.09, (d.frontBase + d.rearBase) / 2],
@@ -452,7 +518,7 @@ export function body(car: Car) {
     }
   });
   for (const s of [-1, 1]) {
-    lids(car, s);
+    lids(car, s, service);
     const name = s > 0 ? "right" : "left";
     panels(car, s, name);
     for (const axle of [d.front, d.rear]) well(car, s, name, axle);

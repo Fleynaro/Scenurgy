@@ -1,3 +1,4 @@
+import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 
 /** Framed counting rack with horizontal rods, independently split beads and a graduated divider. The recipe uses right-handed millimetres, +Y up.
@@ -105,6 +106,31 @@ export default article({
           true,
         );
       }
+    }
+
+    if (!g.interactive) return;
+    // Each row is a single ordered counter. To add one to the left group,
+    // the next bead alone crosses the gap. Successive non-overlapping phases
+    // preserve bead order at every fractional stop and on a mid-trip reversal.
+    for (let row = 0; row < rows; row++) {
+      const count = (shift + row * stride) % (beads + 1);
+      g.joint({
+        id: "count",
+        path: ["row." + String(row)],
+        label: "Row " + String(row + 1) + " · left count",
+        initial: count / beads,
+        durationTicks: beads * 9,
+        stops: detents(Array.from({ length: beads + 1 }, (_, k) => String(k))),
+        motions: Array.from({ length: beads }, (_, i) => {
+          const bead = "rows.r" + String(row) + "bead" + String(i);
+          return [bead, bead + "Band"].map((root) => ({
+            root,
+            kind: "translate" as const,
+            delta: [-travel, 0, 0] as const,
+            phase: [i / beads, (i + 1) / beads] as const,
+          }));
+        }).flat(),
+      });
     }
   },
 });

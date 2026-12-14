@@ -80,6 +80,19 @@ export default article({
       [0, h + 29 + flame / 2, 0],
       [neck * 0.44, flame / 2, neck * 0.36],
     );
+    // Only the flame itself disappears, never its wick or glass envelope.
+    g.practical(
+      "burner",
+      "burner.flame",
+      [0, h + 29 + flame / 2, 0],
+      p.lightColor,
+      0.84,
+      0.24,
+      p.brightness || 0.58,
+      p.brightness > 0,
+      "Flame",
+      { hideWhenOff: true },
+    );
     // Flare the lower chimney to make room for the burner; the neck narrows again above the flame.
     g.rod(
       "glass.flare",

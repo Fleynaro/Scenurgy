@@ -257,15 +257,20 @@ function foil(car: Car, top: Skin, bottom: Skin, finish: Paint): void {
   });
 }
 
+/** @returns True when the spoiler bolts to the fixed roof header rather than
+ * the moving deck. A short rear shelf has less than one eighth of body length
+ * for feet after accounting for the belt seam and bumper round-over. */
+export function spoilerOnRoof({ d, p }: Car): boolean {
+  return d.rearBase - d.tail < p.length / 8;
+}
+
 /** @param car - Host dimensions and optional aero treatment.
  * @returns Nothing. The shared glasshouse and deck evaluators locate the
  * feet even on a compound curve. Short hatches use the rigid roof header,
  * while a pickup has load rails outside the open centre of its bed. */
 function rearAero(car: Car): void {
   const { d, p } = car;
-  // Less than one eighth of the body behind the rear screen leaves no
-  // practical mounting shelf after the belt seam and bumper round-over.
-  const roof = d.rearBase - d.tail < p.length / 8;
+  const roof = spoilerOnRoof(car);
   const pickup = p.body === "pickup";
   const glass = glasshouse(car);
   const lift = p.spoilerHeight / 100;

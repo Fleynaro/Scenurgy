@@ -20,25 +20,23 @@ export function withGalleryFracture(builder: GalleryBuilder, project: Projection
   if (fields.some(({ key }) => key === "destructible"))
     throw Error("Gallery card already declares destructible");
   const off = { destructible: false };
+  const toggle = {
+    kind: "toggle",
+    key: "destructible",
+    label: "Destructible",
+    help: "Prepare this model for the flight sandbox. Leave off for ordinary inspection.",
+    group: "Simulation",
+  } as const;
   return {
     ...builder,
-    fields: [
-      ...fields,
-      {
-        kind: "toggle",
-        key: "destructible",
-        label: "Destructible",
-        help: "Prepare this model for the flight sandbox. Leave off for ordinary inspection.",
-        group: "Simulation",
-      },
-    ],
+    fields: [...fields, toggle],
     // Settings files are validated against their original schema *before*
     // applying additions. Do not silently reset older geometry controls.
     previousSettings: [
-      ...previousSettings.map((schema) => ({
-        ...schema,
-        additions: { ...schema.additions, ...off },
-      })),
+      ...previousSettings.flatMap(({ alsoDestructible, ...schema }) => [
+        { ...schema, additions: { ...schema.additions, ...off } },
+        ...(alsoDestructible ? [{ ...schema, fields: [...schema.fields, toggle] }] : []),
+      ]),
       ...(fields.length ? [{ fields, additions: off }] : []),
     ],
     presets: presets.map((p) => ({ ...p, values: { ...p.values, ...off } })),

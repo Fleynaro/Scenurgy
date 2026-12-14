@@ -84,8 +84,19 @@ export function cutaway(model: GalleryModel, plan: LevelPlan, fraction: number):
     if (!h) throw new RangeError("Unknown level part");
     return clip(m, h);
   });
+  // Do not name a draw owner whose complete surface was cut away.
+  const owners = new Set<string>();
+  if (model.mechanisms)
+    for (const mesh of meshes) for (const surface of mesh.surfaces ?? []) owners.add(surface.part);
+  const controls = model.mechanisms?.controls
+    .map((control) => ({
+      ...control,
+      outputs: control.outputs.filter((out) => owners.has(out.part)),
+    }))
+    .filter((control) => control.outputs.length > 0);
   return {
     meshes,
+    ...(controls?.length ? { mechanisms: { schemaVersion: 1, controls } } : {}),
     facts: { ...model.facts, "Inspection cut": String(Math.round(100 * fraction)) + "%" },
   };
 }

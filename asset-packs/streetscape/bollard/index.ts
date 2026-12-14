@@ -1,3 +1,4 @@
+import { galleryLightRig, type AssetConstruction, type GalleryModel } from "@scenurgy/asset-sdk";
 import type { Assembly } from "../construction/assembly";
 import { add, type V } from "../construction/frame";
 import {
@@ -39,6 +40,39 @@ const controls = {
 /** One verge fixture or a bounded chain of independent pavement contacts. */
 class BollardBuilder {
   readonly controls = controls;
+  /** @param p - Checked row. @param stock - The same marker inventory as
+   * the visible geometry. @returns Wiring for real luminous rings only.
+   * One post is one head, never two independently powered halves. */
+  practicals(
+    p: Values<typeof controls>,
+    stock: AssetConstruction,
+  ): Pick<GalleryModel, "stage" | "lightControls"> {
+    if (!p.luminous || !p.rings || !p.light) return {};
+    const parts = new Map(stock.parts.map((part) => [String(part.id), part.pose.position]));
+    const heads = Array.from({ length: p.posts }, (_, i) => {
+      const id = "bollard." + String(i);
+      const lens = id + ".band.0";
+      const centre = parts.get(lens);
+      if (!centre) throw Error("Missing luminous collar");
+      // Place the preview spill just outside the front of the top marker.
+      // Its taper is measured at the lower edge, not the mast's crown.
+      const radius = p.radius * (1 + 0.9 * (p.taper - 1)) * 1.055;
+      return {
+        id,
+        lens,
+        linkedLenses: Array.from({ length: p.rings - 1 }, (_, k) => id + ".band." + String(k + 1)),
+        label: "Marker " + String(i + 1) + " power",
+        at: add(centre, [0, 0, radius + 0.008]),
+        color: p.light,
+        range: 1.6 * p.height,
+        intensity: 0.24 * p.height * p.height,
+        emission: p.emission || 0.8,
+        on: p.emission > 0,
+      };
+    });
+    const { lights, lightControls } = galleryLightRig(heads);
+    return { stage: { profile: "landscape", floor: "earth", sky: "day", lights }, lightControls };
+  }
   /** @param w - Street survey. @param p - Bounded post row settings. */
   compose(w: Assembly, p: Values<typeof controls>) {
     const h = p.height,

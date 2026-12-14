@@ -12,6 +12,11 @@ The CPU studio render above uses **Bookshelf pair component**, not a concept ill
 - **Compact sealed box**: Short enclosure with one driver and no port.
 - **Floor column**: Four vertically stacked cones in a tall enamel cabinet.
 
+## Retained Gallery inspection
+
+**Interact**: individual woofer excursion.
+The cones flex at the baffle while their dust caps remain rigid. No audio simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

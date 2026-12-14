@@ -1,3 +1,4 @@
+import { bookGate } from "../gallery-motion";
 import type { Finish } from "../draft";
 import type { Opening, Wall } from "./wall";
 
@@ -37,10 +38,25 @@ export function door(wall: Wall, cut: Opening): void {
   );
   // Folding 180 degrees about the right jamb reflects u into 2*hi-u. The open leaf sits
   // beyond the proudest applied trim and the handle remains on its exposed face.
-  const open = p.interior;
+  const open = p.interior && !d.interactive;
   const u = open ? 2 * hi - centre : centre;
   const n = open ? 0.16 : -0.065;
   const leaf = parent + ".leaf";
+  const start = d.shapes.length;
+  const hinge = wall.at(hi, 0, 0.0475);
+  const publish = () => {
+    if (!d.interactive) return;
+    const parts = new Set(
+      d.shapes
+        .slice(start)
+        .filter((s) => s.type !== "DoorHinge")
+        .map((s) => s.id),
+    );
+    bookGate(d, [parent], "Front entrance door", Number(p.interior), [
+      { pivot: hinge, radians: Math.PI, from: start, parts },
+    ]);
+  };
+
   wall.panel(
     parent,
     "leaf",
@@ -51,7 +67,10 @@ export function door(wall: Wall, cut: Opening): void {
     true,
   );
   // The hardware is still placed on a distinct owner even if it shares a metal appearance.
-  if (d.level === 2) return;
+  if (d.level === 2) {
+    publish();
+    return;
+  }
   const handle = u + (open ? 1 : -1) * (width / 2 - 0.105);
   const length = 0.13 + 0.55 * contemporary;
   wall.panel(
@@ -62,15 +81,18 @@ export function door(wall: Wall, cut: Opening): void {
     [handle, 1.02, n + 0.077],
     [0.039, length, 0.084],
   );
-  if (d.level === 1) return;
+  if (d.level === 1) {
+    publish();
+    return;
+  }
   for (const upper of [false, true]) {
     wall.panel(
       leaf,
       upper ? "upper" : "lower",
       "DoorHinge",
       "metal",
-      [hi, upper ? head - 0.22 : 0.22, open ? 0.096 : n + 0.039],
-      [0.06, 0.15, open ? 0.112 : 0.043],
+      [hi, upper ? head - 0.22 : 0.22, d.interactive ? 0.0475 : open ? 0.096 : n + 0.039],
+      [0.06, 0.15, d.interactive || open ? 0.112 : 0.043],
     );
   }
   // Rail-and-stile relief on traditional doors, narrow recessed-looking horizontals on
@@ -87,6 +109,7 @@ export function door(wall: Wall, cut: Opening): void {
       [width - 0.3, step - 0.04, 0.02],
     );
   }
+  publish();
 }
 
 /**

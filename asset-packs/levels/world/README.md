@@ -39,3 +39,37 @@ Each row is one fresh **World → Ready-made examples → Generate world** sessi
 - **Converted mill**, 71709: an industrial shell retaining its services on the way to a second level.
 
 To inspect the other rooms and junctions, advance through the next three viewpoints. The [browser checks](../../../tests/browser/levels-world.spec.ts) assert the visible canvas, World revision, initial room, nonempty contact and unchanged recipe between viewpoints. These are local Chromium / SwiftShader canvas captures from the ordinary Player, not Models cutaways. No exterior scenery or furniture is assumed.
+
+## Interactive shell edition
+
+The host can explicitly install `levelsWorld("interactive")` and
+`levelsCapability(materializer, "interactive")`. This is a separate catalog
+and recipe v2; the default catalog, recipes and archived v1 provider output
+are unchanged. Ordinary World.Generate still independently reconstructs
+the proposed shell. The v2 binding also pins each gate's owner path, rest
+geometry and motion profile. Its contiguous static contact streams exclude
+moving plates; split, swing and shutter leaves have separate conservative
+oriented box colliders. Iris wedges have visual movement, but are not
+certified to block walking in this implementation.
+
+A host can explicitly link `levelsMechanismCapability()` to
+`InstalledWorldMechanisms` and supply an actor-scoped grant and fixed-tick
+clock to `WorldAccess`. On the first lookup for each immutable recipe, the
+[installed resolver](interactions.ts) re-admits the original graph, reuses its
+exact world-seed derivation, then computes the gate inventory without emitting
+meshes. A matching outer digest alone cannot authorize a changed slide, pivot,
+duration or sibling output. Later lookups reuse the checked index. A client may address e.g. `["link","alpha","gate"]`
+and control `open`, but it cannot select an installed decoder, clock, or
+progress in the wire. A cold journal or Continue fork rechecks the original
+binding and every post-birth command against the pinned provider profile and
+canonical admitted delivery; runtime state is read separately by owner/path/control from the
+journal. A mechanism command appends state only: it never regenerates or
+overwrites the retained asset. A Models registration is not a World grant.
+
+For a host's [bounded moving-optics backend](../../../apps/client/perception/README.md#moving-mechanisms),
+`restoreLevelsOpticalMembers` checks the same interactive binding and restores
+a requested set of exact member triangles and optical slots. It compares
+their indexed faces and ownership against the measured World projection,
+including the exact gate occurrence. This is not a player sensor; asking
+for a subset does not grant ray coverage outside the independently resident
+set. Uncertified glass remains unknown rather than an assumed thin sheet.

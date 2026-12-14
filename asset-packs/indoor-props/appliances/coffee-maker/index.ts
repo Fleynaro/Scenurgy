@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 
 /** Espresso station with group heads, pressure gauge, raised cup rail and channelled drip tray. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -60,7 +61,20 @@ export default article({
     const z = d / 2;
     g.box("frame.column", "shell", [0, h / 2, -0.21 * d], [w, h, d * 0.58], 12);
     g.box("frame.header", "shell", [0, h * 0.84, 0], [w, h * 0.32, d], 9);
-    g.box("tray.body", "rubber", [0, h * 0.05, 0], [w, h * 0.1, d], 7);
+    if (g.interactive) {
+      // Only the exposed front is a tray. The rear column stands on the
+      // counter independently; pulling the tray must never cut through it.
+      g.box("tray.body", "rubber", [0, h * 0.05, d * 0.29], [w, h * 0.1, d * 0.42], 7);
+      g.joint({
+        path: ["tray"],
+        id: "withdraw",
+        label: "Drip tray",
+        initial: 0,
+        durationTicks: 48,
+        stops: detents(["Docked", "Halfway", "Removed"]),
+        motions: [{ root: "tray", kind: "translate", delta: [0, 0, d * 0.45] }],
+      });
+    } else g.box("tray.body", "rubber", [0, h * 0.05, 0], [w, h * 0.1, d], 7);
     g.box("tray.steel", "steel", [0, h * 0.103, d * 0.281], [w * 0.9, 5, d * 0.39], 2);
     for (let i = 0; i < slots; i++)
       g.box(

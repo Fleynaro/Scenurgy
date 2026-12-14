@@ -7,8 +7,8 @@
 ![Republic Venator seen from below, with a red keel stripe interrupted by two inset openings](refit-keel-hd.jpg)
 
 **Republic fleet · Near · HD orbit.** [This underside view](refit-hd.json)
-uses the exterior only. The 1536 × 864 Babylon frame contains 41,874 hull
-triangles in 73 batches plus one sky draw. The model has no surface-map
+uses the exterior only. The current exterior has 42,010 hull triangles in
+73 source batches, partitioned into 95 for live shutter motion. The model has no surface-map
 uploads: the cladding is procedural geometry. The shared inspection
 sky and reflection probe use 21,844 and 32,760 bytes respectively. These
 counts describe this camera and preset, not a frame-rate estimate.
@@ -39,15 +39,14 @@ The visible front remains open to the side hangar throughout.
 
 [Medium](refit-mid.jpg) drops the returns and fine seams.
 [Far](refit-far.jpg) keeps the silhouette and recess without service
-patches. Exterior-only Medium and Far use 12,676 and 4,390 triangles in
-40 and 25 batches respectively. On Near the replaceable belt adds 1,100
-triangles over the previous 40,774-triangle shell with no additional
-material batches.
+patches. Exterior-only Medium and Far use 12,812 and 4,526 triangles in
+40 and 25 source batches respectively (52 and 35 after separating motion
+domains). A stationary plate and a retracting rib may share paint; the
+renderer may not move both by transforming their original material batch.
 
 In Models, **Generate interiors** mounts both hangars and the bridge at
-Near or Medium. Far retains the exterior only. **Hangar opening** sets
-both red leaves to the requested static percentage, with or without the
-mounted rooms. **Ventral receiver depth**, **Ventral insignia** and
+Near or Medium. Far retains the exterior only. **Initial hangar opening** sets
+the initial percentage of both red leaves, with or without mounted rooms. **Ventral receiver depth**, **Ventral insignia** and
 **Dorsal door ribs** are independent exterior controls. Scale changes
 move the installation datums with the hull; the standalone level remains
 a separate builder in its own metres.
@@ -58,8 +57,9 @@ a separate builder in its own metres.
 
 ![Installed aft hangar visible through the open starboard mouth](refit-aft.jpg)
 
-The near fitted Republic flight deck preset uses 90,236 indexed triangles
-in 107 draws, with 7,063,128 bytes of measured geometry and texture upload.
+The near fitted Republic flight deck preset uses 90,348 indexed triangles
+in 107 source draws (129 after motion partition), with 7,069,176 bytes
+of measured builder geometry and texture data.
 This is a Models packet measurement, not a claim about mobile frame rates.
 
 To reproduce all ten HD views with the shared Babylon inspection rig:
@@ -67,6 +67,36 @@ To reproduce all ten HD views with the shared Babylon inspection rig:
 ```sh
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/venator-hd asset-packs/star-wars/spacecraft/ships/venator/refit-hd.json
 ```
+
+## Main hangar doors in Models
+
+Choose **Republic flight deck** to see the fitted room. Use **Main hangar
+doors** to operate the two red shutters together. This is a live control:
+the inspection does not regenerate the ship to move the panels. The saved
+builder setting `bayOpening` is the starting percentage, not an animation
+command. The paired drive runs from 0 to 1 in 240 fixed ticks (four seconds
+at 60 Hz), and can stop, reverse, or start from a fully open preset.
+
+| Closed                                                               | Halfway                                                                              | Fully open                                                                 |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| [![The centre seals meet](shutters-closed.jpg)](shutters-closed.jpg) | [![Both leaves clear half the flight opening](shutters-half.jpg)](shutters-half.jpg) | [![The entire launch slot is clear](shutters-open.jpg)](shutters-open.jpg) |
+
+These Babylon HD views use **one** installed 1,000 m build at 100% beam,
+one camera and one sequence (closed → half → open → closed). The last
+frame matched the first byte for byte. The angled shoulders, guides,
+underlying room and all other hull geometry stay fixed.
+
+The [drive](../../../levels/venator/installation/shutters.ts) operates on
+six exact triangle-range owners supplied by the [deck writer](refit-deck.ts).
+Each leading shoe and its hatches move rigidly. The curtain and its ribs
+retract towards a straight take-up line inside a fixed, tapered cassette.
+The exposed span shrinks from 21.4 to 1.4 reference metres; the geometry
+models the visible roll, not individual hidden slats. Both sides of each
+end cap are partitioned too, so no fixed strip hangs across the open slot.
+Beam and length scale both the meshes and motion datums. This display
+control does not move World colliders, change the v1 recipe or simulate
+collisions with a moving door. The [geometry probes](../../../../../tests/integration/assets/venator-mechanisms.test.ts)
+compare a live pose with a separate reference build at all three LODs.
 
 ## Optional damage in Models
 
@@ -86,8 +116,8 @@ than floating in place when it separates. **Dorsal door ribs** also changes
 both the resistance and the flexibility of each shutter. Simulated damage
 belongs to the current inspection session, not to the intact builder preset.
 
-The default Near exterior has 37 response records (6,350 bytes total as UTF-8
-JSON, including the section recipe). The Near build has 41,874 triangles in
+The default Near exterior has 39 response records (6,634 bytes total as UTF-8
+JSON, including the section recipe). The Near build has 42,010 triangles in
 73 model draws, with or without damage enabled.
 
 **Try it:** open the Venator card and select **Flight mode**, then check

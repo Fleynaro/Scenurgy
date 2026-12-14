@@ -5,6 +5,7 @@ import type {
   WearableProvider,
 } from "@scenurgy/asset-sdk";
 import { wearableLayers } from "@scenurgy/asset-sdk";
+import type { RetainedWardrobe } from "./retained-wardrobe";
 import { composeOutfit } from "@scenurgy/asset-runtime";
 import { checkedValues } from "./catalog";
 import type { Card, Catalog, discover } from "./catalog";
@@ -159,6 +160,7 @@ export async function discoverWardrobe(
 
 /** @param registry - Worker-local installation. @param key - Gallery key or requested body.
  * @param request - Full recipe; omit only for the cover or azimuth strip.
+ * @param wardrobe - Optional single neutral body for live editor requests only.
  * @returns A single real rig and bound meshes for rendering, pose inspection and picking.
  * Resolve and validate every key/value before paying for body construction. */
 export async function buildPreview(
@@ -169,6 +171,7 @@ export async function buildPreview(
   },
   key: string,
   request?: Look,
+  wardrobe?: RetainedWardrobe,
 ): Promise<GalleryModel> {
   const card = registry.catalog.items.find((c) => c.key === key);
   if (!card) throw Error("Builder not installed.");
@@ -176,7 +179,10 @@ export async function buildPreview(
   const builder = registry.builders.get(look.key);
   if (!builder || (request && request.key !== key)) throw Error("Invalid body selection.");
   const values = checkedValues(builder, look.values);
-  if (!look.outfit.length) return builder.build(values);
+  if (!look.outfit.length) {
+    if (request) wardrobe?.clear();
+    return builder.build(values);
+  }
   if (
     !builder.equipmentBody ||
     look.outfit.length > registry.providers.size ||
@@ -194,5 +200,9 @@ export async function buildPreview(
     checkedValues(provider, p.values);
     return provider;
   });
+  if (request && wardrobe)
+    return wardrobe.fit(key, builder, values, (body) =>
+      composeOutfit(body, providers, look.outfit),
+    );
   return composeOutfit(await builder.equipmentBody(values), providers, look.outfit);
 }

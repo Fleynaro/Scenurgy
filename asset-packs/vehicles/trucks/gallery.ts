@@ -66,20 +66,23 @@ const truck: GalleryBuilder = {
         "Invalid seed or geometry detail",
       );
     const p = parameters(source);
-    const [{ trucksManifest, linkTruck }, { palette }] = await Promise.all([
+    const [{ trucksManifest, linkTruck }, { palette }, { truckFittings }] = await Promise.all([
       import("./index"),
       import("./materials"),
+      import("./showroom"),
     ]);
-    return buildGalleryProvider(
+    const finishes = palette(p);
+    const model = await buildGalleryProvider(
       trucksManifest,
       linkTruck,
       { ...p, design },
       level,
       seed,
-      palette(p),
+      finishes,
       { min: [-160, 0, -160], max: [160, 80, 160] },
       "assembly",
     );
+    return truckFittings(model, p);
   },
 };
 export default [truck] satisfies readonly GalleryBuilder[];

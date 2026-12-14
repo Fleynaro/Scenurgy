@@ -1,5 +1,5 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
+import { applyPose, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import { buildGalleryFixture } from "@scenurgy/asset-sdk/gallery-provider";
 /** Viewer-only examples and controls for the pack-owned Kestrel courier builder. */
 export default {
   id: "kestrel",
@@ -63,7 +63,7 @@ export default {
     const { linkAtlasCourier, atlasManifest, bundledKestrelSource, kestrelDesign } = await import(
       "../index"
     );
-    return buildGalleryProvider(
+    return buildGalleryFixture(
       atlasManifest,
       (pin) => linkAtlasCourier(pin, bundledKestrelSource),
       { design: kestrelDesign, livery: String(values.livery) },
@@ -77,6 +77,36 @@ export default {
         "atlas:alloy": { rgb: 0x5d6973, roughness: 0.38, metallic: 0.66 },
         "atlas:glass": { rgb: 0x34666c, roughness: 0.2, metallic: 0.38 },
         "atlas:emitter": { rgb: 0x409e9e, roughness: 0.32, metallic: 0.29 },
+      },
+      {
+        preview(_settings, stock) {
+          const canopy = stock.parts.find((p) => p.id === "canopy" && p.type === "atlas:Canopy");
+          if (!canopy) throw Error("Missing Kestrel glazing");
+          // This is the authored aft cross-section in the canopy's own
+          // coordinate system. Its pin is just below both hull skins; a pivot
+          // at the middle of the bounding box would bury the rear of the part.
+          const pivot = applyPose([0, 0.16, -1.43], canopy.pose);
+          return {
+            joints: [
+              {
+                id: "lift",
+                path: [canopy.id],
+                label: "Canopy inspection",
+                initial: 0,
+                durationTicks: 96,
+                motions: [
+                  {
+                    root: canopy.id,
+                    kind: "hinge",
+                    pivot,
+                    axis: [1, 0, 0],
+                    radians: (-52 * Math.PI) / 180,
+                  },
+                ],
+              },
+            ],
+          };
+        },
       },
     );
   },

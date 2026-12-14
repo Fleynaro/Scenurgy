@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./rigid-fixture": "./rigid-fixture/scenario.ts",
+    "./rest": "./rest/index.ts",
     "./planning": "./planning/index.ts",
     "./routes/mesh": "./spatial/routes/mesh.ts",
     "./routes/coverage": "./spatial/routes/coverage.ts",

@@ -9,7 +9,7 @@ import type { LiftPlan, LiftStop } from "./plan";
  * shaft towards the outside walking socket. No accepted section depends
  * on next-door rooms for a floor, reveal, closure or guard surface.
  * @param p - Floor centre at the shaft face, not at the public socket. */
-export function liftLanding(p: Piece, plan: LiftPlan, stop: LiftStop) {
+export function liftLanding(p: Piece, plan: LiftPlan, stop: LiftStop, neutral = false) {
   const { half: x, c } = plan,
     d = c.approach,
     h = c.height;
@@ -109,10 +109,10 @@ export function liftLanding(p: Piece, plan: LiftPlan, stop: LiftStop) {
   annunciator(
     threshold.child("station", "screen", [0, c.doorHeight + 0.49, 0.056]),
     stop.level,
-    stop.parked,
+    !neutral && stop.parked,
   );
   // The control is in front of the leaf track, clear of both door positions.
   const mount = p.child("call-mount", "panel", [r + 0.206, 1.37, 0.102]);
   mount.box("bronze", 0, 0.507, -0.445, 0.445, 0, 0.067);
-  liftPanel(mount.child("call", "console", [0.314, 0, 0.087]), plan);
+  liftPanel(mount.child("call", "console", [0.314, 0, 0.087]), plan, neutral);
 }

@@ -20,7 +20,7 @@ export function boarding(t: Car, s: Layout, id: string, side: number, bay: Bay, 
     rect(m, "rubber", pt, n, a, a + 0.05, base, top);
     rect(m, "rubber", pt, n, b - 0.05, b, base, top);
     rect(m, "rubber", pt, n, a + 0.05, b - 0.05, top - 0.05, top);
-    if (!s.baggage && s.leaves === 2)
+    if (!t.interactive && !s.baggage && s.leaves === 2)
       rect(m, "rubber", pt, n, z - 0.007, z + 0.007, base, top - 0.05);
   });
   t.port(id, "entry", pt(z, base));
@@ -72,6 +72,12 @@ export function boarding(t: Car, s: Layout, id: string, side: number, bay: Bay, 
         rect(m, paint, pt, n, l, l + inset, lo, hi);
         rect(m, paint, pt, n, r - inset, r, lo, hi);
       });
+      // The meeting seal belongs to the aft leaf; leaving the earlier
+      // centre strip on the vestibule would leave a phantom obstruction.
+      if (t.interactive && i === 0 && s.leaves === 2)
+        t.add(leaf + ".seal", "DoorSeal", pt(z, y), ["rubber"], (m) =>
+          rect(m, "rubber", pt, n, z - 0.007, z + 0.007, base, top - 0.05),
+        );
       if (glazing)
         glass(t, leaf + ".pane", "DoorGlass", pt, n, l + inset, r - inset, lo, hi, "rubber");
       if (p.doorControls !== "none") {

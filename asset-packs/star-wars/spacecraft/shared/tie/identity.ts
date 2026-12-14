@@ -116,3 +116,6 @@ export const tieSymbols: readonly SymbolDefinition[] = [
     }),
   ),
 ];
+
+/** Exact owner of the rigid hatch leaf and parent of its moving trim. */
+export const tieHatchLeaf = "lid";

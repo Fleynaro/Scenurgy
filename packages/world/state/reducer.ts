@@ -1,3 +1,5 @@
+import { advanceWorldMechanism, mechanismKey } from "./mechanism";
+import type { WorldMechanismAddress, WorldMechanismTrack } from "./mechanism";
 import { canonicalJson, planarTicks } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "../access/index-tree";
@@ -24,14 +26,18 @@ export class WorldView {
    * @param reservationUses - Disjoint built subareas of the promises, indexed by actual asset owner.
    * @param assets - Exact original construction bound by logical owner.
    * @param constraints - Last witness per owner and language. Earlier entries stay in the journal.
+   * @param mechanisms - Sparse latest tracks for exact logical child occurrences.
+   * @param latestMechanismTick - Highest accepted actor tick in this lineage, not a running clock.
    * @param placed - Live bindings indexed by frame and owner for bounded construction surveys.
    */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
     private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>,private readonly closed:PersistentIndex<ScopeEvidence>,
     private readonly reservations:ReservationIndex<PlanarReservation>,private readonly reservationUses:ReservationIndex<PlanarReservationUse>,private readonly assets:PersistentIndex<AssetBinding>,private readonly placed:PersistentIndex<AssetBinding>,
-    private readonly constraints:PersistentIndex<ConstraintWitness>) { Object.freeze(this); }
+    private readonly constraints:PersistentIndex<ConstraintWitness>,
+    private readonly mechanisms:PersistentIndex<WorldMechanismTrack>,
+    public readonly latestMechanismTick = 0) { Object.freeze(this); }
   /** @returns Empty logical projection. */
-  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
+  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */
   public entity(id:DurableId):EntityRecord|undefined { return this.entities.get(id); }
   /** @param id - Exact authorized claim identity. @returns Immutable historical witness and protected footprint, or undefined. */
@@ -46,6 +52,10 @@ export class WorldView {
   }
   /** @param owner - Logical entity identity. @returns Historical initial asset binding if assigned, including for tombstones. */
   public asset(owner:DurableId):AssetBinding|undefined { return this.assets.get(owner); }
+  /** @param address - Exact mechanism occurrence. @returns Latest track for a live owner, if commanded. */
+  public mechanism(address: WorldMechanismAddress): WorldMechanismTrack | undefined {
+    return this.entity(address.owner)?.status === "live" ? this.mechanisms.get(mechanismKey(address)) : undefined;
+  }
   /** @param frame - Coordinate frame granted to the calling specialist. @param limit - Maximum
    * combined number of retained constructions and claims. @returns A complete immutable survey
    * of this frame at this revision. Logical-only owners occupy no documented volume. Destruction
@@ -112,6 +122,7 @@ export class WorldView {
   public reduce(events:readonly WorldEvent[]):WorldView {
     let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming,closed=this.closed,assets=this.assets,placed=this.placed;
     let constraints=this.constraints;
+    let mechanisms=this.mechanisms, latestMechanismTick=this.latestMechanismTick;
     const supplements:ConstraintWitness[]=[];
     const claims:PlanarReservation[]=[];
     const uses:PlanarReservationUse[]=[];
@@ -135,6 +146,17 @@ export class WorldView {
         entities=entities.set(event.entity,Object.freeze({...previous,status:"destroyed"}));
         const binding=assets.get(event.entity);
         if(binding)placed=placed.delete(binding.frame+"\0"+binding.owner);
+      } else if (event.kind === "Mechanism.Command") {
+        const write = event.mechanism;
+        // Only a previously published binding establishes the address namespace.
+        if (events.length !== 1 || this.entity(write.address.owner)?.status !== "live" ||
+            this.asset(write.address.owner)?.recipe.digest !== write.recipe)
+          throw new WorldFault("InvalidProposal", "Mechanism command requires an isolated write to the exact live asset binding");
+        // Fold a watermark, not a clock. Retain older independently accepted
+        // tracks as recorded; new commands must not precede ANY sibling.
+        latestMechanismTick = Math.max(latestMechanismTick, write.acceptedTick);
+        const key = mechanismKey(write.address);
+        mechanisms = mechanisms.set(key, advanceWorldMechanism(write, mechanisms.get(key)));
       } else if(event.kind==="Constraint.Append") {
         // A planner may record evidence about a retained subject. The operation cannot
         // grant itself a subject via a genesis or silently replace a sibling witness.
@@ -221,6 +243,6 @@ export class WorldView {
       // Frozen values are stored separately; every old enclosure stays intact.
       used = used.add(uses.map((use) => ({ ...use, claims: Object.freeze([...use.claims]) })));
     }
-    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),used,assets,placed,constraints);
+    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),used,assets,placed,constraints,mechanisms,latestMechanismTick);
   }
 }

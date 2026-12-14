@@ -6,6 +6,7 @@ import { buildProp } from "../../shared/mount";
 import { linkProp } from "../../shared/provider";
 import { compound } from "../hangar-equipment/stock";
 import { hatch } from "./hatch";
+import { escapePodJoint } from "./mechanism";
 import { interior } from "./interior";
 import { podKinds, podProvider, podType, type PodKind } from "./identity";
 import { podSettings, type EscapePodControls, type EscapePodInteriorControls } from "./settings";
@@ -152,8 +153,15 @@ export function escapePodCards(manifest: {
         const level = modes.findIndex((x) => x === lod);
         if (level < 0) throw RangeError("Unknown pod detail");
         const p = model.settings(raw);
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(
+        const { buildGalleryProvider, galleryArticulation } = await import(
+          "@scenurgy/asset-sdk/gallery-provider"
+        );
+        const pod = p as EscapePodControls;
+        const articulation =
+          kind === "escape-pod-hatch"
+            ? galleryArticulation([escapePodJoint(pod.diameter, pod.openFraction)])
+            : undefined;
+        const result = await buildGalleryProvider(
           manifest,
           (pin) => linkEscapePod(pin, kind),
           p,
@@ -161,7 +169,10 @@ export function escapePodCards(manifest: {
           1,
           model.finishes(p),
           { min: [-5, -5, -5], max: [5, 5, 5] },
+          "standard",
+          (construction) => articulation?.capture(construction),
         );
+        return articulation ? articulation.publish(result) : result;
       },
     };
   });

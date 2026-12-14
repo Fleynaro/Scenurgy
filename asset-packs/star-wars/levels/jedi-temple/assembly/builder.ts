@@ -111,7 +111,7 @@ async function returnStair(
 /** One upper cross-gallery distributes arrivals from the raised rear
  * terrace. Both side aisles turn away from the occupied hangar rather than
  * crossing through parked LAAT/i or borrowing the flight aperture. */
-async function rearWings(f: TempleFitter, c: Settings, source: TempleDoor) {
+async function rearWings(f: TempleFitter, c: Settings, source: TempleDoor, galleryMotion: boolean) {
   const { lod, cutaway } = f;
   const narthex = f.fit(
     "narthex",
@@ -279,13 +279,18 @@ async function rearWings(f: TempleFitter, c: Settings, source: TempleDoor) {
       stars: 4,
     });
     const low = f.fit("council-approach", walk, "entry", tower)("exit");
-    const lift = await buildTempleLift(lod, {
-      cutaway,
-      rise: c.liftRise,
-      landing: c.parkUp ? 2 : 1,
-      fabric: c.textile,
-      softLight: c.lamp,
-    });
+    const lift = await buildTempleLift(
+      lod,
+      {
+        cutaway,
+        rise: c.liftRise,
+        landing: c.parkUp ? 2 : 1,
+        fabric: c.textile,
+        softLight: c.lamp,
+        ...(galleryMotion && { openParked: false }),
+      },
+      galleryMotion,
+    );
     const id = "council-lift";
     landing = f.fit(id, lift, "lower", low)("upper");
     // Service targets remain module-local just like stair plans. Do not
@@ -304,7 +309,11 @@ async function rearWings(f: TempleFitter, c: Settings, source: TempleDoor) {
  * a canonical blueprint. Right-handed metres, +Y up, +Z towards the public
  * entrance, +X right. The lower procession is the origin. All rooms and
  * passages remain independent providers; no World or engine edits occur. */
-export async function buildTempleAssembly(lod: Detail = 1, edits: Partial<TempleSettings> = {}) {
+export async function buildTempleAssembly(
+  lod: Detail = 1,
+  edits: Partial<TempleSettings> = {},
+  galleryMotion = false,
+) {
   const c = templeControls(lod, edits),
     { cutaway } = c;
   const f = new TempleFitter(lod, cutaway);
@@ -364,7 +373,7 @@ export async function buildTempleAssembly(lod: Detail = 1, edits: Partial<Temple
     "front",
     aisle("spur1"),
   )("back");
-  const { parked, transfer } = await rearWings(f, c, upper("back-high"));
+  const { parked, transfer } = await rearWings(f, c, upper("back-high"), galleryMotion);
   const result = f.finish(entrance);
   return {
     ...result,
@@ -376,7 +385,11 @@ export async function buildTempleAssembly(lod: Detail = 1, edits: Partial<Temple
       "Fitted thresholds": result.joins.length,
       "Council rise (m)": c.upper + c.terrace + c.councilRise,
       "Public entrances": 1,
-      "Council route": transfer ? "Parked lift (no vertical travel)" : "Staircase",
+      "Council route": transfer
+        ? galleryMotion
+          ? "Closed-door lift travel (preview)"
+          : "Parked lift (no vertical travel)"
+        : "Staircase",
       "Parked LAAT/i": parked,
       "Triangles (intact)": result.triangles,
       "Drawing bytes": result.bytes,

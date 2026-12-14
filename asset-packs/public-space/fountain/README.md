@@ -10,6 +10,14 @@ Y is the axis of the pool. The floor is 23% of casing height and hosts a hollow 
 
 Representative surface addresses (when enabled): `basin.foundation`, `basin.casing`, `basin.coping`, `tower.shaft`, `dish0.tray`, `jet0.orifice`, `jet0.stream`. Every displayed occurrence maps to its own surface slot even when a draw binds many siblings. The default preparation declares 72 logical nodes, 70 static proxies, 1 required ground contact and 1 optional reference port. The [workshop](../workshop/README.md) explains physical approximations, optical bindings, bounds, failure cases, deterministic replay and the absence of damage rules.
 
+## After building in Models
+
+Turn the **Nozzle ring azimuth** after building. Every outlet and its
+corresponding visible water arc share one rotary distributor; the basin,
+raised bowls and stem stay fixed. A drained basin can still turn the empty
+orifices. Zero nozzles means no distributor. Luminous bands share one circuit
+until the far representation omits them. This is not flow simulation.
+
 ## Actual Models previews
 
 ![Four generated Tiered fountain variants, in preset order](examples.jpg)

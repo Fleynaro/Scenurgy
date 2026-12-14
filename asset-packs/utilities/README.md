@@ -2,7 +2,7 @@
 
 [Asset packs](../README.md) · [Organization](../ORGANIZATION.md) · [Authoring gates](AGENTS.md) · [Asset SDK](../../packages/asset-sdk/README.md)
 
-Eight independent static, metre-scale exterior props. A request constructs **one object** with its own supports, external reference frames and physical parts. The pack neither selects locations, cuts pavement, generates streets, connects systems nor registers a city or World generator. The existing building and level packs retain their own integrated roof and corridor details.
+Eight independent metre-scale exterior props. The [Models tests](../../tests/integration/assets/utility-interactions.test.ts) cover retained controls on six designs; pipe sections and poles have no moving part. Static Site and SDK editions have no new runtime obligations. A request constructs **one object** with its own supports, external reference frames and physical parts. The pack neither selects locations, cuts pavement, generates streets, connects systems nor registers a city or World generator. The existing building and level packs retain their own integrated roof and corridor details.
 
 | Models key                  | Builder and editable examples                  | Construction                                        |
 | --------------------------- | ---------------------------------------------- | --------------------------------------------------- |

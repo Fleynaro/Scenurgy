@@ -1,3 +1,4 @@
+import { publishBuildingMotion } from "../houses/gallery-motion";
 import type { GalleryModel, GalleryValues, GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { houses } from "../houses/symbols";
@@ -26,7 +27,7 @@ export async function preview(values: GalleryValues, destructible = false): Prom
   const p = decodeCommercial(pins),
     variation = await variationKey(parseWorldSeed(seed), "buildings:commercial");
   const cut = p.interior && !level ? Math.min(p.floors, cutaway) : 0;
-  const { d, entries } = survey(p, variation, level, cut);
+  const { d, entries } = survey(p, variation, level, cut, undefined, undefined, true);
   if (cut) {
     // A plan view looks directly down through lintels. Hide only the
     // transoms on the exposed storey of this preview so openings remain
@@ -77,7 +78,7 @@ export async function preview(values: GalleryValues, destructible = false): Prom
   });
   const groups = Array.from(d.groups.values());
   const count = (type: string) => groups.filter((g) => g.type === type).length;
-  return {
+  return publishBuildingMotion(d, {
     ...(destructible
       ? (await import("../fracture")).buildingDamage(d, substances(p), p.storeyHeight, meshes)
       : { meshes }),
@@ -95,5 +96,5 @@ export async function preview(values: GalleryValues, destructible = false): Prom
       Section: cut || "Whole building",
       "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
     },
-  };
+  });
 }

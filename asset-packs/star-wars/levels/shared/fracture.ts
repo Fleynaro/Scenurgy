@@ -237,7 +237,15 @@ export function interiorProjection(
         ? mesh
         : {
             ...mesh,
-            surfaces: [{ part, slot: single, firstIndex: 0, indexCount: mesh.indices.length }],
+            surfaces: [
+              {
+                part,
+                sourcePart: mesh.part,
+                slot: single,
+                firstIndex: 0,
+                indexCount: mesh.indices.length,
+              },
+            ],
           };
     }
     let ranges: (typeof mesh.surfaces)[number][] | undefined;
@@ -245,7 +253,7 @@ export function interiorProjection(
       const part = register(range.part);
       if (part === range.part) continue;
       ranges ??= mesh.surfaces.slice();
-      ranges[index] = { ...range, part };
+      ranges[index] = { ...range, part, sourcePart: range.part };
     }
     return ranges ? { ...mesh, surfaces: ranges } : mesh;
   });

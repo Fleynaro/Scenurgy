@@ -6,6 +6,12 @@ Flared open basin on measured skids, separate water volume, ribs and inlet. The 
 
 ![Four generated stock trough configurations](examples.jpg)
 
+## Models controls
+
+With plumbing fitted, choose **Interact → Spout direction** to swivel the whole elbow and outlet. Travel is limited by the free width inside the lip. The separate **Valve lever** stops before its descending end reaches the rolled edge. Neither operation changes the volume or appearance of the water. A bare trough has no decorative control.
+
+[Travel checks and retained costs](../README.md#operate-the-installed-hardware)
+
 ## Construction and limits
 
 Length runs along X. Two inclined side sheets, two tapered end panels and a floor bound an actual hollow basin. Lower half-width is the half rim width multiplied by `1 − 0.34 × flare`. The internal intercept subtracts the wall gauge projected perpendicular to that rake. A fill fraction of zero removes water. Positive fill reserves a small freeboard and emits a transmissive non-solid volume; it cannot turn the basin into a solid box.

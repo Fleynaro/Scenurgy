@@ -71,3 +71,12 @@ The writer installs 22 scoped modules. Each of the 23 connections consumes two d
 Run `npm exec vitest run tests/integration/assets/invisible-hand-ship-layout.test.ts`. The suite probes both owners' **uncut optical and contact triangles** at nine heights/offset combinations per seam, checks independent landing connectivity, verifies identical reference contact digests across LODs, validates SDK surfaces and exercises an unseen asymmetric arrangement plus all three cards. These are sampled checks at thresholds, not a swept-capsule pathfinding proof. The intact preview budget is 900,000 triangles, 2,400 draws and 64 MiB of geometry and unique texture storage. `ship.bytes`, `ship.triangles` and `ship.complete.length` report actual charged totals before cutting.
 
 Both images use the real Babylon WebGL2 Models renderer, 1680 × 960, studio intensity 1.22, grid off, reference controls. Overview: LOD 0, eye (185, 81, 52), target (0, 18, 11), vertical FOV 0.535 radians. Upper landing: LOD 1, eye (55, 77, −18), target (0, 47, −40), FOV 0.77.
+
+**Models interactions.** The assembled ship retains a separate four-leaf
+actuator for each visible escape-pod hatch. The mount remaps part owners and
+rail directions into the ship frame; operating one pod never moves the hull,
+another pod, or the shaft. Static build and signed contact stay unchanged.
+
+With **Open docked car** disabled, the installed express car has an independent
+**Express turbolift** control at its shaft occurrence. All landing doors stay
+closed during the preview travel; the capsule hatches retain separate controls.

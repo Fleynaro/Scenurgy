@@ -1,31 +1,10 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  turning,
-  hardware,
-  ash,
-  oak,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, oak, walnut, type Inputs } from "../../catalog/stock";
+import { controls, lidLimit } from "./controls";
 import { type Workshop, row, side, sides } from "../../catalog/workshop";
 import { legs } from "../../catalog/joints";
 import { add, euler, rotate } from "../../catalog/mesh";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.26, 0.6, 0.58]),
-  ...hardware,
-  ...turning,
-  opening: dial("Lid angle (degrees)", 34, 0, 105, 1),
-  bands: count("Metal straps", 3, 0, 6),
-  foot: dial("Foot height / height", 0.16, 0.08, 0.26),
-  planks: count("Front planks", 4, 2, 8),
-  stock: dial("Panel thickness (m)", 0.034, 0.018, 0.044, 0.002),
-  grip: dial("Pull length / depth", 0.31, 0.18, 0.56),
-};
 /** A full-length hinged lid opens over an empty blanket well with metal straps, hinges and paired end pulls. */
 export class LinenChestBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -71,17 +50,41 @@ export class LinenChestBuilder extends FurnitureBuilder<typeof controls> {
     // Positive lid angle lifts the front edge about the rear hinge line.
     const centre = (X: number, Y: number) =>
       add([X, k, -d / 2], rotate(euler([-a, 0, 0]), [0, Y, d / 2]));
-    b.board("lid.panel", "inset", centre(0, t / 2), [w + t, t, d + t], [-a, 0, 0]);
-    row(p.bands, w * 0.4, (x, i) => {
-      b.board("band.top." + String(i), "metal", centre(x, t), [t, t * 0.21, d + t], [-a, 0, 0], 1);
-      b.board(
-        "band.front." + String(i),
-        "metal",
-        [x, (y + k) / 2, d / 2],
-        [t, k - y, t * 0.22],
-        [0, 0, 0],
-        1,
-      );
+    const lid = {
+      id: "lift",
+      label: "Chest lid",
+      path: ["lid"],
+      initial: p.opening / lidLimit,
+      durationTicks: 55,
+      motion: {
+        kind: "hinge",
+        pivot: [0, k, -d / 2],
+        axis: [1, 0, 0],
+        radians: (-lidLimit * Math.PI) / 180,
+      },
+      // The front straps and hinge barrels are riveted to the fixed case.
+      fixed: Array.from({ length: p.bands }, (_, i) => "band.front." + String(i)),
+    } as const;
+    b.moving(lid, () => {
+      b.board("lid.panel", "inset", centre(0, t / 2), [w + t, t, d + t], [-a, 0, 0]);
+      row(p.bands, w * 0.4, (x, i) => {
+        b.board(
+          "band.top." + String(i),
+          "metal",
+          centre(x, t),
+          [t, t * 0.21, d + t],
+          [-a, 0, 0],
+          1,
+        );
+        b.board(
+          "band.front." + String(i),
+          "metal",
+          [x, (y + k) / 2, d / 2],
+          [t, k - y, t * 0.22],
+          [0, 0, 0],
+          1,
+        );
+      });
     });
     b.mount("well", [0, y + t, 0]);
   }
@@ -93,6 +96,7 @@ export default register(new LinenChestBuilder(controls), {
   category: "Storage",
   description:
     "A full-length hinged lid opens over an empty blanket well with metal straps, hinges and paired end pulls.",
+  galleryMotion: true,
   mass: 31,
   examples: [
     ["Hope chest", "Hand-fitted lid and brass straps.", { ...walnut }],

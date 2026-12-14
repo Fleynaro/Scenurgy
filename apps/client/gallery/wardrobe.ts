@@ -121,6 +121,14 @@ export function fitting(
   };
 }
 
+/** @param look - The complete active draft, including body controls.
+ * @param provider - Exact row chosen by the user, not its display label.
+ * @returns A new look with the selected item removed. The final removal
+ * deliberately restores the standalone body preset, just like Clear outfit. */
+export function withoutGarment(look: Look, provider: string): Look {
+  return { ...look, outfit: look.outfit.filter((piece) => piece.provider !== provider) };
+}
+
 /** @param a - Last explicitly submitted or rendered recipe. @param b - Current draft.
  * @returns True even after returning a selector or slider to its original value.
  * No serialization in the render loop; unedited items share references across history. */

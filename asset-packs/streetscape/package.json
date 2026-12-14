@@ -6,12 +6,15 @@
   "exports": {
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
+    "./world/fields": "./world/fields.ts",
+    "./world/scenario": "./world/scenario.ts",
     "./site-stock": "./site-stock.ts",
     "./site-gate": "./fence/site-gate.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
     "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/generation": "0.1.0",
     "@scenurgy/settlement-pack": "0.1.0"
   }
 }

@@ -20,6 +20,7 @@ import { LiftStock, centre } from "./stock";
 import { cabin } from "./cabin";
 import { landing } from "./landing";
 import { shaft } from "./shaft";
+import { sealedLiftModel } from "./motion";
 export { turboliftSymbols } from "./identity";
 export {
   planTurboliftLobby,
@@ -171,9 +172,10 @@ function card(
     presets,
     async build(input) {
       const patch = checkedGalleryValues({ fields }, input) as Partial<TurboliftControls>;
-      const { meshes, facts, c, half, height } = await render(kind, patch.lod as LiftLod, patch);
+      const installed = await render(kind, patch.lod as LiftLod, patch);
+      const { meshes, facts, c, half, height } = installed;
       const depth = kind === "cabin" ? c.carDepth : c.lobbyDepth;
-      return {
+      const preview = {
         meshes,
         facts,
         stage: interiorStage({
@@ -187,6 +189,7 @@ function card(
           cutaway: c.cutaway,
         }),
       };
+      return kind === "shaft" ? sealedLiftModel(installed, preview, "Service turbolift") : preview;
     },
   };
 }
@@ -254,7 +257,7 @@ export const turboliftGallery: readonly GalleryBuilder[] = [
   card(
     "shaft",
     "Invisible Hand · Turbolift Shaft",
-    "Continuous wells, separate storey entrances and one stationary car.",
+    "Continuous wells, separate storey entrances and optional travel with sealed doors.",
     [
       [
         "Two landings",
@@ -265,6 +268,11 @@ export const turboliftGallery: readonly GalleryBuilder[] = [
         "Three stations",
         "A car waiting on the middle deck.",
         { landingCount: 3, bays: 1, deckRise: 8.6, dockedLevel: 2, tail: 5, wear: 0.52 },
+      ],
+      [
+        "Sealed three-stop travel",
+        "Parked in the centre of three sealed stops. Operate the retained service car in the inspector.",
+        { landingCount: 3, dockedLevel: 2, dockedOpen: false },
       ],
       [
         "Sealed bank",

@@ -12,7 +12,13 @@ Corner casters, guard rails and a raised push handle support a stack of individu
 
 This provider owns **`furniture:make.serving-trolley`** and yields `furniture:kind.serving-trolley`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `wheel`, `grip`, `hub`, `post`, `guard`, `handle`, `tray`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 33 part nodes, 21 static contact proxies, 4 support ports and 2 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `wheel`, `grip`, `hub`, `post`, `guard`, `handle`, `bracket`, `pivot`, `tray`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 39 part nodes, 20 stationary Gallery proxies, 4 support ports and 2 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+
+### Post-build motion
+
+The `handle` occurrence folds both fitted arms and the push bar down around an outboard transverse pin. The standby grip clears the tray edge by two tube radii measured to the centreline. Very short handles are extended to accommodate the offset and a three-radius bearing arm. The two brackets, knuckles, trays and caster posts remain stationary. This is not rolling transport or object pickup.
+
+Models and the [independently installed World](../../world/README.md) share this joint. A World additionally leases moving collision boxes. Original static recipes retain their bind-pose construction. The reference pictures below and above show the initial design, not a live-motion test. See [triangle probes](../../../../tests/unit/furniture-runtime-storage.test.ts) and [native contacts](../../../../tests/integration/world/furniture-interactions.test.ts).
 
 ### Editable examples
 
@@ -52,9 +58,9 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 
 | Level | Triangles | Vertices | Buffer bytes | Surface ranges | Draws | Sweep peak triangles |
 | ----- | --------- | -------- | ------------ | -------------- | ----- | -------------------- |
-| Near  | 1808      | 1730     | 52368        | 25             | 3     | 2576                 |
-| Mid   | 992       | 1010     | 30192        | 25             | 3     | 1376                 |
-| Far   | 392       | 454      | 13248        | 21             | 3     | 544                  |
+| Near  | 2288      | 2090     | 63888        | 29             | 3     | 3056                 |
+| Mid   | 1184      | 1178     | 35376        | 29             | 3     | 1568                 |
+| Far   | 416       | 502      | 14544        | 23             | 3     | 568                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "serving-trolley"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fserving-trolley`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
 
@@ -62,6 +68,6 @@ Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "servi
 
 ![Serving trolley · Tea · native Babylon HD](context.jpg)
 
-**Serving trolley · Tea** · 1,808 triangles.
+**Serving trolley · Tea** · original static frame, 1,808 triangles. The articulated mounting adds two fixed hinge brackets and pins; current costs are above.
 
 [HD settings and reproduction](../../README.md#native-models-review)

@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 
 /** Handheld air dryer with tapered nozzle, inlet filter, hanging loop and grip controls. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -89,5 +90,31 @@ export default article({
         0,
       );
     }
+
+    if (!g.interactive) return;
+    // Withdraw the fitted concentrator until its collar is clear, then
+    // rest it on its wider end's tangent. The rear motor grille and grip
+    // stay on the stand. A broad outlet can be wider than the collar.
+    g.rod("motor.outlet", "ink", [w / 2, h, 0], [w / 2 + 1, h, 0], r * 0.73);
+    // The hanging loop sets the rest plane at every LOD, below the
+    // handle's swept base: loop centre minus radius minus tube radius.
+    const low = -8 - 11 - 3;
+    g.joint({
+      path: ["nozzle"],
+      id: "release",
+      label: "Concentrator",
+      initial: 0,
+      durationTicks: 58,
+      stops: detents(["Fitted", "Clear", "Removed"]),
+      motions: [
+        { root: "nozzle", kind: "translate", delta: [0.22 * w, 0, 0], phase: [0, 0.5] },
+        {
+          root: "nozzle",
+          kind: "translate",
+          delta: [0, low + Math.max(0.83, outlet) * r - h, 0],
+          phase: [0.5, 1],
+        },
+      ],
+    });
   },
 });

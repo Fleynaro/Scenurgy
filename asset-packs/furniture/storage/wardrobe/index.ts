@@ -1,29 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  hardware,
-  ash,
-  ebony,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, ebony, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop, side, sides } from "../../catalog/workshop";
 import { cabinet, front } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.48, 2.17, 0.64]),
-  ...hardware,
-  leaves: count("Door leaves", 2, 1, 4),
-  opening: dial("Left leaf angle (degrees)", 31, 0, 110, 1),
-  hat: dial("Hat shelf / height", 0.79, 0.68, 0.9),
-  rails: count("Door cross-rails", 1, 0, 4),
-  foot: dial("Plinth / height", 0.065, 0.04, 0.115, 0.005),
-  cornice: dial("Cornice depth / height", 0.046, 0.02, 0.085, 0.001),
-  thickness: dial("Stock thickness (m)", 0.034, 0.022, 0.05, 0.002),
-};
 /** A hanging rail, deep hat shelf, framed hinged doors and turned crest form a free-standing wardrobe. */
 export class WardrobeBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -75,6 +55,7 @@ export default register(new WardrobeBuilder(controls), {
   category: "Storage",
   description:
     "A hanging rail, deep hat shelf, framed hinged doors and turned crest form a free-standing wardrobe.",
+  galleryMotion: true,
   mass: 82,
   examples: [
     ["Armoire", "Raised panels, hat shelf and exposed rail.", { ...walnut }],

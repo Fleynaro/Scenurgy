@@ -20,3 +20,8 @@ Use `jedi-temple-cargo-case` or `buildTempleCargoCase(lod, edits)`. This is a de
 - `panels`, `ribTint`, `brass` edit lid, body and clasps. `trim`, `wear` edit metal polish and near aging. At `lod` 1 pins disappear; at 2 the shell, lid and panels remain, but no grasp or latch hit is invented for omitted features.
 
 [Capture setup](../README.md#reproduce): eye (2.4, 2.1, −3.5), target (0, .61, 0) and FOV .52 rad for slate, (0, .38, 0) and .43 rad for ochre.
+
+**Models interactions.** Standalone inspection constructs a real five-panel
+liner, paired hinge barrels and an operable lid. Only the lid moves, revealing
+the cargo volume; latches and the case remain fixed. The original stacked room
+fixture and its conservative solid contact are unchanged.

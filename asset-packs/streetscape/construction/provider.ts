@@ -1,3 +1,4 @@
+import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   checkedGalleryValues,
   hashAssetRecipe,
@@ -5,10 +6,12 @@ import {
   sealAssetRecipe,
   validatePreparedAsset,
   canonicalAssetRecipe,
+  type AssetConstruction,
   type BuildRequest,
   type BuiltAsset,
   type GalleryBuilder,
   type GalleryField,
+  type GalleryModel,
   type GalleryValues,
   type PreparedAsset,
   type Provider,
@@ -31,6 +34,12 @@ interface Design<D extends Dials> {
   /** @param work - This job's analytic model. @param p - Admitted assignments.
    * Only materialization can turn these records into transferable buffers. */
   compose(work: Assembly, p: Values<D>): void;
+  /** Optional interactive projection of existing checked construction. */
+  joints?(p: Values<D>, stock: AssetConstruction): readonly GalleryJoint[];
+  practicals?(
+    p: Values<D>,
+    stock: AssetConstruction,
+  ): Pick<GalleryModel, "stage" | "lightControls">;
 }
 interface Entry {
   /** Semantic capability and its sole installed output. */ readonly operation: ReturnType<
@@ -248,11 +257,31 @@ export function register<D extends Dials>(
           throw RangeError("Unsupported street detail");
         const level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
         const p = parse(input, true);
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(manifest, link, p, level, 0, palette(p, level), {
-          min: [-48, -48, -48],
-          max: [48, 48, 48],
-        });
+        const { buildGalleryProvider, galleryArticulation } = await import(
+          "@scenurgy/asset-sdk/gallery-provider"
+        );
+        let stock: AssetConstruction | undefined;
+        const model = await buildGalleryProvider(
+          manifest,
+          link,
+          p,
+          level,
+          0,
+          palette(p, level),
+          { min: [-48, -48, -48], max: [48, 48, 48] },
+          "standard",
+          design.joints || design.practicals
+            ? (construction) => {
+                stock = construction;
+              }
+            : undefined,
+        );
+        if (!stock) return model;
+        const projected = design.practicals ? { ...model, ...design.practicals(p, stock) } : model;
+        if (!design.joints) return projected;
+        const motion = galleryArticulation(design.joints(p, stock));
+        motion.capture(stock);
+        return motion.publish(projected);
       },
     };
   }
@@ -271,5 +300,26 @@ export function register<D extends Dials>(
       };
     },
   } as const;
-  return { id, native, link, card, symbols };
+  // Explicit access to the surveyed native members for an installed host.
+  // This returns no preview meshes. A cold profile check needs only the
+  // construction and the authored joints; tessellation is requested later.
+  const mechanical = {
+    operation,
+    kind,
+    parse,
+    survey(parameters: GalleryValues) {
+      const settings = parse(parameters, true);
+      const work = entry.plan(settings);
+      const construction = work.describe(id, kg, true);
+      return {
+        construction,
+        joints: design.joints?.(settings, construction) ?? [],
+        materialize: (signal: AbortSignal) => ({
+          geometry: work.emit(0, signal),
+          palette: palette(settings, 0),
+        }),
+      };
+    },
+  };
+  return { id, native, link, card, symbols, mechanical };
 }

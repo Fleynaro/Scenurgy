@@ -67,17 +67,21 @@ export function decodeTrainRecipe(record: PreparedAsset): TrainRecipe {
 /** @param p - Full order. @param variation - Paint chip phase.
  * @returns One section of the formation. Rebuild the layout on restore
  * rather than trusting a caller-supplied transform or collider. */
-export function assembly(p: Assignment, variation: number) {
+export function assembly(p: Assignment, variation: number, interactive = false) {
   const { member: index, ...request } = p;
   const member = planTrain(request)[index];
   if (!member) reject("member");
-  return fabricate(member, variation);
+  return fabricate(member, variation, interactive);
 }
 /** One stateless provider. Keeping the car as the residency unit prevents
  * a hundred thousand fine surfaces from becoming one giant durable recipe. */
 export class TrainBuilder implements Provider<Assignment, TrainRecipe, BuiltAsset> {
   /** @param packageDigest - Catalog-verified package pin. */
-  constructor(private readonly packageDigest: string) {}
+  constructor(
+    private readonly packageDigest: string,
+    /** Extra movable parts belong to the transient Models recipe only. */
+    private readonly interactive = false,
+  ) {}
   /** @param input - Exact worker request. @param control - Job cancellation.
    * @returns A pinned construction without tessellating any level. */
   async prepare(
@@ -107,7 +111,7 @@ export class TrainBuilder implements Provider<Assignment, TrainRecipe, BuiltAsse
       recipeVersion: 1,
       parameters: p,
       variation,
-      construction: construction(assembly(p, variation)),
+      construction: construction(assembly(p, variation, this.interactive)),
     });
     control.signal.throwIfAborted();
     return { kind: "Witness", value };
@@ -125,7 +129,7 @@ export class TrainBuilder implements Provider<Assignment, TrainRecipe, BuiltAsse
     if (budget.work < 8 || budget.bytes < 1 || budget.triangles < 1)
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeTrainRecipe(validatePreparedAsset(input.prepared));
-    const parts = assembly(record.parameters, record.variation);
+    const parts = assembly(record.parameters, record.variation, this.interactive);
     const expected = construction(parts),
       lease = expected.lods[level];
     if (

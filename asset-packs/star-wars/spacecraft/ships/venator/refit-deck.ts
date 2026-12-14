@@ -138,6 +138,14 @@ export function upperHull(m: RefitSkin) {
   bulkheads(m);
 }
 
+/** Both rails taper, but the roller axis must be straight. The narrowest
+ * station of the launch well has 24.33 m of track on each side. Putting
+ * the take-up drum at 23.8 m leaves a covered bay even at that station.
+ * The rigid 2.4 m lock shoe stays on the exposed side at full travel,
+ * leaving 1.4 m of roll in view (no collapsed triangles or zero scale).
+ * All values in reference metres; the ship writer applies beam and length. */
+export const takeUp = { drum: 23.8, shoe: 2.4 } as const;
+
 /** @param m - Hangar assembly. @param seed - Stable enamel variation.
  * Two independent roller cassettes conceal the stored portion of each
  * leaf. At 100% a narrow ribbed shell remains outside the clear envelope.
@@ -146,11 +154,15 @@ export function upperHull(m: RefitSkin) {
 export function shutters(m: RefitSkin, seed: number) {
   const edge = leafEdge(m.params.bayOpening);
   for (const s of [-1, 1]) {
-    const point = (z: number, u: number, offset: number): Vec3 => [
-      s * (edge + u * (roller(z) - edge)),
-      section(z)[3] + offset,
-      z,
-    ];
+    const knuckle = edge + takeUp.shoe;
+    // Use an explicit transverse coordinate to keep both panel ends exactly
+    // coincident at a sloped loft station. A real shutter winds up in the
+    // housing. The visible band is represented by one retracting span, with
+    // separate rigid hardware that never changes its own dimensions.
+    const at = (z: number, x: number, lift: number): Vec3 => [s * x, section(z)[3] + lift, z];
+    const shoe = (z: number, u: number, lift: number) => at(z, edge + u * takeUp.shoe, lift);
+    const point = (z: number, u: number, lift: number) =>
+      at(z, knuckle + u * (takeUp.drum - knuckle), lift);
     const strip = (
       finish: Paint,
       a: number,
@@ -158,14 +170,15 @@ export function shutters(m: RefitSkin, seed: number) {
       low: number,
       high: number,
       lift: number,
+      profile = point,
     ) => {
       m.face(
         finish,
         up,
-        point(a, low, lift),
-        point(a, high, lift),
-        point(b, high, lift),
-        point(b, low, lift),
+        profile(a, low, lift),
+        profile(a, high, lift),
+        profile(b, high, lift),
+        profile(b, low, lift),
       );
     };
     for (const [i, z] of upperStations.entries()) {
@@ -189,28 +202,37 @@ export function shutters(m: RefitSkin, seed: number) {
       m.face("slate", [s, 0, 0], rail(z, 1, 0), rail(z, 1, 4), rail(f, 1, 4), rail(f, 1, 0));
       m.use("hangar");
       m.face("steel", up, rail(z, 0.28, 4), rail(z, 0.72, 4), rail(f, 0.72, 4), rail(f, 0.28, 4));
+      // The cassette fills the *fixed* taper outside the rolling curtain.
+      // It must never ride with the door or expose a triangular gap at the bow.
+      m.use(s < 0 ? "portGallery" : "starboardGallery");
+      const apron = (station: number, lift: number) => at(station, takeUp.drum, lift);
+      m.face("stripe", up, apron(z, 4), rail(z, 0, 4), rail(f, 0, 4), apron(f, 4));
+      m.face("steel", down, apron(z, 0), rail(z, 0, 0), rail(f, 0, 0), apron(f, 0));
+
+      m.use(s < 0 ? "portRoll" : "starboardRoll");
+      strip("stripe", z, f, 0, 1, 4);
+      m.face("steel", down, point(z, 0, 0), apron(z, 0), apron(f, 0), point(f, 0, 0));
+
       m.use(s < 0 ? "portLeaf" : "starboardLeaf");
-      // A fixed-width locking edge remains visible at full travel, while
-      // the wider body of the leaf retracts into the outboard cassette.
-      const rim = (station: number): Vec3 => [s * (edge + 0.52), section(station)[3] + 4, station];
-      m.face("steel", up, point(z, 0, 4), rim(z), rim(f), point(f, 0, 4));
-      m.face("stripe", up, rim(z), point(z, 1, 4), point(f, 1, 4), rim(f));
-      m.face("steel", down, point(z, 0, 0), point(z, 1, 0), point(f, 1, 0), point(f, 0, 0));
-      if (edge > 0)
-        m.face("slate", [-s, 0, 0], point(z, 0, 0), point(f, 0, 0), point(f, 0, 4), point(z, 0, 4));
-      // Four pairs of service hatches ride on the slider body,
-      // following both the centre seam and the sloping leading deck.
+      // The central seal faces are present even at 0%. Opposite seals meet
+      // inside the closed assembly; either can be revealed without a rebuild.
+      strip("steel", z, f, 0, 0.52 / takeUp.shoe, 4, shoe);
+      strip("stripe", z, f, 0.52 / takeUp.shoe, 1, 4, shoe);
+      m.face("steel", down, shoe(z, 0, 0), shoe(z, 1, 0), shoe(f, 1, 0), shoe(f, 0, 0));
+      m.face("slate", [-s, 0, 0], shoe(z, 0, 0), shoe(f, 0, 0), shoe(f, 0, 4), shoe(z, 0, 4));
+      // Inspection hatches ride on the rigid shoe. Their trim stays the same
+      // size while the adjacent soft curtain and transverse ribs retract.
       if (m.level < 2 && f - z > 48) {
         const from = z + (f - z) * 0.33,
           to = from + 8;
-        const top = (u: number, t: number) => point(t, u, 5.25);
-        strip("steel", from, to, 0.07, 0.31, 5.25);
-        for (const u of [0.07, 0.31])
+        const top = (u: number, t: number) => shoe(t, u, 5.25);
+        strip("steel", from, to, 0.28, 0.94, 5.25, shoe);
+        for (const u of [0.28, 0.94])
           m.face(
             "slate",
-            [s * (u < 0.1 ? -1 : 1), 0, 0],
-            point(from, u, 4),
-            point(to, u, 4),
+            [s * (u < 0.5 ? -1 : 1), 0, 0],
+            shoe(from, u, 4),
+            shoe(to, u, 4),
             top(u, to),
             top(u, from),
           );
@@ -218,23 +240,28 @@ export function shutters(m: RefitSkin, seed: number) {
           m.face(
             "ash",
             t === from ? aft : bow,
-            point(t, 0.07, 4),
-            point(t, 0.31, 4),
-            top(0.31, t),
-            top(0.07, t),
+            shoe(t, 0.28, 4),
+            shoe(t, 0.94, 4),
+            top(0.94, t),
+            top(0.28, t),
           );
-        if (m.level === 0) strip("pale", from + 1.4, to - 1.4, 0.09, 0.28, 5.75);
+        if (m.level === 0) strip("pale", from + 1.4, to - 1.4, 0.36, 0.86, 5.75, shoe);
       }
     }
-    m.use("hangar");
     for (const z of [well.back, well.front]) {
       const normal = z === well.back ? aft : bow;
-      m.face("stripe", normal, point(z, 0, 0), point(z, 1, 0), point(z, 1, 4), point(z, 0, 4));
-      // Close the stationary ends under the moving panels as well as the
-      // rail ends; no face is placed across the open longitudinal shaft.
-      const x = s * roller(z),
-        y = section(z)[3];
-      m.face("ash", normal, [x, y, z], [x + s, y, z], [x + s, y + 4, z], [x, y + 4, z]);
+      // Each end cap belongs to its physical section. A single fixed face
+      // across the original slider width would remain in mid-air after opening.
+      const cap = (paint: Paint, a: number, b: number) => {
+        m.face(paint, normal, at(z, a, 0), at(z, b, 0), at(z, b, 4), at(z, a, 4));
+      };
+      m.use(s < 0 ? "portLeaf" : "starboardLeaf");
+      cap("stripe", edge, knuckle);
+      m.use(s < 0 ? "portRoll" : "starboardRoll");
+      cap("stripe", knuckle, takeUp.drum);
+      m.use(s < 0 ? "portGallery" : "starboardGallery");
+      cap("stripe", takeUp.drum, roller(z));
+      cap("ash", roller(z), roller(z) + 1);
     }
     m.use(s < 0 ? "portRibs" : "starboardRibs");
     const n = m.params.doorRibs;

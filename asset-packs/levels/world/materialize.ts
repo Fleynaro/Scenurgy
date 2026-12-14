@@ -9,14 +9,18 @@ import type {
   GalleryValues,
 } from "@scenurgy/asset-sdk";
 import { canonicalHash, canonicalJson, parseLocalId } from "@scenurgy/contracts";
-import type { GenerationIR, GenerationDraft, Vec3 } from "@scenurgy/contracts";
+import type { GenerationIR, GenerationDraft, LocalId, Vec3 } from "@scenurgy/contracts";
+import type { MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
+import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import type { WorldHead } from "@scenurgy/world";
 import { planLevel } from "../plan/search";
 import type { LevelIntent } from "../plan/spec";
 import { limits } from "../plan/spec";
 import { address, fingerprint, levelModel, sockets, staticPose } from "../shell/assembly";
 import { inspectionGrain } from "../shell/surface";
-import { levelsEdition, levelsIds, levelsScope, levelsWorld } from "./catalog";
+import { resolveLevelSeed } from "./input";
+import { gateInventory } from "./interactions";
+import { levelsEdition, levelsIds, levelsScope, levelsWorldForCatalog } from "./catalog";
 
 type Birth = Pick<
   WorldHead,
@@ -68,6 +72,39 @@ function digest(array: Float32Array | Uint16Array | Uint32Array) {
   return fingerprint(new Uint8Array(array.buffer, array.byteOffset, array.byteLength));
 }
 
+/** Full-sized, conservative oriented boxes of actual rigid plates. A sliding
+ * iris has wedge leaves; a bounding box would obstruct its open aperture.
+ * Those wedges, and purely visual fittings, are not advertised as contact. */
+function leafBounds(
+  plan: ReturnType<typeof planLevel>,
+  outputs: ReadonlyMap<string, MechanismOutput>,
+) {
+  const bounds = new Map<
+    string,
+    {
+      readonly yaw: number;
+      readonly lo: [number, number, number];
+      readonly hi: [number, number, number];
+    }
+  >();
+  for (const run of plan.links) {
+    if (run.door === "none" || run.door === "iris") continue;
+    const owner = address(run) + ".door." + run.door + ".leaf";
+    for (const part of run.door === "split" ? [owner + ".left", owner + ".right"] : [owner]) {
+      const output = outputs.get(part);
+      if (!output) continue;
+      // +Y capsule convention is opposite Levels' +X-to-+Z heading.
+      const yaw = run.a.yaw - (run.open && output.kind === "hinge" ? output.radians : 0);
+      bounds.set(part, {
+        yaw,
+        lo: [Infinity, Infinity, Infinity],
+        hi: [-Infinity, -Infinity, -Infinity],
+      });
+    }
+  }
+  return bounds;
+}
+
 /** @param plan - Spatial assignment chosen from the exact demand.
  * @param model - Indexed output at the installed sampling level.
  * @param signal - Abort fence. @returns Compact construction and independent
@@ -78,12 +115,32 @@ async function survey(
   plan: ReturnType<typeof planLevel>,
   model: GalleryModel,
   signal: AbortSignal,
+  interactive: boolean,
 ) {
   const batches = new Map<string, GalleryMesh[]>(),
     parts: AssetPart[] = [],
     colliders: ColliderRecipe[] = [],
     attachments: AttachmentPort[] = [];
   const measurements = [];
+  const manifest = interactive ? model.mechanisms : undefined;
+  // A perfectly well-formed worker response can still describe another
+  // aperture or omit one. Reject before committing any contact inventory.
+  if (
+    interactive &&
+    canonicalJson(manifest ?? null, assetRecipeLimits) !==
+      canonicalJson(gateInventory(plan) ?? null, assetRecipeLimits)
+  ) {
+    throw new RangeError("Gate inventory disagrees with installed apertures");
+  }
+  const moving = new Map(
+    manifest?.controls.flatMap((control) =>
+      control.outputs.map((output) => [output.part, output] as const),
+    ),
+  );
+  const leafBoxes = leafBounds(plan, moving);
+  const staticContacts: { part: LocalId; triangles: Float32Array<ArrayBuffer> }[] = [];
+  const movingColliders: ColliderRecipe[] = [];
+  const observedMoving = new Map<string, string>();
   let triangles = 0,
     bytes = 0;
   const min: [number, number, number] = [Infinity, Infinity, Infinity],
@@ -157,6 +214,10 @@ async function survey(
         )
           throw new RangeError("Bad surface ownership");
         const offset = "contactOffset" in s ? s.contactOffset : undefined;
+        if (moving.has(s.part)) {
+          if (offset !== undefined) throw new RangeError("Moving part included in static contacts");
+          observedMoving.set(s.part, part);
+        }
         if (
           offset !== undefined &&
           (typeof offset !== "number" ||
@@ -166,6 +227,9 @@ async function survey(
             offset + s.indexCount * 3 > physical.length)
         )
           throw new RangeError("Bad contact scope");
+        const box = leafBoxes.get(s.part),
+          c = Math.cos(box?.yaw ?? 0),
+          sn = Math.sin(box?.yaw ?? 0);
         for (let j = 0; j < s.indexCount; j++) {
           const vi = indices[cursor + j];
           if (vi === undefined || vi * 3 >= positions.length)
@@ -184,6 +248,16 @@ async function survey(
             min[k] = Math.min(min[k], v);
             max[k] = Math.max(max[k], v);
           }
+          if (box) {
+            const x = positions[vi * 3] ?? NaN,
+              y = positions[vi * 3 + 1] ?? NaN,
+              z = positions[vi * 3 + 2] ?? NaN;
+            const local = [c * x + sn * z, y, -sn * x + c * z] as const;
+            for (const k of [0, 1, 2] as const) {
+              box.lo[k] = Math.min(box.lo[k], local[k]);
+              box.hi[k] = Math.max(box.hi[k], local[k]);
+            }
+          }
         }
         cursor += s.indexCount;
       }
@@ -199,7 +273,9 @@ async function survey(
     }
     if (!contactFaces || !occupied.subarray(0, contactFaces).every((x) => x === 1))
       throw new RangeError("Missing structural contact");
-    const contact = await digest(physical.subarray(0, contactFaces * 9));
+    const contactTriangles = physical.subarray(0, contactFaces * 9);
+    const contact = await digest(contactTriangles);
+    if (interactive) staticContacts.push({ part: id, triangles: contactTriangles });
     const room = "outline" in module,
       origin = room ? module.at : module.a.at;
     const local = (a: Vec3): Vec3 => [a[0] - origin[0], a[1] - origin[1], a[2] - origin[2]];
@@ -229,6 +305,61 @@ async function survey(
     });
   }
   if (batches.size) throw new RangeError("Unrequested geometry");
+  if (manifest) {
+    validateMechanismManifest(manifest, new Set(observedMoving.keys()));
+    const occurrenceIds = new Set(plan.links.map((module) => address(module)));
+    for (const control of manifest.controls) {
+      const path = control.path ?? [];
+      const [kind, id, part] = path;
+      if (
+        path.length !== 3 ||
+        kind !== "link" ||
+        part !== "gate" ||
+        id === undefined ||
+        !occurrenceIds.has(`link.${id}`) ||
+        control.outputs.some((output) => observedMoving.get(output.part) !== `link.${id}`)
+      )
+        throw new RangeError("Mechanism output does not belong to its occurrence");
+    }
+    const origins = new Map(parts.map((part) => [part.id, part.pose.position] as const));
+    for (const [part, parent] of observedMoving) {
+      const id = parseLocalId(part, ""),
+        parentId = parseLocalId(parent, "");
+      const origin = origins.get(parentId);
+      if (!origin) throw new RangeError("Missing gate mounting frame");
+      const box = leafBoxes.get(part);
+      if (box) {
+        const [x, y, z] = [0, 1, 2].map((i) => ((box.hi[i] ?? NaN) + (box.lo[i] ?? NaN)) / 2) as [
+          number,
+          number,
+          number,
+        ];
+        const c = Math.cos(box.yaw),
+          sn = Math.sin(box.yaw);
+        movingColliders.push({
+          id: parseLocalId(part + ".contact", ""),
+          part: id,
+          response: "solid",
+          pose: {
+            position: [c * x - sn * z, y, sn * x + c * z],
+            rotation: [0, -Math.sin(box.yaw / 2), 0, Math.cos(box.yaw / 2)],
+          },
+          shape: {
+            kind: "box",
+            size: [box.hi[0] - box.lo[0], box.hi[1] - box.lo[1], box.hi[2] - box.lo[2]],
+          },
+        });
+      }
+      parts.push({
+        id,
+        type: levelsIds.link,
+        parent: parentId,
+        // Plate geometry and motion data use the assembly frame. The
+        // structural module has a local origin; compensate here once.
+        pose: { ...staticPose, position: [-origin[0], -origin[1], -origin[2]] },
+      });
+    }
+  }
   // The saved envelope is a map of stable modules and interfaces. Detailed
   // optical ranges stay in the resident builds, pinned by the draw hashes.
   const construction: AssetConstruction = {
@@ -238,7 +369,7 @@ async function survey(
     body: { kind: "static" },
     parts,
     slots: [],
-    colliders,
+    colliders: [...colliders, ...movingColliders],
     supports: [],
     attachments,
     fracture: { kind: "none", reason: levelsIds.staticShell },
@@ -251,7 +382,7 @@ async function survey(
       ports: attachments.map((p) => p.id),
     })),
   };
-  return { construction, measurements, triangles, bytes };
+  return { construction, measurements, triangles, bytes, manifest, staticContacts };
 }
 
 /** @param head - Publication or verified birth address. @param ir - Admitted
@@ -267,7 +398,10 @@ export async function measureLevels(
   worker?: LevelsMaterializer,
 ) {
   signal.throwIfAborted();
-  const { catalog, packageDigest } = await levelsWorld();
+  const installation = await levelsWorldForCatalog(head.catalog);
+  if (!installation) throw new RangeError("Uninstalled Levels catalog");
+  const { catalog, packageDigest, edition, recipeVersion, kind } = installation;
+  const interactive = kind === "interactive";
   if (
     head.catalog !== catalog ||
     head.revision !== 0 ||
@@ -278,11 +412,7 @@ export async function measureLevels(
   )
     throw new RangeError("Foreign level address");
   const source = retain(ir, authored);
-  // A World seed is a 128-bit decimal identity. Include all its digits
-  // instead of taking Number(seed), which would alias nearby large roots.
-  const seed =
-    authored.seed ??
-    Number.parseInt((await canonicalHash([levelsEdition.version, head.seed])).slice(0, 8), 16);
+  const seed = await resolveLevelSeed(authored, edition.version, head.seed);
   const layout = { ...authored, seed };
   const plan = planLevel(layout);
   const model = worker
@@ -293,20 +423,33 @@ export async function measureLevels(
           lod: levelsEdition.lod,
           cut: 1,
           destructible: false,
+          gateMotion: interactive,
         },
         signal,
       )
-    : await levelModel(plan, levelsEdition.lod, undefined, signal);
+    : await levelModel(plan, levelsEdition.lod, undefined, signal, interactive);
   signal.throwIfAborted();
-  const { construction, measurements, triangles, bytes } = await survey(plan, model, signal);
+  const { construction, measurements, triangles, bytes, manifest, staticContacts } = await survey(
+    plan,
+    model,
+    signal,
+    interactive,
+  );
   const dependencyFingerprint = await canonicalHash(
-    [packageDigest, seed, measurements, triangles, bytes],
+    [
+      packageDigest,
+      seed,
+      measurements,
+      triangles,
+      bytes,
+      ...(interactive ? [manifest ?? null] : []),
+    ],
     assetRecipeLimits,
   );
   const { world, timeline, revision, writerEpoch, nextSequence } = head;
   const witness = await canonicalHash(
     [
-      levelsEdition.version,
+      edition.version,
       world,
       timeline,
       catalog,
@@ -322,7 +465,7 @@ export async function measureLevels(
   const recipe = await sealAssetRecipe({
     provider: levelsIds.provider,
     outputType: levelsIds.type,
-    recipeVersion: 1,
+    recipeVersion,
     packageDigest,
     catalog,
     dependencyFingerprint,
@@ -330,6 +473,7 @@ export async function measureLevels(
     source,
     worldSeed: head.seed,
     measurements,
+    ...(manifest === undefined ? {} : { mechanisms: manifest }),
     witness,
   });
   validatePreparedAsset(recipe);
@@ -339,6 +483,7 @@ export async function measureLevels(
     layout,
     plan,
     model,
+    staticContacts,
     measurements,
     binding: {
       schemaVersion: 1 as const,

@@ -203,6 +203,7 @@ export function speciesCard(humanFields: readonly GalleryField[]): GalleryBuilde
     id: "species",
     equipmentOmitFields,
     equipmentDefaults,
+    retainEquipmentBody: true,
     /** @param values - Character draft. @returns A lazily built neutral body
      * for independent equipment, without changing standalone presets. */
     async equipmentBody(values) {

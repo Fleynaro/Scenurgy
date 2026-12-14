@@ -94,6 +94,18 @@ export default article({
         r * 0.96,
         r * 0.94,
       );
+      // Survey every diffuser; larger sets share the bounded live circuits.
+      g.practical(
+        "head" + String(i + 1),
+        name + ".diffuser",
+        [x, y + 21 + rise * 0.36, reach + r],
+        p.lightColor,
+        0.96,
+        0.49,
+        p.brightness || 0.58,
+        p.brightness > 0,
+        "Sconce head " + String(i + 1) + " power",
+      );
       for (let j = 0; j < bands; j++)
         g.loop(
           name + ".band" + String(j),

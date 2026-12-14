@@ -9,6 +9,20 @@
 - [Pendant light](pendant-light/README.md): Ceiling rose with a suspended hub, radial arms and independently sized pendant shades.
 - [Wall sconce](wall-sconce/README.md): Decorative wall fixture with backplate, articulated radial branches, etched diffusers and metal bezels.
 
+## Models → Interact
+
+The desk lamp, sconce and pendant declare the exact optical centres and
+diffuser owners in their recipes. One- and two-head designs have individual
+power switches. Larger arrays use two contiguous banks; each bank switches
+all of its diffusers and one practical light at a real head, never a
+fictional source between bulbs. A zero-brightness build supplies no static
+light; the retained preview reserves its rated light in the off state.
+The lantern drives its actual burner core. An extinguished oil flame disappears
+entirely, leaving the wick and glass in place; a cold light bulb instead keeps
+all one to seven filaments visible and switches them as a single circuit.
+The [focused checks](../../../tests/unit/gallery-practical-power.test.ts)
+exercise the ownership, light budget and off/on behavior at all three LODs.
+
 ## What an installed World can verify
 
 Standard can build native ceiling diffusers as part of a [Levels room](../../levels/site/project.ts).

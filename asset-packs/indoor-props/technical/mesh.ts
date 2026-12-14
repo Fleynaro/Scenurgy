@@ -249,6 +249,84 @@ export class Batch {
     this.cap(a, u, v, ra, mul(w, -1), sides, true);
     this.cap(b, u, v, rb, w, sides, false);
   }
+  /** Closed shell stock but a genuinely open vessel passage. The four
+   * rings are outside, inside, lower return and top lip: no full disk. */
+  annularWall(
+    lo: number,
+    hi: number,
+    a: number,
+    b: number,
+    thickness: number,
+    sides: number,
+  ): void {
+    for (let i = 0; i < sides; i++) {
+      const t = (turn * i) / sides,
+        u = (turn * (i + 1)) / sides;
+      const normal: Point = [Math.cos((t + u) / 2), 0, Math.sin((t + u) / 2)];
+      const p = (radius: number, y: number, angle: number): Point => [
+        radius * Math.cos(angle),
+        y,
+        radius * Math.sin(angle),
+      ];
+      this.face(normal, p(a, lo, t), p(a, lo, u), p(b, hi, u), p(b, hi, t));
+      this.face(
+        mul(normal, -1),
+        p(a - thickness, lo, t),
+        p(b - thickness, hi, t),
+        p(b - thickness, hi, u),
+        p(a - thickness, lo, u),
+      );
+      this.face(
+        [0, 1, 0],
+        p(b, hi, t),
+        p(b, hi, u),
+        p(b - thickness, hi, u),
+        p(b - thickness, hi, t),
+      );
+      this.face(
+        [0, -1, 0],
+        p(a, lo, t),
+        p(a - thickness, lo, t),
+        p(a - thickness, lo, u),
+        p(a, lo, u),
+      );
+    }
+  }
+  /** A square cabinet plate or circular sleeve drilled through along Z.
+   * Sectors use a multiple of eight: every corner of a square outer profile
+   * is sampled exactly. The inner loop stays a circle. Sharing chord rays
+   * across plates, seals and drum avoids cracks without triangulating solid
+   * booleans. Normals face the shaft on the inside and out on the casing. */
+  frontBore(
+    centre: Point,
+    depth: number,
+    inner: number,
+    outer: number,
+    sides: number,
+    square: boolean,
+  ) {
+    const point = (index: number, front: number, rim: boolean): Point => {
+      const a = (turn * (index % sides)) / sides;
+      const x = Math.cos(a),
+        y = Math.sin(a);
+      const r = rim ? outer / (square ? Math.max(Math.abs(x), Math.abs(y)) : 1) : inner;
+      return add(centre, [r * x, r * y, (front * depth) / 2]);
+    };
+    for (let i = 0; i < sides; i++) {
+      const a = point(i, -1, false),
+        b = point(i + 1, -1, false),
+        c = point(i + 1, 1, false),
+        d = point(i, 1, false);
+      const e = point(i, -1, true),
+        f = point(i + 1, -1, true),
+        g = point(i + 1, 1, true),
+        h = point(i, 1, true);
+      this.face([0, 0, 1], d, h, g, c);
+      this.face([0, 0, -1], a, b, f, e);
+      this.face([f[1] - e[1], e[0] - f[0], 0], e, f, g, h);
+      this.face([a[1] - b[1], b[0] - a[0], 0], a, d, c, b);
+    }
+  }
   /** Ellipsoid with unique poles, not a collapsed end ring. The inverse radii give the
    * normalized gradient of x²/rx² + y²/ry² + z²/rz², including flattened mouse shells. */
   oval(c: Point, r: Point, sides: number): void {

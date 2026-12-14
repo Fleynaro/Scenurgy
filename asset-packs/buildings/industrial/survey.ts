@@ -43,9 +43,10 @@ export function survey(
   level: number,
   cut = 0,
   signal?: AbortSignal,
+  interactive = false,
 ): BuildingSurvey {
   const all = halls(p),
-    d = new Draft(level, seed),
+    d = new Draft(level, seed, interactive),
     bearings: Bearing[] = [];
   let area = 0;
   const entries: BuildingSurvey["entries"][number][] = [];

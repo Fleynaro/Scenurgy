@@ -10,6 +10,12 @@ From the root run `node --experimental-strip-types tools/write-courier-glb.ts --
 
 The Studio object chooser exposes Tidemark separately from Atlas Kestrel. The worker links only the exact approved manifest, loads the bundled near/far GLB on demand and uses the existing bounded import spans and diagnostic logs. Run `npm run test:browser -- --grep "Studio renders the Meridian"` to capture both finishes in all five views and verify measured triangle counts and disposal. This preview is isolated from the World writer.
 
+## Models interaction
+
+In Models → Interactions, **Mail chest** lifts the complete sealed compartment, clears the bridge deck by 13 cm, travels aft and lowers between the runners onto the Y=0 inspection plane. **Stow** reverses the same route. This is a dry inspection pose, not simulated flotation, a working lid or a change to the installed World body.
+
+[Retained geometry checks](../../../tests/integration/assets/courier-interactions.test.ts) use the shipped binaries at both detail levels and in both finishes, including return to the exact starting pose.
+
 ## Gallery reference
 
 ![Tidemark courier: actual Models capture](gallery-reference.jpg)

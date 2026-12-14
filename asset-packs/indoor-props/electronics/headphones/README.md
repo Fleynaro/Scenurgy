@@ -12,6 +12,12 @@ The CPU studio render above uses **Studio cans**, not a concept illustration. Op
 - **Communications headset**: Slim cups, short arch and forward microphone.
 - **Personal stereo**: Lightweight small earphones and bright headband.
 
+## Retained Gallery inspection
+
+**Interact**: optional microphone boom. Only installed, visible
+stock can move. Restore the initial position without rebuilding the model.
+This is a mechanical inspection, not electronic, fluid or acoustic simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

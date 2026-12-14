@@ -1,6 +1,6 @@
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import type { GroundViewpoint } from "../world/checkpoint-slot";
+import type { GroundViewpoint, SimulationBookmark } from "../world/checkpoint-slot";
 import type { WorldJournal } from "@scenurgy/world";
 import { resolvePlayerCatalog } from "./capabilities/registry";
 import { pinPlayerContinue } from "./continue-source";
@@ -30,6 +30,7 @@ export async function savePlayerWorld(
   expected: CheckpointSlotStamp | null,
   observe?: Observe,
   viewpoint?: GroundViewpoint,
+  simulation?: SimulationBookmark,
 ): Promise<CheckpointSlotStamp | undefined> {
   try {
     const saved = await new RootCheckpointStore(indexedDB, observe).saveSlot(
@@ -37,6 +38,7 @@ export async function savePlayerWorld(
       expected,
       journal,
       viewpoint,
+      simulation,
     );
     return { digest: saved.digest, generation: saved.generation };
   } catch (error) {
@@ -61,24 +63,29 @@ export async function restoreBookmarkedPlayer(
 ) {
   const saved = await archive.readSlot(slot);
   if (saved === null) return undefined;
-  const rootName = /^player:world-([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/u.exec(
-    saved.head.world,
-  );
+  const root = saved.root ?? saved.head;
+  const rootName = /^player:world-([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/u.exec(root.world);
   const identity = rootName?.[1];
-  if (identity === undefined || saved.head.timeline !== "player:root-" + identity)
+  if (identity === undefined || root.timeline !== "player:root-" + identity)
     throw new Error("Checkpoint does not belong to a player root");
   const context = {
-    seed: parseWorldSeed(saved.head.seed),
+    seed: parseWorldSeed(root.seed),
     identity: {
-      world: parseDurableId(saved.head.world, "/world"),
-      timeline: parseDurableId(saved.head.timeline, "/timeline"),
+      world: parseDurableId(root.world, "/world"),
+      timeline: parseDurableId(root.timeline, "/timeline"),
     },
   };
-  const { genesis, capability } = await resolvePlayerCatalog(saved.head.catalog, context);
+  const { genesis, capability } = await resolvePlayerCatalog(root.catalog, context);
   const continuation = parseDurableId("player:resume-" + crypto.randomUUID(), "");
   // The archive checks both event and receipt prefixes before issuing this new writer.
   // The projection receives a cold fork, never a second root writer with the old identity.
   const journal = await archive.restore(saved.digest, genesis, continuation);
   pinPlayerContinue(journal, saved.head, continuation);
-  return { capability, viewpoint: saved.viewpoint, journal };
+  return {
+    capability,
+    viewpoint: saved.viewpoint,
+    simulation: saved.simulation,
+    journal,
+    stamp: { digest: saved.digest, generation: saved.generation },
+  };
 }

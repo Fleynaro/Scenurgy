@@ -91,12 +91,13 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   expect("Fracture components" in ordinary.facts).toBe(false);
   expect(ordinary.facts["Mounted rooms"]).toBe(0);
   expect(enabled.facts["Mounted rooms"]).toBe(0);
-  expect(ordinary.facts).toMatchObject({ Triangles: 41874, Draws: 73 });
+  expect(ordinary.facts).toMatchObject({ Triangles: 42010, Draws: 73 });
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
-  expect(enabled.fracture?.components.length).toBe(37);
-  // Eight semantic drive profiles add under 1.7 KiB; no extra views or buffers.
-  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(6400);
+  expect(enabled.fracture?.components.length).toBe(39);
+  // Both independently moving roll seals now retain their own material
+  // response in addition to the eight drive profiles, with no new buffers.
+  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(6700);
 }, 30000);
 
 it.each(["near", "mid", "far"])(
@@ -197,6 +198,7 @@ it("keeps the two pylon and shutter chains distinct; structural edits affect onl
     expect(part(side + "Pod").supports).toEqual([side + "Pylon"]);
     expect(part(side + "Visor").supports).toEqual([side + "Pod"]);
     expect(part(side + "Visor").toughness).toBeLessThan(part(side + "Pod").toughness);
+    expect(part(side + "Roll").supports).toEqual([side + "Leaf"]);
     expect(part(side + "Ribs").supports).toEqual([side + "Leaf"]);
     expect(give(side + "Visor")).toBe(0);
     expect(give(side + "Wing")).toBeGreaterThan(give("hull"));

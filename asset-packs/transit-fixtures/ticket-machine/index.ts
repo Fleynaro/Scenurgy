@@ -1,3 +1,4 @@
+import { practicals } from "../construction/practicals";
 import {
   count,
   dial,
@@ -213,6 +214,24 @@ export default fixture({
   sheet: new URL("./presets.jpg", import.meta.url).href,
   schema,
   draw: new TicketMachine().draw,
+  preview(p, stock, level) {
+    // Pigment on the panel and outlet remains visible without power.
+    // Only the lit display strokes and the confirm key share this circuit.
+    const lamps = Array.from({ length: p.lines }, (_, i) => "display.glyph." + String(i));
+    if (p.rows) lamps.push("keys" + String(p.rows - 1) + ".key." + String(p.columns - 1));
+    return practicals(
+      p,
+      stock,
+      level,
+      lamps.map((lens) => ({
+        lens,
+        label: "Console power",
+        offset: [0, 0, 0.018],
+      })),
+      0.56,
+      1,
+    );
+  },
   presets: [
     ["Blue concourse", "Large enamel display and full keypad.", {}],
     [

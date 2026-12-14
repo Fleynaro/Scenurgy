@@ -1,36 +1,22 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  turning,
-  hardware,
-  ash,
-  oak,
-  walnut,
-  type Inputs,
-  type V,
-} from "../../catalog/stock";
+import { ash, oak, walnut, type Inputs, type V } from "../../catalog/stock";
 import { type Workshop, row, side, sides } from "../../catalog/workshop";
 import { legs, apron } from "../../catalog/joints";
 import { mix } from "../../catalog/mesh";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.26, 1.3, 0.76]),
-  ...turning,
-  ...hardware,
-  deck: dial("Desk plane / height", 0.58, 0.49, 0.67),
-  radius: dial("Tambour radius / available span", 0.66, 0.28, 0.9),
-  closure: dial("Visible shutter length", 0.69, 0.18, 1),
-  bars: count("Tambour strips", 18, 10, 28),
-  cells: count("Correspondence bays", 6, 3, 10),
-  pullout: dial("Writing shelf projection / depth", 0.19, 0, 0.45),
-};
+import { controls } from "./controls";
+import { movableSecretary } from "./tambour";
+
 /** A sliding tambour wraps around a quarter-circle return over pigeonholes and a pull-out writing shelf. */
 export class RolltopBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
   override compose(b: Workshop, p: Inputs<typeof controls>) {
+    // Static v1 recipes use a cropped, immovable ribbon; their shape
+    // and component inventory are retained for cold restoration.
+    if (b.interactive) {
+      movableSecretary(b, p);
+      return;
+    }
     const { width: w, height: h, depth: d } = p;
     const t = Math.min(w, h, d) * 0.046,
       y = h * p.deck,
@@ -115,6 +101,7 @@ export default register(new RolltopBuilder(controls), {
   category: "Tables",
   description:
     "A sliding tambour wraps around a quarter-circle return over pigeonholes and a pull-out writing shelf.",
+  galleryMotion: true,
   mass: 54,
   examples: [
     ["Clerk", "Partly open shutter with six paper slots.", { ...walnut }],

@@ -249,6 +249,8 @@ export function createStage(scene: Scene) {
   const restLight = Vector3.Zero();
   let receiverSkin = 0;
   return {
+    setPracticalPower: host.setPracticalPower.bind(host),
+    resetPracticalPower: host.resetPracticalPower.bind(host),
     shadows,
     /** Contact datum of the current horizontal receiver, not the mesh visibility
      * flag. Looking up from beneath hides its pixels, not its support. Keep the

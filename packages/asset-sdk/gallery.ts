@@ -1,8 +1,10 @@
+import type { GalleryLightControl } from "./gallery-light-controls";
 import type { FractureRecipe } from "./gallery-fracture";
 import type { EquipmentBody } from "./equipment/contract";
 import type { AssetRig, AssetSkin } from "./rig";
 import type { SurfaceRange } from "./geometry";
 import type { GallerySurfaceMap } from "./gallery-surface-map";
+import type { MechanismManifest } from "./mechanisms";
 
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
 export type GalleryValues = Readonly<Record<string, string | number | boolean>>;
@@ -49,6 +51,9 @@ export interface GalleryPreset {
 export interface GalleryBuilder {
   /** Optional worker-local body adapter. Only advertise support in serialized metadata. */
   readonly equipmentBody?: (values: GalleryValues) => EquipmentBody | Promise<EquipmentBody>;
+  /** Opt in only for an immutable, deterministic body depending exclusively
+   * on the checked values, including LOD. No implicit clock or shared state. */
+  readonly retainEquipmentBody?: true;
   /** Legacy appearance controls left dormant while composing external layers. */
   readonly equipmentOmitFields?: readonly string[];
   /** Optional installed selections offered by this body when entering the outfit editor. */
@@ -64,6 +69,10 @@ export interface GalleryBuilder {
   readonly previousSettings?: readonly {
     readonly fields: readonly GalleryField[];
     readonly additions: GalleryValues;
+    /** This exact revision was also published with the optional damage
+     * toggle. The fracture decorator expands both schemas during discovery;
+     * it never infers arbitrary historical combinations from field counts. */
+    readonly alsoDestructible?: true;
     /** Explicit keys validated in the old file but discarded on import. */
     readonly retired?: readonly string[];
   }[];
@@ -147,8 +156,14 @@ export interface GalleryMesh {
   /** Exact per-range owners when a draw combines several construction slots.
    * Offsets index this mesh's index stream. A triangle pick at face i uses
    * the range containing 3*i, even when adjacent parts have identical paint.
+   * A damage projection may refine one owner into several substrate parts.
+   * Only those ranges carry sourcePart, the original interaction/light owner.
+   * Never infer it by parsing a fracture ID or by following a support edge.
    */
-  readonly surfaces?: readonly (SurfaceRange & { readonly part: string })[];
+  readonly surfaces?: readonly (SurfaceRange & {
+    readonly part: string;
+    readonly sourcePart?: string;
+  })[];
   readonly material: string;
   /** sRGB components in [0,1]. */
   readonly color: readonly [number, number, number];
@@ -202,6 +217,8 @@ export interface GalleryStage {
   /** At most two live practical lights. Emissive materials do not automatically
    * add bulbs, and this presentation is not a claim about optical visibility. */
   readonly lights?: readonly {
+    /** Stable ID for a declared runtime control. Unbound stage lights omit it. */
+    readonly id?: string;
     /** Optical centre XYZ in local metres. */
     readonly at: readonly [number, number, number];
     /** Packed sRGB, 0xRRGGBB. */
@@ -213,6 +230,10 @@ export interface GalleryStage {
   }[];
 }
 export interface GalleryModel {
+  /** Optional instance-local interaction metadata for exact semantic mesh owners. */
+  readonly mechanisms?: MechanismManifest;
+  /** Independently authored presentation controls for practical lamps. */
+  readonly lightControls?: readonly GalleryLightControl[];
   /** Opt-in transient fracture capability, retained only on requested builds. */
   readonly fracture?: FractureRecipe;
   /** Optional bounded backdrop, camera and illumination, independent of LOD. */

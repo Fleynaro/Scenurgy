@@ -1,3 +1,6 @@
+import { boardCanopy, galleryArticulation } from "../../shared/articulation";
+import { cabin, frame } from "./frames";
+import { mul } from "../../shared/sheet-metal";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import {
@@ -156,6 +159,18 @@ export const xWingGallery = {
     }
     const p = decodeXWingParameters(params),
       lodIndex = levels.findIndex((level) => level.value === lod);
+    const f = frame(p);
+    const motion = galleryArticulation([
+      boardCanopy(
+        "canopy",
+        "Canopy",
+        mul(cabin(p, f).pivot, scale(p)),
+        [1, 0, 0],
+        p.canopy,
+        90,
+        -1,
+      ),
+    ]);
     const ship = await buildGalleryProvider(
       await xWingInspectionManifest(),
       linkXWing,
@@ -163,7 +178,16 @@ export const xWingGallery = {
       lodIndex,
       65,
       xWingFinishes(p),
+      undefined,
+      "standard",
+      motion.capture,
     );
-    return withAstromech(ship, resident, xWingAnchors(p).lip.position, scale(p), lodIndex);
+    return withAstromech(
+      motion.publish(ship),
+      resident,
+      xWingAnchors(p).lip.position,
+      scale(p),
+      lodIndex,
+    );
   },
 } satisfies GalleryBuilder;

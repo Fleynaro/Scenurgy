@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { inlays } from "../workshop/lighting";
 import {
   count,
   metres,
@@ -40,6 +42,20 @@ const controls = {
 /** Standalone stepped monument with a tapered, optionally ribbed shaft. */
 class MemorialBuilder {
   readonly controls = controls;
+  /** @param p - Same tapered section as the surveyed shaft. @param stock - Ring station poses.
+   * @param level - Rendered level. The light sits just outside the actual
+   * powered ring, not at the bounding-box centre inside solid masonry. */
+  preview(p: Spec<typeof controls>, stock: AssetConstruction, level: number) {
+    const base = p.steps * p.step + p.drum;
+    const radius =
+      (p.widthRatio * p.pedestal * p.width * (1 - p.inset)) / (p.round ? 2 * Math.SQRT2 : 2);
+    return inlays(p, stock, level, "Shaft rings", Math.max(1.1, p.width), ([x, y]) => [
+      x,
+      y,
+      1.055 * radius * (1 + ((p.taper - 1) * (y - base)) / p.height) + 0.01,
+    ]);
+  }
+
   /** @param f - Static local plan. @param p - Independent section controls. */
   compose(f: Fixture, p: Spec<typeof controls>) {
     const centre = (y: number): V => [0, y, 0];

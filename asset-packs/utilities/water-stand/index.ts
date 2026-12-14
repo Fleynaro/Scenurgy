@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { pivots } from "../construction/motion";
 import {
   choice,
   colour,
@@ -35,6 +37,34 @@ const fields = {
  * no water, action, flow or interior plumbing is asserted. */
 class WaterStandBuilder {
   readonly fields = fields;
+  /** @param p - Stand reach and handle clearance. @param stock - Surveyed crossheads.
+   * Limit the inward sweep on a short tap beside an oversized crown. The
+   * forearm, spout, bowl and opposite tap must not move with the lever. */
+  preview(p: Inputs<typeof fields>, stock: AssetConstruction) {
+    const at = pivots(stock);
+    const free = 0.51 * p.reach - 0.2 * p.radius - 0.58 * p.tapSize;
+    const travel = Math.asin(Math.min(1, free / (2.86 * p.tapSize)));
+    return {
+      joints: (p.dual ? ["front", "rear"] : ["front"]).map((face) => {
+        const handle = face + ".handle.cross";
+        return {
+          id: "tap",
+          path: [face],
+          label: face === "front" ? "Front tap" : "Rear tap",
+          initial: 0,
+          durationTicks: 37,
+          motions: [handle, face + ".pin.neck"].map((root) => ({
+            root,
+            kind: "hinge" as const,
+            pivot: at(handle),
+            axis: [0, 1, 0] as const,
+            radians: face === "front" ? travel : -travel,
+          })),
+        };
+      }),
+    };
+  }
+
   /** @param f - Asset assembly. @param p - Independent post, tap and bowl settings. */
   compose(f: Fixture, p: Inputs<typeof fields>) {
     const r = p.radius,

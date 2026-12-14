@@ -10,6 +10,15 @@ The axle runs along X above two A frames with four independent ground contacts. 
 
 Representative surface addresses (when enabled): `frame.axle`, `end1.leg.1`, `seat0.1.rope`, `seat0.slat.0`, `seat0.back`. Every displayed occurrence maps to its own surface slot even when a draw binds many siblings. The default preparation declares 47 logical nodes, 27 static proxies, 4 required ground contacts and 2 optional reference ports. The [workshop](../workshop/README.md) explains physical approximations, optical bindings, bounds, failure cases, deterministic replay and the absence of damage rules.
 
+## After building in Models
+
+Each cradle has independent **Rear / Vertical / Forward** stops, plus the
+authored angle when different. Movement turns the assembled seat, fork, back
+and suspension as one rigid unit about X. The beam, sleeves, legs and adjacent
+seats remain fixed. This differs intentionally from building another static
+level-seat variant: live motion preserves the installed branch lengths and
+does not recompute the seat. No rider or gravity simulation is installed.
+
 ## Actual Models previews
 
 ![Four generated Suspended swing variants, in preset order](examples.jpg)

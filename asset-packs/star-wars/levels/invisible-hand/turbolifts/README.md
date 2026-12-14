@@ -87,3 +87,9 @@ Measured **intact** render triangles / typed vertex, normal and index bytes. Cou
 The reference lobby has 301 near parts in 23 material/inspection batches. The full-module guard is 84,000 triangles, 6,800,000 render bytes and 8,192 semantic records. Near uses rounded light capsules, detailed controls and service fittings; middle simplifies the rings, blades and service caps; far keeps legible aperture silhouettes, fewer stripes and broad luminous strips. These counts are not a mobile frame-time measurement.
 
 Run `npx vitest run tests/unit/invisible-hand-turbolifts.test.ts` from the repository root. The suite checks all editable presets, extreme configurations, independent projected optical and contact hits, occlusion, transformed unquantized seams, an unobstructed sill and a clear undocked well, plus SDK validation across LODs. To inspect with `npm run dev`, select **Levels → Invisible Hand · Turbolift Lobby / Cabin / Shaft**. All images above are actual Chromium WebGL2 captures of generated meshes in the Babylon gallery renderer, studio light, grid off, near LOD, 1,344 × 854. Lobby and docked first-person views use intact geometry, the other examples use the explicitly peeled inspection view. The three LODs were additionally checked at fixed cameras. Reference cues were taken from the supplied lobby, car and multi-deck cutaways; the dimensions here are configurable scene units, not asserted film measurements.
+
+**Models interactions.** `Sealed three-stop travel` moves the real cabin
+between its three surveyed levels without changing the walls or guide rails.
+Its stop list follows the installed shaft. The same retained drive also
+serves the express shaft; absent cars, isolated cabins and open boarding
+stops do not expose travel. This is not a persistent World transport action.

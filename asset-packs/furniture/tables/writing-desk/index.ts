@@ -1,32 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  textile,
-  turning,
-  hardware,
-  ash,
-  ebony,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, ebony, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop, side, sides } from "../../catalog/workshop";
 import { drawer } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.43, 0.76, 0.69]),
-  ...turning,
-  ...textile,
-  ...hardware,
-  bank: dial("Drawer width / width", 0.3, 0.21, 0.4),
-  sideBank: dial("Bank side: left 0, right 1", 1, 0, 1, 1),
-  drawers: count("Drawers", 3, 2, 6),
-  open: dial("Top drawer travel", 0.18, 0, 0.74),
-  pad: dial("Blotter width / writing area", 0.8, 0.42, 0.93),
-  modesty: dial("Back panel / height", 0.42, 0.15, 0.7),
-};
 /** A kneehole pedestal fixes an independently fitted drawer bank beneath a leather-tone writing insert. */
 export class WritingDeskBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -67,7 +44,8 @@ export class WritingDeskBuilder extends FurnitureBuilder<typeof controls> {
         b,
         "pedestal." + String(i),
         [x, y - (i + 0.5) * pitch, d * 0.41],
-        [a - 2 * t, pitch * 0.96, d * 0.71],
+        // Running clearance on either cheek; signed static v1 keeps the original width.
+        [(a - 2 * t) * (b.interactive ? 0.98 : 1), pitch * 0.96, d * 0.71],
         i === 0 ? p.open : 0,
         0.3,
       );
@@ -99,6 +77,7 @@ export default register(new WritingDeskBuilder(controls), {
   category: "Tables",
   description:
     "A kneehole pedestal fixes an independently fitted drawer bank beneath a leather-tone writing insert.",
+  galleryMotion: true,
   mass: 36,
   examples: [
     [

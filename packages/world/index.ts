@@ -15,3 +15,8 @@ export { WorldProtocol } from "./access/protocol";
 export type { ProtocolAuthority, ProtocolResult, WorldProtocolOptions, GenerationTicket, GenerationFinalized } from "./access/protocol";
 export { columnConflict, surveyColumns } from "./state/occupancy";
 export type { OccupiedColumn } from "./state/occupancy";
+export { decodeMechanismCommand, decodeWorldInteraction, executeMechanismCommand } from "./history/mechanism-command";
+export type { MechanismCommandAuthority, MechanismCommandRequest, MechanismCommandResult, WorldInteractionRequest } from "./history/mechanism-command";
+export { verifyMechanismContinuation } from "./history/mechanism-continuation";
+export { sampleWorldMechanism } from "./state/mechanism";
+export type { WorldMechanismAction, WorldMechanismAddress, WorldMechanismProfile, WorldMechanismTrack, WorldMechanismWrite } from "./state/mechanism";

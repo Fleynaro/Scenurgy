@@ -98,3 +98,23 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Modular truck · Copperline · Highway 6×4**
 
 ![Modular truck, Copperline · Highway 6×4, rendered in the asset inspector](../previews/hd/modular-truck.jpg)
+
+## Live showroom fittings
+
+In Models, fold the left and right mirrors separately. The housing and
+glass follow their mounting line together. On articulated builds the
+first hitch swings the whole downstream train; the next hitch preserves
+its relative angle. A semi uses the reserved fifth-wheel envelope. A
+drawbar stops at the largest yaw that fits its built length, or has no
+slider if it cannot swing. These poses do not drive the truck or change
+its signed World colliders.
+
+| Jetty · Containers, +20°                               | Same cab, first pin at −32°                                       |
+| ------------------------------------------------------ | ----------------------------------------------------------------- |
+| ![Cab and two trailers at rest](articulation-rest.jpg) | ![Same cab with the trailers swept right](articulation-swing.jpg) |
+
+[Native HD check](../../../tests/browser/gallery-vehicle-fittings.spec.ts):
+same camera, with the rear trailer continuing beyond the right edge at
+maximum travel. Reset restores the original pixels without another
+model build. [Geometry checks](../../../tests/integration/assets/vehicle-fittings.test.ts)
+compare both trailers against an independently built pose at all three LODs.

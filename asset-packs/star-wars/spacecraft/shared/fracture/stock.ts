@@ -223,7 +223,15 @@ export function fractureShip(
         ? mesh
         : {
             ...mesh,
-            surfaces: [{ part, firstIndex: 0, indexCount: mesh.indices.length, slot: single }],
+            surfaces: [
+              {
+                part,
+                sourcePart: mesh.part,
+                firstIndex: 0,
+                indexCount: mesh.indices.length,
+                slot: single,
+              },
+            ],
           };
     }
     let ranges: (typeof mesh.surfaces)[number][] | undefined;
@@ -231,7 +239,7 @@ export function fractureShip(
       const part = register(r.part, kind);
       if (part === r.part) continue;
       ranges ??= mesh.surfaces.slice();
-      ranges[j] = { ...r, part };
+      ranges[j] = { ...r, part, sourcePart: r.part };
     }
     return ranges ? { ...mesh, surfaces: ranges } : mesh;
   });

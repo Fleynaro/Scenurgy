@@ -1,3 +1,4 @@
+import { bookGate } from "../../houses/gallery-motion";
 import type { V } from "../../houses/draft";
 import type { Access, Elevation } from "./frame";
 
@@ -218,15 +219,21 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
     }
     return;
   }
+  // Tall roller/sectional and multi-link stacks need their own articulated
+  // tracks; only paired rigid stock receives this ordinary hinge.
+  const canSwing = d.interactive && (walk || Math.ceil(w / 2 / 1.2) === 1);
+  const builtOpen = a.open && !canSwing;
+  const motions: Parameters<typeof bookGate>[4][number][] = [];
   for (const s of [-1, 1]) {
     const key = s < 0 ? "left" : "right";
     const count = walk ? 1 : Math.ceil(w / 2 / 1.2),
       span = w / (2 * count);
     // Each leaf has its own contact, even when the concertina is represented
     // by the enclosing folded stack. Hardware follows the actual parked face.
-    const x = u + s * (a.open ? w / 2 + 0.076 : w / 4);
+    const start = d.shapes.length;
+    const x = u + s * (builtOpen ? w / 2 + 0.076 : w / 4);
     const depth = Math.min(0.136, 0.052 + 0.018 * count);
-    const n = a.open ? span / 2 + 0.15 : -0.052;
+    const n = builtOpen ? span / 2 + 0.15 : -0.052;
     const parent = id + "." + key;
     e.box(
       id,
@@ -234,10 +241,28 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
       "DoorLeaf",
       leaf,
       [x, h / 2, n],
-      a.open ? [depth, h, span] : [w / 2, h, depth],
+      builtOpen ? [depth, h, span] : [w / 2, h, depth],
       true,
     );
-    if (d.level === 2) continue;
+    const recordLeaf = () => {
+      if (!canSwing) return;
+      const parts = new Set(
+        d.shapes
+          .slice(start)
+          .filter((v) => v.type !== "DoorHinge")
+          .map((v) => v.id),
+      );
+      motions.push({
+        from: start,
+        parts,
+        pivot: e.at(u + s * (w / 2 + 0.075), 0, 0.077),
+        radians: (s * 93 * Math.PI) / 180,
+      });
+    };
+    if (d.level === 2) {
+      recordLeaf();
+      continue;
+    }
     for (const k of [0.16, 0.84]) {
       const pivot = u + s * (w / 2 + 0.075);
       e.box(
@@ -249,7 +274,7 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
         [0.094, 0.18, 0.18],
       );
     }
-    const grip: V = a.open
+    const grip: V = builtOpen
       ? [x + s * (depth / 2 + 0.015), 1, span + 0.018]
       : [u + s * 0.13, 1, 0.022];
     e.box(
@@ -258,7 +283,7 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
       "DoorHandle",
       "accent",
       grip,
-      a.open ? [0.052, 0.22, 0.055] : [0.06, 0.22, 0.086],
+      builtOpen ? [0.052, 0.22, 0.055] : [0.06, 0.22, 0.086],
     );
     if (d.level === 0 && count > 1)
       for (let j = 1; j < count; j++) {
@@ -268,13 +293,22 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
           "fold" + String(j),
           "DoorPanel",
           "trim",
-          a.open
+          builtOpen
             ? [x + (f - 0.5) * depth, h / 2, n + span / 2]
             : [u + (s * f * w) / 2, h / 2, 0.02],
-          a.open ? [0.012, h, 0.03] : [0.05, h, 0.05],
+          builtOpen ? [0.012, h, 0.03] : [0.05, h, 0.05],
         );
       }
+    recordLeaf();
   }
+  if (canSwing)
+    bookGate(
+      d,
+      [id],
+      walk ? "Personnel entrance" : "Hinged loading doors",
+      Number(a.open),
+      motions,
+    );
 }
 
 /** @param e - Frontage.

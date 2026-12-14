@@ -123,6 +123,18 @@ export default article({
       );
     g.rod("burner.stand", "accent", [0, 24, 0], [0, 24 + 0.22 * h, 0], r * 0.32, r * 0.21);
     g.oval("burner.core", "glow", [0, 23 + 0.44 * h, 0], [r * 0.17, h * 0.24, r * 0.17]);
+    // The same fixed burner head supports warm and cool replacement stock.
+    g.practical(
+      "burner",
+      "burner.core",
+      [0, 23 + 0.44 * h, 0],
+      p.lightColor,
+      1.04,
+      0.42,
+      p.brightness || 0.58,
+      p.brightness > 0,
+      "Lantern power",
+    );
     if (bail)
       g.path(
         "handle.bail",

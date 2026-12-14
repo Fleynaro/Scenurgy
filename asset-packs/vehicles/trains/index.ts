@@ -16,13 +16,13 @@ export type { Demand, TrainRecipe } from "./builder";
 export { trainsManifest } from "./catalog";
 /** @param pin - Host-verified edition. @returns A registration whose class
  * and fabrication state stay local to the worker. */
-export function linkTrain(pin: PackPin): InstalledProvider {
+export function linkTrain(pin: PackPin, interactive = false): InstalledProvider {
   return linkAssetProvider({
     pin,
     id: operation,
     params: demand,
     prepared: decodeTrainRecipe,
-    create: () => new TrainBuilder(pin.digest),
+    create: () => new TrainBuilder(pin.digest, interactive),
   });
 }
 export { buildConsist, type ResidentCar } from "./consist";

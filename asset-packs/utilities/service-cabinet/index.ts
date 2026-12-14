@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { pivots } from "../construction/motion";
 import {
   colour,
   count,
@@ -35,6 +37,46 @@ const fields = {
 /** A closed equipment shell: only external surfaces, no interior or components. */
 class ServiceCabinetBuilder {
   readonly fields = fields;
+  /** @param p - Bay dimensions. @param stock - Checked panel centres.
+   * The protective door lies in front of a sealed backing. Vent banks are
+   * siblings in construction, so address those roots explicitly. A hidden
+   * hinge block never changes its real pivot line on the far partition. */
+  preview(p: Inputs<typeof fields>, stock: AssetConstruction) {
+    const at = pivots(stock);
+    const pitch = p.width / p.bays,
+      width = pitch * (1 - 2 * p.border);
+    const skin = Math.min(0.021, pitch * 0.045, p.depth * 0.06);
+    return {
+      joints: Array.from({ length: p.bays }, (_, i) => {
+        const key = "bay." + String(i);
+        const [x, y] = at(key + ".door.panel");
+        const pivot = [x - 0.49 * width, y, p.depth / 2 + skin] as const;
+        const vents = Array.from(
+          { length: p.vents },
+          (_, bank) => "group." + key + ".vent." + String(bank),
+        );
+        return {
+          id: "open",
+          path: [key],
+          label: "Bay " + String(i + 1) + " cover",
+          initial: 0,
+          durationTicks: 71,
+          fixed: [
+            key + ".seal.reveal",
+            ...Array.from({ length: p.hinge }, (_, j) => key + ".hinge." + String(j)),
+          ],
+          motions: ["group." + key, ...vents].map((root) => ({
+            root,
+            kind: "hinge" as const,
+            pivot,
+            axis: [0, 1, 0] as const,
+            radians: -Math.PI * 0.47,
+          })),
+        };
+      }),
+    };
+  }
+
   /** @param f - Isolated housing. @param p - Envelope and fitting settings. */
   compose(f: Fixture, p: Inputs<typeof fields>) {
     const { width: w, depth: d, height: h, plinth: b } = p,

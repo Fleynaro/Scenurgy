@@ -95,7 +95,7 @@ For worker deployment a pack may contribute an `AssetProviderPack` as the defaul
 
 Gallery finishes can request a studio highlight with `clearFinish` from zero to one. Omitting the field disables it. The numeric range editor supports `display: "color"` for packed sRGB8 integers from 0 through 16777215. This remains an ordinary number in a provider recipe.
 
-The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). For settings migration, a builder can declare `previousSettings` with each complete earlier field schema and defaults for exactly the added keys. Each schema needs a distinct field count. Only file import accepts historical values. Import validates the old schema before dropping explicitly named `retired` keys. Both old and current domains must admit each retained choice. The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
+The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). For settings migration, a builder can declare `previousSettings` with each complete earlier field schema and defaults for exactly the added keys. Each schema needs a distinct set of field names. For a revision published both with and without the optional damage switch, explicitly mark that revision `alsoDestructible: true` before applying [the fracture decorator](gallery-fracture-card.ts); this does not admit arbitrary mixed revisions. Only file import accepts historical values. Import validates the old schema before dropping explicitly named `retired` keys. Both old and current domains must admit each retained choice. The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
 
 ## Articulated geometry
 
@@ -144,4 +144,41 @@ The [equipment binding](equipment/README.md) links this admission result to actu
 
 The optional [skinned mesh writer](skinned-mesh.ts) supplies parent-first joints, indexed optical ranges, sparse facial deformations and material batching without a renderer.
 
-[Gallery fracture metadata](gallery-fracture.ts) is an optional builder declaration for the [transient inspection runtime](../asset-runtime/damage/README.md). It binds stable surface owners rather than pigment, triangle numbers or named asset branches. Omit the field entirely for ordinary builds. Large independent anchored surface sets may opt into `surfaceWindows: true`; the [window contract](../asset-runtime/damage/windows.ts) excludes movable stock, solid sections and any structural graph rather than ignoring off-screen supports.
+[Gallery fracture metadata](gallery-fracture.ts) is an optional builder declaration for the [transient inspection runtime](../asset-runtime/damage/README.md). It binds stable surface owners rather than pigment, triangle numbers or named asset branches. Omit the field entirely for ordinary builds. When the projection refines a material-specific `surfaces[].part`, keep its original semantic owner as `sourcePart` on that range. This keeps interaction and light draws identical before and after arming, without mixing physical substrates. Large independent anchored surface sets may opt into `surfaceWindows: true`; the [window contract](../asset-runtime/damage/windows.ts) excludes movable stock, solid sections and any structural graph rather than ignoring off-screen supports.
+
+## Object mechanism manifests
+
+Use [mechanisms.ts](mechanisms.ts) to declare post-build controls over stable
+semantic owners, as opposed to asking for a fresh build when a door moves.
+`GalleryModel.mechanisms` is optional and can cross the worker boundary; validate
+it against the exact owners for that LOD. Keep baked geometry at the specified
+initial fraction. Assembly builders use distinct occurrence paths for repeated
+children and remap the referenced semantic IDs and anchors into their output
+frame. The [runtime contract](../asset-runtime/mechanisms/README.md) explains
+the sampling law and current interaction boundaries.
+
+### Interactive fixture survey
+
+[The fixture provider](rigid-fixture.ts) seals a v2 assignment, construction
+and joint inventory together. On profile read the same parameter parser and
+analytical plan must reproduce the complete assignment and control graph;
+only a requested build runs the materializer and validates actual buffers.
+An opt-in [rigid fixture receiver](../generation/rigid-fixture/README.md)
+supplies the separate installation and publication checks. For providers
+using [articulation](gallery-articulation.ts), `capture(construction)` then
+`inventory()` binds every authored joint to the full slot survey. Unlike
+render LODs, durable ownership cannot silently drop a memberless joint, and
+output order is independent of the user's sorting locale.
+
+### Analytic rigid travel
+
+Group a validated control's outputs by part, keeping their original order.
+`compileRigidStroke(outputs, initial)` from [mechanisms](mechanisms.ts)
+returns a reusable function from bind-pose position to a swept AABB in the
+same metre frame. The [implementation](rigid-stroke.ts) unwinds the
+authored partial pose, sweeps ordered phases and checks stationary points
+on signed rotations, including arbitrary non-unit axes. Translation,
+rotation, pauses and serial combinations are supported. A missing result
+means unsupported motion (such as simultaneous rotation and translation
+or scaling), never zero movement. This is an enclosing-volume test, not a
+claim that the trajectory is free of obstacles.

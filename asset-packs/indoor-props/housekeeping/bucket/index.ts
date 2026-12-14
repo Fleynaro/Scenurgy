@@ -48,13 +48,20 @@ export default design({
     // Rotate about the pivot axis. Reserve at least the opening radius when
     // the bail folds down, otherwise a narrow loop would pass through the wall.
     const a = (p.angle * Math.PI) / 180,
-      L = Math.max(p.bail, r * Math.sin(a) + p.grip);
+      // A retained arc must clear the rolled lip over the entire sweep,
+      // not only at its authored angle. Fit in the final transverse frame
+      // before undoing Forge's Z stretch to keep its rigid length.
+      depth = f.live ? p.depth / 100 : 1,
+      pin = f.live ? r + p.wire + w + 5 : r + 5,
+      L = f.live
+        ? Math.max(p.bail, (r * depth + p.grip + w + 6) / 0.92)
+        : Math.max(p.bail, r * Math.sin(a) + p.grip);
     const bend = (t: number): P => [
-      (r + 5) * Math.cos(t * Math.PI),
+      pin * Math.cos(t * Math.PI),
       0.91 * h + L * Math.sin(t * Math.PI) * Math.cos(a),
-      -L * Math.sin(t * Math.PI) * Math.sin(a),
+      (-L * Math.sin(t * Math.PI) * Math.sin(a)) / depth,
     ];
-    f.tube("bail", "edge", samples(f.steps, bend), p.wire);
+    f.tube("bail", "edge", samples(f.live ? Math.max(12, f.steps) : f.steps, bend), p.wire);
     f.tube(
       "grip",
       "handle",
@@ -66,12 +73,26 @@ export default design({
         "pivot." + String(s),
         "edge",
         [s * (r - 12), 0.91 * h, 0],
-        [s * (r + 11), 0.91 * h, 0],
+        [s * (pin + 6), 0.91 * h, 0],
         10,
       );
     for (let i = 0; i < p.beads && f.level < 2; i++) {
       const t = 0.11 + i * 0.082;
       f.ring("band." + String(i), "edge", b + (r - b) * t, h * t, 3);
     }
+    f.live?.add({
+      id: "swing",
+      path: ["bail"],
+      label: "Fold bail",
+      initial: p.angle / 86,
+      durationTicks: 49,
+      outputs: ["bail", "grip"].map((part) => ({
+        part,
+        kind: "hinge",
+        axis: [-1, 0, 0],
+        pivot: [0, 0.91 * h, 0],
+        radians: (86 * Math.PI) / 180,
+      })),
+    });
   },
 });

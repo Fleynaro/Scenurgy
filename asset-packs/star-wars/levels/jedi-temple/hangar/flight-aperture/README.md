@@ -23,3 +23,9 @@ Use `jedi-temple-flight-aperture` in Models or call `buildTempleFlightAperture(l
 Each side of the aperture follows 36 angular intervals between the exact floor intercept and crown. Edge samples feed the physical wall, inner returns and visible rims; no hidden plane or decorative transparent cap blocks the opening. A fixed contact shell keeps the ends mated across all three LODs. Marker lamps and engraving simplify separately. This ungated opening does not provide pressure containment.
 
 [Capture setup](../README.md#reproduce): default camera (12, 12, −59) → (0, 4, 0), second preset (16, 16, −59) → (0, 8.5, 0), FOV .66 rad.
+
+**Models interactions.** Port and starboard approach lamps have independently
+addressed light circuits. Each controls the visible locator and its assigned
+runway indicators plus one real point light seated at the locator. Painted
+guides never change. The circuits retain their material ownership across LOD
+and do not add or bake light into the signed World room.

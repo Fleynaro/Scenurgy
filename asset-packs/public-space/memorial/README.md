@@ -10,6 +10,13 @@ A stepped plinth centred at grade carries a pedestal, shaft and optional termina
 
 Representative surface addresses (when enabled): `base.step.0`, `base.body`, `base.plate`, `spire.body`, `spire.tip`. Every displayed occurrence maps to its own surface slot even when a draw binds many siblings. The default preparation declares 20 logical nodes, 9 static proxies, 1 required ground contact and 1 optional reference port. The [workshop](../workshop/README.md) explains physical approximations, optical bindings, bounds, failure cases, deterministic replay and the absence of damage rules.
 
+## After building in Models
+
+When **Luminous rings** is enabled and bands exist, one **Shaft rings**
+switch powers their surveyed surfaces. Its source follows the shaft taper.
+A dark initial intensity keeps the circuit available; blank stone or trim
+has no switch. No glow is painted onto the shaft or pavement.
+
 ## Actual Models previews
 
 ![Four generated Plinth and spire variants, in preset order](examples.jpg)

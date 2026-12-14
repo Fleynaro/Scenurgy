@@ -1,5 +1,15 @@
 # Jedi Temple · Council lift
 
+## Live preview
+
+Choose **Lower landing** or **Upper landing** in the destination selector.
+The built through-car travels with its fitting and lights; the shaft and
+both landing doors remain stationary and closed. Parked indicators are
+neutral in this preview instead of showing a stale floor. **Stop** can
+hold the car between floors. Enabling **Open only at parked car**
+returns to static visual inspection. This is not yet a walkable connection,
+moving collision rig, door interlock, or gameplay transporter.
+
 ## HD inspection
 
 ![Council lift entrance with gold inlay, door indicators and a separate landing control](../hd/jedi-temple-lift.jpg)
@@ -14,7 +24,7 @@
 
 ![The lower landing with both pairs of open leaves and one parked cabin](lower.jpg)
 
-Open **Models → Star Wars → Levels → Jedi Temple · Council lift**. The **Council lift** example parks the car below; **Reading gallery** parks it above in a shorter well with copper finishes; **Sealed tower** closes both stops. These are editable settings of one builder. The design uses the Temple material library; its measurements are design choices, not a claimed canonical blueprint.
+Open **Models → Star Wars → Levels → Jedi Temple · Council lift**. The **Council lift** example parks the car below with closed leaves and exposes **Interact → Council lift**; **Reading gallery** parks it above in a shorter well with copper finishes; **Sealed tower** closes both stops. These are editable settings of one builder. The design uses the Temple material library; its measurements are design choices, not a claimed canonical blueprint.
 
 **This is a static asset.** The car and doors do not animate. The call plates and status lights are visible components, not triggers. The occupied stop may open for walking into the cabin. Both landing leaves at the other stop remain solid, as do the opposite car doors. No walker can change floors here. See the [two assembled landings](../assembly/README.md#walking-the-levels).
 
@@ -52,3 +62,9 @@ The [control domains](plan.ts) and [shared finish controls](../halls/controls.ts
 | `cutaway`, `lod`                                            | Survey peel and visual detail. In the direct API the first argument chooses LOD 0, 1 or 2. Neither removes physical enclosure. |
 
 The photograph uses the actual Models Babylon renderer in Chromium 134 / SwiftShader, 1536 × 864, studio intensity 1.35. For the same view use the first preset with `cutaway: false`, LOD 0, eye (0.71, 1.59, −5.82), target (−0.10, 1.76, −2.00), vertical FOV 1.06 radians. [Geometry checks](https://github.com/Fleynaro/Scenurgy/blob/f3a6da568a728ff39ef9c130d2c5a420919aa7a4/tests/integration/assets/jedi-temple-assembly.test.ts) compare optical faces, sill support and solid doors for all three examples at each detail level. [Walking checks](https://github.com/Fleynaro/Scenurgy/blob/f3a6da568a728ff39ef9c130d2c5a420919aa7a4/tests/integration/assets/jedi-temple-walk.test.ts) exercise both parking states with native contact.
+
+**Docked doors in Models.** When the preview starts with the car parked
+and its doors open, the **Docked doors** control slides its two cabin leaves
+and the two mating landing leaves together. The vacant landing remains closed.
+The separate closed-door travel preset does not offer an independent open
+command along the shaft. Signed contact and the stationary builder stay intact.

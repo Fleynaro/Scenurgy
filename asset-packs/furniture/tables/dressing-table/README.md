@@ -8,11 +8,17 @@ A raised silvered mirror with side columns stands over a make-up ledge and an in
 
 ![Gallery: Salon](alternate.jpg)
 
+## Post-build interaction
+
+Only the middle tray takes the initial travel. Operate any tray separately; the silvered glass, frame and posts stay stationary.
+
+The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+
 ## Construction and use
 
 This provider owns **`furniture:make.dressing-table`** and yields `furniture:kind.dressing-table`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `leg`, `rail`, `back`, `cheek`, `panel`, `liner`, `shelf`, `stile`, `top`, `drawer`, `bottom`, `column`, `knob`, `boss`, `mirror`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 48 part nodes, 24 static contact proxies, 4 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `leg`, `rail`, `back`, `cheek`, `panel`, `liner`, `shelf`, `stile`, `top`, `drawer`, `bottom`, `column`, `knob`, `boss`, `mirror`. Each repeated occurrence owns a separate surface slot. The static v1 recipe has 48 part nodes, 24 static contact proxies, 4 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
 
 ### Editable examples
 

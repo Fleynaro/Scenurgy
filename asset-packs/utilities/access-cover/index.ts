@@ -1,3 +1,4 @@
+import { unseat } from "../construction/motion";
 import { count, dial, finishes, metres, option, type Inputs } from "../construction/controls";
 import { type Fixture, phase, up, yaw } from "../construction/fixture";
 import { register } from "../construction/provider";
@@ -22,6 +23,21 @@ const fields = {
 /** Recessed, closed lid. A real gasket separates it from the surrounding seat. */
 class AccessCoverBuilder {
   readonly fields = fields;
+  /** @param p - Cover and frame size. Lift beyond the tallest stud before
+   * clearing the rim. The seat, gasket and perimeter bolts stay behind. */
+  preview(p: Inputs<typeof fields>) {
+    return {
+      joints: [
+        unseat(
+          ["group.lid", "group.tread", "group.hub"],
+          1.18 * p.thickness + 0.012,
+          p.diameter * 1.03,
+          "Inspection cover",
+        ),
+      ],
+    };
+  }
+
   /** @param f - One asset. @param p - Checked polar relief controls. */
   compose(f: Fixture, p: Inputs<typeof fields>) {
     const r = p.diameter / 2,

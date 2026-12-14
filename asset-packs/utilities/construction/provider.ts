@@ -1,3 +1,4 @@
+import type { GalleryFixture } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   canonicalAssetRecipe,
   checkedGalleryValues,
@@ -22,7 +23,7 @@ import { Fixture } from "./fixture";
 const inert = new AbortController();
 
 /** Pure construction policy. Instances retain neither buffers nor SDK input. */
-interface Builder<F extends Fields> {
+interface Builder<F extends Fields> extends GalleryFixture<Inputs<F>> {
   /** Editable primitive descriptors. */ readonly fields: F;
   /** @param fixture - Empty analytic workspace. @param p - Checked settings. */
   compose(fixture: Fixture, p: Inputs<F>): void;
@@ -215,8 +216,16 @@ export function register<F extends Fields>(model: Builder<F>, info: Card<F>) {
         const level = typeof lod === "string" ? modes.indexOf(lod) : -1;
         if (level < 0) throw RangeError("Unknown utility detail");
         const settings = decode(raw);
-        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(manifest, link, settings, level, 0, palette(settings, level));
+        const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+        return buildGalleryFixture(
+          manifest,
+          link,
+          settings,
+          level,
+          0,
+          palette(settings, level),
+          model,
+        );
       },
     };
   }

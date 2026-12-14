@@ -1,28 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  textile,
-  turning,
-  ash,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
-import { type Workshop, row } from "../../catalog/workshop";
+import { ash, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
+import { type Workshop, row, side, sides } from "../../catalog/workshop";
 import { legs } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([0.59, 0.38, 0.45]),
-  ...turning,
-  ...textile,
-  feet: dial("Foot height / height", 0.35, 0.16, 0.48),
-  loft: dial("Upholstery roll-off", 0.47, 0.11, 0.68),
-  columns: count("Button columns", 4, 0, 8),
-  rows: count("Button rows", 3, 1, 6),
-  trimDepth: dial("Welt fraction", 0.06, 0.03, 0.13),
-};
 /** A deep piped ottoman seat carries a quilted grid of cloth buttons on four squat bun feet. */
 export class FootstoolBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -32,22 +13,75 @@ export class FootstoolBuilder extends FurnitureBuilder<typeof controls> {
       r = Math.min(w, d),
       t = h * p.trimDepth;
     legs(b, p, [w * 0.72, y, d * 0.72], r * 0.092);
-    b.board("rail.apron", "inset", [0, y + h * 0.044, 0], [w * 0.96, h * 0.094, d * 0.96]);
-    const base = y + h * 0.087;
-    b.pad("seat.cushion", "fabric", [0, (h + base) / 2, 0], [w, h - base, d], [0, 0, 0], p.loft);
-    b.board("welt.lower", "trim", [0, base, 0], [w * 0.98, t, d * 0.98], [0, 0, 0], 1, p.loft);
-    // Keep the button grid inside the flat area, never suspended over eased corners.
-    row(p.columns, w * 0.31, (x, i) => {
-      row(p.rows, d * 0.28, (z, j) => {
-        b.disc(
-          "button." + String(i) + "." + String(j),
-          "trim",
-          [x, h, z],
-          [r * 0.045, r * 0.016, r * 0.045],
-          0,
+    // Preserve the solid plinth of signed stock. The interactive edition
+    // retains a genuine open tray, not an opaque box behind a moving skin.
+    const base = y + h * (b.interactive ? 0.26 : 0.087);
+    if (b.interactive) {
+      const floor = h * 0.045,
+        gauge = Math.min(h * 0.09, r * 0.05),
+        wall = base - y - floor;
+      b.board("rail.apron", "inset", [0, y + floor / 2, 0], [w * 0.96, floor, d * 0.96]);
+      for (const s of sides) {
+        b.board(
+          "rail.side." + side(s),
+          "wood",
+          [(s * (w * 0.96 - gauge)) / 2, base - wall / 2, 0],
+          [gauge, wall, d * 0.96],
         );
-      });
-    });
+        b.board(
+          "rail.end." + side(s),
+          "wood",
+          [0, base - wall / 2, (s * (d * 0.96 - gauge)) / 2],
+          [w * 0.96 - 2 * gauge, wall, gauge],
+        );
+      }
+    } else b.board("rail.apron", "inset", [0, y + h * 0.044, 0], [w * 0.96, h * 0.094, d * 0.96]);
+    b.moving(
+      {
+        id: "lift",
+        path: ["seat", "cushion"],
+        label: "Lift cushion",
+        initial: 0,
+        durationTicks: 47,
+        motion: {
+          kind: "hinge",
+          pivot: [0, base, -d / 2],
+          axis: [1, 0, 0],
+          radians: (-80 * Math.PI) / 180,
+        },
+      },
+      () => {
+        b.pad(
+          "seat.cushion",
+          "fabric",
+          [0, (h + base) / 2, 0],
+          [w, h - base, d],
+          [0, 0, 0],
+          p.loft,
+        );
+        b.board(
+          "welt.lower",
+          "trim",
+          [0, b.interactive ? base + t / 2 : base, 0],
+          [w * 0.98, t, d * 0.98],
+          [0, 0, 0],
+          1,
+          p.loft,
+        );
+        // Keep the button grid inside the flat area, never suspended over eased corners.
+        row(p.columns, w * 0.31, (x, i) => {
+          row(p.rows, d * 0.28, (z, j) => {
+            b.disc(
+              "button." + String(i) + "." + String(j),
+              "trim",
+              [x, h, z],
+              [r * 0.045, r * 0.016, r * 0.045],
+              0,
+            );
+          });
+        });
+      },
+    );
     b.mount("pad", [0, h, 0]);
   }
 }
@@ -58,6 +92,7 @@ export default register(new FootstoolBuilder(controls), {
   category: "Seating",
   description:
     "A deep piped ottoman seat carries a quilted grid of cloth buttons on four squat bun feet.",
+  galleryMotion: true,
   mass: 6,
   examples: [
     ["Ottoman", "Three rows of pale cloth buttons.", {}],

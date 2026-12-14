@@ -155,7 +155,7 @@ export function vehicleDamage(
     const surfaces = ranges.map((r) => {
       const part = project(r.part, grade);
       if (part === r.part) return r;
-      return { ...r, part };
+      return { ...r, part, sourcePart: r.part };
     });
     return surfaces.some((s, i) => s !== ranges[i]) ? { ...m, surfaces } : m;
   });

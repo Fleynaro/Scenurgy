@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 
 /** Sculpted pointing device with a palm dome, separate rocker buttons, encoder and grip inserts. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -43,6 +44,26 @@ export default article({
         [(side * (w + split)) / 4, h * 0.43, d * 0.21],
         [(w - split) / 4, h * 0.32, d * 0.27],
       );
+      // Both key shells pivot at their heels. Keep a short, bounded stroke:
+      // even the longest narrow pointer must clear its supporting shoe.
+      if (g.interactive)
+        g.joint({
+          path: ["switches.key" + String(side)],
+          id: "travel",
+          label: (side < 0 ? "Left" : "Right") + " rocker",
+          initial: 0,
+          durationTicks: 8,
+          stops: detents(["Released", "Depressed"]),
+          motions: [
+            {
+              root: "switches.key" + String(side),
+              kind: "hinge",
+              pivot: [0, h * 0.43, 0],
+              axis: [1, 0, 0],
+              radians: Math.atan2(Math.min(2, h * 0.065), d * 0.43),
+            },
+          ],
+        });
       for (let i = 0; i < grip; i++)
         g.rod(
           "grips.side" + String(side) + "rib" + String(i),

@@ -142,14 +142,46 @@ export default article({
       available = h - plinth,
       lower = drawers ? available * freezerShare : 0,
       upper = available - lower;
-    g.box("cabinet.insulation", "shell", [0, h / 2, 0], [w, h, d], edge);
-    g.box(
-      "cabinet.gasket",
-      "rubber",
-      [0, plinth + available / 2, d / 2],
-      [w - 9, available - 6, 12],
-      3,
-    );
+    if (!g.interactive) {
+      g.box("cabinet.insulation", "shell", [0, h / 2, 0], [w, h, d], edge);
+      g.box(
+        "cabinet.gasket",
+        "rubber",
+        [0, plinth + available / 2, d / 2],
+        [w - 9, available - 6, 12],
+        3,
+      );
+    } else {
+      const skin = Math.min(34, w * 0.035),
+        clear = d - skin;
+      g.box("cabinet.back", "shell", [0, h / 2, -(d - skin) / 2], [w, h, skin], 3);
+      for (const side of [-1, 1])
+        g.box(
+          "cabinet.wall" + String(side),
+          "shell",
+          [(side * (w - skin)) / 2, h / 2, 0],
+          [skin, h, d],
+          3,
+        );
+      g.box("cabinet.cap", "shell", [0, h - skin / 2, 0], [w - skin * 2, skin, d], 2);
+      g.box("cabinet.lowerDeck", "shell", [0, plinth / 2, 0], [w - skin * 2, plinth, d], 2);
+      if (drawers)
+        g.box(
+          "cabinet.divider",
+          "rubber",
+          [0, h - upper, skin / 2],
+          [w - skin * 2, skin * 0.5, clear],
+          2,
+        );
+      for (let j = 1; j <= 3; j++)
+        g.box(
+          "cabinet.shelf" + String(j),
+          "shell",
+          [0, h - upper + (upper * j) / 4, -6],
+          [w - skin * 2, skin * 0.27, d - skin * 2],
+          2,
+        );
+    }
     g.box(
       "cooling.plinth",
       "rubber",
@@ -182,7 +214,17 @@ export default article({
     for (let i = 0; i < doors; i++) {
       const x = (i - (doors - 1) / 2) * cell,
         name = "doors.leaf" + String(i);
+      const side = i === 0 ? -1 : 1;
       const pull = x + (i === 0 ? 1 : -1) * cell * 0.366;
+      g.hinge(
+        "door" + String(i),
+        "Refrigerator door " + String(i + 1),
+        [x + (side * (cell - 8)) / 2, 0, z],
+        [0, side, 0],
+        Math.PI / 2,
+        [name],
+      );
+
       g.box(name + ".skin", "shell", [x, y, z - t / 2], [cell - 8, upper - 9, t], edge);
       if (trimWidth)
         g.box(
@@ -244,6 +286,33 @@ export default article({
       const hd = lower / drawers,
         y = plinth + (i + 0.5) * hd;
       g.box("drawers.front" + String(i), "shell", [0, y, z - t / 2], [w - 8, hd - 6, t], edge);
+      if (g.interactive) {
+        const tray = "liners.tray" + String(i),
+          skin = Math.min(18, w * 0.025, hd * 0.04);
+        const depth = d - 90;
+        g.box(
+          tray + ".bottom",
+          "rubber",
+          [0, y - hd * 0.38, (d - depth) / 2],
+          [w - 85, skin, depth],
+          1,
+        );
+        g.box(tray + ".back", "rubber", [0, y, d / 2 - depth], [w - 85, hd * 0.72, skin], 1);
+        for (const s of [-1, 1])
+          g.box(
+            tray + ".side" + String(s),
+            "rubber",
+            [(s * (w - 85 - skin)) / 2, y, (d - depth) / 2],
+            [skin, hd * 0.72, depth],
+            1,
+          );
+        g.slide(
+          "drawer" + String(i),
+          "Freezer drawer " + String(i + 1),
+          [0, 0, depth * 0.52],
+          [tray, ...["front", "recess", "pull"].map((part) => "drawers." + part + String(i))],
+        );
+      }
       g.box(
         "drawers.recess" + String(i),
         "rubber",

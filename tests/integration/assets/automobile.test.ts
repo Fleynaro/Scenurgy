@@ -431,8 +431,15 @@ for (const parity of [0, 1]) {
         bodies = new Set<string>();
       for (const [i, entry] of item.presets.entries()) {
         names.add(entry.name);
-        const { destructible, seed, lod, ...pins } = entry.values;
+        const { destructible, seed, lod, ...preview } = entry.values;
         expect(destructible).toBe(false);
+        expect(preview.cabinDetails).toBe(true);
+        if (entry.name.includes("Electric")) expect(preview.powerUnit).toBe("electric");
+        // The signed provider admits the public road-car fields, not the
+        // optional service and visibility inputs owned by this Models card.
+        const pins = Object.fromEntries(
+          Object.entries(preview).filter(([key]) => Object.hasOwn(defaults, key)),
+        );
         expect(lod).toBe("near");
         expect(typeof seed).toBe("number");
         const p = parameters(pins);
@@ -440,6 +447,11 @@ for (const parity of [0, 1]) {
         bodies.add(p.body);
         if (i % 2 !== parity) continue;
         const model = await item.build(entry.values);
+        const owners = model.meshes.flatMap((m) => m.surfaces?.map((r) => r.part) ?? [m.part]);
+        expect(
+          owners.some((name) => name.startsWith("cabin.interior.")),
+          entry.name,
+        ).toBe(true);
         const count = model.meshes.reduce((sum, m) => sum + m.indices.length / 3, 0);
         expect(count, entry.name).toBeGreaterThan(0);
         expect(count, entry.name).toBeLessThanOrEqual(budget.triangles);

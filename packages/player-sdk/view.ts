@@ -63,3 +63,11 @@ export interface GroundViewpoint {
   /** Heading around +Y and elevation above horizontal, in radians. */ readonly yaw: number;
   readonly pitch: number;
 }
+
+/** Versioned bounded local simulation cursor. It accompanies (but cannot edit) the journal prefix. */
+export interface SimulationBookmark {
+  readonly schemaVersion: 1;
+  readonly witness: string;
+  readonly revision: number;
+  readonly tick: number;
+}

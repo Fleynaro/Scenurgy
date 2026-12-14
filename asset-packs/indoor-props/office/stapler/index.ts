@@ -74,8 +74,23 @@ export default article({
         1,
       );
     }
+    const hingeY = y - 4,
+      hingeZ = -l * 0.356;
+    if (g.interactive) {
+      // Lowest forward magazine point must never tunnel into the anvil.
+      // Solve its vertical displacement from the actual pivot and stop
+      // just before contact, independent of short/deep throat settings.
+      const leverRun = l * 0.455 - hingeZ,
+        drop = clearance + 5.5 - 0.65;
+      const angle =
+        Math.asin(Math.min(0.97, drop / Math.hypot(leverRun, 5.5))) - Math.atan2(5.5, leverRun);
+      g.hinge("press", "Stapler press", [0, hingeY, hingeZ], [1, 0, 0], Math.min(0.65, angle), [
+        "lever",
+        "feed.magazine",
+      ]);
+    }
     for (let i = 0; i < pins; i++) {
-      const py = y * (0.26 + (0.62 * (i + 0.5)) / pins);
+      const py = g.interactive && i === pins - 1 ? hingeY : y * (0.26 + (0.62 * (i + 0.5)) / pins);
       g.rod(
         "hinge.pin" + String(i),
         "steel",

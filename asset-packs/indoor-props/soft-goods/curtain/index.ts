@@ -80,5 +80,37 @@ export default design({
       );
       f.rod("tab." + String(i), "lining", root, [root[0], h + 0.5 * r, 0], 7);
     }
+
+    if (f.live) {
+      // Project each hanger onto its new point along the stationary rod.
+      // The fabric gathers, but rings and tabs translate rigidly. The
+      // tightest pack still has enough pitch for the 14 mm wide tabs.
+      const pack = Math.max(0.19, (15 * (p.loops - 1)) / w);
+      const cloth = ["cloth", "hem", ...(p.tie ? ["sash"] : [])];
+      f.live.add({
+        id: "open",
+        path: ["drape"],
+        label: "Draw curtain",
+        initial: 0,
+        durationTicks: 85,
+        outputs: [
+          ...cloth.map((part) => ({
+            part,
+            kind: "axialScale" as const,
+            anchor: [-w / 2, 0, 0] as P,
+            axis: [1, 0, 0] as P,
+            initialScale: 1,
+            finalScale: pack,
+          })),
+          ...Array.from({ length: p.loops }, (_, i) =>
+            ["ring.", "tab."].map((key) => ({
+              part: key + String(i),
+              kind: "translate" as const,
+              delta: [(w * (pack - 1) * i) / (p.loops - 1), 0, 0] as P,
+            })),
+          ).flat(),
+        ],
+      });
+    }
   },
 });

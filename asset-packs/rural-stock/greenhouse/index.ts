@@ -42,6 +42,28 @@ type Params = Settings<typeof controls>;
  * and doors derive from the same gable and bay stations. No crops or site. */
 class GreenhouseBuilder {
   readonly controls = controls;
+  /** @param p - The same dimensions that cut the two gables.
+   * Each gable owns one pair of counter-sliding leaves. The stock groups
+   * carry both stiles, the rails, the pane and its handle together. Track
+   * and fixed glazing belong to their own parent, never to either leaf. */
+  preview(p: Params) {
+    const travel = (p.door * p.width) / 2;
+    return {
+      joints: (p.rearDoor ? ["front", "rear"] : ["front"]).map((end) => ({
+        id: "slide",
+        path: [end],
+        label: end === "front" ? "Front doors" : "Rear doors",
+        initial: p.opening,
+        durationTicks: Math.ceil(travel * 84),
+        motions: sides.map((s) => ({
+          root: "group." + end + (s === -1 ? ".left" : ".right"),
+          kind: "translate" as const,
+          delta: [s * travel, 0, 0] as const,
+        })),
+      })),
+    };
+  }
+
   /** @param w - Request-local assembly. @param p - Admitted profile. */
   compose(w: Yard, p: Params) {
     const a = p.width / 2,

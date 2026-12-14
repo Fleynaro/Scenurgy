@@ -1,3 +1,4 @@
+import type { WorldMechanismWrite } from "../state/mechanism";
 import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed, planarContains, planarTicks } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { hashAssetRecipe } from "@scenurgy/asset-sdk";
@@ -56,6 +57,8 @@ export interface MutationGrant {
   readonly assetBindings?: readonly AssetBindingGrant[];
   /** Permission for an installed verifier to append one subject-specific proof language. */
   readonly constraintWrites?: readonly {readonly owner:DurableId; readonly type:string}[];
+  /** Exact detached command resolved by the host from its binding registry and clock. */
+  readonly mechanismWrite?: WorldMechanismWrite;
   readonly roles:readonly string[];
   /** Additional complete authorizations on this same fenced root. A candidate must
    * satisfy ONE whole grant. Neither role sets nor write permissions are unioned. */
@@ -293,6 +296,30 @@ export class WorldJournal {
       batches: Object.freeze(batches),
       receipts: Object.freeze(receipts),
     });
+  }
+
+  /** Capture only the local suffix. Root archive integrity and parent-head
+   * equality are checked by the caller before attaching this child record. */
+  public captureForkCheckpoint(receiptBudget = 100): WorldReplayCheckpoint {
+    const { head, claimCount } = this.state;
+    const parent = head.parent;
+    if (!parent) throw new WorldFault("InvalidProposal", "Expected a fork checkpoint");
+    if (claimCount !== 0)
+      throw new WorldFault("CommandConflict", "Cannot checkpoint unresolved command claims");
+    const revisions = head.revision - parent.revision;
+    const commands = head.commandCursor - parent.commandCursor;
+    if (
+      !Number.isSafeInteger(receiptBudget) || receiptBudget < 0 ||
+      commands < 0 || commands > receiptBudget || revisions < 0 || revisions > commands
+    ) throw new WorldFault("BudgetExceeded", "Fork checkpoint receipt limit exceeded");
+    const batches = this.state.batches.page("", sequenceKey(parent.nextSequence - 1), revisions).map(([, batch]) => batch);
+    const receipts = this.state.receipts.page("", sequenceKey(parent.commandCursor), commands).map(([, receipt]) => receipt);
+    if (
+      batches.length !== revisions || receipts.length !== commands ||
+      batches.some((batch) => batch.timeline !== head.timeline) ||
+      receipts.some((receipt) => receipt.timeline !== head.timeline)
+    ) throw new WorldFault("InvalidProposal", "Incomplete fork suffix");
+    return Object.freeze({ head, batches: Object.freeze(batches), receipts: Object.freeze(receipts) });
   }
 
   /** @returns Current immutable head. */
@@ -544,6 +571,24 @@ export class WorldJournal {
   }
 
   /**
+   * A host may preauthorize a single-use delivery: if it loses its publication
+   * race, settle its exact claim rather than leaving an impossible retry that
+   * would pin every subsequent save. A competing writer or a replacement
+   * attempt must settle its own claim. Existing reviewed cancellation keeps
+   * its stricter unchanged-head fence.
+   * @param attempt - The original dispatch token, not just the command ID.
+   * @param grant - Authority to record a terminal refusal under this writer.
+   * @returns The cancellation receipt, or undefined if this token lost custody.
+   */
+  public settleUnpublished(attempt:Attempt, grant:CommandCancellationGrant):CommandReceipt|undefined {
+    return observeCommand(this.instrumentation,"world.command.cancel",()=>{
+      if (this.state.claims.get(attempt.intent.commandId) !== attempt ||
+          attempt.head.writerEpoch !== this.state.head.writerEpoch) return;
+      return this.finalizeCancellation(attempt.intent, grant);
+    },receipt=>receipt?.kind ?? "Retired",()=>({"scenurgy.world.command_cursor":this.state.head.commandCursor}));
+  }
+
+  /**
    * Serialize terminal command cancellation against publication. The host
    * authorizes this command rather than passing a worker cancellation flag.
    *
@@ -612,6 +657,9 @@ export class WorldJournal {
         }
       } else if(event.kind==="Entity.Destroy") {
         if(!grant.destroyIds.includes(event.entity))throw new WorldFault("Unauthorized","Destruction outside grant");
+      } else if (event.kind === "Mechanism.Command") {
+        if (!grant.mechanismWrite || canonicalJson(grant.mechanismWrite) !== canonicalJson(event.mechanism))
+          throw new WorldFault("Unauthorized", "Mechanism command outside exact grant");
       } else if(event.kind==="Constraint.Append") {
         const {owner,type}=event.constraint;
         if(!grant.constraintWrites?.some(scope=>scope.owner===owner&&scope.type===type))
@@ -687,7 +735,13 @@ export class WorldJournal {
   public async prepare(attempt:Attempt,proposal:Proposal,verify:ProposalVerifier):Promise<Prepared> {
     const state=this.active(attempt);
     const snapshot=decodeProposal(proposal);
+    if (snapshot.events.some(event => event.kind === "Mechanism.Command") &&
+        attempt.intent.expectedRevision === undefined)
+      throw new WorldFault("InvalidProposal", "Mechanism commands require an exact World revision");
     const before=this.state.view;
+    if (snapshot.events.some(event => event.kind === "Mechanism.Command" &&
+        event.mechanism.acceptedTick < before.latestMechanismTick))
+      throw new WorldFault("InvalidProposal", "Mechanism command predates the World interaction clock");
     const selected=this.selectGrant(snapshot,state.grant);
     const resultingCatalog=catalogAfter(attempt.head,snapshot,attempt.intent.hash);
     // A receipt-only result and an isolated catalog update both preserve the
@@ -739,11 +793,15 @@ export class WorldJournal {
    * together. No network, worker, renderer or verifier is awaited here.
    * @param handle - Journal-issued prepared candidate.
    * @param reviewed - Optional exact host review baseline, not a wire precondition.
+   * @param permit - Optional synchronous restriction at effect time. It may
+   * deny but never replace an existing grant or bypass a writer/attempt fence.
    * @returns Stored outcome, including idempotent retry.
    */
-  public commit(handle:Prepared,reviewed?:WorldHead):CommandOutcome {
+  public commit(handle:Prepared,reviewed?:WorldHead,permit?:()=>boolean):CommandOutcome {
     const previousCatalog=this.state.head.catalog;
     return observeCommand(this.instrumentation,"world.command.commit",()=>{
+      if (permit && !permit())
+        throw new WorldFault("Unauthorized", "Command no longer permitted at publication");
       this.checkReview(reviewed);
       return this.publish(handle);
     },

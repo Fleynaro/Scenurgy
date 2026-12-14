@@ -6,6 +6,7 @@ import { survey } from "./construction";
 import type { Draft, Shape } from "./draft";
 import { palette, substances } from "./materials";
 import { mesh, slot } from "./mesh";
+import { publishBuildingMotion } from "./gallery-motion";
 import { decodeHouse, type House } from "./parameters";
 
 /** @param s - One physical part of the common survey.
@@ -79,7 +80,7 @@ export async function preview(values: GalleryValues, destructible = false): Prom
   const p = decodeHouse(params);
   // The original inspection seed path is part of all sixteen saved designs.
   const variation = await variationKey(parseWorldSeed(seed), legacyHouses.provider);
-  const d = survey(p, variation, level);
+  const d = survey(p, variation, level, true, undefined, 0, true);
   const cut = p.interior && level === 0 ? Math.min(cutaway, p.floors) : 0;
   if (cut) {
     // Compact the local stock list in place. No partial physical construction is published.
@@ -91,7 +92,7 @@ export async function preview(values: GalleryValues, destructible = false): Prom
     (g) => g.type === "Room" && (!cut || g.position[1] < p.plinth + cut * p.storeyHeight),
   ).length;
   const meshes = display(d, p);
-  return {
+  return publishBuildingMotion(d, {
     ...(destructible
       ? (await import("../fracture")).buildingDamage(d, substances(p), p.storeyHeight, meshes)
       : { meshes }),
@@ -104,5 +105,5 @@ export async function preview(values: GalleryValues, destructible = false): Prom
       "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
       "Stair treads": d.shapes.filter((s) => s.type === "StairTread").length,
     },
-  };
+  });
 }

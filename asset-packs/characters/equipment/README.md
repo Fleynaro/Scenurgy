@@ -1,5 +1,7 @@
 # Character fitting bodies
 
+Both actor cards opt in to [retained Outfit fitting](../../../apps/client/gallery/README.md#retained-outfit-body). Their neutral meshes and rig must stay immutable. A new body setting or LOD prepares a fresh target, even when the stable instance ID has not changed. The [transfer test](../../../tests/integration/assets/retained-wardrobe.test.ts) exercises real worker buffer ownership and includes a mixed-ancestry actor.
+
 [Character pack](../README.md) · [Asset SDK](../../../packages/asset-sdk/README.md) · [Builder architecture](../../../docs/BUILDER_ARCHITECTURE_PLAN.md)
 
 The [equipment entry point](index.ts) adapts both live figure builders to the public equipment contract. This is a worker-local fitting target, **not** another persisted provider edition, a rendered outfit or a World write. Existing character recipes keep their garment selectors, colors, clip palettes and pin hashes. The [human card](../gallery.ts) and [species card](../species/gallery.ts) load this adapter only through their optional equipment hook.

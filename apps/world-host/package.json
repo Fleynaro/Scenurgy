@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./world-access": "./world-access/index.ts",
     "./requirement-editor": "./request-editor/requirements.ts",
     "./generation-presets": "./request-editor/preset.ts",
     "./director-translation": "./director-translation/session.ts",

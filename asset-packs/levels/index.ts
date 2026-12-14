@@ -9,3 +9,6 @@ export { levelModel, buildModule, address } from "./shell/assembly";
 export { passageAttachment, matchPassageEndpoint } from "./plan/connection";
 
 export { section } from "./shell/section";
+
+export { mountGateControl } from "./shell/gate-mechanism";
+export type { GateMount } from "./shell/gate-mechanism";

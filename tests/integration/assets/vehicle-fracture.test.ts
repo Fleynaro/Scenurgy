@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { bodyBalance } from "../../../apps/client/gallery/range/balance";
+import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
 import { movingBody } from "../../../apps/client/gallery/range/recoil";
 import { measureModel } from "../../../apps/client/gallery/rendering/bounds";
 import { createHash } from "node:crypto";
@@ -44,6 +45,20 @@ it("adds only an opt-in switch to legacy vehicle files and rejects typed imposto
       readSettings(item, { version: 1, builder: item.key, values: controls });
     expect(load(values)).toEqual({ ...values, destructible: false });
     expect(() => load({ ...values, destructible: "false" })).toThrow();
+    if (item.id === "modern-car") {
+      const old = requireValue(
+        item.previousSettings?.find(
+          (s) => "powerUnit" in s.additions && "destructible" in s.additions,
+        ),
+      );
+      const early = Object.fromEntries(old.fields.map(({ key }) => [key, values[key]]));
+      expect(load({ ...early, destructible: true })).toEqual({
+        ...early,
+        ...old.additions,
+        destructible: true,
+      });
+      expect(() => load({ ...early, destructible: true, cabinDetails: false })).toThrow();
+    }
   }
 });
 
@@ -55,6 +70,13 @@ it.each(vehicles)(
       const dry = await build(b, { lod, destructible: false });
       expect(dry.fracture).toBeUndefined();
       expect(geometry(model)).toBe(geometry(dry));
+      // Flight arms the exact worker-partitioned dry model. A hood or door
+      // may own several substrates without remapping their moving draws.
+      const active = bindMechanisms(model);
+      const displayed = bindMechanisms(dry);
+      expect(geometry(active)).toBe(geometry(displayed));
+      expect(active.mechanisms).toEqual(displayed.mechanisms);
+      expect(createGalleryDamageSession(active).scale).toBeGreaterThan(0);
       expect(measure(model).triangles).toBe(measure(dry).triangles);
       expect(createGalleryDamageSession(model).scale).toBeGreaterThan(0);
       const components = requireValue(model.fracture).components;

@@ -1,3 +1,5 @@
+import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { pivots, unseat } from "../construction/motion";
 import { count, dial, finishes, metres, option, type Inputs } from "../construction/controls";
 import { across, type Fixture, up } from "../construction/fixture";
 import { register } from "../construction/provider";
@@ -22,6 +24,39 @@ const fields = {
 /** Perforated casting with real negative space. Neither a road cut nor a drain network. */
 class DrainGrateBuilder {
   readonly fields = fields;
+  /** @param p - Admitted rack. @param stock - Measured lug positions.
+   * With ears the outer casting, its bars and both stud banks turn on the
+   * surveyed pin. Without ears only the rack lifts out of the fixed frame. */
+  preview(p: Inputs<typeof fields>, stock: AssetConstruction) {
+    const removable = ["group.rack", "group.ties"];
+    if (!p.lugs) {
+      // The contact switches from ties to slats if the user removes the ties.
+      // Lower that exact underside to grade, not the old suspended centre.
+      const bed = p.height * ((p.cross ? 0.26 : 0.5) - p.recess);
+      return {
+        joints: [unseat(removable, p.height * 1.2 + 0.012, p.width * 1.02, "Lift grate", bed)],
+      };
+    }
+    const pivot = pivots(stock)("lugs.pin.1");
+    return {
+      joints: [
+        {
+          id: "access",
+          label: "Grating",
+          initial: 0,
+          durationTicks: 87,
+          motions: [...removable, "group.casting", "group.edge.-1", "group.edge.1"].map((root) => ({
+            root,
+            kind: "hinge" as const,
+            axis: [1, 0, 0] as const,
+            pivot,
+            radians: -Math.PI * 0.47,
+          })),
+        },
+      ],
+    };
+  }
+
   /** @param f - Analytic plan. @param p - Independent slat and casting controls. */
   compose(f: Fixture, p: Inputs<typeof fields>) {
     const { width: w, depth: d, height: h, opening: o } = p;

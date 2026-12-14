@@ -196,7 +196,7 @@ export function buildingDamage(
       ? meshes.map((mesh) => {
           if (!mesh.surfaces?.some((r) => mixed.has(r.part))) return mesh;
           const surfaces = mesh.surfaces.map((r) =>
-            mixed.has(r.part) ? { ...r, part: r.slot } : r,
+            mixed.has(r.part) ? { ...r, part: r.slot, sourcePart: r.part } : r,
           );
           return { ...mesh, surfaces };
         })

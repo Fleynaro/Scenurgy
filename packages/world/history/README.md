@@ -29,3 +29,24 @@ The default and maximum are 100 terminal records, not a scanned scene or an
 unbounded history. See the [replay and custody regression](../../../tests/integration/world/root-checkpoint.test.ts).
 
 [Subject constraints](../state/README.md) share the same revision and command fences as the resulting domain batch. An ordinary grant for entities, edges or bindings cannot write a constraint. The selected whole authorization must include its exact owner and constraint type. The host verifies the candidate and the installed reader interprets the payload under the saved catalog during cold recovery.
+
+## Mechanism continuations
+
+[verifyMechanismContinuation](mechanism-continuation.ts) is the common **read-only**
+post-birth verifier for standalone interactive layouts. A provider first checks
+the birth intent and retained geometry. Given that verified inventory and exact
+live binding, the verifier checks every following revision against the original
+occurrence, recipe, profile (including named stops), non-decreasing tick and
+admitted command identity. It checks the timeline of each batch, including
+inherited batches, and refuses a changed head during an asynchronous hash.
+The index of installed controls is built once, not once per command; this cold
+pass walks only the retained suffix and has no per-frame cost. Mixed histories
+with other owners or generation after birth need their own layout proof.
+
+The [live command boundary](mechanism-command.ts) checks time before claiming
+an ID and the journal checks it again when preparing a write. A retired
+attempt is not a terminal receipt. An authenticated single-use delivery may
+settle only its own token under the same writer; superseded tokens cannot
+cancel later attempts. [Authority tests](../../../tests/integration/world/mechanism-access.test.ts)
+and [checkpoint tests](../../../tests/integration/world/root-checkpoint.test.ts)
+cover the publication and continuation fences.

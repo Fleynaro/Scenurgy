@@ -2,6 +2,8 @@
 
 ## Module map
 
+- [Standalone stock in Models](builders/site/README.md#operating-the-stock-in-models): operate the tent leaves, draw the well bucket, switch the lantern and adjust the skiff rig. Includes HD browser captures.
+
 - [Optional named bridge authority](specialists/site/README.md#distinct-bridges-on-one-river): resolves separate crossing territories and entrance pairs on one watercourse. The stock deployment is not changed.
 
 - [Semantic vocabulary and rules](semantics/README.md): Defines what access obligations follow from typed membership and observations; neither searches for nor constructs a physical solution.

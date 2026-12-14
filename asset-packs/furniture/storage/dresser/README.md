@@ -66,3 +66,13 @@ Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "dress
 **Chest of drawers · Chest** · 5,136 triangles.
 
 [HD settings and reproduction](../../README.md#native-models-review)
+
+## Runtime drawer review
+
+![Actual Babylon capture before and after opening only the upper-right drawer](runtime-drawers.jpg)
+
+The **Chest** preset starts with the upper-left drawer partway out. In Models
+select **Interactions → drawer / tier / 0 / 1**, then open the upper-right drawer.
+Its pull and the empty wood tray move together; the other drawers and carcass
+stay put. The unchanged camera sees an actual interior, not a face translated
+over an empty opening. See [the joinery and runtime budgets](../README.md#runtime-controls-in-models).
