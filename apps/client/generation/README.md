@@ -190,9 +190,12 @@ the populated window. This outermost strip approximates small features;
 it cannot resolve every narrow watercourse or road. It is reused when only
 time or LOD changes. It remains finite and ends at the signed world limit.
 
-Only the latest complete survey is cached (24 MiB maximum, also charged
-against the same 96 MiB frame limit). A lateral move reuses 30 or 36
-sectors depending on alignment. The editor reports actual sector hits,
+The active survey has a 24 MiB limit, also charged against the 96 MiB
+frame limit. When there is space, a one-page lateral move in Wide reuses
+30 or 36 complete sectors depending on alignment. Under pressure, keep
+all visible cells and the terrain apron, but release redundant sector
+cache entries, farthest first. This can cost additional worker requests
+later. Never reuse an incomplete sector. The editor reports actual hits,
 visible distant pages and time. If a detailed drawing exhausts the shared
 budget select Compact, Detail only, a smaller extent or lower native
 detail. A failed or cancelled request does not publish a partial window.
@@ -384,6 +387,23 @@ The final trace had 1,964 animation ticks, only 80 submitted views, and
 The longest frame-to-frame **submission** gap was still 4.23 s at a real
 loaded edge (5.44 s without spare time). The 174 idle slices generally
 fit a frame, but the largest indivisible piece took the slice to 38 ms.
-At x=3,584 m the next window was refused and the camera stayed at the
-last loaded limit. Neither a responsive event loop nor a wider flight
-corridor guarantees an uninterrupted route or an unlimited map budget.
+This exposed a separate refusal near x=3,584 m, addressed below.
+Neither a responsive event loop nor a wider flight corridor guarantees
+an uninterrupted route or an unlimited map budget.
+
+#### Retaining content before cache
+
+The signed route from (23, −6) through (25 … 28, −7) exceeded 24 MiB
+because complete 2 × 2 packets also retain off-screen cells and geometry
+already displaced by foreground owners. A compacted sector now contributes
+its exact, already projected draws to this view, but no reusable packet.
+Storage is remeasured against the live typed arrays, including their full
+backing allocations. A stable spatial cutoff makes eviction independent of
+worker ordering. If the visible result itself is too large, refuse the new
+window as before; never partially publish or thin the active one.
+
+A worker/gateway replay of these five Metropolis requests retained 112
+survey cells per view and used at most 25,021,616 bytes for the survey
+(limit 25,165,824). SHA-256 fingerprints of the native, survey and apron
+metadata and typed-array contents matched all five untrimmed reference
+outputs. This is an admission check, not another frame-rate measurement.

@@ -4,7 +4,8 @@ import type { Instance, Page } from "@scenurgy/generation-pack";
 import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { PageWork } from "../../apps/client/generation/generation.worker";
 import { VectorGateway, type WindowRequest } from "../../apps/client/generation/gateway";
-import type { Packet } from "../../apps/client/generation/packet";
+import type { Packet, Stamp } from "../../apps/client/generation/packet";
+import { survey } from "../../apps/client/generation/horizon";
 import {
   intersects,
   pageKey,
@@ -381,4 +382,53 @@ describe("Physical crop independent of orientation and origin", () => {
       expect(check([-20, 0, 40, -20, 1, 40, -19, 1, 45])).toBe(false);
     }
   });
+});
+
+it("evicts optional sector storage before refusing a real ring, with identical visible cells across completion orders", async () => {
+  const build = (
+    center: Page,
+    available: number,
+    workers: number,
+    cache = new Map<string, Packet>(),
+  ) =>
+    survey({
+      center,
+      radius: 5,
+      available,
+      workers,
+      cache,
+      epoch: 1,
+      revision: 1,
+      signal: new AbortController().signal,
+      detail: new Set(visiblePages(center, 1).map(pageKey)),
+      native: new Set(),
+      progress: quiet,
+      async load(stamp: Stamp) {
+        // Deliberately deliver the required apron after nearby sectors.
+        if (stamp.apron) for (let i = 0; i < 10; i++) await Promise.resolve();
+        return reply({ stamp, map: request.map, trace: {} });
+      },
+    });
+  const center = { x: 23, z: -6 };
+  const all = await build(center, LIMITS.residentBytes, 1);
+  const cap = Math.floor(all.stats.bytes * 0.92);
+  const budget = await build(center, cap, 2);
+  expect(budget.instances).toEqual(all.instances);
+  expect(budget.apron).toEqual(all.apron);
+  expect(budget.stats.cells).toBe(112);
+  expect(budget.stats.bytes).toBeLessThanOrEqual(cap);
+  expect(budget.packets.size).toBeLessThan(all.packets.size);
+  const serial = await build(center, cap, 1);
+  expect(serial.stats.bytes).toBe(budget.stats.bytes);
+  expect([...serial.packets.keys()].sort()).toEqual([...budget.packets.keys()].sort());
+  for (const packet of budget.packets.values())
+    if (packet.stamp.horizon) expect(packet.result.instances).toHaveLength(4);
+  // Revisit after a signed shift: never treat part of a sector as complete.
+  const next = { x: 24, z: -6 };
+  const shifted = await build(next, LIMITS.residentBytes, 2, budget.packets);
+  expect(shifted.stats.hits).toBeGreaterThan(0);
+  expect(shifted.instances).toEqual((await build(next, LIMITS.residentBytes, 1)).instances);
+  const keys = [...budget.packets.keys()];
+  await expect(build(next, 1, 2, budget.packets)).rejects.toThrow(/resident budget/iu);
+  expect([...budget.packets.keys()]).toEqual(keys);
 });

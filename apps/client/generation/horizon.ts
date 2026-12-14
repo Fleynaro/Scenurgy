@@ -8,7 +8,7 @@ import { pageKey } from "./window";
  * observer-only. Never count it towards generated occurrences. */
 export type HorizonRadius = 0 | 3 | 5;
 export interface SurveyState {
-  /** The complete admitted cache for this revision and nobody else's. */
+  /** Only complete packets for the current revision, never projected subsets. */
   packets: Map<string, Packet>;
   instances: Instance[];
   apron?: Instance;
@@ -102,13 +102,69 @@ export async function survey(demand: SurveyDemand): Promise<SurveyState> {
     workerMs = 0;
   // Do not let optional presentation silently grow the foreground budget.
   const capacity = Math.min(demand.available, 24 * 1024 * 1024);
-  const charge = (size: number) => {
-    bytes += size;
-    if (bytes > capacity)
-      throw new RangeError("Survey exceeds the resident budget. Select a shorter horizon.");
-  };
+  const cells = new Set<string>();
+  const visible = new Map<string, Instance[]>();
+  const optional = new Map<string, number>();
+  let frontier = jobs.length,
+    finished = 0;
+
+  // Full validated packets are a speed cache, not required scene content.
+  // Under pressure retain the already resolved visible projection instead.
+  // A partial packet must NEVER be a cache hit for a shifted window. Measure
+  // actual reachable allocations, including the whole backing store of any
+  // shared subarray; removing a cell does not imply its storage went away.
+  function compact(id: string) {
+    const full = optional.get(id);
+    const packet = packets.get(id);
+    const instances = visible.get(id);
+    if (full === undefined || !packet || !instances) return;
+    const shown = instances.length
+      ? packetBytes({ ...packet, result: { ...packet.result, instances } })
+      : 0;
+    if (shown >= full) return;
+    bytes -= full - shown;
+    packets.delete(id);
+  }
+
+  function project(id: string, packet: Packet, size: number) {
+    const instances: Instance[] = [];
+    let extra = 0,
+      changed = false;
+    for (const item of packet.result.instances) {
+      const page = owner(item.at);
+      if (Math.max(Math.abs(page.x - center.x), Math.abs(page.z - center.z)) > radius) continue;
+      const address = pageKey(page);
+      if (demand.detail.has(address)) continue;
+      if (cells.has(address)) throw Error("Duplicate horizon page " + address);
+      cells.add(address);
+      const meshes: ProjectedMesh[] = [];
+      for (const mesh of item.meshes) {
+        const admitted = displace(mesh, demand.native);
+        if (!admitted) {
+          changed = true;
+          continue;
+        }
+        // Shared positions, maps and IDs are already charged with the packet.
+        if (admitted !== mesh)
+          extra += admitted.indices.byteLength + 256 + 128 * (admitted.surfaces?.length ?? 0);
+        meshes.push(admitted);
+      }
+      instances.push(
+        meshes.length === item.meshes.length && meshes.every((m, i) => item.meshes[i] === m)
+          ? item
+          : { ...item, meshes },
+      );
+    }
+    visible.set(id, instances);
+    bytes += extra;
+    if (changed || extra || instances.length !== packet.result.instances.length)
+      optional.set(id, size + extra);
+  }
+
   async function lane() {
-    for (let job = jobs[work++]; job; job = jobs[work++]) {
+    for (let rank = work++; rank < jobs.length; rank = work++) {
+      const job = jobs[rank];
+      if (!job) break;
       signal.throwIfAborted();
       const [id, stamp] = job;
       let packet = demand.cache.get(id);
@@ -121,38 +177,26 @@ export async function survey(demand: SurveyDemand): Promise<SurveyState> {
           throw Error(packet.result.issues.map((i) => i.message).join(" · "));
         workerMs += packet.elapsedMs;
       }
-      charge(packetBytes(packet));
+      const size = packetBytes(packet);
+      bytes += size;
       packets.set(id, packet);
-      demand.progress("Surveying horizon " + String(packets.size) + " of " + String(jobs.length));
+      if (stamp.horizon) project(id, packet, size);
+      // Evict in reverse spatial order, not completion order. The frontier
+      // only moves inwards; late arrivals beyond it follow the same rule.
+      // Job 0 is the required terrain apron and is never evicted.
+      if (rank >= frontier) compact(id);
+      while (bytes > capacity && frontier > 1) {
+        const prior = jobs[--frontier];
+        if (prior) compact(prior[0]);
+      }
+      if (bytes > capacity)
+        throw new RangeError("Survey exceeds the resident budget. Select a shorter horizon.");
+      demand.progress("Surveying horizon " + String(++finished) + " of " + String(jobs.length));
     }
   }
   await Promise.all(Array.from({ length: Math.min(demand.workers, jobs.length) }, lane));
   signal.throwIfAborted();
-  const instances: Instance[] = [];
-  const cells = new Set<string>();
-  for (const p of addresses)
-    for (const item of packets.get(key(p))?.result.instances ?? []) {
-      const page = owner(item.at);
-      if (Math.max(Math.abs(page.x - center.x), Math.abs(page.z - center.z)) > radius) continue;
-      const address = pageKey(page);
-      if (demand.detail.has(address)) continue;
-      if (cells.has(address)) throw Error("Duplicate horizon page " + address);
-      cells.add(address);
-      const meshes: ProjectedMesh[] = [];
-      for (const mesh of item.meshes) {
-        const admitted = displace(mesh, demand.native);
-        if (!admitted) continue;
-        // Shared positions, maps and IDs are already charged with the packet.
-        if (admitted !== mesh)
-          charge(admitted.indices.byteLength + 256 + 128 * (admitted.surfaces?.length ?? 0));
-        meshes.push(admitted);
-      }
-      instances.push(
-        meshes.length === item.meshes.length && meshes.every((m, i) => item.meshes[i] === m)
-          ? item
-          : { ...item, meshes },
-      );
-    }
+  const instances = addresses.flatMap((p) => visible.get(key(p)) ?? []);
   const apron = packets.get(outer)?.result.instances[0];
   return {
     ...(apron && { apron }),
