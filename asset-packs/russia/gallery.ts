@@ -15,6 +15,7 @@ import tvTower from "./tv-tower/gallery";
 import theatre from "./theatre/gallery";
 
 import civic from "./civic-commercial/gallery";
+import skyscrapers from "./skyscrapers/gallery";
 
 /** One cross-pack daylight stage. Geometry is constructed only on selection. */
 export default stagedGallery(
@@ -29,6 +30,7 @@ export default stagedGallery(
     ...tvTower,
     ...theatre,
     ...civic,
+    ...skyscrapers,
   ],
   {
     profile: "landscape",

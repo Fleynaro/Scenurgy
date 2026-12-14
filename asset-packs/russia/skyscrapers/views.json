@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 0,
+      "file": "helix.jpg",
+      "camera": [
+        -213,
+        158,
+        452,
+        0,
+        127.5,
+        0,
+        0.62
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 1,
+      "file": "mercury.jpg",
+      "camera": [
+        -265,
+        210,
+        609,
+        0,
+        169.5,
+        0,
+        0.62
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 2,
+      "file": "imperia.jpg",
+      "camera": [
+        102,
+        148,
+        457,
+        0,
+        119.5,
+        0,
+        0.62
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 3,
+      "file": "capitals.jpg",
+      "camera": [
+        -214,
+        187,
+        552,
+        0,
+        151,
+        0,
+        0.62
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 4,
+      "file": "federation.jpg",
+      "camera": [
+        174,
+        232,
+        712,
+        0,
+        187,
+        0,
+        0.62
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 5,
+      "file": "embankment.jpg",
+      "camera": [
+        180,
+        166,
+        493,
+        0,
+        134,
+        0,
+        0.62
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 6,
+      "file": "cluster.jpg",
+      "camera": [
+        190,
+        185,
+        554,
+        0,
+        149.5,
+        0,
+        0.62
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 0,
+      "file": "crown.jpg",
+      "camera": [
+        95,
+        224,
+        125,
+        0,
+        215,
+        0,
+        0.6
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 2,
+      "file": "lobby.jpg",
+      "camera": [
+        26,
+        5,
+        54,
+        0,
+        9,
+        29,
+        0.78
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "skyscrapers",
+      "preset": 3,
+      "file": "transfer.jpg",
+      "camera": [
+        -100,
+        142,
+        133,
+        -18,
+        150,
+        0,
+        0.58
+      ],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    }
+  ]
+}

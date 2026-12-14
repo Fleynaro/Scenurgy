@@ -18,6 +18,7 @@ Sealed window panes use the [same aperture projection](../buildings/surface.ts) 
 - [Television tower / Телевышка](tv-tower/README.md): configurable steel lattices, concrete cores, service decks, beacons and antenna arrays in **Communications**.
 - [Theatre / Театр](theatre/README.md): composable porticoes, vestibules, stagehouse volumes and articulated entrances in **Public buildings**.
 - [Urban civic and commercial buildings / Городские общественно-деловые здания](civic-commercial/README.md): office, administration and hotel volumes assembled from adjustable podiums, loggias, arcades, punched lights and curtain walls in **Public and commercial buildings**.
+- [Skyscrapers / Небоскрёбы](skyscrapers/README.md): one to three towers with curved, rotating or displaced floor plates, glass curtains, oval recesses, roof cuts, crowns and a shared podium in **Public and commercial buildings**.
 
 ## Integration boundary
 

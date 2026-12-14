@@ -1,0 +1,60 @@
+# Skyscrapers / Небоскрёбы
+
+[Russia](../README.md) · [Controls, defaults and units](controls.md) · [Preset values](gallery.ts) · [Cameras](views.json) · [Provider](index.ts)
+
+**Models → Russia → Public and commercial buildings → Skyscrapers**. Choose one of the examples below, then change any of its dimensions. Every example goes through the same `russia:skyscrapers` provider; there is no tower-name, district or style switch in the loft. The examples are original, editable exterior studies of the supplied skyline references, not measured replicas or an automatic city layout.
+
+| Example | Construction |
+| --- | --- |
+| [Эволюция](https://citymoscow.ru/towers/evolution/) | Alternate white spandrels, four continuous helicoidal corner wraps, rotating floor plates and an open bowed crown. |
+| [Меркурий Тауэр](https://citymoscow.ru/towers/merkuriy/) | Copper glazing, unevenly spaced asymmetric shoulders with inclined leading edges, dark mechanical floors and projecting diagonal trim. |
+| [Империя](https://citymoscow.ru/towers/imperiya/) | Green curtain, elliptical indentation, raised frame and cross ties. The ellipse is not a tunnel. |
+| [Город Столиц](https://citymoscow.ru/towers/gorod-stolic/) | Москва and Санкт-Петербург: different heights, counter-turned rectangular blocks, displaced centre lines and a common plinth. |
+| [Башня Федерация](https://citymoscow.ru/towers/bashnya-federaciya/) | Восток and Запад: rounded narrowing sections, mirrored roof cuts, dark transfer floors. |
+| [Башня на Набережной](https://citymoscow.ru/towers/na-naberezhnoy/) | Three graduated curved blocks C, B and A on one base. |
+| Три цилиндра | Three tall round shafts: an unlabelled silhouette study, not an attribution to another named landmark. |
+
+Names and nominal elevations were cross-checked against the [Moscow City tower directory](https://citymoscow.ru/about/towers). The setbacks, footprints and visible floor bands are adjustable interpretations, not surveys of the owners’ plans.
+
+![Evolution](helix.jpg)
+![Mercury Tower](mercury.jpg)
+![Imperia](imperia.jpg)
+![City of Capitals](capitals.jpg)
+![Federation](federation.jpg)
+![Tower on the Embankment](embankment.jpg)
+![Cylindrical study](cluster.jpg)
+
+## From one plate to a group
+
+- **Plan.** Right-handed metres, +Y up, +Z toward the lobby, grade at Y=0. [Site planning](plates.ts) includes lateral swing, stagger, mirrored companion rotation, the shared base and a minimum plaza margin. `height` is a nominal datum including podium and crown. Roof cuts lower the high span; trim, plant and optional mast may project above it. Relative companion heights refer to the main datum. The podium takes at most 32% of that height; a short companion retains at least 8 m above it. The crown is capped at 22% of the available rise. Companion floor counts of zero derive their value from the main count. The count is constrained by available rise (2.4 m nominal pitch, at least three bands); the podium fits complete 3 m bands. These are façade modules, not navigable floors.
+- **Loft.** [Block boundaries](plates.ts) reserve at least two storeys for each block before redistributing the remainder with `deckBias`. Increase `tiers` to see the stepped contraction, bias, displacement and counterrotation. In contrast, `taper`, `twist` and `waist` apply continuously across the total height. `repeatSlope` transfers the top cut onto intermediate shoulders. Upper blocks continue down into those inclined transfer decks, rather than hanging over a gap. The circular corners blend into short flats. `pinch` independently narrows the back.
+- **Curtain.** [Sheet geometry](loft.ts) and [details](details.ts) share a floor chart. The edge ribbon wraps each corner; the alternate stripe competes with the minimum spandrel width. Zero values suppress the corresponding ribbon, stripe, mechanical belt, diagonal, oval, crown, service plant or antenna. `ovalHeight` and `ribs` apply to a nonzero oval, `rake` to a nonzero diagonal, `bow` to an installed crown. A heavily rounded plate has little flat width left for an oval. `clearShare` controls the fraction of clear vision units versus reflective coated glass. The twisted example uses a continuous reflective upper curtain to avoid spurious vertical room projections on its inclined panes. `use` changes the tower's sealed-glass occupancy, while the podium remains retail.
+- **Appearance.** [PBR stock](finishes.ts) keeps the masonry, enamel, metal, spandrel and vision glass separate. Per-panel variation is a stable seed-based lot difference, never a painted light source. Intact upright quads can use the shared renderer's room projection; steep faces and destruction inspections do not invent rooms. Material quality is independent of tessellation and distance.
+- **Limits.** This is an exterior. No operable door, interiors, elevator travel or through-port are advertised. SDK contact proxies are block boxes, not navigation meshes of the curved walls. Detailed pane addresses are for Models; the static provider and opted-in damage path group thin surfaces by floor. Flight damage keeps foundation stock fixed, treats enclosed masonry as solid and lets glass break separately from the metal edges. The open crown and spaces between shafts are outside the solid stock. There is no persistent simulation or automatic World placement.
+
+## Drawing budgets
+
+Eco uses fewer glazing modules and curve stations. Standard adds mullions and roof detailing. High adds projecting sills, finer rims and guards. Ultra adds folded returns, gaskets and crown bracing. Mid and Far ignore the selected Near budget. Counts below are geometry triangles from the actual Models projection, without optional damage. Bytes are the measured Ultra mesh payload; they exclude scene, texture and GPU overhead.
+
+| Example | Near Eco | Near Standard | Near High | Near Ultra | Mid | Far | Ultra bytes | Batches |
+| --- |---:|---:|---:|---:|---:|---:|---:|---:|
+| Evolution | 14,368 | 31,180 | 37,948 | 51,052 | 5,128 | 1,504 | 2,965,832 | 12 |
+| Mercury | 16,548 | 36,572 | 46,356 | 69,140 | 7,616 | 2,408 | 4,038,712 | 11 |
+| Imperia | 13,956 | 31,692 | 40,620 | 57,180 | 5,808 | 1,728 | 3,352,552 | 11 |
+| Capitals | 27,476 | 60,104 | 76,404 | 107,372 | 10,164 | 3,988 | 6,649,216 | 11 |
+| Federation | 33,704 | 57,004 | 90,088 | 149,680 | 22,712 | 3,560 | 9,150,968 | 11 |
+| Embankment | 25,012 | 40,484 | 62,256 | 105,760 | 16,864 | 3,424 | 6,421,616 | 11 |
+| Cylinder study | 37,476 | 62,916 | 101,496 | 181,800 | 27,792 | 4,032 | 11,070,144 | 11 |
+
+## Detail views and reproduction
+
+![Crown detail](crown.jpg)
+![Retail podium detail](lobby.jpg)
+![Transfer detail](transfer.jpg)
+
+Recreate these views from the repository root with Near geometry, Ultra detail and Ultra materials on the shared landscape stage (Babylon in Chromium, 1248 × 702). No photograph is used as a texture. These are rendering checks, not a mobile frame-rate benchmark.
+
+```sh
+npx vitest run tests/integration/assets/russia-skyscrapers.test.ts
+SCENURGY_REVIEW_WIDTH=1248 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs ./test-results/skyscrapers asset-packs/russia/skyscrapers/views.json
+```
