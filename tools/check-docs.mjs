@@ -48,6 +48,7 @@ const renderGates = [
   "#6-visual-realism-and-efficient-pbr",
   "#7-reusable-context-scenes-and-material-quality",
   "#8-continuous-solid-fracture-and-object-specific-section-materials",
+  "#9-runtime-interactions-and-simulation-controls",
 ];
 const packRules = new Set();
 for (const path of tracked) {

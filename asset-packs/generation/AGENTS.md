@@ -4,7 +4,8 @@ Follow the parent [asset pack rules](../AGENTS.md) and the [reviewed Vector Worl
 
 Keep actual Babylon visual evidence and independent PBR/LOD controls. Follow the [no baked illumination gate](../AGENTS.md#6-visual-realism-and-efficient-pbr) and [shared context and material quality](../AGENTS.md#7-reusable-context-scenes-and-material-quality) across all native previews. Report accepted and denied input, contact/seam evidence, and bounded transfer/work counts separately from appearance. Update the README and exact tested gates as slices become available.
 
-## Shared material-quality and destruction standards
+## Shared material quality, destruction and interactions
 
 - Follow the [shared Babylon material quality contract](../AGENTS.md#7-reusable-context-scenes-and-material-quality): Eco, Standard, HD and Ultra HD are independently selectable from geometry LOD. Use meaningful, composable material features at each supported tier; document capability fallbacks and verify real close-up quality. Never bake scene light into assets.
 - Apply the [shared fracture policy by construction and substance](../AGENTS.md#8-continuous-solid-fracture-and-object-specific-section-materials) to applicable parts: continuous solid stock, intentional interior voids, glass, thin partitions, protected Levels boundaries, and support-aware detachment. Builders declare evidence and section stock; the shared runtime resolves damage. Document unsupported/nonvisual cases rather than advertising unsupported tiers or damage.
+- Apply the [shared live interaction standard](../AGENTS.md#9-runtime-interactions-and-simulation-controls) to meaningful mechanisms and effects. Publish independently addressable runtime controls only for actual installed capabilities; do not confuse visual settings, generation parameters or a proxy with a simulation.
