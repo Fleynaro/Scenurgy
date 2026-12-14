@@ -246,3 +246,47 @@ for (const item of pack.furnitureWorldScenarios) {
     },
   );
 }
+
+it("frames a slide / hinge / retract chain from a nonzero authored position, refusing ambiguous phases", async () => {
+  const telemetry = new Telemetry("test", false);
+  try {
+    const request = await capability.author(seed, suffix, fields);
+    const { model } = await receiveFurniture(kit, { kind: "fresh", request }, signal, (phase) =>
+      telemetry.observe(phase),
+    );
+    const member = model.mechanisms.controls[0]?.outputs[0]?.part;
+    if (!member) throw Error("Missing moving mesh");
+    // Deliberately use a non-catalog chain on real retained material ranges.
+    // No extra signed access: only this camera and NullEngine see the overlay.
+    const fixture = (start: number) => ({
+      ...model,
+      mechanisms: {
+        schemaVersion: 1,
+        controls: [
+          {
+            id: "fold",
+            label: "Fold",
+            initial: 0.68,
+            durationTicks: 192,
+            outputs: [
+              { part: member, kind: "translate", delta: [0, 1.9, 0], phase: [0, 0.25] },
+              {
+                part: member,
+                kind: "hinge",
+                axis: [0, 0, 1],
+                pivot: [0.17, 0.3, 0.4],
+                radians: Math.PI * 1.15,
+                phase: [start, 0.75],
+              },
+              { part: member, kind: "translate", delta: [0, 0, -1.17], phase: [0.75, 1] },
+            ],
+          },
+        ],
+      } as const,
+    });
+    checkFraming(fixture(0.25));
+    expect(() => mechanismFrame(fixture(0.19))).toThrow("Uncertified inspection travel");
+  } finally {
+    await telemetry.shutdown();
+  }
+});

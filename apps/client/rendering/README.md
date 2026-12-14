@@ -38,7 +38,10 @@ The [presentation control](presentation.ts) suspends routine frames per canvas w
 
 The [inspection studio](mechanism-studio.ts) frames the entire certified range
 of an isolated object. Its [swept bounds](mechanism-frame.ts) account for
-signed hinge extrema between endpoints, slide travel and the original starting
-pose. The [mesh projection](mechanism-draws.ts) updates transforms on existing
+the original starting pose and signed extrema across consecutive slides and
+hinges. Camera fitting and physical travel checks share the [SDK stroke
+certificate](../../../packages/asset-sdk/rigid-stroke.ts). A part with
+overlapping phases, competing owners or non-rigid scaling is refused here,
+not silently fitted to its endpoints. The [mesh projection](mechanism-draws.ts) updates transforms on existing
 material ranges, without committing any change to the World. The [furniture
 editor](../player/capabilities/furniture/README.md) demonstrates both motions.
