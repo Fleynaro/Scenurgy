@@ -226,3 +226,5 @@ export async function buildGalleryProvider(
     },
   };
 }
+
+export { galleryArticulation, type GalleryJoint } from "./gallery-articulation";

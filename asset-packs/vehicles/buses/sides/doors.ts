@@ -1,4 +1,5 @@
 import type { Bus, Paint, V } from "../mesh";
+import type { BusParameters } from "../parameters";
 import type { Door } from "../layout";
 import { light } from "./glass";
 import { stepDepth, riseCount } from "./steps";
@@ -167,6 +168,11 @@ function leaf(
   }
 }
 
+/** Gasket bite in construction metres; the actuator uses the sealed aperture. */
+export const frameSeal = (p: BusParameters): number => 0.026 + 0.00022 * p.doorSeal;
+/** Nominal 83.7° limit retains a finite separation between folding stock. */
+export const swingRadians = Math.PI * 0.465;
+
 /** @param b - Section. @param id - Stable entrance address.
  * @param door - Resolved opening. @param floor - Absolute landing height.
  * @param ceiling - End of available wall stock over this entrance.
@@ -176,7 +182,7 @@ export function boarding(b: Bus, id: string, door: Door, floor: number, ceiling:
     { side: s, width: w, z, top } = door,
     half = d.width / 2,
     x = s * half;
-  const seal = 0.026 + 0.00022 * p.doorSeal,
+  const seal = frameSeal(p),
     span = w - 2 * seal;
   const base =
     d.clearance + Math.min(0.18, (floor - d.clearance) / riseCount(floor, d.clearance)) - 0.018;
