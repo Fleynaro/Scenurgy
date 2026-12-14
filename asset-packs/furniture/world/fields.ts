@@ -62,3 +62,17 @@ export const furnitureWorldFields: readonly FurnitureWorldFields[] = Object.free
   expose("bookcase", "Bookcase", bookcase, { doors: 1 }),
   expose("china-cabinet", "China cabinet", chinaCabinet),
 ]);
+
+/** Lightweight, non-authoritative routing hints for opening the matching
+ * World tool. A changed manifest must fail the lock parity test, not silently
+ * retarget a saved world. Actual installation and admission recheck the pin. */
+export const furnitureWorldCatalogs: Readonly<Record<string, string>> = Object.freeze({
+  dresser: "8565418957960d038d7b07d2e32333202a8a4950d224bb1785a6e39f80ffb1b1",
+  "filing-cabinet": "6b8bef748f853e9987b056d5b5280f97c7347790d087acc89d669a946af07491",
+  nightstand: "27d365c385ba290ff79a4a708e4b8f059b1e977b9f16a3d4160a0ecbe000945f",
+  wardrobe: "68854e9643408c54481135707dcfbbad8a2070caffba66f062f417578a90790a",
+  sideboard: "f939b821c06f1347794897bcbd0f94d82c27be98071b81f9875a06d921af1656",
+  "linen-chest": "f81bca408e67440851e47a7f9d1b85a0546f08b2641157c70b0b5c2059c6abda",
+  bookcase: "269bdf147aee1570f432b48aba830d544b3d78538a730fa1315ec302dddf8c24",
+  "china-cabinet": "1eabfc2d06ce922fa8790960ef8ef6abe54ce06dac193d4e73726ea41995cb6c",
+});

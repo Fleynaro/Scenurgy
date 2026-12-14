@@ -19,6 +19,26 @@ export function row(count: number, halfSpan: number, emit: (x: number, index: nu
 /** @param position - Part-local position. Mesh batches already use asset space;
  * part frames remain parallel for indexing ports and axis-aligned proxies. */
 const pose = (position: V): LocalPose => ({ position, rotation: [0, 0, 0, 1] });
+/** Native boards use the same Rz Ry Rx basis as the mesh's euler() function.
+ * Never rotate an already expanded asset-space AABB around a door hinge: that
+ * leaves a phantom wedge across the opening as the door swings back. */
+function boardRotation([pitch, yaw, roll]: V): LocalPose {
+  const sx = Math.sin(pitch / 2),
+    cx = Math.cos(pitch / 2);
+  const sy = Math.sin(yaw / 2),
+    cy = Math.cos(yaw / 2);
+  const sz = Math.sin(roll / 2),
+    cz = Math.cos(roll / 2);
+  return {
+    position: [0, 0, 0],
+    rotation: [
+      sx * cy * cz - cx * sy * sz,
+      cx * sy * cz + sx * cy * sz,
+      cx * cy * sz - sx * sy * cz,
+      cx * cy * cz + sx * sy * sz,
+    ],
+  };
+}
 /** Logical leaf, represented by an analytic envelope and a deferred emitter.
  * Structural stock survives every LOD; omitted details have no render hits. */
 interface Leaf {
@@ -26,6 +46,9 @@ interface Leaf {
   readonly stock: Stock;
   readonly at: V;
   readonly size: V;
+  /** A moving angled board needs its own tight oriented contact. The enclosing
+   * asset-space AABB above is only the union bound of the resting workshop. */
+  readonly panel?: { readonly size: V; readonly angles: V };
   readonly last: Lod;
   readonly draw: (batch: Batch) => void;
 }
@@ -111,6 +134,7 @@ export class Workshop {
       stock,
       at,
       size: envelope(frame, size),
+      ...(this.interactive && angles.some((v) => v !== 0) && { panel: { size, angles } }),
       last,
       draw: (batch) => {
         batch.panel(at, frame, size, soft, roundDepth);
@@ -262,7 +286,7 @@ export class Workshop {
         : undefined;
     const min: [number, number, number] = [Infinity, Infinity, Infinity],
       max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-    const slots = this.leaves.map(({ id, stock, at, size, last }) => {
+    const slots = this.leaves.map(({ id, stock, at, size, last, panel }) => {
       if (ids.has(id) || size.some((d) => !Number.isFinite(d) || d <= 0))
         throw Error("Invalid joinery: " + id);
       ids.add(id);
@@ -283,8 +307,8 @@ export class Workshop {
           id: part,
           part,
           response: "solid",
-          pose: zero,
-          shape: { kind: "box", size },
+          pose: leaseMovingContacts && panel ? boardRotation(panel.angles) : zero,
+          shape: { kind: "box", size: leaseMovingContacts && panel ? panel.size : size },
         });
       return {
         id: part,

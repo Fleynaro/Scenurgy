@@ -1,0 +1,43 @@
+# Interactive storage in World
+
+[Furniture pack](../README.md) · [World command boundary](../../../apps/world-host/README.md#runtime-world-interactions) · [Continuation checks](../../../packages/world/history/README.md#mechanism-continuations)
+
+**Scope:** isolated, independently installed joinery. A free-standing case
+can retain and resume an individual door, drawer or lid. A whole furnished
+room, character access, occupancy and navigation are separate capabilities.
+
+| Item           | Operable occurrences                                     |
+| -------------- | -------------------------------------------------------- |
+| Dresser        | Independent trays in a split top tier and lower bank     |
+| Filing cabinet | Individual metal drawers, including liners and handles   |
+| Nightstand     | Upper drawer above the open shelves                      |
+| Wardrobe       | Swinging leaves with fixed hinge barrels                 |
+| Sideboard      | Top drawer bank and independent hinged cupboards         |
+| Linen chest    | Rear-hinged lid; the front straps stay on the case       |
+| Bookcase       | Lower doors; zero doors is a static Models configuration |
+| China cabinet  | Separate upper glazed and lower solid doors              |
+
+[Lightweight field metadata](fields.ts) reads the same physical controls as
+the builders. Its lock table is a browser lookup hint, not authority. The
+[installed editions](interactions.ts) bind each item's builder to a distinct
+catalog. The original Dresser v2 native and v2.1 scenario locks do not change.
+For a new installation, register its controls and provider in those two files;
+do not change the host, renderer or motion arithmetic.
+
+[The common receiver](scenario.ts) supplies a draft, a host authorization
+policy for generation, a reviewed finite-layout capability and a read-only
+restore. A host still supplies the separate interaction grant and tick. The
+[travel check](travel.ts) measures each moving face range, checks a solid
+structural box for each joint and bounds the trajectory inside the standalone
+scope. It currently accepts a rigid slide or hinge per leaf, not generalized
+compound chains, scale or the collision of two independent installations.
+Drawer liners and handles move with the tray; pulls and small decorative
+parts need not lease separate physical bodies. Angled structural boards
+retain their own local box axes, not the much wider rest AABB.
+
+[Receiver tests](../../../tests/integration/world/furniture-scenarios.test.ts)
+cover real public generation, target/retry/Continue and reversal, cross-lock
+refusal and absence of a physical mechanism. [Native probes](../../../tests/integration/world/furniture-interactions.test.ts)
+check drawer contacts in a rotated placement and empty space behind an
+angled wardrobe door. These are not claims of standalone World support
+for every Gallery asset or any older signed furniture already inside a Site.

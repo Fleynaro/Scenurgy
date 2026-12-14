@@ -10,6 +10,7 @@ import { applyPose, sealAssetRecipe } from "@scenurgy/asset-sdk";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { canonicalHash, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { installFurnitureInteractions } from "@scenurgy/furniture-pack/world/interactions";
+import { furnitureWorldScenarios } from "@scenurgy/furniture-pack/world/scenario";
 import { sampleWorldMechanism, WorldJournal } from "@scenurgy/world";
 import type { AssetPart } from "@scenurgy/asset-sdk";
 import type { WorldGenesis } from "@scenurgy/world";
@@ -242,6 +243,67 @@ it("moves only the selected installed native tray contacts in a rotated placemen
       lease.dispose();
     }
   } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+it("leaves the solid angle behind a half-open wardrobe door empty, then closes the real native leaf", async () => {
+  const wardrobe = furnitureWorldScenarios.find((item) => item.id === "wardrobe");
+  if (!wardrobe) throw Error("Missing wardrobe installation");
+  const kit = await wardrobe.installation();
+  const prepared = await kit.prepare(
+    { leaves: 1, opening: 45, width: 1.6, depth: 0.58 },
+    await canonicalHash("a door put in at 45 degrees"),
+    signal,
+  );
+  const state = createMechanismState(prepared.mechanisms);
+  const control = prepared.mechanisms.controls[0];
+  const panel = prepared.construction.parts.find((part) => part.id === "door.hanging.0");
+  if (!control || !panel) throw Error("No hanging panel");
+  const [x, y, z] = panel.pose.position;
+  const bytes = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
+  const havok = new HavokPlugin(
+    false,
+    await HavokPhysics({ wasmBinary: new Uint8Array(bytes).buffer }),
+  );
+  const scene = new Scene(new NullEngine());
+  try {
+    scene.useRightHandedSystem = true;
+    if (!scene.enablePhysics(Vector3.Zero(), havok)) throw Error("Physics required");
+    const physics = scene.getPhysicsEngine();
+    if (!(physics instanceof PhysicsEngine)) throw Error("Missing native adapter");
+    const lease = activateMechanismContacts(scene, {
+      construction: prepared.construction,
+      mechanisms: prepared.mechanisms,
+      placement: wardrobe.scenario.pose,
+      initialPoses: state.poses(0),
+      bounds: wardrobe.scenario.scope,
+    });
+    const hit = (u: number, w: number) => {
+      const ray = physics.raycast(new Vector3(u, y, w - 0.05), new Vector3(u, y, w + 0.05));
+      return ray.hasHit && ray.body ? lease.colliderOf(ray.body) : undefined;
+    };
+    try {
+      havok.executeStep(1 / 60, physics.getBodies());
+      expect(hit(x, z)).toBe(panel.id);
+      // This point is in the envelope of the open slab but well outside
+      // the actual rotated timber. An axis-aligned replacement blocks it.
+      expect(hit(x + 0.22, z - 0.22)).toBeUndefined();
+      expect(hit(0, 0.29)).toBeUndefined();
+      state.setTarget(control, 0, 0);
+      for (let t = 1; t <= control.durationTicks; t++) {
+        lease.update(state.poses(t));
+        havok.executeStep(1 / 60, physics.getBodies());
+        lease.finishStep();
+      }
+      expect(hit(x, z)).toBeUndefined();
+      expect(hit(0, 0.29)).toBe(panel.id);
+    } finally {
+      lease.dispose();
+    }
+  } finally {
+    const engine = scene.getEngine();
     scene.dispose();
     engine.dispose();
   }
