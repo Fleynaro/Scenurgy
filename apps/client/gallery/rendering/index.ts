@@ -832,6 +832,11 @@ export function createViewer(
             }
             if (draws.length) dirty();
           },
+          // Sky geometry follows the eye, never the moving subject.
+          stock: () => [
+            ...items.filter(({ source }) => !source.background).map(({ mesh }) => mesh),
+            ...extra,
+          ],
           original,
           upload: (mesh, source, index) => {
             geometry(mesh, source);

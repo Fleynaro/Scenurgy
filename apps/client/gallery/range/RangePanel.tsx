@@ -93,6 +93,7 @@ export default function RangePanel({
       data-damage={state.damage}
       data-phase={state.phase}
       data-hits={state.hits}
+      data-body-drift={state.bodyDrift}
       data-dents={state.dents}
       data-pieces={state.pieces}
       data-sections={state.sections}

@@ -19,6 +19,8 @@ export interface FlightHost {
   prefix(): readonly StockDraw[];
   /** @param draws - Concealed layers built only when damage is enabled. */
   extend(draws: readonly GalleryMesh[]): void;
+  /** @returns Foreground draws only, including concealed stock added on arm. */
+  stock(): readonly Mesh[];
   /** @param index - Stable display order. Hide only modified original batches. */
   original(index: number): Mesh | undefined;
   /** @param mesh - Range-owned target. @param source - Current streams.

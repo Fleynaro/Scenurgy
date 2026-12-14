@@ -4,6 +4,7 @@ import type { FractureHit } from "@scenurgy/asset-runtime";
 import type { GallerySession } from "../session";
 import type { FlightHost } from "./host";
 import { fragments, tracer } from "./draws";
+import { movingBody, tuple } from "./recoil";
 import { contactGuide } from "./contact";
 import { createImpactFx } from "./impact-fx";
 
@@ -28,6 +29,8 @@ export interface Readout {
     | "Resisted"
     | "Rigid"
     | "At limit";
+  /** Centre travel in model units, sampled only on UI transitions and single steps. */
+  readonly bodyDrift: number;
   readonly part: string;
   readonly hits: number;
   readonly dents: number;
@@ -38,6 +41,7 @@ export interface Readout {
 }
 export const initial: Readout = {
   phase: "Ready",
+  bodyDrift: 0,
   part: "",
   hits: 0,
   dents: 0,
@@ -72,7 +76,8 @@ export function mountDamage(
   report: (value: Readout) => void,
   fail: (message: string) => void,
 ) {
-  const chips = fragments(host, scale);
+  const body = movingBody(host, scale);
+  const chips = fragments(host, scale, body);
   const projectile = tracer(host);
   const fx = createImpactFx(host.scene, host.group);
   let state = initial;
@@ -83,7 +88,13 @@ export function mountDamage(
   // Allocate neither the contact meshes nor their materials for ordinary shots.
   let contact: ReturnType<typeof contactGuide> | undefined;
   function update(next: Partial<Readout>) {
-    state = { ...state, pieces: chips.count, sections: chips.sectionCount, ...next };
+    state = {
+      ...state,
+      bodyDrift: body.travel,
+      pieces: chips.count,
+      sections: chips.sectionCount,
+      ...next,
+    };
     report(state);
   }
   function pause() {
@@ -100,7 +111,10 @@ export function mountDamage(
     const cool = settings.profile === "pulse";
     const ram = settings.profile === "ram";
     update({ phase: "Tracking", part: "" });
-    cancel = session.request({ kind: "range.pick", epoch, origin, direction }, (reply) => {
+    // Lock onto the selected local triangle at input, not an out-of-date
+    // world position by the time the asynchronous query resolves.
+    const ray = body.ray(origin, direction);
+    cancel = session.request({ kind: "range.pick", epoch, ...ray }, (reply) => {
       cancel = undefined;
       if (reply.kind !== "range.pick") {
         fail(reply.kind === "error" ? reply.error : "Contact query failed.");
@@ -108,11 +122,13 @@ export function mountDamage(
       }
       const { hit } = reply;
       const distance = hit?.distance ?? scale * 3;
-      const destination: Vec3 = hit?.point ?? [
-        origin[0] + direction[0] * distance,
-        origin[1] + direction[1] * distance,
-        origin[2] + direction[2] * distance,
-      ];
+      const destination: Vec3 = hit
+        ? tuple(body.worldPoint(hit.point))
+        : [
+            origin[0] + direction[0] * distance,
+            origin[1] + direction[1] * distance,
+            origin[2] + direction[2] * distance,
+          ];
       round = {
         hit,
         settings,
@@ -122,10 +138,11 @@ export function mountDamage(
           (ram ? 0.92 : cool ? 0.28 : 0.63) * Math.max(0.55, Math.min(1.45, distance / scale)),
       };
       if (ram) {
-        contact ??= contactGuide(host);
+        // Both the approach guide and footprint stay in the body's frame.
+        contact ??= contactGuide(host, body.node);
         contact.approach(
-          origin,
-          destination,
+          ray.origin,
+          hit?.point ?? body.ray(destination, direction).origin,
           hit?.normal,
           galleryContactRadius(scale, settings.areaScale),
         );
@@ -172,11 +189,21 @@ export function mountDamage(
       }
       const { delta } = reply;
       try {
+        // Sample the outgoing pose and velocity before the surviving stock
+        // receives its own recoil. Existing free groups are never reparented.
         chips.apply(delta);
+        if (reply.response) body.react(reply.response);
         // A compressive contact has no blast or detached pieces. The guide
         // fades before freeze so a cross-light inspection sees only the dent.
         if (ram) contact?.mark(hit.point, hit.normal, delta.radius);
-        else fx.burst(hit.point, hit.normal, delta.radius, settings.intensity, cool);
+        else
+          fx.burst(
+            tuple(body.worldPoint(hit.point)),
+            tuple(body.worldVector(hit.normal)),
+            delta.radius,
+            settings.intensity,
+            cool,
+          );
         freezeAfter = choices().freeze && !state.paused ? (ram ? 0.4 : cool ? 0.17 : 0.23) : 0;
         const bent = ram && delta.changed.length > 0;
         update({
@@ -201,6 +228,9 @@ export function mountDamage(
   }
   return {
     launch,
+    refit: () => {
+      body.refit(host.camera);
+    },
     disarm() {
       // A hit already accepted at Contact owns a worker revision and must
       // finish publishing. A pending ray or in-flight aid owns no edit:
@@ -225,26 +255,34 @@ export function mountDamage(
     },
     tick(seconds: number) {
       let dt = state.paused ? (step ? 1 / 30 : 0) : seconds;
+      let freeze = false;
       if (freezeAfter > 0) {
         dt = Math.min(freezeAfter, dt);
         freezeAfter -= dt;
-        if (!freezeAfter) update({ paused: true });
+        freeze = !freezeAfter;
       }
+      const stepped = step && state.paused;
       step = false;
+      body.tick(dt);
       if (round && dt > 0) {
         round.time += dt;
         const t = round.time / round.duration;
         if (t >= 1) land(round);
         else if (round.settings.profile === "ram") contact?.show(t);
-        else projectile.show(t);
+        else projectile.show(t, round.hit ? body.worldPoint(round.hit.point) : undefined);
       }
       chips.tick(dt, choices().gravity);
-      if (chips.count !== state.pieces || chips.sectionCount !== state.sections) update({});
+      // Publish freeze *after* its final step, in sync with the displayed
+      // pose. Normal simulation frames do not enqueue React updates.
+      if (freeze) update({ paused: true });
+      else if (stepped || chips.count !== state.pieces || chips.sectionCount !== state.sections)
+        update({});
       const marked = contact?.tick(dt);
       const glowing = fx.update(dt);
       return (
         !state.paused &&
         (freezeAfter > 0 ||
+          body.moving ||
           glowing ||
           !!marked ||
           !!round ||
@@ -258,6 +296,7 @@ export function mountDamage(
       contact?.dispose();
       fx.dispose();
       chips.dispose();
+      body.dispose();
     },
   };
 }

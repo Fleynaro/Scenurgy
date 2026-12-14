@@ -274,3 +274,43 @@ for (const key of ["levels/corridor", "characters/human"]) {
     expect(failures).toEqual([]);
   });
 }
+
+test("the principal half drifts in zero gravity, later hits still pick it, and reset restores its pose", async ({
+  page,
+}, info) => {
+  const { button, canvas, range, capture, failures, toggle } = await openFlight(page, info);
+  const drift = async () => Number(await range.getAttribute("data-body-drift"));
+  await expect(page.getByLabel("Gravity")).not.toBeChecked();
+  await page.getByLabel("Freeze on hit").check();
+  await expect(range).toHaveAttribute("data-body-drift", "0");
+  const intact = await capture("recoil-intact");
+  await canvas.click();
+  await expect(range).toHaveAttribute("data-hits", "1", { timeout: 25000 });
+  await expect(button("Resume effects")).toBeVisible({ timeout: 18000 });
+  const frozen = await drift();
+  const contact = await capture("recoil-contact");
+  for (let frame = 0; frame < 12; frame++) await button("Advance one frame").click();
+  await expect.poll(drift).toBeGreaterThan(frozen);
+  expect(await capture("recoil-after-steps")).not.toBe(contact);
+  await page.screenshot({ path: info.outputPath("recoil-flight.png") });
+
+  // The camera uses scene-space rays, while the fracture worker still
+  // stores the geometry in the hull's original coordinate frame.
+  await button("Fit flight view").click();
+  const size = await canvas.boundingBox();
+  if (!size) throw Error("Missing flight canvas");
+  await canvas.click({
+    position: { x: size.width * 0.5 - size.height * 0.146, y: size.height * 0.642 },
+  });
+  await button("Resume effects").click();
+  await expect(range).toHaveAttribute("data-hits", "2", { timeout: 25000 });
+  await expect(button("Resume effects")).toBeVisible({ timeout: 18000 });
+  await toggle.uncheck();
+  await button("Reset damage").click();
+  await expect(range).toHaveAttribute("data-hits", "0");
+  await expect(range).toHaveAttribute("data-body-drift", "0");
+  await expect(toggle).not.toBeChecked();
+  await button("Fit flight view").click();
+  expect(await capture("recoil-reset")).toBe(intact);
+  expect(failures).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import type { BodyResponse } from "./range/balance";
 import type { FractureDelta, FractureHit } from "@scenurgy/asset-runtime";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
@@ -42,7 +43,11 @@ export type Task = Request & { token: number; trace?: TraceCarrier };
 export type Output =
   | { kind: "range.open"; epoch: number; scale: number; extra: readonly GalleryMesh[] }
   | { kind: "range.pick"; hit: FractureHit | undefined }
-  | { kind: "range.impact" | "range.deform"; delta: FractureDelta }
+  | {
+      kind: "range.impact" | "range.deform";
+      delta: FractureDelta;
+      response: BodyResponse | undefined;
+    }
   | { kind: "range.close" }
   | { kind: "motion"; frames: readonly MotionFrame[] }
   | { kind: "catalog"; catalog: Catalog }

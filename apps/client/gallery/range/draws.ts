@@ -6,6 +6,7 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import type { FractureDelta, FractureShard } from "@scenurgy/asset-runtime";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { FlightHost } from "./host";
+import type { MovingBody } from "./recoil";
 import { detachedSections, drift } from "./sections";
 
 /** @param host - The actual lit scene, including its foreground depth group.
@@ -42,7 +43,11 @@ export function tracer(host: FlightHost) {
       dart.lookAt(to);
       dart.setEnabled(true);
     },
-    show(t: number) {
+    show(t: number, target?: Vector3) {
+      if (target) {
+        to.copyFrom(target);
+        dart.lookAt(to);
+      }
       Vector3.LerpToRef(from, to, t, dart.position);
       const width = thickness * (0.3 + t * 0.7);
       dart.scaling.set(width, width, width * 14);
@@ -68,14 +73,16 @@ const capacity = 40;
 
 /** @param host - Owns the original draws and the shared PBR material cache.
  * @param scale - One model length in the engine's coordinates.
+ * @param body - Optional moving frame of the surviving assembly.
  * @returns Replacement meshes, debris and their common cleanup path. */
 export function fragments(
   host: Pick<FlightHost, "scene" | "original" | "upload" | "wake">,
   scale: number,
+  body?: MovingBody,
 ) {
   const altered = new Map<number, Mesh>();
   const pool: Piece[] = [];
-  const sections = detachedSections(host, scale);
+  const sections = detachedSections(host, scale, body);
   let cursor = 0,
     visible = 0;
 
@@ -104,6 +111,7 @@ export function fragments(
     mesh.setEnabled(true);
     piece.velocity.set(...shard.velocity);
     piece.spin.set(...shard.spin);
+    body?.release(mesh, shard.position, piece.velocity, piece.spin);
     piece.remaining = piece.lifetime = shard.lifetime;
   }
   return {
@@ -118,6 +126,7 @@ export function fragments(
         let replacement = altered.get(index);
         if (!replacement) {
           replacement = new Mesh("Flight · " + source.part, host.scene);
+          if (body) replacement.parent = body.node;
           altered.set(index, replacement);
           host.original(index)?.setEnabled(false);
         }
