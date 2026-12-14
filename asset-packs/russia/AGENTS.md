@@ -11,3 +11,7 @@ Inherit the [repository rules](../../AGENTS.md), the complete [asset-pack gates]
 ## Shared runtime interactions
 
 - Apply the [shared live interaction standard](../AGENTS.md#9-runtime-interactions-and-simulation-controls) to meaningful mechanisms and effects. Publish independently addressable runtime controls only for actual installed capabilities; do not confuse visual settings, generation parameters or a proxy with a simulation.
+
+## Device budgets and geometry quality
+
+- Apply the [shared geometry-quality standard](../AGENTS.md#10-device-budgets-and-geometry-quality). Account for affordable mobile geometry and optional authored close-up detail independently of distance LOD and material quality.
