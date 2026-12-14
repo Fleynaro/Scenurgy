@@ -2,19 +2,24 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
-    await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+    await page.addInitScript({
+      path: "tools/provider-fixtures/no-gamepads.js",
+    });
 });
 
 /** @param page - Live Asset Browser. @returns Shared model controls and renderer readiness. */
 function workbench(page: Page) {
-  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
   const field = (name: string) => page.getByLabel(name, { exact: true });
   const viewer = page.locator(".model-viewer");
   const state = page.locator(".stage-info");
   const canvas = field("3D model");
   const ready = async () => {
     await expect(state).toContainText("triangles", { timeout: 30000 });
-    await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30000 });
+    await expect(canvas).toHaveAttribute("data-ready", "true", {
+      timeout: 30000,
+    });
     await expect(page.getByRole("alert")).toHaveCount(0);
     return Number(await state.getAttribute("data-triangles"));
   };
@@ -35,7 +40,9 @@ test("a clothing card opens on a real character and survives refitting, pose, hi
   await expect(button("Outfit")).toHaveAttribute("aria-pressed", "true");
   const original = await canvas.elementHandle();
   await field("Character builder").selectOption("characters/species");
-  await expect(viewer).toHaveAttribute("data-character", "characters/species", { timeout: 30000 });
+  await expect(viewer).toHaveAttribute("data-character", "characters/species", {
+    timeout: 30000,
+  });
   await ready();
   await field("Live update").uncheck();
   await button("Parameters").click();
@@ -51,9 +58,13 @@ test("a clothing card opens on a real character and survives refitting, pose, hi
   await button("Outfit").click();
   // An explicit equip submits the whole pending body as well, even in manual mode.
   await field("Equipment slot").selectOption("body:back");
-  await field("Wearable or outfit").selectOption("wardrobe/wear-wardrobe-backpack");
+  await field("Wearable or outfit").selectOption(
+    "wardrobe/wear-wardrobe-backpack",
+  );
   await button("Equip").click();
-  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u, { timeout: 30000 });
+  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u, {
+    timeout: 30000,
+  });
   const both = await ready();
   const dye = page.locator('.parameter-color input[type="text"]').first();
   await dye.fill("19A37F");
@@ -66,20 +77,32 @@ test("a clothing card opens on a real character and survives refitting, pose, hi
   await button("Save settings").click();
   const path = info.outputPath("character.json");
   await (await file).saveAs(path);
-  const remove = page.locator('[data-wearable="wardrobe.backpack"] button').last();
+  const remove = page
+    .locator('[data-wearable="wardrobe.backpack"] button')
+    .last();
   await remove.click();
-  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.jacket/u, { timeout: 30000 });
-  await expect(viewer).not.toHaveAttribute("data-equipped", /wardrobe\.backpack/u, {
+  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.jacket/u, {
     timeout: 30000,
   });
+  await expect(viewer).not.toHaveAttribute(
+    "data-equipped",
+    /wardrobe\.backpack/u,
+    {
+      timeout: 30000,
+    },
+  );
   expect(await ready()).toBeLessThan(both);
   await button("Undo").click();
-  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u, { timeout: 30000 });
+  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u, {
+    timeout: 30000,
+  });
   expect(await ready()).toBe(both);
   await button("Clear outfit").click();
   await expect(viewer).toHaveAttribute("data-equipped", "", { timeout: 30000 });
   await field("Load settings file").setInputFiles(path);
-  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u, { timeout: 30000 });
+  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u, {
+    timeout: 30000,
+  });
   expect(await ready()).toBe(both);
   await expect(dye).toHaveValue("#19A37F");
   await button("Parameters").click();
@@ -94,7 +117,9 @@ test("a clothing card opens on a real character and survives refitting, pose, hi
   await button("Outfit").click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(canvas).toBeInViewport({ ratio: 0.99 });
-  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(
+    await page.evaluate(() => document.body.scrollWidth),
+  ).toBeLessThanOrEqual(390);
   await page.screenshot({ path: info.outputPath("outfit-phone.png") });
   await page.getByRole("link", { name: "Back to models" }).click();
   await page.getByRole("link", { name: "Main menu" }).click();
@@ -131,7 +156,50 @@ test("a complete patrol outfit renders independently inspectable helmet and ches
     ["helmet", "dome"],
     ["cuirass", "carapace"],
   ] as const) {
-    await field("Filter parts and materials").fill("star-wars.patrol." + piece + "/");
+    await field("Filter parts and materials").fill(
+      "star-wars.patrol." + piece + "/",
+    );
     await expect(page.locator(".part-list")).toContainText(part);
   }
+});
+
+test("outfit Reset and Randomize render the selected backpack even in manual mode", async ({
+  page,
+}) => {
+  const { button, field, viewer, ready } = workbench(page);
+  await page.goto("/models.html?model=wardrobe%2Fwear-wardrobe-backpack");
+  await ready();
+  await expect(button("Outfit")).toHaveAttribute("aria-pressed", "true");
+  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u);
+  await field("Live update").uncheck();
+
+  const canvasDye = field("Canvas hex");
+  const original = await canvasDye.inputValue();
+  await canvasDye.fill("#19A37F");
+  await canvasDye.blur();
+  await expect(page.locator(".stage-info")).toHaveText("Draft not applied");
+
+  // Fix only this click's entropy so a compatible, different bag is tested
+  // on the real worker and retained character, without mocking any builds.
+  const previousRandom = await page.evaluateHandle(() => {
+    const random = Math.random;
+    Math.random = () => 0.5;
+    return random;
+  });
+  try {
+    await button("Randomize").click();
+  } finally {
+    await previousRandom.evaluate((random) => {
+      Math.random = random;
+    });
+    await previousRandom.dispose();
+  }
+  await expect(canvasDye).toHaveValue("#800000");
+  await ready();
+
+  await button("Reset").click();
+  await expect(canvasDye).toHaveValue(original);
+  await ready();
+  await expect(field("Live update")).not.toBeChecked();
+  await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u);
 });

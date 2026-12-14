@@ -1,8 +1,23 @@
-import { lazy, Suspense, useMemo, useRef, useState, useLayoutEffect, useEffect } from "react";
+import {
+  lazy,
+  Suspense,
+  useMemo,
+  useRef,
+  useState,
+  useLayoutEffect,
+  useEffect,
+} from "react";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
 import { OutfitPanel } from "./OutfitPanel";
-import { initialLook, isGarment, readLook, sameLook, saveLook, type Look } from "./wardrobe";
+import {
+  initialLook,
+  isGarment,
+  readLook,
+  sameLook,
+  saveLook,
+  type Look,
+} from "./wardrobe";
 import type { Card, Catalog } from "./catalog";
 import { checkedValues, packName } from "./catalog";
 import { Details } from "./Details";
@@ -23,7 +38,12 @@ import type { Draft } from "./motion/playback";
 const RangePanel = lazy(() => import("./range/RangePanel"));
 const MotionEditor = lazy(() => import("./motion/Editor"));
 
-const lighting: readonly ViewOptions["light"][] = ["studio", "day", "dusk", "night"];
+const lighting: readonly ViewOptions["light"][] = [
+  "studio",
+  "day",
+  "dusk",
+  "night",
+];
 const cameras: readonly CameraView[] = [
   "perspective",
   "front",
@@ -49,7 +69,8 @@ type Displayed = Extract<Output, { kind: "build" }> & {
   interactions: InteractionPlayer | undefined;
 };
 type Edit = { look: Look; before: Look[]; after: Look[] };
-const titleCase = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
+const titleCase = (text: string) =>
+  text.slice(0, 1).toUpperCase() + text.slice(1);
 function save(blob: Blob, name: string) {
   const link = document.createElement("a"),
     url = URL.createObjectURL(blob);
@@ -82,7 +103,10 @@ export default function ModelViewer({
   readonly star: () => void;
 }) {
   const cards = useMemo(
-    () => new Map(catalog.items.filter(isGarment).map((card) => [card.wearable.id, card])),
+    () =>
+      new Map(
+        catalog.items.filter(isGarment).map((card) => [card.wearable.id, card]),
+      ),
     [catalog],
   );
   const [edit, setEdit] = useState<Edit>(() => ({
@@ -93,7 +117,8 @@ export default function ModelViewer({
   const { look } = edit;
   const item = catalog.items.find((card) => card.key === look.key) ?? entry;
   const [focus, select] = useState("");
-  const selected = look.outfit.find((p) => p.provider === focus) ?? look.outfit.at(-1);
+  const selected =
+    look.outfit.find((p) => p.provider === focus) ?? look.outfit.at(-1);
   const [inputRevision, markInput] = useState(0);
   const [target, submit] = useState(look);
   const [auto, setAuto] = useState(!!entry.wearable || !item.heavy);
@@ -102,7 +127,9 @@ export default function ModelViewer({
   const [busy, wait] = useState(true),
     [error, fail] = useState(""),
     [message, say] = useState(
-      initialPreset === null ? "Preset unavailable. Showing the default instead." : "",
+      initialPreset === null
+        ? "Preset unavailable. Showing the default instead."
+        : "",
     );
   const [index, highlight] = useState<number | null>(null);
   const [tab, open] = useState<
@@ -110,9 +137,12 @@ export default function ModelViewer({
   >(motion ? "motion" : entry.wearable ? "outfit" : "parameters");
   const saved = useRef<{ draft: Draft; time: number } | null>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const capture = motion && new URLSearchParams(location.search).get("capture") === "1";
+  const capture =
+    motion && new URLSearchParams(location.search).get("capture") === "1";
   const [range, enterRange] = useState(false);
-  const supportsDamage = item.fields.some((f) => f.kind === "toggle" && f.key === "destructible");
+  const supportsDamage = item.fields.some(
+    (f) => f.kind === "toggle" && f.key === "destructible",
+  );
   const [full, expand] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<Viewer | null>(null);
@@ -125,7 +155,8 @@ export default function ModelViewer({
   const detail = useRef<DetailEdit | undefined>(undefined);
   const pending = !sameLook(target, look);
   const dirty = !displayed || !sameLook(displayed.look, look);
-  const worn = tab === "outfit" && selected ? cards.get(selected.provider) : undefined;
+  const worn =
+    tab === "outfit" && selected ? cards.get(selected.provider) : undefined;
   const editor = worn ?? item;
   const controls = worn && selected ? selected.values : look.values;
   const canDress = item.acceptsEquipment && cards.size > 0;
@@ -137,7 +168,8 @@ export default function ModelViewer({
     if (regenerate) submit({ ...next });
     if (sameLook(next, look)) return;
     const now = performance.now();
-    const merge = key && lastEdit.current.key === key && now - lastEdit.current.time < 450;
+    const merge =
+      key && lastEdit.current.key === key && now - lastEdit.current.time < 450;
     lastEdit.current = { key, time: now };
     setEdit({
       look: next,
@@ -156,7 +188,12 @@ export default function ModelViewer({
         : "";
     changeLook(
       worn
-        ? { ...look, outfit: look.outfit.map((p) => (p === selected ? { ...p, values: next } : p)) }
+        ? {
+            ...look,
+            outfit: look.outfit.map((p) =>
+              p === selected ? { ...p, values: next } : p,
+            ),
+          }
         : { ...look, values: next },
       regenerate,
       key,
@@ -168,8 +205,17 @@ export default function ModelViewer({
     // Only a real body LOD selector supplies the edit token. Preset
     // selection, file import and prompt replacement create new objects.
     detail.current =
-      field === "lod" && !worn && resident ? { resident, values: checked } : undefined;
+      field === "lod" && !worn && resident
+        ? { resident, values: checked }
+        : undefined;
     editChecked(checked);
+  }
+  /** @param values - A complete reset or randomized recipe for the active editor.
+   * Apply an explicit Outfit action immediately, just like equip and remove.
+   * Ordinary field edits and the body parameter tools still honor manual mode. */
+  function applyDraftTool(values: GalleryValues) {
+    detail.current = undefined;
+    editChecked(checkedValues(editor, values), worn !== undefined);
   }
   function move(direction: "before" | "after") {
     const previous = edit[direction].at(-1);
@@ -180,14 +226,19 @@ export default function ModelViewer({
     say("");
     setEdit({
       look: previous,
-      before: direction === "before" ? edit.before.slice(0, -1) : [...edit.before, look],
-      after: direction === "after" ? edit.after.slice(0, -1) : [...edit.after, look],
+      before:
+        direction === "before"
+          ? edit.before.slice(0, -1)
+          : [...edit.before, look],
+      after:
+        direction === "after" ? edit.after.slice(0, -1) : [...edit.after, look],
     });
   }
   function choose(next: number | null) {
     highlight(next);
     engine.current?.select(next);
-    if (next === null) configure((o) => (o.isolate ? { ...o, isolate: false } : o));
+    if (next === null)
+      configure((o) => (o.isolate ? { ...o, isolate: false } : o));
     else {
       open("details");
       scroll.current?.scrollTo(0, 0);
@@ -198,7 +249,9 @@ export default function ModelViewer({
     try {
       engine.current = createViewer(canvas.current, choose);
     } catch {
-      fail("WebGL could not start. Check hardware acceleration and reopen this model.");
+      fail(
+        "WebGL could not start. Check hardware acceleration and reopen this model.",
+      );
       wait(false);
     }
     return () => {
@@ -240,12 +293,16 @@ export default function ModelViewer({
         const player = engine.current.setModel(r.model, !prior, carry);
         if (!player)
           open((current) =>
-            current === "animation" || current === "motion" ? "parameters" : current,
+            current === "animation" || current === "motion"
+              ? "parameters"
+              : current,
           );
         const { interactions } = engine.current;
-        if (!interactions) open((current) => (current === "interact" ? "parameters" : current));
+        if (!interactions)
+          open((current) => (current === "interact" ? "parameters" : current));
         applied.current = target;
-        if (detail.current?.values === target.values) detail.current = undefined;
+        if (detail.current?.values === target.values)
+          detail.current = undefined;
         highlight(null);
         configure((o) => (o.isolate ? { ...o, isolate: false } : o));
         display({ ...r, look: target, player, interactions });
@@ -278,7 +335,8 @@ export default function ModelViewer({
         e.metaKey ||
         e.altKey ||
         e.repeat ||
-        (e.target instanceof Element && e.target.closest("input,select,textarea"))
+        (e.target instanceof Element &&
+          e.target.closest("input,select,textarea"))
       )
         return;
       switch (e.code) {
@@ -342,7 +400,10 @@ export default function ModelViewer({
       if (f.size > 65536) throw Error("Settings file exceeds 64 KiB.");
       const data: unknown = JSON.parse(await f.text());
       const next = readLook(catalog, item, data);
-      changeLook(next, !!next.outfit.length || !!look.outfit.length || next.key !== look.key);
+      changeLook(
+        next,
+        !!next.outfit.length || !!look.outfit.length || next.key !== look.key,
+      );
       open(next.outfit.length ? "outfit" : "parameters");
       say("Settings loaded.");
     } catch (e) {
@@ -358,7 +419,11 @@ export default function ModelViewer({
       data-character={item.acceptsEquipment ? displayed?.look.key : undefined}
       data-fitting-actor={displayed?.fitting?.actor}
       data-fitting-body={
-        displayed?.fitting ? (displayed.fitting.reused ? "reused" : "prepared") : undefined
+        displayed?.fitting
+          ? displayed.fitting.reused
+            ? "reused"
+            : "prepared"
+          : undefined
       }
       data-equipped={displayed?.look.outfit.map((p) => p.provider).join(" ")}
       data-motion={!range && tab === "motion"}
@@ -414,7 +479,9 @@ export default function ModelViewer({
                 <Icon name="close" size={15} />
                 Exit flight
               </button>
-              <Suspense fallback={<div className="stage-info">Opening flight…</div>}>
+              <Suspense
+                fallback={<div className="stage-info">Opening flight…</div>}
+              >
                 <RangePanel
                   supportsDamage={supportsDamage}
                   look={displayed.look}
@@ -473,7 +540,11 @@ export default function ModelViewer({
                 value={options.quality}
                 onChange={(event) => {
                   const quality = event.currentTarget.value;
-                  if (quality === "eco" || quality === "standard" || quality === "hd")
+                  if (
+                    quality === "eco" ||
+                    quality === "standard" ||
+                    quality === "hd"
+                  )
                     configure({ ...options, quality });
                 }}
               >
@@ -563,7 +634,11 @@ export default function ModelViewer({
               <Icon name="wire" size={19} />
             </button>
           </div>
-          <div className="stage-info" role="status" data-triangles={displayed?.summary.triangles}>
+          <div
+            className="stage-info"
+            role="status"
+            data-triangles={displayed?.summary.triangles}
+          >
             {busy
               ? "Building…"
               : dirty
@@ -717,8 +792,8 @@ export default function ModelViewer({
                 )}
                 {tab === "parameters" && !!look.outfit.length && (
                   <p className="outfit-notice">
-                    Editing the body under your outfit. Clear the outfit to restore built-in
-                    clothing controls.
+                    Editing the body under your outfit. Clear the outfit to
+                    restore built-in clothing controls.
                   </p>
                 )}
                 {(tab === "parameters" || worn) && (
@@ -726,7 +801,11 @@ export default function ModelViewer({
                     key={"controls:" + editor.key}
                     item={editor}
                     values={controls}
-                    omit={look.outfit.length ? editor.equipmentOmitFields : undefined}
+                    omit={
+                      look.outfit.length
+                        ? editor.equipmentOmitFields
+                        : undefined
+                    }
                     apply={apply}
                     onInput={() => {
                       markInput((revision) => revision + 1);
@@ -803,10 +882,10 @@ export default function ModelViewer({
                     : undefined
                 }
                 randomize={() => {
-                  apply(variation(editor, controls));
+                  applyDraftTool(variation(editor, controls));
                 }}
                 reset={() => {
-                  apply(editor.presets[0]?.values ?? {});
+                  applyDraftTool(editor.presets[0]?.values ?? {});
                 }}
               />
               <div>
