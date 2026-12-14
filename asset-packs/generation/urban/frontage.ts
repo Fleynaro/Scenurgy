@@ -21,6 +21,10 @@ export interface Parcel {
   readonly density: number;
   readonly bounds: Bounds;
   readonly village: boolean;
+  /** Secondary entrance along a mews, never a driveway onto a raised ramp. */
+  readonly court: boolean;
+  /** A near roadway can reduce useful height without reducing floor coverage. */
+  readonly exposed: boolean;
 }
 type Quad = readonly [XZ, XZ, XZ, XZ];
 
@@ -95,7 +99,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       const northSouth =
         ns > ew || (ns === ew && dice(input.map.seed, address(source, "orientation", i, j)) > 0.5);
       function row(axis: string, roadWidth: number, u: XZ, v: XZ, w: XZ, t: XZ) {
-        if (!roadWidth) return;
+        const court = !roadWidth;
+        if (court && (village || !(ns + ew))) return;
         const backLeft = interpolate(u, t, 0.5),
           backRight = interpolate(v, w, 0.5);
         const q: Quad = [u, v, backRight, backLeft];
@@ -105,8 +110,11 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
         const useful = len - 2 * endClearance;
         const count = Math.max(1, Math.round(useful / (village ? 21 : 32)));
         const spacing = useful / count;
-        const verge = village ? 3.5 : 4.1;
-        const kerb = roadWidth / 2 + 0.4;
+        const verge = village ? 3.5 : court ? 5.2 : 4.1;
+        // Extra separation for a secondary pedestrian court. Its footway
+        // lies on the back of the block and has lateral access; adjacency to
+        // a motorway never creates a false at-grade access point.
+        const kerb = court ? 8.8 : roadWidth / 2 + 0.4;
         for (let k = 0; k < count; k++) {
           const id = address(source, "parcel", i, j, axis, k);
           const start = interpolate(u, v, (endClearance + spacing * (k + 0.5)) / len);
@@ -140,6 +148,10 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             if (!touches(bounds, demand)) continue;
             if (surface.wetDistance(center) < Math.hypot(width, depth + verge) * 0.5 + 11) continue;
             if (!clear(d, q, loop, bounds)) continue;
+            if (surface.bearing) {
+              const support = surface.bearing(loop);
+              if (!support || support.min < 4.95 || support.max > 5.05) continue;
+            }
             lots.push({
               id,
               source,
@@ -153,6 +165,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               verge,
               bounds,
               village,
+              court,
+              exposed: !!(axial && Math.abs(i + 0.5) < 1),
             });
             break;
           }

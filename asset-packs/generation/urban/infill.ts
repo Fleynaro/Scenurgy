@@ -2,6 +2,7 @@ import type { Instance, Issue, PageInput, Parts, Surface, Values, XZ } from "../
 import { dice, inBounds, owner } from "../core";
 import { touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
+import { pavementRise } from "./forecourt";
 import { offset } from "./metric";
 import type { streets } from "./network";
 
@@ -15,6 +16,7 @@ interface Slot {
   width: number;
   depth: number;
   options: readonly Kind[];
+  step?: number;
 }
 
 /** @param lot - A physical parcel, not a named district preset.
@@ -39,6 +41,15 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
     classId: "apartment",
     params: { floors: 2 + Math.floor((6 + 21 * weight) * (0.28 + 0.72 * h)) },
   };
+  if (lot.court || lot.exposed) {
+    // Medium-height corners leave space and daylight at the large crossing.
+    // The innermost wedges are public courtyards, not more curtain walls.
+    const frontage = width >= 25 && depth >= 21 && use > 0.42 ? "commercial" : "apartment";
+    return [
+      { classId: frontage, params: { floors: 2 + Math.floor(h * (lot.court ? 5 : 7)) } },
+      house,
+    ];
+  }
   const choices: Kind[] = [];
   if (width >= 20 && depth >= 21 && use < 0.11 * (1 - centerScore) ** 2)
     choices.push({ classId: "industrial" });
@@ -57,8 +68,72 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const { id, at, yaw, width, depth, verge } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
   const options = zoning(lot, pick);
-  const slots: Slot[] = [{ id, at, width, depth, options }];
+  const slots: Slot[] = [];
+  const park = (lot.court && pick("green-space") < 0.56) || (lot.exposed && width < 25);
+  if (park) {
+    const amenity = pick("amenity");
+    const civic =
+      amenity < 0.32
+        ? "memorial"
+        : amenity < 0.55
+          ? "fountain"
+          : amenity < 0.8
+            ? "pergola"
+            : "swing";
+    const garden = (tag: string, x: number, z: number, w: number, d: number, stock: Kind[]) => {
+      slots.push({
+        id: id + ":" + tag,
+        at: offset(at, yaw, x, z),
+        width: w,
+        depth: d,
+        options: stock,
+      });
+    };
+    const grove = width >= 19 && depth >= 19;
+    const axis = (name: string) => (name === "x" ? width : depth);
+    const central = (name: string) => Math.min(10, axis(name) - (grove ? 12 : 1));
+    garden("square", 0, 0, central("x"), central("z"), [
+      { classId: civic },
+      { classId: "street-clock" },
+    ]);
+    if (grove)
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) {
+          garden(
+            "canopy" + String(x) + ":" + String(z),
+            x * (width * 0.5 - 3),
+            z * (depth * 0.5 - 3),
+            5.8,
+            5.8,
+            [
+              {
+                classId: "tree",
+                params: {
+                  height: 8.2,
+                  radius: 1.8,
+                  depth: 0.85,
+                  lean: 0,
+                  windsweep: 0,
+                  trunkRadius: 0.21,
+                },
+              },
+              { classId: "shrub" },
+            ],
+          );
+        }
+  } else slots.push({ id, at, width, depth, options });
   const rural = lot.village || lot.context.era === "medieval";
+  // The forecourt and the native apron are separate supported layers.
+  // A paving strip is an actual shared surface, not a marker or colour.
+  const step = rural ? 0 : pavementRise;
+  if (step)
+    slots.push({
+      id: id + ":paving",
+      at: offset(at, yaw, 0, depth * 0.5 + verge * 0.5),
+      width,
+      depth: verge,
+      options: [{ classId: "public-paving", params: { width, depth: verge, rise: step } }],
+    });
   const curb = (tag: string, x: number, w: number, d: number, list: Kind[]) => {
     slots.push({
       id: id + ":" + tag,
@@ -66,12 +141,13 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
       width: w,
       depth: d,
       options: list,
+      step,
     });
   };
   // Reserve a full three-metre walk between the furniture strips. A
   // manoeuvring area in front of the door must survive all stock choices.
   curb("threshold", 0, 3.2, 2.2, [{ classId: "entry-apron" }]);
-  const half = Math.min(9, width * 0.5 - 2.3);
+  const half = Math.min(8, width * 0.5 - 2.3);
   const out = 2.1 + half * 0.5;
   const fence = {
     classId: "fence",
@@ -105,6 +181,18 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const side = pick("side") > 0.5 ? 1 : -1;
   curb("public", -out * side, half, verge - 0.2, [west, fallback]);
   curb("service", out * side, half, verge - 0.2, [east, kit, fallback]);
+  // Large frontages have two clear outer pockets beyond the two central
+  // fittings. A pair of independently surveyed street trees frames a real
+  // shop front even when the facing carriageway belongs to another page.
+  const spare = width * 0.5 - 2.3 - half;
+  if (!rural && spare >= 3.8) {
+    const gap = 2.25 + half + spare * 0.5;
+    curb("crown", -gap, spare - 0.1, verge - 0.15, [crown, fallback]);
+    curb("light", gap, spare - 0.1, verge - 0.15, [
+      { classId: planted ? "street-light" : "bench" },
+      fallback,
+    ]);
+  }
   return slots;
 }
 
@@ -139,11 +227,14 @@ export async function infill(
         // Shared street stock comes from a few local suppliers. Its cohort
         // and template key do not change when an adjacent page is evicted.
         const kind = option.classId;
-        const cohort = Math.floor(dice(input.map.seed, id + ":supplier") * (id === lot.id ? 9 : 3));
+        const cohort =
+          kind === "public-paving" || kind === "entry-apron"
+            ? 0
+            : Math.floor(dice(input.map.seed, id + ":supplier") * (id === lot.id ? 9 : 3));
         const seed = Math.floor(
           dice(input.map.seed, lot.source + ":" + kind + ":" + String(cohort)) * 0x7fffffff,
         );
-        const apron = kind === "entry-apron";
+
         const planted = kind === "tree" || kind === "shrub";
         const porch = kind === "house" || kind === "tavern";
         const result = await input.resolve({
@@ -153,8 +244,10 @@ export async function infill(
           seed,
           lod: input.lod,
           ...(planted && { reserveLods: true }),
-          maxWidth: apron ? depth : planted ? Math.min(3.7, width) : width,
-          maxDepth: apron ? width : porch ? depth - 1 : depth,
+          // Only buildings adapt their dimensions to the lot. Reusing
+          // the same kit request on wider kerbs shares e.g. a tree atlas.
+          // The measured, rotated envelope test below still applies to all.
+          ...(id === lot.id && { maxWidth: width, maxDepth: porch ? depth - 1 : depth }),
           ...(input.signal && { signal: input.signal }),
         });
         if (result.issue) {
@@ -171,7 +264,7 @@ export async function infill(
         const local = anchor ?? { x: 0, y: 0, z: 0 };
         const base = offset(at, lot.yaw, 0, porch ? -0.5 : 0);
         const pivot = offset(base, yaw, -local.x, -local.z);
-        const y = surface.groundAt(at) - local.y;
+        const y = surface.groundAt(at) - local.y + (slot.step ?? 0);
         // Test the displaced, rotated corners rather than assuming that
         // centring a nominal rectangle also centres an asymmetric eave.
         const clearance = offset(

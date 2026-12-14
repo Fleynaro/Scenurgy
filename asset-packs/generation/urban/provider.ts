@@ -1,11 +1,13 @@
 import type { Provider } from "../contracts";
 import { assetResult } from "../resolver/assets";
 import { projectStreet } from "./projection";
+import { pavingProvider } from "./forecourt";
 
 /** The Director cannot supply an opaque graph via arbitrary parameters.
  * Only the local route planner asks this provider for typed street output.
  * A host can register another compatible role without changing that planner. */
 export const routeProviders: readonly Provider[] = [
+  pavingProvider,
   {
     id: "routes:network",
     classes: ["road", "bridge", "junction", "interchange"],
