@@ -1,4 +1,14 @@
-import { expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+import { Scene } from "@babylonjs/core/scene";
+import HavokPhysics from "@babylonjs/havok";
+import { expect, it, vi } from "vitest";
+import { JoineryChairProvider } from "@scenurgy/interior-pack";
+import { canonicalHash } from "@scenurgy/contracts";
+import { activateSolidBody } from "../../../apps/client/physics/primitive-physics";
 import {
   canonicalJson,
   GenerationGateway,
@@ -33,6 +43,7 @@ async function fixture(style: "ladder" | "upholstered" = "upholstered") {
     canonicalJson(demand),
   );
   if (admitted.kind !== "Admitted") throw Error("Missing admitted intent");
+  expect(scenario.demand(admitted.ir)).toEqual({ style, wood: "walnut" });
   const birth = openInstalledWorldAccess(journal, [await scenario.capability()], undefined, {
     ...journal.snapshot(),
     hash: admitted.hash,
@@ -150,10 +161,8 @@ it.each(["ladder", "upholstered"] as const)(
     await expect(second.send(second.request("noCutting"), 204)).rejects.toMatchObject({
       code: "ReservationConflict",
     });
-    const branch = WorldJournal.recover(
-      genesis,
-      structuredClone(cold.captureRootCheckpoint()),
-    ).fork(id("continued"));
+    const parent = WorldJournal.recover(genesis, structuredClone(cold.captureRootCheckpoint()));
+    const branch = parent.fork(id("continued"));
     const last = await scenario.restore(branch, signal);
     if (!last) throw Error("Forked seat missing");
     expect(last.runtime.sample(145).actors).toEqual(frames[63]);
@@ -161,7 +170,11 @@ it.each(["ladder", "upholstered"] as const)(
     expect(last.runtime.sample(210)).toMatchObject({ phase: "vacant", actors: original.actors });
     const next = client(branch, last.runtime, 1);
     expect(await next.send(next.request("take"), 220)).toMatchObject({ kind: "Committed" });
-    expect((await scenario.restore(branch, signal))?.runtime.sample(221).actor).toEqual(
+    const continued = WorldJournal.recoverFork(
+      parent,
+      structuredClone(branch.captureForkCheckpoint()),
+    );
+    expect((await scenario.restore(continued, signal))?.runtime.sample(221).actor).toEqual(
       second.actor,
     );
   },
@@ -262,3 +275,123 @@ it("selects exactly one simultaneous claimant and never authorizes a stale sessi
   expect(() => stale.runtime.sample(10)).toThrow("renewed evidence");
   expect((await scenario.restore(journal, signal))?.runtime.sample(10).actor).toBe(winner);
 });
+
+it("checks a complete lane against the actual deployed stock and a second misplaced body", async () => {
+  const f = await fixture();
+  const [a, b] = f.runtime.actors;
+  if (!a || !b) throw Error("No occupants");
+  const actors = [
+    { id: a, waiting: [-0.65, 1.25] as const },
+    { id: b, waiting: [0.65, 1.25] as const },
+  ];
+  const levels = structuredClone(f.levels);
+  // Move only a distant visible rail into the middle of the approach. The
+  // contact, the rest port and the original solid remain valid on their own.
+  const rail = levels[1]?.geometry.find((batch) =>
+    batch.surfaces.some((s) => s.slot === "frontApron.finish"),
+  );
+  if (!rail) throw Error("Missing rail");
+  for (let i = 2; i < rail.positions.length; i += 3)
+    rail.positions[i] = (rail.positions[i] ?? 0) + 0.66;
+  expect(clearRestLanes(f.runtime.port, { ...f, levels }, actors)).toBe(false);
+  const { construction } = f.prepared;
+  const colliders = construction.colliders.map((c) =>
+    c.part === "frontApron" && c.response === "solid"
+      ? { ...c, pose: { ...c.pose, position: [0, 0, 0.66] as const } }
+      : c,
+  );
+  expect(
+    clearRestLanes(
+      f.runtime.port,
+      { ...f, prepared: { ...f.prepared, construction: { ...construction, colliders } } },
+      actors,
+    ),
+  ).toBe(false);
+});
+
+it("requires an unchanged isolated scene on both live and cold readers", async () => {
+  const { genesis, journal, runtime } = await fixture();
+  const occupant = client(journal, runtime);
+  await occupant.send(occupant.request("reserve"), 8);
+  const { world, timeline, catalog, revision } = journal.head();
+  const type = "interior:KinematicOccupant";
+  const who = id("third");
+  const transaction = journal.begin(
+    {
+      world,
+      timeline,
+      catalog,
+      commandId: id("separateEdit"),
+      hash: await canonicalHash("separateEdit"),
+      expectedRevision: revision,
+    },
+    {
+      world,
+      timeline,
+      continuity: world,
+      roles: [],
+      genesisTypes: [type],
+      subjectGenesis: [],
+      destroyIds: [],
+    },
+  );
+  if (transaction.kind !== "Attempt") throw Error("Missing scene edit");
+  journal.commit(
+    await journal.prepare(
+      transaction.attempt,
+      { events: [{ kind: "Entity.Genesis", entity: { id: who, types: [type] } }], bindings: {} },
+      (check) => check.after.entity(who)?.status === "live",
+    ),
+  );
+  await expect(occupant.settle(104)).rejects.toMatchObject({ code: "StaleRevision" });
+  const cold = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()));
+  expect(await scenario.restore(cold, signal)).toBeUndefined();
+});
+
+it.each(["ladder", "upholstered"] as const)(
+  "confirms both hip contacts against native %s stock without rebuilding during movement",
+  async (style) => {
+    const f = await fixture(style);
+    const bytes = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
+    const havok = await HavokPhysics({ wasmBinary: new Uint8Array(bytes).buffer });
+    const engine = new NullEngine(),
+      scene = new Scene(engine);
+    const builds = vi.spyOn(JoineryChairProvider.prototype, "build");
+    try {
+      scene.useRightHandedSystem = true;
+      if (!scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, havok)))
+        throw Error("Havok unavailable");
+      const physics = scene.getPhysicsEngine();
+      if (!physics) throw Error("No physics engine");
+      const node = new TransformNode("retainedChair", scene);
+      node.position.set(...f.binding.pose.position);
+      const lease = activateSolidBody(node, f.prepared.construction, 128);
+      try {
+        const actor = client(f.journal, f.runtime);
+        expect(await actor.send(actor.request("sit"), 5)).toMatchObject({ kind: "Committed" });
+        const end = 5 + restMotionTicks;
+        for (let tick = 5; tick < end; tick++) f.runtime.sample(tick);
+        const hips = f.runtime.sample(end).actors[0]?.capsules.find((c) => c.id === "pelvis");
+        if (!hips) throw Error("Missing hip");
+        for (const [x, y, z] of [hips.from, hips.to]) {
+          const hit = physics.raycast(new Vector3(x, y, z), new Vector3(x, 0, z));
+          expect(hit.hasHit).toBe(true);
+          expect(hit.hitPointWorld.y).toBeCloseTo(y - hips.radius, 4);
+          expect(hit.hitNormalWorld.y).toBeCloseTo(1, 4);
+        }
+        expect(await actor.settle(end)).toMatchObject({ kind: "Committed" });
+        expect(await actor.send(actor.request("rise", "vacate"), end + 2)).toMatchObject({
+          kind: "Committed",
+        });
+        expect(await actor.settle(end + 2 + restMotionTicks)).toMatchObject({ kind: "Committed" });
+        expect(builds).not.toHaveBeenCalled();
+      } finally {
+        lease.dispose();
+      }
+    } finally {
+      builds.mockRestore();
+      scene.dispose();
+      engine.dispose();
+    }
+  },
+);

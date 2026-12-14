@@ -47,3 +47,10 @@ this isolated proof. Tests cover [admission through forked egress](../../../test
 The actors are collision proxies, not generated people. This does not claim
 a human gait, autonomous room navigation, support load capacity, a Havok
 avatar or recumbent support for beds.
+
+In addition to the analytic lane checks, the targeted integration suite
+activates the actual chair compound in Babylon NullEngine with the native
+Havok WASM module, rays downward from both projected hip contacts, and
+checks the installed physical elevation and normal. It observes no calls to
+the joinery builder across occupation, sampling and egress. These are headless
+physics checks, not a native actor simulation or a visual acceptance test.
