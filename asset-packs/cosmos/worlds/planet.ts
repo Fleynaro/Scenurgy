@@ -1,6 +1,6 @@
 import type { GalleryBuilder, GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import { cosmosHash, cosmosRelief, createCosmosRing, type CosmosVec3 as V } from "../geometry";
-import { mappedShell } from "./atlas";
+import { mappedShell, type PrimaryMapWidth } from "./atlas";
 import { field, resolvedBands } from "./field";
 import { facts, rate } from "./controls";
 import { impacts } from "./impacts";
@@ -202,27 +202,38 @@ function circulation(p: Planet): (d: V) => Sample {
   };
 }
 
-/** @param p - Optical envelopes and wind controls. @param close - Match the primary chart sampling tier.
+/** @param p - Optical envelopes and wind controls. @param primaryWidth - Source texels across
+ * the planet, used to choose a smaller, independently bounded cloud chart.
  * @returns Optional overlapping optical layers.
  * The outer optical profile follows the live view and directional source. Clouds
  * have ordinary diffuse lighting, with no reflected far-side layer at grazing incidence. */
-function air(p: Planet, close: boolean): GalleryMesh[] {
+function air(p: Planet, primaryWidth: PrimaryMapWidth): GalleryMesh[] {
   const meshes: GalleryMesh[] = [];
   const top =
     p.kind === "solid"
       ? 0.018 * p.relief + (p.impacts ? 0.016 * p.impactSize * p.impactDepth : 0)
       : 0;
   if (p.clouds > 0 && p.cloudAlpha > 0) {
+    // Cloud edges are broad translucent fronts, not ground silhouettes. Keep
+    // the HD weather chart in Ultra so it does not add another 6 MiB of texels.
+    const width = primaryWidth === 512 ? 256 : primaryWidth === 1024 ? 512 : 1024;
     const white = pigment(p.cloudShade);
     const flow = field(p.seed + 322, 2.6),
       humidity = field(p.seed + 134, p.cloudScale),
       condensation = field(p.seed + 117, p.cloudScale * 3.7);
     const convection =
-      close && p.lod === "near" ? resolvedBands(p.seed + 134, p.cloudScale, 80) : undefined;
+      width === 1024 && p.lod === "near"
+        ? resolvedBands(p.seed + 134, p.cloudScale, 80)
+        : undefined;
     const weather = mappedShell(
       p,
       rate(p.lod, 112, 48, 28),
-      { part: "weather", material: "cloud-droplets", opacity: p.cloudAlpha, roughness: 1 },
+      {
+        part: "weather",
+        material: "cloud-droplets",
+        opacity: p.cloudAlpha,
+        roughness: 1,
+      },
       (d) => {
         const [x, y, z] = d;
         // Latitude shear rotates the sampling domain, not the displayed sphere. Trigonometric
@@ -258,7 +269,7 @@ function air(p: Planet, close: boolean): GalleryMesh[] {
           region: opacity > 0.48 ? "fronts" : "wisps",
         };
       },
-      { weather: true, close },
+      { weather: true, width },
     );
     // The shell covers one sky. Drawing its far hemisphere with reversed normals
     // would incorrectly light a white stroke through the dark limb.
@@ -275,12 +286,20 @@ function air(p: Planet, close: boolean): GalleryMesh[] {
     const skin = shell(
       p,
       rate(p.lod, 72, 40, 28),
-      { part: "atmosphere", material: "aerosol", opacity: 0.23 * p.atmosphere, roughness: 1 },
+      {
+        part: "atmosphere",
+        material: "aerosol",
+        opacity: 0.23 * p.atmosphere,
+        roughness: 1,
+      },
       (d) => ({ point: oblate(p, d, outer), color: tint }),
     );
     meshes.push({
       ...skin,
-      scatteringShell: { thickness: (outer - 1) / outer, density: p.atmosphere },
+      scatteringShell: {
+        thickness: (outer - 1) / outer,
+        density: p.atmosphere,
+      },
     });
   }
   return meshes;
@@ -398,9 +417,16 @@ class PlanetBuilder implements GalleryBuilder {
   readonly fields = planetControls.fields;
   readonly presets = planetPresets;
 
-  /** @param values - Complete admitted recipe. @param close - Standalone near-map opt-in.
-   * @returns Display-space geometry and independent SI facts. */
-  build(values: GalleryValues, close = false): GalleryModel {
+  /** @param values - Complete admitted recipe. @returns The standard deterministic
+   * projection, independent of gallery quality, also used by system children. */
+  build(values: GalleryValues): GalleryModel {
+    return this.buildMapped(values, 1024);
+  }
+
+  /** @param values - The same complete builder recipe.
+   * @param width - Bounded primary chart width requested by the standalone preview.
+   * @returns Unchanged geometry and SI facts, with higher native paint density only at near LOD. */
+  buildMapped(values: GalleryValues, width: PrimaryMapWidth): GalleryModel {
     const p = planetControls.read(values);
     const globe = mappedShell(
       p,
@@ -410,8 +436,8 @@ class PlanetBuilder implements GalleryBuilder {
         material: p.kind === "solid" ? "crust" : "cloud-deck",
         roughness: p.roughness,
       },
-      p.kind === "solid" ? crust(p, close) : circulation(p),
-      { close },
+      p.kind === "solid" ? crust(p, width >= 2048) : circulation(p),
+      { width },
     );
     return {
       presentation: "space",
@@ -420,7 +446,7 @@ class PlanetBuilder implements GalleryBuilder {
         satellites: p.moonCount,
         ringOuterRadius: p.ringOpacity ? p.ringInner + p.ringWidth : 0,
       },
-      meshes: [globe, ...satellites(p), ...annuli(p), ...air(p, close)],
+      meshes: [globe, ...satellites(p), ...annuli(p), ...air(p, width)],
     };
   }
 }

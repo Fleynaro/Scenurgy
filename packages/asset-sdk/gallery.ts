@@ -51,7 +51,17 @@ export interface GalleryPreset {
   /** Every example is a complete reproducible set of controls. First is card default. */
   readonly values: GalleryValues;
 }
+/** A local inspection request, independent of authored controls and mesh LOD. */
+export type GalleryTextureQuality = "eco" | "standard" | "hd" | "ultra";
+
 export interface GalleryBuilder {
+  /** An optional inspection projection may resample material maps; otherwise
+   * the geometry, parts, UVs, interactions and authored appearance are invariant. */
+  readonly inspectionMapsLod?: "near";
+  buildInspection?(
+    values: GalleryValues,
+    quality: GalleryTextureQuality,
+  ): GalleryModel | Promise<GalleryModel>;
   /** Optional worker-local body adapter. Only advertise support in serialized metadata. */
   readonly equipmentBody?: (values: GalleryValues) => EquipmentBody | Promise<EquipmentBody>;
   /** Opt in only for an immutable, deterministic body depending exclusively

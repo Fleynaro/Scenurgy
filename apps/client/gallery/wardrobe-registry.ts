@@ -1,5 +1,6 @@
 import type {
   GalleryBuilder,
+  GalleryTextureQuality,
   GalleryModel,
   OutfitPreset,
   WearableProvider,
@@ -172,6 +173,7 @@ export async function buildPreview(
   key: string,
   request?: Look,
   wardrobe?: RetainedWardrobe,
+  textureQuality?: GalleryTextureQuality,
 ): Promise<GalleryModel> {
   const card = registry.catalog.items.find((c) => c.key === key);
   if (!card) throw Error("Builder not installed.");
@@ -181,6 +183,8 @@ export async function buildPreview(
   const values = checkedValues(builder, look.values);
   if (!look.outfit.length) {
     if (request) wardrobe?.clear();
+    if (textureQuality !== undefined && builder.buildInspection)
+      return builder.buildInspection(values, textureQuality);
     return builder.build(values);
   }
   if (

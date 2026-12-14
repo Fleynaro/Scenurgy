@@ -13,7 +13,7 @@ import { bindMechanisms } from "./interactions/partition";
 import { discover, measure } from "./catalog";
 import type { Output, Task } from "./jobs";
 import { columns, rows, frames } from "./jobs";
-import { stageFor } from "./rendering/quality";
+import { isViewingQuality, stageFor } from "./rendering/quality";
 import { createThumbnail } from "./rendering/thumbnail";
 
 // A trusted module beside a pack opts it into preview. The player and World registries
@@ -190,15 +190,24 @@ async function run(task: Task): Promise<void> {
     }
     // Thumbnails and source projections cannot borrow the interactive
     // actor. Starting a damage session explicitly releases it above.
+    const sourceQuality =
+      task.kind === "build" &&
+      task.projection !== "source" &&
+      !task.outfit.length &&
+      registry.builders.get(task.key)?.buildInspection &&
+      isViewingQuality(task.textureQuality)
+        ? task.textureQuality
+        : undefined;
     const raw = await buildPreview(
       registry,
       task.key,
       task.kind === "build" ? task : undefined,
       task.kind === "build" && task.projection !== "source" ? wardrobe : undefined,
+      sourceQuality,
     );
-    const metrics = measure(raw);
+    const metrics = measure(raw, sourceQuality === "ultra");
     const model = task.kind === "build" && task.projection !== "source" ? bindMechanisms(raw) : raw;
-    const summary = raw === model ? metrics : measure(model);
+    const summary = raw === model ? metrics : measure(model, sourceQuality === "ultra");
     if (task.kind === "build") {
       const { transfer, receipt } = wardrobe.delivery(raw, model);
       // Reconstruct only the bounded hint. No pack closure or arbitrary

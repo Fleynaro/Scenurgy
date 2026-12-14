@@ -5,43 +5,37 @@
       "pack": "cosmos",
       "model": "planet",
       "preset": 0,
-      "file": "planet-surface-false.png",
-      "quality": "hd",
+      "file": "planet-surface-standard.png",
+      "quality": "standard",
       "context": true,
       "values": {
-        "closeMaps": false,
         "clouds": 0
       },
-      "camera": [
-        1.29,
-        0.858,
-        1.84,
-        0,
-        0,
-        0,
-        0.58
-      ]
+      "camera": [1.29, 0.858, 1.84, 0, 0, 0, 0.58]
     },
     {
       "pack": "cosmos",
       "model": "planet",
       "preset": 0,
-      "file": "planet-surface-true.png",
+      "file": "planet-surface-hd.png",
       "quality": "hd",
       "context": true,
       "values": {
-        "closeMaps": true,
         "clouds": 0
       },
-      "camera": [
-        1.29,
-        0.858,
-        1.84,
-        0,
-        0,
-        0,
-        0.58
-      ]
+      "camera": [1.29, 0.858, 1.84, 0, 0, 0, 0.58]
+    },
+    {
+      "pack": "cosmos",
+      "model": "planet",
+      "preset": 0,
+      "file": "planet-surface-ultra.png",
+      "quality": "ultra",
+      "context": true,
+      "values": {
+        "clouds": 0
+      },
+      "camera": [1.29, 0.858, 1.84, 0, 0, 0, 0.58]
     }
   ]
 }

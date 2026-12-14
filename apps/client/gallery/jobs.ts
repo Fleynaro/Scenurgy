@@ -8,6 +8,7 @@ import type {
   MotionFrame,
   GalleryModel,
   GalleryMesh,
+  GalleryTextureQuality,
 } from "@scenurgy/asset-sdk";
 import type { WardrobeReceipt } from "./retained-wardrobe";
 import type { Look } from "./wardrobe";
@@ -38,7 +39,11 @@ export type Request =
       count: number;
     }
   | { kind: "catalog" }
-  | ({ kind: "build"; readonly projection?: "source" } & Look)
+  | ({
+      kind: "build";
+      readonly projection?: "source";
+      readonly textureQuality?: GalleryTextureQuality;
+    } & Look)
   | { kind: "cover" | "spin"; key: string };
 export type Task = Request & { token: number; trace?: TraceCarrier };
 export type Output =

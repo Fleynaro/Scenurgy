@@ -50,7 +50,7 @@ import {
   ensembleAngle,
   trackingPoint,
 } from "./motion-bounds";
-import { stageFor, mipBytes, sampling, type ViewingQuality } from "./quality";
+import { stageFor, highDetail, mipBytes, sampling, type ViewingQuality } from "./quality";
 import { orbitRadius } from "./bounds";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
@@ -70,7 +70,7 @@ export type CameraView =
 /** Independent inspection controls. All are local to the currently open viewer. */
 export interface ViewOptions {
   /** Opt in to an admitted pack hint. Absent/false keeps the neutral stage. */ readonly context?: boolean;
-  /** Host sampling only; never forwarded to a builder. Defaults to standard. */ readonly quality?: ViewingQuality;
+  /** Local inspection quality, independent of geometry. Defaults to standard. */ readonly quality?: ViewingQuality;
   /** Stage lighting rig. */ readonly light: GalleryLight;
   /** Show metric floor subdivisions when above the floor. */ readonly grid: boolean;
   /** Draw model triangles as edges. */ readonly wireframe: boolean;
@@ -94,6 +94,7 @@ export interface MotionLayer {
 
 /** One scene/context reused across parameter edits, picks and camera changes. */
 export interface Viewer {
+  readonly maxTextureSize: number;
   /** Local actuators for this exact installed instance, if any. */
   readonly interactions: InteractionPlayer | undefined;
   /** @param start - Start a transient layer on the current model.
@@ -316,7 +317,7 @@ export function createViewer(
       result.disableDepthWrite = !!source.background;
       result.metallic = source.metallic ?? 0;
       if (source.detail?.strength) {
-        const detail = new Microstructure(result, source.detail, quality.tier === "hd");
+        const detail = new Microstructure(result, source.detail, highDetail(quality.tier));
         if (
           source.detail.kind === "weave" ||
           source.detail.kind === "laminate" ||
@@ -329,9 +330,9 @@ export function createViewer(
       if (source.weathering && source.weathering > 0)
         new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
       if (grain > 0 && engine.getCaps().standardDerivatives)
-        finishLeases.push(new StockGrain(result, grain, quality.tier === "hd"));
+        finishLeases.push(new StockGrain(result, grain, highDetail(quality.tier)));
       result.enableSpecularAntiAliasing =
-        quality.tier === "hd" && engine.getCaps().standardDerivatives;
+        highDetail(quality.tier) && engine.getCaps().standardDerivatives;
       result.roughness = source.roughness ?? 0.7;
       result.alpha = source.opacity ?? 1;
       // Thin open sheets are legitimate gallery geometry and can be inspected from underneath.
@@ -894,6 +895,7 @@ export function createViewer(
   }
   stage.light(options.light, options.intensity);
   return {
+    maxTextureSize: engine.getCaps().maxTextureSize,
     get interactions() {
       return interactions;
     },
@@ -1106,12 +1108,12 @@ export function createViewer(
         quality = samples(next.quality);
         if (engine.getHardwareScalingLevel() !== 1 / quality.scale)
           engine.setHardwareScalingLevel(1 / quality.scale);
-        for (const finish of finishLeases) finish.setQuality(quality.tier === "hd");
+        for (const finish of finishLeases) finish.setQuality(highDetail(quality.tier));
         for (const { texture } of maps.values())
           texture.anisotropicFilteringLevel = quality.anisotropy;
         for (const finish of finishes.values())
           finish.enableSpecularAntiAliasing =
-            quality.tier === "hd" && engine.getCaps().standardDerivatives;
+            highDetail(quality.tier) && engine.getCaps().standardDerivatives;
       }
       if (switchScene || switchQuality) {
         if (items.length) treatment();

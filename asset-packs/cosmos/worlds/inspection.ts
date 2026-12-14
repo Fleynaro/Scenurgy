@@ -1,45 +1,73 @@
-import type { GalleryBuilder, GalleryValues, GalleryModel } from "@scenurgy/asset-sdk";
+import type {
+  GalleryBuilder,
+  GalleryField,
+  GalleryTextureQuality,
+  GalleryValues,
+  GalleryModel,
+} from "@scenurgy/asset-sdk";
+import type { PrimaryMapWidth } from "./atlas";
 import { planet } from "./planet";
 import { smallBody } from "./small-body";
 
-interface PrimaryCard extends GalleryBuilder {
-  build(values: GalleryValues, close?: boolean): GalleryModel;
+/** Standalone renderer opt-in. The original system providers never carry it. */
+interface StandaloneBodyCard extends GalleryBuilder {
+  readonly inspectionMapsLod: "near";
+  /** @param values - The unchanged builder recipe.
+   * @param quality - Source budget admitted by the Gallery, never read from values.
+   * @returns A model at the recipe's LOD, with an atlas only if applicable. */
+  buildInspection(values: GalleryValues, quality: GalleryTextureQuality): GalleryModel;
 }
+
+/** One of the deterministic builders shared with the space system. */
+interface PrimaryCard extends GalleryBuilder {
+  /** @param values - Complete admitted recipe. @param width - Bounded atlas width.
+   * @returns Same geometry at any texture tier, including when no texture applies. */
+  buildMapped(values: GalleryValues, width: PrimaryMapWidth): GalleryModel;
+}
+
+const primaryWidths = {
+  eco: 512,
+  standard: 1024,
+  hd: 2048,
+  ultra: 4096,
+} as const;
+
+/** This retired control exists only to validate earlier files before
+ * discarding it. It is never exposed as a control, preset or worker value. */
+const retiredMapField: GalleryField = {
+  key: "closeMaps",
+  kind: "toggle",
+  label: "Close-up maps",
+};
 
 /**
  * @param source - A real, synchronous primary-body provider, not a preview mesh.
- * @returns The standalone editor with an explicit opt-in to denser source texels.
+ * @returns The standalone adapter with a local source sampling capability.
  *
- * This is deliberately outside the recipes consumed by durable Worlds and
- * multi-body compositions. A system cannot accidentally request 2K maps on
- * every planet, nor can a viewer-quality change silently re-run the provider.
+ * Keep the ordinary provider input exact. A system cannot inherit a viewer's
+ * Ultra choice, and an old serialized checkbox cannot override current quality.
  */
-function inspectionCard(source: PrimaryCard): GalleryBuilder {
-  const additions = { closeMaps: false };
+function inspectionCard(source: PrimaryCard): StandaloneBodyCard {
   return {
     ...source,
-    previousSettings: [{ fields: source.fields, additions }],
-    fields: [
-      ...source.fields,
+    inspectionMapsLod: "near",
+    previousSettings: [
+      ...(source.previousSettings ?? []),
       {
-        key: "closeMaps",
-        kind: "toggle",
-        label: "Close-up maps · 2K",
-        group: "Body",
-        visibleWhen: [{ lod: ["near"] }],
-        help: "Sample the original surface at 2048 × 1024 and any cloud layer at 1024 × 512. Up to 10 MiB of source pixels. Independent of viewer HD.",
+        fields: [...source.fields, retiredMapField],
+        additions: {},
+        retired: ["closeMaps"],
       },
     ],
-    presets: source.presets.map((preset) => ({
-      ...preset,
-      values: { ...preset.values, ...additions },
-    })),
-    build(values) {
-      const { closeMaps, ...recipe } = values;
-      if (typeof closeMaps !== "boolean") throw new RangeError("Cosmos: invalid closeMaps");
-      return source.build(recipe, closeMaps);
+    build: source.build.bind(source),
+    buildInspection(values, quality) {
+      if (!Object.hasOwn(primaryWidths, quality))
+        throw new RangeError("Cosmos: invalid inspection map quality");
+      return source.buildMapped(values, primaryWidths[quality]);
     },
   };
 }
 
-export const standaloneWorlds: readonly GalleryBuilder[] = [planet, smallBody].map(inspectionCard);
+export const standaloneWorlds: readonly StandaloneBodyCard[] = [planet, smallBody].map(
+  inspectionCard,
+);

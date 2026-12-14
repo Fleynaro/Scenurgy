@@ -69,6 +69,7 @@ export type {
   GalleryPreset,
   GalleryBuilder,
   GalleryMesh,
+  GalleryTextureQuality,
   GalleryDetail,
   GalleryStage,
   GalleryModel,

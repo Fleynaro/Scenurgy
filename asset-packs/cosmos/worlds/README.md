@@ -64,9 +64,9 @@ scattering, particle integration or a collision-free dynamical swarm.
 
 ## Close inspection
 
-The high-detail tier decouples colour resolution from sphere tessellation. A
+Source texture quality is separate from sphere tessellation. The standard
 1024 × 512 sRGB8 map resolves the primary surface. If enabled, weather gets its
-own 512 × 256 RGBA8 layer with advected fronts and an independent optical mask.
+own standard 512 × 256 RGBA8 layer with advected fronts and an independent optical mask.
 No vertex colour is emitted on a mapped draw: multiplying the same sample twice
 would darken the ground and square the alpha of cloud fringes. Both maps are
 generated from the same seeded fields that drive the mesh. They are not image
@@ -94,12 +94,16 @@ node_modules/.bin/vitest run --minWorkers=1 --maxWorkers=1 tests/unit/assets/cos
 node_modules/.bin/eslint asset-packs/cosmos/worlds tests/unit/assets/cosmos-worlds.test.ts
 ```
 
-31 focused tests cover all 20 recipes at all three LODs, repeated buffer hashes,
+The geometry suite covers all 20 recipes at all three LODs, repeated buffer hashes,
 actual per-triangle winding, normalized normals, semantic partitions, invalid input,
 slider extremes, independent scale, sea coverage, a tilted ring gap, moon identity,
 closed contact topology, independent tail curvature, transparent cloud coverage,
 UV bounds and seam continuity. A pure-ocean analytical probe checks atlas texel
 centres against the scalar kernel at both poles and both sides of the seam.
+The [inspection integration suite](../../../tests/integration/assets/cosmos-inspection.test.ts)
+also exercises the installed cards, all four atlas tiers at near LOD and the
+unmapped lower LODs. It checks real texel buffers, unchanged geometry and
+validating, lossless migration of the other values in old settings files.
 The combined run with the 12 space system tests passed in a private worktree
 using local aliases for the SDK and package exports under integration.
 
@@ -156,28 +160,55 @@ Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=c
 
 ## Near inspection maps
 
-For a single planet or small body in the asset inspector, turn on **Close-up maps · 2K** at near LOD. The selector resamples the procedural field, not the previous image. The separate **HD** viewer setting changes the rendering budget without rebuilding the planet. Older drafts open with the source control off. The space-system composer and World recipes do not inherit this inspection override.
+Use the **Eco**, **Standard**, **HD** or **Ultra HD** quality control above
+the Models viewport. There is no separate source-resolution checkbox.
+[The standalone preview adapter](inspection.ts) evaluates the seeded field
+at each new texel, not an enlarged or sharpened copy of the previous image.
+This changes near textures only, without changing the sphere, semantic
+regions, material bindings or any recipe values. The geometry LOD control
+stays independent: Mid and Far use vertex colour and allocate neither charts
+nor maps. The space-system composer never inherits the preview selection.
+Settings from the earlier **Close-up maps** version preserve every authored
+field and retire the checkbox; the active toolbar sets the inspection quality.
 
-A near surface goes from 1024 × 512 to 2048 × 1024. Near weather, when present, goes from 512 × 256 to 1024 × 512. Mid and far still use no charts. On solid worlds the near option resolves finer drainage, dry basins, mineral deposits, snow and shoals from the same erosion and weather fields, without changing the control-defined coast or mesh. The larger weather chart can still show soft cloud fronts. No satellite maps, image sharpening, painted light or shadow masks are involved.
+| Quality | Primary | Weather, when present | Source RGBA8 bytes with weather |
+| --- | --- | --- | ---: |
+| Eco | 512 × 256 | 256 × 128 | 655,360 |
+| Standard | 1024 × 512 | 512 × 256 | 2,621,440 |
+| HD | 2048 × 1024 | 1024 × 512 | 10,485,760 |
+| Ultra HD | 4096 × 2048 | 1024 × 512 | 35,651,584 |
 
-**Fixed-camera check** · 1280 × 720 Chromium / SwiftShader, HD on for both. The same Earth recipe uses seed 156 with cloud coverage set to zero so the coast and inland colours stay visible. Open the images at their original size.
+Ultra HD requires a renderer that supports 4096-pixel textures. Weather keeps
+the HD chart even at Ultra: diffuse clouds do not need a ground-quality grid.
+The byte counts are exact source arrays, not geometry, GPU mips, temporary
+allocations or a mobile performance measurement. On solid worlds the higher
+tiers reveal finer drainage, basins, mineral deposits, snow and shoals;
+asteroids gain fine mineral grains on their exposed faces. The albedo contains
+intrinsic pigment only, not highlights, directional lighting or shadow masks.
 
-| Original source maps | Close-up maps |
+**Earlier fixed-camera inspection** · 1280 × 720 Chromium / SwiftShader.
+This compares the same cloudless Earth, seed 156, with 1K and 2K source maps
+while holding the old viewer's HD renderer constant. It does not show a 4K
+map. Open the images at their original size.
+
+| Standard source (1K) | HD source (2K) |
 | --- | --- |
 | [![Default source, cloudless](../previews/hd/planet-surface-false.png)](../previews/hd/planet-surface-false.png) | [![Resampled source, cloudless](../previews/hd/planet-surface-true.png)](../previews/hd/planet-surface-true.png) |
 
-Use [close.json](../previews/hd/close.json) instead of the main plan in the [reproduction command](../previews/hd/README.md#repeat) for this pair.
-
-With the default clouds restored, the measured model payload changes from 3,850,416 to 11,714,736 B. RGBA8 plus mip levels changes from 3,495,256 to 13,981,016 B, a separate graphics estimate. The viewer still reports 53,840 triangles, four calls including the sky. Higher source quality costs additional synthesis time and memory: leave it disabled for distant work and constrained devices.
+Use [close.json](../previews/hd/close.json) instead of the main plan in the
+[reproduction command](../previews/hd/README.md#repeat) to repeat the camera
+with the current shared quality control. With defaults, the earlier measured
+payload changed from 3,850,416 to 11,714,736 B and still used 53,840
+triangles and four calls including the sky.
 
 ## HD inspection
 
 Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
 
-**Planets and moons · Earth · Close-up maps**
+**Planets and moons · Earth · 2K source**
 
-![Planets and moons, Earth · Close-up maps, rendered in the asset inspector](../previews/hd/planet.jpg)
+![Planets and moons, Earth · 2K source, rendered in the asset inspector](../previews/hd/planet.jpg)
 
-**Asteroids and comets · Rocky asteroid · Close-up maps**
+**Asteroids and comets · Rocky asteroid · earlier 2K source**
 
-![Asteroids and comets, Rocky asteroid · Close-up maps, rendered in the asset inspector](../previews/hd/small-body.jpg)
+![Asteroids and comets, Rocky asteroid · 2K source, rendered in the asset inspector](../previews/hd/small-body.jpg)

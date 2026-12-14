@@ -25,13 +25,16 @@ The worker resolves each [optional GalleryStage](../../../../packages/asset-sdk/
 
 A hint contains only data. The optional camera is `[eyeX, eyeY, eyeZ, targetX, targetY, targetZ, verticalFov]`, metres and radians. Without a camera, `elevation` in ±1.45 radians can override the first orbit pitch. Practical lamp coordinates are in the same local frame, range in metres, intensity in candela and colour packed as sRGB. Invalid coordinates, excess lights or an unsupported profile discard the hint, not the owner or its geometry. The worker and viewer both validate incoming data. The sky and receiver do not participate in selection, depth extents, collisions or ownership.
 
-**Rendering quality** changes rasterization and material sampling on the existing model. It never rebuilds it, changes LOD or rewrites a recipe. The bounds below are maxima, not guaranteed framebuffer dimensions. Driver texture limits, physical pixel ratio and canvas size may reduce them.
+**Rendering quality** changes rasterization and material sampling in Models. Cards with an inspection map provider can also resample the source maps at the current geometry tier. This never changes the authored recipe or LOD. Cards with fixed maps keep their exact textures; scaling the framebuffer is not a replacement for sharper source data. The bounds below are maxima, not guaranteed framebuffer dimensions. Driver texture limits, physical pixel ratio and canvas size may reduce them.
 
 | Preset             | DPR | Frame pixels | Texture anisotropy | Shadow edge | Incident-light probe |
 | ------------------ | --: | -----------: | -----------------: | ----------: | -------------------- |
 | Eco                |   1 |    1,048,576 |                 2× |         512 | Off                  |
 | Standard (initial) | 1.7 |    2,359,296 |                 4× |       1,024 | If supported         |
 | HD                 |   2 |    4,194,304 |                 8× |       2,048 | If supported         |
+| Ultra HD           |   3 |    6,291,456 |                16× |       2,048 | If supported         |
+
+Close Cosmos surface maps use 512 / 1024 / 2048 / 4096 pixels across respectively. A lower GPU texture limit selects the highest supported source tier; the toolbar reports the source edge actually loaded. Ultra's larger map limit is restricted to explicitly requested local inspection. World, composition, thumbnails and normal gallery packets retain their previous hard caps.
 
 The [context host](context.ts) uses a maximum of one camera-relative sky box and one existing floor draw. At most four lights run simultaneously: a second practical replaces the edge light. Practicals use smooth range-limited inverse-square attenuation, not a shadow cubemap per lamp. Grounded subjects reuse a single shadow target, refreshed when illumination, geometry or pose changes. Ungrounded space projections retain only a 1 × 1 placeholder. The linear incident-radiance cube costs 32,760 uncompressed RGBA8 bytes with mips and the [optional orbital moisture field](stars.ts) costs 21,844. Neither is a coloured shadow on the subject. ACES applies to contextual PBR draws. This is an inspection stage, not full light transport or a baked World lightmap.
 

@@ -3,6 +3,14 @@ import type { CosmosVec3 as V } from "../geometry";
 import type { Body } from "./controls";
 import { get, shell, turn, unit, type Sample } from "./mesh";
 
+/** Bounded widths of the equirectangular primary chart. Higher widths are
+ * for local inspection only; regular model and composition builds stay at 1024. */
+export type PrimaryMapWidth = 512 | 1024 | 2048 | 4096;
+
+/** Weather uses a smaller, power-of-two chart. Both kinds have twice as
+ * many longitude samples as latitude samples. */
+type MapWidth = 256 | PrimaryMapWidth;
+
 /** 12-bit linear indexing has less than half an sRGB8 step of error even at the
  * steepest point in the sRGB toe. Reuse this private table over a whole map rather
  * than evaluating three fractional powers per texel on the worker's hot path. */
@@ -13,25 +21,29 @@ const encode = Uint8Array.from({ length: 4097 }, (_, i) => {
 
 /** @param sample - The same body-local field used by geometry and semantic picks.
  * @param alpha - Only weather supplies coverage. All solids have opaque texels.
- * @param close - Re-evaluate the same continuous field twice as densely on each axis.
+ * @param width - Admitted source width in texels, not a renderer scale factor.
  * @returns A power-of-two, row-major equirectangular map. North is V=0; no vertical flip.
  * A texel spans one longitude interval. Sampling its centre leaves a half-interval
  * on both sides of the prime meridian for the renderer's repeating U filter. */
-function paint(sample: (d: V) => Sample, alpha: boolean, close: boolean) {
-  // Fixed ceilings, not a caller-provided dimension. Keep the same half-step
-  // convention and seam period; never filter or sharpen the smaller bitmap.
-  const width = (alpha ? 512 : 1024) * (close ? 2 : 1),
-    height = width / 2,
+function paint(sample: (d: V) => Sample, alpha: boolean, width: MapWidth) {
+  // Keep the same half-step convention and seam period at every tier.
+  // Never allocate or filter another, smaller, source image first.
+  const height = width / 2,
     rgba = new Uint8Array(width * height * 4);
   const cos = Float64Array.from({ length: width }, (_, j) => Math.cos((turn * (j + 0.5)) / width));
   const sin = Float64Array.from({ length: width }, (_, j) => Math.sin((turn * (j + 0.5)) / width));
+  // A sampler reads its direction synchronously; only its current colour
+  // and coverage are consumed here. Reuse the point on the 8M-texel path.
+  const direction: [number, number, number] = [0, 0, 0];
   let i = 0;
   for (let row = 0; row < height; row++) {
     const polar = (Math.PI * (row + 0.5)) / height,
-      r = Math.sin(polar),
-      y = Math.cos(polar);
+      r = Math.sin(polar);
+    direction[1] = Math.cos(polar);
     for (let j = 0; j < width; j++) {
-      const pixel = sample([r * get(cos, j), y, r * get(sin, j)]),
+      direction[0] = r * get(cos, j);
+      direction[2] = r * get(sin, j);
+      const pixel = sample(direction),
         rgb = pixel.color;
       rgba[i++] = get(encode, Math.round(unit(rgb[0]) * 4096));
       rgba[i++] = get(encode, Math.round(unit(rgb[1]) * 4096));
@@ -44,7 +56,8 @@ function paint(sample: (d: V) => Sample, alpha: boolean, close: boolean) {
 
 /** @param body - Static body axes and LOD. @param segments - Even number of longitude sectors.
  * @param style - One material finish. @param sample - Direction-space colour, displacement and labels.
- * @param options - Independent cloud coverage and standalone near-map sampling.
+ * @param options - Optional cloud coverage and admitted atlas width. Ordinary
+ * bodies and weather default to 1024 and 512 texels, respectively.
  * @returns The regular welded shell at mid/far; a UV-charted copy at near. Lighting
  * normals come from the welded shell *before* the chart is split. Positions and normals
  * of chart copies are bit-identical; the seam and pole fan introduce no optical cracks.
@@ -55,7 +68,7 @@ export function mappedShell(
   segments: number,
   style: Parameters<typeof shell>[2],
   sample: (d: V) => Sample,
-  options: { readonly weather?: true; readonly close?: boolean } = {},
+  options: { readonly weather?: true; readonly width?: MapWidth } = {},
 ): GalleryMesh {
   const mesh = shell(body, segments, style, sample);
   if (body.lod !== "near") return mesh;
@@ -131,6 +144,9 @@ export function mappedShell(
     indices,
     color: [1, 1, 1],
     ...(mesh.surfaces ? { surfaces: mesh.surfaces } : {}),
-    surfaceMap: { ...paint(sample, options.weather === true, options.close === true), uv },
+    surfaceMap: {
+      ...paint(sample, options.weather === true, options.width ?? (options.weather ? 512 : 1024)),
+      uv,
+    },
   };
 }

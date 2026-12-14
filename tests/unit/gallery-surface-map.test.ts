@@ -42,6 +42,17 @@ describe("gallery texture transport and presentation", () => {
     );
   });
 
+  it("admits a 4K source only in explicit inspection and charges all bytes", () => {
+    const rgba = new Uint8Array(4096 * 2048 * 4);
+    const surfaceMap = { width: 4096, height: 2048, rgba, uv };
+    const model = { meshes: [{ ...quad, surfaceMap }] };
+    expect(() => measure(model)).toThrow(/Invalid gallery surface map/u);
+    expect(measure(model, true).bytes).toBe(rgba.byteLength + 92);
+    expect(() =>
+      new GallerySurfaceMapBudget(true).bytes({ ...surfaceMap, height: 4096 }, 4),
+    ).toThrow(/Invalid gallery surface map/u);
+  });
+
   it("rejects unsupported maps before texture allocation", () => {
     const check = new GallerySurfaceMapBudget();
     expect(() => check.bytes({ width: 3, height: 2, rgba: new Uint8Array(24), uv }, 4)).toThrow();

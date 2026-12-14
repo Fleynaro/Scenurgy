@@ -4,7 +4,12 @@
 
 Status: **7 of 7 Gallery cards captured and visually inspected**, one recipe per card. These are native Babylon.js WebGL stills in Chromium 134 on Linux / SwiftShader, not reference art or CPU thumbnails. Inspection checks framing, readable material separation and visible defects on these views; it does not certify every preset, camera or device.
 
-The planet and asteroid use the explicit Close-up maps option. A composed system keeps its original child map budgets and authored sky. The Earth recipe is a synthetic Earth-like field, not a geographically accurate map.
+The planet and asteroid captures use 2K source maps. Those earlier images
+used a separate checkbox; the current plan requests that resolution via
+the viewer's **HD** quality tier. The asteroid plan now includes the
+refined high-detail mineral pigment. A composed system keeps its original
+child map budgets and authored sky. The Earth recipe is a synthetic
+Earth-like field, not a geographically accurate map.
 
 ## Repeat
 
@@ -20,8 +25,8 @@ SCENURGY_REVIEW_WIDTH=1280 node tools/provider-fixtures/asset-review.mjs /tmp/re
 
 | Image | Example | Seed | Detail | Profile | Triangles | Calls | Stage | Buffers (B) | Maps (B) |
 | --- | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [`planet`](planet.jpg) | Earth · Close-up maps | 156 | near | orbit | 53840 | 4 | 1 | 11714736 | 13981016 |
-| [`small-body`](small-body.jpg) | Rocky asteroid · Close-up maps | 156 | near | orbit | 32064 | 3 | 1 | 9114784 | 11184812 |
+| [`planet`](planet.jpg) | Earth · 2K source | 156 | near | orbit | 53840 | 4 | 1 | 11714736 | 13981016 |
+| [`small-body`](small-body.jpg) | Rocky asteroid · earlier 2K source | 156 | near | orbit | 32064 | 3 | 1 | 9114784 | 11184812 |
 | [`star`](star.jpg) | Sun | 1729 | near | orbit | 82080 | 4 | 1 | 4160064 | 2796204 |
 | [`star-sky`](star-sky.jpg) | Dark Milky Way | 1729 | near | orbit | 122032 | 2 | 0 | 5947224 | 0 |
 | [`galaxy`](galaxy.jpg) | Blue grand design | 2707 | near | orbit | 113348 | 9 | 1 | 6347488 | 0 |

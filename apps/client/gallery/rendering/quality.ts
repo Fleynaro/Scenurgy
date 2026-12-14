@@ -1,14 +1,35 @@
 import type { EngineCapabilities } from "@babylonjs/core/Engines/engineCapabilities";
-import type { GalleryStage, GalleryModel, GalleryBuilder } from "@scenurgy/asset-sdk";
+import type {
+  GalleryStage,
+  GalleryModel,
+  GalleryBuilder,
+  GalleryTextureQuality,
+} from "@scenurgy/asset-sdk";
 
-/** Sampling is a local viewing decision. Changing it must never call a builder,
- * change an authored UV, replace a part, or silently request a different LOD. */
-export type ViewingQuality = "eco" | "standard" | "hd";
+/** Local sampling and optional source-map resolution; never an authored setting. */
+export type ViewingQuality = GalleryTextureQuality;
+
+export function isViewingQuality(value: unknown): value is ViewingQuality {
+  return value === "eco" || value === "standard" || value === "hd" || value === "ultra";
+}
+
+/** Resolve the actual source tier before allocating provider data. */
+export function textureQualityFor(quality: ViewingQuality, maxEdge: number): ViewingQuality {
+  if (maxEdge < 1024 || quality === "eco") return "eco";
+  if (maxEdge < 2048 || quality === "standard") return "standard";
+  if (maxEdge < 4096 || quality === "hd") return "hd";
+  return "ultra";
+}
+
+export function highDetail(quality: ViewingQuality): boolean {
+  return quality === "hd" || quality === "ultra";
+}
 
 const limits = {
   eco: { dpr: 1, pixels: 1_048_576, anisotropy: 2, shadow: 512 },
   standard: { dpr: 1.7, pixels: 2_359_296, anisotropy: 4, shadow: 1024 },
   hd: { dpr: 2, pixels: 4_194_304, anisotropy: 8, shadow: 2048 },
+  ultra: { dpr: 3, pixels: 6_291_456, anisotropy: 16, shadow: 2048 },
 } as const;
 
 /** Resolve one independently bounded target, including extreme panoramic viewports.
@@ -31,7 +52,7 @@ export function sampling(
   height: number,
   dpr: number,
 ) {
-  const tier: ViewingQuality = quality === "eco" || quality === "hd" ? quality : "standard";
+  const tier: ViewingQuality = isViewingQuality(quality) ? quality : "standard";
   const budget = limits[tier],
     edge = Math.max(1, Math.min(caps.maxRenderTextureSize, caps.maxTextureSize));
   const w = Math.max(1, width),

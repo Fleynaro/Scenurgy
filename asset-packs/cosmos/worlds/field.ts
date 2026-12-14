@@ -89,12 +89,13 @@ export function field(seed: number, frequency: number) {
  * @param ceiling - Highest band resolved by the relevant equirectangular chart.
  * @returns Four *signed* resolved bands, excluding broad continental colour.
  *
- * A 2048-column atlas has ~326 texels per reference radius at its equator.
- * Stop at 160 cells/radius (80 for weather). Use the existing 2.03 scale
+ * On a 2048-column atlas, about 326 texels/radius at the equator admit 160
+ * cells/radius (80 on its half-width weather map). Double this band limit
+ * on a native 4096-column chart. Use the existing 2.03 scale
  * sequence and 1013 seed stride, so the mineral streaks follow the actual
  * landscape. Neither view, orientation nor screen position is an input.
  */
-export function resolvedBands(seed: number, frequency: number, ceiling: 80 | 160) {
+export function resolvedBands(seed: number, frequency: number, ceiling: 80 | 160 | 320) {
   if (!Number.isFinite(frequency) || frequency <= 0) throw new RangeError("Invalid geology scale");
   let f = Math.min(frequency, ceiling / (2.03 * 2.03)),
     address = seed;

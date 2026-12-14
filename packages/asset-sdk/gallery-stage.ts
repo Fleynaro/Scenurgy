@@ -1,5 +1,11 @@
 import type { EquipmentBody } from "./equipment/contract";
-import type { GalleryBuilder, GalleryModel, GalleryStage, GalleryValues } from "./gallery";
+import type {
+  GalleryBuilder,
+  GalleryModel,
+  GalleryStage,
+  GalleryTextureQuality,
+  GalleryValues,
+} from "./gallery";
 
 /** A trusted, worker-local projection; only its data result crosses to the viewer. */
 type StageHint =
@@ -31,8 +37,19 @@ export function stagedGallery(
     // Do not turn a synchronous builder into an async one or start a build
     // while merely enumerating cards. This also works with frozen providers.
     const equipment = card.equipmentBody?.bind(card);
+    const inspect = card.buildInspection?.bind(card);
     return {
       ...card,
+      ...(inspect
+        ? {
+            buildInspection(values: GalleryValues, quality: GalleryTextureQuality) {
+              const result = inspect(values, quality);
+              return "then" in result
+                ? result.then((model) => present(values, model))
+                : present(values, result);
+            },
+          }
+        : {}),
       build(values: GalleryValues) {
         const result = card.build(values);
         return "then" in result

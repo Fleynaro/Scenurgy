@@ -298,7 +298,8 @@ export function createStage(scene: Scene) {
       // Four simultaneous lights is the default PBR shader budget. A second
       // authored practical displaces the studio edge rather than passing five.
       rim.setEnabled((context?.lights?.length ?? 0) < 2);
-      const soilTier = quality.tier === "hd" ? 4 : quality.tier === "standard" ? 3 : 2;
+      const soilTier =
+        quality.tier === "hd" || quality.tier === "ultra" ? 4 : quality.tier === "standard" ? 3 : 2;
       grid.stock = floor === "panel" ? 1 : floor === "earth" ? soilTier : 0;
     },
     /** @returns Workbench resources independent of model vertices and parts. */

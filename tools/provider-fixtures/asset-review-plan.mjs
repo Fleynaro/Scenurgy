@@ -40,7 +40,7 @@ export function readReviewPlan(raw) {
       !Number.isSafeInteger(preset) ||
       preset < 0 ||
       preset > 1023 ||
-      !["eco", "standard", "hd"].includes(quality) ||
+      !["eco", "standard", "hd", "ultra"].includes(quality) ||
       typeof context !== "boolean"
     )
       throw fail();

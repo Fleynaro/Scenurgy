@@ -25,7 +25,7 @@ test("changes the Gallery environment and sampling without replacing the model o
   await expect(options).toHaveValue("standard");
   await expect(canvas).toHaveAttribute("data-stage", "deck");
   await expect(canvas).toHaveAttribute("data-quality", "standard");
-  for (const tier of ["hd", "eco", "standard"]) {
+  for (const tier of ["hd", "ultra", "eco", "standard"]) {
     await options.selectOption(tier);
     await ready();
     await expect(canvas).toHaveAttribute("data-quality", tier);

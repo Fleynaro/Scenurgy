@@ -1,7 +1,7 @@
 import type { GalleryBuilder, GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import { cosmosHash, cosmosRelief, type CosmosVec3 as V } from "../geometry";
-import { mappedShell } from "./atlas";
-import { field } from "./field";
+import { mappedShell, type PrimaryMapWidth } from "./atlas";
+import { field, resolvedBands } from "./field";
 import { facts, rate } from "./controls";
 import { impacts } from "./impacts";
 import { frame, mix, pigment, ramp, shade, shell, surface, unit, type Sample } from "./mesh";
@@ -27,10 +27,12 @@ function envelope(p: Small, [x, y, z]: V): number {
   return p.form === "ridge" ? radius * (1 - 0.29 * p.ridge * ramp(0, 0.54, Math.abs(y))) : radius;
 }
 
-/** @param p - Nucleus parameters. @returns Reusable sampler shared by ground vertices and boulder anchors.
+/** @param p - Nucleus parameters.
+ * @param width - Upper bound on resolved paint wavelengths in the near atlas.
+ * @returns Reusable sampler shared by ground vertices and boulder anchors.
  * The normalized radial height remains positive under every legal combination. Subtractive
  * impacts operate as a fraction of local bulk rather than a fixed cut through the neck. */
-function rock(p: Small): (d: V) => Sample {
+function rock(p: Small, width: PrimaryMapWidth): (d: V) => Sample {
   const matrix = pigment(p.stone),
     mineral = pigment(p.mineral),
     inclusion = pigment(p.inclusion);
@@ -38,6 +40,13 @@ function rock(p: Small): (d: V) => Sample {
   const fracture = field(p.seed, p.scale),
     dust = field(p.seed + 191, p.scale * 5.1),
     mineralGrain = field(p.seed + 97, p.scale * 12.8);
+  // The near map can resolve crushed mineral grains smaller than exposed
+  // strata. Use the same geology sequence and contrast knob rather than
+  // adding a sharpness filter, directional light or a second material toggle.
+  const fines =
+    p.lod === "near" && width >= 2048 && p.texture > 0
+      ? resolvedBands(p.seed + 97, p.scale * 12.8, width === 4096 ? 320 : 160)
+      : undefined;
   return (d) => {
     const [x, y, z] = d;
     const height = fracture(d),
@@ -59,10 +68,16 @@ function rock(p: Small): (d: V) => Sample {
       mineral,
       ramp(0.05, 0.53, 0.62 * height + 0.48 * grain + 0.26 * chips + 0.07),
     );
-    const color = shade(
+    let color = shade(
       mix(rock, inclusion, vein),
       p.albedo * (1 + grain * 0.72 * p.texture + 0.47 * chips) * hit.value,
     );
+    if (fines) {
+      // Locally exposed grain gives crisp pigment variation at grazing
+      // scale without changing the surface normal, strata or impact shape.
+      const expose = 0.52 + 0.48 * ramp(0.02, 0.45, grain + vein * 0.24);
+      color = shade(color, 1 + 0.67 * p.texture * expose * fines(d));
+    }
     const section =
       p.form === "contact"
         ? x < -0.09
@@ -74,7 +89,11 @@ function rock(p: Small): (d: V) => Sample {
           ? "ridge"
           : "crust";
     const region = section + "." + (hit.mark || (vein > 0.46 ? "strata" : "matrix"));
-    return { point: [x * radius, y * radius * p.breadth, z * radius * p.depth], color, region };
+    return {
+      point: [x * radius, y * radius * p.breadth, z * radius * p.depth],
+      color,
+      region,
+    };
   };
 }
 
@@ -161,18 +180,30 @@ class SmallBodyBuilder implements GalleryBuilder {
   readonly fields = smallControls.fields;
   readonly presets = smallPresets;
 
-  /** @param values - Complete recipe snapshot. @param close - Standalone near-map opt-in.
-   * @returns Independently seed-addressed display meshes with SI metadata. */
-  build(values: GalleryValues, close = false): GalleryModel {
+  /** @param values - Complete admitted recipe. @returns The regular map budget,
+   * used unchanged for system composition as well as the standard preview. */
+  build(values: GalleryValues): GalleryModel {
+    return this.buildMapped(values, 1024);
+  }
+
+  /** @param values - The same complete builder recipe.
+   * @param width - Admitted independent source resolution for a near preview.
+   * @returns Independently seed-addressed surfaces with unchanged geometry and SI metadata. */
+  buildMapped(values: GalleryValues, width: PrimaryMapWidth): GalleryModel {
     const p = smallControls.read(values),
-      sample = rock(p);
+      sample = rock(p, width);
     const meshes = [
       mappedShell(
         p,
         rate(p.lod, 176, 56, 26),
-        { part: "nucleus", material: "regolith", roughness: p.roughness, metallic: p.metal },
+        {
+          part: "nucleus",
+          material: "regolith",
+          roughness: p.roughness,
+          metallic: p.metal,
+        },
         sample,
-        { close },
+        { width },
       ),
     ];
     if (p.boulderCount) meshes.push(fragments(p, sample, false));
@@ -199,7 +230,11 @@ class SmallBodyBuilder implements GalleryBuilder {
     if (p.activity && p.dustLength) meshes.push(plume(p, false));
     return {
       presentation: "space",
-      facts: { ...facts(p), boulders: p.boulderCount, fragments: p.debrisCount },
+      facts: {
+        ...facts(p),
+        boulders: p.boulderCount,
+        fragments: p.debrisCount,
+      },
       meshes,
     };
   }

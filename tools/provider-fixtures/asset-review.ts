@@ -4,7 +4,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
 import { discover, measure } from "../../apps/client/gallery/catalog";
 import { createViewer } from "../../apps/client/gallery/rendering";
-import { stageFor } from "../../apps/client/gallery/rendering/quality";
+import { stageFor, textureQualityFor } from "../../apps/client/gallery/rendering/quality";
 import { initialLook } from "../../apps/client/gallery/wardrobe";
 import {
   buildPreview,
@@ -17,7 +17,7 @@ interface Frame {
   readonly model: string;
   readonly file: string;
   readonly preset: number;
-  readonly quality: "eco" | "standard" | "hd";
+  readonly quality: "eco" | "standard" | "hd" | "ultra";
   readonly context: boolean;
   readonly values?: GalleryValues;
   readonly camera?: readonly [number, number, number, number, number, number, number];
@@ -58,11 +58,6 @@ export async function capture(request: Frame) {
   const look = initialLook(installed.catalog, item, preset);
   if (look.key !== key && request.values && Object.keys(request.values).length)
     throw Error("Wearable overrides must target its verified body/look");
-  const built = await buildPreview(installed, look.key, {
-    ...look,
-    values: { ...look.values, ...request.values },
-  });
-  const summary = measure(built);
   const prior = document.querySelector("canvas"),
     canvas = prior?.cloneNode(false);
   if (!prior || !(canvas instanceof HTMLCanvasElement)) throw Error("Missing review canvas");
@@ -71,6 +66,12 @@ export async function capture(request: Frame) {
   prior.replaceWith(canvas);
   const viewer = createViewer(canvas, () => {});
   try {
+    const display = { ...look, values: { ...look.values, ...request.values } };
+    const sourceQuality = item.hasInspectionMaps
+      ? textureQualityFor(quality, viewer.maxTextureSize)
+      : undefined;
+    const built = await buildPreview(installed, look.key, display, undefined, sourceQuality);
+    const summary = measure(built, sourceQuality === "ultra");
     const options = {
       light: "studio",
       rotate: false,

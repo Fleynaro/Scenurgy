@@ -26,6 +26,9 @@ export interface GallerySurfaceMap {
 /** One per model or composition. Charge unique backing stores, not just the
  * visible length of a view; compatible draws may intentionally share pixels. */
 export class GallerySurfaceMapBudget {
+  // Only the standalone Gallery's explicitly requested Ultra provider gets
+  // the larger extent. World, composition and default publication stay bounded.
+  constructor(private readonly ultra = false) {}
   readonly #counted = new Set<ArrayBuffer>();
   readonly #layouts = new Map<Uint8Array, readonly [number, number, boolean, boolean]>();
 
@@ -48,9 +51,9 @@ export class GallerySurfaceMapBudget {
           !Number.isFinite(map.alphaCutoff) ||
           map.alphaCutoff <= 0 ||
           map.alphaCutoff > 1)) ||
-      !axis(width) ||
-      !axis(height) ||
-      width * height > 2_097_152 ||
+      !axis(width, this.ultra ? 4096 : 2048) ||
+      !axis(height, this.ultra ? 4096 : 2048) ||
+      width * height > (this.ultra ? 8_388_608 : 2_097_152) ||
       !(rgba instanceof Uint8Array) ||
       !(uv instanceof Float32Array) ||
       !(rgba.buffer instanceof ArrayBuffer) ||
@@ -78,9 +81,9 @@ export class GallerySurfaceMapBudget {
   }
 }
 
-/** @param n - Mipmapped image dimension. Power-of-two supports repeat on phones. */
-function axis(n: number): boolean {
-  return Number.isSafeInteger(n) && n > 0 && n <= 2048 && (n & (n - 1)) === 0;
+/** @param n - Mipmapped image dimension. @param limit - Admitted viewport scope. */
+function axis(n: number, limit: number): boolean {
+  return Number.isSafeInteger(n) && n > 0 && n <= limit && (n & (n - 1)) === 0;
 }
 
 /** @param value - Raster coverage claim emitted by a provider. */

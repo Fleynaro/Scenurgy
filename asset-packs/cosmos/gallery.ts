@@ -5,8 +5,8 @@ import { starlightGallery } from "./starlight";
 import { deepSkyGallery } from "./deep-sky";
 import { makeSystemGallery } from "./system";
 
-// Same providers, different budgets. Only a standalone inspector offers
-// close-up sampling; the system composer still receives its exact schemas.
+// Only standalone bodies opt in to the Gallery source texture tier.
+// The system composer still receives its exact schemas and default budgets.
 const otherBodies: readonly GalleryBuilder[] = [...starlightGallery, ...deepSkyGallery];
 const system = makeSystemGallery([...worldsGallery, ...otherBodies]);
 

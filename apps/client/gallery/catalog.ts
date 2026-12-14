@@ -16,11 +16,12 @@ import type { Wearable } from "./wardrobe";
 export { checkedValues };
 
 /** Metadata only. Provider closures never cross the worker boundary. */
-export type Card = Omit<GalleryBuilder, "build" | "equipmentBody"> & {
+export type Card = Omit<GalleryBuilder, "build" | "equipmentBody" | "buildInspection"> & {
   readonly pack: string;
   readonly key: string;
   readonly wearable?: Wearable;
   readonly acceptsEquipment?: true;
+  readonly hasInspectionMaps?: true;
 };
 export interface Catalog {
   readonly items: readonly Card[];
@@ -166,6 +167,12 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
           presets,
           tags,
           heavy: !!heavy,
+          ...(typeof builder.buildInspection === "function"
+            ? {
+                hasInspectionMaps: true,
+                ...(builder.inspectionMapsLod && { inspectionMapsLod: builder.inspectionMapsLod }),
+              }
+            : {}),
           ...(builder.equipmentBody
             ? {
                 acceptsEquipment: true as const,
@@ -224,11 +231,11 @@ function optionalFlag(flag: unknown): boolean {
 
 /** @param model - Output in right-handed metres. @returns Counts and measured extents.
  * Reject bad streams before either the rasterizer or GPU touches an unchecked index. */
-export function measure(model: GalleryModel): Summary {
+export function measure(model: GalleryModel, ultra = false): Summary {
   let vertices = 0,
     triangles = 0,
     bytes = 0;
-  const textureBudget = new GallerySurfaceMapBudget();
+  const textureBudget = new GallerySurfaceMapBudget(ultra);
   if (!model.meshes.length || model.meshes.length > 4096) throw Error("Invalid part count.");
   for (const mesh of model.meshes) {
     const { positions: p, normals: n, indices: t, colors: c } = mesh;

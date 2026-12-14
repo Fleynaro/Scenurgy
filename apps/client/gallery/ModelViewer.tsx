@@ -33,6 +33,7 @@ import { RigInspector } from "./RigInspector";
 import type { RigPlayer } from "./rendering/rig";
 import { createViewer } from "./rendering";
 import type { CameraView, Viewer, ViewOptions } from "./rendering";
+import { isViewingQuality, textureQualityFor } from "./rendering/quality";
 import "./viewer.css";
 
 import type { Draft } from "./motion/playback";
@@ -68,6 +69,7 @@ type Displayed = Extract<Output, { kind: "build" }> & {
   look: Look;
   player: RigPlayer | undefined;
   interactions: InteractionPlayer | undefined;
+  textureEdge: number;
 };
 type Edit = { look: Look; before: Look[]; after: Look[] };
 /** A submitted recipe owns its continuity token. Subsequent draft edits
@@ -129,6 +131,7 @@ export default function ModelViewer({
   const [auto, setAuto] = useState(!!entry.wearable || !item.heavy);
   const [displayed, display] = useState<Displayed>();
   const [options, configure] = useState(defaultView);
+  const [textureLimit, setTextureLimit] = useState(2048);
   const [busy, wait] = useState(true),
     [error, fail] = useState(""),
     [message, say] = useState(
@@ -160,6 +163,14 @@ export default function ModelViewer({
   const draftDetail = useRef<DetailEdit | undefined>(undefined);
   const pending = !sameLook(target, look);
   const dirty = !displayed || !sameLook(displayed.look, look);
+  const targetCard = catalog.items.find((card) => card.key === target.key);
+  const nativeAtCurrentLod =
+    targetCard?.hasInspectionMaps &&
+    !target.outfit.length &&
+    (!targetCard.inspectionMapsLod || target.values.lod === targetCard.inspectionMapsLod);
+  const sourceQuality = nativeAtCurrentLod
+    ? textureQualityFor(options.quality ?? "standard", textureLimit)
+    : undefined;
   const worn =
     tab === "outfit" && selected ? cards.get(selected.provider) : undefined;
   const editor = worn ?? item;
@@ -294,6 +305,7 @@ export default function ModelViewer({
     if (!canvas.current) return;
     try {
       engine.current = createViewer(canvas.current, choose);
+      setTextureLimit(engine.current.maxTextureSize);
     } catch {
       fail(
         "WebGL could not start. Check hardware acceleration and reopen this model.",
@@ -323,7 +335,7 @@ export default function ModelViewer({
     if (!engine.current) return;
     wait(true);
     fail("");
-    return session.request({ kind: "build", ...target }, (r) => {
+    return session.request({ kind: "build", ...target, ...(sourceQuality && { textureQuality: sourceQuality }) }, (r) => {
       wait(false);
       if (r.kind === "error") {
         fail(r.error);
@@ -335,7 +347,7 @@ export default function ModelViewer({
         // Do not transplant a live door onto a different object, seed or
         // loaded preset. Only an explicit representation change is a handoff.
         const carry =
-          prior && sameInstanceDetail(prior, target, request.detail)
+          prior && (prior === target || sameInstanceDetail(prior, target, request.detail))
             ? engine.current.interactions?.checkpoint()
             : undefined;
         const player = engine.current.setModel(r.model, !prior, carry);
@@ -352,12 +364,12 @@ export default function ModelViewer({
         if (draftDetail.current === request.detail) draftDetail.current = undefined;
         highlight(null);
         configure((o) => (o.isolate ? { ...o, isolate: false } : o));
-        display({ ...r, look: target, player, interactions });
+        display({ ...r, look: target, player, interactions, textureEdge: engine.current.reviewStats().largestMap });
       } catch {
         fail("Could not display the new geometry. Try another preset.");
       }
     });
-  }, [session, request, target]);
+  }, [session, request, target, sourceQuality]);
   useEffect(() => {
     engine.current?.setOptions(options);
   }, [options]);
@@ -583,21 +595,27 @@ export default function ModelViewer({
               </button>
               <select
                 aria-label="Rendering quality"
-                title="Rendering quality · independent of model geometry"
+                title={
+                  nativeAtCurrentLod
+                    ? "Rendering and source texture resolution · " +
+                      (displayed?.textureEdge ? displayed.textureEdge + " px currently loaded" : "loading")
+                    : targetCard?.inspectionMapsLod
+                      ? "Rendering quality · source texture maps require Near LOD"
+                      : "Rendering quality · fixed source maps"
+                }
+                disabled={range}
+                data-texture-edge={displayed?.textureEdge ?? 0}
                 value={options.quality}
                 onChange={(event) => {
                   const quality = event.currentTarget.value;
-                  if (
-                    quality === "eco" ||
-                    quality === "standard" ||
-                    quality === "hd"
-                  )
+                  if (isViewingQuality(quality))
                     configure({ ...options, quality });
                 }}
               >
                 <option value="eco">Eco</option>
                 <option value="standard">Standard</option>
                 <option value="hd">HD</option>
+                <option value="ultra">Ultra HD</option>
               </select>
             </div>
             <div className="light-modes detail-controls">

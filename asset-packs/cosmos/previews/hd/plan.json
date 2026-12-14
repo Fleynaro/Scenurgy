@@ -7,10 +7,7 @@
       "preset": 0,
       "file": "planet.jpg",
       "quality": "hd",
-      "context": true,
-      "values": {
-        "closeMaps": true
-      }
+      "context": true
     },
     {
       "pack": "cosmos",
@@ -18,10 +15,7 @@
       "preset": 0,
       "file": "small-body.jpg",
       "quality": "hd",
-      "context": true,
-      "values": {
-        "closeMaps": true
-      }
+      "context": true
     },
     {
       "pack": "cosmos",
