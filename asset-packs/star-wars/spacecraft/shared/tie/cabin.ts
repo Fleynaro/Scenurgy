@@ -1,12 +1,14 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { lampFace, registerBed, registerLamp, sideGauge } from "./pilot-trim";
 import type { Vec3 } from "@scenurgy/contracts";
 import { across, add, front, mid, mul, up, tau } from "../panel-writer";
 import type { Layout, Put } from "./drawing";
 import type { TieControls } from "./parameters";
 
-/** A fitted interior shared by both airframes. The entire cabin lies below the
+/** A fitted interior shared by all three airframes. The entire cabin lies below the
  * roof aperture. The pilot approaches from +Y, sits facing +Z and looks
  * through real transparent glazing. A missing cabin emits no pilot sockets. */
-export function cabin(p: TieControls, l: Layout, put: Put) {
+export function cabin(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQuality) {
   if (!p.interior) return;
   const { floor, cy, seatY: y, seatZ: z } = l,
     w = p.seatWidth,
@@ -20,7 +22,13 @@ export function cabin(p: TieControls, l: Layout, put: Put) {
     [0, floor, 0],
     "joint",
     (m) => {
-      m.tube([0, floor - 0.04, 0], [0, floor, 0], 0.55, 0.57, m.n(24, 16, 8));
+      m.tube(
+        [0, floor - 0.04, 0],
+        [0, floor, 0],
+        0.55,
+        0.57,
+        m.n(quality === "eco" ? 12 : 24, 16, 8),
+      );
     },
     1,
   );
@@ -169,9 +177,9 @@ export function cabin(p: TieControls, l: Layout, put: Put) {
       0,
     );
   }
-  yoke(p, l, put);
-  consoles(p, l, put);
-  bulkheads(p, l, put);
+  yoke(p, l, put, quality);
+  consoles(p, l, put, quality);
+  bulkheads(p, l, put, quality);
   // A raised octagonal equipment rail and eight inset steel vanes are
   // deliberately opaque. The aft enclosure is not a second windshield.
   const centre: Vec3 = [0, cy + 0.012, -0.753];
@@ -219,7 +227,10 @@ export function cabin(p: TieControls, l: Layout, put: Put) {
 }
 /** Two gripped uprights on a stepped spindle, rather than an ornamental
  * texture on the glazing. Grip centres are the public hand-target datums. */
-function yoke(p: TieControls, l: Layout, put: Put) {
+function yoke(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQuality) {
+  const eco = quality === "eco",
+    detail = quality === "high" || quality === "ultra" ? quality : undefined,
+    precise = quality === "ultra";
   const z = p.yokeReach,
     y = l.cy - 0.235,
     o: Vec3 = [0, y, z],
@@ -231,9 +242,15 @@ function yoke(p: TieControls, l: Layout, put: Put) {
     o,
     "metal",
     (m) => {
-      m.tube(a, o, 0.064, 0.05);
+      m.tube(a, o, 0.064, 0.05, eco ? 8 : m.n(14, 9, 6), !detail);
       m.box(o, [0.224, 0.163, 0.134]);
-      m.tube([0, y, z - 0.116], [0, y, z - 0.065], 0.071, 0.076, m.n(16, 10, 8));
+      m.tube(
+        [0, y, z - 0.116],
+        [0, y, z - 0.065],
+        0.071,
+        0.076,
+        m.n(eco ? 8 : precise ? 32 : detail ? 20 : 16, 10, 8),
+      );
     },
     1,
   );
@@ -253,7 +270,7 @@ function yoke(p: TieControls, l: Layout, put: Put) {
             [h[0], y + t * 0.048, z - 0.08],
             0.014,
             0.014,
-            6,
+            detail ? 10 : 6,
           );
       },
       0,
@@ -266,7 +283,15 @@ function yoke(p: TieControls, l: Layout, put: Put) {
     o,
     "edge",
     (m) => {
-      m.tube([0, y, z - 0.13], [0, y, z - 0.116], 0.05, 0.057, 10);
+      if (detail) {
+        // Both radii meet the shoulder of the column. The back end is hidden;
+        // an exposed rolled shoulder and visible cap cost less than two closed solids.
+        const base: Vec3 = [0, y, z - 0.116],
+          face: Vec3 = [0, y, z - 0.13],
+          n = precise ? 32 : 16;
+        m.tube(base, face, 0.057, 0.05, n, false);
+        m.ring(face, up, across, 0.05, 0, n);
+      } else m.tube([0, y, z - 0.13], [0, y, z - 0.116], 0.05, 0.057, eco ? 6 : 10);
     },
     1,
   );
@@ -280,12 +305,13 @@ function yoke(p: TieControls, l: Layout, put: Put) {
       b,
       "joint",
       (m) => {
-        m.ring(b, up, across, 0.008, 0, 8);
+        m.ring(b, up, across, 0.008, 0, precise ? 12 : eco ? 6 : 8);
       },
       0,
     );
   }
   const head: Vec3 = [0, y + 0.112, z + 0.026];
+  const strip = detail ? lampFace(head) : undefined;
   put(
     "column.display",
     "panel",
@@ -294,6 +320,7 @@ function yoke(p: TieControls, l: Layout, put: Put) {
     "bezel",
     (m) => {
       m.box(head, [0.186, 0.076, 0.108], -0.16);
+      strip?.hood(m);
     },
     1,
   );
@@ -306,7 +333,8 @@ function yoke(p: TieControls, l: Layout, put: Put) {
       at,
       i % 3 === 0 ? "light" : "signal",
       (m) => {
-        m.box(at, [0.014, 0.012 + (i % 3) * 0.009, 0.009]);
+        if (detail && strip) strip.lamp(m, i, detail);
+        else m.box(at, [0.014, 0.012 + (i % 3) * 0.009, 0.009]);
       },
       0,
     );
@@ -323,8 +351,13 @@ function yoke(p: TieControls, l: Layout, put: Put) {
       grip,
       "pad",
       (m) => {
-        m.tube(lo, hi, 0.025, 0.022, m.n(12, 7, 6));
-        m.tube(lo, [side * 0.08, y - 0.036, z], 0.026, 0.031, 8);
+        m.tube(lo, hi, 0.025, 0.022, m.n(eco ? 6 : precise ? 20 : detail ? 16 : 12, 7, 6), !detail);
+        if (detail) {
+          // The spindle meets the handle at its lower end. Close the exposed
+          // underside and cover that join with a rounded heel stop.
+          m.tube(add(lo, [0, -0.009, 0]), add(lo, [0, 0.012, 0]), 0.027, 0.033, 12);
+        }
+        m.tube(lo, [side * 0.08, y - 0.036, z], 0.026, 0.031, eco ? 6 : detail ? 12 : 8);
       },
       1,
     );
@@ -335,7 +368,18 @@ function yoke(p: TieControls, l: Layout, put: Put) {
       hi,
       "metal",
       (m) => {
-        m.box(hi, [0.068, 0.072, 0.062], -0.19);
+        if (detail) {
+          // Cast shoulder narrows onto the handle shaft and flares only
+          // beneath the thumbwheel. The button still uses its authored mount.
+          m.beam(
+            add(hi, [0, -0.036, 0.006]),
+            add(hi, [0, 0.036, -0.006]),
+            mul(across, 0.027),
+            mul(front, 0.029),
+            mul(across, 0.035),
+            mul(front, 0.032),
+          );
+        } else m.box(hi, [0.068, 0.072, 0.062], -0.19);
       },
       1,
     );
@@ -352,7 +396,7 @@ function yoke(p: TieControls, l: Layout, put: Put) {
           [hi[0] + 0.017, hi[1] + 0.033, hi[2] - 0.042],
           0.012,
           0.012,
-          8,
+          precise ? 16 : detail ? 12 : eco ? 6 : 8,
         );
       },
       0,
@@ -377,7 +421,7 @@ function yoke(p: TieControls, l: Layout, put: Put) {
         at,
         "joint",
         (m) => {
-          m.tube(at, add(at, mul(up, 0.005)), 0.026, 0.026, 8, false);
+          m.tube(at, add(at, mul(up, 0.005)), 0.026, 0.026, precise ? 12 : eco ? 6 : 8, false);
         },
         0,
       );
@@ -386,12 +430,16 @@ function yoke(p: TieControls, l: Layout, put: Put) {
 }
 /** The shelf positions depend on cushion width, never on camera placement.
  * A shallow backwards rake makes keys visible beneath the pilot's sightline. */
-function consoles(p: TieControls, l: Layout, put: Put) {
+function consoles(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQuality) {
+  const eco = quality === "eco",
+    detail = quality === "high" || quality === "ultra" ? quality : undefined;
   for (const side of [-1, 1]) {
     const id = side < 0 ? "portBank" : "starboardBank",
       x = side * (p.seatWidth / 2 + 0.197),
       y = l.floor + p.console;
     const o: Vec3 = [x, y - 0.065, 0.14];
+    const display: Vec3 = [x, y + 0.105, 0.492];
+    const gauge = detail ? sideGauge(display, side, detail) : undefined;
     put(
       id,
       "panel",
@@ -400,6 +448,7 @@ function consoles(p: TieControls, l: Layout, put: Put) {
       "metal",
       (m) => {
         m.box(o, [0.267, 0.14, 0.85], -0.095);
+        gauge?.stock(m);
       },
       1,
     );
@@ -426,7 +475,18 @@ function consoles(p: TieControls, l: Layout, put: Put) {
         base,
         i % 3 === 0 ? "edge" : "metal",
         (m) => {
-          m.box(base, [0.106, 0.028, 0.035], -0.095);
+          if (detail) {
+            // Asymmetric key top raked toward the pilot. Retain 9 mm
+            // between adjacent rocker envelopes even with every slot filled.
+            m.beam(
+              add(base, [0, -0.014, 0]),
+              add(base, [0, 0.018, 0.002]),
+              mul(across, 0.053),
+              [0, 0.0017, 0.0175],
+              mul(across, 0.043),
+              [0, 0.003, 0.012],
+            );
+          } else m.box(base, [0.106, 0.028, 0.035], -0.095);
         },
         0,
       );
@@ -438,12 +498,20 @@ function consoles(p: TieControls, l: Layout, put: Put) {
         dot,
         i % 4 ? "signal" : "light",
         (m) => {
-          m.box(dot, [0.012, 0.014, 0.026], -0.095);
+          if (detail || eco) {
+            // Flush lens on the sloping deck, no buried sides or underside.
+            const canted = 0.011 / Math.cos(0.095);
+            const point = (a: number, b: number): Vec3 => [
+              dot[0] + a * 0.006,
+              y + 0.007 + canted + 0.0005 + Math.tan(0.095) * (dot[2] + b * 0.013 - 0.14),
+              dot[2] + b * 0.013,
+            ];
+            m.sheet(up, point(-1, -1), point(1, -1), point(1, 1), point(-1, 1));
+          } else m.box(dot, [0.012, 0.014, 0.026], -0.095);
         },
         0,
       );
     }
-    const display: Vec3 = [x, y + 0.105, 0.492];
     put(
       id + ".display",
       "panel",
@@ -452,6 +520,7 @@ function consoles(p: TieControls, l: Layout, put: Put) {
       "joint",
       (m) => {
         m.box(display, [0.204, 0.177, 0.11], 0.23);
+        gauge?.plate(m);
       },
       1,
     );
@@ -464,7 +533,8 @@ function consoles(p: TieControls, l: Layout, put: Put) {
         b,
         j === 0 ? "light" : "signal",
         (m) => {
-          m.box(b, [0.123 - (j % 3) * 0.028, 0.008, 0.014], 0.23);
+          if (gauge) gauge.readout(m, j);
+          else m.box(b, [0.123 - (j % 3) * 0.028, 0.008, 0.014], 0.23);
         },
         0,
       );
@@ -507,7 +577,9 @@ function consoles(p: TieControls, l: Layout, put: Put) {
 /** Recessed triangular instrument cassettes encircle both ends of the seat.
  * Mirror positions only: the stock and lamp channels remain independently
  * adjustable. The top stays clear for the boarding cylinder. */
-function bulkheads(p: TieControls, l: Layout, put: Put) {
+function bulkheads(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQuality) {
+  const eco = quality === "eco",
+    detail = quality === "high" || quality === "ultra" ? quality : undefined;
   for (const s of [-1, 1]) {
     const lamp = l.lights(s),
       name = s < 0 ? "wallL" : "wallR";
@@ -531,7 +603,13 @@ function bulkheads(p: TieControls, l: Layout, put: Put) {
         line,
         "light",
         (m) => {
-          m.tube(add(line, mul(front, -0.289)), add(line, mul(front, 0.289)), 0.011, 0.011, 8);
+          m.tube(
+            add(line, mul(front, -0.289)),
+            add(line, mul(front, 0.289)),
+            0.011,
+            0.011,
+            eco ? 5 : 8,
+          );
         },
         1,
       );
@@ -544,6 +622,7 @@ function bulkheads(p: TieControls, l: Layout, put: Put) {
         c: Vec3 = [s * 0.746, l.cy - 0.33, z],
         d: Vec3 = [s * 0.34, l.cy - 0.6, z];
       const out = mul(front, -q);
+      const pressed = q === 1 ? detail : undefined;
       put(
         face,
         "panel",
@@ -553,6 +632,19 @@ function bulkheads(p: TieControls, l: Layout, put: Put) {
         (m) => {
           m.sheet(out, a, b, c);
           m.sheet(out, a, c, d);
+          if (pressed) {
+            // Move the two diagonal ties to the perimeter; they must
+            // not pass through the new raised cabinets.
+            for (const [u, v] of [
+              [a, b],
+              [b, c],
+              [c, d],
+              [d, a],
+            ] as const)
+              m.bar(u, v, out, 0.027, 0.036);
+            registerBed(m, s, l.cy, z, pressed);
+            return;
+          }
           for (const [u, v] of [
             [a, b],
             [a, c],
@@ -574,7 +666,14 @@ function bulkheads(p: TieControls, l: Layout, put: Put) {
             o,
             i === 3 ? "light" : "signal",
             (m) => {
-              m.box(o, [0.015, 0.098 - (i % 3) * 0.021, 0.011]);
+              if (pressed) registerLamp(m, s, sy, l.cy, z, i, pressed);
+              else if (eco) {
+                // Thin single-sided apertures are sufficient on the Eco strip.
+                const len = (0.098 - (i % 3) * 0.021) / 2;
+                const corner = (a: number, b: number): Vec3 =>
+                  add(o, [a * 0.0075, b * len, q * 0.0313]);
+                m.sheet(out, corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1));
+              } else m.box(o, [0.015, 0.098 - (i % 3) * 0.021, 0.011]);
             },
             0,
           );

@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { anchors, construction, type TieKit } from "../../shared/tie/construction";
 import { inspection, renderTie } from "../../shared/tie/preview";
 import { linker } from "../../shared/tie/provider";
@@ -51,6 +52,10 @@ export const bomberConstruction = (patch: Partial<BomberControls> = {}) =>
 export const bomberAnchors = (patch: Partial<BomberControls> = {}) =>
   anchors(bomberKit, decodeBomberParameters(patch));
 /** @param level - One of 0/1/2. @param patch - Editable physical controls.
+ * @param quality - Optional near cockpit detailing, independent of materials.
  * @returns Validated provider output, independently of the stage camera. */
-export const buildTieBomber = (level = 0, patch: Partial<BomberControls> = {}) =>
-  renderTie(bomberKit, level, decodeBomberParameters(patch));
+export const buildTieBomber = (
+  level = 0,
+  patch: Partial<BomberControls> = {},
+  quality?: GalleryGeometryQuality,
+) => renderTie(bomberKit, level, decodeBomberParameters(patch), quality);

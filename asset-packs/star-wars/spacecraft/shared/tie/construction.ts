@@ -4,6 +4,7 @@ import type {
   ColliderRecipe,
   LocalPose,
   GalleryStage,
+  GalleryGeometryQuality,
 } from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import { starKey } from "../../ships/cruiser/identity";
@@ -65,14 +66,19 @@ export const limits = [29000, 12400, 4900].map((maxTriangles) => ({
   maxBytes: 78 * maxTriangles,
 }));
 /** @param kit - Wing-module contract. @param p - Complete physical assignment.
+ * @param quality - Optional sampling/detail for the pilot station, never its physical identity.
  * @returns A tiny deferred surface tree. No vertex computation during prepare. */
-export function drawing<P extends TieParameters>(kit: TieKit<P>, p: P) {
+export function drawing<P extends TieParameters>(
+  kit: TieKit<P>,
+  p: P,
+  quality: GalleryGeometryQuality = "standard",
+) {
   const l = layout(p),
     list: Piece[] = [];
   const put: Put = (id, role, parent, at, coat, draw, through = 2) =>
     list.push({ id, role, parent, at, coat, draw, through });
   shell(p, l, put, kit.tailExtension?.(p) ?? 0);
-  cabin(p, l, put);
+  cabin(p, l, put, quality);
   kit.draw(p, l, put);
   return list;
 }

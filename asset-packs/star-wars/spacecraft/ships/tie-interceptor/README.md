@@ -4,6 +4,8 @@
 
 ![TIE Interceptor, folded arrays and open forward notch](tie-in.jpg)
 
+**Pilot eye → Near** exposes [four independent cockpit geometry tiers](../../shared/tie/README.md#pilot-station-geometry), from Eco fittings to a raised Ultra instrument panel. The material selector remains independent.
+
 In **Models → Star Wars → TIE Interceptor**, start with **Imperial
 interceptor**. This is a separate [airframe](index.ts), not a paint
 variant. Each side has a waist at hub height and two canted wings.

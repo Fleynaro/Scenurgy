@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { tieCard } from "../../shared/tie/card";
 import { linker } from "../../shared/tie/provider";
 import { anchors, construction, type TieKit } from "../../shared/tie/construction";
@@ -44,8 +45,13 @@ export const interceptorConstruction = (patch: Partial<InterceptorControls> = {}
   construction(interceptorKit, decodeInterceptor(patch));
 export const interceptorAnchors = (patch: Partial<InterceptorControls> = {}) =>
   anchors(interceptorKit, decodeInterceptor(patch));
-export const buildTieInterceptor = (level = 0, patch: Partial<InterceptorControls> = {}) =>
-  renderTie(interceptorKit, level, decodeInterceptor(patch));
+/** @param level - 0 near, 1 mid, 2 far. @param patch - Physical edits.
+ * @param quality - Optional near cockpit detailing, independent of the material tier. */
+export const buildTieInterceptor = (
+  level = 0,
+  patch: Partial<InterceptorControls> = {},
+  quality?: GalleryGeometryQuality,
+) => renderTie(interceptorKit, level, decodeInterceptor(patch), quality);
 /** @param overrides - Independent physical edits, not a binary style selector. */
 const preset = (
   name: string,

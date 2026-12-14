@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { array } from "./arrays";
 import { tieDesign, tieProvider } from "../../shared/tie/identity";
 import {
@@ -50,6 +51,11 @@ export const tieConstruction = (patch: Partial<TieControls> = {}) =>
   construction(fighterKit, fighterKit.decode(patch));
 export const tieAnchors = (patch: Partial<TieControls> = {}) =>
   anchors(fighterKit, fighterKit.decode(patch));
-/** Build the physical representation independently of Gallery camera controls. */
-export const buildTieFighter = (level = 0, patch: Partial<TieControls> = {}) =>
-  renderTie(fighterKit, level, fighterKit.decode(patch));
+/** Build the physical representation independently of Gallery camera controls.
+ * @param level - Distance. @param patch - Physical edits.
+ * @param quality - Optional near cockpit detailing, independent of materials. */
+export const buildTieFighter = (
+  level = 0,
+  patch: Partial<TieControls> = {},
+  quality?: GalleryGeometryQuality,
+) => renderTie(fighterKit, level, fighterKit.decode(patch), quality);

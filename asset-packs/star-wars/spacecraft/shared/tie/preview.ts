@@ -1,4 +1,9 @@
-import type { AssetConstruction, GalleryModel, GalleryStage } from "@scenurgy/asset-sdk";
+import type {
+  AssetConstruction,
+  GalleryModel,
+  GalleryStage,
+  GalleryGeometryQuality,
+} from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { starKey } from "../../ships/cruiser/identity";
@@ -82,6 +87,7 @@ export async function renderTie<P extends TieParameters>(
   kit: TieKit<P>,
   level: number,
   p: P,
+  quality?: GalleryGeometryQuality,
 ): Promise<TieModel> {
   if (![0, 1, 2].includes(level)) throw RangeError("Unsupported TIE/ln level");
   const pack = await inspection(kit);
@@ -98,6 +104,7 @@ export async function renderTie<P extends TieParameters>(
     (data) => {
       built = data;
     },
+    quality,
   );
   if (!built) throw Error("Missing checked TIE construction");
   const hatch = tieHatchControl(built, review.meshes, p);

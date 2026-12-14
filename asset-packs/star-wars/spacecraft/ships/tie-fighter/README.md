@@ -4,6 +4,8 @@
 
 ![TIE/ln in orbit, front quarter](tie-ln.jpg)
 
+**Pilot eye → Near** exposes [four independent cockpit geometry tiers](../../shared/tie/README.md#pilot-station-geometry), from Eco fittings to a raised Ultra instrument panel. The material selector remains independent.
+
 In **Models → Star Wars → Imperial TIE Fighter**, select **Imperial patrol**
 and **Scene view**. The hexagons are two-sided six-sector collectors with
 metal frames, foil conductors, paired radial braces and stepped hubs. The

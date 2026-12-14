@@ -37,7 +37,7 @@ export function linker<P extends TieParameters>(kit: TieKit<P>) {
         prepare: (input: ProviderInput<P>, control: ProviderControl) =>
           prepareExterior(edition, pin.digest, input, control),
         build: (
-          { prepared, level, budget }: BuildRequest<ExteriorRecipe<P>>,
+          { prepared, level, budget, geometryQuality }: BuildRequest<ExteriorRecipe<P>>,
           control: ProviderControl,
         ): ProviderResult<BuiltAsset> => {
           control.signal.throwIfAborted();
@@ -50,7 +50,9 @@ export function linker<P extends TieParameters>(kit: TieKit<P>) {
           )
             return { kind: "Unknown", reason: "BudgetExceeded" };
           const p = prepared.parameters;
-          const geometry = fabricate(p, level, drawing(kit, p), control.signal);
+          // Preserve both cheaper cuts even when the device can afford a dense cockpit.
+          const pieces = drawing(kit, p, level === 0 ? geometryQuality : undefined);
+          const geometry = fabricate(p, level, pieces, control.signal);
           control.signal.throwIfAborted();
           return {
             kind: "Witness",

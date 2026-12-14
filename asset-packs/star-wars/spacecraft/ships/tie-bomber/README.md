@@ -2,6 +2,8 @@
 
 ![Default twin hulls and inward-folded arrays in orbit](hd.jpg)
 
+**Pilot eye → Near** exposes [four independent cockpit geometry tiers](../../shared/tie/README.md#pilot-station-geometry), from Eco fittings to a raised Ultra instrument panel. The material selector remains independent.
+
 The TIE/sa keeps **one** [TIE family cockpit](../../shared/tie/construction.ts) and adds a second, opaque cylinder. From the front, the crew viewport is on the viewer's left. The dark spot at the centre of the other dome is a recessed metal plate, not a second window. From behind, both ends are sealed.
 
 The two supplied front-quarter studies inform the proportions and panel layout; the separate TIE aft study informs the shared grille. See the [Star Wars TIE Bomber entry](https://www.starwars.com/databank/tie-bomber) for the identification. The generated geometry is procedural; the dimensions below are modelling choices, not canonical measurements.

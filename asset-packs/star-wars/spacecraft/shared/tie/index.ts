@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { starKey } from "../../ships/cruiser/identity";
 import type { TieKit } from "./construction";
 import { decodeTieParameters, type TieControls, type TieParameters } from "./parameters";
@@ -27,6 +28,10 @@ export const podKit: TieKit<TieParameters> = {
   extent: (p) => [p.radius + 0.1, p.height, p.radius + 0.2],
 };
 /** @param level - 0 near, 1 intermediate, 2 far. @param patch - Sparse edits.
+ * @param quality - Optional fitting detail at the nearest distance cut.
  * @returns Checked, reusable cabin, including attachment and semantic records. */
-export const buildTiePod = (level = 0, patch: Partial<TieControls> = {}) =>
-  renderTie(podKit, level, podKit.decode(patch));
+export const buildTiePod = (
+  level = 0,
+  patch: Partial<TieControls> = {},
+  quality?: GalleryGeometryQuality,
+) => renderTie(podKit, level, podKit.decode(patch), quality);

@@ -71,6 +71,52 @@ omits the inner liner and cockpit surfaces; the physical recipe, eye
 and seat ports remain stable. Only the requested geometry level is emitted.
 The independent Models **HD** control changes sampling, not geometry.
 
+## Pilot-station geometry
+
+In **Models**, choose **Pilot eye**, keep the distance at **Near**, then
+change **Geometry** (not the material tier). The [comparison](./flight-deck-review.json)
+holds the TIE/ln eye, focal length and HD material settings fixed. Only the
+geometry tier changes between the captures.
+
+| Standard geometry                                       | Ultra geometry                                    |
+| ------------------------------------------------------- | ------------------------------------------------- |
+| ![TIE/ln station, Standard](./tie-station-standard.jpg) | ![TIE/ln station, Ultra](./tie-station-ultra.jpg) |
+
+- **Eco** reduces radial samples in the yoke and practicals and replaces
+  small box lenses with flush apertures. **Standard** keeps the existing
+  buffers. Neither allocates a detailed dial.
+- **High** and **Ultra** fit the existing sloping console faces with
+  [recessed instruments](../instrument-face.ts), separately driven light
+  and signal finishes, pressed rocker keys, raised grip stops and a stepped
+  collar. The front cross ties run around the [paired register banks](./pilot-trim.ts)
+  instead of through them. Ultra resolves finer graduations, segmented
+  windows, formed edges and a rounder handwheel. The readings are decorative;
+  they are not telemetry. The live dorsal hatch retains its own mechanism.
+- **Mid**, **Far** and unfitted (`interior=false`) cuts do not build the
+  extra fittings. The budget never selects a material, adds a new draw per
+  switch, or changes the sealed part tree, pilot eye, hands or contacts.
+  The third argument of `buildTiePod`, `buildTieFighter`, `buildTieInterceptor`
+  and `buildTieBomber` accepts the same optional lowercase tier, e.g.
+  `await buildTiePod(0, { opening: 104 }, "ultra")`.
+
+Measured Near triangles at factory dimensions. The last column is a separate
+stress build with all count controls at maximum. Even the twin hull fits the
+original **29,000** triangle ceiling; these figures are not a mobile FPS claim.
+
+| Craft  |    Eco | Standard |   High |  Ultra | Ultra, max counts |
+| ------ | -----: | -------: | -----: | -----: | ----------------: |
+| TIE/ln | 17,740 |   18,644 | 18,986 | 19,804 |            21,908 |
+| TIE/IN | 19,756 |   20,660 | 21,002 | 21,820 |            23,316 |
+| TIE/sa | 23,460 |   24,364 | 24,706 | 25,524 |            28,856 |
+
+Reproduce the [card, slot, aperture and hatch checks](../../../../../tests/integration/assets/tie-geometry-quality.test.ts)
+and the matched Babylon views, using a new output directory:
+
+```sh
+node_modules/.bin/vitest run tests/integration/assets/tie*.test.ts --minWorkers=1 --maxWorkers=1 --testTimeout=20000
+SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1440 node tools/provider-fixtures/asset-review.mjs /tmp/tie-pilot-review asset-packs/star-wars/spacecraft/shared/tie/flight-deck-review.json
+```
+
 ## Parameter reference
 
 The table describes the [Fighter](parameters.ts) and [Interceptor](../../ships/tie-interceptor/parameters.ts)
