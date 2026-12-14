@@ -1,6 +1,6 @@
 import { parseLocalId } from "@scenurgy/contracts";
 import type { LocalId, Vec3 } from "@scenurgy/contracts";
-import type { SurfaceRange } from "@scenurgy/asset-sdk";
+import type { GalleryGeometryQuality, SurfaceRange } from "@scenurgy/asset-sdk";
 import { sat } from "../tree/growth/arbor";
 
 export const levels = [0, 1, 2, 3] as const;
@@ -171,11 +171,24 @@ export class Mesh {
 
 /** One walk either counts or writes; the path never knows a preset name. */
 export class Pass {
-  /** @param level - Requested tier. @param target - Count table or exact writer. */
+  /** @param level - Requested tier. @param target - Count table or exact writer.
+   * @param quality - Distance-capped sampling budget, identical for both passes. */
   constructor(
     readonly level: Level,
     private readonly target: Schedule | Mesh,
+    readonly quality: GalleryGeometryQuality = "standard",
   ) {}
+
+  /** @param spans - Authored sample count on a blade or radial cross-section.
+   * @param floor - Keep at least three rays around a closed stem, but a single
+   * interior latitude is enough between the two poles of a tiny seed.
+   * @returns A bounded resampling count. The largest factor on living stock
+   * is 5/3 so even a fully flowering shrub stays within the schedule quota. */
+  samples(spans: number, floor = 3) {
+    if (this.quality === "standard") return spans;
+    const thirds = this.quality === "eco" ? 2 : this.quality === "high" ? 4 : 5;
+    return Math.max(floor, Math.round((spans * thirds) / 3));
+  }
 
   /** @param name - Stable address. @param role - Class. @param parent - Owner.
    * @param medium - Substance. @param look - Finish. @param body - Primitive(s). */

@@ -9,6 +9,9 @@ import type {
   AssetPart,
   AssetValidationOptions,
   GalleryBuilder,
+  GalleryBuildContext,
+  GalleryGeometryQuality,
+  GalleryModel,
   GalleryMesh,
   GalleryValues,
   LocalPose,
@@ -16,6 +19,7 @@ import type {
   SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import { canonicalHash, freezeData, parseSymbol } from "@scenurgy/contracts";
+import { inspectionQuality } from "../inspection";
 import { editor } from "./controls";
 import type { Controls, Shape } from "./controls";
 import { levels, local, Mesh, Pass, Schedule } from "./mesh";
@@ -113,11 +117,13 @@ export function family<C extends Controls>(f: Family<C>) {
   const { shape, fields, blend } = editor(f.controls);
   const provider = symbol(f.id);
   const version = "nature:understory/" + f.id + "/v1";
-  /** @param p - Checked shape. @param level - Tier. @returns Counts and slots only. */
-  function plan(p: Shape<C>, level: Level) {
+  /** @param p - Checked shape. @param level - Tier.
+   * @param quality - Optional inspection budget, absent on sealed SDK paths.
+   * @returns Counts and slots only. */
+  function plan(p: Shape<C>, level: Level, quality?: GalleryGeometryQuality) {
     if (!levels.includes(level)) throw Error("Unknown understory LOD");
     const s = new Schedule();
-    f.walk(p, new Pass(level, s));
+    f.walk(p, new Pass(level, s, quality));
     return s;
   }
   /** @param pins - Exact sparse vector. @param catalog - Parent edition digest.
@@ -147,14 +153,16 @@ export function family<C extends Controls>(f: Family<C>) {
   /** @param p - Exact shape. @param level - Requested display tier.
    * @param options - Check the host's hard limits before the first allocation.
    * @param media - Optional local surface lookup for a batched landscape.
+   * @param quality - Effective display budget, used by both count and write passes.
    * @returns One instancable, independent batch. */
   function geometry(
     p: Shape<C>,
     level: Level,
     options: AssetValidationOptions = {},
     media?: Map<string, string>,
+    quality?: GalleryGeometryQuality,
   ) {
-    const schedule = plan(p, level);
+    const schedule = plan(p, level, quality);
     if (
       schedule.bytes > (options.maxBytes ?? 16 * 1024 * 1024) ||
       schedule.triangles > (options.maxTriangles ?? 250000) ||
@@ -163,7 +171,7 @@ export function family<C extends Controls>(f: Family<C>) {
       throw Error("Understory demand exceeds geometry budget");
     if (media) for (const f of schedule.features) media.set(f.slot, f.medium);
     const m = new Mesh(schedule);
-    f.walk(p, new Pass(level, m));
+    f.walk(p, new Pass(level, m, quality));
     return m.finish();
   }
   /** @param recipe - Locally prepared stock. @param level - Tier.
@@ -206,42 +214,50 @@ export function family<C extends Controls>(f: Family<C>) {
       },
     ],
     presets: presets.map((s) => ({ ...s, values: { ...s.values, detail: 0 } })),
-    build(raw: GalleryValues) {
-      const { detail, ...values } = checkedGalleryValues(this, raw);
-      const level = levels.find((n) => n === detail);
-      if (level === undefined) throw Error("Invalid understory tier");
-      const pins = shape(values as Partial<Shape<C>>),
-        g = geometry(pins, level);
-      return {
-        meshes: [
-          {
-            part: f.id,
-            material: "natural",
-            color: [1, 1, 1],
-            roughness: pins.roughness,
-            ...f.finish?.(pins),
-            positions: g.positions,
-            normals: g.normals,
-            indices: g.indices,
-            colors: g.colors,
-            surfaces: g.surfaces.map((s) => ({ ...s, part: s.slot })),
-          },
-        ],
-        facts: {
-          "Visible parts": g.surfaces.length,
-          LOD: level,
-          Draws: 1,
-          Triangles: g.indices.length / 3,
-          "Geometry bytes":
-            g.positions.byteLength +
-            g.normals.byteLength +
-            g.colors.byteLength +
-            g.indices.byteLength,
-          Seed: pins.seed,
-        },
-      };
-    },
+    build: preview,
+    buildGeometry: preview,
   };
+
+  /** @param raw - Whole checked public input including distance.
+   * @param context - Models-only quality, not part of the saved shape.
+   * @returns The same semantic owners and finish at the requested sampling density. */
+  function preview(raw: GalleryValues, context?: GalleryBuildContext): GalleryModel {
+    const { detail, ...values } = checkedGalleryValues(gallery, raw);
+    const level = levels.find((n) => n === detail);
+    if (level === undefined) throw Error("Invalid understory tier");
+    const quality = inspectionQuality(level, context?.geometryQuality ?? "standard");
+    const pins = shape(values as Partial<Shape<C>>),
+      g = geometry(pins, level, {}, undefined, quality);
+    return {
+      meshes: [
+        {
+          part: f.id,
+          material: "natural",
+          color: [1, 1, 1],
+          roughness: pins.roughness,
+          ...f.finish?.(pins),
+          positions: g.positions,
+          normals: g.normals,
+          indices: g.indices,
+          colors: g.colors,
+          surfaces: g.surfaces.map((s) => ({ ...s, part: s.slot })),
+        },
+      ],
+      facts: {
+        "Visible parts": g.surfaces.length,
+        LOD: level,
+        ...(context && { Geometry: level === 0 ? quality : "Shared · distance cap" }),
+        Draws: 1,
+        Triangles: g.indices.length / 3,
+        "Geometry bytes":
+          g.positions.byteLength +
+          g.normals.byteLength +
+          g.colors.byteLength +
+          g.indices.byteLength,
+        Seed: pins.seed,
+      },
+    };
+  }
   /** @param pins - Low-level controls from a trusted landscape provider.
    * @param level - Single resident tier. @param options - Hard host limits.
    * @returns The very same geometry and material assignments as the SDK

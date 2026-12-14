@@ -1,4 +1,4 @@
-import type { GeometryBatch } from "@scenurgy/asset-sdk";
+import type { GalleryGeometryQuality, GeometryBatch } from "@scenurgy/asset-sdk";
 import type { Growth } from "./controls";
 import {
   add,
@@ -203,10 +203,15 @@ export function walkTree(
 }
 
 /** @param p - Validated recipe. @param level - Admitted tier.
+ * @param quality - Effective gallery-only wood sampling; sealed builds omit it.
  * @returns One instancable atlas batch, fresh writable buffers per demand. */
-export function treeGeometry(p: Growth, level: GrowthLevel): GeometryBatch {
+export function treeGeometry(
+  p: Growth,
+  level: GrowthLevel,
+  quality?: GalleryGeometryQuality,
+): GeometryBatch {
   if (!treeLevels.includes(level)) throw Error("Unknown tree level");
-  const mesh = new TreeMesh();
+  const mesh = new TreeMesh(false, quality);
   walkTree(p, level, scaffold(p), undefined, mesh);
   return mesh.finish();
 }

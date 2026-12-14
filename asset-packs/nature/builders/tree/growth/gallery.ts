@@ -1,10 +1,13 @@
 import { checkedGalleryValues } from "@scenurgy/asset-sdk";
 import type {
   GalleryBuilder,
+  GalleryBuildContext,
+  GalleryGeometryQuality,
   GalleryField,
   GalleryModel,
   GalleryValues,
 } from "@scenurgy/asset-sdk";
+import { inspectionQuality } from "../../inspection";
 import { growth, growthFields } from "./controls";
 import type { Growth } from "./controls";
 import { growthPresets } from "./presets";
@@ -15,15 +18,18 @@ import type { GrowthLevel } from "./build";
 /** @param shape - Editable morphology, independent of camera placement.
  * @param level - Requested provider detail.
  * @param atlasSide - Existing 256px woodland or 512px inspection atlas.
+ * @param requested - Transient inspection geometry, independent of leaf map size.
  * @returns A fresh, transferable
  * projection of the same SDK ranges and UV charts used for woodland stock. */
 export function treeModel(
   shape: Growth,
   level: GrowthLevel,
   atlasSide: 256 | 512 = 512,
+  requested?: GalleryGeometryQuality,
 ): GalleryModel {
   const p = growth(shape);
-  const g = treeGeometry(p, level);
+  const quality = inspectionQuality(level, requested ?? "standard");
+  const g = treeGeometry(p, level, quality);
   if (g.mapping.kind !== "uv0" || !g.colors) throw Error("Missing bark and leaf chart");
   const { side, pixels } = treeAtlas(p, atlasSide);
   return {
@@ -50,6 +56,7 @@ export function treeModel(
     ],
     facts: {
       LOD: level,
+      ...(requested && { Geometry: level === 0 ? quality : "Shared · distance cap" }),
       "Visible parts": g.surfaces.length,
       Draws: 1,
       Triangles: g.indices.length / 3,
@@ -91,9 +98,16 @@ export class BranchingTreeBuilder implements GalleryBuilder {
   /** @param raw - Complete detached inspector values. @returns Requested
    * level only. A camera or LOD change cannot reseed or move a tree. */
   build(raw: GalleryValues) {
+    return this.buildGeometry(raw);
+  }
+
+  /** @param raw - Complete editable values including distance.
+   * @param context - Optional inspection-only sampling.
+   * @returns The same installed stock, ready for the fracture projection. */
+  buildGeometry(raw: GalleryValues, context?: GalleryBuildContext) {
     const { detail, ...values } = checkedGalleryValues(this, raw);
     const level = treeLevels.find((x) => x === detail);
     if (level === undefined) throw Error("Invalid tree detail");
-    return treeModel(growth(values), level);
+    return treeModel(growth(values), level, 512, context?.geometryQuality);
   }
 }

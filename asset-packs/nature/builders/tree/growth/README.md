@@ -113,3 +113,21 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../..
 **Branching tree · Open-grown oak**
 
 ![Branching tree, Open-grown oak, rendered in the asset inspector](../../../previews/hd/branching-tree.jpg)
+
+## Models · inspection geometry
+
+At LOD 0 the separate [geometry budget](../../inspection.ts) changes radial sampling only.
+Eco / Standard / High / Ultra use 16 / 20 / 36 / 60 sectors on the trunk, preserving the
++Z hollow station at every budget. The finer two projections use the angular derivative
+of the flute profile for bark normals. Root and branch rings thin or thicken separately;
+true ribbons, centreline stations, forks, leaf placement, atlas size and the material
+selector are independent. LODs 1 through 4, sealed SDK construction and woodland residents
+keep their original geometry. Damage is projected onto the actual selected mesh, not
+an index prefix taken from a Standard tree. The [damage tests](../../../../../tests/integration/nature/tree-fracture.test.ts)
+cut through all four budgets, check detached canopy and rooted collar, and compare a
+held-out hollow birch at every distance.
+
+Open-grown oak (first preset, LOD 0, one geometry draw and 398 visible parts) measured
+7,880 / 8,620 / 11,470 / 13,840 triangles and 579,456 / 604,248 / 705,156 / 785,904
+geometry bytes respectively. These include UVs and exclude the unchanged 1 MiB atlas.
+These are mesh costs, not mobile performance figures.

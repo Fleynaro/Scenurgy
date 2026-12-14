@@ -107,9 +107,12 @@ function walk(p: Rosette, pass: Pass) {
       },
     );
     if (!p.pairs) continue;
+    // Match the resampled blade exactly: a leaflet rooted on the old
+    // chord would otherwise hover just below a highly arched frond.
+    const stations = pass.samples(spans, 2);
     const spine = onWood(
       axis,
-      Array.from({ length: spans + 1 }, (_, k) => k / spans),
+      Array.from({ length: stations + 1 }, (_, k) => k / stations),
     );
     for (let j = 0; j < p.pairs; j += ([1, 1, 2, 4] as const)[l]) {
       const fraction = (j + 0.5) / p.pairs,

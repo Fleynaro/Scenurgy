@@ -1,4 +1,4 @@
-import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
+import type { GalleryGeometryQuality, GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { parseLocalId } from "@scenurgy/contracts";
 import { add, cross, mix, noise, radial, sat, tau, unit, up } from "./arbor";
@@ -42,8 +42,12 @@ export class TreeMesh {
   private readonly recess: number[] = [];
 
   /** @param plumes - Open, pigmented reduction for a non-atlas resident.
-   * The growth inspector and archived foliage use the original geometry. */
-  constructor(private readonly plumes = false) {}
+   * @param quality - Optional close-up wood budget. Keep the stock centreline,
+   * canopy fans, axial sampling, seeded IDs and texture coordinates independent. */
+  constructor(
+    private readonly plumes = false,
+    private readonly quality: GalleryGeometryQuality = "standard",
+  ) {}
 
   /** Flush only the actual carved faces, not a decal or the whole trunk. */
   bindCavity() {
@@ -119,6 +123,21 @@ export class TreeMesh {
     stem?: Growth,
     capped = false,
   ) {
+    // Only circumferential geometry changes. The same material stations
+    // carry every graft, spray and fracture owner. Preserve intentional
+    // two-sided ribbons; turning them into solid tubes changes their role.
+    const fine = this.quality === "high" || this.quality === "ultra";
+    if (this.quality !== "standard" && rays > 2) {
+      // A multiple of four keeps an exact sample at the hollow (+Z).
+      // 36 and 60 sectors resolve the 9th flute harmonic with at least
+      // four angular samples per lobe, instead of just over two.
+      if (stem) rays = this.quality === "eco" ? 16 : this.quality === "high" ? 36 : 60;
+      else
+        rays = Math.max(
+          3,
+          Math.round(rays * (this.quality === "eco" ? 2 / 3 : this.quality === "high" ? 1.5 : 2)),
+        );
+    }
     const points = knots.map(path);
     const sections = rays === 2 ? 1 : rays;
     let right: Vec3 = [1, 0, 0];
@@ -143,6 +162,7 @@ export class TreeMesh {
           across,
           Math.sin(theta),
         );
+        let barkNormal = outward;
         let r = width(t),
           tone = 1;
         if (stem) {
@@ -151,6 +171,27 @@ export class TreeMesh {
             (0.11 * Math.cos(theta * 5 + t * 2.7) + 0.058 * Math.cos(theta * 9 - t * 5));
           // Fluting and hollows change the wood profile, not its pigment.
           r *= 1 + s;
+          if (fine && stem.fluting > 0) {
+            // The radial normal of a cylinder erases the grooves, even
+            // when its silhouette is sampled densely. For P = r(θ)e(θ)
+            // the transverse normal is e − (r′/r)e′. Use the derivative
+            // of the underlying continuous bark profile on both UV lips;
+            // never smooth across the separately bound heartwood cut.
+            const slope =
+              (stem.fluting *
+                (-0.55 * Math.sin(theta * 5 + t * 2.7) - 0.522 * Math.sin(theta * 9 - t * 5))) /
+              (1 + s);
+            const tangent = add(
+              [
+                -right[0] * Math.sin(theta),
+                -right[1] * Math.sin(theta),
+                -right[2] * Math.sin(theta),
+              ],
+              across,
+              Math.cos(theta),
+            );
+            barkNormal = unit(add(outward, tangent, -slope));
+          }
           if (this.plumes) {
             // Darken the damp collar. Keeping this grain address on the
             // angular generator (not the vertex index) rejoins the UV seam
@@ -171,7 +212,7 @@ export class TreeMesh {
         const offset = rays === 2 ? right : outward;
         const id = this.vertex(
           add(point, offset, rays === 2 ? r * (2 * u - 1) : r),
-          rays === 2 ? across : outward,
+          rays === 2 ? across : barkNormal,
           rgb,
           tone,
           0,

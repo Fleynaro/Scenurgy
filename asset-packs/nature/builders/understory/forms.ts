@@ -69,6 +69,9 @@ export function bud(
   rays: number,
   rings: number,
 ) {
+  // Ellipsoids have curved meridians as well as curved cross sections.
+  rays = pass.samples(rays);
+  rings = pass.samples(rings, 1);
   shell(pass, rays, rings, (row, a) => {
     const angle = Math.PI * (row / (rings + 1) - 0.5),
       y = Math.sin(angle),
@@ -101,7 +104,9 @@ export function shoot(
   // The same basis is transported by projection down the stem. Rebuilding
   // it against a fixed "up" would roll a vertical stalk by 180 degrees.
   let side: Vec3 = [1, 0, 0];
-  shell(pass, rays, segments + 1, (row, a) => {
+  // Keep axial knots fixed: lateral stems and buds attach to the same
+  // retained chords, independent of the smoothness of the silhouette.
+  shell(pass, pass.samples(rays), segments + 1, (row, a) => {
     const t = sat((row - 1) / segments),
       centre = line(t);
     const tangent = unit(add(line(sat(t + 0.5 / segments)), line(sat(t - 0.5 / segments)), -1));
@@ -158,8 +163,13 @@ function seam(m: Mesh, start: number, stride: number, last: boolean) {
  * lateral edge follows a twisting cross-section. Normals come from the
  * longitudinal tangent and that local edge, not a fixed vertical vector. */
 export function blade(pass: Pass, leaf: Lamina) {
-  const { axis, segments: n, angle, fold, twist, rib } = leaf,
-    stride = rib ? 3 : 2;
+  const { axis, angle, fold, twist, rib } = leaf;
+  const n = pass.samples(leaf.segments, 2);
+  // Two straight flanks suffice at ordinary range. Resolve the bowl at
+  // inspection distance, retaining both margins and the actual midrib.
+  // Flat ribbons and uncreased spikelets gain no redundant inner rails.
+  const cupped = rib && fold !== 0 && pass.quality === "ultra";
+  const stride = cupped ? 5 : rib ? 3 : 2;
   pass.emit(stride * n + 1, (stride - 1) * (2 * n - 1), (m) => {
     let previous = 0;
     for (let i = 0; i <= n; i++) {
@@ -185,14 +195,31 @@ export function blade(pass: Pass, leaf: Lamina) {
       }
       normal = unit(normal);
       side = unit(cross(fwd, normal));
-      const first = end
-        ? m.vertex(point, normal, tint)
-        : m.vertex(
-            add(add(point, side, -width), normal, width * fold),
-            unit(add(normal, side, fold)),
+      let first: number;
+      if (end) first = m.vertex(point, normal, tint);
+      else if (cupped) {
+        // At signed half-width x, offset h = fold * x². The tangent in
+        // this local section is side + 2*fold*x*normal, so its normal
+        // subtracts the same derivative along side. This is a true curved
+        // section rather than extra triangles in the old pair of planes.
+        const rail = (x: number) =>
+          m.vertex(
+            add(add(point, side, width * x), normal, width * fold * x * x),
+            unit(add(normal, side, -2 * fold * x)),
             tint,
+            x === 0 ? 1.17 : 1,
           );
-      if (!end) {
+        first = rail(-1);
+        rail(-0.5);
+        rail(0);
+        rail(0.5);
+        rail(1);
+      } else {
+        first = m.vertex(
+          add(add(point, side, -width), normal, width * fold),
+          unit(add(normal, side, fold)),
+          tint,
+        );
         if (rib) m.vertex(point, normal, tint, 1.17);
         m.vertex(
           add(add(point, side, width), normal, width * fold),

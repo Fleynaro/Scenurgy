@@ -75,3 +75,53 @@ rosettes, 602² for shrubs and rocks) were resampled to 360² and packed four ac
 preset choices; no reference images or external textures. First specimens were also checked
 from the front, back, left and right and at all four levels. The figures in the individual READMEs are CPU transfer
 sizes, not browser memory totals, culling costs, shadows, phone timings or frame-rate claims.
+
+## Geometry quality in Models
+
+At distance **0** these four builders also accept a [presentation budget](../inspection.ts)
+independently of the texture selector. Standard is the unchanged geometry of the sealed specimen.
+Eco, High and Ultra sample the same seed, occurrence IDs, growth curves and mineral field at
+approximately ⅔, 4/3 and 5/3 of the botanical station counts. A closed shoot retains at least
+three sides; twig attachments stay on the same chords. Compound leaflets attach to the actual
+retained midrib. On Ultra, ribbed, folded leaves and petals get curved cross sections with
+two real intermediate rails and derivative normals. Flat ribbons skip these rails. The rock
+uses 40/64/96/128 meridians, a matching latitude pitch and a corresponding normal footprint.
+Its Ultra shell includes every Standard sample between the same two poles; the base is still
+clipped to the soil. All four budgets use one geometry draw and the same real surface owners.
+
+Distance 1–3 uses the native sampling at **every** quality. This is not a new recipe axis:
+SDK preparation, build and the landscape resident path have no inspection override. Geometry
+budgets remain checked before vertex allocation. Counts for the first recipe of each card
+at distance 0 are measured as **triangles / geometry bytes** (not textures or GPU overhead).
+
+| Card | Eco | Standard | High | Ultra |
+| --- | ---: | ---: | ---: | ---: |
+| Meadow fescue | 2,348 / 101,848 | 3,816 / 152,656 | 5,352 / 205,232 | 11,498 / 382,308 |
+| Field daisies | 2,198 / 82,188 | 3,496 / 124,736 | 4,878 / 169,468 | 10,826 / 336,116 |
+| Dog rose | 13,974 / 566,804 | 20,844 / 790,184 | 28,202 / 1,026,252 | 67,892 / 2,170,272 |
+| Lichen granite | 2,416 / 63,536 | 6,208 / 162,128 | 13,568 / 353,488 | 23,392 / 608,912 |
+
+Run `npm exec -- vitest run tests/integration/nature/understory-quality.test.ts` for the
+[quality matrix](../../../../tests/integration/nature/understory-quality.test.ts). A single dense
+held-out shrub with 16 fully occupied canes, five forks per cane, twelve leaves and twenty
+petals per tip reaches 235,562 triangles and 9,012,624 bytes at Ultra. This is an inspection
+asset, not a sensible geometry budget for every plant in a wide view.
+
+### Same camera, different mesh
+
+Both pairs use the Models landscape stage, HD materials, LOD 0 and a fixed 896 × 504
+viewport in Babylon.js. The seed, lighting, camera and growth controls stay fixed.
+Each specimen still needs one geometry draw. On the bilberry, compare berry outlines
+and the curved margins of the nearest leaves. On sandstone, compare the thin lips
+of the strata, especially along the left silhouette.
+
+| Preset | Standard | Ultra |
+| --- | --- | --- |
+| Bilberry hummock | ![23,876 triangles](shrub-standard.jpg) | ![75,302 triangles](shrub-ultra.jpg) |
+| Red canyon | ![6,208 triangles](rock-standard.jpg) | ![23,392 triangles](rock-ultra.jpg) |
+
+[Review cameras and controls](inspection-plan.json). From the repository root, use a new output directory:
+
+```sh
+SCENURGY_REVIEW_WIDTH=896 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs review-nature-geometry asset-packs/nature/builders/understory/inspection-plan.json
+```

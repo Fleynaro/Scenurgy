@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "nature",
+      "model": "shrub",
+      "preset": 3,
+      "camera": [
+        0.422,
+        0.43,
+        0.768,
+        0.051,
+        0.235,
+        0.143,
+        0.44
+      ],
+      "quality": "hd",
+      "context": true,
+      "geometryQuality": "standard",
+      "values": {
+        "detail": 0
+      },
+      "file": "shrub-standard.jpg"
+    },
+    {
+      "pack": "nature",
+      "model": "shrub",
+      "preset": 3,
+      "camera": [
+        0.422,
+        0.43,
+        0.768,
+        0.051,
+        0.235,
+        0.143,
+        0.44
+      ],
+      "quality": "hd",
+      "context": true,
+      "geometryQuality": "ultra",
+      "values": {
+        "detail": 0
+      },
+      "file": "shrub-ultra.jpg"
+    },
+    {
+      "pack": "nature",
+      "model": "rock",
+      "preset": 2,
+      "camera": [
+        2.25,
+        1.9,
+        3.25,
+        0,
+        1.05,
+        0,
+        0.645
+      ],
+      "quality": "hd",
+      "context": true,
+      "geometryQuality": "standard",
+      "values": {
+        "detail": 0
+      },
+      "file": "rock-standard.jpg"
+    },
+    {
+      "pack": "nature",
+      "model": "rock",
+      "preset": 2,
+      "camera": [
+        2.25,
+        1.9,
+        3.25,
+        0,
+        1.05,
+        0,
+        0.645
+      ],
+      "quality": "hd",
+      "context": true,
+      "geometryQuality": "ultra",
+      "values": {
+        "detail": 0
+      },
+      "file": "rock-ultra.jpg"
+    }
+  ]
+}

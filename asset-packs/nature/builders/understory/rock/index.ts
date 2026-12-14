@@ -141,8 +141,27 @@ function mineral(p: Rock, ordinal: number) {
 function piece(p: Rock, pass: Pass, i: number) {
   const l = pass.level,
     rnd = (k: number) => noise(p.seed, 1000 + i, k);
-  const rays = (i ? ([14, 8, 5, 4] as const) : ([64, 28, 12, 7] as const))[l];
-  const rings = (i ? ([6, 3, 2, 1] as const) : ([38, 15, 7, 3] as const))[l];
+  // Spend the fine samples on the parent outcrop: the embedded smaller
+  // fragments still read as facets and use the cheaper botanical scale.
+  // Halving the spacing at Ultra resolves mineral ledges at the silhouette.
+  // Doubling latitude *intervals* rather than rings retains every Standard
+  // sample and the same two poles, even when the field is strongly sheared.
+  const scaleField =
+    pass.quality === "eco"
+      ? 0.625
+      : pass.quality === "high"
+        ? 1.5
+        : pass.quality === "ultra"
+          ? 2
+          : 1;
+  const rays = i
+    ? pass.samples(([14, 8, 5, 4] as const)[l])
+    : Math.round(([64, 28, 12, 7] as const)[l] * scaleField);
+  const rings = i
+    ? pass.samples(([6, 3, 2, 1] as const)[l], 1)
+    : Math.round(([39, 16, 8, 4] as const)[l] * scaleField) - 1;
+  const footprint =
+    ([0.042, 0.09, 0.17, 0.28] as const)[l] / (i ? rays / ([14, 8, 5, 4] as const)[l] : scaleField);
   const scale = i ? p.size * (0.26 + 0.74 * rnd(0)) * (1 - (0.54 * (i - 1)) / p.rubble) : 1;
   const rx = 0.5 * p.width * scale,
     ry = 0.5 * p.height * scale * (i ? 1 - p.flake * 0.82 : 1),
@@ -180,7 +199,7 @@ function piece(p: Rock, pass: Pass, i: number) {
       // flicker. Normals include anisotropic scaling, taper and rock shear.
       const u = unit(cross(Math.abs(dir[1]) < 0.9 ? up : [1, 0, 0], dir)),
         v = cross(dir, u);
-      const eps = ([0.042, 0.09, 0.17, 0.28] as const)[l];
+      const eps = footprint;
       const chord = (t: Vec3) =>
         add(point(unit(add(dir, t, eps))), point(unit(add(dir, t, -eps))), -1);
       const normal = unit(cross(unit(chord(u)), unit(chord(v))));

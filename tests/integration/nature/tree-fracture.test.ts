@@ -60,3 +60,74 @@ it("leaves builder buffers, UV and silhouettes unchanged; a bare hollow is timbe
   expect(live.meshes[0]?.positions).toEqual(plain.meshes[0]?.positions);
   expect(live.meshes[0]?.surfaceMap?.uv).toEqual(plain.meshes[0]?.surfaceMap?.uv);
 });
+
+it.each(["eco", "standard", "high", "ultra"] as const)(
+  "cuts the actual %s inspection rings and keeps the rooted collar",
+  async (geometryQuality) => {
+    const card = insist(nature.find((c) => c.id === "branching-tree"));
+    const pins = {
+      ...insist(card.presets[0]).values,
+      destructible: true,
+      detail: 0,
+      bend: 0,
+      lean: 0,
+      crownBase: 0.52,
+      height: 10,
+      trunkRadius: 0.31,
+      fluting: 0.82,
+    };
+    if (!card.buildGeometry) throw Error("Missing tree geometry projection");
+    const model = await card.buildGeometry(pins, { geometryQuality });
+    const standard = await card.build(pins);
+    expect(model.fracture?.body).toBe("anchored");
+    expect(model.fracture?.components.map((c) => c.part).sort()).toEqual(
+      standard.fracture?.components.map((c) => c.part).sort(),
+    );
+    expect(model.facts?.Geometry).toBe(geometryQuality);
+    const mesh = insist(model.meshes[0]),
+      native = insist(standard.meshes[0]);
+    if (geometryQuality === "standard") expect(mesh.indices).toEqual(native.indices);
+    else if (geometryQuality === "eco")
+      expect(mesh.indices.length).toBeLessThan(native.indices.length);
+    else expect(mesh.indices.length).toBeGreaterThan(native.indices.length);
+    const session = createGalleryDamageSession(model);
+    const hit = insist(session.pick([0, 2, 20], [0, 0, -1]));
+    expect(hit.part).toBe("stem");
+    const cut = session.impact(hit, 1, 2);
+    const top = insist(cut.detached?.[0]);
+    expect(top.meshes.some((m) => m.surfaces?.some((s) => s.part.endsWith("-fan")))).toBe(true);
+    expect(session.pick([0, 4, 20], [0, 0, -1])).toBeUndefined();
+    expect(session.pick([0, 0.65, 20], [0, 0, -1])?.part).toBe("stem");
+  },
+  20000,
+);
+
+it("retains hollow owners, foliage geometry and the distance cap across inspection tiers", async () => {
+  const card = insist(nature.find((c) => c.id === "branching-tree"));
+  if (!card.buildGeometry) throw Error("Missing tree geometry projection");
+  for (const detail of [0, 1, 2, 3, 4]) {
+    const pins = {
+      ...insist(card.presets[1]).values,
+      seed: 6342,
+      hollow: 0.73,
+      fluting: 1,
+      detail,
+    };
+    const base = insist((await card.build(pins)).meshes[0]);
+    for (const geometryQuality of ["eco", "standard", "high", "ultra"] as const) {
+      const mesh = insist((await card.buildGeometry(pins, { geometryQuality })).meshes[0]);
+      expect(mesh.surfaces?.map((s) => s.part)).toEqual(base.surfaces?.map((s) => s.part));
+      const same = (a: ArrayBufferView, b: ArrayBufferView) =>
+        Buffer.from(a.buffer, a.byteOffset, a.byteLength).equals(
+          Buffer.from(b.buffer, b.byteOffset, b.byteLength),
+        );
+      expect(same(insist(mesh.surfaceMap).rgba, insist(base.surfaceMap).rgba)).toBe(true);
+      if (detail || geometryQuality === "standard") {
+        expect(same(mesh.indices, base.indices)).toBe(true);
+        expect(same(mesh.positions, base.positions)).toBe(true);
+        expect(same(insist(mesh.normals), insist(base.normals))).toBe(true);
+        expect(same(insist(mesh.surfaceMap).uv, insist(base.surfaceMap).uv)).toBe(true);
+      }
+    }
+  }
+}, 30000);

@@ -70,7 +70,14 @@ function verify<P extends { readonly seed: number }>(family: {
       if (!installed) throw Error("Missing understory card: " + card.id);
       expect(installed.fields).toBe(card.fields);
       expect(installed.presets).toBe(card.presets);
-      expect({ ...installed, build: undefined }).toEqual({ ...card, build: undefined });
+      // The landscape stage wraps both projections; compare metadata,
+      // then validate each wrapper against the actual native geometry.
+      expect(typeof installed.buildGeometry).toBe("function");
+      expect({ ...installed, build: undefined, buildGeometry: undefined }).toEqual({
+        ...card,
+        build: undefined,
+        buildGeometry: undefined,
+      });
       expect(card.fields.every((k) => k.kind === "range")).toBe(true);
       const endpoints = (which: "min" | "max") =>
         Object.fromEntries(
