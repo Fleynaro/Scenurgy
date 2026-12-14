@@ -1,3 +1,4 @@
+import type { WorldMechanismWrite } from "../state/mechanism";
 import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed, planarContains, planarTicks } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { hashAssetRecipe } from "@scenurgy/asset-sdk";
@@ -56,6 +57,8 @@ export interface MutationGrant {
   readonly assetBindings?: readonly AssetBindingGrant[];
   /** Permission for an installed verifier to append one subject-specific proof language. */
   readonly constraintWrites?: readonly {readonly owner:DurableId; readonly type:string}[];
+  /** Exact detached command resolved by the host from its binding registry and clock. */
+  readonly mechanismWrite?: WorldMechanismWrite;
   readonly roles:readonly string[];
   /** Additional complete authorizations on this same fenced root. A candidate must
    * satisfy ONE whole grant. Neither role sets nor write permissions are unioned. */
@@ -612,6 +615,9 @@ export class WorldJournal {
         }
       } else if(event.kind==="Entity.Destroy") {
         if(!grant.destroyIds.includes(event.entity))throw new WorldFault("Unauthorized","Destruction outside grant");
+      } else if (event.kind === "Mechanism.Command") {
+        if (!grant.mechanismWrite || canonicalJson(grant.mechanismWrite) !== canonicalJson(event.mechanism))
+          throw new WorldFault("Unauthorized", "Mechanism command outside exact grant");
       } else if(event.kind==="Constraint.Append") {
         const {owner,type}=event.constraint;
         if(!grant.constraintWrites?.some(scope=>scope.owner===owner&&scope.type===type))
@@ -687,6 +693,9 @@ export class WorldJournal {
   public async prepare(attempt:Attempt,proposal:Proposal,verify:ProposalVerifier):Promise<Prepared> {
     const state=this.active(attempt);
     const snapshot=decodeProposal(proposal);
+    if (snapshot.events.some(event => event.kind === "Mechanism.Command") &&
+        attempt.intent.expectedRevision === undefined)
+      throw new WorldFault("InvalidProposal", "Mechanism commands require an exact World revision");
     const before=this.state.view;
     const selected=this.selectGrant(snapshot,state.grant);
     const resultingCatalog=catalogAfter(attempt.head,snapshot,attempt.intent.hash);
