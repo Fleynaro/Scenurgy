@@ -26,22 +26,25 @@ export const substrates = {
 } as const;
 /** Surface batches share this key, never part IDs. */
 export type Stock = keyof typeof substrates;
-/** @param p - Complete recipe. @param level - Drop microtexture at distance.
+/** @param p - Complete recipe. @param level - Existing textile simplification; stock pitch stays physically constant.
  * @returns Gallery microfacet swatches, indexed by the permanent appearance symbol.
  * Panel glass transmits, silver-backed mirrors are opaque. Mirrors use a static
  * studio highlight here; they do not allocate a planar reflection pass. */
 export function palette(p: Studio, level: Lod): Record<string, GalleryFinish> {
-  const grain = { kind: "grain", strength: level === 2 ? 0 : p.texture } as const;
   const weave = { kind: "weave", strength: level === 2 ? 0 : p.texture } as const;
   const coating = {
     roughness: 0.81 - 0.59 * p.polish,
     clearFinish: 0.55 * p.polish,
-    detail: grain,
+    // Contrast is an authored property of the veneer, not a second
+    // resolution switch. The renderer filters grain by projected footprint.
+    stockStrength: p.texture,
     weathering: p.wear,
   };
   return {
-    [key("finish.wood")]: { ...coating, rgb: p.wood },
-    [key("finish.inset")]: { ...coating, rgb: p.inset },
+    // Prefer vertical fibres on the supporting frame and lengthwise
+    // grain on inset boards. Horizontal tabletops keep the same XZ chart.
+    [key("finish.wood")]: { ...coating, stock: "upright", rgb: p.wood },
+    [key("finish.inset")]: { ...coating, stock: "timber", rgb: p.inset },
     [key("finish.fabric")]: {
       rgb: p.fabric ?? 0x38555d,
       roughness: 0.86,
@@ -56,11 +59,17 @@ export function palette(p: Studio, level: Lod): Record<string, GalleryFinish> {
     },
     [key("finish.metal")]: {
       rgb: p.metal ?? 0xb48844,
+      stock: "metal",
       metallic: 0.84,
       roughness: 0.22 + 0.39 * p.wear,
       weathering: p.wear,
     },
-    [key("finish.glass")]: { rgb: p.glass ?? 0xa2d8dd, roughness: 0.12, opacity: 0.22 },
+    [key("finish.glass")]: {
+      stock: "glass",
+      rgb: p.glass ?? 0xa2d8dd,
+      roughness: 0.12,
+      opacity: 0.22,
+    },
     [key("finish.mirror")]: {
       rgb: p.glass ?? 0xaac4dc,
       roughness: 0.18,

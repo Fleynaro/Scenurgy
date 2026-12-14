@@ -22,6 +22,21 @@ Each item folder records defaults, parts, geometry budgets, actual generated ima
 
 [Office objects](office/README.md)
 
+## Material inspection
+
+A tool or kettle can mix moulded polymer, rolled metal, timber, rubber and glass
+in one model. Ceramics and enamel retain their own polish, a sponge uses a
+separate cut-cell treatment, and practical lamps keep their original emission.
+[Material quality](../../apps/client/gallery/rendering/README.md#physical-stock-for-built-surfaces)
+changes eligible surfaces without rebuilding geometry. Labels, mirrors and
+botanical details retain their own finishes, not a coat of housing material.
+
+![HD · Enamel, timber and metal on the kettle](../../docs/materials-hd/kettle.jpg)
+
+![HD · Radio housing, grille and dial detail](../../docs/materials-hd/radio.jpg)
+
+[Reproduce these HD material views](../../docs/materials-hd/README.md) · 1024 × 576, independent of the catalogue review below.
+
 ## Native Models review
 
 Tableware, workshop stock and soft goods share the same matte studio. Flat objects are viewed more steeply than tall ones. Wall and ceiling fittings omit the horizontal receiver. Look up into the pendant to see its lenses. A powered fixture contributes one live preview light at the centre of the indexed emitting surfaces, with intensity scaled by the square of its uniform scale. Decorative LEDs and appliance displays do not light the set. Switch brightness to zero to check the unlit finish.

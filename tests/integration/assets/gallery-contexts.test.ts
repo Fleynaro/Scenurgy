@@ -100,22 +100,23 @@ describe("Bounded live practicals, independent of presentation geometry", () => 
       ),
     ).toThrow();
   });
-  it("keeps inspection detail off native geometry, distal stock and metallic hardware", async () => {
+  it("keeps the authored weave near-only and rigid finishes off the signed native path", async () => {
     const { articles } = await import("@scenurgy/indoor-props-pack/technical");
-    for (const [id, material, kind] of [
-      ["hammer", "wood", "grain"],
-      ["radio", "fabric", "weave"],
-    ] as const) {
+    for (const id of ["hammer", "radio"]) {
       const provider = articles.find((p) => p.id === id);
       if (!provider) throw Error("Missing " + id);
       const near = await show(lamps, id, { lod: 0 });
       const far = await show(lamps, id, { lod: 2 });
-      expect(near.meshes.find((m) => m.material === material)?.detail?.kind).toBe(kind);
+      if (id === "radio")
+        expect(near.meshes.find((m) => m.material === "fabric")?.detail?.kind).toBe("weave");
+      else
+        for (const view of [near, far])
+          expect(view.meshes.find((m) => m.material === "wood")?.stock).toBe("timber");
       expect(
         near.meshes.filter((m) => m.material === "steel").every((m) => m.detail === undefined),
       ).toBe(true);
       expect(far.meshes.every((m) => m.detail === undefined)).toBe(true);
-      expect(provider.buildNative({}, 0).meshes.every((m) => m.detail === undefined)).toBe(true);
+      expect(provider.buildNative({}, 0).meshes.every((m) => !m.detail && !m.stock)).toBe(true);
     }
   });
   it("does not put a tabletop under wall and ceiling lights, regardless of power", async () => {

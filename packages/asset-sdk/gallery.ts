@@ -162,6 +162,8 @@ const galleryStocks = [
   "upright",
   "glass",
   "rubber",
+  "polymer",
+  "foam",
   "asphalt",
   "paving",
   "gravel",
@@ -173,6 +175,17 @@ export type GalleryStock = (typeof galleryStocks)[number];
  * @returns True only for a supported material treatment, never an inherited object key. */
 export function isGalleryStock(input: unknown): input is GalleryStock {
   return typeof input === "string" && galleryStocks.some((id) => id === input);
+}
+
+/** @param mesh - Same untrusted swatch in the Gallery or a vector transport.
+ * @returns A named treatment may have a bounded contrast, never an orphan scalar. */
+export function validGalleryStock(mesh: Pick<GalleryMesh, "stock" | "stockStrength">): boolean {
+  const { stock, stockStrength } = mesh;
+  return stock === undefined
+    ? stockStrength === undefined
+    : isGalleryStock(stock) &&
+        (stockStrength === undefined ||
+          (typeof stockStrength === "number" && stockStrength >= 0 && stockStrength <= 1));
 }
 
 /** Optional construction evidence for a surface with one exact semantic owner.
@@ -187,6 +200,8 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
   /** Optional local-metre stock. Authored maps and explicit detail (including
    * fracture sections) take precedence. Rigid lit geometry only. */
   readonly stock?: GalleryStock;
+  /** 0..1 pigment, roughness and relief contrast for this stock. Defaults to 1. */
+  readonly stockStrength?: number;
   /** Optional analytic optical finish on a closed convex shell with outward
    * normals. Thickness is (outer−inner)/outer in (0,0.25]; density is in [0,1].
    * Uses tint plus live light, not emission. No physical volume or occlusion

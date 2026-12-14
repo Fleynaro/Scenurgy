@@ -116,23 +116,9 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
     tags: [recipe.category, recipe.name, "Indoor"],
     fields,
     presets,
-    /** Add millimetre-scale stock response only to close inspection. World
-     * bindings keep their pinned construction and palette, and even here
-     * the native positions, normals, optical slots and UVs stay shared. */
-    build(values) {
-      const model = build(values, true);
-      if (values.lod !== 0) return model;
-      return {
-        ...model,
-        meshes: model.meshes.map((draw) => {
-          if (draw.material === "wood")
-            return { ...draw, detail: { kind: "grain", strength: 0.47 } as const };
-          if (draw.material === "fabric")
-            return { ...draw, detail: { kind: "weave", strength: 0.61 } as const };
-          return draw;
-        }),
-      };
-    },
+    // The workshop owns the finish table; do not infer a process
+    // from a display name or copy the meshed article after construction.
+    build: (values) => build(values, true),
     buildNative(edits, level) {
       return build({ ...baseline, ...edits, lod: level });
     },

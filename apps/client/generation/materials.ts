@@ -56,6 +56,7 @@ export function surfaces(
     const windows = derivatives && showsWindows(p);
     const key = [
       stock,
+      stock ? (p.stockStrength ?? 1) : "-",
       windows,
       ...p.color,
       p.roughness,
@@ -114,7 +115,8 @@ export function surfaces(
     }
     if (p.detail?.strength) new Microstructure(material, p.detail, hd);
     if (p.clearFinish) new ClearFinish(material, p.clearFinish);
-    if (stock && derivatives) new PhysicalSurface(material, stock, p.weathering, quality.tier);
+    if (stock && derivatives)
+      new PhysicalSurface(material, stock, p.weathering, quality.tier, p.stockStrength);
     else if (!stock && p.weathering) new PanelPatina(material, p.weathering, p.weatheringScale);
     if (windows) new WindowSurface(material, quality.tier, night);
     finishes.set(key, material);

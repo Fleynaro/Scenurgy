@@ -6,6 +6,7 @@ import type {
   AssetConstruction,
   AssetPart,
   GalleryMesh,
+  GalleryStock,
   GalleryPracticalHead,
   GalleryModel,
   GeometryBatch,
@@ -44,30 +45,26 @@ export interface ArticleModel extends GalleryModel {
   /** Indexed geometry for SDK verification or a separately installed adapter. */ readonly geometry: readonly GeometryBatch[];
 }
 /** Unstyled laboratory stocks: substance, sRGB8, metal fraction, roughness, opacity, emission.
+ * The final, optional process describes an exposed finish. An emissive
+ * display is not a second pane. Paper and ink are not casing material.
  * Opaque smoked optics have a dark tint; only genuine transparent panes transmit. */
 function finishTable(
   p: FinishSpec,
-): Record<Finish, readonly [string, number, number, number, number, number]> {
+): Record<Finish, readonly [string, number, number, number, number, number, GalleryStock?]> {
+  const shell = p.metallic >= 0.5 ? "metal" : "polymer";
   return {
-    shell: [
-      p.metallic >= 0.5 ? "metal" : "polymer",
-      p.paint,
-      p.metallic,
-      0.74 - 0.58 * p.polish,
-      1,
-      0,
-    ],
-    accent: ["polymer", p.trim, 0.1, 0.75 - 0.58 * p.polish, 1, 0],
-    rubber: ["rubber", 0x242930, 0, 0.82, 1, 0],
-    steel: ["steel", 0xb9c8d2, 0.83, 0.29, 1, 0],
-    brass: ["brass", 0xe2b25e, 0.84, 0.24, 1, 0],
-    copper: ["copper", 0xcd7c55, 0.8, 0.34, 1, 0],
-    glass: ["glass", 0xb2e7ee, 0.04, 0.12, 0.27, 0],
-    dial: ["ceramic", 0xeee7d4, 0, 0.4, 1, 0],
+    shell: [shell, p.paint, p.metallic, 0.74 - 0.58 * p.polish, 1, 0, shell],
+    accent: ["polymer", p.trim, 0.1, 0.75 - 0.58 * p.polish, 1, 0, "polymer"],
+    rubber: ["rubber", 0x242930, 0, 0.82, 1, 0, "rubber"],
+    steel: ["steel", 0xb9c8d2, 0.83, 0.29, 1, 0, "metal"],
+    brass: ["brass", 0xe2b25e, 0.84, 0.24, 1, 0, "metal"],
+    copper: ["copper", 0xcd7c55, 0.8, 0.34, 1, 0, "metal"],
+    glass: ["glass", 0xb2e7ee, 0.04, 0.12, 0.27, 0, "glass"],
+    dial: ["ceramic", 0xeee7d4, 0, 0.4, 1, 0, "ceramic"],
     paper: ["paper", 0xffefd3, 0, 0.87, 1, 0],
-    wood: ["wood", 0xb47641, 0, 0.61, 1, 0],
+    wood: ["wood", 0xb47641, 0, 0.61, 1, 0, "timber"],
     glow: ["glass", p.lightColor ?? 0xffd691, 0.01, 0.32, 1, p.brightness ?? 0.58],
-    ceramic: ["ceramic", 0xf6f4ed, 0, 0.23, 1, 0],
+    ceramic: ["ceramic", 0xf6f4ed, 0, 0.23, 1, 0, "ceramic"],
     ink: ["pigment", 0x131922, 0.04, 0.64, 1, 0],
     screen: ["glass", 0x16334a, 0.16, 0.16, 1, 0.08],
     fabric: ["fabric", 0x48515b, 0.01, 0.96, 1, 0],
@@ -537,7 +534,7 @@ export class Workshop {
     let triangles = 0,
       bytes = 0;
     for (const [stock, batch] of batches) {
-      const [, color, metallic, roughness, opacity, emission] = finish[stock];
+      const [, color, metallic, roughness, opacity, emission, process] = finish[stock];
       const result = batch.finish(stock);
       geometry.push(result);
       const { positions, normals, indices, surfaces } = result;
@@ -546,6 +543,12 @@ export class Workshop {
       meshes.push({
         part: root,
         material: stock,
+        // The signed buildNative path returns the original geometry, slot
+        // table and swatches. Only the interactive projection advertises PBR.
+        ...(this.interactive && process ? { stock: process } : {}),
+        ...(this.interactive && lod === 0 && stock === "fabric"
+          ? { detail: { kind: "weave", strength: 0.61 } as const }
+          : {}),
         color: [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255],
         roughness,
         metallic,

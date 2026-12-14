@@ -381,7 +381,11 @@ export class Forge {
     for (const [kind, b] of this.groups) {
       const g = b.end();
       geometry.push(g);
-      meshes.push({ ...g, ...finish(kind, this.values), part: at(g.surfaces, 0).part });
+      meshes.push({
+        ...g,
+        ...finish(kind, this.values, !!this.live),
+        part: at(g.surfaces, 0).part,
+      });
     }
     const facts = {
       Triangles: geometry.reduce((n, b) => n + b.indices.length / 3, 0),

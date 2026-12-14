@@ -16,6 +16,19 @@ Start with [seating](seating/README.md). Each item's README documents its low-le
 
 [Room fittings](fittings/README.md) covers independent mounted or freestanding supports and accessories.
 
+## Material inspection
+
+Wood and inset faces use physically scaled timber. **Grain / weave contrast** changes
+pigment, roughness and relief together without changing pitch, colour selection,
+polish or geometry. Set it to zero for a smooth swatch. Fittings use brushed metal;
+a transmitting pane remains distinct from an opaque silver-backed mirror.
+[Material quality](../../apps/client/gallery/rendering/README.md#physical-stock-for-built-surfaces)
+controls sampling independently of LOD. Existing textile detail is omitted at Far.
+
+![HD · Vertical grain on spindles and horizontal seat slats](../../docs/materials-hd/rocking-chair.jpg)
+
+[Reproduce these HD material views](../../docs/materials-hd/README.md) · 1024 × 576, independent of the catalogue review below.
+
 ## Native Models review
 
 The cards share one matte studio floor. The camera fits real indexed bounds; the floor is not part of any chair, joint, support or contact shape. Inspect upholstery under the key light: HD can resolve an extra band of yarn without subdividing the seat or changing its LOD.

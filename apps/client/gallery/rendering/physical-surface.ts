@@ -13,6 +13,7 @@ export function effectiveStock(mesh: GalleryMesh) {
   return mesh.unlit ||
     mesh.background ||
     mesh.skin ||
+    mesh.stockStrength === 0 ||
     mesh.detail ||
     mesh.surfaceMap ||
     mesh.scatteringShell
@@ -45,6 +46,8 @@ const recipes: Record<GalleryStock, Fabrication> = {
   upright: [13, 1, 0.18, 0.72, 0, 0, 0, 0],
   glass: [8, 0.13, 0.056, 0.085, 0, 0, 0, 0],
   rubber: [9, 0.84, 0.13, 0.63, 0, 0, 0, 0],
+  polymer: [14, 0.34, 0.14, 0.16, 0, 0, 0, 0],
+  foam: [15, 0.83, 0.19, 0.98, 0, 0, 0, 0],
   asphalt: [10, 1.17, 0.18, 1.95, 0, 0, 0, 0],
   gravel: [11, 1.26, 0.23, 2.9, 0, 0, 0, 0],
   marking: [12, 0.65, 0.17, 0.72, 0, 0, 0, 0],
@@ -57,12 +60,14 @@ export class PhysicalSurface extends MaterialPluginBase {
   /** @param material - Scene-owned Babylon swatch.
    * @param stock - Treatment from the provider's finish table, not a part name.
    * @param wear - Existing normalized weathering input, not a baked light term.
-   * @param tier - Independent local shader quality. Eco omits the field entirely. */
+   * @param tier - Independent local shader quality. Eco omits the field entirely.
+   * @param strength - Contrast, not physical pitch or joint spacing. */
   constructor(
     material: PBRMaterial,
     private readonly stock: GalleryStock,
     private readonly wear: number | undefined,
     private tier: GalleryTextureQuality,
+    private readonly strength = 1,
   ) {
     super(
       material,
@@ -115,7 +120,10 @@ export class PhysicalSurface extends MaterialPluginBase {
   /** @param b - A single material buffer. Keep metric units independent of the camera. */
   public override bindForSubMesh(b: UniformBuffer) {
     const [id, pigment, rough, relief, width, rise, joint, offset] = recipes[this.stock];
-    b.updateFloat4("stockProcess", id, pigment, rough, relief * 0.001);
+    // Scale amplitudes once per swatch, not per pixel. A low-contrast
+    // varnish should not make the tree rings wider or alter the base finish.
+    const gain = this.strength;
+    b.updateFloat4("stockProcess", id, pigment * gain, rough * gain, relief * 0.001 * gain);
     b.updateFloat4("stockUnit", width, rise, joint, offset);
     b.updateFloat(
       "stockWear",

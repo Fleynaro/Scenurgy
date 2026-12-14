@@ -13,6 +13,8 @@ import { validateBuiltAsset } from "./validation";
 export interface GalleryFinish {
   /** Opt a rigid swatch into procedural metre-scale PBR, independent of mesh LOD. */
   readonly stock?: GalleryStock;
+  /** 0..1 pigment, roughness and relief contrast for this stock. Defaults to 1. */
+  readonly stockStrength?: number;
   /** Optional small-scale texture. A fibre finish requires a UV0 chart. */
   readonly detail?: GalleryDetail;
   /** Packed hexadecimal sRGB8, for example 0xbb8844. */ readonly rgb: number;
@@ -206,6 +208,7 @@ export function projectBuiltAsset(
       roughness,
       metallic: metallic ?? 0,
       ...(finish.stock === undefined ? {} : { stock: finish.stock }),
+      ...(finish.stockStrength === undefined ? {} : { stockStrength: finish.stockStrength }),
       ...(finish.detail ? { detail: finish.detail } : {}),
       ...(finish.detail?.kind === "fibres" && batch.mapping.kind === "uv0"
         ? { flow: batch.mapping.uv }

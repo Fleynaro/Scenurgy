@@ -107,6 +107,12 @@ const response = `
     vec3 roll=stockLayer(stockFrame,vec2(1.53,28.8));
     mottling+=(brushed ? .51 : .22)*roll.x;
     profileStock+=.53*roll.x;
+  } else if(fabrication==14.) {
+    // Injection flow is broad and faint. Unlike rolled metal, an embossed
+    // plastic shell has no longitudinal brush scratches or metallic tint.
+    vec3 flow=stockLayer(stockFrame,vec2(4.7,17.2));
+    mottling=.29*mottling+.17*flow.x;
+    profileStock=.51*profileStock+.26*flow.x;
   } else if(glaze) {
     // Slightly rolled glazing: low-frequency stress affects reflections
     // via the live normal, never by painting a reflection onto the pane.
@@ -146,6 +152,10 @@ const response = `
     // resolvable brush striations and wood fibres have different spectra.
     vec2 chips=wood ? vec2(8.47,276.) : (brushed ? vec2(3.35,326.) :
       (fabrication==11. ? vec2(46.83) : vec2(94.83,85.27)));
+    // Short mould stipple vs. open-cell foam. Both use the same two
+    // band-limited samples, not a dedicated map or an added shading pass.
+    if(fabrication==14.) chips=vec2(328.,369.);
+    if(fabrication==15.) chips=vec2(211.,195.);
     // Cross two independent lattices so a road isn't a field of tiny
     // squares. Preserve the longitudinal grain of rolled and sawn stock.
     mat2 skew=mat2(.8,.6,-.6,.8);
@@ -170,6 +180,18 @@ const response = `
         float chip=smoothstep(.29,.52,-high-.35*dustStock.x);
         granules-=chip*(.27+1.08*stockWear);
       }
+    } else if(fabrication==15.) {
+      // A cut through cellular material exposes clustered, rounded voids.
+      // Limit the gradient across the rim and let unresolved cells fade.
+      float cell=clamp((-high-.095)/.34,0.,1.);
+      float pore=cell*cell*(3.-2.*cell);
+      granules+=.28*high-.41*pore;
+      profileStock+=.65*pore;
+      slopeStock+=.64*cell*(1.-cell)*(shard.yz+.78*grit.yz);
+    } else if(fabrication==14.) {
+      // Tiny peaks polish sooner than the valleys on a moulded grip.
+      profileStock-=(.54+.43*stockWear)*high;
+      granules+=.37*high;
     } else if(fabrication<4.) {
       float pit=smoothstep(.24,.52,-high);
       granules+=.47*high-.23*pit;

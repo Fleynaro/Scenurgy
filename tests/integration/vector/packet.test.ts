@@ -72,6 +72,32 @@ describe("Vector Worker admission and storage", () => {
     expect(() => readPacket(packet, stamp)).toThrow(/buffer/u);
   });
 
+  it("keeps bounded finish contrast through cloning but rejects malformed and orphan values", () => {
+    for (const stockStrength of [0, 0.37, 1]) {
+      const { packet } = sample({ stock: "timber", stockStrength });
+      expect(
+        readPacket(structuredClone(packet), stamp).result.instances[0]?.meshes[0]?.stockStrength,
+      ).toBe(stockStrength);
+    }
+    // The transport rejects null and non-finite values before a material
+    // is interpreted. Ordinary wire data must still pass the stock gate.
+    for (const [stockStrength, reason] of [
+      [null, /not portable data/u],
+      [NaN, /non-finite scalar/u],
+      [Infinity, /non-finite scalar/u],
+      ["0.5", /material stock/u],
+      [-0.01, /material stock/u],
+      [1.01, /material stock/u],
+    ] as const) {
+      const { packet } = sample({ stock: "polymer" });
+      Object.assign(packet.result.instances[0]?.meshes[0] ?? {}, { stockStrength });
+      expect(() => readPacket(packet, stamp)).toThrow(reason);
+    }
+    expect(() => readPacket(sample({ stockStrength: 0.25 }).packet, stamp)).toThrow(
+      /material stock/u,
+    );
+  });
+
   it("retains a known finish alongside a parent texture, but rejects arbitrary shader names", () => {
     const { packet } = sample({ stock: "metal" });
     expect(readPacket(structuredClone(packet), stamp).result.instances[0]?.meshes[0]?.stock).toBe(

@@ -289,6 +289,7 @@ export function createViewer(
       lens?.light ?? "-",
       grain,
       stock ?? "-",
+      stock ? (source.stockStrength ?? 1) : "-",
       windows,
       ...source.color,
       source.roughness ?? 0.7,
@@ -342,7 +343,9 @@ export function createViewer(
       if (source.clearFinish && source.clearFinish > 0)
         new ClearFinish(result, Math.min(1, source.clearFinish));
       if (stock && engine.getCaps().standardDerivatives)
-        finishLeases.push(new PhysicalSurface(result, stock, source.weathering, quality.tier));
+        finishLeases.push(
+          new PhysicalSurface(result, stock, source.weathering, quality.tier, source.stockStrength),
+        );
       else if (!stock && source.weathering && source.weathering > 0)
         new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
       if (windows) finishLeases.push(new WindowSurface(result, quality.tier, stage.night));

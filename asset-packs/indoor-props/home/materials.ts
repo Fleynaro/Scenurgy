@@ -1,4 +1,4 @@
-import type { GalleryMesh, SurfaceProfile } from "@scenurgy/asset-sdk";
+import type { GalleryMesh, GalleryStock, SurfaceProfile } from "@scenurgy/asset-sdk";
 
 /** Roles carry physical meaning: a painted iron pan is not made of glaze,
  * and a translucent bottle does not inherit the response of its metal pump. */
@@ -76,7 +76,40 @@ export const materialId = (item: Pick<GalleryMesh, "material">): Finish => {
 };
 type FinishControls = Pick<SurfaceSettings, "body" | "accent" | "trim" | "polish" | "wear">;
 
-export function finish(kind: Finish, p: FinishControls) {
+// Only the live material projection opts in. A silvered mirror, wax,
+// labels and botanical parts do not inherit the appearance of the jar,
+// moulding or pot around them. Keep woven yarn and bristle detail intact.
+const stockByFinish: Partial<Record<Finish, GalleryStock>> = {
+  enamel: "enamel",
+  ceramic: "ceramic",
+  slip: "ceramic",
+  glaze: "ceramic",
+  copper: "metal",
+  steel: "metal",
+  silver: "metal",
+  edge: "metal",
+  iron: "metal",
+  brass: "metal",
+  glass: "glass",
+  resin: "polymer",
+  grip: "polymer",
+  stripe: "polymer",
+  rubber: "rubber",
+  wood: "timber",
+  handle: "timber",
+  inlay: "timber",
+  foam: "foam",
+  pore: "foam",
+};
+
+export function finish(kind: Finish, p: FinishControls, live = false) {
+  const stock = live ? stockByFinish[kind] : undefined;
+  // A smooth glaze on a small vessel should not inherit the full-scale
+  // variation of an exterior industrial finish. Abrasion exposes the
+  // substrate again. Polishing cannot close the cells of a sponge.
+  const polished =
+    stock === "metal" || stock === "enamel" || stock === "ceramic" || stock === "timber";
+  const contrast = 0.74 - 0.0046 * p.polish + 0.0026 * p.wear;
   const [, palette, r, m, detail, opacity] = response(kind);
   const rgb = typeof palette === "number" ? palette : p[palette];
   const color = [((rgb >> 16) & 255) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255] as const;
@@ -89,7 +122,11 @@ export function finish(kind: Finish, p: FinishControls) {
     roughness: Math.max(0.045, Math.min(0.98, r * (1.37 - 0.0074 * p.polish) + 0.0019 * p.wear)),
     metallic: m,
     weathering: p.wear * 0.01,
-    ...(detail ? { detail: { kind: detail, strength: 0.38 + 0.004 * p.wear } } : {}),
+    ...(stock
+      ? { stock, ...(polished ? { stockStrength: contrast } : {}) }
+      : detail
+        ? { detail: { kind: detail, strength: 0.38 + 0.004 * p.wear } }
+        : {}),
     ...(opacity ? { opacity } : {}),
   };
 }

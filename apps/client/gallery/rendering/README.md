@@ -51,7 +51,11 @@ not a model ID or architectural style. Use `brick`, `ashlar`, `cast`, `panel` or
 for sheets where the shader should synthesize courses and joints. On geometry with
 modelled joints use continuous `clay`, `stone`, `concrete`, `enamel` or `ceramic` instead.
 Other continuous options are `plaster`, `metal`, `glass`, `rubber`, `timber` (horizontal
-grain), `upright` (vertical grain), `asphalt`, `gravel` and `marking`. Give the stripe,
+grain), `upright` (vertical grain), `polymer` (moulded dielectric), `foam` (open-cell),
+`asphalt`, `gravel` and `marking`. Optional `stockStrength` (0..1, default 1)
+scales pigment, roughness and relief amplitudes, not joint layout or grain pitch.
+Zero skips the stock field; it never removes independent weathering or clear finish.
+Give the stripe,
 kerb and pavement their own finish; don't assign one material to the whole assembly.
 An explicit map or detail wins over stock, and the field is disabled on unlit, skinned,
 background and optical-shell geometry.

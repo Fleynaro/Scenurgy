@@ -28,6 +28,13 @@ it("admits a finite vocabulary, never overriding authored or unlit surfaces", ()
     expect(isGalleryStock(bad)).toBe(false);
     expect(() => measure({ meshes: [{ ...sample, stock: bad as GalleryStock }] })).toThrow();
   }
+  for (const strength of [null, "0.5", false, -0.01, 1.01, NaN, Infinity]) {
+    expect(() => measure({ meshes: [{ ...sample, stockStrength: strength as number }] })).toThrow();
+  }
+  const bare = { ...sample };
+  Reflect.deleteProperty(bare, "stock");
+  expect(() => measure({ meshes: [{ ...bare, stockStrength: 0.7 }] })).toThrow();
+  expect(effectiveStock({ ...sample, stockStrength: 0 })).toBeUndefined();
   expect(effectiveStock({ ...sample, unlit: true })).toBeUndefined();
   expect(effectiveStock({ ...sample, detail: { kind: "grain", strength: 0.4 } })).toBeUndefined();
   expect(
@@ -53,6 +60,10 @@ it("keeps stock in the material cache key, not part identity, with no texture al
     const glass = make({ ...sample, stock: "glass" });
     expect(stone.material).toBe(duplicate.material);
     expect(glass.material).not.toBe(stone.material);
+    expect(make({ ...sample, stockStrength: 1 }).material).toBe(stone.material);
+    const quiet = make({ ...sample, stockStrength: 0.42 });
+    expect(quiet.material).not.toBe(stone.material);
+    expect(make({ ...sample, stockStrength: 0.42, part: "other" }).material).toBe(quiet.material);
     expect(scene.textures).toEqual(original);
     expect(stone.material?.getActiveTextures()).toEqual(base.getActiveTextures());
     expect(stone.isVerticesDataPresent("uv")).toBe(false);
@@ -74,7 +85,7 @@ it("keeps one effect per tier and coating, including returning to Eco on the sam
   try {
     const box = CreateBox("fixture", {}, scene);
     const programs = new Set<string>();
-    for (const stock of ["timber", "glass", "asphalt"] as const) {
+    for (const stock of ["timber", "glass", "asphalt", "foam", "polymer"] as const) {
       for (const coated of [false, true]) {
         const m = new PBRMaterial(stock, scene);
         if (coated) new ClearFinish(m, 0.27);

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "furniture",
+      "model": "rocking-chair",
+      "file": "rocking-chair.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "indoor-props",
+      "model": "kettle",
+      "file": "kettle.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "indoor-props",
+      "model": "radio",
+      "file": "radio.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [
+        0.24,
+        0.223,
+        0.38,
+        0,
+        0.113,
+        0,
+        0.58
+      ]
+    }
+  ]
+}

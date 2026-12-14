@@ -405,8 +405,8 @@ and viewer have distinct resource lifetimes.
 
 **Wrong design, universe or individual can satisfy a named request · DESIGN_ACCEPTED.**
 [Arclight catalog checks](../tests/integration/assets/arclight-catalog.test.ts)
-and the [Atlas courier](../asset-packs/atlas/courier/README.md) show pack-level
-exact model/edition selection and retained output. A repeatable model is
+show pack-level exact model/edition selection and retained output in an
+independent setting. A repeatable model is
 not a uniquely instantiated subject. Future durable uniqueness, grants,
 missing pins and two simultaneous claims need a separate runtime fixture.
 See [authored asset identity](adr/0002-setting-content-and-first-generator.md).
@@ -480,13 +480,13 @@ a hard boundary during frontend conversion.
 
 **Explicit null can silently select chair defaults**
 
-- **Subsystems:** Interior pack / Provider input contracts
+- **Subsystems:** Furniture / Provider input contracts
 - **Severity:** Medium
 - **Status:** `VERIFIED`
 - **Failure mode:** A malformed provider assignment could request a null width, structural family or finish and produce a default chair.
 - **Implemented fix:** Apply a default only when the corresponding property is absent. Validate every supplied assignment with the normal domain checker.
-- **Verification gate:** The [real registry integration test](../tests/integration/assets/chair.test.ts) checks unchanged omitted defaults and an explicit null for a scalar, construction family and finish. Each explicit null fails at its original path. The focused chair suite passed all five cases.
-- **History:** Verified on 2026-12-11. This fixture covers the native chair contract, not every form.
+- **Verification gate:** The [Spindle dining chair registry test](../tests/integration/assets/chair.test.ts) checks ordinary sparse defaults, cold replay and rejection of explicit null dimensions, stock colour and spindle count.
+- **History:** Verified on 2026-12-11 on the original provider. The maintained test uses native Furniture instead; it applies to this provider contract, not every form.
 
 ### P25
 
