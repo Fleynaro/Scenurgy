@@ -247,8 +247,15 @@ export function createStage(scene: Scene) {
     shadowMap?.resetRefreshCounter();
   }
   const restLight = Vector3.Zero();
+  let receiverSkin = 0;
   return {
     shadows,
+    /** Contact datum of the current horizontal receiver, not the mesh visibility
+     * flag. Looking up from beneath hides its pixels, not its support. Keep the
+     * same tiny clearance as an untouched preview to prevent z-fighting. */
+    get supportY() {
+      return floor === "none" ? undefined : ground.position.y + receiverSkin;
+    },
     /** Live incident light used by opt-in scattering finishes. */
     key,
     /** @param space - Legacy ungrounded projection, e.g. a supplied cosmos.
@@ -322,7 +329,8 @@ export function createStage(scene: Scene) {
       shadows.frustumEdgeFalloff = 0;
       if (shadowMap) shadowMap.refreshRate = 0;
       bounds = box;
-      const bottom = box.center[1] - box.size[1] / 2 - box.span * 0.001;
+      receiverSkin = box.span * 0.001;
+      const bottom = box.center[1] - box.size[1] / 2 - receiverSkin;
       ground.position.set(box.center[0], bottom, box.center[2]);
       ground.scaling.set(box.span * 180, 1, box.span * 180);
       // Decade subdivisions keep line spacing meaningful when one switches from a tool to a site.

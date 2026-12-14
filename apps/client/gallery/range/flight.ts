@@ -281,13 +281,7 @@ export function mountDamage(
       const glowing = fx.update(dt);
       return (
         !state.paused &&
-        (freezeAfter > 0 ||
-          body.moving ||
-          glowing ||
-          !!marked ||
-          !!round ||
-          chips.count > 0 ||
-          chips.sectionCount > 0)
+        (freezeAfter > 0 || body.moving || glowing || !!marked || !!round || chips.moving)
       );
     },
     dispose() {

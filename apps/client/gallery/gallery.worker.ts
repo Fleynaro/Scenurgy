@@ -177,7 +177,7 @@ async function run(task: Task): Promise<void> {
       range = {
         epoch: task.token,
         damage,
-        balance: bodyBalance(model.fracture, model.meshes),
+        balance: bodyBalance(model.fracture, model.meshes, task.supported),
         hit: undefined,
       };
       send({ kind: task.kind, epoch: task.token, scale: damage.scale, extra });

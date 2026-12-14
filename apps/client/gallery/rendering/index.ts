@@ -819,6 +819,10 @@ export function createViewer(
           wake,
           span: box.span,
           framedEye: !!context()?.camera,
+          // A neutral inspection grid is a ruler, not a landing surface for
+          // a provider that explicitly asked to float or fly.
+          supportY:
+            hint?.profile === "orbit" || hint?.floor === "none" ? undefined : stage.supportY,
           prefix: () =>
             items.map(({ source }) => ({
               part: source.part,

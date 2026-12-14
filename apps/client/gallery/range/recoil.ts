@@ -4,6 +4,7 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { BodyResponse } from "./balance";
 import type { FlightHost } from "./host";
+import { supportedMotion } from "./receiver";
 
 /** @param value - A scene-space rate. @param limit - Session safety cap.
  * Scale, don't clamp axes independently: changing the viewing direction
@@ -37,7 +38,7 @@ export function rotate(orientation: Quaternion, spin: Vector3, dt: number) {
  * @param scale - Reference length in body coordinates.
  * @returns One rigid pose for *all* remaining material batches. The worker
  * keeps picking and editing local triangles; no rotated vertex uploads. */
-export function movingBody(host: Pick<FlightHost, "scene" | "stock">, scale: number) {
+export function movingBody(host: Pick<FlightHost, "scene" | "stock" | "supportY">, scale: number) {
   const node = new TransformNode("Flight · surviving stock", host.scene);
   const rotation = Quaternion.Identity();
   node.rotationQuaternion = rotation;
@@ -48,6 +49,8 @@ export function movingBody(host: Pick<FlightHost, "scene" | "stock">, scale: num
     centre = Vector3.Zero(),
     worldCentre = Vector3.Zero(),
     offset = Vector3.Zero();
+  const slide = host.supportY === undefined ? undefined : supportedMotion(host.supportY, scale);
+  let bearing: BodyResponse["bearing"];
   let travel = 0,
     moving = false;
 
@@ -79,7 +82,7 @@ export function movingBody(host: Pick<FlightHost, "scene" | "stock">, scale: num
      * @returns A pick in the *displayed* body frame at the instant of input.
      * Inverse rotation is the conjugate because no scale is ever applied. */
     ray(origin: Vec3, direction: Vec3) {
-      if (!travel && !moving) return { origin, direction };
+      if (!travel && !moving && !bearing) return { origin, direction };
       const inverse = rotation.conjugate();
       const start = new Vector3(...origin).subtractInPlace(node.position);
       const axis = new Vector3(...direction);
@@ -91,7 +94,7 @@ export function movingBody(host: Pick<FlightHost, "scene" | "stock">, scale: num
     /** @param camera - Freshly fitted inspection camera. Refit on demand, not
      * every paint; auto-following would disguise the motion being inspected. */
     refit(camera: ArcRotateCamera) {
-      if (!travel && !moving) return;
+      if (!travel && !moving && !bearing) return;
       const eye = worldPoint(tuple(camera.position));
       camera.setTarget(worldPoint(tuple(camera.target)));
       camera.setPosition(eye);
@@ -120,13 +123,28 @@ export function movingBody(host: Pick<FlightHost, "scene" | "stock">, scale: num
       bound(spin, 0.095);
       centre.set(...change.centre);
       worldCentre.copyFrom(next);
-      moving = velocity.lengthSquared() > 0 || spin.lengthSquared() > 0;
+      bearing = slide ? change.bearing : undefined;
+      moving = !!bearing || velocity.lengthSquared() > 0 || spin.lengthSquared() > 0;
     },
     /** @param dt - Visible seconds only. No damping or force tied to FPS.
      * Poses are T + R·x; choose T so the new centre follows a straight path
      * even when the coordinate origin lies well outside the remaining hull. */
     tick(dt: number) {
       if (!moving || dt <= 0) return;
+      if (slide && bearing) {
+        moving = slide.tick(
+          dt,
+          bearing,
+          velocity,
+          spin,
+          centre,
+          worldCentre,
+          rotation,
+          node.position,
+        );
+        travel += slide.distance;
+        return;
+      }
       travel += velocity.length() * dt;
       velocity.scaleAndAddToRef(dt, worldCentre);
       rotate(rotation, spin, dt);

@@ -1,4 +1,6 @@
 import { rotate, type MovingBody } from "./recoil";
+import { glide } from "./receiver";
+import { landing, type Landing } from "./landing";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -10,23 +12,38 @@ import type { FlightHost } from "./host";
  * @param node - A chip or a pivot shared by every draw of an assembly.
  * @param velocity - Accumulated motion; gravity changes it, never position alone.
  * @param spin - Angular rates in the inspection frame.
- * @param pull - Current gravity in model units. @param dt - Visible seconds. */
+ * @param pull - Current gravity in model units. @param dt - Visible seconds.
+ * @param guard - Optional support of the active stage. */
 export function drift(
   node: TransformNode,
   velocity: Vector3,
   spin: Vector3,
   pull: number,
   dt: number,
+  guard?: Landing,
 ) {
+  if (guard?.settled) {
+    const interval = glide(dt);
+    velocity.scaleAndAddToRef(interval, node.position);
+    if (node.rotationQuaternion) rotate(node.rotationQuaternion, spin, interval);
+    else spin.scaleAndAddToRef(interval, node.rotation);
+    const friction = Math.exp(-dt);
+    velocity.scaleInPlace(friction);
+    spin.scaleInPlace(friction);
+    guard.project(node, velocity, spin);
+    return;
+  }
   velocity.scaleAndAddToRef(dt, node.position);
   node.position.y -= (pull * dt * dt) / 2;
   velocity.y -= pull * dt;
   if (node.rotationQuaternion) rotate(node.rotationQuaternion, spin, dt);
   else spin.scaleAndAddToRef(dt, node.rotation);
+  guard?.project(node, velocity, spin);
 }
 
 interface Assembly {
   readonly pivot: TransformNode;
+  readonly guard: Landing;
   readonly origin: Vector3;
   readonly velocity: Vector3;
   readonly spin: Vector3;
@@ -45,7 +62,7 @@ const maxGroups = 16,
  * chip slots, shrink on a timer, or return to the intact model when retired.
  * Each material stream is uploaded once, not at the animation frequency. */
 export function detachedSections(
-  host: Pick<FlightHost, "scene" | "upload">,
+  host: Pick<FlightHost, "scene" | "upload" | "supportY">,
   scale: number,
   body?: MovingBody,
 ) {
@@ -85,10 +102,12 @@ export function detachedSections(
       spin = new Vector3(...section.spin);
     if (body) body.release(pivot, section.position, velocity, spin);
     else pivot.position.set(...section.position);
+    const materials: Mesh[] = [];
     try {
       for (const [i, source] of section.meshes.entries()) {
         const mesh = new Mesh("Flight · detached " + source.part, host.scene);
         mesh.parent = pivot;
+        materials.push(mesh);
         // The local stream keeps the author's actual UVs, colors, normals
         // and material ownership. No proxy boxes, per-frame bakes or clones.
         host.upload(mesh, source, section.sources[i]);
@@ -99,6 +118,7 @@ export function detachedSections(
     }
     groups.push({
       pivot,
+      guard: landing(host.supportY, materials),
       origin: pivot.position.clone(),
       velocity,
       spin,
@@ -114,12 +134,20 @@ export function detachedSections(
     get count() {
       return groups.length;
     },
+    get moving() {
+      return groups.some(
+        (g) =>
+          !g.guard?.settled ||
+          g.velocity.lengthSquared() > (scale * 1e-6) ** 2 ||
+          g.spin.lengthSquared() > 1e-10,
+      );
+    },
     tick(dt: number, pull: number) {
       if (!dt) return;
       for (let i = groups.length - 1; i >= 0; i--) {
         const entry = groups[i];
         if (!entry) continue;
-        drift(entry.pivot, entry.velocity, entry.spin, pull, dt);
+        drift(entry.pivot, entry.velocity, entry.spin, pull, dt, entry.guard);
         // A far-away local origin must not make a piece disappear instantly.
         if (Vector3.DistanceSquared(entry.pivot.position, entry.origin) > reachSquared) retire(i);
       }

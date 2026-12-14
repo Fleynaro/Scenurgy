@@ -51,25 +51,33 @@ export function mountFlight(
     }
     mode = "preparing";
     update();
-    cancel = session.request({ ...recipe, kind: "range.open", prefix: host.prefix() }, (reply) => {
-      cancel = undefined;
-      if (reply.kind !== "range.open") {
-        mode = "safe";
-        update();
-        fail(reply.kind === "error" ? reply.error : "Could not enable damage.");
-        return;
-      }
-      epoch = reply.epoch;
-      try {
-        host.extend(reply.extra);
-        damage = mountDamage(host, session, epoch, reply.scale, choices, update, fail);
-        mode = "armed";
-        update();
-        host.wake();
-      } catch {
-        fail("Could not display damage surfaces. Reset flight to try again.");
-      }
-    });
+    cancel = session.request(
+      {
+        ...recipe,
+        kind: "range.open",
+        prefix: host.prefix(),
+        supported: host.supportY !== undefined,
+      },
+      (reply) => {
+        cancel = undefined;
+        if (reply.kind !== "range.open") {
+          mode = "safe";
+          update();
+          fail(reply.kind === "error" ? reply.error : "Could not enable damage.");
+          return;
+        }
+        epoch = reply.epoch;
+        try {
+          host.extend(reply.extra);
+          damage = mountDamage(host, session, epoch, reply.scale, choices, update, fail);
+          mode = "armed";
+          update();
+          host.wake();
+        } catch {
+          fail("Could not display damage surfaces. Reset flight to try again.");
+        }
+      },
+    );
   }
   const nav = navigation(
     host,

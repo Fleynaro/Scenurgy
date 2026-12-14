@@ -15,6 +15,8 @@ export interface FlightHost {
   readonly span: number;
   /** A room's authored viewpoint may sit only centimetres from its wall. */
   readonly framedEye: boolean;
+  /** Y-up receiver contact datum. Absent on a floating or interior stage. */
+  readonly supportY?: number | undefined;
   /** @returns Layout of existing, ordered material batches. No model buffer copies. */
   prefix(): readonly StockDraw[];
   /** @param draws - Concealed layers built only when damage is enabled. */

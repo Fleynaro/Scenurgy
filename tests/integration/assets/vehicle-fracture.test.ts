@@ -1,4 +1,9 @@
 import { expect, it } from "vitest";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { bodyBalance } from "../../../apps/client/gallery/range/balance";
+import { movingBody } from "../../../apps/client/gallery/range/recoil";
+import { measureModel } from "../../../apps/client/gallery/rendering/bounds";
 import { createHash } from "node:crypto";
 import { createGalleryDamageSession } from "@scenurgy/asset-runtime";
 import type { GalleryBuilder, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
@@ -91,6 +96,71 @@ it("shatters the front pane, exposes the rear pane and keeps the window frame on
   const metal = requireValue(s.pick([0, 0.7, 8], [0, 0, -1]));
   expect(parts.get(metal.part)?.coreKind).toBe("metal");
   expect(s.deform(metal, 0.6).changed.length).toBeGreaterThan(0);
+});
+
+it("holds the surviving indexed stock against its original deck on repeated tilted Flight contacts", async () => {
+  const model = await build(card("modern-car"));
+  const recipe = requireValue(model.fracture);
+  const session = createGalleryDamageSession(model);
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  try {
+    const bounds = measureModel(model);
+    const supportY = bounds.center[1] - bounds.size[1] / 2;
+    const body = movingBody({ scene, stock: () => [], supportY }, recipe.scale);
+    const balance = bodyBalance(recipe, model.meshes, true);
+    // Survey the *drawn* lower vertices using Babylon's matrix, not the support
+    // planes, the compiler's nominal vehicle dimensions or a mesh bounding box.
+    function clearance() {
+      const m = body.node.computeWorldMatrix(true).m;
+      let low = Infinity;
+      for (const { positions: p, indices } of session.meshes) {
+        for (const index of indices) {
+          const i = 3 * index;
+          const y =
+            Number(m[1]) * Number(p[i]) +
+            Number(m[5]) * Number(p[i + 1]) +
+            Number(m[9]) * Number(p[i + 2]) +
+            Number(m[13]);
+          low = Math.min(low, y);
+        }
+      }
+      return low - supportY;
+    }
+    expect(clearance()).toBeCloseTo(0, 6);
+    // Three downward rays sampled from the fitted HD camera at the screen,
+    // hood, then through the broken screen, in the same stationary view.
+    const eye = [4.35048, 2.90437, 6.61134] as const;
+    const parts: string[] = [];
+    for (const direction of [
+      [-0.577553, -0.236937, -0.781212],
+      [-0.622681, -0.300972, -0.722277],
+      [-0.577706, -0.23578, -0.781449],
+    ] as const) {
+      const ray = body.ray(eye, direction);
+      const hit = requireValue(session.pick(ray.origin, ray.direction));
+      parts.push(hit.part);
+      const delta = session.impact(hit, 1, 2);
+      const response = requireValue(balance(delta, hit, 1));
+      expect(response.bearing).toBeDefined();
+      body.react(response);
+      for (const step of [0.1, 0.2, 0.4]) {
+        body.tick(step);
+        expect(clearance()).toBeGreaterThanOrEqual(-1e-5);
+      }
+    }
+    expect(parts[0]).toBe("cabin.windshield");
+    expect(new Set(parts).size).toBeGreaterThan(1);
+    for (const step of [1, 2, 4, 8, 16, 32]) {
+      body.tick(step);
+      expect(clearance()).toBeCloseTo(0, 4);
+    }
+    expect(body.moving).toBe(false);
+    expect(Math.hypot(body.node.position.x, body.node.position.z)).toBeGreaterThan(0.001);
+    body.dispose();
+  } finally {
+    engine.dispose();
+  }
 });
 
 it("resolves real shell material, not livery; glazing remains brittle on a timber hull", async () => {

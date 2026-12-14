@@ -1,6 +1,7 @@
 import type { FractureDelta, FractureHit } from "@scenurgy/asset-runtime";
 import type { FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
+import { supportSurvey, type Bearing } from "./bearing";
 
 /** Worker to viewer only. The geometry session remains entirely body-local. */
 export interface BodyResponse {
@@ -10,6 +11,8 @@ export interface BodyResponse {
   readonly velocity: Vec3;
   /** Change of angular velocity in local radians per second. */
   readonly spin: Vec3;
+  /** Contact planes of the remaining surface, only for a supported stage. */
+  readonly bearing?: Bearing;
 }
 
 /** @param a - Already admitted stream. @param i - Required coordinate or index.
@@ -22,13 +25,19 @@ function read(a: ArrayLike<number>, i: number) {
 
 /** @param recipe - Builder thickness, not a density or physical mass.
  * @param stock - Admitted original draws including any concealed structure.
- * @returns A worker-local cache of four scalars per original draw. A shared
+ * @param supported - The installed display has a horizontal receiver.
+ * @returns A worker-local cache of four mass scalars per original draw. A shared
  * lining is new visual surface, not newly created weight. Neither it nor
  * the background may move the pivot. No vertex work in the render loop. */
-export function bodyBalance(recipe: FractureRecipe, stock: readonly GalleryMesh[]) {
+export function bodyBalance(
+  recipe: FractureRecipe,
+  stock: readonly GalleryMesh[],
+  supported = false,
+) {
   // An anchored presentation never allocates the mass survey or responds
   // with whole-model drift. Released pieces still carry their own motion.
   if (recipe.body === "anchored") return () => undefined;
+  const survey = supported ? supportSurvey(stock) : undefined;
   const { scale } = recipe;
   // Thin open sheets must still have inertia in the preview. Normalize by
   // span so uniformly resizing an asset preserves its apparent motion.
@@ -80,6 +89,7 @@ export function bodyBalance(recipe: FractureRecipe, stock: readonly GalleryMesh[
     if (!delta.changed.length) return;
     for (const { mesh, index } of delta.changed)
       if (index < batches.length) batches[index] = weigh(mesh);
+    const bearing = survey?.(delta.changed);
     let mass = 0,
       x = 0,
       y = 0,
@@ -118,6 +128,7 @@ export function bodyBalance(recipe: FractureRecipe, stock: readonly GalleryMesh[
       c = hit.point[2] - centre[2];
     const k = 6 / (scale * scale);
     return {
+      ...(bearing && { bearing }),
       centre,
       velocity: [vx, vy, vz],
       spin: [(b * vz - c * vy) * k, (c * vx - a * vz) * k, (a * vy - b * vx) * k],

@@ -23,7 +23,7 @@ export interface StockDraw {
 
 /** One worker owns the callable pack catalog. UI jobs contain only keys and primitive values. */
 export type Request =
-  | ({ kind: "range.open"; prefix: readonly StockDraw[] } & Look)
+  | ({ kind: "range.open"; prefix: readonly StockDraw[]; supported?: boolean } & Look)
   | { kind: "range.pick"; epoch: number; origin: Vec3; direction: Vec3 }
   | { kind: "range.impact"; epoch: number; intensity: number; radiusScale: number }
   | { kind: "range.deform"; epoch: number; intensity: number; areaScale: number }

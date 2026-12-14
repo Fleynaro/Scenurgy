@@ -8,6 +8,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { FlightHost } from "./host";
 import type { MovingBody } from "./recoil";
 import { detachedSections, drift } from "./sections";
+import { landing, type Landing } from "./landing";
 
 /** @param host - The actual lit scene, including its foreground depth group.
  * @returns One reusable arcade tracer. Its screen offset makes travel legible,
@@ -63,6 +64,7 @@ export function tracer(host: FlightHost) {
 }
 
 interface Piece {
+  guard: Landing;
   readonly mesh: Mesh;
   readonly velocity: Vector3;
   readonly spin: Vector3;
@@ -76,7 +78,7 @@ const capacity = 40;
  * @param body - Optional moving frame of the surviving assembly.
  * @returns Replacement meshes, debris and their common cleanup path. */
 export function fragments(
-  host: Pick<FlightHost, "scene" | "original" | "upload" | "wake">,
+  host: Pick<FlightHost, "scene" | "original" | "upload" | "wake" | "supportY">,
   scale: number,
   body?: MovingBody,
 ) {
@@ -92,6 +94,7 @@ export function fragments(
     if (!piece) {
       piece = {
         mesh: new Mesh("Flight · fragment", host.scene),
+        guard: undefined,
         velocity: Vector3.Zero(),
         spin: Vector3.Zero(),
         remaining: 0,
@@ -112,11 +115,15 @@ export function fragments(
     piece.velocity.set(...shard.velocity);
     piece.spin.set(...shard.spin);
     body?.release(mesh, shard.position, piece.velocity, piece.spin);
+    piece.guard = landing(host.supportY, [mesh]);
     piece.remaining = piece.lifetime = shard.lifetime;
   }
   return {
     get count() {
       return visible;
+    },
+    get moving() {
+      return visible > 0 || sections.moving;
     },
     get sectionCount() {
       return sections.count;
@@ -153,9 +160,9 @@ export function fragments(
           mesh.setEnabled(false);
           continue;
         }
-        drift(mesh, velocity, spin, pull, dt);
         // Stable opaque shading until the final short dissolve. No per-piece material clones.
         mesh.scaling.setAll(Math.min(1, piece.remaining / (piece.lifetime * 0.15)));
+        drift(mesh, velocity, spin, pull, dt, piece.guard);
       }
     },
     dispose() {
