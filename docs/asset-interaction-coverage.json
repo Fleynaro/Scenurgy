@@ -137,6 +137,12 @@
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
     },
+    "levels/gate": {
+      "controls": [
+        "split, iris, shutter and swing bulkheads"
+      ],
+      "evidence": "tests/integration/assets/levels-gate-mechanisms.test.ts"
+    },
     "levels/layout": {
       "controls": [
         "independent bulkhead leaves"

@@ -160,3 +160,9 @@ The stapler press lowers its lever and magazine towards a hard geometric
 stop above its fixed anvil. These are retained visual actions, not pouring,
 staple consumption or other operational simulation. Native recipes keep
 their original geometry.
+
+The reusable standalone Levels bulkhead was independently checked across its
+split, iris, shutter and hinged varieties. Each live opening matches the
+separately synthesized open leaves, with no frame, hinge or control pad
+accidentally assigned to the moving stock. The existing composed layout has
+its own browser witness for two independently placed bulkheads.
