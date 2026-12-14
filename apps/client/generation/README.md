@@ -131,7 +131,7 @@ test clearances and supported furniture independently.
 
 On the production build with Chromium software WebGL2 and two dedicated
 Workers, **Metropolis** at seed 321, Far geometry, a 3 × 3 window and
-Standard materials travelled from (−1, 0) to (0, 0) and back. The return
+HD materials travelled from (−1, 0) to (0, 0) and back. The return
 restored the 664 occurrences and charged 61.0 MiB, the same as the initial
 window. Heading and altitude were unchanged at both handoffs. On each
 handoff, four computed page packets were reused; 640 GPU template meshes
