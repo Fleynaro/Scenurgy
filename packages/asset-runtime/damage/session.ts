@@ -215,9 +215,12 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     bulk?.finish(stock, meshes, pages, profiles, release.dropped, recipe);
     if (stock.positions.length) next[stockCount] = stock.finish(next[stockCount]);
     const result = { radius, debris: ejecta.emit(), removed };
-    if (!assembly && !next[stockCount]) return publish(next, result);
+    // A protected cosmetic recess edits one non-releasing owner and
+    // always keeps its backing. It cannot change a carrier load path.
+    const needsAssembly = assembly && primary.recessDepth === undefined;
+    if (!needsAssembly && !next[stockCount]) return publish(next, result);
     const current = next.map((m, i) => (meshes[i] === m ? at(pages, i) : survey(m, profiles)));
-    if (!assembly) {
+    if (!needsAssembly) {
       bindLining({ current, stockCount, profiles, scale, next }, new Map());
       return publish(next, result);
     }
