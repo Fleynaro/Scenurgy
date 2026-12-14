@@ -21,6 +21,7 @@ const ships = [
   "laat-gunship",
   "munificent",
   "star-destroyer",
+  "cr90",
   "acclamator",
   "lucrehulk",
   "eta-2-jedi-starfighter",

@@ -654,6 +654,12 @@
       ],
       "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
     },
+    "star-wars/cr90": {
+      "controls": [
+        "communications array bearing"
+      ],
+      "evidence": "tests/integration/assets/cr90.test.ts"
+    },
     "star-wars/delta-7": {
       "controls": [
         "canopy"

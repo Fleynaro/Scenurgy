@@ -1318,6 +1318,14 @@
       "families": [],
       "reason": "Exterior form, materials and window masks are construction inputs; day/dusk/night belong to the scene. No bank of per-window controls."
     },
+    "star-wars/cr90": {
+      "classification": "direct",
+      "families": [
+        "articulation",
+        "flight",
+        "light"
+      ]
+    },
     "star-wars/death-star": {
       "classification": "composite",
       "families": [

@@ -2,6 +2,8 @@
 
 [Spacecraft index](../README.md)
 
+The [CR90 corvette](cr90/README.md) builds the Tantive IV, with eleven individual drive bells, articulated communications reflector and a solid fracture survey.
+
 The [Acclamator-class assault ship](acclamator/README.md) is one configurable transport with removable livery, single capsule bridge and recessed drives.
 
 Each ship folder owns its parameters, gallery presets, semantic graph and geometry. Use the pack-level API for stable provider operations and retained recipes rather than linking a private builder file.
