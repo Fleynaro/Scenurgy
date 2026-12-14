@@ -5,6 +5,8 @@ import { Anatomy, add, fade, mix, mul, rgb, sides } from "../anatomy/shape";
 import { eyes, mouth } from "../anatomy/face";
 import { legs, tail } from "../anatomy/legs";
 import { slider, dye, pigment, select, wear, type Values, variant } from "../anatomy/controls";
+import { maneFall } from "./mane";
+import { equineFace } from "./profile";
 import { tack } from "./tack";
 
 const form = "Conformation",
@@ -136,7 +138,13 @@ export const horse = family({
   ],
 });
 export class HorseBuilder extends AnimalBuilder<Horse> {
-  constructor(digest: string) {
+  /** @param digest - Current provider package.
+   * @param inspection - Opt in to the articulated Models revision. The
+   * existing 1.0.0 world operation must reconstruct its sealed inventory. */
+  constructor(
+    digest: string,
+    private readonly inspection = false,
+  ) {
     super(digest, horse);
   }
   /** @param p - Complete conformation and tack. The horse reference sets
@@ -159,6 +167,15 @@ export class HorseBuilder extends AnimalBuilder<Horse> {
       dark = rgb(p.dark),
       light = rgb(p.light),
       mane = rgb(p.maneColor);
+    // Independent axial pivots keep shoulder and rump roll local to
+    // the skin. Hoof IK, saddle seat and tail retain their original root.
+    const pelvis = this.inspection ? "pelvis" : "root";
+    const chest = this.inspection ? "chest" : "root";
+    if (this.inspection) {
+      d.joint(pelvis, "root", hip);
+      d.joint(chest, "root", fore);
+    }
+    const mottling = this.inspection ? 0.035 : 0.13;
     // Use the same bind-space field on the shoulder, neck and croup. Hair
     // and individual points are separate substances and keep their own tint.
     function paint(t: number, x: number, y: number, point: V) {
@@ -176,7 +193,7 @@ export class HorseBuilder extends AnimalBuilder<Horse> {
           fade(-u * 7),
         ),
       };
-      return mul(pattern[p.pattern], 1 - p.variation * 0.13 * (1 + Math.sin(t * 86 + y * 63)));
+      return mul(pattern[p.pattern], 1 - p.variation * mottling * (1 + Math.sin(t * 86 + y * 63)));
     }
     d.loft(
       "barrel",
@@ -185,14 +202,14 @@ export class HorseBuilder extends AnimalBuilder<Horse> {
       "fur",
       paint,
       [
-        [add(hip, [0, 0, -0.215 * h]), 0, 0, "root"],
-        [add(hip, [0, -0.03 * h, -0.172 * h]), 0.86 * w, depth * 0.83, "root"],
-        [hip, w * 1.16, depth, "root"],
+        [add(hip, [0, 0, -0.215 * h]), 0, 0, pelvis],
+        [add(hip, [0, -0.03 * h, -0.172 * h]), 0.86 * w, depth * 0.83, pelvis],
+        [hip, w * 1.16, depth, pelvis],
         [[0, 0.786 * h, -0.14 * L], w * 0.91, depth * 0.77, "root"],
         [[0, 0.742 * h, 0.073 * L], 1.04 * w, 1.06 * depth, "root"],
-        [fore, w * 1.11, depth * 1.04, "root"],
-        [add(fore, [0, -0.022 * h, 0.139 * h]), w * 0.73, depth * 0.76, "root"],
-        [add(fore, [0, 0, 0.177 * h]), 0, 0, "root"],
+        [fore, w * 1.11, depth * 1.04, chest],
+        [add(fore, [0, -0.022 * h, 0.139 * h]), w * 0.73, depth * 0.76, chest],
+        [add(fore, [0, 0, 0.177 * h]), 0, 0, chest],
       ],
       { axis: [0, 0, 1], sides: [34, 18, 10], steps: [10, 4, 2] },
     );
@@ -208,7 +225,7 @@ export class HorseBuilder extends AnimalBuilder<Horse> {
       "fur",
       paint,
       [
-        [add(fore, [0, -0.112 * h, -0.14 * h]), 0, 0, "root"],
+        [add(fore, [0, -0.112 * h, -0.14 * h]), 0, 0, chest],
         [neck, 0.99 * w, 0.219 * h, "neck"],
         [crest, 0.7 * w, h * (0.102 + 0.055 * p.throat), "neck"],
         [poll, w * 0.49, 0.082 * h, "head"],
@@ -216,39 +233,41 @@ export class HorseBuilder extends AnimalBuilder<Horse> {
       ],
       { sides: [28, 14, 8], steps: [8, 4, 2] },
     );
-    // Overlap locks on the dorsal curve. Each one follows the neck at its
+    if (this.inspection) maneFall(d, p, neck, crest, poll, w);
+    // Retain the sealed World geometry: overlap locks on the dorsal curve. Each one follows the neck at its
     // proximal edge, shortening in towards the poll and leaning to one side.
-    for (let i = 0; i < 19; i++) {
-      const t = i / 18,
-        bone = t > 0.79 ? "head" : "neck";
-      const from = add(mix(neck, poll, t), [
-        0,
-        h * (0.114 + 0.057 * p.neckArch * Math.sin(Math.PI * t) - 0.061 * t),
-        h * (-0.14 + 0.067 * t),
-      ]);
-      const fall = h * (0.05 + 0.19 * p.mane) * (0.92 + 0.08 * Math.cos(i * 9 + p.seed));
-      const offset = (x: number, y: number, z: number) => add(from, [x * w, y * fall, z * h]);
-      d.loft(
-        "mane." + String(i),
-        "mane",
-        "neck",
-        "fur",
-        mul(mane, 0.72 + 0.26 * Math.sin(i) ** 2),
-        [
-          [offset(0, -0.29, 0.022), 0, 0, bone],
-          [from, w * (0.12 + p.crest * 0.15), 0.035 * h, bone],
-          [offset(0.48, 0.11, -0.026), 0.021 * h, 0.031 * h, bone],
-          [offset(0.75, -0.41, -0.055), 0.012 * h, 0.025 * h, bone],
-          [offset(0.79, -1, -0.089), 0, 0, bone],
-        ],
-        {
-          last: i % 3 === 0 ? 2 : i % 2 === 0 ? 1 : 0,
-          width: [0, 0, 1],
-          sides: [8, 6, 4],
-          steps: [2, 2, 1],
-        },
-      );
-    }
+    else
+      for (let i = 0; i < 19; i++) {
+        const t = i / 18,
+          bone = t > 0.79 ? "head" : "neck";
+        const from = add(mix(neck, poll, t), [
+          0,
+          h * (0.114 + 0.057 * p.neckArch * Math.sin(Math.PI * t) - 0.061 * t),
+          h * (-0.14 + 0.067 * t),
+        ]);
+        const fall = h * (0.05 + 0.19 * p.mane) * (0.92 + 0.08 * Math.cos(i * 9 + p.seed));
+        const offset = (x: number, y: number, z: number) => add(from, [x * w, y * fall, z * h]);
+        d.loft(
+          "mane." + String(i),
+          "mane",
+          "neck",
+          "fur",
+          mul(mane, 0.72 + 0.26 * Math.sin(i) ** 2),
+          [
+            [offset(0, -0.29, 0.022), 0, 0, bone],
+            [from, w * (0.12 + p.crest * 0.15), 0.035 * h, bone],
+            [offset(0.48, 0.11, -0.026), 0.021 * h, 0.031 * h, bone],
+            [offset(0.75, -0.41, -0.055), 0.012 * h, 0.025 * h, bone],
+            [offset(0.79, -1, -0.089), 0, 0, bone],
+          ],
+          {
+            last: i % 3 === 0 ? 2 : i % 2 === 0 ? 1 : 0,
+            width: [0, 0, 1],
+            sides: [8, 6, 4],
+            steps: [2, 2, 1],
+          },
+        );
+      }
     legs(d, {
       fore,
       hind: hip,
@@ -273,6 +292,12 @@ export class HorseBuilder extends AnimalBuilder<Horse> {
     tail(d, points, h * (0.024 + 0.052 * p.tailBrush), [mane, mul(mane, 0.68)]);
     const r = 0.099 * h * p.headSize,
       pt = (x: number, y: number, z: number) => add(poll, mul([x, y, z], r));
+    if (this.inspection) {
+      equineFace(d, p, poll, r);
+      // The refitted bridle follows the muzzle in its own inclined frame.
+      tack(d, { ...p, bridle: false }, fore, hip, poll, r, w, depth);
+      return { model: d, locomotion: quadruped, portrait: r * 3.75 };
+    }
     d.loft(
       "head",
       "head",
@@ -347,3 +372,6 @@ export class HorseBuilder extends AnimalBuilder<Horse> {
   }
 }
 export const horses = registration(horse, (digest) => new HorseBuilder(digest));
+
+/** Gallery-only revision; never exported as a second species or World pin. */
+export const horseInspection = registration(horse, (digest) => new HorseBuilder(digest, true));

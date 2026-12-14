@@ -1,5 +1,6 @@
 import { locomotionClips } from "@scenurgy/animations-pack/animals";
 import { stagedGallery } from "@scenurgy/asset-sdk";
+import { horseInspection, horses } from "./horses";
 import { families, animalsManifest } from "./index";
 
 // Existing real default previews remain passive. A species without a local
@@ -13,7 +14,7 @@ const renders = new Map([
 
 /** All examples go through ordinary recipe verification and transfer. */
 const cards = families.map((f) => {
-  const card = f.card(animalsManifest);
+  const card = (f === horses ? horseInspection : f).card(animalsManifest);
   const previewImage = renders.get(card.id);
   return previewImage ? { ...card, previewImage } : card;
 });

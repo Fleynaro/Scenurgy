@@ -24,16 +24,38 @@ triangle counts. A 20-frame diagonal-trot contact sheet was inspected
 on software Chromium. This is procedural art, not a veterinary simulation;
 the saddle frame is not rider balance or live cloth collision.
 
-## Gallery reference
+## Gallery anatomy
 
-![Horse: actual Models capture](gallery-reference.jpg)
+[Facial sections](profile.ts) run along the inclined forehead and muzzle.
+The cheek skin above and below the jaw shares vertices all the way to the
+corners of the mouth. Only the lips separate. The oral lining follows both
+edges as the chin rotates about a point below the ear. `jawOpen` controls
+the opening; `tongueOut` extends the tongue **only** in proportion to that
+opening. Blink, head pitch and chewing can overlap. The bridle follows the
+same section samples instead of assuming one fixed head size.
 
-Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=animals%2Fhorse`): 20,660 display triangles. This is reference imagery, not a mobile measurement.
+Adjust `headSize`, `bridge`, `eyeSize`, `ear` and the `blaze`/`snip`
+markings independently. [The mane](mane.ts) drapes from a spline through
+the actual withers, crest and poll. `mane` controls reach, `crest` controls
+volume and `forelock` controls hair over the face. The shoulder and croup
+have separate weighted pivots (`chest` and `pelvis`); the saddle and leg
+roots retain their existing reference frame. These are Models changes.
+World 1.0.0 keeps the original topology and rig for replay.
+
+[The seam test](../../../tests/integration/assets/horse-profile.test.ts)
+checks shared cheek indices and opposite edge incidence on the transferred
+mesh at rest, partway open and wide open at all three LODs. It also exercises
+a short, large-headed pony with a bridle and checks the original World rig.
 
 ## HD inspection
 
-Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+Actual Babylon.js Models renders in Chromium/SwiftShader at 1280 × 720.
+Bay uses 26,194 / 7,772 / 2,262 model triangles at Near / Mid / Far,
+excluding the landscape preview. Five model draws at Near; this is not
+a mobile timing measurement.
 
-**Horse · Bay**
+![Bay in the shared landscape preview](gallery-reference.jpg)
 
-![Horse, Bay, rendered in the asset inspector](../previews/hd/horse.jpg)
+![Resting muzzle, lateral eye, forelock and crest](portrait.jpg)
+
+![Bay at maximum jaw opening with the tongue retracted](jaw-open.jpg)
