@@ -5,14 +5,22 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { createTimedGalleryControlState } from "@scenurgy/asset-runtime/mechanisms";
-import { lightStops, validateGalleryLightControls } from "@scenurgy/asset-sdk";
+import { galleryLensOwners, lightStops, validateGalleryLightControls } from "@scenurgy/asset-sdk";
 import { contextHost } from "../../apps/client/gallery/rendering/context";
 import { admittedStage } from "../../apps/client/gallery/rendering/quality";
 import { bindMechanisms } from "../../apps/client/gallery/interactions/partition";
-import desk from "../../asset-packs/indoor-props/lighting/desk-lamp";
-import sconce from "../../asset-packs/indoor-props/lighting/wall-sconce";
-import pendant from "../../asset-packs/indoor-props/lighting/pendant-light";
+import { articles } from "@scenurgy/indoor-props-pack/technical";
 import outdoors from "@scenurgy/streetscape-pack/gallery";
+
+/** @param id - Installed technical article key. @returns Its real provider. */
+function fixture(id: string) {
+  const item = articles.find((article) => article.id === id);
+  if (!item) throw Error("Missing fixture " + id);
+  return item;
+}
+const desk = fixture("desk-lamp");
+const sconce = fixture("wall-sconce");
+const pendant = fixture("pendant-light");
 
 describe("Gallery practical power", () => {
   it.each([0, 1, 2] as const)("binds only the real named lens and light at LOD %d", (lod) => {
@@ -29,10 +37,10 @@ describe("Gallery practical power", () => {
     expect(m.mechanisms).toBeUndefined();
     expect(desk.buildNative({}, lod).lightControls).toBeUndefined();
     expect(() =>
-      validateGalleryLightControls(
+      { validateGalleryLightControls(
         { ...m, lightControls: [{ ...control, light: "missing" }] },
         new Set([control.lens]),
-      ),
+      ); },
     ).toThrow("Unbound");
   });
 
@@ -41,7 +49,12 @@ describe("Gallery practical power", () => {
     const scene = new Scene(engine);
     try {
       const host = contextHost(scene, new DirectionalLight("key", Vector3.Down(), scene));
-      const m = desk.build({ ...desk.presets[0]?.values, brightness: 0, lod: 0 });
+      const dark = desk.build({ ...desk.presets[0]?.values, brightness: 0, lod: 0 });
+      expect(dark.stage?.lights).toEqual([]);
+      const m = bindMechanisms(dark);
+      expect(m.stage?.lights).toHaveLength(1);
+      expect(bindMechanisms(m).stage).toEqual(m.stage);
+      expect(dark.stage?.lights).toEqual([]);
       const control = m.lightControls?.[0];
       const stage = m.stage;
       const light = stage?.lights?.[0];
@@ -81,7 +94,25 @@ it.each([0, 1, 2] as const)(
       expect(paired.stage?.lights?.map((q) => q.id)).toEqual(controls.map((q) => q.light));
       expect(paired.stage?.floor).toBe("none");
       expect(paired.meshes.filter((r) => controls.some((q) => q.lens === r.part))).toHaveLength(2);
-      expect(builder.build({ ...deck, [parameter]: 3 }).lightControls).toBeUndefined();
+      const n = parameter === "branches" ? 5 : 8;
+      const unlit = builder.build({ ...deck, brightness: 0, [parameter]: n });
+      expect(unlit.stage?.lights).toEqual([]);
+      const grouped = bindMechanisms(unlit);
+      const owners = grouped.lightControls?.flatMap(galleryLensOwners);
+      expect(grouped.lightControls?.map((c) => c.initial)).toEqual([0, 0]);
+      expect(grouped.stage?.lights).toHaveLength(2);
+      expect(owners).toHaveLength(n);
+      expect(new Set(owners).size).toBe(n);
+      const draws = grouped.meshes.filter((v) => v.material === "glow");
+      expect(draws).toHaveLength(2);
+      for (const draw of draws) {
+        const actual = draw.surfaces?.map((s) => s.part);
+        const circuit = grouped.lightControls?.find((c) =>
+          galleryLensOwners(c).includes(draw.part),
+        );
+        if (!circuit) throw Error("Lost diffuser circuit");
+        expect(new Set(actual)).toEqual(new Set(galleryLensOwners(circuit)));
+      }
       expect(builder.buildNative({ [parameter]: 2 }, lod).lightControls).toBeUndefined();
     }
   },
@@ -145,8 +176,12 @@ it.each(["near", "mid", "far"] as const)(
     expect(model.meshes.filter(({ part }) => pair.some(({ lens }) => lens === part))).toHaveLength(
       2,
     );
-    const over = await b.build({ ...args, central: true });
-    expect(over.lightControls).toBeUndefined();
+    const over = bindMechanisms(await b.build({ ...args, arms: 6, central: true }));
+    expect(over.stage?.lights).toHaveLength(2);
+    expect(over.lightControls?.flatMap(galleryLensOwners).sort()).toEqual([
+      "apex.diffuser.lens",
+      ...Array.from({ length: 6 }, (_, i) => "lantern." + String(i) + ".diffuser.lens"),
+    ]);
   },
 );
 
@@ -169,4 +204,26 @@ it("keeps real practical actions bound to the stage the renderer can actually in
   }
   const ambiguous = { ...control, outputs: [] };
   expect(() => bindMechanisms({ ...model, lightControls: [ambiguous] })).toThrow(/practical/iu);
+});
+
+it("refuses shared, orphan or excessive lenses and conflicting standby ratings before rendering", () => {
+  const dark = sconce.build({ ...sconce.presets[0]?.values, brightness: 0, branches: 2 });
+  const [a, b] = dark.lightControls ?? [];
+  const standby = a?.standby;
+  if (!a || !b || !standby) throw Error("Missing real fixture");
+  for (const bad of [
+    { ...a, linkedLenses: [a.lens] },
+    { ...a, linkedLenses: [b.lens] },
+    { ...a, linkedLenses: ["missing"] },
+    { ...a, linkedLenses: Array.from({ length: 32 }, (_, i) => "phantom" + String(i)) },
+    { ...a, standby: { ...standby, at: [0, 1e12, 0] as const } },
+    { ...a, initial: 1 as const },
+  ]) {
+    expect(() => bindMechanisms({ ...dark, lightControls: [bad, b] })).toThrow(/practical/iu);
+  }
+  const stage = dark.stage;
+  if (!stage) throw Error("Missing fixture stage");
+  expect(() => bindMechanisms({ ...dark, stage: { ...stage, lights: [standby] } })).toThrow(
+    /practical/iu,
+  );
 });

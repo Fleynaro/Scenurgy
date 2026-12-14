@@ -37,8 +37,16 @@ it("discovers every distinct indoor builder and its real documented render", asy
     for (const directory of documented) {
       const readme = readFileSync(join(directory, "README.md"), "utf8");
       const files = readdirSync(directory).filter((name) => /\.(?:jpe?g|png|webp)$/iu.test(name));
-      expect(files.length, directory).toBeGreaterThanOrEqual(1);
-      expect(files.length, directory).toBeLessThanOrEqual(2);
+      // The original budget is for selectable design examples. HD inspection
+      // and same-instance runtime comparisons are separate acceptance evidence,
+      // never substitutes for the required one or two baseline previews.
+      const runtime = files.filter((name) => /^runtime-[a-z0-9-]+\.jpg$/u.test(name));
+      const previews = files.filter((name) => name !== "context.jpg" && !runtime.includes(name));
+      expect(previews.length, directory).toBeGreaterThanOrEqual(1);
+      expect(previews.length, directory).toBeLessThanOrEqual(2);
+      expect(files, directory).toContain("context.jpg");
+      expect(runtime.length, directory).toBeLessThanOrEqual(1);
+      if (runtime.length) expect(readme, directory).toContain("## Runtime ");
       for (const file of files) {
         expect(readme, directory).toContain(file);
         expect(readFileSync(join(directory, file)).byteLength, directory).toBeGreaterThan(1024);

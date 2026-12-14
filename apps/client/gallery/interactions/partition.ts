@@ -1,4 +1,6 @@
 import {
+  galleryLensOwners,
+  prepareGalleryLightRig,
   validateGalleryLightControls,
   type GalleryMesh,
   type GalleryModel,
@@ -115,6 +117,7 @@ function domains(manifest: MechanismManifest) {
  * group is evidence that two parts belong to the same mechanism. */
 export function bindMechanisms(model: GalleryModel): GalleryModel {
   if (!model.mechanisms && !model.lightControls) return model;
+  model = prepareGalleryLightRig(model);
   const owners = new Set<string>();
   for (const mesh of model.meshes) {
     if (mesh.surfaces?.length) {
@@ -148,7 +151,8 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
   validateGalleryLightControls(model, owners);
   const moving = model.mechanisms ? domains(model.mechanisms) : new Map<string, string>();
   // Emission ranges get their own material owner, not a fictitious transform.
-  for (const control of model.lightControls ?? []) moving.set(control.lens, control.lens);
+  for (const control of model.lightControls ?? [])
+    for (const lens of galleryLensOwners(control)) moving.set(lens, control.lens);
   const meshes: GalleryMesh[] = [];
   for (const mesh of model.meshes) {
     const groups = new Map<string | undefined, Range[]>();

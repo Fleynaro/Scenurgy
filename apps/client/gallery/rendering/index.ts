@@ -1,4 +1,4 @@
-import type { GalleryLightControl } from "@scenurgy/asset-sdk";
+import { galleryLensOwners, type GalleryLightControl } from "@scenurgy/asset-sdk";
 import type { FlightHost, FlightLayer } from "../range/host";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -934,7 +934,8 @@ export function createViewer(
             c.outputs.filter((o) => o.kind === "axialScale").map((o) => o.part),
           ),
         );
-        for (const effect of model.lightControls ?? []) lenses.set(effect.lens, effect);
+        for (const effect of model.lightControls ?? [])
+          for (const owner of galleryLensOwners(effect)) lenses.set(owner, effect);
         for (const source of model.meshes) {
           const Draw = affine.has(ownerOf(source)) ? AffineDraw : Mesh;
           const mesh = new Draw(source.part, scene);

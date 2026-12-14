@@ -1,10 +1,10 @@
 import { galleryArticulation, type GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { galleryLightRig } from "@scenurgy/asset-sdk";
 import type { LocalId } from "@scenurgy/contracts";
 import type {
   AssetConstruction,
   AssetPart,
-  GalleryLightControl,
   GalleryMesh,
   GalleryModel,
   GeometryBatch,
@@ -110,7 +110,6 @@ export class Workshop {
     label = "Lamp power",
   ) {
     if (!this.interactive || !color) return;
-    if (this.practicals.length >= 2) throw Error("Too many independent practical heads");
     this.practicals.push({ id, lens, label, at, color, reach, candela, emission, on });
   }
   /** Native providers retain their authored variants and never acquire live state. */
@@ -184,7 +183,7 @@ export class Workshop {
       [r, high, r],
       2,
       (lod) => 8 * ring[lod],
-      (batch, lod) => batch.annularWall(low, high, a, b, thickness, ring[lod]),
+      (batch, lod) => { batch.annularWall(low, high, a, b, thickness, ring[lod]); },
     );
   }
   /** Register one solid with its metric envelope, not a mesh-derived bound that might
@@ -522,33 +521,33 @@ export class Workshop {
     const practicals = this.practicals.filter(({ lens }) =>
       construction.lods[lod]?.exactParts.includes(id(lens)),
     );
-    const lightControls: GalleryLightControl[] = practicals.map((q) => ({
-      kind: "light",
-      id: "power",
-      path: [q.id],
-      label: q.label,
-      initial: q.on ? 1 : 0,
-      durationTicks: 9,
-      light: q.id,
-      lens: q.lens,
-      ratedEmission: q.emission,
-    }));
+    // Author in millimetres, then survey at the final size and floor datum.
+    // A dark lamp keeps only a rating; it is not an active static light.
+    const rig = practicals.length
+      ? galleryLightRig(
+          practicals.map((q) => ({
+            id: q.id,
+            lens: q.lens,
+            label: q.label,
+            at: local(q.at),
+            color: q.color,
+            range: q.reach * ratio,
+            intensity: q.candela * ratio * ratio,
+            emission: q.emission,
+            on: q.on,
+          })),
+        )
+      : undefined;
     const model: ArticleModel = {
-      ...(lightControls.length
+      ...(rig
         ? ({
-            lightControls,
+            lightControls: rig.lightControls,
             stage: {
               profile: "deck",
               ...(this.inspectionMount
                 ? { floor: "none", elevation: this.inspectionMount === "ceiling" ? -0.34 : 0.06 }
                 : { floor: "matte" }),
-              lights: practicals.map((q) => ({
-                id: q.id,
-                at: local(q.at),
-                color: q.color,
-                range: q.reach * ratio,
-                intensity: q.candela * ratio * ratio,
-              })),
+              lights: rig.lights,
             },
           } as const)
         : {}),

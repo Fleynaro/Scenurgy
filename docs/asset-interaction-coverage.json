@@ -108,7 +108,7 @@
     },
     "indoor-props/pendant-light": {
       "controls": [
-        "independent power for one or two practical heads"
+        "independent power for one or two heads, two circuits for larger arrays"
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
     },
@@ -133,7 +133,7 @@
     },
     "indoor-props/wall-sconce": {
       "controls": [
-        "independent power for one or two practical heads"
+        "independent power for one or two heads, two circuits for larger arrays"
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
     },
@@ -242,7 +242,7 @@
     },
     "streetscape/street-light": {
       "controls": [
-        "independent power for one or two rated street lanterns"
+        "independent power for one or two lanterns, two circuits for larger arrays"
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
     },

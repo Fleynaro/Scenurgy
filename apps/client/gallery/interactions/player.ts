@@ -28,14 +28,16 @@ export interface InteractionContinuation {
  * exact check: changing the label is harmless, changing a pivot is not. */
 type PowerControl = GalleryLightControl & { readonly stops: typeof lightStops };
 type GalleryControl = MechanismControl | PowerControl;
-const power = (c: GalleryControl): c is PowerControl => "kind" in c && c.kind === "light";
+const power = (c: GalleryControl): c is PowerControl => "kind" in c && Object.is(c.kind, "light");
 
 function signature(control: GalleryControl) {
   return JSON.stringify([
     control.initial,
     control.durationTicks,
     control.stops?.map(({ id, value }) => [id, value]),
-    power(control) ? [control.light, control.lens, control.ratedEmission] : control.outputs,
+    power(control)
+      ? [control.light, control.lens, control.linkedLenses, control.ratedEmission]
+      : control.outputs,
   ]);
 }
 

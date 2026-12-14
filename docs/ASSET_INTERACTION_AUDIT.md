@@ -143,15 +143,15 @@ The shader-emitted diffuser and real light falling onto the desk were checked
 independently in Chromium. Fixture housing and neighboring lights keep their
 own materials/intensities; there is no baked spill or signed World output.
 
-Wall sconces and pendant lights share the exact named-power path for
-one- and two-head variants. Each head retains its own emitter draw,
-rated point light and power state. Presets with more than two heads stay
-static under the current preview budget rather than exposing partial power.
-
-The street-light Gallery card uses the existing measured head socket and lens
-owner for its one- and two-lantern variants. Power is switched only when
-both a rated practical and the actual lens exist; larger arrays remain
-static. No native street-light stock or stage contract changed.
+Wall sconces, pendants and street lights retain one switch per real head
+for one- and two-head variants. Larger arrays (up to five, eight and seven
+heads respectively) split into two contiguous circuits. Every diffuser is
+wired to exactly one circuit. Its spill uses one surveyed optical centre per
+circuit, not an invented point between shades or a sum of all bulb ratings.
+This is a bounded lighting approximation, not a full photometric simulation.
+A zero-brightness build exposes no static lights: the retained player installs
+the reserved rating at zero and can switch it on without another build.
+Signed World recipes, physical hardware and collision semantics are unchanged.
 
 The blender's cover clears its open jug, moves to the side and lands on the
 display worktop; the underlying chamber has an annular wall rather than a
