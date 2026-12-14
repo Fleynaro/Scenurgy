@@ -17,3 +17,17 @@ Run `npm exec vitest run tests/integration/perception`. This first slice does no
 [The worker adapter](worker/README.md) retains a bounded static index in the shared ComputePool, accepts ordered ray batches, and revokes obsolete evidence on changed capture, cancellation or realm eviction.
 
 [On-demand surface observation](surface-observation.ts) projects a 3 × 3 perspective field from a synthetic eye, groups exposed samples by physical slot and direction, applies the observer's incident-light and sample thresholds, and emits only generic or explicitly authorized appearance descriptions. A terminal opaque hit now reports the transmission arriving at that surface; its outgoing transmission remains zero. Older records without an incident fraction can only confirm direct opaque visibility. Partial coverage stays partial and stale eyes receive no historical identities. This is sampled visible appearance, not a semantic object classifier, true-ID query or automatic change to actor knowledge. The [player sensor](../player/perception/README.md) consumes the service on a real generated surface.
+
+## Moving mechanisms
+
+[prepareMechanismOptics](mechanism-rays.ts) is a pure host adapter, not an actor
+sensor. It accepts independently checked exact meshes, optical slots, and
+trusted mechanism ownership. It retains one static reference index without the
+controlled surfaces. An authorized owner/part sample contributes a bounded
+rigid moving overlay; one ray hit stream merges both indexes before shared
+coverage, transparency and budget checks. Repeated rays reuse the sampled
+overlay. Retire sampled queries when the World/timeline/frame/revision/tick or
+coverage epoch changes. Missing/duplicated poses or non-rigid motion never
+produce a clear result. Levels gameplay must separately install and certify an
+optical occurrence projection and coverage before exposing this to a sensor;
+the gallery or collision view does not supply that authority.

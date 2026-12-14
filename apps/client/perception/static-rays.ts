@@ -123,6 +123,28 @@ export function createStaticOpticalRays(
   profile: OpticalProfile = { maxDistance: 1000, maxVisits: 120000, maxHits: 512 },
   observe?: Observer,
 ): (query: OpticalRay, recordFacet?: RecordFacet) => OpticalRayResult {
+  return createPatchOpticalRays(
+    stamp,
+    covered,
+    () => {
+      const root = buildPatchIndex(captureTriangles(instances));
+      return root ? [root] : [];
+    },
+    profile,
+    observe,
+  );
+}
+
+/** Host-private common tracer over already checked, detached optical patches.
+ * Using one hit stream preserves real ordering, material attenuation, seam
+ * deduplication and global work budgets across static and moving indexes. */
+export function createPatchOpticalRays(
+  stamp: OpticalStamp,
+  covered: readonly AssetBounds[],
+  prepare: () => readonly PatchNode[],
+  profile: OpticalProfile = { maxDistance: 1000, maxVisits: 120000, maxHits: 512 },
+  observe?: Observer,
+): (query: OpticalRay, recordFacet?: RecordFacet) => OpticalRayResult {
   parseDurableId(stamp.world, "/optics/world");
   parseDurableId(stamp.timeline, "/optics/timeline");
   parseDurableId(stamp.frame, "/optics/frame");
@@ -150,7 +172,7 @@ export function createStaticOpticalRays(
       throw new RangeError("Coverage outside optical frame precision");
     return structuredClone(cell);
   });
-  const root = buildPatchIndex(captureTriangles(instances));
+  const roots = prepare();
 
   const trace = (query: OpticalRay, work: Work, recordFacet?: RecordFacet): OpticalRayResult => {
     const expected = query.expected;
@@ -169,7 +191,7 @@ export function createStaticOpticalRays(
     const prefix = coveredPrefix(ray, cells);
     if (prefix === 0) return { kind: "Unknown", reason: "CoverageGap" };
     const hits: Crossing[] = [];
-    const stack: PatchNode[] = root === undefined ? [] : [root];
+    const stack: PatchNode[] = [...roots];
     while (stack.length > 0) {
       const node = stack.pop();
       if (node === undefined) break;
