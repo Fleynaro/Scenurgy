@@ -12,6 +12,8 @@ import { liveSpacecraft } from "./shared/systems";
 import { astromechDefaults } from "./shared/astromech-well";
 import { flightDrawing } from "./flight-catalog";
 import { projectedFlashes } from "./shared/flight-flashes";
+import { projectExhausts, type FlightExhaust } from "./shared/flight-exhausts";
+export type { FlightExhaust } from "./shared/flight-exhausts";
 import type { FlightGroup } from "./shared/flight-contract";
 export type { FlightGroup } from "./shared/flight-contract";
 import { surveyFlight, type FlightBounds } from "./shared/flight-survey";
@@ -40,6 +42,7 @@ export interface FlightAsset extends FlightBounds {
   readonly profile: FlightProfile;
   readonly model: GalleryModel;
   readonly pilot?: PilotStation;
+  readonly exhausts: readonly FlightExhaust[];
   readonly engines: readonly GalleryEmissionControl[];
   readonly hits: readonly FlightBounds[];
 }
@@ -128,6 +131,7 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
     center,
     half,
     hits,
+    exhausts: projectExhausts(model.meshes, engines, drawing.exhaust?.(values)),
     engines,
     ...(pilot && {
       pilot: {

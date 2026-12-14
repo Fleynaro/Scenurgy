@@ -13,7 +13,11 @@ export interface Appearance {
 }
 
 export type Hull = Pick<FlightAsset, "profile" | "half" | "center" | "pilot" | "hits"> &
-  Appearance & { readonly lod?: FlightLod; readonly groups?: FlightAsset["groups"] };
+  Appearance & {
+    readonly lod?: FlightLod;
+    readonly groups?: FlightAsset["groups"];
+    readonly exhausts?: FlightAsset["exhausts"];
+  };
 export interface Fleet {
   readonly ships: readonly Hull[];
   readonly pilot?: Pilot;
@@ -75,7 +79,7 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
       hits,
       lod,
       ...appearance(asset),
-      ...(i === 0 && { groups: asset.groups }),
+      ...(i === 0 && { groups: asset.groups, exhausts: asset.exhausts }),
       ...(i === 0 && pilot && { pilot }),
     });
   }

@@ -6,7 +6,9 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Signals } from "./signals";
-import type { Vec3 } from "./physics";
+import type { SpacePose, Vec3 } from "./physics";
+import { Quaternion } from "@babylonjs/core/Maths/math.vector";
+import type { FlightExhaust } from "@scenurgy/star-wars-pack/spacecraft/flight";
 
 // One depth-tested additive draw, not a full-screen effect or a dynamic
 // light per contact. 'radial' is the core plus its soft falloff, in UVs.
@@ -73,6 +75,8 @@ export function flightEffects(scene: Scene) {
     p = new Vector3(),
     line = new Vector3(),
     normal = new Vector3();
+  const engineRotation = Quaternion.Identity(),
+    plumeTip = new Vector3();
   let used = 0;
   function glint(
     at: Vector3,
@@ -101,8 +105,18 @@ export function flightEffects(scene: Scene) {
     /** @param cues - Wall-clock-independent presentation state.
      * @param camera - The actual chase or pilot camera.
      * @param origin - Float64 position of the camera's ship. */
-    frame(cues: Signals, camera: TargetCamera, origin: Vec3) {
-      if (!cues.active.length) {
+    frame(
+      cues: Signals,
+      camera: TargetCamera,
+      origin: Vec3,
+      engine?: {
+        outlets: readonly FlightExhaust[];
+        pose: SpacePose;
+        centre: readonly [number, number, number];
+        power: number;
+      },
+    ) {
+      if (!cues.active.length && !engine?.outlets.length) {
         mesh.setEnabled(false);
         return;
       }
@@ -111,6 +125,37 @@ export function flightEffects(scene: Scene) {
       const matrix = camera.getWorldMatrix().m;
       Vector3.FromArrayToRef(matrix, 0, u);
       Vector3.FromArrayToRef(matrix, 4, v);
+      if (engine && !engine.pose.disabled) {
+        const { outlets, pose, centre, power } = engine;
+        const { x, y, z, w } = pose.rotation;
+        engineRotation.set(x, y, z, w);
+        for (let i = 0; i < Math.min(20, outlets.length); i++) {
+          const outlet = outlets[i];
+          if (!outlet) continue;
+          const [ox, oy, oz] = outlet.position;
+          const radius = outlet.radius;
+          p.set(ox - centre[0], oy - centre[1], oz - centre[2]);
+          p.rotateByQuaternionToRef(engineRotation, p);
+          line.set(...outlet.direction).rotateByQuaternionToRef(engineRotation, line);
+          p.addInPlaceFromFloats(
+            line.x * radius * 0.52,
+            line.y * radius * 0.52,
+            line.z * radius * 0.52,
+          );
+          const rgb = outlet.rgb;
+          glint(p, u, v, radius * (3.5 + power * 1.8), rgb, 0.30 + 0.43 * power);
+          glint(p, u, v, radius * (1.65 + 0.48 * power), rgb, 0.62 + 0.30 * power);
+          const span = radius * (0.8 + 3.2 * power);
+          plumeTip.copyFrom(p).addInPlaceFromFloats(line.x * span, line.y * span, line.z * span);
+          plumeTip.subtractToRef(camera.position, normal);
+          Vector3.CrossToRef(line, normal, normal);
+          if (normal.lengthSquared() > 0.00001) {
+            normal.normalize().scaleInPlace(radius * (0.9 + power * 0.34));
+            line.scaleInPlace(span);
+            glint(plumeTip, line, normal, 1, rgb, 0.14 + power * 0.6);
+          }
+        }
+      }
       for (const { event, style, radius, lifetime, age, bolts } of cues.active) {
         const start = event.position;
         const x = start.x - origin.x,

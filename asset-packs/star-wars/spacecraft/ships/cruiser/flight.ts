@@ -2,6 +2,7 @@ import type { FlightDrawing } from "../../shared/flight-contract";
 
 /** The inspection gallery and hangar are not a pilot cell. */
 const drawing: FlightDrawing = {
+  exhaust: () => "row",
   frame: "arclight",
   profile: {
     id: "arclight-cruiser",

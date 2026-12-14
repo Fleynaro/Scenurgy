@@ -38,6 +38,17 @@ if (supportsFlight("star-wars/" + id)) {
 - **Crew.** On the default Near drawings the X-wing, Y-wing, ARC-170, three TIE variants, Delta-7, Eta-2, N-1, Lambda, Slave I and LAAT/i expose a pilot station. Use the returned `pilot`, **not** the profile capability flag, before mounting an occupant. Omitted interiors and cheaper distance schedules can remove it. The other eleven craft have only exterior flight; a bridge level, a docking cradle or a painted viewport is not a chair. `floor` and `toeStop` are optional absolute Y and Z limits of the local footwell, not offsets or a full cabin collision model.
 - **Checks.** [Flight integration tests](../../../tests/integration/assets/star-wars-flight.test.ts) cover registration, opt-in damage, presets, pilot mounting, engine isolation and near/far regions. The 23 fresh Standard geometry samples contained 6–83 Near batches, 5–56 Mid and 4–39 Far before service partitioning. These are provider mesh counts, not frame-rate estimates or rendered draw totals.
 
+## Drive lighting
+
+Use [the worker projection](shared/flight-exhausts.ts) via `asset.exhausts`.
+Each point samples a rated, visible drive aperture in the selected drawing.
+Subtract `center` from positions only; directions rotate as local unit vectors.
+The colour is packed hot sRGB, even when the engine starts cold. A plume
+uses a radius in metres, not a percentage of the whole ship. One long slot
+or curved ribbon supplies multiple samples; concentric finishes collapse to
+one aperture. The [coverage tests](../../../tests/integration/assets/space-exhaust.test.ts)
+also check parked poses, customized colours, and absence on non-engine lights.
+
 ## Optical groups
 
 Each opted-in `ships/*/flight.ts` drawing supplies exact part IDs to the

@@ -10,6 +10,7 @@ const drawing: FlightDrawing = {
       parts: ["a", "b"].map((tip) => side + ".spine.tip." + tip),
       ...(v.gear && { outward: "up" as const }),
     })),
+  exhaust: (values) => (values.gear ? "down" : "aft"),
   frame: "firespray",
   profile: {
     id: "slave-i",

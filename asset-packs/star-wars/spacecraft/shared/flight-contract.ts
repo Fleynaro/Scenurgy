@@ -58,7 +58,12 @@ export interface FlashBank {
   readonly paired?: boolean;
   readonly sloped?: boolean;
 }
+/** Most engine circuits contain one aft-facing socket per named range.
+ * Opt in explicitly to rake a curved ribbon, split a horizontal row of
+ * bells baked into one draw, or orient a parked rotating keel downwards. */
+export type ExhaustShape = "aft" | "down" | "row" | "arc";
 export interface FlightDrawing {
+  readonly exhaust?: (values: GalleryValues) => ExhaustShape;
   /** No entry, or an omitted optical part, means no such effect. */
   readonly flashes?: (values: GalleryValues) => readonly FlashBank[];
   readonly profile: FlightProfile;

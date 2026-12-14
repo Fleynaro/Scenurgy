@@ -2,6 +2,7 @@ import type { FlightDrawing } from "../../shared/flight-contract";
 
 /** The separately authored bridge level cannot be treated as a pilot transform. */
 const drawing: FlightDrawing = {
+  exhaust: () => "row",
   frame: "hand",
   profile: {
     id: "invisible-hand",

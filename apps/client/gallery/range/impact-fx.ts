@@ -2,84 +2,23 @@ import { Engine } from "@babylonjs/core/Engines/engine";
 import { Light } from "@babylonjs/core/Lights/light";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
-import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Vec3 } from "@scenurgy/contracts";
 import { burstSlots, impactFragment, impactVertex } from "./impact-shader";
 
+import { plumeStream, plumeNoise } from "../rendering/plume-stream";
+
 /** Maximum active lifetime, including the last fleck's stagger and a
  * small rounding margin. The caller may stop requesting frames afterwards. */
 const duration = 2.13;
-
-/** @param scene - Isolated viewer; the material owns the resulting texture.
- * @returns Four independent repeatable scalar fields for filtered gas
- * contours. No colour, emission or projected lighting is stored here. */
-function turbulence(scene: Scene) {
-  const bytes = new Uint8Array(64 * 64 * 4);
-  let bits = 0x5e11f301;
-  for (let i = 0; i < bytes.length; i++) {
-    bits ^= bits << 13;
-    bits ^= bits >>> 17;
-    bits ^= bits << 5;
-    bytes[i] = bits >>> 24;
-  }
-  const tile = RawTexture.CreateRGBATexture(
-    bytes,
-    64,
-    64,
-    scene,
-    true,
-    false,
-    RawTexture.TRILINEAR_SAMPLINGMODE,
-  );
-  tile.name = "Impact turbulence";
-  tile.wrapU = tile.wrapV = RawTexture.WRAP_ADDRESSMODE;
-  return tile;
-}
-
-/** @param scene - Babylon owner for this transient range only.
- * @param group - Same render group as the model; its existing depth hides
- * the far-side effects without another depth target.
- * @returns One static quad stream for every simultaneous burst, unpickable
- * and not participating in shadows, bounds of the subject or damage. */
-function stream(scene: Scene, group: number) {
-  const mesh = new Mesh("Impact plumes and sparks", scene);
-  const vertices = new VertexData();
-  const positions: number[] = [],
-    uvs: number[] = [],
-    indices: number[] = [];
-  // Emit all gas first. Sparks and the hot core add emission over the vapour.
-  // This stable layering is intentional; there is no per-frame particle sort.
-  for (const [layer, count] of [10, 40, 1].entries()) {
-    for (let slot = 0; slot < burstSlots; slot++) {
-      for (let n = 0; n < count; n++) {
-        const first = positions.length / 3;
-        positions.push(-1, -1, layer, 1, -1, layer, 1, 1, layer, -1, 1, layer);
-        for (let k = 0; k < 4; k++) uvs.push(slot, n);
-        indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
-      }
-    }
-  }
-  vertices.positions = new Float32Array(positions);
-  vertices.uvs = new Float32Array(uvs);
-  vertices.indices = new Uint16Array(indices);
-  vertices.applyToMesh(mesh);
-  mesh.isPickable = false;
-  mesh.renderingGroupId = group;
-  mesh.alwaysSelectAsActiveMesh = true;
-  mesh.setEnabled(false);
-  return mesh;
-}
 
 /** @param scene - Existing local range. A spare fourth light is optional.
  * @param group - Model rendering group; orbital previews use 1.
  * @returns One disposable effect controller. The host supplies elapsed time
  * and reset notifications. This code never writes to the damage session. */
 export function createImpactFx(scene: Scene, group = 1) {
-  const mesh = stream(scene, group);
+  const mesh = plumeStream(scene, group, burstSlots, [10, 40, 1], "Impact plumes and sparks");
   const material = new ShaderMaterial(
     "Impact vapour",
     scene,
@@ -97,7 +36,7 @@ export function createImpactFx(scene: Scene, group = 1) {
   material.backFaceCulling = false;
   material.disableDepthWrite = true;
   material.alphaMode = Engine.ALPHA_PREMULTIPLIED_PORTERDUFF;
-  material.setTexture("eddies", turbulence(scene));
+  material.setTexture("eddies", plumeNoise(scene));
   material.setArray4("origins", origins);
   material.setArray4("directions", directions);
   material.setArray4("clocks", clocks);

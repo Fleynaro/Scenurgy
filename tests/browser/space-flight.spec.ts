@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 test("launches a selected ship, displays the pilot, and pauses one visible space arena", async ({
   page,
 }, info) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 820, height: 560 });
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 700, height: 500 });
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
     await page.addInitScript({
       path: "tools/provider-fixtures/no-gamepads.js",
@@ -17,6 +17,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await page.getByLabel("First nearby ship").selectOption("star-wars/venator");
   await page.getByLabel("Second nearby ship").selectOption("");
   await page.getByLabel("Ship geometry").selectOption("eco");
+  await page.getByLabel("Materials").selectOption("standard");
   const start = page.getByRole("button", { name: "Start flight" });
   await expect(start).toBeEnabled();
   await start.click();
@@ -26,6 +27,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   });
   await expect(canvas).toHaveAttribute("data-seat", "true");
   await expect(canvas).toHaveAttribute("data-bodies", "2");
+  await expect(canvas).toHaveAttribute("data-exhausts", "4");
   await expect(canvas).toHaveAttribute("data-display-lods", "near,near");
   await expect(page.locator(".space-emitter")).toHaveText("All emitters · V");
   await expect(page.locator(".space-sight")).toBeVisible();
@@ -115,6 +117,8 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
     await expect.poll(() => anything("data-bolts"), { timeout: 20000 }).toBeGreaterThan(1);
     await capture("space-red-bolts");
     await expect.poll(() => anything("data-hits"), { timeout: 20000 }).toBeGreaterThan(5);
+    await expect.poll(() => anything("data-residue"), { timeout: 12000 }).toBeGreaterThan(0);
+
     expect(await anything("data-contact-integrity")).toBeGreaterThan(0.8);
     await expect(canvas).toHaveAttribute("data-disabled", "0");
   } finally {

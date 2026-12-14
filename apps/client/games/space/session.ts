@@ -6,6 +6,7 @@ import { sampling } from "../../gallery/rendering/quality";
 import { createStage } from "../../gallery/rendering/stage";
 import { PresentationQueue } from "../../generation/pacing";
 import { FixedClock } from "../clock";
+import { impactResidue } from "../impact-residue";
 import { RenderScale } from "../drive/render-scale";
 import { sliced } from "../drive/stream";
 import { FlightCamera } from "./camera";
@@ -51,11 +52,26 @@ export async function fly(
   const muzzle = new Vector3(),
     muzzleRotation = Quaternion.Identity();
   let damage: DamageView | undefined;
+  let lastImpact: SpaceEvent | undefined;
+  let smoke: ReturnType<typeof impactResidue> | undefined;
   const inFlight: { event: SpaceEvent; sample: readonly SpacePose[]; time: number }[] = [];
   const showImpact = (event: SpaceEvent, sample: readonly SpacePose[]) => {
     if (event.id !== formation[0]?.id) target = formation.findIndex((body) => body.id === event.id);
     cues.accept(event);
     if (event.kind === "hit" || event.kind === "bump") damage?.accept(event, sample);
+    if (event.kind === "hit" || event.kind === "disabled") {
+      const i = formation.findIndex((body) => body.id === event.id);
+      const hull = ships[i];
+      const burst = event.kind === "disabled";
+      if (hull)
+        smoke?.emit({
+          position: event.position,
+          direction: event.direction,
+          ...(sample[i] && { velocity: sample[i].velocity }),
+          size: Math.max(0.5, Math.max(...hull.half) * (burst ? 0.38 : 0.048)),
+          burst,
+        });
+    }
   };
   const physics = new SpaceFlight(formation, (e) => {
     if (e.kind === "launch") {
@@ -91,13 +107,22 @@ export async function fly(
       // Read actual positions immediately, but show surface cues when the
       // visible fictional bolts arrive. Hull state is not fed by this queue.
       const sample = physics.sample();
-      if (e.kind === "hit" && inFlight.length < 24)
+      const preceding = lastImpact?.id === e.id ? lastImpact.kind : undefined;
+      if (e.kind === "hit" || e.kind === "bump") lastImpact = e;
+      const shown =
+        e.kind === "disabled" && preceding === "bump"
+          ? { ...e, direction: { x: -e.direction.x, y: -e.direction.y, z: -e.direction.z } }
+          : e;
+      if (
+        (e.kind === "hit" || (e.kind === "disabled" && preceding === "hit")) &&
+        inFlight.length < 24
+      )
         inFlight.push({
-          event: e,
+          event: shown,
           sample,
           time: Math.max(0.7, currentEmitter()?.emission.duration ?? 0),
         });
-      else showImpact(e, sample);
+      else showImpact(shown, sample);
     }
   });
   signal.throwIfAborted();
@@ -135,6 +160,7 @@ export async function fly(
     const input = new FlightInputs(),
       clock = new FixedClock();
     const effects = flightEffects(scene);
+    smoke = impactResidue(scene);
     const sightPoint = new Vector3(),
       sightRotation = Quaternion.Identity();
     const sightDistance = Math.max(500, player.half[2] * 6);
@@ -253,6 +279,8 @@ export async function fly(
           gestures.reset();
           cues.clear();
           inFlight.length = 0;
+          lastImpact = undefined;
+          smoke?.reset();
           damage?.reset();
           detail.reset();
           physics.reset();
@@ -287,6 +315,7 @@ export async function fly(
         gestures.dispose();
         queue.dispose();
         effects.dispose();
+        smoke?.dispose();
         damage?.dispose();
         detail.dispose();
         for (const binding of mounts) binding.dispose();
@@ -366,8 +395,23 @@ export async function fly(
           damage?.frame(samples, pose.position, visualDt);
           eyes.frame(pose, visualDt);
           detail.frame(samples, pose.position, camera);
+          smoke?.frame(camera, pose.position, visualDt);
           visualDt = 0;
-          effects.frame(cues, camera, pose.position);
+          const power = Math.min(
+            1,
+            0.16 +
+              0.84 * Math.abs(controls.throttle) +
+              (0.12 * pose.speed) / player.profile.speedLimit,
+          );
+          const outlets = player.exhausts;
+          data.exhausts = String(outlets?.length ?? 0);
+          data.residue = String(smoke?.active ?? 0);
+          effects.frame(
+            cues,
+            camera,
+            pose.position,
+            outlets?.length ? { outlets, pose, centre: player.center, power } : undefined,
+          );
           environment.visibility(camera.position, camera.maxZ, true, false);
           scene.render();
           queue.submit(at);

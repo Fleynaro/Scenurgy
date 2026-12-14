@@ -44,3 +44,15 @@ Side banks use the model's visible orientation and are presentation-only
 in this practice arena. Forward shots still use arcade contact detection.
 Larger authored hulls retain integrity under short bursts, with localized
 damage allowed to accumulate.
+
+## Engine glow and impact residue
+
+Throttle changes the strength and short trail of the glow at the player's
+actual modeled exhaust outlets. Unsupported hulls do not show a substitute
+halo. The depth-tested impact effect flashes and dissipates over time,
+including dispersed material after the bright phase. One bounded reusable
+draw owns residue; its shared noise and billboard helpers also serve
+Models. No stage lights are allocated per plume.
+
+Run `npx playwright test tests/browser/space-effects.spec.ts` for the actual
+X-wing flight, outlet and impact-residue gate.

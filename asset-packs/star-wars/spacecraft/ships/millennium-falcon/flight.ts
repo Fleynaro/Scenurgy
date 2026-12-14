@@ -2,6 +2,7 @@ import type { FlightDrawing } from "../../shared/flight-contract";
 
 /** A recognizable side window is not proof of a chair inside this shell. */
 const drawing: FlightDrawing = {
+  exhaust: () => "arc",
   frame: "falcon",
   profile: {
     id: "millennium-falcon",
