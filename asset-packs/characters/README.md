@@ -2,7 +2,7 @@
 
 [Asset packs](../README.md) · [SDK](../../packages/asset-sdk/README.md) · [Animation plan](../../docs/IMPLEMENTATION_PLAN.md#104-characters-animation-and-cameras)
 
-The [human provider](human/README.md) owns a procedural adult figure. Its independent controls describe anatomy, hair and wardrobe. Consumers can keep one appearance while playing many poses. The pack owns local construction and bind data. The [animations pack](../animations/README.md) supplies procedural scores and the in-place clip adapter. Presentation owns the live Babylon instance. Durable World actions, navigation and NPC decisions remain outside this package. The [humanoid species provider](species/README.md) adds thirty independently mixable appearance profiles to that geometry and rig.
+The [human provider](human/README.md) owns an editable adult figure. In the active Studio-based edition, two independently authored base forms are [registered into the existing anatomy charts](human/base/REGISTRATION.md). The same controls still describe anatomy, hair and wardrobe. Consumers can keep one appearance while playing many poses. The pack owns local construction and bind data. The [animations pack](../animations/README.md) supplies procedural scores and the in-place clip adapter. Presentation owns the live Babylon instance. Durable World actions, navigation and NPC decisions remain outside this package. The [humanoid species provider](species/README.md) adds thirty independently mixable appearance profiles to that geometry and rig.
 
 An installed pack uses the same typed parameter domains for its gallery and worker. Example input for the parameter decoder is `{ height: 1.68, fat: 0.76, muscle: 0.88, hair: "bob", top: "jacket", shoes: "boots" }`. Every omitted property has a declared default. Invalid names and out-of-domain values fail at admission. Run `npm run test:unit -- human` from the repository root to exercise admission.
 
@@ -16,15 +16,15 @@ See the [host sampler](../../packages/asset-runtime/README.md) for signed input.
 
 ## Installation and preview
 
-The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md), the 1.1.0 edition and both 1.2.0 manifests by digest, and supplies [characters 1.3.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human`, `characters:species` for `characters:Humanoid`, or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
+The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md), the 1.1.0 edition, both 1.2.0 manifests and the original 1.3.0 edition by digest, and supplies [characters 1.4.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human`, `characters:species` for `characters:Humanoid`, or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
 
-Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. No external model, photograph, texture download or service is required.
+Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. The Studio source data ships with the pack; there is no external model, texture download or service at runtime.
 
 ## Independent equipment
 
 The optional [fitting-body adapter](equipment/README.md) builds neutral anatomy for either live card, with measured coverage, original skin and facial morphs, species appendages and stable rig sockets. The standard standalone builders continue to honor their existing baked clothing. Third-party equipment consumes the SDK body contract, not this pack’s private anatomy code.
 
-## Mix a character in 1.3
+## Mix a character
 
 Open [Alien & fantasy species](species/README.md) at `/models.html?model=characters%2Fspecies`. **Browse 36 presets** shows [30 profiles, five hybrids and the human starting point](species/portraits.jpg). The fifteen original human examples remain on their own card.
 
@@ -50,11 +50,24 @@ There are 82 appearance controls plus the preview detail selector. Start with **
 | Rowan         | Combine a boxed or pointed beard with a pencil, chevron, walrus, handlebar or horseshoe moustache | The jaw and lip have separate hit ranges. Auto preserves the original pairing.                             |
 | Ari or Kit    | Move a two-colour pattern to one cheek and play Smile or Laugh                                    | [Clipped strokes](human/head/paint.ts) follow the local expression. Left and right refer to the character. |
 
-The gallery accepts complete 1.0 settings files. It checks the earlier domains, keeps all 62 existing values including detail and fills 21 new controls from defaults. The edited preview uses the current sculpt. A saved World that pins the original manifest still uses the [retained provider](retained/README.md).
+The gallery accepts complete 1.0 settings files. It checks the earlier domains, keeps all 62 existing values including detail and fills 21 new controls from defaults. The edited preview uses the current fitted sculpt. A saved World that pins a historical manifest still uses its exact retained geometry, which differs from this preview.
 
 ## Visual review
 
-![Fifteen adult figures facing the camera, in preset order](figures.jpg)
+**Studio 1.4.0: Babylon HD review.** These are real output frames of the
+existing builder with two Studio endpoints, not clay renders of the donors.
+
+| Male rest shape | Female rest shape |
+| --- | --- |
+| ![Studio-fit male rest face](human/base/quarter-male.jpg) | ![Studio-fit female rest face](human/base/quarter-female.jpg) |
+
+[Independent muscle variation](human/base/athletic.jpg) ·
+[Independent body-fat variation](human/base/heavy.jpg) ·
+[Clothed mixed-species example](human/base/hybrid.jpg)
+
+[Studio-source fitting notes and checkpoints](human/base/REGISTRATION.md) explain the new body and face. The following atlas and published context captures predate the fitted 1.4.0 edition; they remain an illustration of control groups and playback, not current 1.4.0 shape evidence.
+
+![Fifteen adult figures in the historical procedural edition](figures.jpg)
 
 [Inspect portraits](portraits.jpg) · [Compare the three detail levels](levels.jpg) · [View body poses](motion.jpg) · [View expression combinations](expressions.jpg)
 

@@ -54,7 +54,8 @@ function iris(d: Draft, f: Face, side: Side, parent: string): void {
             : (0.49 + 0.16 * Math.sin(13 * angle + v) + 0.12 * Math.cos(23 * angle - 2 * v)) *
               (1.02 - 0.82 * v ** 6) *
               (f.retainedOptics ? 1 - 0.57 * Math.sin(angle) : 1) *
-              (1 + 0.77 * slit);
+              (1 + 0.77 * slit) *
+              (f.studio ? 1.2 : 1);
           const pos: V = [f.skin(u, 110)[0], y, z];
           return m.weld(f.pos(pos), "head", expressions(f, pos, u, { globe: true, gaze: true }), [
             pigment * (1 + 0.35 * warm),
@@ -105,7 +106,12 @@ function brow(d: Draft, f: Face, side: Side, id: string): void {
         // Let thinner edges borrow the skin tone, especially at the start
         // of the eyebrow. Multipliers are linear and applied before lighting.
         const edge = (2 * v - 1) ** 4 + bell(s, 0.113) + 0.35 * bell(s - 1, 0.065);
-        const tone = (0.87 + 0.41 * v + 2.84 * edge) * (1 + 0.27 * Math.cos(69 * s - 3 * v));
+        // A lighter sparse edge follows the direction of the follicles.
+        // Avoid an opaque ink border at the medial and temporal ends.
+        const tone =
+          (0.87 + 0.41 * v + 2.84 * edge) *
+          (1 + 0.27 * Math.cos(69 * s - 3 * v)) *
+          (f.studio ? 1.18 + 1.2 * edge : 1);
         return point(
           m,
           f,
@@ -149,7 +155,9 @@ export function eye(d: Draft, f: Face, side: Side): void {
         const duct = bell(t + 0.93, 0.18) * bell(v - 0.5, 0.43) * white;
         const pigment = f.retainedOptics
           ? (0.53 - 0.426 * Math.abs(t) ** 3) * (1 - 0.78 * v ** 1.29) * white
-          : 0.21 * white;
+          : // A warmer ivory reflector in the larger, recessed Studio socket.
+            // No catchlight vertices or direction-dependent painted gradients.
+            (f.studio ? 0.368 : 0.21) * white;
         return point(m, f, [f.skin(u, 110)[0], y, z], u, { globe: true, orbit: t, white: v }, [
           pigment + 0.051 * white + 0.13 * duct,
           pigment * (1 - 0.56 * duct),
@@ -200,6 +208,9 @@ export function eye(d: Draft, f: Face, side: Side): void {
             a = border(f, side, line, t, 0);
           const [x, y, z] = a.at;
           const width =
+            // The real lids have enough curvature to catch a highlight;
+            // keep the dark lash band on the wet margin only.
+            (f.studio ? 0.64 : 1) *
             (line === 1 ? 1.19 + 0.91 * f.p.femininity : 0.26) *
             (1 + 0.4 * t) *
             (1.01 - t * t) ** 0.4;
@@ -210,7 +221,7 @@ export function eye(d: Draft, f: Face, side: Side): void {
             f.pos([x, y + line * width * (v - 0.22), z + 0.25 + 0.62 * (1 - v)]),
             "head",
             expressions(f, a.at, a.u, a.muscle),
-            line === 1 ? [1, 1, 1] : [3.2, 2.5, 2.2],
+            line === 1 ? (f.studio ? [2.1, 1.9, 1.75] : [1, 1, 1]) : [3.2, 2.5, 2.2],
           );
         },
         false,

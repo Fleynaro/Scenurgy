@@ -13,6 +13,7 @@ import {
   type charactersManifest1_1,
   type charactersManifest1_2Motion,
   type charactersManifest1_2Species,
+  type charactersManifest1_3,
 } from "@scenurgy/characters-pack";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 
@@ -29,7 +30,8 @@ export async function characterFixture(
     | typeof charactersManifest1_0
     | typeof charactersManifest1_1
     | typeof charactersManifest1_2Motion
-    | typeof charactersManifest1_2Species = charactersManifest,
+    | typeof charactersManifest1_2Species
+    | typeof charactersManifest1_3 = charactersManifest,
   product: "human" | "species" = "human",
 ) {
   const budget =

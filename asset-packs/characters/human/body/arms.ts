@@ -1,3 +1,4 @@
+import { measured } from "../base/registration";
 import type { Draft, Mesh, Skin, V } from "../mesh";
 import { claw } from "../../species/body-growth";
 import { traitsOf } from "../../species/traits";
@@ -17,6 +18,7 @@ import {
   type Side,
 } from "./frame";
 import { armhole, legEase, topEase, trunkPoint } from "./trunk";
+import { extremity } from "../base/extremities";
 import { sleeveCut } from "./parameters";
 
 /** @param r - Rest frame. @param s - Side. @param u - Circumference fraction.
@@ -56,13 +58,28 @@ export function section(r: Frame, s: Side, u: number, t: number, ease: number): 
   // cross-sections turn slightly oblique as the thumb moves anteriorly.
   // The 44 radian fold phase gives about two ripples across the elbow.
   const wrinkle = ease * p.fit * Math.sin(t * 44 + sn * 2) * bell((t - 1.17) / 0.24) * 0.13;
-  const width = radius + ease + wrinkle + relief * (1.6 * extensor + 1.3 * crease * sn ** 2);
+  // The source rests with abducted arms. Transfer its non-circular
+  // section, not that pose or the enlarged projection of an oblique arm.
+  // Compare opposite radii so even independent sizing and sleeve allowance
+  // keep the previous width constraint and pose-independent wrist socket.
+  const scan = r.studio ? measured("arm", p.femininity, u * 32, t * 20) : 0;
+  const axial = r.studio
+    ? 0.5 * (measured("arm", p.femininity, 8, t * 20) + measured("arm", p.femininity, 24, t * 20))
+    : 1;
+  const ridge = (scan - axial) * smooth(0.23, 0.6, t) * smooth(1.99, 1.7, t) * 0.72 * relief;
+  const width =
+    radius +
+    ease +
+    wrinkle +
+    relief * (1.6 * extensor + 1.3 * crease * sn ** 2) +
+    (r.studio ? ridge : 0);
   const depth =
     radius +
     ease +
     wrinkle +
     relief * (flex + 4 * extensor - 3.5 * crease * cs) +
-    9 * r.hand * smooth(1.36, 1.95, t);
+    9 * r.hand * smooth(1.36, 1.95, t) +
+    (r.studio ? ridge : 0);
   // Orient the section along the actual skeleton. A tangent (dx,-dy,dz)
   // is perpendicular to a displacement (a,(dx*a+dz*c)/dy,c). Blend the
   // two slopes around the elbow and soften the tilt near the palm.
@@ -467,6 +484,16 @@ function hand(d: Draft, r: Frame, s: Side, finish: number) {
       ],
       s,
     );
+  const sculpt =
+    r.studio && !covered
+      ? extremity(
+          r,
+          s,
+          "hand",
+          ([x, y, z]) => local(x, y, z),
+          (u) => section(r, s, u, 2, 0),
+        )
+      : undefined;
   d.part(
     palm,
     covered ? "Glove" : "Hand",
@@ -475,6 +502,10 @@ function hand(d: Draft, r: Frame, s: Side, finish: number) {
     covered ? "glove" : "skin",
     2,
     (m, l) => {
+      if (sculpt && l === 0) {
+        sculpt(m, "");
+        return;
+      }
       // Each row gives distance from the wrist, thickness, breadth and forward
       // bias. The palm closes inside the four finger roots.
       const rows: readonly (readonly [number, number, number, number])[] = [
@@ -557,6 +588,10 @@ function hand(d: Draft, r: Frame, s: Side, finish: number) {
       });
     if (!covered || open) {
       d.part(key, thumb ? "Thumb" : "Finger", id, at(open ? 0.44 : 0), "skin", 2, (m, l) => {
+        if (sculpt && l === 0) {
+          sculpt(m, name);
+          return;
+        }
         digit(m, l, s, key, id, at, radius, open ? "tip" : "whole", 0);
       });
       if (strength >= 0.005) {

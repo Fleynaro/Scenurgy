@@ -10,6 +10,7 @@
     "./equipment": "./equipment/index.ts",
     "./gallery": "./gallery.ts",
     "./parameters": "./human/parameters.ts",
+    "./studio-authoring": "./human/base/projection.ts",
     "./species": "./species/index.ts"
   },
   "dependencies": {

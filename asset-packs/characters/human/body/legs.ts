@@ -1,3 +1,4 @@
+import { measured } from "../base/registration";
 import type { Draft, Mesh, Skin, V } from "../mesh";
 import {
   along,
@@ -74,7 +75,19 @@ export function legSection(
   // knee keeps the projection of the kneecap distinct in front view.
   const ankleBone = 3.5 * bell((t - (1.93 + 0.026 * sn)) / 0.06);
   const notch = 2.6 * bell((t - 1.085) / 0.082);
-  const width = (t <= 1 ? femur : shin) + relief * (ankleBone - notch);
+  // The source stance is wider. Keep the target hip and knee axes,
+  // transferring the contour around them. Feather the sample through
+  // the explicit pelvic saddle and the ankle/sock transition.
+  const ridge = r.studio
+    ? (measured("leg", p.femininity, u * 32, t * 20) -
+        0.5 *
+          (measured("leg", p.femininity, 8, t * 20) + measured("leg", p.femininity, 24, t * 20))) *
+      smooth(0.08, 0.37, t) *
+      smooth(1.91, 1.67, t) *
+      0.68 *
+      relief
+    : 0;
+  const width = (t <= 1 ? femur : shin) + relief * (ankleBone - notch) + ridge;
   const depth = width * (1 + quad * (0.08 + 0.045 * outer)) + quad * 4 * inner;
   // Fabric prevents the lower leg from following the Achilles too
   // closely. Pressed slacks hang from the thigh and bridge more of the

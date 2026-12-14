@@ -1,5 +1,6 @@
 import { headHeight, type Human } from "../parameters";
 import type { Draft, Mesh, Skin, V } from "../mesh";
+import { usesStudio } from "../base/edition";
 import { traitsOf } from "../../species/traits";
 
 /** Asset +X is the character's left. All limb equations use positive local X
@@ -179,6 +180,7 @@ export function frame(p: Human, legacyRig = false) {
   return {
     p,
     legacyRig,
+    studio: !legacyRig && usesStudio(p),
     point,
     y,
     chin,

@@ -23,6 +23,9 @@ export function ear(d: Draft, f: Face, side: Side): void {
   const t = f.traits;
   const sum = t ? t.pointedEars + t.catEars + t.finEars : 0;
   const scale = Math.max(1, sum);
+  // The new reference pinnae sit outboard of the expanded temples.
+  // Broadly non-human ears retain the original concha/tip transition.
+  const auricle = f.studio ? 1 - ramp(sum) : 0;
   const point = (t?.pointedEars ?? 0) / scale;
   const cat = (t?.catEars ?? 0) / scale;
   const fin = (t?.finEars ?? 0) / scale;
@@ -35,7 +38,7 @@ export function ear(d: Draft, f: Face, side: Side): void {
       // Multiples of sixteen sample every fin tip and notch. Other
       // extended ears need only multiples of eight to retain both apices.
       (fin ? ([48, 32, 16] as const) : sum ? ([24, 16, 8] as const) : ([24, 16, 9] as const))[lod],
-      ([15, 9, 5] as const)[lod],
+      auricle && lod === 0 ? 20 : ([15, 9, 5] as const)[lod],
       (s, v) => {
         const a = s * Math.PI * 2,
           angle = Math.PI * v;
@@ -44,9 +47,22 @@ export function ear(d: Draft, f: Face, side: Side): void {
           y = w * Math.sin(a);
         const bowl = bell(x + 0.17, 0.39) * bell(y + 0.09, 0.54);
         const relief = 5.7 * bell(w - 0.86, 0.11) - 4 * bowl + 3.4 * bell(w - 0.52, 0.11);
-        const h = -6 * Math.cos(angle) + (v > 0.5 ? relief : 0);
+        // Antihelix curves up from the lobe, bifurcating under the
+        // helix. A forward tragus bounds the concha. Each structure is
+        // modelled in depth; colour does not imitate a directional shadow.
+        const inner = bell(x - 0.34 + 0.59 * y * y, 0.165) * bell(y + 0.08, 0.59);
+        const fork = bell(x - 0.28 + 1.38 * (y - 0.18), 0.22) * bell(y - 0.35, 0.2);
+        const tragus = bell(x + 0.52, 0.24) * bell(y + 0.22, 0.21);
+        const earRelief =
+          6.2 * bell(w - 0.86, 0.108) * (0.78 + 0.28 * y) +
+          3.7 * inner +
+          2.8 * fork +
+          4.6 * tragus -
+          5.4 * bowl;
+        const h = -6 * Math.cos(angle) + (v > 0.5 ? mix(relief, earRelief, auricle) : 0);
         const lobe = 1 + 0.26 * y;
-        const width = 0.4 + 1.6 * y + 13.4 * x * spread * lobe + 0.69 * h;
+        const width =
+          0.4 + 1.6 * y + auricle * (3.4 + 0.9 * y) + 13.4 * x * spread * lobe + 0.69 * h;
         const depth = -13 * x * lobe - 5 * y + spread * h;
         let u = r + k * width,
           height = 98 + 29 * k * y,

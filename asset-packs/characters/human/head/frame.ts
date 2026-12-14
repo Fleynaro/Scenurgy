@@ -1,4 +1,6 @@
-import { headHeight, type Human } from "../parameters";
+import { measured } from "../base/registration";
+import { proportions, usesStudio } from "../base/edition";
+import { defaults, headHeight, type Human } from "../parameters";
 import type { V } from "../mesh";
 import { traitsOf, type Traits } from "../../species/traits";
 
@@ -124,6 +126,18 @@ export class Face {
   /** Resting eyebrow centre height. */ readonly brow: number;
   /** Cache the small set of horizontal rings reused in this invocation. */
   private readonly rings = new Map<number, Section>();
+  private readonly reference?: Face;
+  /** Current registered frame; distinguish it from motion-ready 1.3. */
+  get studio() {
+    return this.reference !== undefined;
+  }
+
+  /** Never project the scan through a cranial pole or into the throat
+   * from below the chin. The lower jaw and forehead between them use
+   * the complete registered silhouette. */
+  private contact(y: number) {
+    return ramp(y / 11) * ramp((230 - y) / 12);
+  }
 
   /**
    * @param p - Validated adult dimensions. Limits keep the eyes inside their
@@ -134,6 +148,14 @@ export class Face {
     readonly p: Human,
     readonly retainedOptics = false,
   ) {
+    // Dressing depends on Face, even outside the rendering pass. Resolve
+    // once here rather than moving only the skin after eye/hair fitting.
+    // The old neutral is subtracted as a differential, so existing handles
+    // still edit the whole portrait without doubling the source anatomy.
+    if (!retainedOptics && usesStudio(p))
+      this.reference = new Face(
+        proportions({ ...defaults, asymmetry: 0, femininity: p.femininity }, false),
+      );
     const t = (this.traits = traitsOf(p));
     this.orbit = t?.largeEyes ?? 0;
     // A forward jaw can retain a mostly human nose. Either a cat's
@@ -149,12 +171,21 @@ export class Face {
     // 12 mm vertical opening still leaves 6.4 mm for the lower rim.
     this.eye = mix(28.3 + 5.2 * p.eyeSpacing, 31.5 + p.eyeSpacing, this.orbit);
     this.eyeRadius = mix(
-      12.2 + 3.5 * p.eyeSize + 0.75 * p.femininity,
+      // The Studio orbital spans are broader than the old chart.
+      // Its separate eyeballs are about 25 mm across. Keep approximately
+      // 26 mm visible between the two lid corners, rather than inflating
+      // the aperture along with the mean increase in temple breadth.
+      (12.2 + 3.5 * p.eyeSize + 0.75 * p.femininity) * (this.studio ? 0.87 : 1),
       16 + 2 * p.eyeSize,
       this.orbit,
     );
     this.opening = mix(
-      3.06 + 3.12 * p.eyeOpening + 0.58 * p.femininity,
+      // The registered corneal rim is broader. An 8 mm resting opening
+      // covers the top of the iris without attenuating the widen control.
+      3.06 +
+        3.12 * p.eyeOpening +
+        0.58 * p.femininity -
+        (this.studio ? (0.49 + 0.22 * p.femininity) * (1 - (p.eyeOpening * 2 - 1) ** 2) : 0),
       9 + 3 * p.eyeOpening,
       this.orbit,
     );
@@ -245,7 +276,23 @@ export class Face {
     // Shift the whole small end ring so the underside closes on its
     // actual centre. By the lip seam only the anterior projection remains.
     const pad = t ? 23 * t.muzzle * (1 - ramp(y / 42)) : 0;
-    const s: Section = [y, radius * (1 + spread), profile + pad, back + pad, side + pad];
+    let s: Section = [y, radius * (1 + spread), profile + pad, back + pad, side + pad];
+    if (this.reference) {
+      const ref = this.reference.ring(y),
+        row = y * 0.5,
+        weight = this.contact(y),
+        w = p.femininity;
+      // The imported neck continues to the skull. Below the pinna our
+      // articulated neck occupies that space: keep the closed lower cap.
+      const occiput = ramp((y - 48) / 47);
+      s = [
+        y,
+        s[1] + weight * (measured("portrait", w, 0, row) - ref[1]),
+        s[2],
+        s[3] + weight * occiput * (measured("portrait", w, 1, row) - ref[3]),
+        s[4] + weight * (measured("portrait", w, 2, row) - ref[4]),
+      ];
+    }
     // Store repeated latitudes, bound scratch space for irregular hair paths.
     if (this.rings.size < 256) this.rings.set(y, s);
     return s;
@@ -347,7 +394,36 @@ export class Face {
     const q = Math.min(1, Math.abs(u) / 70);
     const plane = 0.3 * ramp((215 - y) / 58) * ramp(y / 35);
     const z = side + (front - side) * Math.sqrt(1 - q * q) * (1 + plane * q * q);
-    return [(u * r) / 70, y, z + this.relief(u, y)];
+    let depth = z + this.relief(u, y);
+    if (this.reference) {
+      // Register the bridge shift with the source, not a second ghost
+      // nose. The reference point travels in exactly the same chart.
+      const eyeBand = bell(y - 110, 16) * bell(Math.abs(u) - this.eye, 19);
+      const noseBand = bell(y - this.tip, 22) * bell(u, 20);
+      const v = y + (76 - this.tip) * noseBand;
+      const x =
+        u +
+        (this.reference.nose / this.nose - 1) * u * noseBand +
+        Math.sign(u) * (this.reference.eye - this.eye) * eyeBand;
+      const rest = this.reference.skin(x, v);
+      // The native z above already contains the new side position; remove
+      // its contribution before adding the absolute scan/reference delta.
+      // This gives identical returned vertices at u = ±70, front or back.
+      const edge = 1 - Math.sqrt(1 - q * q) * (1 + plane * q * q);
+      const seam =
+        edge *
+        (side -
+          this.reference.ring(y)[4] -
+          (this.traits ? 23 * this.traits.muzzle * (1 - ramp(y / 42)) : 0));
+      const source = measured("portrait", this.p.femininity, 3 + Math.abs(x) * 0.5, v * 0.5);
+      // When the snout fully replaces the nose, dissolve the transplanted
+      // bridge beneath the broad authored feline or reptilian nasal plane.
+      depth +=
+        this.contact(y) * (source - rest[2]) * (1 - this.snout * bell(u, 25) * bell(y - 80, 33)) -
+        seam;
+      if (q === 1) depth = side;
+    }
+    return [(u * r) / 70, y, depth];
   }
 
   /**

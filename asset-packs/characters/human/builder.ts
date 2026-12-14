@@ -10,6 +10,7 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { canonicalJson, ContractFault } from "@scenurgy/contracts";
 import { construction, draft, limits } from "./construction";
+import { proportions } from "./base/edition";
 import { motion } from "./motion";
 import { defaults, operation, outputType, parameters, type Human } from "./parameters";
 
@@ -44,10 +45,12 @@ export function decodeHuman(record: PreparedAsset): HumanRecipe {
  * mutable mesh cache or live character information enters the builder. */
 export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
   /** @param packageDigest - Manifest hash verified by the installation.
+   * @param studio - Choose the registered rest shape without changing the rig palette.
    * @param legacyRig - Restore the exact pre-motion layout for a retained pin. */
   constructor(
     private readonly packageDigest: string,
     private readonly legacyRig = false,
+    private readonly studio = !legacyRig,
   ) {}
 
   /** @param input - Prevalidated sparse or complete assignments and lease.
@@ -76,7 +79,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
       catalog: input.catalog,
       dependencyFingerprint: input.dependencyFingerprint,
       parameters: p,
-      construction: construction(draft(p, this.legacyRig), p),
+      construction: construction(draft(proportions(p, this.studio), this.legacyRig), p),
     });
     control.signal.throwIfAborted();
     return { kind: "Witness", value };
@@ -101,7 +104,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeHuman(validatePreparedAsset(request.prepared));
-    const d = draft(record.parameters, this.legacyRig);
+    const d = draft(proportions(record.parameters, this.studio), this.legacyRig);
     if (
       record.packageDigest !== this.packageDigest ||
       (await hashAssetRecipe(record)) !== digest ||
