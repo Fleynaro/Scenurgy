@@ -1,6 +1,6 @@
 import { footProbes } from "./foot-probes";
 import { at } from "./geometry";
-import { face, touches, type Facet } from "./contact";
+import { bearing, face, touches, type Facet } from "./contact";
 import { boundsTree, label, overlap } from "./joins";
 import type { SeparationInput } from "./islands";
 
@@ -63,7 +63,10 @@ export function fixtureCuts(input: SeparationInput, sites: ReadonlySet<string>) 
   // and a common parent are insufficient; an isolated decorative surface
   // has no load path to lose. Restore the original local stock for "before".
   const { after, before, box } = label(facets, live, eps, (a, b, t) => {
-    if (profiles.get(a.part)?.fixture !== profiles.get(b.part)?.fixture) return false;
+    const left = profiles.get(a.part),
+      right = profiles.get(b.part);
+    if (left?.fixture !== right?.fixture) return false;
+    if (a.part !== b.part && (left?.breakaway || right?.breakaway)) return false;
     if (a.draw < 0 || b.draw < 0) {
       const stock = a.draw < 0 ? b : a;
       if (stock.draw < 0 || (a.part !== b.part && stock.hi[1] - stock.lo[1] > t)) return false;
@@ -89,7 +92,13 @@ export function fixtureCuts(input: SeparationInput, sites: ReadonlySet<string>) 
         const y = floor.lo[1];
         index.visit(floor, eps, (i) => {
           const f = at(facets, i);
-          if (f.draw < 0 || Math.abs(f.lo[1] - y) > eps || !touches(floor, f, eps)) return;
+          if (
+            f.draw < 0 ||
+            profiles.get(f.part)?.breakaway ||
+            Math.abs(f.lo[1] - y) > eps ||
+            !touches(floor, f, eps)
+          )
+            return;
           const parent = at(before, i);
           priorFloor.set(parent, Math.min(y, priorFloor.get(parent) ?? Infinity));
           if (i < live) seated.add(at(after, i));
@@ -97,17 +106,49 @@ export function fixtureCuts(input: SeparationInput, sites: ReadonlySet<string>) 
       }
     }
   }
+  // Pass two, with the structural graph already fixed: a faceplate
+  // intentionally drawn a few millimetres proud of its host can follow
+  // that host. It can never bridge a split, supply a floor or carry a
+  // neighbour. Require a finite projected patch or a real shared edge
+  // within this ONE occurrence. No centre/point attachment fallback.
+  const mounts = new Map<number, number>(),
+    route = new Map<number, number>();
+  const clearance = Math.min(0.008, scale * 0.001);
+  if (priorFloor.size)
+    for (const [i, f] of facets.entries()) {
+      const beforeId = at(before, i);
+      if (f.draw < 0 || priorFloor.has(beforeId)) continue;
+      const parent = i < live ? at(after, i) : -1;
+      if (parent >= 0 && route.get(parent) === 0) continue;
+      index.visit(f, clearance, (j) => {
+        if (i < live !== j < live) return;
+        const stock = at(facets, j),
+          y = priorFloor.get(at(before, j));
+        if (
+          stock.draw < 0 ||
+          y === undefined ||
+          profiles.get(stock.part)?.fixture !== profiles.get(f.part)?.fixture
+        )
+          return;
+        if (!bearing(f, stock, clearance)) return;
+        mounts.set(beforeId, Math.min(y, mounts.get(beforeId) ?? Infinity));
+        if (parent < 0) return;
+        const load = at(after, j);
+        route.set(parent, Math.min(route.get(parent) ?? Infinity, seated.has(load) ? 0 : load + 1));
+      });
+    }
   for (let i = 0; i < live; i++) {
     const remain = at(after, i),
-      bearing = priorFloor.get(at(before, i));
-    if (bearing === undefined || seated.has(remain)) continue;
+      anchor = at(before, i),
+      y = priorFloor.get(anchor) ?? mounts.get(anchor);
+    if (y === undefined || seated.has(remain)) continue;
     const f = at(facets, i),
-      id = remain + 1;
-    if (f.draw < 0) continue;
+      id = route.get(remain) ?? remain + 1;
+    if (f.draw < 0 || id === 0) continue;
     const map = tags.get(f.draw) ?? new Int32Array(at(next, f.draw).indices.length / 3);
     map[f.offset / 3] = id;
     tags.set(f.draw, map);
-    floors.set(id, bearing);
+    floors.set(id, y);
   }
   return { tags, floors };
 }
