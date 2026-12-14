@@ -1,3 +1,5 @@
+import { bundleFinish } from "./bundles";
+import { machineryFinish } from "./machinery";
 /** Fresh section, in authored model metres. The fourth coordinate selects
  * the exposed core and never modifies opacity, emissive colour or lighting.
  * Work is limited to newly exposed fragments in one ordinary PBR draw. */
@@ -6,6 +8,11 @@ export const sectionFinish = `
   float coreKind=floor(detailPoint.w+0.5);
   vec3 coreDx=dFdx(coreP),coreDy=dFdy(coreP);
   float corePixel=max(length(coreDx),length(coreDy));
+  if(coreKind>5.5) {
+    ${bundleFinish}
+  } else if(coreKind>4.5) {
+    ${machineryFinish}
+  } else {
   float coarse=1.-smoothstep(.012,.075,corePixel);
   float fine=1.-smoothstep(.002,.014,corePixel);
   float mass=0.,grain=0.;
@@ -51,4 +58,5 @@ export const sectionFinish = `
   vec3 relief=(across*slope.x+along*slope.y)*sign(area)
     /max(1.e-16,max(abs(area),.05*(dot(vx,vx)+dot(vy,vy))));
   normalW=normalize(normalW-.0022*detailAmount*relief*inversesqrt(1.+.08*dot(relief,relief)));
+  }
 `;

@@ -2,7 +2,15 @@ import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { finiteTriple } from "./geometry";
 import type { FractureComponent, FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
 const structure = new Set<string>(["root", "carrier", "trim"]);
-const coreKinds = new Set<string>(["metal", "wood", "masonry", "glass", "polymer"]);
+const coreKinds = new Set<string>([
+  "metal",
+  "wood",
+  "masonry",
+  "glass",
+  "polymer",
+  "machinery",
+  "bundles",
+]);
 const enabled = (value: unknown) => value === true;
 const bodyModes = new Set<string>(["anchored"]);
 const normalized = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
@@ -20,6 +28,7 @@ export function profilesFor(recipe: FractureRecipe) {
     if (
       typeof section !== "object" ||
       Object.is(section, null) ||
+      (section.composite !== undefined && !enabled(section.composite)) ||
       !Number.isFinite(section.pitch) ||
       section.pitch < recipe.scale * 1e-6 ||
       section.pitch > recipe.scale
@@ -54,7 +63,9 @@ export function profilesFor(recipe: FractureRecipe) {
       !normalized(c.toughness) ||
       (c.solid !== undefined && (typeof c.solid !== "boolean" || (c.solid && !section))) ||
       (c.structure !== undefined && !structure.has(c.structure)) ||
-      (c.coreKind !== undefined && !coreKinds.has(c.coreKind)) ||
+      (c.coreKind !== undefined &&
+        (!coreKinds.has(c.coreKind) ||
+          ((c.coreKind === "machinery" || c.coreKind === "bundles") && !section))) ||
       (c.fixed !== undefined &&
         (!enabled(c.fixed) ||
           recipe.body !== "anchored" ||

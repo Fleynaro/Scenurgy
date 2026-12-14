@@ -1,4 +1,10 @@
-import type { FractureComponent, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import type {
+  FractureComponent,
+  FractureRecipe,
+  GalleryMesh,
+  GalleryModel,
+  GalleryValues,
+} from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 
 // A span is the *rendered* long dimension, not an assumed keel length.
@@ -62,12 +68,24 @@ export interface Airframe {
   /** Only paired outer skins of actual filled volumes belong here. Never
    * put a hollow cockpit, opening, hinge or an entire seating area here. */
   readonly solid?: readonly string[];
+  /** Compound silhouettes may contain overlapping closed outer members. */
+  readonly composite?: true;
+  /** Explicit empty bays, in physical units after applying current controls. */
+  readonly clearances?: (
+    values: GalleryValues,
+  ) => NonNullable<FractureRecipe["section"]>["clearances"];
+  /** Section texture in relative units, never selected by asset or mesh name. */
+  readonly machinery?: { readonly kind: "machinery" | "bundles"; readonly pitch: number };
+  /** Inlaid panes share the metal's semantic ID until the flight survey. */
+  readonly inlays?: readonly string[];
   /** Load paths, including members with intentionally hollow interiors. */
   readonly members?: readonly string[];
   readonly drives?: readonly string[];
   /** Air-gapped surface layer → precise local panel. Render separation for
    * depth precision is not a mechanical gap. Neither ID may be inferred. */
   readonly laminates?: ReadonlyMap<string, string>;
+  /** Same mapping generated once per inspection from a variable drawing. */
+  readonly laminateDrawing?: (values: GalleryValues) => ReadonlyMap<string, string>;
   /** Family-local SDK appearance IDs. The same finish can occur in many
    * draws. Never deduce a material from RGB, transparency or a text search. */
   readonly panels?: readonly string[];
@@ -102,7 +120,11 @@ const coat = (plan: Airframe, material: string): Surface => {
  * pre-sliced. Only requested LOD owners are allowed to contribute.
  * @param frame - Construction-owned stock and independent load paths.
  * @returns A flight-only projection; same dry draw order and transfer bytes. */
-export function fractureShip(model: GalleryModel, frame: Airframe): GalleryModel {
+export function fractureShip(
+  model: GalleryModel,
+  frame: Airframe,
+  values: GalleryValues = {},
+): GalleryModel {
   const scale = span(model.meshes);
   const components = new Map<string, FractureComponent>();
   const roots = new Set(frame.roots),
@@ -114,9 +136,12 @@ export function fractureShip(model: GalleryModel, frame: Airframe): GalleryModel
   // worker checks the original draw prefix, and batches must remain shared.
   const media = new Map<string, Surface>();
   const mixed = new Set<string>();
+  const hosts = new Set<string>();
+  const laminates = frame.laminateDrawing?.(values) ?? frame.laminates;
   const finishes = model.meshes.map((mesh) => {
     const kind = coat(frame, mesh.material);
     const remember = (id: string) => {
+      if (kind === "metal" && frame.inlays?.includes(id)) hosts.add(id);
       const old = media.get(id);
       if (old && old !== kind) mixed.add(id);
       media.set(id, kind);
@@ -138,7 +163,7 @@ export function fractureShip(model: GalleryModel, frame: Airframe): GalleryModel
     const glass = kind === "pane" || kind === "lens";
     const sheet = kind !== "metal" ? special[kind] : metal(main, drive, solid, strut);
     const [toughness, gauge, roughness, dent, coreColor] = sheet;
-    const substrate = frame.laminates?.get(id);
+    const substrate = laminates?.get(id) ?? (glass && hosts.has(id) ? id : undefined);
     const profile: FractureComponent = {
       part,
       toughness,
@@ -146,7 +171,13 @@ export function fractureShip(model: GalleryModel, frame: Airframe): GalleryModel
       roughness,
       dent,
       coreColor,
-      coreKind: glass ? "glass" : kind === "vinyl" ? "polymer" : "metal",
+      coreKind: glass
+        ? "glass"
+        : kind === "vinyl"
+          ? "polymer"
+          : rigid && frame.machinery
+            ? frame.machinery.kind
+            : "metal",
       ...(solid && { solid: true }),
       ...(substrate && { supports: [substrate] }),
       ...(main
@@ -187,12 +218,21 @@ export function fractureShip(model: GalleryModel, frame: Airframe): GalleryModel
   const profiles = Array.from(components.values());
   if (!profiles.some((p) => p.structure === "root"))
     throw Error("Inspection lost its structural shell");
-  // Use the same metre-scaled section chart as the existing Venator; no
+  const clearances = frame.clearances?.(values);
+  // Use a single metre-scaled chart for exposed stock; no
   // backing polyhedra or UVs are allocated for an undamaged airframe.
   return {
     ...model,
     meshes,
-    fracture: { scale, components: profiles, section: { pitch: scale * 0.006 } },
+    fracture: {
+      scale,
+      components: profiles,
+      section: {
+        pitch: scale * (frame.machinery?.pitch ?? 0.006),
+        ...(frame.composite && { composite: true }),
+        ...(clearances && { clearances }),
+      },
+    },
     facts: { ...model.facts, "Fracture components": profiles.length },
   };
 }

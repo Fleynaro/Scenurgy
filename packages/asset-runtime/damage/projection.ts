@@ -136,6 +136,8 @@ const materialCodes: Readonly<Record<FractureCoreKind, number>> = {
   masonry: 2,
   glass: 3,
   polymer: 4,
+  machinery: 5,
+  bundles: 6,
 };
 /** Single PBR draw with varying pigment, no extra material per component. */
 export class SectionStock {
@@ -164,9 +166,12 @@ export class SectionStock {
     );
     this.positions.push(...a, ...b, ...c);
     if (this.materialChart) {
-      // Mixed materials use physical local metres (not the metal pitch).
+      // Ordinary materials use physical metres. The two built-up stocks
+      // are scale-aware: keep the field continuous through later cuts and
+      // recentring, independently of the complexity of the new surface.
       const code = materialCodes[kind ?? "metal"];
-      for (const p of [a, b, c]) this.chart.push(...p, code);
+      const unit = kind === "machinery" || kind === "bundles" ? (this.pitch ?? 1) : 1;
+      for (const p of [a, b, c]) this.chart.push(p[0] / unit, p[1] / unit, p[2] / unit, code);
     } else if (this.pitch) {
       // Preserve ALL three bind coordinates: a fold must expose the
       // same strands from either side, even when the dominant axis

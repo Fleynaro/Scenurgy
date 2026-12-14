@@ -179,3 +179,74 @@ it("carries the original material-space coordinates when a section is detached a
     expect((moving.flow[i] ?? NaN) * 0.15).toBeCloseTo(local, 5);
   }
 });
+
+it("resolves embedded caps only through a complete, opted-in enclosing owner", () => {
+  // Two independent inserts extend just inside the outer skin. The top
+  // of one and bottom of the other face a shared solid, NOT a corridor.
+  const insert = (part: string, offset: number): GalleryMesh => {
+    const mesh = box(0.5);
+    for (let i = 1; i < mesh.positions.length; i += 3)
+      mesh.positions[i] = (mesh.positions[i] ?? 0) + offset;
+    return { ...mesh, part };
+  };
+  const outer = box(1);
+  const pair = [insert("above", 1.2), insert("below", -1.2)];
+  const side = (meshes: GalleryMesh[], composite: boolean, reserved = false) => {
+    const s = edit({
+      meshes,
+      fracture: {
+        scale: 10,
+        components: [...new Set(meshes.map((m) => m.part))].map((part) => ({
+          part,
+          solid: true,
+          toughness: 0,
+          roughness: 0.31,
+          thickness: 0.09,
+        })),
+        section: {
+          pitch: 0.15,
+          ...(composite && { composite: true }),
+          ...(reserved && { clearances: [{ min: [-0.12, -0.11, -2.2], max: [0.12, 0.11, 0] }] }),
+        },
+      },
+    });
+    const hit = s.pick([0, 0, -4], [0, 0, 1]);
+    if (!hit) throw Error("Missing outer shell");
+    s.impact(hit, 1);
+    return s.pick([0, 0, -4], [0, 0, 1]);
+  };
+  const material = [outer, ...pair];
+  expect(side(material, false)?.mesh).not.toBe(3);
+  expect(side(material, true)?.mesh).toBe(3);
+  expect(side(material, true, true)?.mesh).not.toBe(3);
+  // Without independent material identity there is no proof that the
+  // nearer end faces are embedded caps rather than a real passage.
+  expect(side([outer, ...pair.map((m) => ({ ...m, part: "slab" }))], true)?.mesh).not.toBe(3);
+});
+
+it.each(["machinery", "bundles"] as const)(
+  "keeps %s pigment bound to the live pitch, even after overlapping cuts",
+  (coreKind) => {
+    const components = recipe.components.map((c) => ({ ...c, coreKind }));
+    const s = press(model(1, { ...recipe, components }));
+    const hit = s.pick([0, 3, 0], [0, -1, 0]);
+    if (!hit) throw Error("Missing exposed stock");
+    s.impact(hit, 0.65, 0.73);
+    const section = s.meshes[1];
+    if (!section?.flow) throw Error("Missing chart");
+    expect(section.flow.length).toBe((section.positions.length / 3) * 4);
+    for (let i = 0; i < section.positions.length / 3; i++) {
+      for (let axis = 0; axis < 3; axis++) {
+        const expected = section.positions[i * 3 + axis] ?? NaN;
+        expect((section.flow[i * 4 + axis] ?? NaN) * 0.15).toBeCloseTo(expected, 5);
+      }
+      expect(section.flow[i * 4 + 3]).toBe(coreKind === "machinery" ? 5 : 6);
+    }
+    expect(() =>
+      edit({
+        meshes: [box(1)],
+        fracture: { scale: 10, components: components.map((c) => ({ ...c, solid: false })) },
+      }),
+    ).toThrow();
+  },
+);

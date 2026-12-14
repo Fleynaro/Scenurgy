@@ -13,6 +13,8 @@ interface Witness {
   readonly v: Vec3;
   /** Signed inverse of the projected area determinant; negative faces upwards. */
   readonly inv: number;
+  /** An older cut may straddle two owners. Never filter it as an insert. */
+  readonly exposed: boolean;
 }
 
 type Box = NonNullable<NonNullable<FractureRecipe["section"]>["clearances"]>[number];
@@ -60,6 +62,7 @@ class HeightIndex {
   private readonly lowZ: number;
   private readonly density: number;
   private readonly epsilon: number;
+  private readonly composite: boolean;
 
   constructor(
     meshes: readonly GalleryMesh[],
@@ -72,6 +75,7 @@ class HeightIndex {
     private readonly budget: Budget,
   ) {
     const [horizontal, , vertical] = basis;
+    this.composite = recipe.section?.composite === true;
     this.epsilon = recipe.scale * 1e-7;
     // The cutter's conservative local box is wider than any accepted
     // irregular radial plane. Bins contain references, not vertex copies.
@@ -103,7 +107,14 @@ class HeightIndex {
             v = sub(c, a),
             normal = cross(u, v);
           if (Math.abs(normal[1]) <= 1e-10 * Math.hypot(...normal)) continue;
-          const witness = { a, u, v, inv: -1 / normal[1], part };
+          const witness = {
+            a,
+            u,
+            v,
+            inv: -1 / normal[1],
+            part,
+            exposed: m.detail?.kind === "section" || m.detail?.kind === "laminate",
+          };
           for (let z = z0; z <= z1; z++)
             for (let x = x0; x <= x1; x++) {
               const key = z * 16 + x,
@@ -124,11 +135,12 @@ class HeightIndex {
   private row(z: number) {
     return Math.floor((z - this.lowZ) * this.density);
   }
-  /** @param p - A sample strictly between consecutive section boundaries.
+  /** @param point - A sample strictly between consecutive section boundaries.
+   * @param envelope - Recheck one independently closed volume on conflict.
    * @returns The nearest participating owner if both sides enclose stock.
    * Consecutive coatings with the same orientation are a single crossing,
    * not alternating solid/air. An unpaired open sheet never proves a volume. */
-  probe(point: Vec3): FractureComponent | "gap" | undefined {
+  probe(point: Vec3, envelope?: FractureComponent): FractureComponent | "gap" | undefined {
     const p = local(point, this.basis);
     const bin = this.bins.get(this.row(p[2]) * 16 + this.col(p[0]));
     if (!bin) return;
@@ -140,7 +152,8 @@ class HeightIndex {
       lastOut = -Infinity,
       nextIn = Infinity;
     let down: FractureComponent | undefined, up: FractureComponent | undefined;
-    for (const { a, u, v, inv, part } of bin) {
+    for (const { a, u, v, inv, part, exposed } of bin) {
+      if (envelope && part !== envelope && !exposed) continue;
       const x = p[0] - a[0],
         z = p[2] - a[2];
       const b = (x * v[2] - z * v[0]) * inv;
@@ -166,7 +179,21 @@ class HeightIndex {
     // identifies a true gap (including an earlier cut) between two solids.
     const outsideBelow = lastOut > lower + this.epsilon,
       outsideAbove = nextIn < upper - this.epsilon;
-    if (outsideBelow && outsideAbove) return "gap";
+    if (outsideBelow && outsideAbove) {
+      // A closed outer shell may be overlapped from above and below by
+      // smaller *different* members. Their embedded end faces would erase
+      // the entire strip between them. Recheck just the enclosing owner
+      // on conflict, under the same work budget. One facing shell, a true
+      // gap in that owner, or a previous excavation still fails closed.
+      if (!envelope && this.composite && down && up) {
+        // The nearer face can itself be the top of an embedded insert.
+        // At most two candidates; neither may borrow the other's witness.
+        if (this.probe(point, down) === down) return down;
+        if (up !== down && this.probe(point, up) === up) return up;
+      }
+      return "gap";
+    }
+    if (envelope && (up !== envelope || down !== envelope || outsideBelow || outsideAbove)) return;
     if (!up || !down || upper - lower < this.epsilon) return;
     // An auxiliary bearing may resolve a vertical seam but must not
     // bridge two distant shells across a nearer back-facing surface.

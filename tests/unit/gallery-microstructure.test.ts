@@ -101,7 +101,7 @@ it("keeps a single textureless GPU program for all exposed material chart tags",
   try {
     const mesh = CreateBox("sample with flat material tags", {}, scene);
     const samples = new Float32Array(4 * mesh.getTotalVertices());
-    for (let i = 0; i < mesh.getTotalVertices(); i++) samples[4 * i + 3] = Math.floor(i / 4) % 5;
+    for (let i = 0; i < mesh.getTotalVertices(); i++) samples[4 * i + 3] = Math.floor(i / 4) % 7;
     mesh.setVerticesData("detailCoord", samples, false, 4);
     const material = new PBRMaterial("mixed section", scene);
     const plugin = new Microstructure(material, { kind: "section", strength: 1 });

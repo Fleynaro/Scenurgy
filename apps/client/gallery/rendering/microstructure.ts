@@ -104,7 +104,7 @@ export class Microstructure extends MaterialPluginBase {
     if (stage !== "fragment") return null;
     if (this.detail?.kind === "section") {
       return {
-        CUSTOM_FRAGMENT_DEFINITIONS: vary + noise,
+        CUSTOM_FRAGMENT_DEFINITIONS: vary + noise + laminateTools,
         CUSTOM_FRAGMENT_BEFORE_LIGHTS: sectionFinish,
       };
     }

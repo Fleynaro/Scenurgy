@@ -1,5 +1,12 @@
 /** Builder-selected cut stock, independent of the original surface finish. */
-export type FractureCoreKind = "metal" | "wood" | "masonry" | "glass" | "polymer";
+export type FractureCoreKind =
+  | "metal"
+  | "wood"
+  | "masonry"
+  | "glass"
+  | "polymer"
+  | "machinery"
+  | "bundles";
 
 /** One builder-owned response per stable semantic owner. No copied geometry
  * or changes to signed World recipes are needed for this transient preview. */
@@ -59,6 +66,9 @@ export interface FractureRecipe {
   readonly section?: {
     /** Physical pitch of a repeat in the exposed material chart. */
     readonly pitch: number;
+    /** Independent overlapping masses can share a shell. Resolve an apparent
+     * internal gap only with a complete, live pair from one owner. */
+    readonly composite?: true;
     /** Preserve intended empty spaces (e.g. independently mounted modules). */
     readonly clearances?: readonly {
       readonly min: readonly [number, number, number];

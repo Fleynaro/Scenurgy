@@ -9,6 +9,8 @@ import type { SectionStock } from "./projection";
 const neutral: Vec3 = [0.29, 0.29, 0.29];
 const corePigments: Readonly<Record<FractureCoreKind, Vec3>> = {
   metal: neutral,
+  machinery: [0.28, 0.285, 0.3],
+  bundles: [0.29, 0.29, 0.31],
   wood: [0.51, 0.31, 0.17],
   masonry: [0.47, 0.43, 0.39],
   glass: [0.67, 0.78, 0.8],
