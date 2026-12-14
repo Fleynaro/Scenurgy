@@ -1,6 +1,10 @@
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
-import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import type { AssetConstruction, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import { galleryArticulation, type GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
+import {
+  MECHANISM_TICKS_PER_SECOND,
+  validateMechanismManifest,
+  type MechanismManifest,
+} from "@scenurgy/asset-sdk/mechanisms";
 import type { LiftPlan } from "./plan";
 
 /** Fit a single car to the shaft without crossing open thresholds.
@@ -38,4 +42,46 @@ export function councilLiftMotion(
   };
   validateMechanismManifest(manifest, owners);
   return manifest;
+}
+
+/** A stationary docked cabin can safely operate only the paired lobby and
+ * cabin aperture on that stop. The opposite landing is never addressable,
+ * and the same owner cannot be operated during a moving-cabin preview. */
+export function councilDoorMotion(
+  plan: LiftPlan,
+  stop: LiftPlan["stops"][number],
+  room: GalleryModel & { readonly construction: AssetConstruction },
+): MechanismManifest | undefined {
+  if (!stop.parked || stop.closed) return undefined;
+  const motions: GalleryJoint["motions"][number][] = [];
+  const travel = plan.c.doorWidth / 2;
+  for (const s of [-1, 1]) {
+    const leaf = s < 0 ? "left" : "right";
+    // Lobby and car leaves face each other. Both share the same centre
+    // slot, but local left and right run along opposite global directions.
+    motions.push(
+      {
+        root: "hall." + stop.id + ".threshold.leaves." + leaf,
+        kind: "translate",
+        delta: [s * stop.side * travel, 0, 0],
+      },
+      {
+        root: "hall.cabin." + stop.id + ".leaves." + leaf,
+        kind: "translate",
+        delta: [-s * stop.side * travel, 0, 0],
+      },
+    );
+  }
+  const articulation = galleryArticulation([
+    {
+      id: "docked-doors",
+      path: [stop.id],
+      label: "Docked doors",
+      initial: 1,
+      durationTicks: MECHANISM_TICKS_PER_SECOND,
+      motions,
+    },
+  ]);
+  articulation.capture(room.construction);
+  return articulation.publish(room).mechanisms;
 }

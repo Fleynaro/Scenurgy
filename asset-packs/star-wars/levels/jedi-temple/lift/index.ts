@@ -6,7 +6,7 @@ import { seal } from "../halls/kit/seal";
 import { liftFields, liftSettings, planTempleLift, type LiftSettings } from "./plan";
 import { liftCabin, liftShaft } from "./well";
 import { liftLanding } from "./lobby";
-import { councilLiftMotion } from "./motion";
+import { councilDoorMotion, councilLiftMotion } from "./motion";
 export { liftFields, liftSettings, planTempleLift, liftCabin, liftShaft, liftLanding };
 export type { LiftPlan, LiftStop, LiftSettings } from "./plan";
 export { liftPanel, annunciator, doorLeaves } from "./fittings";
@@ -44,7 +44,11 @@ export async function buildTempleLift(
     w,
     stops.map((s) => s.mouth),
   );
-  const mechanisms = travel ? councilLiftMotion(plan, room.meshes) : undefined;
+  const mechanisms = travel
+    ? councilLiftMotion(plan, room.meshes)
+    : galleryMotion
+      ? councilDoorMotion(plan, at, room)
+      : undefined;
   return {
     ...room,
     plan,
@@ -61,7 +65,11 @@ export async function buildTempleLift(
       "Floor separation (m)": plan.c.rise,
       "Car parked": at.id,
       "Parked doors": at.closed ? "Closed" : "Open",
-      Transfer: mechanisms ? "Closed-door travel (preview)" : "Static",
+      Transfer: mechanisms
+        ? travel
+          ? "Closed-door travel (preview)"
+          : "Stationary docked doors (preview)"
+        : "Static",
     },
   };
 }
@@ -75,7 +83,7 @@ export const templeLiftCard: GalleryBuilder = {
   category: "Levels",
   heavy: true,
   description:
-    "Two lobbies and one through-car in a continuous shaft. Travel between floors with both doors closed, or inspect an open parked car.",
+    "Two lobbies and one through-car in a continuous shaft. Travel between floors with both doors closed, or operate the doors of an open parked car.",
   tags: ["Jedi Temple", "Coruscant", "lift", "turbolift", "shaft", "Levels"],
   fields: liftFields,
   presets: [
@@ -114,7 +122,7 @@ export const templeLiftCard: GalleryBuilder = {
     return {
       meshes,
       facts,
-      stage: liftStudy(plan, !!mechanisms),
+      stage: liftStudy(plan, !!mechanisms && !plan.c.openParked),
       ...(mechanisms && { mechanisms }),
     };
   },

@@ -62,3 +62,9 @@ The [control domains](plan.ts) and [shared finish controls](../halls/controls.ts
 | `cutaway`, `lod`                                            | Survey peel and visual detail. In the direct API the first argument chooses LOD 0, 1 or 2. Neither removes physical enclosure. |
 
 The photograph uses the actual Models Babylon renderer in Chromium 134 / SwiftShader, 1536 × 864, studio intensity 1.35. For the same view use the first preset with `cutaway: false`, LOD 0, eye (0.71, 1.59, −5.82), target (−0.10, 1.76, −2.00), vertical FOV 1.06 radians. [Geometry checks](https://github.com/Fleynaro/Scenurgy/blob/f3a6da568a728ff39ef9c130d2c5a420919aa7a4/tests/integration/assets/jedi-temple-assembly.test.ts) compare optical faces, sill support and solid doors for all three examples at each detail level. [Walking checks](https://github.com/Fleynaro/Scenurgy/blob/f3a6da568a728ff39ef9c130d2c5a420919aa7a4/tests/integration/assets/jedi-temple-walk.test.ts) exercise both parking states with native contact.
+
+**Docked doors in Models.** When the preview starts with the car parked
+and its doors open, the **Docked doors** control slides its two cabin leaves
+and the two mating landing leaves together. The vacant landing remains closed.
+The separate closed-door travel preset does not offer an independent open
+command along the shaft. Signed contact and the stationary builder stay intact.
