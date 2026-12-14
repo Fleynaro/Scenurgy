@@ -6,14 +6,22 @@ interface Node extends Box {
   readonly children?: readonly [Node, Node];
   readonly start: number;
   readonly end: number;
+  readonly firstId: number;
 }
 
 /** @param a - Narrow-phase bounds. @param b - Local query.
  * @param eps - Maximum drawing gap. @returns Conservative broad-phase result. */
 export function overlap(a: Box, b: Box, eps: number) {
-  for (const k of [0, 1, 2] as const)
-    if (a.lo[k] > b.hi[k] + eps || a.hi[k] < b.lo[k] - eps) return false;
-  return true;
+  const { lo: L, hi: H } = a;
+  const { lo, hi } = b;
+  return !(
+    L[0] > hi[0] + eps ||
+    H[0] < lo[0] - eps ||
+    L[1] > hi[1] + eps ||
+    H[1] < lo[1] - eps ||
+    L[2] > hi[2] + eps ||
+    H[2] < lo[2] - eps
+  );
 }
 function distance(a: Box, p: Vec3) {
   let total = 0;
@@ -34,9 +42,12 @@ export function boundsTree(faces: readonly (Box & { center: Vec3 })[], ids: Int3
       z = x,
       X = -x,
       Y = X,
-      Z = X;
+      Z = X,
+      firstId = Infinity;
     for (let i = start; i < end; i++) {
-      const f = at(faces, at(ids, i));
+      const id = at(ids, i),
+        f = at(faces, id);
+      firstId = Math.min(firstId, id);
       x = Math.min(x, f.lo[0]);
       y = Math.min(y, f.lo[1]);
       z = Math.min(z, f.lo[2]);
@@ -44,7 +55,7 @@ export function boundsTree(faces: readonly (Box & { center: Vec3 })[], ids: Int3
       Y = Math.max(Y, f.hi[1]);
       Z = Math.max(Z, f.hi[2]);
     }
-    const node: Node = { lo: [x, y, z], hi: [X, Y, Z], start, end };
+    const node: Node = { lo: [x, y, z], hi: [X, Y, Z], start, end, firstId };
     if (end - start <= 8) return node;
     const axis = X - x >= Math.max(Y - y, Z - z) ? 0 : Y - y >= Z - z ? 1 : 2;
     ids.subarray(start, end).sort((a, b) => at(faces, a).center[axis] - at(faces, b).center[axis]);
@@ -53,16 +64,25 @@ export function boundsTree(faces: readonly (Box & { center: Vec3 })[], ids: Int3
   }
   const root = build(0, ids.length);
   let remaining = 12000000;
-  function visit(query: Box, eps: number, f: (i: number) => void, node = root) {
-    if (!overlap(query, node, eps)) return;
+  /** @param query - Conservative local bounds.
+   * @param eps - Maximum contact gap.
+   * @param f - Candidate visitor; tree order remains unchanged for eligible faces.
+   * @param before - Exclusive ID prefix, or Infinity for an unrestricted query.
+   * @param node - Active subtree. Join sweeps only ever revisit prior faces. */
+  function visit(query: Box, eps: number, f: (i: number) => void, before = Infinity, node = root) {
+    // Skipping descendants that cannot pass the downstream ID filter
+    // preserves candidate ordering and removes these rejected pairs from
+    // the inspection budget without changing bounds or tolerances.
+    if (node.firstId >= before || !overlap(query, node, eps)) return;
     if (node.children) {
-      visit(query, eps, f, node.children[0]);
-      visit(query, eps, f, node.children[1]);
+      visit(query, eps, f, before, node.children[0]);
+      visit(query, eps, f, before, node.children[1]);
       return;
     }
     for (let i = node.start; i < node.end; i++) {
-      if (--remaining < 0) throw new RangeError("Fracture connectivity budget exceeded");
       const id = at(ids, i);
+      if (id >= before) continue;
+      if (--remaining < 0) throw new RangeError("Fracture connectivity budget exceeded");
       if (overlap(query, at(faces, id), eps)) f(id);
     }
   }
@@ -131,15 +151,19 @@ export function label(faces: Facet[], live: number, eps: number, joined?: typeof
   }
   function join(a: number) {
     const f = at(faces, a);
-    bounds.visit(f, eps, (b) => {
-      if (b >= a) return;
-      const x = find(a),
-        y = find(b);
-      if (x === y) return;
-      const other = at(faces, b);
-      if (joined ? joined(f, other, eps) : touches(f, other, eps))
-        parent[Math.max(x, y)] = Math.min(x, y);
-    });
+    bounds.visit(
+      f,
+      eps,
+      (b) => {
+        const x = find(a),
+          y = find(b);
+        if (x === y) return;
+        const other = at(faces, b);
+        if (joined ? joined(f, other, eps) : touches(f, other, eps))
+          parent[Math.max(x, y)] = Math.min(x, y);
+      },
+      a,
+    );
   }
   for (let i = 0; i < live; i++) join(i);
   const after = Int32Array.from({ length: live }, (_, i) => find(i));

@@ -1,3 +1,4 @@
+import { boundsTree } from "../../packages/asset-runtime/damage/joins";
 import { describe, expect, it } from "vitest";
 import type { FractureComponent, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import {
@@ -255,4 +256,29 @@ describe("Gallery fracture • connected sections", () => {
     expect(hit(s, 2).part).toBe("panel");
     expect(hit(s, -2).part).toBe("panel");
   });
+});
+
+it("skips future IDs without changing exact bounds-query results or candidate order", () => {
+  const faces = Array.from({ length: 96 }, (_, i) => {
+    const x = (i * 23) % 17,
+      z = (i * 44) % 29;
+    return {
+      lo: [x, -0.2, z] as const,
+      hi: [x + 1, 0.2, z + 1.6] as const,
+      center: [x + 0.5, 0, z + 0.8] as const,
+    };
+  });
+  const index = boundsTree(
+    faces,
+    Int32Array.from(faces.keys(), (v) => faces.length - 1 - v),
+  );
+  for (const face of faces) {
+    const all: number[] = [];
+    index.visit(face, 0.07, (id) => all.push(id));
+    for (const before of [0, 7, 41, 80, faces.length]) {
+      const prefix: number[] = [];
+      index.visit(face, 0.07, (id) => prefix.push(id), before);
+      expect(prefix).toEqual(all.filter((id) => id < before));
+    }
+  }
 });
