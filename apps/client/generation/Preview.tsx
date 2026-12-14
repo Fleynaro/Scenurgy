@@ -188,11 +188,19 @@ export function Preview({
               {Math.round(stats.horizon.wallMs)} ms horizon
             </p>
           )}
+          {info?.upload && (
+            <p>
+              {Math.round(info.upload.elapsedMs)} ms staging · {info.upload.slices} slices ·{" "}
+              {Math.round(info.upload.workMs)} ms CPU · {info.upload.longestMs.toFixed(1)} ms
+              longest slice · {(info.upload.overlapBytes / (1024 * 1024)).toFixed(1)} MiB overlap
+              payload
+            </p>
+          )}
           {info && (
             <p>
-              {info.width} × {info.height} · {Math.round(info.readyMs)} ms mount · {info.templates}{" "}
-              templates · {info.triangles.toLocaleString("en")} triangles · {info.draws} initial
-              draw calls
+              {info.width} × {info.height} · {Math.round(info.readyMs)} ms{" "}
+              {info.upload ? "swap to ready" : "mount"} · {info.templates} templates ·{" "}
+              {info.triangles.toLocaleString("en")} triangles · {info.draws} initial draw calls
             </p>
           )}
         </details>

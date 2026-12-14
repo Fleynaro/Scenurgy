@@ -231,3 +231,69 @@ scene mount was 5.27 s. The shorter **Detail only** comparison used a
 warm cache; its timing is not a cold baseline. Compare **Survey** as well
 as **Skyline**: the gallery sky cube has to be drawn before the land,
 otherwise it hides real relief beyond the nearest cube face.
+
+#### What happens during a flight handoff
+
+The Workers own planning, geometry, vertex colour classification and the
+private clone whose transferable buffers are relinquished to the client.
+The WebGL context stays with Babylon on the presentation thread. On first
+load there is no prior world to fly over: that scene still mounts under
+the loading screen. During flight, [WindowStream](residency.ts) instead:
+
+1. Builds the next picking table and bounds without moving any live mesh.
+   It reuses the same native templates (including thin instances) only
+   when the occurrence identities and order match.
+2. Uploads new meshes **disabled** and checks the camera and shadow
+   variants without putting them in the current shadow list. Each tick
+   targets 3 ms (6 ms while stationary), 64 checkpoints or 2 MiB, whichever
+   comes first. These are soft targets: one Babylon mesh, texture or
+   driver call cannot be preempted. Unfinished compilation yields.
+3. Signals flight only after the upload succeeds. The same ticket,
+   seam and loaded-ground guard still apply. On acceptance it switches
+   the visible meshes, light bounds, picking table and camera origin
+   together. Leaving flight, changing direction or an upload failure
+   drops the candidate, not the displayed window.
+4. Releases hidden geometries and unused materials across ticks, before
+   admitting another upload. A rapid reversal cannot pile up a third
+   upload. The existing 96 MiB packet limit still applies per window;
+   the overlap ledger separately caps geometry, instance matrices and
+   shared RGBA mip chains at twice that size. Neither figure measures
+   physical VRAM, driver buffers, stage render targets or process RSS.
+
+The preview separates generation, staging and swap-to-ready time.
+Staging elapsed time includes waits between callbacks. Its CPU column
+is the sum of time spent inside those callbacks, including any synchronous
+driver waits. Inspect the canvas data attributes for peak slice bytes,
+window upload bytes and overlap bytes. See the [focused tests](../../../tests/unit/vector-streaming.test.ts)
+for cancellation, readiness, retained transforms, accounting and ownership.
+
+**Flight probe (2026-12-14).** Metropolis seed 321, Aerial, 3 × 3 Far,
+Wide, HD, two Workers, Chromium WebGL2 SwiftShader, 1,000 × 474 canvas.
+From (−1, 0) hold Shift+D until loading, release and wait for (0, 0),
+then Shift+A back. This tests changing windows, not sustained boosted
+travel. Both projections contained 664 → 630 → 664 occurrences and
+977,749 → 883,374 → 977,749 triangles. Each handoff reused six pages,
+36 survey sectors and 1,038 GPU templates. An independent post-draw
+scene and live-mesh readiness scan passed at both destinations.
+
+| Milliseconds (one trace; not a hardware guarantee) | East | Return |
+| --- | ---: | ---: |
+| Earlier synchronous build + disposal inside draw | 480 | 852 |
+| Earlier longest main-thread task | 6,688 | 1,283 |
+| Worker generation wall time, staged build | 1,865 | 3,050 |
+| Staging elapsed / work | 5,722 / 712 | 2,498 / 1,284 |
+| Publish prepared meshes (excludes draw) | 6.5 | 4.8 |
+| Publish through first ready draw | 75 | 97 |
+| Longest main-thread task, staged build | 104 | 100 |
+| Longest animation-frame gap, staged build | 2,638 | 135 |
+
+798 / 958 new meshes took 90 / 144 preparation ticks. The largest
+slice charged 757,872 bytes, peak overlap 86,224,266 bytes. A single
+52.5 ms creation pushed one slice to 56.5 ms. The earlier trace predates
+the facade UV adjustment but uses the same city, geometry, viewport and
+quality. Screen readbacks were outside the timed sections. Longest-task
+and animation-frame intervals are different measurements: nonblocking
+test-only WebGL fences showed 16 draws still queued near the long east
+gap, with no corresponding main-thread long task. The software renderer
+remains a bottleneck. Staging can extend travel time to the next window
+even as it reduces the synchronous spike; the ground guard stays enabled.

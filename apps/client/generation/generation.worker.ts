@@ -12,6 +12,7 @@ import { telemetryOptions } from "../diagnostics/telemetry-config";
 import { isComputeCommand, isWorkerTrace } from "../compute/compute-protocol";
 import { readPacket, buffers } from "./packet";
 import type { Packet, Stamp } from "./packet";
+import { prepareChannels } from "./channels";
 import { intersects } from "./window";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -72,6 +73,7 @@ function request(value: unknown): value is PageWork {
  * structuredClone preserves repeated typed-array aliases inside a packet. */
 function send(id: number, data: Packet) {
   const packet = structuredClone(data);
+  prepareChannels(packet);
   self.postMessage({ kind: "compute.completed", version: 1, id, output: packet }, buffers(packet));
 }
 
