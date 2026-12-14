@@ -72,7 +72,14 @@ export function viewpoints(
     const sofa = find("sofa");
     if (sofa) aim(sofa, "Furniture", 2.53, 1.47, 0, 0.62, 0.94);
     const passage = find("corridor");
-    if (passage) aim(passage, "Passage", 0, 1.55, 5, 1.36);
+    if (passage) {
+      // The link pivot is at the lower-address endpoint's elevation,
+      // not the midpoint of a graded path (rise can also be negative).
+      const rise = Number(passage.params?.rise ?? 0);
+      const length = Math.max(0.01, Number(passage.params?.length ?? 12));
+      const look = Math.min(5, length * 0.45);
+      aim(passage, "Passage", 0, 1.55 + rise / 2, look, 1.36 + rise * (0.5 + look / length));
+    }
     add("Overhead", center.add(new Vector3(-hero * 0.44, hero * 0.65, hero * 0.62)), center, 1.02);
   } else {
     // Keep the horizon outside the bounded area in the overhead composition.
@@ -85,10 +92,23 @@ export function viewpoints(
       anchor,
       0.73,
     );
-    const junction = find("junction") ?? find("road") ?? find("interchange");
-    if (junction) aim(junction, "Street", 1.8, 1.68, 24, 5.3, 0.39);
+    // Looking into the district along a primary alignment keeps the
+    // foreground in a right-of-way, rather than inside a high-rise.
     const crossing = find("interchange");
-    if (crossing) aim(crossing, "Interchange", -55, 47, 2, 3, 13);
+    const junction = find("junction") ?? find("road") ?? crossing;
+    if (junction && size.y > 12) {
+      const landmark = crossing ?? junction;
+      const rise = size.y;
+      aim(landmark, "Skyline", -extent * 0.42, rise * 0.83, extent * 0.1, rise * 0.48, 0);
+    }
+    if (junction) aim(junction, "Street", 1.8, 1.68, 24, 5.3, 0.39);
+    if (crossing) {
+      // The lower road runs along +Z. The elevated deck is perpendicular,
+      // so a shoulder view sees both levels without hiding under its slab.
+      const rise = Number(crossing.params?.rise ?? 6);
+      aim(crossing, "Interchange", -32, rise * 2.16, 1, rise * 0.78, 3);
+      aim(crossing, "Underpass", -17, 1.75, 3, 3.4, -1.6);
+    }
     const bridge = find("bridge");
     if (bridge) aim(bridge, "Bridge", -26, 13, 0, 0, 34);
     const cave = find("cave")?.params;

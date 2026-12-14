@@ -62,3 +62,18 @@ the most recent successful window is reused, within this tab.
   E/Q, drag-look and click inspection of source, class, provider and native
   part. Escape leaves flight, then expanded view, then the 3D preview.
   The camera is an observer; it neither simulates collision nor saves state.
+
+### A generated district at three scales
+
+These are the same **Metropolis** request, seed 321, at page (0, 0), 3 × 3
+pages, Far geometry and HD materials. One Babylon preview in Chromium,
+three observer positions. The horizon shows the actual preview boundary;
+neighbouring lots have not been painted into the background. Frames from
+[978c0c4](https://github.com/Fleynaro/Scenurgy/commit/978c0c4c4741a1b62f8d2d319ce9ebff97348833)
+with the camera presets alongside this guide; evolving builders may change
+the appearance. For a new capture select the example and **Generate**,
+then choose the named view and capture the canvas at native resolution.
+
+![Skyline: oblique view through the district](images/Skyline.jpg)
+![Street: a junction seen at walking height](images/Street.jpg)
+![Interchange: one route passes above another](images/Interchange.jpg)

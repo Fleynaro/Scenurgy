@@ -167,6 +167,7 @@ export function present(
       },
     });
     let session: FlightSession | undefined;
+    let restoreSlice: Plane | null = null;
     let disposed = false,
       settled = false;
     let dirty = 2;
@@ -186,6 +187,7 @@ export function present(
       session = undefined;
       const view = shots.find((v) => v.name === name);
       if (!view) return;
+      restoreSlice = null;
       const wasCut = !!scene.clipPlane;
       scene.clipPlane = view.slice === undefined ? null : new Plane(0, 1, 0, -view.slice);
       camera.fov = view.fov;
@@ -253,8 +255,18 @@ export function present(
         session?.exit();
         session = undefined;
         if (active) {
+          // A clipped floor plan is a drafting aid, not a hole in the level.
+          restoreSlice = scene.clipPlane;
+          if (restoreSlice) {
+            scene.clipPlane = null;
+            stage.shadows.getShadowMap()?.resetRefreshCounter();
+          }
           canvas.focus();
           session = flight.enter(onPick);
+        } else if (restoreSlice) {
+          scene.clipPlane = restoreSlice;
+          restoreSlice = null;
+          stage.shadows.getShadowMap()?.resetRefreshCounter();
         }
         dirty = 2;
       },
