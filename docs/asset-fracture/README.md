@@ -19,10 +19,10 @@ or save destruction as a durable World event.
 
 ### Actual renderer evidence
 
-Both frames below are 1360×768 HD captures from Babylon WebGL2 using the
+These frames are 1360×768 HD captures from Babylon WebGL2 using the
 actual registered builder and retained damage session. They are close-up
 viewer/geometry evidence, not by themselves proof of the worker or Flight
-controls. The clean and reset frames matched byte for byte in both cases.
+controls. The clean and reset frames matched byte for byte for these renderer fixtures.
 
 ![Timber exposed in a timber-clad house next to the undamaged glass pane](timber-house-section.jpg)
 
@@ -37,7 +37,19 @@ shell and HD materials. The cut creates a bevel, aggregate finish and an
 opaque rear surface inside the room, not a route outside. The Level's
 higher-detail builds may first expose applied panels or trim.
 
-### Regression commands
+#![TIE fighter with a detached starboard wing and its port wing still attached](tie-separated-wing.jpg)
+
+**TIE example:** The hit separates the starboard wing's support rather than
+hiding a preview copy of the whole ship. The port array remains attached.
+The draw contains the independently moving wing and local fragments, with
+no baked impact light in the surface maps.
+
+**Worker/player check:** In the actual Models app, open the first Houses
+preset (Alpine lodge), enter Flight, select HD and enable damage. A centre
+contact produced live fragments while the anchored body reported no drift.
+This check is separate from the close-up renderer fixtures above.
+
+## Regression commands
 
 Run focused tests from the repository root:
 
