@@ -11,10 +11,12 @@ function JsonField({
   field,
   value,
   change,
+  onDraftInput,
 }: {
   readonly field: Extract<GalleryField, { kind: "json" }>;
   readonly value: string;
   readonly change: Change;
+  readonly onDraftInput: () => void;
 }) {
   const [draft, edit] = useState(value);
   const [invalid, mark] = useState(false);
@@ -28,6 +30,7 @@ function JsonField({
         spellCheck={false}
         aria-invalid={invalid}
         value={draft}
+        onInput={onDraftInput}
         onChange={(event) => {
           edit(event.currentTarget.value);
           mark(false);
@@ -67,10 +70,12 @@ function RangeField({
   field,
   value,
   change,
+  onDraftInput,
 }: {
   readonly field: GalleryField & { kind: "range" };
   readonly value: number;
   readonly change: Change;
+  readonly onDraftInput: () => void;
 }) {
   const [edit, type] = useState<string>();
   // A display hint cannot widen the pack's admitted domain. Use the ordinary
@@ -127,6 +132,7 @@ function RangeField({
           autoComplete="off"
           placeholder="#RRGGBB"
           value={edit ?? hex.toUpperCase()}
+          onInput={onDraftInput}
           onChange={(e) => {
             type(e.currentTarget.value);
           }}
@@ -151,6 +157,7 @@ function RangeField({
           aria-label={field.label + " value"}
           {...constraints}
           value={edit ?? value}
+          onInput={onDraftInput}
           onChange={(e) => {
             type(e.target.value);
           }}
@@ -302,7 +309,11 @@ export function Parameters({
           </select>
         </label>
       )}
-      <div className="parameter-controls" onInput={onInput}>
+      {/* Only unfinished text has to invalidate a pending prompt before it
+          changes the recipe. A bubbling input listener here would rerender
+          a controlled select between native input and change, restoring its
+          previous option before React can commit the new one. */}
+      <div className="parameter-controls">
         {visible.map((field, i) => {
           const value = values[field.key];
           const change: Change = (v) => {
@@ -314,13 +325,19 @@ export function Parameters({
                 <h3>{field.group}</h3>
               )}
               {field.kind === "range" ? (
-                <RangeField field={field} value={Number(value)} change={change} />
+                <RangeField
+                  field={field}
+                  value={Number(value)}
+                  change={change}
+                  onDraftInput={onInput}
+                />
               ) : field.kind === "json" ? (
                 <JsonField
                   key={String(value)}
                   field={field}
                   value={String(value)}
                   change={change}
+                  onDraftInput={onInput}
                 />
               ) : field.kind === "toggle" ? (
                 <label className="boolean-field" title={field.help}>
