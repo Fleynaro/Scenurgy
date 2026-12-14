@@ -2,6 +2,17 @@ import { need } from "../identity";
 import type { Foundry } from "../metal";
 import { Plane, along, down, fore, up } from "../metal";
 
+/** Square-ended strips project half their width onto the vertical axis.
+ * Keep the original centreline and narrow only trims that would pierce a
+ * shallow girder. The load-bearing plates and all seats remain unchanged.
+ * @param width - Nominal strip width in metres.
+ * @param run - Horizontal distance between the two ends.
+ * @param rise - Vertical distance between the two ends.
+ * @param margin - Smaller end clearance to the reserved envelope. */
+function webWidth(width: number, run: number, rise: number, margin: number): number {
+  return Math.min(width, (2 * margin * Math.hypot(run, rise)) / run);
+}
+
 /** @param f - Shared foundry. The deckhead supports transverse box girders
  * at beamY. Two lower longitudinal rail feet are the actual −Y carriage
  * datums. No optical rivet is allowed to displace a mating surface. */
@@ -65,13 +76,14 @@ export function roofTruss(f: Foundry) {
         const u = ((j + 0.5 - c.roofPanels / 2) * 2 * x) / c.roofPanels;
         const b = k + ".clamp." + String(j);
         const t = Math.min(0.73, (x * 0.29) / c.roofPanels);
+        const brace = webWidth(t, 0.86 * t, 0.888 * D, 0.048 * D);
         face.line(
           b,
           "brace",
           "cut",
           [u - 0.43 * t, 0.048 * D],
           [u + 0.43 * t, 0.936 * D],
-          t,
+          brace,
           0.071,
           lod === 0 ? 0.029 : undefined,
         );
@@ -82,7 +94,7 @@ export function roofTruss(f: Foundry) {
             "rim",
             [u - 0.48 * t, 0.048 * D],
             [u + 0.38 * t, 0.936 * D],
-            t * 0.61,
+            brace * 0.61,
             0.075,
           );
       }
@@ -137,7 +149,8 @@ export function roofTruss(f: Foundry) {
           "rail",
           [v - 0.156 * DZ, D * 0.03],
           [v + 0.045 * DZ, D * 0.9],
-          0.732,
+          // The rail seat reserves 63 mm below the lower face for trim.
+          webWidth(0.732, 0.201 * DZ, 0.87 * D, Math.min(0.1 * D, 0.03 * D + 0.063)),
           0.052,
           lod ? 0.024 : undefined,
         );

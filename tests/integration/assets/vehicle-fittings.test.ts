@@ -75,10 +75,14 @@ function trailerExtents(model: GalleryModel, poses: readonly MechanismPose[]) {
   return boxes;
 }
 
-it.each(levels)(
-  "two trailer %s swing matches independently authored opposite yaw for every visible owner",
-  async (lod) => {
-    for (const trailerKind of ["semi", "drawbar"]) {
+// The coupling types have different pivots and scales. Each independent
+// comparison keeps its own live poses, opposite-yaw oracle and reset check.
+for (const trailerKind of ["semi", "drawbar"]) {
+  it.each(levels)(
+    "two trailer %s swing (" +
+      trailerKind +
+      ") matches independently authored opposite yaw for every visible owner",
+    async (lod) => {
       const common = {
         lod,
         trailerKind,
@@ -107,9 +111,9 @@ it.each(levels)(
       expect(worst).toBeLessThan(0.00003);
       state.setTarget(control, control.initial, 120);
       expect(trailerExtents(model, state.poses(240))).toEqual(trailerExtents(model, []));
-    }
-  },
-);
+    },
+  );
+}
 
 it.each(levels)(
   "mirror stalks leave the truck shell and companion mirror fixed at %s",

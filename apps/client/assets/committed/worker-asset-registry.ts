@@ -39,9 +39,12 @@ export async function linkWorkerAssetRegistry(
   supplied?: readonly AssetProviderPack[],
 ): Promise<AssetRegistry> {
   signal.throwIfAborted();
-  const packs =
-    supplied ??
-    (await import("../installed-packs").then(({ installation }) => installation.assets()));
+  let packs = supplied;
+  if (packs === undefined) {
+    const { installation } = await import("../installed-packs");
+    signal.throwIfAborted();
+    packs = await installation.assets();
+  }
   const links: InstalledProvider[] = [];
   const linked = new Set<string>();
   for (const pack of packs) {

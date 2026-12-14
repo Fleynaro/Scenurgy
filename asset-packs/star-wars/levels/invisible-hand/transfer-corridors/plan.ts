@@ -39,6 +39,13 @@ export function lining(c: TransferControls) {
     portalLight: 0,
   };
 }
+/** @param radians - Native Levels turn.
+ * @returns Unquantized degrees. Divide by a radian-per-degree once:
+ * multiplying by 180 first pushes a legal ±150° just outside its domain. */
+export function transferDegrees(radians: number): number {
+  return radians / (Math.PI / 180);
+}
+
 /** @param run - Externally planned native arc. @returns After proving both
  * aperture poses including tangent and rise, and the same safe inside tread
  * and bend limits as Levels. A forged target must not kink the final bay. */
@@ -52,7 +59,7 @@ export function checkTransferRun(run: Run) {
     endWidth: b.width,
     endHeight: b.height,
     endProfile: b.profile,
-    turn: (turn * 180) / Math.PI,
+    turn: transferDegrees(turn),
     length,
     rise,
   });

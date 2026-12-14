@@ -7,14 +7,9 @@ import type { CheckpointSlotStamp } from "../../apps/client/world/root-checkpoin
 
 /** @param context - Shared origin exercised by independently opened pages. @param production -
  * Build the same test-only ES module for the static server, never ship a diagnostic endpoint.
- * @param worker - Isolated worker fixture, outside the shipped application graph.
  * @returns URL of the true IndexedDB and World API harness, not an emulated store. */
-async function entry(
-  context: BrowserContext,
-  production: boolean,
-  worker = "./checkpoint-slot.worker.ts",
-): Promise<string> {
-  const source = fileURLToPath(new URL(worker, import.meta.url));
+async function entry(context: BrowserContext, production: boolean): Promise<string> {
+  const source = fileURLToPath(new URL("./checkpoint-slot.worker.ts", import.meta.url));
   await context.route("**/__checkpoint_host", (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -53,11 +48,7 @@ interface StepResult {
 
 /** @param page - Actual browsing context. @param url - Public browser test-only worker entry.
  * @param step - One bounded archive action. @returns Its structured-cloned public result. */
-function run(
-  page: Page,
-  url: string,
-  step: ArchiveStep | { kind: "SiteAppendix" },
-): Promise<StepResult> {
+function run(page: Page, url: string, step: ArchiveStep): Promise<StepResult> {
   return page.evaluate(
     ({ url, step }) =>
       new Promise<StepResult>((resolve, reject) => {
@@ -160,18 +151,23 @@ test("reopens five retained restrictions on a full survey through the actual bro
   page,
   context,
 }, info) => {
-  const url = await entry(
-    context,
-    info.project.name === "chromium-production",
-    "./site-appendix.worker.ts",
-  );
+  const url = await entry(context, info.project.name === "chromium-production");
   await page.goto("/__checkpoint_host");
-  expect(await run(page, url, { kind: "SiteAppendix" })).toMatchObject({
+  const saved = await run(page, url, { kind: "WriteSurvey" });
+  expect(saved.kind).toBe("Saved");
+  // run() terminates the first worker before the second opens the slot.
+  const restored = await run(page, url, { kind: "ReadSurvey" });
+  expect(restored.slot).toEqual(saved.slot);
+  expect(restored).toMatchObject({
     kind: "Restored",
     tiles: 2304,
-    owners: ["beacon"],
+    owners: ["fixture:beacon"],
     limits: [5, 4, 3, 2, 1],
+    latest: 1,
     inherited: "Committed",
-    slot: { head: { revision: 6, commandCursor: 6 } },
+    slot: {
+      head: { revision: 6, commandCursor: 6 },
+      simulation: { schemaVersion: 1, revision: 6, tick: 72 },
+    },
   });
 });

@@ -170,40 +170,58 @@ describe("level materialization", () => {
         expect(out.stats.triangles).toBeGreaterThan(30);
       }
   });
-  // Split the expanded Gallery by card so failures identify a public
-  // entry point and no single slow host must render all 144 models at once.
-  it.each(["corridor", "adapter", "gate", "stairs", "chamber", "layout"])(
-    "checks all %s presets through discovery and all LODs",
-    async (card) => {
-      const { builders, catalog } = await discover({
-        "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
-      });
+  // Discovery is shared, but each published preset owns its entire LOD sweep.
+  // The catalog can grow without one heavy layout hiding failures in later layouts.
+  describe("discovered Levels workshop", async () => {
+    const { builders, catalog } = await discover({
+      "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
+    });
+
+    it("exposes all six builders without warnings", () => {
       expect(catalog.warnings).toEqual([]);
-      expect(catalog.items).toHaveLength(6);
-      const b = builders.get("levels/" + card);
-      if (!b) throw Error("Missing Workshop: " + card);
-      for (const p of b.presets) {
-        let total = Infinity;
-        for (const lod of [0, 1, 2] as const) {
-          const m = await b.build({ ...p.values, lod });
-          expect(measure(m).triangles).toBeLessThan(total);
-          total = measure(m).triangles;
-          for (const draw of m.meshes) {
-            let count = 0;
-            for (const s of draw.surfaces ?? []) {
-              if (
-                s.firstIndex !== count ||
-                !s.part.startsWith(draw.part + ".") ||
-                s.indexCount % 3 !== 0
-              )
-                throw Error("Incomplete part mapping");
-              count += s.indexCount;
+      expect(catalog.items.map((item) => item.id).sort()).toEqual([
+        "adapter",
+        "chamber",
+        "corridor",
+        "gate",
+        "layout",
+        "stairs",
+      ]);
+    });
+
+    for (const card of catalog.items) {
+      for (const p of card.presets) {
+        it(
+          "checks " + card.key + " / " + p.name + " at all LODs",
+          async () => {
+            const b = builders.get(card.key);
+            if (!b) throw Error("Missing Workshop: " + card.key);
+            let total = Infinity;
+            for (const lod of [0, 1, 2] as const) {
+              const m = await b.build({ ...p.values, lod });
+              expect(measure(m).triangles).toBeLessThan(total);
+              total = measure(m).triangles;
+              for (const draw of m.meshes) {
+                let count = 0;
+                for (const s of draw.surfaces ?? []) {
+                  if (
+                    s.firstIndex !== count ||
+                    !s.part.startsWith(draw.part + ".") ||
+                    s.indexCount % 3 !== 0
+                  )
+                    throw Error("Incomplete part mapping");
+                  count += s.indexCount;
+                }
+                if (count !== draw.indices.length) throw Error("Unowned triangles");
+              }
             }
-            if (count !== draw.indices.length) throw Error("Unowned triangles");
-          }
-        }
+          },
+          25000,
+        );
       }
-      if (card !== "layout") return;
+    }
+
+    it("honors custom layouts and rejects malformed intent", async () => {
       const layout = builders.get("levels/layout");
       if (!layout) throw Error();
       const layoutInput = {
@@ -221,7 +239,6 @@ describe("level materialization", () => {
         layout.build({ ...layoutInput, layout: '{"impossible":true}' }),
       ).rejects.toThrow();
       expect(levelExamples.every((e) => planLevel(e.intent).links.length > 1)).toBe(true);
-    },
-    25000,
-  );
+    }, 25000);
+  });
 });

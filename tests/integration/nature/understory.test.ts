@@ -61,7 +61,16 @@ function verify<P extends { readonly seed: number }>(family: {
   it(
     card.id + " builds every example plus both domain corners at all declared levels",
     async () => {
-      expect(gallery.find((x) => x.id === card.id)).toBe(card);
+      // The entry point wraps build() to supply a landscape stage. Verify the
+      // original control identities and run the public wrapper against the
+      // independent native geometry oracle below, not a second direct call.
+      const matches = gallery.filter((x) => x.id === card.id);
+      expect(matches).toHaveLength(1);
+      const installed = matches[0];
+      if (!installed) throw Error("Missing understory card: " + card.id);
+      expect(installed.fields).toBe(card.fields);
+      expect(installed.presets).toBe(card.presets);
+      expect({ ...installed, build: undefined }).toEqual({ ...card, build: undefined });
       expect(card.fields.every((k) => k.kind === "range")).toBe(true);
       const endpoints = (which: "min" | "max") =>
         Object.fromEntries(
@@ -101,7 +110,8 @@ function verify<P extends { readonly seed: number }>(family: {
           ).toBe(true);
           previous = new Set(g.surfaces.map((s) => s.slot));
           expect(() => family.build(stock, level, { maxBytes: bytes - 1 })).toThrow();
-          const model = await card.build({ ...stock.shape, detail: level });
+          const model = await installed.build({ ...stock.shape, detail: level });
+          expect(model.stage?.profile).toBe("landscape");
           expect(model.meshes).toHaveLength(1);
           expect(model.meshes[0]?.surfaces?.map((s) => s.part)).toEqual(budget?.exactParts);
           const mesh = model.meshes[0];

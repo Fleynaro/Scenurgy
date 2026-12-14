@@ -11,6 +11,8 @@ import type { CheckpointSlotStamp } from "../../apps/client/world/root-checkpoin
 export type ArchiveStep =
   | { readonly kind: "Read" }
   | { readonly kind: "LongPrefix" }
+  | { readonly kind: "WriteSurvey" }
+  | { readonly kind: "ReadSurvey" }
   | {
       readonly kind: "Write";
       readonly expected: CheckpointSlotStamp | null;
@@ -82,9 +84,131 @@ function interruptPublication(): () => void {
   };
 }
 
+/** The first restriction owns the full 48×48 survey. Each later appendix only
+ * names its digest: duplicating this many cells per entry would exceed the
+ * archive's ordinary canonical JSON budget. Use real journal commands, not
+ * a particular generation pipeline, to exercise this persistence boundary. */
+async function survey(archive: RootCheckpointStore, step: "WriteSurvey" | "ReadSurvey") {
+  const owner = parseDurableId("fixture:beacon", "");
+  const type = "fixture:clearance";
+  const tiles = Array.from({ length: 48 * 48 }, (_, i) => ({
+    x: i % 48,
+    z: Math.floor(i / 48),
+    heightM: Math.floor(i / 144),
+    normal: [0, 1, 0],
+    surface: "stone",
+    walkable: true,
+    clearanceM: 6,
+  }));
+  const witness = await canonicalHash(tiles);
+  if (step === "WriteSurvey") {
+    const journal = new WorldJournal(genesis);
+    const authority = {
+      world,
+      timeline,
+      continuity: parseDurableId("fixture:continuity", ""),
+      roles: [],
+      subjectGenesis: [],
+      destroyIds: [],
+    };
+    const base = { world, timeline, catalog: genesis.catalog };
+    const entity = { id: owner, types: ["fixture:Beacon"] };
+    const first = journal.begin(
+      {
+        ...base,
+        commandId: parseDurableId("fixture:install", ""),
+        hash: await canonicalHash(entity),
+      },
+      { ...authority, genesisTypes: entity.types },
+    );
+    if (first.kind !== "Attempt") throw Error("Expected a new survey owner");
+    journal.commit(
+      await journal.prepare(
+        first.attempt,
+        { events: [{ kind: "Entity.Genesis", entity }], bindings: {} },
+        ({ after }) => after.entity(owner)?.status === "live",
+      ),
+    );
+    for (let max = 5; max > 0; max--) {
+      const data = { max, witness, ...(max === 5 && { tiles }) };
+      const commandId = parseDurableId("fixture:ceiling." + String(max), "");
+      const hash = await canonicalHash({ owner, type, data });
+      const attempt = journal.begin(
+        { ...base, commandId, hash, expectedRevision: journal.head().revision },
+        { ...authority, genesisTypes: [], constraintWrites: [{ owner, type }] },
+      );
+      if (attempt.kind !== "Attempt") throw Error("Expected a new survey restriction");
+      const constraint = {
+        schemaVersion: 1 as const,
+        owner,
+        type,
+        catalog: genesis.catalog,
+        revision: attempt.attempt.head.revision + 1,
+        intent: hash,
+        digest: await canonicalHash(data),
+        data,
+      };
+      journal.commit(
+        await journal.prepare(
+          attempt.attempt,
+          { events: [{ kind: "Constraint.Append", constraint }], bindings: {} },
+          ({ after }) => after.lastConstraint(owner, type)?.data.max === max,
+        ),
+      );
+    }
+    const clock = {
+      schemaVersion: 1 as const,
+      witness,
+      revision: journal.head().revision,
+      tick: 72,
+    };
+    const slot = await archive.saveSlot("survey", null, journal, undefined, clock);
+    return { kind: "Saved", slot };
+  }
+
+  // A new worker has only the trusted genesis and IndexedDB. Recover all
+  // appendices from history, not the writer or just the latest projection.
+  const slot = await archive.readSlot("survey");
+  if (slot?.simulation?.witness !== witness) throw Error("Survey bookmark mismatch");
+  const cold = await archive.restore(slot.digest, genesis, parseDurableId("fixture:resumed", ""));
+  const rows = cold
+    .batches(undefined, 10)
+    .flatMap((batch) =>
+      batch.events.flatMap((event) =>
+        event.kind === "Constraint.Append" ? [event.constraint] : [],
+      ),
+    );
+  const cells = rows[0]?.data.tiles;
+  if (!Array.isArray(cells) || (await canonicalHash(cells)) !== witness)
+    throw Error("Restored survey differs from the full input");
+  for (const row of rows) {
+    if (
+      row.owner !== owner ||
+      row.type !== type ||
+      row.data.witness !== witness ||
+      (row !== rows[0] && "tiles" in row.data) ||
+      (await canonicalHash(row.data)) !== row.digest
+    )
+      throw Error("Invalid survey appendix");
+  }
+  return {
+    kind: "Restored",
+    slot,
+    tiles: cells.length,
+    owners: cold
+      .read()
+      .byType("fixture:Beacon", undefined, 2)
+      .map((e) => e.id),
+    limits: rows.map((row) => row.data.max),
+    latest: cold.read().lastConstraint(owner, type)?.data.max,
+    inherited: cold.inheritedReceipt(timeline, parseDurableId("fixture:ceiling.1", ""))?.kind,
+  };
+}
+
 /** @param step - Test harness action. @returns Observable public archive and restored World results. */
 async function exercise(step: ArchiveStep) {
   const archive = new RootCheckpointStore(indexedDB);
+  if (step.kind === "WriteSurvey" || step.kind === "ReadSurvey") return survey(archive, step.kind);
   if (step.kind === "LongPrefix") {
     const journal = writer();
     for (let i = 0; i < 113; i++) writer("fixture:cancel." + String(i), journal);

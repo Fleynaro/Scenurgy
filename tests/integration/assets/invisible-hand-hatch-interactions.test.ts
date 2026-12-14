@@ -125,5 +125,8 @@ describe("retained Invisible Hand escape hatch", () => {
       const all = { id: "comparison", label: "Comparison", initial, durationTicks: 1, outputs };
       checkStroke(bind, await shipLayoutGallery.build({ ...raw, hatchOpening: 1 }), all, 1);
     },
+    // Each case assembles two complete ships and surveys every indexed
+    // face, not just the moving leaves. Keep the deadline local to that pair.
+    15_000,
   );
 });

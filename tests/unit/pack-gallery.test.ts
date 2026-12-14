@@ -39,6 +39,30 @@ function visible(model: GalleryModel, part?: string): string {
   return digest.digest("hex");
 }
 
+/** A preset can place the viewer in a cockpit or light the same skyline at night.
+ * Keep the geometry-only oracle above for independent part comparisons. Here
+ * compare render inputs, never names, descriptions, control IDs or facts.
+ * @param model - Actual built preview. @returns Repeatable first-frame digest. */
+function previewDigest(model: GalleryModel): string {
+  const stage = model.stage;
+  return createHash("sha256")
+    .update(visible(model))
+    .update(
+      JSON.stringify([
+        stage?.profile,
+        stage?.camera ?? stage?.elevation,
+        stage?.floor,
+        stage?.sky,
+        stage?.intensity ?? 1,
+        stage?.atmosphere?.phase,
+        stage?.atmosphere?.visibility,
+        stage?.lights?.map(({ at, color, range, intensity }) => [at, color, range, intensity]),
+        model.meshes.map(({ emission }) => emission ?? 0),
+      ]),
+    )
+    .digest("hex");
+}
+
 beforeAll(() => {
   // Node fetch does not serve local GLBs. Production pack loaders still validate source length and digest.
   const sources = new Map<string, URL>();
@@ -58,34 +82,123 @@ beforeAll(() => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
+// Field bounds describe individual controls, not a Cartesian product of
+// buildable shapes. A constrained corner must fail for its *specific* reason
+// and then build with only the named companion controls changed.
+interface CoupledCorner {
+  rejection: Readonly<Record<string, string>>;
+  edits: Readonly<Record<string, number | boolean>>;
+}
+function clearance(message: string, edits: CoupledCorner["edits"]): CoupledCorner {
+  return { rejection: { name: "RangeError", message }, edits };
+}
+
+const towerBay = clearance("Insufficient space in the tower bay", { bays: 10, seats: 16 });
+const centredPassage = clearance("Increase the wall bay or reduce the crew aperture", {
+  doorShift: 0,
+});
+const lowerCorners: Readonly<Record<string, CoupledCorner>> = {
+  // Turning off both independently removable assemblies leaves no ship.
+  lucrehulk: {
+    rejection: {
+      name: "ContractFault",
+      code: "InvalidRequirement",
+      path: "/lucrehulk/core",
+      message: "Invalid Lucrehulk control",
+    },
+    edits: { core: true },
+  },
+  // 40 west and 60 east steps must clear the lower hall by at least 16.2 m.
+  "jedi-temple-assembly": clearance("Overlapping hall slabs: increase east or west risers", {
+    westRiser: 0.18,
+  }),
+  "venator-junction": clearance("A junction needs two or more open routes", {
+    fore: true,
+    aft: true,
+  }),
+  "invisible-hand-main-hangar": clearance("A hangar must have a crew passage", { port: true }),
+  // An 8 m descent through a 150° bend needs more than a 1 m walk.
+  "invisible-hand-transfer-corridor": clearance(
+    "No verified level layout in the supported search",
+    {
+      length: 32,
+      stairs: true,
+    },
+  ),
+  "invisible-hand-transfer-junction": clearance("A transfer junction requires a side arm", {
+    right: true,
+  }),
+};
+const upperCorners: Readonly<Record<string, CoupledCorner>> = {
+  "theed-power-core": clearance("Adjacent rings need clear space for their link", {
+    shaftCount: 10,
+  }),
+  "invisible-hand-command-bridge": clearance(
+    "Bridge ramp requires a longer hull or a gentler grade",
+    {
+      // Keep the maximum incline, but fit the bank and aisle on the fixed 18 m deck.
+      landing: 8,
+      rows: 1,
+      wingWidth: 1.7,
+      bankYaw: 7,
+      consoleWidth: 3.5,
+    },
+  ),
+  "jedi-temple-high-council-chamber": towerBay,
+  "jedi-temple-star-map-rotunda": towerBay,
+  "invisible-hand-broadside-canisters": clearance("Side cases need their own deck contact", {
+    tiers: 1,
+  }),
+  "invisible-hand-main-hangar": centredPassage,
+  "invisible-hand-main-hangar-wall": centredPassage,
+  // Allocate 3 doors and 5 windows to the 8 side bays; the throne and rear
+  // window use the end wall that the stair and exit would otherwise cut.
+  "theed-palace-interiors": clearance("The selected bays cannot share doors and windows", {
+    sideWindows: 5,
+    rearExit: false,
+    stairs: false,
+  }),
+  "theed-palace-hangar": clearance("Match the boarding stair width and height to the royal hatch", {
+    stairWidth: 1.65,
+    stairHeight: 3,
+  }),
+};
+
 describe("isolated pack gallery", () => {
-  it.each(builders)("builds reproducible, visibly distinct examples for $id", async (builder) => {
-    expect(builder.presets.length).toBeGreaterThanOrEqual(2);
-    const seen = new Set<string>();
-    for (const preset of builder.presets) {
-      expect(preset.description.length).toBeGreaterThan(8);
-      const params = checkedValues(builder, preset.values);
-      const model = await builder.build(params);
-      expect(measure(model).triangles).toBeGreaterThan(0);
-      for (const mesh of model.meshes) {
-        expect(mesh.part).toBeTruthy();
-        expect(mesh.material).toBeTruthy();
-        expect(mesh.color.every((c) => c >= 0 && c <= 1)).toBe(true);
+  // One case builds *every* preset twice, transferring real buffers in between.
+  // Cold city and full-level builds under coverage can exceed the runner's 5 s
+  // per case. Keep a finite local deadline; do not change performance gates.
+  it.each(builders)(
+    "builds reproducible, visibly distinct examples for $id",
+    async (builder) => {
+      expect(builder.presets.length).toBeGreaterThanOrEqual(2);
+      const seen = new Set<string>();
+      for (const preset of builder.presets) {
+        expect(preset.description.length).toBeGreaterThan(8);
+        const params = checkedValues(builder, preset.values);
+        const model = await builder.build(params);
+        expect(measure(model).triangles).toBeGreaterThan(0);
+        for (const mesh of model.meshes) {
+          expect(mesh.part).toBeTruthy();
+          expect(mesh.material).toBeTruthy();
+          expect(mesh.color.every((c) => c >= 0 && c <= 1)).toBe(true);
+        }
+        const actual = previewDigest(model);
+        seen.add(actual);
+        const buffers = new Set(
+          model.meshes.flatMap((m) => [
+            m.positions.buffer,
+            m.indices.buffer,
+            ...(m.normals ? [m.normals.buffer] : []),
+          ]),
+        );
+        structuredClone(model, { transfer: [...buffers] });
+        expect(previewDigest(await builder.build(params))).toBe(actual);
       }
-      const actual = visible(model);
-      seen.add(actual);
-      const buffers = new Set(
-        model.meshes.flatMap((m) => [
-          m.positions.buffer,
-          m.indices.buffer,
-          ...(m.normals ? [m.normals.buffer] : []),
-        ]),
-      );
-      structuredClone(model, { transfer: [...buffers] });
-      expect(visible(await builder.build(params))).toBe(actual);
-    }
-    expect(seen.size).toBe(builder.presets.length);
-  });
+      expect(seen.size).toBe(builder.presets.length);
+    },
+    60_000,
+  );
   it.each(builders)(
     "builds new assignments at both control boundaries for $id",
     async (builder) => {
@@ -105,10 +218,22 @@ describe("isolated pack gallery", () => {
             edited[field.key] = selected.value;
           }
         }
-        const model = await builder.build(checkedValues(builder, edited));
+        const bounds = checkedValues(builder, edited);
+        const coupled = (upper ? upperCorners : lowerCorners)[builder.id];
+        if (coupled) {
+          // Unify synchronous throws and async provider rejections. The SDK
+          // must first accept every control, including the conflicting ones.
+          await expect(Promise.resolve().then(() => builder.build(bounds))).rejects.toMatchObject(
+            coupled.rejection,
+          );
+        }
+        const params = coupled ? checkedValues(builder, { ...edited, ...coupled.edits }) : bounds;
+        const model = await builder.build(params);
         expect(measure(model).triangles).toBeGreaterThan(0);
       }
     },
+    // Two complete multi-room assemblies, with V8 coverage, exceed the 5 s default.
+    30_000,
   );
   it.each([...atlas, ...meridian])(
     "keeps the authored hull fixed across a paint change for $id",
@@ -235,6 +360,7 @@ describe("isolated pack gallery", () => {
       diameter: 160000,
       incompleteness: 0,
       dishHeight: 0,
+      destructible: false,
     });
     const edited = {
       diameter: 137500,
@@ -243,8 +369,10 @@ describe("isolated pack gallery", () => {
       runningLights: false,
       seed: 7311,
       lod: "mid",
+      destructible: false,
     };
     const model = await station.build(checkedValues(station, edited));
+    expect(model.fracture).toBeUndefined();
     expect(model.facts).toMatchObject({ Provider: "star-wars:deathStarStation", LOD: 1 });
     // The exposed flank and raised dish leave the polar diameter unchanged.
     expect(measure(model).size[1]).toBeCloseTo(edited.diameter, 1);
@@ -313,6 +441,7 @@ describe("isolated pack gallery", () => {
       runningLights: true,
       seed: 1729,
       lod: "near",
+      destructible: false,
     });
     const edited = {
       length: 1379,
@@ -322,6 +451,7 @@ describe("isolated pack gallery", () => {
       runningLights: true,
       seed: 35278,
       lod: "mid",
+      destructible: false,
     };
     const running = await ship.build(checkedValues(ship, edited));
     const drives = await ship.build(
@@ -349,6 +479,7 @@ describe("isolated pack gallery", () => {
       };
     }
     for (const model of [running, drives]) {
+      expect(model.fracture).toBeUndefined();
       expect(model.facts).toMatchObject({ Provider: "star-wars:imperialCruiser", LOD: 1 });
       expect(measure(model).size[2]).toBeCloseTo(edited.length, 2);
       const lit = model.meshes.filter((m) => (m.emission ?? 0) > 0);

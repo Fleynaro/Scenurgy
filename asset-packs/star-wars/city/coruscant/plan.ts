@@ -1,5 +1,6 @@
 import { designs, plots, type Lot } from "./plots";
 import type { Occurrence } from "../buildings";
+import { sectionControls } from "../buildings/controls";
 import type { TerrainPad } from "../terrain";
 
 export const sanctuary = {
@@ -40,11 +41,18 @@ export function surveyDistrict(rise = 100, lots: readonly Lot[] = plots) {
       c = Math.abs(Math.cos(a)),
       s = Math.abs(Math.sin(a));
     const design = designs[recipe];
+    // A district-wide change can push the shortest low-rise parcels
+    // below the loft builder’s minimum. Bound only the derived height,
+    // never the authored address or either civic landmark.
+    const [, , minHeight, maxHeight] = sectionControls.height;
     const profile = {
       ...design,
       width,
       depth,
-      height: design.lip > 0 ? height : Math.round((height * rise) / 100),
+      height:
+        design.lip > 0 || rise === 100
+          ? height
+          : Math.min(maxHeight, Math.max(minHeight, Math.round((height * rise) / 100))),
     };
     mounts.push({ id, x, y, z, yaw, profile, detail });
     // Axis-aligned reservations also contain turned rectangular towers. A

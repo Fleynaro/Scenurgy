@@ -32,7 +32,8 @@ of pathfinding, collision or a playable route.
 
 ## What changes
 
-- **Skyline:** rise scales ordinary tower heights from 65% to 125%.
+- **Skyline:** rise scales ordinary tower heights from 65% to 125%,
+  subject to each tower's 40–1,750 m buildable height range.
   It leaves both civic silhouettes, the Temple and every address fixed.
   To change an individual building, edit its tuple in the address book or
   mount a new [workshop](../buildings/README.md) section at that address.

@@ -4,5 +4,6 @@ export type {
   FlightSession,
   FlightView,
   GroundViewpoint,
+  SimulationBookmark,
   PlayerInspection,
 } from "./view";

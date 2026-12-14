@@ -1,7 +1,7 @@
 import { need } from "./safe";
 import { buildModule, type Run, type Socket } from "@scenurgy/levels-pack";
 import { transferControls, type Detail, type TransferControls } from "./controls";
-import { planTransferCorridor, lining, checkTransferRun } from "./plan";
+import { planTransferCorridor, lining, checkTransferRun, transferDegrees } from "./plan";
 import { transferChart, type Bay } from "./chart";
 import { Skin, type Kit } from "./surface";
 import { servicePanel } from "./service-panel";
@@ -32,7 +32,7 @@ export async function buildTransferRun(
     ...changes,
     lod,
     length: run.length,
-    turn: (run.turn * 180) / Math.PI,
+    turn: transferDegrees(run.turn),
     rise: run.b.at[1] - run.a.at[1],
     stairs: !!run.steps,
     width: run.a.width,

@@ -244,25 +244,26 @@ describe("Cosmos starlight gallery", () => {
     for (let i = 4; i < a.length; i += 4) detail += Math.abs((a[i + 1] ?? 0) - (a[i - 3] ?? 0));
     expect(detail / (a.length / 4)).toBeGreaterThan(6);
   });
-  it("keeps windings for both maximum-height needles and wide, low arches", async () => {
-    for (const lod of lods)
-      for (const [prominenceHeight, prominenceSpanDeg] of [
-        [0.65, 1],
-        [0.01, 40],
-      ] as const) {
-        inspect(
-          await star.build({
-            segments: 64,
-            prominenceCount: 96,
-            prominenceHeight,
-            prominenceSpanDeg,
-            filamentRadius: 0.006,
-            limbDarkening: prominenceSpanDeg === 1 ? 0.68 : 0,
-            lod,
-          }),
-        );
-      }
-  });
+  // Every topology/LOD pair has its own winding oracle and timeout. A slow
+  // near-tier texture build must not prevent inspection of the other five.
+  for (const lod of lods) {
+    it.each([
+      { shape: "maximum-height needles", prominenceHeight: 0.65, prominenceSpanDeg: 1 },
+      { shape: "wide, low arches", prominenceHeight: 0.01, prominenceSpanDeg: 40 },
+    ])("keeps windings for $shape at " + lod, async ({ prominenceHeight, prominenceSpanDeg }) => {
+      inspect(
+        await star.build({
+          segments: 64,
+          prominenceCount: 96,
+          prominenceHeight,
+          prominenceSpanDeg,
+          filamentRadius: 0.006,
+          limbDarkening: prominenceSpanDeg === 1 ? 0.68 : 0,
+          lod,
+        }),
+      );
+    });
+  }
   it("retains each surviving direction and address through resampling or enabling companions", async () => {
     const v = { systems: 256, binaryFraction: 0, skyRadius: 5 };
     const single = draw(await sky.build(v), "sky.catalogue");
