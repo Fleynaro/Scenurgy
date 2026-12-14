@@ -1,3 +1,4 @@
+import { practicals } from "../construction/practicals";
 import {
   count,
   dial,
@@ -34,8 +35,8 @@ const schema = {
   ...markings,
   ...lighting,
 };
-/** Bilateral static swing gate. A leaf may swing toward or away from the
- * user; no runtime interaction, crowd planning or access decision is implied. */
+/** Bilateral swing gate. Survey the initial pose; the Models projection
+ * drives the same leaves without granting a passenger passage or fare. */
 class FareGate {
   /** @param w - One gate. @param p - Aisle, panels, swing and equipment. */
   readonly draw = (w: Survey, p: Assignment<typeof schema>) => {
@@ -156,11 +157,64 @@ export default fixture({
   id: "fare-gate",
   name: "Swing fare gate",
   category: "Passenger",
-  description: "Two reader pedestals with independently framed static paddle geometry.",
+  description: "Two reader pedestals with reversible paddles and indicator circuits.",
   kg: 162,
   sheet: new URL("./presets.jpg", import.meta.url).href,
   schema,
   draw: new FareGate().draw,
+  preview(p, stock, level) {
+    // Rest need not be a destination at a right angle. Preserve any signed
+    // starting swing as an exact fourth detent so Initial is always legal.
+    const initial = (p.action + 90) / 180;
+    const stops = [
+      { id: "reverse", label: "Open toward approach", value: 0 },
+      { id: "closed", label: "Closed", value: 0.5 },
+      { id: "forward", label: "Open away from approach", value: 1 },
+    ];
+    if (!stops.some(({ value }) => value === initial))
+      stops.push({ id: "park", label: "Authored swing", value: initial });
+    const sides = ["west", "east"] as const;
+    return {
+      joints: [
+        {
+          id: "swing",
+          label: "Gate paddles",
+          initial,
+          stops: stops.sort((a, b) => a.value - b.value),
+          durationTicks: 72,
+          motions: sides.flatMap((side) => {
+            const pivot = stock.attachments.find(({ id }) => id === "port." + side + ".pivot")
+              ?.pose.position;
+            if (!pivot) throw Error("Missing fare-gate axle");
+            // There are housings, pins and moving parts in the same parent.
+            // Explicit owners keep the shaft and the reader at their posts.
+            return ["paddle.leaf", "stripe.band", "seal.tip"].map((id) => ({
+              root: side + "." + id,
+              kind: "hinge" as const,
+              pivot,
+              axis: [0, 1, 0] as const,
+              radians: side === "west" ? Math.PI : -Math.PI,
+            }));
+          }),
+        },
+      ],
+      ...practicals(
+        p,
+        stock,
+        level,
+        ["Front", "Back"].map((end, i) => ({
+          lens: "west" + end + ".lamp.band",
+          label: (i ? "Exit" : "Approach") + " indicators",
+          offset: [0, 0, i ? -0.02 : 0.02],
+          linked: [
+            "east" + end + ".lamp.band",
+            ...(p.reader ? sides.map((side) => side + end + ".lamp.halo") : []),
+          ],
+        })),
+        0.58,
+      ),
+    };
+  },
   presets: [
     ["Metro pair", "Glass paddles on brushed reader housings.", {}],
     [

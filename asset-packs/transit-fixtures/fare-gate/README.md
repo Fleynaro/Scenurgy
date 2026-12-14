@@ -2,7 +2,7 @@
 
 [Transit fixtures](../README.md) · [Builder and presets](index.ts) · [Survey and surfaces](../construction/README.md) · [SDK](../../../packages/asset-sdk/README.md) · [Local tests](../../../tests/integration/assets/transit-fixtures.test.ts)
 
-Two reader pedestals with independently framed static paddle geometry. SDK operation `transit-fixtures:make.fare-gate`, output `transit-fixtures:kind.fare-gate`. This is a single static product, not a route or World generator.
+Two reader pedestals with independently framed paddle geometry. SDK operation `transit-fixtures:make.fare-gate`, output `transit-fixtures:kind.fare-gate`. The signed product is static; Models offers local controls.
 
 ![Four editable swing fare gate variations](presets.jpg)
 
@@ -10,9 +10,17 @@ Two reader pedestals with independently framed static paddle geometry. SDK opera
 
 At zero heading, a passenger approaches from +Z. Nominal aisle width is measured between housings, not between the protruding hinge shafts. Two rigid leaves rotate by opposite angles about fixed vertical pivots. Each pivot is 31 mm inboard; each leaf spans half the aisle minus 40 mm, leaving a 9 mm allowance at each meeting edge before the seal. Positive swing parks the tips toward −Z. The resulting static clear opening, not an access-control state, is what the triangle and collider tests can assess.
 
-Four floor contacts support the pedestals. Axis, approach and optional reader poses belong to this fixture only. The heel and head collars and emissive reader rings are omitted in Far, narrow vent details in Mid. The paddles, warning bands, seals and independently selectable transparent or painted stock remain. Neither ticket validation nor continuous motion is included.
+Four floor contacts support the pedestals. Axis, approach and optional reader poses belong to this fixture only. The heel and head collars and emissive reader rings are omitted in Far, narrow vent details in Mid. The paddles, warning bands, seals and independently selectable transparent or painted stock remain. Ticket validation is not included.
 
 The [shared drawing rules](../construction/README.md) define units, relative frames, material identity, physical limits, LOD omissions, port tolerances, replay and failure modes. World constraints still require a separate host. These examples use the same deterministic builder as unlisted combinations and do not require a random seed.
+
+## Models controls
+
+Choose **Interact → Gate paddles** to reverse the pair, centre them or
+return to an authored partial swing. The seals and paint follow the leaves,
+not the pedestal. Approach and exit indicators switch independently.
+
+These are live [Gallery controls](../../../apps/client/gallery/interactions/README.md), not changes to the signed fixture, colliders or access in a World.
 
 ## Editable controls
 

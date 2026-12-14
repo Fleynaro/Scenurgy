@@ -1,3 +1,4 @@
+import { practicals } from "../construction/practicals";
 import {
   cement,
   count,
@@ -172,6 +173,23 @@ export default fixture({
   sheet: new URL("./presets.jpg", import.meta.url).href,
   schema,
   draw: new StairHood().draw,
+  preview(p, stock, level) {
+    // Each wall receives one bounded circuit irrespective of bay count.
+    // The independent entrance glyph is signage, not another strip light.
+    return practicals(
+      p,
+      stock,
+      level,
+      ["west", "east"].flatMap((side, i) =>
+        Array.from({ length: p.lights }, (_, j) => ({
+          lens: side + ".lamp." + String(j),
+          label: i ? "Right soffit" : "Left soffit",
+          offset: [i ? -0.04 : 0.04, -0.024, 0] as const,
+        })),
+      ),
+      1.25 * p.height,
+    );
+  },
   presets: [
     ["Glazed arcade", "High translucent shell and paired rails.", {}],
     [

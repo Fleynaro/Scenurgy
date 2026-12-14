@@ -1,3 +1,5 @@
+import { rotateVector } from "@scenurgy/asset-sdk";
+import { practicals } from "../construction/practicals";
 import {
   count,
   dial,
@@ -150,6 +152,37 @@ export default fixture({
   sheet: new URL("./presets.jpg", import.meta.url).href,
   schema,
   draw: new PlatformScreen().draw,
+  preview(p, stock, level) {
+    // Capture assembly roots, not just the glass. Seals, pull bars, stripe
+    // paint and every retained bolt share a track, even when fully retracted.
+    const turnY = turn(1, (p.heading * Math.PI) / 180);
+    return {
+      joints: [
+        {
+          id: "slide",
+          label: "Screen doors",
+          initial: p.travel,
+          durationTicks: 82,
+          motions: [-1, 1].map((side) => ({
+            kind: "translate" as const,
+            root: side < 0 ? "assembly.westLeaf" : "assembly.eastLeaf",
+            delta: rotateVector([(side * p.opening) / 2, 0, 0], turnY),
+          })),
+        },
+      ],
+      ...practicals(
+        p,
+        stock,
+        level,
+        Array.from({ length: p.lamps }, (_, i) => ({
+          lens: "top.lamp." + String(i),
+          label: "Header light " + String(i + 1),
+          offset: [0, 0, 0.019],
+        })),
+        0.85,
+      ),
+    };
+  },
   presets: [
     ["Glass barrier", "Partially retracted double leaves.", {}],
     [

@@ -493,6 +493,32 @@
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
     },
+    "transit-fixtures/fare-gate": {
+      "controls": [
+        "reversible paired paddles",
+        "approach and exit indicator circuits"
+      ],
+      "evidence": "tests/integration/assets/transit-interactions.test.ts"
+    },
+    "transit-fixtures/platform-screen": {
+      "controls": [
+        "opposed sliding door assemblies",
+        "header light circuits"
+      ],
+      "evidence": "tests/integration/assets/transit-interactions.test.ts"
+    },
+    "transit-fixtures/stair-hood": {
+      "controls": [
+        "left and right soffit circuits when installed"
+      ],
+      "evidence": "tests/integration/assets/transit-interactions.test.ts"
+    },
+    "transit-fixtures/ticket-machine": {
+      "controls": [
+        "console illumination on displayed rows and confirm key"
+      ],
+      "evidence": "tests/integration/assets/transit-interactions.test.ts"
+    },
     "vehicles/civil-aircraft": {
       "controls": [
         "hinged or sliding passenger doors",

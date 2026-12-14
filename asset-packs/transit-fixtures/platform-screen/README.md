@@ -2,7 +2,7 @@
 
 [Transit fixtures](../README.md) · [Builder and presets](index.ts) · [Survey and surfaces](../construction/README.md) · [SDK](../../../packages/asset-sdk/README.md) · [Local tests](../../../tests/integration/assets/transit-fixtures.test.ts)
 
-A single screen section with sliding leaves, fixed returns and measurable opening. SDK operation `transit-fixtures:make.platform-screen`, output `transit-fixtures:kind.platform-screen`. This is a single static product, not a route or World generator.
+A single screen section with sliding leaves, fixed returns and measurable opening. SDK operation `transit-fixtures:make.platform-screen`, output `transit-fixtures:kind.platform-screen`. The signed product is static; Models offers local controls.
 
 ![Four editable platform screen doors variations](presets.jpg)
 
@@ -10,9 +10,17 @@ A single screen section with sliding leaves, fixed returns and measurable openin
 
 +X follows the platform. Fixed return panes and moving leaves occupy parallel tracks 156 mm apart. Each return is half a doorway plus the specified extra width. Each leaf is translated by half the opening times the travel fraction, so the centre clears exactly opening × travel. Distinct leaves retain separate part IDs, glass slots and pickable frames when they overlap a fixed return. The kick plate fraction sets the lower infill and the stripe position is measured in the glass above it.
 
-Outer splices, handle datums when fitted and threshold are optional markers. The two bearing pads stay under the fixed returns, not the leaves. Fasteners are Near only; handles leave at Far but their logical locations stay available. No motor, train alignment, access policy or animation is implemented.
+Outer splices, handle datums when fitted and threshold are optional markers. The two bearing pads stay under the fixed returns, not the leaves. Fasteners are Near only; handles leave at Far but their logical locations stay available. No motor simulation, train alignment or access policy is implied.
 
 The [shared drawing rules](../construction/README.md) define units, relative frames, material identity, physical limits, LOD omissions, port tolerances, replay and failure modes. World constraints still require a separate host. These examples use the same deterministic builder as unlisted combinations and do not require a random seed.
+
+## Models controls
+
+Under **Interact**, the screen pair travels continuously from closed to
+parked on the parallel tracks. Stripes, pulls and hardware move with their own
+leaf. Only installed header lamps offer power controls.
+
+These are live [Gallery controls](../../../apps/client/gallery/interactions/README.md), not changes to the signed fixture, colliders or access in a World.
 
 ## Editable controls
 

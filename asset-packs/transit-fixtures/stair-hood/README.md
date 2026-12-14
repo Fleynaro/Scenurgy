@@ -2,7 +2,7 @@
 
 [Transit fixtures](../README.md) · [Builder and presets](index.ts) · [Survey and surfaces](../construction/README.md) · [SDK](../../../packages/asset-sdk/README.md) · [Local tests](../../../tests/integration/assets/transit-fixtures.test.ts)
 
-Barrel roof, visible stair void, glazing and independent guard rails. SDK operation `transit-fixtures:make.stair-hood`, output `transit-fixtures:kind.stair-hood`. This is a single static product, not a route or World generator.
+Barrel roof, visible stair void, glazing and independent guard rails. SDK operation `transit-fixtures:make.stair-hood`, output `transit-fixtures:kind.stair-hood`. The signed product is static; Models offers local controls.
 
 ![Four editable stair entrance hood variations](presets.jpg)
 
@@ -13,6 +13,14 @@ The reference plane is pavement level, with +Z at the entrance. A clear rectangl
 Switching off the rear guard leaves a line of sight through the whole assembly. The mouth and tail are surveyed ends of the void, not navigation permissions. Support demand is distributed along both parapets. Side lamps and the lintel glyph disappear in Far; post collars are Near only. The guards, casing, principal rails, glazing and opening remain. The hood does not cut pavement, create stairs or include a station.
 
 The [shared drawing rules](../construction/README.md) define units, relative frames, material identity, physical limits, LOD omissions, port tolerances, replay and failure modes. World constraints still require a separate host. These examples use the same deterministic builder as unlisted combinations and do not require a random seed.
+
+## Models controls
+
+Use **Interact** to switch the two side banks separately. A bank only
+exists when its strips are visible: zero strips, black lenses or Far detail
+do not create inert controls. The lintel sign stays independent.
+
+These are live [Gallery controls](../../../apps/client/gallery/interactions/README.md), not changes to the signed fixture, colliders or access in a World.
 
 ## Editable controls
 

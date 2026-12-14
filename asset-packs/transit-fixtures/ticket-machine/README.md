@@ -2,7 +2,7 @@
 
 [Transit fixtures](../README.md) · [Builder and presets](index.ts) · [Survey and surfaces](../construction/README.md) · [SDK](../../../packages/asset-sdk/README.md) · [Local tests](../../../tests/integration/assets/transit-fixtures.test.ts)
 
-Free-standing kiosk with change tray, screen, key rows and independent reader. SDK operation `transit-fixtures:make.ticket-machine`, output `transit-fixtures:kind.ticket-machine`. This is a single static product, not a route or World generator.
+Free-standing kiosk with change tray, screen, key rows and independent reader. SDK operation `transit-fixtures:make.ticket-machine`, output `transit-fixtures:kind.ticket-machine`. The signed product is static; Models offers local controls.
 
 ![Four editable ticket dispenser variations](presets.jpg)
 
@@ -13,6 +13,14 @@ The cabinet is centred on its four floor contacts with the user facing its +Z pa
 Touch markers locate the display, ticket outlet and optional card reader. The paper and payment slots are dark surface features; this is a static prop, not a financial service, working dispenser or fully hollow cabinet. Tiny side vents, bolts and row markers disappear at Mid; keycaps, small display rows and interior lip details disappear at Far. The full casing, enamel display and principal slots are retained.
 
 The [shared drawing rules](../construction/README.md) define units, relative frames, material identity, physical limits, LOD omissions, port tolerances, replay and failure modes. World constraints still require a separate host. These examples use the same deterministic builder as unlisted combinations and do not require a random seed.
+
+## Models controls
+
+**Interact → Console power** switches the light behind the display
+strokes and the confirm key together. No switch appears without either
+emitter, including at Far detail. This is not a ticket or payment system.
+
+These are live [Gallery controls](../../../apps/client/gallery/interactions/README.md), not changes to the signed fixture, colliders or access in a World.
 
 ## Editable controls
 
