@@ -1,7 +1,7 @@
 import { locomotionClips } from "@scenurgy/animations-pack/animals";
 import { stagedGallery } from "@scenurgy/asset-sdk";
-import { horseInspection, horses } from "./horses";
-import { importedHorses } from "./imported-horse";
+import { horses } from "./horses";
+import { fittedHorses } from "./imported-horse";
 import { families, animalsManifest } from "./index";
 
 // Existing real default previews remain passive. A species without a local
@@ -10,14 +10,13 @@ const renders = new Map([
   ["bird", new URL("./birds/gallery-reference.jpg", import.meta.url).href],
   ["dog", new URL("./dogs/gallery-reference.jpg", import.meta.url).href],
   ["horse", new URL("./horses/gallery-reference.jpg", import.meta.url).href],
-  ["imported-horse", new URL("./imported-horse/gallery-reference.jpg", import.meta.url).href],
   ["snake", new URL("./snakes/gallery-reference.jpg", import.meta.url).href],
 ]);
 
 // All examples go through ordinary recipe verification and transfer.
-// A separate Gallery builder; never rebind an already sealed Horse recipe.
-const cards = [...families, importedHorses].map((f) => {
-  const card = (f === horses ? horseInspection : f).card(animalsManifest);
+// Replace the Models projection, never the sealed World operation.
+const cards = families.map((f) => {
+  const card = (f === horses ? fittedHorses : f).card(animalsManifest);
   const previewImage = renders.get(card.id);
   return previewImage ? { ...card, previewImage } : card;
 });

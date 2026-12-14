@@ -1,18 +1,17 @@
-# Horse · imported
+# Fitted body for Horse
 
-[Animals](../README.md) → **Horse · imported** in Models (URL query
-`?model=animals%2Fimported-horse`). Try **Animate → Face close-up → Open**,
-**Pant**, either blink and **Reset expression**, or scrub **Walk** and rotate
-the head. This separate builder is available in Models, not a replacement
-for the procedural **Horse** card or a change to installed World recipes.
-Reuse `ImportedHorseBuilder`, `importedHorse` and `importedHorses` from
-`@scenurgy/animals-pack/imported-horse` when binding another host.
+[Animals](../README.md) → [Horse](../horses/README.md) in Models. There is
+one public Horse card, not a second species or a second rig. To build the
+same projection in another host use `fittedHorses` or `ImportedHorseBuilder`
+from `@scenurgy/animals-pack/imported-horse`, with the standard
+`horse.parse(...)` from `@scenurgy/animals-pack`. The World 1.0.0 operation
+still reconstructs its signed anatomy.
 
-![Bay, default preset in Models](gallery-reference.jpg)
+![Trail mount in Models, HD](gallery-reference.jpg)
 
-![Jaw open, HD](face-open.jpg)
+![Open jaw with the noseband above the mouth, HD](face-open.jpg)
 
-![Walk at phase 0.125, HD](walk.jpg)
+![Tacked walk at phase 0.125, HD](walk.jpg)
 
 ## Shape, fitting and motion
 
@@ -48,28 +47,26 @@ coordinates and individually tapered silhouette locks.
 
 ## Editable recipe
 
-**Bay**, **Grey** and saddled **Trail chestnut** are starting values, not
-three skeletons. [Controls, ranges and defaults](controls.ts):
+The [standard Horse controls and examples](../horses/index.ts) are the only
+schema. See the [control reference](../horses/README.md#controls). The
+[bind-space warp](controls.ts) applies the same coordinates to the rest
+surface, skeletal landmarks and accessory stations. Facial ownership, joint
+weights and markings are evaluated **before** the warp. This keeps a
+pony’s muzzle a muzzle when its size changes. The [noseband](bridle.ts)
+uses measured sections of the neutral bridge; the [shared saddle](../horses/tack.ts)
+sits on the back and carries the same `saddle.mount` anchor. Neither simulates
+cloth or rider physics.
 
-- `height` (1.25–1.84 m nominal withers), `length` (0.87–1.14 back stretch),
-  `width` (0.85–1.14 build); the head keeps its local proportions.
-- `eyeSize` (0.9–1.15) and `eyeSpacing` (0.97–1.03) fit the eye caps.
-- `base`, `dark`, `light`, `iris`, `tongue`, `maneColor`, `muzzle` and
-  `hoofColor` are independent sRGB dyes; `seed` (0–65535) and `variation`
-  change the pattern. `sock` controls stocking height and `blaze` forehead width.
-- `fluff` controls coat nap. `mane` and `switch` control added locks,
-  not removal of the underlying crest and tail.
-- `saddle`, `blanket`, `seat`, `leather`, `cloth` reuse the pack's horse tack.
-  Continuous controls without explicit bounds above use 0–1. The riding
-  anchor is not a rider simulation.
+### Models projection (before renderer-specific allocations)
 
-### Projected Bay (before renderer-specific allocations)
-
-| Mesh LOD | Vertices | Triangles | Meshes | Geometry + rig bytes |
-| --- | ---: | ---: | ---: | ---: |
-| Near | 17,520 | 34,018 | 7 | 1,715,952 |
-| Mid | 6,042 | 11,006 | 7 | 617,624 |
-| Far | 1,886 | 3,088 | 6 | 262,820 |
+| Example | Mesh LOD | Vertices | Triangles | Meshes | Geometry + rig bytes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Bay | Near | 17,860 | 34,678 | 7 | 1,747,112 |
+| Bay | Mid | 6,227 | 11,356 | 7 | 633,044 |
+| Bay | Far | 1,900 | 3,112 | 6 | 263,972 |
+| Trail mount | Near | 19,804 | 38,454 | 10 | 1,909,736 |
+| Trail mount | Mid | 6,927 | 12,676 | 10 | 691,364 |
+| Trail mount | Far | 2,212 | 3,632 | 9 | 289,556 |
 
 Only the requested LOD loads after recipe verification. All three keep
 33 joints, oral lining, expressions and limb contacts. Mid reduces strands;

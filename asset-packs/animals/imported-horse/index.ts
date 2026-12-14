@@ -1,72 +1,60 @@
 import { quadruped } from "@scenurgy/animations-pack/animals";
 import { AnimalBuilder, registration } from "../anatomy/provider";
 import { Anatomy, mul } from "../anatomy/shape";
-import { horse } from "../horses";
+import { horse, type Horse } from "../horses";
 import { tack } from "../horses/tack";
-import { fit, type ImportedHorse, importedHorse } from "./controls";
+import { fit } from "./controls";
 import { face } from "./mouth";
 import { groom } from "./skin";
 import { hair } from "./hair";
 import { surface } from "./surface";
-export { importedHorse, type ImportedHorse } from "./controls";
+import { bridle } from "./bridle";
 
-/** An alternate fitted anatomy, not a new locomotion or animation system. */
-export class ImportedHorseBuilder extends AnimalBuilder<ImportedHorse> {
+/** Fitted anatomy for the original Horse operation in Models. Reuse its
+ * complete schema and presets, but do not rebind historical World recipes. */
+export class ImportedHorseBuilder extends AnimalBuilder<Horse> {
   /** @param digest - Gallery pin. */
   constructor(digest: string) {
-    super(digest, importedHorse);
+    super(digest, horse);
   }
-  /** @param p - Admitted controls. Semantic parts and skeletal anchors are
-   * available before any vertex data is requested. Keep the same hierarchy
-   * and order as the ordinary inspection Horse, even for distant scores. */
-  anatomy(p: ImportedHorse) {
+  /** @param p - Complete authored recipe. Register all ports, joints and
+   * occurrence keys before decoding any requested rest packet. */
+  anatomy(p: Horse) {
     const at = fit(p),
       s = p.height / 1.5;
     const pelvis = at([0, 1.205, -0.74]),
       chest = at([0, 1.196, 0.36]),
       poll = at([0, 1.936, 0.768]);
+    const rib = at([0.33, 1.25, -0.19])[0];
     const d = new Anatomy(
       at([0, 1.19, -0.19]),
-      mul([0.58 * p.width, 0.61, 1.46 * p.length], s),
+      [1.8 * rib, 0.61 * s, 1.46 * p.length * s],
       p.height,
-      445 * s ** 3 * p.length * p.width,
+      445 * s ** 3 * p.length * (rib / (0.33 * s)),
       false,
     );
     d.joint("pelvis", "root", pelvis);
     d.joint("chest", "root", chest);
     d.joint("neck", "root", at([0, 1.38, 0.39]));
     d.joint("head", "neck", poll);
-    // Include the pin's rest extremities before loading any LOD (tail, ear tips, toes).
-    d.cover(
-      at([0, 1.1, 0]),
-      mul([0.343 * p.width, 1.1, 1.2 + 0.52 * Math.max(0, p.length - 1)], s),
-    );
+    // Bound the extreme reach of the fitted ears, crest, switch and muzzle
+    // without unpacking another LOD during prepare.
+    d.cover([0, 1.2 * s, 0], mul([0.43, 1.2, 1.43], s));
     const load = surface(d, p, at);
     face(d, p, at);
     hair(d, p, at);
-    // Reuse the riding equipment and seat anchor, without feeding this
-    // neutral import back through the procedural horse's geometry.
-    tack(
-      d,
-      horse.parse(pickTack(p)),
-      chest,
-      pelvis,
-      poll,
-      0.141 * s,
-      0.293 * s * p.width,
-      0.346 * s,
-    );
-    return { model: d, locomotion: quadruped, portrait: 0.53 * s, load };
+    // Saddle and cloth stay on the authored dorsal station, not at the
+    // interpolated height of two joints that move as conformation changes.
+    tack(d, { ...p, bridle: false }, chest, pelvis, poll, 0.141 * s, rib, 0.346 * s, {
+      centre: at([0, 1.487, -0.185]),
+      length: p.length,
+    });
+    if (p.bridle) bridle(d, p, at);
+    return { model: d, locomotion: quadruped, portrait: 0.53 * s * p.headSize, load };
   }
 }
-
-/** @param p - Shared tack controls, without import-specific parameters. */
-function pickTack({ height, saddle, blanket, seat, leather, cloth }: ImportedHorse) {
-  return { height, saddle, blanket, seat, leather, cloth };
-}
-
-export const importedHorses = registration(
-  importedHorse,
+export const fittedHorses = registration(
+  horse,
   (digest) => new ImportedHorseBuilder(digest),
   groom,
 );

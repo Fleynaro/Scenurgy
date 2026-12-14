@@ -1,7 +1,8 @@
 import type { Mesh, V } from "@scenurgy/asset-sdk/skinned-mesh";
 import { add, type Anatomy, fade, mix, mul, rgb, sides } from "../anatomy/shape";
 import { eyes } from "../anatomy/face";
-import type { Fit, ImportedHorse } from "./controls";
+import type { Fit } from "./controls";
+import type { Horse } from "../horses";
 import type { Rim } from "./surface";
 
 /** @param fit - The exact same scale as the head and rest packet.
@@ -9,7 +10,7 @@ import type { Rim } from "./surface";
  * taper smoothly to zero: the corners stay welded even at full aperture. */
 export function openJaw(fit: Fit) {
   const pivot = fit([0, 1.641, 1.04]);
-  const length = fit([0, 0, 1.09])[2] - fit([0, 0, 1.06])[2];
+  const length = fit([0, 1.64, 1.09])[2] - fit([0, 1.64, 1.06])[2];
   return ([, y, z]: V): V => {
     const dy = y - pivot[1],
       dz = z - pivot[2];
@@ -30,7 +31,7 @@ export function openJaw(fit: Fit) {
 export function oralLining(d: Anatomy, fit: Fit, get: () => Rim[]) {
   const jaw = openJaw(fit),
     throat = fit([0, 1.644, 1.064]);
-  const scale = fit([0, 1, 0])[1];
+  const scale = (fit([0, 1.64, 1.09])[2] - fit([0, 1.64, 1.06])[2]) / 0.03;
   for (const lower of [true, false]) {
     const draw = (m: Mesh) => {
       const middle = m.weld(throat, "head", {}, rgb(0x221118));
@@ -62,12 +63,12 @@ export function oralLining(d: Anatomy, fit: Fit, get: () => Rim[]) {
 /** @param d - Same head as the shell. @param p - User controls.
  * @param fit - Scale once in metres. Incisors sit inside the ridges, not
  * on top of a solid muzzle. Extension is modulated by the open-jaw track. */
-export function face(d: Anatomy, p: ImportedHorse, fit: Fit) {
-  const s = p.height / 1.5,
+export function face(d: Anatomy, p: Horse, fit: Fit) {
+  const s = (p.height / 1.5) * p.headSize,
     jaw = openJaw(fit);
   eyes(
     d,
-    fit([0.108 * p.eyeSpacing, 1.939, 0.918]),
+    fit([0.108 + 0.046 * (p.eyeSpacing - 1), 1.939, 0.918]),
     0.021 * s * p.eyeSize,
     rgb(p.iris),
     mix(rgb(p.dark), rgb(p.base), 0.23),

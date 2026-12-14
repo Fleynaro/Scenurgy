@@ -1,61 +1,55 @@
-# Horses and compatible equids
+# Horse
 
-[Animals](../README.md) · [Shape and costs](../anatomy/README.md) · [Gait](../../animations/animals/quadrupeds/README.md)
+[Animals](../README.md) · [Fitted body and LOD costs](../imported-horse/README.md) · [Gaits](../../animations/animals/quadrupeds/README.md)
 
-Visit `/models.html?model=animals%2Fhorse` for the bay horse or try the
-fully equipped Trail mount. [The family provider](index.ts) uses withers
-in metres, normalized conformation, head and hair controls and packed
-sRGB pigments. Each example is an editable partial assignment; for instance
-a pinto coat, dark points, short mane and a tall saddle can be recombined.
-The supplied reference suggested a rising crest, bay pigment, dark distal
-limbs and a mane falling to one side. Scaled neck landmarks support an
-elongated facial profile and lateral eyes rather than a widened canine face.
+Open `/models.html?model=animals%2Fhorse` for **Bay**. For a saddled horse,
+open `/models.html?model=animals%2Fhorse&preset=Trail+mount`. The original
+ten presets remain editable: Bay, Trail mount, Arabian, Clydesdale, Friesian,
+Shetland pony, Palomino, Appaloosa, Thoroughbred and Plains zebra.
 
-Individual mane locks, muzzle, nostrils, hoof shells and integral
-[tack](tack.ts) generate named optical ranges. A saddle contributes a
-mount frame at all distances. The cloth, bridle and saddle are independently
-optional and need no humanoid wearable pack. Mid and far cull individual
-locks and stirrup details while preserving anatomical joint identity.
-The common four-link foot solver uses measured equine proportions.
+![Bay in Models](gallery-reference.jpg)
 
-The animal integration test builds ten assignments across three LODs and
-checks skin, semantic verification, expression channels and decreasing
-triangle counts. A 20-frame diagonal-trot contact sheet was inspected
-on software Chromium. This is procedural art, not a veterinary simulation;
-the saddle frame is not rider balance or live cloth collision.
+![Trail mount walking with saddle, blanket and bridle](../imported-horse/walk.jpg)
 
-## Gallery anatomy
+## Controls
 
-[Facial sections](profile.ts) run along the inclined forehead and muzzle.
-The cheek skin above and below the jaw shares vertices all the way to the
-corners of the mouth. Only the lips separate. The oral lining follows both
-edges as the chin rotates about a point below the ear. `jawOpen` controls
-the opening; `tongueOut` extends the tongue **only** in proportion to that
-opening. Blink, head pitch and chewing can overlap. The bridle follows the
-same section samples instead of assuming one fixed head size.
+The [original Horse recipe](index.ts) exposes 41 controls, plus the mesh
+LOD. Continuous values not explicitly bounded below are in [0,1].
 
-Adjust `headSize`, `bridge`, `eyeSize`, `ear` and the `blaze`/`snip`
-markings independently. [The mane](mane.ts) drapes from a spline through
-the actual withers, crest and poll. `mane` controls reach, `crest` controls
-volume and `forelock` controls hair over the face. The shoulder and croup
-have separate weighted pivots (`chest` and `pelvis`); the saddle and leg
-roots retain their existing reference frame. These are Models changes.
-World 1.0.0 keeps the original topology and rig for replay.
+- **Conformation:** `height` is nominal withers height, 0.72–2.10 m;
+  `length` stretches the back between shoulders and rump (0.78–1.24).
+  `barrel` adjusts girth and depth, `chest` shoulder width, `slope` croup
+  fall. `neckReach`, `neckArch` and `throat` move and shape the neck;
+  `bone`, `pastern` and `hoof` fit the lower leg and foot contacts.
+- **Head:** `headSize` (0.81–1.19), `bridge`, `ear`, `eyeSize` (0.65–1.38)
+  and `eyeSpacing` (0.88–1.10) fit the brow, ears, eyelids and mouth.
+- **Hair:** `mane`, `crest` and `forelock` control reach, volume and locks.
+  `tailLength` affects the docked tail and `tailBrush` controls its spread.
+  A value of zero for added locks leaves the original continuous crest.
+- **Pigment:** `base`, `dark`, `light`, `iris`, `tongue`, `maneColor`,
+  `muzzle` and `hoofColor` are packed sRGB dyes. `pattern` selects plain,
+  pinto, dapple, leopard or striped; `seed` (integer 0–65535), `variation`,
+  `blaze`, `snip` and `sock` vary the coat, forehead, muzzle and stockings.
+- **Riding equipment:** `saddle`, `bridle` and `blanket` toggle independent
+  gear. `seat` adjusts saddle depth; `leather` and `cloth` are sRGB dyes.
+  The saddle mount and cloth follow the trunk; the noseband and buckle
+  pair follow the head. Far omits the stirrups, not the mount.
 
-[The seam test](../../../tests/integration/assets/horse-profile.test.ts)
-checks shared cheek indices and opposite edge incidence on the transferred
-mesh at rest, partway open and wide open at all three LODs. It also exercises
-a short, large-headed pony with a bridle and checks the original World rig.
+## Motion and expressions
 
-## HD inspection
+**Animate** exposes the original clips, head direction, individual blinks,
+jaw and tongue controls. **Motion** uses the standard quadruped solver.
+The tongue extends only when the jaw opens. The bridle encircles the bridge
+behind the opening, rather than sealing the jaw with a solid plug.
 
-Actual Babylon.js Models renders in Chromium/SwiftShader at 1280 × 720.
-Bay uses 26,194 / 7,772 / 2,262 model triangles at Near / Mid / Far,
-excluding the landscape preview. Five model draws at Near; this is not
-a mobile timing measurement.
+![Head in the HD viewer](portrait.jpg)
 
-![Bay in the shared landscape preview](gallery-reference.jpg)
+![Open mouth in HD](jaw-open.jpg)
 
-![Resting muzzle, lateral eye, forelock and crest](portrait.jpg)
-
-![Bay at maximum jaw opening with the tongue retracted](jaw-open.jpg)
+The [fitted skin test](../../../tests/integration/assets/imported-horse.test.ts)
+compares the former schema and rig, exercises each field against actual
+output, checks shared limb topology and closes the lip edges at three
+apertures. The [procedural baseline](../../../tests/integration/assets/horse-profile.test.ts)
+and signed World 1.0.0 provider remain independently verifiable. This
+replacement affects Models and its motion preview; it does not rebind a
+saved World. It is not a dynamic rider, cloth or veterinary simulation.

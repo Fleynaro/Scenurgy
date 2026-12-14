@@ -5,7 +5,9 @@ import type { Horse } from "./index";
  * @param fore - Shoulder datum. @param hip - Croup datum. @param poll -
  * Head pivot. @param r - Cheek scale. @param w - Rib half-width. @param depth -
  * Barrel half-depth. Equipment follows the same skeleton as the underlying
- * surfaces. No hidden actor or humanoid wardrobe provider is instantiated. */
+ * surfaces. No hidden actor or humanoid wardrobe provider is instantiated.
+ * @param back - Optional measured saddle station and back stretch for a
+ * fitted body. Legacy signed forms retain the interpolated construction. */
 export function tack(
   d: Anatomy,
   p: Horse,
@@ -15,12 +17,14 @@ export function tack(
   r: number,
   w: number,
   depth: number,
+  back?: { centre: V; length: number },
 ) {
   const h = p.height,
     leather = rgb(p.leather),
     brass = rgb(0xca9842);
-  const center = add(mix(hip, fore, 0.61), [0, depth * 0.81, 0]);
-  const at = (x: number, y: number, z: number) => add(center, [x * w, y * h, z * h]);
+  const center = back?.centre ?? add(mix(hip, fore, 0.61), [0, depth * 0.81, 0]);
+  const at = (x: number, y: number, z: number) =>
+    add(center, [x * w, y * h, z * h * (back?.length ?? 1)]);
   const pt = (x: number, y: number, z: number) => add(poll, mul([x, y, z], r));
   if (p.blanket) {
     d.loft(

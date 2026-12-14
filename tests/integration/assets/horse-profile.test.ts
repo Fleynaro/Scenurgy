@@ -1,15 +1,14 @@
-import { animalsManifest, families } from "@scenurgy/animals-pack";
-import gallery from "@scenurgy/animals-pack/gallery";
+import { animalsManifest, families, proceduralHorseInspection } from "@scenurgy/animals-pack";
 import { leaks, morph, palette, surface } from "./horse-surface";
 import { expect, test } from "vitest";
 
 function horseCard() {
-  const card = gallery.find((c) => c.id === "horse");
-  if (!card || !card.presets[0]) throw Error("No Gallery horse");
+  const card = proceduralHorseInspection.card(animalsManifest);
+  if (!card.presets[0]) throw Error("No Gallery horse");
   return { card, values: card.presets[0].values };
 }
 for (const lod of ["near", "mid", "far"]) {
-  test("horse skin remains joined from closed to fully open: " + lod, async () => {
+  test("previous horse inspection: sealed moving profile: " + lod, async () => {
     const { card, values } = horseCard();
     for (const parameters of [
       values,

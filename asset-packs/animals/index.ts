@@ -9,7 +9,8 @@ export { SnakeBuilder, snake } from "./snakes";
 import { birds } from "./birds";
 export { BirdBuilder, bird } from "./birds";
 import { horses } from "./horses";
-export { HorseBuilder, horse } from "./horses";
+// Expose the procedural inspection revision for A/B checks without registering a second card.
+export { HorseBuilder, horse, horseInspection as proceduralHorseInspection } from "./horses";
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { key, materials, finish } from "./anatomy/shape";

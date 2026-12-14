@@ -4,7 +4,7 @@
 
 Status: **7 of 7 Gallery cards captured and visually inspected**, one recipe per card. These are native Babylon.js WebGL stills in Chromium 134 on Linux / SwiftShader, not reference art or CPU thumbnails. Inspection checks framing, readable material separation and visible defects on these views; it does not certify every preset, camera or device.
 
-The stills show the original rigged stock at rest. They do not evaluate gait or garment fit in motion.
+The stills show the original rigged stock at rest. The Horse row is the historical procedural baseline, not the current [fitted Models body](../../horses/README.md). They do not evaluate gait or garment fit in motion.
 
 ## Repeat
 

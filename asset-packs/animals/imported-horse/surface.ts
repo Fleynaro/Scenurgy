@@ -1,6 +1,7 @@
 import type { Level, Mesh, V } from "@scenurgy/asset-sdk/skinned-mesh";
 import { type Anatomy, type Stock, sides } from "../anatomy/shape";
-import type { Fit, ImportedHorse } from "./controls";
+import type { Fit } from "./controls";
+import type { Horse } from "../horses";
 import { pigmentField, weights } from "./skin";
 import { openJaw, oralLining } from "./mouth";
 
@@ -68,13 +69,9 @@ async function decode(level: Level, fit: Fit): Promise<Rest> {
     throw Error("Invalid horse rest packet");
   const points = Array.from({ length: count }, (): Vertex => {
     const rest: V = [signed() / 25000, next() / 25000, signed() / 25000];
-    return {
-      rest,
-      point: fit(rest),
-      mask: data.getUint8(at++) / 255,
-      lower: data.getUint8(at) === 1,
-      tail: data.getUint8(at++) === 2,
-    };
+    const mask = data.getUint8(at++) / 255,
+      domain = data.getUint8(at++);
+    return { rest, point: fit(rest, domain === 2), mask, lower: domain === 1, tail: domain === 2 };
   });
   function get(i: number) {
     const v = points[i];
@@ -110,7 +107,7 @@ async function decode(level: Level, fit: Fit): Promise<Rest> {
 /** @param d - Sealed draft. @param p - Authored controls. @param fit -
  * Uniform bone and surface fitting. One draw shares indices across all
  * logical owners. No limb shell, second pelvis, or imported animation. */
-export function surface(d: Anatomy, p: ImportedHorse, fit: Fit) {
+export function surface(d: Anatomy, p: Horse, fit: Fit) {
   let source: Rest | undefined;
   const tint = pigmentField(p);
   const morph = openJaw(fit);
@@ -149,7 +146,7 @@ export function surface(d: Anatomy, p: ImportedHorse, fit: Fit) {
     }
   }
   function part(id: string, type: string, parent: string, point: V, stock: Stock = "fur") {
-    d.part(id, type, parent, fit(point), stock, 2, (m) => {
+    d.part(id, type, parent, fit(point, id === "tail"), stock, 2, (m) => {
       emit(id, m);
     });
   }
@@ -187,7 +184,7 @@ export function surface(d: Anatomy, p: ImportedHorse, fit: Fit) {
     d.joint(
       "tail" + String(i),
       i ? "tail" + String(i - 1) : "root",
-      fit([0, 1.35 - 1.062 * t, -1.018 - 0.076 * Math.sin(Math.PI * t * 0.74)]),
+      fit([0, 1.35 - 1.062 * t, -1.018 - 0.076 * Math.sin(Math.PI * t * 0.74)], true),
     );
   }
   for (const [s, side] of sides) d.joint(side + "Ear", "head", fit([s * 0.084, 2.015, 0.786]));

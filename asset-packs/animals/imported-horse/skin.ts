@@ -1,7 +1,7 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Skin, V } from "@scenurgy/asset-sdk/skinned-mesh";
 import { fade, mix, mul, rgb } from "../anatomy/shape";
-import type { ImportedHorse } from "./controls";
+import type { Horse } from "../horses";
 
 /** @param a - Proximal joint. @param b - Distal. @param t - Joint progression. */
 function blend(a: string, b: string, t: number): Skin {
@@ -74,7 +74,7 @@ export function weights(v: V, tail: boolean): Skin {
 
 /** @param p - User dyes. Source chroma acts as an authoring mask rather
  * than simulated lighting: blacks, markings and pigment remain adjustable. */
-export function pigmentField(p: ImportedHorse) {
+export function pigmentField(p: Horse) {
   const base = rgb(p.base),
     dark = rgb(p.dark),
     mane = rgb(p.maneColor),
@@ -83,9 +83,45 @@ export function pigmentField(p: ImportedHorse) {
     hoof = rgb(p.hoofColor);
   return (point: V, coat: number, tail: boolean): V => {
     const [x, y, z] = point;
-    const ripple = Math.sin(15 * z + p.seed) * Math.sin(y * 19 + 9 * x);
+    // Shear the local sampling frame before mixing unequal wavelengths.
+    // A product of two undistorted sines makes a checkerboard on a flank.
+    const a = 6.8 * z + 3.4 * x + p.seed;
+    const b = 8.4 * y - 5.1 * x + 0.8 * Math.sin(a);
+    const ripple =
+      p.pattern === "plain"
+        ? Math.sin(15 * z + p.seed) * Math.sin(y * 19 + 9 * x)
+        : 0.44 * Math.sin(1.8 * a + b) +
+          0.32 * Math.cos(2.2 * b - a) +
+          0.24 * Math.sin(3.8 * a + 2.8 * b);
     const crest = y > 1.49 && z < 0.89;
-    let tint = mix(crest || tail ? mane : dark, base, fade(coat * 1.24));
+    // Sample markings in rest space: the dye stretches with the animal,
+    // never with the camera, motion clock, level or an accessory.
+    const body = fade((y - 0.42) / 0.4) * (1 - fade((z - 0.58) / 0.24));
+    let paint = base;
+    switch (p.pattern) {
+      case "pinto": {
+        const patch = Math.sin(a + 0.78 * Math.sin(b)) + 0.69 * Math.cos(b) + 0.67 * ripple;
+        paint = mix(base, light, body * fade(3.5 * patch - 0.3));
+        break;
+      }
+      case "dapple":
+        paint = mix(base, dark, 0.48 * body * fade(1.7 * ripple));
+        break;
+      case "leopard": {
+        const spot = fade(
+          (Math.sin(z * 46 + p.seed + 2.3 * ripple) *
+            Math.cos(y * 43 + x * 12 + Math.sin(a) * 1.8) -
+            0.53) *
+            6,
+        );
+        paint = mix(base, mix(light, dark, spot), body * fade((-z - 0.16) * 3.5));
+        break;
+      }
+      case "striped":
+        paint = mix(base, dark, body * fade(0.5 + 2.2 * Math.sin(52 * z + 8 * y + 2 * ripple)));
+        break;
+    }
+    let tint = mix(crest || tail ? mane : dark, paint, fade(coat * 1.24));
     if (y < 0.85 && !tail) {
       tint = mix(
         tint,
@@ -99,6 +135,9 @@ export function pigmentField(p: ImportedHorse) {
       const blaze = fade((0.058 * p.blaze - Math.abs(x) + 0.006 * ripple) * 58) * ridge;
       tint = mix(tint, light, blaze);
       tint = mix(tint, muzzle, fade((z - y * 0.32 - 0.48) * 13));
+      const snip =
+        fade((z - 1.105) * 25) * fade((0.047 * p.snip - Math.abs(x) + 0.004 * ripple) * 80);
+      tint = mix(tint, light, snip * fade(4 * p.snip));
       const crease = Math.abs(y - 1.635 - 0.185 * (z - 1.01));
       tint = mix(tint, dark, fade((0.009 - crease) * 96) * fade((z - 1.04) * 22));
     }

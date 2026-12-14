@@ -1,13 +1,14 @@
 import type { Mesh, V } from "@scenurgy/asset-sdk/skinned-mesh";
 import { type Anatomy, mul, rgb } from "../anatomy/shape";
-import type { Fit, ImportedHorse } from "./controls";
+import type { Fit } from "./controls";
+import type { Horse } from "../horses";
 import { weights } from "./skin";
 
 /** @param d - Locked anatomical inventory. @param p - Fibre settings.
  * @param fit - Rest-space fit shared by the skin and its rooted locks.
  * The original mane and switch remain part of the welded body. Add only
  * the silhouette-breaking strands; no alpha overdraw or per-lock draw. */
-export function hair(d: Anatomy, p: ImportedHorse, fit: Fit) {
+export function hair(d: Anatomy, p: Horse, fit: Fit) {
   const dye = rgb(p.maneColor);
   function lock(
     m: Mesh,
@@ -31,7 +32,7 @@ export function hair(d: Anatomy, p: ImportedHorse, fit: Fit) {
         const r = end ? 0 : width * (1 - t ** 1.45);
         const point: V = [x + r * Math.cos(angle) * (tail ? 1 : 0.43), y, z + r * Math.sin(angle)];
         const index = m.vertex(
-          fit(point),
+          fit(point, tail),
           weights(point, tail),
           {},
           mul(dye, value * (1 - 0.12 * t)),
@@ -76,12 +77,38 @@ export function hair(d: Anatomy, p: ImportedHorse, fit: Fit) {
               z - 0.058 * t + 0.009 * Math.sin(t * 6 + i),
             ];
           },
-          (0.011 + 0.004 * ripple) * (lod === 0 ? 1 : 1.45),
+          (0.006 + 0.009 * p.crest + 0.004 * ripple) * (lod === 0 ? 1 : 1.45),
         );
       }
     });
-  if (p.switch > 0)
-    d.part("switchLocks", "tuft", "tail", fit([0, 0.71, -1.058]), "plume", 1, (m, lod) => {
+  // Short swept locks start in the poll and finish on the nasal ridge.
+  // Use the head frame rather than the neck weights at the ears.
+  if (p.forelock > 0) {
+    const k = (p.height * p.headSize) / 1.5;
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 0.016,
+        length = (0.12 + 0.18 * p.forelock) * (1 - 0.06 * i * i);
+      const tip = (s: number, offset: number) =>
+        fit([x - 0.08 * s, 1.95 - 0.742 * s + 0.67 * offset, 0.77 + 0.67 * s + 0.742 * offset]);
+      d.loft(
+        i === 0 ? "forelock" : "forelock." + String(i + 3),
+        "mane",
+        "head",
+        "plume",
+        mul(dye, 0.94 - 0.02 * i),
+        [
+          [tip(-0.036, 0.124), 0, 0, "head"],
+          [tip(-0.018, 0.165), 0.019 * k, 0.019 * k, "head"],
+          [tip(0.038, 0.193), 0.018 * k, 0.012 * k, "head"],
+          [tip(0.052 + length * 0.39, 0.175), 0.014 * k, 0.012 * k, "head"],
+          [tip(length, 0.167), 0, 0, "head"],
+        ],
+        { axis: [0, -0.742, 0.67], sides: [6, 5, 4], steps: [3, 2, 1], last: i === 0 ? 2 : 1 },
+      );
+    }
+  }
+  if (p.tailBrush > 0)
+    d.part("switchLocks", "tuft", "tail", fit([0, 0.71, -1.058], true), "plume", 1, (m, lod) => {
       const count = lod === 0 ? 30 : 10;
       for (let i = 0; i < count; i++) {
         const phi = i * 2.4,
@@ -94,11 +121,11 @@ export function hair(d: Anatomy, p: ImportedHorse, fit: Fit) {
           lod === 0 ? 14 : 9,
           (t) => {
             const spread =
-              (0.05 + 0.074 * Math.sin(Math.PI * t) ** 0.68) * (0.92 + 0.11 * p.switch);
+              (0.05 + 0.074 * Math.sin(Math.PI * t) ** 0.68) * (0.92 + 0.11 * p.tailBrush);
             const rotation = phi + 0.22 * Math.sin(6 * t + i);
             return [
               Math.sin(rotation) * spread,
-              1.24 - (0.89 + 0.076 * wave + 0.067 * p.switch) * t,
+              1.24 - (0.89 + 0.076 * wave + 0.067 * p.tailBrush) * t,
               -1.058 + Math.cos(rotation) * spread - 0.026 * t - 0.033 * t * t,
             ];
           },
