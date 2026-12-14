@@ -279,12 +279,6 @@
   height: 100%;
   pointer-events: none;
 }
-.model-cover:has(.cover-frames) img {
-  visibility: hidden;
-}
-.cover-frames {
-  background-repeat: no-repeat;
-}
 .cover-empty {
   display: grid;
   place-content: center;
@@ -425,7 +419,7 @@
   background: radial-gradient(ellipse at 46% 38%, #dce7e1, #a0b4af 110%);
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="reduced"]) .preview-stage[data-orbit="true"] {
+  :root:not([data-motion="reduced"]) :is(.preview-stage, .model-cover)[data-orbit="true"] {
     cursor: ew-resize;
   }
 }

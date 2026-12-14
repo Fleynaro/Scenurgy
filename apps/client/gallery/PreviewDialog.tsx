@@ -53,6 +53,32 @@ export function PreviewImage({
   );
 }
 
+/** A frame is a CSS offset into the worker's existing atlas, not another render. */
+export function TurntableFrame({
+  url,
+  angle,
+  label,
+}: {
+  readonly url: string;
+  readonly angle: number;
+  readonly label?: string;
+}) {
+  return (
+    <span
+      className="preview-frames"
+      data-frame={angle}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      style={{
+        backgroundImage: "url(" + url + ")",
+        backgroundSize: String(columns * 100) + "% " + String(rows * 100) + "%",
+        backgroundPosition: orbitPosition(angle),
+      }}
+    />
+  );
+}
+
 export function PreviewDialog({
   item,
   image,
@@ -123,16 +149,10 @@ export function PreviewDialog({
           }}
         >
           {spinning ? (
-            <span
-              className="preview-frames"
-              data-frame={angle}
-              role="img"
-              aria-label={"Turntable preview of " + item.name}
-              style={{
-                backgroundImage: "url(" + strip.url + ")",
-                backgroundSize: String(columns * 100) + "% " + String(rows * 100) + "%",
-                backgroundPosition: orbitPosition(angle),
-              }}
+            <TurntableFrame
+              url={strip.url}
+              angle={angle}
+              label={"Turntable preview of " + item.name}
             />
           ) : image ? (
             <PreviewImage image={image} alt={"Preview of " + item.name} fail={onImageError} />

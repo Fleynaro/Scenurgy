@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { packName } from "./catalog";
 import type { Card } from "./catalog";
-import { PreviewDialog, PreviewImage } from "./PreviewDialog";
-import { packagedPicture } from "./preview-picture";
+import { PreviewDialog, PreviewImage, TurntableFrame } from "./PreviewDialog";
+import { mayOrbit, packagedPicture, pointerAngle } from "./preview-picture";
 import type { PreviewImages } from "./preview-picture";
 import { usePreviewImage } from "./use-preview-image";
 
@@ -25,7 +25,7 @@ function useVisible(element: React.RefObject<HTMLElement | null>) {
 }
 
 /** The editor link, favorite, image enlargement and generation are separate
- * controls. The card never launches a turntable on pointer or focus. */
+ * controls. Only deliberate mouse movement on a cheap cover requests a turntable. */
 export function ModelCard({
   item,
   session,
@@ -50,6 +50,27 @@ export function ModelCard({
     "cover",
     visible ? (item.heavy ? "passive" : "auto") : enlarged ? "passive" : "off",
   );
+  const [angle, turn] = useState<number>();
+  const [scrubbing, setScrubbing] = useState(false);
+  const canOrbit = visible && !enlarged && mayOrbit(item.heavy, !!still.url);
+  const tracking = canOrbit && angle !== undefined;
+  const strip = usePreviewImage(session, item.key, "spin", tracking && scrubbing ? "auto" : "off");
+  useEffect(() => {
+    if (!tracking) return;
+    // A brief dwell avoids flooding the shared worker when the mouse crosses
+    // a row on its way to another control. Changing angle never queues a job.
+    const dwell = window.setTimeout(() => {
+      setScrubbing(true);
+    }, 100);
+    return () => {
+      window.clearTimeout(dwell);
+    };
+  }, [tracking]);
+  function stopOrbit() {
+    turn(undefined);
+    setScrubbing(false);
+  }
+  const orbit = tracking && scrubbing && strip.url ? { url: strip.url, angle } : undefined;
   const bundled = item.heavy ? packagedPicture(item) : undefined;
   const picture = still.url
     ? { url: still.url }
@@ -72,9 +93,27 @@ export function ModelCard({
           className="model-cover"
           ref={slot}
           data-loaded={!!picture}
+          data-orbit={!!orbit}
+          onPointerLeave={stopOrbit}
+          onPointerCancel={stopOrbit}
+          onPointerMove={(event) => {
+            if (!canOrbit || event.pointerType !== "mouse" || event.buttons) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            const index = pointerAngle(
+              event.clientX - rect.left,
+              rect.width,
+              event.pointerType,
+              window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+                document.documentElement.dataset.motion === "reduced",
+            );
+            if (index === undefined) stopOrbit();
+            else turn(index);
+          }}
           data-preview-source={picture ? (still.url ? "generated" : "bundled") : "none"}
         >
-          {picture ? (
+          {orbit ? (
+            <TurntableFrame url={orbit.url} angle={orbit.angle} />
+          ) : picture ? (
             <PreviewImage image={picture} alt="" fail={imageError} />
           ) : (
             <span className={"cover-empty" + (still.pending ? " loading" : "")}>
@@ -115,6 +154,7 @@ export function ModelCard({
           aria-haspopup="dialog"
           title="Enlarge preview"
           onClick={() => {
+            stopOrbit();
             setEnlarged(true);
           }}
         >
