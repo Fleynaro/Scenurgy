@@ -17,7 +17,7 @@ import {
   resolvePlayerCatalog,
 } from "../../../apps/client/player/capabilities/registry";
 import { registration } from "../../../apps/client/player/capabilities/furniture.player";
-import { receiveFurniture } from "../../../apps/client/player/capabilities/furniture/session";
+import { receiveFixture } from "../../../apps/client/player/capabilities/rigid-fixture/session";
 import { controlAddress } from "../../../apps/client/player/mechanism-motion";
 import { mountMechanismDraws } from "../../../apps/client/rendering/mechanism-draws";
 import * as pack from "@scenurgy/furniture-pack/world/scenario";
@@ -47,7 +47,7 @@ it("a child command moves real retained material ranges, not its siblings, and r
   const scene = new Scene(engine);
   try {
     const request = await capability.author(seed, suffix, fields);
-    const live = await receiveFurniture(kit, { kind: "fresh", request }, signal, observe);
+    const live = await receiveFixture(kit, { kind: "fresh", request }, signal, observe);
     const { journal, binding, motion, model } = live;
     expect(model.mechanisms.controls).toHaveLength(11);
     const selected = model.mechanisms.controls.find((c) => c.path?.join("/") === "drawer/tier/2/1");
@@ -102,7 +102,7 @@ it("a child command moves real retained material ranges, not its siblings, and r
       await capability.genesis(request),
       structuredClone(journal.captureRootCheckpoint()),
     ).fork(parseDurableId("player:resume-test", ""));
-    const resumed = await receiveFurniture(
+    const resumed = await receiveFixture(
       kit,
       { kind: "restored", journal: cold, simulation: saved },
       signal,
@@ -131,7 +131,7 @@ it("refuses unreviewed commands, unparseable dials, a changed approval hash and 
       capability.review(request, request.command.replace("World.Generate", "World.Interact")),
     ).rejects.toThrow();
     await expect(
-      receiveFurniture(
+      receiveFixture(
         kit,
         { kind: "fresh", request: { ...request, hash: "f".repeat(64) } },
         signal,
@@ -139,7 +139,7 @@ it("refuses unreviewed commands, unparseable dials, a changed approval hash and 
       ),
     ).rejects.toThrow();
     await expect(
-      receiveFurniture(kit, { kind: "fresh", request }, AbortSignal.abort(), observe),
+      receiveFixture(kit, { kind: "fresh", request }, AbortSignal.abort(), observe),
     ).rejects.toMatchObject({ name: "AbortError" });
   } finally {
     await telemetry.shutdown();
@@ -149,7 +149,7 @@ it("refuses unreviewed commands, unparseable dials, a changed approval hash and 
 /** Cross-check the analytic camera envelope against the actual rendered
  * vertex positions, including intermediate hinge extrema. No cached form
  * dimensions, whole-mesh names or builder-specific opening axes. */
-function checkFraming(model: Awaited<ReturnType<typeof receiveFurniture>>["model"]) {
+function checkFraming(model: Awaited<ReturnType<typeof receiveFixture>>["model"]) {
   const frame = mechanismFrame(model);
   const state = createMechanismState(model.mechanisms);
   const engine = new NullEngine();
@@ -227,7 +227,7 @@ for (const item of pack.furnitureWorldScenarios) {
       const telemetry = new Telemetry("test", false);
       try {
         const request = await tool.author(seed, suffix, values);
-        const { model, motion, binding, journal } = await receiveFurniture(
+        const { model, motion, binding, journal } = await receiveFixture(
           item,
           { kind: "fresh", request },
           signal,
@@ -251,7 +251,7 @@ it("frames a slide / hinge / retract chain from a nonzero authored position, ref
   const telemetry = new Telemetry("test", false);
   try {
     const request = await capability.author(seed, suffix, fields);
-    const { model } = await receiveFurniture(kit, { kind: "fresh", request }, signal, (phase) =>
+    const { model } = await receiveFixture(kit, { kind: "fresh", request }, signal, (phase) =>
       telemetry.observe(phase),
     );
     const member = model.mechanisms.controls[0]?.outputs[0]?.part;

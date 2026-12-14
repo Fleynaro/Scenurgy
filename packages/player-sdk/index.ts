@@ -80,6 +80,9 @@ export interface PlayerParameter {
   readonly id: string;
   readonly label: string;
   readonly initial: string;
+  /** A decimal keypad on some mobile devices lacks a minus key. Signed
+   * measurements can request the text keyboard while keeping strict parsing. */
+  readonly inputMode?: "text" | "decimal";
   readonly choices?: readonly string[];
   /** Install a compound authoring control in this form and return its data-only snapshot.
    * Only trusted client registrations supply this function. A changed snapshot dispatches

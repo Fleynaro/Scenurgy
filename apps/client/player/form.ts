@@ -135,7 +135,7 @@ export function bindCapabilityForm(selector: HTMLSelectElement, group: HTMLEleme
       if (field instanceof HTMLSelectElement) {
         for (const option of parameter.choices ?? []) field.add(new Option(option, option));
       } else {
-        field.inputMode = "decimal";
+        field.inputMode = parameter.inputMode ?? "decimal";
         field.maxLength = 16;
         field.required = true;
       }

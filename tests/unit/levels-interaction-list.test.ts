@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   indexInteractionList,
+  interactionDial,
   interactionPage,
   interactionPageSize,
   visibleInteractionUpdates,
@@ -74,4 +75,45 @@ it("samples only moving visible rows between revisions and forgets rows removed 
   view.replace([]);
   view.animate();
   expect(calls).toEqual([]);
+});
+
+it("uses signed marks as shortcuts without turning them into exclusive physical stops", () => {
+  const control: MechanismControl = {
+    id: "swing",
+    label: "Hinge",
+    initial: 0.5,
+    durationTicks: 60,
+    outputs: [],
+  };
+  const presentation = () => ({
+    min: -95,
+    max: 95,
+    step: 1,
+    unit: "°",
+    targets: [
+      { label: "In", target: 0 },
+      { label: "Shut", target: 0.5 },
+      { label: "Out", target: 1 },
+    ],
+  });
+  const dial = interactionDial(control, presentation);
+  expect(dial.reading(0.5)).toBe("0°");
+  expect(dial.shortcuts.map(({ label }) => label)).toEqual(["In", "Shut", "Out"]);
+  for (let degree = -95; degree <= 95; degree++) {
+    const target = dial.fraction(degree);
+    expect(dial.position(target)).toBe(String(degree));
+    expect(dial.reading(target)).toBe(String(degree) + "°");
+  }
+  expect(interactionDial(control).reading(0.5)).toBe("50%");
+  const indexed = [
+    { id: "first", label: "First", value: 0 },
+    { id: "last", label: "Last", value: 1 },
+  ];
+  expect(interactionDial({ ...control, initial: 0, stops: indexed }, presentation).shortcuts).toBe(
+    indexed,
+  );
+  expect(() => interactionDial(control, () => ({ ...presentation(), step: 0 }))).toThrow();
+  expect(() =>
+    interactionDial(control, () => ({ ...presentation(), targets: [{ label: "Bad", target: 2 }] })),
+  ).toThrow();
 });

@@ -26,7 +26,7 @@ in view as it swings past vertical without shifting the observer.
 - [The menu](../furniture.player.ts) reads the pack's small field descriptions.
   A local selection chooses one installed catalog. Neither saved text nor a
   display name can supply a module or grant.
-- [The session](session.ts) rechecks an approved request at publication, then
+- [The shared fixture session](../rigid-fixture/README.md) rechecks an approved request at publication, then
   verifies the actual birth and binding, just as on recovery. The recipe,
   material buffers and child addresses remain unchanged during travel.
 - [The shared panel](../../interaction-panel.ts) submits World.Interact to a

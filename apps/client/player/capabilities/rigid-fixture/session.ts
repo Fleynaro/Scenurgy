@@ -7,13 +7,13 @@ import { WorldJournal } from "@scenurgy/world";
 import { createMechanismStudio } from "../../../rendering/mechanism-studio";
 import { mountInteractionPanel } from "../../interaction-panel";
 import { mountInspectionClock, worldMechanismMotion } from "../../mechanism-motion";
-import type { FurnitureScenario } from "../furniture.player";
+import type { FixtureRecipient, FixturePresentation } from "./editor";
 
 /** Re-admit exact reviewed World bytes at the fresh root. A recovered fork has
  * no draft, therefore no path back to generation. Both paths verify the actual
  * provider installation, birth receipt and event lineage before drawing. */
-export async function receiveFurniture(
-  kit: FurnitureScenario,
+export async function receiveFixture(
+  kit: FixtureRecipient,
   source: PlayerSource,
   signal: AbortSignal,
   observe: (phase: string) => OperationObservation,
@@ -40,13 +40,13 @@ export async function receiveFurniture(
       hash: request.hash,
     });
     if (result.kind !== "Committed")
-      throw new PlayerRefusal("Furniture not committed. Check dimensions and joinery.");
+      throw new PlayerRefusal("Object not committed. Check its dimensions and travel.");
   }
   const { head, view } = journal.snapshot();
   const asset = await kit.restore(journal, signal);
   signal.throwIfAborted();
   if (!asset || journal.head() !== head || journal.read() !== view)
-    throw new PlayerRefusal("Could not verify this saved furniture edition.");
+    throw new PlayerRefusal("Could not verify this saved object edition.");
   const { owner, prepared, built, palette } = asset;
   const binding = view.asset(owner);
   if (!binding || binding.recipe.digest !== prepared.digest)
@@ -65,18 +65,19 @@ export async function receiveFurniture(
 
 /** Isolated object inspection grants only the reviewed controls, never an
  * independent walk lease or the ability to infer a room from the picture. */
-export async function openFurniture(
-  kit: FurnitureScenario,
+export async function openFixture(
+  kit: FixtureRecipient,
   source: PlayerSource,
   controls: PlayerControls,
   telemetry: Telemetry,
   signal: AbortSignal,
+  presentation: FixturePresentation,
 ): Promise<PlayerView> {
-  const span = telemetry.start("player.furniture.open");
+  const span = telemetry.start("player." + presentation.view + ".open");
   const parent = telemetry.extract(telemetry.inject(span));
   let ready = false;
   try {
-    const { journal, head, binding, model, motion, provider } = await receiveFurniture(
+    const { journal, head, binding, model, motion, provider } = await receiveFixture(
       kit,
       source,
       signal,
@@ -114,7 +115,7 @@ export async function openFurniture(
     }
     signal.addEventListener("abort", dispose, { once: true });
     try {
-      // Render the bookmarked pose first, not the provider's initial joinery
+      // Render the bookmarked pose first, not the provider's initial pose
       // for one frame. Do not grant commands while shaders are still loading.
       view.project(motion.poses());
       view.scene.render();
@@ -140,7 +141,8 @@ export async function openFurniture(
         current,
         () => true,
         signal,
-        "Furniture interactions",
+        presentation.section,
+        presentation.scale,
       );
       const refresh = () => {
         panel?.update();
@@ -153,7 +155,7 @@ export async function openFurniture(
       });
       const count = model.mechanisms.controls.length;
       Object.assign(status.dataset, {
-        view: "furniture",
+        view: presentation.view,
         worldId: head.world,
         timeline: head.timeline,
         worldSource: source.kind,
@@ -169,7 +171,7 @@ export async function openFurniture(
       if (source.kind === "restored") status.dataset.resumedSimulationTick = String(motion.tick());
       status.textContent = String(count) + " independent controls · inspection only";
       canvas.dataset.ready = "true";
-      span.setAttribute("scenurgy.furniture.controls", count);
+      span.setAttribute("scenurgy." + presentation.view + ".controls", count);
       ready = true;
       return { journal, simulation: () => (current() ? motion.snapshot() : undefined), dispose };
     } catch (error) {

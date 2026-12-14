@@ -8,6 +8,8 @@ import { InstalledWorldMechanisms, WorldAccess } from "@scenurgy/world-host/worl
 import type { InstalledMechanismCapability } from "@scenurgy/world-host/world-access";
 import {
   indexInteractionList,
+  interactionDial,
+  type InteractionPresentation,
   interactionInlineStops,
   interactionPage,
   interactionPageSize,
@@ -31,6 +33,7 @@ export function mountInteractionPanel(
   clear: (control: MechanismControl) => boolean,
   signal: AbortSignal,
   title: string,
+  presentation?: InteractionPresentation,
 ) {
   const panel = document.createElement("fieldset");
   const legend = document.createElement("legend");
@@ -131,10 +134,8 @@ export function mountInteractionPanel(
       buttons.push(element);
       return element;
     }
-    const stops = control.stops ?? [
-      { label: "Open", value: 1 },
-      { label: "Close", value: 0 },
-    ];
+    const dial = interactionDial(control, presentation);
+    const stops = dial.shortcuts;
     let destinations: HTMLSelectElement | undefined;
     if (stops.length > interactionInlineStops) {
       const select = document.createElement("select");
@@ -156,19 +157,19 @@ export function mountInteractionPanel(
     const range = control.stops?.length ? undefined : document.createElement("input");
     if (range) {
       range.type = "range";
-      range.min = "0";
-      range.max = "1";
-      range.step = "0.01";
+      range.min = dial.min;
+      range.max = dial.max;
+      range.step = dial.step;
       range.setAttribute("aria-label", label + " target opening");
       range.addEventListener(
         "change",
-        () => void command(control, { kind: "target", target: range.valueAsNumber }),
+        () => void command(control, { kind: "target", target: dial.fraction(range.valueAsNumber) }),
       );
       row.append(range);
     }
     function sample() {
       const state = motion.at(control);
-      const value = String(Math.round(state.current * 100)) + "%";
+      const value = dial.reading(state.current);
       const disabled = pending || !writable();
       if (reading.value !== value) reading.value = value;
       for (const entry of buttons) {
@@ -178,7 +179,7 @@ export function mountInteractionPanel(
       if (destinations && destinations.disabled !== disabled) destinations.disabled = disabled;
       if (range) {
         if (range.disabled !== disabled) range.disabled = disabled;
-        const target = String(state.target);
+        const target = dial.position(state.target);
         if (range !== document.activeElement && range.value !== target) range.value = target;
       }
       return state.moving;
