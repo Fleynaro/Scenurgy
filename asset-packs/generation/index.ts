@@ -1,4 +1,6 @@
 export * from "./authoring";
+export { generatePage, openVectorGeneration } from "./core/page";
+export type { PageGeneration } from "./core/page";
 export type {
   Asset,
   Instance,

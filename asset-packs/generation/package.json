@@ -6,7 +6,9 @@
   "exports": {
     ".": "./index.ts",
     "./authoring": "./authoring.ts",
-    "./urban": "./urban/index.ts"
+    "./urban": "./urban/index.ts",
+    "./sky": "./resolver/sky.ts",
+    "./terrain": "./terrain/index.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",

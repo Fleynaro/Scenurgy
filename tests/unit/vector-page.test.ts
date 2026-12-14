@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import type { Provider, VectorMap } from "@scenurgy/generation-pack";
+import { generatePage, openVectorGeneration } from "@scenurgy/generation-pack";
+import { assetResult } from "../../asset-packs/generation/resolver/assets";
+
+const seedMap: VectorMap = { version: 1, mode: "exterior", seed: 51, features: [] };
+
+const footprint: Provider = {
+  id: "example:footprint",
+  classes: ["marker"],
+  async build(r) {
+    return assetResult(
+      r,
+      this.id,
+      r.params ?? {},
+      [
+        {
+          part: "top",
+          material: "marker",
+          color: [0.3, 0.5, 0.7],
+          positions: new Float32Array([-2, 0, -1, 3, 0, -1, 3, 0, 2, -2, 0, 2]),
+          indices: new Uint16Array([0, 2, 1, 0, 3, 2]),
+        },
+      ],
+      0,
+      { x: 0, y: 0, z: 0 },
+    );
+  },
+};
+
+describe("Vector World page boundary", () => {
+  it("returns independently addressable native relief and rejects impossible addresses", async () => {
+    const a = { x: -947, z: 711 };
+    const first = await generatePage({ map: seedMap, page: a, lod: 2 });
+    expect(first.issues).toEqual([]);
+    expect(first.page).toEqual(a);
+    const ground = first.instances.find((x) => x.providerId === "generation:relief")!;
+    expect(ground.meshes[0]?.indices.length).toBeGreaterThan(100);
+    expect(ground.at.x).toBe(a.x * 128);
+    expect(Math.max(...ground.meshes[0]!.positions)).toBeLessThan(512);
+    const bad = await generatePage({ map: seedMap, page: { x: Infinity, z: 0 }, lod: 2 });
+    expect(bad.issues[0]?.code).toBe("invalid");
+    expect(bad.instances).toEqual([]);
+  });
+
+  it("binds a rotated exact pivot to one owner and reports its overlapping neighbor", async () => {
+    const map: VectorMap = {
+      ...seedMap,
+      features: [
+        {
+          id: "flat-receiver",
+          kind: "area",
+          role: "settlement",
+          points: [
+            { x: 72, z: 26 },
+            { x: 187, z: 26 },
+            { x: 187, z: 85 },
+            { x: 72, z: 85 },
+          ],
+        },
+        {
+          id: "exact",
+          kind: "point",
+          role: "object",
+          at: { x: 128, z: 55 },
+          yaw: 0.87,
+          need: { classId: "marker" },
+        },
+      ],
+    };
+    const session = openVectorGeneration(map, { providers: [footprint] });
+    const left = { x: 0, z: 0 },
+      right = { x: 1, z: 0 };
+    const [outside, inside] = await Promise.all([
+      session.page({ page: left, lod: 2 }),
+      session.page({ page: right, lod: 2 }),
+    ]);
+    expect(outside.instances.some((x) => x.source === "exact")).toBe(false);
+    expect(outside.dependencies).toContainEqual(right);
+    expect(inside.instances.find((x) => x.source === "exact")).toMatchObject({
+      id: "pin:exact",
+      at: { x: 128, z: 55 },
+      yaw: 0.87,
+    });
+    const again = await session.page({ page: right, lod: 1 });
+    expect(again.instances.find((x) => x.source === "exact")).toEqual(
+      inside.instances.find((x) => x.source === "exact"),
+    );
+  });
+
+  it("reports a hard false provider and pre-cancellation instead of relocating the pin", async () => {
+    const map: VectorMap = {
+      ...seedMap,
+      features: [
+        {
+          id: "must",
+          kind: "point",
+          role: "object",
+          at: { x: 12, z: 12 },
+          need: { classId: "marker", providerId: "missing:provider" },
+        },
+      ],
+    };
+    const session = openVectorGeneration(map, { providers: [footprint] });
+    const job = { page: { x: 0, z: 0 }, lod: 2 as const };
+    const declined = await session.page(job);
+    expect(declined.instances.some((i) => i.source === "must")).toBe(false);
+    expect(declined.issues).toContainEqual(
+      expect.objectContaining({ source: "must", code: "unsupported" }),
+    );
+    expect((await session.page(job, AbortSignal.abort())).issues[0]?.code).toBe("cancelled");
+  });
+});
