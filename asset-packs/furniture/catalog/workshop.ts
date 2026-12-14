@@ -59,12 +59,14 @@ function envelope(basis: Basis, d: V): V {
     Math.abs(basis[0][i]) * d[0] + Math.abs(basis[1][i]) * d[1] + Math.abs(basis[2][i]) * d[2];
   return [project(0), project(1), project(2)];
 }
-/** One reusable moving joint in asset-space metres. Every newly emitted
- * semantic part shares that motion unless the joinery anchors it explicitly. */
+/** Builders supply either one common operation or a short ordered stroke
+ * per emitted owner, e.g. successive slats turning a corner at different
+ * fractions of a shared actuator. Maps remain private to the workshop. */
+export type JointOperation =
+  | Omit<Extract<MechanismOutput, { kind: "translate" }>, "part">
+  | Omit<Extract<MechanismOutput, { kind: "hinge" }>, "part">;
 interface JointMotion extends Omit<MechanismControl, "outputs"> {
-  readonly motion:
-    | Omit<Extract<MechanismOutput, { kind: "translate" }>, "part">
-    | Omit<Extract<MechanismOutput, { kind: "hinge" }>, "part">;
+  readonly motion: JointOperation | ReadonlyMap<string, readonly JointOperation[]>;
   readonly fixed?: readonly string[];
 }
 interface JointBinding {
@@ -109,7 +111,11 @@ export class Workshop {
     const controls = this.joints.flatMap(({ descriptor: { motion, ...descriptor }, leaves }) => {
       const outputs = leaves
         .filter((leaf) => leaf.last >= level)
-        .map((leaf) => ({ ...motion, part: leaf.id }));
+        .flatMap(({ id: part }) => {
+          const operations = "kind" in motion ? [motion] : motion.get(part);
+          if (!operations?.length) throw Error("Missing stroke for moving stock: " + part);
+          return operations.map((operation) => ({ ...operation, part }));
+        });
       return outputs.length ? [{ ...descriptor, outputs }] : [];
     });
     return controls.length ? { schemaVersion: 1, controls } : undefined;

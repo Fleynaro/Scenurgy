@@ -449,3 +449,80 @@ it.each(["near", "mid", "far"])(
     }
   },
 );
+
+it.each(["near", "mid", "far"])(
+  "retains all tambour slats through both returns and moves the shelf independently at %s",
+  async (lod) => {
+    // The control never respawns a strip as it crosses the front lintel.
+    // Compare actual, independently authored triangles, including both
+    // surfaces of the pull and the fixed frame at several slider positions.
+    const base = { lod, bars: 19, closure: 0.64, pullout: 0.21, radius: 0.72 };
+    const before = await build("rolltop", base);
+    const manifest = controls(before);
+    const shutter = manifest.controls.find((c) => c.id === "close");
+    const shelf = manifest.controls.find((c) => c.id === "extend");
+    if (!shutter || !shelf) throw Error("Missing sliding joinery");
+    const owners = new Set(shutter.outputs.map((o) => o.part));
+    expect(owners.size).toBe(base.bars + 1);
+    expect(owners.has("handle.pull")).toBe(true);
+    // A large radius can put both curve centres behind z=0; the
+    // important distinction is two different, non-coincident axes.
+    const centres = new Set(
+      shutter.outputs.filter((o) => o.kind === "hinge").map((o) => o.pivot[2]),
+    );
+    expect(centres.size).toBe(2);
+    expect(Math.max(...centres) - Math.min(...centres)).toBeGreaterThan(0.06);
+    expect(shelf.outputs.map((o) => o.part)).toEqual(["shelf.writing"]);
+    const state = createMechanismState(manifest);
+    let tick = 0;
+    const all = new Set(trace(before).map(({ part }) => part));
+    for (const [closure, pullout] of [
+      [1, 0.21],
+      [0.18, 0.21],
+      [0.18, 0.45],
+      [0.58, 0],
+      [0.64, 0.21],
+    ] as const) {
+      const after = await build("rolltop", { ...base, closure, pullout });
+      for (const control of controls(after).controls)
+        state.setTarget(control, control.initial, tick);
+      tick += shutter.durationTicks;
+      const posed = state.poses(tick);
+      precisePose(before, after, posed, all);
+      if (closure === 0.18) {
+        const tail = member(before, posed, "shutter.0");
+        // The first slat retracts behind the pigeonholes, through the
+        // reserved slot; there is no hidden intersection with the desktop.
+        expect(tail.z.hi).toBeLessThan(member(before, posed, "top.desk").z.lo);
+        expect(tail.z.lo).toBeGreaterThan(member(before, posed, "back.panel").z.hi);
+      }
+      if (closure === 1) {
+        expect(member(before, posed, "shutter.18").y.lo).toBeGreaterThan(
+          member(before, posed, "shelf.writing").y.hi,
+        );
+      }
+    }
+  },
+);
+
+it.each([
+  { depth: 0.53, height: 1.82, width: 0.88, bars: 10, radius: 0.28, deck: 0.49 },
+  { depth: 1.07, height: 0.91, width: 1.77, bars: 28, radius: 0.9, deck: 0.67 },
+])(
+  "reverses the full shutter at an independently authored extreme ($bars slats)",
+  async (dials) => {
+    const before = await build("rolltop", { ...dials, closure: 1 });
+    const after = await build("rolltop", { ...dials, closure: 0.18 });
+    const binding = controls(before);
+    const shutter = binding.controls.find((c) => c.id === "close");
+    if (!shutter) throw Error("Missing shutter");
+    const state = createMechanismState(binding);
+    state.setTarget(shutter, 0, 0);
+    precisePose(
+      before,
+      after,
+      state.poses(shutter.durationTicks),
+      new Set(trace(before).map((r) => r.part)),
+    );
+  },
+);

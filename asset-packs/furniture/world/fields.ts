@@ -21,6 +21,8 @@ import { controls as taskChair } from "../seating/task-chair/controls";
 import { controls as servingTrolley } from "../fittings/serving-trolley/controls";
 import { controls as roomDivider } from "../fittings/room-divider/controls";
 
+import { controls as rolltop } from "../tables/rolltop/controls";
+
 /** Read-only editor data: no catalog installation, geometry, host or renderer
  * is imported until the user chooses a World generation or restore action. */
 export interface FurnitureWorldFields {
@@ -84,6 +86,7 @@ export const furnitureWorldFields: readonly FurnitureWorldFields[] = Object.free
   expose("task-chair", "Task chair", taskChair),
   expose("serving-trolley", "Serving trolley", servingTrolley),
   expose("room-divider", "Folding room divider", roomDivider),
+  expose("rolltop", "Roll-top secretary", rolltop),
 ]);
 
 /** Lightweight, non-authoritative routing hints for opening the matching
@@ -108,4 +111,5 @@ export const furnitureWorldCatalogs: Readonly<Record<string, string>> = Object.f
   "task-chair": "44e98e9a2c5c30bcf5a3723f64a85fdd7dac331426d33a0b6450b1965e2b1068",
   "serving-trolley": "ee7753fc7ef2b906745520aabf5c9b886fdf64ded86c8751026c4d86b4fcbc42",
   "room-divider": "59344280856e4c312cf1b7c8cb5789af90fe5d9188adb7f0b0bbe079ec74ee1d",
+  rolltop: "7ecb746671208f3d6c73610eb0ea10f4f9d6196ace1cb135f20d3ee7254a0183",
 });

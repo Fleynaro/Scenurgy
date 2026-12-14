@@ -26,6 +26,7 @@ room, character access, occupancy and navigation are separate capabilities.
 | Task chair      | Swivel of the upper assembly on a stationary gas strut   |
 | Serving trolley | Push handle folds down outside the fixed trays           |
 | Room divider    | One or two terminal leaves fold around fixed jambs       |
+| Roll-top desk   | Rigid slats turn into a pocket; writing shelf pulls out  |
 
 [Lightweight field metadata](fields.ts) reads the same physical controls as
 the builders. Its lock table is a browser lookup hint, not authority. The
@@ -51,5 +52,7 @@ retain their own local box axes, not the much wider rest AABB.
 cover real public generation, target/retry/Continue and reversal, cross-lock
 refusal and absence of a physical mechanism. [Native probes](../../../tests/integration/world/furniture-interactions.test.ts)
 check drawer contacts in a rotated placement and empty space behind an
-angled wardrobe door. They also test that the three articulated fittings lose their old native hit and acquire the new one after a complete motion. These are not claims of standalone World support
+angled wardrobe door. They also check the old and new hits of three articulated
+fittings, a travelling slat and an independently extended writing board.
+These are not claims of standalone World support
 for every Gallery asset or any older signed furniture already inside a Site.

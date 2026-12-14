@@ -309,7 +309,7 @@ it("leaves the solid angle behind a half-open wardrobe door empty, then closes t
   }
 });
 
-it("moves the swivel, push grip and screen contacts off their original native hit, not the fittings", async () => {
+it("moves pivoting, sliding and rolling contacts off their original native hit, not the fittings", async () => {
   const bytes = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
   const havok = new HavokPlugin(
     false,
@@ -326,11 +326,19 @@ it("moves the swivel, push grip and screen contacts off their original native hi
       ["task-chair", "headrest.pad", "piston.sleeve", 1, [0, 0.12, 0]],
       ["serving-trolley", "grip.bar", "post.left.left", 1, [0, 0.12, 0]],
       ["room-divider", "screen.3", "screen.1", 0, [0, 0, 0.12]],
+      ["rolltop", "shutter.16", "back.panel", 0, [0, 0.021, 0.015]],
+      ["rolltop", "shelf.writing", "top.desk", 1, [0, 0.04, 0]],
     ] as const) {
       const item = furnitureWorldScenarios.find((s) => s.id === id);
       if (!item) throw Error("Missing native installation " + id);
       const kit = await item.installation();
-      const prepared = await kit.prepare({}, await canonicalHash(["physical-probe", id]), signal);
+      // Start the pull-out board flush: from its default partial projection,
+      // its centre still overlaps the extended board by 1.5% of desk depth.
+      const prepared = await kit.prepare(
+        member === "shelf.writing" ? { pullout: 0 } : {},
+        await canonicalHash(["physical-probe", id]),
+        signal,
+      );
       const state = createMechanismState(prepared.mechanisms);
       const control = prepared.mechanisms.controls.find((c) =>
         c.outputs.some((o) => o.part === member),

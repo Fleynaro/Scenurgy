@@ -100,6 +100,13 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "furniture/rolltop": {
+      "controls": [
+        "rolling tambour and attached pull",
+        "independent writing shelf"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
     "furniture/room-divider": {
       "controls": [
         "independently folding screen ends"
