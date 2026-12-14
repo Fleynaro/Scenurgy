@@ -10,6 +10,8 @@ import { contextHost } from "../../apps/client/gallery/rendering/context";
 import { admittedStage } from "../../apps/client/gallery/rendering/quality";
 import { bindMechanisms } from "../../apps/client/gallery/interactions/partition";
 import desk from "../../asset-packs/indoor-props/lighting/desk-lamp";
+import sconce from "../../asset-packs/indoor-props/lighting/wall-sconce";
+import pendant from "../../asset-packs/indoor-props/lighting/pendant-light";
 
 describe("Gallery practical power", () => {
   it.each([0, 1, 2] as const)("binds only the real named lens and light at LOD %d", (lod) => {
@@ -61,4 +63,63 @@ describe("Gallery practical power", () => {
       engine.dispose();
     }
   });
+});
+
+it.each([0, 1, 2] as const)(
+  "bounds pendant and wall power to two independent optical heads at LOD %d",
+  (lod) => {
+    for (const [builder, parameter] of [
+      [sconce, "branches"],
+      [pendant, "arms"],
+    ] as const) {
+      const deck = { ...builder.presets[0]?.values, lod };
+      const paired = bindMechanisms(builder.build({ ...deck, [parameter]: 2 }));
+      const controls = paired.lightControls ?? [];
+      expect(controls).toHaveLength(2);
+      expect(new Set(controls.map((q) => q.lens)).size).toBe(2);
+      expect(paired.stage?.lights?.map((q) => q.id)).toEqual(controls.map((q) => q.light));
+      expect(paired.stage?.floor).toBe("none");
+      expect(paired.meshes.filter((r) => controls.some((q) => q.lens === r.part))).toHaveLength(2);
+      expect(builder.build({ ...deck, [parameter]: 3 }).lightControls).toBeUndefined();
+      expect(builder.buildNative({ [parameter]: 2 }, lod).lightControls).toBeUndefined();
+    }
+  },
+);
+
+it("switches exactly one practical in each real two-head fixture", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const host = contextHost(scene, new DirectionalLight("key", Vector3.Down(), scene));
+  try {
+    for (const [builder, parameter] of [
+      [sconce, "branches"],
+      [pendant, "arms"],
+    ] as const) {
+      const model = builder.build({ ...builder.presets[0]?.values, lod: 0, [parameter]: 2 });
+      const pair = model.lightControls ?? [];
+      const [one, two] = pair;
+      const stage = model.stage;
+      if (!one || !two || !stage) throw Error("Missing independent bulbs");
+      host.resetPracticalPower();
+      host.apply(stage, false);
+      host.light(1);
+      const lamps = scene.lights.filter((l) => l instanceof PointLight);
+      const original = lamps.map((l) => l.intensity);
+      expect(original.every((v) => v > 0)).toBe(true);
+      const a = createTimedGalleryControlState({ ...one, stops: lightStops });
+      const b = createTimedGalleryControlState({ ...two, stops: lightStops });
+      a.setTarget(one, 0, 0);
+      host.setPracticalPower(one.light, a.read(one, one.durationTicks).current);
+      expect(lamps.map((l) => l.intensity)).toEqual([0, original[1]]);
+      b.setTarget(two, 0, 0);
+      a.setTarget(one, 1, one.durationTicks);
+      host.setPracticalPower(one.light, a.read(one, one.durationTicks * 2).current);
+      host.setPracticalPower(two.light, b.read(two, two.durationTicks * 2).current);
+      expect(lamps.map((l) => l.intensity)).toEqual([original[0], 0]);
+      expect(scene.lights.filter((l) => l instanceof PointLight)).toEqual(lamps);
+    }
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
 });

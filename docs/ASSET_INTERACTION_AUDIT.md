@@ -142,3 +142,8 @@ the existing fixed-tick control switches both while retaining model buffers.
 The shader-emitted diffuser and real light falling onto the desk were checked
 independently in Chromium. Fixture housing and neighboring lights keep their
 own materials/intensities; there is no baked spill or signed World output.
+
+Wall sconces and pendant lights share the exact named-power path for
+one- and two-head variants. Each head retains its own emitter draw,
+rated point light and power state. Presets with more than two heads stay
+static under the current preview budget rather than exposing partial power.

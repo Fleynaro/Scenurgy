@@ -103,7 +103,7 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
     // All registered fields here are numeric ranges. SDK admission checks every key,
     // interval and increment before narrowing the public untrusted editor dictionary.
     const p = checkedGalleryValues({ fields }, values) as Controls<T>;
-    const plan = new Workshop(interactive);
+    const plan = new Workshop(interactive, recipe.mount);
     recipe.make(plan, p);
     return plan.realize(recipe.id, p.lod === 0 ? 0 : p.lod === 1 ? 1 : 2, p.size, p);
   }

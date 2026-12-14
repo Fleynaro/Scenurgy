@@ -94,6 +94,12 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/pendant-light": {
+      "controls": [
+        "independent power for one or two practical heads"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
     "indoor-props/refrigerator": {
       "controls": [
         "doors",
@@ -106,6 +112,12 @@
         "lid"
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/wall-sconce": {
+      "controls": [
+        "independent power for one or two practical heads"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
     },
     "levels/layout": {
       "controls": [

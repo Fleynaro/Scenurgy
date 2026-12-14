@@ -89,6 +89,7 @@ export class Workshop {
   private readonly practicals: {
     readonly id: string;
     readonly lens: string;
+    readonly label: string;
     readonly at: Point;
     readonly color: number;
     readonly reach: number;
@@ -106,12 +107,17 @@ export class Workshop {
     candela: number,
     emission: number,
     on: boolean,
+    label = "Lamp power",
   ) {
-    if (this.interactive && color)
-      this.practicals.push({ id, lens, at, color, reach, candela, emission, on });
+    if (!this.interactive || !color) return;
+    if (this.practicals.length >= 2) throw Error("Too many independent practical heads");
+    this.practicals.push({ id, lens, label, at, color, reach, candela, emission, on });
   }
   /** Native providers retain their authored variants and never acquire live state. */
-  constructor(readonly interactive = false) {}
+  constructor(
+    readonly interactive = false,
+    private readonly inspectionMount?: "ceiling" | "wall",
+  ) {}
 
   /** Emit one real rigid hinge. The occurrence and its roots match the
    * declared construction hierarchy. The hinge datum is in authoring mm. */
@@ -478,13 +484,14 @@ export class Workshop {
         surfaces,
       });
     }
-    const residents = new Set(construction.lods[lod]?.exactParts);
-    const practicals = this.practicals.filter(({ lens }) => residents.has(id(lens)));
+    const practicals = this.practicals.filter(({ lens }) =>
+      construction.lods[lod]?.exactParts.includes(id(lens)),
+    );
     const lightControls: GalleryLightControl[] = practicals.map((q) => ({
       kind: "light",
       id: "power",
       path: [q.id],
-      label: "Lamp power",
+      label: q.label,
       initial: q.on ? 1 : 0,
       durationTicks: 9,
       light: q.id,
@@ -497,7 +504,9 @@ export class Workshop {
             lightControls,
             stage: {
               profile: "deck",
-              floor: "matte",
+              ...(this.inspectionMount
+                ? { floor: "none", elevation: this.inspectionMount === "ceiling" ? -0.34 : 0.06 }
+                : { floor: "matte" }),
               lights: practicals.map((q) => ({
                 id: q.id,
                 at: local(q.at),
