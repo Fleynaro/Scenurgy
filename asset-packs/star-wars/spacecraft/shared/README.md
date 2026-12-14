@@ -31,9 +31,10 @@ live slider. Mixed batches split by domain once. Changing the value edits
 only that viewer's materials, never a global paint, object mesh or room
 light. A missing optional or LOD surface emits no control.
 
-The nineteen aft-drive cards covered by the [fleet test](../../../../tests/integration/assets/star-wars-live-systems.test.ts)
-include the three TIE variants. No drive emission is invented for the LAAT/i
-(cabin panels), Vulture (optical lenses) or the royal starship (optional
+The twenty aft-drive cards covered by the [fleet test](../../../../tests/integration/assets/star-wars-live-systems.test.ts)
+include the three TIE variants and the LAAT/i (its cabin panels are a
+separate circuit). No drive emission is invented for the Vulture
+(optical lenses) or the royal starship (optional
 position lights). Individual providers may own their own circuits instead.
 See the [Venator before/after](../ships/venator/README.md#live-systems)
 for independent nested rigid parts: each leaf has one writer, a parent

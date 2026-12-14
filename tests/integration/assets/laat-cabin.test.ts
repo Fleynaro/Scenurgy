@@ -178,11 +178,32 @@ it("does not install the new drawing over a World or temple provider and reprodu
   expect(geometryDigest(oldMesh)).toBe(
     "edcfacbc1bcb1a09f410b27739a834e93d5b7022ee07b7fb29defe0c03532664",
   );
-  for (const part of ["cabin", "doors", "nacelles", "portWing", "starboardWing"]) {
+  for (const part of ["cabin", "portWing", "starboardWing"]) {
     const only = (b: typeof drawing) =>
       geometryDigest({ ...b, geometry: b.geometry.filter((g) => g.id.startsWith(part + ".")) });
     expect(only(drawing)).toBe(only(oldMesh));
   }
+  // The refit now groups each moving side panel and rear lens into a
+  // dedicated surface range. Compare every oriented triangle (including
+  // original draw, mapping and normals) independent of that range order.
+  // The unchanged historical copy above must still match its exact digest.
+  const stock = (mesh: typeof drawing) =>
+    mesh.geometry
+      .filter((g) => g.id.startsWith("doors.") || g.id.startsWith("nacelles."))
+      .flatMap((g) =>
+        Array.from({ length: g.indices.length / 3 }, (_, i) => {
+          const corners = Array.from(g.indices.subarray(3 * i, 3 * i + 3), (j) => [
+            ...g.positions.subarray(j * 3, j * 3 + 3),
+            ...g.normals.subarray(j * 3, j * 3 + 3),
+            ...(g.mapping.kind === "uv0"
+              ? g.mapping.uv.subarray(j * 2, j * 2 + 2)
+              : [g.mapping.metresPerUnit]),
+          ]);
+          return JSON.stringify([g.id, g.mapping.kind, corners]);
+        }),
+      )
+      .sort();
+  expect(stock(drawing)).toEqual(stock(oldMesh));
   expect(geometryDigest(await build(structuredClone(recipe), 0))).toBe(geometryDigest(drawing));
   expect(
     recipe.construction.colliders.some((c) =>

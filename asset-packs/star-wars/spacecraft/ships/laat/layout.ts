@@ -29,3 +29,10 @@ export function leaves(percentage: number) {
     return { lo, hi: lo + width, offset: 0.072 + i * 0.078 };
   });
 }
+
+/** Permanent addresses for the two panel trains in the furnished drawing.
+ * The rearward door never shares a transform with its faster neighbour. */
+export const baySides = [-1, 1] as const;
+export const flank = (side: number) => (side < 0 ? "port" : "starboard");
+export const panelId = (side: number, index: number) => flank(side) + ".door" + String(index);
+export const emitterId = (side: number) => flank(side) + ".aftLens";

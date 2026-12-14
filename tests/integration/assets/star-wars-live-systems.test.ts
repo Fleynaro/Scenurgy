@@ -22,6 +22,7 @@ async function build(id: string, values: GalleryValues) {
 
 const drives = [
   "arclight-cruiser",
+  "laat-gunship",
   "venator",
   "invisible-hand",
   "millennium-falcon",

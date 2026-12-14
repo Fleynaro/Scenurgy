@@ -275,9 +275,10 @@ counts Gallery worker build requests.
 ## Live spacecraft stock
 
 The [fleet coverage test](../tests/integration/assets/star-wars-live-systems.test.ts)
-exercises retained material power on nineteen existing engine-equipped
-cards. The three exceptions have separate circuits instead: LAAT/i cabin
-panels, Vulture optic lenses and J-type position lights when fitted. The
+exercises retained material power on twenty engine-equipped cards. The
+[LAAT/i](../tests/integration/assets/laat-systems.test.ts) has independent
+boarding doors, cockpit readouts and an aft drive circuit. The Vulture
+optics and optional J-type position lights are not drive power. The
 [CR90](../tests/integration/assets/cr90-controls.test.ts) has its own
 provider. These are local PBR changes, not thrust, scene lighting or a
 pilot simulator. Evidence on a card covers the listed controls, not every

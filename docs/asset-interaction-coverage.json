@@ -767,9 +767,11 @@
     },
     "star-wars/laat-gunship": {
       "controls": [
-        "panel illumination (Near and Medium)"
+        "panel illumination (Near and Medium)",
+        "aft engine brightness",
+        "independent port and starboard telescoping boarding doors"
       ],
-      "evidence": "tests/integration/assets/star-wars-live-systems.test.ts"
+      "evidence": "tests/integration/assets/laat-systems.test.ts"
     },
     "star-wars/lambda": {
       "controls": [

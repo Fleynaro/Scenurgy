@@ -1,5 +1,6 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { count, tau } from "./round";
+import { emitterId } from "./layout";
 import type { Paint, Skin } from "./skin";
 
 type Coat = Paint | "divided" | "rearPanels" | "noseSlots";
@@ -114,7 +115,11 @@ function opening(m: Skin, side: number, sign: number, rays: Circle[]): void {
     } else {
       m.face("trench", inward, l, r, q, p);
     }
+    // The narrow forward recess is inert. Only the rear cap in Models
+    // receives a lens address; the older World recipe is byte-identical.
+    if (!front && m.furnished) m.select(emitterId(side));
     m.face("carbon", normal, p, q, hub);
+    if (!front && m.furnished) m.select();
   }
 }
 

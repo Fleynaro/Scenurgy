@@ -1,4 +1,7 @@
 import type { GalleryBuilder, GalleryStage } from "@scenurgy/asset-sdk";
+import { galleryArticulation } from "../../shared/articulation";
+import { baySides, emitterId, flank, leaves, panelId } from "./layout";
+import { starKey } from "../cruiser/identity";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { levels } from "../../shared/carrier-gallery";
 import { defaults, liveries, ranges } from "./parameters";
@@ -225,6 +228,28 @@ export default {
     const { inspectionManifest, linkInspection, inspectionFinishes } = await import("./inspection");
     const { seed = 1729, lod = "near", view = "ship", ...params } = values;
     const p = decodeInspection(params);
+    const closed = leaves(0),
+      open = leaves(100);
+    // Sample the same two end stops as the physical survey, not a
+    // guessed percentage of the hull or an individual panel width.
+    const sliders = galleryArticulation(
+      baySides.map((side) => ({
+        path: [flank(side)],
+        id: "troop-door",
+        label: side < 0 ? "Port boarding panels" : "Starboard boarding panels",
+        durationTicks: 78,
+        initial: p.doorOpening / 100,
+        motions: closed.map((leaf, i) => {
+          const end = open[i];
+          if (!end) throw Error("Incomplete door travel");
+          return {
+            kind: "translate" as const,
+            root: panelId(side, i),
+            delta: metric([0, 0, end.lo - leaf.lo], p.length / 17.69),
+          };
+        }),
+      })),
+    );
     const model = await buildGalleryProvider(
       await inspectionManifest(),
       linkInspection,
@@ -232,7 +257,28 @@ export default {
       levels.findIndex((level) => level.value === lod),
       Number(seed),
       inspectionFinishes(p),
+      undefined,
+      "standard",
+      (stock) => {
+        sliders.capture(stock);
+      },
     );
-    return { ...model, stage: stage(p, String(view)) };
+    return {
+      ...sliders.publish(model),
+      stage: stage(p, String(view)),
+      emissionControls: [
+        {
+          kind: "emission" as const,
+          id: "power",
+          path: ["engines"],
+          label: "Engine power",
+          durationTicks: 32,
+          initial: 0,
+          coldReflectance: 0.055,
+          parts: baySides.map(emitterId),
+          ratings: [{ material: starKey("laatCabin.drive"), emission: 2.35, rgb: 0x88e9fa }],
+        },
+      ],
+    };
   },
 } satisfies GalleryBuilder;

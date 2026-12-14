@@ -26,6 +26,20 @@ The [flight-deck drawing](fuselage.ts) turns the two upper hull strips down into
 
 [Elevated eye](upper.jpg) · [Port globe](port.jpg) · [Inside the port globe](port-interior.jpg)
 
+### Live boarding panels and power
+
+Each side has its own three-leaf train in **Interactions**. The slider
+moves the leaves by one, two and three widths in parallel, stacking them
+behind the rear jamb without moving the exposed rails. Changing
+`doorOpening` chooses the initial pose. Gear, boarding anchor and hull
+remain fixed. This is a Models animation, not moving World colliders.
+
+Only the two **aft** discs share the engine brightness control. The
+forward intakes remain dark, even at full power. The readout circuit is
+independent and omitted at Far when the panel lamps are not drawn.
+[Endpoint checks](../../../../../tests/integration/assets/laat-systems.test.ts)
+compare all six moving panels with newly built open and closed positions.
+
 ### Inspection controls
 
 All controls in the base transport below remain available. [Station controls](stations.ts) use reference dimensions before uniform ship scaling. A seat slide moves its harness, cushion and frame of reference together, not the panel or glass.
@@ -42,7 +56,7 @@ All controls in the base transport below remain available. [Station controls](st
 
 The [inspection installation](inspection.ts) uses the existing card and operation with a separate pack digest. It does **not** replace the pinned World, old saves or Jedi Temple hangar. Each of `forward`, `upper`, `port` and `starboard` has `.seat` and `.eye` attachments in the seat's local frame, facing +Z with +Y up. Set `sidePods=false` to omit both flank subtrees, including contacts and ports. The existing `boarding` port remains. Contact boxes bound the pads and sample the curved shells; these are not full continuous collision shells.
 
-The Gallery renderer supplies the orbit environment and two live cabin lights. Only panel marks emit. No ambient shadows, glints or light spill are stored in the paint. The [native review plan](cabins.json) uses Babylon in Chromium at 1536 × 864. HD and Standard use the same mesh; the shadow map changes from 2048² to 1024². Near adds webbing, contours, ribs and panel markings. Mid retains simplified displays and supports. Far keeps the physical window, chair silhouette and instrument housing, not switches or harnesses.
+The Gallery renderer supplies the orbit environment and two live cabin lights. The cockpit control affects only panel marks; engine power affects only the aft lenses. No ambient shadows, glints or light spill are stored in the paint. The [native review plan](cabins.json) uses Babylon in Chromium at 1536 × 864. HD and Standard use the same mesh; the shadow map changes from 2048² to 1024². Near adds webbing, contours, ribs and panel markings. Mid retains simplified displays and supports. Far keeps the physical window, chair silhouette and instrument housing, not switches or harnesses.
 
 | Models, Republic transport, seed 1729 | Triangles | Geometry bytes | Material batches |
 | ------------------------------------- | --------: | -------------: | ---------------: |

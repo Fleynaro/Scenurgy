@@ -1,3 +1,4 @@
+import { baySides, panelId, emitterId, leaves } from "../../ships/laat/layout";
 import { metres } from "../../ships/cruiser/mesh";
 import { bay } from "../../ships/invisible-hand/loft";
 import { defaults as handDefaults } from "../../ships/invisible-hand/parameters";
@@ -205,6 +206,7 @@ export const frames = {
     members: [
       "canopy",
       "doors",
+      ...baySides.flatMap((side) => leaves(0).map((_, i) => panelId(side, i))),
       "pods",
       ...wingPanels,
       "forward.frame",
@@ -214,7 +216,8 @@ export const frames = {
     drives: ["nacelles"],
     solid: ["nacelles", ...wingPanels],
     glass: keys("laat-clear", "laat-glass", "laatCabin.glass", "laat-window"),
-    optics: keys("laat-signal", "laatCabin.window", "laatCabin.signal"),
+    optics: keys("laat-signal", "laatCabin.window", "laatCabin.signal", "laatCabin.drive"),
+    laminates: new Map(baySides.map((side) => [emitterId(side), "nacelles"])),
   },
   munificent: {
     roots: ["hull", "hull.keel", "waist", "waist.stringer"],

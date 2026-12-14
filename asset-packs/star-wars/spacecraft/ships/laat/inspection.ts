@@ -26,6 +26,7 @@ import { laatDesign, laatProvider } from "./parameters";
 import { decodeInspection, metric, stations, type InspectionControls } from "./stations";
 import { CabinSkin, fitStation, fittings, type Fitting } from "./cabin-fittings";
 
+import { baySides, emitterId, leaves, panelId } from "./layout";
 import { canopy, hull } from "./fuselage";
 import { cabin, doors } from "./bay";
 import { nacelles } from "./nacelles";
@@ -41,8 +42,10 @@ const finishesByRole = {
   olive: "Padded trim",
   window: "Panel phosphor",
   signal: "Panel indicator",
+  drive: "Aft emitter glass",
 };
 const symbols: SymbolDefinition[] = [
+  { id: key("aftLens"), kind: "type", label: "Aft lens" },
   ...roles.map(
     (role): SymbolDefinition => ({ id: key(role), kind: "type", label: fittings[role].label }),
   ),
@@ -59,7 +62,7 @@ export async function inspectionManifest() {
   const { starWarsManifest } = await import("../../../worker-assets");
   return {
     ...starWarsManifest,
-    version: starWarsManifest.version + "-laat.2",
+    version: starWarsManifest.version + "-laat.3",
     symbols: [...starWarsManifest.symbols, ...symbols],
   };
 }
@@ -72,6 +75,7 @@ export function inspectionFinishes(p: InspectionControls): Readonly<Record<strin
   const glazing = { metallic: 0.01, roughness: 0.139, clearFinish: 0.42 };
   return {
     ...finishes(p.weathering),
+    [key("drive")]: { rgb: 0x233337, roughness: 0.32, metallic: 0.02, emission: 0 },
     [key("glass")]: { ...glazing, rgb: 0x496677, opacity: p.canopyOpacity / 100 },
     [starKey("laat-clear")]: { ...glazing, rgb: 0x84abbc, opacity: p.podOpacity / 100 },
     [key("olive")]: {
@@ -100,6 +104,44 @@ export function inspectionConstruction(p: InspectionControls): AssetConstruction
   const colliders = base.colliders.filter((row) => !omitted.has(row.id));
   const details = base.lods.map((lev) => [...lev.exactParts]);
   const palette = new Map(base.slots.map((row) => [row.id, row]));
+  // Keep the exact carrier frame for the three track leaves. Their
+  // colliders are already in that same frame, so no second scale or
+  // origin correction is applied to the six strips of each panel.
+  const panelOwners = new Map<string, ReturnType<typeof id>>();
+  for (const side of baySides) {
+    for (const i of leaves(p.doorOpening).keys()) {
+      const part = id(panelId(side, i));
+      parts.push({
+        id: part,
+        parent: id("doors"),
+        type: starKey("SlidingHatch"),
+        pose: pose([0, 0, 0]),
+      });
+      for (const list of details) list.push(part);
+      for (const slot of base.slots)
+        if (slot.part === "doors")
+          slots.push({ ...slot, id: id(part + slot.id.slice(slot.part.length)), part });
+      const tag = side < 0 ? "left" : "right";
+      for (let strip = 0; strip < 6; strip++)
+        panelOwners.set("doors." + tag + String(i) + "." + String(strip), part);
+    }
+    const part = id(emitterId(side));
+    parts.push({
+      id: part,
+      parent: id("nacelles"),
+      type: key("aftLens"),
+      pose: pose([side * 1.69, 6.36, -7.86]),
+    });
+    for (const list of details) list.push(part);
+    for (const finish of ["carbon", "trench"])
+      slots.push({
+        id: id(part + "." + finish),
+        part,
+        appearance: key("drive"),
+        substance: starKey("lens"),
+        optical: { kind: "opaque" },
+      });
+  }
   for (const f of stations(p)) {
     const assembly = f.pod ? "pods" : "canopy";
     const seatId = id(f.name + ".seat");
@@ -182,7 +224,10 @@ export function inspectionConstruction(p: InspectionControls): AssetConstruction
     parts,
     slots,
     attachments,
-    colliders,
+    colliders: colliders.map((c) => {
+      const part = panelOwners.get(c.id);
+      return part ? { ...c, part } : c;
+    }),
     lods: base.lods.map((lev, i) => ({
       ...lev,
       exactParts: details[i] ?? lev.exactParts,

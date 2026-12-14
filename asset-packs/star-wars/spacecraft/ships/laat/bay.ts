@@ -1,6 +1,6 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, down, up } from "../cruiser/mesh";
-import { floor, lintel, sidePoint, leaves, aftJamb, foreJamb } from "./layout";
+import { floor, lintel, sidePoint, leaves, aftJamb, foreJamb, panelId } from "./layout";
 import { rail } from "./round";
 import type { Skin, Paint } from "./skin";
 
@@ -42,6 +42,7 @@ function leaf(
 export function doors(m: Skin) {
   for (const side of [-1, 1]) {
     for (const [i, { lo, hi, offset }] of leaves(m.params.doorOpening).entries()) {
+      if (m.furnished) m.select(panelId(side, i));
       leaf(m, side, i === 2 ? "ash" : "shell", lo, hi, floor, lintel, offset - 0.06, offset);
       leaf(
         m,
@@ -72,6 +73,8 @@ export function doors(m: Skin) {
           tile("pale", z + 0.055, z + 0.074, 0.89, 1.17);
         }
     }
+    // The exposed rails are welded to the frame, not to the last leaf.
+    if (m.furnished) m.select();
     for (let j = 0; j < 3; j++) {
       const a = -5.19 - j * 0.44;
       leaf(m, side, "shell", a - 0.11, a + 0.046, 0.49, 2.91, 0.002, 0.128);
