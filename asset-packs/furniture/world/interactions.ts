@@ -9,6 +9,10 @@ import sideboard from "../storage/sideboard";
 import linenChest from "../storage/linen-chest";
 import bookcase from "../storage/bookcase";
 import chinaCabinet from "../storage/china-cabinet";
+import consoleTable from "../tables/console";
+import writingDesk from "../tables/writing-desk";
+import dressingTable from "../tables/dressing-table";
+import kitchenIsland from "../fittings/kitchen-island";
 import { key } from "../catalog/stock";
 import { furnitureWorldFields } from "./fields";
 
@@ -144,7 +148,17 @@ export const dresserWorldInstallation = original.installation;
  * receiver's lock. No caller-provided executable code or pack id is resolved. */
 export const furnitureWorldEditions = Object.freeze([
   original,
-  ...[filingCabinet, nightstand, wardrobe, sideboard, linenChest, bookcase, chinaCabinet].map(
-    (item) => edition(item),
-  ),
+  ...[
+    filingCabinet,
+    nightstand,
+    wardrobe,
+    sideboard,
+    linenChest,
+    bookcase,
+    chinaCabinet,
+    consoleTable,
+    writingDesk,
+    dressingTable,
+    kitchenIsland,
+  ].map((item) => edition(item)),
 ] as const);

@@ -8,6 +8,11 @@ import { controls as linenChest } from "../storage/linen-chest/controls";
 import { controls as bookcase } from "../storage/bookcase/controls";
 import { controls as chinaCabinet } from "../storage/china-cabinet/controls";
 
+import { controls as consoleTable } from "../tables/console/controls";
+import { controls as writingDesk } from "../tables/writing-desk/controls";
+import { controls as dressingTable } from "../tables/dressing-table/controls";
+import { controls as kitchenIsland } from "../fittings/kitchen-island/controls";
+
 /** Read-only editor data: no catalog installation, geometry, host or renderer
  * is imported until the user chooses a World generation or restore action. */
 export interface FurnitureWorldFields {
@@ -61,6 +66,10 @@ export const furnitureWorldFields: readonly FurnitureWorldFields[] = Object.free
   // interactive edition needs at least one real occurrence to operate.
   expose("bookcase", "Bookcase", bookcase, { doors: 1 }),
   expose("china-cabinet", "China cabinet", chinaCabinet),
+  expose("console", "Console table", consoleTable),
+  expose("writing-desk", "Writing desk", writingDesk),
+  expose("dressing-table", "Dressing table", dressingTable),
+  expose("kitchen-island", "Kitchen island", kitchenIsland),
 ]);
 
 /** Lightweight, non-authoritative routing hints for opening the matching
@@ -75,4 +84,8 @@ export const furnitureWorldCatalogs: Readonly<Record<string, string>> = Object.f
   "linen-chest": "f81bca408e67440851e47a7f9d1b85a0546f08b2641157c70b0b5c2059c6abda",
   bookcase: "269bdf147aee1570f432b48aba830d544b3d78538a730fa1315ec302dddf8c24",
   "china-cabinet": "1eabfc2d06ce922fa8790960ef8ef6abe54ce06dac193d4e73726ea41995cb6c",
+  console: "1102841bc134ba77c55cd2df988f2f431f50e6a168bcf882033d4333c8f15ec9",
+  "writing-desk": "051b123bc9e5ce1424f163cb633d73513326ebb46236473c38c2db4875f12503",
+  "dressing-table": "f8c360b4b9955d47cecee91637371af551960f4ddf0b24c2d9782b5f430c88be",
+  "kitchen-island": "099203203084112931df15aac73dbf31a717cc8448e139886a0e3ec884c017ba",
 });

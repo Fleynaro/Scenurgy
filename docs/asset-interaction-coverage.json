@@ -39,15 +39,34 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "furniture/console": {
+      "controls": [
+        "entry table drawers"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
     "furniture/dresser": {
       "controls": [
         "drawer trays"
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "furniture/dressing-table": {
+      "controls": [
+        "vanity drawers"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
     "furniture/filing-cabinet": {
       "controls": [
         "steel drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/kitchen-island": {
+      "controls": [
+        "cupboard door leaves",
+        "side drawers"
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
@@ -73,6 +92,12 @@
     "furniture/wardrobe": {
       "controls": [
         "hanging bay door leaves"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/writing-desk": {
+      "controls": [
+        "pedestal drawers"
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },

@@ -185,10 +185,14 @@ it("measures real centre leaves, transparent panels and independently moving dra
     expect(top(table, 0.02, 0.01)).toBe("insert.1");
     const shut = await leaf.build({ ...leaf.presets[0]?.values, lod, leaves: 3, extension: 0 });
     expect(top(shut, 0.02, 0.01)).toBe("leaf.right");
-    const opened = inspect(await desk.build({ ...desk.presets[0]?.values, lod, open: 0.6 }));
-    const closed = inspect(await desk.build({ ...desk.presets[0]?.values, lod, open: 0 }));
-    expect([...opened.owners].some((id) => id.startsWith("liner."))).toBe(true);
-    expect([...closed.owners].some((id) => id.startsWith("liner."))).toBe(false);
+    const opened = await desk.build({ ...desk.presets[0]?.values, lod, open: 0.6 });
+    const closed = await desk.build({ ...desk.presets[0]?.values, lod, open: 0 });
+    // The rear runner and sides must already exist when shut: the same
+    // physical tray slides out at runtime. Probe visibility, not absence.
+    expect(inspect(opened).owners).toEqual(inspect(closed).owners);
+    expect(inspect(closed).owners).toContain("liner.pedestal.0.back");
+    expect(top(closed, 0.44, 0.45)).toBe("");
+    expect(top(opened, 0.44, 0.45)).toBe("bottom.pedestal.0");
   }
 });
 it("opens an actual linen well and distinguishes transmissive cabinet doors from silvered stock", async () => {

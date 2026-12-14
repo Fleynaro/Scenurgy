@@ -1,32 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  tint,
-  turning,
-  hardware,
-  ash,
-  ebony,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, ebony, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop, row, side, sides } from "../../catalog/workshop";
 import { legs, drawer, framedMirror } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.13, 1.57, 0.52]),
-  ...hardware,
-  ...turning,
-  glass: tint("Silvered mirror", 0xb9d3dc),
-  mirrorWidth: dial("Mirror / width", 0.66, 0.43, 0.86),
-  lift: dial("Desktop / height", 0.49, 0.39, 0.57),
-  drawers: count("Drawers", 3, 1, 6),
-  open: dial("Centre drawer travel", 0.18, 0, 0.7),
-  frame: dial("Mirror frame / width", 0.038, 0.02, 0.055, 0.001),
-  ledge: dial("Mirror ledge / depth", 0.3, 0.12, 0.44),
-};
 /** A raised silvered mirror with side columns stands over a make-up ledge and an independently opening drawer bank. */
 export class DressingTableBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -55,7 +32,11 @@ export class DressingTableBuilder extends FurnitureBuilder<typeof controls> {
         b,
         "face." + String(i),
         [x, y - (bay + t) / 2, d * 0.43],
-        [pitch * 0.97, (bay - t) * 0.94, d * 0.74],
+        [
+          pitch * 0.97,
+          (bay - t) * 0.94, // Clear the rear shelf even for deep liners on shallow tables.
+          d * (b.interactive ? 0.725 : 0.74),
+        ],
         i === Math.floor(p.drawers / 2) ? p.open : 0,
         0,
       );
@@ -98,6 +79,7 @@ export default register(new DressingTableBuilder(controls), {
   category: "Tables",
   description:
     "A raised silvered mirror with side columns stands over a make-up ledge and an independently opening drawer bank.",
+  galleryMotion: true,
   mass: 35,
   examples: [
     ["Vanity", "Three pulls and a high lacquered frame.", { ...walnut }],

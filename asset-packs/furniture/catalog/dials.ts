@@ -84,3 +84,8 @@ export const turning = {
   taper: dial("Foot taper", 0.38),
   gauge: dial("Support gauge", 1, 0.65, 1.35),
 };
+/** A pair of dyes, not a style switch. */
+export const textile = {
+  fabric: tint("Upholstery", 0x396165),
+  trim: tint("Contrasting textile", 0xe4cdaa),
+};

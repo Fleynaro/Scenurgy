@@ -1,30 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  count,
-  hardware,
-  ash,
-  ebony,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, ebony, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop } from "../../catalog/workshop";
 import { drawer, front } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.88, 0.95, 0.96]),
-  ...hardware,
-  extension: dial("Breakfast overhang / depth", 0.22, 0.08, 0.35),
-  rack: dial("Open rack / width", 0.23, 0.16, 0.38),
-  tiers: count("Open side shelves", 2, 1, 4),
-  doors: count("Cupboard leaves", 2, 1, 4),
-  drawers: count("Side drawers", 3, 2, 5),
-  left: dial("First drawer travel", 0.18, 0, 0.7),
-  opening: dial("First door angle (degrees)", 0, 0, 94, 1),
-  thickness: dial("Worktop depth / height", 0.065, 0.035, 0.11, 0.005),
-};
 /** A breakfast overhang sits above a working cupboard, independent drawers and an exposed end rack. */
 export class KitchenIslandBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -58,7 +37,10 @@ export class KitchenIslandBuilder extends FurnitureBuilder<typeof controls> {
       angle: p.opening,
     });
     // The door bank starts at the left edge, leaving the opposite return open.
-    const step = (k - foot) / p.drawers;
+    // Runners sit above the top of the kick shelf. Static v1 preserved
+    // its initial overlap, which a sliding tray must never pass through.
+    const bottom = b.interactive ? foot + t / 2 : foot;
+    const step = (k - bottom) / p.drawers;
     for (let i = 0; i < p.drawers; i++)
       drawer(
         b,
@@ -85,6 +67,7 @@ export default register(new KitchenIslandBuilder(controls), {
   category: "Fittings",
   description:
     "A breakfast overhang sits above a working cupboard, independent drawers and an exposed end rack.",
+  galleryMotion: true,
   mass: 92,
   examples: [
     ["Prep", "Deep rear overhang and two exposed shelves.", { ...ash, wood: 0x475a57 }],

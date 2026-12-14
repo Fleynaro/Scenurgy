@@ -1,6 +1,6 @@
 import { parseSymbol, parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
-import { tint, type Studio } from "./dials";
+import type { Studio } from "./dials";
 
 /** XYZ in a right-handed workshop. Metres, +Y up and +Z toward the user. */
 export type V = Vec3;
@@ -12,7 +12,7 @@ export const key = (name: string) => parseSymbol("furniture:" + name, "/furnitur
 export const local = (id: string) => parseLocalId(id, "/furniture/part");
 
 // Keep the old builder import surface; browser forms can import only dials.
-export { dial, count, tint, studio, hardware, turning } from "./dials";
+export { dial, count, tint, studio, hardware, turning, textile } from "./dials";
 export type { Dials, Inputs, Studio } from "./dials";
 /** An appearance changes independently of a physical substrate. */
 export const substrates = {
@@ -69,11 +69,6 @@ export function palette(p: Studio, level: Lod): Record<string, GalleryFinish> {
     },
   };
 }
-/** A pair of dyes, not a style switch. */
-export const textile = {
-  fabric: tint("Upholstery", 0x396165),
-  trim: tint("Contrasting textile", 0xe4cdaa),
-};
 /** Named stock samples: geometry still comes entirely from physical controls. */
 export const walnut = { wood: 0x60342a, inset: 0x91503b, polish: 0.78, wear: 0.05 };
 export const ash = { wood: 0xd1ac7c, inset: 0xf6deb3, polish: 0.18, wear: 0.04 };

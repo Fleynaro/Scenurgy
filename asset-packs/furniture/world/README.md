@@ -1,4 +1,4 @@
-# Interactive storage in World
+# Interactive joinery in World
 
 [Furniture pack](../README.md) · [World command boundary](../../../apps/world-host/README.md#runtime-world-interactions) · [Continuation checks](../../../packages/world/history/README.md#mechanism-continuations)
 
@@ -16,6 +16,10 @@ room, character access, occupancy and navigation are separate capabilities.
 | Linen chest    | Rear-hinged lid; the front straps stay on the case       |
 | Bookcase       | Lower doors; zero doors is a static Models configuration |
 | China cabinet  | Separate upper glazed and lower solid doors              |
+| Console table  | Independent drawers above the entry shelf                |
+| Writing desk   | Pedestal trays on either chosen side of the desk         |
+| Dressing table | Separate vanity drawers below the mirror                 |
+| Kitchen island | Independent cupboard leaves and working side trays       |
 
 [Lightweight field metadata](fields.ts) reads the same physical controls as
 the builders. Its lock table is a browser lookup hint, not authority. The

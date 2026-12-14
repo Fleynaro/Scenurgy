@@ -237,3 +237,39 @@ function precisePose(
   expect(matched).toBeGreaterThan(20);
   expect(max).toBeLessThan(0.00001);
 }
+
+// A tray authored shut must match an independently composed open sample
+// down to the triangle, including small handles, bottom and rear liner.
+// Check all siblings too; moving the entire bank would fool a front-only test.
+it.each([
+  ["console", "open", "drawer/bay/0", 2],
+  ["writing-desk", "open", "drawer/pedestal/0", 3],
+  ["dressing-table", "open", "drawer/face/1", 3],
+  ["kitchen-island", "left", "drawer/bank/0", 5],
+  ["kitchen-island", "opening", "door/store/0", 5],
+] as const)(
+  "matches an independent %s %s build without displacing siblings",
+  async (id, field, path, expected) => {
+    for (const lod of ["near", "mid", "far"]) {
+      const before = await build(id, { lod, [field]: 0 });
+      const after = await build(id, { lod, [field]: field === "opening" ? 49 : 0.53 });
+      const binding = controls(before);
+      expect(binding.controls).toHaveLength(expected);
+      const control = binding.controls.find((item) => item.path?.join("/") === path);
+      const comparison = controls(after).controls.find((item) => item.path?.join("/") === path);
+      if (!control || !comparison) throw Error("Missing independent child");
+      expect(control.initial).toBe(0);
+      expect(comparison.initial).toBeGreaterThan(0.4);
+      const state = createMechanismState(binding);
+      state.setTarget(control, comparison.initial, 0);
+      const poses = state.poses(control.durationTicks);
+      precisePose(before, after, poses, new Set(trace(before).map(({ part }) => part)));
+      const ids = new Set(control.outputs.map((out) => out.part));
+      for (const other of binding.controls)
+        if (other !== control) {
+          expect(other.outputs.some((out) => ids.has(out.part))).toBe(false);
+          expect(state.read(other, control.durationTicks).current).toBe(other.initial);
+        }
+    }
+  },
+);
