@@ -73,3 +73,9 @@ split-plug and telescoping sliding mechanisms, including articulated chassis.
 The plug clears the wall before the slide starts. Door geometry and runtime
 transforms share the same jamb and parking pocket dimensions; buttons, steps,
 outer hinge pins and neighboring entrances do not move.
+
+Civil aircraft provide independent hinged/sliding passenger exits and rigid
+hatches, including the freight hatch, plus a separate aft cargo ramp. The
+older initial opening selection still governs the authored initial pose, not
+which physical exit a user can operate. A stair whose stringers telescope
+nonlinearly is deliberately not exposed as a rigid hinge.

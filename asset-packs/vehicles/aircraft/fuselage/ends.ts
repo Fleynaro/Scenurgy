@@ -221,6 +221,10 @@ export function nose(a: Aircraft) {
     }
   });
 }
+/** True keel hinge shared by the builder and its optional live control. */
+export const rampAnchor = (a: Aircraft): V => [0, a.d.cy - a.d.h, a.d.z(stations(a.p).tail)];
+export const rampTravel = (-100 * Math.PI) / 320;
+
 /** @param a - Resolved assembly. The cargo ramp is the actual ventral
  * part of the tail, rotated about X. The remainder never covers the hole.
  * The final segment retains a closed service cap even on a narrow boom. */
@@ -244,7 +248,7 @@ export function tail(a: Aircraft) {
   });
   if (!p.ramp) return;
   const id = "body.aft.ramp",
-    hinge: V = [0, d.cy - d.h, d.z(tail)];
+    hinge = rampAnchor(a);
   const angle = (-p.rampOpen * Math.PI) / 320,
     cs = Math.cos(angle),
     sn = Math.sin(angle);

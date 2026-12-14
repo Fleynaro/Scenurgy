@@ -1,3 +1,4 @@
+import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import { stairs as board } from "./stairs";
 import type { Aircraft, Paint, Pen, V } from "../mesh";
 import { stations } from "./profile";
@@ -99,7 +100,13 @@ export function bays(a: Aircraft) {
  * @param bay - Cell without adjacent overlaps. Cut one genuine opening
  * by joining a rectangular pressure panel to an inset rounded rectangle
  * on each of its four edges. No opaque sheet lies behind the insert. */
-function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof bays>[number]) {
+function aperture(
+  a: Aircraft,
+  row: number,
+  side: Side,
+  bay: ReturnType<typeof bays>[number],
+  joints?: GalleryJoint[],
+) {
   const { p, d } = a,
     { start, end, door, num } = bay,
     { low, high } = floor(a, row);
@@ -181,11 +188,12 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
   // A separate pane is always necessary for the transmissive hit.
   const joined = !door && packing(a).joined;
   const paints: Paint[] = joined && trim !== "skin" ? ["skin", trim] : ["skin"];
-  a.add(prefix, door ? "DoorFrame" : "WindowFrame", center, paints, (m) => {
-    annulus(m, "skin", false);
-    if (joined) annulus(m, trim, true);
-  });
-  if (!joined)
+  if (!joints)
+    a.add(prefix, door ? "DoorFrame" : "WindowFrame", center, paints, (m) => {
+      annulus(m, "skin", false);
+      if (joined) annulus(m, trim, true);
+    });
+  if (!joints && !joined)
     a.add(prefix + ".seal", door ? "DoorSeal" : "WindowSeal", ring(1, 0), [trim], (m) => {
       annulus(m, trim, true);
     });
@@ -232,6 +240,37 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
         if (r > 0.96 * anchor[1])
           travel = Math.min(travel, Math.acos((-0.96 * anchor[1]) / r) - Math.atan2(dx, dy));
       }
+  }
+  if (joints) {
+    // The stairway is not rigid throughout its travel. Do not advertise a
+    // hinge that would leave the telescoping steps in an incompatible pose.
+    if (!stairs)
+      joints.push({
+        path: [prefix],
+        id: "boarding",
+        label:
+          (freight ? "Cargo hatch" : bay.escape ? "Emergency exit" : "Passenger door") +
+          " · " +
+          (side < 0 ? "Left" : "Right") +
+          " " +
+          String(row + 1) +
+          "." +
+          String(num + 1),
+        initial: opening,
+        durationTicks: 72,
+        motions: [
+          slide
+            ? { root: id, kind: "translate", delta: [side * d.r * 0.08, 0, -w * p.length * 2.14] }
+            : {
+                root: id,
+                kind: "hinge",
+                pivot: anchor,
+                axis,
+                radians: side * (hatch ? travel : -travel),
+              },
+        ],
+      });
+    return;
   }
   const angle = side * opening * (hatch ? travel : -travel);
   const cs = Math.cos(angle),
@@ -340,4 +379,15 @@ export function barrel(a: Aircraft) {
       a.add("body.deck" + String(row), "CabinDeck", [0, floor(a, row).y, at[2]], [], () => {}, -1);
     for (const cell of cells) for (const side of [-1, 1] as const) aperture(a, row, side, cell);
   }
+}
+
+/** Inspect resolved exit datums without constructing additional geometry. */
+export function boardingJoints(a: Aircraft): GalleryJoint[] {
+  const joints: GalleryJoint[] = [];
+  for (const bay of bays(a)) {
+    if (!bay.door) continue;
+    for (let deck = 0; deck < a.p.decks; deck++)
+      for (const side of [-1, 1] as const) aperture(a, deck, side, bay, joints);
+  }
+  return joints;
 }

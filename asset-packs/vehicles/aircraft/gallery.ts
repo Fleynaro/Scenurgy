@@ -1,5 +1,5 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
+import { buildGalleryProvider, galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
 import { design, fields, parameters } from "./parameters";
 import { presets } from "./presets";
@@ -76,19 +76,50 @@ const aircraft: GalleryBuilder = {
         "Invalid seed or geometry detail",
       );
     const p = parameters(source);
-    const [{ aircraftManifest, linkAircraft }, { palette }] = await Promise.all([
+    const [
+      { aircraftManifest, linkAircraft },
+      { palette },
+      { Aircraft },
+      { boardingJoints },
+      { rampAnchor, rampTravel },
+    ] = await Promise.all([
       import("./index"),
       import("./materials"),
+      import("./mesh"),
+      import("./fuselage/barrel"),
+      import("./fuselage/ends"),
     ]);
-    return buildGalleryProvider(
-      aircraftManifest,
-      linkAircraft,
-      { ...p, design },
-      level,
-      seed,
-      palette(p),
-      { min: [-600, -300, -600], max: [600, 400, 600] },
-      "assembly",
+    const plan = new Aircraft(p);
+    const joints = boardingJoints(plan);
+    if (p.ramp)
+      joints.push({
+        id: "cargo-ramp",
+        label: "Cargo ramp",
+        initial: p.rampOpen / 100,
+        durationTicks: 96,
+        motions: [
+          {
+            root: "body.aft.ramp",
+            kind: "hinge",
+            pivot: rampAnchor(plan),
+            axis: [1, 0, 0],
+            radians: rampTravel,
+          },
+        ],
+      });
+    const motion = galleryArticulation(joints);
+    return motion.publish(
+      await buildGalleryProvider(
+        aircraftManifest,
+        linkAircraft,
+        { ...p, design },
+        level,
+        seed,
+        palette(p),
+        { min: [-600, -300, -600], max: [600, 400, 600] },
+        "assembly",
+        motion.capture,
+      ),
     );
   },
 };
