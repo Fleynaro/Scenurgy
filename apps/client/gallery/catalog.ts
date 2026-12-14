@@ -265,7 +265,7 @@ export function measure(model: GalleryModel): Summary {
     const { detail, flow } = mesh;
     if (
       (detail &&
-        (!["grain", "fibres", "weave", "laminate"].includes(detail.kind) ||
+        (!["grain", "fibres", "weave", "laminate", "section"].includes(detail.kind) ||
           (detail.nap !== undefined &&
             (detail.kind !== "fibres" ||
               !Number.isFinite(detail.nap) ||
@@ -274,7 +274,8 @@ export function measure(model: GalleryModel): Summary {
           !Number.isFinite(detail.strength) ||
           detail.strength < 0 ||
           detail.strength > 1)) ||
-      (detail?.kind === "fibres" || detail?.kind === "laminate") !== !!flow ||
+      (detail?.kind === "fibres" || detail?.kind === "laminate" || detail?.kind === "section") !==
+        !!flow ||
       (flow &&
         (!(flow instanceof Float32Array) ||
           flow.length !== count * galleryFlowStride(detail) ||

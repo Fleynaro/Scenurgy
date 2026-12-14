@@ -107,7 +107,7 @@ export interface GalleryBuilder {
 /** Opt-in close inspection detail. Scalar strength is linear in [0,1]. */
 export interface GalleryDetail {
   /** Grain and weave use asset metres. Fibres follow a supplied growth chart. */
-  readonly kind: "grain" | "fibres" | "weave" | "laminate";
+  readonly kind: "grain" | "fibres" | "weave" | "laminate" | "section";
   /** Opt a fibre chart in metres into dense surface pile. From 0 (close cropped)
    * to 1 (long and wispy). Absence keeps discrete combed locks/barbs. */
   readonly nap?: number;
@@ -117,8 +117,8 @@ export interface GalleryDetail {
 /** @param detail - Active sampler. @returns Width of a supplied flow stream.
  * Fibres follow a 2D growth chart. A cut reveals a point in the volume
  * of the original stock, including after a fragment moves or gets recut. */
-export function galleryFlowStride(detail?: GalleryDetail): 2 | 3 {
-  return detail?.kind === "laminate" ? 3 : 2;
+export function galleryFlowStride(detail?: GalleryDetail): 2 | 3 | 4 {
+  return detail?.kind === "section" ? 4 : detail?.kind === "laminate" ? 3 : 2;
 }
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {

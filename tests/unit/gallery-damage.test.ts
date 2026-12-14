@@ -367,3 +367,32 @@ describe("Gallery fracture • protected backing and support", () => {
     expect(() => createGalleryDamageSession(build(model.meshes, components))).toThrow(/response/u);
   });
 });
+
+it("keeps wood and masonry in one bounded, stable material chart across edits", () => {
+  const state = createGalleryDamageSession(
+    build(
+      [sheet("oak", 0, -2, 1.8), sheet("wall", 0, 2, 1.8)],
+      [
+        profile("oak", { coreKind: "wood", thickness: 0.4, recessDepth: 0.14 }),
+        profile("wall", { coreKind: "masonry", thickness: 0.4, recessDepth: 0.14 }),
+      ],
+    ),
+  );
+  state.impact(above(state, -2), 1);
+  state.impact(above(state, 2), 1);
+  const shared = required(state.meshes[2]);
+  expect(state.meshes).toHaveLength(3);
+  expect(shared.detail?.kind).toBe("section");
+  const charts = required(shared.flow);
+  expect(charts.length).toBe((shared.positions.length / 3) * 4);
+  for (const { part, firstIndex, indexCount } of required(shared.surfaces)) {
+    expect(["oak", "wall"]).toContain(part);
+    const materialCode = part === "oak" ? 1 : 2;
+    for (let i = firstIndex; i < firstIndex + indexCount; i++) {
+      const vertex = required(shared.indices[i]);
+      expect(charts[4 * vertex + 3]).toBe(materialCode);
+      for (let j = 0; j < 3; j++)
+        expect(charts[4 * vertex + j]).toBeCloseTo(required(shared.positions[3 * vertex + j]));
+    }
+  }
+});

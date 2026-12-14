@@ -58,11 +58,11 @@ export function expose(
     const x = at(inner, i),
       y = at(inner, j);
     if (freshEdge(a, next, s)) {
-      stock.add(component.part, color, a.p, next.p, y);
-      stock.add(component.part, color, a.p, y, x);
+      stock.add(component.part, color, a.p, next.p, y, component.coreKind);
+      stock.add(component.part, color, a.p, y, x, component.coreKind);
     }
     if (!lipOnly && (s.dent || recess) && i > 1)
-      stock.add(component.part, color, at(inner, 0), at(inner, i - 1), x);
+      stock.add(component.part, color, at(inner, 0), at(inner, i - 1), x, component.coreKind);
   }
 }
 interface Candidate {

@@ -155,8 +155,10 @@ class Surface {
         const c = this.point(end, value(top, end)),
           d = this.point(x, value(top, x));
         const color = pigment(owner);
-        if (value(top, end) - value(bottom, end) > epsilon) stock.add(owner.part, color, a, b, c);
-        if (value(top, x) - value(bottom, x) > epsilon) stock.add(owner.part, color, a, c, d);
+        if (value(top, end) - value(bottom, end) > epsilon)
+          stock.add(owner.part, color, a, b, c, owner.coreKind);
+        if (value(top, x) - value(bottom, x) > epsilon)
+          stock.add(owner.part, color, a, c, d, owner.coreKind);
         if (stock.positions.length > 450000)
           throw new RangeError("Fracture lining budget exceeded");
       }

@@ -94,3 +94,29 @@ it("compiles exactly one HD pile variant and restores the ordinary finish on the
     engine.dispose();
   }
 });
+
+it("keeps a single textureless GPU program for all exposed material chart tags", async () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const mesh = CreateBox("sample with flat material tags", {}, scene);
+    const samples = new Float32Array(4 * mesh.getTotalVertices());
+    for (let i = 0; i < mesh.getTotalVertices(); i++) samples[4 * i + 3] = Math.floor(i / 4) % 5;
+    mesh.setVerticesData("detailCoord", samples, false, 4);
+    const material = new PBRMaterial("mixed section", scene);
+    const plugin = new Microstructure(material, { kind: "section", strength: 1 });
+    let key = "";
+    material.onEffectCreatedObservable.add(({ effect }) => {
+      key = effect.defines;
+    });
+    await material.forceCompilationAsync(mesh);
+    expect(key).toContain("SCENURGY_DETAIL_SECTION");
+    expect(key).not.toContain("SCENURGY_DETAIL_LAMINATE");
+    expect(plugin.getCustomCode("vertex")?.CUSTOM_VERTEX_DEFINITIONS).toContain("vec4");
+    expect(material.getActiveTextures()).toHaveLength(0);
+    expect(mesh.getVerticesData("detailCoord")).toBe(samples);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

@@ -1,5 +1,5 @@
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
-import type { GalleryMesh, SurfaceRange } from "@scenurgy/asset-sdk";
+import type { FractureCoreKind, GalleryMesh, SurfaceRange } from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import { at, cross, dot, sub, unit, vertex as pointAt } from "./geometry";
 import type { Cut, Corner } from "./section";
@@ -128,11 +128,23 @@ export function project(
 }
 
 const scarSlot = parseLocalId("freshSection", "/fracture");
+// Scalar tags in the fourth chart coordinate are constant across every
+// triangle and survive interpolated clipping/recentering of old sections.
+const materialCodes: Readonly<Record<FractureCoreKind, number>> = {
+  metal: 0,
+  wood: 1,
+  masonry: 2,
+  glass: 3,
+  polymer: 4,
+};
 /** Single PBR draw with varying pigment, no extra material per component. */
 export class SectionStock {
   private readonly chart: number[] = [];
   /** @param pitch - Optional repeat length in model units for layered stock. */
-  constructor(readonly pitch?: number) {}
+  constructor(
+    readonly pitch?: number,
+    private readonly materialChart = false,
+  ) {}
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly colors: number[] = [];
@@ -140,7 +152,7 @@ export class SectionStock {
   /** @param part - Semantic owner. @param color - Linear RGB.
    * @param a - First corner. @param b - Second. @param c - Third.
    * @returns Nothing, ignoring vanishing slivers. */
-  add(part: string, color: Vec3, a: Vec3, b: Vec3, c: Vec3) {
+  add(part: string, color: Vec3, a: Vec3, b: Vec3, c: Vec3, kind?: FractureCoreKind) {
     const n = cross(sub(b, a), sub(c, a));
     if (dot(n, n) < 1e-26) return;
     const normal = unit(n);
@@ -151,7 +163,11 @@ export class SectionStock {
       3,
     );
     this.positions.push(...a, ...b, ...c);
-    if (this.pitch) {
+    if (this.materialChart) {
+      // Mixed materials use physical local metres (not the metal pitch).
+      const code = materialCodes[kind ?? "metal"];
+      for (const p of [a, b, c]) this.chart.push(...p, code);
+    } else if (this.pitch) {
       // Preserve ALL three bind coordinates: a fold must expose the
       // same strands from either side, even when the dominant axis
       // changes. project() interpolates the chart before a detached
@@ -183,12 +199,14 @@ export class SectionStock {
       part: "section",
       material: "fracture:freshSection",
       color: [1, 1, 1],
-      ...(this.pitch && {
-        detail: { kind: "laminate" as const, strength: 1 },
-        flow: pack(this.chart, prior?.flow),
-      }),
-      roughness: this.pitch ? 0.65 : 0.87,
-      metallic: this.pitch ? 0.35 : 0.16,
+      ...(this.materialChart || this.pitch
+        ? {
+            detail: { kind: this.materialChart ? "section" : "laminate", strength: 1 } as const,
+            flow: pack(this.chart, prior?.flow),
+          }
+        : {}),
+      roughness: this.materialChart ? 0.78 : this.pitch ? 0.65 : 0.87,
+      metallic: this.materialChart ? 0 : this.pitch ? 0.35 : 0.16,
       positions: pack(this.positions, prior?.positions),
       normals: pack(this.normals, prior?.normals),
       colors: pack(this.colors, prior?.colors),

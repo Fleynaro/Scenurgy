@@ -24,6 +24,7 @@ interface Group {
   parent: number;
   area: number;
   root: number;
+  fixed: boolean;
 }
 
 /** @param input - Live geometry and prior local witnesses.
@@ -73,13 +74,19 @@ export function split(input: SeparationInput, query: boolean) {
     return { tags, carriers: undefined };
   const { after, before } = label(facets, live, scale * 0.00000035);
   const area = new Map<number, Group>(),
-    winner = new Map<number, number>();
+    winner = new Map<number, number>(),
+    fixedParents = new Set<number>();
   for (let i = 0; i < live; i++) {
     const id = at(after, i),
       f = at(facets, i);
-    const g = area.get(id) ?? { parent: at(before, i), area: 0, root: 0 };
+    const g = area.get(id) ?? { parent: at(before, i), area: 0, root: 0, fixed: false };
     g.area += f.area;
-    if (profiles.get(f.part)?.structure === "root") g.root += f.area;
+    const profile = profiles.get(f.part);
+    if (profile?.structure === "root") g.root += f.area;
+    if (profile?.fixed) {
+      g.fixed = true;
+      fixedParents.add(g.parent);
+    }
     area.set(id, g);
   }
   // Prefer the largest surviving authored root surface, then largest
@@ -100,16 +107,25 @@ export function split(input: SeparationInput, query: boolean) {
   // Hold the existing evidence through the passenger pass only. Do not
   // infer a support from a disconnected patch with a shared carrier ID.
   const result = { tags, carriers: { facets, live, anchored, before } };
+  // If a supported assembly had multiple real footings, both sides can
+  // retain an independent grounded path after the joint is cut. A
+  // single-winner policy would wrongly throw one foundation into space.
+  const retained = (id: number, g: Group) =>
+    fixedParents.has(g.parent) ? g.fixed : winner.get(g.parent) === id;
   const splitParents = new Set<number>();
   for (const [id, g] of area)
-    if (anchored.has(g.parent) && winner.get(g.parent) !== id && g.area >= scale * scale * 0.000025)
+    if (anchored.has(g.parent) && !retained(id, g) && g.area >= scale * scale * 0.000025)
       splitParents.add(g.parent);
   if (!splitParents.size) return result;
   const moving = new Set<string>(),
     affected = new Set<string>(),
     fixed: number[] = [],
     free: number[] = [];
-  const group = (i: number) => (at(after, i) === winner.get(at(before, i)) ? 0 : at(after, i) + 1);
+  const group = (i: number) => {
+    const id = at(after, i),
+      g = area.get(id);
+    return g && !retained(id, g) ? id + 1 : 0;
+  };
   for (let i = 0; i < live; i++) {
     if (!splitParents.has(at(before, i))) continue;
     (group(i) ? free : fixed).push(i);

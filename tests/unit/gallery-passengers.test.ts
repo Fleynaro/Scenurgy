@@ -234,3 +234,22 @@ describe("Unmarked stock • prior load path, never an invented weld", () => {
     expect(s.meshes[2]).toBe(prior);
   });
 });
+
+it("keeps every real foundation when a common beam is cut between supported islands", () => {
+  const state = session({
+    fracture: {
+      scale: 10,
+      body: "anchored",
+      components: [
+        stock("west", { structure: "root", fixed: true }),
+        stock("link", { structure: "carrier" }),
+        stock("east", { structure: "root", fixed: true }),
+      ],
+    },
+    meshes: [sheet("west", -4, -1), sheet("link", -1, 1), sheet("east", 1, 3)],
+  });
+  expect(cut(state).detached ?? []).toHaveLength(0);
+  expect(pick(state, 0)).toBeUndefined();
+  expect(pick(state, -2)?.part).toBe("west");
+  expect(pick(state, 2)?.part).toBe("east");
+});

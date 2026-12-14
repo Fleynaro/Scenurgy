@@ -1,3 +1,4 @@
+import { sectionFinish } from "./section-finish";
 import { laminateTools, laminateFinish } from "./laminate";
 import type { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
@@ -93,13 +94,20 @@ export class Microstructure extends MaterialPluginBase {
    * component restricts it to the tangent plane even near silhouettes. */
   public override getCustomCode(stage: string): Record<string, string> | null {
     // A size-2 WebGL attribute expands to (u,v,0) when read as vec3.
-    const vary = "varying vec3 detailPoint;";
+    const datum = this.detail?.kind === "section" ? "vec4" : "vec3";
+    const vary = `varying ${datum} detailPoint;`;
     if (stage === "vertex")
       return {
-        CUSTOM_VERTEX_DEFINITIONS: vary + "\nattribute vec3 detailCoord;",
+        CUSTOM_VERTEX_DEFINITIONS: vary + `\nattribute ${datum} detailCoord;`,
         CUSTOM_VERTEX_UPDATE_POSITION: "detailPoint=detailCoord;",
       };
     if (stage !== "fragment") return null;
+    if (this.detail?.kind === "section") {
+      return {
+        CUSTOM_FRAGMENT_DEFINITIONS: vary + noise,
+        CUSTOM_FRAGMENT_BEFORE_LIGHTS: sectionFinish,
+      };
+    }
     if (this.detail?.kind === "laminate") {
       return {
         CUSTOM_FRAGMENT_DEFINITIONS: vary + noise + laminateTools,
@@ -163,7 +171,7 @@ vec3 pileBand(vec2 uv,float layer) {
 /** Frequencies are art-directed in millimetres for the coarse relief.
  * As the pixel footprint grows, fade each band before it aliases. The last
  * channel is a shallow slope field, so a close-up catches moving light. */
-const pattern: Record<Exclude<GalleryDetail["kind"], "laminate">, string> = {
+const pattern: Record<Exclude<GalleryDetail["kind"], "laminate" | "section">, string> = {
   // About 1 mm of fine grain over 3 and 9 mm pigment variations.
   // The green channel varies most to suggest local warmth in a dielectric.
   grain: `

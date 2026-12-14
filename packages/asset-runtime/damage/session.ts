@@ -39,6 +39,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
   const recipe = model.fracture;
   const { scale } = recipe;
   const core = recipe.components.find((c) => c.solid);
+  const materialChart = recipe.components.some((c) => c.coreKind !== undefined);
   const assembly = model.fracture.components.some((c) => c.structure === "root" || c.contactMount);
   const { profiles, dependents } = profilesFor(model.fracture);
   let meshes = [...model.meshes];
@@ -176,7 +177,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       }
     }
     release.propagate(profiles, dependents);
-    const stock = new SectionStock(recipe.section?.pitch),
+    const stock = new SectionStock(recipe.section?.pitch, materialChart),
       ejecta = new Ejecta(revision + 1, hit, radius, intensity);
     const next = [...meshes];
     let removed = 0;
