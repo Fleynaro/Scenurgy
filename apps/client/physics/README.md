@@ -26,3 +26,22 @@ sentinel. A JS transform or bounds lookup is not a native pose readback.
 The original bank can still serve its queries during controlled partial
 registration. Only the complete new inventory can qualify for use.
 See [signed carry faults](../../../tests/integration/spatial/road-handoff.test.ts).
+
+[Mechanism contacts](mechanism-contacts.ts) consumes an installed asset's checked
+part/collider descriptors and exact SDK mechanism poses, including at cold
+activation. It leases only the named moving solid boxes and composes their
+child hierarchy and mechanism delta in the original placement frame. The host
+must exclude the returned collider IDs from static activation and certify the
+bounded local coverage separately; this adapter must not be inserted silently
+into a paired static bank whose inventory does not include those bodies.
+
+Per fixed tick: queue the changed poses via `update`, step the one owning
+native scene, then call `finishStep` before querying or publishing that tick.
+Havok targets drive velocity during the step. The finish settles just the
+bodies touched this step and verifies native pose readback; it retires its
+lease if the native target was not reached. That failure invalidates the host's
+coverage, not just its render frame. Stationary bodies need no writes.
+Moving non-box or affine-scaled colliders and overlapping independent moving
+hierarchies are explicitly unsupported. Navigation/optics, actor-clearance or
+anti-crush policy, and automatic installation in an existing scene are separate;
+nothing in World journal replay steps or allocates Havok.
