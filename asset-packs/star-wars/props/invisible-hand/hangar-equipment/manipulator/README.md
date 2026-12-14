@@ -2,7 +2,7 @@
 
 ![Overhead cargo manipulator · Cargo rail · Babylon HD, deck](hd-ceiling-arm.jpg)
 
-The first variant mounts above the viewer. Follow the upper flange through the elbow to the two narrow tips; the arm is in its static service pose.
+The first variant mounts above the viewer. Follow the upper flange through the elbow to the two narrow tips; the arm is in its initial service pose.
 
 ![Deck maintenance arm · Folded service arm · Babylon HD, deck](hd-ground-arm.jpg)
 
@@ -12,7 +12,7 @@ The second variant stands on a low deck plate. Compare the shadow under its fold
 
 [Main Hangar equipment](../README.md) · [Source](index.ts)
 
-Both installations use the same static forward-kinematic chain. They are separate
+Both installations use the same forward-kinematic chain. They are separate
 builders because their mounting faces and dimensions differ. Each link receives
 an **absolute** pitch in the YZ plane, not an increment to its parent's angle.
 The next hinge advances by `[0, sign × length × cos(a), length × sin(a)]`

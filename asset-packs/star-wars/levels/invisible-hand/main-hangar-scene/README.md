@@ -25,11 +25,11 @@ These images render the procedural geometry; the survey uses a cutaway, and the 
 - **Episode III · Parked craft** uses the two [Eta-2 fighters](../../../spacecraft/ships/eta-2-jedi-starfighter/README.md), one builder with separate yellow and red liveries, and the brown [MTT](../../../vehicles/ground/mtt/README.md) recognized in the hangar background. See [Lucasfilm’s episode story gallery](https://www.starwars.com/films/star-wars-episode-3-revenge-of-the-sith-story-gallery), [behind-the-scenes prop gallery](https://www.starwars.com/revenge-of-the-sith-behind-the-scenes) and the [licensed Invisible Hand model’s instructions](https://www.lego.com/en-us/service/buildinginstructions/75377).
 - **Battle Over Coruscant · Hangar** adds the bronze [Vulture Droid](../../../spacecraft/ships/vulture-droid/README.md), based on the supplied close-up and [Databank](https://www.starwars.com/databank/vulture-droid). The [map artist’s notes](https://macemadunusus.artstation.com/projects/OoD8Ry) distinguish additional cover objects from the film. Positions, dimensions and paint wear are editable interpretations, not a canonical as-built survey.
 - **Shut-down survey** removes parked craft, physically shuts the flight opening, exposes two sides of the assembly and fits a genuine corridor from the existing transfer kit.
-- The optional [R2-series astromech and B1](../../../props/droids/README.md) are independent static models. Nothing moves, fires or controls the scene.
+- The optional [R2-series astromech and B1](../../../props/droids/README.md) are independent static models.
 
 ## Composition
 
-Use `buildMainHangarScene(lod, { hangar, deck, parking, eta, openCanopies, equipment, droids, approach })`. A parking order has `id`, `craft`, `berth` and `heading`, with optional `scale` and `livery`. For example:
+Use `buildMainHangarScene(lod, { hangar, deck, parking, eta, openCanopies, equipment, equipmentMotion, droids, approach })`. A parking order has `id`, `craft`, `berth` and `heading`, with optional `scale` and `livery`. For example:
 
 ```json
 [
@@ -48,3 +48,14 @@ The bank order is aft to fore. You can use a named berth for an exact attachment
 The composer resolves a producer’s part-local port through its own hierarchy before matching the mounted position and orientation. It samples the actual flight deck contact geometry under each support. Native corridor profiles are fitted at real cut-throughs; a station behind the far end requires another declared mount. The survey hides only render ranges while physical outputs remain intact. The blue field and optional star background are visual, not solid. The closed shutter has solid contact. PBR finish channels and procedural wash are not dynamic per-fixture Babylon lights.
 
 Run the focused `invisible-hand-hangar-placement`, `invisible-hand-hangar-approach` and `invisible-hand-main-hangar-scene` tests for edited placements, actual clearance, published slot and collider ownership, both independent Levels entrance seams and cross-LOD invariance. Rendering, pathfinding and World publication are separate concerns.
+
+## Fitted service motion
+
+**Animate service equipment** (`equipmentMotion`) is off by default.
+When enabled, each installed arm keeps its own joints and each visible
+impeller its own angular phase. A rig is absent when `equipment` is off.
+See the [joint and contact contract](../../../props/invisible-hand/hangar-equipment/README.md#live-rig).
+The reference Near preset with service lighting bound used 395 worker
+draws with static fittings and 551 with motion, at the same triangle count.
+The physical survey still describes the initial installation, not a live
+navigation mesh.

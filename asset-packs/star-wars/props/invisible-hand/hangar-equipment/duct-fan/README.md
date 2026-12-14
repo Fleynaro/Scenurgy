@@ -2,7 +2,7 @@
 
 ![Suspended ventilation unit · Roof intake · Babylon HD, deck](hd.jpg)
 
-The usual overhead camera saw only the blank mounting cap. The ceiling socket now selects a view from below, revealing the guard rings, hub and stationary vanes.
+The usual overhead camera saw only the blank mounting cap. The ceiling socket now selects a view from below, revealing the guard rings, hub and impeller vanes.
 
 [Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
 
@@ -14,12 +14,12 @@ The usual overhead camera saw only the blank mounting cap. The ceiling socket no
 
 The upper ring bears directly on the ceiling at Y = 0. Its sloped outer wall
 runs between 6% and 89% of the total drop. The ribs follow that slope even after
-a waist edit. Fixed annular vanes occupy a fraction of each angular pitch.
+a waist edit. Annular vanes occupy a fraction of each angular pitch.
 A backing disc, spindle, guard rings and radial stays are separate physical
 features. The split in a nearly circular extrusion lies under a stay; this
 avoids coincident faces at an exactly closed meridian.
 
-Near and mid views reveal the stationary vanes through the grille. Far view
+Near and mid views reveal the impeller vanes through the grille. Far view
 keeps the silhouette, spindle, main grate and radial pattern without fine
 inner guards or separate vanes. This is a solid fixture, not a passage or a
 simulation of moving air.
@@ -28,7 +28,7 @@ simulation of moving air.
 
 From left to right:
 
-- **Roof intake**: Triple guard with recessed guide vanes.
+- **Roof intake**: Triple guard with recessed impeller blades.
 - **Deep trunk**: Long narrow duct with amber trim.
 - **Shallow grille**: Wide ribbed return with contrasting stays.
 
@@ -45,7 +45,7 @@ The separate `lod` selector only changes the rendering representation.
 | `drop`      | `1.47`     | 0.5–2.8 / 0.01    | Drop from beam (m) |
 | `waist`     | `0.92`     | 0.74–1 / 0.01     | Neck / case radius |
 | `hub`       | `0.29`     | 0.16–0.46 / 0.01  | Hub / case radius  |
-| `fins`      | `12`       | 4–24 / 1          | Static guide vanes |
+| `fins`      | `12`       | 4–24 / 1          | Impeller vanes |
 | `offset`    | `11`       | -45–45 / 1        | Blade azimuth (°)  |
 | `cage`      | `3`        | 1–7 / 1           | Guard rings        |
 | `spokes`    | `3`        | 2–7 / 1           | Radial stays       |

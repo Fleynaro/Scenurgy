@@ -1,3 +1,6 @@
+import type { GalleryMotionParent } from "@scenurgy/asset-sdk";
+import type { MechanismControl } from "@scenurgy/asset-sdk/mechanisms";
+import { mountEquipmentRig } from "../../../props/invisible-hand/hangar-equipment/rig";
 import { levelView } from "../../shared/view";
 import { interiorStage } from "../../shared/interior-stage";
 import {
@@ -60,6 +63,9 @@ export interface MainHangarSceneEdits {
   readonly eta?: Readonly<Record<string, Partial<Eta2Controls>>>;
   readonly openCanopies?: boolean;
   readonly equipment?: boolean;
+  /** Optional per-installed-fixture articulation. An ordinary environment
+   * keeps its original static draw and collision budget. */
+  readonly equipmentMotion?: boolean;
   readonly droids?: boolean;
   readonly approach?: boolean;
 }
@@ -168,6 +174,8 @@ export async function buildMainHangarScene(lod: Detail = 0, edits: MainHangarSce
     assembled.append("parked." + order.id, pose, model);
   }
 
+  const controls: MechanismControl[] = [];
+  const parents: GalleryMotionParent[] = [];
   function equipment(
     kind: EquipmentKind,
     id: string,
@@ -175,7 +183,7 @@ export async function buildMainHangarScene(lod: Detail = 0, edits: MainHangarSce
     yaw: number,
     scope: FixtureEdits = {},
   ) {
-    const prop = buildHangarEquipment(kind, lod, scope);
+    const prop = buildHangarEquipment(kind, lod, scope, edits.equipmentMotion === true);
     const pose = upright(host.pose.position, yaw);
     const local = modulePort(prop.construction, prop.mount);
     // Hanging/wall attachments face their supporting surfaces; deck-born
@@ -189,7 +197,11 @@ export async function buildMainHangarScene(lod: Detail = 0, edits: MainHangarSce
         { ...local, pose: composePoses(pose, local.pose) },
         kind !== "wall-tanks",
       );
-    assembled.append("fixture." + id, pose, prop);
+    const key = "fixture." + id;
+    assembled.append(key, pose, prop);
+    const rig = mountEquipmentRig(prop, { path: [key], pose, part: (part) => key + "." + part });
+    controls.push(...(rig.mechanisms?.controls ?? []));
+    parents.push(...(rig.motionParents ?? []));
     fixtures++;
   }
   if (edits.equipment !== false) {
@@ -252,6 +264,8 @@ export async function buildMainHangarScene(lod: Detail = 0, edits: MainHangarSce
   return {
     ...result,
     crewDoors,
+    ...(controls.length ? { mechanisms: { schemaVersion: 1 as const, controls } } : {}),
+    ...(parents.length ? { motionParents: parents } : {}),
     meshes: backdrop.length ? [...result.meshes, ...backdrop] : result.meshes,
     ...(backdrop.length ? { presentation: "space" as const } : {}),
     facts: {
@@ -329,6 +343,7 @@ const snapshot = (
   openCanopies: true,
   droids: true,
   equipment: true,
+  equipmentMotion: false,
   approach: false,
   ...changes,
 });
@@ -353,6 +368,7 @@ export const mainHangarSceneGallery: GalleryBuilder = {
     { key: "openCanopies", label: "Open Eta-2 canopies", kind: "toggle", group: "Deck" },
     { key: "droids", label: "Static droids", kind: "toggle", group: "Deck" },
     { key: "equipment", label: "Service equipment", kind: "toggle", group: "Deck" },
+    { key: "equipmentMotion", label: "Animate service equipment", kind: "toggle", group: "Deck" },
     { key: "closed", label: "Close flight shutter", kind: "toggle", group: "Access" },
     { key: "approach", label: "Add native crew corridor", kind: "toggle", group: "Access" },
     { key: "spaceView", label: "Space behind mouth", kind: "toggle", group: "Inspection" },
@@ -392,8 +408,18 @@ export const mainHangarSceneGallery: GalleryBuilder = {
     },
   ],
   async build(data, project = levelView) {
-    const { parking, lod, cutaway, closed, spaceView, openCanopies, droids, equipment, approach } =
-      data;
+    const {
+      parking,
+      lod,
+      cutaway,
+      closed,
+      spaceView,
+      openCanopies,
+      droids,
+      equipment,
+      equipmentMotion = false,
+      approach,
+    } = data;
     if (
       typeof parking !== "string" ||
       (lod !== 0 && lod !== 1 && lod !== 2) ||
@@ -403,6 +429,7 @@ export const mainHangarSceneGallery: GalleryBuilder = {
       typeof openCanopies !== "boolean" ||
       typeof droids !== "boolean" ||
       typeof equipment !== "boolean" ||
+      typeof equipmentMotion !== "boolean" ||
       typeof approach !== "boolean"
     )
       throw RangeError("Invalid hangar gallery controls");
@@ -412,6 +439,7 @@ export const mainHangarSceneGallery: GalleryBuilder = {
       openCanopies,
       droids,
       equipment,
+      equipmentMotion,
       approach,
     });
     const { width, height, depth, lamp, gain } = mainHangarDefaults;

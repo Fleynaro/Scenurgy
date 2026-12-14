@@ -267,3 +267,44 @@ export function orientBounds(bounds: AssetBounds, pose: LocalPose): AssetBounds 
     max: [axis(Math.max, 0), axis(Math.max, 1), axis(Math.max, 2)],
   };
 }
+
+/** Refit a local or mounted appliance from fully resolved runtime poses.
+ * @param source - Unchanged contact soup from build/placeHangarEquipment,
+ * one 36-vertex block per oriented box, in construction collider order.
+ * @param poses - Model-space deltas after parent composition. A host may
+ * pass the complete room's sample, but never the local deltas twice.
+ * @param prefix - Same occurrence prefix as the surface owner, including
+ * its final dot. Omit for a standalone assembly.
+ * @param target - Optional scratch buffer, never a view of the bind pose.
+ * @returns Refitted soup. The caller updates its own spatial index. */
+export function poseEquipmentContacts(
+  source: { readonly construction: AssetConstruction; readonly contact: Float32Array },
+  poses: readonly {
+    readonly part: string;
+    readonly translation: Vec3;
+    readonly rotation: LocalPose["rotation"];
+  }[],
+  prefix = "",
+  target = new Float32Array(source.contact.length),
+) {
+  const { construction, contact } = source;
+  if (
+    target.buffer === contact.buffer ||
+    target.length !== contact.length ||
+    contact.length !== construction.colliders.length * 108
+  )
+    throw RangeError("Use a separate matching equipment contact buffer");
+  target.set(contact);
+  const deltas = new Map(poses.map((delta) => [delta.part, delta]));
+  for (const [index, body] of construction.colliders.entries()) {
+    const delta = deltas.get(prefix + body.part);
+    if (!delta) continue;
+    const frame = { position: delta.translation, rotation: delta.rotation };
+    for (let at = index * 108; at < (index + 1) * 108; at += 3)
+      target.set(
+        applyPose([Number(contact[at]), Number(contact[at + 1]), Number(contact[at + 2])], frame),
+        at,
+      );
+  }
+  return target;
+}

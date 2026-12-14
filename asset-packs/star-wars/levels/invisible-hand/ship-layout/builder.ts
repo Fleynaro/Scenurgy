@@ -190,6 +190,7 @@ export async function buildInvisibleHandLayout(
     ...(c.parked ? {} : { parking: [] }),
     droids: false,
     equipment: c.equipment,
+    equipmentMotion: inspectMechanisms && c.equipmentMotion,
     approach: false,
   });
   // The source room declares crew openings on ±X. A rigid quarter turn
@@ -199,6 +200,7 @@ export async function buildInvisibleHandLayout(
     "hangar",
     c.cutaway ? { ...hall, meshes: deckView(hall.complete, c.flightClosed) } : hall,
     centre,
+    inspectMechanisms ? hall.mechanisms?.controls : undefined,
   );
   const doors = hall.crewDoors.map((d) => aboard(d.socket));
   const fore = await crossDeck(deck, doors, 1);
@@ -208,6 +210,13 @@ export async function buildInvisibleHandLayout(
   const result = deck.finish();
   return {
     ...result,
+    ...(inspectMechanisms &&
+      hall.motionParents && {
+        motionParents: hall.motionParents.map(({ part, parent }) => ({
+          part: "hangar." + part,
+          parent: "hangar." + parent,
+        })),
+      }),
     layout: { hangar: centre.position, ...front, ...rear },
     facts: {
       LOD: lod,

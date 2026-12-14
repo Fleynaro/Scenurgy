@@ -30,6 +30,7 @@ Lengths are metres. Aperture dimensions measure the finished walking section. Se
 | Field                                              | Domain            | Reference            | Effect                                                                             |
 | -------------------------------------------------- | ----------------- | -------------------- | ---------------------------------------------------------------------------------- |
 | `lod`, `cutaway`                                   | 0/1/2, boolean    | 1, on                | Near, medium or far stock; selective display-only opening of roofs and room walls. |
+| `equipmentMotion`                                  | boolean           | off                  | Expose each fitted service arm and impeller in the interactive projection.         |
 | `beamPairs`, `parked`, `equipment`, `flightClosed` | 1–4, booleans     | 1, on, on, off       | Cross-members, parked craft, fixtures and physical launch shutter.                 |
 | `foreApproach`, `aftApproach`                      | 3.5–16            | 10, 5.6              | Straight approach before the two bends at each end.                                |
 | `foreRadius`, `aftRadius`                          | 5–11              | 6.8, 7.4             | Elbow centreline radii; run length is πR/2.                                        |
@@ -80,3 +81,11 @@ another pod, or the shaft. Static build and signed contact stay unchanged.
 With **Open docked car** disabled, the installed express car has an independent
 **Express turbolift** control at its shaft occurrence. All landing doors stay
 closed during the preview travel; the capsule hatches retain separate controls.
+
+Enable **Animate service equipment** to retain the hangar's independent
+[appliance rigs](../../../props/invisible-hand/hangar-equipment/README.md#live-rig)
+at their rotated ship mounts. The direct API requires the inspection argument:
+`buildInvisibleHandLayout(0, { equipmentMotion: true }, true)`. Plain
+environment builds keep their static budget. The reference Near preset,
+with service lighting bound, used 905 worker draws with static appliances
+and 1,057 with motion; no extra triangles. The host owns collision refits.

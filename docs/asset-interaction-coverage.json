@@ -950,6 +950,13 @@
       ],
       "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
     },
+    "star-wars/invisible-hand-ceiling-arm": {
+      "controls": [
+        "shoulder, elbow, optional extension and wrist",
+        "split-fork jaw stroke when fitted"
+      ],
+      "evidence": "tests/integration/assets/hangar-service-rig.test.ts"
+    },
     "star-wars/invisible-hand-command-bridge": {
       "controls": [
         "retained fixture emission brightness on installed optical stock"
@@ -961,6 +968,12 @@
         "retained fixture emission brightness on installed optical stock"
       ],
       "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-duct-fan": {
+      "controls": [
+        "impeller phase while vanes resolve"
+      ],
+      "evidence": "tests/integration/assets/hangar-service-rig.test.ts"
     },
     "star-wars/invisible-hand-escape-gallery": {
       "controls": [
@@ -997,6 +1010,13 @@
         "retained fixture emission brightness on installed optical stock"
       ],
       "evidence": "tests/integration/assets/star-wars-service-circuits.test.ts"
+    },
+    "star-wars/invisible-hand-ground-arm": {
+      "controls": [
+        "shoulder, elbow, optional extension and wrist",
+        "split-fork jaw stroke when fitted"
+      ],
+      "evidence": "tests/integration/assets/hangar-service-rig.test.ts"
     },
     "star-wars/invisible-hand-main-hangar": {
       "controls": [

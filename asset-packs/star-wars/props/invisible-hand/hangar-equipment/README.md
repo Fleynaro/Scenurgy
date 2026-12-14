@@ -24,6 +24,31 @@ Three independent example recipes per card. Edit any scalar or component
 without switching back to a style name. Use the linked parameter tables for
 bounds, optional topology, assumptions, images and measured budgets.
 
+## Live rig
+
+Stock angles set the initial shape. Drive `[kind] / shoulder`, `elbow`,
+optional `extension` and `wrist` after generation; 0.5 is the authored
+attitude and the two extremes give ±5° joint trim each. Compose the
+model-space deltas along `motionParents`: moving an elbow carries the wrist,
+and its tooling ports follow their shoe. `grip` spans the actual clear
+width (0 closed, 1 as built) only on split heads. The fixture flange
+and mounting bed never move. No inverse kinematics, payload physics
+or collision motor is implied; `contact` describes the initial placement.
+`poseEquipmentContacts(appliance, poses, prefix, scratch)` refits these oriented
+box proxies from a fully composed game sample without modifying the source.
+The host still owns the spatial index and any attached payload.
+
+For the ventilation unit, `phase` is one full turn; a host should supply
+the fractional part of accumulated revolutions each frame. It is a
+position, not a speed or an automatic clock. No motion is advertised for
+the vane-less far mesh. No actuation on hoses or passive mounted reservoirs.
+Mounted IDs include the placement occurrence; inventories are independent.
+Standalone cards include the rig automatically. The main hangar and ship
+layout keep static equipment by default. Enable **Animate service equipment**
+(`equipmentMotion: true` on the hangar, plus inspection enabled for the
+whole-ship builder) to expose each fitted actuator. Unfitted equipment never
+creates controls; these optional overlays do not write World events.
+
 ## Placement
 
 ```ts

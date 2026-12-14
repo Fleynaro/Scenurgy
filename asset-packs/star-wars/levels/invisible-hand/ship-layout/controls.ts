@@ -33,6 +33,7 @@ const flags = {
   cutaway: [true, "Open inspection view", "View"],
   parked: [true, "Parked vehicles", "Hangar"],
   equipment: [true, "Mounted equipment", "Hangar"],
+  equipmentMotion: [false, "Animate service equipment", "Hangar"],
   flightClosed: [false, "Close flight shutter", "Hangar"],
   dockedOpen: [true, "Open docked car", "Tower"],
 } as const;

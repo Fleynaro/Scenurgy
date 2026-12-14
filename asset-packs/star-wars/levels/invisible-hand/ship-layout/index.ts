@@ -47,6 +47,7 @@ export const shipLayoutGallery: GalleryBuilder = {
         meshes,
         facts,
         ...(source.mechanisms && { mechanisms: source.mechanisms }),
+        ...(source.motionParents && { motionParents: source.motionParents }),
         stage: interiorStage({
           width,
           height,
