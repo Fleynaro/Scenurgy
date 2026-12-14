@@ -165,6 +165,18 @@ export const frames = {
       "fins",
       "fins.upper",
       "fins.lower",
+      // The wider end of each fin is its own real course. Its raised foil
+      // shares that owner but sits slightly proud for depth precision.
+      // Releasing just the centre sheet leaves that foil and its cut lips
+      // behind. Give the actual cap to the geometric island solver too.
+      "fins.upper.crown",
+      "fins.lower.crown",
+      // Load-bearing collars between the pedestal, fin roots and the keel.
+      // Retain the authored gaps between unrelated nozzle decorations.
+      "engines.manifold",
+      "engines.upright",
+      "engines.sump.shoe",
+      "engines.bulkhead",
     ],
     drives: [
       "engines",
