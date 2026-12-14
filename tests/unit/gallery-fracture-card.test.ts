@@ -76,7 +76,7 @@ it("isolates simulation controls and keeps the original receiver, buffers and sy
 });
 
 it("upgrades old settings and preset drafts to disabled, but never repairs malformed input", async () => {
-  const source = new Sheet();
+  const source: GalleryBuilder = new Sheet();
   const card = withGalleryFracture(
     { ...source, build: (v) => Promise.resolve(source.build(v)) },
     (m, v) => Promise.resolve(prepare(m, v)),
@@ -101,13 +101,13 @@ it("upgrades old settings and preset drafts to disabled, but never repairs malfo
   expect((await card.build(enabled)).fracture).toBeDefined();
 });
 
-it("allows private assembly evidence without a second geometry pass", () => {
+it("allows private assembly evidence without a second geometry pass", async () => {
   const source = new Sheet();
   const build = vi.spyOn(source, "build");
   const buildEnabled = vi.fn((v: GalleryValues) => prepare(dry, v));
   const card = withGalleryFracture(source, { buildEnabled });
   const values = { etched: false, bright: true };
-  card.build({ ...values, destructible: true });
+  await card.build({ ...values, destructible: true });
   expect(buildEnabled).toHaveBeenCalledExactlyOnceWith(values);
   expect(build).not.toHaveBeenCalled();
   expect(card.build({ ...values, destructible: false })).toBe(dry);
