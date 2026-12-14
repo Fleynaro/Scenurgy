@@ -30,7 +30,7 @@ const LINE = ["river", "road", "corridor"] as const;
 const POINT = ["object", "cave", "room", "entry", "exit"] as const;
 const BASE = ["id", "kind", "role", "context", "priority", "floor"];
 const NEED = ["classId", "providerId", "params", "context", "yaw"];
-const AXES = ["gothic", "royal", "scifi", "cost", "density"];
+const AXES = ["gothic", "royal", "scifi", "cost", "density", "warmth"];
 const LEGAL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/u;
 const LEGAL_CONTROL = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 

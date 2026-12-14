@@ -13,6 +13,7 @@ export type Context = Readonly<{
   scifi?: number;
   cost?: number;
   density?: number;
+  warmth?: number;
   [key: string]: number | string | undefined;
 }>;
 export type Need = Readonly<{
@@ -118,6 +119,8 @@ export type Asset = Readonly<{
   max: XYZ;
   frontYaw?: number;
   anchor?: XYZ;
+  /** Radius of a native embedded bearing around the placement anchor. */
+  bearingRadius?: number;
 }>;
 export type Resolved =
   | Readonly<{ asset: Asset; issue?: never }>

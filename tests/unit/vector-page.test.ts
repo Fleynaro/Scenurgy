@@ -93,6 +93,39 @@ describe("Vector World page boundary", () => {
     );
   });
 
+  it("resolves a native nature asset and a real aperture from one exterior source", async () => {
+    const map: VectorMap = {
+      ...seedMap,
+      features: [
+        {
+          id: "native-ridge",
+          kind: "area",
+          role: "mountain",
+          points: [
+            { x: -90, z: -90 },
+            { x: 110, z: -90 },
+            { x: 110, z: 110 },
+            { x: -90, z: 110 },
+          ],
+        },
+        { id: "entrance", kind: "point", role: "cave", at: { x: 15.37, z: 48.683 }, yaw: -1.18 },
+        {
+          id: "tree",
+          kind: "point",
+          role: "object",
+          at: { x: 90, z: 90 },
+          need: { classId: "tree" },
+        },
+      ],
+    };
+    const result = await generatePage({ map, page: { x: 0, z: 0 }, lod: 2 });
+    expect(result.instances.some((i) => i.source === "entrance" && i.meshes.length > 0)).toBe(true);
+    const tree = result.instances.find((i) => i.source === "tree");
+    expect(tree?.providerId, JSON.stringify(result.issues)).toBe("nature.branching-tree");
+    expect(tree?.at.x).toBe(90);
+    expect(tree?.at.z).toBe(90);
+  });
+
   it("reports a hard false provider and pre-cancellation instead of relocating the pin", async () => {
     const map: VectorMap = {
       ...seedMap,

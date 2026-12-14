@@ -67,6 +67,15 @@ async function attempt(provider: Provider, request: ResolveRequest): Promise<Res
     for (const [key, value] of Object.entries(request.params ?? {}))
       if (!Object.hasOwn(a.params, key) || a.params[key] !== value)
         return rejection(request, "unsupported", provider.id + ": cannot preserve " + key);
+    if (
+      a.bearingRadius !== undefined &&
+      (!Number.isFinite(a.bearingRadius) ||
+        a.bearingRadius <= 0 ||
+        a.bearingRadius > 64 ||
+        a.anchor === undefined)
+    ) {
+      return rejection(request, "failed", provider.id + ": invalid embedded bearing");
+    }
     // A third-party summary is not proof. Require the published local extent
     // to contain every emitted vertex, allowing only Float32 export noise.
     const actual = assetResult(request, provider.id, a.params, a.meshes, a.frontYaw, a.anchor);

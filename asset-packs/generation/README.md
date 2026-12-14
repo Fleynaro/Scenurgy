@@ -19,3 +19,13 @@ Run the [focused authoring checks](../../tests/unit/vector-authoring.test.ts)
 with `npx vitest run tests/unit/vector-authoring.test.ts`. The acceptance
 matrix includes real desktop Babylon screenshots from the new entry;
 this schema checkpoint has no rendered result yet.
+
+The execution entry, `@scenurgy/generation-pack`, can generate actual
+terrain, water, fitted native caves and exact placements. Open a single
+`openVectorGeneration(map)` for multiple signed page jobs per revision.
+Its `page({ page, lod }, signal)` result is observer-only. Callers that
+transfer geometry must snapshot buffers first if a resolver may reuse them.
+`./providers` exposes the [native class catalog](resolver/README.md).
+The public path also accepts a separate trusted provider catalog for
+substitution tests; unknown or pinned impossible stock is diagnosed.
+Street infill, visible foliage and interior orchestration have separate gates.

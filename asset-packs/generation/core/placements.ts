@@ -109,6 +109,15 @@ function overlaps(a: Bounds, b: Bounds): boolean {
   );
 }
 
+function bearingSamples(center: XZ, radius: number): readonly XZ[] {
+  // A tight ring samples the graded receiving land under an embedded anchor.
+  // The entire visual envelope still participates in collision and residency.
+  return Array.from({ length: 8 }, (_, i) => ({
+    x: center.x + Math.cos((i * Math.PI) / 4) * radius,
+    z: center.z + Math.sin((i * Math.PI) / 4) * radius,
+  }));
+}
+
 function groundFits(p: XZ, corners: readonly XZ[], surface: Surface): number | undefined {
   const radius = Math.max(...corners.map((c) => Math.hypot(p.x - c.x, p.z - c.z)));
   const wet = surface.wetDistance(p);
@@ -233,7 +242,8 @@ export async function placeRequired(
       if (!result) {
         const geometry = await resolve(request);
         if (geometry.asset) {
-          const { classId, providerId, params, min, max, frontYaw, anchor } = geometry.asset;
+          const { classId, providerId, params, min, max, frontYaw, anchor, bearingRadius } =
+            geometry.asset;
           result = {
             asset: {
               classId,
@@ -243,6 +253,7 @@ export async function placeRequired(
               max,
               ...(frontYaw !== undefined ? { frontYaw } : {}),
               ...(anchor !== undefined ? { anchor } : {}),
+              ...(bearingRadius !== undefined ? { bearingRadius } : {}),
             },
           };
         } else {
@@ -269,8 +280,13 @@ export async function placeRequired(
         placements.some((p) => overlaps(p.reservation.bounds, bounds))
       )
         continue;
-      const ground = groundFits(point, corners, surface);
-      if (ground === undefined) continue;
+      const supported = groundFits(
+        point,
+        asset.bearingRadius === undefined ? corners : bearingSamples(point, asset.bearingRadius),
+        surface,
+      );
+      if (supported === undefined) continue;
+      const ground = asset.bearingRadius === undefined ? supported : surface.groundAt(point);
       const at = { ...where, y: ground - pivot.y };
       placements.push({
         obligation: o,

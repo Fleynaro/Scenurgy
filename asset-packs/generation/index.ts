@@ -1,4 +1,5 @@
 export * from "./authoring";
+export { createResolver } from "./resolver";
 export { generatePage, openVectorGeneration } from "./core/page";
 export type { PageGeneration } from "./core/page";
 export type {

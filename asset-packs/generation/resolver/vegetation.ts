@@ -40,7 +40,12 @@ function shape(r: ResolveRequest) {
   }
   const level = ([2, 3, 4] as const)[r.lod];
   const model = treeModel(recipe, level, 256);
-  return assetResult(r, "nature.branching-tree", recipe, model.meshes, 0, root);
+  const checked = assetResult(r, "nature.branching-tree", recipe, model.meshes, 0, root);
+  // The trunk carries this template. The canopy is a clearance envelope,
+  // not dozens of square metres of foundation requiring a level cliff.
+  return checked.asset
+    ? { asset: { ...checked.asset, bearingRadius: recipe.trunkRadius } }
+    : checked;
 }
 
 /** @param classId - Request vocabulary. @param card - Actual native foliage or rock geometry.

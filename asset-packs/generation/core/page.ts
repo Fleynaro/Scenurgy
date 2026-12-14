@@ -4,19 +4,21 @@ import type {
   Issue,
   Lod,
   Page,
+  PageInput,
   PageJob,
   PageResult,
   Provider,
+  Reservation,
   XZ,
 } from "../contracts";
-import { registry } from "../resolver/registry";
-import { surfaceFor, surfaceMeshes } from "../terrain";
+import { createResolver } from "../resolver";
+import { buildTerrain, caveReservations, surfaceFor } from "../terrain";
 import { LIMITS, owner, pageBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
 import { prepareMap } from "./prepare";
 import { compareId } from "./spatial";
 
-type PageOptions = Readonly<{ providers?: readonly Provider[] }>;
+type PageOptions = Readonly<{ providers?: readonly Provider[]; includeDefaults?: boolean }>;
 type LocalJob = Readonly<{ page: Page; lod: Lod }>;
 const flatBounds: Bounds = { min: { x: 0, z: 0 }, max: { x: 0, z: 0 } };
 
@@ -64,24 +66,30 @@ export type PageGeneration = Readonly<{
  */
 export function openVectorGeneration(map: unknown, options: PageOptions = {}): PageGeneration {
   const { issues, prepared } = prepareMap(map);
-  const resolve = registry(options.providers ?? []);
+  const resolve = createResolver(options.providers ?? [], {
+    includeDefaults: options.includeDefaults ?? options.providers === undefined,
+  });
   let prepass: ReturnType<typeof placeRequired> | undefined;
   async function plan(signal?: AbortSignal) {
     if (prepass) return prepass;
     if (!prepared) return { placements: [], failures: [] };
     const sampler = prepared;
-    const cache = new Map<string, ReturnType<typeof surfaceFor>>();
+    const cache = new Map<
+      string,
+      { surface: ReturnType<typeof surfaceFor>; blocked: readonly Reservation[] }
+    >();
     function siteFor(p: XZ) {
       const page = owner(p);
       const key = `${page.x}:${page.z}`;
-      let surface = cache.get(key);
-      if (!surface) {
-        surface = surfaceFor(sampler.forPage(page));
-        const oldest = cache.keys().next().value;
-        if (cache.size >= 12 && oldest !== undefined) cache.delete(oldest);
-        cache.set(key, surface);
-      }
-      return { surface, blocked: [] };
+      const cached = cache.get(key);
+      if (cached) return cached;
+      const local = sampler.forPage(page);
+      const surface = surfaceFor(local);
+      const site = { surface, blocked: caveReservations(local, surface) };
+      const oldest = cache.keys().next().value;
+      if (cache.size >= 12 && oldest !== undefined) cache.delete(oldest);
+      cache.set(key, site);
+      return site;
     }
     const work = placeRequired(prepared, siteFor, resolve, signal);
     prepass = work;
@@ -126,17 +134,29 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           signal,
         );
         if (signal?.aborted) return stop();
-        const instances = [
-          ...surfaceMeshes(bounds, surface, () => false, signal),
-          ...required.instances,
-        ].sort(compareId);
+        const input: PageInput = {
+          page: address,
+          map,
+          bounds,
+          lod: job.lod,
+          contextAt: prepared.contextAt,
+          resolve,
+          reservations: required.reservations,
+          ...(signal ? { signal } : {}),
+        };
+        const terrain = await buildTerrain(input, surface);
+        const instances = [...terrain.instances, ...required.instances].sort(compareId);
+        const dependencies = [
+          ...new Map(
+            [...required.dependencies, ...terrain.dependencies].map((p) => [`${p.x}:${p.z}`, p]),
+          ).values(),
+        ];
         const explicitPending: Issue[] = map.features.flatMap((f) =>
           !f.id.startsWith("~auto:") &&
           (f.role === "city" ||
             f.role === "settlement" ||
             f.role === "district" ||
             f.role === "road" ||
-            f.role === "cave" ||
             f.role === "forest")
             ? [
                 {
@@ -152,7 +172,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         if (
           instances.length > LIMITS.instancesPerPage ||
           bytes(instances) > LIMITS.pageBytes ||
-          required.dependencies.length > LIMITS.dependencyPages
+          dependencies.length > LIMITS.dependencyPages
         )
           return bad(address, bounds, [
             {
@@ -166,8 +186,8 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           page: address,
           bounds,
           instances,
-          dependencies: required.dependencies,
-          issues: [...required.issues, ...explicitPending],
+          dependencies,
+          issues: [...required.issues, ...terrain.issues, ...explicitPending],
         };
       } catch (error) {
         if (signal?.aborted) return stop();
