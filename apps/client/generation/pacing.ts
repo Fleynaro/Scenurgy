@@ -70,3 +70,30 @@ export class PresentationQueue {
     this.frames.length = 0;
   }
 }
+
+/** Offer at most one extra slice between paint opportunities. A held key at
+ * a real edge is still input, not an idle renderer. Use the browser's own
+ * spare-time signal rather than raising the upload limit on every tick.
+ * @param run - One existing bounded upload/retire slice, never a camera tick.
+ * @param host - Optional driver. RAF alone remains sufficient for progress. */
+export function spareSlice(
+  run: () => void,
+  host: Partial<Pick<Window, "requestIdleCallback" | "cancelIdleCallback">> = window,
+) {
+  let id: number | undefined;
+  return {
+    offer() {
+      if (id !== undefined || !host.requestIdleCallback || !host.cancelIdleCallback) return;
+      id = host.requestIdleCallback((deadline) => {
+        id = undefined;
+        // 6 ms at most for the slice target plus 3 ms margin for input.
+        // The last indivisible GL call, like on RAF, may still overshoot.
+        if (!deadline.didTimeout && deadline.timeRemaining() >= 9) run();
+      });
+    },
+    cancel() {
+      if (id !== undefined) host.cancelIdleCallback?.(id);
+      id = undefined;
+    },
+  };
+}

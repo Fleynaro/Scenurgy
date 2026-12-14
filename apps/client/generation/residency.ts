@@ -8,11 +8,13 @@ import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { observer } from "./cameras";
 import type { surfaces } from "./materials";
 import type { FrameData } from "./gateway";
-import { offset } from "./follow";
+import { offset, surveyRunway } from "./follow";
 
 type Group = { part: ProjectedMesh; instances: Instance[] };
 type Binding = Map<AbstractMesh, Group>;
 export interface WindowLease {
+  /** Optional visual-only XZ reach and Y clearance. */
+  readonly runway: ReturnType<typeof surveyRunway>;
   /** Submitted geometry and native mip chains, not driver allocation. */
   readonly bytes: number;
   readonly images: ReadonlySet<Uint8Array>;
@@ -126,6 +128,7 @@ function* build(
     old ? old.origin[1] - origin[1] : 0,
   );
   const warming: [Mesh, ShadowGenerator | undefined][] = [];
+  let ceiling = -Infinity;
   let triangles = 0,
     count = 0;
   const backdrop = [...(frame.surround ?? []), ...(frame.apron ? [frame.apron] : [])];
@@ -199,10 +202,13 @@ function* build(
     if (caster) casters.push(mesh);
     binding.set(mesh, { part, instances });
     templates.set(part, mesh);
+    // Y is invariant under our XZ rebase. Include survey and thin-instance
+    // bounds in the visual clearance, but never expand the native shadow fit.
+    const box = mesh.getBoundingInfo().boundingBox;
+    ceiling = Math.max(ceiling, box.maximumWorld.y);
     if (!horizon.has(part)) {
       // A retained mesh is still drawn at the OLD offset. Fit shadows
       // for the incoming window in advance without moving the live mesh.
-      const box = mesh.getBoundingInfo().boundingBox;
       if (mesh === candidate) {
         low.minimizeInPlace(box.minimumWorld.add(translation));
         high.maximizeInPlace(box.maximumWorld.add(translation));
@@ -237,6 +243,7 @@ function* build(
     departed,
     overlapBytes,
     window: {
+      runway: surveyRunway(frame, ceiling),
       bytes,
       images,
       origin,
@@ -283,6 +290,7 @@ interface Pending {
   readonly work: Upload;
   readonly resolve: (frame: FrameData) => void;
   readonly reject: (failure: unknown) => void;
+  waiting?: boolean;
   needsDrain?: boolean;
   ready?: Ready;
 }
@@ -366,6 +374,12 @@ export class WindowStream {
     pending.reject(new DOMException("Cancelled window", "AbortError"));
   }
 
+  /** No second readiness retry in the same frame, even on an idle host. */
+  get canUseSpareTime() {
+    const job = this.pending;
+    return !!this.retirement || !!(job && !job.ready && !job.waiting && !job.needsDrain);
+  }
+
   /** Do not start synchronous driver queries behind a backlog of draws. */
   get needsDrain() {
     return this.pending?.needsDrain ?? false;
@@ -396,6 +410,7 @@ export class WindowStream {
           const pending = this.pending;
           if (!pending || pending.ready) return;
           try {
+            pending.waiting = false;
             const step = pending.work.next();
             if (step.done) {
               pending.ready = step.value;
@@ -408,7 +423,10 @@ export class WindowStream {
               pending.needsDrain = true;
               return;
             }
-            if (step.value === "wait") return;
+            if (step.value === "wait") {
+              pending.waiting = true;
+              return;
+            }
             bytes += step.value;
           } catch (error) {
             this.pending = undefined;
@@ -428,6 +446,12 @@ export class WindowStream {
         stats.largestBytes = Math.max(stats.largestBytes, bytes);
       }
     }
+  }
+
+  /** @param frame - Exact candidate returned by prepare.
+   * @returns Only clearance data; it is not an active camera or pick lease. */
+  preparedRunway(frame: FrameData) {
+    return this.pending?.frame === frame ? this.pending.ready?.window.runway : undefined;
   }
 
   /** @param frame - Exact object whose matching ticket flight accepted.

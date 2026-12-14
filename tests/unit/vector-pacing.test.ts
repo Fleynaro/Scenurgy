@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { PresentationQueue } from "../../apps/client/generation/pacing";
+import { PresentationQueue, spareSlice } from "../../apps/client/generation/pacing";
 
 function driver() {
   const gl = {
@@ -62,4 +62,37 @@ it("drops invalid syncs on context loss and falls back without WebGL2 or if sync
   fallback.submit(6);
   fallback.poll(7);
   expect(fallback.available).toBe(true);
+});
+
+it("offers only one bounded spare slice with headroom, never at timeout or after cancellation", () => {
+  const work = vi.fn();
+  const jobs = new Map<number, IdleRequestCallback>();
+  let n = 0;
+  const offer = spareSlice(work, {
+    requestIdleCallback(fn) {
+      jobs.set(++n, fn);
+      return n;
+    },
+    cancelIdleCallback(id) {
+      jobs.delete(id);
+    },
+  });
+  const fire = (remaining: number, didTimeout = false) => {
+    jobs.get(n)?.({ didTimeout, timeRemaining: () => remaining });
+    jobs.delete(n);
+  };
+  offer.offer();
+  offer.offer();
+  expect(jobs.size).toBe(1);
+  fire(8);
+  offer.offer();
+  fire(15, true);
+  offer.offer();
+  offer.cancel();
+  fire(12);
+  spareSlice(work, {}).offer();
+  expect(work).not.toHaveBeenCalled();
+  offer.offer();
+  fire(11);
+  expect(work).toHaveBeenCalledTimes(1);
 });

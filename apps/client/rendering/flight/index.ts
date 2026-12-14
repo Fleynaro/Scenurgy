@@ -41,6 +41,9 @@ export interface FlightRange {
   /** @param eye - Proposed logical X/Z. @returns The independently clamped
    * axes of current coverage. This is a pure query before predicting demand. */
   guard(eye: Vec2): Vec2;
+  /** @param eye - Proposed X/Z for a free camera only, not traversal.
+   * @returns Optional wider visual bounds; never used to admit picks or collisions. */
+  observerGuard?(eye: Vec2): Vec2;
   /** @param proposed - Admitted point on the movement ray. @param travel - Horizontal
    * motion before clipping (gaze on the initial stationary frame).
    * @returns Safe logical eye and the current X/Z presentation origin, both in metres. */
@@ -65,7 +68,7 @@ function admitStep(range: FlightRange, from: Vector3, velocity?: Vector3, lift =
   const x = from.x + (velocity?.x ?? 0),
     y = from.y + (velocity?.y ?? 0),
     z = from.z + (velocity?.z ?? 0);
-  const [safeX, safeZ] = range.guard([x, z]);
+  const [safeX, safeZ] = range.observerGuard?.([x, z]) ?? range.guard([x, z]);
   if (!velocity || (safeX === x && safeZ === z)) return [safeX, y, safeZ];
   // A cardinal ray can have a residual sin(π). Never shorten the rest of
   // the segment for that rounding residue; still use the exact safe axis.

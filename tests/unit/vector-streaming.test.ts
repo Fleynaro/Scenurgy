@@ -8,7 +8,7 @@ import { hasVertexAlpha, prepareChannels } from "../../apps/client/generation/ch
 import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
 import { readPacket, packetBytes } from "../../apps/client/generation/packet";
 import { WindowStream, install } from "../../apps/client/generation/residency";
-import { follow } from "../../apps/client/generation/follow";
+import { follow, surveyRunway } from "../../apps/client/generation/follow";
 import type { FrameData } from "../../apps/client/generation/gateway";
 import { surfaces } from "../../apps/client/generation/materials";
 import { sampling } from "../../apps/client/gallery/rendering/quality";
@@ -219,6 +219,7 @@ describe("staged flight projection", () => {
     drain();
     await Promise.resolve();
     expect(flight.status()).toBe("loading");
+    expect(stream.canUseSpareTime).toBe(false);
     expect(flight.guard([226, 64])).toEqual([128, 64]);
     expect(forward()).toEqual([-64, 64]);
     warmed = true;
@@ -272,8 +273,34 @@ it("does no shader readiness queries behind an outstanding WebGL command fence",
   await Promise.resolve();
   for (let i = 0; i < 50; i++) stream.pump(false, false);
   expect(stream.needsDrain).toBe(true);
+  expect(stream.canUseSpareTime).toBe(false);
   expect(readiness).not.toHaveBeenCalled();
   for (let i = 0; i < 20; i++) stream.pump(false, true);
   expect(readiness).toHaveBeenCalledTimes(2);
   expect(stream.commit(await candidate).retained).toBe(1);
+});
+
+it("sets clearance from the actual roof of the full survey, never a clipped ring or the native fit alone", () => {
+  const { create } = sceneForTest();
+  const template = item("tower", 0);
+  const outer = Array.from({ length: 40 }, (_, i) => ({
+    ...template,
+    at: { x: i * 128, y: 70 + i, z: 10 },
+  }));
+  const native = frame(0, [item("core", 0)]);
+  const complete: FrameData = {
+    ...native,
+    horizon: 3,
+    surround: outer,
+    stats: {
+      ...native.stats,
+      horizon: { cells: 40, bytes: 1, hits: 0, sectors: 20, workerMs: 0, wallMs: 0 },
+    },
+  };
+  const lease = install(complete, create);
+  expect(lease.runway).toEqual({ reach: 320, height: 173 });
+  expect(lease.center.y).toBeCloseTo(0);
+  expect(surveyRunway({ ...complete, surround: outer.slice(1) }, 109)).toBeUndefined();
+  expect(surveyRunway({ ...complete, radius: 0 }, 109)).toBeUndefined();
+  expect(surveyRunway({ ...complete, stats: native.stats }, 109)).toBeUndefined();
 });

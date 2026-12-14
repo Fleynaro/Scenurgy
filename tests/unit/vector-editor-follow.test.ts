@@ -3,13 +3,21 @@ import { follow } from "../../apps/client/generation/follow";
 import type { FrameData } from "../../apps/client/generation/gateway";
 import type { Page } from "@scenurgy/generation-pack";
 
-function fixture(center: Page, radius: 0 | 1, anticipate = false, canPublish = () => true) {
+function fixture(
+  center: Page,
+  radius: 0 | 1,
+  anticipate = false,
+  canPublish = () => true,
+  runway: (candidate?: FrameData) => { height: number; reach: number } | undefined = () =>
+    undefined,
+) {
   const requests: { page: Page; accept(): void; reject(): void }[] = [];
   const installed: Page[] = [];
   let cancelled = 0;
   const range = follow({ position: [0, 8, 0], yaw: 0.31, pitch: -0.2 }, center, radius, {
     anticipate,
     canPublish,
+    runway,
     load(page) {
       return new Promise<FrameData>((resolve, reject) => {
         requests.push({
@@ -166,4 +174,76 @@ it("does not move picking or native authority while presentation is deferred", a
   expect(attempt().origin).toEqual([192, 64]);
   expect(installed).toEqual([{ x: 1, z: 0 }]);
   expect(range.guard([300, 64])).toEqual([300, 64]);
+});
+
+describe("high observer sweep", () => {
+  const wide = () => ({ reach: 576, height: 204 });
+  it("admits only a clear high camera, keeps native picking and a page of visual margin, and discards descent", () => {
+    const { range } = fixture({ x: -1, z: 0 }, 1, true, () => true, wide);
+    expect(range.observerGuard?.([900, 64])).toEqual([128, 64]);
+    range.project([-64, 203.99, 64], [0, 0]);
+    expect(range.observerGuard?.([900, 64])).toEqual([128, 64]);
+    range.project([-64, 204, 64], [0, 0]);
+    expect(range.observerGuard?.([900, 64])).toEqual([512, 64]);
+    expect(range.guard([900, 64])).toEqual([128, 64]);
+    expect(range.project([396, 201, 64], [1, 0]).position).toEqual([396, 204, 64]);
+    expect(range.project([396, -40, 64], [0, 0]).position).toEqual([396, 204, 64]);
+    expect(range.project([115, 203, 64], [-1, 0]).position).toEqual([115, 203, 64]);
+    expect(range.observerGuard?.([900, 64])).toEqual([128, 64]);
+    const single = fixture({ x: -1, z: 0 }, 0, true, () => true, wide).range;
+    single.project([-64, 500, 64], [0, 0]);
+    expect(single.observerGuard?.([900, 64])).toEqual([0, 64]);
+  });
+  it("does not churn worker tickets on every crossed cell; reacquires the signed eye directly when idle", async () => {
+    const { range, requests, installed, count } = fixture(
+      { x: 0, z: 0 },
+      1,
+      true,
+      () => true,
+      wide,
+    );
+    range.project([64, 244, 64], [0, 0]);
+    for (const x of [40, -13, -90, -143, -210, -312, -450]) range.project([x, 244, 64], [-1, 0]);
+    expect(requests.map((r) => r.page)).toEqual([{ x: -1, z: 0 }]);
+    requests[0]?.accept();
+    await Promise.resolve();
+    expect(range.project([-450, 244, 64], [0, 0])).toEqual({
+      position: [-450, 244, 64],
+      origin: [-64, 64],
+    });
+    expect(range.guard([-450, 64])).toEqual([-256, 64]);
+    range.project([-450, 244, 64], [0, 0]);
+    expect(requests[1]?.page).toEqual({ x: -4, z: 0 });
+    requests[1]?.accept();
+    await Promise.resolve();
+    range.project([-450, 244, 64], [0, 0]);
+    expect(installed).toEqual([
+      { x: -1, z: 0 },
+      { x: -4, z: 0 },
+    ]);
+    expect(count()).toBe(0);
+    expect(range.project([-450, 189, 64], [0, 0]).position).toEqual([-450, 189, 64]);
+  });
+  it("rejects a stale handoff that would place the camera over an unproven or taller incoming ring", async () => {
+    const { range, requests, installed, count } = fixture(
+      { x: 0, z: 0 },
+      1,
+      true,
+      () => true,
+      (candidate) => (candidate ? { height: 300, reach: 576 } : wide()),
+    );
+    range.project([64, 244, 64], [0, 0]);
+    range.project([140, 244, 64], [1, 0]);
+    requests[0]?.accept();
+    await Promise.resolve();
+    range.project([599, 244, 64], [1, 0]);
+    expect(count()).toBe(1);
+    expect(installed).toHaveLength(0);
+    expect(requests[1]?.page).toEqual({ x: 4, z: 0 });
+    range.project([64, 244, 64], [-1, 0]);
+    requests[1]?.accept();
+    await Promise.resolve();
+    expect(range.project([64, 244, 64], [0, 0]).origin).toEqual([64, 64]);
+    expect(installed).toHaveLength(0);
+  });
 });

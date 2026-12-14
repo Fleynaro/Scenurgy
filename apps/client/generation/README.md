@@ -65,7 +65,10 @@ the most recent successful window is reused, within this tab.
   before its normal handoff. A reversal towards the centre cancels the
   speculative ticket. Handoff is still 8 m beyond a page edge; a single
   page transfers at the edge. There is no unloaded terrain under the moving observer:
-  travel waits at the loaded limit on a slow or refused neighbouring job.
+  ground-level travel waits at the loaded limit on a slow or refused job.
+  High above a complete neighbourhood, Fly has additional camera-only
+  runway above the real survey. To descend there, wait for the native
+  neighbourhood to arrive or return over the current one.
   Returning to a prior centre regenerates its deterministic content.
 - **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
   **Standard** and **HD** are separate from geometry: they change GPU
@@ -336,3 +339,51 @@ are not all rendered frames. SwiftShader still took seconds to complete
 some views. This probe kept the original native edge guard and the eye
 still waited 2.8–8.5 seconds per window there. Never infer seamless
 boosted travel from the short JS times alone.
+
+### Camera clearance during rapid overflight
+
+A high free camera can now cross the native edge **without widening that
+edge for gameplay**. This applies only to an exterior neighbourhood with
+a complete packet-checked survey. The camera must first clear every
+projected roof, thin instance and terrain bound by half a page (64 m).
+It can then use a square up to ±576 m in Wide or ±320 m in Compact,
+leaving a full survey page before the coarse apron. A clipped survey,
+Detail only, single pages, indoor scenes and lower cameras keep the
+original range. There is no extra worker, lower texture setting or
+implicit LOD switch.
+
+The camera cannot descend below clearance outside native coverage.
+Discarded motion is never replayed. A still-useful worker request is
+allowed to finish instead of being continually cancelled as the eye
+crosses cells. A candidate whose ring is clipped or too high to accept
+the current camera cannot replace the visible window under that distant
+eye. The next request can catch up to the signed page under the eye
+directly. It still has to build and admit the complete native window.
+The free camera is a preview, not pathfinding: the horizon remains
+non-pickable, non-colliding and excluded from native shadows and counts.
+
+An edge wait is not the same as a busy JS thread. When no view needs
+submitting and no presentation fences remain, a browser that offers at
+least 9 ms of idle time can grant one extra normal 6 ms idle preparation
+slice before the next animation tick. It never advances controls,
+publishes, retries a blocked shader, or adds a draw. No timeout or
+self-rescheduling loop: input, a new frame or shutdown takes priority.
+The ordinary RAF slices still work without requestIdleCallback. GL calls
+are indivisible, so this target is not a hard deadline.
+
+Repeating the same 33.5-second Shift+D probe above (Aerial at 243.95 m)
+gave identical initial JPEG bytes, 1,996 templates and 977,893 triangles.
+The camera first reached x=768 m at 30.93 s with fence admission alone,
+10.95 s with the observer sweep, and 9.82 s with the sweep plus spare-time
+staging. The latter two crossed x=1,400 m at 21.98 and 17.39 s. These
+are separate software-WebGL runs, not a stable hardware benchmark. Later
+pages are less dense; comparing final draw counts would be misleading.
+
+The final trace had 1,964 animation ticks, only 80 submitted views, and
+11 committed windows. The longest animation callback gap was 108 ms.
+The longest frame-to-frame **submission** gap was still 4.23 s at a real
+loaded edge (5.44 s without spare time). The 174 idle slices generally
+fit a frame, but the largest indivisible piece took the slice to 38 ms.
+At x=3,584 m the next window was refused and the camera stayed at the
+last loaded limit. Neither a responsive event loop nor a wider flight
+corridor guarantees an uninterrupted route or an unlimited map budget.

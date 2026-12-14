@@ -16,7 +16,7 @@ import type { FlightSession } from "../rendering/flight";
 import { viewpoints } from "./cameras";
 import { surfaces } from "./materials";
 import type { FrameData, VectorGateway } from "./gateway";
-import { PresentationQueue } from "./pacing";
+import { PresentationQueue, spareSlice } from "./pacing";
 import { follow } from "./follow";
 import { install, WindowStream, type UploadStats } from "./residency";
 import { pageKey } from "./window";
@@ -137,6 +137,7 @@ export function present(
         follow(eye, frame.center, frame.radius, {
           anticipate: !!frame.horizon,
           canPublish: () => presentable,
+          runway: (candidate) => (candidate ? stream.preparedRunway(candidate) : lease.runway),
           load: (center) =>
             stream.prepare(
               gateway.generate(
@@ -257,7 +258,17 @@ export function present(
       if (!settled && !disposed)
         onFail(Error("The GPU did not finish compiling the scene. Try a smaller window."));
     }, 45000);
+    const spare = spareSlice(() => {
+      if (disposed || document.hidden || !session || dirty || !settled || !queue.clear) return;
+      try {
+        if (stream.canUseSpareTime) stream.pump(true, true);
+      } catch (error) {
+        engine.stopRenderLoop();
+        onFail(error);
+      }
+    });
     engine.runRenderLoop(() => {
+      spare.cancel();
       if (disposed || document.hidden || !canvas.clientWidth) return;
       try {
         const moving =
@@ -274,7 +285,10 @@ export function present(
         // next window needs its first shader queries, stop adding GPU debt.
         presentable = queue.available && !stream.needsDrain;
         if (session && !idle && flight.advance(presentable)) dirty = Math.max(dirty, 1);
-        if (idle || !presentable || (session && !dirty && settled)) return;
+        if (idle || !presentable || (session && !dirty && settled)) {
+          if (session && !dirty && settled && queue.clear && stream.canUseSpareTime) spare.offer();
+          return;
+        }
         dirty = Math.max(0, dirty - 1);
         // Reserve depth precision for centimetre-scale curbs. A five-centimetre
         // street near plane also used at 400 m would alias separate asphalt
@@ -363,6 +377,7 @@ export function present(
         resize.disconnect();
         engine.stopRenderLoop();
         for (const name of events) canvas.removeEventListener(name, wake);
+        spare.cancel();
         queue.dispose();
         flight.dispose();
         stream.cancel();
