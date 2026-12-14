@@ -37,12 +37,24 @@ shell and HD materials. The cut creates a bevel, aggregate finish and an
 opaque rear surface inside the room, not a route outside. The Level's
 higher-detail builds may first expose applied panels or trim.
 
-#![TIE fighter with a detached starboard wing and its port wing still attached](tie-separated-wing.jpg)
+![TIE fighter with a detached starboard wing and its port wing still attached](tie-separated-wing.jpg)
 
 **TIE example:** The hit separates the starboard wing's support rather than
 hiding a preview copy of the whole ship. The port array remains attached.
 The draw contains the independently moving wing and local fragments, with
 no baked impact light in the surface maps.
+
+![A windshield opening, a thin transparent edge and short stress lines in the remaining pane](windshield-fracture.jpg)
+
+**Windshield:** Front glazing removed locally, with the retained pane
+behind it and no thick opaque ring. The tapered marks are local visual
+stress lines, not a dynamic crack-propagation simulation.
+
+![Wood fibres and subdued growth rings on the cut of a rooted stump](timber-stump.jpg)
+
+**Timber stump:** Branching tree in Near geometry. Its real root collar
+stays anchored after a complete crown separates. The remaining exposed
+core has wood rather than rock or metallic stock.
 
 **Worker/player check:** In the actual Models app, open the first Houses
 preset (Alpine lodge), enter Flight, select HD and enable damage. A centre
