@@ -13,7 +13,7 @@ import type {
   XYZ,
   XZ,
 } from "../contracts";
-import { boundsOf, inBounds, owner, pointInPolygon, segmentDistance } from "./geometry";
+import { boundsOf, dice, inBounds, owner, pointInPolygon, segmentDistance } from "./geometry";
 import type { Obligation, Prepared } from "./prepare";
 import { compareId, touches } from "./spatial";
 
@@ -207,7 +207,7 @@ export async function placeRequired(
   // Exact source pins have precedence over flexible quotas. The two groups
   // retain deterministic author identity ordering, never completion order.
   const obligations = [...compiled.obligations].sort(
-    (a, b) => Number(!!a.area) - Number(!!b.area) || compareId(a, b),
+    (a, b) => Number(!!a.area) - Number(!!b.area) || b.priority - a.priority || compareId(a, b),
   );
   for (const o of obligations) {
     if (signal?.aborted)
@@ -217,6 +217,8 @@ export async function placeRequired(
       failures.push({ obligation: o, issue: params.issue });
       continue;
     }
+    const occurrenceSeed =
+      1 + Math.floor(dice(compiled.map.seed, JSON.stringify(["required", o.id])) * 2147483646);
     let done = false;
     let declined: Issue | undefined;
     const perAsset = new Map<
@@ -231,16 +233,19 @@ export async function placeRequired(
       const request: ResolveRequest = {
         ...o.need,
         id: o.id,
-        seed: compiled.map.seed,
+        seed: occurrenceSeed,
         lod: 2,
         params: params.values,
         context,
-        ...(signal ? { signal } : {}),
       };
       const key = JSON.stringify(Object.entries(context).sort());
       let result = perAsset.get(key);
       if (!result) {
-        const geometry = await resolve(request);
+        const geometry = await resolve({
+          ...request,
+          reserveLods: true,
+          ...(signal ? { signal } : {}),
+        });
         if (geometry.asset) {
           const { classId, providerId, params, min, max, frontYaw, anchor, bearingRadius } =
             geometry.asset;

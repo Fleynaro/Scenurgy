@@ -73,8 +73,16 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     { includeDefaults: defaults },
   );
   let prepass: ReturnType<typeof placeRequired> | undefined;
-  async function plan(signal?: AbortSignal) {
-    if (prepass) return prepass;
+  async function plan(signal?: AbortSignal): ReturnType<typeof placeRequired> {
+    if (prepass) {
+      const active = prepass;
+      const result = await active;
+      if (result.failures.some((f) => f.issue.code === "cancelled") && !signal?.aborted) {
+        if (prepass === active) prepass = undefined;
+        return plan(signal);
+      }
+      return result;
+    }
     if (!prepared) return { placements: [], failures: [] };
     const sampler = prepared;
     const cache = new Map<

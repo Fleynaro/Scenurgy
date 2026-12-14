@@ -7,6 +7,7 @@ import { compareId, expand, featureBounds, pointBounds, spatialIndex } from "./s
 export type Obligation = Readonly<{
   id: string;
   source: string;
+  priority: number;
   need: Need;
   floor?: number;
   points: readonly XZ[];
@@ -119,6 +120,7 @@ function requirements(map: VectorMap): readonly Obligation[] {
       list.push({
         id: "pin:" + feature.id,
         source: feature.id,
+        priority: feature.priority ?? 0,
         ...floor,
         need: { ...n, ...(yaw === undefined ? {} : { yaw }) },
         points: [feature.at],
@@ -131,6 +133,7 @@ function requirements(map: VectorMap): readonly Obligation[] {
           list.push({
             id: key,
             source: feature.id,
+            priority: feature.priority ?? 0,
             ...floor,
             area: feature,
             need,

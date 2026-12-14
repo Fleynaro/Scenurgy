@@ -109,6 +109,7 @@ export type ResolveRequest = Need &
     maxWidth?: number;
     maxDepth?: number;
     route?: RouteSpec;
+    reserveLods?: true;
   }>;
 export type Asset = Readonly<{
   classId: string;
@@ -129,6 +130,7 @@ export type Resolve = (request: ResolveRequest) => Promise<Resolved>;
 export type Provider = Readonly<{
   id: string;
   classes: readonly string[];
+  variableFootprint?: true;
   build: (request: ResolveRequest) => Promise<Resolved>;
 }>;
 export type Surface = Readonly<{
