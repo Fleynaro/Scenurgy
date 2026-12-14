@@ -34,12 +34,19 @@ for (const [prefix, count] of [
   ["venator-", 11],
 ] as const) {
   it(
-    "keeps a finite stage on every " + prefix + " interior or fitting, independently of LOD",
+    "keeps a finite stage on every " +
+      prefix +
+      " interior, fitting or landmark, independently of LOD",
     async () => {
       const group = cards.filter(
         (c) => c.id.startsWith(prefix) || (prefix === "jedi-temple-" && c.id === "jedi-archives"),
       );
-      expect(group.length).toBeGreaterThanOrEqual(count);
+      // The city landmark and room kits share a naming prefix, not a camera.
+      // Adding the exterior must never compensate for a missing indoor card.
+      const landmarks = group.filter((item) => item.category === "City / Landmarks");
+      expect(group.length - landmarks.length).toBeGreaterThanOrEqual(count);
+      if (prefix === "jedi-temple-")
+        expect(landmarks.map(({ id }) => id)).toContain("jedi-temple-exterior");
       for (const item of group) {
         const { card, values } = installed(item.id);
         const patch = Object.hasOwn(values, "cutaway") ? { cutaway: false } : {};
@@ -48,7 +55,10 @@ for (const [prefix, count] of [
         );
         const stage = intact.stage;
         if (!stage || !stage.camera) throw Error("An intact study needs a view: " + card.id);
-        expect(["deck", "interior"]).toContain(stage.profile);
+        if (landmarks.includes(item)) {
+          expect(stage).toMatchObject({ profile: "landscape", floor: "none", sky: "day" });
+          expect(stage.lights).toHaveLength(2);
+        } else expect(["deck", "interior"]).toContain(stage.profile);
         expect(stage.camera.every(Number.isFinite)).toBe(true);
         const [x, y, z, a, b, c, fov] = stage.camera;
         expect(Math.hypot(a - x, b - y, c - z)).toBeGreaterThan(0.015);

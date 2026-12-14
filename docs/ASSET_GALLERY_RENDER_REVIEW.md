@@ -2,8 +2,9 @@
 
 The [frame index](asset-gallery-review.json) maps every installed Models
 card to a visually reviewed native Babylon image and its SHA-256 digest.
-This review covers **452 cards in 22 asset packs**. It is one accepted
-representative view per card, not certification of every preset, control
+The [catalog check](../tests/integration/assets/gallery-render-evidence.test.ts)
+compares every installed key and image digest against that index. Each entry
+covers one accepted view, not certification of every preset, control
 combination, LOD or camera angle. Selected materials also have matched
 close or grazing frames. The original renders are linked from the
 corresponding builder or module READMEs.
@@ -14,11 +15,12 @@ In Models, turn **Scene** on, select **Scene view** and choose **HD**.
 The same shared orbit, deck, interior and landscape lighting profiles
 are reused across packs. Use **Scene** off for neutral inspection.
 Quality changes sampling, not the chosen geometry LOD, model,
-collision, or saved World. The planet builder’s optional
-**Close-up maps · 2K** evaluates the seeded material at higher native
-resolution; it does not upscale a frame and it costs more texture
-memory. The regular planet preset does not silently allocate those maps
-when you switch to HD.
+collision, or saved World. The standalone [planet and small-body cards](../asset-packs/cosmos/worlds/README.md#near-inspection-maps)
+resample their seeded material at Near LOD: **Eco** selects a 512-pixel
+primary map, **Standard** 1K, **HD** 2K and **Ultra HD** 4K. Higher tiers
+cost more texture memory, not extra triangles. Mid and Far do not allocate
+these maps. The shared quality control replaces the old close-up checkbox;
+the space-system composer keeps its own budgets.
 
 The [batch capture tool](../tools/provider-fixtures/README.md#catalog-review-captures)
 supports explicit cameras, bounded native 16:9 dimensions, and lossless

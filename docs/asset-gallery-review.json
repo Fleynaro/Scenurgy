@@ -889,32 +889,32 @@
     {
       "key": "levels/adapter",
       "image": "asset-packs/levels/context-adapter.jpg",
-      "sha256": "051df5580fb6d132822846d470fad85004c6d582730fe275e50767b2024832e9"
+      "sha256": "5bb5f52987ca0d3e5cb7357a8ce85234ae9ae37a4bfc8baf4021755c7318d881"
     },
     {
       "key": "levels/chamber",
       "image": "asset-packs/levels/context-chamber.jpg",
-      "sha256": "79a6b0625dd570d0a4b61ec7508eec7c8f0709406aca14e8b21a5c76d4c9f5c4"
+      "sha256": "c458251bd615d6c594a61d058a84c59f0043f38cf062725877ac443b316a9e78"
     },
     {
       "key": "levels/corridor",
       "image": "asset-packs/levels/context-corridor.jpg",
-      "sha256": "8b64d90ed15fc893753a8d2ad86dc595cd5a240cb53ca72e944518e44a45fe00"
+      "sha256": "c1e6a774ef1bba7531a7d6c9301799e8205b8f8017534432a9c6112de011ceb7"
     },
     {
       "key": "levels/gate",
       "image": "asset-packs/levels/context-gate.jpg",
-      "sha256": "822cb1e15ef9c1e680de9eecea7460d53915a450a64754340fe9e9028edc6510"
+      "sha256": "a0819b3a2f6009b82d30ab88b0ad8489c7bed061c63e8a16c9355d1dffb4e127"
     },
     {
       "key": "levels/layout",
       "image": "asset-packs/levels/context-layout.jpg",
-      "sha256": "6e0c208d9888e11dc1426b94a54116f5cfc9b5ad82a1677b9e8124a4cd34b5a5"
+      "sha256": "503f92efb0eb730e6005299ddd6207c89f2ee5ca14881c05a5bac0bf44b43605"
     },
     {
       "key": "levels/stairs",
       "image": "asset-packs/levels/context-stairs.jpg",
-      "sha256": "3fcbd3ec29fc5555752e4aa5db2b7a7d55da90ab0686ee62b320e7b7e50503c9"
+      "sha256": "a0ed40f009caaf6c5127cd602cf8ee973a8be675781366a80840863f1aef51e9"
     },
     {
       "key": "meridian/tidemark",
@@ -1110,101 +1110,6 @@
       "key": "settlement/level-pavement",
       "image": "asset-packs/settlement/previews/hd/level-pavement.jpg",
       "sha256": "bfd5026008de5c359266f09bf132da6c1b211201d600402e5ab2362905bfe7da"
-    },
-    {
-      "key": "settlement/site-bed",
-      "image": "asset-packs/settlement/previews/hd/site-bed.jpg",
-      "sha256": "0c638f583c5859b40e89fca53d1d6f99c1a93a441a12cfb75b7f907f053fb2c9"
-    },
-    {
-      "key": "settlement/site-bench",
-      "image": "asset-packs/settlement/previews/hd/site-bench.jpg",
-      "sha256": "8919bc3400a10c965d24742eebe777184c643d3ae065c54b2f9fe36c9a21b241"
-    },
-    {
-      "key": "settlement/site-boat",
-      "image": "asset-packs/settlement/previews/hd/site-boat.jpg",
-      "sha256": "d36198bcca051576b7bc90fa2e83697f528dc0fe6a4c844d5c6dc5e083f77ab0"
-    },
-    {
-      "key": "settlement/site-cave",
-      "image": "asset-packs/settlement/previews/hd/site-cave.jpg",
-      "sha256": "e03dcc3339d292c9dd1095770d1479c536018f9d86acd7747ae9f3d3af594519"
-    },
-    {
-      "key": "settlement/site-hall",
-      "image": "asset-packs/settlement/previews/hd/site-hall.jpg",
-      "sha256": "4bcbc18c697ef172a7446c2e7f5c7f6959de43c48a1678597254a6dbddc27c48"
-    },
-    {
-      "key": "settlement/site-house",
-      "image": "asset-packs/settlement/previews/hd/site-house.jpg",
-      "sha256": "b8e70296047801c2dff30aa228952fea13035f54a65cfb54668a14dd66a7bd18"
-    },
-    {
-      "key": "settlement/site-lamp",
-      "image": "asset-packs/settlement/previews/hd/site-lamp.jpg",
-      "sha256": "6bd621bcfb846aae54db2f379c46b95b3bcf8d1af9032404a0df72d409c20f08"
-    },
-    {
-      "key": "settlement/site-pad",
-      "image": "asset-packs/settlement/previews/hd/site-pad.jpg",
-      "sha256": "7dabb28e0a75da44baedcb08f0f055076bb9686cee90f70e489c71735e6cff5f"
-    },
-    {
-      "key": "settlement/site-rock",
-      "image": "asset-packs/settlement/previews/hd/site-rock.jpg",
-      "sha256": "24c11ae8ee8dccd63f4e672dc38dd07422eb21e888bbf2ee71f406550fbb6f4a"
-    },
-    {
-      "key": "settlement/site-room",
-      "image": "asset-packs/settlement/previews/hd/site-room.jpg",
-      "sha256": "de19bfac07cca79b543a14c5e8fac8799450510389e48d1b3ec8ea26405e70e3"
-    },
-    {
-      "key": "settlement/site-seat",
-      "image": "asset-packs/settlement/previews/hd/site-seat.jpg",
-      "sha256": "c9fbc796da8272bb6eca4123fbe22ed73b3085958e723a696bf971196242811b"
-    },
-    {
-      "key": "settlement/site-shelf",
-      "image": "asset-packs/settlement/previews/hd/site-shelf.jpg",
-      "sha256": "33ffbce0a80bc03114f5153f53509b62b1bf5c46f18db4e28836cbe148b68b62"
-    },
-    {
-      "key": "settlement/site-stall",
-      "image": "asset-packs/settlement/previews/hd/site-stall.jpg",
-      "sha256": "84cb1c1db9dfd0b951cc1ee39a418ee7cd81b23efdcf5acef699e33b019be7de"
-    },
-    {
-      "key": "settlement/site-surface",
-      "image": "asset-packs/settlement/previews/hd/site-surface.jpg",
-      "sha256": "b524cca6bfa1e55af1c419cf6e4b7be6b248d062e6823af8eabd0f699c9d0a8c"
-    },
-    {
-      "key": "settlement/site-table",
-      "image": "asset-packs/settlement/previews/hd/site-table.jpg",
-      "sha256": "a8b30176257c475979d2a3735b787934355ebd6469de68933099bedaffbb7609"
-    },
-    {
-      "key": "settlement/site-tent",
-      "image": "asset-packs/settlement/previews/hd/site-tent.jpg",
-      "sha256": "eb9eba3ab8997208b2d19279f4b10514d24182549e646f5821793e07eeecf5ab"
-    },
-    {
-      "key": "settlement/site-tower",
-      "image": "asset-packs/settlement/previews/hd/site-tower.jpg",
-      "sha256": "d60e341d94c7ae2de568cebd5312a6f2e1e9452883fb9ecf590824b8c6b15e8a"
-    },
-    {
-      "key": "settlement/site-tree",
-      "image": "asset-packs/settlement/previews/hd/site-tree.jpg",
-      "sha256": "d0a33fccb1e7ce5d4210c02c8bce91c4b67b77ba2009e40a6807d2d1aba6fd6f"
-    },
-    {
-      "key": "settlement/site-well",
-      "image": "asset-packs/settlement/previews/hd/site-well.jpg",
-      "sha256": "9bb6d5c1927b9836320cc67246aa4c559c09917018524c189c2423899215a239"
     },
     {
       "key": "star-wars/acclamator",
@@ -1899,7 +1804,7 @@
     {
       "key": "star-wars/venator",
       "image": "asset-packs/star-wars/spacecraft/ships/venator/refit-keel-hd.jpg",
-      "sha256": "6f2d42dd6660b5cfc63ce222c553094498f9eeec10e6cc78817daff54dccb80d"
+      "sha256": "9d30fade9085e6b019114c9bebed2dd5f09088011a9b4fc702d70c3e3787031a"
     },
     {
       "key": "star-wars/venator-aft-hangar",
