@@ -20,15 +20,20 @@ async function execute(
   observe: Observation,
   trace: PlayerControls["trace"],
   prepare: LevelsMaterializer,
+  edition: "static" | "interactive",
 ) {
   signal.throwIfAborted();
   if (source.kind === "restored") {
     // A grounded bookmark is not an interior survey pose.
-    if (source.viewpoint) throw new PlayerRefusal("A level cannot restore a ground observer.");
+    if (source.viewpoint && edition === "static")
+      throw new PlayerRefusal("A level cannot restore a ground observer.");
     return source.journal;
   }
   const { request } = source;
-  const [installed, recipient] = await Promise.all([levelsWorld(), levelsCapability(prepare)]);
+  const [installed, recipient] = await Promise.all([
+    levelsWorld(edition),
+    levelsCapability(prepare, edition),
+  ]);
   signal.throwIfAborted();
   const journal = new WorldJournal(playerGenesis(request, installed.metadata.lock), {
     instrumentation: { start: observe },
@@ -60,8 +65,9 @@ export async function receiveLevels(
   observe: Observation,
   prepare: LevelsMaterializer,
   trace?: PlayerControls["trace"],
+  edition: "static" | "interactive" = "static",
 ) {
-  const journal = await execute(source, signal, observe, trace, prepare);
+  const journal = await execute(source, signal, observe, trace, prepare, edition);
   const { head, view } = journal.snapshot();
   const current = () => {
     signal.throwIfAborted();

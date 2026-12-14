@@ -10,10 +10,16 @@ import {
   currentStamp,
   isCheckpointDigest,
   readGroundViewpoint,
+  readSimulationBookmark,
   slotKey,
   slotStamp,
 } from "./checkpoint-slot";
-import type { CheckpointSlot, CheckpointSlotStamp, GroundViewpoint } from "./checkpoint-slot";
+import type {
+  CheckpointSlot,
+  CheckpointSlotStamp,
+  GroundViewpoint,
+  SimulationBookmark,
+} from "./checkpoint-slot";
 export { CheckpointSlotConflict } from "./checkpoint-slot";
 export type { CheckpointSlot, CheckpointSlotStamp } from "./checkpoint-slot";
 
@@ -86,6 +92,7 @@ export class RootCheckpointStore {
     expected: CheckpointSlotStamp | null,
     journal: WorldJournal,
     viewpoint?: GroundViewpoint,
+    simulation?: SimulationBookmark,
   ): Promise<CheckpointSlot> {
     return this.measured("world.checkpoint.slot.save", async () => {
       // Snapshot every mutable host input before the first await; no hashing or replay inside IDB.
@@ -93,6 +100,8 @@ export class RootCheckpointStore {
       const key = slotKey(slot),
         prior = expected === null ? null : slotStamp(expected);
       const record = { format, checkpoint: journal.captureRootCheckpoint(this.receiptBudget) };
+      const sampled = readSimulationBookmark(simulation);
+      const clock = sampled?.revision === record.checkpoint.head.revision ? sampled : undefined;
       const digest = await canonicalHash(record);
       return this.transaction<CheckpointSlot>("readwrite", (rows, stage, stop) => {
         const cursor = rows.openCursor(key);
@@ -102,12 +111,20 @@ export class RootCheckpointStore {
             // The archive and pointer are in one object store and one strict transaction. A
             // quota abort after either request cannot leave a dangling pointer or orphan artifact.
             rows.put(record, digest);
-            rows.put({ ...next, ...(camera && { viewpoint: camera }) }, key);
+            rows.put(
+              {
+                ...next,
+                ...(camera && { viewpoint: camera }),
+                ...(clock && { simulation: clock }),
+              },
+              key,
+            );
             stage(
               Object.freeze({
                 generation: next.generation,
                 digest,
                 ...(camera && { viewpoint: camera }),
+                ...(clock && { simulation: clock }),
                 head: record.checkpoint.head,
               }),
             );

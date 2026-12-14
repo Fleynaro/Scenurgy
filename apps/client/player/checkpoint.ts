@@ -1,6 +1,6 @@
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import type { GroundViewpoint } from "../world/checkpoint-slot";
+import type { GroundViewpoint, SimulationBookmark } from "../world/checkpoint-slot";
 import type { WorldJournal } from "@scenurgy/world";
 import { resolvePlayerCatalog } from "./capabilities/registry";
 import { pinPlayerContinue } from "./continue-source";
@@ -30,6 +30,7 @@ export async function savePlayerWorld(
   expected: CheckpointSlotStamp | null,
   observe?: Observe,
   viewpoint?: GroundViewpoint,
+  simulation?: SimulationBookmark,
 ): Promise<CheckpointSlotStamp | undefined> {
   try {
     const saved = await new RootCheckpointStore(indexedDB, observe).saveSlot(
@@ -37,6 +38,7 @@ export async function savePlayerWorld(
       expected,
       journal,
       viewpoint,
+      simulation,
     );
     return { digest: saved.digest, generation: saved.generation };
   } catch (error) {
@@ -80,5 +82,5 @@ export async function restoreBookmarkedPlayer(
   // The projection receives a cold fork, never a second root writer with the old identity.
   const journal = await archive.restore(saved.digest, genesis, continuation);
   pinPlayerContinue(journal, saved.head, continuation);
-  return { capability, viewpoint: saved.viewpoint, journal };
+  return { capability, viewpoint: saved.viewpoint, simulation: saved.simulation, journal };
 }

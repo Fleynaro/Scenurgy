@@ -52,7 +52,7 @@ export function ownerOf(source: GalleryMesh) {
 /** @param mesh - Retained rigid draw. @param pose - Delta from its generated state.
  * @param matrix - Scratch storage, copied by Babylon. Batches, textures, indices
  * and the provider's original vertex stream stay immutable throughout travel. */
-function transform(mesh: Mesh, pose: MechanismPose, matrix: Matrix) {
+export function applyMechanismTransform(mesh: Mesh, pose: MechanismPose, matrix: Matrix) {
   if (mesh instanceof AffineDraw) {
     if (pose.linear) {
       const [a, b, c, d, e, f, g, h, i] = pose.linear;
@@ -138,7 +138,7 @@ export function createInteractionPlayer(
   }
   function apply(control: MechanismControl) {
     for (const pose of state(control).poses(tick))
-      for (const mesh of byPart.get(pose.part) ?? []) transform(mesh, pose, matrix);
+      for (const mesh of byPart.get(pose.part) ?? []) applyMechanismTransform(mesh, pose, matrix);
     update(control);
   }
   if (previous) {

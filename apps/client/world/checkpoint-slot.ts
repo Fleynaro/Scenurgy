@@ -1,9 +1,9 @@
 import { isSurfaceIndex, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
-import type { GroundViewpoint } from "@scenurgy/player-sdk";
+import type { GroundViewpoint, SimulationBookmark } from "@scenurgy/player-sdk";
 import type { WorldHead } from "@scenurgy/world";
 
-export type { GroundViewpoint } from "@scenurgy/player-sdk";
+export type { GroundViewpoint, SimulationBookmark } from "@scenurgy/player-sdk";
 
 /** This prefix is an IndexedDB *array* key. It can never alias the old string SHA-256 keys. */
 const slotFormat = "scenurgy.root-checkpoint-slot.v1";
@@ -60,6 +60,7 @@ export function readGroundViewpoint(raw: unknown): GroundViewpoint | undefined {
 export interface CheckpointSlot extends CheckpointSlotStamp {
   readonly head: WorldHead;
   readonly viewpoint?: GroundViewpoint;
+  readonly simulation?: SimulationBookmark;
 }
 
 /** The user can explicitly reload the current bookmark, inspect it, and retry; never overwrite implicitly. */
@@ -107,7 +108,12 @@ export function currentStamp(
   if (!fields(value) || value.format !== slotFormat)
     throw new Error("Invalid checkpoint slot record");
   const viewpoint = readGroundViewpoint(value.viewpoint);
-  return { ...slotStamp(value), ...(viewpoint && { viewpoint }) };
+  const simulation = readSimulationBookmark(value.simulation);
+  return {
+    ...slotStamp(value),
+    ...(viewpoint && { viewpoint }),
+    ...(simulation && { simulation }),
+  };
 }
 
 /** @param current - Actual row inside the serializing readwrite IDB transaction.
@@ -152,5 +158,28 @@ export function checkpointHeader(value: unknown): WorldHead {
     nextSequence: counter("nextSequence", 1),
     writerEpoch: counter("writerEpoch", 1),
     commandCursor: counter("commandCursor", 0),
+  });
+}
+
+/** An optional clock is scoped to an independently validated recipe and exact history revision. */
+export function readSimulationBookmark(raw: unknown): SimulationBookmark | undefined {
+  if (
+    !fields(raw) ||
+    raw.schemaVersion !== 1 ||
+    !isCheckpointDigest(raw.witness) ||
+    typeof raw.revision !== "number" ||
+    !Number.isSafeInteger(raw.revision) ||
+    raw.revision < 1 ||
+    typeof raw.tick !== "number" ||
+    !Number.isSafeInteger(raw.tick) ||
+    raw.tick < 0 ||
+    raw.tick > 2 ** 31
+  )
+    return;
+  return Object.freeze({
+    schemaVersion: 1,
+    witness: raw.witness,
+    revision: raw.revision,
+    tick: raw.tick,
   });
 }

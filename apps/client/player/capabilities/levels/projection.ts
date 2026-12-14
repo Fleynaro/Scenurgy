@@ -33,7 +33,7 @@ async function build(
       };
       signal.addEventListener("abort", abort, { once: true });
       release = worker.request(
-        { kind: "build", key: "levels/layout", outfit: [], values },
+        { kind: "build", projection: "source", key: "levels/layout", outfit: [], values },
         (output) => {
           if (output.kind === "build") resolve(output);
           else

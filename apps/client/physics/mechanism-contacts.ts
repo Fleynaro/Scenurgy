@@ -36,6 +36,8 @@ export interface MechanismContactLease {
   readonly colliderIds: readonly LocalId[];
   /** Owner tag on native body hits. Not a certificate of physical query coverage. */
   colliderOf(body: PhysicsBody): LocalId | undefined;
+  /** Validate body and shape identity before a host publishes composite coverage. */
+  intact(): boolean;
   /** Queue changed target transforms before one fixed physics step. Omitted owners retain their pose.
    * Results count updated bodies, not contacts. Callers must not read target contacts until after the step. */
   update(poses: readonly MechanismPose[]): number;
@@ -332,6 +334,11 @@ export function activateMechanismContacts(
   return Object.freeze({
     colliderIds: Object.freeze(owned.map((entry) => entry.id)),
     colliderOf: (body: PhysicsBody) => contacts.get(body),
+    intact: () =>
+      !disposed &&
+      !scene.isDisposed &&
+      scene.getPhysicsEngine() === engine &&
+      owned.every(({ body, shape }) => !body.isDisposed && body.shape === shape),
     update(poses: readonly MechanismPose[]): number {
       if (disposed || scene.isDisposed || scene.getPhysicsEngine() !== engine)
         unsupported("Mechanism contact lease retired");

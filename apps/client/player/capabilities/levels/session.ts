@@ -70,7 +70,9 @@ function frames(plan: LevelPlan) {
 async function display(
   read: ReceivedLevels,
   controls: PlayerControls,
-  source: PlayerSource["kind"],
+  source: PlayerSource,
+  edition: "static" | "interactive",
+  telemetry: Telemetry,
   signal: AbortSignal,
 ): Promise<PlayerView> {
   const { head, journal, current, system } = read;
@@ -84,7 +86,15 @@ async function display(
     closed = false;
   const move = () => {
     const next = camera[index];
-    if (!next || closed || signal.aborted || journal.head() !== head) return;
+    if (
+      !next ||
+      closed ||
+      signal.aborted ||
+      (edition === "static"
+        ? journal.head() !== head
+        : journal.read().asset(system.owner)?.recipe.digest !== system.recipeDigest)
+    )
+      return;
     view.set(next.eye, next.target);
     status.dataset.angle = next.id;
     status.textContent =
@@ -96,12 +106,14 @@ async function display(
     index = (index + 1) % camera.length;
   };
   let interrupt: (() => void) | undefined;
+  let runtime: Awaited<ReturnType<typeof import("./live-view").mountLiveLevel>> | undefined;
   const dispose = () => {
     if (closed) return;
     closed = true;
     signal.removeEventListener("abort", dispose);
     interrupt?.();
     step.removeEventListener("click", move);
+    runtime?.dispose();
     if (status.dataset.worldId === head.world && status.dataset.timeline === head.timeline) {
       step.textContent = prior;
       delete status.dataset.recipe;
@@ -139,7 +151,7 @@ async function display(
       timeline: head.timeline,
       sourceTimeline: system.provenance.timeline,
       worldRevision: String(head.revision),
-      worldSource: source,
+      worldSource: source.kind,
       worldSeed: head.seed,
       witness: system.witness,
       recipe: system.recipeDigest,
@@ -151,7 +163,18 @@ async function display(
       collisionReady: "false",
       walkMode: "unavailable",
     });
-    return { journal, dispose };
+    if (edition === "interactive") {
+      const { mountLiveLevel } = await import("./live-view");
+      runtime = await mountLiveLevel(read, view, controls, source, signal, (phase) =>
+        telemetry.observe(phase),
+      );
+      if (runtime.walking) step.removeEventListener("click", move);
+    }
+    return {
+      journal,
+      dispose,
+      ...(runtime && { viewpoint: runtime.viewpoint, simulation: runtime.simulation }),
+    };
   } catch (e) {
     dispose();
     throw e;
@@ -167,6 +190,7 @@ export async function openLevels(
   controls: PlayerControls,
   telemetry: Telemetry,
   signal: AbortSignal,
+  edition: "static" | "interactive" = "static",
 ): Promise<PlayerView> {
   const span = telemetry.start("player.levels.open"),
     parent = telemetry.extract(telemetry.inject(span));
@@ -182,11 +206,12 @@ export async function openLevels(
         (phase) => telemetry.observe(phase, parent),
         projectionPort(worker),
         controls.trace,
+        edition,
       );
     } finally {
       worker.dispose();
     }
-    const displayed = await display(read, controls, source.kind, signal);
+    const displayed = await display(read, controls, source, edition, telemetry, signal);
     shown = true;
     span.setAttribute("scenurgy.levels.modules", read.system.measurements.length);
     return displayed;

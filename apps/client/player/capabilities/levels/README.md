@@ -45,3 +45,27 @@ Omit the optional layout `seed` to vary the result with the World seed. Local fi
 The [registration](../levels.player.ts) supplies the [editable form](form.ts) and Director grammar. [Admission and readback](receive.ts) request a bounded [worker projection](projection.ts); the [session](session.ts) derives camera frames only after a verified read. The [renderer](view.ts) uses emitted PBR materials and bounded inspection lights. Models remains the place to edit and regenerate individual modules and inspect cutaways.
 
 Reproduce the [World](../../../../../tests/browser/levels-world.spec.ts) and [Models](../../../../../tests/browser/levels-gallery.spec.ts) checks after `npx vite build` with `SCENURGY_NO_GAMEPADS=1 npx playwright test --project=chromium-production tests/browser/levels-world.spec.ts tests/browser/levels-gallery.spec.ts`. The World test compares catalog-backed recipe, witness, contacts and identity, checks provenance across a fresh page and records actual canvas frames. Browser rendering is not a mobile gate.
+
+## Runtime bulkheads
+
+Choose **World type → Levels with interactions** and use a layout with a
+`split`, `shutter`, or `swing` doorway. A reusable gate exposes controls
+under its link's own occurrence path. Open, close, set a fractional target
+or stop a stroke without regenerating the layout. **Walk on ground** checks
+the real structural triangle contacts plus the selected moving leaf's
+authored Havok boxes; the mesh and boxes sample the same fixed ticks. Loading
+the original **Levels** edition still uses its signed, static geometry.
+
+**Save checkpoint** captures the current simulation tick along with the
+World history. **Continue** reconstructs the moving pose at that tick and
+plays the rest of the stroke without issuing a command. Continued Worlds
+are read-only in the existing Player workflow. A bookmark cannot substitute
+another recipe, revision, or new interaction authority.
+
+Walking is refused when the exact static contact set or moving proxies
+cannot be installed within the native budgets. Iris leaves still lack an
+admitted solid proxy; mixed arrangements containing them are inspection
+only. This path does not yet supply dynamic route planning, optical
+perception, stair rehearsal for Levels, or safe actor obstruction/reversal
+behaviour for powered gates. Do not reuse this prototype as a safety
+controller.

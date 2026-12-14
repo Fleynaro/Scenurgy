@@ -10,7 +10,7 @@ import type {
   WorldSeed,
 } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
-import type { FlightView, GroundViewpoint, PlayerInspection } from "./view";
+import type { FlightView, GroundViewpoint, SimulationBookmark, PlayerInspection } from "./view";
 import type { WorldGenesis, WorldJournal } from "@scenurgy/world";
 
 export type {
@@ -19,6 +19,7 @@ export type {
   FlightSession,
   FlightView,
   GroundViewpoint,
+  SimulationBookmark,
   PlayerInspection,
 } from "./view";
 
@@ -119,6 +120,7 @@ export type PlayerSource =
       readonly kind: "restored";
       readonly journal: WorldJournal;
       readonly viewpoint?: GroundViewpoint;
+      readonly simulation?: SimulationBookmark;
       /** The current player session is redisplaying its own committed writer. Archive
        * recovery leaves this unset, even if its saved checkpoint describes a root. */
       readonly continueLiveEdits?: true;
@@ -180,6 +182,7 @@ export interface PlayerView {
   readonly flight?: FlightView<PlayerInspection>;
   /** @returns The active grounded observer bookmark at the save barrier, if applicable. */
   viewpoint?(): GroundViewpoint | undefined;
+  simulation?(): SimulationBookmark | undefined;
   readonly journal: WorldJournal;
   /** Idempotently release every worker, listener and GPU resource held by this view. */
   dispose(): void;

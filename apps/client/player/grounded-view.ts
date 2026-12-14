@@ -1,4 +1,5 @@
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import type { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
@@ -6,7 +7,11 @@ import type { DurableId, Vec2, Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { enableNativePhysics } from "../physics/native-scene";
 import { activateStaticContacts } from "../physics/static-contacts";
-import type { StaticContactGrant, StaticContactPayload } from "../physics/static-contacts";
+import type {
+  AttachedContacts,
+  StaticContactGrant,
+  StaticContactPayload,
+} from "../physics/static-contacts";
 import { createGroundedTraversal } from "../physics/traversal";
 import type { GroundedTraversal, GroundPose, StairFlight } from "../physics/traversal";
 import type { GroundViewpoint } from "../world/checkpoint-slot";
@@ -34,6 +39,13 @@ export interface WalkingWorld {
   readonly saved?: GroundViewpoint;
   /** Optional authorized observer query, never an orbit or physics pick. */
   readonly observeSight?: ObserveSight;
+  /** Optional coherent moving body projection. Installs only after the static
+   * pin set is verified. The caller retires this whole walking grant if it faults. */
+  attachMovers?(scene: Scene): AttachedContacts;
+  /** Update and validate the combined domain before querying the player capsule. */
+  stepMovers?(actor: Vec3): void;
+  /** Label for non-walking mode; may be an interior survey camera. */
+  readonly inspectLabel?: string;
 }
 
 const profile = Object.freeze({
@@ -68,7 +80,7 @@ export function createGroundedView(
     /** @param scene - Renderer-owned scene attached to the player canvas.
      * @param orbit - Existing inspection camera, retained when walking is unavailable.
      * @returns Cleanup before scene retirement, including controls, query shape and contact lease. */
-    install: async (scene: Scene, orbit: ArcRotateCamera): Promise<() => void> => {
+    install: async (scene: Scene, orbit: ArcRotateCamera | FreeCamera): Promise<() => void> => {
       const live = () => !signal.aborted && !scene.isDisposed && world.current();
       let tick = world.grant.tick;
       const latest = () =>
@@ -77,8 +89,10 @@ export function createGroundedView(
       status.dataset.walkMode = "unavailable";
       if (!(await enableNativePhysics(scene, live))) return () => {};
       signal.throwIfAborted();
+      const attachMovers = world.attachMovers;
       const contacts = await activateStaticContacts(scene, world.grant, world.candidates, latest, {
         signal,
+        ...(attachMovers && { attach: () => attachMovers(scene) }),
         observation: observe("physics.static-contacts.activate"),
       });
       if (contacts.kind !== "Activated") return () => {};
@@ -200,7 +214,9 @@ export function createGroundedView(
           debt = 0;
           active = on && contacts.kind === "Activated" && contacts.current().covered !== undefined;
           pad.hidden = !active;
-          step.textContent = active ? "Inspect from outside" : "Walk on ground";
+          step.textContent = active
+            ? (world.inspectLabel ?? "Inspect from outside")
+            : "Walk on ground";
           step.hidden = step.disabled = false;
           if (active) {
             orbit.detachControl();
@@ -246,7 +262,7 @@ export function createGroundedView(
           const now = performance.now(),
             delta = now - previous;
           previous = now;
-          if (!active || document.hidden) {
+          if ((!active && !world.stepMovers) || document.hidden) {
             debt = 0;
             return;
           }
@@ -255,6 +271,16 @@ export function createGroundedView(
           while (debt >= tickMs) {
             debt -= tickMs;
             tick++;
+            try {
+              world.stepMovers?.(pose.centre);
+            } catch {
+              // Do not query against a partly updated moving/static native domain.
+              mode(false);
+              dispose();
+              status.textContent = "Walking unavailable: moving contacts could not be verified.";
+              return;
+            }
+            if (!active) continue;
             const move = input.sample();
             yaw += move.turn * 0.055 + move.lookX;
             yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));

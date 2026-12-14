@@ -172,7 +172,7 @@ async function run(task: Task): Promise<void> {
     }
     const raw = await buildPreview(registry, task.key, task.kind === "build" ? task : undefined);
     const metrics = measure(raw);
-    const model = task.kind === "build" ? bindMechanisms(raw) : raw;
+    const model = task.kind === "build" && task.projection !== "source" ? bindMechanisms(raw) : raw;
     const summary = raw === model ? metrics : measure(model);
     if (task.kind === "build") {
       const buffers = rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024);

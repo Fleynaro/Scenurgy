@@ -264,6 +264,7 @@ export function wirePlayer(
           kind: "restored",
           journal: prior.journal,
           ...(prior.viewpoint && { viewpoint: prior.viewpoint }),
+          ...(prior.simulation && { simulation: prior.simulation }),
         };
         capability = prior.capability;
         // Preview camera input does not write World state. This first slice restores a
@@ -782,6 +783,7 @@ export function wirePlayer(
         expected,
         (phase) => instrument.observe(phase),
         state.view.viewpoint?.(),
+        state.view.simulation?.(),
       )
       .then((stored) => {
         if (active !== state) return;

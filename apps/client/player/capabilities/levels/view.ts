@@ -2,7 +2,7 @@ import { Engine } from "@babylonjs/core/Engines/engine";
 import "@babylonjs/core/Culling/ray";
 import { Scene } from "@babylonjs/core/scene";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -13,6 +13,9 @@ import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 import "@babylonjs/core/Layers/effectLayerSceneComponent";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
+import type { MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
+import { bindMechanisms } from "../../../gallery/interactions/partition";
+import { AffineDraw, applyMechanismTransform, ownerOf } from "../../../gallery/interactions/player";
 import type { Vec3 } from "@scenurgy/contracts";
 
 /** @param canvas - Owned by this generation only. @param model -
@@ -43,15 +46,27 @@ export function createLevelView(canvas: HTMLCanvasElement, model: GalleryModel) 
     fill.intensity = 0.76;
     fill.groundColor = new Color3(0.32, 0.38, 0.48);
     const surfaces = new Map<string, PBRMaterial>();
-    for (const batch of model.meshes) {
-      const mesh = new Mesh(batch.part, scene);
+    const moving = new Map<string, boolean>();
+    const draws = new Map<string, Mesh[]>();
+    for (const control of model.mechanisms?.controls ?? [])
+      for (const output of control.outputs)
+        moving.set(output.part, moving.get(output.part) === true || output.kind === "axialScale");
+    for (const batch of bindMechanisms(model).meshes) {
+      const owner = ownerOf(batch);
+      const affine = moving.get(owner);
+      const mesh = affine ? new AffineDraw(batch.part, scene) : new Mesh(batch.part, scene);
       const data = new VertexData();
       data.positions = batch.positions;
       data.indices = batch.indices;
       if (batch.normals) data.normals = batch.normals;
       data.applyToMesh(mesh);
       mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-      mesh.freezeWorldMatrix();
+      if (affine === undefined) mesh.freezeWorldMatrix();
+      else {
+        const group = draws.get(owner);
+        if (group) group.push(mesh);
+        else draws.set(owner, [mesh]);
+      }
       const key = JSON.stringify([
         batch.color,
         batch.opacity,
@@ -109,7 +124,28 @@ export function createLevelView(canvas: HTMLCanvasElement, model: GalleryModel) 
       scene.dispose();
       engine.dispose();
     };
-    return { scene, engine, camera, set, dispose };
+    // Only provider-controlled draws can animate; anchors, jambs and static triangles
+    // stay in their original material batches. No build, GPU upload or re-emit per tick.
+    const scratchMatrix = Matrix.Identity();
+    const last = new Map<string, MechanismPose>();
+    const equal = (a: readonly number[] | undefined, b: readonly number[] | undefined) =>
+      a === b || (a !== undefined && b !== undefined && a.every((v, i) => v === b[i]));
+    function project(poses: readonly MechanismPose[]) {
+      for (const pose of poses) {
+        const previous = last.get(pose.part);
+        if (
+          previous &&
+          equal(previous.translation, pose.translation) &&
+          equal(previous.rotation, pose.rotation) &&
+          equal(previous.linear, pose.linear)
+        )
+          continue;
+        last.set(pose.part, pose);
+        for (const mesh of draws.get(pose.part) ?? [])
+          applyMechanismTransform(mesh, pose, scratchMatrix);
+      }
+    }
+    return { scene, engine, camera, set, project, dispose };
   } catch (e) {
     scene.dispose();
     engine.dispose();
