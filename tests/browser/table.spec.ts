@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "./render-test";
 import { reviewFurniture } from "./studio-furniture";
 
 test("Studio captures two extension table variants and retains the real tabletop attribution at Far", ({

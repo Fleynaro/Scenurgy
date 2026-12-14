@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { test as renderTest } from "./render-test";
 
 const path = "/models.html";
 const cover = '[data-builder="settlement/gable-cottage"] .model-cover';
@@ -117,7 +118,7 @@ test("a lazy catalog keeps stills, enlargement, optional azimuth and generation 
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin);
 });
 
-test("an isolated view replaces geometry, retains navigation and inspects the current part", async ({
+renderTest("an isolated view replaces geometry, retains navigation and inspects the current part", async ({
   page,
 }, info) => {
   await page.goto(path);

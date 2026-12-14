@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./render-test";
 
 const path = "/models.html?model=buildings%2Findustrial";
 const views = ["front", "back", "left", "right", "bottom", "top", "perspective"] as const;

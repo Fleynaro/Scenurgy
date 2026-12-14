@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./render-test";
 
 test("freight previews swap equipment and articulate two trailers in the real worker", async ({
   page,

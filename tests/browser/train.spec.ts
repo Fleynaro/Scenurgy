@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./render-test";
 test("rail editor opens the fleet, switches applicable controls and renders a long consist", async ({
   page,
 }, info) => {

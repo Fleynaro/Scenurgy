@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { test as renderTest } from "./render-test";
 
 test("cold menu stays renderer-free and restores keyboard focus after settings", async ({
   page,
@@ -84,7 +85,7 @@ test.describe("native world generator link", () => {
   });
 });
 
-test("separate Studio lazily starts and releases one real isolated preview", async ({
+renderTest("separate Studio lazily starts and releases one real isolated preview", async ({
   page,
 }, testInfo) => {
   await page.goto("/studio.html");

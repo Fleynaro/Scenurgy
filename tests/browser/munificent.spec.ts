@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./render-test";
 import { openShip } from "./ship-gallery";
 
 test("Munificent frigate renders seven views, both refits and a resized hull at every LOD", async ({
