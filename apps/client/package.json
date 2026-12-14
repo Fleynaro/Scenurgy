@@ -16,6 +16,7 @@
     "@scenurgy/contracts": "0.1.0",
     "@scenurgy/cosmos-pack": "0.1.0",
     "@scenurgy/generation": "0.1.0",
+    "@scenurgy/generation-pack": "0.1.0",
     "@scenurgy/interior-pack": "0.1.0",
     "@scenurgy/levels-pack": "0.1.0",
     "@scenurgy/meridian-pack": "0.1.0",

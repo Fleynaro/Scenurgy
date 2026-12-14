@@ -169,6 +169,10 @@ export function Home() {
               <a className="home-continue" href="/world.html?continue=1">
                 <Icon name="resume" size={17} /> Continue
               </a>
+              {/* Native navigation deliberately boots an isolated page, not the World writer. */}
+              <a className="home-continue" href="/generation.html">
+                <Icon name="layers" size={18} /> Vector world generator
+              </a>
             </div>
           </div>
         </section>
