@@ -17,6 +17,7 @@ const retiredPackages = [
 const removedPaths = [
   "apps/client/world.html",
   "apps/client/composition",
+  "asset-packs/interior",
   "apps/client/player/site-editor",
   "apps/world-host/request-editor",
   "apps/world-host/director-translation",
@@ -171,7 +172,6 @@ describe("Vector generation boundary", () => {
       "cosmos",
       "furniture",
       "indoor-props",
-      "interior",
       "levels",
       "nature",
       "public-space",

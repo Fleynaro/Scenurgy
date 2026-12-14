@@ -160,6 +160,9 @@ export function Home() {
               <a className="home-primary" href="/generation.html">
                 <Icon name="plus" size={19} /> New world
               </a>
+              <a className="home-primary home-games" href="/games.html">
+                <Icon name="play" size={18} /> Games
+              </a>
             </div>
           </div>
         </section>

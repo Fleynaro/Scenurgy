@@ -1,3 +1,4 @@
+import { seatStation } from "./boarding";
 import type { GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import type { Canopy } from "./cabin";
@@ -121,6 +122,7 @@ function frame(car: Car, at: Canopy, articulated: boolean) {
       ? previewCabinDatums(d)
       : { floor: d.belt - 0.17, trim: d.belt - 0.17, seat: d.belt - 0.17 }),
     span,
+    articulated,
     width: d.glassWidth,
     dashBack: d.frontBase - 0.445, // Backmost point of the legacy fascia.
     rearRow: p.doors !== "two" && span >= 1.94,
@@ -175,7 +177,7 @@ function seating(car: Car, at: Canopy, f: CabinFrame, settings: CabinDetail): vo
   const rise = car.p.height - car.d.belt;
   for (const rear of [false, true]) {
     if (rear && !f.rearRow) continue;
-    const t = rear ? 0.245 : 0.57;
+    const t = seatStation(car, at, rear, f.articulated);
     const depth = Math.min(rear ? 0.345 : 0.445, f.span * (rear ? 0.134 : 0.168));
     for (const s of leftRight) {
       const [x, , back] = at(s * 0.48, t, 0.48);

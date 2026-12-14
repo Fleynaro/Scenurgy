@@ -1,0 +1,73 @@
+# Test drive runtime
+
+[Games](../README.md) · [Vector generation](../../generation/README.md) ·
+[Public generation contracts](../../../../asset-packs/generation/contracts.ts)
+
+The [host](../host.ts) opens one disposable session for an exterior vector
+map and a selected vehicle. This is a local game, not the signed World or
+a second generator. The [assembly loader](assembly.ts) and [vehicle
+worker](vehicle.worker.ts) build the selected [vehicle and occupants](vehicle.ts)
+away from the main thread. [Mount](mount.ts) keeps the resulting meshes
+and changes their poses; neither the tyre solver nor the camera rebuilds
+a vehicle. [Stage](stage.ts) owns the visible scene. [Session](session.ts)
+connects [controls](controls.ts), [camera](camera.ts), fixed steps, streaming
+and session-only [knockdowns](impacts.ts). Stop the session to revoke input,
+workers, frame work, graphics and physics resources.
+
+## Local contact lease
+
+[ResidentGround](ground.ts) takes only the native foreground and its actual
+intersecting owners, never the visual survey, apron or sky. The host calls
+`prepare(frame)` and drains its checkpoints in [small slices](stream.ts).
+A speculative turn or cancelled upload can call `cancel()` without changing
+the ground under the car. `commit(frame)` requires the same fully staged object
+and publishes it synchronously with the new visual lease. `dispose()` drops
+both snapshots and the local displacement set. No save or packet is edited.
+
+- [Support](surface.ts) uses the exact upward triangles at signed global
+  coordinates. Each regular 4 m soil tile stores the two original planes
+  (432 KiB total at 3 × 3 pages); a missing triangle stays missing. Irregular
+  soil, dry cave approaches, lane and shoulder surfaces, pavement and clipped
+  water use 8 m bins and projected barycentric tests. A tyre asks only its
+  local bin for the highest dry contact within a 55 cm upward step; a higher
+  flyover must not lift a car underneath. Paint cannot support a wheel.
+- [Obstacles](obstacles.ts) keep one conservative oriented box per occupied
+  fixture, rock or building. Trees use the trunk, not the canopy. Bridge rails
+  and piers use separate member envelopes to leave deck openings free.
+  A shared template is measured once per live identity. Nearby queries emit a
+  spanning proxy once even if many bins overlap it. Only authored breakaway
+  occurrences receive a gameplay release speed. Fallen IDs survive window
+  replacement and car reset; a fresh session clears them.
+- [Spawn](spawn.ts) ranks installed lane poses, then looks for a clear patch
+  of dry ground on an expanding grid. It checks the oriented footprint,
+  support slope, corners, axle lines, centre and a short forward margin.
+  No fit returns no spawn, not a guessed altitude or a road requirement.
+- Per snapshot: up to 80,000 projected faces, 320,000 irregular face links
+  (512 per cell), 16,384 boxes and 98,304 box links. Over-budget staging fails
+  rather than silently dropping obstacles. Active and candidate grids can
+  coexist; query code never scans all scene meshes. Scheduling checkpoints
+  are CPU work limits, not guarantees on browser timing or device FPS.
+
+## Vehicle and scope
+
+[DrivePhysics](physics.ts) provides `create`, `step`, `sample`, `reset` and
+`dispose`. A private Havok V2 scene uses a NullEngine, not a second render
+pass. One rigid chassis receives four [suspension and grip](physics-tyres.ts)
+loads and a bounded active set of [solid proxies](physics-blocks.ts).
+[Game contacts](contact.ts) and [vehicle calibration](physics-contract.ts)
+use metres, +Y up, +Z forward and positive yaw towards +X. Tick at 120 Hz.
+Missing support or excess simultaneous obstacles hold the simulation, not
+an invisible floor. Up to 256 released occurrences persist within a session.
+
+These are game proxies, not deformable tyres, gear simulation, arbitrary
+mesh interiors, cave driving, persistent damage or an authoritative traffic
+model. Test both the dry countryside and dense road networks:
+
+```sh
+npx vitest run tests/integration/vector/drive-ground.test.ts tests/unit/drive-physics.test.ts
+```
+
+The [contact checks](../../../../tests/integration/vector/drive-ground.test.ts)
+cover signed seams, wet and stacked surfaces, clearance and cancellation.
+See also the [physics tests](../../../../tests/unit/drive-physics.test.ts)
+and [Games verification steps](../README.md#verification).

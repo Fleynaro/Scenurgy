@@ -3,6 +3,7 @@ import { LIMITS, owner, PAGE_SIZE, validateMap } from "@scenurgy/generation-pack
 import type { Feature, Issue, VectorMap, XZ } from "@scenurgy/generation-pack";
 import { BrandMark } from "../ui/BrandMark";
 import { Icon } from "../ui/Icon";
+import { openDrive } from "../games/launch";
 import { Preview } from "./Preview";
 import type { VectorGateway, FrameData } from "./gateway";
 import type { Lod } from "@scenurgy/generation-pack";
@@ -293,6 +294,25 @@ export function Editor() {
             <button disabled={locked} onClick={() => check(map)}>
               Validate
             </button>
+            {map.mode === "exterior" && (
+              <button
+                disabled={locked || !!busy}
+                title="Open Games with this map and page in a new tab"
+                onClick={() => {
+                  const valid = check(map);
+                  if (!valid) return;
+                  try {
+                    // Hand off the current authoring document, not a stale visible frame.
+                    openDrive({ world: { map: valid, center: page, hour, lod, radius, horizon } });
+                    notify("Test drive opened in a new tab.");
+                  } catch (e) {
+                    warn(e instanceof Error ? e.message : "Could not open Games.");
+                  }
+                }}
+              >
+                <Icon name="checkpoint" size={17} /> Test drive
+              </button>
+            )}
             {rendered && (
               <button
                 onClick={() => {

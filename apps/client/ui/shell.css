@@ -280,6 +280,15 @@ body {
 .home-settings .home-primary:hover {
   background: color-mix(in srgb, var(--accent), white 20%);
 }
+.home-shell .home-games {
+  background: var(--panel);
+  color: var(--accent);
+  border-color: var(--line);
+}
+.home-shell .home-games:hover {
+  background: var(--surface);
+  border-color: var(--accent);
+}
 .home-primary:active {
   transform: translateY(1px);
 }

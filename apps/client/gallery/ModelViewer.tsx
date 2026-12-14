@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { GalleryGeometryQuality, GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
+import { ModelGames } from "../games/ModelGames";
 import { OutfitPanel } from "./OutfitPanel";
 import {
   initialLook,
@@ -634,7 +635,7 @@ export default function ModelViewer({
                 title={
                   nativeAtCurrentLod
                     ? "Rendering and source texture resolution · " +
-                      (displayed?.textureEdge ? `${displayed.textureEdge} px currently loaded` : "loading")
+                      (displayed?.textureEdge ? `${String(displayed.textureEdge)} px currently loaded` : "loading")
                     : targetCard?.inspectionMapsLod
                       ? "Rendering quality · source texture maps require Near LOD"
                       : "Rendering quality · fixed source maps"
@@ -716,6 +717,13 @@ export default function ModelViewer({
             >
               <Icon name="fly" size={17} /> Flight mode
             </button>
+            <ModelGames
+              builder={item.key}
+              values={currentRecipe.values}
+              geometryQuality={geometry}
+              disabled={!resident || dirty || busy || pending || !!error}
+              report={say}
+            />
           </div>
           {!range && selection && displayed?.interactions && (
             <SelectedPartAction player={displayed.interactions} part={selection.part} place="preview" />

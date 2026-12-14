@@ -77,6 +77,7 @@ export default defineConfig({
         player: fileURLToPath(new URL("./apps/client/index.html", import.meta.url)),
         models: fileURLToPath(new URL("./apps/client/models.html", import.meta.url)),
         generation: fileURLToPath(new URL("./apps/client/generation.html", import.meta.url)),
+        games: fileURLToPath(new URL("./apps/client/games.html", import.meta.url)),
         probe: fileURLToPath(new URL("./apps/client/probe.html", import.meta.url)),
         studio: fileURLToPath(new URL("./apps/client/studio.html", import.meta.url)),
       },

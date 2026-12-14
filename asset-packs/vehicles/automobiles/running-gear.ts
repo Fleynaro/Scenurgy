@@ -1,5 +1,9 @@
+import type { VehicleChassis } from "../fabrication/chassis";
+import { steeringColumn, seatPorts } from "./boarding";
+import { glasshouse } from "./cabin";
+import type { Car } from "./mesh";
 import type { GalleryModel, GalleryMotionParent } from "@scenurgy/asset-sdk";
-import type { MechanismOutput, MechanismVector } from "@scenurgy/asset-sdk/mechanisms";
+import type { MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
 import {
   installDrive,
   rollingControl,
@@ -8,14 +12,19 @@ import {
   type DriveControl,
 } from "../fabrication/drive";
 import { hinge, installedStock, within } from "../fabrication/showroom";
-import { wishbone, type Layout } from "./layout";
+import { wishbone } from "./layout";
 
 /** @param model - Native material batches and existing closure hinges.
- * @param d - The axle, arch, dashboard and hub datums of this car.
+ * @param car - The axle, arch, dashboard and hub datums of this car.
  * @returns Absolute drive calibrations and an ordered rigid chain per wheel.
  * The chassis is the reference frame, not a simulated moving rigid body.
  * All motion is supplied after building; no new geometry or World pins. */
-export function carRunningGear(model: GalleryModel, d: Layout): GalleryModel {
+export function carRunningGear(
+  model: GalleryModel,
+  car: Car,
+): GalleryModel & { readonly chassis: VehicleChassis } {
+  const { d } = car;
+  const wheels: VehicleChassis["wheels"][number][] = [];
   const stock = installedStock(model);
   const links: GalleryMotionParent[] = [];
   const roll: MechanismOutput[] = [],
@@ -61,6 +70,7 @@ export function carRunningGear(model: GalleryModel, d: Layout): GalleryModel {
         Math.asin(Math.min(1, (rise + d.gap * 0.35) / radius)) - rest,
       );
       const stroke = reach * Math.sin(radians) + rise * (Math.cos(radians) - 1);
+      wheels.push({ station: id, x: hub[0], z: hub[2], radius: d.r, stroke });
       const travel: MechanismOutput[] = hinge([swing, ...arms], mount, [0, 0, side], radians);
       // The second, equal and opposite rotation keeps the wheel upright as
       // its centre follows the suspension arc. Two real pivots remain fixed
@@ -87,20 +97,30 @@ export function carRunningGear(model: GalleryModel, d: Layout): GalleryModel {
       }
       for (const part of rotating) links.push({ part, parent, frame: true });
     }
-  const column = "cabin.dash.steering";
-  if (steer.length && stock.includes(column)) {
+  const column = steeringColumn(car);
+  if (steer.length && stock.includes(column.part)) {
     // Rotate about the actual column centreline, not the global Z axis.
     // A 14:1 hand-wheel/rack ratio is a visual linkage, not steering physics.
-    const hub: MechanismVector = [-d.glassWidth * 0.46, d.belt - 0.028, d.frontBase - 0.235 - 0.32];
-    steer.push(...hinge([column], hub, [0, -0.041, 0.32], -28 * limit));
+    steer.push(...hinge([column.part], column.hub, column.axis, -28 * limit));
   }
-  return installDrive(
-    model,
-    [
-      ...(roll.length ? [rollingControl(d.r, roll)] : []),
-      ...(steer.length ? [steeringControl(steer)] : []),
-      ...springs,
-    ],
-    links,
-  );
+  const chassis: VehicleChassis = {
+    halfWidth: d.half,
+    halfLength: d.nose,
+    height: car.p.height,
+    maxSteer: limit,
+    wheels,
+    seats: seatPorts(car, glasshouse(car), stock, limit),
+  };
+  return {
+    chassis,
+    ...installDrive(
+      model,
+      [
+        ...(roll.length ? [rollingControl(d.r, roll)] : []),
+        ...(steer.length ? [steeringControl(steer)] : []),
+        ...springs,
+      ],
+      links,
+    ),
+  };
 }

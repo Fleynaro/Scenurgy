@@ -1,0 +1,127 @@
+import type { DriveInput } from "./physics-contract";
+
+export type Action = "forward" | "reverse" | "left" | "right" | "brake";
+
+const keys = new Map<string, Action>([
+  ["KeyW", "forward"],
+  ["ArrowUp", "forward"],
+  ["KeyS", "reverse"],
+  ["ArrowDown", "reverse"],
+  ["KeyA", "left"],
+  ["ArrowLeft", "left"],
+  ["KeyD", "right"],
+  ["ArrowRight", "right"],
+  ["Space", "brake"],
+]);
+
+/** Physical and touch controls have independent lifetimes. In particular,
+ * lifting Up must not release W if the player is holding both keys. */
+export class Pedals {
+  private readonly down = new Set<string>();
+  private readonly buttons = new Set<Action>();
+  private readonly sample = { throttle: 0, steering: 0, handbrake: false, brake: 0 };
+  /** @param code - Physical keyboard code. @param held - Press or release.
+   * @returns Whether the event belongs to the game. */
+  key(code: string, held: boolean): boolean {
+    if (!keys.has(code)) return false;
+    if (held) this.down.add(code);
+    else this.down.delete(code);
+    return true;
+  }
+  /** @param action - Touch button name. @param held - Down or lifted/cancelled. */
+  press(action: Action, held: boolean) {
+    if (held) this.buttons.add(action);
+    else this.buttons.delete(action);
+  }
+  /** Stop accepting stale commands on blur, pauses and respawns. */
+  clearKeys() {
+    this.down.clear();
+  }
+  clear() {
+    this.clearKeys();
+    this.buttons.clear();
+  }
+  private held(action: Action) {
+    if (this.buttons.has(action)) return true;
+    for (const code of this.down) if (keys.get(code) === action) return true;
+    return false;
+  }
+  /** @returns One reusable input snapshot shared by a frame's fixed ticks.
+   * Looking along +Z in the right-handed renderer, screen-right is −X.
+   * Positive yaw moves +Z towards +X, hence A requests positive yaw. */
+  read(): DriveInput {
+    const power = this.held("forward"),
+      reverse = this.held("reverse");
+    this.sample.throttle = Number(power) - Number(reverse);
+    this.sample.steering = Number(this.held("left")) - Number(this.held("right"));
+    this.sample.handbrake = this.held("brake");
+    this.sample.brake = Number(power && reverse);
+    return this.sample;
+  }
+}
+
+/** @param canvas - Keyboard focus boundary, not the containing document.
+ * @param pedals - One reusable command buffer. @param actions - Host-only actions.
+ * @returns Detach every listener when going back to the garage. */
+export function bindControls(
+  canvas: HTMLCanvasElement,
+  pedals: Pedals,
+  actions: {
+    pause(value: boolean): void;
+    paused(): boolean;
+    reset(): void;
+    cycleCamera(): void;
+  },
+) {
+  function keyboard(e: KeyboardEvent) {
+    const held = e.type === "keydown";
+    if (
+      held &&
+      (document.activeElement !== canvas ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.isComposing ||
+        actions.paused())
+    )
+      return;
+    if (pedals.key(e.code, held)) {
+      e.preventDefault();
+      return;
+    }
+    if (!held || e.repeat) return;
+    if (e.code === "KeyR") actions.reset();
+    else if (e.code === "KeyC") actions.cycleCamera();
+    else return;
+    e.preventDefault();
+  }
+  const focus = () => {
+    canvas.focus({ preventScroll: true });
+  };
+  const clear = () => {
+    pedals.clearKeys();
+  };
+  const blur = () => {
+    actions.pause(true);
+  };
+  const visibility = () => {
+    if (document.hidden) blur();
+  };
+  canvas.addEventListener("pointerdown", focus);
+  canvas.addEventListener("keydown", keyboard);
+  canvas.addEventListener("keyup", keyboard);
+  canvas.addEventListener("blur", clear);
+  window.addEventListener("blur", blur);
+  document.addEventListener("visibilitychange", visibility);
+  if (document.hidden) blur();
+  else focus();
+  return () => {
+    pedals.clear();
+    canvas.removeEventListener("pointerdown", focus);
+    canvas.removeEventListener("keydown", keyboard);
+    canvas.removeEventListener("keyup", keyboard);
+    canvas.removeEventListener("blur", clear);
+    window.removeEventListener("blur", blur);
+    document.removeEventListener("visibilitychange", visibility);
+  };
+}

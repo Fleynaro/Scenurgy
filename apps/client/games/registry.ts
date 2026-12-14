@@ -1,0 +1,43 @@
+/**
+ * Data-only catalogue. The vector editor must be able to link into the game
+ * shell without pulling even a lazy edge to the vehicle or character packs.
+ * A game owns a route and its control hints, never a world-generation branch.
+ */
+export interface GameDescriptor {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly href: string;
+  readonly controls: readonly string[];
+}
+
+export const driveGame: GameDescriptor = {
+  id: "drive",
+  title: "Test drive",
+  description: "Take a car onto city streets, across open country or through the woods.",
+  href: "/games.html?game=drive",
+  controls: [
+    "W / ↑ · Accelerate",
+    "S / ↓ · Brake, then reverse",
+    "A D / ← → · Steer",
+    "Space · Handbrake",
+    "C · Chase, hood or overhead",
+    "R · Find a safe start",
+    "Esc · Pause or resume",
+  ],
+};
+
+export const games: readonly GameDescriptor[] = [driveGame];
+
+/**
+ * @param search - Query portion of the Games URL, never a script or module path.
+ * @returns The explicitly installed game or no selection for the catalogue.
+ * Reject ambiguous and removed routes instead of launching a different game.
+ */
+export function selectedGame(search: string): GameDescriptor | undefined {
+  const keys = new URLSearchParams(search).getAll("game");
+  if (keys.length === 0) return undefined;
+  const game = games.find(({ id }) => id === keys[0]);
+  if (!game || keys.length !== 1) throw RangeError("Choose one installed game.");
+  return game;
+}

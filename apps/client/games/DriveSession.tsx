@@ -1,0 +1,228 @@
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "../ui/Icon";
+import type { DriveRequest } from "./launch";
+import type { GameDescriptor } from "./registry";
+
+import type { startDrive } from "./host";
+
+type Handle = Awaited<ReturnType<typeof startDrive>>;
+type Pedal = Parameters<Handle["press"]>[0];
+const touchKeys: readonly [Pedal, string, string][] = [
+  ["left", "Steer left", "←"],
+  ["right", "Steer right", "→"],
+  ["brake", "Handbrake", "Hold"],
+  ["reverse", "Brake or reverse", "−"],
+  ["forward", "Accelerate", "+"],
+];
+
+/** Hold and release through pointer capture; a second finger may steer
+ * without releasing the throttle. A cancelled gesture cannot latch input. */
+function Touch({ handle, focus }: { handle: Handle; focus: () => void }) {
+  const active = useRef(new Map<number, Pedal>());
+  useEffect(() => {
+    const held = active.current;
+    const releaseAll = () => {
+      for (const key of held.values()) handle.press(key, false);
+      held.clear();
+    };
+    window.addEventListener("blur", releaseAll);
+    return () => {
+      window.removeEventListener("blur", releaseAll);
+      releaseAll();
+    };
+  }, [handle]);
+  return (
+    <div className="game-touch" aria-label="Driving controls" role="group">
+      {touchKeys.map(([key, label, text]) => (
+        <button
+          key={key}
+          aria-label={label}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            focus();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            active.current.set(e.pointerId, key);
+            handle.press(key, true);
+          }}
+          onLostPointerCapture={(e) => {
+            if (active.current.delete(e.pointerId) && ![...active.current.values()].includes(key))
+              handle.press(key, false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              handle.press(key, true);
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === "Enter" || e.key === " ") handle.press(key, false);
+          }}
+          onBlur={() => {
+            if (![...active.current.values()].includes(key)) handle.press(key, false);
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+          }}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** One session, one viewport. React does not drive the simulation or advance
+ * time: only the small speed and view readouts receive telemetry. The renderer,
+ * physics and workers are lazy and can be aborted while they initialize. */
+export function DriveSession({
+  request,
+  game,
+  back,
+}: {
+  request: DriveRequest;
+  game: GameDescriptor;
+  back: () => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const speed = useRef<HTMLSpanElement>(null);
+  const camera = useRef<HTMLSpanElement>(null);
+  const [handle, setHandle] = useState<Handle>();
+  const [status, progress] = useState("Preparing vehicle and world…");
+  const [error, report] = useState("");
+  const [paused, setPaused] = useState(false);
+  const focus = () => canvas.current?.focus({ preventScroll: true });
+  useEffect(() => {
+    const target = canvas.current;
+    if (!target) return;
+    const stop = new AbortController();
+    const { signal } = stop;
+    let running: Handle | undefined;
+    focus();
+    void import("./host")
+      .then(async ({ startDrive }) => {
+        signal.throwIfAborted();
+        const ready = await startDrive(target, {
+          ...request,
+          signal,
+          onStatus: (message) => {
+            if (!signal.aborted) progress(message);
+          },
+          onFrame: (data) => {
+            if (signal.aborted) return;
+            if (speed.current) speed.current.textContent = String(Math.round(data.speedKmh));
+            if (camera.current) camera.current.textContent = data.camera;
+            setPaused(data.paused);
+          },
+        });
+        if (signal.aborted) {
+          ready.dispose();
+          return;
+        }
+        running = ready;
+        setHandle(ready);
+        progress("");
+        if (document.hidden) ready.pause(true);
+        else focus();
+      })
+      .catch((cause: unknown) => {
+        if (!signal.aborted)
+          report(cause instanceof Error ? cause.message : "Could not start driving.");
+      });
+    return () => {
+      stop.abort();
+      running?.dispose();
+    };
+  }, [request]);
+  useEffect(() => {
+    if (!handle) return;
+    function escape(e: KeyboardEvent) {
+      if (e.code !== "Escape" || e.repeat || e.defaultPrevented) return;
+      e.preventDefault();
+      handle?.pause(!paused);
+      if (paused) focus();
+    }
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("keydown", escape);
+    };
+  }, [handle, paused]);
+
+  return (
+    <main className="drive-session" aria-label={game.title}>
+      <canvas
+        ref={canvas}
+        tabIndex={0}
+        aria-label="Driving viewport"
+        aria-describedby="drive-hints"
+      />
+      <div className="drive-tools">
+        <button onClick={back}>
+          <Icon name="back" size={17} />
+          {error ? "Back to setup" : handle ? "Exit" : "Cancel"}
+        </button>
+        {handle && (
+          <>
+            <button
+              onClick={() => {
+                handle.cycleCamera();
+                focus();
+              }}
+            >
+              <Icon name="camera" size={17} /> Camera
+            </button>
+            <button
+              onClick={() => {
+                handle.reset();
+                focus();
+              }}
+            >
+              <Icon name="reset" size={17} /> Reset
+            </button>
+            <button
+              onClick={() => {
+                handle.pause(!paused);
+                focus();
+              }}
+            >
+              <Icon name={paused ? "play" : "pause"} size={17} />
+              {paused ? "Resume" : "Pause"}
+            </button>
+          </>
+        )}
+      </div>
+      <div className="game-instruments" hidden={!handle}>
+        <strong>
+          <span ref={speed}>0</span> km/h
+        </strong>
+        <span ref={camera} />
+      </div>
+      {error ? (
+        <p className="drive-note" role="alert">
+          {error}
+        </p>
+      ) : paused ? (
+        <section className="drive-note">
+          <h2>Paused</h2>
+          <button
+            className="game-go"
+            onClick={() => {
+              handle?.pause(false);
+              focus();
+            }}
+          >
+            Continue driving
+          </button>
+        </section>
+      ) : (
+        status && (
+          <p className="drive-note" data-live={!!handle} role="status">
+            {status}
+          </p>
+        )
+      )}
+      <p id="drive-hints">{game.controls.join(" · ")}</p>
+      {handle && !paused && <Touch handle={handle} focus={focus} />}
+    </main>
+  );
+}

@@ -1,0 +1,112 @@
+# Games and Test drive
+
+[Client](../README.md) · [Vector editor](../generation/README.md) · [Vehicle motion](../../../asset-packs/vehicles/fabrication/drive.ts)
+
+**Home → Games → Test drive** opens the garage. Pick a vehicle and a
+landscape. To try your own model or world without losing the current draft,
+use **Test drive** from either the Modern car in Models or an exterior map
+in the vector editor. Allow a new tab. The garage supplies the missing
+selection. Controls are listed on the [game card](registry.ts).
+
+City, Forest and Field use ordinary vector maps. Selecting **Editor map**
+keeps the authored map and signed page; the game requires room for an
+active 3 × 3 neighbourhood, even for a single-page editor preview.
+If no dry, supported spawn fits, choose a different area rather than
+forcing the car onto an obstacle. The car uses Near LOD for its visible
+mechanisms; the Eco, Standard, High and Ultra geometry tiers remain
+independent. A new session starts with an intact car, not the last damage
+or control pose from Models.
+
+## One launch, one owner
+
+```mermaid
+flowchart LR
+  Models["Models: car settings"] --> H["One-use selection"]
+  Map["Editor: exterior map + focus"] --> H
+  H --> G["Games: garage"]
+  Home["Home: Games"] --> G
+  G --> S["Drive session"]
+  S --> W["Vector workers"]
+  W --> F["Native instances"]
+  F --> D["Visible window"]
+  F --> C["Local contact grid"]
+  S --> V["Car and crew worker"]
+  V --> R["Car rig and seat frames"]
+  R --> P["Fixed-step vehicle controller"]
+  C --> P
+  P --> O["Pose, wheel travel, grip and impact events"]
+  O --> B["Babylon view"]
+  R --> B
+  D --> B
+```
+
+- The [registry](registry.ts) holds installed descriptors, not dynamic paths
+  supplied by the URL. Adding a game means registering a route and providing
+  its own picker and session in the Games entry. It need not understand cars.
+  The [handoff](launch.ts) includes no meshes, camera objects or World state.
+  Only the new tab stores the selection, and consumes it once. Reloading is
+  not restore. The game validates the chosen provider controls independently.
+- Keep the editor cold. Even a lazy dependency from the editor to a car or
+  character builder breaks [vector isolation](../../../tests/integration/vector/isolation.test.ts).
+  Use the same [generation gateway](../generation/gateway.ts) and worker
+  path as **New world**. A city is an example, not a driving prerequisite.
+- Game code owns the clock, inputs and short-lived state. Providers own
+  visual stock, chassis and wheel measurements, seat anchors and breakaway
+  policy. A gameplay preset is tuning data, not another mesh builder. No
+  vehicle-specific logic belongs in the map planner, Games menu or World
+  reducers. The [World boundary](../../../docs/adr/0005-vector-world-foundation.md)
+  remains intact: no journal writes, persistent damage or replay claims.
+
+## Motion and contact contracts
+
+Coordinates are metres in a right-handed frame. Local +Z is the nose, +X is
+the provider’s right station and +Y is up. Positive yaw turns +Z towards +X. Keep generated page IDs
+and asset occurrence IDs stable across local rendering and physics offsets.
+A camera transform or the last drawn mesh is never a new pose authority.
+
+Stage a contact lease from admitted foreground instances alongside each
+visible candidate. Commit them together, not on first worker response.
+Route tops and walks can give a tyre different height and grip from terrain;
+water is not a drivable floor. Prefer a clear supported lane, otherwise dry
+clear ground. Never assume a city centre or a height of zero. Nearby props
+use game-specific proxies such as a tree trunk rather than its canopy. The
+distant survey and apron are **visual only**. At a coverage boundary hold
+motion instead of extrapolating, falling through or teleporting. Proxy
+contacts are not certification of every opening, cave or individual triangle.
+
+The [clock](clock.ts) takes elapsed **seconds**, not milliseconds. Defaults:
+120 Hz, at most eight ticks per displayed frame. Reject invalid deltas, drop
+excess time and discard outstanding debt if collision coverage is not ready.
+Reset on a new session. Keep the physics timestep independent of drawing.
+Static projection and uploads belong to staging, not the hot wheel loop.
+One isolated Havok V2 chassis consumes four suspension samples, traction,
+brake and steering input. Ground support and lateral slip are distinct;
+changing surface grip should not require a new car model. Apply impact
+changes to the struck occurrence, never to the shared template or the map.
+
+The driving rig uses measured wheel radii, station travel and seat frames.
+An absolute travel sample drives wheel roll, rack and suspension through
+the same vehicle mechanism calibration as Models. Driver hands target the
+moving rim with arm reach limits; available space limits passenger fitting.
+A visual mechanism is not a physics integrator. This sandbox does not prove
+traffic, entering or leaving the car, persistence or mobile frame rate.
+
+## Verification
+
+Run `npx vitest run tests/unit/minigame-launch.test.ts` for route validation,
+one-shot selection, blocked launches, frame-rate independence and clock
+backpressure. Also check the rendered game on urban and uneven off-road
+terrain. Change the authored seed, positive and negative page coordinates,
+vehicle proportions and rendering tier. Check wheel contact, driver hands,
+braking, camera changes, unloaded edges, restart and teardown. Measure load
+and frame time separately; software WebGL timings do not predict phone FPS.
+
+A production test of the first vertical slice started a real streamed
+Metropolis window and a roadless Field, accepted accelerator input and
+changed the vehicle transform, and exercised pause, views, reset and exit.
+
+![Actual Games view in Metropolis and a generated Field](driving-preview.jpg)
+
+This is a bounded offline sandbox. There is no traffic AI, durable saved
+drive state, pedestrian knockdown or claim that the software browser
+preview represents mobile or desktop GPU performance.

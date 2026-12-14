@@ -1,0 +1,26 @@
+const scales = [1, 0.84, 0.7, 0.56] as const;
+
+/** Low frame rates may come from shader compilation or streamed uploads,
+ * not raster cost. Demand sustained pressure, and recover more slowly
+ * to avoid an alternating good/bad framebuffer on borderline devices.
+ * Geometry, physics, HUD text, shadow content and world requests never change. */
+export class RenderScale {
+  private tier = 0;
+  private late = 0;
+  private early = 0;
+  get value() {
+    return scales[this.tier] ?? 1;
+  }
+  /** @param fps - Submitted frames/s across the last presentation epoch.
+   * @param busy - A GPU fence lingered or frame time exceeded the hard budget.
+   * @returns Whether the next presentation should resize the framebuffer. */
+  observe(fps: number, busy: boolean) {
+    this.late = busy && fps < 25 ? this.late + 1 : 0;
+    this.early = !busy && fps > 51 ? this.early + 1 : 0;
+    if (this.late >= 2 && this.tier < scales.length - 1) this.tier++;
+    else if (this.early >= 6 && this.tier > 0) this.tier--;
+    else return false;
+    this.late = this.early = 0;
+    return true;
+  }
+}

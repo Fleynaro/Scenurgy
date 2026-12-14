@@ -259,6 +259,22 @@ function* build(
   };
 }
 
+/** @param frame - First approved window. @param create - Scene factory.
+ * @returns Cooperative access to the same initial upload as install().
+ * The owner releases its whole scene on cancellation. A cold start has
+ * no outgoing frame, so only costs (never warmup requests) can be yielded. */
+export function* initialWindow(
+  frame: FrameData,
+  create: ReturnType<typeof surfaces>,
+): Generator<number, WindowLease> {
+  const work = build(frame, create, []);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value.window;
+    yield typeof step.value === "number" ? step.value : 0;
+  }
+}
+
 /** @param frame - Initial admitted window; no previous scene exists yet.
  * @param create - Scene-owned surface factory.
  * @returns The initial render and picking lease. */

@@ -3,3 +3,4 @@ export { euler, inverse, multiply, slerp } from "./geometry";
 export type { Control, Gait, GaitControls, Prop, SolverInput, Target } from "./input";
 export { compileGait, footfall } from "./gait";
 export { Kinematics } from "./solver";
+export { compileSeatedContact, type SeatedContact } from "./seated";

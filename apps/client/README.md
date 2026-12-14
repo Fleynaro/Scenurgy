@@ -13,6 +13,7 @@ later; it is not an archive of runtime World state.
 | [Home](index.html)           | Renderer-free menu and device appearance settings.                         |
 | [New world](generation.html) | Draw, generate, inspect and fly through a generated world.                 |
 | [Asset Browser](models.html) | Inspect independent native builders, their presets, outfits and movements. |
+| [Games](games/README.md)     | Start an isolated game with a vehicle or an exterior vector map.           |
 | [Engine preview](probe.html) | Reference physics, material and worker diagnostics.                        |
 | [Studio](studio.html)        | Isolated native assets and reference probes.                               |
 

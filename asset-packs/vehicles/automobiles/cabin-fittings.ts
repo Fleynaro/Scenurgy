@@ -1,3 +1,4 @@
+import { seatStation, steeringColumn } from "./boarding";
 import type { Car, Paint, Pen, V } from "./mesh";
 import type { Canopy } from "./cabin";
 import { previewCabinDatums } from "./layout";
@@ -254,7 +255,7 @@ export function cockpit(car: Car, at: Canopy, articulated = false): void {
     // are drawn between actual pillars, allowing the glass rake to vary.
     if (rear && (p.doors === "two" || span < 1.94)) continue;
     for (const sign of [-1, 1]) {
-      const t = rear ? 0.245 : 0.57;
+      const t = seatStation(car, at, rear, articulated);
       const station = at(sign * 0.48, t, 0.48);
       const [x, , z] = station;
       const id = "cabin." + (rear ? "rear" : "front") + (sign < 0 ? "Left" : "Right") + "Seat";
@@ -372,17 +373,24 @@ export function cockpit(car: Car, at: Canopy, articulated = false): void {
       ],
     );
   });
-  const hub: V = [-d.glassWidth * 0.46, d.belt - 0.028, z - 0.32];
+  const column = articulated ? steeringColumn(car) : undefined;
+  const hub: V = column?.hub ?? [-d.glassWidth * 0.46, d.belt - 0.028, z - 0.32];
   car.add(
     "cabin.dash.steering",
     "SteeringWheel",
     hub,
     ["plastic", "dash"],
     (m) => {
-      m.rod("dash", hub, [hub[0], hub[1] - 0.041, z], 0.042, 8);
-      const n = m.level === 0 ? 18 : 9;
+      m.rod("dash", hub, [hub[0], column ? d.belt - 0.069 : hub[1] - 0.041, z], 0.042, 8);
+      const n = column ? (m.level === 0 ? 24 : 12) : m.level === 0 ? 18 : 9;
       const rim = (i: number): V => {
         const a = (i * 2 * Math.PI) / n;
+        if (column)
+          return [
+            hub[0] + column.radius * Math.sin(a),
+            hub[1] + column.radius * column.up[1] * Math.cos(a),
+            hub[2] + column.radius * column.up[2] * Math.cos(a),
+          ];
         return [
           hub[0] + 0.166 * Math.sin(a),
           hub[1] + 0.148 * Math.cos(a),

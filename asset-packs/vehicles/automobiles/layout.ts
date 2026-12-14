@@ -22,10 +22,18 @@ const profiles = {
 
 /** @param d - Shared metre-based layout. Models needs a real entry floor and
  * footwell. The signed legacy display tub still uses the belt-height shelf. */
-export function previewCabinDatums(d: { readonly floor: number; readonly belt: number }) {
+export function previewCabinDatums(d: {
+  readonly floor: number;
+  readonly belt: number;
+  readonly cabinTop?: number;
+}) {
   const floor = d.floor + 0.071;
   const trim = d.belt - 0.17;
-  const seat = Math.min(trim, floor + Math.max(0.18, (d.belt - floor) * 0.46));
+  // Reserve space above the 120 mm cushion for a seated silhouette before
+  // sizing the mounting rails. Short sports cockpits need low buckets rather
+  // than a van's pedestal, but cannot lower the hardware through the floor.
+  const railTop = Math.max(floor + 0.113, (d.cabinTop ?? Infinity) - 1.045);
+  const seat = Math.min(railTop, trim, floor + Math.max(0.18, (d.belt - floor) * 0.46));
   return { floor, trim, seat };
 }
 
@@ -150,6 +158,7 @@ export function layout(p: CarParameters) {
     ];
   }
   return {
+    cabinTop: p.height,
     half,
     nose,
     tail,

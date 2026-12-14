@@ -231,3 +231,5 @@ export function compileVehicleDrive(manifest: MechanismManifest) {
     },
   };
 }
+
+export { vehicleChassis, type VehicleChassis, type SeatPort } from "./chassis";
