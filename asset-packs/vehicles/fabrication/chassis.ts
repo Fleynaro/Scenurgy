@@ -64,6 +64,8 @@ export interface VehicleChassis {
       /** Free-edge landmark and panel indentation fraction. */
       readonly latch: MotionVec;
       readonly compliance: number;
+      /** Lower edge of a reinforced waist rail and its rigid upper edge, in chassis Y. */
+      readonly belt?: readonly [from: number, to: number];
     }[];
   };
   /** Actual suspension stations; hub height at rest equals rolling radius. */

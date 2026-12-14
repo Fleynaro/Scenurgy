@@ -60,8 +60,13 @@ export function damageClosures(definitions: Skin["closures"]) {
     leaf.axis.scaleAndAddToRef(-Vector3.Dot(sample, leaf.axis), sample);
     const bearing = unit((sample.length() - 0.036) / 0.19);
     if (!tag) return bearing;
+    // The coarse padded card and fine shoulder have different tessellation.
+    // Stiffen the narrow belt and carry the glass on the hinge, otherwise a
+    // strongly folded outer sheet exposes the inner card through the paint.
+    const belt = leaf.spec.belt;
+    const flex = belt ? unit((belt[1] - Number(rest[i + 1])) / (belt[1] - belt[0])) : 1;
     const tip = unit((Vector3.Dot(sample, leaf.lever) - 0.57) / 0.38);
-    return bearing * leaf.spec.compliance * (1 - 0.81 * tip);
+    return bearing * flex * leaf.spec.compliance * (1 - 0.81 * tip);
   }
   /** @param hit - Actual strike, not vehicle speed. @param n - Unit inward normal.
    * @returns A delta on the best-aligned receiver. A front hit does not

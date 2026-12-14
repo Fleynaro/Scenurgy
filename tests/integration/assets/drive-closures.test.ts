@@ -28,7 +28,9 @@ it("unlatches only the struck leaf about its installed hinge and repairs the lat
       };
       const opening = () => {
         let gap = 0,
-          opposite = 0;
+          opposite = 0,
+          railSweep = 0,
+          railDistortion = 0;
         for (const [i, source] of vehicle.model.meshes.entries()) {
           const live = scene.meshes[i]?.getVerticesData("position");
           if (!live) throw Error("Missing stock");
@@ -39,11 +41,21 @@ it("unlatches only the struck leaf about its installed hinge and repairs the lat
               const dx = Number(live[k]) - Number(source.positions[k]),
                 dy = Number(live[k + 1]) - Number(source.positions[k + 1]),
                 dz = Number(live[k + 2]) - Number(source.positions[k + 2]);
+              if (moving && leaf.belt && Number(source.positions[k + 1]) >= leaf.belt[1]) {
+                // Above the belt the whole pane must swing with its hinge,
+                // not bend up through the padded card or out of the frame.
+                railSweep = Math.max(railSweep, Math.abs(dx));
+                railDistortion = Math.max(railDistortion, Math.abs(dy));
+              }
               if (moving) gap = Math.max(gap, nx ? nx * dx : dy);
               if (Number(source.positions[k]) * nx + Number(source.positions[k + 2]) * nz < -0.58)
                 opposite = Math.max(opposite, Math.abs(dx), Math.abs(dy), Math.abs(dz));
             }
           }
+        }
+        if (leaf.belt && gap > 0.08) {
+          expect(railSweep).toBeGreaterThan(0.08);
+          expect(railDistortion).toBeLessThan(1e-5);
         }
         expect(opposite).toBe(0);
         return gap;

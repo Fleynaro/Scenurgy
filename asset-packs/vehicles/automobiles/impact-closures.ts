@@ -54,6 +54,7 @@ export function impactClosures(manifest: MechanismManifest | undefined, car: Car
         fold: 0,
         latch: [side * d.half, d.belt * 0.85, bay.from],
         compliance: 0.48,
+        belt: [d.belt * 0.55, d.belt * 0.9],
       });
     }
   return closures;
