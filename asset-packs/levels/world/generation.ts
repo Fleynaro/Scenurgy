@@ -12,7 +12,14 @@ import type { OperationEvaluator } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
 import type { Attempt, Proposal, WorldJournal } from "@scenurgy/world";
 
-import { levelsIds, levelsContext, levelsScope, levelsWorld } from "./catalog";
+import {
+  levelsIds,
+  levelsContext,
+  levelsScope,
+  levelsWorld,
+  levelsWorldForCatalog,
+} from "./catalog";
+import type { LevelsWorldEdition } from "./catalog";
 import { levelsAuthority, readLevelLayout } from "./input";
 import { measureLevels } from "./materialize";
 import type { LevelsMaterializer, MeasuredLevels } from "./materialize";
@@ -61,8 +68,8 @@ function satisfies(
       text.value === canonicalJson(layout) &&
         measurements.length === plan.rooms.length + plan.links.length &&
         attachments.length === 4 * plan.links.length &&
-        parts.length === measurements.length &&
-        colliders.length === measurements.length &&
+        parts.length >= measurements.length &&
+        colliders.length >= measurements.length &&
         measurements.every((m, i) => {
           const part = parts[i],
             collider = colliders[i];
@@ -122,9 +129,10 @@ export async function levelsGeneration(
   journal: WorldJournal,
   options: LevelsGenerationOptions = {},
 ) {
-  const { metadata, catalog, packageDigest } = await levelsWorld();
   const head = journal.head();
-  if (head.catalog !== catalog) throw new Error("Uninstalled Levels catalog");
+  const installation = await levelsWorldForCatalog(head.catalog);
+  if (!installation) throw new Error("Uninstalled Levels catalog");
+  const { metadata, catalog, packageDigest } = installation;
   const protocol = new WorldProtocol(journal, metadata, {
     generation: levelsAuthority(head),
     canGenerate: head.parent === undefined,
@@ -231,9 +239,10 @@ export async function levelsGeneration(
  * @returns Trusted catalog link for InstalledLayoutRegistry; no eager build or World mutation. */
 export async function levelsCapability(
   prepare?: LevelsMaterializer,
+  kind: LevelsWorldEdition = "static",
 ): Promise<InstalledLayoutCapability> {
   return {
-    catalog: (await levelsWorld()).catalog,
+    catalog: (await levelsWorld(kind)).catalog,
     open: (journal, tracing) =>
       levelsGeneration(journal, { ...tracing, ...(prepare ? { prepare } : {}) }),
   };

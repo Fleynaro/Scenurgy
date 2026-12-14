@@ -6,7 +6,14 @@ import { decodeLevel, limits } from "../plan/spec";
 import type { LevelIntent } from "../plan/spec";
 import { levelsContext, levelsIds, levelsScope } from "./catalog";
 
-export { levelsWorld, levelsIds, levelsScope, levelsContext } from "./catalog";
+export {
+  levelsWorld,
+  levelsWorldForCatalog,
+  levelsIds,
+  levelsScope,
+  levelsContext,
+} from "./catalog";
+export type { LevelsWorldEdition } from "./catalog";
 export { decodeLevel, domains } from "../plan/spec";
 export type { LevelIntent } from "../plan/spec";
 

@@ -1,6 +1,6 @@
 import { canonicalJson, GenerationGateway } from "@scenurgy/contracts";
 import type { WorldJournal } from "@scenurgy/world";
-import { levelsScope, levelsWorld } from "./catalog";
+import { levelsScope, levelsWorldForCatalog } from "./catalog";
 import { levelProposal, levelsEntity } from "./generation";
 import { levelsAuthority, readLevelLayout } from "./input";
 import { measureLevels } from "./materialize";
@@ -26,7 +26,7 @@ export async function restoreLevels(
     !entity ||
     !asset ||
     !birth ||
-    head.revision !== 1 ||
+    head.revision < 1 ||
     birth.revision !== 1 ||
     birth.priorRevision !== 0 ||
     birth !== journal.batchAtRevision(1) ||
@@ -60,10 +60,13 @@ export async function restoreLevels(
     canonicalJson(receipt.outcome) !== canonicalJson(birth.outcome)
   )
     return;
-  const { catalog, metadata, packageDigest } = await levelsWorld();
+  const installed = await levelsWorldForCatalog(birth.catalog);
+  if (!installed || (installed.kind === "static" && head.revision !== 1)) return;
+  const { catalog, metadata, packageDigest, recipeVersion } = installed;
   if (
     catalog !== birth.catalog ||
     asset.recipe.packageDigest !== packageDigest ||
+    asset.recipe.recipeVersion !== recipeVersion ||
     !("source" in asset.recipe) ||
     typeof asset.recipe.source !== "string"
   )
@@ -121,6 +124,8 @@ export async function restoreLevels(
       recipeDigest: asset.recipe.digest,
       plan: verified.plan,
       model: verified.model,
+      construction: verified.binding.recipe.construction,
+      staticContacts: verified.staticContacts,
       measurements: verified.measurements,
     };
   } catch {

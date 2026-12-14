@@ -42,12 +42,25 @@ export const levelsEdition = freezeData({
   maxModules: 80,
   maxSource: 32768,
 } as const);
-async function install() {
+export type LevelsWorldEdition = "static" | "interactive";
+const interactiveEdition = freezeData({
+  ...levelsEdition,
+  version: "levels:interactive-shell/v2",
+  contacts: "indexed.static.f32/v2",
+  mechanismManifest: "levels:reusable-apertures/v1",
+});
+async function install(kind: LevelsWorldEdition) {
+  const edition = kind === "static" ? levelsEdition : interactiveEdition;
+  const recipeVersion = kind === "static" ? 1 : 2;
   const c = levelsIds;
-  const packageDigest = await canonicalHash({ edition: levelsEdition, scope: levelsScope });
+  const packageDigest = await canonicalHash({ edition, scope: levelsScope });
   const symbols: readonly SymbolDefinition[] = [
     { kind: "setting", id: c.setting, label: "Connected architectural interiors" },
-    { kind: "type", id: c.type, label: "Static modular interior" },
+    {
+      kind: "type",
+      id: c.type,
+      label: kind === "static" ? "Static modular interior" : "Interactive modular interior",
+    },
     { kind: "type", id: c.room, label: "Fitted room" },
     { kind: "type", id: c.link, label: "Section transition" },
     { kind: "value", id: c.staticShell, label: "No fracture simulation" },
@@ -61,7 +74,7 @@ async function install() {
       kind: "design",
       id: c.design,
       label: "Authored module graph and structural contact",
-      design: { type: c.type, edition: "v1", artifactDigest: packageDigest },
+      design: { type: c.type, edition: `v${recipeVersion}`, artifactDigest: packageDigest },
     },
     {
       kind: "provider",
@@ -72,7 +85,7 @@ async function install() {
   ];
   const manifest = {
     namespace: "levels",
-    version: "1.0.0",
+    version: kind === "static" ? "1.0.0" : "2.0.0",
     schemaVersion: 1,
     dependencies: [],
     symbols,
@@ -83,9 +96,32 @@ async function install() {
     [{ namespace: manifest.namespace, version: manifest.version, digest }],
     { read: (pin) => Promise.resolve(pin.digest === digest ? bytes : undefined) },
   );
-  return Object.freeze({ catalog: metadata.lock, metadata, packageDigest });
+  return Object.freeze({
+    catalog: metadata.lock,
+    metadata,
+    packageDigest,
+    kind,
+    edition,
+    recipeVersion,
+  });
 }
-let installed: ReturnType<typeof install> | undefined;
+const installed = new Map<LevelsWorldEdition, ReturnType<typeof install>>();
 
-/** @returns The host-installed immutable catalog and provider edition. No geometry import. */
-export const levelsWorld = () => (installed ??= install());
+/** Exact installer. The default pins the original static edition permanently. */
+export function levelsWorld(kind: LevelsWorldEdition = "static") {
+  let installation = installed.get(kind);
+  if (!installation) {
+    installation = install(kind);
+    installed.set(kind, installation);
+  }
+  return installation;
+}
+
+/** Only installed locks are recognized; saved data cannot supply a provider. */
+export async function levelsWorldForCatalog(catalog: string) {
+  const legacy = await levelsWorld();
+  if (legacy.catalog === catalog) return legacy;
+  const interactive = await levelsWorld("interactive");
+  if (interactive.catalog === catalog) return interactive;
+  return undefined;
+}
