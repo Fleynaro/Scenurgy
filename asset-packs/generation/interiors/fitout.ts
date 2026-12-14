@@ -173,31 +173,31 @@ export async function furnish(job: PageInput, rooms: readonly Chamber[]) {
   ) {
     job.signal?.throwIfAborted();
     const { room } = f;
-    // A global default re-sampled at the pin is not an override of a
-    // parent room's explicit zero. Keep any more local map influences.
-    const scope = pin
-      ? Object.fromEntries(
-          Object.entries(job.contextAt(pin.at, room.floor)).filter(
-            ([key, value]) => job.map.context?.[key] !== value,
-          ),
-        )
-      : {};
-    const context: Context = {
-      ...room.context,
-      ...scope,
-      ...area?.context,
+    // Inherit the room's own axis overrides, then apply scopes at the actual
+    // placement. Distinct global defaults must not erase parent zeroes.
+    const parent: Context = { ...room.context, ...area?.context };
+    const contextFor = (p: XZ): Context => ({
+      ...job.contextAt(p, room.floor, parent),
       ...need.context,
-    };
-    const unit = await surveyUnit(job, id, need, context, source);
-    const cost = unit.support ? 2 : 1;
+    });
+    const firstContext = pin ? contextFor(pin.at) : { ...parent, ...need.context };
+    const first = await surveyUnit(job, id, need, firstContext, source);
+    const cost = first.support ? 2 : 1;
     if (count + cost > indoorLimits.objects) {
       if (soft) return false;
       fail(source, "Interior object limit reached", "budget");
     }
-    const host = unit.support ?? unit.main;
+    const survey = first.support ?? first.main;
     const phase = dice(job.map.seed, id);
     for (let k = 0; k < (pin ? 1 : indoorLimits.candidates); k++) {
-      const spot = pin ? { point: pin.at, yaw: pin.yaw ?? 0 } : f.candidate(k, host, phase);
+      const spot = pin ? { point: pin.at, yaw: pin.yaw ?? 0 } : f.candidate(k, survey, phase);
+      if (area && area !== room.area && !pointInPolygon(spot.point, area.points)) continue;
+      const actual = pin ? firstContext : contextFor(spot.point);
+      const same =
+        Object.keys(actual).length === Object.keys(firstContext).length &&
+        Object.entries(actual).every(([k, v]) => firstContext[k] === v);
+      const unit = same ? first : await surveyUnit(job, id, need, actual, source);
+      const host = unit.support ?? unit.main;
       const bearing = need.yaw ?? spot.yaw;
       const footprint = rectangle(
         spot.point,

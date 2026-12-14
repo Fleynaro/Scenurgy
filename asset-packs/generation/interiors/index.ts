@@ -1,3 +1,4 @@
+import { ContextConflict } from "../core/prepare";
 import type { Bounds, Instance, Page, PageInput, Parts, Reservation, XZ } from "../contracts";
 import { boundsOf, inBounds, LIMITS, owner } from "../core";
 import { furnish } from "./fitout";
@@ -84,7 +85,7 @@ export async function buildInterior(job: PageInput): Promise<Parts> {
   } catch (error) {
     const issue = signal?.aborted
       ? { code: "cancelled" as const, message: "Interior request cancelled" }
-      : error instanceof InteriorFault
+      : error instanceof InteriorFault || error instanceof ContextConflict
         ? error.issue
         : {
             code: "failed" as const,

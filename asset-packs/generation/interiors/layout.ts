@@ -68,7 +68,7 @@ export class InteriorLayout {
    * @returns Uncommitted shell. IDs stay short enough for nested SDK parts. */
   private room(site: Site): Chamber {
     const { source, point, kind, floor, yaw = 0, width = 11, depth = 10, height = 3.75 } = site;
-    const context = { ...this.job.contextAt(point, floor), ...site.context };
+    const context = this.job.contextAt(point, floor, site.context);
     const id = "r" + String(this.rooms.length);
     if (width < 3 || depth < 3 || width > 52 || depth > 52 || height < 2.7 || height > 4.35)
       fail(source, "Room footprint must be 3–52 m per side, height 2.7–4.35 m", "unsupported");
