@@ -1,41 +1,21 @@
 import type { AssetBounds, AssetConstruction, BuiltAsset } from "@scenurgy/asset-sdk";
-import type { MechanismManifest, MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
+import {
+  compileRigidStroke,
+  type RigidStroke,
+  type MechanismManifest,
+  type MechanismOutput,
+} from "@scenurgy/asset-sdk/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
 
-type Rigid = Exclude<MechanismOutput, { kind: "axialScale" }>;
 const axes = [0, 1, 2] as const;
 
-/** Bound the full trajectory of a point, plus the optional radius of its
- * native body. A hinge traces a circle about the nearest point on its axis.
- * Project that circle onto each dimension, not just the two endpoint poses.
- * Using its complete orbit deliberately overestimates a partial opening. */
-function contained(bounds: AssetBounds, motion: Rigid, point: Vec3, radius: number) {
-  if (motion.kind === "translate") {
-    // The rest position may already include a partially opened drawer.
-    // The maximum remaining displacement in either direction is one stroke.
-    for (const i of axes) {
-      const excursion = Math.abs(motion.delta[i]) + radius;
-      if (point[i] - excursion < bounds.min[i] || point[i] + excursion > bounds.max[i])
-        return false;
-    }
-    return true;
-  }
-  const { axis, pivot } = motion;
-  const x = point[0] - pivot[0],
-    y = point[1] - pivot[1],
-    z = point[2] - pivot[2];
-  const projection = x * axis[0] + y * axis[1] + z * axis[2];
-  const radial = Math.hypot(
-    x - projection * axis[0],
-    y - projection * axis[1],
-    z - projection * axis[2],
-  );
-  for (const i of axes) {
-    const centre = pivot[i] + projection * axis[i];
-    const excursion = radial * Math.sqrt(Math.max(0, 1 - axis[i] * axis[i])) + radius;
-    if (centre - excursion < bounds.min[i] || centre + excursion > bounds.max[i]) return false;
-  }
-  return true;
+/** The same swept point proof covers a native body's bounding sphere and
+ * each corner of a leaf's rest box. Pointwise containment is sufficient
+ * since a rigid motion takes any convex combination to that combination
+ * of the transformed points at the same time. */
+function contained(bounds: AssetBounds, stroke: RigidStroke, point: Vec3, radius: number) {
+  const { min, max } = stroke(point);
+  return axes.every((i) => min[i] - radius >= bounds.min[i] && max[i] + radius <= bounds.max[i]);
 }
 
 /**
@@ -69,14 +49,20 @@ export function fitsJoineryScope(
   const colliders = new Map(
     construction.colliders.map((collider) => [String(collider.part), collider]),
   );
-  const motions = new Map<string, Rigid>();
+  const motions = new Map<string, RigidStroke>();
   for (const control of mechanisms.controls) {
     let structural = false;
+    const chains = new Map<string, MechanismOutput[]>();
     for (const output of control.outputs) {
-      // Compound axes and scaling require a different independent travel proof.
-      if (motions.has(output.part) || output.kind === "axialScale") return false;
-      motions.set(output.part, output);
-      const body = colliders.get(output.part);
+      const chain = chains.get(output.part);
+      if (chain) chain.push(output);
+      else chains.set(output.part, [output]);
+    }
+    for (const [owner, chain] of chains) {
+      const stroke = compileRigidStroke(chain, control.initial);
+      if (!stroke || motions.has(owner)) return false;
+      motions.set(owner, stroke);
+      const body = colliders.get(owner);
       if (!body) continue;
       const part = parts.get(body.part);
       // Workshop groups are identity frames; per-board orientation is stored
@@ -86,7 +72,7 @@ export function fitsJoineryScope(
         body.response !== "solid" ||
         body.shape.kind !== "box" ||
         body.pose.position.some((v) => v !== 0) ||
-        !contained(scope, output, part.position, Math.hypot(...body.shape.size) / 2)
+        !contained(scope, stroke, part.position, Math.hypot(...body.shape.size) / 2)
       )
         return false;
       structural = true;

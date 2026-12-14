@@ -317,3 +317,5 @@ export function validateMechanismManifest(
     }
   }
 }
+
+export { compileRigidStroke, type RigidStroke } from "./rigid-stroke";

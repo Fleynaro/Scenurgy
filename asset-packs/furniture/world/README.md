@@ -39,8 +39,10 @@ policy for generation, a reviewed finite-layout capability and a read-only
 restore. A host still supplies the separate interaction grant and tick. The
 [travel check](travel.ts) measures each moving face range, checks a solid
 structural box for each joint and bounds the trajectory inside the standalone
-scope. It currently accepts a rigid slide or hinge per leaf, not generalized
-compound chains, scale or the collision of two independent installations.
+scope. It accepts ordered rigid slides and hinges per member, with no
+overlapping phases. [Analytic stroke bounds](../../../packages/asset-sdk/rigid-stroke.ts)
+check the intervening arc extrema, not only the bind pose or end stops.
+Neither axial scaling nor collision between independent installations is certified.
 Drawer liners and handles move with the tray; pulls and small decorative
 parts need not lease separate physical bodies. Angled structural boards
 retain their own local box axes, not the much wider rest AABB.

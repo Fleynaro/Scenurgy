@@ -156,3 +156,16 @@ initial fraction. Assembly builders use distinct occurrence paths for repeated
 children and remap the referenced semantic IDs and anchors into their output
 frame. The [runtime contract](../asset-runtime/mechanisms/README.md) explains
 the sampling law and current interaction boundaries.
+
+### Analytic rigid travel
+
+Group a validated control's outputs by part, keeping their original order.
+`compileRigidStroke(outputs, initial)` from [mechanisms](mechanisms.ts)
+returns a reusable function from bind-pose position to a swept AABB in the
+same metre frame. The [implementation](rigid-stroke.ts) unwinds the
+authored partial pose, sweeps ordered phases and checks stationary points
+on signed rotations, including arbitrary non-unit axes. Translation,
+rotation, pauses and serial combinations are supported. A missing result
+means unsupported motion (such as simultaneous rotation and translation
+or scaling), never zero movement. This is an enclosing-volume test, not a
+claim that the trajectory is free of obstacles.
