@@ -8,7 +8,7 @@ import {
   parseSymbol,
   parseWorldSeed,
 } from "@scenurgy/contracts";
-import { sampleWorldMechanism, WorldJournal } from "@scenurgy/world";
+import { sampleWorldMechanism, verifyMechanismContinuation, WorldJournal } from "@scenurgy/world";
 import type { CommandPhase, WorldGenesis } from "@scenurgy/world";
 import { InstalledWorldMechanisms, WorldAccess } from "../../../apps/world-host/world-access";
 import type { WorldInteractionDraft } from "../../../apps/world-host/world-access";
@@ -443,4 +443,50 @@ it("settles only the interrupted interaction after admission, so a checkpoint ca
   expect(
     WorldJournal.recover(genesis, checkpoint).read().mechanism(wire().address),
   ).toBeUndefined();
+});
+
+it("requires exact named stops, writer and lineage through the final cold hash", async () => {
+  const journal = await install({ namedStops: true });
+  const access = new WorldAccess(journal, unsupported, {
+    installed: capabilities(),
+    authorize: () => true,
+    tick: () => 19,
+  });
+  await expect(access.handle(wire(), signal)).resolves.toMatchObject({ kind: "Committed" });
+  const child = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()))
+    .fork(id("reader"))
+    .fork(id("grandchild"));
+  const asset = child.read().asset(owner);
+  if (!asset || !("mechanisms" in asset.recipe)) throw Error("Missing retained door");
+  const manifest = asset.recipe.mechanisms as MechanismManifest;
+  const verify = (candidate: MechanismManifest, current = signal) =>
+    verifyMechanismContinuation(child, child.head(), asset, candidate, current);
+  expect(await verify(manifest)).toBe(true);
+  const changed = manifest.controls.map((control) => ({
+    ...control,
+    stops: stops.map((stop, i) => (i === 1 ? { ...stop, value: 0.7 } : stop)),
+  }));
+  expect(await verify({ ...manifest, controls: changed })).toBe(false);
+  expect(
+    await verify({ ...manifest, controls: [...manifest.controls, ...manifest.controls] }),
+  ).toBe(false);
+  expect(
+    await verifyMechanismContinuation(
+      child,
+      child.head(),
+      structuredClone(asset),
+      manifest,
+      signal,
+    ),
+  ).toBe(false);
+
+  // Preserve the same semantic revision: only the reader's authority changes.
+  const obsolete = verify(manifest);
+  child.acquireWriter();
+  expect(await obsolete).toBe(false);
+  const controller = new AbortController();
+  const cancelled = verify(manifest, controller.signal);
+  controller.abort();
+  await expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
+  expect(await verify(manifest)).toBe(true);
 });

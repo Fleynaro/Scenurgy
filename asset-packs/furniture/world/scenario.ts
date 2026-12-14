@@ -1,6 +1,5 @@
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { canonicalAssetRecipe } from "@scenurgy/asset-sdk";
-import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
 import {
   canonicalHash,
   canonicalJson,
@@ -14,13 +13,8 @@ import {
 import type { GenerationAuthority, GenerationDraft, GenerationIR } from "@scenurgy/contracts";
 import { GenerationCoordinator, buildFiniteLayoutProposal } from "@scenurgy/generation";
 import type { GenerationExecution, InstalledLayoutCapability } from "@scenurgy/generation";
-import { WorldProtocol } from "@scenurgy/world";
-import type {
-  AssetBinding,
-  MechanismCommandRequest,
-  WorldHead,
-  WorldJournal,
-} from "@scenurgy/world";
+import { verifyMechanismContinuation, WorldProtocol } from "@scenurgy/world";
+import type { AssetBinding, WorldHead, WorldJournal } from "@scenurgy/world";
 import { key } from "../catalog/stock";
 import { dresserScenarioRules, dresserWorldInstallation } from "./interactions";
 export { dresserWorldInstallation } from "./interactions";
@@ -340,54 +334,17 @@ export async function restoreDresserWorld(journal: WorldJournal, signal: AbortSi
       canonicalJson(expected.bindings) !== canonicalJson(birth.outcome.bindings)
     )
       return;
-    const profiles = new Map(
-      checked.prepared.mechanisms.controls.map((c) => [
-        mechanismAddressKey(c),
-        canonicalJson({
-          initial: c.initial,
-          durationTicks: c.durationTicks,
-          ...(c.stops && { stops: c.stops }),
-        }),
-      ]),
-    );
-    let last = 0;
-    for (let revision = 2; revision <= head.revision; revision++) {
-      signal.throwIfAborted();
-      const batch = journal.batchAtRevision(revision),
-        event = batch?.events[0];
-      if (
-        !batch ||
-        batch.events.length !== 1 ||
-        event?.kind !== "Mechanism.Command" ||
-        !journal.admittedBatch(batch) ||
-        batch.world !== head.world ||
-        batch.catalog !== head.catalog
-      )
-        return;
-      const { address, recipe, profile, acceptedTick, action } = event.mechanism;
-      if (
-        address.owner !== asset.owner ||
-        recipe !== asset.recipe.digest ||
-        acceptedTick < last ||
-        profiles.get(
-          mechanismAddressKey({ path: address.occurrencePath, id: address.controlId }),
-        ) !== canonicalJson(profile)
-      )
-        return;
-      const command: MechanismCommandRequest = {
-        schemaVersion: 1,
-        world: batch.world,
-        timeline: batch.timeline,
-        catalog: batch.catalog,
-        commandId: batch.outcome.commandId,
-        expectedRevision: revision - 1,
-        address,
-        action,
-      };
-      if ((await canonicalHash({ operation: "Mechanism.Command", command })) !== batch.outcome.hash)
-        return;
-      last = acceptedTick;
-    }
+    if (
+      !(await verifyMechanismContinuation(
+        journal,
+        head,
+        asset,
+        checked.prepared.mechanisms,
+        signal,
+      ))
+    )
+      return;
+    signal.throwIfAborted();
     if (journal.head() !== head || journal.read() !== view) return;
     return {
       ...checked,

@@ -33,10 +33,20 @@ load an object from the Gallery. Read/grant discovery is not permission to
 interact. Old Worlds and gallery-only controls remain unsupported unless their
 exact World installation supplies the compatible metadata and capability.
 
-This is a transport-neutral public host dispatch, not an unauthenticated HTTP
-endpoint. The host decides where to bind it and must authenticate the actor
-before creating a session. A focused World integration fixture calls the real
-reusable Levels gate geometry for two child occurrences under a **test-only**
-World installation. The signed Levels World editions are unchanged. Moving
-renderer, Havok, navigation, and optical states need dedicated projection
-adapters; publication of an interaction is not evidence of any of those.
+Authorization is a synchronous policy, not a single delivery-time check.
+The host checks the actor before and after resolving an installed profile,
+and again at publication after asynchronous journal preparation. The clock
+must never fall below `journal.read().latestMechanismTick`, including after
+save/continue or when selecting a different child. Invalid clocks or
+destinations do not acquire a durable claim. If a one-shot delivery loses
+its grant or is interrupted after admission, the same writer settles only
+its own outstanding token as a cancelled receipt. It does not move the
+asset. A replacement writer retains custody of its own claims.
+
+This is a transport-neutral host dispatch, not an unauthenticated HTTP
+endpoint. Explicit installations include [interactive Levels](../../asset-packs/levels/world/README.md)
+and the [furniture scenario](../../asset-packs/furniture/world/scenario.ts).
+They share the [cold command audit](../../packages/world/history/README.md#mechanism-continuations)
+but retain their own independent provider and geometry checks. Neither
+an interaction receipt nor the existence of a Models control certifies
+renderer, physics, navigation, or optical coverage.
