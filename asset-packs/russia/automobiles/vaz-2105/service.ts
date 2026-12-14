@@ -1,3 +1,5 @@
+import { engineFittings } from "./engine-fittings";
+import { cargoTrim } from "./cargo-trim";
 import {
   curveSamples,
   loft,
@@ -37,7 +39,7 @@ export function powerUnit(car: Car, p: VazParameters) {
         sides(m),
         true,
         0.36,
-        (x, t, y) => pt(x * 0.261 - 0.047, y, t * 0.375 - 0.026),
+        (x, t, y) => pt(-x * 0.261 - 0.047, y, t * 0.375 - 0.026),
         [0.668, 0, cover],
         [
           [0.668, 1, cover],
@@ -135,7 +137,22 @@ export function powerUnit(car: Car, p: VazParameters) {
       pt(0.787 * s, 0.671, -0.269),
       ["white", "black"],
       (m) => {
-        m.box("white", pt(0.787 * s, 0.671, -0.269), [0.136, h * 0.364, 0.12]);
+        loft(
+          m,
+          sides(m),
+          true,
+          0.5,
+          (x, t, y) => pt(0.787 * s - (x * 0.068) / half, y, -0.269 + (t * 0.06) / length),
+          [0.489, 0, "white"],
+          [
+            [0.489, 0.84, "white"],
+            [0.531, 1, "white"],
+            [0.777, 1, "white"],
+            [0.836, 0.85, "white"],
+            [0.853, 0.54, "white"],
+            [0.853, 0, "white"],
+          ],
+        );
         m.rod("black", pt(0.787 * s, 0.848, -0.269), pt(0.787 * s, 0.912, -0.269), 0.033, sides(m));
       },
       1,
@@ -188,69 +205,80 @@ export function powerUnit(car: Car, p: VazParameters) {
     },
     0,
   );
+  engineFittings(car, p, pt, half, length);
 }
 
 /** @param car - Well behind the passenger cell. @param p - Removable equipment.
  * @returns Nothing. A vertical spare and strapped tank occupy the two side
  * recesses. The luggage floor is pressed sheet steel under optional carpet. */
 export function luggage(car: Car, p: VazParameters) {
-  const { roof, floor, z, half, length } = well(car, -1, 0.85, "body");
+  const lined = p.bootLining === "carpet";
+  const { roof, floor, z, half, length } = well(car, -1, 0.85, lined ? "seat" : "body");
   const h = roof - floor;
   const pt = (x: number, y: number, t: number): V => [-half * x, floor + h * y, z + length * t];
-  car.add("cargoWell.liner", "CargoLiner", pt(0, 0.019, 0), ["body", "plastic", "trim"], (m) => {
-    m.box(p.bootMat ? "plastic" : "body", pt(0, 0.019, 0), [half * 1.431, 0.027, length * 0.957]);
-    if (!m.level && !p.bootMat)
-      for (let i = -5; i <= 5; i++)
-        m.box("body", pt(i * 0.121, 0.053, 0), [0.021, 0.011, length * 0.811]);
-    m.box("trim", pt(0, 0.078, -0.471), [0.116, 0.023, 0.025]);
-  });
-  car.add("cargoWell.tank", "FuelTank", pt(0.787, 0.47, 0), ["black", "gunmetal", "trim"], (m) => {
-    loft(
-      m,
-      sides(m),
-      true,
-      0.37,
-      (x, t, y) => pt(0.787 + x * 0.185, y, t * 0.455),
-      [0.003, 0, "black"],
-      [
-        [0.003, 0.911, "black"],
-        [0.11, 1, "black"],
-        [0.632, 1, "black"],
-        [0.82, 0.802, "black"],
-        [0.827, 0, "black"],
-      ],
-    );
-    m.rod("gunmetal", pt(0.813, 0.663, -0.129), pt(1.222, 0.899, 0.068), 0.029, sides(m));
-    if (m.level === 0)
-      for (const u of [-1, 1]) {
-        m.box("gunmetal", pt(0.603, 0.357, 0.213 * u), [0.012, h * 0.699, 0.029]);
-        m.box("trim", pt(0.788, 0.829, 0.213 * u), [half * 0.34, 0.011, 0.029]);
-      }
-  });
-  if (p.spareWheel)
+  if (lined) cargoTrim(car, pt, half, h, length, p.spareWheel, p.bootMat);
+  else {
+    car.add("cargoWell.liner", "CargoLiner", pt(0, 0.019, 0), ["body", "plastic", "trim"], (m) => {
+      m.box(p.bootMat ? "plastic" : "body", pt(0, 0.019, 0), [half * 1.431, 0.027, length * 0.957]);
+      if (!m.level && !p.bootMat)
+        for (let i = -5; i <= 5; i++)
+          m.box("body", pt(i * 0.121, 0.053, 0), [0.021, 0.011, length * 0.811]);
+      m.box("trim", pt(0, 0.078, -0.471), [0.116, 0.023, 0.025]);
+    });
     car.add(
-      "cargoWell.spare",
-      "SpareWheel",
-      pt(-0.797, 0.486, 0),
-      ["tyre", "rim", "plastic", "black"],
+      "cargoWell.tank",
+      "FuelTank",
+      pt(0.787, 0.47, 0),
+      ["black", "gunmetal", "trim"],
       (m) => {
-        const radius = Math.min(length * 0.486, h * 0.477);
-        const n = 2 * sides(m);
-        m.rod("tyre", pt(-0.936, 0.486, 0), pt(-0.685, 0.486, 0), radius, n);
-        m.rod("rim", pt(-0.94, 0.486, 0), pt(-0.679, 0.486, 0), radius * 0.622, n);
-        m.rod("black", pt(-0.699, 0.486, 0), pt(-0.663, 0.486, 0), radius * 0.225, n);
-        if (m.level === 0) {
-          for (let i = 0; i < 8; i++) {
-            const a = (i * Math.PI) / 4;
-            const r = radius * 0.459;
-            const ptR = (x: number): V =>
-              pt(x, 0.486 + (r * Math.cos(a)) / h, (r * Math.sin(a)) / length);
-            m.rod("plastic", ptR(-0.684), ptR(-0.673), 0.013, 8);
+        loft(
+          m,
+          sides(m),
+          true,
+          0.37,
+          (x, t, y) => pt(0.787 - x * 0.185, y, t * 0.455),
+          [0.003, 0, "black"],
+          [
+            [0.003, 0.911, "black"],
+            [0.11, 1, "black"],
+            [0.632, 1, "black"],
+            [0.82, 0.802, "black"],
+            [0.827, 0, "black"],
+          ],
+        );
+        m.rod("gunmetal", pt(0.813, 0.663, -0.129), pt(1.222, 0.899, 0.068), 0.029, sides(m));
+        if (m.level === 0)
+          for (const u of [-1, 1]) {
+            m.box("gunmetal", pt(0.603, 0.357, 0.213 * u), [0.012, h * 0.699, 0.029]);
+            m.box("trim", pt(0.788, 0.829, 0.213 * u), [half * 0.34, 0.011, 0.029]);
           }
-          m.box("black", pt(-0.65, 0.486, 0), [0.018, h * 0.873, 0.033]);
-        }
       },
     );
+    if (p.spareWheel)
+      car.add(
+        "cargoWell.spare",
+        "SpareWheel",
+        pt(-0.797, 0.486, 0),
+        ["tyre", "rim", "plastic", "black"],
+        (m) => {
+          const radius = Math.min(length * 0.486, h * 0.477);
+          const n = 2 * sides(m);
+          m.rod("tyre", pt(-0.936, 0.486, 0), pt(-0.685, 0.486, 0), radius, n);
+          m.rod("rim", pt(-0.94, 0.486, 0), pt(-0.679, 0.486, 0), radius * 0.622, n);
+          m.rod("black", pt(-0.699, 0.486, 0), pt(-0.663, 0.486, 0), radius * 0.225, n);
+          if (m.level === 0) {
+            for (let i = 0; i < 8; i++) {
+              const a = (i * Math.PI) / 4;
+              const r = radius * 0.459;
+              const ptR = (x: number): V =>
+                pt(x, 0.486 + (r * Math.cos(a)) / h, (r * Math.sin(a)) / length);
+              m.rod("plastic", ptR(-0.684), ptR(-0.673), 0.013, 8);
+            }
+            m.box("black", pt(-0.65, 0.486, 0), [0.018, h * 0.873, 0.033]);
+          }
+        },
+      );
+  }
   if (p.toolkit)
     car.add(
       "cargoWell.tools",

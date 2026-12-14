@@ -1,3 +1,4 @@
+import { engineFittingTypes } from "./engine-fittings";
 import {
   linkAssetProvider,
   sealAssetRecipe,
@@ -42,6 +43,9 @@ export const vazSymbols: readonly SymbolDefinition[] = [
   { id: operation, kind: "provider", label: "VAZ-2105 builder", outputs: [type] },
   { id: type, kind: "type", label: "VAZ-2105" },
   { id: localSymbol("batteryCase"), kind: "value", label: "Battery case" },
+  { id: localSymbol("cargoFelt"), kind: "value", label: "Graphite needle felt" },
+  { id: localSymbol("seatThread"), kind: "value", label: "Upholstery thread" },
+  { id: localSymbol("walnut"), kind: "value", label: "Satin walnut veneer" },
   ...automobilesManifest.symbols.flatMap((s): SymbolDefinition[] =>
     s.kind === "type" || s.kind === "value"
       ? [{ id: localSymbol(s.id), kind: s.kind, label: s.label }]
@@ -50,6 +54,7 @@ export const vazSymbols: readonly SymbolDefinition[] = [
   ...[
     ...interiorTypes,
     ...serviceTypes,
+    ...engineFittingTypes,
     "AirCleaner",
     "FuelTank",
     "SpareWheel",
@@ -78,7 +83,17 @@ function survey(car: Car): AssetConstruction {
     slots: stock.slots.map((s) => ({
       ...s,
       substance: localSymbol(s.id === "engineBay.battery.carbon" ? "Polymer" : s.substance),
-      appearance: localSymbol(s.id === "engineBay.battery.carbon" ? "batteryCase" : s.appearance),
+      appearance: localSymbol(
+        s.id === "engineBay.battery.carbon"
+          ? "batteryCase"
+          : /^(?:cargoWell(?:\.(?:leftArch|rightArch|floor))?|boot\.carpet)\.seat$/u.test(s.id)
+            ? "cargoFelt"
+            : s.id.endsWith(".checks.seat")
+              ? "seatThread"
+              : s.id.endsWith(".veneer.dash")
+                ? "walnut"
+                : s.appearance,
+      ),
     })),
     supports: stock.supports.map((s) => ({ ...s, contract: localSymbol(s.contract) })),
     fracture: { kind: "none", reason: localSymbol("rigidBodywork") },

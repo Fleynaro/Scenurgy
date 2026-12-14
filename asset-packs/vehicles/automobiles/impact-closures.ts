@@ -40,15 +40,19 @@ export function impactClosures(manifest: MechanismManifest | undefined, car: Car
       half: [0.84 * d.half, 0.43 * car.p.height, 0.12],
       yield: 0.22,
       fold: lift ? 0 : 0.72,
-      latch: deck(
-        car,
-        end,
-        0,
-        end > 0 && d.survey?.frontHinged
-          ? closureLimits(car, end).inner
-          : closureLimits(car, end).outer,
-        0,
-      ),
+      // A full-height hatch latches at the bumper, not at the glass sill.
+      latch:
+        lift && d.survey?.liftgate
+          ? d.end(end, 0, d.survey.liftgate.sill)
+          : deck(
+              car,
+              end,
+              0,
+              end > 0 && d.survey?.frontHinged
+                ? closureLimits(car, end).inner
+                : closureLimits(car, end).outer,
+              0,
+            ),
       compliance: lift ? 0.43 : 0.8,
     });
   }

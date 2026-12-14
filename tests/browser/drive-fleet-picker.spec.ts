@@ -9,7 +9,7 @@ test("the driving garage selects each supported family and uses its own preset a
   await expect(type).toHaveValue("vehicles/modern-car");
   await passengers.selectOption("3");
   for (const [id, label, maximum] of [
-    ["russia/vaz-2105", "VAZ-2105", 3],
+    ["russia/vaz-2105", "VAZ classics · 2104–2107", 3],
     ["vehicles/motorcycle", "Motorcycle", 2],
     ["vehicles/modular-truck", "Truck", 3],
     ["vehicles/passenger-bus", "Bus", 3],
@@ -17,6 +17,21 @@ test("the driving garage selects each supported family and uses its own preset a
     await type.selectOption(id);
     const presets = page.getByLabel(label, { exact: true });
     expect(await presets.locator("option").count()).toBeGreaterThan(1);
+    if (id === "russia/vaz-2105") {
+      for (const badge of ["2106", "2107", "2104"]) {
+        const choice = presets.getByRole("option", { name: new RegExp("VAZ-" + badge) }).first();
+        await presets.selectOption({ label: await choice.innerText() });
+        await expect(presets.locator("option:checked")).toHaveText(new RegExp(badge));
+      }
+      await expect(page.locator(".game-picture img")).toHaveJSProperty("complete", true);
+      await expect
+        .poll(() =>
+          page
+            .locator(".game-picture img")
+            .evaluate((el) => el instanceof HTMLImageElement && el.naturalWidth > 0),
+        )
+        .toBe(true);
+    }
     await expect(presets.locator("option:checked")).toHaveCount(1);
     await expect(page.getByLabel(label + " geometry")).toHaveValue("standard");
     const counts = await passengers
@@ -30,7 +45,7 @@ test("the driving garage selects each supported family and uses its own preset a
 });
 
 for (const [model, label] of [
-  ["russia/vaz-2105", "VAZ-2105"],
+  ["russia/vaz-2105", "VAZ classics · 2104–2107"],
   ["vehicles/motorcycle", "Motorcycle"],
   ["vehicles/modular-truck", "Truck"],
   ["vehicles/passenger-bus", "Bus"],
@@ -45,6 +60,8 @@ for (const [model, label] of [
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/games.html?game=drive");
     await page.getByLabel("Vehicle type", { exact: true }).selectOption(model);
+    if (model === "russia/vaz-2105")
+      await page.getByLabel(label, { exact: true }).selectOption({ label: "VAZ-2106 · шампань" });
     if (model === "vehicles/motorcycle")
       await page.getByLabel(label, { exact: true }).selectOption({ label: "Gorse · Scrambler" });
     await page.getByRole("radio", { name: /^Field/u }).check();

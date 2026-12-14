@@ -31,6 +31,24 @@ export function vazPalette(p: VazParameters): Record<string, GalleryFinish> {
   if (p.rimStyle === "steel" && p.rimFinish === "alloy")
     paint("rim", { rgb: 0xd7d7c9, metallic: 0.19, roughness: 0.46 });
   if (!p.powered) paint("head", { rgb: 0xd2d7d4, roughness: 0.22, metallic: 0.32 });
+  const thread = (bits: number) => Math.min(255, ((p.upholstery >> bits) & 255) + 24) << bits;
+  const seat = base[finishID("seat")];
+  if (!seat) throw Error("Missing seat finish");
+  base["cargoFelt"] = {
+    ...seat,
+    rgb: 0x3c3938,
+    metallic: 0,
+    roughness: 0.94,
+    detail: { kind: "weave", strength: 0.88 },
+  };
+  base["seatThread"] = { ...seat, rgb: thread(16) | thread(8) | thread(0) };
+  base["walnut"] = {
+    rgb: 0x87502f,
+    roughness: 0.43,
+    metallic: 0,
+    clearFinish: 0.33,
+    stock: "polymer",
+  };
   base["batteryCase"] = { rgb: p.batteryColour, roughness: 0.52, metallic: 0.05, stock: "polymer" };
   return Object.fromEntries(
     Object.entries(base).map(([role, value]) => [localSymbol(role), value]),
@@ -65,7 +83,14 @@ export async function previewVaz(
     parseSymbol(v.replace(/^russia:vehicle\./u, "automobiles:"), "/vaz2105/appearance");
   const meshes = model.meshes.map((m) => ({
     ...m,
-    material: m.material === localSymbol("batteryCase") ? finishID("plastic") : common(m.material),
+    material:
+      m.material === localSymbol("batteryCase")
+        ? finishID("plastic")
+        : m.material === localSymbol("cargoFelt") || m.material === localSymbol("seatThread")
+          ? finishID("seat")
+          : m.material === localSymbol("walnut")
+            ? finishID("dash")
+            : common(m.material),
     ...(m.partType && { partType: common(m.partType) }),
     ...(m.surfaces && {
       surfaces: m.surfaces.map((s) => ({

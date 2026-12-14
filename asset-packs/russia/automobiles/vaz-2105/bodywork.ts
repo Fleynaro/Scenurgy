@@ -75,44 +75,58 @@ export function outerTrim(car: Car, p: VazParameters) {
     const name = car.isLeft(s) ? "left" : "right";
     // A shallow vent follows the C pillar as it narrows towards the roof.
     // It is fixed to the shell even with both rear doors wide open.
-    car.add(
-      "cabin." + name + ".pillarC.vent",
-      "QuarterVent",
-      at(s, 0.06, 0.211),
-      ["black", "plastic"],
-      (m) => {
-        const point = (t: number, h: number, offset: number): V => {
-          const [x, y, z] = at(s, t, h);
-          return [x + s * offset, y, z];
-        };
-        const fin = (
-          lo: number,
-          hi: number,
-          from: number,
-          to: number,
-          dx: number,
-          paint: "black" | "plastic",
-        ) => {
-          m.face(
-            paint,
-            [s, 0, 0],
-            point(lo, from, dx),
-            point(hi, from, dx),
-            point(hi, to, dx),
-            point(lo, to, dx),
-          );
-        };
-        fin(0.031, 0.093, 0.131, 0.302, 0.005, "black");
-        if (!m.level)
-          for (let i = 0; i < 4; i++)
-            fin(0.036, 0.089, 0.145 + 0.038 * i, 0.157 + 0.038 * i, 0.008, "plastic");
-      },
-      1,
-    );
+    if (car.p.body !== "wagon")
+      car.add(
+        "cabin." + name + ".pillarC.vent",
+        "QuarterVent",
+        at(s, 0.06, 0.211),
+        ["black", "plastic"],
+        (m) => {
+          const point = (t: number, h: number, offset: number): V => {
+            const [x, y, z] = at(s, t, h);
+            return [x + s * offset, y, z];
+          };
+          const fin = (
+            lo: number,
+            hi: number,
+            from: number,
+            to: number,
+            dx: number,
+            paint: "black" | "plastic",
+          ) => {
+            m.face(
+              paint,
+              [s, 0, 0],
+              point(lo, from, dx),
+              point(hi, from, dx),
+              point(hi, to, dx),
+              point(lo, to, dx),
+            );
+          };
+          fin(0.031, 0.093, 0.131, 0.302, 0.005, "black");
+          if (!m.level)
+            for (let i = 0; i < 4; i++)
+              fin(0.036, 0.089, 0.145 + 0.038 * i, 0.157 + 0.038 * i, 0.008, "plastic");
+        },
+        1,
+      );
     for (const { front, from, to } of doorBays(car)) {
       const root = name + (front ? "FrontDoor" : "RearDoor");
       const [x, y, z] = side(car, s, from + 0.147, 0.869, 0.006);
       car.add(root + ".handle", "DoorHandle", [x, y, z], ["black", "trim", "void"], (m) => {
+        if (p.doorBrightwork) {
+          m.box("void", [x, y, z], [0.015, 0.042, 0.156]);
+          m.box("trim", [x + s * 0.011, y + 0.008, z], [0.017, 0.027, 0.159]);
+          if (front && m.level !== 2)
+            m.rod(
+              "trim",
+              [x, y - 0.034, z + 0.086],
+              [x + s * 0.016, y - 0.034, z + 0.086],
+              0.01,
+              10,
+            );
+          return;
+        }
         m.box("black", [x, y, z], [0.021, 0.052, 0.143]);
         if (m.level === 2) return;
         m.box("void", [x + s * 0.011, y - 0.004, z], [0.004, 0.029, 0.123]);

@@ -220,14 +220,17 @@ interface Bay {
 }
 
 /** @param quarter - A separate rear quarter light fits on longer roofs.
+ * @param quarterStart - Optional measured end of the D pillar.
  * @returns Side bays covering [0,1] without overlap. Wide buttresses take
  * 12% at the rear and a slim 7% at front, the B post straddles the door pin.
  * A compact side keeps a single rear pane. */
-function bays(quarter: boolean): Bay[] {
-  const layout: Bay[] = [{ key: quarter ? "pillarD" : "pillarC", a: 0, b: 0.12, pillar: true }];
+function bays(quarter: boolean, quarterStart = 0.12): Bay[] {
+  const layout: Bay[] = [
+    { key: quarter ? "pillarD" : "pillarC", a: 0, b: quarter ? quarterStart : 0.12, pillar: true },
+  ];
   if (quarter)
     layout.push(
-      { key: "quarter", a: 0.12, b: 0.254, pillar: false },
+      { key: "quarter", a: quarterStart, b: 0.254, pillar: false },
       { key: "pillarC", a: 0.254, b: rearPost(quarter), pillar: true },
     );
   layout.push(
@@ -355,7 +358,7 @@ export function glazedShell(car: Car, articulated: boolean, mirror: typeof mirro
     at = glasshouse(car);
   // The second fixed upright must leave usable glass behind it. The shorter
   // of the belt and roof spans controls the available quarter-light length.
-  const parts = bays(hasQuarter(d));
+  const parts = bays(hasQuarter(d), d.survey?.quarterStart);
   const point: Patch = (u, t) => at(u, t, 1);
   const top: V = [0, 1, 0];
   const start = p.roof === "panorama" ? 0.12 : 0.5;

@@ -2,7 +2,7 @@ import { test, expect } from "./render-test";
 
 for (const [model, label, name] of [
   ["vehicles/modern-car", "Car", "Modern car"],
-  ["russia/vaz-2105", "VAZ-2105", /2105/],
+  ["russia/vaz-2105", "VAZ classics · 2104–2107", /2104.*2105.*2106.*2107/],
 ] as const) {
   test(`a built ${model} opens in Games, without losing its provider or geometry budget`, async ({
     page,
@@ -13,6 +13,21 @@ for (const [model, label, name] of [
     await expect(drive).toBeEnabled({ timeout: 45000 });
     await page.getByLabel("Geometry quality").selectOption("high");
     await expect(drive).toBeEnabled({ timeout: 45000 });
+    if (model === "russia/vaz-2105") {
+      // Choosing the family isn't enough: launch a different dashboard
+      // from the shared sheet, and refuse the old recipe while it's a draft.
+      await page.getByLabel("Live update").uncheck();
+      await page.getByRole("button", { name: /^Browse [0-9]+ presets$/u }).click();
+      const tile = page
+        .getByRole("group", { name: "Preset previews" })
+        .getByRole("button", { name: /VAZ-2107/u })
+        .first();
+      await tile.click();
+      await expect(tile).toHaveAttribute("aria-pressed", "true");
+      await expect(drive).toBeDisabled();
+      await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+      await expect(drive).toBeEnabled({ timeout: 45_000 });
+    }
     const heading = page.getByRole("heading", { name });
     await expect(heading).toBeVisible();
     const before = page.waitForEvent("popup");

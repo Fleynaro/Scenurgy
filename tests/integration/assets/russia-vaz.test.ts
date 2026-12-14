@@ -124,3 +124,50 @@ it("separates electrical circuits, hinged furniture and fracture stock", async (
     ]),
   );
 }, 15000);
+it("composes the four-lamp face and a closed luggage trim independently of trim, seed, wheels and cluster", async () => {
+  const model = await build(
+    checkedGalleryValues(card, {
+      ...stock,
+      headlamps: "twinRound",
+      quarterBars: true,
+      waistStrip: "polished",
+      capSize: 49,
+      cowlVents: true,
+      bootLining: "carpet",
+      gaugeLayout: "paired",
+      grilleRise: 26,
+    }),
+    { geometryQuality: "high" },
+  );
+  const parts = model.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]);
+  expect(parts).toEqual(
+    expect.arrayContaining([
+      "front.left.high.lens",
+      "front.right.high.lens",
+      "front.left.low.lens",
+      "front.right.low.lens",
+      "cargoWell.floor",
+      "cargoWell.rightArch",
+      "cargoWell.leftArch",
+      "boot.carpet",
+      "cabin.dash.cluster.fuel",
+    ]),
+  );
+  expect(parts).not.toContain("cargoWell.tank");
+  expect(parts).not.toContain("cargoWell.spare");
+  expect(parts).not.toContain("cabin.dash.cluster.temperature");
+  expect(model.emissionControls?.map((c) => c.path?.[1])).toEqual(
+    expect.arrayContaining(["headlights", "high"]),
+  );
+  const owners = (id: string) =>
+    model.mechanisms?.controls.find((c) => c.id === id)?.outputs.map((o) => o.part);
+  expect(owners("trunk")).toContain("boot.carpet");
+  expect(owners("trunk")).not.toContain("cargoWell.floor");
+  expect(owners("roll")).toContain("frontLeft.hub.cover");
+  expect(owners("leftFrontDoor")).toEqual(
+    expect.arrayContaining(["leftFrontDoor.bright", "cabin.left.front.divider"]),
+  );
+  expect(owners("leftRearDoor")).not.toContain("leftFrontDoor.bright");
+  expect(owners("hood")).toEqual(expect.arrayContaining(["bonnet.crown", "bonnet.leftCowl"]));
+  expect(owners("hood")).not.toContain("front.grille.return");
+});

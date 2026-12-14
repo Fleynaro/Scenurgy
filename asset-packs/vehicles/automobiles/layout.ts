@@ -115,6 +115,17 @@ export interface CoachSurvey {
   readonly rearDrop: number;
   readonly glassWidth: number;
   readonly quarter: boolean;
+  /** Start of an optional fixed quarter light along the greenhouse, 0..0.23. */
+  readonly quarterStart?: number;
+  /** A coachbuilder supplying its own full-height rear sheet (including
+   * tailPanel and boot) also supplies the lower latch station and swing.
+   * Absent on shelf lids, conventional short hatches and stock recipes. */
+  readonly liftgate?: {
+    /** Position above the apron foot in normalised bumper coordinates. */
+    readonly sill: number;
+    /** Opening arc around the transverse roof pivot in radians. */
+    readonly radians: number;
+  };
   /** Measured left side facing +Z. The original provider signs left as
    * -X; a native RH camera looking along +Z has left at +X. */
   readonly leftX?: -1 | 1;

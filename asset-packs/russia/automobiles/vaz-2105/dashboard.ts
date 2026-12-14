@@ -1,3 +1,4 @@
+import { paddedHub, rectangularCluster } from "./rectangular-cluster";
 import {
   curveSamples,
   loft,
@@ -48,6 +49,37 @@ export function instruments(car: Car, p: VazParameters) {
         ];
         m.face("black", out, ring(i, j), ring(i + 1, j), ring(i + 1, j + 1), ring(i, j + 1));
       }
+    if (p.steeringSpokes === "bar") {
+      // Long polished horn bar on a wire wheel: keep the whole moulding,
+      // including its bright perimeter, in the live steering pivot.
+      const n = Math.max(
+        8,
+        Math.floor(curveSamples(m, [12, 20, 28, 36], [8, 12, 12, 16], 8) / 4) * 4,
+      );
+      loft(
+        m,
+        n,
+        false,
+        0.47,
+        (x, y, t) => wheel(x * radius * 0.97, y * 0.029 + Math.abs(x) * 0.012, t),
+        [-0.017, 0, "black"],
+        [
+          [-0.017, 0.87, "black"],
+          [-0.014, 0.89, "trim"],
+          [-0.012, 1, "trim"],
+          [0.008, 1, "black"],
+          [0.032, 0.86, "black"],
+          [0.034, 0, "black"],
+        ],
+      );
+      m.rod("trim", wheel(0, 0, -0.016), wheel(0, 0, -0.021), 0.019, n);
+      m.rod("black", wheel(0, 0, -0.021), wheel(0, 0, -0.023), 0.016, n);
+      return;
+    }
+    if (p.steeringSpokes === "padded") {
+      paddedHub(m, wheel);
+      return;
+    }
     const sport = p.steeringSpokes === "sport";
     for (const sign of [-1, 1]) {
       m.rod(
@@ -87,134 +119,219 @@ export function instruments(car: Car, p: VazParameters) {
     }
   });
   const cx = hub[0];
-  car.add(
-    base + ".cluster",
-    "InstrumentCluster",
-    [cx, height + 0.031, 0.745],
-    ["black", "dash"],
-    (m) => {
-      m.box("dash", [cx, height + 0.03, 0.74], [0.488, 0.197, 0.134]);
-      m.box("black", [cx, height + 0.026, 0.667], [0.463, 0.162, 0.022]);
-      m.box("dash", [cx, height + 0.121, 0.704], [0.502, 0.029, 0.207]);
-    },
-    1,
-  );
-  for (const i of [-1, 0, 1]) {
-    if (i === 0 && !p.centreClock) continue;
-    const x = cx - i * 0.132,
-      y = height + 0.033,
-      r = i ? 0.066 : 0.038;
-    const id = base + ".cluster." + (i < 0 ? "speed" : i > 0 ? "rpm" : "fuel");
+  if (p.gaugeLayout === "rectangular") rectangularCluster(car, p);
+  else {
     car.add(
-      id,
-      "InstrumentDial",
-      [x, y, 0.648],
-      ["trim", "void", "white", "amber"],
+      base + ".cluster",
+      "InstrumentCluster",
+      [cx, height + 0.031, 0.745],
+      ["black", "dash"],
       (m) => {
-        const count = curveSamples(m, [12, 20, 36, 52], [8, 10, 12, 16], 6);
-        m.rod("trim", [x, y, 0.658], [x, y, 0.65], r, count);
-        m.rod("void", [x, y, 0.652], [x, y, 0.646], r * 0.932, count);
-        if (m.level) return;
-        const angle = (a: number, ratio: number, z: number): V => [
-          x + r * ratio * Math.sin(a),
-          y + r * ratio * Math.cos(a),
-          z,
-        ];
-        const ticks = m.geometryQuality === "eco" || !i ? 8 : 32;
-        for (let j = 0; j <= ticks; j++) {
-          const a = 4.6 * (j / ticks - 0.5);
+        m.box("dash", [cx, height + 0.03, 0.74], [0.488, 0.197, 0.134]);
+        m.box("black", [cx, height + 0.026, 0.667], [0.463, 0.162, 0.022]);
+        m.box("dash", [cx, height + 0.121, 0.704], [0.502, 0.029, 0.207]);
+      },
+      1,
+    );
+    if (p.dashInlay === "walnut") {
+      car.add(
+        base + ".cluster.veneer",
+        "Dashboard",
+        [cx, height + 0.026, 0.654],
+        ["dash"],
+        (m) => {
+          m.box("dash", [cx, height + 0.026, 0.654], [0.455, 0.155, 0.005]);
+        },
+        1,
+      );
+      car.add(
+        base + ".glove.veneer",
+        "Dashboard",
+        [-0.37, height - 0.097, 0.724],
+        ["dash", "trim"],
+        (m) => {
+          m.box("dash", [-0.37, height - 0.097, 0.724], [0.428, 0.035, 0.005]);
+          m.box("trim", [-0.37, height - 0.079, 0.724], [0.429, 0.003, 0.006]);
+        },
+        1,
+      );
+    }
+    // In driver space positive X is left. The three small gauges sit left
+    // of the two primary instruments. On the compact binnacle the centre
+    // slot can hold an optional fuel dial instead.
+    const five = p.gaugeLayout === "five";
+    const dials = five
+      ? ([
+          ["oil", 0.195, 0.027, 0],
+          ["temperature", 0.131, 0.027, 0],
+          ["fuel", 0.067, 0.027, 0],
+          ["rpm", -0.033, 0.059, 1],
+          ["speed", -0.163, 0.059, -1],
+        ] as const)
+      : ([
+          ["speed", 0.132, 0.066, -1],
+          ["fuel", 0, 0.038, 0],
+          ["rpm", -0.132, 0.066, 1],
+        ] as const);
+    for (const [dial, offset, r, i] of dials) {
+      if (!five && !i && !p.centreClock) continue;
+      const x = cx + offset,
+        y = height + 0.033;
+      const id = base + ".cluster." + dial;
+      car.add(
+        id,
+        "InstrumentDial",
+        [x, y, 0.648],
+        ["trim", "void", "white", "amber"],
+        (m) => {
+          const count = curveSamples(m, [12, 20, 36, 52], [8, 10, 12, 16], 6);
+          m.rod("trim", [x, y, 0.658], [x, y, 0.65], r, count);
+          m.rod("void", [x, y, 0.652], [x, y, 0.646], r * 0.932, count);
+          if (m.level) return;
+          const angle = (a: number, ratio: number, z: number): V => [
+            x + r * ratio * Math.sin(a),
+            y + r * ratio * Math.cos(a),
+            z,
+          ];
+          const ticks = m.geometryQuality === "eco" || !i ? 8 : 32;
+          for (let j = 0; j <= ticks; j++) {
+            const a = 4.6 * (j / ticks - 0.5);
+            m.rod(
+              "white",
+              angle(a, j % 4 ? 0.785 : 0.68, 0.644),
+              angle(a, 0.853, 0.644),
+              j % 4 ? 0.00078 : 0.00146,
+              4,
+            );
+          }
           m.rod(
-            "white",
-            angle(a, j % 4 ? 0.785 : 0.68, 0.644),
-            angle(a, 0.853, 0.644),
-            j % 4 ? 0.00078 : 0.00146,
-            4,
+            "amber",
+            [x, y, 0.642],
+            angle(
+              i === 0
+                ? dial === "oil"
+                  ? -0.67
+                  : dial === "temperature"
+                    ? 0.86
+                    : 0.26
+                : -1.46 - i * 0.46,
+              0.717,
+              0.642,
+            ),
+            0.0019,
+            5,
           );
+          m.rod("trim", [x, y, 0.643], [x, y, 0.639], r * 0.082, 8);
+          if (i === -1) m.box("white", [x, y - 0.028, 0.644], [0.043, 0.009, 0.001]);
+        },
+        1,
+      );
+    }
+    if (five && p.centreClock) {
+      const y = height - 0.035;
+      car.add(
+        base + ".clock",
+        "InstrumentDial",
+        [-0.024, y, 0.704],
+        ["black", "trim", "white"],
+        (m) => {
+          m.rod("trim", [-0.024, y, 0.73], [-0.024, y, 0.705], 0.036, 20);
+          m.rod("black", [-0.024, y, 0.709], [-0.024, y, 0.703], 0.032, 20);
+          m.rod("white", [-0.024, y, 0.702], [-0.009, y + 0.009, 0.702], 0.0016, 4);
+          m.rod("white", [-0.024, y, 0.702], [-0.033, y + 0.024, 0.702], 0.0011, 4);
+        },
+        1,
+      );
+    }
+    car.add(
+      base + ".buttons",
+      "DashboardSwitch",
+      [0, height, 0.735],
+      ["black", "plastic", "amber", "white"],
+      (m) => {
+        m.box("black", [-0.024, height - 0.095, 0.764], [0.24, 0.298, 0.078]);
+        for (let i = 0; i < 6; i++) {
+          const x = 0.058 - i * 0.033;
+          m.box("plastic", [x, height - 0.105, 0.722], [0.029, 0.045, 0.016]);
+          m.box(i === 3 ? "amber" : "white", [x, height - 0.092, 0.713], [0.015, 0.006, 0.004]);
         }
-        m.rod(
-          "amber",
-          [x, y, 0.642],
-          angle(i === 0 ? 0.26 : -1.46 - i * 0.46, 0.717, 0.642),
-          0.0019,
-          5,
-        );
-        m.rod("trim", [x, y, 0.643], [x, y, 0.639], r * 0.082, 8);
-        if (i === -1) m.box("white", [x, y - 0.028, 0.644], [0.043, 0.009, 0.001]);
-      },
-      1,
-    );
-  }
-  car.add(
-    base + ".buttons",
-    "DashboardSwitch",
-    [0, height, 0.735],
-    ["black", "plastic", "amber", "white"],
-    (m) => {
-      m.box("black", [-0.024, height - 0.095, 0.764], [0.24, 0.298, 0.078]);
-      for (let i = 0; i < 6; i++) {
-        const x = 0.058 - i * 0.033;
-        m.box("plastic", [x, height - 0.105, 0.722], [0.029, 0.045, 0.016]);
-        m.box(i === 3 ? "amber" : "white", [x, height - 0.092, 0.713], [0.015, 0.006, 0.004]);
-      }
-      for (const i of [-1, 0, 1]) {
-        const y = height - 0.042 + i * 0.017;
-        m.box("plastic", [-0.027, y, 0.722], [0.167, 0.005, 0.01]);
-        m.box("white", [i * 0.042, y, 0.712], [0.02, 0.009, 0.015]);
-      }
-    },
-    0,
-  );
-  for (const i of [-1, 1])
-    car.add(
-      base + (car.isLeft(i) ? ".leftVent" : ".rightVent"),
-      "AirVent",
-      [-0.024 + i * 0.056, height + 0.036, 0.726],
-      ["black", "plastic"],
-      (m) => {
-        m.box("black", [-0.024 + i * 0.056, height + 0.036, 0.726], [0.103, 0.066, 0.045]);
-        for (let j = -2; j <= 2; j++)
-          m.box(
-            "plastic",
-            [-0.024 + i * 0.056, height + 0.036 + j * 0.011, 0.702],
-            [0.096, 0.005, 0.014],
-          );
-      },
-      1,
-    );
-  car.add(
-    base + ".glove",
-    "GloveBox",
-    [-0.365, height - 0.045, 0.748],
-    ["black", "dash", "trim"],
-    (m) => {
-      m.box("black", [-0.37, height - 0.046, 0.753], [0.445, 0.142, 0.041]);
-      m.box("dash", [-0.37, height - 0.046, 0.737], [0.426, 0.13, 0.022]);
-      m.box("trim", [-0.37, height - 0.008, 0.722], [0.069, 0.014, 0.012]);
-      m.box("black", [-0.37, height - 0.167, 0.806], [0.445, 0.027, 0.196]);
-    },
-    1,
-  );
-  if (p.radio)
-    car.add(
-      base + ".radio",
-      "DashDisplay",
-      [-0.022, height - 0.18, 0.727],
-      ["plastic", "black", "chrome", "amber"],
-      (m) => {
-        m.box("plastic", [-0.022, height - 0.18, 0.726], [0.208, 0.071, 0.039]);
-        m.box("black", [-0.022, height - 0.181, 0.704], [0.135, 0.041, 0.008]);
-        m.box("amber", [-0.022, height - 0.174, 0.699], [0.121, 0.004, 0.003]);
-        for (const s of [-1, 1])
-          m.rod(
-            "chrome",
-            [-0.022 + s * 0.084, height - 0.18, 0.707],
-            [-0.022 + s * 0.084, height - 0.18, 0.685],
-            0.014,
-            15,
-          );
+        if (five && p.centreClock) return;
+        for (const i of [-1, 0, 1]) {
+          const y = height - 0.042 + i * 0.017;
+          m.box("plastic", [-0.027, y, 0.722], [0.167, 0.005, 0.01]);
+          m.box("white", [i * 0.042, y, 0.712], [0.02, 0.009, 0.015]);
+        }
       },
       0,
     );
+    for (const i of [-1, 1])
+      car.add(
+        base + (car.isLeft(i) ? ".leftVent" : ".rightVent"),
+        "AirVent",
+        [-0.024 + i * 0.056, height + 0.036, 0.726],
+        ["black", "plastic"],
+        (m) => {
+          if (p.ventShape === "round") {
+            const x = -0.024 + i * 0.056,
+              y = height + 0.054;
+            const n = curveSamples(m, [10, 16, 24, 32], [8, 10, 12, 16], 6);
+            m.rod("plastic", [x, y, 0.767], [x, y, 0.699], 0.048, n);
+            m.rod("black", [x, y, 0.704], [x, y, 0.698], 0.042, n);
+            for (let j = -3; j <= 3; j++) {
+              const h = j * 0.01;
+              m.box(
+                "plastic",
+                [x, y + h, 0.697],
+                [2 * Math.sqrt(0.041 ** 2 - h * h), 0.0038, 0.006],
+              );
+            }
+            return;
+          }
+          m.box("black", [-0.024 + i * 0.056, height + 0.036, 0.726], [0.103, 0.066, 0.045]);
+          for (let j = -2; j <= 2; j++)
+            m.box(
+              "plastic",
+              [-0.024 + i * 0.056, height + 0.036 + j * 0.011, 0.702],
+              [0.096, 0.005, 0.014],
+            );
+        },
+        1,
+      );
+    car.add(
+      base + ".glove",
+      "GloveBox",
+      [-0.365, height - 0.045, 0.748],
+      ["black", "dash", "trim"],
+      (m) => {
+        m.box("black", [-0.37, height - 0.046, 0.753], [0.445, 0.142, 0.041]);
+        m.box("dash", [-0.37, height - 0.046, 0.737], [0.426, 0.13, 0.022]);
+        m.box("trim", [-0.37, height - 0.008, 0.722], [0.069, 0.014, 0.012]);
+        m.box("black", [-0.37, height - 0.167, 0.806], [0.445, 0.027, 0.196]);
+      },
+      1,
+    );
+    if (p.radio)
+      car.add(
+        base + ".radio",
+        "DashDisplay",
+        [-0.022, height - 0.18, 0.727],
+        ["plastic", "black", "chrome", "amber"],
+        (m) => {
+          m.box("plastic", [-0.022, height - 0.18, 0.726], [0.208, 0.071, 0.039]);
+          m.box("black", [-0.022, height - 0.181, 0.704], [0.135, 0.041, 0.008]);
+          m.box("amber", [-0.022, height - 0.174, 0.699], [0.121, 0.004, 0.003]);
+          for (const s of [-1, 1])
+            m.rod(
+              "chrome",
+              [-0.022 + s * 0.084, height - 0.18, 0.707],
+              [-0.022 + s * 0.084, height - 0.18, 0.685],
+              0.014,
+              15,
+            );
+        },
+        0,
+      );
+  }
   for (let i = 0; i < 3; i++) {
     const x = cx - (i - 1) * 0.124;
     car.add(

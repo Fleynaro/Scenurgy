@@ -99,8 +99,8 @@ both snapshots and the local displacement set. No save or packet is edited.
 
 ## Vehicle and scope
 
-Select **VAZ-2105** in the garage or open **Test drive** from that car in
-**Models → Russia**. A tuned car uses its applied settings and the installed
+Select **VAZ classics · 2104–2107** in the garage, choose a preset, or open
+**Test drive** from **Models → Russia**. A tuned car uses its applied settings and the installed
 seat count (one driver, up to three passengers). Adjust **Test drive** in the
 car’s parameter groups for mass, acceleration, braking, speed limits and
 tyre grip. This changes the simulated response, not just the preview.

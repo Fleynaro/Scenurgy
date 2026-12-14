@@ -604,7 +604,9 @@ export function body(car: Car, service?: ServiceSettings) {
     }
   });
   for (const s of [-1, 1]) {
-    lids(car, s, service);
+    // A surveyed, full-height tailgate supplies BOTH halves of the apron.
+    // A second cap here would leave a welded wall across the load opening.
+    if (s > 0 || !d.survey?.liftgate) lids(car, s, service);
     const name = car.isLeft(s) ? "left" : "right";
     panels(car, s, name, !!service);
     for (const axle of [d.front, d.rear]) well(car, s, name, axle, !!service);

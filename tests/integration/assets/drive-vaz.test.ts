@@ -5,7 +5,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import { compileSeatedContact } from "@scenurgy/animations-pack/kinematics";
-import { checkedGalleryValues } from "@scenurgy/asset-sdk";
+import { checkedGalleryValues, type GalleryModel } from "@scenurgy/asset-sdk";
 import gallery from "@scenurgy/russia-pack/gallery";
 import { compileVehicleDrive, vehicleChassis } from "@scenurgy/vehicles-pack/motion";
 import { expect, it } from "vitest";
@@ -35,6 +35,18 @@ const street: DriveGround = {
       visit({ id: "wall", x: 0, z: 22, yMin: 0, yMax: 3, yaw: 0, halfWidth: 8, halfLength: 0.2 });
   },
 };
+
+// Native motion splits material batches but must not replace any sheet,
+// trim or custom paint when the vehicle leaves the Models viewer.
+/** @param meshes - Source or partitioned material batches. @returns Total indices per finish. */
+function inventory(meshes: GalleryModel["meshes"]) {
+  const totals = new Map<string, number>();
+  for (const mesh of meshes) {
+    const key = JSON.stringify([mesh.material, mesh.color]);
+    totals.set(key, (totals.get(key) ?? 0) + mesh.indices.length);
+  }
+  return totals;
+}
 
 it("admits only installed pack-qualified products and rejects a modern sedan recipe on the VAZ route", async () => {
   expect(driveModels).toContain(model);
@@ -86,17 +98,6 @@ it("assembles the applied Russia card rather than a generic car with a relabelle
   });
   for (const wheel of vehicle.rig.wheels) expect(wheel.radius).toBeCloseTo(edited.diameter / 2000);
 
-  // Native motion splits material batches but must not replace any sheet,
-  // trim or custom paint when the vehicle leaves the Models viewer.
-  /** @param meshes - Source or partitioned material batches. @returns Total indices per finish. */
-  function inventory(meshes: typeof stock.meshes) {
-    const totals = new Map<string, number>();
-    for (const mesh of meshes) {
-      const key = JSON.stringify([mesh.material, mesh.color]);
-      totals.set(key, (totals.get(key) ?? 0) + mesh.indices.length);
-    }
-    return totals;
-  }
   expect(inventory(vehicle.model.meshes)).toEqual(inventory(stock.meshes));
 }, 15000);
 
@@ -231,5 +232,55 @@ it("uses the builder’s driver door and drives the actual VAZ chassis into a Ha
     expect(physics.sample().speed).toBe(0);
   } finally {
     physics.dispose();
+  }
+}, 20000);
+
+it("passes the 2106, 2107 and estate geometry to the live rig and retains breakable hardware", async () => {
+  if (!vaz.buildGeometry) throw Error("Missing VAZ builder");
+  const classics = vaz.presets.filter((preset) => /^VAZ-210[467]/u.test(preset.name));
+  expect(classics.filter((p) => p.values.headlamps === "twinRound")).toHaveLength(2);
+  expect(
+    classics.some((p) => p.values.gaugeLayout === "rectangular" && p.values.grilleRise === 54),
+  ).toBe(true);
+  expect(classics.some((p) => p.values.bodyStyle === "wagon")).toBe(true);
+  for (const sample of classics) {
+    const car = await buildDriveVehicle(sample.values, "eco", 1, model, true);
+    const display = await vaz.buildGeometry(
+      {
+        ...sample.values,
+        ...(Object.hasOwn(sample.values, "destructible") && { destructible: false }),
+        ...(Object.hasOwn(sample.values, "cabinDetails") && { cabinDetails: true }),
+      },
+      { geometryQuality: "eco" },
+    );
+    expect(inventory(car.model.meshes), sample.name).toEqual(inventory(display.meshes));
+    expect(car.crew).toHaveLength(2);
+    expect(car.rig.handling).toMatchObject({
+      massKg: sample.values.massKg,
+      acceleration: sample.values.acceleration,
+    });
+    expect(car.rig.deformation?.closures).toHaveLength(6);
+    const engine = new NullEngine();
+    try {
+      const scene = new Scene(engine);
+      scene.useRightHandedSystem = true;
+      const vehicle = mountDriveVehicle(scene, new TransformNode("classic", scene), car);
+      const hit = damageHit(
+        car.rig,
+        { x: 0.66 * car.rig.halfWidth, y: 0.4 * car.rig.height, z: car.rig.halfLength },
+        { x: 0, y: 0, z: -1 },
+        23,
+        false,
+      );
+      if (!hit) throw Error("No impact stock");
+      vehicle.dent(hit);
+      expect(vehicle.parts.lamps).toBeGreaterThan(0);
+      expect(vehicle.parts.bumpers).toBe(1);
+      vehicle.repair();
+      expect(vehicle.parts).toEqual({ lamps: 0, paint: 0, bumpers: 0 });
+      vehicle.dispose();
+    } finally {
+      engine.dispose();
+    }
   }
 }, 20000);

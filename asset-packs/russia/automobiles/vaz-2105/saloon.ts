@@ -8,6 +8,7 @@ import {
   type Car,
   type V,
 } from "@scenurgy/vehicles-pack/automobiles/coachbuilder";
+import { ribbedCard } from "./ribbed-card";
 import { instruments } from "./dashboard";
 import type { VazParameters } from "./parameters";
 
@@ -157,6 +158,78 @@ export function furnish(car: Car, p: VazParameters) {
         },
         0,
       );
+      if (p.seatPattern === "check")
+        car.add(
+          id + ".checks",
+          "SeatPleats",
+          anchor,
+          ["seat"],
+          (m) => {
+            // Follow the actual tessellated front of the backrest instead of
+            // floating a flat decal across its curvature or across side bolsters.
+            // The first quadrant is the positive-Z arc of the same 0.45-power
+            // profile as the seat; invert each chord for the requested X.
+            const count = n(m);
+            const quadrant = Array.from({ length: count / 4 + 1 }, (_, i) => {
+              const a = (2 * Math.PI * i) / count;
+              return { x: Math.max(0, Math.sin(a)) ** 0.45, z: Math.max(0, Math.cos(a)) ** 0.45 };
+            });
+            const depth = (u: number) => {
+              for (let i = 1; i < quadrant.length; i++) {
+                const a = quadrant[i - 1],
+                  b = quadrant[i];
+                if (a && b && u <= b.x) return a.z + ((b.z - a.z) * (u - a.x)) / (b.x - a.x);
+              }
+              return 0;
+            };
+            const step = (width * 1.165) / p.pleats;
+            const mark = Math.min(0.006, step * 0.23);
+            const rows = curveSamples(m, [3, 6, 10, 14], [0, 0, 0, 0], 0);
+            for (let col = 1; col < p.pleats; col++) {
+              const dx = (col - p.pleats * 0.5) * step;
+              for (let j = 0; j < rows; j++) {
+                const f = (j + 0.5) / rows;
+                const backPoint = (a: number, b: number): V => {
+                  const h = 0.161 + f * 0.314 + mark * b;
+                  const w = dx + mark * a;
+                  const scale = 1 - (h - 0.141) * (0.068 / 0.349);
+                  return [
+                    x + w,
+                    seat + h,
+                    z - h * lean + 0.065 * scale * depth(Math.abs(w) / (width * scale)) + 0.0006,
+                  ];
+                };
+                // The cushion's front edge slopes down 18 mm from centre.
+                // Lift the woven thread just enough not to fight that cap.
+                const bottomPoint = (a: number, b: number): V => {
+                  const dz = 0.054 + 0.32 * f + mark * b;
+                  return [
+                    x + dx + mark * a,
+                    seat + 0.1206 - (0.018 * (dz - 0.215)) / 0.228,
+                    z + dz,
+                  ];
+                };
+                m.face(
+                  "seat",
+                  [0, 0, 1],
+                  backPoint(-1, -1),
+                  backPoint(1, -1),
+                  backPoint(1, 1),
+                  backPoint(-1, 1),
+                );
+                m.face(
+                  "seat",
+                  [0, 1, 0],
+                  bottomPoint(-1, -1),
+                  bottomPoint(1, -1),
+                  bottomPoint(1, 1),
+                  bottomPoint(-1, 1),
+                );
+              }
+            }
+          },
+          0,
+        );
       const bx = x - s * 0.246;
       car.add(
         id + ".buckle",
@@ -197,6 +270,10 @@ export function furnish(car: Car, p: VazParameters) {
         w = bay.to - bay.from - 0.058;
       const x = s * 0.734,
         y = d.belt - 0.223;
+      if (p.doorCards === "ribbed") {
+        ribbedCard(car, id, s, y, z, w);
+        continue;
+      }
       car.add(
         id,
         "DoorCard",

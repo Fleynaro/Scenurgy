@@ -1,3 +1,4 @@
+import { wagonCargo, wagonSurvey } from "./wagon";
 import {
   Car,
   body,
@@ -11,6 +12,7 @@ import type { VazParameters } from "./parameters";
 import { outerTrim, doorMirror } from "./bodywork";
 import { fascia } from "./fascia";
 import { furnish } from "./saloon";
+import { classicFittings } from "./classic-fittings";
 import { powerUnit, luggage } from "./service";
 
 /** @param p - Checked owner settings. @param seed - Decorative serial only.
@@ -23,7 +25,7 @@ export function platform(p: VazParameters, seed: number) {
   const lift = p.ride / 1000;
   const parameters: CarParameters = {
     ...defaults,
-    body: "sedan",
+    body: p.bodyStyle,
     length: 4.004,
     width: 1.62,
     height: 1.446 + lift,
@@ -83,7 +85,11 @@ export function platform(p: VazParameters, seed: number) {
     lugCount: 4,
     stampedVent: 0.407,
     contrastBonnet: p.contrastBonnet,
-    plateFractions: [0.165, 0.681],
+    plateFractions: [
+      p.bumperSection === "rolled" ? 0.13 : 0.165,
+      p.tailLenses === "inset" ? 0.665 : 0.681,
+    ],
+    ...(p.bodyStyle === "wagon" && wagonSurvey),
   });
 }
 /** @param p - Resolved pins. @param seed - Stable serial.
@@ -96,9 +102,11 @@ export function assemble(p: VazParameters, seed: number) {
   });
   wheels(car);
   outerTrim(car, p);
+  classicFittings(car, p);
   fascia(car, p);
   furnish(car, p);
   powerUnit(car, p);
-  luggage(car, p);
+  if (car.p.body === "wagon") wagonCargo(car, p);
+  else luggage(car, p);
   return car;
 }

@@ -92,6 +92,15 @@ wagon, van, hatchback, SUV or off-roader has a roof-hinged liftgate including it
 rear glass, frame and seal. A pickup already has an open bed, so it does not
 advertise an enclosed trunk.
 
+For a surveyed full-height hatch, set `CoachSurvey.liftgate` with the sill
+station on the rear apron and the swing in radians. The coachbuilder supplies
+the fixed `tailPanel` and `bootSurround` plus the moving `boot` sheet. Attach
+its hardware as `boot.*` parts: the shared **Liftgate** control (`trunk`) and
+impact model carry those parts and the rear glass around the roof pin, with
+the latch at the sill. `quarterStart` locates the D-post edge as a fraction
+of the side glazing span. See the [classic wagon](../../russia/automobiles/vaz-2105/wagon.ts)
+and its [opening tests](../../../tests/integration/assets/russia-wagon.test.ts).
+
 Use the [service controls](service-settings.ts) to change the contents before
 building:
 
