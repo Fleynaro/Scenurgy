@@ -6,32 +6,32 @@ new tab inside the existing World or a migration of an old save. Choosing
 
 ## Author a document
 
-* Start with an editable example, clear it or choose **Exterior** /
+- Start with an editable example, clear it or choose **Exterior** /
   **Interior**. Changing modes creates an empty plan. Undo restores the
   previous drawing. No example name is sent to generation.
-* With **Area** or **Line**, choose a role, then click the corners and finish
+- With **Area** or **Line**, choose a role, then click the corners and finish
   with Enter or **Finish**. Drag instead for a freehand outline. The stroke
   is simplified in metres; the SVG grid never stores requirements. **Point**
   places an anchor. Escape cancels. A keyboard user can focus the board,
   move with the arrows (Shift for a larger step), add vertices with Space
   and undo an unfinished corner with Backspace.
-* **Select** a shape or use the left feature list. Drag its handles or type
+- **Select** a shape or use the left feature list. Drag its handles or type
   coordinates. **Insert vertex** bisects an edge; at an open end it extends
   the final segment. Shift-drag pans, the wheel zooms at the pointer, and the
   three map buttons zoom or refit. X points right and +Z up. Heading 0°
   points along +Z; 90° points along +X. The file stores radians, in metres
   quantized to 1 mm. All floors use the same XZ reference.
-* Leave each axis at **Auto** to inherit, or set an explicit number from 0
+- Leave each axis at **Auto** to inherit, or set an explicit number from 0
   to 1. Zero is not Auto. For area quotas, set an object class and count.
   Pins are exact. Object-specific context, provider and scalar controls
   are optional. The inspector never hard-wires a builder for a selected
   class. See [the public schema](../../../asset-packs/generation/contracts.ts)
   and [admission limits](../../../asset-packs/generation/core/geometry.ts).
-* The dashed square marks the current page request, not a world boundary.
+- The dashed square marks the current page request, not a world boundary.
   Use **Page X/Z** for remote signed addresses and **Extent** for a single
   128 m page or its 3 × 3 neighborhood. The view centre chooses the middle
   page. Floor selection changes which indoor features are emphasized.
-* **Validate** checks the document, not physical feasibility. **Export** and
+- **Validate** checks the document, not physical feasibility. **Export** and
   **Import** exchange an admitted v1 JSON vector document only. Invalid
   imports do not replace the draft. Keep a file before leaving the page;
   the editing session and undo history are deliberately not World saves.
@@ -45,7 +45,7 @@ does not substitute a different draft or publish a partial frame. After an
 edit, **Previous result** explicitly labels the old preview as stale. Only
 the most recent successful window is reused, within this tab.
 
-* Start with **Far** geometry for a neighbourhood. Request **Single page**
+- Start with **Far** geometry for a neighbourhood. Request **Single page**
   before trying Mid/Near on a large district. An owner outside the window
   contributes a whole occurrence only if its geometry reaches into the
   window. Requests beyond the one-hop, packet or resident budgets report
@@ -56,12 +56,12 @@ the most recent successful window is reused, within this tab.
   at the edge. There is no unloaded terrain under the moving observer:
   travel waits at the loaded limit on a slow or refused neighbouring job.
   Returning to a prior centre regenerates its deterministic content.
-* **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
+- **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
   **Standard** and **HD** are separate from geometry: they change GPU
   sampling and material quality on the same Worker result. Use **Expand**
   for a larger canvas. The details below the canvas show page/owner counts,
   transferred buffers and metadata, worker time, scene setup and draws.
-* Drag to orbit, wheel to zoom and right-drag to pan. Contextual view
+- Drag to orbit, wheel to zoom and right-drag to pan. Contextual view
   buttons target actual generated occurrences. **Floor plan** is a
   non-destructive slice at the selected storey. **Fly** enables WASD,
   E/Q, drag-look and click inspection of source, class, provider and native
@@ -82,3 +82,28 @@ then choose the named view and capture the canvas at native resolution.
 ![Skyline: oblique view through the district](images/Skyline.jpg)
 ![Street: a junction seen at walking height](images/Street.jpg)
 ![Interchange: one route passes above another](images/Interchange.jpg)
+
+### Try a new world from a seed alone
+
+Select **Exterior**, clear the features, then set seed **93846**, **Single
+page**, **Far**, and page X **4544**, Z **3504**. Generate. There is no
+drawn city at that address, but the generator infers it from the local
+macro-cell. Page X **−7400**, Z **6480** is another independently generated
+district. The [cold generation gate](../../../tests/integration/vector/remote-discovery.test.ts)
+checks real roads, buildings and terrain on both pages, compares their
+geometry hashes after reversed demand, and never generates the origin.
+
+### Scope of the latest checks
+
+The [metropolis gate](../../../tests/integration/vector/metropolis.test.ts)
+checks actual building footprints, not lot reservations, on a held-out
+skew drawing. It checks for a taller core, a more residential fringe,
+multiple building classes and oblique frontages. It checks that three
+geometry tiers keep the same instances and owner pages. This is a sampling
+gate, not a guarantee that every city or page has identical density.
+
+Use the smaller view or lower geometry tier for dense pages. The hard
+packet budget is 16 MiB per page, with a 96 MiB resident frame budget.
+A measured dense Mid page uses about 9.2 MiB, above the 4 MiB target.
+Chromium visual and continuity runs use software WebGL and do not
+establish phone FPS, launch latency or memory use on a physical GPU.
