@@ -274,8 +274,32 @@ export const frames = {
   },
   acclamator: {
     roots: ["body", "keel", ...pair(".deck", ".belly")],
-    solid: ["body", "keel", ...transportSides],
-    members: ["spine", "bridge", "island", "tail", ...pair(".neck", ".brace")],
+    // All six lofts are capped, including the dorsal spine. This transport
+    // has no internal deck; the concentric drive lips and the glazing on
+    // the capsule are distinct exterior surfaces, never occupied volumes.
+    composite: true,
+    solid: [
+      "body",
+      "keel",
+      ...transportSides,
+      "tail",
+      "island",
+      "island.roof",
+      "mast",
+      "bridge",
+      "spine",
+    ],
+    // Four-metre service courses in the reference drawing. Long insulated
+    // runs follow the fin, deck trunk and mast; the wider island exposes
+    // fractured equipment. No paint stripe or drive recessed face is stock.
+    machinery: { kind: "machinery", pitch: 4 / 752 },
+    courses: new Map(
+      ["tail", "spine", "mast"].map((id) => [
+        id,
+        { kind: "bundles" as const, color: [0.245, 0.254, 0.265] as const },
+      ]),
+    ),
+    members: pair(".neck", ".brace"),
     drives: pair(".drive", ".aux"),
     ...finishes(acclamator.stocks, acclamator.paint, "glass"),
   },

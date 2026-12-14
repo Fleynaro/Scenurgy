@@ -84,6 +84,16 @@ export interface Airframe {
   /** Load paths, including members with intentionally hollow interiors. */
   readonly members?: readonly string[];
   readonly drives?: readonly string[];
+  /** Exposed *solid* courses with a different internal construction. A
+   * cable trunk and a machinery room share the same continuous chart,
+   * but not its finish. Never remap a window or an applied surface. */
+  readonly courses?: ReadonlyMap<
+    string,
+    {
+      readonly kind: NonNullable<Airframe["machinery"]>["kind"];
+      readonly color: NonNullable<FractureComponent["coreColor"]>;
+    }
+  >;
   /** Air-gapped surface layer → precise local panel. Render separation for
    * depth precision is not a mechanical gap. Neither ID may be inferred. */
   readonly laminates?: ReadonlyMap<string, string>;
@@ -166,6 +176,7 @@ export function fractureShip(
     const glass = kind === "pane" || kind === "lens";
     const sheet = kind !== "metal" ? special[kind] : metal(main, drive, solid, strut);
     const [toughness, gauge, roughness, dent, coreColor] = sheet;
+    const course = solid && frame.machinery ? frame.courses?.get(id) : undefined;
     const substrate = laminates?.get(id) ?? (glass && hosts.has(id) ? id : undefined);
     const profile: FractureComponent = {
       part,
@@ -173,13 +184,13 @@ export function fractureShip(
       thickness: (gauge * scale) / 1000,
       roughness,
       dent,
-      coreColor,
+      coreColor: course?.color ?? coreColor,
       coreKind: glass
         ? "glass"
         : kind === "vinyl"
           ? "polymer"
           : rigid && frame.machinery
-            ? frame.machinery.kind
+            ? (course?.kind ?? frame.machinery.kind)
             : "metal",
       ...(solid && { solid: true }),
       ...(substrate && { supports: [substrate] }),
