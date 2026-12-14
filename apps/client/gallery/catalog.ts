@@ -87,8 +87,12 @@ export function readSettings(item: Card, data: unknown): GalleryValues {
 }
 
 /** @param packs - Trusted, build-time module discovery, never a URL or importer from a user.
+ * @param preloads - Optional development-only family roots, indexed by sibling module path.
  * @returns The private callable lookup and a cloneable catalog. A broken pack cannot erase the others. */
-export async function discover(packs: Readonly<Record<string, Loader>>) {
+export async function discover(
+  packs: Readonly<Record<string, Loader>>,
+  preloads?: Readonly<Record<string, () => Promise<unknown>>>,
+) {
   const builders = new Map<string, GalleryBuilder>();
   const items: Card[] = [],
     warnings: string[] = [];
@@ -97,14 +101,23 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
   // Launching every graph together can exhaust Chromium's request queue and
   // hide a whole pack for the lifetime of this worker. Three rolling lanes
   // keep independent packs in flight without waiting at a batch barrier.
+  // Dev serves native modules: even one oversized pack's second wave
+  // can overlap the next pack's whole graph. Share the same admission
+  // loop but serialize the dev imports. Bundles keep all three lanes.
+  const lanes = preloads ? 1 : 3;
   const pending = entries.entries();
   const results: PromiseSettledResult<Awaited<ReturnType<Loader>>>[] = [];
   await Promise.all(
-    Array.from({ length: Math.min(3, entries.length) }, async () => {
+    Array.from({ length: Math.min(lanes, entries.length) }, async () => {
       // The claim is synchronous, before the first await. Only this lane can
       // finish this slot; validation below still resolves aliases in path order.
-      for (const [index, [, load]] of pending) {
+      for (const [index, [path, load]] of pending) {
         try {
+          // One native import may itself fan out into hundreds of requests.
+          // Warm a pack's own shared roots first; the subsequent gallery import
+          // reuses those ESM instances. A preload failure is a pack failure.
+          const preload = preloads?.[path.replace(/\.ts$/u, ".preload.ts")];
+          if (preload) await preload();
           results[index] = { status: "fulfilled", value: await load() };
         } catch (reason) {
           // Synchronous loader faults and rejected dynamic imports are local

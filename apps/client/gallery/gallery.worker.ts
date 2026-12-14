@@ -22,6 +22,9 @@ const wardrobe = new RetainedWardrobe();
 const installed = discoverWardrobe(
   discover(
     import.meta.glob<{ default: readonly GalleryBuilder[] }>("../../../asset-packs/*/gallery.ts"),
+    // Only Vite development serves raw dependency graphs. Production chunks
+    // already coalesce their files and must not fetch extra preload modules.
+    import.meta.env.DEV ? import.meta.glob("../../../asset-packs/*/gallery.preload.ts") : undefined,
   ),
   import.meta.glob<WardrobeModule>("../../../asset-packs/*/wearables.ts"),
 );

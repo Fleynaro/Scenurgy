@@ -50,3 +50,33 @@ it("bounds pack import fan-out without serializing admission or changing determi
   expect(catalog.warnings).toEqual(["Could not load pack c", "Could not load pack d"]);
   expect((await discover({})).catalog.items).toEqual([]);
 });
+
+it("warms only matching gallery roots and keeps failed preloads visible and isolated", async () => {
+  const calls: string[] = [];
+  const load = (label: string) => () => {
+    calls.push(label);
+    return Promise.resolve({ default: [card] });
+  };
+  const packs = {
+    "../a/gallery.ts": load("a"),
+    "../b/gallery.ts": load("b"),
+    "../c/gallery.ts": load("c"),
+  };
+  const preloads = {
+    "../a/gallery.preload.ts": async () => {
+      await Promise.resolve();
+      calls.push("a ready");
+    },
+    "../b/gallery.preload.ts": () => Promise.reject(Error("private import URL")),
+    "../orphan/gallery.preload.ts": load("orphan"),
+  };
+  const warmed = await discover(packs, preloads);
+  expect(calls).toEqual(["a ready", "a", "c"]);
+  expect([...warmed.builders.keys()]).toEqual(["a/item", "c/item"]);
+  expect(warmed.catalog.warnings).toEqual(["Could not load pack b"]);
+
+  calls.length = 0;
+  const bundled = await discover(packs);
+  expect(calls).toEqual(["a", "b", "c"]);
+  expect(bundled.catalog.warnings).toEqual([]);
+});
