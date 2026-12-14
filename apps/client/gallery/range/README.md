@@ -15,7 +15,7 @@ option already selected. The viewer does not open a damage session for browsing.
 - Tap or click a surface; Space uses the center reticle. A round travels before
   making contact. Wait for it to arrive before firing the next round.
 - Drag to look, scroll or use + / − to move, WASD to fly, Q/E to descend/ascend,
-  Shift to boost and F to fit. P pauses effects without pausing the camera.
+  Shift to boost, Alt for precision and F to fit. P pauses effects without pausing the camera.
 - Pick an **Impact tool**. Burst and ion pulse keep independent **Power**
   and **Radius** controls. The surviving body drifts as well as the released
   assemblies. Gravity affects released material even after launch, not the

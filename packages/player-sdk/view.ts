@@ -1,7 +1,15 @@
 import type { DurableId, SurfaceCell, Vec3 } from "@scenurgy/contracts";
 
 /** Continuous camera actions shared by physical keys and the on-screen movement pad. */
-export type FlightAction = "forward" | "back" | "left" | "right" | "up" | "down" | "boost";
+export type FlightAction =
+  | "forward"
+  | "back"
+  | "left"
+  | "right"
+  | "up"
+  | "down"
+  | "boost"
+  | "precision";
 
 /** An installed renderer may support directional demand in addition to camera motion.
  * The control changes presentation residency only. It never grants traversal or World writes. */
@@ -21,7 +29,7 @@ export interface FlightSession {
   readonly expansion?: FlightExpansion;
   /** @returns Current eye in scene/frame metres, including after movement on the latest paint. */
   position(): Vec3;
-  /** @param action - Movement or boost. @param down - Pressed or released on the movement pad. */
+  /** @param action - Movement or speed modifier. @param down - Pressed or released on the movement pad. */
   hold(action: FlightAction, down: boolean): void;
   /** Return to the position and viewing direction recorded on entry. */
   reset(): void;

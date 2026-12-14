@@ -56,10 +56,16 @@ class InputCanvas extends EventTarget {
       }),
     );
   }
-  /** @param type - Event name. @param code - Physical key. @param ctrl - Modified shortcut. */
-  key(type: string, code: string, ctrl = false) {
+  /** @param type - Event name. @param code - Physical key. @param ctrl - Modified shortcut.
+   * @param alt - Alt is down when dispatching this event. */
+  key(type: string, code: string, ctrl = false, alt = false) {
     return this.dispatchEvent(
-      Object.assign(new Event(type, { cancelable: true }), { code, ctrlKey: ctrl }),
+      Object.assign(new Event(type, { cancelable: true }), {
+        code,
+        ctrlKey: ctrl,
+        altKey: alt,
+        getModifierState: () => false,
+      }),
     );
   }
 }
@@ -191,6 +197,43 @@ it("returns an orthographic orbit, its original input settings and the canvas af
   scene.dispose();
   expect(flight.active).toBe(false);
   expect(() => flight.enter(() => {})).toThrow("released");
+});
+
+it("flies one quarter as fast with either Alt and restores normal or Shift speed on release", () => {
+  const { scene, canvas, element, frame } = viewport();
+  const flight = createFlightView({
+    scene,
+    canvas,
+    span: 20,
+    accepts: () => false,
+    resolve: () => null,
+  });
+  const session = flight.enter(() => {});
+  const step = () => {
+    const before = Vector3.FromArray(session.position());
+    frame();
+    return Vector3.Distance(before, Vector3.FromArray(session.position()));
+  };
+  // Alt held outside this canvas (and unrelated Alt shortcuts) are not consumed.
+  expect(element.key("keydown", "KeyW", false, true)).toBe(true);
+  expect(step()).toBe(0);
+  expect(element.key("keydown", "AltLeft", false, true)).toBe(false);
+  element.key("keydown", "AltRight", false, true);
+  element.key("keydown", "KeyW", false, true);
+  expect(step()).toBeCloseTo(0.035);
+  expect(element.key("keydown", "Tab", false, true)).toBe(true);
+  element.key("keyup", "AltLeft", false, true);
+  element.key("keydown", "ShiftRight", false, true);
+  expect(step()).toBeCloseTo(0.035);
+  element.key("keyup", "AltRight");
+  expect(step()).toBeCloseTo(0.56);
+  element.key("keyup", "ShiftRight");
+  expect(step()).toBeCloseTo(0.14);
+  element.key("keydown", "AltLeft", false, true);
+  element.key("keyup", "AltLeft");
+  expect(step()).toBeCloseTo(0.14);
+  element.ownerDocument.defaultView.dispatchEvent(new Event("blur"));
+  expect(step()).toBe(0);
 });
 
 it("isolates physical keys, preserves alias holds and bounds elapsed time after a long frame", () => {

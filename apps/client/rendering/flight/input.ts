@@ -2,6 +2,9 @@ import type { FlightAction } from "@scenurgy/player-sdk";
 
 export type { FlightAction } from "@scenurgy/player-sdk";
 
+/** One quarter of cruising speed makes close passes easier without affecting zoom. */
+export const PRECISION_SCALE = 0.25;
+
 const bindings = new Map<string, FlightAction>([
   ["KeyW", "forward"],
   ["KeyS", "back"],
@@ -13,6 +16,8 @@ const bindings = new Map<string, FlightAction>([
   ["KeyC", "down"],
   ["ShiftLeft", "boost"],
   ["ShiftRight", "boost"],
+  ["AltLeft", "precision"],
+  ["AltRight", "precision"],
 ]);
 
 /** Bind input only while its camera owns this canvas. Capturing claimed events prevents the
@@ -68,11 +73,15 @@ export function bindFlightInput(
     "keydown",
     (event) => {
       const action = bindings.get(event.code);
-      if (!action || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!action || event.ctrlKey || event.metaKey || event.getModifierState("AltGraph")) return;
+      // Only an Alt pressed inside this flight canvas owns the slow modifier.
+      // Browser/OS shortcuts and Alt held before focus are not camera input.
+      if (event.altKey && action !== "precision" && !keys.has("AltLeft") && !keys.has("AltRight"))
+        return;
       claim(event);
       if (event.repeat || keys.has(event.code)) return;
       keys.set(event.code, action);
-      taps.add(action);
+      if (action !== "precision") taps.add(action);
     },
     capture,
   );
@@ -160,7 +169,7 @@ export function bindFlightInput(
     hold(action: FlightAction, down: boolean): void {
       if (down && !pad.has(action)) {
         pad.add(action);
-        taps.add(action);
+        if (action !== "precision") taps.add(action);
       } else if (!down) pad.delete(action);
     },
     /** @returns Current actions, valid until the next paint. A short completed tap survives one frame. */
