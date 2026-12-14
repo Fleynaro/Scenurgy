@@ -13,6 +13,9 @@ import consoleTable from "../tables/console";
 import writingDesk from "../tables/writing-desk";
 import dressingTable from "../tables/dressing-table";
 import kitchenIsland from "../fittings/kitchen-island";
+import chevalMirror from "../fittings/cheval-mirror";
+import draftingTable from "../tables/drafting-table";
+import footstool from "../seating/footstool";
 import { key } from "../catalog/stock";
 import { furnitureWorldFields } from "./fields";
 
@@ -160,5 +163,8 @@ export const furnitureWorldEditions = Object.freeze([
     writingDesk,
     dressingTable,
     kitchenIsland,
+    chevalMirror,
+    draftingTable,
+    footstool,
   ].map((item) => edition(item)),
 ] as const);

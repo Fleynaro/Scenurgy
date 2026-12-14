@@ -33,6 +33,12 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "furniture/cheval-mirror": {
+      "controls": [
+        "framed mirror tilt"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
     "furniture/china-cabinet": {
       "controls": [
         "glazed and lower door leaves"
@@ -42,6 +48,12 @@
     "furniture/console": {
       "controls": [
         "entry table drawers"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/drafting-table": {
+      "controls": [
+        "pivoting board and guides"
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
@@ -60,6 +72,12 @@
     "furniture/filing-cabinet": {
       "controls": [
         "steel drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/footstool": {
+      "controls": [
+        "hinged cushion over a shallow compartment"
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },

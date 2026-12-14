@@ -8,11 +8,17 @@ A pair of triangular standards, central axle and stay bars carry an inclined dra
 
 ![Gallery: Atelier](alternate.jpg)
 
+## Post-build interaction
+
+Incline the board from 5° to 52° about a stationary axle. The paper lip, guides and underside shoes rotate with the board. The floor supports do not.
+
+The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+
 ## Construction and use
 
 This provider owns **`furniture:make.drafting-table`** and yields `furniture:kind.drafting-table`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `top`, `lip`, `foot`, `brace`, `guide`, `stay`, `axle`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 23 part nodes, 11 static contact proxies, 2 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `top`, `lip`, `foot`, `brace`, `guide`, `stay`, `axle`. Each repeated occurrence owns a separate surface slot. The static v1 recipe has 23 part nodes, 11 static contact proxies, 2 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
 
 ### Editable examples
 

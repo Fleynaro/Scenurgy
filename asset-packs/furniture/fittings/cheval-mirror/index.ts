@@ -1,30 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import {
-  studio,
-  dial,
-  tint,
-  turning,
-  hardware,
-  ash,
-  ebony,
-  walnut,
-  type Inputs,
-} from "../../catalog/stock";
+import { ash, ebony, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop, side, sides } from "../../catalog/workshop";
 import { framedMirror } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([0.68, 1.75, 0.52]),
-  ...hardware,
-  ...turning,
-  glass: tint("Silvered glass", 0xbad3d8),
-  widthFrame: dial("Frame stock / width", 0.056, 0.03, 0.11, 0.002),
-  bottom: dial("Mirror clearance / height", 0.16, 0.1, 0.28),
-  shaft: dial("Pivot elevation / height", 0.62, 0.4, 0.79),
-  finial: dial("Finial height / height", 0.062, 0, 0.11, 0.002),
-  bar: dial("Stretcher / height", 0.09, 0.06, 0.14),
-};
 /** A freestanding full-length mirror sits between turned pivot posts carried on long transverse shoes. */
 export class ChevalMirrorBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */
@@ -32,12 +11,41 @@ export class ChevalMirrorBuilder extends FurnitureBuilder<typeof controls> {
     const { width: w, height: h, depth: d } = p;
     const t = w * p.widthFrame,
       x = w * 0.46,
-      r = w * 0.045 * p.gauge,
+      // Keep the largest lathe bead inside its pier, outside the frame.
+      r = b.interactive
+        ? Math.min(w * 0.045 * p.gauge, (w * 0.078) / (1 + 0.32 * p.turn))
+        : w * 0.045 * p.gauge,
       k = h * p.shaft,
-      y = h * p.bottom,
+      // The foot of the rocking frame cannot strike the stretcher. Its
+      // inner corner dips at most half a thickness below the upright datum.
+      y = b.interactive
+        ? Math.max(h * p.bottom, h * p.bar + r * 0.73 * (1 + 0.32 * p.turn) + t / 2 + 0.002)
+        : h * p.bottom,
       top = h * (1 - p.finial),
       shoe = Math.min(h * 0.045, d * 0.16);
-    framedMirror(b, { x: 0, y: (top + y) / 2, z: 0, w: w * 0.76, h: top - y, t, stock: "wood" });
+    // Both visible axle pins remain fixed. A centred control supplies
+    // an 18° forward or backward tilt about the physical support height.
+    b.moving(
+      {
+        id: "tilt",
+        path: ["mirror"],
+        label: "Mirror tilt",
+        initial: 0.5,
+        durationTicks: 32,
+        motion: { kind: "hinge", pivot: [0, k, 0], axis: [1, 0, 0], radians: Math.PI / 5 },
+      },
+      () => {
+        framedMirror(b, {
+          x: 0,
+          y: (top + y) / 2,
+          z: 0,
+          w: w * 0.76,
+          h: top - y,
+          t,
+          stock: "wood",
+        });
+      },
+    );
     for (const s of sides) {
       const id = side(s);
       b.board("foot." + id, "inset", [s * x, shoe / 2, 0], [r * 3.3, shoe, d]);
@@ -66,6 +74,7 @@ export default register(new ChevalMirrorBuilder(controls), {
   category: "Fittings",
   description:
     "A freestanding full-length mirror sits between turned pivot posts carried on long transverse shoes.",
+  galleryMotion: true,
   mass: 18,
   examples: [
     ["Dressing room", "Rich bronze pivots and tall spindle terminals.", { ...walnut }],

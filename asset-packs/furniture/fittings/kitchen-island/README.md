@@ -8,11 +8,17 @@ A breakfast overhang sits above a working cupboard, independent drawers and an e
 
 ![Gallery: Manor](alternate.jpg)
 
+## Post-build interaction
+
+Operate cupboard leaves and side trays separately. The worktop, rack, dividers and hinge pins stay in place.
+
+The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+
 ## Construction and use
 
 This provider owns **`furniture:make.kitchen-island`** and yields `furniture:kind.kitchen-island`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `top`, `door`, `drawer`, `bottom`, `shelf`, `base`, `back`, `divider`, `stile`, `rail`, `panel`, `liner`, `hinge`, `knob`, `boss`, `handle`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 62 part nodes, 27 static contact proxies, 1 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `top`, `door`, `drawer`, `bottom`, `shelf`, `base`, `back`, `divider`, `stile`, `rail`, `panel`, `liner`, `hinge`, `knob`, `boss`, `handle`. Each repeated occurrence owns a separate surface slot. The static v1 recipe has 62 part nodes, 27 static contact proxies, 1 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
 
 ### Editable examples
 

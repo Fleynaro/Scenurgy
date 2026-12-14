@@ -13,6 +13,10 @@ import { controls as writingDesk } from "../tables/writing-desk/controls";
 import { controls as dressingTable } from "../tables/dressing-table/controls";
 import { controls as kitchenIsland } from "../fittings/kitchen-island/controls";
 
+import { controls as chevalMirror } from "../fittings/cheval-mirror/controls";
+import { controls as draftingTable } from "../tables/drafting-table/controls";
+import { controls as footstool } from "../seating/footstool/controls";
+
 /** Read-only editor data: no catalog installation, geometry, host or renderer
  * is imported until the user chooses a World generation or restore action. */
 export interface FurnitureWorldFields {
@@ -70,6 +74,9 @@ export const furnitureWorldFields: readonly FurnitureWorldFields[] = Object.free
   expose("writing-desk", "Writing desk", writingDesk),
   expose("dressing-table", "Dressing table", dressingTable),
   expose("kitchen-island", "Kitchen island", kitchenIsland),
+  expose("cheval-mirror", "Cheval mirror", chevalMirror),
+  expose("drafting-table", "Drafting table", draftingTable),
+  expose("footstool", "Upholstered footstool", footstool),
 ]);
 
 /** Lightweight, non-authoritative routing hints for opening the matching
@@ -88,4 +95,7 @@ export const furnitureWorldCatalogs: Readonly<Record<string, string>> = Object.f
   "writing-desk": "051b123bc9e5ce1424f163cb633d73513326ebb46236473c38c2db4875f12503",
   "dressing-table": "f8c360b4b9955d47cecee91637371af551960f4ddf0b24c2d9782b5f430c88be",
   "kitchen-island": "099203203084112931df15aac73dbf31a717cc8448e139886a0e3ec884c017ba",
+  "cheval-mirror": "dd8228a2e409538131ef09ab0d972866c400b45447e12a8366caa3b4053b45c2",
+  "drafting-table": "16c877dbdcb4610cf5a0c1d07875fc9dea6b02ae7074e6e9256a24747da3bdff",
+  footstool: "bb09ce54d5508a8aae7a00769270ec397abe59fdd0ea8fb23897ea8805839fd2",
 });

@@ -2,8 +2,8 @@
 
 [Furniture pack](../README.md) · [World command boundary](../../../apps/world-host/README.md#runtime-world-interactions) · [Continuation checks](../../../packages/world/history/README.md#mechanism-continuations)
 
-**Scope:** isolated, independently installed joinery. A free-standing case
-can retain and resume an individual door, drawer or lid. A whole furnished
+**Scope:** isolated, independently installed joinery. A free-standing item
+can retain and resume an individual door, drawer, pivot or lid. A whole furnished
 room, character access, occupancy and navigation are separate capabilities.
 
 | Item           | Operable occurrences                                     |
@@ -20,6 +20,9 @@ room, character access, occupancy and navigation are separate capabilities.
 | Writing desk   | Pedestal trays on either chosen side of the desk         |
 | Dressing table | Separate vanity drawers below the mirror                 |
 | Kitchen island | Independent cupboard leaves and working side trays       |
+| Cheval mirror  | Full framed glass tilts on fixed side pins               |
+| Drafting table | Tilting drawing surface, guides, lip and support shoes   |
+| Footstool      | Hinged cushion over a shallow compartment, not seating   |
 
 [Lightweight field metadata](fields.ts) reads the same physical controls as
 the builders. Its lock table is a browser lookup hint, not authority. The

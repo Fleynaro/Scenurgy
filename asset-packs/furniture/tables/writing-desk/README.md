@@ -8,11 +8,17 @@ A kneehole pedestal fixes an independently fitted drawer bank beneath a leather-
 
 ![Gallery: Bureau](alternate.jpg)
 
+## Post-build interaction
+
+Slide a pedestal drawer independently on the selected bank. Closed trays retain their sides and bottom under the desktop.
+
+The [standalone edition](../../world/README.md) and Models retain the required moving parts. The construction figures and stills on this page document the earlier static stock, not the interactive geometry or its cost.
+
 ## Construction and use
 
 This provider owns **`furniture:make.writing-desk`** and yields `furniture:kind.writing-desk`. The builder expands dimensioned members in a right-handed metre frame (+Y up, +Z front). The nominal width, height and depth describe the main body; use the measured construction bounds for clearance. Place the base on Y = 0; no wall constraint is implied.
 
-Default visible component families: `top`, `leg`, `cheek`, `plinth`, `panel`, `liner`, `back`, `drawer`, `bottom`, `boss`, `handle`, `inlay`, `blotter`. Each repeated occurrence owns a separate surface slot. The nominal recipe has 42 part nodes, 16 static contact proxies, 4 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
+Default visible component families: `top`, `leg`, `cheek`, `plinth`, `panel`, `liner`, `back`, `drawer`, `bottom`, `boss`, `handle`, `inlay`, `blotter`. Each repeated occurrence owns a separate surface slot. The static v1 recipe has 42 part nodes, 16 static contact proxies, 4 support ports and 1 optional reference datums. These are not a simulation of articulated use or damage. See the [workshop](../../catalog/workshop.ts) for assembly, material assignment and contact policy.
 
 ### Editable examples
 

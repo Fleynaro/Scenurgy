@@ -273,3 +273,67 @@ it.each([
     }
   },
 );
+
+it.each(["near", "mid", "far"])(
+  "keeps the drafting axle fixed throughout the full %s inclination range",
+  async (lod) => {
+    const before = await build("drafting-table", { lod, tilt: 5 });
+    const after = await build("drafting-table", { lod, tilt: 52 });
+    const binding = controls(before),
+      control = binding.controls[0];
+    if (!control) throw Error("Missing board tilt");
+    expect(control.initial).toBe(0);
+    expect(control.outputs.some(({ part }) => part === "top.board")).toBe(true);
+    expect(
+      control.outputs.every(({ part }) => !part.startsWith("brace.") && !part.startsWith("axle.")),
+    ).toBe(true);
+    const state = createMechanismState(binding);
+    state.setTarget(control, 1, 0);
+    precisePose(
+      before,
+      after,
+      state.poses(control.durationTicks),
+      new Set(trace(before).map(({ part }) => part)),
+    );
+  },
+);
+
+it.each(["near", "mid", "far"])(
+  "rocks the entire %s cheval glass about a real off-centre shaft",
+  async (lod) => {
+    const mirror = await build("cheval-mirror", { lod, shaft: 0.76, height: 1.5 });
+    const binding = controls(mirror),
+      control = binding.controls[0];
+    if (!control) throw Error("Missing mirror tilt");
+    expect(control.outputs).toHaveLength(5);
+    for (const target of [0, 1]) {
+      const state = createMechanismState(binding);
+      state.setTarget(control, target, 0);
+      for (const pose of state.poses(control.durationTicks)) {
+        expect(pose.part).toMatch(/^(mirror|stile|rail)\./u);
+        const pin: Vec3 = [0.24, 1.14, 0];
+        expect(point(pin, pose)[1]).toBeCloseTo(pin[1], 7);
+        expect(point(pin, pose)[2]).toBeCloseTo(pin[2], 7);
+        expect(point([0, 1.34, 0], pose)[2]).toBeCloseTo(
+          (target === 0 ? -1 : 1) * 0.2 * Math.sin(Math.PI / 10),
+          7,
+        );
+      }
+    }
+  },
+);
+
+it.each(["near", "mid", "far"])(
+  "exposes the actual recess below a lifted %s footstool cushion",
+  async (lod) => {
+    const model = await build("footstool", { lod });
+    const binding = controls(model),
+      control = binding.controls[0];
+    if (!control) throw Error("Missing cushion");
+    expect(control.outputs.every(({ part }) => !part.startsWith("rail."))).toBe(true);
+    const state = createMechanismState(binding);
+    expect(ray(model, state.poses(0), 0.013, 0.017)).toBe("seat.cushion");
+    state.setTarget(control, 1, 0);
+    expect(ray(model, state.poses(control.durationTicks), 0.013, 0.017)).toBe("rail.apron");
+  },
+);

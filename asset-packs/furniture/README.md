@@ -15,6 +15,8 @@ an alternative to the tabletop edition, not an automatic upgrade. See the
 
 Furniture owns independently configurable seating, bedding, work surfaces, storage, and room fixtures. The [versioned stock API](catalog/README.md) supplies physical construction evidence and a separate [Gallery](gallery.ts) projection. The pack is additive: historical recipes in the Interior pack retain their existing types and pins.
 
+The [standalone joinery installations](world/README.md) support independently addressed moving stock in Models and dedicated Worlds. Their tilt, slide and lid controls do not modify historical signed Site offers or grant actor seating.
+
 Start with [seating](seating/README.md). Each item's README documents its low-level controls, editable examples, actual LOD measures and generated screenshots. Selection in the Gallery is not approval to place that model in a World.
 
 [Rest and sleep furniture](lounge/README.md) adds sofas, beds and light suspension frames.
