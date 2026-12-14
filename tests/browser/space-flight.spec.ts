@@ -26,6 +26,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   });
   await expect(canvas).toHaveAttribute("data-seat", "true");
   await expect(canvas).toHaveAttribute("data-bodies", "2");
+  await expect(canvas).toHaveAttribute("data-display-lods", "near,near");
   await expect(page.getByText("Laser bolt", { exact: true })).toBeVisible();
   await expect(page.locator(".space-sight")).toBeVisible();
   const startPosition = await canvas.getAttribute("data-position");
@@ -59,6 +60,9 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   } finally {
     await page.keyboard.up("KeyF");
   }
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-cuts")), { timeout: 25000 })
+    .toBeGreaterThan(0);
   // Boost does not require a second key, and Space can cancel all drift.
   const speed = () => canvas.getAttribute("data-speed-mps").then(Number);
   const cruise = await speed();

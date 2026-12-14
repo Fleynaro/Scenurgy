@@ -11,6 +11,8 @@ import { sliced } from "../drive/stream";
 import { FlightCamera } from "./camera";
 import { bindFlight, FlightInputs } from "./controls";
 import { flightEffects } from "./effects";
+import { flightDetails } from "./flight-detail";
+import { DamageView } from "./damage-view";
 import type { Fleet } from "./fleet.worker";
 import type { SpaceHandle, SpaceOptions } from "./host";
 import { mountFleet, type FlightMount } from "./mount";
@@ -43,10 +45,12 @@ export async function fly(
   );
   const names = ships.map((ship) => ship.profile.name);
   let target = -1;
+  let damage: DamageView | undefined;
   const physics = new SpaceFlight(formation, (e) => {
     if (e.kind !== "launch" && e.id !== formation[0]?.id)
       target = formation.findIndex((body) => body.id === e.id);
     cues.accept(e);
+    if (e.kind === "hit" || e.kind === "bump") damage?.accept(e, physics.sample());
   });
   signal.throwIfAborted();
   function playerPose(samples: ReturnType<typeof physics.sample>) {
@@ -76,6 +80,8 @@ export async function fly(
     environment.light("studio", 1.14);
     const mounts = await sliced<FlightMount[]>(mountFleet(scene, quality, fleet), signal);
     signal.throwIfAborted();
+    const detail = flightDetails(scene, quality, request, fleet, mounts, signal);
+    damage = new DamageView(scene, quality, request, fleet, detail);
     const pilot = mounts[0]?.pilot;
     const eyes = new FlightCamera(camera, player.half, player.center, pilot?.eye);
     const input = new FlightInputs(),
@@ -136,6 +142,10 @@ export async function fly(
         data.attitude = [pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w]
           .map((n) => n.toFixed(5))
           .join(",");
+        data.displayLods = detail.labels();
+        data.cuts = String(damage?.cuts ?? 0);
+        data.cutStatus = damage?.status ?? "";
+        data.fragments = String(damage?.fragments ?? 0);
         data.view = eyes.view;
         data.fps = fps.toFixed(1);
         data.paused = String(paused);
@@ -190,6 +200,8 @@ export async function fly(
           if (disposed) return;
           gestures.reset();
           cues.clear();
+          damage?.reset();
+          detail.reset();
           physics.reset();
           eyes.reset();
           resetTime();
@@ -222,6 +234,8 @@ export async function fly(
         gestures.dispose();
         queue.dispose();
         effects.dispose();
+        damage?.dispose();
+        detail.dispose();
         for (const binding of mounts) binding.dispose();
         scene.dispose();
         engine.dispose();
@@ -280,7 +294,9 @@ export async function fly(
             if (sample)
               mounts[i]?.frame(sample, pose.position, i === 0 ? controls.throttle : 0, visualDt);
           }
+          damage?.frame(samples, pose.position, visualDt);
           eyes.frame(pose, visualDt);
+          detail.frame(samples, pose.position, camera);
           visualDt = 0;
           effects.frame(cues, camera, pose.position);
           environment.visibility(camera.position, camera.maxZ, true, false);

@@ -10,3 +10,26 @@ Captured from Games in Chromium, with Standard geometry and HD materials.
 Contact ships are inertial practice craft, not AI opponents. Damage is local
 to the session and disabled ships release rendered groups; the sandbox does
 not simulate detailed cuts or retain state on exit.
+
+## Flight controls and detail
+
+Mouse motion turns the ship in pitch and yaw. **A/D** turns its nose and **Q/E**
+rolls it. Hold **Z** to look around without steering, or press **Home** to
+recenter. **W/S** supplies forward/reverse thrust, **Shift** boosts and
+**Space** brakes. Under power the steering assist follows the nose; without
+thrust, the ship still drifts. The screen indicator projects the ship's own
+forward axis and displays the fictional bolt style and color from its profile;
+it does not lock onto another ship.
+
+The camera/control separation and boost reflect the conventions documented in
+[Star Citizen’s getting-started guide](https://support.robertsspaceindustries.com/hc/en-us/articles/360025028633-Getting-Started-in-the-Verse)
+and [flight and free-look guide](https://support.robertsspaceindustries.com/hc/en-us/articles/360020925254-How-to-Land-Your-Ship).
+This is an arcade sandbox, not that game's flight model.
+
+The occupied craft stays Near. Intact contacts use authored Near, Mid or Far
+drawings based on projected size, with hysteresis. The previous drawing stays up
+during off-thread preparation and sliced uploads. Pivots and collision surveys
+do not change. Localized cuts to remote contacts use the Models stock solver
+in a worker, within a bounded presentation budget. A cut contact keeps its
+damaged drawing until Reset; switching distance bands cannot restore its stock.
+Damage presentation does not change the motion envelopes.

@@ -5,13 +5,15 @@ import type { Scene } from "@babylonjs/core/scene";
 import { EmissionBank } from "../../gallery/rendering/emission-bank";
 import type { sampling } from "../../gallery/rendering/quality";
 import { surfaces } from "../../generation/materials";
-import type { Fleet } from "./fleet.worker";
+import type { Fleet, Hull } from "./fleet";
 import { mountPilot } from "./pilot";
 import type { SpacePose, Vec3 } from "./physics";
 
 export interface FlightMount {
   readonly pilot: ReturnType<typeof mountPilot> | undefined;
   frame(pose: SpacePose, origin: Vec3, thrust: number, dt: number): void;
+  /** Stage a complete hidden drawing. Calling frame again resumes presentation. */
+  hide(): void;
   dispose(): void;
 }
 
@@ -27,27 +29,64 @@ export function* mountFleet(
 ): Generator<number, FlightMount[]> {
   const mounted: FlightMount[] = [];
   for (const [i, ship] of fleet.ships.entries()) {
-    const root = new TransformNode("flight." + String(i), scene);
-    const q = Quaternion.Identity();
-    root.rotationQuaternion = q;
-    const hull = new TransformNode(ship.profile.name, scene);
-    hull.parent = root;
-    hull.position.set(...ship.center).negateInPlace();
-    const bank = new EmissionBank();
+    mounted.push(yield* mountHull(scene, quality, ship, i, fleet.pilot));
+  }
+  return mounted;
+}
+
+/** @param scene - Short-lived flight scene.
+ * @param quality - Fixed material settings, independent of distance.
+ * @param ship - Visual streams in the original body's authoring frame.
+ * @param i - Stable occurrence index, not an asset ID.
+ * @param crew - Only a player's initial assembly may carry a character.
+ * @returns A hidden candidate; frame() makes the entire hull visible atomically.
+ * @yields Estimated bytes after each indivisible upload.
+ */
+export function* mountHull(
+  scene: Scene,
+  quality: ReturnType<typeof sampling>,
+  ship: Hull,
+  i: number,
+  crew?: Fleet["pilot"],
+): Generator<number, FlightMount> {
+  const root = new TransformNode("flight." + String(i), scene);
+  root.setEnabled(false);
+  const q = Quaternion.Identity();
+  root.rotationQuaternion = q;
+  const hull = new TransformNode(ship.profile.name, scene);
+  hull.parent = root;
+  hull.position.set(...ship.center).negateInPlace();
+  const bank = new EmissionBank();
+
+  // Materials can be shared within one hull, not across identical hulls
+  // with different integrity or separate engine buses.
+  const factories = new Map<string, ReturnType<typeof surfaces>>();
+  const paint = new Map<PBRMaterial, typeof scene.ambientColor>();
+  // A terminal presentation cue moves existing indexed draws; no CSG,
+  // vertex edits, extra draw calls or permanent collision debris.
+  const groups: {
+    mesh: ReturnType<ReturnType<typeof surfaces>>;
+    direction: Vector3;
+    spin: Vector3;
+  }[] = [];
+  let age = 0;
+  const radius = Math.hypot(...ship.half);
+  // A cancelled upload can have live Babylon resources even though the
+  // caller never received a binding. Sweep only this drawing's factories,
+  // after removing its meshes; stage lighting and other hulls are shared.
+  function retire() {
+    bank.clear();
+    if (scene.isDisposed) return;
+    root.dispose();
+    for (const make of factories.values()) {
+      const sweep = make.sweep();
+      while (!sweep.next().done) {
+        /* Per-hull, not a whole-world sweep. */
+      }
+    }
+  }
+  try {
     bank.install(ship.engines);
-    // Materials can be shared within one hull, not across identical hulls
-    // with different integrity or separate engine buses.
-    const factories = new Map<string, ReturnType<typeof surfaces>>();
-    const paint = new Map<PBRMaterial, typeof scene.ambientColor>();
-    // A terminal presentation cue moves existing indexed draws; no CSG,
-    // vertex edits, extra draw calls or permanent collision debris.
-    const groups: {
-      mesh: ReturnType<ReturnType<typeof surfaces>>;
-      direction: Vector3;
-      spin: Vector3;
-    }[] = [];
-    let age = 0;
-    const radius = Math.hypot(...ship.half);
     for (const source of ship.meshes) {
       const circuit = bank.forMesh(source);
       const key = bank.key(circuit, source) ?? "";
@@ -80,15 +119,16 @@ export function* mountFleet(
       yield source.positions.byteLength + source.indices.byteLength;
     }
     const pilot =
-      i === 0 && ship.pilot && fleet.pilot
-        ? mountPilot(scene, hull, ship.pilot, fleet.pilot)
-        : undefined;
+      i === 0 && ship.pilot && crew ? mountPilot(scene, hull, ship.pilot, crew) : undefined;
     const engines = ship.engines;
     const limit = ship.profile.speedLimit;
     let previousPower = -1,
       previousHealth = 1;
-    mounted.push({
+    return {
       pilot,
+      hide() {
+        root.setEnabled(false);
+      },
       /** @param pose - Interpolated state, never mutated here.
        * @param origin - Rebase before sending positions to the GPU.
        * @param thrust - Pilot intent; external hulls coast at idle.
@@ -132,11 +172,12 @@ export function* mountFleet(
         }
       },
       dispose() {
-        bank.clear();
         pilot?.dispose();
-        root.dispose();
+        retire();
       },
-    });
+    };
+  } catch (error) {
+    retire();
+    throw error;
   }
-  return mounted;
 }
