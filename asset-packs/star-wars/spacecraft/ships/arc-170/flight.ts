@@ -2,6 +2,10 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 
 /** The forward pilot is the driver. Do not substitute the raised navigator seat. */
 const drawing: FlightDrawing = {
+  // Aft ornaments do not belong to this forward light effect.
+  flashes: () => [
+    { id: "wings", label: "Wing lasers", parts: ["port.wing.finial", "starboard.wing.finial"] },
+  ],
   frame: "arc",
   profile: {
     id: "arc-170",

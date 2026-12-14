@@ -35,3 +35,12 @@ do not change. Localized cuts to remote contacts use the Models stock solver
 in a worker, within a bounded presentation budget. A cut contact keeps its
 damaged drawing until Reset; switching distance bands cannot restore its stock.
 Damage presentation does not change the motion envelopes.
+
+**F** or a captured click launches visible red fictional bolts from the
+selected craft's authored emitters. **V** or the HUD button changes banks
+if the builder offers more than one. Some flying models still have no
+validated visible emitter and do not fire a generic effect from the hull.
+Side banks use the model's visible orientation and are presentation-only
+in this practice arena. Forward shots still use arcade contact detection.
+Larger authored hulls retain integrity under short bursts, with localized
+damage allowed to accumulate.

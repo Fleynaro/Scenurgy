@@ -13,6 +13,7 @@ export class Signals {
     lifetime: number;
     style: Hull["profile"]["emission"];
     radius: number;
+    bolts?: readonly { start: SpaceEvent["position"]; end: SpaceEvent["position"] }[];
   }[] = [];
   events = 0;
   launches = 0;
@@ -26,10 +27,16 @@ export class Signals {
     this.events = this.launches = this.hits = this.disabled = this.active.length = 0;
   }
   /** @param event - A transient presentation cue from the fixed clock. */
-  accept(event: SpaceEvent) {
+  accept(
+    event: SpaceEvent,
+    group?: {
+      bolts: readonly { start: SpaceEvent["position"]; end: SpaceEvent["position"] }[];
+      style: Hull["profile"]["emission"];
+    },
+  ) {
     const source = this.sources.get(event.id);
     if (!source) return;
-    const style = source.profile.emission;
+    const style = group?.style ?? source.profile.emission;
     this.events++;
     if (event.kind === "launch") this.launches++;
     if (event.kind === "hit" || event.kind === "bump") this.hits++;
@@ -37,11 +44,18 @@ export class Signals {
     if (this.active.length >= 24) this.active.shift();
     const lifetime =
       event.kind === "launch"
-        ? Math.max(0.12, style.duration)
+        ? Math.max(group ? 0.7 : 0.12, style.duration)
         : event.kind === "disabled"
           ? 1.55
           : 0.45;
-    this.active.push({ event, age: 0, lifetime, style, radius: Math.max(...source.half) });
+    this.active.push({
+      event,
+      age: 0,
+      lifetime,
+      style,
+      radius: Math.max(...source.half),
+      ...(group && { bolts: group.bolts }),
+    });
   }
   /** @param dt - Simulated seconds. Pause therefore freezes all effects. */
   tick(dt: number) {

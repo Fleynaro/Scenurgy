@@ -29,7 +29,7 @@ function flight(turnRate = profile.turnRate) {
     if (!pose) throw Error("Missing player");
     return pose;
   }
-  return { input, tick };
+  return { input, tick, world };
 }
 
 describe("flight controls through the fixed clock", () => {
@@ -172,4 +172,89 @@ describe("flight controls through the fixed clock", () => {
       engine.dispose();
     }
   });
+});
+
+function forward(q: { x: number; y: number; z: number; w: number }) {
+  return new Vector3(0, 0, 1).applyRotationQuaternion(new Quaternion(q.x, q.y, q.z, q.w));
+}
+
+it("steers, accelerates and redirects drift identically through 90° and inverted roll", () => {
+  function fly(bank: boolean) {
+    const { input, tick } = flight();
+    input.key("KeyW", true);
+    if (bank) input.key("KeyD", true);
+    const rolled = tick(152);
+    if (bank) expect(rolled.rotation.z).toBeGreaterThan(Math.SQRT1_2);
+    input.steer(-0.11, 0.087);
+    const turning = tick(40);
+    const steady = tick(140);
+    return { turning, steady };
+  }
+  const straight = fly(false),
+    banked = fly(true);
+  for (const key of ["turning", "steady"] as const) {
+    const a = straight[key],
+      b = banked[key];
+    expect(Vector3.Distance(forward(a.rotation), forward(b.rotation))).toBeLessThan(1e-8);
+    for (const axis of ["x", "y", "z"] as const) {
+      expect(a.velocity[axis]).toBeCloseTo(b.velocity[axis], 7);
+      expect(a.position[axis]).toBeCloseTo(b.position[axis], 7);
+    }
+  }
+  const { velocity, rotation } = banked.turning;
+  const travel = new Vector3(velocity.x, velocity.y, velocity.z).normalize();
+  expect(Vector3.Dot(travel, forward(rotation))).toBeGreaterThan(0.997);
+});
+
+it("keeps the camera, hull nose and steering frame parallel through vertical, even between ticks", () => {
+  const engine = new NullEngine();
+  try {
+    const scene = new Scene(engine);
+    scene.useRightHandedSystem = true;
+    const camera = new TargetCamera("flight", Vector3.Zero(), scene);
+    const eyes = new FlightCamera(camera, [1, 1, 2], [0, 0, 0], [0, 0.2, 0.6]);
+    const { input, tick, world } = flight();
+    input.key("KeyA", true);
+    input.key("ArrowUp", true);
+    let up = Vector3.Up(),
+      peak = 0;
+    for (let i = 0; i < 295; i++) {
+      tick(1);
+      const pose = world.sample(0.5)[0];
+      if (!pose?.steering) throw Error("Missing steering frame");
+      eyes.frame(pose, step);
+      camera.getViewMatrix(true);
+      const look = camera.getTarget().subtract(camera.position).normalize();
+      const nose = forward(pose.rotation);
+      expect(Vector3.Distance(look, nose)).toBeLessThan(1e-5);
+      expect(Vector3.Distance(look, forward(pose.steering))).toBeLessThan(1e-5);
+      expect(Vector3.Dot(up, camera.upVector)).toBeGreaterThan(0.999);
+      up = camera.upVector.clone();
+      peak = Math.max(peak, nose.y);
+      if (i === 80 || i === 180) eyes.cycle();
+    }
+    expect(peak).toBeGreaterThan(0.9999);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("brakes lateral drift even beyond a right-angle turn but never snaps reverse momentum", () => {
+  const { input, tick } = flight();
+  input.key("KeyW", true);
+  const coast = tick(240);
+  input.key("KeyW", false);
+  input.key("KeyQ", true);
+  tick(149);
+  input.key("KeyQ", false);
+  const sideways = tick(120);
+  expect(sideways.velocity).toEqual(coast.velocity);
+  input.key("KeyW", true);
+  const redirected = tick(27);
+  const nose = forward(redirected.rotation);
+  const { x, y, z } = redirected.velocity;
+  const velocity = new Vector3(x, y, z);
+  expect(Vector3.Cross(velocity, nose).length()).toBeLessThan(2);
+  expect(Vector3.Dot(velocity, nose)).toBeLessThan(0);
+  expect(tick(120).velocity.x).toBeGreaterThan(0);
 });

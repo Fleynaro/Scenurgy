@@ -4,12 +4,13 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { SpacePose } from "./physics";
 
 /** A local boom centred on the same box as flight physics. Orient in the
- * craft basis, never around global Y: a bank or a loop changes camera up.
+ * transported steering frame, never world-up or the independently rolled body.
  * The near eye belongs to the actual person, not a point above the hull. */
 export class FlightCamera {
   private readonly orientation = Quaternion.Identity();
   private readonly gaze = Quaternion.Identity();
   private readonly scratch = Quaternion.Identity();
+  private readonly body = Quaternion.Identity();
   private readonly mount = new Vector3();
   private readonly eye?: Vector3;
   private readonly distance: number;
@@ -70,7 +71,7 @@ export class FlightCamera {
   }
   /** @param pose - Interpolated vehicle orientation. The ship is the GL
    * origin even after a very long flight. @param dt - Presented seconds. */
-  frame(pose: Pick<SpacePose, "rotation" | "speed">, dt: number) {
+  frame(pose: Pick<SpacePose, "rotation" | "speed" | "steering">, dt: number) {
     if (!this.held && (this.bearing || this.tilt)) {
       // Releasing free look hands the mouse back to steering even at rest.
       // Return without snapping or waiting for the ship to build speed.
@@ -79,15 +80,18 @@ export class FlightCamera {
       this.tilt *= gain;
       if (Math.abs(this.tilt) + Math.abs(this.bearing) < 1e-5) this.bearing = this.tilt = 0;
     }
-    const { x, y, z, w } = pose.rotation;
+    const { x, y, z, w } = pose.steering ?? pose.rotation;
+    const q = pose.rotation;
+    this.body.set(q.x, q.y, q.z, q.w);
     this.scratch.set(x, y, z, w);
     const { camera } = this;
     const inside = this.mode === "Cockpit" && this.eye;
     const chase = this.mode === "Chase";
     camera.fov = chase ? 0.98 : Math.min(1.75, (inside ? 1.26 : 1.04) * this.zoomScale);
     camera.minZ = chase ? Math.max(0.06, this.distance * 0.006) : 0.032;
-    const pitch = this.tilt + (chase ? 0.145 : inside ? 0.11 : 0);
-    Quaternion.RotationYawPitchRollToRef(this.bearing, pitch, 0, this.gaze);
+    // Frame the ship by shifting the boom, not by pitching the flight view
+    // away from the actual travel axis. Only explicit free look adds offsets.
+    Quaternion.RotationYawPitchRollToRef(this.bearing, this.tilt, 0, this.gaze);
     this.scratch.multiplyToRef(this.gaze, this.orientation);
     if (chase) {
       // A tall phone viewport crops a wide airframe long before a
@@ -100,7 +104,8 @@ export class FlightCamera {
     } else {
       if (inside) this.mount.copyFrom(inside);
       else this.mount.set(0, 0, this.half[2] + camera.minZ * 2);
-      this.mount.rotateByQuaternionToRef(this.scratch, camera.position);
+      // The pilot remains seated in the rolling cockpit; the head keeps the horizon.
+      this.mount.rotateByQuaternionToRef(this.body, camera.position);
     }
   }
 }

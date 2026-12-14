@@ -2,6 +2,8 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 
 /** Use the fitted pilot cell, not the origin of the panel pair. */
 const drawing: FlightDrawing = {
+  // The shared pod draws two separate plugs below the viewport.
+  flashes: () => [{ id: "pod", label: "Pod pair", parts: ["left.plug", "right.plug"] }],
   frame: "fighter",
   profile: {
     id: "tie-fighter",

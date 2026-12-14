@@ -27,7 +27,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await expect(canvas).toHaveAttribute("data-seat", "true");
   await expect(canvas).toHaveAttribute("data-bodies", "2");
   await expect(canvas).toHaveAttribute("data-display-lods", "near,near");
-  await expect(page.locator(".space-emitter")).toHaveText(/laser|cannon/i);
+  await expect(page.locator(".space-emitter")).toHaveText("All emitters · V");
   await expect(page.locator(".space-sight")).toBeVisible();
   const startPosition = await canvas.getAttribute("data-position");
   expect(startPosition).toBeTruthy();
@@ -106,9 +106,14 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await page.keyboard.press("KeyC");
   await page.keyboard.press("KeyR");
   await expect(canvas).toHaveAttribute("data-launches", "0");
+  await expect(canvas).toHaveAttribute("data-emitter", "all");
+  await page.keyboard.press("KeyV");
+  await expect(canvas).toHaveAttribute("data-emitter", "upper");
   await page.keyboard.down("KeyF");
   try {
     const anything = (field: string) => canvas.getAttribute(field).then(Number);
+    await expect.poll(() => anything("data-bolts"), { timeout: 20000 }).toBeGreaterThan(1);
+    await capture("space-red-bolts");
     await expect.poll(() => anything("data-hits"), { timeout: 20000 }).toBeGreaterThan(5);
     expect(await anything("data-contact-integrity")).toBeGreaterThan(0.8);
     await expect(canvas).toHaveAttribute("data-disabled", "0");

@@ -75,7 +75,7 @@ export function SpaceSession({
   const health = useRef<HTMLSpanElement>(null);
   const camera = useRef<HTMLSpanElement>(null);
   const sight = useRef<HTMLDivElement>(null);
-  const emitter = useRef<HTMLSpanElement>(null);
+  const emitter = useRef<HTMLButtonElement>(null);
   const targetStatus = useRef<HTMLSpanElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   const [handle, setHandle] = useState<SpaceHandle>();
@@ -130,7 +130,9 @@ export function SpaceSession({
               sight.current.hidden = !p || data.paused;
             }
             if (emitter.current) {
-              emitter.current.textContent = data.emitter.label;
+              emitter.current.textContent =
+                data.emitter.label + (data.emitter.count > 1 ? " · V" : "");
+              emitter.current.disabled = data.emitter.count < 2;
               emitter.current.style.setProperty("--bolt", data.emitter.tint);
             }
             setPaused(data.paused);
@@ -173,6 +175,16 @@ export function SpaceSession({
   useEffect(() => {
     if (!handle) return;
     function escape(e: KeyboardEvent) {
+      if (
+        e.code === "KeyV" &&
+        !paused &&
+        !e.repeat &&
+        (document.activeElement === canvas.current || document.activeElement === document.body)
+      ) {
+        e.preventDefault();
+        handle?.cycleEmitter();
+        return;
+      }
       if (
         e.code !== "Escape" ||
         e.repeat ||
@@ -251,7 +263,16 @@ export function SpaceSession({
             <span ref={camera}>Chase</span> · Hull <span ref={health}>100</span>
             %
             <span className="space-contact" ref={targetStatus} hidden />
-            <span className="space-emitter" ref={emitter} />
+            <button
+              type="button"
+              title="Switch emitters (V)"
+              className="space-emitter"
+              ref={emitter}
+              onClick={() => {
+                handle.cycleEmitter();
+                focus();
+              }}
+            />
           </div>
           <div className="space-sight" ref={sight} hidden aria-label="Ship forward reticle">
             <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">

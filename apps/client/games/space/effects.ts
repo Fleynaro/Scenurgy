@@ -25,9 +25,9 @@ const fragmentSource = `
  varying vec4 tint;
  void main(){
    float rr=dot(radial,radial);
-   float core=1.-smoothstep(.0,.065,rr);
+   float core=1.-smoothstep(.015,.18,rr);
    float glow=max(0.,1.-rr);
-   gl_FragColor=vec4(tint.rgb+.7*core,tint.a*(.65*glow*glow+.65*core));
+   gl_FragColor=vec4(tint.rgb+.85*core,tint.a*(.8*glow*glow+.72*core));
  }
 `;
 const capacity = 24 * 9;
@@ -82,6 +82,7 @@ export function flightEffects(scene: Scene) {
     rgb: number,
     alpha: number,
   ) {
+    if (used >= capacity) return;
     for (let j = 0; j < 4; j++) {
       const a = (j === 0 || j === 3 ? -1 : 1) * scale,
         b = (j < 2 ? -1 : 1) * scale;
@@ -110,34 +111,39 @@ export function flightEffects(scene: Scene) {
       const matrix = camera.getWorldMatrix().m;
       Vector3.FromArrayToRef(matrix, 0, u);
       Vector3.FromArrayToRef(matrix, 4, v);
-      for (const { event, style, radius, lifetime, age } of cues.active) {
+      for (const { event, style, radius, lifetime, age, bolts } of cues.active) {
         const start = event.position;
         const x = start.x - origin.x,
           y = start.y - origin.y,
           z = start.z - origin.z;
         const t = age / lifetime;
         if (event.kind === "launch") {
-          const end = event.end;
-          // Fictional bolts keep a legible silhouette rather than stretching
-          // arbitrarily to fill the range of the game cue.
-          const travel = style.shape === "streak" ? 0.11 : style.shape === "halo" ? 0.042 : 0.067;
-          const fraction = travel + (1 - 2 * travel) * Math.min(1, t * 1.3);
-          line.set(end.x - start.x, end.y - start.y, end.z - start.z);
-          p.set(x + line.x * fraction, y + line.y * fraction, z + line.z * fraction);
-          p.subtractToRef(camera.position, normal);
-          const size = Math.max(0.03 * radius, normal.length() * 0.0035);
-          Vector3.CrossToRef(line, normal, normal);
-          normal.normalize().scaleInPlace(size * (style.shape === "streak" ? 0.66 : 1));
-          const length = line.length();
-          line.scaleInPlace(
-            Math.min(travel, Math.max(2.4 * size, 1.6 * radius) / Math.max(0.001, length)),
-          );
-          if (normal.lengthSquared() > 0.00001) glint(p, line, normal, 1, style.rgb, 1 - t * t);
-          glint(p, u, v, size * (style.shape === "halo" ? 4 : 1.65), style.rgb, 1 - t);
-          if (style.shape === "spark") {
-            normal.normalize().scaleInPlace(0.13);
-            glint(p, u, normal, 2 * size, style.rgb, 0.55 * (1 - t));
-            glint(p, normal, v, 2 * size, style.rgb, 0.55 * (1 - t));
+          // The arena already chose its cosmetic end point. This path
+          // draws the travel from each actual emitter without adding hits.
+          for (const { start: muzzle, end } of bolts ?? []) {
+            if (used + 3 > capacity) break;
+            line.set(end.x - muzzle.x, end.y - muzzle.y, end.z - muzzle.z);
+            const length = line.length();
+            if (length < 0.01) continue;
+            p.set(muzzle.x - origin.x, muzzle.y - origin.y, muzzle.z - origin.z);
+            p.addInPlaceFromFloats(t * line.x, t * line.y, t * line.z);
+            p.subtractToRef(camera.position, normal);
+            const scale = Math.max(0.065, radius * 0.005, normal.length() * 0.0065);
+            Vector3.CrossToRef(line, normal, normal);
+            // A bolt directly along the view still has a small visible core.
+            const halfLength = Math.min(length * 0.045, Math.max(scale * 11, radius * 0.05));
+            if (normal.lengthSquared() > 1e-10) {
+              line.scaleInPlace(halfLength / length);
+              normal.normalize().scaleInPlace(scale * (style.shape === "streak" ? 0.8 : 1.3));
+              glint(p, line, normal, 1, 0xff1726, 0.94);
+            }
+            glint(p, u, v, scale * 1.35, 0xff1726, 0.9);
+            const flash = Math.max(0, 1 - t / 0.21);
+            if (flash) {
+              p.set(muzzle.x - origin.x, muzzle.y - origin.y, muzzle.z - origin.z);
+              // Depth-tested highlight at the nozzle, not a whole-screen bloom.
+              glint(p, u, v, scale * 0.95, 0xff523a, flash);
+            }
           }
         } else {
           const burst = event.kind === "disabled",

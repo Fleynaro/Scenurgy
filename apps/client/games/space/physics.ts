@@ -1,4 +1,5 @@
-import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { FlightSteering, poweredTravel } from "./steering";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { clipFlash, Hull, sweep, type Contact } from "./contacts";
 import { maxShips, type FlightTuning, type SpaceBody, type Vec3, type Quat } from "./formation";
 
@@ -19,6 +20,8 @@ export interface SpaceInput {
   readonly boost: boolean;
   readonly brake: boolean;
   readonly fire: boolean;
+  /** Show a lateral decorative group without claiming a nose hit. */
+  readonly visualOnly?: boolean;
 }
 
 /** Body-centred world transform; speed is unsigned because drift need not follow the nose. */
@@ -27,6 +30,8 @@ export interface SpacePose {
   readonly position: Vec3;
   readonly velocity: Vec3;
   readonly rotation: Quat;
+  /** Screen frame before local body roll, sharing the same forward axis. */
+  readonly steering?: Quat;
   readonly speed: number;
   readonly integrity: number;
   readonly disabled: boolean;
@@ -63,8 +68,7 @@ class Ship extends Hull {
   readonly helm = Vector3.Zero();
   readonly previousPosition = this.position.clone();
   readonly previousVelocity = this.velocity.clone();
-  readonly previousRotation = this.rotation.clone();
-  private readonly change = Quaternion.Identity();
+  private readonly steering = new FlightSteering(this.axes[2], this.rotation);
   private readonly axis = Vector3.Zero();
   integrity = 1;
 
@@ -94,14 +98,16 @@ class Ship extends Hull {
   begin(input?: SpaceInput) {
     this.previousPosition.copyFrom(this.position);
     this.previousVelocity.copyFrom(this.velocity);
-    this.previousRotation.copyFrom(this.rotation);
+    this.steering.begin();
     if (!input) {
       this.helm.setAll(0);
       return;
     }
-    const { turnRate, speedLimit, thrust } = this.tuning;
-    const demand = this.axis.set(signed(input.pitch), signed(input.yaw), signed(input.roll));
+    const { turnRate } = this.tuning;
+    const demand = this.axis.set(signed(input.pitch), signed(input.yaw), 0);
     demand.scaleInPlace(turnRate / Math.max(1, demand.length()));
+    // Bank is not a competing stick axis: simultaneous roll cannot steal steering.
+    demand.z = turnRate * signed(input.roll);
     // A short response time keeps small relative mouse corrections precise
     // without bypassing the builder-authored angular speed limit.
     Vector3.LerpToRef(this.helm, demand, 1 - Math.exp(-16 * stepSeconds), this.helm);
@@ -114,68 +120,40 @@ class Ship extends Hull {
       if (this.spin.lengthSquared() < 1e-8) this.spin.setAll(0);
       if (this.velocity.lengthSquared() < 0.0025) this.velocity.setAll(0);
     } else if (input.throttle) {
-      // Releasing boost never deletes momentum. Restrict only further
-      // powered acceleration; impacts remain free to exceed cruise speed.
-      const boost = input.boost ? 2 : 1;
-      const limit = Math.max(this.velocity.length(), speedLimit * boost);
-      this.axes[2].scaleAndAddToRef(
-        stepSeconds * thrust * signed(input.throttle) * boost,
+      // Fixed-tick power, not once per angular slice. Pure bank can change
+      // the number of overlap checks; that must never change the flight path.
+      poweredTravel(
         this.velocity,
+        this.axes[2],
+        this.tuning,
+        input.throttle,
+        input.boost,
+        stepSeconds,
       );
-      const speed = this.velocity.length();
-      const nose = this.axes[2];
-      const along = Vector3.Dot(this.velocity, nose);
-      if (along * input.throttle > 0 && Math.abs(along) < speed) {
-        // Powered arcade assist: rotate velocity towards commanded forward
-        // (or reverse) travel without adding speed. An opposing throttle
-        // still brakes through zero first. With no throttle, drift is free.
-        const gain =
-          1 - Math.exp(-(3 + 2 * turnRate) * stepSeconds * Math.abs(signed(input.throttle)));
-        this.velocity.scaleInPlace(1 - gain);
-        nose.scaleAndAddToRef(Math.sign(along) * speed * gain, this.velocity);
-        this.velocity.scaleInPlace(Math.min(limit, speed) / this.velocity.length());
-      } else if (speed > limit) this.velocity.scaleInPlace(limit / speed);
     }
   }
 
   /** @param arm - Cross product of the world contact offset and normal.
    * @returns The angular part of contact speed, including commanded turns. */
   spinAt(arm: Vector3) {
-    return (
-      Vector3.Dot(this.spin, arm) +
-      Vector3.Dot(this.axes[0], arm) * this.helm.x +
-      Vector3.Dot(this.axes[1], arm) * this.helm.y +
-      Vector3.Dot(this.axes[2], arm) * this.helm.z
-    );
+    return Vector3.Dot(this.spin, arm) + this.steering.contribution(this.helm, arm);
   }
 
-  /** @param dt - Rotation part of one substep. Helm is local; spin is inertial. */
+  /** @param dt - One angular substep; inertial spin remains in world space. */
   turn(dt: number) {
-    const q = this.rotation;
-    const amount = this.spin.length();
-    if (amount <= 1e-8 && this.helm.lengthSquared() <= 1e-14) return;
-    if (amount > 1e-8) {
-      this.spin.scaleToRef(1 / amount, this.axis);
-      Quaternion.RotationAxisToRef(this.axis, amount * dt, this.change);
-      this.change.multiplyToRef(q, q);
+    if (this.spin.lengthSquared() > 1e-16 || this.helm.lengthSquared() > 1e-14) {
+      this.steering.turn(this.rotation, this.helm, this.spin, dt);
+      this.orient();
     }
-    const v = this.helm;
-    if (v.lengthSquared() > 1e-14) {
-      Quaternion.RotationYawPitchRollToRef(v.y * dt, v.x * dt, v.z * dt, this.change);
-      q.multiplyToRef(this.change, q);
-    }
-    q.normalize();
-    this.orient();
   }
 
   /** @param t - Previous to current tick fraction. @returns Independent display data. */
   sample(t: number): SpacePose {
-    const q = Quaternion.Slerp(this.previousRotation, this.rotation, t);
     const v = Vector3.Lerp(this.previousVelocity, this.velocity, t);
     return {
       id: this.id,
       position: plain(Vector3.Lerp(this.previousPosition, this.position, t)),
-      rotation: { x: q.x, y: q.y, z: q.z, w: q.w },
+      ...this.steering.sample(t),
       velocity: plain(v),
       speed: v.length(),
       integrity: this.integrity,
@@ -291,7 +269,8 @@ export class SpaceFlight {
       for (const ship of this.ships) ship.turn(dt / slices);
       this.translate(dt / slices);
     }
-    if (pilot.integrity > 0 && input.fire && this.tick >= this.nextFlash) this.flash(pilot);
+    if (pilot.integrity > 0 && input.fire && this.tick >= this.nextFlash)
+      this.flash(pilot, input.visualOnly === true);
     this.tick++;
     if (this.events.length) {
       const queue = this.events.splice(0);
@@ -346,7 +325,7 @@ export class SpaceFlight {
 
   /** @param source - Player. Clip an instantaneous stage cue to the visible
    * cells. The pack, not the host, sets its minimum replay interval. */
-  private flash(source: Ship) {
+  private flash(source: Ship, visualOnly: boolean) {
     this.nextFlash =
       this.tick + Math.max(1, Math.ceil(source.tuning.emission.period / stepSeconds));
     const axis = source.axes[2];
@@ -369,7 +348,7 @@ export class SpaceFlight {
       direction: plain(axis),
       end: plain(end),
     });
-    if (hit) {
+    if (hit && !visualOnly) {
       // A capital model must not vanish after a fighter-sized handful of
       // game cues. The pack's mass is an authored relative class, not kg.
       const grade = Math.max(0, Math.log2(hit.body.tuning.mass / 4));

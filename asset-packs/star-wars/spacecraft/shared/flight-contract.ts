@@ -38,7 +38,29 @@ export interface CabinLimits {
   readonly floor?: { readonly part: string; readonly edge: "min" | "max" };
   readonly front?: { readonly part: string; readonly edge: "min" | "max" };
 }
+/** A visual-only selection. Points in builder metres, not recentered offsets;
+ * optional local unit vectors point out of the corresponding sculpted ends.
+ * This is an optical flourish, never a gameplay trajectory or hit primitive. */
+export interface FlightGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly anchors: readonly Vec3[];
+  readonly directions?: readonly Vec3[];
+  readonly emission: FlightEmission;
+}
+/** Exact source parts selected by the model author; no name guessing.
+ * Twin lateral inserts share one semantic part but have two separate caps. */
+export interface FlashBank {
+  readonly id: string;
+  readonly label: string;
+  readonly parts: readonly string[];
+  readonly outward?: "port" | "starboard" | "up";
+  readonly paired?: boolean;
+  readonly sloped?: boolean;
+}
 export interface FlightDrawing {
+  /** No entry, or an omitted optical part, means no such effect. */
+  readonly flashes?: (values: GalleryValues) => readonly FlashBank[];
   readonly profile: FlightProfile;
   readonly frame: keyof typeof frames | "venator";
   readonly load: () => Promise<GalleryBuilder>;

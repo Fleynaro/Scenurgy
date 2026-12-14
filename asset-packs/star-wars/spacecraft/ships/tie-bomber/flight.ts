@@ -2,6 +2,8 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 
 /** Use the inhabited cell even though the two-pod bounding centre is offset. */
 const drawing: FlightDrawing = {
+  // The shared pod draws two separate plugs below the viewport.
+  flashes: () => [{ id: "pod", label: "Pod pair", parts: ["left.plug", "right.plug"] }],
   frame: "bomber",
   profile: {
     id: "tie-bomber",

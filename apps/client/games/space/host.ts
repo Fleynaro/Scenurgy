@@ -18,6 +18,7 @@ export interface SpaceHandle {
   pause(value: boolean): void;
   reset(): void;
   cycleCamera(): void;
+  cycleEmitter(): void;
   press(action: SpaceAction, held: boolean): void;
   dispose(): void;
 }
@@ -32,7 +33,7 @@ export interface SpaceOptions {
     paused: boolean;
     fps: number;
     sight?: { x: number; y: number };
-    emitter: { label: string; tint: string };
+    emitter: { label: string; tint: string; count: number };
     targetName?: string;
     targetHealth?: number;
   }): void;

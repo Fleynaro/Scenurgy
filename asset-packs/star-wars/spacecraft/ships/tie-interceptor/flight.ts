@@ -2,6 +2,12 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 
 /** Follow the shared chair datum in the shallower interceptor wing layout. */
 const drawing: FlightDrawing = {
+  flashes: () =>
+    ["upper", "lower"].map((tier, i) => ({
+      id: tier,
+      label: i ? "Lower wing pair" : "Upper wing pair",
+      parts: ["port", "starboard"].map((side) => side + "." + tier + ".plug"),
+    })),
   frame: "interceptor",
   profile: {
     id: "tie-interceptor",

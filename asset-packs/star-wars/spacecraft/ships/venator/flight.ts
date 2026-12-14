@@ -2,6 +2,16 @@ import type { FlightDrawing } from "../../shared/flight-contract";
 
 /** Retain the dedicated carrier refit, including its own inspection damage adapter. */
 const drawing: FlightDrawing = {
+  // One connected slide range in each of four stations per side. Each
+  // contains two separate, laterally facing end discs. Far omits both.
+  flashes: () =>
+    (["port", "starboard"] as const).map((side, i) => ({
+      id: side,
+      label: i ? "Starboard bank" : "Port bank",
+      outward: side,
+      paired: true,
+      parts: [1, 2, 3, 4].map((station) => side + "Turret" + String(station) + "Slide"),
+    })),
   frame: "venator",
   profile: {
     id: "venator",

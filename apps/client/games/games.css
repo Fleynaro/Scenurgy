@@ -555,3 +555,20 @@
   background: var(--bolt, #fafafa);
   box-shadow: 0 0 0.32rem var(--bolt, #fafafa);
 }
+
+.space-emitter {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0.14rem 0;
+}
+.space-emitter:enabled {
+  cursor: pointer;
+}
+.space-emitter:enabled:hover {
+  color: #fff;
+}
+.space-emitter:disabled {
+  opacity: 1;
+}

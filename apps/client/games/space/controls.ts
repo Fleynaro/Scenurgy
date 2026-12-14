@@ -117,9 +117,9 @@ export class FlightInputs {
       const fraction = Math.min(1, remaining / step) / delta;
       s.yaw += this.yawRemaining * fraction;
       s.pitch += this.pitchRemaining * fraction;
-      // The physics lane normalises the combined stick, including roll.
+      // Pitch and yaw share a stick budget. Roll is a separate channel.
       // Only deduct the part of the requested turn that was actually sent.
-      const spent = Math.min(remaining, step) / Math.max(1, Math.hypot(s.yaw, s.pitch, s.roll));
+      const spent = Math.min(remaining, step) / Math.max(1, Math.hypot(s.yaw, s.pitch));
       const keep = remaining - spent > 1e-9 ? (remaining - spent) / delta : 0;
       this.yawRemaining *= keep;
       this.pitchRemaining *= keep;

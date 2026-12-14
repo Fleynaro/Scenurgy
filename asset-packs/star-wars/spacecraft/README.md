@@ -38,6 +38,29 @@ if (supportsFlight("star-wars/" + id)) {
 - **Crew.** On the default Near drawings the X-wing, Y-wing, ARC-170, three TIE variants, Delta-7, Eta-2, N-1, Lambda, Slave I and LAAT/i expose a pilot station. Use the returned `pilot`, **not** the profile capability flag, before mounting an occupant. Omitted interiors and cheaper distance schedules can remove it. The other eleven craft have only exterior flight; a bridge level, a docking cradle or a painted viewport is not a chair. `floor` and `toeStop` are optional absolute Y and Z limits of the local footwell, not offsets or a full cabin collision model.
 - **Checks.** [Flight integration tests](../../../tests/integration/assets/star-wars-flight.test.ts) cover registration, opt-in damage, presets, pilot mounting, engine isolation and near/far regions. The 23 fresh Standard geometry samples contained 6–83 Near batches, 5–56 Mid and 4–39 Far before service partitioning. These are provider mesh counts, not frame-rate estimates or rendered draw totals.
 
+## Optical groups
+
+Each opted-in `ships/*/flight.ts` drawing supplies exact part IDs to the
+[worker-side projection](shared/flight-flashes.ts). This follows folded foils,
+the cockpit lid, size controls, the parked frame and omitted detail. Use
+`asset.groups` from the actual build, not just the catalog profile. A group
+contains optical points in the same provider coordinates as the pilot, and
+outward unit vectors. Subtract the flight centre only from points. The first
+group combines the remaining banks if multiple banks are present. This is
+visual data, independent of game contact, physics, colour overrides and health.
+
+[Coverage tests](../../../tests/integration/assets/space-flashes.test.ts)
+check all default drawings. The projected groups represent the four X-wing
+tips, Y-wing nose and dorsal pairs, ARC-170 wing pair, common TIE Fighter
+and Bomber pod trim, Interceptor wing plugs, Slave I paired trim, CR90
+drums and shoulder trim, and the two Venator banks. The other drawings do
+not expose confirmed individual points; missing parts return no matching
+group. That is a modeling limit, not a statement that those ships are
+unarmed in fiction. The [X-wing](https://www.starwars.com/databank/X-Wing-Starfighter)
+and [ARC-170](https://www.starwars.com/databank/arc-170-starfighter)
+Databank entries inform the wing labels; the game does not depict every
+canonical effect, including the ARC-170 rear position.
+
 ## Flight damage
 
 In **Models**, open a standalone spacecraft, choose **Flight mode** and switch

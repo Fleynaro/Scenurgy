@@ -11,6 +11,9 @@ import { airframe } from "./shared/fracture/card";
 import { liveSpacecraft } from "./shared/systems";
 import { astromechDefaults } from "./shared/astromech-well";
 import { flightDrawing } from "./flight-catalog";
+import { projectedFlashes } from "./shared/flight-flashes";
+import type { FlightGroup } from "./shared/flight-contract";
+export type { FlightGroup } from "./shared/flight-contract";
 import { surveyFlight, type FlightBounds } from "./shared/flight-survey";
 import type { FlightProfile, PilotStation } from "./shared/flight-contract";
 export type { FlightBounds } from "./shared/flight-survey";
@@ -33,6 +36,7 @@ export interface FlightOptions {
 /** All locations refer to the same raw builder frame. A host that chooses to
  * fly around the box centre must also subtract it from the eye and seat. */
 export interface FlightAsset extends FlightBounds {
+  readonly groups: readonly FlightGroup[];
   readonly profile: FlightProfile;
   readonly model: GalleryModel;
   readonly pilot?: PilotStation;
@@ -119,6 +123,7 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
     model.emissionControls?.filter((e) => e.path?.length === 1 && e.path[0] === "engines") ?? [];
   return {
     profile: drawing.profile,
+    groups: projectedFlashes(model.meshes, drawing.flashes?.(values), drawing.profile.emission),
     model,
     center,
     half,

@@ -16,7 +16,7 @@ import { DamageView } from "./damage-view";
 import type { Fleet } from "./fleet.worker";
 import type { SpaceHandle, SpaceOptions } from "./host";
 import { mountFleet, type FlightMount } from "./mount";
-import { flightFormation, SpaceFlight } from "./physics";
+import { flightFormation, SpaceFlight, type SpaceEvent, type SpacePose } from "./physics";
 import { occurrence, Signals } from "./signals";
 
 /** @param canvas - The flight viewport. Its GL context belongs to this session.
@@ -45,12 +45,60 @@ export async function fly(
   );
   const names = ships.map((ship) => ship.profile.name);
   let target = -1;
+  let emissionIndex = 0;
+  const allEmitters = player.groups ?? [];
+  const currentEmitter = () => allEmitters[emissionIndex];
+  const muzzle = new Vector3(),
+    muzzleRotation = Quaternion.Identity();
   let damage: DamageView | undefined;
+  const inFlight: { event: SpaceEvent; sample: readonly SpacePose[]; time: number }[] = [];
+  const showImpact = (event: SpaceEvent, sample: readonly SpacePose[]) => {
+    if (event.id !== formation[0]?.id) target = formation.findIndex((body) => body.id === event.id);
+    cues.accept(event);
+    if (event.kind === "hit" || event.kind === "bump") damage?.accept(event, sample);
+  };
   const physics = new SpaceFlight(formation, (e) => {
-    if (e.kind !== "launch" && e.id !== formation[0]?.id)
-      target = formation.findIndex((body) => body.id === e.id);
-    cues.accept(e);
-    if (e.kind === "hit" || e.kind === "bump") damage?.accept(e, physics.sample());
+    if (e.kind === "launch") {
+      const emitter = currentEmitter();
+      if (!emitter) return;
+      const { rotation, position } = playerPose(physics.sample());
+      muzzleRotation.set(rotation.x, rotation.y, rotation.z, rotation.w);
+      const bolts = emitter.anchors.map(([x, y, z], index) => {
+        muzzle.set(x - player.center[0], y - player.center[1], z - player.center[2]);
+        muzzle.rotateByQuaternionToRef(muzzleRotation, muzzle);
+        const start = {
+          x: muzzle.x + position.x,
+          y: muzzle.y + position.y,
+          z: muzzle.z + position.z,
+        };
+        const direction = emitter.directions?.[index];
+        if (!direction || direction[2] > 0.5) return { start, end: e.end };
+        // Side banks remain distinct on screen. These display-only vectors
+        // do not create an extra hit or a gameplay targeting solution.
+        const displayReach = Math.max(100, player.half[2] * 2.5);
+        muzzle.set(...direction).rotateByQuaternionToRef(muzzleRotation, muzzle);
+        return {
+          start,
+          end: {
+            x: start.x + muzzle.x * displayReach,
+            y: start.y + muzzle.y * displayReach,
+            z: start.z + muzzle.z * displayReach,
+          },
+        };
+      });
+      cues.accept(e, { bolts, style: emitter.emission });
+    } else {
+      // Read actual positions immediately, but show surface cues when the
+      // visible fictional bolts arrive. Hull state is not fed by this queue.
+      const sample = physics.sample();
+      if (e.kind === "hit" && inFlight.length < 24)
+        inFlight.push({
+          event: e,
+          sample,
+          time: Math.max(0.7, currentEmitter()?.emission.duration ?? 0),
+        });
+      else showImpact(e, sample);
+    }
   });
   signal.throwIfAborted();
   function playerPose(samples: ReturnType<typeof physics.sample>) {
@@ -90,16 +138,6 @@ export async function fly(
     const sightPoint = new Vector3(),
       sightRotation = Quaternion.Identity();
     const sightDistance = Math.max(500, player.half[2] * 6);
-    const emission = player.profile.emission;
-    const emitter = {
-      label:
-        emission.shape === "streak"
-          ? "Laser bolt"
-          : emission.shape === "halo"
-            ? "Energy pulse"
-            : "Blaster burst",
-      tint: "#" + emission.rgb.toString(16).padStart(6, "0"),
-    };
     const queue = new PresentationQueue(
       engine.webGLVersion >= 2 ? canvas.getContext("webgl2") : null,
     );
@@ -158,6 +196,7 @@ export async function fly(
         // not a lock-on, predicted lead or change to the simulation.
         sightRotation.set(pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w);
         sightPoint.set(0, 0, sightDistance).rotateByQuaternionToRef(sightRotation, sightPoint);
+        sightPoint.addInPlace(camera.position);
         Vector3.TransformCoordinatesToRef(sightPoint, scene.getTransformMatrix(), sightPoint);
         const sx = 0.5 + 0.5 * sightPoint.x,
           sy = 0.5 - 0.5 * sightPoint.y;
@@ -165,8 +204,16 @@ export async function fly(
           sx > 0 && sx < 1 && sy > 0 && sy < 1 && sightPoint.z >= 0 && sightPoint.z <= 1
             ? { x: sx, y: sy }
             : undefined;
+        const active = currentEmitter();
+        const count = allEmitters.length;
+        data.bolts = String(cues.active.reduce((n, cue) => n + (cue.bolts?.length ?? 0), 0));
+        data.emitter = active?.id ?? "";
         options.onFrame({
-          emitter,
+          emitter: {
+            label: active?.label ?? "No emitter",
+            tint: active ? "#ff1726" : "#7f8489",
+            count,
+          },
           ...(sight && { sight }),
           ...(targetName && targetHealth !== undefined && { targetName, targetHealth }),
           speed: pose.speed,
@@ -187,6 +234,11 @@ export async function fly(
           gestures.paused(value);
           hud(performance.now(), true);
         },
+        cycleEmitter() {
+          if (!enabled() || allEmitters.length < 2) return;
+          emissionIndex = (emissionIndex + 1) % allEmitters.length;
+          hud(performance.now(), true);
+        },
         cycleCamera() {
           if (!enabled()) return;
           eyes.cycle();
@@ -200,6 +252,7 @@ export async function fly(
           if (disposed) return;
           gestures.reset();
           cues.clear();
+          inFlight.length = 0;
           damage?.reset();
           detail.reset();
           physics.reset();
@@ -270,7 +323,23 @@ export async function fly(
             visualDt +=
               clock.advance(seconds, (dt) => {
                 cues.tick(dt);
-                physics.step(dt, input.sample(dt, player.profile.turnRate));
+                for (const cue of inFlight) cue.time -= dt;
+                while (inFlight.length && (inFlight[0]?.time ?? 1) <= 0) {
+                  const readyImpact = inFlight.shift();
+                  if (readyImpact) showImpact(readyImpact.event, readyImpact.sample);
+                }
+                const sample = input.sample(dt, player.profile.turnRate);
+                const group = currentEmitter();
+                physics.step(
+                  dt,
+                  !sample.fire
+                    ? sample
+                    : !group
+                      ? { ...sample, fire: false }
+                      : group.directions && group.directions.every((n) => n[2] <= 0.5)
+                        ? { ...sample, visualOnly: true }
+                        : sample,
+                );
               }) * clock.stepSeconds;
           }
           if (paused && !dirty) return;

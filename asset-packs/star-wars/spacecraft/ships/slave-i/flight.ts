@@ -2,6 +2,14 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 
 /** The rotated hull preserves the level seat and eye poses of the swivel cradle. */
 const drawing: FlightDrawing = {
+  // The parked skin and the flight skin are a quarter turn apart.
+  flashes: (v) =>
+    ["port", "starboard"].map((side, i) => ({
+      id: side,
+      label: i ? "Starboard pair" : "Port pair",
+      parts: ["a", "b"].map((tip) => side + ".spine.tip." + tip),
+      ...(v.gear && { outward: "up" as const }),
+    })),
   frame: "firespray",
   profile: {
     id: "slave-i",

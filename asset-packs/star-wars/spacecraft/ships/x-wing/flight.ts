@@ -2,6 +2,12 @@ import { pilot, type FlightDrawing } from "../../shared/flight-contract";
 
 /** All four nacelles turn with the S-foils; the pilot remains in the central bath. */
 const drawing: FlightDrawing = {
+  flashes: () =>
+    ["upper", "lower"].map((tier, i) => ({
+      id: tier,
+      label: i ? "Lower wing lasers" : "Upper wing lasers",
+      parts: ["port", "starboard"].map((side) => side + "." + tier + ".extension"),
+    })),
   frame: "xwing",
   profile: {
     id: "x-wing",
