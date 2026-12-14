@@ -62,6 +62,11 @@ export class GallerySession {
     return this.telemetry.observe("gallery.model-prompt");
   }
 
+  /** @returns A bounded trace for choosing a resident semantic part, not its identifier. */
+  observeSelection(): OperationObservation {
+    return this.telemetry.observe("gallery.part-inspection");
+  }
+
   /** @param job - Exact read-only image address. @returns A resident image without queuing a worker. */
   readImage(job: { readonly kind: "cover" | "spin"; readonly key: string }) {
     return this.cache.read(job.kind + "/" + job.key);

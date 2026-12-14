@@ -168,6 +168,25 @@
   transform: translateX(-50%);
   white-space: nowrap;
 }
+/* Reuse the same command as Inspect without hiding the point clicked or
+   grabbing orbit/zoom gestures from the canvas outside this one button. */
+.model-stage .selected-part-action {
+  position: absolute;
+  z-index: 1;
+  bottom: 106px;
+  left: var(--inner);
+  max-width: calc(100% - var(--inner) * 2);
+  min-height: 38px;
+  background: var(--glass);
+  color: var(--accent);
+  border-color: #ffffff30;
+  box-shadow: 0 4px 20px #03090822;
+}
+.model-stage .selected-part-action:hover,
+.model-stage .selected-part-action:focus-visible {
+  background: var(--surface);
+  border-color: var(--accent);
+}
 .stage-info,
 .stage-hint {
   font: 0.73rem/1.3 var(--mono);

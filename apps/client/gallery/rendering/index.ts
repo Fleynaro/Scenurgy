@@ -56,6 +56,8 @@ import {
 import { stageFor, highDetail, mipBytes, sampling, type ViewingQuality } from "./quality";
 import { orbitRadius } from "./bounds";
 import { createStage } from "./stage";
+import { indexGalleryParts, type GalleryParts, type PartHit } from "../semantic-parts";
+import { drawIntervals, markPart, partBounds } from "./semantic-highlight";
 import type { GalleryLight } from "./stage";
 
 /** Named orientation in a right-handed Y-up asset frame. Side views use orthographic projection. */
@@ -78,7 +80,7 @@ export interface ViewOptions {
   /** Show metric floor subdivisions when above the floor. */ readonly grid: boolean;
   /** Draw model triangles as edges. */ readonly wireframe: boolean;
   /** Orbit around the current target using elapsed time. */ readonly rotate: boolean;
-  /** Show only meshes with the selected part identity. */ readonly isolate: boolean;
+  /** Show only triangles with the selected part identity. */ readonly isolate: boolean;
   /** Light power multiplier with one as the authored value. */ readonly intensity: number;
 }
 
@@ -115,8 +117,10 @@ export interface Viewer {
   setOptions(options: ViewOptions): void;
   /** @param view - Reset framing and target to this named orientation. */
   camera(view: CameraView): void;
-  /** @param index - Selected draw in the current model, or null to clear. */
-  select(index: number | null): void;
+  /** Actual visible parts and face bindings of the resident model. */
+  readonly parts: GalleryParts;
+  /** @param part - Exact part ID in the current model, or null to clear. */
+  select(part: string | null): void;
   /** @param request - Admitted score. @param survey - Representative frames for a stable fit.
    * @param tight - Fill the frame for an unobstructed capture viewport.
    * @returns A layer bound to the current model until detached or replaced. */
@@ -153,12 +157,12 @@ const orientations: Record<CameraView, readonly [number, number]> = {
   bottom: [Math.PI / 2, Math.PI - 0.001],
 };
 
-/** @param canvas - Measured, connected inspection canvas. @param onPick - Receives source mesh index, or null on background.
+/** @param canvas - Measured, connected inspection canvas. @param onPick - Receives the exact clicked surface owner, or null.
  * @returns A synchronous controller. GPU compilation completes before the first ready paint or screenshot.
  */
 export function createViewer(
   canvas: HTMLCanvasElement,
-  onPick: (index: number | null) => void,
+  onPick: (hit: PartHit | null) => void,
 ): Viewer {
   const engine = new Engine(canvas, true, {
     preserveDrawingBuffer: true,
@@ -201,6 +205,10 @@ export function createViewer(
   const stage = createStage(scene);
   const listeners = new AbortController();
   let items: { source: GalleryMesh; mesh: Mesh }[] = [];
+  let parts = indexGalleryParts([]);
+  const drawIndices = new Map<Mesh, number>();
+  const marks = new Map<Mesh, Mesh>();
+  const narrowed = new Set<Mesh>();
   let player: RigPlayer | undefined;
   let interactions: InteractionPlayer | undefined;
   const lenses = new Map<string, GalleryLightControl>();
@@ -214,7 +222,7 @@ export function createViewer(
   const finishes = new Map<string, PBRMaterial>();
   const maps = new Map<Uint8Array, { id: number; texture: RawTexture }>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
-  let selected: number | null = null,
+  let selected: string | null = null,
     view: CameraView = "perspective";
   let options: ViewOptions = {
     light: "studio",
@@ -232,7 +240,7 @@ export function createViewer(
   let paintedRadius: number | undefined;
   let orthoRatio = Math.tan(camera.fov / 2);
   const aspect = () => Math.max(1, engine.getRenderWidth()) / Math.max(1, engine.getRenderHeight());
-  const selectedPart = () => (selected === null ? undefined : items[selected]?.source.part);
+  const selectedPart = () => (selected === null ? undefined : parts.byId.get(selected));
 
   /** @param map - Validated preview color stream. @returns A scene-owned,
    * mipmapped texture shared by draws that refer to the same pixel data. */
@@ -260,9 +268,9 @@ export function createViewer(
   }
 
   /** @param source - Authored appearance including sRGB base and linear vertex modulation.
-   * @param marked - Highlight all draws belonging to a selected part. @returns A shared scene-local PBR material.
+   * @returns A shared scene-local PBR material, unaffected by any part selection.
    */
-  function material(source: GalleryMesh, marked: boolean): PBRMaterial {
+  function material(source: GalleryMesh): PBRMaterial {
     const map = source.surfaceMap && surfaceMap(source.surfaceMap);
     const grain =
       source.surfaceMap?.repeatV &&
@@ -293,7 +301,6 @@ export function createViewer(
       source.detail?.kind ?? "",
       source.detail?.strength ?? 0,
       source.detail?.nap ?? "-",
-      marked,
       !!source.frontFacesOnly,
       source.scatteringShell?.thickness ?? "-",
       source.scatteringShell?.density ?? "-",
@@ -305,7 +312,7 @@ export function createViewer(
     ].join("/");
     let result = finishes.get(key);
     if (!result) {
-      result = new PBRMaterial(source.material + (marked ? " selected" : ""), scene);
+      result = new PBRMaterial(source.material, scene);
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
       if (map) {
         result.albedoTexture = map.texture;
@@ -353,9 +360,8 @@ export function createViewer(
       if (source.scatteringShell)
         new ScatteringShell(result, source.scatteringShell, stage.key, camera);
       result.wireframe = options.wireframe;
-      // Lamps retain their own radiance under inspection. Selection adds a separate tint.
+      // Part highlighting never changes lamp output or the source surface's finish.
       result.emissiveColor = result.albedoColor.scale(source.emission ?? 0);
-      if (marked) result.emissiveColor.addInPlace(new Color3(0.23, 0.12, 0.025));
       finishes.set(key, result);
     }
     return result;
@@ -509,9 +515,7 @@ export function createViewer(
     const diameter = (detail?.radius ?? 0) * 2;
     const focus: ModelBounds = detail
       ? { center: [...detail.at], size: [diameter, diameter, diameter], span: diameter }
-      : options.isolate && part !== undefined
-        ? measureModel({ meshes: items.filter((i) => i.source.part === part).map((i) => i.source) })
-        : (layer?.bounds ?? box);
+      : ((options.isolate && part ? partBounds(part, items) : undefined) ?? layer?.bounds ?? box);
     const [azimuth, presetBeta] = orientations[next];
     const orbital = sceneHint?.profile === "orbit";
     const deck = sceneHint?.profile === "deck";
@@ -655,35 +659,67 @@ export function createViewer(
     if (source.scatteringShell) mesh.alphaIndex = 1;
     mesh.receiveShadows = !space;
   }
-  /** The lens gets one model-local PBR material per static selection mode.
-   * Retain that material during travel; never retint a shared nearby draw. */
+  /** The lens keeps its own PBR material and visibility during travel, independent of selection. */
   function setLensEmission(mesh: Mesh, lens: GalleryLightControl) {
     if (!(mesh.material instanceof PBRMaterial)) return;
     const value = (practicalPower.get(lens.light) ?? lens.initial) * lens.ratedEmission;
     // Visibility is separate from selection/isolation, which own setEnabled.
     // A cold filament stays in place; an extinguished flame must vanish.
-    if (lens.hideWhenOff) mesh.isVisible = value > 0;
+    if (lens.hideWhenOff) {
+      mesh.isVisible = value > 0;
+      const mark = marks.get(mesh);
+      if (mark) mark.isVisible = mesh.isVisible;
+    }
     mesh.material.albedoColor.scaleToRef(value, mesh.material.emissiveColor);
-    if (selectedPart() === mesh.name)
-      mesh.material.emissiveColor.addInPlace(new Color3(0.23, 0.12, 0.025));
   }
   function setPractical(lens: GalleryLightControl, value: number) {
     practicalPower.set(lens.light, value);
     stage.setPracticalPower(lens.light, value);
     for (const mesh of emitterDraws.get(lens.lens) ?? []) setLensEmission(mesh, lens);
   }
-  /** Apply selection, same-part visibility and real native material wireframe. */
-  function present(): void {
-    const part = selectedPart();
-    for (const { source, mesh } of items) {
-      mesh.setEnabled(
-        !!source.background || !options.isolate || part === undefined || source.part === part,
-      );
-      mesh.material = material(source, source.part === part);
-      const lens = lenses.get(ownerOf(source));
-      if (lens) setLensEmission(mesh, lens);
+  /** Release borrowed selection resources before their source meshes and materials. */
+  function clearMarks(): void {
+    for (const mark of marks.values()) mark.dispose();
+    marks.clear();
+  }
+
+  /** Only the selected part leases tint meshes. They borrow buffers; neither
+   * the rest of the model nor a neighboring instance needs a new render material. */
+  function markSelection(): void {
+    clearMarks();
+    for (const { draw, ranges } of selectedPart()?.draws ?? []) {
+      const entry = items[draw];
+      if (!entry) continue;
+      const mark = markPart(entry.mesh, entry.source, ranges, options.wireframe);
+      if (mark) marks.set(entry.mesh, mark);
     }
-    stage.shadows.getShadowMap()?.resetRefreshCounter();
+  }
+
+  /** Isolate native ranges, including a subset of a mixed draw. Do not
+   * replace the index buffer: a subsequent pick still reports the original face ID. */
+  function present(): void {
+    const wasNarrowed = narrowed.size > 0;
+    for (const mesh of narrowed) drawIntervals(mesh);
+    narrowed.clear();
+    const part = options.isolate ? selectedPart() : undefined;
+    const visible = part && new Map(part.draws.map(({ draw, ranges }) => [draw, ranges]));
+    let visibilityChanged = false;
+    for (const [draw, { source, mesh }] of items.entries()) {
+      const ranges = visible?.get(draw);
+      const enabled = !visible || !!ranges || !!source.background;
+      if (enabled !== mesh.isEnabled(false)) {
+        mesh.setEnabled(enabled);
+        visibilityChanged = true;
+      }
+      if (ranges && (ranges.length !== 1 || ranges[0]?.indexCount !== source.indices.length)) {
+        drawIntervals(mesh, ranges);
+        narrowed.add(mesh);
+      }
+    }
+    // A translucent highlight doesn't change the shadow pass. Keep the
+    // cached world shadow except when isolating or restoring actual stock.
+    if (wasNarrowed || narrowed.size > 0 || visibilityChanged)
+      stage.shadows.getShadowMap()?.resetRefreshCounter();
     dirty();
   }
   /** Release only the installed projection; scene and camera survive a parameter rebuild. */
@@ -696,6 +732,11 @@ export function createViewer(
     practicalPower.clear();
     stage.resetPracticalPower();
     layer?.dispose();
+    clearMarks();
+    narrowed.clear();
+    drawIndices.clear();
+    parts = indexGalleryParts([]);
+    selected = null;
     for (const { mesh } of items) {
       stage.shadows.removeShadowCaster(mesh);
       mesh.dispose();
@@ -829,10 +870,10 @@ export function createViewer(
         const hit = scene.pick(
           e.clientX - rect.left,
           e.clientY - rect.top,
-          (m) => m.isEnabled() && m.isPickable,
+          (m) => m.isEnabled() && m.isVisible && m.isPickable,
         );
-        const index = hit.pickedMesh ? items.findIndex((i) => i.mesh === hit.pickedMesh) : -1;
-        onPick(index >= 0 ? index : null);
+        const draw = hit.pickedMesh instanceof Mesh ? drawIndices.get(hit.pickedMesh) : undefined;
+        onPick(draw === undefined ? null : parts.at(draw, hit.faceId));
       }
       press = undefined;
       wake();
@@ -911,9 +952,15 @@ export function createViewer(
     get interactions() {
       return interactions;
     },
+    get parts() {
+      return parts;
+    },
     flight(start) {
       if (!alive || layer || flight || !items.length)
         throw Error("Flight requires a loaded model.");
+      // This branch also protects callers other than the editor toolbar.
+      // Flight owns a separate transient geometry and inspection state.
+      this.select(null);
       const previous = options;
       const previousView = view;
       this.setOptions({ ...options, grid: false, rotate: false, isolate: false, wireframe: false });
@@ -976,7 +1023,7 @@ export function createViewer(
               const mesh = new Mesh(source.part, scene);
               extra.push(mesh);
               geometry(mesh, source);
-              mesh.material = material(source, false);
+              mesh.material = material(source);
               mesh.isPickable = false;
               mesh.renderingGroupId = space ? 1 : 0;
             }
@@ -995,7 +1042,7 @@ export function createViewer(
             // Structured cloning duplicates pixels by identity; keep the original GPU texture.
             mesh.material =
               (index === undefined ? undefined : original(index)?.material) ??
-              material(source, false);
+              material(source);
             dirty();
           },
         });
@@ -1042,9 +1089,11 @@ export function createViewer(
         );
         for (const effect of model.lightControls ?? [])
           for (const owner of galleryLensOwners(effect)) lenses.set(owner, effect);
+        parts = indexGalleryParts(model.meshes);
         for (const source of model.meshes) {
           const Draw = affine.has(ownerOf(source)) ? AffineDraw : Mesh;
           const mesh = new Draw(source.part, scene);
+          drawIndices.set(mesh, items.length);
           items.push({ source, mesh });
           const lens = lenses.get(ownerOf(source));
           if (lens) {
@@ -1083,6 +1132,12 @@ export function createViewer(
           );
         stage.frame(box);
         treatment();
+        for (const { source, mesh } of items) {
+          mesh.material = material(source);
+          const lens = lenses.get(ownerOf(source));
+          if (lens) setLensEmission(mesh, lens);
+        }
+        stage.shadows.getShadowMap()?.resetRefreshCounter();
         if (fit) frameView(context() ? "scene" : player ? "front" : "perspective");
         else if (pristine || wasIsolated || (previousFocus && !player)) frameView(view);
         else {
@@ -1137,8 +1192,11 @@ export function createViewer(
           frameView(context() ? "scene" : player ? "front" : "perspective");
       } else if (next.light !== before.light || next.intensity !== before.intensity)
         stage.light(next.light, next.intensity);
-      if (next.wireframe !== before.wireframe)
+      if (next.wireframe !== before.wireframe) {
         for (const finish of finishes.values()) finish.wireframe = next.wireframe;
+        for (const mark of marks.values())
+          if (mark.material) mark.material.wireframe = next.wireframe;
+      }
       if (next.isolate !== before.isolate) {
         present();
         if (selected !== null) frameView(view);
@@ -1166,16 +1224,18 @@ export function createViewer(
       };
     },
     camera: frameView,
-    select(index) {
-      const next = index !== null && items[index] ? index : null;
+    select(part) {
+      const next = part !== null && parts.byId.has(part) ? part : null;
       if (selected === next) return;
       selected = next;
+      markSelection();
       present();
       if (options.isolate) frameView(view);
     },
     motion(request, survey, tight) {
       const owner = player;
       if (!owner || !alive) throw Error("A live rig is required.");
+      this.select(null);
       // Measure once per build. Subsequent score changes cost O(joints ×
       // survey samples), not O(vertices × survey samples).
       envelope ??= skinEnvelope(owner.rig, items);

@@ -168,7 +168,15 @@ export function projectBuiltAsset(
   const construction = prepared.construction;
   onConstruction?.(construction);
   const slots = new Map(construction.slots.map((slot) => [slot.id, slot]));
+  const parts = new Map(construction.parts.map((part) => [part.id, part]));
   let parents: ReadonlyMap<string, string | undefined> | undefined;
+
+  /** @param slot - Construction-owned binding. @returns Optional display facts,
+   * never interpreted as new geometry or as the material recipe itself. */
+  function semantics(slot: SurfaceSlot) {
+    const partType = parts.get(slot.part)?.type;
+    return { ...(partType && { partType }), substance: slot.substance };
+  }
 
   /** @param range - Validated index partition. @returns Its exact part and finish binding. */
   function binding(range: SurfaceRange): SurfaceSlot {
@@ -217,7 +225,7 @@ export function projectBuiltAsset(
 
   return {
     ...(built.rig ? { rig: built.rig } : {}),
-    meshes: built.geometry.flatMap((batch) => {
+    meshes: built.geometry.flatMap<GalleryMesh>((batch) => {
       const first = batch.surfaces[0];
       if (first && batch.surfaces.length > 1) {
         const head = binding(first);
@@ -226,7 +234,10 @@ export function projectBuiltAsset(
         // avoiding one copy of its entire vertex buffer per semantic feature.
         if (batch.surfaces.every((range) => binding(range).appearance === head.appearance)) {
           parents ??= new Map(construction.parts.map((part) => [part.id, part.parent]));
-          const surfaces = batch.surfaces.map((range) => ({ ...range, part: binding(range).part }));
+          const surfaces = batch.surfaces.map((range) => {
+            const slot = binding(range);
+            return { ...range, part: slot.part, ...semantics(slot) };
+          });
           return [
             {
               ...draw(batch, head, batch.indices),
@@ -238,13 +249,13 @@ export function projectBuiltAsset(
       }
       // Preserve the original view for single-slot batches and the exact
       // boundaries of mixed appearances, even if their current RGBs coincide.
-      return batch.surfaces.map((range) =>
-        draw(
-          batch,
-          binding(range),
-          batch.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount),
-        ),
-      );
+      return batch.surfaces.map((range) => {
+        const slot = binding(range);
+        return {
+          ...draw(batch, slot, batch.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount)),
+          ...semantics(slot),
+        };
+      });
     }),
     facts: {
       Provider: prepared.provider,

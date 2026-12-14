@@ -1,41 +1,53 @@
 import { useState } from "react";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
 import type { Summary } from "./catalog";
+import { SelectedPartAction } from "./interactions/SelectedAction";
+import type { InteractionPlayer } from "./interactions/player";
+import { partWords, type GalleryParts, type PartHit } from "./semantic-parts";
 
-/** @param props - Source draw indices survive list filtering. @returns Measured statistics,
- * provider metadata and part selection linked to native Babylon picking. */
+/** @param props - Resident semantic parts and index buffers; selection may
+ * come from a native face pick or from the list.
+ * @returns Exact part and material facts with a command for an admitted actuator. */
 export function Details({
   model,
   summary,
-  index,
+  parts,
+  selection,
+  player,
   choose,
   isolate,
   toggle,
 }: {
   readonly model: GalleryModel;
   readonly summary: Summary;
-  readonly index: number | null;
-  readonly choose: (index: number | null) => void;
+  readonly parts: GalleryParts;
+  readonly selection: PartHit | null;
+  readonly player?: InteractionPlayer | undefined;
+  readonly choose: (hit: PartHit | null) => void;
   readonly isolate: boolean;
   readonly toggle: () => void;
 }) {
   const [query, search] = useState("");
-  const current = index === null ? undefined : model.meshes[index];
-  const rows = model.meshes
-    .map((mesh, id) => ({ mesh, id }))
-    .filter(({ mesh }) =>
-      (mesh.part + " " + mesh.material).toLowerCase().includes(query.toLowerCase()),
-    );
+  const current = selection && parts.byId.get(selection.part);
+  const finish = selection && model.meshes[selection.draw];
+  const tokens = query.toLowerCase().trim().split(/\s+/);
+  const rows = Array.from(parts.byId.values()).filter(({ first, label, materials }) => {
+    const text = [first.part, label, ...materials].join(" ").toLowerCase();
+    return tokens.every((token) => text.includes(token));
+  });
   return (
     <div className="model-details">
-      {current && (
-        <div className="part-info">
-          <strong>{current.part}</strong>
+      {current && finish && selection && (
+        <div className="part-info" data-part={selection.part}>
+          <strong>{current.label}</strong>
+          <code>{selection.part}</code>
           <span>
-            {current.material} · {(current.indices.length / 3).toLocaleString()} triangles
+            {finish.material} · {current.triangles.toLocaleString()} triangles
           </span>
-          {current.roughness !== undefined && <span>Roughness {current.roughness}</span>}
-          {current.metallic !== undefined && <span>Metallic {current.metallic}</span>}
+          {selection.substance && <span>Substance · {partWords(selection.substance)}</span>}
+          {finish.roughness !== undefined && <span>Roughness {finish.roughness}</span>}
+          {finish.metallic !== undefined && <span>Metallic {finish.metallic}</span>}
+          <SelectedPartAction player={player} part={selection.part} place="inspector" />
           <div>
             <button aria-pressed={isolate} onClick={toggle}>
               Isolate
@@ -57,9 +69,10 @@ export function Details({
           Vertices: summary.vertices.toLocaleString(),
           Triangles: summary.triangles.toLocaleString(),
           "CPU buffers": (summary.bytes / 1024).toFixed(1) + " KiB",
-          Parts: new Set(model.meshes.map((m) => m.part)).size,
+          Parts: parts.byId.size,
           Materials: new Set(model.meshes.map((m) => m.material)).size,
           ...model.facts,
+          ...(model.facts?.Parts === undefined ? {} : { "Visible parts": parts.byId.size }),
         }).map(([name, value]) => (
           <div key={name}>
             <dt>{name}</dt>
@@ -78,26 +91,31 @@ export function Details({
         }}
       />
       <div className="part-list">
-        {rows.slice(0, 120).map(({ mesh, id }) => (
-          <button
-            key={id}
-            aria-pressed={id === index}
-            onClick={() => {
-              choose(id === index ? null : id);
-            }}
-          >
-            <i
-              style={{
-                backgroundColor:
-                  "rgb(" + mesh.color.map((c) => Math.round(c * 255)).join(" ") + ")",
+        {rows.slice(0, 120).map(({ first, label, materials }) => {
+          const color = model.meshes[first.draw]?.color ?? [0, 0, 0];
+          const active = first.part === selection?.part;
+          const key = first.part + " " + materials.join(", ");
+          return (
+            <button
+              key={first.part}
+              aria-label={key}
+              aria-pressed={active}
+              onClick={() => {
+                choose(active ? null : first);
               }}
-            />
-            <div>
-              {mesh.part}
-              <small>{mesh.material}</small>
-            </div>
-          </button>
-        ))}
+            >
+              <i
+                style={{
+                  backgroundColor: "rgb(" + color.map((c) => Math.round(c * 255)).join(" ") + ")",
+                }}
+              />
+              <div>
+                {label}
+                <small>{key}</small>
+              </div>
+            </button>
+          );
+        })}
         {rows.length > 120 && (
           <p>Showing 120 of {rows.length}. Refine the filter to find a specific part.</p>
         )}

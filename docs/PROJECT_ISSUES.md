@@ -16,7 +16,7 @@ changes without reusing retired identifiers.
 | --- | --- |
 | Native provider and runtime authority | [F01](#f01), [F02](#f02), [F10](#f10), [F11](#f11), [F12](#f12), [P07](#p07), [P08](#p08), [P09](#p09), [P11](#p11), [P12](#p12), [P15](#p15), [P18](#p18) |
 | Runtime continuation design | [N01](#n01)–[N08](#n08) |
-| Assets, perception and presentation | [P02](#p02), [P06](#p06), [P13](#p13), [P14](#p14), [P16](#p16), [P21](#p21), [P25](#p25) |
+| Assets, perception and presentation | [P02](#p02), [P06](#p06), [P13](#p13), [P14](#p14), [P16](#p16), [P21](#p21), [P25](#p25), [P27](#p27) |
 | Engineering and resources | [P01](#p01), [P03](#p03), [P04](#p04), [P05](#p05), [P10](#p10), [P17](#p17), [P19](#p19), [P26](#p26) |
 
 ## Native providers and runtime authority
@@ -405,8 +405,8 @@ and viewer have distinct resource lifetimes.
 
 **Wrong design, universe or individual can satisfy a named request · DESIGN_ACCEPTED.**
 [Arclight catalog checks](../tests/integration/assets/arclight-catalog.test.ts)
-show pack-level exact model/edition selection and retained output in an
-independent setting. A repeatable model is
+and the [Atlas courier](../asset-packs/atlas/courier/README.md) show pack-level
+exact model/edition selection and retained output. A repeatable model is
 not a uniquely instantiated subject. Future durable uniqueness, grants,
 missing pins and two simultaneous claims need a separate runtime fixture.
 See [authored asset identity](adr/0002-setting-content-and-first-generator.md).
@@ -480,13 +480,13 @@ a hard boundary during frontend conversion.
 
 **Explicit null can silently select chair defaults**
 
-- **Subsystems:** Furniture / Provider input contracts
+- **Subsystems:** Interior pack / Provider input contracts
 - **Severity:** Medium
 - **Status:** `VERIFIED`
 - **Failure mode:** A malformed provider assignment could request a null width, structural family or finish and produce a default chair.
 - **Implemented fix:** Apply a default only when the corresponding property is absent. Validate every supplied assignment with the normal domain checker.
-- **Verification gate:** The [Spindle dining chair registry test](../tests/integration/assets/chair.test.ts) checks ordinary sparse defaults, cold replay and rejection of explicit null dimensions, stock colour and spindle count.
-- **History:** Verified on 2026-12-11 on the original provider. The maintained test uses native Furniture instead; it applies to this provider contract, not every form.
+- **Verification gate:** The [real registry integration test](../tests/integration/assets/chair.test.ts) checks unchanged omitted defaults and an explicit null for a scalar, construction family and finish. Each explicit null fails at its original path. The focused chair suite passed all five cases.
+- **History:** Verified on 2026-12-11. This fixture covers the native chair contract, not every form.
 
 ### P25
 
@@ -506,3 +506,19 @@ include process/GPU peak during swap. Measure separate worker stages and
 peak staging, compare actual warm/cold routes and prove that owner
 optimization retains exact visible geometry. See the
 [editor measurements](../apps/client/generation/README.md#streaming-measurement).
+
+### P27
+
+**Models selected a shared render batch instead of the clicked part · VERIFIED.**
+A native draw can combine several physical owners of the same material.
+Resolve the picked face against the displayed semantic ranges, and highlight
+only the owner's ranges. An action requires that exact part to be an
+admitted output or emitter of the installed Gallery controller; labels do
+not establish actuation. The [unit](../tests/unit/gallery-semantic-parts.test.ts)
+and [installed car](../tests/integration/assets/gallery-semantic-car.test.ts)
+regressions cover unrelated faces, shared GPU geometry and all three car LODs.
+On production Chromium, the [Models test](../tests/browser/gallery-semantic-parts.spec.ts)
+picked the tyre, mirror shell and indicator separately, checked the localized
+tint and operated the selected door from both quick buttons without rebuilding.
+This verifies local gallery inspection, not an actor's perception or durable
+World interaction.

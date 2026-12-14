@@ -27,6 +27,8 @@ import { Parameters, DraftTools, parameterVisible, variation } from "./Parameter
 import { meshDetail } from "./meshDetail";
 import type { GallerySession } from "./session";
 import { InteractionPanel } from "./interactions/Panel";
+import { SelectedPartAction } from "./interactions/SelectedAction";
+import type { GalleryParts, PartHit } from "./semantic-parts";
 import type { InteractionPlayer } from "./interactions/player";
 import { sameInstanceDetail, type DetailEdit } from "./interactions/continuity";
 import { RigInspector } from "./RigInspector";
@@ -70,6 +72,7 @@ type Displayed = Extract<Output, { kind: "build" }> & {
   player: RigPlayer | undefined;
   interactions: InteractionPlayer | undefined;
   textureEdge: number;
+  parts: GalleryParts;
 };
 type Edit = { look: Look; before: Look[]; after: Look[] };
 /** A submitted recipe owns its continuity token. Subsequent draft edits
@@ -139,7 +142,8 @@ export default function ModelViewer({
         ? "Preset unavailable. Showing the default instead."
         : "",
     );
-  const [index, highlight] = useState<number | null>(null);
+  const [selection, highlight] = useState<PartHit | null>(null);
+  const picked = useRef<PartHit | null>(null);
   const [tab, open] = useState<
     "parameters" | "outfit" | "animation" | "motion" | "details" | "interact"
   >(motion ? "motion" : entry.wearable ? "outfit" : "parameters");
@@ -291,9 +295,18 @@ export default function ModelViewer({
         direction === "after" ? edit.after.slice(0, -1) : [...edit.after, look],
     });
   }
-  function choose(next: number | null) {
+  /** @param next - Clicked face or exact part chosen from the list. Null clears both views. */
+  function choose(next: PartHit | null) {
+    picked.current = next;
     highlight(next);
-    engine.current?.select(next);
+    const observation = next && session.observeSelection();
+    try {
+      engine.current?.select(next?.part ?? null);
+      observation?.finish("ok");
+    } catch (error) {
+      observation?.finish("error", "PresentationFailed");
+      throw error;
+    }
     if (next === null)
       configure((o) => (o.isolate ? { ...o, isolate: false } : o));
     else {
@@ -346,10 +359,9 @@ export default function ModelViewer({
         const prior = applied.current;
         // Do not transplant a live door onto a different object, seed or
         // loaded preset. Only an explicit representation change is a handoff.
-        const carry =
-          prior && (prior === target || sameInstanceDetail(prior, target, request.detail))
-            ? engine.current.interactions?.checkpoint()
-            : undefined;
+        const sameInstance =
+          prior && (prior === target || sameInstanceDetail(prior, target, request.detail));
+        const carry = sameInstance ? engine.current.interactions?.checkpoint() : undefined;
         const player = engine.current.setModel(r.model, !prior, carry);
         if (!player)
           open((current) =>
@@ -362,9 +374,23 @@ export default function ModelViewer({
           open((current) => (current === "interact" ? "parameters" : current));
         applied.current = target;
         if (draftDetail.current === request.detail) draftDetail.current = undefined;
-        highlight(null);
-        configure((o) => (o.isolate ? { ...o, isolate: false } : o));
-        display({ ...r, look: target, player, interactions, textureEdge: engine.current.reviewStats().largestMap });
+        // Old face and draw numbers are not stable across LODs. Retain the
+        // exact owner only if it still has actual triangles in this instance.
+        const hit = sameInstance && picked.current
+          ? engine.current.parts.byId.get(picked.current.part)?.first ?? null
+          : null;
+        picked.current = hit;
+        highlight(hit);
+        if (hit) engine.current.select(hit.part);
+        else configure((o) => (o.isolate ? { ...o, isolate: false } : o));
+        display({
+          ...r,
+          look: target,
+          player,
+          interactions,
+          parts: engine.current.parts,
+          textureEdge: engine.current.reviewStats().largestMap,
+        });
       } catch {
         fail("Could not display the new geometry. Try another preset.");
       }
@@ -660,6 +686,9 @@ export default function ModelViewer({
               <Icon name="fly" size={17} /> Flight mode
             </button>
           </div>
+          {!range && selection && displayed?.interactions && (
+            <SelectedPartAction player={displayed.interactions} part={selection.part} place="preview" />
+          )}
           <div className="stage-tools">
             <button
               className="compact-btn"
@@ -940,7 +969,9 @@ export default function ModelViewer({
               <Details
                 model={displayed.model}
                 summary={displayed.summary}
-                index={index}
+                parts={displayed.parts}
+                selection={selection}
+                player={displayed.interactions}
                 choose={choose}
                 isolate={options.isolate}
                 toggle={() => {

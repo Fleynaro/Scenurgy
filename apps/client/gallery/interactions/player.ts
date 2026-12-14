@@ -1,7 +1,7 @@
 import { displayedOwners, routes, sameProjection, type Routes } from "./continuity";
 import { Matrix, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { lightStops, type GalleryLightControl, type GalleryMesh } from "@scenurgy/asset-sdk";
+import { galleryLensOwners, lightStops, type GalleryLightControl, type GalleryMesh } from "@scenurgy/asset-sdk";
 import {
   mechanismAddressKey,
   type MechanismManifest,
@@ -111,6 +111,13 @@ export function createInteractionPlayer(
     ...(manifest?.controls ?? []),
     ...effects.map((effect) => ({ ...effect, stops: lightStops })),
   ];
+  const controlByPart = new Map<string, GalleryControl>();
+  for (const control of controls) {
+    const parts = power(control)
+      ? galleryLensOwners(control)
+      : control.outputs.map(({ part }) => part);
+    for (const part of parts) controlByPart.set(part, control);
+  }
   // Separate clocks share a tick origin. Only in-flight owners are sampled,
   // even if thousands of parked sibling doors are present in a layout.
   let visible: ReadonlySet<string> | undefined;
@@ -194,6 +201,11 @@ export function createInteractionPlayer(
       return { tick, states: changes, owners: changes.size ? owners() : new Set<string>() };
     },
     controls,
+    /** @param part - Exact geometry owner, without inferring a parent or sibling.
+     * @returns The already installed actuator/circuit that moves or powers it, if any. */
+    controlForPart(part: string) {
+      return disposed ? undefined : controlByPart.get(part);
+    },
     read,
     target,
     get moving() {
@@ -226,6 +238,7 @@ export function createInteractionPlayer(
     dispose() {
       disposed = true;
       byPart.clear();
+      controlByPart.clear();
       active.clear();
       displaced.clear();
       subscribers.clear();

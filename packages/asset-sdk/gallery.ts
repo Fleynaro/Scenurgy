@@ -1,3 +1,4 @@
+import type { QualifiedSymbol } from "@scenurgy/contracts";
 import type { GalleryLightControl } from "./gallery-light-controls";
 import type { FractureRecipe } from "./gallery-fracture";
 import type { EquipmentBody } from "./equipment/contract";
@@ -174,8 +175,15 @@ export function isGalleryStock(input: unknown): input is GalleryStock {
   return typeof input === "string" && galleryStocks.some((id) => id === input);
 }
 
+/** Optional construction evidence for a surface with one exact semantic owner.
+ * Direct preview-only builders can omit it without inventing a type/substance. */
+interface GallerySurfaceSemantics {
+  readonly partType?: QualifiedSymbol;
+  readonly substance?: QualifiedSymbol;
+}
+
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
-export interface GalleryMesh {
+export interface GalleryMesh extends GallerySurfaceSemantics {
   /** Optional local-metre stock. Authored maps and explicit detail (including
    * fracture sections) take precedence. Rigid lit geometry only. */
   readonly stock?: GalleryStock;
@@ -208,7 +216,7 @@ export interface GalleryMesh {
    * Only those ranges carry sourcePart, the original interaction/light owner.
    * Never infer it by parsing a fracture ID or by following a support edge.
    */
-  readonly surfaces?: readonly (SurfaceRange & {
+  readonly surfaces?: readonly (SurfaceRange & GallerySurfaceSemantics & {
     readonly part: string;
     readonly sourcePart?: string;
     /** Optional unsigned opening token (1..0xffffff), shared only by co-planar
