@@ -111,7 +111,7 @@ it("renders 48 different opaque hull and rig profiles with bounded, successively
   expect(ships.presetSheet?.columns).toBe(6);
   const profiles = new Set<string>(),
     keys = ships.fields.map((f) => f.key).sort();
-  expect(keys.length).toBe(Object.keys(defaults).length + 2);
+  expect(keys).toEqual([...Object.keys(defaults), "seed", "lod", "destructible"].sort());
   for (const { name, values } of ships.presets) {
     expect(Object.keys(values).sort(), name).toEqual(keys);
     const { profile } = await build(name, values);

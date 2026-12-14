@@ -12,7 +12,8 @@ it("rebuilds all 48 gallery drafts and preserves a 64-car semantic batch", async
     geometry = new Set<string>();
   for (const item of card.presets) {
     const values = checkedValues(card, item.values);
-    const { lod, seed, near, ...source } = values;
+    const { destructible, lod, seed, near, ...source } = values;
+    expect(destructible).toBe(false);
     expect([lod, seed, near]).toEqual(["near", 173, expect.any(Number)]);
     const order = planTrain(parameters(source));
     for (const car of order) seen.add(car.p.kind);

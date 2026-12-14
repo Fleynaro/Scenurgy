@@ -16,6 +16,10 @@ Open **Vehicles → Modular train** for [48 editable examples](trains/thumbnails
 
 See [Ships](ships/README.md) for marine hull lines, deckhouse access and rig controls.
 
+All seven families support optional [Flight damage](fabrication/README.md#optional-flight-damage).
+Enable **Simulation → Destructible** and enter Flight. The displayed model
+supplies the real surface owners; old settings and World assets stay unchanged.
+
 ## Adding a vehicle family
 
 Create a sibling directory of [automobiles](automobiles/README.md). Keep its builder, parameters, materials, presets, preview images and tests for each level of detail associated with that family. Expose family-specific helpers through their own package subpath, as in `@scenurgy/vehicles-pack/automobiles`.

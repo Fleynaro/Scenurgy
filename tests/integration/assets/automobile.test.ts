@@ -431,7 +431,8 @@ for (const parity of [0, 1]) {
         bodies = new Set<string>();
       for (const [i, entry] of item.presets.entries()) {
         names.add(entry.name);
-        const { seed, lod, ...pins } = entry.values;
+        const { destructible, seed, lod, ...pins } = entry.values;
+        expect(destructible).toBe(false);
         expect(lod).toBe("near");
         expect(typeof seed).toBe("number");
         const p = parameters(pins);

@@ -9,3 +9,24 @@ The truck adapter retains the original v1 20 mm spacer and its own material name
 The [inspector field factories](fields.ts) preserve the same range, colour,
 toggle and literal choice descriptors for road builders. They contain no
 parameter defaults or knowledge of a particular vehicle family.
+
+## Optional Flight damage
+
+The [Gallery adapter](../gallery.ts) exposes **Simulation → Destructible** for
+cars, motorcycles, trucks, buses, trains, aircraft and ships. It defaults to
+off, including when reading legacy settings. It is not a World recipe pin.
+No fracture data, damage draws or extra vertices are produced for dry models.
+
+The [stock catalogue](fracture-stock.ts) resolves the original builder's
+physical substance, not a paint name. Ship skin and aircraft finish overrides
+are resolved using their own construction functions. [Surface projection](fracture.ts)
+preserves the exact vertex and index buffers. Only a part sharing multiple
+substrates gets additional damage-local range addresses. Keep glass out of the
+carrier graph: a windshield can shed transparent shards without taking its frame
+with it. Wheel supports use actual axle occurrences; the effect scale of a train
+is one leading unit, not the end-to-end span of its consist.
+
+For new families, supply a bounded material lookup, main frame and carrier
+selectors, then check the [real Gallery fixtures](../../../tests/integration/assets/vehicle-fracture.test.ts).
+These are local visual responses in the model viewer, not driving, railroad or
+World physics. Optional parts absent in a coarse LOD cannot be hit independently.
