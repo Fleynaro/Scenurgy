@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "arcade.jpg",
+      "camera": [-21, 8, 60, -3, 7.6, 9, 0.667],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 1,
+      "file": "district.jpg",
+      "camera": [12, 4, 33, 2, 5.42, 5, 0.621],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 2,
+      "file": "rotunda.jpg",
+      "camera": [9, 3.8, 43, 0, 8.65, 11, 0.765],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 3,
+      "file": "tower.jpg",
+      "camera": [-23, 8, 68, -3.5, 12.1, 10, 0.667],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 4,
+      "file": "console.jpg",
+      "camera": [26, 6, 76, 1, 12.4, 12, 0.672],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 5,
+      "file": "passage.jpg",
+      "camera": [-17, 5, 66, -1.63, 9, 20, 0.62],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 6,
+      "file": "market.jpg",
+      "camera": [-52, 48, 174, 0, 5, 21, 0.691],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "delivery.jpg",
+      "camera": [24, 7, -56, 4, 7, -10, 0.767],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "entrance.jpg",
+      "camera": [3.1, 2.4, 30, 0, 3, 18, 0.721],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "geometry-eco.jpg",
+      "camera": [-21, 8, 60, -3, 7.6, 9, 0.667],
+      "quality": "ultra",
+      "geometryQuality": "eco",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "geometry-standard.jpg",
+      "camera": [-21, 8, 60, -3, 7.6, 9, 0.667],
+      "quality": "ultra",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "geometry-high.jpg",
+      "camera": [-21, 8, 60, -3, 7.6, 9, 0.667],
+      "quality": "ultra",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "arcade-mid.jpg",
+      "camera": [-21, 8, 60, -3, 7.6, 9, 0.667],
+      "quality": "ultra",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "arcade-far.jpg",
+      "camera": [-21, 8, 60, -3, 7.6, 9, 0.667],
+      "quality": "ultra",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "material-eco.jpg",
+      "camera": [3.1, 2.4, 30, 0, 3, 18, 0.721],
+      "quality": "eco",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "material-standard.jpg",
+      "camera": [3.1, 2.4, 30, 0, 3, 18, 0.721],
+      "quality": "standard",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 0,
+      "file": "material-hd.jpg",
+      "camera": [3.1, 2.4, 30, 0, 3, 18, 0.721],
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "shopping-centre",
+      "preset": 7,
+      "file": "closed.jpg",
+      "camera": [17, 8, 56, 2.3, 12.8, 10, 0.82],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    }
+  ]
+}

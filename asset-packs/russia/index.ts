@@ -16,7 +16,10 @@ export * from "./historic";
 import { church, linkChurch } from "./church";
 export * from "./church";
 
-const families = [khrushchyovka, brezhnevka, stalinka, izba, historic, church];
+import { shoppingCentre, linkShoppingCentre } from "./shopping-centre";
+export * from "./shopping-centre";
+
+const families = [khrushchyovka, brezhnevka, stalinka, izba, historic, church, shoppingCentre];
 const types = new Set(families.flatMap((f) => f.parts));
 const values = [
   "levelSite",
@@ -65,6 +68,7 @@ export const russiaPack = {
       linkIzba(pin),
       linkHistoric(pin),
       linkChurch(pin),
+      linkShoppingCentre(pin),
     ],
   },
 } satisfies AssetProviderPack;

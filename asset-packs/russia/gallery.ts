@@ -8,9 +8,19 @@ import stalinka from "./stalinka/gallery";
 
 import church from "./church/gallery";
 
+import shoppingCentre from "./shopping-centre/gallery";
+
 /** One cross-pack daylight stage. Geometry is constructed only on selection. */
 export default stagedGallery(
-  [...khrushchyovka, ...brezhnevka, ...stalinka, ...izba, ...historic, ...church],
+  [
+    ...khrushchyovka,
+    ...brezhnevka,
+    ...stalinka,
+    ...izba,
+    ...historic,
+    ...church,
+    ...shoppingCentre,
+  ],
   {
     profile: "landscape",
   },
