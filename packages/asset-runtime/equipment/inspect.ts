@@ -71,11 +71,13 @@ export function inspectOutfit(rig: AssetRig) {
           mesh.clearFinish,
           mesh.opacity,
           detail?.strength,
+          detail?.nap,
         ].some((v) => v !== undefined && !unit(v)) ||
         (detail && !["grain", "fibres", "weave"].includes(detail.kind)) ||
         (mesh.weatheringScale !== undefined &&
           !(Number.isFinite(mesh.weatheringScale) && mesh.weatheringScale > 0)) ||
         (mesh.emission !== undefined && !(Number.isFinite(mesh.emission) && mesh.emission >= 0)) ||
+        (detail?.nap !== undefined && detail.kind !== "fibres") ||
         (detail?.kind === "fibres") !== !!flow ||
         (flow &&
           (!(flow instanceof Float32Array) ||

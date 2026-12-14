@@ -117,6 +117,10 @@ A provider may request [GalleryDetail](gallery.ts) on a [swatch](gallery-provide
 Use `grain` for mottled surfaces, `weave` for fabric, or `fibres` for a directional
 growth pattern. The first two follow immutable rest positions in metres.
 Fibres require a UV0 chart across and along a bundle, in sampling intervals.
+For dense pile, supply `nap` in [0, 1] and a chart in **metres** instead:
+zero means close-cropped, one means long. Unspecified nap retains the
+ordinary lock or feather treatment. The [animal adapter](../../asset-packs/animals/anatomy/coat.ts)
+converts the grid only after verification, before Gallery transfer.
 The inspector rejects a missing, nonfinite or wrong-length chart and strengths
 outside [0, 1]. Omit the field for a plain material. Providers can remove the
 entire effect at lower detail. The worker transfers an opted-in chart once.

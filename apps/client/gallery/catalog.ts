@@ -257,6 +257,11 @@ export function measure(model: GalleryModel): Summary {
     if (
       (detail &&
         (!["grain", "fibres", "weave"].includes(detail.kind) ||
+          (detail.nap !== undefined &&
+            (detail.kind !== "fibres" ||
+              !Number.isFinite(detail.nap) ||
+              detail.nap < 0 ||
+              detail.nap > 1)) ||
           !Number.isFinite(detail.strength) ||
           detail.strength < 0 ||
           detail.strength > 1)) ||

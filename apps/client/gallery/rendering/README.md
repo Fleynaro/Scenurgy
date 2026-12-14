@@ -71,7 +71,13 @@ PBR draw. It adds filtered pigment and tangent-plane relief for three
 The plugin class key separates programs even if a garment and its wearer have
 identical swatches. A dedicated immutable attribute follows skinning and sparse
 morphs and costs 12 GPU bytes per affected vertex for rest XYZ or 8 for fibre UV.
-Mesh disposal releases it. The CPU thumbnail retains the base pigment. Lower
+An optional fibre nap uses those same eight bytes for a metric chart.
+The HD variant adds independently filtered guard and tip bands and tapered
+strands. A derivative of the unfiltered height perturbs the PBR normal
+before lighting; the shader never writes scene highlights into the pigment.
+[Program tests](../../../../tests/unit/gallery-microstructure.test.ts) cover
+the return to Standard and separate these effects from ordinary hair.
+Mesh disposal releases the attribute. The CPU thumbnail retains the base pigment. Lower
 character LODs omit this effect. The shader is an approximation of fine surface
 variation and does not simulate subsurface transport or translucent fibres.
 

@@ -25,6 +25,7 @@ import {
 } from "@scenurgy/contracts";
 import { animalRig, type Locomotion } from "@scenurgy/animations-pack/animals";
 import { type Anatomy, key, finish, materials, palette, sub } from "./shape";
+import { combCoat } from "./coat";
 import { form, type Schema, type Values } from "./controls";
 export interface Blueprint {
   /** Skeletal inventory, independent of clocks. */ readonly model: Anatomy;
@@ -271,14 +272,10 @@ export function registration<S extends Schema>(
         const level = ["near", "mid", "far"].indexOf(String(lod));
         if (level < 0) throw Error("Unknown animal detail");
         const p = schema.parse(input, true);
-        return (await import("@scenurgy/asset-sdk/gallery-provider")).buildGalleryProvider(
-          manifest,
-          link,
-          p,
-          level,
-          Number(p.seed),
-          palette(level),
-        );
+        const model = await (
+          await import("@scenurgy/asset-sdk/gallery-provider")
+        ).buildGalleryProvider(manifest, link, p, level, Number(p.seed), palette(level, p));
+        return level === 0 ? { ...model, meshes: model.meshes.map(combCoat) } : model;
       },
     };
   }

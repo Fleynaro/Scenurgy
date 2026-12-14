@@ -258,6 +258,7 @@ export function createViewer(
       source.weatheringScale ?? 1,
       source.detail?.kind ?? "",
       source.detail?.strength ?? 0,
+      source.detail?.nap ?? "-",
       marked,
       !!source.frontFacesOnly,
       source.scatteringShell?.thickness ?? "-",
@@ -290,7 +291,8 @@ export function createViewer(
       result.metallic = source.metallic ?? 0;
       if (source.detail?.strength) {
         const detail = new Microstructure(result, source.detail, quality.tier === "hd");
-        if (source.detail.kind === "weave") finishLeases.push(detail);
+        if (source.detail.kind === "weave" || source.detail.nap !== undefined)
+          finishLeases.push(detail);
       }
       if (source.clearFinish && source.clearFinish > 0)
         new ClearFinish(result, Math.min(1, source.clearFinish));

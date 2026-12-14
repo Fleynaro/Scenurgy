@@ -15,7 +15,7 @@ export class Microstructure extends MaterialPluginBase {
   private readonly detail?: GalleryDetail;
   /** @param material - Viewer-owned PBR instance.
    * @param detail - Bounded presentation controls, independent of collision and opacity.
-   * @param hd - Enable the extra yarn band only for woven fabrics. */
+   * @param hd - Enable the additional yarn or pile bands on eligible swatches. */
   constructor(
     material: PBRMaterial,
     detail: GalleryDetail,
@@ -26,21 +26,23 @@ export class Microstructure extends MaterialPluginBase {
     // Explicit flags are collected from every plugin on each rebuild.
     const defines = {
       ["SCENURGY_DETAIL_" + detail.kind.toUpperCase()]: true,
-      ...(detail.kind === "weave" && { SCENURGY_BUNDLE_HD: false }),
+      ...(detail.nap !== undefined && { SCENURGY_PILE: true }),
+      ...((detail.kind === "weave" || detail.nap !== undefined) && { SCENURGY_BUNDLE_HD: false }),
     };
     super(material, "Microstructure_" + detail.kind, 192, defines, true, true);
     this.detail = detail;
   }
 
-  /** @param hd - Recompile only the weave program on a tier transition. */
+  /** @param hd - Only recompute the program on a relevant tier transition. */
   public setQuality(hd: boolean) {
-    if (this.hd === hd || this.detail?.kind !== "weave") return;
+    if (this.hd === hd || (this.detail?.kind !== "weave" && this.detail?.nap === undefined)) return;
     this.hd = hd;
     this.markAllDefinesAsDirty();
   }
-  /** @param defines - Share a single extra program across all woven swatches. */
+  /** @param defines - Share an HD program across all swatches of a given kind. */
   public override prepareDefines(defines: MaterialDefines) {
-    if (this.detail?.kind === "weave") defines.SCENURGY_BUNDLE_HD = this.hd;
+    if (this.detail?.kind === "weave" || this.detail?.nap !== undefined)
+      defines.SCENURGY_BUNDLE_HD = this.hd;
   }
 
   /** @returns A distinct Babylon effect define per GLSL program. The base
@@ -55,17 +57,23 @@ export class Microstructure extends MaterialPluginBase {
     attributes.push("detailCoord");
   }
 
-  /** @returns One scalar in the scene's material UBO, or the standalone WebGL equivalent. */
+  /** @returns Strength plus optional fibre length in the material UBO. */
   public override getUniforms() {
     return {
-      ubo: [{ name: "detailAmount", type: "float", size: 1 }],
-      fragment: "uniform float detailAmount;",
+      ubo: [
+        { name: "detailAmount", type: "float", size: 1 },
+        ...(this.detail?.nap !== undefined ? [{ name: "detailNap", type: "float", size: 1 }] : []),
+      ],
+      fragment:
+        "uniform float detailAmount;" +
+        (this.detail?.nap !== undefined ? "\nuniform float detailNap;" : ""),
     };
   }
 
   /** @param buffer - Material UBO for the active submesh. */
   public override bindForSubMesh(buffer: UniformBuffer): void {
     buffer.updateFloat("detailAmount", this.detail?.strength ?? 0);
+    if (this.detail?.nap !== undefined) buffer.updateFloat("detailNap", this.detail.nap);
   }
 
   /** @param stage - Babylon shader stage.
@@ -120,6 +128,20 @@ float detailNoise(vec3 p) {
 vec3 detailBand(float value) {
   return vec3(value,dFdx(value),dFdy(value));
 }
+#ifdef SCENURGY_PILE
+// A true 2D field: four hash samples instead of eight for a 3D slice.
+float detailPatch(vec2 p, float layer) {
+  vec3 i=vec3(floor(p),layer);
+  vec2 f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(detailHash(i),detailHash(i+vec3(1.,0.,0.)),f.x),
+             mix(detailHash(i+vec3(0.,1.,0.)),detailHash(i+vec3(1.,1.,0.)),f.x),f.y)-.5;
+}
+vec3 pileBand(vec2 uv,float layer) {
+  vec2 span=fwidth(uv);
+  return detailBand(detailPatch(uv,layer))*(1.-smoothstep(.35,1.45,max(span.x,span.y)));
+}
+#endif
 `;
 
 /** Frequencies are art-directed in millimetres for the coarse relief.
@@ -143,12 +165,48 @@ const pattern: Record<GalleryDetail["kind"], string> = {
   // The two neighbouring sine phases bend the lines without moving roots.
   fibres: `
     vec2 flow=detailPoint.xy;
+    #ifdef SCENURGY_PILE
+      // A clipped pelt is not a comb or a feather. Break long contour lines
+      // into short, overlapping locks with independent root directions.
+      // Resolve millimetres in the bind chart, never screen pixels.
+      // Nap stretches only the length, preserving the fine cross-section.
+      vec2 pile=flow*vec2(1000.,mix(975.,295.,detailNap));
+      float drift=detailPatch(pile*vec2(.044,.039),9.);
+      float crossPile=pile.x+3.8*drift+.10*pile.y;
+      vec2 lay=vec2(crossPile*.184,pile.y*.085);
+      vec3 tuft=pileBand(lay,5.);
+      vec2 detailGradient=.088*tuft.yz;
+      float tint=.19*tuft.x;
+      #ifdef SCENURGY_BUNDLE_HD
+        // Offset shorter tips and longer guards in opposite directions.
+        // Each scale disappears independently as its growth chart recedes.
+        float curl=detailPatch(vec2(crossPile*.099,pile.y*.084),12.);
+        vec2 guard=vec2((crossPile+1.45*curl)*.67,pile.y*.103);
+        vec2 tip=vec2((crossPile-1.4*curl-.18*pile.y)*1.68,pile.y*.165);
+        vec3 guards=pileBand(guard,19.);
+        vec3 tips=pileBand(tip,37.);
+        // A sparse tapered guard edge catches light even over darker
+        // underfur. Fade the thin line sooner than the surrounding bundle.
+        vec2 strand=vec2((crossPile+.91*curl)*.44,pile.y*.066);
+        vec2 root=fract(strand)-.5;
+        float variant=detailHash(vec3(floor(strand),65.))-.5;
+        float distanceToShaft=abs(root.x-variant*(.25+.29*root.y));
+        float taper=(1.-smoothstep(.04,.21-.15*root.y,distanceToShaft))
+                     *(1.-smoothstep(.15,.49,abs(root.y)));
+        vec2 width=fwidth(strand);
+        vec3 shaft=detailBand(taper*variant)*(1.-smoothstep(.12,.58,max(width.x,width.y)));
+        detailGradient+=.22*guards.yz+.24*tips.yz+.31*shaft.yz;
+        tint+=.51*guards.x+.61*tips.x+.76*shaft.x;
+      #endif
+      surfaceAlbedo*=max(.2,1.+detailAmount*tint);
+    #else
     float across=flow.x+.086*sin(flow.y*1.24+flow.x*1.73)+.033*sin(flow.y*2.6-flow.x*2.4);
     float pixelFlow=fwidth(across);
     vec3 filament=detailBand(detailNoise(vec3(across*8.1,flow.y*.27,17.)))*(1.-smoothstep(.08,.41,pixelFlow));
     vec3 bundle=detailBand(detailNoise(vec3(across*2.17,flow.y*.18,8.)))*(1.-smoothstep(.29,.96,pixelFlow));
     vec2 detailGradient=.36*filament.yz+.18*bundle.yz;
     surfaceAlbedo*=max(.16,1.+detailAmount*(1.47*filament.x+.85*bundle.x));
+    #endif
   `,
   // Crossed slightly oblique threads avoid a projection seam on a sleeve.
   // The longer 4 mm mottling survives after the approximately 1 mm weave fades.

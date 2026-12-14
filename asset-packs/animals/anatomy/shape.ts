@@ -1,3 +1,4 @@
+import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Draft, type V, type Skin, type Level } from "@scenurgy/asset-sdk/skinned-mesh";
 import { parseSymbol } from "@scenurgy/contracts";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
@@ -49,16 +50,29 @@ const stock = {
 export type Stock = keyof typeof stock;
 export const materials = Object.entries(stock).map(([id, [substance]]) => ({ id, substance }));
 export const finish = (id: string) => key("finish." + id);
-export function palette(level: number): Record<string, GalleryFinish> {
+/** @param level - Only the near projection carries a comb chart.
+ * @param p - Admitted Gallery controls. Longer furnishings scatter more
+ * diffusely; the dense, short base coat still takes a broad moving highlight.
+ * Pigment comes from the skin, never from an incident light or the preset. */
+export function palette(level: number, p: GalleryValues): Record<string, GalleryFinish> {
+  const length = typeof p.fluff === "number" ? p.fluff : 0;
+  const depth = typeof p.undercoat === "number" ? p.undercoat : 0;
+  const nap = 0.12 + 0.84 * Math.max(length, depth * 0.65);
+  const variation = typeof p.variation === "number" ? p.variation : 0;
   return Object.fromEntries(
     Object.entries(stock).map(([id, [, roughness, kind]]) => [
       finish(id),
       {
         rgb: 0xffffff,
-        roughness,
+        roughness: id === "fur" ? 0.53 + nap * 0.27 : roughness,
         metallic: id === "fitting" ? 0.82 : 0,
         ...(level === 0 && kind
-          ? { detail: { kind, strength: kind === "fibres" ? 0.15 : 0.47 } }
+          ? {
+              detail:
+                id === "fur"
+                  ? { kind, strength: 0.55 + variation * 0.36, nap }
+                  : { kind, strength: kind === "fibres" ? 0.15 : 0.47 },
+            }
           : {}),
       },
     ]),

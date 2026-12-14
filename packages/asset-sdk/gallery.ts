@@ -103,6 +103,9 @@ export interface GalleryBuilder {
 export interface GalleryDetail {
   /** Grain and weave use asset metres. Fibres follow a supplied growth chart. */
   readonly kind: "grain" | "fibres" | "weave";
+  /** Opt a fibre chart in metres into dense surface pile. From 0 (close cropped)
+   * to 1 (long and wispy). Absence keeps discrete combed locks/barbs. */
+  readonly nap?: number;
   /** Zero omits relief and pigment variation. */
   readonly strength: number;
 }

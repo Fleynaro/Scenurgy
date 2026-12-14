@@ -25,3 +25,27 @@ limbs from body landmarks, leaving motion to the animation provider.
 
 [Shared mammal proportions](mammal.ts) carry the snout, ears, coat,
 digitigrade legs or split hooves. Family modules supply special anatomy.
+
+## Near coat projection
+
+[Coat](coat.ts) derives metre-scale transverse pitch and cumulative sweep
+distance from the validated bind-grid edges. It replaces the **Gallery**
+fur chart, not the World provider's grid. No second chart is transferred.
+The same two-float attribute stays attached through gait, blink and jaw
+motion. A shared pole naturally compresses the chart. Very fine hairs fade
+there and on a receding surface instead of flickering.
+
+Furnishings and undercoat influence the nap and roughness; pigment variation
+sets the strength. In the [PBR viewer](../../../apps/client/gallery/rendering/microstructure.ts)
+Eco and Standard resolve the underfur. **Near + HD** also resolves two
+finer directions and tapered guard strands. Feather barbs, scales, eyes,
+noses and tack keep their own finishes. This is surface relief, not moving
+hair geometry or baked highlights. Mid and Far omit the fibre chart.
+
+[Projection checks](../../../tests/integration/assets/animal-coat.test.ts)
+cover all families at three LODs and compare an unseen dog against the
+original indexed skin. On the German Shepherd at 1240 × 840 in Chromium
+software WebGL, the neutral studio inspection used six model draws and
+one floor draw in both Standard and HD. The fur chart used 68,160 bytes
+(8,520 vertices); neither tier added a texture map. These are not phone
+frame-time measurements.
