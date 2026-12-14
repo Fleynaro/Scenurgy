@@ -421,3 +421,81 @@ describe("Vector terrain | native pigment and the physical outcrop", () => {
     expect(material(early)).toBeGreaterThan(0.1);
   });
 });
+
+describe("Vector terrain | accountable small water bodies", () => {
+  it("reports a missing pond but keeps the same 2 m footprint when it has a real interior sample", async () => {
+    const pond = (id: string, n: number): Feature => ({
+      kind: "area",
+      role: "lake",
+      id,
+      points: [
+        { x: n, z: n },
+        { x: n + 2, z: n },
+        { x: n + 2, z: n + 2 },
+        { x: n, z: n + 2 },
+      ],
+    });
+    const small = pond("basin", 65),
+      shifted = pond("observed", 67);
+    const request = (...features: Feature[]) =>
+      openVectorGeneration({ ...map(...features), seed: 48325 });
+    const job = { page: { x: 0, z: 0 }, lod: 2 } as const;
+    const omitted = await request(small).page(job);
+    expect(omitted.issues).toMatchObject([{ source: "basin", code: "unsupported" }]);
+    const actual = await request(shifted).page(job);
+    expect(actual.issues).toEqual([]);
+    expect(hits(mesh([...actual.instances], "water"), { x: 68, z: 68 })).toContain(0);
+    const both = request(small, shifted);
+    expect((await both.page(job)).issues).toMatchObject([{ source: "basin", code: "unsupported" }]);
+    expect((await both.page({ page: { x: -1, z: 0 }, lod: 1 })).issues).toEqual([]);
+  });
+  it("rejects boundary-only contact even where a concave shoreline runs along an interior row", async () => {
+    const noWater: Feature = {
+      id: "notch",
+      kind: "area",
+      role: "lake",
+      points: [
+        { x: 65, z: 65 },
+        { x: 83, z: 65 },
+        { x: 83, z: 71 },
+        { x: 81, z: 71 },
+        { x: 81, z: 68 },
+        { x: 67, z: 68 },
+        { x: 67, z: 71 },
+        { x: 65, z: 71 },
+      ],
+    };
+    const result = await excavated(map(noWater), 0, 0);
+    expect(result.issues).toMatchObject([{ source: "notch", code: "unsupported" }]);
+    expect(result.instances.some((i) => i.classId === "water")).toBe(false);
+
+    const sameBounds: Feature = {
+      ...noWater,
+      points: noWater.points.map(({ x, z }) => ({ x, z: z === 68 ? 69 : z })),
+    };
+    const supported = await excavated(map(sameBounds), 0, 0);
+    expect(supported.issues).toEqual([]);
+    expect(hits(mesh([...supported.instances], "water"), { x: 72, z: 68 })).toContain(0);
+  });
+  it("retains a narrow oblique lake and reports only pages meeting an unverified sliver", async () => {
+    const channel = (offset: number): Feature => ({
+      id: "diagonal",
+      role: "lake",
+      kind: "area",
+      points: [
+        { x: -16000, z: -16000 + offset - 0.5 },
+        { x: 16000, z: 16000 + offset - 0.5 },
+        { x: 16000, z: 16000 + offset + 0.5 },
+        { x: -16000, z: -16000 + offset + 0.5 },
+      ],
+    });
+    const supported = await excavated(map(channel(0)), 0, 0);
+    expect(supported.issues).toEqual([]);
+    expect(hits(mesh([...supported.instances], "water"), { x: 64, z: 64 })).toContain(0);
+    const unverified = map(channel(2));
+    expect((await excavated(unverified, 0, 0)).issues).toMatchObject([
+      { code: "budget", source: "diagonal" },
+    ]);
+    expect((await excavated(unverified, 0, -7)).issues).toEqual([]);
+  });
+});

@@ -4,6 +4,7 @@ import { prepareExcavations, reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
 import { surfaceMeshes } from "./surface";
 import { populate } from "./vegetation";
+import { unresolvedBasins } from "./basins";
 import { surveyBearing } from "./bearing";
 
 export { prepareExcavations, surfaceMeshes };
@@ -35,6 +36,7 @@ export async function buildTerrain(
   surface: ReturnType<typeof surfaceFor>,
 ): Promise<Parts> {
   const { bounds, signal } = input;
+  const basins = unresolvedBasins(input.map, bounds, signal);
   const portals = surface.portals.filter(
     (p) =>
       p.bounds.min.x < bounds.max.x &&
@@ -62,7 +64,7 @@ export async function buildTerrain(
   instances.push(...cover.instances);
   return {
     instances,
-    issues: [...surface.issues, ...cover.issues],
+    issues: [...surface.issues, ...basins, ...cover.issues],
     dependencies: cover.dependencies,
     reservations: reservations(portals),
   };

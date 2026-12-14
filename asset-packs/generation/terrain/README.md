@@ -118,3 +118,19 @@ hardscape follow settlement type and period without changing the bearing
 plane or flattening a wet channel. Tests check the actual physical cover,
 the queried crest, pigment variance, native material bytes after a real
 transfer and the unchanged apron across era controls.
+
+## CLI check: can this lake be represented?
+
+Run `npm exec -- vitest run tests/integration/vector-terrain.test.ts -t 'accountable small water bodies'`.
+The 4 m support lattice is common to all LODs. A pond needs a **strictly
+interior** sample on that lattice to produce any submerged ground. A
+2 m square spanning 65…67 m along both coordinates cannot, whereas the
+same square shifted to 67…69 m in each direction can. The generator does
+not move, enlarge or reject an outline simply because it is narrow. It
+tests crossing intervals of the actual polygon and excludes horizontal
+edges and isolated tangencies. If no such point exists after all candidate
+rows, the page reports `unsupported` with the lake ID; if a larger search
+is inconclusive after 64 rows, it reports `budget`. Only pages crossed by
+the source region carry these issues. Another overlapping water feature
+cannot mask a missing pond. Smaller shoreline features can still be smoothed;
+this is a representability check, not a guarantee of surveyed area fidelity.
