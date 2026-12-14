@@ -1,20 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import { studio, dial, count, hardware, ash, oak, walnut, type Inputs } from "../../catalog/stock";
+import { ash, oak, walnut, type Inputs } from "../../catalog/stock";
+import { controls } from "./controls";
 import { type Workshop, row } from "../../catalog/workshop";
 import { drawer, cabinet } from "../../catalog/joints";
 
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([1.12, 1.02, 0.52]),
-  ...hardware,
-  rows: count("Drawer tiers", 4, 2, 7),
-  split: count("Small top drawers", 2, 1, 4),
-  columns: count("Lower columns", 1, 1, 2),
-  open: dial("Upper-left drawer travel", 0.23, 0, 0.7),
-  bar: dial("Pull span / width", 0.21, 0, 0.48),
-  plinth: dial("Base / height", 0.1, 0.06, 0.19),
-  stock: dial("Board thickness (m)", 0.028, 0.018, 0.046, 0.002),
-};
 /** Independently split top and lower drawers fit a stepped carcass with adjustable cup pulls. */
 export class DresserBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */

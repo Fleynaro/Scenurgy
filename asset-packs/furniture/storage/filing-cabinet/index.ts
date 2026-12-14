@@ -1,23 +1,9 @@
 import { FurnitureBuilder, register } from "../../catalog/provider";
-import { studio, dial, count, hardware, ebony, type Inputs } from "../../catalog/stock";
+import { ebony, type Inputs } from "../../catalog/stock";
+import { controls, travelLimit } from "./controls";
 import { type Workshop, side, sides } from "../../catalog/workshop";
 import { cabinet, pull } from "../../catalog/joints";
 
-/** Match the retained drawer's physical travel cap. */
-const travelLimit = 0.72;
-
-/** Centimetre-stepped body envelope, independent finish channels and joinery ratios. */
-const controls = {
-  ...studio([0.49, 1.32, 0.63]),
-  ...hardware,
-  rows: count("File drawers", 4, 2, 6),
-  travel: dial("Selected drawer travel", 0.17, 0, travelLimit),
-  target: dial("Drawer from top (fraction)", 0, 0, 1),
-  holder: dial("Label frame / width", 0.33, 0.16, 0.55),
-  pullWidth: dial("Handle / width", 0.32, 0.16, 0.58),
-  base: dial("Plinth / height", 0.06, 0.04, 0.13),
-  stock: dial("Case gauge (m)", 0.019, 0.012, 0.028, 0.001),
-};
 /** Stacked steel drawers carry card-holder frames, individual pulls and a top-edge lock boss. */
 export class FilingCabinetBuilder extends FurnitureBuilder<typeof controls> {
   /** @param b - Material-blind workshop in right-handed metres. @param p - Checked physical controls. */

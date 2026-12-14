@@ -10,6 +10,7 @@
     "./site-lounge": "./site-lounge.ts",
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
+    "./world/fields": "./world/fields.ts",
     "./world/interactions": "./world/interactions.ts",
     "./world/scenario": "./world/scenario.ts"
   },
