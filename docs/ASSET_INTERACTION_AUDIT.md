@@ -123,3 +123,9 @@ must be checked by the linked test, independently of this inventory guard.
 The **laptop** lid and display close onto the keyboard deck as one rigid
 module. Moving stock is fitted to the base length and clears the keys even
 on the shallowest held-out model. The knuckles and their supports stay fixed.
+
+House front doors and industrial personnel/narrow rigid loading doors
+share the building stock actuator. Existing frames and hinge hardware stay
+fixed and other bays keep their individual state. Wider concertina stacks
+and roller/sectional doors do not borrow a rigid hinge. The signed house and
+industrial access solvers retain their old baked-in initial geometry.

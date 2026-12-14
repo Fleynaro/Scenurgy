@@ -2,6 +2,19 @@
   "schemaVersion": 1,
   "scope": "gallery-moving-geometry",
   "entries": {
+    "buildings/houses": {
+      "controls": [
+        "front door"
+      ],
+      "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
+    },
+    "buildings/industrial": {
+      "controls": [
+        "personnel doors",
+        "narrow rigid loading doors"
+      ],
+      "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
+    },
     "furniture/bookcase": {
       "controls": [
         "lower door leaves"
@@ -190,7 +203,8 @@
     },
     "vehicles/modular-train": {
       "controls": [
-        "boxcar and refrigerated car cargo doors", "single and paired passenger entrance leaves"
+        "boxcar and refrigerated car cargo doors",
+        "single and paired passenger entrance leaves"
       ],
       "evidence": "tests/integration/assets/train-door-mechanisms.test.ts"
     },

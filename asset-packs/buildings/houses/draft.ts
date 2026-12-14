@@ -1,3 +1,4 @@
+import type { MechanismControl } from "@scenurgy/asset-sdk/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
 
 /** Right-handed asset metres, +Y up, +Z facing the street. */
@@ -57,12 +58,14 @@ interface Group {
 export class Draft {
   /** Construction order is deliberately independent of material batching. */
   readonly shapes: Shape[] = [];
+  readonly galleryControls: MechanismControl[] = [];
   /** Assemblies do not consume geometry, hit ranges or GPU draws. */
   readonly groups = new Map<string, Group>();
   /** @param level - 0 near, 1 medium or 2 far. @param seed - Feature-local unsigned variation key. */
   constructor(
     readonly level: number,
     private readonly seed = 0,
+    readonly interactive = false,
   ) {}
 
   /** @param id - Stable feature path and purpose, independent of tessellation.

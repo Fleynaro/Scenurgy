@@ -32,8 +32,9 @@ export function survey(
   extended = true,
   reserve?: HouseCanopyReserve,
   entryX = 0,
+  interactive = false,
 ) {
-  const d = new Draft(level, variation);
+  const d = new Draft(level, variation, interactive);
   terraces(d, p);
   annex(d, p);
   facade(d, p, entryX);
