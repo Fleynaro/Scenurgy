@@ -75,16 +75,18 @@ function opposite(a: number, b: number): boolean {
 // Reject proper boundary crossings, keeping equal-border contact permissible.
 function contained(corners: readonly XZ[], polygon: readonly XZ[]): boolean {
   for (let i = 0; i < corners.length; ++i) {
-    const a = corners[i]!;
-    const b = corners[(i + 1) % corners.length]!;
+    const a = corners[i];
+    const b = corners[(i + 1) % corners.length];
+    if (!a || !b) return false;
     if (
       !pointInPolygon(a, polygon) ||
       !pointInPolygon({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, polygon)
     )
       return false;
     for (let j = 0; j < polygon.length; ++j) {
-      const c = polygon[j]!;
-      const d = polygon[(j + 1) % polygon.length]!;
+      const c = polygon[j];
+      const d = polygon[(j + 1) % polygon.length];
+      if (!c || !d) return false;
       if (opposite(cross(a, b, c), cross(a, b, d)) && opposite(cross(c, d, a), cross(c, d, b)))
         return false;
     }
@@ -109,8 +111,9 @@ function groundFits(p: XZ, corners: readonly XZ[], surface: Surface): number | u
     // additional dry margin. This preserves narrow small lots on a riverbank
     // but doesn't let a dry-corner rectangle straddle a narrow water gap.
     for (let i = 0; i < corners.length; ++i) {
-      const a = corners[i]!;
-      const b = corners[(i + 1) % corners.length]!;
+      const a = corners[i];
+      const b = corners[(i + 1) % corners.length];
+      if (!a || !b) return undefined;
       const n = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z));
       if (n > 128) return undefined;
       for (let j = 0; j <= n; ++j) {
@@ -298,7 +301,7 @@ export async function projectRequired(
     const address = owner(p.pivot);
     if (address.x !== page.x || address.z !== page.z) {
       if (overlaps(p.reservation.bounds, bounds))
-        dependencies.set(address.x + ":" + address.z, address);
+        dependencies.set(JSON.stringify(address), address);
       continue;
     }
     const geometry =
@@ -353,8 +356,8 @@ export async function projectRequired(
 
 // A geometric helper for exact/near placement tests and follow-on hosts.
 export function boundaryDistance(point: XZ, polygon: readonly XZ[]): number {
-  return polygon.reduce(
-    (d, a, i) => Math.min(d, segmentDistance(point, a, polygon[(i + 1) % polygon.length]!)),
-    Infinity,
-  );
+  return polygon.reduce((d, a, i) => {
+    const b = polygon[(i + 1) % polygon.length];
+    return b ? Math.min(d, segmentDistance(point, a, b)) : d;
+  }, Infinity);
 }

@@ -25,10 +25,11 @@ function bad(page: Page, bounds: Bounds, issues: readonly Issue[]): PageResult {
 }
 
 function assertValidAddress(raw: LocalJob): boolean {
-  const { page, lod } = raw;
+  const { page } = raw;
+  const lod: number = raw.lod;
   return (
-    Number.isSafeInteger(page?.x) &&
-    Number.isSafeInteger(page?.z) &&
+    Number.isSafeInteger(page.x) &&
+    Number.isSafeInteger(page.z) &&
     Math.abs(page.x) <= LIMITS.pageIndex &&
     Math.abs(page.z) <= LIMITS.pageIndex &&
     (lod === 0 || lod === 1 || lod === 2)
@@ -72,11 +73,12 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     const cache = new Map<string, ReturnType<typeof surfaceFor>>();
     function siteFor(p: XZ) {
       const page = owner(p);
-      const key = page.x + ":" + page.z;
+      const key = `${page.x}:${page.z}`;
       let surface = cache.get(key);
       if (!surface) {
         surface = surfaceFor(sampler.forPage(page));
-        if (cache.size >= 12) cache.delete(cache.keys().next().value!);
+        const oldest = cache.keys().next().value;
+        if (cache.size >= 12 && oldest !== undefined) cache.delete(oldest);
         cache.set(key, surface);
       }
       return { surface, blocked: [] };

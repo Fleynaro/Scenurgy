@@ -1,30 +1,33 @@
 import { describe, expect, it } from "vitest";
 import type { Provider, VectorMap } from "@scenurgy/generation-pack";
 import { generatePage, openVectorGeneration } from "@scenurgy/generation-pack";
-import { assetResult } from "../../asset-packs/generation/resolver/assets";
 
 const seedMap: VectorMap = { version: 1, mode: "exterior", seed: 51, features: [] };
 
 const footprint: Provider = {
   id: "example:footprint",
   classes: ["marker"],
-  async build(r) {
-    return assetResult(
-      r,
-      this.id,
-      r.params ?? {},
-      [
-        {
-          part: "top",
-          material: "marker",
-          color: [0.3, 0.5, 0.7],
-          positions: new Float32Array([-2, 0, -1, 3, 0, -1, 3, 0, 2, -2, 0, 2]),
-          indices: new Uint16Array([0, 2, 1, 0, 3, 2]),
-        },
-      ],
-      0,
-      { x: 0, y: 0, z: 0 },
-    );
+  build(r) {
+    return Promise.resolve({
+      asset: {
+        classId: r.classId,
+        providerId: this.id,
+        params: r.params ?? {},
+        meshes: [
+          {
+            part: "top",
+            material: "marker",
+            color: [0.3, 0.5, 0.7],
+            positions: new Float32Array([-2, 0, -1, 3, 0, -1, 3, 0, 2, -2, 0, 2]),
+            indices: new Uint16Array([0, 2, 1, 0, 3, 2]),
+          },
+        ],
+        min: { x: -2, y: 0, z: -1 },
+        max: { x: 3, y: 0, z: 2 },
+        frontYaw: 0,
+        anchor: { x: 0, y: 0, z: 0 },
+      },
+    });
   },
 };
 
@@ -34,10 +37,12 @@ describe("Vector World page boundary", () => {
     const first = await generatePage({ map: seedMap, page: a, lod: 2 });
     expect(first.issues).toEqual([]);
     expect(first.page).toEqual(a);
-    const ground = first.instances.find((x) => x.providerId === "generation:relief")!;
-    expect(ground.meshes[0]?.indices.length).toBeGreaterThan(100);
+    const ground = first.instances.find((x) => x.providerId === "generation:relief");
+    const mesh = ground?.meshes[0];
+    if (!ground || !mesh) throw Error("missing native relief");
+    expect(mesh.indices.length).toBeGreaterThan(100);
     expect(ground.at.x).toBe(a.x * 128);
-    expect(Math.max(...ground.meshes[0]!.positions)).toBeLessThan(512);
+    expect(Math.max(...mesh.positions)).toBeLessThan(512);
     const bad = await generatePage({ map: seedMap, page: { x: Infinity, z: 0 }, lod: 2 });
     expect(bad.issues[0]?.code).toBe("invalid");
     expect(bad.instances).toEqual([]);
