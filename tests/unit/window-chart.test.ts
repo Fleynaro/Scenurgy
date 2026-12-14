@@ -67,12 +67,32 @@ it("registers mullions across a rotated multi-pane sash without connecting neigh
   }
 });
 
+it("keeps role and seed identical across a divided opening and leaves adjacent glass plain", () => {
+  const mesh = panes();
+  for (const s of mesh.surfaces?.slice(0, 2) ?? []) Object.assign(s, { windowRoom: 2 });
+  const chart = windowChart(mesh);
+  expect(Math.floor((chart?.[3] ?? 0) / 2)).toBe(2);
+  expect(chart?.[3]).toBe(chart?.[19]);
+  expect(chart?.[35]).toBeLessThan(1);
+  expect(chart?.[51]).toBe(0);
+  Object.assign(mesh.surfaces?.[1] ?? {}, { windowRoom: 3 });
+  expect(windowChart(mesh)?.[3]).toBeLessThan(1);
+});
+
 it("rejects malformed window markers and keeps unsupported materials plain", () => {
   for (const bad of [0, -1, 1e12, 1.5, NaN, Infinity]) {
     const m = panes();
     Object.assign(m.surfaces?.[0] ?? {}, { windowOpening: bad });
     expect(() => measure({ meshes: [m] })).toThrow();
   }
+  for (const invalid of [0, 9, 1.1, "2", NaN]) {
+    const mesh = panes();
+    Object.assign(mesh.surfaces?.[0] ?? {}, { windowRoom: invalid });
+    expect(() => measure({ meshes: [mesh] })).toThrow();
+  }
+  const ordinary = panes();
+  Object.assign(ordinary.surfaces?.[3] ?? {}, { windowRoom: 1 });
+  expect(() => measure({ meshes: [ordinary] })).toThrow();
   expect(windowChart({ ...panes(), stock: "brick" })).toBeUndefined();
   expect(windowChart({ ...panes(), unlit: true })).toBeUndefined();
 });

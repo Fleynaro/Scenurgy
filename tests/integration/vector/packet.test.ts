@@ -136,6 +136,37 @@ describe("Vector Worker admission and storage", () => {
     }
   });
 
+  it("preserves approved window room uses and rejects unbound or invalid hints", () => {
+    for (const [windowOpening, windowRoom] of [
+      [12, 8],
+      [undefined, 1],
+      [12, 9],
+      [12, 1.5],
+    ]) {
+      const { packet } = sample();
+      const pane = {
+        firstIndex: 0,
+        indexCount: 6,
+        part: "pane",
+        slot: "pane",
+        windowOpening,
+        windowRoom,
+      };
+      Object.assign(packet.result.instances[0]?.meshes[0] ?? {}, {
+        stock: "glass",
+        surfaces: [pane],
+        indices: new Uint16Array([0, 2, 1, 0, 1, 2]),
+      });
+      if (windowRoom === 8) {
+        expect(
+          readPacket(structuredClone(packet), stamp).result.instances[0]?.meshes[0]?.surfaces?.[0],
+        ).toEqual(pane);
+      } else {
+        expect(() => readPacket(packet, stamp)).toThrow(/surface ownership/u);
+      }
+    }
+  });
+
   it("transfers width denominators and rejects invalid trapezoidal charts before upload", () => {
     const surfaceMap = {
       width: 1,

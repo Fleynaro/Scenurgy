@@ -1,6 +1,7 @@
 import {
   GallerySurfaceMapBudget,
   galleryFlowStride,
+  isWindowRoom,
   isGalleryContactResponse,
   validGalleryStock,
 } from "@scenurgy/asset-sdk";
@@ -155,6 +156,8 @@ function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boo
       if (
         !label(range.part) ||
         !label(range.slot) ||
+        (range.windowRoom !== undefined &&
+          (range.windowOpening === undefined || !isWindowRoom(range.windowRoom))) ||
         (range.windowOpening !== undefined &&
           (mesh.stock !== "glass" ||
             !Number.isInteger(range.windowOpening) ||

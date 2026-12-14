@@ -42,7 +42,10 @@ export type GalleryField = Field &
       }
     | {
         readonly kind: "select";
-        readonly options: readonly { readonly value: string; readonly label: string }[];
+        readonly options: readonly {
+          readonly value: string;
+          readonly label: string;
+        }[];
       }
     | { readonly kind: "toggle" }
     | { readonly kind: "json"; readonly maxBytes: number }
@@ -214,6 +217,17 @@ interface GallerySurfaceSemantics {
   readonly substance?: QualifiedSymbol;
 }
 
+/** Presentation use of a virtual room behind an unmodeled facade.
+ * Codes 1–8: residential, office, retail, industrial/service, hospitality,
+ * civic/cultural, sacred and stair landing. Omit for an unspecified room. */
+export type WindowRoom = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+/** @param value - Untrusted gallery or streamed surface metadata.
+ * @returns Whether the value denotes one supported presentation use. */
+export function isWindowRoom(value: unknown): value is WindowRoom {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 8;
+}
+
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh extends GallerySurfaceSemantics {
   /** Optional local-metre stock. Authored maps and explicit detail (including
@@ -260,6 +274,8 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
        * backing and returns of that pane. Visual-only, never a physical room,
        * activation, transparency or collision claim. */
       readonly windowOpening?: number;
+      /** Optional use hint shared by every pane of the same opening. */
+      readonly windowRoom?: WindowRoom;
     })[];
   readonly material: string;
   /** sRGB components in [0,1]. */

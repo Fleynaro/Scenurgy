@@ -57,7 +57,14 @@ export type {
 } from "./link";
 export { encodeTerrainContact, decodeTerrainContact } from "./terrain-contact";
 export type { TerrainContactLimits } from "./terrain-contact";
-export { galleryFlowStride, isGalleryStock, validGalleryStock, type GalleryStock } from "./gallery";
+export {
+  galleryFlowStride,
+  isGalleryStock,
+  isWindowRoom,
+  validGalleryStock,
+  type GalleryStock,
+  type WindowRoom,
+} from "./gallery";
 export { galleryJson } from "./gallery-json";
 export { stagedGallery } from "./gallery-stage";
 export { withGalleryFracture } from "./gallery-fracture-card";

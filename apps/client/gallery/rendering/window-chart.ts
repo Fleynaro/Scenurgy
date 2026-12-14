@@ -26,11 +26,12 @@ interface Bounds {
   right: number;
   bottom: number;
   top: number;
+  room: number;
 }
 
 /** @param source - Sealed presentation data, never modified.
  * @returns An optional single vec4 stream for a glass draw. Positive w is
- * the stable opening key; zero leaves other stock (e.g. a door in the same
+ * the packed room use and seed; zero leaves other stock (e.g. a door in the same
  * material) untouched. Negative w suppresses backing faces of a solid
  * pane, never the front of a neighbour.
  *
@@ -46,7 +47,7 @@ export function windowChart(source: GalleryMesh) {
   if (!surfaces || !normals || !showsWindows(source)) return;
   const charts = new Map<number, Bounds>();
   const coords = new Float32Array((positions.length / 3) * 4);
-  for (const { windowOpening, firstIndex, indexCount } of surfaces) {
+  for (const { windowOpening, windowRoom, firstIndex, indexCount } of surfaces) {
     if (!windowOpening) continue;
     const end = firstIndex + indexCount,
       first = end - 6;
@@ -57,10 +58,20 @@ export function windowChart(source: GalleryMesh) {
     if (x * x + z * z < 0.999) continue;
     let c = charts.get(windowOpening);
     if (!c) {
-      c = { x, z, left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity };
+      c = {
+        x,
+        z,
+        left: Infinity,
+        right: -Infinity,
+        bottom: Infinity,
+        top: -Infinity,
+        room: windowRoom ?? 0,
+      };
       charts.set(windowOpening, c);
     }
     if (x * c.x + z * c.z < 0.9999) continue;
+    // A malformed divided sash must never put two styles on the same chart.
+    if (c.room !== (windowRoom ?? 0)) c.room = 0;
     for (let j = first; j < end; j++) {
       const at = scalar(indices, j) * 3;
       const u = scalar(positions, at) * c.x + scalar(positions, at + 2) * c.z;
@@ -90,9 +101,9 @@ export function windowChart(source: GalleryMesh) {
         (scalar(positions, p) * c.x + scalar(positions, p + 2) * c.z - c.left) / width;
       coords[index * 4 + 1] = (scalar(positions, p + 1) - c.bottom) / height;
       coords[index * 4 + 2] = width / height;
-      // A 24-bit integer is exact at vertices; scale into (0,1] for
-      // the attribute. The vertex shader selects a stable style bucket.
-      coords[index * 4 + 3] = windowOpening / 16777216;
+      // The intervals [2*room, 2*room+1] stay disjoint after float32
+      // rounding. Seed affects appearance, not sash identity above.
+      coords[index * 4 + 3] = 2 * c.room + windowOpening / 16777216;
     }
   }
   return coords;

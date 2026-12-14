@@ -2,6 +2,7 @@ import {
   checkedGalleryValues as checkedValues,
   GallerySurfaceMapBudget,
   galleryFlowStride,
+  isWindowRoom,
   validGalleryStock,
   rigBuffers,
 } from "@scenurgy/asset-sdk";
@@ -286,16 +287,18 @@ export function measure(model: GalleryModel, ultra = false): Summary {
       (mesh.surfaces &&
         mesh.surfaces.some(
           (s) =>
-            s.windowOpening !== undefined &&
-            (mesh.stock !== "glass" ||
-              !Number.isInteger(s.windowOpening) ||
-              s.windowOpening <= 0 ||
-              s.windowOpening > 0xffffff ||
-              !Number.isSafeInteger(s.firstIndex) ||
-              s.firstIndex < 0 ||
-              !Number.isSafeInteger(s.indexCount) ||
-              s.indexCount < 6 ||
-              s.firstIndex + s.indexCount > t.length),
+            (s.windowRoom !== undefined &&
+              (s.windowOpening === undefined || !isWindowRoom(s.windowRoom))) ||
+            (s.windowOpening !== undefined &&
+              (mesh.stock !== "glass" ||
+                !Number.isInteger(s.windowOpening) ||
+                s.windowOpening <= 0 ||
+                s.windowOpening > 0xffffff ||
+                !Number.isSafeInteger(s.firstIndex) ||
+                s.firstIndex < 0 ||
+                !Number.isSafeInteger(s.indexCount) ||
+                s.indexCount < 6 ||
+                s.firstIndex + s.indexCount > t.length)),
         )) ||
       !optionalFlag(mesh.background) ||
       !optionalFlag(mesh.unlit) ||
