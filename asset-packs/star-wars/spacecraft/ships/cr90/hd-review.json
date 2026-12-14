@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-136, 76, 127, 0, 0.1, -3, 0.419]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "rear.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [88, 61, -168, 0, 1, -19, 0.42]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "side.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [246, 1, 0, 0, 0, 0, 0.351]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "bow.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-0.01, 0, 225, 0, 1, 0, 0.212]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "stern.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [0, 0, -222, 0, 1, 0, 0.215]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "top.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-2, 211, 0, 0, 0, 0, 0.395]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "keel.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [2, -211, 0, 0, 0, 0, 0.4]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 1,
+      "file": "control.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-91, 26, -110, -4, 0, -42, 0.327]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 2,
+      "file": "dispatch.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [118, 68, 95, 0, 0, -3, 0.452]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      },
+      "camera": [-136, 76, 127, 0, 0.1, -3, 0.419]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "far"
+      },
+      "camera": [-136, 76, 127, 0, 0.1, -3, 0.419]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "nose-ultra.jpg",
+      "quality": "ultra",
+      "context": true,
+      "camera": [-37, 16, 99, 0, 0.8, 53, 0.418]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "nose-eco.jpg",
+      "quality": "eco",
+      "context": true,
+      "camera": [-37, 16, 99, 0, 0.8, 53, 0.418]
+    },
+    {
+      "pack": "star-wars",
+      "model": "cr90",
+      "preset": 0,
+      "file": "nose-standard.jpg",
+      "quality": "standard",
+      "context": true,
+      "camera": [-37, 16, 99, 0, 0.8, 53, 0.418]
+    }
+  ]
+}

@@ -55,6 +55,7 @@ import laat from "./spacecraft/ships/laat/gallery";
 import millenniumFalcon from "./spacecraft/ships/millennium-falcon/gallery";
 import munificent from "./spacecraft/ships/munificent/gallery";
 import { lucrehulkGallery } from "./spacecraft/ships/lucrehulk";
+import { cr90Gallery } from "./spacecraft/ships/cr90";
 import { acclamatorGallery } from "./spacecraft/ships/acclamator";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
 import { jediLiftCards } from "./levels/jedi-temple/lift";
@@ -100,6 +101,7 @@ const cards: readonly GalleryBuilder[] = [
       airframe(laat, "laat"),
       airframe(munificent, "munificent"),
       airframe(imperial, "imperial"),
+      airframe(cr90Gallery, "cr90"),
       airframe(acclamatorGallery, "acclamator"),
     ],
     { profile: "orbit" },

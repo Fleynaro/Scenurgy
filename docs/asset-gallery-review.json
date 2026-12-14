@@ -1132,6 +1132,11 @@
       "sha256": "ec4c33689c1049f6b74d186023f6a72ef419477c20324b57b9c260097eb8d4a1"
     },
     {
+      "key": "star-wars/cr90",
+      "image": "asset-packs/star-wars/spacecraft/ships/cr90/hd.jpg",
+      "sha256": "3d13dcd3711cdbe83b00e958ab87a98c9e269c6782b09400a546f81821788a33"
+    },
+    {
       "key": "star-wars/death-star",
       "image": "asset-packs/star-wars/spacecraft/stations/death-star/hd.jpg",
       "sha256": "686d55dcaed71138a058c24f19e280dabeb91006f6a38bb6d8d56b8dc437d769"

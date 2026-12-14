@@ -7,6 +7,8 @@ import { surveyTower } from "../../ships/cruiser/inspection";
 import { hangar, shuttle, skin } from "../../ships/star-destroyer/layout";
 import { defaults as imperialDefaults } from "../../ships/star-destroyer/parameters";
 import { starKey } from "../../ships/cruiser/identity";
+import * as cr90 from "../../ships/cr90/identity";
+import { cells as corvetteCells } from "../../ships/cr90/bank";
 import * as acclamator from "../../ships/acclamator/identity";
 import * as arc from "../../ships/arc-170/identity";
 import * as delta from "../../ships/delta-7/identity";
@@ -339,6 +341,44 @@ export const frames = {
     ],
     glass: keys("imperial-window"),
     optics: keys("imperial-core", "imperial-ion"),
+  },
+  cr90: {
+    // Closed drums and yokes, not the void between the three rows.
+    // The visor and the equipment stripes are thin secondary layers.
+    roots: ["hull"],
+    composite: true,
+    solid: [
+      "hull",
+      "neck",
+      "waist",
+      "aft",
+      "transom",
+      "tower",
+      "keel",
+      ...pair(".bridge", ".face", ".dock", ".shoulder"),
+      "dorsal.drum",
+      "ventral.drum",
+      "dorsal.spine",
+      "ventral.spine",
+      ...corvetteCells().flatMap(({ id }) => [id, id + ".yoke"]),
+    ],
+    drives: corvetteCells().map((c) => c.id),
+    members: ["turntable", ...pair(".sail", ".skeg", ".belt"), "dorsal.trunk", "ventral.trunk"],
+    machinery: { kind: "machinery", pitch: 1.05 / 126.68 },
+    courses: new Map(
+      ["neck", "waist", "aft", ...pair(".dock")].map((id) => [
+        id,
+        { kind: "bundles" as const, color: [0.255, 0.244, 0.232] as const },
+      ]),
+    ),
+    laminates: new Map([
+      ["viewport", "surround"],
+      ...corvetteCells().flatMap(({ id }): [string, string][] => [
+        [id + ".aperture", id],
+        [id + ".annulus", id],
+      ]),
+    ]),
+    ...finishes(cr90.stocks, cr90.paint, "glass"),
   },
   acclamator: {
     roots: ["body", "keel", ...pair(".deck", ".belly")],
