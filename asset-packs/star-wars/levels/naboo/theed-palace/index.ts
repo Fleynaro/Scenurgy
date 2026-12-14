@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { interiorStage } from "../../shared/interior-stage";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryValues } from "@scenurgy/asset-sdk";
 import { buildModule } from "@scenurgy/levels-pack";
@@ -119,25 +120,29 @@ export const theedPalaceGallery: GalleryBuilder = {
   ],
   fields: palaceFields,
   presets: palacePresets,
-  async build(values: GalleryValues) {
+  async build(values: GalleryValues, project = levelView) {
     const c = checkedGalleryValues(this, values) as PalaceControls;
-    const { meshes, facts, plan } = await buildTheedPalace(c.lod as PalaceLod, c);
+    const source = await buildTheedPalace(c.lod as PalaceLod, c);
+    const { meshes, facts, plan } = source;
     // Anchor the walk-in camera and illumination to the foyer, not to the
     // centroid of the graph. Its centre may be outside all six buildings.
     const { width, height, depth } = plan.source.interiors.foyer.c;
-    return {
-      meshes,
-      facts,
-      stage: interiorStage({
-        width,
-        height,
-        depth,
-        heading: (-c.heading * Math.PI) / 180,
-        sky: "day",
-        tint: c.lamp,
-        glow: c.lights ? 1 : 0,
-        cutaway: c.cutaway,
-      }),
-    };
+    return project(
+      {
+        meshes,
+        facts,
+        stage: interiorStage({
+          width,
+          height,
+          depth,
+          heading: (-c.heading * Math.PI) / 180,
+          sky: "day",
+          tint: c.lamp,
+          glow: c.lights ? 1 : 0,
+          cutaway: c.cutaway,
+        }),
+      },
+      source,
+    );
   },
 };

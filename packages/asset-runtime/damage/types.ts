@@ -48,6 +48,9 @@ export interface GalleryDamageSession {
  * centre. Mesh i is a subset of session draw sources[i]. Hold atlas data
  * by reference; do not transfer a pixel buffer owned by another draw. */
 export interface DetachedSection {
+  /** Value witnessed at the supplying fixture's real horizontal contact.
+   * Missing in free space. Only valid in the fixed assembly frame. */
+  readonly supportY?: number;
   readonly meshes: readonly GalleryMesh[];
   readonly sources: readonly number[];
   readonly position: Vec3;

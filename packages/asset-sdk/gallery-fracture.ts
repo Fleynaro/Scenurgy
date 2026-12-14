@@ -19,6 +19,10 @@ export interface FractureComponent {
    * that assembly can follow real seams, but cannot bridge carriers. Explicit
    * trim is a leaf: it cannot even hold a separate unclassified part. */
   readonly structure?: "root" | "carrier" | "trim";
+  /** Optional independent fixture occurrence in an anchored display. The
+   * occurrence is a search boundary, NOT a weld or an assertion of support.
+   * Actual contact with the displayed horizontal substrate is required. */
+  readonly fixture?: string;
   /** Joined bounding skin of a dense core. Do not mark applied trim, glazing, or independently mounted rooms. */
   readonly solid?: boolean;
   /** Capped solid upright with its foot embedded inside another solid. Only
@@ -62,7 +66,8 @@ export interface FractureRecipe {
   readonly body?: "anchored";
   readonly components: readonly FractureComponent[];
   /** Independent anchored finishes may use bounded local edit windows over
-   * a larger read-only display. Not valid for structural graphs, supports,
+   * a larger read-only display. Independent local fixtures may be included.
+   * Not valid for cross-window structural graphs, supports,
    * mounts, solid cores or moving models. No reduction in visible detail. */
   readonly surfaceWindows?: true;
   /** Opt-in layered stock inferred between actual opposing local skins.

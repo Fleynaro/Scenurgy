@@ -1,3 +1,4 @@
+import { levelView } from "../../../shared/view";
 import { interiorStage } from "../../../shared/interior-stage";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { bridgeShellDefaults, bridgeShellFields } from "../controls";
@@ -177,7 +178,7 @@ const current: GalleryBuilder = {
       values: { ...values, sealed: true, emission: 0.02, overhead: false, rows: 1, wingTurn: 0 },
     },
   ],
-  async build(data) {
+  async build(data, project = levelView) {
     const number = (key: string) => {
       const value = data[key];
       if (typeof value !== "number" || !Number.isFinite(value))
@@ -225,19 +226,22 @@ const current: GalleryBuilder = {
     // Looking aft from the open centreline keeps the raised bridge, ramp
     // and wing returns in frame without starting inside the rear consoles.
     const { width, height, depth, light, glow } = bridgeShellDefaults;
-    return {
-      ...result,
-      stage: interiorStage({
-        width,
-        height,
-        depth,
-        tint: light,
-        glow,
-        cutaway: toggle("cutaway"),
-        heading: Math.PI,
-        camera: [0, 1.43, 0.4 * depth, 0, 1.58, -0.23 * depth, 0.99],
-      }),
-    };
+    return project(
+      {
+        ...result,
+        stage: interiorStage({
+          width,
+          height,
+          depth,
+          tint: light,
+          glow,
+          cutaway: toggle("cutaway"),
+          heading: Math.PI,
+          camera: [0, 1.43, 0.4 * depth, 0, 1.58, -0.23 * depth, 0.99],
+        }),
+      },
+      result,
+    );
   },
 };
 

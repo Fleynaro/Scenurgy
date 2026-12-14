@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { hallStudy } from "../study";
 import {
   checkedGalleryValues,
@@ -56,21 +57,24 @@ function card<P extends GalleryValues>(
       description: help,
       values: profile.resolve(params),
     })),
-    async build(input) {
+    async build(input, project = levelView) {
       const settings = profile.resolve(checkedGalleryValues({ fields }, input) as Partial<P>);
       const lod = settings.lod as HallDetail;
       const r = await build(lod, settings);
       // The camera backdrop is never in the contact mesh, resident budget,
       // construction or optical evidence of this room.
       const stage = hallStudy(settings);
-      return settings.nightSky
-        ? {
-            presentation: "space",
-            meshes: [...r.meshes, starfieldDome(lod, Number(settings.seed))],
-            facts: r.facts,
-            stage,
-          }
-        : { meshes: r.meshes, facts: r.facts, stage };
+      return project(
+        settings.nightSky
+          ? {
+              presentation: "space",
+              meshes: [...r.meshes, starfieldDome(lod, Number(settings.seed))],
+              facts: r.facts,
+              stage,
+            }
+          : { meshes: r.meshes, facts: r.facts, stage },
+        r,
+      );
     },
   };
 }

@@ -1,6 +1,7 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { at, jitter, offset, sub, unit } from "./geometry";
+import { fixtureCuts } from "./fixtures";
 import { bindLining } from "./lining";
 import { project } from "./projection";
 import { split, type SeparationInput } from "./islands";
@@ -80,12 +81,19 @@ export function separate(
   revision: number,
 ) {
   const { original, pages, next, current, profiles, dropped, drafts, scale } = input;
-  const passengers = unmounted(profiles);
-  const { tags, carriers } = split(input, passengers.size > 0),
-    pieces = new Map<string | number, Piece>();
-  releaseMounts(input, tags);
-  if (carriers && passengers.size) releasePassengers(input, tags, carriers, passengers);
-  const sections = bindLining(input, tags);
+  const pieces = new Map<string | number, Piece>();
+  function structural() {
+    const passengers = unmounted(profiles);
+    const { tags, carriers } = split(input, passengers.size > 0);
+    releaseMounts(input, tags);
+    if (carriers && passengers.size) releasePassengers(input, tags, carriers, passengers);
+    return tags;
+  }
+  // Enclosure fixtures never participate in the global carrier survey.
+  // The two modes are exclusive at admission, not chosen by an asset ID.
+  const sites = input.localFixtures ? fixtureCuts(input, input.localFixtures) : undefined;
+  const tags = sites?.tags ?? structural();
+  const sections = bindLining(sites ? { ...input, anchoredBacking: true } : input, tags);
   let total = 0;
   function append(id: string | number, draw: number, mesh: GalleryMesh) {
     const n = mesh.indices.length / 3;
@@ -135,7 +143,7 @@ export function separate(
   // Explicit support loss is independent of a cut through connected stock.
   // Reuse the surviving subset of a dropped assembly, excluding the actual
   // missing polygons; collapse its attachment chain into a single group.
-  if (dropped.size) {
+  if (!sites && dropped.size) {
     const owner = new Map<string, string>();
     for (const part of dropped) {
       const link = profiles.get(part)?.supports?.find((s) => dropped.has(s));
@@ -159,8 +167,17 @@ export function separate(
     // Tiny detachable fittings already feed the bounded chip stream.
     // A persistent transform is reserved for genuinely broad surfaces,
     // not every tiny mounting tab, lamp or hinge intersected by the cut.
-    .filter((p) => p.area >= scale * scale * 0.001)
+    .filter((p) => p.area >= scale * scale * (sites ? 0.000025 : 0.001))
     .sort((a, b) => b.area - a.area)
     .slice(0, 8);
-  return selected.map((p) => free(p, hit, scale, force, random));
+  if (!sites) return selected.map((p) => free(p, hit, scale, force, random));
+  const levels = new Map<Piece, number>();
+  for (const [id, level] of sites.floors) {
+    const piece = pieces.get(id);
+    if (piece) levels.set(piece, level);
+  }
+  return selected.map((p) => {
+    const supportY = levels.get(p);
+    return { ...free(p, hit, scale, force, random), ...(supportY !== undefined && { supportY }) };
+  });
 }

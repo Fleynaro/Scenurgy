@@ -9,7 +9,7 @@ import {
   revisedVertices,
 } from "./admission";
 import { overlaps, type Page } from "./survey";
-import type { FractureShard } from "./types";
+import type { DetachedSection, FractureShard } from "./types";
 
 const mib = 1024 * 1024;
 const empty: Page[] = [];
@@ -83,7 +83,7 @@ export function admitStock(recipe: FractureRecipe, meshes: readonly GalleryMesh[
     if (whole(m, true) > 64 * mib || ranges > 65536)
       throw RangeError("Surface display storage budget exceeded. Try Mid or Far LOD.");
   }
-  return new SurfaceWindows(meshes.length);
+  return new SurfaceWindows(meshes.length, recipe);
 }
 
 interface Usage {
@@ -97,7 +97,13 @@ interface Usage {
  * without freeing its buffers, so keep charging the previous allocation. */
 class SurfaceWindows {
   private resident = new Map<number, Usage>();
-  constructor(private readonly count: number) {}
+  private readonly domains = new Map<string, string>();
+  constructor(
+    private readonly count: number,
+    recipe: FractureRecipe,
+  ) {
+    for (const c of recipe.components) if (c.fixture) this.domains.set(c.part, c.fixture);
+  }
 
   /** @param meshes - Current surviving draws. @param pages - Their survey.
    * @param point - Actual local hit. @param reach - Same conservative AABB
@@ -107,9 +113,20 @@ class SurfaceWindows {
    * batch of a touched owner. Include prior lining so old scars can be
    * reattached, but do not use its many distant owners as contact seeds. */
   select(meshes: readonly GalleryMesh[], pages: readonly Page[][], point: Vec3, reach: number) {
+    // A cut can strand an upper assembly outside the impact sphere. Cost
+    // the entire backing draws of that occurrence, never a partial projection.
     const owners = new Set<string>();
+    const domains = new Set<string>();
     for (const list of pages)
-      for (const page of list) if (overlaps(page, point, reach)) owners.add(page.range.part);
+      for (const page of list)
+        if (overlaps(page, point, reach)) {
+          const part = page.range.part;
+          owners.add(part);
+          const key = this.domains.get(part);
+          if (key) domains.add(key);
+        }
+    if (domains.size)
+      for (const [part, key] of this.domains) if (domains.has(key)) owners.add(part);
     let faces = 0,
       vertices = 0;
     return pages.map((list, index) => {
@@ -126,6 +143,7 @@ class SurfaceWindows {
 
   /** @param next - Candidate revision. @param current - Last committed draws.
    * @param debris - Small transient chips sent with the same reply.
+   * @param detached - Released local assemblies charged against the same reply.
    * @returns Nothing. Call only after all geometric checks. No change to the
    * old accounting on refusal. Cap whole-scene streams, persistent overlays
    * and per-message payload independently. Metadata uses bounded range counts
@@ -134,6 +152,7 @@ class SurfaceWindows {
     next: readonly GalleryMesh[],
     current: readonly GalleryMesh[],
     debris: readonly FractureShard[],
+    detached?: readonly DetachedSection[],
   ) {
     const staged = new Map(this.resident),
       whole = buffers(),
@@ -160,6 +179,7 @@ class SurfaceWindows {
         });
     }
     for (const shard of debris) send(shard.mesh);
+    if (detached) for (const piece of detached) for (const m of piece.meshes) send(m);
     let faces = 0,
       vertices = 0,
       bytes = 0;

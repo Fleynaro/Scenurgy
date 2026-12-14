@@ -62,6 +62,18 @@ export function profilesFor(recipe: FractureRecipe) {
       c.part.length > 512 ||
       profiles.has(c.part) ||
       !normalized(c.toughness) ||
+      (c.fixture !== undefined &&
+        (typeof c.fixture !== "string" ||
+          !c.fixture ||
+          c.fixture.length > 512 ||
+          recipe.body !== "anchored" ||
+          !recipe.surfaceWindows ||
+          c.recessDepth !== undefined ||
+          c.structure !== undefined ||
+          c.contactMount ||
+          c.solid ||
+          c.fixed ||
+          c.supports !== undefined)) ||
       (c.solid !== undefined && (typeof c.solid !== "boolean" || (c.solid && !section))) ||
       (c.lateralStock !== undefined &&
         (!enabled(c.lateralStock) || !c.solid || !section?.composite)) ||

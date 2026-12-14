@@ -153,6 +153,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       : undefined;
     const local = windows?.select(meshes, pages, hit.point, 1.85 * radius) ?? pages;
     const drafts = new Map<number, Map<number, Cut>>();
+    const fixtures = new Set<string>();
     const release = new Release(parts, intensity);
     let cutCount = 0,
       corners = 0;
@@ -166,6 +167,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
         // backing does not become a new front from which to drill deeper.
         if (
           c.fixed ||
+          (primary.fixture !== undefined && primary.fixture !== c.fixture) ||
           (primary.recessDepth !== undefined && c.part !== primary.part) ||
           (c.recessDepth !== undefined && (c.part !== primary.part || index >= stockCount))
         )
@@ -190,6 +192,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
             drafts.set(index, byFace);
           }
           byFace.set(i, cut);
+          if (c.fixture && index < stockCount) fixtures.add(c.fixture);
           if (index < stockCount && !(anchoredBacking && c.recessDepth !== undefined))
             release.record(c, cut);
         }
@@ -231,7 +234,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     const result = { radius, debris: ejecta.emit(), removed };
     // A protected cosmetic recess edits one non-releasing owner and
     // always keeps its backing. It cannot change a carrier load path.
-    const needsAssembly = assembly && primary.recessDepth === undefined;
+    const needsAssembly = (assembly || fixtures.size > 0) && primary.recessDepth === undefined;
     if (!needsAssembly && !next[stockCount]) return publish(next, result);
     const current = next.map((m, i) => (meshes[i] === m ? at(pages, i) : survey(m, profiles)));
     if (!needsAssembly) {
@@ -248,6 +251,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
         dropped: release.dropped,
         drafts,
         next,
+        ...(fixtures.size && { localFixtures: fixtures }),
         current,
         scale,
       },
@@ -274,7 +278,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     // Atomic publication: refusal leaves the previous revision usable.
     if (!changed.length) return { ...result, changed };
     const survivor = envelope(updated, stockCount);
-    windows?.commit(next, meshes, result.debris);
+    windows?.commit(next, meshes, result.debris, result.detached);
     parts = survivor;
     meshes = next;
     pages = updated;

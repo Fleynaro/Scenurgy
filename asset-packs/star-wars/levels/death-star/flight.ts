@@ -1,3 +1,4 @@
+import { levelView } from "../shared/view";
 import { bayStudy, channelStudy, overlookStudy } from "./shared/study";
 import {
   checkedGalleryValues,
@@ -57,19 +58,23 @@ function card(
       description,
       values: checkedGalleryValues({ fields }, { ...profile.defaults, ...edits }),
     })),
-    async build(values) {
+    async build(values, project = levelView) {
       const checked = checkedGalleryValues({ fields }, values),
         lod = checked.lod as Detail;
-      const { meshes, facts = {} } = await draw(lod, checked);
+      const source = await draw(lod, checked);
+      const { meshes, facts = {} } = source;
       const stage = inspect(checked);
-      return sky
-        ? {
-            meshes,
-            facts,
-            stage: { ...stage, sky: checked.cutaway ? "none" : "stars" },
-            presentation: "space",
-          }
-        : { meshes, facts, stage };
+      return project(
+        sky
+          ? {
+              meshes,
+              facts,
+              stage: { ...stage, sky: checked.cutaway ? "none" : "stars" },
+              presentation: "space",
+            }
+          : { meshes, facts, stage },
+        source,
+      );
     },
   };
 }

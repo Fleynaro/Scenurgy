@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { stationStudy } from "../shared/study";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildStationModule } from "./build";
@@ -174,10 +175,11 @@ export const stationCards = stationKinds.map((kind): GalleryBuilder => {
         ),
       };
     }),
-    async build(values) {
+    async build(values, project = levelView) {
       const c = checkedGalleryValues({ fields }, values);
-      const { meshes, facts, plan } = await buildStationModule(kind, c.lod as StationDetail, c);
-      return { meshes, facts, stage: stationStudy(plan) };
+      const source = await buildStationModule(kind, c.lod as StationDetail, c);
+      const { meshes, facts, plan } = source;
+      return project({ meshes, facts, stage: stationStudy(plan) }, source);
     },
   };
 });

@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { crewStudy } from "../study";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryValues } from "@scenurgy/asset-sdk";
 import type { Detail } from "./controls";
@@ -31,11 +32,12 @@ export function card<T extends GalleryValues>(
       description,
       values: domain.read(0, edits),
     })),
-    async build(values) {
+    async build(values, project = levelView) {
       const { lod, ...edits } = checkedGalleryValues(domain, values);
       if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Unknown deck detail");
-      const { meshes, facts } = await build(lod, edits as Partial<T>);
-      return { stage: crewStudy(edits), meshes, ...(facts && { facts }) };
+      const source = await build(lod, edits as Partial<T>);
+      const { meshes, facts } = source;
+      return project({ stage: crewStudy(edits), meshes, ...(facts && { facts }) }, source);
     },
   };
 }

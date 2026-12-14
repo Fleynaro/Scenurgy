@@ -7,6 +7,8 @@ import type { Cut } from "./section";
 import type { Page } from "./survey";
 
 export interface SeparationInput {
+  /** Only a fixed display may contain bounded independent fixture domains. */
+  readonly localFixtures?: ReadonlySet<string>;
   readonly original: readonly GalleryMesh[];
   readonly pages: readonly Page[][];
   readonly stockCount: number;

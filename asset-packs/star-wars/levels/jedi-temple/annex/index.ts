@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { hallStudy } from "../study";
 import type { GalleryBuilder, GalleryField, GalleryValues } from "@scenurgy/asset-sdk";
 import { starfieldDome } from "../../shared/preview-sky";
@@ -60,19 +61,23 @@ function edition<P extends GalleryValues>(
         values: spec.resolve(delta),
       })),
     ],
-    async build(values) {
+    async build(values, project = levelView) {
       const c = spec.resolve(values as Partial<P>);
       const lod = c.lod as HallDetail;
-      const { meshes, facts } = await build(lod, c);
+      const source = await build(lod, c);
+      const { meshes, facts } = source;
       const stage = hallStudy(c);
-      return c.nightSky
-        ? {
-            presentation: "space",
-            meshes: [...meshes, starfieldDome(lod, Number(c.seed))],
-            facts,
-            stage,
-          }
-        : { meshes, facts, stage };
+      return project(
+        c.nightSky
+          ? {
+              presentation: "space",
+              meshes: [...meshes, starfieldDome(lod, Number(c.seed))],
+              facts,
+              stage,
+            }
+          : { meshes, facts, stage },
+        source,
+      );
     },
   };
   return { id, build, card };

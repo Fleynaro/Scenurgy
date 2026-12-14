@@ -1,4 +1,10 @@
-import type { FractureComponent, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import { fixturesFor } from "./fixtures";
+import type {
+  AssetConstruction,
+  FractureComponent,
+  GalleryMesh,
+  GalleryModel,
+} from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import { substrates as station } from "../death-star/station/identity";
 import { coating as broadside } from "../invisible-hand/broadside-gun-deck/identity";
@@ -190,11 +196,16 @@ function stock(mesh: GalleryMesh): Kind {
 }
 const single = parseLocalId("surface", "/level-fracture");
 /** @param model - Exact visible geometry, without a second construction pass.
+ * @param construction - Optional authoring tree for rooms with movable furniture.
  * @returns A room-local damage preview. Attach an optional temporary suffix
  * only on mixed-material owners. An unsuffixed glass pane would otherwise
  * inherit a frame's backing, or make the entire room behave like a pane.
  * The draw prefix, materials, surface slots and original buffers stay put. */
-export function interiorProjection(model: GalleryModel): GalleryModel {
+export function interiorProjection(
+  model: GalleryModel,
+  construction?: AssetConstruction,
+): GalleryModel {
+  const fixtures = construction && fixturesFor(construction);
   const components = new Map<string, FractureComponent>();
   const first = new Map<string, Kind>();
   const meshes = model.meshes.map((mesh) => {
@@ -203,7 +214,21 @@ export function interiorProjection(model: GalleryModel): GalleryModel {
     function register(id: string) {
       if (!first.has(id)) first.set(id, kind);
       const part = first.get(id) === kind ? id : id + "#" + kind;
-      if (!components.has(part)) components.set(part, { part, ...response[kind] });
+      if (!components.has(part)) {
+        const fixture = fixtures?.get(id);
+        // Upholstery in a finite assembly is physical stock rather than
+        // architectural trim. Real panes and emitters remain breakaway.
+        const base = response[fixture && kind === "trim" ? "seal" : kind];
+        if (fixture) {
+          const material: { -readonly [K in keyof FractureComponent]: FractureComponent[K] } = {
+            part,
+            ...base,
+            fixture,
+          };
+          delete material.recessDepth;
+          components.set(part, material);
+        } else components.set(part, { part, ...base });
+      }
       return part;
     }
     if (!mesh.surfaces) {

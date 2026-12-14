@@ -1,3 +1,4 @@
+import { levelView } from "../../../shared/view";
 import { interiorStage } from "../../../shared/interior-stage";
 import {
   checkedGalleryValues,
@@ -170,21 +171,25 @@ const gallery: GalleryBuilder = {
     columns: 2,
     aspect: 1440 / 855,
   },
-  async build(v: GalleryValues) {
+  async build(v: GalleryValues, project = levelView) {
     const c = checkedGalleryValues(this, v) as InteriorControls;
-    const { meshes, facts } = await buildPalaceInterior(c.lod as InteriorLod, c);
-    return {
-      meshes: c.cutaway ? presentation(meshes) : meshes,
-      facts,
-      stage: interiorStage({
-        width: c.width,
-        height: c.height,
-        depth: c.depth,
-        cutaway: c.cutaway,
-        glow: c.lamps ? 1 : 0,
-        sky: "day",
-      }),
-    };
+    const source = await buildPalaceInterior(c.lod as InteriorLod, c);
+    const { meshes, facts } = source;
+    return project(
+      {
+        meshes: c.cutaway ? presentation(meshes) : meshes,
+        facts,
+        stage: interiorStage({
+          width: c.width,
+          height: c.height,
+          depth: c.depth,
+          cutaway: c.cutaway,
+          glow: c.lamps ? 1 : 0,
+          sky: "day",
+        }),
+      },
+      source,
+    );
   },
 };
 export default gallery;

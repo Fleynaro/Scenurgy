@@ -118,7 +118,7 @@ export function detachedSections(
     }
     groups.push({
       pivot,
-      guard: landing(host.supportY, materials),
+      guard: landing(section.supportY ?? host.supportY, materials),
       origin: pivot.position.clone(),
       velocity,
       spin,

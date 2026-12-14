@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { fittingStudy, towerStudy } from "../study";
 import {
   checkedGalleryValues,
@@ -52,14 +53,17 @@ class TowerCard implements GalleryBuilder {
     this.presetSheet = { url, columns: examples.length, aspect: 16 / 9 };
   }
   /** @param values - Validated gallery draft. @returns Direct projection without World writes. */
-  async build(values: GalleryValues): Promise<GalleryModel> {
+  async build(values: GalleryValues, project = levelView): Promise<GalleryModel> {
     const c = checkedGalleryValues(this, values) as TowerSettings,
       lod = c.lod as TowerLod;
     const m = await this.buildRoom(lod, c);
     const stage = towerStudy(c);
-    return c.starfield && !c.cutaway
-      ? { meshes: [...m.meshes, horizon(lod, c)], presentation: "space", facts: m.facts, stage }
-      : { meshes: m.meshes, facts: m.facts, stage };
+    return project(
+      c.starfield && !c.cutaway
+        ? { meshes: [...m.meshes, horizon(lod, c)], presentation: "space", facts: m.facts, stage }
+        : { meshes: m.meshes, facts: m.facts, stage },
+      m,
+    );
   }
 }
 const chairExamples: readonly (readonly [string, string, Partial<SeatSettings>])[] = [

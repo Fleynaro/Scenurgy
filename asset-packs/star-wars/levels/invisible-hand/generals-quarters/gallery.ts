@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { interiorStage } from "../../shared/interior-stage";
 import {
   checkedGalleryValues,
@@ -67,9 +68,10 @@ export class GeneralsQuartersBuilder implements GalleryBuilder {
   readonly presets = quartersPresets;
   /** @param values - One complete validated input. @returns A Models view
    * only; use buildGeneralsQuarters for the physical envelope and fittings. */
-  readonly build = async (values: GalleryValues) => {
+  readonly build = async (values: GalleryValues, project = levelView) => {
     const c = checkedGalleryValues(this, values) as QuartersControls;
-    const { meshes, facts } = await buildGeneralsQuarters(c.lod as Detail, c);
+    const source = await buildGeneralsQuarters(c.lod as Detail, c);
+    const { meshes, facts } = source;
     const forward = c.shoulder + c.bowRadius;
     const stage = interiorStage({
       width: c.halfWidth * 2,
@@ -89,13 +91,16 @@ export class GeneralsQuartersBuilder implements GalleryBuilder {
         0.898,
       ],
     });
-    if (!c.stars) return { meshes, facts, stage };
-    return {
-      stage,
-      presentation: "space" as const,
-      meshes: c.starCount ? [...meshes, backdrop(c.seed, c.starCount)] : meshes,
-      facts,
-    };
+    if (!c.stars) return project({ meshes, facts, stage }, source);
+    return project(
+      {
+        stage,
+        presentation: "space" as const,
+        meshes: c.starCount ? [...meshes, backdrop(c.seed, c.starCount)] : meshes,
+        facts,
+      },
+      source,
+    );
   };
 }
 export const generalsQuartersGallery: GalleryBuilder = new GeneralsQuartersBuilder();

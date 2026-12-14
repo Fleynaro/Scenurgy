@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { interiorStage } from "../../shared/interior-stage";
 import {
   assetRecipeLimits,
@@ -390,7 +391,7 @@ export const mainHangarSceneGallery: GalleryBuilder = {
       }),
     },
   ],
-  async build(data) {
+  async build(data, project = levelView) {
     const { parking, lod, cutaway, closed, spaceView, openCanopies, droids, equipment, approach } =
       data;
     if (
@@ -414,26 +415,29 @@ export const mainHangarSceneGallery: GalleryBuilder = {
       approach,
     });
     const { width, height, depth, lamp, gain } = mainHangarDefaults;
-    return {
-      ...result,
-      stage: interiorStage({
-        width,
-        height,
-        depth,
-        cutaway,
-        heading: Math.PI,
-        tint: lamp,
-        glow: gain,
-        camera: [
-          0.39 * width,
-          0.43 * height,
-          0.37 * depth,
-          -0.22 * width,
-          0.29 * height,
-          -0.14 * depth,
-          1.04,
-        ],
-      }),
-    };
+    return project(
+      {
+        ...result,
+        stage: interiorStage({
+          width,
+          height,
+          depth,
+          cutaway,
+          heading: Math.PI,
+          tint: lamp,
+          glow: gain,
+          camera: [
+            0.39 * width,
+            0.43 * height,
+            0.37 * depth,
+            -0.22 * width,
+            0.29 * height,
+            -0.14 * depth,
+            1.04,
+          ],
+        }),
+      },
+      result,
+    );
   },
 };

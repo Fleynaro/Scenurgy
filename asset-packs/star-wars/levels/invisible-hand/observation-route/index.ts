@@ -1,3 +1,4 @@
+import { levelView } from "../../shared/view";
 import { passageStudy } from "../transfer-corridors/study";
 import type { GalleryBuilder, GalleryMesh } from "@scenurgy/asset-sdk";
 import { fixed, LevelAssembly } from "../../shared/assembly";
@@ -241,7 +242,7 @@ export const observationRouteGallery: GalleryBuilder = {
       },
     },
   ],
-  async build({ cutaway, lod, length, turn, approach, portalX, landings }) {
+  async build({ cutaway, lod, length, turn, approach, portalX, landings }, project = levelView) {
     if (
       (lod !== 0 && lod !== 1 && lod !== 2) ||
       typeof cutaway !== "boolean" ||
@@ -260,10 +261,13 @@ export const observationRouteGallery: GalleryBuilder = {
       lobby: { landingCount: landings },
     });
     const { width, height } = built.transferRun.a;
-    return {
-      meshes: built.meshes,
-      facts: built.facts,
-      stage: passageStudy(built.transferRun, { width, height, cutaway }),
-    };
+    return project(
+      {
+        meshes: built.meshes,
+        facts: built.facts,
+        stage: passageStudy(built.transferRun, { width, height, cutaway }),
+      },
+      built,
+    );
   },
 };

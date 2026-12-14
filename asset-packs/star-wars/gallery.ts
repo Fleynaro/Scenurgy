@@ -175,12 +175,12 @@ const cards: readonly GalleryBuilder[] = [
   ...onDeck([consoleGallery(starWarsManifest)]),
 ] satisfies readonly GalleryBuilder[];
 
+import { inspectLevel } from "./levels/shared/view";
+
 // Only this pack's interior cards share the module finish dictionaries.
 // Keep the spacecraft's own fracture recipe and the separate Props cards.
 export default cards.map((card) =>
   card.category === "Levels"
-    ? withGalleryFracture(card, async (model) =>
-        (await import("./levels/shared/fracture")).interiorProjection(model),
-      )
+    ? withGalleryFracture(card, { buildEnabled: (values) => inspectLevel(card, values) })
     : card,
 );
