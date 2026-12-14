@@ -2,6 +2,7 @@ import type { Instance, Issue, PageInput, Parts, Reservation, Surface } from "..
 import { inBounds, owner } from "../core";
 import { hits } from "./metric";
 import { streets } from "./network";
+import { infill } from "./infill";
 
 /**
  * @param input - Immutable worker request, owning rectangle and registry.
@@ -12,7 +13,8 @@ import { streets } from "./network";
  */
 export async function buildUrban(input: PageInput, surface: Surface): Promise<Parts> {
   input.signal?.throwIfAborted();
-  const { pieces, paved, issues } = streets(input, surface);
+  const plan = streets(input, surface);
+  const { pieces, paved, issues } = plan;
   const instances: Instance[] = [],
     reservations: Reservation[] = [];
   const dependencies = new Map<string, ReturnType<typeof owner>>();
@@ -49,5 +51,10 @@ export async function buildUrban(input: PageInput, surface: Surface): Promise<Pa
     const { providerId, meshes, params } = result.asset;
     instances.push({ id, source, classId, providerId, meshes, at, yaw, params, context });
   }
+  const district = await infill(input, surface, plan);
+  instances.push(...district.instances);
+  reservations.push(...district.reservations);
+  issues.push(...district.issues);
+  for (const page of district.dependencies) dependencies.set(JSON.stringify(page), page);
   return { instances, reservations, dependencies: [...dependencies.values()], issues };
 }

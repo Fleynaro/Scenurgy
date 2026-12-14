@@ -1,0 +1,197 @@
+import type { Instance, Issue, PageInput, Parts, Surface, Values, XZ } from "../contracts";
+import { dice, inBounds, owner } from "../core";
+import { touches } from "../core/spatial";
+import { frontages, type Parcel } from "./frontage";
+import { offset } from "./metric";
+import type { streets } from "./network";
+
+interface Kind {
+  classId: string;
+  params?: Values;
+}
+interface Slot {
+  id: string;
+  at: XZ;
+  width: number;
+  depth: number;
+  options: readonly Kind[];
+}
+
+/** @param lot - A physical parcel, not a named district preset.
+ * @param pick - Independent channels for use, height and stock.
+ * @returns Ranked classes that genuinely fit this part of the town.
+ * The employment gradient affects both height and land use. Gothic finish
+ * alone never converts a contemporary office into a medieval cottage. */
+function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
+  const { width, depth, centerScore, density, village, context } = lot;
+  const use = pick("use"),
+    h = pick("vertical");
+  const weight = density * (0.24 + 0.76 * centerScore);
+  const house = { classId: "house", params: { floors: 1 + Math.floor(h * 2.4) } };
+  const inn: Kind = { classId: "tavern" };
+  if (village || context.era === "medieval")
+    return use < 0.06 + 0.25 * centerScore ? [inn, house] : [house];
+  const tower = {
+    classId: "commercial",
+    params: { floors: 3 + Math.floor((8 + 40 * weight) * (0.26 + 0.74 * h)) },
+  };
+  const apartment = {
+    classId: "apartment",
+    params: { floors: 2 + Math.floor((6 + 21 * weight) * (0.28 + 0.72 * h)) },
+  };
+  const choices: Kind[] = [];
+  if (width >= 20 && depth >= 21 && use < 0.11 * (1 - centerScore) ** 2)
+    choices.push({ classId: "industrial" });
+  if (width >= 25 && depth >= 21 && use > 0.98 - 0.8 * centerScore * density) choices.push(tower);
+  if (width >= 20 && depth >= 16 && (weight > 0.46 || use > 0.48 - 0.6 * centerScore))
+    choices.push(apartment);
+  choices.push(house);
+  return choices;
+}
+
+/** @param lot - Unobstructed land from kerb to rear yard.
+ * @param input - Immutable drawing and seed.
+ * @returns Non-intersecting strips along an entrance. Keep clear space at
+ * the door centre, and give a footway a separate civic/service margin. */
+function divide(lot: Parcel, input: PageInput): Slot[] {
+  const { id, at, yaw, width, depth, verge } = lot;
+  const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
+  const options = zoning(lot, pick);
+  const slots: Slot[] = [{ id, at, width, depth, options }];
+  const rural = lot.village || lot.context.era === "medieval";
+  const curb = (tag: string, x: number, w: number, d: number, list: Kind[]) => {
+    slots.push({
+      id: id + ":" + tag,
+      at: offset(at, yaw, x, depth * 0.5 + verge * 0.5),
+      width: w,
+      depth: d,
+      options: list,
+    });
+  };
+  // Reserve a full three-metre walk between the furniture strips. A
+  // manoeuvring area in front of the door must survive all stock choices.
+  curb("threshold", 0, 3.2, 2.2, [{ classId: "entry-apron" }]);
+  const half = Math.min(9, width * 0.5 - 2.3);
+  const out = 2.1 + half * 0.5;
+  const fence = {
+    classId: "fence",
+    params: { survey: "[]", corner: 0, rise: 0, gate: false, opening: 0, bays: 3, pitch: 2 },
+  };
+  const crown = {
+    classId: "tree",
+    params: { height: 5.8, radius: 1.2, depth: 0.8, lean: 0, windsweep: 0, trunkRadius: 0.15 },
+  };
+  const fallback = { classId: "shrub" };
+  const street = pick("street");
+  const publicSpace = rural
+    ? ["draw-well", "trellis", "stock-trough", "bench", "wheelbarrow"]
+    : [
+        "street-clock",
+        "direction-post",
+        "bench",
+        "shelter",
+        "cycle-rack",
+        "ticket-machine",
+        "service-cabinet",
+        "hydrant",
+        "planter",
+        "stair-hood",
+      ];
+  const index = Math.floor(pick("utility") * publicSpace.length);
+  const kit = { classId: publicSpace[index] ?? "bench" };
+  const planted = rural || street < 0.38;
+  const west = planted ? crown : { classId: "street-light" };
+  const east = pick("boundary") < (rural ? 0.68 : 0.23) ? fence : kit;
+  const side = pick("side") > 0.5 ? 1 : -1;
+  curb("public", -out * side, half, verge - 0.2, [west, fallback]);
+  curb("service", out * side, half, verge - 0.2, [east, kit, fallback]);
+  return slots;
+}
+
+/**
+ * @param input - Current page and class resolver.
+ * @param surface - Bank cuts and graded land.
+ * @param plan - Connected and retained physical street spans.
+ * @returns Realized native stock. Reserve full plots on all observers, but
+ * only the owner resolves each slot. No neighbour requests are recursive.
+ */
+export async function infill(
+  input: PageInput,
+  surface: Surface,
+  plan: ReturnType<typeof streets>,
+): Promise<Parts> {
+  const lots = frontages(plan, input, surface);
+  const issues: Issue[] = [],
+    instances: Instance[] = [];
+  const required = new Map<string, XZ>();
+  for (const lot of lots) {
+    if (!touches(lot.bounds, input.bounds)) continue;
+    for (const slot of divide(lot, input)) {
+      const { at, id, width, depth, options } = slot;
+      if (!inBounds(input.bounds, at)) {
+        const page = owner(at);
+        required.set(JSON.stringify(page), page);
+        continue;
+      }
+      input.signal?.throwIfAborted();
+      const context = input.contextAt(at);
+      for (const option of options) {
+        // Shared street stock comes from a few local suppliers. Its cohort
+        // and template key do not change when an adjacent page is evicted.
+        const kind = option.classId;
+        const cohort = Math.floor(dice(input.map.seed, id + ":supplier") * (id === lot.id ? 9 : 3));
+        const seed = Math.floor(
+          dice(input.map.seed, lot.source + ":" + kind + ":" + String(cohort)) * 0x7fffffff,
+        );
+        const apron = kind === "entry-apron";
+        const result = await input.resolve({
+          id,
+          ...option,
+          context,
+          seed,
+          lod: input.lod,
+          maxWidth: apron ? depth : width,
+          maxDepth: apron ? width : depth,
+          ...(input.signal && { signal: input.signal }),
+        });
+        if (result.issue) {
+          if (result.issue.code === "unsupported" || result.issue.code === "conflict") continue;
+          issues.push({ ...result.issue, source: lot.source });
+          break;
+        }
+        const { providerId, meshes, params, min, max, frontYaw, anchor } = result.asset;
+        // The heading is a contract, not a guess based on the longest wall.
+        // A relief can project further from one side; centre the *measured*
+        // footprint inside its slot instead of scaling or clipping the asset.
+        const yaw = lot.yaw - (frontYaw ?? 0);
+        const c = Math.abs(Math.cos(frontYaw ?? 0)),
+          s = Math.abs(Math.sin(frontYaw ?? 0));
+        if (
+          (max.x - min.x) * c + (max.z - min.z) * s > width + 0.0001 ||
+          (max.z - min.z) * c + (max.x - min.x) * s > depth + 0.0001
+        )
+          continue;
+        const pivot = offset(at, yaw, -0.5 * (min.x + max.x), -0.5 * (min.z + max.z));
+        const y = surface.groundAt(at) - (anchor?.y ?? min.y);
+        instances.push({
+          id,
+          source: lot.source,
+          at: { ...pivot, y },
+          yaw,
+          providerId,
+          classId: kind,
+          meshes,
+          params,
+          context,
+        });
+        break;
+      }
+    }
+  }
+  return {
+    instances,
+    issues,
+    reservations: lots.map(({ id, bounds }) => ({ id, bounds })),
+    dependencies: [...required.values()],
+  };
+}
