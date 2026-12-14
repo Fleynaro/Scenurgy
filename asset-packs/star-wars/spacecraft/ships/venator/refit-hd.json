@@ -17,6 +17,24 @@
       "pack": "star-wars",
       "model": "venator",
       "preset": 0,
+      "file": "refit-shoulder-hd.jpg",
+      "camera": [354, 139, -403, 96, 46, -178, 0.581],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-rail-hd.jpg",
+      "camera": [711, 106, -32, 142, 70, -144, 0.52],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
       "file": "refit-waist-hd.jpg",
       "camera": [-209, 4, -100, -134, 13, -139, 1.04],
       "quality": "hd",

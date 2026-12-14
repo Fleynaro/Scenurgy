@@ -139,9 +139,11 @@ function grille(m: Skin, x: number, z: number, width: number, depth: number): vo
 
 /** @param m - Mirrored half-hull. The repeated clustered machinery runs down
  * the broad aft shoulder. Small vents and radiators pick out the forward rake.
+ * @param shoulder - The refit owns its rigid decorations above the raised belt.
  */
-export function fittings(m: Skin): void {
-  for (const z of [-237, -173, -109, -45]) manifold(m, z);
+export function fittings(m: Skin, shoulder?: () => void): void {
+  if (shoulder) shoulder();
+  else for (const z of [-237, -173, -109, -45]) manifold(m, z);
   grille(m, 98, 29, 60, 13);
   if (m.level === 2) return;
   grille(m, 64, 176, 24, 6);

@@ -53,8 +53,9 @@ export function buildVenatorInspectionHull(
     seed,
     {
       ...finishes(parameters.engineGlow, parameters.panelDensity),
-      // Keep this lens tint on the Models edition. World v1 uses the archived
-      // finish table; an unpowered lens still resolves to ordinary glass.
+      // The refit uses blue accents on the side bank and shoulder. Keep
+      // both the aperture guides and the signed v1 finish table untouched.
+      [starKey("vnt-signal")]: { rgb: 0x1f98f5, roughness: 0.29, emission: 1.75 },
       [starKey("vnt-window")]: { rgb: 0x23cabc, roughness: 0.35, emission: 1.4 },
     },
     { min: [-extent, -extent, -extent], max: [extent, extent, extent] },

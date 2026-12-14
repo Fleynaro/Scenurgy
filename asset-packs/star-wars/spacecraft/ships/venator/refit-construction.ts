@@ -9,6 +9,7 @@ import { starKey } from "../cruiser/identity";
 import { metres } from "../cruiser/mesh";
 import { drives } from "./drives";
 import { section } from "./loft";
+import { waistRise } from "./refit-shoulder";
 import { slots } from "./materials";
 import { venatorMounts, venatorSockets, venatorDatums, waistBack } from "./mounts";
 import { leafEdge, takeUp, upperStations, well } from "./refit-deck";
@@ -69,6 +70,9 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
     if (f === undefined) break;
     const s = (z + f) / 2;
     const [, w, r, h, e] = section(s);
+    // The hat remains exactly as thin as before; the *side wall* grows
+    // upwards. Never scale the room/clear opening with the upper rail.
+    const crown = e + waistRise(s);
     const pocket =
       s > dock.back && s < dock.front
         ? dock
@@ -94,15 +98,15 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
       };
       if (lateral && sign > 0) {
         side(part, "lower" + key, w, r, -e, low);
-        side(part, "upper" + key, w, r, floorY + aftHeight, e);
+        side(part, "upper" + key, w, r, floorY + aftHeight, crown);
       } else if (Math.abs(s - aftZ) < venatorSockets.aft.clearWidth / 2) {
         // The shallow recess is also empty in the physical proxy. The starboard
         // installation above instead continues all the way through the wing.
-        side(part, key, inset, waistBack, -e, e);
+        side(part, key, inset, waistBack, -e, crown);
         side(part, "sill" + key, waistBack, r, -e, floorY);
-        side(part, "lintel" + key, waistBack, r, floorY + venatorSockets.aft.clearHeight, e);
+        side(part, "lintel" + key, waistBack, r, floorY + venatorSockets.aft.clearHeight, crown);
       } else {
-        side(part, key, inset, r, -e, e);
+        side(part, key, inset, r, -e, crown);
       }
       if (!fore) continue;
       // Match the authored initial pose at the same interfaces as the mesh.

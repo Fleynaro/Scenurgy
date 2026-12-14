@@ -7,10 +7,37 @@ import type { VenatorRefitParameters } from "./refit-parameters";
 import { Skin } from "./skin";
 import { driveParts } from "./drives";
 
+/** @param body - Class or stock of a rigid head.
+ * @param lamp - Class or stock of the neighbouring light.
+ * @returns Stable pick names and parents shared by the construction
+ * tree and damage support graph. No new buffers per fitting. */
+export function shoulderRoles<T>(body: T, lamp: T) {
+  return {
+    // One address per rigid assembly; local X is reflected by the wing.
+    portTurret1: [body, "portWing"],
+    portTurret2: [body, "portWing"],
+    portTurret3: [body, "portWing"],
+    portTurret4: [body, "portWing"],
+    portLight1: [lamp, "portWing"],
+    portLight2: [lamp, "portWing"],
+    portLight3: [lamp, "portWing"],
+    portLight4: [lamp, "portWing"],
+    starboardTurret1: [body, "starboardWing"],
+    starboardTurret2: [body, "starboardWing"],
+    starboardTurret3: [body, "starboardWing"],
+    starboardTurret4: [body, "starboardWing"],
+    starboardLight1: [lamp, "starboardWing"],
+    starboardLight2: [lamp, "starboardWing"],
+    starboardLight3: [lamp, "starboardWing"],
+    starboardLight4: [lamp, "starboardWing"],
+  } as const;
+}
+
 /** The original assemblies retain their roles; new features share their
  * parent's buffers, not its pick identity. Each component uses ship-local
  * coordinates just like the plates, so its transform is the identity. */
 const children = {
+  ...shoulderRoles("VenatorTurret", "VenatorLight"),
   sternYoke: ["VenatorSternYoke", "engines"],
   portLeaf: ["VenatorShutter", "hangar"],
   starboardLeaf: ["VenatorShutter", "hangar"],

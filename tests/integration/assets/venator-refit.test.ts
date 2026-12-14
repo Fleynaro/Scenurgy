@@ -135,6 +135,39 @@ describe("Venator flight-deck refit", () => {
     }
   });
 
+  it("continues the aft fin plane across the bay and seats rigid fittings on both shoulders", async () => {
+    const { prepare, build } = await refit();
+    const p = await prepare({ length: 1000 });
+    for (const level of [0, 1, 2]) {
+      const d = draws(p, await build(p, level));
+      for (const sign of [-1, 1] as const) {
+        const side = sign < 0 ? "port" : "starboard";
+        const skin = d.filter(({ part }) => part === side + "Wing");
+        // Probe the actual triangles, not the loft function. Flanking panels
+        // keep the 32:157 fall even when the available width drops to 35 m.
+        for (const z of [-265, -215, -158, -130, -95]) {
+          const hit = dorsalHit(skin, sign * 99, z);
+          expect(Math.abs(Number(hit?.height) - (44 - (28 * 32) / 157))).toBeLessThan(1);
+        }
+        const band = d.filter(({ part }) => part === side + "ServiceBank");
+        const overhead = axisHit(band, 28, -120, 0, sign);
+        expect(sign * Number(overhead?.height)).toBeGreaterThanOrEqual(115);
+        expect(sign * Number(overhead?.height)).toBeLessThan(119);
+        expect(axisHit(band, 2, -120, 0, sign)).toBeUndefined();
+        // The upper rail rises, not the lower lip. At the aft corner it
+        // must return to its normal thin edge.
+        expect(axisHit(band, -11, -120, 0, sign)).toBeUndefined();
+        expect(axisHit(band, 13, -283, 0, sign)).toBeUndefined();
+        for (const [index, z] of [-237, -173, -109, -45].entries()) {
+          const head = dorsalHit(d, sign * 83, z);
+          expect(head?.part).toBe(side + "Turret" + String(index + 1));
+          expect(head?.height).toBeCloseTo(level === 2 ? 61 : level === 1 ? 62.4 : 62.48, 3);
+          expect(axisHit(d, 44.2, z + 32, 0, sign)?.part).toBe(side + "Light" + String(index + 1));
+        }
+      }
+    }
+  });
+
   it("keeps the auxiliary mouth and visor unobstructed only on fitted near and mid shells", async () => {
     const { prepare, build } = await refit();
     for (const includeInteriors of [true, false]) {

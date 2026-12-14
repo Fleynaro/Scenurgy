@@ -5,7 +5,7 @@ import type {
   GalleryMesh,
 } from "@scenurgy/asset-sdk";
 import { driveParts } from "../../../spacecraft/ships/venator/drives";
-import type { RefitSkin } from "../../../spacecraft/ships/venator/refit-skin";
+import { shoulderRoles, type RefitSkin } from "../../../spacecraft/ships/venator/refit-skin";
 import type { VenatorRefitParameters } from "../../../spacecraft/ships/venator/refit";
 import type { Role as HangarRole } from "../../invisible-hand/main-hangar/identity";
 import type { BridgeRole } from "../bridge/identity";
@@ -104,6 +104,7 @@ function shellStock(
     keel: [[0.96, 9, 0.31, 0.16, [0.22, 0.24, 0.28]], "hull"],
     portWing: [armour, "hull"],
     starboardWing: [armour, "hull"],
+    ...shoulderRoles<Stock>(bracket, optical),
     portServiceBank: [rack, "portWing"],
     starboardServiceBank: [rack, "starboardWing"],
     portWaistFrame: [spar, "portWing"],

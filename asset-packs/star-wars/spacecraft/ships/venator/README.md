@@ -7,7 +7,7 @@
 ![Republic Venator seen from below, with a red keel stripe interrupted by two inset openings](refit-keel-hd.jpg)
 
 **Republic fleet · Near · HD orbit.** [This underside view](refit-hd.json)
-uses the exterior only. The current exterior has 42,010 hull triangles in
+uses the exterior only. The current exterior has 41,906 hull triangles in
 73 source batches, partitioned into 95 for live shutter motion. The model has no surface-map
 uploads: the cladding is procedural geometry. The shared inspection
 sky and reflection probe use 21,844 and 32,760 bytes respectively. These
@@ -18,6 +18,20 @@ strip, inset belly openings and the dorsal shutter assembly against the
 [new reference set](https://github.com/Fleynaro/WorldGen/tree/ec24fa26addc8b4c02138ca23afe01235c11b667/model_references/star_wars/Venator-class%20Star%20Destroyer).
 The starboard waist mouth and command window band accept the corresponding
 [interior modules](../../../levels/venator/README.md).
+
+![Four separate shoulder mounts and blue inset deck fixtures above the waist](refit-shoulder-hd.jpg)
+
+The [shoulder builder](refit-shoulder.ts) seats each round mount on its
+own level base. The four mounts and four light housings per side are
+individually addressable and inherit support from their respective wing.
+Only the lenses emit light; the deck does not carry a baked glow.
+
+![Side view of the upper edge rising toward the recessed side bay](refit-rail-hd.jpg)
+
+The upper armour keeps the same cross-slope as the wing narrows. The
+side wall meets that plane, rising from 14 to 35.87 hull units above
+the centreline at the waist. The lower edge, opening, guides and hangar
+interior stay in their original positions.
 
 ![Port flank with a single uninterrupted bay, chamfered rim and recessed equipment runs](refit-waist-hd.jpg)
 
@@ -39,7 +53,7 @@ The visible front remains open to the side hangar throughout.
 
 [Medium](refit-mid.jpg) drops the returns and fine seams.
 [Far](refit-far.jpg) keeps the silhouette and recess without service
-patches. Exterior-only Medium and Far use 12,812 and 4,526 triangles in
+patches. Exterior-only Medium and Far use 12,614 and 4,562 triangles in
 40 and 25 source batches respectively (52 and 35 after separating motion
 domains). A stationary plate and a retracting rib may share paint; the
 renderer may not move both by transforming their original material batch.
@@ -57,12 +71,12 @@ a separate builder in its own metres.
 
 ![Installed aft hangar visible through the open starboard mouth](refit-aft.jpg)
 
-The near fitted Republic flight deck preset uses 90,348 indexed triangles
-in 107 source draws (129 after motion partition), with 7,069,176 bytes
+The near fitted Republic flight deck preset uses 90,244 indexed triangles
+in 107 source draws (129 after motion partition), with 7,067,016 bytes
 of measured builder geometry and texture data.
 This is a Models packet measurement, not a claim about mobile frame rates.
 
-To reproduce all ten HD views with the shared Babylon inspection rig:
+To reproduce all twelve HD views with the shared Babylon inspection rig:
 
 ```sh
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/venator-hd asset-packs/star-wars/spacecraft/ships/venator/refit-hd.json
@@ -116,8 +130,8 @@ than floating in place when it separates. **Dorsal door ribs** also changes
 both the resistance and the flexibility of each shutter. Simulated damage
 belongs to the current inspection session, not to the intact builder preset.
 
-The default Near exterior has 39 response records (6,634 bytes total as UTF-8
-JSON, including the section recipe). The Near build has 42,010 triangles in
+The default Near exterior has 55 response records (9,066 bytes total as UTF-8
+JSON, including the section recipe). The Near build has 41,906 triangles in
 73 model draws, with or without damage enabled.
 
 **Try it:** open the Venator card and select **Flight mode**, then check

@@ -9,12 +9,35 @@ import type { Paint, Skin } from "./skin";
 /** @param a - Lower limit. @param b - Upper limit. @param t - Normalized ordinate. @returns Interpolated coordinate. */
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** The inspection edition lifts only the upper lip. The historic signed
+ * drawing omits this kit entirely, including the replacement fittings. */
+interface WingKit {
+  /** Upper-lip displacement in drawing metres at the given Z station. */
+  readonly rise: (z: number) => number;
+  /** Aft/fore service runs; the waist owns the centre opening separately. */
+  readonly service: (a: Frame, b: Frame) => boolean;
+  /** The framed side bay and optional fitted room. */
+  readonly waist: () => void;
+  /** True where the lower skin already includes the painted bars. */
+  readonly fin: (station: number) => boolean;
+  /** Decorate the new shoulder instead of projecting the old manifolds. */
+  readonly shoulder: () => void;
+}
+
+/** @param f - Original frame. @param kit - Optional upper-rail displacement.
+ * @returns A frame for the dorsal face only. The keel retains its own bevel. */
+function crown(f: Frame, kit?: WingKit): Frame {
+  if (!kit) return f;
+  return [f[0], f[1], f[2], f[3], f[4] + kit.rise(f[0])];
+}
+
 /** Staggered plate joints ride the ruled wing. The stations used at a joint
  * belong to the skin underneath it, so relief follows both changes of slope.
  * @param m - Assembly. @param a - Aft frame. @param b - Fore frame.
  * @param face - Dorsal or ventral sign. @param key - Stable variation key.
+ * @param kit - Optional refit used only when drawing upper plates.
  */
-function armour(m: Skin, a: Frame, b: Frame, face: number, key: number): void {
+function armour(m: Skin, a: Frame, b: Frame, face: number, key: number, kit?: WingKit): void {
   const normal = face > 0 ? up : down;
   const span = b[0] - a[0],
     width = (a[2] - a[1] + b[2] - b[1]) / 2;
@@ -29,7 +52,8 @@ function armour(m: Skin, a: Frame, b: Frame, face: number, key: number): void {
         ? Math.ceil(sweep / 15)
         : 1
       : Math.ceil(span / (m.level === 1 ? 62 : 21));
-  const at = (f: Frame, u: number, lift = 0) => plate(f, mix(f[1], f[2] - trim(f), u), face, lift);
+  const at = (f: Frame, u: number, lift = 0) =>
+    plate(crown(f, kit), mix(f[1], f[2] - trim(f), u), face, lift);
   const cols = m.level === 2 ? (tapered ? 3 : 1) : Math.ceil(width / (m.level === 1 ? 51 : 18));
   if (m.level !== 2 && face === 1) {
     const seam = (f: Frame, u: number) => at(f, u, 0.5);
@@ -96,31 +120,31 @@ function armour(m: Skin, a: Frame, b: Frame, face: number, key: number): void {
 }
 
 /** @param m - Receiving wing. @param a - Aft frame. @param b - Forward frame.
- * @param waist - Optional fitted waist, replacing the entire original solid wall.
- * @param service - Optional station treatment; return true after replacing the inset wall.
+ * @param kit - Optional refit for the upper edge, service strip and fitted aperture.
  * Both overhanging lips wrap the recessed wall. Interrupted repeating details give
  * the perimeter a readable metre scale even at an oblique viewing angle.
  */
-function belt(
-  m: Skin,
-  a: Frame,
-  b: Frame,
-  waist?: () => void,
-  service?: (a: Frame, b: Frame) => boolean,
-): void {
+function belt(m: Skin, a: Frame, b: Frame, kit?: WingKit): void {
   const run = b[0] - a[0],
     width = b[2] - a[2],
     axis: Vec3 = [run, 0, -width];
   const count = Math.ceil(Math.hypot(run, width) / (m.level === 0 ? 14 : m.level === 1 ? 38 : 250));
   const at = (s: number) => section(mix(a[0], b[0], s));
-  const side = (f: Frame, y: number, recess = 0): Vec3 => [f[2] - recess, f[4] * y, f[0]];
+  // Translate both upper edges by the *same* rise, keeping the rolled lip
+  // its original thickness. Scaling the whole section would lower the sill.
+  const rise = (f: Frame, sign: number) => (sign > 0 && kit ? kit.rise(f[0]) : 0);
+  const side = (f: Frame, y: number, recess = 0): Vec3 => [
+    f[2] - recess,
+    f[4] * y + rise(f, y),
+    f[0],
+  ];
   const recessed = (f: Frame) => Math.min(4, trim(f) * 0.53);
   const portal = a[0] === -157;
   for (const sign of [-1, 1]) {
     const normal = sign === 1 ? up : down;
     const edge = (f: Frame, t: number, lift = 0): Vec3 => [
       f[2] - trim(f) * (1 - t),
-      sign * (f[4] + 1 - t + lift),
+      sign * (f[4] + 1 - t + lift) + rise(f, sign),
       f[0],
     ];
     const rail = (p: Frame, q: Frame, l: number, r: number, paint: Paint, lift = 0) => {
@@ -149,7 +173,7 @@ function belt(
       side(a, sign * 0.73, recessed(a)),
     );
   }
-  if (a[0] === -355 && !service) {
+  if (a[0] === -355 && !kit) {
     // The transom outboard of the engine mounts has a solid, ribbed skirt.
     const panel = (paint: Paint, p: Frame, q: Frame, height: number, bump: number) => {
       const corner = (f: Frame, sign: number): Vec3 => [f[2], sign * f[4] * height, f[0] - bump];
@@ -178,11 +202,11 @@ function belt(
     const pt = (f: Frame, h: number) => side(f, h, recessed(f) * (1 - relief));
     m.face(paint, axis, pt(p, low), pt(q, low), pt(q, high), pt(p, high));
   };
-  if (portal && waist) {
-    waist();
+  if (portal && kit) {
+    kit.waist();
     return;
   }
-  if (service?.(a, b)) return;
+  if (kit?.service(a, b)) return;
   wall("carbon", 0, 1, -0.73, 0.73, 0);
   if (portal) {
     // Two luminous gates recessed into the waist under the projecting deck edge.
@@ -250,9 +274,10 @@ function bulkhead(m: Skin, f: Frame, normal: Vec3): void {
 
 /** @param m - Positive half, mirrored at emission. Decorate the rear fins with diminishing
  * bars and the two large sloping panels either side of the central flight deck with roundels.
+ * @param kit - Follow the actual upper skin at every livery sample.
  */
-function markings(m: Skin): void {
-  const pt = (x: number, z: number, lift = 0.71) => plate(section(z), x, 1, lift);
+function markings(m: Skin, kit?: WingKit): void {
+  const pt = (x: number, z: number, lift = 0.71) => plate(crown(section(z), kit), x, 1, lift);
   const scarlet = m.params.livery === "scarlet";
   const bands = scarlet ? 3 : 5;
   for (let j = 0; j < bands; j++) {
@@ -302,17 +327,9 @@ export function wing(m: Skin, seed: number): void {
 
 /** @param m - Reflected or positive wing.
  * @param seed - Stable variation for the individual plates.
- * @param waist - Optional replacement for the wall under the deck lip.
- * @param service - Optional replacement for recessed machinery between successive frames.
- * @param fin - Optional transverse recognition livery cut into the underlying plate.
+ * @param kit - Optional inspection drawing. Its roof, upper lip and markings must agree.
  */
-export function plateWing(
-  m: Skin,
-  seed: number,
-  waist?: () => void,
-  fin?: (station: number) => boolean,
-  service?: (a: Frame, b: Frame) => boolean,
-): void {
+export function plateWing(m: Skin, seed: number, kit?: WingKit): void {
   for (const [i, a] of frames.entries()) {
     const b = frames[i + 1];
     if (i === 0) bulkhead(m, a, aft);
@@ -320,10 +337,10 @@ export function plateWing(
       bulkhead(m, a, bow);
       break;
     }
-    armour(m, a, b, 1, seed ^ (i * 11737));
-    if (!fin?.(a[0])) armour(m, a, b, -1, seed ^ (i * 7199 + 5787));
-    belt(m, a, b, waist, service);
+    armour(m, a, b, 1, seed ^ (i * 11737), kit);
+    if (!kit?.fin(a[0])) armour(m, a, b, -1, seed ^ (i * 7199 + 5787));
+    belt(m, a, b, kit);
   }
-  markings(m);
-  fittings(m);
+  markings(m, kit);
+  fittings(m, kit?.shoulder);
 }

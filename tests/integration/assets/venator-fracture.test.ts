@@ -91,13 +91,23 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   expect("Fracture components" in ordinary.facts).toBe(false);
   expect(ordinary.facts["Mounted rooms"]).toBe(0);
   expect(enabled.facts["Mounted rooms"]).toBe(0);
-  expect(ordinary.facts).toMatchObject({ Triangles: 42010, Draws: 73 });
+  expect(ordinary.facts).toMatchObject({ Triangles: 41906, Draws: 73 });
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
-  expect(enabled.fracture?.components.length).toBe(39);
-  // Both independently moving roll seals now retain their own material
-  // response in addition to the eight drive profiles, with no new buffers.
-  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(6700);
+  const recipe = enabled.fracture;
+  if (!recipe) throw Error("Missing Venator response");
+  const shoulder = /^(port|starboard)(Turret|Light)[1-4]$/u;
+  const additions = recipe.components.filter((item) => shoulder.test(item.part));
+  const components = recipe.components.filter((item) => !shoulder.test(item.part));
+  // Keep the original 39-owner budget intact. Each rigid shoulder fitting
+  // has its own small response and can only depend on the adjacent wing.
+  expect(components).toHaveLength(39);
+  expect(Buffer.byteLength(JSON.stringify({ ...recipe, components }))).toBeLessThan(6700);
+  expect(additions).toHaveLength(16);
+  for (const item of additions) {
+    expect(item.supports).toEqual([item.part.startsWith("port") ? "portWing" : "starboardWing"]);
+    expect(Buffer.byteLength(JSON.stringify(item))).toBeLessThan(180);
+  }
 }, 30000);
 
 it.each(["near", "mid", "far"])(
