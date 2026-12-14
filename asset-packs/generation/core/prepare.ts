@@ -216,7 +216,7 @@ export function prepareMap(input: unknown): {
   const ranks = new Map(canonical.features.map((f) => [f.id, areaSize(f)]));
   const contextAt = (p: XZ, floor?: number): Context => {
     const scopes = contextual(pointBounds(p)).filter(
-      (f) => contains(f, p) && (f.floor === undefined || f.floor === (floor ?? 0)),
+      (f) => contains(f, p) && (canonical.mode !== "interior" || (f.floor ?? 0) === (floor ?? 0)),
     );
     // Wide defaults first, then more specific geometry; explicit higher
     // priority wins even in overlap. Zero-valued axes remain own values.

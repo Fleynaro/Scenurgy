@@ -17,6 +17,8 @@ import { boundsOf, inBounds, owner, pointInPolygon, segmentDistance } from "./ge
 import type { Obligation, Prepared } from "./prepare";
 import { compareId, touches } from "./spatial";
 
+type AssetEnvelope = Omit<Asset, "meshes">;
+
 type RequiredPlacement = Readonly<{
   obligation: Obligation;
   pivot: XZ;
@@ -24,7 +26,7 @@ type RequiredPlacement = Readonly<{
   at: XYZ;
   yaw: number;
   reservation: Reservation;
-  asset: Asset;
+  asset: AssetEnvelope;
 }>;
 type Failed = Readonly<{ obligation: Obligation; issue: Issue }>;
 export type RequiredPlan = Readonly<{
@@ -42,7 +44,7 @@ function rotate(p: XZ, yaw: number): XZ {
   return { x: p.x * c + p.z * s, z: p.z * c - p.x * s };
 }
 
-function nominal(asset: Asset): XYZ {
+function nominal(asset: AssetEnvelope): XYZ {
   return (
     asset.anchor ?? {
       x: (asset.min.x + asset.max.x) / 2,
@@ -52,7 +54,11 @@ function nominal(asset: Asset): XYZ {
   );
 }
 
-function measure(asset: Asset, at: XYZ, yaw: number): { bounds: Bounds; corners: readonly XZ[] } {
+function measure(
+  asset: AssetEnvelope,
+  at: XYZ,
+  yaw: number,
+): { bounds: Bounds; corners: readonly XZ[] } {
   const corners = [
     { x: asset.min.x, z: asset.min.z },
     { x: asset.max.x, z: asset.min.z },
@@ -176,7 +182,7 @@ function failure(o: Obligation, code: Issue["code"], message: string): Failed {
   };
 }
 
-function orientation(a: Asset, desired: number): number {
+function orientation(a: AssetEnvelope, desired: number): number {
   return desired - (a.frontYaw ?? 0);
 }
 
@@ -204,7 +210,10 @@ export async function placeRequired(
     }
     let done = false;
     let declined: Issue | undefined;
-    const perAsset = new Map<string, Awaited<ReturnType<Resolve>>>();
+    const perAsset = new Map<
+      string,
+      { asset: AssetEnvelope; issue?: never } | { issue: Issue; asset?: never }
+    >();
     for (const point of o.points) {
       if (signal?.aborted) break;
       const { surface, blocked } = siteFor(point, !o.area);
@@ -222,7 +231,23 @@ export async function placeRequired(
       const key = JSON.stringify(Object.entries(context).sort());
       let result = perAsset.get(key);
       if (!result) {
-        result = await resolve(request);
+        const geometry = await resolve(request);
+        if (geometry.asset) {
+          const { classId, providerId, params, min, max, frontYaw, anchor } = geometry.asset;
+          result = {
+            asset: {
+              classId,
+              providerId,
+              params,
+              min,
+              max,
+              ...(frontYaw !== undefined ? { frontYaw } : {}),
+              ...(anchor !== undefined ? { anchor } : {}),
+            },
+          };
+        } else {
+          result = geometry;
+        }
         perAsset.set(key, result);
       }
       if (!result.asset) {
@@ -304,15 +329,12 @@ export async function projectRequired(
         dependencies.set(JSON.stringify(address), address);
       continue;
     }
-    const geometry =
-      lod === 2
-        ? { asset: p.asset }
-        : await resolve({
-            ...p.request,
-            providerId: p.asset.providerId,
-            lod,
-            ...(signal ? { signal } : {}),
-          });
+    const geometry = await resolve({
+      ...p.request,
+      providerId: p.asset.providerId,
+      lod,
+      ...(signal ? { signal } : {}),
+    });
     if (!geometry.asset) {
       issues.push({ ...geometry.issue, source: p.obligation.source });
       continue;

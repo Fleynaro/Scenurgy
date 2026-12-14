@@ -118,7 +118,7 @@ describe("source-scoped Vector World preparation", () => {
       features,
     });
     expect(compiled.contextAt(p)).toEqual({ scifi: 0.72, gothic: 0, royal: 0.9 });
-    expect(compiled.contextAt({ x: 14, z: 13 }, 1)).toEqual({
+    expect(compiled.contextAt(p, 1)).toEqual({
       scifi: 0.72,
       gothic: 0.64,
       cost: 0.99,
