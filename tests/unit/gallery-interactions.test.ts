@@ -199,3 +199,49 @@ it("retains in-flight and stopped states by address only for compatible represen
     engine.dispose();
   }
 });
+
+it("keeps fractional landings exact, holds between them and invalidates a changed route", () => {
+  const control: MechanismControl = {
+    ...east,
+    stops: [
+      { id: "floor0", label: "Lobby", value: 0 },
+      { id: "floor1", label: "Gallery", value: 1 / 3 },
+      { id: "floor2", label: "Roof", value: 1 },
+    ],
+  };
+  const route: MechanismManifest = { schemaVersion: 1, controls: [control] };
+  const lift = createInteractionPlayer(route, [], vi.fn());
+  expect(() => {
+    lift.target(control, 0.33);
+  }).toThrow(/target/u);
+  lift.target(control, 1 / 3);
+  lift.advance(1);
+  expect(lift.read(control).current).toBe(1 / 3);
+  const replacement: MechanismControl = {
+    ...control,
+    stops: [
+      { id: "floor0", label: "Lobby", value: 0 },
+      { id: "floor1", label: "Gallery", value: 0.5 },
+      { id: "floor2", label: "Roof", value: 1 },
+    ],
+  };
+  const changed = createInteractionPlayer(
+    { ...route, controls: [replacement] },
+    [],
+    vi.fn(),
+    lift.checkpoint(),
+  );
+  expect(changed.read(replacement).current).toBe(0);
+  lift.target(control, 1);
+  lift.advance(0.25);
+  lift.target(control);
+  const held = lift.read(control);
+  expect(held.moving).toBe(false);
+  expect(held.current).toBeGreaterThan(1 / 3);
+  expect(held.current).toBeLessThan(1);
+  const continued = createInteractionPlayer(route, [], vi.fn(), lift.checkpoint());
+  expect(continued.read(control)).toEqual(held);
+  continued.initial();
+  continued.advance(1);
+  expect(continued.atRest()).toBe(true);
+});

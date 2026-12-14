@@ -169,3 +169,38 @@ test("ordinary non-interactive assets expose no inert control in either view", a
   await expect(button("Interact")).toHaveCount(0);
   await noRebuild();
 });
+
+test("named lift destinations drive the installed cabin and allow a mid-trip hold", async ({
+  page,
+}, info) => {
+  const { button, current, settled, frame, noRebuild } = await workbench(
+    page,
+    "star-wars%2Fjedi-temple-lift",
+  );
+  await button("Interact").click();
+  const destination = page.getByLabel("Destination", { exact: true });
+  await expect(page.getByLabel("Target position")).toHaveCount(0);
+  await expect(destination).toHaveValue("lower");
+  await settled(0);
+  const lower = await frame();
+  await page.screenshot({ path: info.outputPath("lift-lower.png") });
+  await destination.selectOption("upper");
+  await expect
+    .poll(async () => Number(await current.getAttribute("data-current")))
+    .toBeGreaterThan(0);
+  await button("Stop").click();
+  const held = Number(await current.getAttribute("data-current"));
+  expect(held).toBeGreaterThan(0);
+  expect(held).toBeLessThan(1);
+  await settled(held);
+  await expect(destination.locator("option:checked")).toContainText("Stopped");
+  await page.screenshot({ path: info.outputPath("lift-held.png") });
+  await destination.selectOption("upper");
+  await settled(1);
+  expect(await frame()).not.toBe(lower);
+  await page.screenshot({ path: info.outputPath("lift-upper.png") });
+  await button("Initial · Lower landing").click();
+  await settled(0);
+  expect(await frame()).toBe(lower);
+  await noRebuild();
+});

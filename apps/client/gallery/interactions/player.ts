@@ -26,7 +26,12 @@ export interface InteractionContinuation {
 /** @param control - Stable, validated provider declaration. @returns Conservative
  * exact check: changing the label is harmless, changing a pivot is not. */
 function signature(control: MechanismControl) {
-  return JSON.stringify([control.initial, control.durationTicks, control.outputs]);
+  return JSON.stringify([
+    control.initial,
+    control.durationTicks,
+    control.stops?.map(({ id, value }) => [id, value]),
+    control.outputs,
+  ]);
 }
 
 /** A pre-transform may include shear after composing a hinge and an axial

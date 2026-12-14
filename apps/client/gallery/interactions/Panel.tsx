@@ -34,6 +34,21 @@ export function InteractionPanel({
   useSyncExternalStore(player.subscribe, player.revision);
   if (!control) return null;
   const { current, target, moving } = player.read(control);
+  const { stops } = control;
+  const destination = stops?.find((stop) => stop.value === target);
+  const initial = stops?.find((stop) => stop.value === control.initial);
+  // A stopped stroke can lie between two named destinations. Keep that
+  // reading visible without inventing a new commandable landing.
+  const halt = (
+    <button
+      disabled={!moving}
+      onClick={() => {
+        player.target(control);
+      }}
+    >
+      Stop
+    </button>
+  );
   return (
     <section className="interaction-panel" aria-label="Live controls">
       {!compact && <p>Move parts on this model. Regenerating creates a new instance.</p>}
@@ -64,49 +79,72 @@ export function InteractionPanel({
           </output>
         </div>
         {control.path?.length ? <small>{control.path.join(" / ")}</small> : null}
-        <label className="interaction-target">
-          <span>
-            Target <b>{percent(target)}</b>
-          </span>
-          <input
-            aria-label="Target position"
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            value={Math.round(target * 100)}
-            aria-valuetext={percent(target)}
-            onChange={(event) => {
-              player.target(control, event.currentTarget.valueAsNumber / 100);
-            }}
-          />
-        </label>
-        <div className="interaction-actions">
-          <button
-            disabled={target === 0}
-            onClick={() => {
-              player.target(control, 0);
-            }}
-          >
-            Close
-          </button>
-          <button
-            disabled={!moving}
-            onClick={() => {
-              player.target(control);
-            }}
-          >
-            Stop
-          </button>
-          <button
-            disabled={target === 1}
-            onClick={() => {
-              player.target(control, 1);
-            }}
-          >
-            Open
-          </button>
-        </div>
+        {stops ? (
+          <>
+            <label className="interaction-target">
+              Destination
+              <select
+                aria-label="Destination"
+                value={destination?.id ?? ""}
+                onChange={(event) => {
+                  const next = stops.find((stop) => stop.id === event.currentTarget.value);
+                  if (next) player.target(control, next.value);
+                }}
+              >
+                {!destination && (
+                  <option value="" disabled>
+                    Stopped · {percent(target)}
+                  </option>
+                )}
+                {stops.map((stop) => (
+                  <option key={stop.id} value={stop.id}>
+                    {stop.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {halt}
+          </>
+        ) : (
+          <>
+            <label className="interaction-target">
+              <span>
+                Target <b>{percent(target)}</b>
+              </span>
+              <input
+                aria-label="Target position"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value={Math.round(target * 100)}
+                aria-valuetext={percent(target)}
+                onChange={(event) => {
+                  player.target(control, event.currentTarget.valueAsNumber / 100);
+                }}
+              />
+            </label>
+            <div className="interaction-actions">
+              <button
+                disabled={target === 0}
+                onClick={() => {
+                  player.target(control, 0);
+                }}
+              >
+                Close
+              </button>
+              {halt}
+              <button
+                disabled={target === 1}
+                onClick={() => {
+                  player.target(control, 1);
+                }}
+              >
+                Open
+              </button>
+            </div>
+          </>
+        )}
         <button
           className="interaction-home"
           disabled={target === control.initial}
@@ -114,7 +152,7 @@ export function InteractionPanel({
             player.target(control, control.initial);
           }}
         >
-          Initial · {percent(control.initial)}
+          Initial · {initial?.label ?? percent(control.initial)}
         </button>
       </div>
     </section>
