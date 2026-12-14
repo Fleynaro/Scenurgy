@@ -5,7 +5,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
-import type { GalleryModel } from "@scenurgy/asset-sdk";
+import type { GalleryModel, AssetBounds } from "@scenurgy/asset-sdk";
 import { orbitRadius, reviewElevation } from "../gallery/rendering/bounds";
 import { mechanismFrame } from "./mechanism-frame";
 import { mountMechanismDraws } from "./mechanism-draws";
@@ -14,9 +14,14 @@ import { mountMechanismDraws } from "./mechanism-draws";
  * synthesized room: neither a staged picture nor an orbit can grant walking.
  * @param canvas - The Player's single owned surface.
  * @param model - Measured material ranges of the installed provider.
+ * @param scope - Optional measured frame for additional physical participants.
  * @returns A presentation lease, with no actuation or clock authority. */
-export function createMechanismStudio(canvas: HTMLCanvasElement, model: GalleryModel) {
-  const bounds = mechanismFrame(model);
+export function createMechanismStudio(
+  canvas: HTMLCanvasElement,
+  model: GalleryModel,
+  scope?: AssetBounds,
+) {
+  const bounds = mechanismFrame(model, scope);
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
   const scene = new Scene(engine);
   try {
@@ -70,6 +75,7 @@ export function createMechanismStudio(canvas: HTMLCanvasElement, model: GalleryM
     return {
       scene,
       engine,
+      key,
       project,
       dispose() {
         window.removeEventListener("resize", fit);

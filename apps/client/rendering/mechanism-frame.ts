@@ -1,4 +1,4 @@
-import type { GalleryModel } from "@scenurgy/asset-sdk";
+import type { GalleryModel, AssetBounds } from "@scenurgy/asset-sdk";
 import {
   compileRigidStroke,
   type MechanismOutput,
@@ -12,10 +12,16 @@ const axes = [0, 1, 2] as const;
  * certificate: an object may slide, turn, then slide again, and a hinge can
  * peak between any two observed frames. Bounds are camera data, never draws.
  * @param model - Post-validation, signed provider geometry.
+ * @param scope - Optional participant travel area in the same model frame.
  * @returns An enclosing box for every indexed vertex through all allowed poses. */
-export function mechanismFrame(model: GalleryModel) {
+export function mechanismFrame(model: GalleryModel, scope?: AssetBounds) {
   const low: Vector = [Infinity, Infinity, Infinity];
   const high: Vector = [-Infinity, -Infinity, -Infinity];
+  if (scope)
+    for (const i of axes) {
+      low[i] = scope.min[i];
+      high[i] = scope.max[i];
+    }
   const moving = new Map<string, RigidStroke>();
   for (const control of model.mechanisms?.controls ?? []) {
     const chains = new Map<string, MechanismOutput[]>();

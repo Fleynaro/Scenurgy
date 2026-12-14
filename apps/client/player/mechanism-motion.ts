@@ -1,5 +1,4 @@
 import type { Scene } from "@babylonjs/core/scene";
-import type { MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
 import {
   createMechanismState,
   MECHANISM_TICKS_PER_SECOND,
@@ -97,11 +96,11 @@ export type WorldMechanismMotion = ReturnType<typeof worldMechanismMotion>;
 
 /** Same 60 Hz clock for inspection-only scenes. Native Levels uses the
  * physics step instead; never advance both clocks for the same owner. */
-export function mountInspectionClock(
+export function mountInspectionClock<Frame>(
   scene: Scene,
-  motion: WorldMechanismMotion,
+  motion: { advance(): Frame },
   current: () => boolean,
-  project: (poses: readonly MechanismPose[]) => void,
+  project: (poses: Frame) => void,
   refresh: () => void,
 ) {
   const interval = 1000 / MECHANISM_TICKS_PER_SECOND;
