@@ -34,7 +34,7 @@ interface Ready {
   readonly departed: AbstractMesh[];
 }
 
-type Step = number | "wait";
+type Step = number | "wait" | "drain";
 type Upload = Generator<Step, Ready>;
 
 /**
@@ -193,7 +193,7 @@ function* build(
       mesh.receiveShadows = !part.unlit && !horizon.has(part);
       mesh.freezeWorldMatrix();
       const shadow = caster ? shadows : undefined;
-      if (old && !drawable(mesh, shadow)) warming.push([mesh, shadow]);
+      if (old) warming.push([mesh, shadow]);
       yield incoming;
     }
     if (caster) casters.push(mesh);
@@ -221,7 +221,7 @@ function* build(
   // window if a shader cannot become ready.
   for (let pass = 0; warming.length; pass++) {
     if (pass >= 600) throw Error("The next window's materials did not compile.");
-    yield "wait";
+    yield pass ? "wait" : "drain";
     let write = 0;
     for (const pair of warming) {
       if (!drawable(...pair)) warming[write++] = pair;
@@ -283,6 +283,7 @@ interface Pending {
   readonly work: Upload;
   readonly resolve: (frame: FrameData) => void;
   readonly reject: (failure: unknown) => void;
+  needsDrain?: boolean;
   ready?: Ready;
 }
 
@@ -365,11 +366,21 @@ export class WindowStream {
     pending.reject(new DOMException("Cancelled window", "AbortError"));
   }
 
+  /** Do not start synchronous driver queries behind a backlog of draws. */
+  get needsDrain() {
+    return this.pending?.needsDrain ?? false;
+  }
+
   /** One call per render opportunity, including when movement has stopped.
    * Check time, steps and submitted payload after every indivisible draw.
    * A slow GL call or an oversized single mesh can overshoot the target.
-   * @param idle - No scene draw, held input or inertia on this tick. */
-  pump(idle = false) {
+   * @param idle - No scene draw, held input or inertia on this tick.
+   * @param clear - No presentation fences outstanding for shader warmup. */
+  pump(idle = false, clear = true) {
+    if (this.pending?.needsDrain) {
+      if (!clear) return;
+      this.pending.needsDrain = false;
+    }
     if (!this.retirement && (!this.pending || this.pending.ready)) return;
     const start = this.now();
     // Give spare time to a stationary scene. An active camera always uses
@@ -391,6 +402,10 @@ export class WindowStream {
               pending.stats.overlapBytes = step.value.overlapBytes;
               pending.stats.elapsedMs = this.now() - pending.started;
               pending.resolve(pending.frame);
+              return;
+            }
+            if (step.value === "drain") {
+              pending.needsDrain = true;
               return;
             }
             if (step.value === "wait") return;

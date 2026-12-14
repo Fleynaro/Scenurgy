@@ -265,3 +265,15 @@ it("computes vertex alpha in the transfer clone without mutating pinned template
   expect(part).not.toHaveProperty("vertexAlpha");
   expect(packetBytes(copy)).toBeGreaterThan(packetBytes(packet));
 });
+
+it("does no shader readiness queries behind an outstanding WebGL command fence", async () => {
+  const { stream, old, next, readiness } = sceneForTest();
+  const candidate = stream.prepare(Promise.resolve(next), old);
+  await Promise.resolve();
+  for (let i = 0; i < 50; i++) stream.pump(false, false);
+  expect(stream.needsDrain).toBe(true);
+  expect(readiness).not.toHaveBeenCalled();
+  for (let i = 0; i < 20; i++) stream.pump(false, true);
+  expect(readiness).toHaveBeenCalledTimes(2);
+  expect(stream.commit(await candidate).retained).toBe(1);
+});

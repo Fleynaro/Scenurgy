@@ -16,6 +16,7 @@ import type { FlightSession } from "../rendering/flight";
 import { viewpoints } from "./cameras";
 import { surfaces } from "./materials";
 import type { FrameData, VectorGateway } from "./gateway";
+import { PresentationQueue } from "./pacing";
 import { follow } from "./follow";
 import { install, WindowStream, type UploadStats } from "./residency";
 import { pageKey } from "./window";
@@ -55,6 +56,10 @@ export function present(
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: false });
   try {
     const scene = new Scene(engine);
+    const queue = new PresentationQueue(
+      engine.webGLVersion >= 2 ? canvas.getContext("webgl2") : null,
+    );
+    let presentable = true;
     const instrumentation = new SceneInstrumentation(scene);
     scene.useRightHandedSystem = true;
     scene.skipPointerMovePicking = true;
@@ -122,6 +127,7 @@ export function present(
       for (const mesh of stars) mesh.isVisible = !scene.clipPlane;
     });
     const flight = createFlightView<string>({
+      manual: true,
       canvas,
       scene,
       // A distant owner might extend far outside the page. It must not
@@ -130,6 +136,7 @@ export function present(
       expand: (eye) =>
         follow(eye, frame.center, frame.radius, {
           anticipate: !!frame.horizon,
+          canPublish: () => presentable,
           load: (center) =>
             stream.prepare(
               gateway.generate(
@@ -260,8 +267,14 @@ export function present(
           Math.abs(camera.inertialPanningX) +
           Math.abs(camera.inertialPanningY);
         const idle = settled && !dirty && !moving && !flight.hasInput;
-        stream.pump(idle);
-        if (idle) return;
+        const at = performance.now();
+        queue.poll(at);
+        stream.pump(idle, queue.clear);
+        // Polling and motion continue on every animation tick. While the
+        // next window needs its first shader queries, stop adding GPU debt.
+        presentable = queue.available && !stream.needsDrain;
+        if (session && !idle && flight.advance(presentable)) dirty = Math.max(dirty, 1);
+        if (idle || !presentable || (session && !dirty && settled)) return;
         dirty = Math.max(0, dirty - 1);
         // Reserve depth precision for centimetre-scale curbs. A five-centimetre
         // street near plane also used at 400 m would alias separate asphalt
@@ -275,6 +288,7 @@ export function present(
             Math.min(0.9, scene.activeCamera.position.y * 0.0038),
           );
         scene.render();
+        if (settled || firstReady) queue.submit(at);
         if (session) {
           // Logical and projected coordinates allow visual QA to distinguish
           // genuine travel from a reset or an apparent origin jump.
@@ -349,6 +363,7 @@ export function present(
         resize.disconnect();
         engine.stopRenderLoop();
         for (const name of events) canvas.removeEventListener(name, wake);
+        queue.dispose();
         flight.dispose();
         stream.cancel();
         instrumentation.dispose();

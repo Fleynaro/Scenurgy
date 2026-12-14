@@ -3,12 +3,13 @@ import { follow } from "../../apps/client/generation/follow";
 import type { FrameData } from "../../apps/client/generation/gateway";
 import type { Page } from "@scenurgy/generation-pack";
 
-function fixture(center: Page, radius: 0 | 1, anticipate = false) {
+function fixture(center: Page, radius: 0 | 1, anticipate = false, canPublish = () => true) {
   const requests: { page: Page; accept(): void; reject(): void }[] = [];
   const installed: Page[] = [];
   let cancelled = 0;
   const range = follow({ position: [0, 8, 0], yaw: 0.31, pitch: -0.2 }, center, radius, {
     anticipate,
+    canPublish,
     load(page) {
       return new Promise<FrameData>((resolve, reject) => {
         requests.push({
@@ -147,4 +148,22 @@ describe("automatic window handoff", () => {
     range.project([-23, 8, 75], [-31, 0]);
     expect(requests).toHaveLength(2);
   });
+});
+
+it("does not move picking or native authority while presentation is deferred", async () => {
+  let clear = false;
+  const { range, requests, installed } = fixture({ x: 0, z: 0 }, 1, true, () => clear);
+  const attempt = () => range.project([150, 8, 64], [8, 0]);
+  attempt();
+  requests[0]?.accept();
+  await Promise.resolve();
+  for (let n = 0; n < 6; n++) {
+    expect(attempt().origin).toEqual([64, 64]);
+    expect(range.guard([300, 64])).toEqual([256, 64]);
+  }
+  expect(installed).toHaveLength(0);
+  clear = true;
+  expect(attempt().origin).toEqual([192, 64]);
+  expect(installed).toEqual([{ x: 1, z: 0 }]);
+  expect(range.guard([300, 64])).toEqual([300, 64]);
 });

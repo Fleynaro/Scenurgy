@@ -13,6 +13,9 @@ export function offset({ x, z }: Page): Vec2 {
 
 interface Demand {
   readonly anticipate?: boolean;
+  /** A prepared candidate can replace picking, shadows and origin only
+   * on the same presentation opportunity as its first submitted draw. */
+  canPublish?(): boolean;
   load(page: Page): Promise<FrameData>;
   cancel(): void;
   replace(frame: FrameData): void;
@@ -155,7 +158,7 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     } else if (speculative && !accepted) {
       speculative = false;
       demand.notice("Loading page " + key);
-    } else if (accepted) {
+    } else if (accepted && (demand.canPublish?.() ?? true)) {
       // Synchronous handoff on the active presentation tick. Flight keeps
       // its TargetCamera, mouse capture, held actions and logical pose.
       try {

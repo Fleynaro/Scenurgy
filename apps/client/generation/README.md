@@ -297,3 +297,42 @@ test-only WebGL fences showed 16 draws still queued near the long east
 gap, with no corresponding main-thread long task. The software renderer
 remains a bottleneck. Staging can extend travel time to the next window
 even as it reduces the synchronous spike; the ground guard stays enabled.
+
+#### Holding a movement key (separate probe)
+
+Releasing a key at the first loading message, as above, missed a second
+pathology. With a key **held**, a camera could continually enqueue new
+views of a million triangles, even while clamped to exactly the same
+pose. Driver queries could then wait behind many outstanding frames.
+
+The [WebGL2 presentation queue](pacing.ts) now polls, without waiting,
+at most two fences on the existing canvas. A slow fence reduces the
+queue to a single view. Camera simulation and upload work get a tick
+independently of presentation. The GPU receives the latest pose when
+ready rather than a backlog of stale views. Until then the pick camera
+and resident origin remain those of the previous submitted draw.
+Initial material queries wait for prior presentation fences to drain.
+No forced finish, timeout wait, quality change or resolution reduction
+is involved. Context loss discards invalid handles; WebGL1 or failed
+syncs fall back to normal frame submission.
+
+One 33.5-second Shift+D hold from the same Aerial view on the newer road
+layout, before/after queue control (same seed, viewport and quality):
+
+| Metric | Earlier staged uploads | Bounded presentation |
+| --- | ---: | ---: |
+| Native handoffs completed during the hold | 0 | 5 |
+| Furthest logical X (start −46.72 m) | 128 m | 768 m |
+| Longest main-thread task | 5,122 ms | 181 ms |
+| Longest animation callback gap | 5,122 ms | 141 ms |
+| Longest measured GL program status call | 3,941 ms | 58 ms |
+
+The initial Aerial captures were byte-identical (1,996 templates and
+977,893 triangles). The first worker delivery arrived after about two
+seconds in the old run, but only 49 new mesh readiness checks finished
+during the hold. The five new shadow passes used 13–32 ms of JS each.
+These are software WebGL results, **not** displayed FPS: animation ticks
+are not all rendered frames. SwiftShader still took seconds to complete
+some views. This probe kept the original native edge guard and the eye
+still waited 2.8–8.5 seconds per window there. Never infer seamless
+boosted travel from the short JS times alone.

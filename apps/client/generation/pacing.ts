@@ -1,0 +1,72 @@
+/**
+ * Keep only a short FIFO of presented draws. On busy devices Babylon
+ * can otherwise submit many views before the compositor applies pressure.
+ * A seemingly cheap shader query behind those views then blocks JS until
+ * the driver has caught up. Fences are advisory; never wait or force a
+ * flush, and never couple camera time or packet reception to this queue.
+ */
+export class PresentationQueue {
+  private readonly frames: { sync: WebGLSync; at: number }[] = [];
+  private fault = false;
+  private slow = false;
+
+  /** @param gl - Public WebGL2 context of this canvas, absent on WebGL1. */
+  constructor(private readonly gl: WebGL2RenderingContext | null) {}
+
+  /** @param at - Monotonic frame time. Poll once per outstanding frame at
+   * most, and return immediately on the first unfinished one. */
+  poll(at: number) {
+    const gl = this.gl;
+    if (!gl || this.fault) return;
+    if (gl.isContextLost()) {
+      // The previous context already relinquished these invalid handles.
+      this.frames.length = 0;
+      this.slow = false;
+      return;
+    }
+    while (this.frames.length) {
+      const frame = this.frames[0];
+      if (!frame) break;
+      const status = gl.clientWaitSync(frame.sync, 0, 0);
+      if (status === gl.WAIT_FAILED) {
+        this.disable();
+        return;
+      }
+      this.slow = at - frame.at > 50;
+      if (status === gl.TIMEOUT_EXPIRED) return;
+      gl.deleteSync(frame.sync);
+      this.frames.shift();
+    }
+  }
+
+  /** Driver-backed material queries should start with a drained queue. */
+  get clear() {
+    return !this.frames.length;
+  }
+
+  /** A busy GPU gets the latest pose only, not a FIFO of obsolete views. */
+  get available() {
+    return this.frames.length < (this.slow ? 1 : 2);
+  }
+
+  /** @param at - Timestamp of the submitted view, measured before drawing. */
+  submit(at: number) {
+    const gl = this.gl;
+    if (!gl || this.fault || gl.isContextLost() || !this.available) return;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) this.frames.push({ sync, at });
+    else this.disable();
+  }
+
+  private disable() {
+    this.fault = true;
+    this.dispose();
+  }
+
+  /** Drop outstanding syncs before releasing the parent context. */
+  dispose() {
+    const gl = this.gl;
+    if (gl && !gl.isContextLost()) for (const { sync } of this.frames) gl.deleteSync(sync);
+    this.frames.length = 0;
+  }
+}
