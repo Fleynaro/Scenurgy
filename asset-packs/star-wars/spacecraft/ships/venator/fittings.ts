@@ -1,6 +1,6 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { up } from "../cruiser/mesh";
-import { plate, section } from "./loft";
+import { plate, section, type Frame } from "./loft";
 import type { Paint, Skin } from "./skin";
 
 /** @param x - Across one half-hull. @param z - Longitudinal coordinate.
@@ -118,11 +118,23 @@ function manifold(m: Skin, z: number): void {
 
 /** @param m - Receiving wing. @param x - Lateral centre. @param z - Longitudinal centre.
  * @param width - Total span. @param depth - Total length.
+ * @param dorsal - Optional inspection overlay under the foredeck grille.
  * Break the dark radiator well into alternating bars and low fins following the armour rake.
  */
-function grille(m: Skin, x: number, z: number, width: number, depth: number): void {
+function grille(
+  m: Skin,
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  dorsal?: (f: Frame) => Frame,
+): void {
   const patch = (p: Paint, a: number, b: number, c: number, d: number, h: number) => {
-    const point = (u: number, v: number) => foot(x + width * (u - 0.5), z + depth * (v - 0.5), h);
+    const point = (u: number, v: number) => {
+      const X = x + width * (u - 0.5),
+        Z = z + depth * (v - 0.5);
+      return dorsal ? plate(dorsal(section(Z)), X, 1, h) : foot(X, Z, h);
+    };
     m.face(p, up, point(a, c), point(b, c), point(b, d), point(a, d));
   };
   patch("ash", 0, 1, 0, 1, 0.73);
@@ -139,12 +151,13 @@ function grille(m: Skin, x: number, z: number, width: number, depth: number): vo
 
 /** @param m - Mirrored half-hull. The repeated clustered machinery runs down
  * the broad aft shoulder. Small vents and radiators pick out the forward rake.
+ * @param dorsal - Match the surface used by the optional shoulder.
  * @param shoulder - The refit owns its rigid decorations above the raised belt.
  */
-export function fittings(m: Skin, shoulder?: () => void): void {
+export function fittings(m: Skin, shoulder?: () => void, dorsal?: (f: Frame) => Frame): void {
   if (shoulder) shoulder();
   else for (const z of [-237, -173, -109, -45]) manifold(m, z);
-  grille(m, 98, 29, 60, 13);
+  grille(m, 98, 29, 60, 13, dorsal);
   if (m.level === 2) return;
   grille(m, 64, 176, 24, 6);
   grille(m, 66, 204, 24, 6);

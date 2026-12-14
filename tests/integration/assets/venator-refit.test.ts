@@ -153,7 +153,8 @@ describe("Venator flight-deck refit", () => {
         const overhead = axisHit(band, 28, -120, 0, sign);
         expect(sign * Number(overhead?.height)).toBeGreaterThanOrEqual(115);
         expect(sign * Number(overhead?.height)).toBeLessThan(119);
-        expect(axisHit(band, 2, -120, 0, sign)).toBeUndefined();
+        expect(axisHit(band, 10.93, -120, 0, sign)).toBeUndefined();
+        expect(sign * Number(axisHit(band, -6, -120, 0, sign)?.height)).toBeGreaterThanOrEqual(115);
         // The upper rail rises, not the lower lip. At the aft corner it
         // must return to its normal thin edge.
         expect(axisHit(band, -11, -120, 0, sign)).toBeUndefined();
@@ -176,7 +177,7 @@ describe("Venator flight-deck refit", () => {
       if (includeInteriors) {
         for (const point of [
           [24, 162, -151],
-          [78, 1, -114],
+          [78, 3, -114],
           [110, 8, -99],
           [0, -2, 400],
         ] as const)
@@ -186,11 +187,11 @@ describe("Venator flight-deck refit", () => {
         const d = draws(p, await build(p, level));
         const fitted = includeInteriors && level !== 2;
         for (const z of [-142, -120, -96]) {
-          const side = axisHit(d, 2.2, z, 0, 1, 118);
+          const side = axisHit(d, 13.13, z, 0, 1, 118);
           expect(Number(side?.height) < 41).toBe(fitted);
           // The port reveal stays empty even with the starboard room fitted.
           // Trace to the framed back wall, not a grille at the entrance.
-          const port = axisHit(d, 2.2, z, 0, -1, -118);
+          const port = axisHit(d, 13.13, z, 0, -1, -118);
           expect(port?.part).toBe("portWaistFrame");
           expect(port?.height).toBeCloseTo(level === 2 ? -93 : -93.1, 3);
         }
@@ -230,6 +231,13 @@ describe("Venator flight-deck refit", () => {
         p.construction.attachments.find((a) => a.id === id)?.pose.position;
       expect(point("mainMount")).toEqual([0, -9 * s, 218 * s]);
       expect(point("aftMount")?.[0]).toBeCloseTo(78 * sx, 8);
+      // The unchanged 18 m opening is centred between the lower (-14)
+      // and raised upper (+35.866...) edges, not on the old Y=0 plane.
+      const midY = (44 - 1 - (35 * 32) / 157 - 14) / 2;
+      expect(point("aftMount")?.[1]).toBeCloseTo((midY - 9) * s, 8);
+      expect(enclosing(p, [78 * sx, (midY - 10) * s, -119 * s])).toEqual(["starboardWing"]);
+      expect(enclosing(p, [78 * sx, (midY + 8.8) * s, -119 * s])).toEqual([]);
+      expect(enclosing(p, [78 * sx, (midY + 10) * s, -119 * s])).toEqual(["starboardWing"]);
       expect(point("bridgeMount")?.[1]).toBeCloseTo((44 + (116.4 * bridgeHeight) / 100) * s, 8);
       let last = 50000;
       for (const level of [0, 1, 2]) {
@@ -238,6 +246,19 @@ describe("Venator flight-deck refit", () => {
         expect(count).toBeLessThan(last);
         last = count;
         const d = draws(p, built);
+        for (const sign of [-1, 1] as const) {
+          // The hinge in outline at -20 is NOT a hinge in the skin. Check
+          // the real top sheet on both sides of it, not the loft function.
+          const wing = d.filter((r) => r.part === (sign > 0 ? "starboardWing" : "portWing"));
+          const grade = (2 + (30 * 32) / 157) / 99;
+          for (const z of [-66, -36, -21, -19, -3, 13]) {
+            for (const x of [98, 118]) {
+              const top = dorsalHit(wing, x * sign * sx, z * s);
+              const y = 44 - ((x - 71) * 32) / 157 - grade * (z + 81);
+              expect(Math.abs(Number(top?.height) / s - y)).toBeLessThan(0.56);
+            }
+          }
+        }
         expect(new Set(d.map((r) => r.part))).toEqual(
           new Set(
             p.construction.parts.filter((v) => level < 2 || v.id !== "engines").map((v) => v.id),

@@ -87,7 +87,7 @@ it("looks through the installed dorsal and lateral mouths rather than through hu
     expect(blocked(opaque(closed.meshes), [0.7, 25, z], [0, 1, 0], 18)).toBe(true);
   }
   for (const z of [-127.1, -119.7, -108.3])
-    expect(blocked(seen, [115, 1.4, z], [1, 0, 0], 4)).toBe(false);
+    expect(blocked(seen, [115, 12.33, z], [1, 0, 0], 4)).toBe(false);
   // The forward viewport is glazing, not a cosmetic dark hull plate.
   // At this theatre seat height the pane is the only visible obstruction.
   const eye = [24.25, 162.5, -146.3] as const;
@@ -121,19 +121,43 @@ it("keeps one continuous aperture on both waists with and without the mounted ro
       expect(ids.has(side + "Guides")).toBe(true);
       expect(ids.has(side + "ServiceBank")).toBe(true);
       expect(ids.has(s < 0 ? "portWaistFrame" : "waistFrame")).toBe(true);
+      // Heights relative to the independently measured midpoint of the
+      // raised edge and unchanged belly in the 1000 m drawing.
+      const centre = (35.86624203821656 - 14) / 2;
       const hit = (x: number, z: number, radius: number, y = 0.73) =>
         blocked(
           surfaces,
-          [s * x * transverse, y * scale, z * scale],
+          [s * x * transverse, (y + centre) * scale, z * scale],
           [1, 0, 0],
           radius * transverse,
         );
       for (const z of [-138.4, -120.4, -119, -117.6, -99.6])
         for (const y of [-5.3, 0, 5.2]) expect(hit(108, z, 12, y)).toBe(false);
       for (const z of [-151, -87]) expect(hit(116, z, 4)).toBe(true);
-      expect(hit(116, -119, 4, -9.57)).toBe(true);
+      // Same 18 m clear height, with a closed face immediately beyond
+      // each edge. An omitted or doubled lower/upper strip fails here.
       const occupied = includeInteriors && lod !== "far" && s > 0;
+      for (const sign of [-1, 1]) {
+        // The installed room has its own 0.4 m metal trim at the seal.
+        expect(hit(116, -119, 4, sign * (occupied ? 8.5 : 8.95))).toBe(false);
+        expect(hit(116, -119, 4, sign * 9.57)).toBe(true);
+        expect(hit(116, -119, 4, sign * 15)).toBe(true);
+      }
       expect(hit(93, -119, 0.7)).toBe(!occupied);
+      if (occupied) {
+        const deck = ship.meshes.filter((m) => m.part.startsWith("aftbay."));
+        expect(
+          blocked(
+            deck,
+            [78 * transverse, (centre - 9) * scale, -119 * scale],
+            [0, 1, 0],
+            0.15 * scale,
+          ),
+        ).toBe(true);
+        expect(
+          blocked(deck, [78 * transverse, -9 * scale, -119 * scale], [0, 1, 0], 0.15 * scale),
+        ).toBe(false);
+      }
     }
   }
 }, 30000);

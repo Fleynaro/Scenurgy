@@ -27,7 +27,7 @@
       "model": "venator",
       "preset": 0,
       "file": "refit-rail-hd.jpg",
-      "camera": [711, 106, -32, 142, 70, -144, 0.52],
+      "camera": [742, 138, -66, 135, 51, -115, 0.367],
       "quality": "hd",
       "context": true
     },
@@ -36,7 +36,7 @@
       "model": "venator",
       "preset": 0,
       "file": "refit-waist-hd.jpg",
-      "camera": [-209, 4, -100, -134, 13, -139, 1.04],
+      "camera": [-209, 16.43, -100, -134, 25.43, -139, 1.04],
       "quality": "hd",
       "context": true
     },
@@ -45,7 +45,7 @@
       "model": "venator",
       "preset": 3,
       "file": "refit-aft.jpg",
-      "camera": [201, 3, -91, 133, 5, -138, 0.89],
+      "camera": [201, 15.43, -91, 133, 17.43, -138, 0.89],
       "quality": "hd",
       "context": true
     },
@@ -65,7 +65,7 @@
       "file": "refit-beam.jpg",
       "quality": "hd",
       "context": true,
-      "camera": [740, 42, 50, 155, 17, -53, 0.54]
+      "camera": [740, 42, 50, 155, 24, -53, 0.54]
     },
     {
       "pack": "star-wars",

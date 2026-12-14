@@ -91,7 +91,7 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   expect("Fracture components" in ordinary.facts).toBe(false);
   expect(ordinary.facts["Mounted rooms"]).toBe(0);
   expect(enabled.facts["Mounted rooms"]).toBe(0);
-  expect(ordinary.facts).toMatchObject({ Triangles: 41906, Draws: 73 });
+  expect(ordinary.facts).toMatchObject({ Triangles: 41922, Draws: 73 });
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
   const recipe = enabled.fracture;
@@ -348,12 +348,17 @@ it("exposes an existing lower rib through a cut, then cuts the rib itself", asyn
   expect("fracture" in preview).toBe(false);
   expect(fingerprint(preview.meshes)).toBe(fingerprint(live.meshes));
   const session = createGalleryDamageSession(live);
-  const probe = () => session.pick([80, 400, 44], [0, -1, 0]);
-  const skin = probe();
+  const probe = (x: number) => session.pick([x, 400, 44], [0, -1, 0]);
+  const skin = probe(80);
   if (!skin) throw Error("No hull surface");
   expect(skin.part).toBe("starboardWing");
   session.impact(skin, 0.88, 1.25);
-  const rib = probe();
+  // The flatter sheet leaves a sliver of the diagonal brace on the
+  // centre ray. Check it as well as the continuous lower chord beside it.
+  const brace = probe(80);
+  expect(brace?.part).toBe("venatorFrame.starboardWing.0.outboard");
+  expect(brace?.distance).toBeGreaterThan(skin.distance + 40);
+  const rib = probe(86);
   if (!rib) throw Error("Missing structure behind breach");
   expect(rib.part).toBe("venatorFrame.starboardWing.0.lower");
   expect(rib.distance).toBeGreaterThan(skin.distance + 40);
@@ -363,7 +368,7 @@ it("exposes an existing lower rib through a cut, then cuts the rib itself", asyn
   expect(give(rib.part)).toBeLessThan(give("venatorFrame.starboardWing.-2.service"));
   const repeated = session.impact(rib, 0.88, 1.25);
   expect(repeated.changed.some(({ mesh }) => mesh.part === "venatorFrame")).toBe(true);
-  expect(probe()?.part).not.toBe(rib.part);
+  expect(probe(86)?.part).not.toBe(rib.part);
 }, 30000);
 
 // The three probes below use fixed local-space rays, independent of
@@ -510,7 +515,8 @@ it("preserves the dorsal well and lateral entrances even when a cut reaches acro
     }
     for (const z of [-140, -118, -97]) {
       for (const sign of [-1, 1])
-        expect(blocked(section, [sign * 94, 1, z], [sign, 0, 0], 25)).toBe(false);
+        for (const y of [3.5, 11, 18.4])
+          expect(blocked(section, [sign * 94, y, z], [sign, 0, 0], 25)).toBe(false);
     }
   }
 }, 30000);
@@ -564,17 +570,20 @@ it("keeps the recessed stock behind a departing lip instead of assigning loose w
   // keel. Closest-centre assignment used to remove 184 surviving faces,
   // exposing intact bright underside at y ~ -41 through the fresh stock.
   // Independent views from the recess, not an owner-tag assertion.
-  for (const [x, y, z] of [
-    [56, -11, 43],
-    [55, -9, 42],
-    [54, -3, 28],
-    [58, -10, 54],
-    [52, -4, 58],
-    [44, 3, 61],
+  // Keep the original six sightlines fixed. The contact normal and
+  // height changed with the upper plane, so the new expected stock Y is
+  // independent of the point used to aim each ray.
+  for (const [x, y, z, stockY] of [
+    [56, -11, 43, -8],
+    [55, -9, 42, -7],
+    [54, -3, 28, -1],
+    [58, -10, 54, -6],
+    [52, -4, 58, -1],
+    [44, 3, 61, 5],
   ] as const) {
     const depth = s.pick([109, 139, 148], [x - 109, y - 139, z - 148]);
     expect(depth?.mesh).toBe(m.meshes.length);
-    expect(Math.abs((depth?.point[1] ?? Infinity) - y)).toBeLessThan(2);
+    expect(Math.abs((depth?.point[1] ?? Infinity) - stockY)).toBeLessThan(1);
   }
   const second = s.pick([80, 400, 44], [0, -1, 0]);
   if (!second) throw Error("Missing recess");

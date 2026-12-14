@@ -2,6 +2,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, down, up } from "../cruiser/mesh";
 import { bulkheads } from "./decks";
 import { frames, section } from "./loft";
+import { dorsalFrame } from "./refit-profile";
 import { venatorDatums, venatorSockets } from "./mounts";
 import type { RefitSkin } from "./refit-skin";
 import { sample } from "./skin";
@@ -42,8 +43,9 @@ export function upperHull(m: RefitSkin) {
   for (const [i, z] of upperStations.entries()) {
     const f = upperStations[i + 1];
     if (f === undefined) break;
-    const [, x, , y] = section(z),
-      [, w, , h] = section(f);
+    // The central sheet and wing must share the same cut at each station.
+    const [, x, , y] = dorsalFrame(section(z)),
+      [, w, , h] = dorsalFrame(section(f));
     if (z < well.back || z >= well.front) {
       if (z >= well.front && z < 492) {
         // The fore cap is a continuous metal surface. Partition the material

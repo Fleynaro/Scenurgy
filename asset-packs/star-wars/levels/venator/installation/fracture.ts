@@ -10,7 +10,12 @@ import type { VenatorRefitParameters } from "../../../spacecraft/ships/venator/r
 import type { Role as HangarRole } from "../../invisible-hand/main-hangar/identity";
 import type { BridgeRole } from "../bridge/identity";
 import { metres } from "../../../spacecraft/ships/cruiser/mesh";
-import { venatorDatums, venatorSockets, waistBack } from "../../../spacecraft/ships/venator/mounts";
+import {
+  mountedAft,
+  venatorDatums,
+  venatorSockets,
+  waistBack,
+} from "../../../spacecraft/ships/venator/mounts";
 import type { FrameMember } from "./framing";
 import { scopedLevelId } from "../../shared/assembly";
 
@@ -298,7 +303,7 @@ export function venatorFracture(
     throw Error("Venator fracture recipe is missing a visible construction owner");
   if (frame) return { scale: p.length, components };
   const [, mainY, mainZ] = venatorDatums.main,
-    [aftX, aftY, aftZ] = venatorDatums.aft;
+    [aftX, aftY, aftZ] = mountedAft;
   const main = venatorSockets.main,
     aft = venatorSockets.aft;
   const width = p.includeInteriors ? main.width / 2 : main.clearWidth / 2 + 0.3;

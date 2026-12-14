@@ -7,7 +7,7 @@
 ![Republic Venator seen from below, with a red keel stripe interrupted by two inset openings](refit-keel-hd.jpg)
 
 **Republic fleet · Near · HD orbit.** [This underside view](refit-hd.json)
-uses the exterior only. The current exterior has 41,906 hull triangles in
+uses the exterior only. The current exterior has 41,922 hull triangles in
 73 source batches, partitioned into 95 for live shutter motion. The model has no surface-map
 uploads: the cladding is procedural geometry. The shared inspection
 sky and reflection probe use 21,844 and 32,760 bytes respectively. These
@@ -30,8 +30,15 @@ Only the lenses emit light; the deck does not carry a baked glow.
 
 The upper armour keeps the same cross-slope as the wing narrows. The
 side wall meets that plane, rising from 14 to 35.87 hull units above
-the centreline at the waist. The lower edge, opening, guides and hangar
-interior stay in their original positions.
+the centreline at the waist. [One plane](refit-profile.ts) runs from the
+front of the recess to the start of the main hangar. The outer contour
+changes direction there without folding the armour or its inset radiator.
+
+Both 48 × 18 side openings sit halfway between the upper and lower rails.
+In the 1000 m drawing their centre is at Y=10.933 and the sill at Y=1.933.
+The guides, fitted room, attachment and collision clearance share that
+[installation height](mounts.ts). The dorsal hangar and the independent
+walkable Levels route retain their own original floor datums.
 
 ![Port flank with a single uninterrupted bay, chamfered rim and recessed equipment runs](refit-waist-hd.jpg)
 
@@ -53,7 +60,7 @@ The visible front remains open to the side hangar throughout.
 
 [Medium](refit-mid.jpg) drops the returns and fine seams.
 [Far](refit-far.jpg) keeps the silhouette and recess without service
-patches. Exterior-only Medium and Far use 12,614 and 4,562 triangles in
+patches. Exterior-only Medium and Far use 12,620 and 4,566 triangles in
 40 and 25 source batches respectively (52 and 35 after separating motion
 domains). A stationary plate and a retracting rib may share paint; the
 renderer may not move both by transforming their original material batch.
@@ -71,8 +78,8 @@ a separate builder in its own metres.
 
 ![Installed aft hangar visible through the open starboard mouth](refit-aft.jpg)
 
-The near fitted Republic flight deck preset uses 90,244 indexed triangles
-in 107 source draws (129 after motion partition), with 7,067,016 bytes
+The near fitted Republic flight deck preset uses 90,260 indexed triangles
+in 107 source draws (129 after motion partition), with 7,067,880 bytes
 of measured builder geometry and texture data.
 This is a Models packet measurement, not a claim about mobile frame rates.
 
@@ -130,8 +137,8 @@ than floating in place when it separates. **Dorsal door ribs** also changes
 both the resistance and the flexibility of each shutter. Simulated damage
 belongs to the current inspection session, not to the intact builder preset.
 
-The default Near exterior has 55 response records (9,066 bytes total as UTF-8
-JSON, including the section recipe). The Near build has 41,906 triangles in
+The default Near exterior has 55 response records (9,112 bytes total as UTF-8
+JSON, including the section recipe). The Near build has 41,922 triangles in
 73 model draws, with or without damage enabled.
 
 **Try it:** open the Venator card and select **Flight mode**, then check

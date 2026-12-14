@@ -1,4 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
+import { waistRise } from "./refit-profile";
 import { metres } from "../cruiser/mesh";
 import type { VenatorParameters } from "./parameters";
 
@@ -21,6 +22,15 @@ export const venatorSockets = {
   aft: { width: 64, depth: 74, height: 18.5, clearWidth: 48, clearHeight: 18 },
   bridge: { width: 20, depth: 22, height: 4.6, sill: 0.8, clearHeight: 2.9 },
 } as const;
+
+// The standalone walkable layout still shares a level crew spine. The
+// exterior room is a separate rigid installation: use the same translated
+// origin for its mesh, floor socket, aperture, guides and clearances.
+// Because the old edges are symmetric and only the upper one moved, the
+// new centre of both visible flanks is exactly half that displacement.
+const [waistX, , waistZ] = venatorDatums.aft;
+export const waistCentreY = waistRise(waistZ) / 2;
+export const mountedAft: Vec3 = [waistX, waistCentreY - venatorSockets.aft.clearHeight / 2, waistZ];
 
 /** Drawing-space bulkhead of the exterior-only service recess. The lightweight
  * reveal ends before the wing root. It is not another occupied hangar. */
@@ -48,7 +58,7 @@ export function venatorMounts(p: Dimensions) {
   const k = p.bridgeHeight / 100;
   return {
     main: { position: metres(p, venatorDatums.main), scale: [x, y, z], yaw: 0 },
-    aft: { position: metres(p, venatorDatums.aft), scale: [z, y, x], yaw: 90 },
+    aft: { position: metres(p, mountedAft), scale: [z, y, x], yaw: 90 },
     bridge: { position: metres(p, [bx, 44 + (by - 44) * k, bz]), scale: [x, y * k, z], yaw: 0 },
   } as const satisfies Record<keyof typeof venatorSockets, VenatorMount>;
 }

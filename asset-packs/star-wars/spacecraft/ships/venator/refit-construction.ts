@@ -9,9 +9,9 @@ import { starKey } from "../cruiser/identity";
 import { metres } from "../cruiser/mesh";
 import { drives } from "./drives";
 import { section } from "./loft";
-import { waistRise } from "./refit-shoulder";
+import { waistRise } from "./refit-profile";
 import { slots } from "./materials";
-import { venatorMounts, venatorSockets, venatorDatums, waistBack } from "./mounts";
+import { mountedAft, venatorMounts, venatorSockets, venatorDatums, waistBack } from "./mounts";
 import { leafEdge, takeUp, upperStations, well } from "./refit-deck";
 import type { VenatorRefitParameters } from "./refit-parameters";
 import { local, refitParts, socketNames } from "./refit-skin";
@@ -47,7 +47,7 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
     });
   };
   const [, floorY] = venatorDatums.main;
-  const [aftX, , aftZ] = venatorDatums.aft;
+  const [aftX, aftY, aftZ] = mountedAft;
   const { width: aftWidth, depth: aftDepth, height: aftHeight } = venatorSockets.aft;
   const edge = leafEdge(p.bayOpening);
   // Split at all real interfaces before generating any proxy. A whole-hull
@@ -83,12 +83,12 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
     const fore = s > well.back && s < well.front;
     const lateral = p.includeInteriors && Math.abs(s - aftZ) < aftWidth / 2;
     const key = "station" + String(i);
-    const low = floorY - (p.includeInteriors ? 0.24 : 0);
+    const low = (lateral ? aftY : floorY) - (p.includeInteriors ? 0.24 : 0);
     box("hull", key, [-w, bottom, z], [w, fore || lateral ? low : h, f]);
     if (lateral) {
       const inset = aftX - aftDepth / 2;
       box("hull", "back" + key, [-w, low, z], [inset, h, f]);
-      box("hull", "top" + key, [inset, floorY + aftHeight, z], [w, h, f]);
+      box("hull", "top" + key, [inset, aftY + aftHeight, z], [w, h, f]);
     }
     for (const sign of [-1, 1]) {
       const part = sign < 0 ? "portWing" : "starboardWing";
@@ -98,13 +98,13 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
       };
       if (lateral && sign > 0) {
         side(part, "lower" + key, w, r, -e, low);
-        side(part, "upper" + key, w, r, floorY + aftHeight, crown);
+        side(part, "upper" + key, w, r, aftY + aftHeight, crown);
       } else if (Math.abs(s - aftZ) < venatorSockets.aft.clearWidth / 2) {
         // The shallow recess is also empty in the physical proxy. The starboard
         // installation above instead continues all the way through the wing.
         side(part, key, inset, waistBack, -e, crown);
-        side(part, "sill" + key, waistBack, r, -e, floorY);
-        side(part, "lintel" + key, waistBack, r, floorY + venatorSockets.aft.clearHeight, crown);
+        side(part, "sill" + key, waistBack, r, -e, aftY);
+        side(part, "lintel" + key, waistBack, r, aftY + venatorSockets.aft.clearHeight, crown);
       } else {
         side(part, key, inset, r, -e, crown);
       }

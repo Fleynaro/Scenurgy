@@ -1,43 +1,16 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, inside, out, up } from "../cruiser/mesh";
-import { plate, section, trim } from "./loft";
+import { plate, section } from "./loft";
 import type { RefitSkin } from "./refit-skin";
+import { dorsalFrame } from "./refit-profile";
 import type { Paint } from "./skin";
-
-// The shoulder starts at the last full-width station, reaches the back
-// corner of the side bay, stays flat down the bay, then joins the bow.
-// All coordinates are metres in the unscaled 1000 m ship drawing.
-const tail = -278,
-  back = -157,
-  front = -81,
-  nose = -20;
-const root = section(tail),
-  waist = section(back);
-const run = (f: typeof root) => f[2] - trim(f) - f[1];
-// The inner edge of the rolled lip is one metre ABOVE the outside. Keep
-// the 32/157 fall of the wide fin over the remaining 35 metres of plating
-// instead of requiring a 29/35 slope to meet the original low side wall.
-const fall = (root[3] - root[4] - 1) / run(root);
-const lift = waist[3] - fall * run(waist) - 1 - waist[4];
-
-/** @param z - Drawing station along the ship (+Z towards the bow).
- * @returns Upper rail displacement. Each interval is affine because both
- * the old edge height and the available breadth vary linearly. Thus the
- * wing stays planar even across the change of sweep at the side hangar;
- * the opposite forward bevel eases back to the unchanged foredeck. */
-export function waistRise(z: number): number {
-  if (z <= tail || z >= nose) return 0;
-  if (z < back) return lift * ((z - tail) / (back - tail));
-  if (z > front) return lift * ((nose - z) / (nose - front));
-  return lift;
-}
 
 /** @param x - Unsigned transverse position. @param z - Axial station.
  * @returns Dorsal armour height, before plate seams. Only the feet of
  * equipment may inherit this value: a warped drum is not a rigid object. */
 function deck(x: number, z: number): number {
-  const f = section(z);
-  return x <= f[1] ? f[3] : plate([z, f[1], f[2], f[3], f[4] + waistRise(z)], x)[1];
+  const f = dorsalFrame(section(z));
+  return x <= f[1] ? f[3] : plate(f, x)[1];
 }
 
 // Place all eight decorative heads on one ship-local waterline. The top

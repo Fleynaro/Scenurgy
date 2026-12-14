@@ -12,6 +12,8 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The inspection edition lifts only the upper lip. The historic signed
  * drawing omits this kit entirely, including the replacement fittings. */
 interface WingKit {
+  /** Dorsal frame shared with the centre deck and fittings. */
+  readonly dorsal: (f: Frame) => Frame;
   /** Upper-lip displacement in drawing metres at the given Z station. */
   readonly rise: (z: number) => number;
   /** Aft/fore service runs; the waist owns the centre opening separately. */
@@ -22,13 +24,6 @@ interface WingKit {
   readonly fin: (station: number) => boolean;
   /** Decorate the new shoulder instead of projecting the old manifolds. */
   readonly shoulder: () => void;
-}
-
-/** @param f - Original frame. @param kit - Optional upper-rail displacement.
- * @returns A frame for the dorsal face only. The keel retains its own bevel. */
-function crown(f: Frame, kit?: WingKit): Frame {
-  if (!kit) return f;
-  return [f[0], f[1], f[2], f[3], f[4] + kit.rise(f[0])];
 }
 
 /** Staggered plate joints ride the ruled wing. The stations used at a joint
@@ -52,8 +47,10 @@ function armour(m: Skin, a: Frame, b: Frame, face: number, key: number, kit?: Wi
         ? Math.ceil(sweep / 15)
         : 1
       : Math.ceil(span / (m.level === 1 ? 62 : 21));
-  const at = (f: Frame, u: number, lift = 0) =>
-    plate(crown(f, kit), mix(f[1], f[2] - trim(f), u), face, lift);
+  const at = (original: Frame, u: number, lift = 0) => {
+    const f = kit?.dorsal(original) ?? original;
+    return plate(f, mix(f[1], f[2] - trim(f), u), face, lift);
+  };
   const cols = m.level === 2 ? (tapered ? 3 : 1) : Math.ceil(width / (m.level === 1 ? 51 : 18));
   if (m.level !== 2 && face === 1) {
     const seam = (f: Frame, u: number) => at(f, u, 0.5);
@@ -277,7 +274,8 @@ function bulkhead(m: Skin, f: Frame, normal: Vec3): void {
  * @param kit - Follow the actual upper skin at every livery sample.
  */
 function markings(m: Skin, kit?: WingKit): void {
-  const pt = (x: number, z: number, lift = 0.71) => plate(crown(section(z), kit), x, 1, lift);
+  const pt = (x: number, z: number, lift = 0.71) =>
+    plate(kit?.dorsal(section(z)) ?? section(z), x, 1, lift);
   const scarlet = m.params.livery === "scarlet";
   const bands = scarlet ? 3 : 5;
   for (let j = 0; j < bands; j++) {
@@ -342,5 +340,5 @@ export function plateWing(m: Skin, seed: number, kit?: WingKit): void {
     belt(m, a, b, kit);
   }
   markings(m, kit);
-  fittings(m, kit?.shoulder);
+  fittings(m, kit?.shoulder, kit?.dorsal);
 }

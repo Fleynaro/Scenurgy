@@ -2,14 +2,15 @@ import { dress, servicePatches } from "../../shared/service-surface";
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, down, out, up } from "../cruiser/mesh";
 import { section, trim, type Frame } from "./loft";
-import { venatorDatums, venatorSockets, waistBack } from "./mounts";
+import { mountedAft, venatorSockets, waistBack, waistCentreY } from "./mounts";
 import type { RefitSkin } from "./refit-skin";
 import { type Paint } from "./skin";
 import { stripedFin } from "./ventral";
-import { shoulderRow, waistRise } from "./refit-shoulder";
+import { shoulderRow } from "./refit-shoulder";
+import { dorsalFrame, waistRise } from "./refit-profile";
 import { plateWing } from "./wings";
 
-const [cx, floor, centre] = venatorDatums.aft;
+const [cx, floor, centre] = mountedAft;
 const { depth, clearWidth, clearHeight } = venatorSockets.aft;
 const x = cx + depth / 2,
   half = clearWidth / 2,
@@ -24,12 +25,12 @@ const sides = [-1, 1] as const;
 /** @param m - One reflected or positive sponson writer.
  * @param start - Aft station. @param stop - Fore station.
  * @param seed - Stable variation key for this half of the ship.
- * @param overhead - Only fill the new upper stock above the unchanged bay surround.
+ * @param tier - Full wall (0), lintel (+1), or sill (-1) around the centred collar.
  * Continue a recessed service strip around every change of sweep. The bed
  * terminates exactly on the original rolled lip, including the narrow bow.
  * The hangar guards have a shorter run and need a thicker frame return.
  */
-function services(m: RefitSkin, start: number, stop: number, seed: number, overhead = false) {
+function services(m: RefitSkin, start: number, stop: number, seed: number, tier: -1 | 0 | 1 = 0) {
   const a = section(start),
     b = section(stop);
   const span = stop - start,
@@ -39,17 +40,23 @@ function services(m: RefitSkin, start: number, stop: number, seed: number, overh
   const inset = (f: Frame) => Math.min(4, trim(f) * 0.53);
   const aftDepth = inset(a),
     foreDepth = inset(b);
-  const cheek = !overhead && a[2] === 119 && b[2] === 119;
+  const cheek = tier === 0 && a[2] === 119 && b[2] === 119;
   const lift = waistRise(start),
     endLift = waistRise(stop);
+  // The two strips around the collar each take half the new material.
+  // On the cheeks and the long runs alike, leave
+  // the lower row at its original height; stretching tall utility panels
+  // across both rows would reintroduce the old divider-like pattern.
+  const level = (u: number, v: number) => {
+    const rail = (a[4] + (b[4] - a[4]) * u) * lip;
+    const halfLift = (lift + (endLift - lift) * u) / 2;
+    if (tier === 1) return halfLift + rail + v * halfLift;
+    if (tier === -1) return -rail + v * halfLift;
+    return rail * (2 * v - 1) + 2 * halfLift * Math.max(0, 2 * v - 1);
+  };
   const at = (u: number, v: number, h: number): Vec3 => [
     a[2] + sweep * u - (aftDepth + (foreDepth - aftDepth) * u) * (1 - h),
-    // The side kit spans the true upper rail; the lower lip never moves.
-    // Only stretch the upper tier: stretching the lower plates as well
-    // creates long divider-like strips across both tiers. Above the bay
-    // use the original lintel (not the opposite sill) as the datum.
-    (a[4] + (b[4] - a[4]) * u) * lip * (overhead ? 1 : 2 * v - 1) +
-      (lift + (endLift - lift) * u) * (overhead ? v : Math.max(0, 2 * v - 1)),
+    level(u, v),
     start + u * span,
   ];
   m.face("trench", axis, at(0, 0, 0), at(1, 0, 0), at(1, 1, 0), at(0, 1, 0));
@@ -68,7 +75,7 @@ function services(m: RefitSkin, start: number, stop: number, seed: number, overh
   if (m.level === 2) return;
   const chart = (u: number, v: number, h: number) => at(u, v, cheek ? 0.38 + 0.6 * h : h * 0.79);
   const length = Math.hypot(span, sweep);
-  const count = Math.ceil(length / 27);
+  const count = Math.ceil(length / (tier ? 54 : 27));
   const stock = {
     under: "steel",
     plate: "slate",
@@ -79,10 +86,10 @@ function services(m: RefitSkin, start: number, stop: number, seed: number, overh
   } as const;
   for (let i = 0; i < count; i++) {
     for (const p of servicePatches(
-      seed ^ Math.round(97 * start),
+      seed ^ Math.round(97 * start) ^ (tier === -1 ? 0x58b7 : 0),
       i,
       count,
-      length < 16 || overhead ? 1 : 2,
+      length < 16 || tier !== 0 ? 1 : 2,
       m.params.panelDensity / 100,
     )) {
       dress(p, m.level, chart, axis, run, (n, A, B, C, D) => {
@@ -202,9 +209,9 @@ export function refitWing(m: RefitSkin, seed: number, side: number) {
   const port = side < 0,
     owner = port ? "portWing" : "starboardWing";
   const fitted = !port && m.fitted;
-  const bank = (a: number, b: number, overhead = false) => {
+  const bank = (a: number, b: number, tier: -1 | 0 | 1 = 0) => {
     m.use(port ? "portServiceBank" : "starboardServiceBank");
-    services(m, a, b, seed ^ (port ? 0xe9dc : 0x27ca), overhead);
+    services(m, a, b, seed ^ (port ? 0xe9dc : 0x27ca), tier);
     m.use(owner);
   };
   const waist = () => {
@@ -213,11 +220,13 @@ export function refitWing(m: RefitSkin, seed: number, side: number) {
       m.face(paint, out, [x + rise, y, a], [x + rise, y, b], [x + rise, t, b], [x + rise, t, a]);
     };
     const rail = lip * section(centre)[4],
+      low = waistCentreY - rail,
+      high = waistCentreY + rail,
       clearance = 2.7;
-    panel("steel", left, right, -rail, floor, 0);
-    panel("steel", left, right, head, rail, 0);
-    panel("steel", left - clearance, left, -rail, rail, 0);
-    panel("steel", right, right + clearance, -rail, rail, 0);
+    panel("steel", left, right, low, floor, 0);
+    panel("steel", left, right, head, high, 0);
+    panel("steel", left - clearance, left, low, high, 0);
+    panel("steel", right, right + clearance, low, high, 0);
     apron(m, fitted);
     collar(m, fitted);
     m.use(port ? "portGuides" : "starboardGuides");
@@ -226,9 +235,16 @@ export function refitWing(m: RefitSkin, seed: number, side: number) {
       if (m.level === 0) m.box("slate", [x, floor, z - 0.56], [x + 1.95, head, z + 0.56]);
       else panel("slate", z - 0.56, z + 0.56, floor, head, 1.95);
       for (const j of [-1, 0, 1])
-        panel("window", z - 0.25, z + 0.25, j * 5.1 - 2.3, j * 5.1 + 2.3, 2.05);
+        panel(
+          "window",
+          z - 0.25,
+          z + 0.25,
+          waistCentreY + j * 5.1 - 2.3,
+          waistCentreY + j * 5.1 + 2.3,
+          2.05,
+        );
     }
-    bank(left - clearance, right + clearance, true);
+    for (const tier of sides) bank(left - clearance, right + clearance, tier);
     bank(-157, left - clearance);
     bank(right + clearance, -81);
   };
@@ -243,6 +259,7 @@ export function refitWing(m: RefitSkin, seed: number, side: number) {
     fin: (z) => stripedFin(m, z),
     service: shoulder,
     rise: waistRise,
+    dorsal: dorsalFrame,
     shoulder: () => {
       shoulderRow(m, port);
     },
