@@ -1,3 +1,6 @@
+import { measured } from "../base/registration";
+import { proportions } from "../base/edition";
+import { defaults } from "../parameters";
 import type { Draft, Mesh, Skin, V } from "../mesh";
 import { opening, tailoring } from "./tailoring";
 import {
@@ -8,6 +11,7 @@ import {
   panel,
   prefix,
   smooth,
+  frame,
   type Frame,
   type Level,
   type Side,
@@ -16,6 +20,9 @@ import {
 /** The section curve runs from the front midline through +X to the back.
  * Its two cuts receive the legs at station 0 and arms at stations 480–640.
  * These stations are in the reference trunk coordinate of frame.y. */
+// Keep the analytic neutral frame off the recipe and release it with
+// the job. The reference has identical handedness and no species deltas.
+const neutral = new WeakMap<Frame, Frame>();
 const pit = 480,
   ridge = 640;
 /** @param s - Side. @param u - Half-turn on the pelvis.
@@ -178,7 +185,34 @@ export function trunkPoint(r: Frame, u: number, t: number, extra = 0): V {
   // Blend the trapezius into the throat. The centre rises gradually
   // above the fixed shoulder, shortening the exposed cylindrical neck.
   const lift = throat(r) * smooth(609, 680, t);
-  return [x + wrinkle * sn, r.y(t) + turn + lift, z + wrinkle * cs];
+  const out: V = [x + wrinkle * sn, r.y(t) + turn + lift, z + wrinkle * cs];
+  if (!r.studio || t <= 0 || t >= 680) return out;
+  // At the underarm a horizontal scan starts intersecting arm instead of
+  // rib cage. Fit the scanned front and back, taper off through the lateral
+  // panel to leave the articulated shoulder opening continuous. Trades
+  // some of the captured skin relief for bridging on structured coats.
+  const lateral = smooth(0.41, 0.12, Math.abs(0.5 - u));
+  const contact =
+    smooth(0, 78, t) *
+    smooth(677, 584, t) *
+    (1 - smooth(390, 460, t) * lateral) *
+    (extra ? (lined ? 0.48 : 0.74) : 1);
+  if (contact === 0) return out;
+  let ref = neutral.get(r);
+  if (!ref) {
+    ref = frame(proportions({ ...defaults, femininity: w, top: "none", bottom: "none" }, false));
+    neutral.set(r, ref);
+  }
+  const [rx, , rz] = trunkPoint(ref, u, t);
+  const polar = Math.max(0, Math.min(Math.PI, Math.atan2(rx, rz)));
+  const rho = Math.hypot(rx, rz);
+  // A reference difference in mm, not an absolute size: users who
+  // move the waist, chest or fat pins retain their own measurements.
+  // The medial waist and hip may receive at most 10 mm lateral gain so
+  // a low wrist or a large palm still clears the chosen trousers.
+  const displacement = (measured("trunk", w, (24 * polar) / Math.PI, t / 20) - rho) * contact;
+  const xShift = Math.min(10, displacement * Math.sin(polar));
+  return [out[0] + xShift, out[1], out[2] + displacement * Math.cos(polar)];
 }
 
 /** @param r - Fitted frame. @returns Raised neck seam in reference mm.

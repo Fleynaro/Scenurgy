@@ -1,4 +1,5 @@
 import type { Draft, Skin, V } from "../mesh";
+import { extremity } from "../base/extremities";
 import { claw, offset } from "../../species/body-growth";
 import { traitsOf } from "../../species/traits";
 import { bell, cap, loft, mix, pair, panel, prefix, smooth, type Frame, type Side } from "./frame";
@@ -109,6 +110,10 @@ export function feet(d: Draft, r: Frame, s: Side) {
       pair(id, toes, smooth(99, 155, z)),
     ];
   };
+  const sculpt =
+    r.studio && naked
+      ? extremity(r, s, "foot", at, (u) => legSection(r, s, u, start, 0))
+      : undefined;
   const key = id + (naked ? ".instep" : ".shoe");
   // A padded 14 mm rim wraps the shin. Derive shaft length from the
   // actual opening, so short legs and large feet cannot invert its rows.
@@ -124,6 +129,10 @@ export function feet(d: Draft, r: Frame, s: Side) {
     2,
     (m, l) => {
       const n = 4 * panel(l);
+      if (sculpt && l === 0) {
+        sculpt(m, "");
+        return;
+      }
       const cuts = naked ? bare : vamp;
       const rows: (Row | null)[] = [high ? rim : null];
       if (high) rows.push([mix(81, rim[0], 0.49), 43, 56, 51]);
@@ -159,6 +168,10 @@ export function feet(d: Draft, r: Frame, s: Side) {
     for (const [name, x, radius, z, length] of digits) {
       const pivot = at([x, radius + 1, z]);
       d.part(id + "." + name, "Toe", id, pivot, "skin", 2, (m, l) => {
+        if (sculpt && l === 0) {
+          sculpt(m, name);
+          return;
+        }
         m.ellipsoid(
           pivot,
           point([radius * scale, radius * scale, length * scale]),

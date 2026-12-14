@@ -8,6 +8,7 @@ export { speciesPalette } from "./species/materials";
 export * from "./species";
 export {
   charactersManifest,
+  charactersManifest1_3,
   charactersManifest1_1,
   charactersManifest1_2Motion,
   charactersManifest1_2Species,
@@ -29,13 +30,14 @@ export { palette } from "./human/materials";
 
 /** @param pin - Verified worker edition. @returns A stateless provider with
  * separate decoders for sparse requests and fully specified replay inputs.
- * @param legacyRig - Restore the exact pre-motion layout for a retained pin. */
-export function linkHuman(pin: PackPin, legacyRig = false): InstalledProvider {
+ * @param legacyRig - Restore the exact pre-motion layout for a retained pin.
+ * @param studio - Installed anatomical edition; independent of joint palette. */
+export function linkHuman(pin: PackPin, legacyRig = false, studio = !legacyRig): InstalledProvider {
   return linkAssetProvider({
     pin,
     id: operation,
     params: parameters,
     prepared: decodeHuman,
-    create: () => new HumanBuilder(pin.digest, legacyRig),
+    create: () => new HumanBuilder(pin.digest, legacyRig, studio),
   });
 }

@@ -69,7 +69,11 @@ export const charactersManifest1_2Species = {
 export const charactersManifest1_2Motion = { ...charactersManifest1_1, version: "1.2.0" } as const;
 
 /** Both products on the current motion-ready palette. */
-export const charactersManifest = { ...charactersManifest1_2Species, version: "1.3.0" } as const;
+export const charactersManifest1_3 = { ...charactersManifest1_2Species, version: "1.3.0" } as const;
+
+/** A different rest drawing changes both semantic datums and geometry;
+ * the current package must not silently change any already signed pin. */
+export const charactersManifest = { ...charactersManifest1_3, version: "1.4.0" } as const;
 
 /** Defer geometry and animation code until the pinned edition is opened. */
 export default {
@@ -82,8 +86,15 @@ export default {
   },
   retained: [
     {
+      manifest: charactersManifest1_3,
+      link: async (pin) => {
+        const { linkHuman, linkSpecies } = await import("./index");
+        return [linkHuman(pin, false, false), linkSpecies(pin, false, false)];
+      },
+    },
+    {
       manifest: charactersManifest1_2Motion,
-      link: async (pin) => [(await import("./index")).linkHuman(pin)],
+      link: async (pin) => [(await import("./index")).linkHuman(pin, false, false)],
     },
     {
       manifest: charactersManifest1_2Species,

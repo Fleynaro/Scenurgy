@@ -17,6 +17,7 @@ import type {
   ProviderResult,
 } from "@scenurgy/asset-sdk";
 import { ContractFault, type PackPin } from "@scenurgy/contracts";
+import { proportions } from "../human/base/edition";
 import { body } from "../human/body";
 import { construction } from "../human/construction";
 import { head } from "../human/head";
@@ -74,11 +75,14 @@ export function decodeSpecies(record: PreparedAsset): SpeciesRecipe {
   return { ...record, parameters: speciesParameters(record.parameters) };
 }
 
-/** @param raw - Complete serialized appearance. @returns One anatomical
+/** @param raw - Complete serialized appearance.
+ * @param legacyRig - Retained pre-motion skeleton.
+ * @param studio - Use the CC0 chart only with the current provider.
+ * @returns One anatomical
  * frame and deferred mesh callbacks plus their exact construction inventory.
  * No near-LOD positions need to be allocated for preparation or a far build. */
-function assemble(raw: Species, legacyRig: boolean) {
-  const p = resolveSpecies(raw);
+function assemble(raw: Species, legacyRig: boolean, studio: boolean) {
+  const p = proportions(resolveSpecies(raw), studio);
   const t = p[morphology];
   const draft = new Draft(["hair", "brows"], bodyPigment(p, t), legacyRig);
   body(draft, p);
@@ -102,10 +106,12 @@ function assemble(raw: Species, legacyRig: boolean) {
  * anatomy, garment and motion charts regardless of the parents selected. */
 export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAsset> {
   /** @param packageDigest - Verified catalog edition.
+   * @param studio - Choose the registered rest shape without changing the rig palette.
    * @param legacyRig - Older palette bound to the original species catalog digest. */
   constructor(
     private readonly packageDigest: string,
     private readonly legacyRig = false,
+    private readonly studio = !legacyRig,
   ) {}
 
   /** @param input - Appearance plus pinned job context.
@@ -125,7 +131,7 @@ export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAss
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const parameters = speciesParameters(input.params);
-    const { inventory } = assemble(parameters, this.legacyRig);
+    const { inventory } = assemble(parameters, this.legacyRig, this.studio);
     const value = await sealAssetRecipe({
       provider: speciesOperation,
       outputType: speciesOutput,
@@ -156,7 +162,7 @@ export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAss
     if (budget.work < 4 || budget.bytes < limit.maxBytes || budget.triangles < limit.maxTriangles)
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeSpecies(validatePreparedAsset(request.prepared));
-    const { draft, inventory, p, t } = assemble(record.parameters, this.legacyRig);
+    const { draft, inventory, p, t } = assemble(record.parameters, this.legacyRig, this.studio);
     if (
       record.packageDigest !== this.packageDigest ||
       (await hashAssetRecipe(record)) !== digest ||
@@ -206,14 +212,19 @@ export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAss
 }
 
 /** @param pin - Installed manifest identity.
+ * @param studio - Current CC0 cage versus the retained analytic drawing.
  * @param legacyRig - Restore the original pre-motion palette for a retained pin.
  * @returns One typed entry for both the gallery and the normal worker. */
-export function linkSpecies(pin: PackPin, legacyRig = false): InstalledProvider {
+export function linkSpecies(
+  pin: PackPin,
+  legacyRig = false,
+  studio = !legacyRig,
+): InstalledProvider {
   return linkAssetProvider({
     pin,
     id: speciesOperation,
     params: speciesParameters,
     prepared: decodeSpecies,
-    create: () => new SpeciesBuilder(pin.digest, legacyRig),
+    create: () => new SpeciesBuilder(pin.digest, legacyRig, studio),
   });
 }

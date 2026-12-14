@@ -9,6 +9,7 @@
 [Evidence replay checker](check-replay-evidence.mjs) requires both dev and production positive and negative oracle JSON files and rejects infrastructure failures instead of treating every nonzero exit as a valid negative control. Browser evidence can also be replayed via reproduce.mjs: it checks exact Git revision, lock SHA-256, clean checkout, Node/platform and named browser profile/version before running the real fixture with its recorded seed. It is an initial fixture-specific reproduction protocol; GPU/driver and later generation schedules still require richer evidence.
 
 [Provider fixture commands](provider-fixtures/README.md) select a real builder/case, check independent headless geometry and run isolated production Chromium capture for human review without accepting baselines.
+[Human-base extraction](human-bases/README.md) reproduces the attributed CC0 Studio source cages and optional anatomical data offline.
 
 [World prompt authoring](world-prompt/README.md): server-only composition of the optional relay and the installed VectorMap catalog.
 
