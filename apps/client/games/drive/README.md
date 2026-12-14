@@ -14,6 +14,25 @@ connects [controls](controls.ts), [camera](camera.ts), fixed steps, streaming
 and session-only [knockdowns](impacts.ts). Stop the session to revoke input,
 workers, frame work, graphics and physics resources.
 
+## Frame budget
+
+[Render scale](render-scale.ts) adjusts only the 3D framebuffer under
+sustained pressure: 100%, 84%, 70% or 56% per axis relative to the selected
+viewport budget. Falling back takes two slow presentation epochs, recovery
+takes six fast ones. Geometry, contacts, simulation ticks and HUD text
+stay independent of that scale. The presentation queue limits outstanding
+WebGL frames instead of replaying obsolete views.
+
+On the canvas, `data-draws` and `data-triangles` are per-frame means of
+Babylon draw calls and active indices divided by three over the latest
+presentation epoch (at least 500 ms). `data-pixel-scale` reports the scale
+used in that epoch. `data-fps` counts submitted frames, not monitor refreshes.
+`data-drive-ms` is a sample of CPU time spent stepping physics, not GPU
+time. Compare it separately with worker wall time (`data-generation-ms`)
+and the longest foreground upload slice (`data-upload-peak-ms`).
+A slow software renderer can still cause simulation time to be discarded;
+`data-dropped-seconds` exposes that backlog since the last clock reset.
+
 ## Local contact lease
 
 [ResidentGround](ground.ts) takes only the native foreground and its actual
@@ -69,5 +88,7 @@ npx vitest run tests/integration/vector/drive-ground.test.ts tests/unit/drive-ph
 
 The [contact checks](../../../../tests/integration/vector/drive-ground.test.ts)
 cover signed seams, wet and stacked surfaces, clearance and cancellation.
-See also the [physics tests](../../../../tests/unit/drive-physics.test.ts)
+The [delayed handoff test](../../../../tests/integration/physics/drive-residency.test.ts)
+holds a moving car until a prepared neighbour can be drawn, then crosses
+the old edge at a distant signed address. See also the [physics tests](../../../../tests/unit/drive-physics.test.ts)
 and [Games verification steps](../README.md#verification).

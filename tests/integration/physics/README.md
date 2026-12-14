@@ -13,3 +13,9 @@ exercise the runtime controller with real indexed geometry, including signed
 reorientation, missing support and intentional obstruction. [Static contact
 leases](static-contacts.test.ts) verify tampered and mutable resources, crossed
 frames, competing bodies and native cleanup without creating a World.
+
+[Drive residency](drive-residency.test.ts) holds a real Havok chassis at
+the edge of a delayed, signed 3 × 3 foreground. Flat test packets and
+a NullEngine isolate the [runtime handoff](../../../apps/client/games/drive/README.md):
+an uploaded neighbour cannot support tyres until it becomes visible. The
+car must keep its pose, then drive beyond the old edge without falling.
