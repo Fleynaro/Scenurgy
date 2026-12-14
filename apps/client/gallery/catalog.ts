@@ -1,6 +1,7 @@
 import {
   checkedGalleryValues as checkedValues,
   GallerySurfaceMapBudget,
+  galleryFlowStride,
   rigBuffers,
 } from "@scenurgy/asset-sdk";
 import { measureModel } from "./rendering/bounds";
@@ -271,7 +272,7 @@ export function measure(model: GalleryModel): Summary {
       (detail?.kind === "fibres" || detail?.kind === "laminate") !== !!flow ||
       (flow &&
         (!(flow instanceof Float32Array) ||
-          flow.length !== count * 2 ||
+          flow.length !== count * galleryFlowStride(detail) ||
           !flow.every(Number.isFinite)))
     )
       throw Error("Invalid material detail or growth chart.");

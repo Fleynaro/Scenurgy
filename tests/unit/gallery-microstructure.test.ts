@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { ClearFinish } from "../../apps/client/gallery/rendering/clear-finish";
 import { Microstructure } from "../../apps/client/gallery/rendering/microstructure";
 
-it("retains distinct PBR programs for grain, weave and fibres after registering a second finish", async () => {
+it("retains distinct PBR programs for grain, weave, fibres and volume sections after registering a second finish", async () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
   try {
@@ -16,7 +16,7 @@ it("retains distinct PBR programs for grain, weave and fibres after registering 
     const mesh = CreateBox("coupon", {}, scene);
     mesh.setVerticesData("detailCoord", new Float32Array(3 * mesh.getTotalVertices()), false, 3);
     const programs = new Set<string>();
-    for (const kind of ["grain", "weave", "fibres"] as const) {
+    for (const kind of ["grain", "weave", "fibres", "laminate"] as const) {
       for (const strength of [0.25, 0.8]) {
         const material = new PBRMaterial("sample", scene);
         new Microstructure(material, { kind, strength });
@@ -26,7 +26,7 @@ it("retains distinct PBR programs for grain, weave and fibres after registering 
       }
     }
     // Changing only the uniform must reuse the same program.
-    expect(programs.size).toBe(3);
+    expect(programs.size).toBe(4);
   } finally {
     scene.dispose();
     engine.dispose();

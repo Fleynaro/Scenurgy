@@ -1,3 +1,4 @@
+import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import type { FlightHost, FlightLayer } from "../range/host";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -595,7 +596,7 @@ export function createViewer(
         "detailCoord",
         source.flow ?? source.positions,
         false,
-        source.flow ? 2 : 3,
+        source.flow ? galleryFlowStride(source.detail) : 3,
       );
     mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
     // Concentric transparent shells share a centre. Use an explicit final

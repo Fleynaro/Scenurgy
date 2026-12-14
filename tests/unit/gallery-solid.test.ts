@@ -57,7 +57,7 @@ it("cuts into a measured solid and leaves a real floor; a thin specimen is open 
   }
   const scar = deep.meshes[1];
   if (!scar?.flow) throw Error("Missing stock chart");
-  expect(scar.flow.length).toBe((scar.positions.length / 3) * 2);
+  expect(scar.flow.length).toBe(scar.positions.length);
   expect(scar.flow.every(Number.isFinite)).toBe(true);
   expect(scar).toEqual(press(model(1)).meshes[1]);
 });
@@ -95,4 +95,87 @@ it("rejects unbounded material charts or reversed exclusions before the first ed
       }),
     ),
   ).toThrow(/clearance/);
+});
+
+// A pair of opposed skins without floor/ceiling geometry. Their outward
+// orientation provides side evidence; an axis-only height map would leave
+// this recess empty. Rotate the model independently of all contact points.
+it.each([0, 0.43, 0.94, Math.PI / 2, 2.43])(
+  "resolves an oblique side section at %s radians, then cuts it again",
+  (yaw) => {
+    const stock = box(1.6),
+      c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    const rotate = (x: number, y: number, z: number): [number, number, number] => [
+      x * c + z * s,
+      y,
+      z * c - x * s,
+    ];
+    for (let i = 0; i < stock.positions.length; i += 3) {
+      const [x = 0, y = 0, z = 0] = stock.positions.subarray(i, i + 3);
+      stock.positions.set(rotate(x, y, z), i);
+    }
+    const run = (two: boolean) => {
+      const indices = two
+        ? new Uint16Array([...stock.indices.slice(12, 18), ...stock.indices.slice(24, 30)])
+        : stock.indices.slice(12, 18);
+      return edit({ meshes: [{ ...stock, indices }], fracture: recipe });
+    };
+    const ray = rotate(0, 0, 1);
+    for (const paired of [false, true]) {
+      const session = run(paired);
+      for (let k = 0; k < (paired ? 2 : 1); k++) {
+        const center = rotate(0, 0, -3);
+        const face = session.pick(center, ray);
+        if (!face) throw Error("Expected live skin");
+        session.impact(face, 1);
+        if (!paired) {
+          expect(session.pick(center, ray)).toBeUndefined();
+          continue;
+        }
+        for (const x of [-0.15, 0, 0.15]) {
+          for (const y of [-0.12, 0.02, 0.17]) {
+            const next = session.pick(rotate(x, y, -3), ray);
+            expect(next?.mesh).toBe(1);
+            expect(next?.distance).toBeGreaterThan(1 + (k + 1) * 0.48);
+            expect(next?.distance).toBeLessThanOrEqual(1 + (k + 1) * 0.73);
+          }
+        }
+        const scar = session.meshes[1];
+        if (!scar?.flow) throw Error("No volume coordinates");
+        // Shared edges on facets with different normals and old/new regions
+        // agree on one physical location. A local per-face chart cannot pass.
+        expect(scar.flow.length).toBe(scar.positions.length);
+        for (const [i, coord] of scar.positions.entries()) {
+          if (Math.abs((scar.flow[i] ?? Infinity) * 0.15 - coord) > 2e-6)
+            throw Error("Unstable material coordinates");
+        }
+      }
+    }
+  },
+);
+
+it("carries the original material-space coordinates when a section is detached and re-centred", () => {
+  // This slender web splits in two when cut across its narrow dimension.
+  const source = box(0.16);
+  for (let i = 2; i < source.positions.length; i += 3)
+    source.positions[i] = (source.positions[i] ?? 0) * 0.14;
+  const s = edit({
+    meshes: [source],
+    fracture: {
+      ...recipe,
+      components: recipe.components.map((c) => ({ ...c, structure: "root" })),
+    },
+  });
+  const hit = s.pick([0.24, 2, 0], [0, -1, 0]);
+  if (!hit) throw Error("No web");
+  const section = s.impact(hit, 1).detached?.[0];
+  const moving = section?.meshes.find((m) => m.detail?.kind === "laminate");
+  if (!section || !moving?.flow) throw Error("Detached web lost its fresh cross section");
+  expect(Math.abs(section.position[0])).toBeGreaterThan(1);
+  expect(moving.flow.length).toBe(moving.positions.length);
+  for (const [i, coordinate] of moving.positions.entries()) {
+    const local = coordinate + (section.position[i % 3] ?? Infinity);
+    expect((moving.flow[i] ?? NaN) * 0.15).toBeCloseTo(local, 5);
+  }
 });

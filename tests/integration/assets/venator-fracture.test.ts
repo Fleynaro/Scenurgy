@@ -447,7 +447,7 @@ it.each(["near", "mid", "far"])(
     const m = s.meshes[index];
     if (!m?.normals || !m.flow) throw new Error("Missing live section chart");
     expect(m.indices.length / 3).toBeLessThan(5000);
-    expect(m.flow.length).toEqual((m.positions.length / 3) * 2);
+    expect(m.flow.length).toEqual(m.positions.length);
     expect(m.flow.every(Number.isFinite)).toBe(true);
     expect(m.emission).toBeUndefined();
     expect(m.detail?.kind).toBe("laminate");
@@ -493,4 +493,71 @@ it("preserves the dorsal well and lateral entrances even when a cut reaches acro
         expect(blocked(section, [sign * 94, 1, z], [sign, 0, 0], 25)).toBe(false);
     }
   }
+}, 30000);
+
+// A recessed service belt also closes the volume between the two armour
+// lips. The *far* wall from inside the model must never be the first thing
+// visible beside a notch. This is deliberately nowhere near a hangar.
+it.each(["near", "mid", "far"])(
+  "joins the swept stern belt to the cut on both sides at %s",
+  async (lod) => {
+    const m = await inspect({ destructible: true, length: 1000, lod });
+    for (const sign of [-1, 1]) {
+      const s = createGalleryDamageSession(m);
+      const hit = s.pick([sign * 148, 0, -440], [0, 0, 1]);
+      if (!hit) throw Error("Missing sloped belt");
+      expect(hit.part).toMatch(/ServiceBank$/u);
+      expect(Math.abs(hit.normal[0])).toBeGreaterThan(0.35);
+      expect(hit.point[2]).toBeLessThan(-348);
+      s.impact(hit, 0.75, 1.1);
+      const ray = (x: number, y: number) => s.pick([sign * x, y, -440], [0, 0, 1]);
+      const center = ray(148, 0);
+      if (!center) throw Error("Missing primary contact wall");
+      expect(center.mesh).toBe(m.meshes.length);
+      expect(center.point[2]).toBeGreaterThan(-340);
+      // Across the taper and back out to intact plate. Even a single ray
+      // through to the far edge of this wing would be a visible light leak.
+      for (let x = 145.25; x < 209; x += 1.5)
+        for (const y of [-6.7, 0.22, 6.5]) {
+          const z = ray(x, y)?.point[2] ?? Infinity;
+          if (z > -273)
+            throw Error(`Open stern seam at ${String(sign * x)},${String(y)}: ${String(z)}`);
+        }
+      s.impact(center, 0.65, 1);
+      const second = ray(148, 0);
+      expect(second?.mesh).toBe(m.meshes.length);
+      expect(second?.distance).toBeGreaterThan(center.distance);
+      expect(second?.point[2]).toBeLessThan(-260);
+    }
+  },
+  30000,
+);
+
+it("keeps the recessed stock behind a departing lip instead of assigning loose wall triangles to it", async () => {
+  const m = await inspect({ destructible: true });
+  const s = createGalleryDamageSession(m);
+  const first = s.pick([80, 400, 44], [0, -1, 0]);
+  if (!first) throw Error("Missing upper shoulder");
+  const change = s.impact(first, 0.88, 1.25);
+  expect(change.detached?.length).toBeGreaterThan(0);
+  // The triangular patches around this crease straddle hull, wing and
+  // keel. Closest-centre assignment used to remove 184 surviving faces,
+  // exposing intact bright underside at y ~ -41 through the fresh stock.
+  // Independent views from the recess, not an owner-tag assertion.
+  for (const [x, y, z] of [
+    [56, -11, 43],
+    [55, -9, 42],
+    [54, -3, 28],
+    [58, -10, 54],
+    [52, -4, 58],
+    [44, 3, 61],
+  ] as const) {
+    const depth = s.pick([109, 139, 148], [x - 109, y - 139, z - 148]);
+    expect(depth?.mesh).toBe(m.meshes.length);
+    expect(Math.abs((depth?.point[1] ?? Infinity) - y)).toBeLessThan(2);
+  }
+  const second = s.pick([80, 400, 44], [0, -1, 0]);
+  if (!second) throw Error("Missing recess");
+  s.impact(second, 0.88, 1.25);
+  expect(s.pick([80, 400, 44], [0, -1, 0])).toBeUndefined();
 }, 30000);

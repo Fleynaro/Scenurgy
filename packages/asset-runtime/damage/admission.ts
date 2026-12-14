@@ -1,3 +1,4 @@
+import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { finiteTriple } from "./geometry";
 import type { FractureComponent, FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
 const structure = new Set<string>(["root", "carrier", "trim"]);
@@ -99,7 +100,8 @@ export function admitDraws(meshes: readonly GalleryMesh[]) {
       (m.normals && m.normals.length !== 3 * n) ||
       (m.colors && m.colors.length !== 4 * n) ||
       (m.surfaceMap && m.surfaceMap.uv.length !== 2 * n) ||
-      (m.flow && m.flow.length !== 2 * n)
+      (m.flow &&
+        (m.flow.length !== galleryFlowStride(m.detail) * n || !m.flow.every(Number.isFinite)))
     )
       throw new RangeError("Invalid rigid fracture draw or geometry budget");
   }

@@ -126,55 +126,55 @@ vec3 detailBand(float value) {
  * As the pixel footprint grows, fade each band before it aliases. The last
  * channel is a shallow slope field, so a close-up catches moving light. */
 const pattern: Record<GalleryDetail["kind"], string> = {
-  // Immutable local coordinates in authored repeat units. Staggered
-  // patch fields and independent cable routes avoid an endless horizontal
-  // ribbon. No colour in this material knows which way the light points.
+  // A single continuous material field in bind-space repeat units. No
+  // face normal, atlas boundary or view can reset the course of a strand.
+  // Cohesion at a corner matters more than matching one cut silhouette.
   laminate: `
-    vec2 uvCore=detailPoint.xy;
-    float pxCore=max(length(dFdx(uvCore)),length(dFdy(uvCore)));
-    float broadCore=1.-smoothstep(.16,.74,pxCore);
-    float fineCore=1.-smoothstep(.022,.115,pxCore);
-    vec2 blockCore=uvCore*vec2(.33,.58);
-    blockCore.x+=detailHash(vec3(4.3,floor(blockCore.y),91.))*3.5;
-    vec2 idCore=floor(blockCore);
-    vec2 boxCore=fract(blockCore)-.5;
-    float seedCore=detailHash(vec3(idCore,83.));
-    float variantCore=detailHash(vec3(idCore,31.));
-    vec2 runCore=mix(boxCore,boxCore.yx,step(.61,variantCore));
-    float oxideCore=detailNoise(vec3(uvCore*1.8,34.));
-    float gritCore=detailNoise(vec3(uvCore*8.,7.));
-    float seamCore=1.-smoothstep(.451,.5,max(abs(boxCore.x),abs(boxCore.y)));
-    vec3 alloyCore=mix(vec3(.56,.62,.69),vec3(1.49,1.37,1.21),variantCore);
-    alloyCore*=.72+seamCore*.31+.59*oxideCore+.31*gritCore*fineCore;
-    // Cassettes are a mix of broken flanges, overlapping plates and
-    // short ribs. Multiple frequencies fade independently at distance.
-    vec2 ribCore=runCore*vec2(4.+floor(seedCore*4.),2.);
-    float jointCore=step(.14,seedCore)*smoothstep(.58,.84,abs(ribCore.y));
-    float cutCore=abs(fract(ribCore.x)-.5);
-    float toothCore=(1.-smoothstep(.16,.23,cutCore))*jointCore*seamCore;
-    float nickCore=smoothstep(.38,.48,cutCore)*seamCore;
-    vec3 metalCore=alloyCore*(1.+(.55*toothCore-.32*nickCore)*fineCore);
-    // The trace ends inside a patch, not on every single panel seam.
-    // Cooler conduit and the occasional exposed copper filament use
-    // independent admission. A discontinuity is a broken end, not light.
-    float endCore=runCore.x+.1*oxideCore;
-    float pieceCore=step(.39,seedCore)*seamCore*(1.-smoothstep(.12+variantCore*.29,.23+variantCore*.29,endCore));
-    float pipeCore=abs(runCore.y+.18+.06*sin(7.*runCore.x+seedCore*38.))/(.035+.042*variantCore);
-    float casingCore=pieceCore*(1.-smoothstep(.8,1.,pipeCore));
-    float ringCore=pieceCore*(1.-smoothstep(1.06,1.39,pipeCore))*(1.-smoothstep(.02,.047,abs(runCore.x+.12)));
-    metalCore=mix(metalCore,vec3(2.55,2.59,2.57),casingCore*fineCore);
-    metalCore=mix(metalCore,vec3(4.6,4.2,3.8),ringCore*fineCore);
-    float routeCore=runCore.y-.07-.138*sin(6.4*runCore.x+variantCore*8.);
-    float harnessCore=step(.51,seedCore)*seamCore*(1.-smoothstep(.074,.108,abs(routeCore)));
-    float strandCore=abs(fract(routeCore*16.+.5)-.5)*2.;
-    float brokenCore=step(abs(runCore.x+.06),.18+detailHash(vec3(idCore,floor(routeCore*16.+.5)))*.26);
-    float cableCore=harnessCore*brokenCore*(1.-smoothstep(.52,.95,strandCore));
-    metalCore=mix(metalCore,mix(vec3(1.74,2.1,2.34),vec3(4.72,1.37,.47),step(.74,variantCore)),cableCore*fineCore);
-    vec3 broadSlope=detailBand(.018*seamCore+.031*oxideCore);
-    vec3 fineSlope=detailBand(.018*toothCore-.01*nickCore+.014*gritCore+.03*ringCore+
-      .052*pieceCore*max(0.,1.-pipeCore*pipeCore)+.014*harnessCore*brokenCore*(1.-strandCore*strandCore));
-    vec2 detailGradient=(broadSlope.yz*broadCore+fineSlope.yz*fineCore)/max(.009,pxCore);
-    detailGradient=clamp(detailGradient,vec2(-.71),vec2(.71));
+    vec3 qCore=detailPoint;
+    float pxCore=max(length(dFdx(qCore)),length(dFdy(qCore)));
+    float broadCore=1.-smoothstep(.18,.82,pxCore);
+    float fineCore=1.-smoothstep(.032,.155,pxCore);
+    float gritFade=1.-smoothstep(.015,.067,pxCore);
+    // Skew the domain before sampling. Long runs follow a common sheared
+    // field, while the matrix between them buckles at two finer scales.
+    vec3 basisCore=vec3(dot(qCore,vec3(.87,.27,-.41)),dot(qCore,vec3(-.38,.89,.19)),dot(qCore,vec3(.45,-.08,.83)));
+    vec3 bendCore=vec3(detailNoise(basisCore*.59),detailNoise(basisCore*.43+41.7),detailNoise(basisCore*.68-3.6));
+    vec3 core=basisCore+.63*bendCore+.071*sin(basisCore.yzx*3.47+basisCore.zxy*1.14);
+    float bodyCore=detailNoise(core*vec3(.86,1.37,.41));
+    float seamsCore=detailNoise(core.zxy*vec3(1.58,2.88,2.46)+2.2);
+    float gritCore=detailNoise(qCore*10.3);
+    float shredCore=smoothstep(.022,.33,gritCore+seamsCore);
+    // Crushed lamellae between the two intertwined conduit runs. More
+    // steel peels through where these anisotropic ridges bunch together.
+    float ridgeCore=detailNoise(vec3(.91*core.x,6.13*(core.y+.21*core.z),1.49*core.z));
+    float chipCore=smoothstep(.0,.11,ridgeCore+.17*bodyCore);
+    float rimCore=1.-smoothstep(.01,.065,abs(ridgeCore));
+    float pipeAxis=core.x+.36*core.z+.15*core.y+.068*sin(6.1*core.y+.79*core.z);
+    float pipeCore=abs(sin(pipeAxis*2.19));
+    float pipeSkin=1.-smoothstep(.116,.162,pipeCore);
+    float pipeGate=smoothstep(-.1,.26,bendCore.z+.48*bodyCore-.29*seamsCore);
+    float crimpCore=1.-smoothstep(.09,.23,abs(sin(9.8*core.z+8.4*core.y+1.6*bendCore.y)));
+    float sleeve=crimpCore*(1.-smoothstep(.17,.244,pipeCore))*pipeGate;
+    // Three-to-five filament bundles. Warp the whole family first, then
+    // split individual strands; the curves can cross without resetting
+    // at a panel boundary. Copper appears in sparse long exposed runs.
+    float sheetCore=core.z-.23*core.x+.28*core.y+.31*bendCore.x;
+    float bundleCore=sin(1.77*sheetCore+.41*sin(core.y*3.27+1.04*core.x));
+    float wireSkin=(1.-smoothstep(.208,.253,abs(bundleCore)))*smoothstep(-.19,.17,bendCore.y-.37*bodyCore);
+    float twistCore=sin(bundleCore*28.9+.33*sin(6.8*core.x+core.y*5.4));
+    float fibresCore=1.-smoothstep(.63,.98,abs(twistCore));
+    float copperCore=smoothstep(.041,.283,bodyCore+.68*bendCore.x);
+    vec3 metalCore=mix(vec3(.64,.69,.71),vec3(1.68,1.44,1.22),.45+bodyCore);
+    metalCore*=.81+.41*bodyCore+fineCore*(.85*seamsCore+.34*chipCore+.28*rimCore)+gritFade*(.44*gritCore+.32*shredCore);
+    metalCore=mix(metalCore,vec3(2.26,2.53,2.76)*(.86+bodyCore+.29*ridgeCore),pipeSkin*pipeGate*fineCore);
+    metalCore=mix(metalCore,vec3(3.64,3.54,3.18),sleeve*gritFade);
+    vec3 cableCore=mix(vec3(1.85,2.08,2.3),vec3(4.05,1.79,.85),copperCore);
+    metalCore=mix(metalCore,cableCore*(.69+gritFade*(1.02*fibresCore-.39)),wireSkin*fineCore);
+    vec3 broadSlope=detailBand(.084*bodyCore);
+    vec3 fineSlope=detailBand(.046*seamsCore+.014*chipCore+.012*rimCore+.075*max(0.,1.-43.*pipeCore*pipeCore)*pipeGate+.024*wireSkin);
+    vec3 gritSlope=detailBand(.007*gritCore+.008*shredCore+.016*wireSkin*fibresCore+.027*sleeve);
+    vec2 detailGradient=(broadSlope.yz*broadCore+fineSlope.yz*fineCore+gritSlope.yz*gritFade)/max(.008,pxCore);
+    detailGradient=clamp(detailGradient,vec2(-.76),vec2(.76));
     surfaceAlbedo*=mix(vec3(1.),metalCore,detailAmount*broadCore);
   `,
   // About 1 mm of fine grain over 3 and 9 mm pigment variations.

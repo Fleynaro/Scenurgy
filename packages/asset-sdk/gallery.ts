@@ -108,6 +108,12 @@ export interface GalleryDetail {
   /** Zero omits relief and pigment variation. */
   readonly strength: number;
 }
+/** @param detail - Active sampler. @returns Width of a supplied flow stream.
+ * Fibres follow a 2D growth chart. A cut reveals a point in the volume
+ * of the original stock, including after a fragment moves or gets recut. */
+export function galleryFlowStride(detail?: GalleryDetail): 2 | 3 {
+  return detail?.kind === "laminate" ? 3 : 2;
+}
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
   /** Optional analytic optical finish on a closed convex shell with outward
@@ -144,7 +150,7 @@ export interface GalleryMesh {
   readonly surfaceMap?: GallerySurfaceMap;
   /** Optional PBR microstructure. */
   readonly detail?: GalleryDetail;
-  /** Interleaved fibre or exposed-section chart coordinates, one pair per vertex. */
+  /** Interleaved fibre UV or exposed-section bind XYZ, see galleryFlowStride. */
   readonly flow?: Float32Array;
   readonly positions: Float32Array;
   readonly normals?: Float32Array;

@@ -1,3 +1,4 @@
+import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { clearanceFactors, type LayerDepths } from "./clearance";
 import type { EquipmentBody, GalleryMesh, VertexMorph } from "@scenurgy/asset-sdk";
 
@@ -70,7 +71,7 @@ function cut(owner: string, range: Range) {
       positions: select(mesh.positions, 3, vertices),
       normals: select(normals, 3, vertices),
       ...(mesh.colors ? { colors: select(mesh.colors, 4, vertices) } : {}),
-      ...(mesh.flow ? { flow: select(mesh.flow, 2, vertices) } : {}),
+      ...(mesh.flow ? { flow: select(mesh.flow, galleryFlowStride(mesh.detail), vertices) } : {}),
       skin: {
         indices: select(skin.indices, 4, vertices),
         weights: select(skin.weights, 4, vertices),

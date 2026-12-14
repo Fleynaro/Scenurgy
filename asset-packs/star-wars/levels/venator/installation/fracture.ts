@@ -196,6 +196,14 @@ export function venatorFracture(
     "bridge",
     "portPylon",
     "starboardPylon",
+    // A recessed belt is also the side wall, not just a rack mounted on
+    // a continuous plate. It must be cut against the very same planes as
+    // the sloped armour above and below. The sleeves themselves still
+    // reserve real empty space at both lateral mouths.
+    "portServiceBank",
+    "starboardServiceBank",
+    "portWaistFrame",
+    "waistFrame",
     "serviceTrench",
     "dockCeiling",
     "dockRim",

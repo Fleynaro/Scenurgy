@@ -1,6 +1,6 @@
 import type { FractureComponent, FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { at, cross, sub, vertex } from "./geometry";
+import { at, cross, dot, sub, unit, vertex } from "./geometry";
 import type { Page } from "./survey";
 import type { Stamp } from "./section";
 
@@ -17,7 +17,7 @@ interface Witness {
 
 type Box = NonNullable<NonNullable<FractureRecipe["section"]>["clearances"]>[number];
 export type Boundary = readonly [origin: Vec3, normal: Vec3];
-const axes: readonly Vec3[] = [
+const axes: Basis = [
   [1, 0, 0],
   [0, 1, 0],
   [0, 0, 1],
@@ -35,17 +35,31 @@ export function voidPlanes(boxes: readonly Box[]): Boundary[] {
   );
 }
 
-/** Short lived spatial index in the footprint of ONE cutter. Y is the
- * assembly's up axis, not the contact normal. A vertical measurement needs
- * both the near and the remote skin, even for a small shallow contact. */
-export class SolidWitnesses {
+type Basis = readonly [Vec3, Vec3, Vec3];
+const local = (p: Vec3, basis: Basis): Vec3 =>
+  basis === axes ? p : [dot(p, basis[0]), dot(p, basis[1]), dot(p, basis[2])];
+
+/** Support interval of a page on one arbitrary projection axis. No
+ * allocation of eight transformed box corners for every measurement. */
+function outside({ lo, hi }: Page, [x, y, z]: Vec3, min: number, span: number): boolean {
+  const low = x * (x < 0 ? hi : lo)[0] + y * (y < 0 ? hi : lo)[1] + z * (z < 0 ? hi : lo)[2];
+  const high = x * (x < 0 ? lo : hi)[0] + y * (y < 0 ? lo : hi)[1] + z * (z < 0 ? lo : hi)[2];
+  return high < min || low > min + span;
+}
+
+interface Budget {
+  entries: number;
+  visits: number;
+}
+
+/** One height index, rotated for side witnesses. Preserving
+ * handedness is essential: reflection would reverse inside and outside. */
+class HeightIndex {
   private readonly bins = new Map<number, Witness[]>();
-  private readonly boxes: readonly Box[];
   private readonly lowX: number;
   private readonly lowZ: number;
   private readonly density: number;
   private readonly epsilon: number;
-  private visits = 0;
 
   constructor(
     meshes: readonly GalleryMesh[],
@@ -54,16 +68,17 @@ export class SolidWitnesses {
     dropped: ReadonlySet<string>,
     recipe: FractureRecipe,
     stamp: Stamp,
+    private readonly basis: Basis,
+    private readonly budget: Budget,
   ) {
-    this.boxes = recipe.section?.clearances ?? [];
+    const [horizontal, , vertical] = basis;
     this.epsilon = recipe.scale * 1e-7;
     // The cutter's conservative local box is wider than any accepted
     // irregular radial plane. Bins contain references, not vertex copies.
     const span = stamp.radius * 4;
-    this.lowX = stamp.point[0] - span / 2;
-    this.lowZ = stamp.point[2] - span / 2;
+    this.lowX = dot(stamp.point, horizontal) - span / 2;
+    this.lowZ = dot(stamp.point, vertical) - span / 2;
     this.density = 16 / span;
-    let entries = 0;
     for (const [i, list] of pages.entries()) {
       const m = at(meshes, i);
       for (const page of list) {
@@ -71,16 +86,14 @@ export class SolidWitnesses {
         if (
           !part?.solid ||
           dropped.has(part.part) ||
-          page.hi[0] < this.lowX ||
-          page.lo[0] > this.lowX + span ||
-          page.hi[2] < this.lowZ ||
-          page.lo[2] > this.lowZ + span
+          outside(page, horizontal, this.lowX, span) ||
+          outside(page, vertical, this.lowZ, span)
         )
           continue;
         for (let k = page.first; k < page.end; k += 3) {
-          const a = vertex(m, k),
-            b = vertex(m, k + 1),
-            c = vertex(m, k + 2);
+          const a = local(vertex(m, k), basis),
+            b = local(vertex(m, k + 1), basis),
+            c = local(vertex(m, k + 2), basis);
           const x0 = Math.max(0, this.col(Math.min(a[0], b[0], c[0]))),
             x1 = Math.min(15, this.col(Math.max(a[0], b[0], c[0])));
           const z0 = Math.max(0, this.row(Math.min(a[2], b[2], c[2]))),
@@ -95,7 +108,8 @@ export class SolidWitnesses {
             for (let x = x0; x <= x1; x++) {
               const key = z * 16 + x,
                 bin = this.bins.get(key) ?? [];
-              if (++entries > 480000) throw new RangeError("Fracture witness budget exceeded");
+              if (++budget.entries > 480000)
+                throw new RangeError("Fracture witness budget exceeded");
               bin.push(witness);
               this.bins.set(key, bin);
             }
@@ -114,21 +128,13 @@ export class SolidWitnesses {
    * @returns The nearest participating owner if both sides enclose stock.
    * Consecutive coatings with the same orientation are a single crossing,
    * not alternating solid/air. An unpaired open sheet never proves a volume. */
-  owner(p: Vec3): FractureComponent | undefined {
-    for (const { min, max } of this.boxes)
-      if (
-        p[0] >= min[0] &&
-        p[0] <= max[0] &&
-        p[1] >= min[1] &&
-        p[1] <= max[1] &&
-        p[2] >= min[2] &&
-        p[2] <= max[2]
-      )
-        return;
+  probe(point: Vec3): FractureComponent | "gap" | undefined {
+    const p = local(point, this.basis);
     const bin = this.bins.get(this.row(p[2]) * 16 + this.col(p[0]));
     if (!bin) return;
-    this.visits += bin.length;
-    if (this.visits > 6000000) throw new RangeError("Fracture section query budget exceeded");
+    this.budget.visits += bin.length;
+    if (this.budget.visits > 6000000)
+      throw new RangeError("Fracture section query budget exceeded");
     let lower = -Infinity,
       upper = Infinity,
       lastOut = -Infinity,
@@ -156,10 +162,69 @@ export class SolidWitnesses {
         if (y < p[1] && y > lastOut) lastOut = y;
       }
     }
-    if (!up || !down || upper - lower < this.epsilon) return;
     // A cap facing out below the sample, followed by an inward face above,
     // identifies a true gap (including an earlier cut) between two solids.
-    if (lastOut > lower + this.epsilon && nextIn < upper - this.epsilon) return;
+    const outsideBelow = lastOut > lower + this.epsilon,
+      outsideAbove = nextIn < upper - this.epsilon;
+    if (outsideBelow && outsideAbove) return "gap";
+    if (!up || !down || upper - lower < this.epsilon) return;
+    // An auxiliary bearing may resolve a vertical seam but must not
+    // bridge two distant shells across a nearer back-facing surface.
+    if (this.basis !== axes && (outsideBelow || outsideAbove)) return;
     return upper - p[1] < p[1] - lower ? up : down;
+  }
+}
+
+/** A station can have a pair of side plates but no upward witness, e.g.
+ * the vertical return of a recessed rim. Try independent transverse
+ * measurements only for inconclusive samples; a proven void always wins.
+ * All projections share one work budget and die with the edit. */
+export class SolidWitnesses {
+  private readonly boxes: readonly Box[];
+  private readonly vertical: HeightIndex;
+  private readonly transverse?: () => HeightIndex;
+  constructor(
+    meshes: readonly GalleryMesh[],
+    pages: readonly Page[][],
+    profiles: ReadonlyMap<string, FractureComponent>,
+    dropped: ReadonlySet<string>,
+    recipe: FractureRecipe,
+    stamp: Stamp,
+  ) {
+    this.boxes = recipe.section?.clearances ?? [];
+    const budget = { entries: 0, visits: 0 };
+    const make = (basis: Basis) =>
+      new HeightIndex(meshes, pages, profiles, dropped, recipe, stamp, basis, budget);
+    this.vertical = make(axes);
+    const [x, y, z] = stamp.normal;
+    // Only a side-facing contact can supply an additional lateral
+    // measurement. For an overhead contact a missing ceiling is an
+    // opening, not an excuse to span it between distant side walls.
+    if (Math.max(Math.abs(x), Math.abs(z)) > Math.abs(y)) {
+      // Follow the actual sweep, not the closest cardinal axis. On a
+      // steeply swept pair a snapped ray can miss the opposing sheet.
+      const tangent = unit(cross(stamp.normal, axes[1]));
+      const side: Basis = [tangent, stamp.normal, cross(tangent, stamp.normal)];
+      let saved: HeightIndex | undefined;
+      this.transverse = () => (saved ??= make(side));
+    }
+  }
+  /** @param p - Interior sample in assembly space.
+   * @returns Local material only after proof on both sides. */
+  owner(p: Vec3): FractureComponent | undefined {
+    let protectedColumn = false;
+    for (const { min, max } of this.boxes) {
+      if (p[0] < min[0] || p[0] > max[0] || p[2] < min[2] || p[2] > max[2]) continue;
+      if (p[1] >= min[1] && p[1] <= max[1]) return;
+      // The roof or sole of a reserved channel must stand on its own
+      // merits. A sideways span cannot establish the missing vertical
+      // extent next to an intentionally absent ceiling or floor.
+      protectedColumn = true;
+    }
+    const primary = this.vertical.probe(p);
+    if (primary === "gap") return;
+    if (primary || protectedColumn || !this.transverse) return primary;
+    const side = this.transverse().probe(p);
+    return side === "gap" ? undefined : side;
   }
 }

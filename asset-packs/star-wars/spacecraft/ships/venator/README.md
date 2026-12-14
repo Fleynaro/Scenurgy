@@ -86,7 +86,7 @@ than floating in place when it separates. **Dorsal door ribs** also changes
 both the resistance and the flexibility of each shutter. Simulated damage
 belongs to the current inspection session, not to the intact builder preset.
 
-The default exterior has 28 response records (4,510 bytes total as UTF-8
+The default exterior has 28 response records (4,562 bytes total as UTF-8
 JSON, including the section recipe). The Near build has 41,874 triangles in
 73 model draws, with or without damage enabled.
 
@@ -140,14 +140,16 @@ versus strength; the latter is verified by the geometry tests.
 ### Solid sections in Models
 
 Leave **Structural frame density** at zero. A deep cut exposes graphite
-layers, metal conduits and occasional torn copper bundles on the new faces.
+layers, tangled metal conduits and sparse copper strands on the new faces.
 The shape is real geometry: the next contact can reach the back of the
 cut and break through it. The wires are procedural material relief, not
-individual meshes. Their shading follows the viewer lighting.
+individual meshes. A single 3D coordinate field crosses folds, transitions
+between materials and cuts made at different times. It travels with
+released chunks; the shading follows the viewer lighting.
 
-| Below the command island                                                                         | Same cut, closer                                                                                                  |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| [![Dark section exposed under the command island](monolithic-bridge.jpg)](monolithic-bridge.jpg) | [![Intermittent wire bundles and metal runs on the exposed layers](monolithic-detail.jpg)](monolithic-detail.jpg) |
+| Below the command island                                                                         | Same cut, closer                                                                                |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| [![Dark section exposed under the command island](monolithic-bridge.jpg)](monolithic-bridge.jpg) | [![Tangled conduits crossing the exposed layers](monolithic-detail.jpg)](monolithic-detail.jpg) |
 
 | Starboard shoulder, first cut                                                                   | Second cut on the same line                                                                           |
 | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -156,8 +158,15 @@ individual meshes. Their shading follows the viewer lighting.
 These HD Babylon captures show the surviving stock without debris or HUD.
 For the upper pair, cast down from local `[0,400,-210]` at 95% and 1.60×.
 For the lower pair, cast down from `[80,400,44]` twice at 88% and 1.25×.
-The first shoulder cut adds 1,304 / 776 / 670 section triangles at Near /
-Medium / Far in **one** additional draw. The next cut reuses that draw.
+The first shoulder cut adds 1,488 section triangles at Near in **one**
+additional draw. The next cut reuses that draw.
+
+[![Recess in the swept port service bank near the engines](monolithic-stern.jpg)](monolithic-stern.jpg)
+
+The stern view looks obliquely into a recess in the swept service bank.
+Cast along local +Z from `[-168.276,0,-500.28]` at 75% and 1.10×. This
+sidewall follows the same cut as the adjoining plates. The aperture far
+forward of this point is a real hangar, not a missing section.
 
 The [builder](../../../levels/venator/installation/fracture.ts) identifies
 solid skins and reserves the dorsal and side openings. The [shared
