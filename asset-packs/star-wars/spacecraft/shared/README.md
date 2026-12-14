@@ -14,3 +14,7 @@ Eta-2 sampling equations or vertex order.
 [TIE pressure pod and array kit](tie/README.md) defines the shared forward
 window, opaque aft, hinged entrance, pilot frame, attachment contracts and
 independent materials used by the TIE family.
+
+[Inspection fracture stock](fracture/README.md) maps structural owners and
+physical finishes onto the current LOD for **Flight mode**. Stock is local
+to the inspected model. The Venator retains its dedicated native recipe.

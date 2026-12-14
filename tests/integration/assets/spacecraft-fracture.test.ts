@@ -87,6 +87,21 @@ it.each(ships)(
       expect(new Set(mounted.components.map((c) => c.part))).toEqual(ids);
       expect(mounted.components.some((c) => c.structure === "root")).toBe(true);
       expect(createGalleryDamageSession(model).scale).toBeGreaterThan(0);
+      if (lod === "near") {
+        // These two ships use different handedness vocabularies even
+        // between kits on the same assembly. Links must use real bindings.
+        const structural = new Set(
+          mounted.components.filter((c) => c.structure === "carrier").map((c) => c.part),
+        );
+        if (id === "eta-2-jedi-starfighter") {
+          for (const part of ["port.tine", "starboard.upper.hinge", "left.pod", "right.pod"])
+            expect(structural.has(part), part).toBe(true);
+        }
+        if (id === "arc-170") {
+          for (const part of ["left.side", "right.side", "port.wing", "starboard.wing"])
+            expect(structural.has(part), part).toBe(true);
+        }
+      }
       if (lod === "far" || lod === 2) {
         const dry = await card.build({ ...values, lod });
         expect(dry.fracture).toBeUndefined();

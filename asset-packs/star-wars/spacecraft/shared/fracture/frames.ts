@@ -214,19 +214,14 @@ export const frames = {
   eta: {
     roots: ["capsule", "cowl"],
     members: [
-      "left",
-      "right",
-      "left.tine",
-      "right.tine",
-      "left.upper",
-      "right.upper",
-      "left.lower",
-      "right.lower",
+      // The wing kit uses nautical names; the propulsion pod kit uses
+      // left/right. Both spellings occur on the very same assembly.
+      ...pair("", ".upper", ".lower", ".upper.hinge", ".lower.hinge"),
       "rim",
       "socket",
     ],
     drives: ["left.pod", "right.pod"],
-    solid: ["left.pod", "right.pod", "left.tine", "right.tine"],
+    solid: ["left.pod", "right.pod", ...pair(".tine")],
     ...finishes(eta.substances, eta.paint, "glaze"),
   },
   delta: {
@@ -295,7 +290,9 @@ export const frames = {
       "pilot.floor",
       "navigator.floor",
       "well",
-      ...pair(".side", ".ledge", ".wing.saddle", ".wing.joint"),
+      "left.side",
+      "right.side",
+      ...pair(".ledge", ".wing.saddle", ".wing.joint"),
     ],
     drives: pods,
     ...finishes(arc.substances, arc.paint, "glass"),
