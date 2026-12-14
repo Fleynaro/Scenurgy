@@ -21,3 +21,15 @@ model.
 - [Household objects](indoor-props/README.md)
 - [Motorcycle windshield and pressed trim](../../asset-packs/vehicles/motorcycles/README.md)
 - [Y-wing instrument banks](../../asset-packs/star-wars/spacecraft/ships/y-wing/README.md) and [X-wing pilot station](../../asset-packs/star-wars/spacecraft/ships/x-wing/README.md)
+- [Broadside casing and trim](../../asset-packs/star-wars/props/invisible-hand/broadside-deck/station/README.md)
+- [Jedi Temple cargo case](../../asset-packs/star-wars/levels/jedi-temple/hangar/cargo-case/README.md#inspection-geometry)
+- [Cast and formed utility stock](../../asset-packs/utilities/README.md)
+
+## Catalogue pass: hard surfaces
+
+The discovery snapshot before this pass exposed Geometry on 177 of 432 cards.
+The added cards cover three Broadside displays, the Jedi Temple cargo case and
+hangar pendant, and eight Utilities fixtures. Standard or Eco keeps low-cost
+representations; the close-up paths refine contours and authored components.
+The remaining fixed cards are candidates for visual review, not confirmed
+defects. A low triangle count alone doesn't make a model a candidate.

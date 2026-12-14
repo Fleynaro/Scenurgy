@@ -1,6 +1,7 @@
 import {
   rotateVector,
   type AssetConstruction,
+  type GalleryGeometryQuality as Tier,
   type AssetPart,
   type AttachmentPort,
   type ColliderRecipe,
@@ -206,10 +207,30 @@ export class Fixture {
       ...detail,
     });
   }
+  /** Choose a whole profile before allocation. A large array of rotors or
+   * porcelain skirts can exceed the single-fixture inspection allowance.
+   * Do not clip a member or the last few surface ranges to make it fit.
+   * @param requested - Preferred close-up budget, not a design parameter. */
+  inspectionTier(requested: Tier): Tier {
+    if (requested === "eco" || requested === "standard") return requested;
+    for (const tier of ["ultra", "high"] as const) {
+      if (requested === "high" && tier === "ultra") continue;
+      let triangles = 0;
+      for (const leaf of this.leaves) {
+        triangles += measure(leaf, 0, tier).triangles;
+        if (triangles > 50000) break;
+      }
+      if (triangles <= 50000) return tier;
+    }
+    return "standard";
+  }
+
   /** @param kind - Installed fixture key. @param mass - Nominal in-game
-   * support estimate, not an engineering load rating. @returns Sealed input
+   * support estimate, not an engineering load rating.
+   * @param inspect - Reserve the same checked Gallery lease for all near tiers.
+   * @returns Sealed input
    * for SDK validation, including one local OBB per selected physical member. */
-  describe(kind: string, mass: number): AssetConstruction {
+  describe(kind: string, mass: number, inspect = false): AssetConstruction {
     if (!this.contacts.length || !this.anchors.length || !this.leaves.length)
       throw Error("Incomplete fixture");
     const root = local("fixture"),
@@ -260,10 +281,13 @@ export class Fixture {
     const lods = ([0, 1, 2] as const).map((level) => {
       let maxTriangles = 0,
         maxBytes = 0;
+      // Only the isolated inspector may reserve headroom. The installed
+      // provider and native World keep their exact original signed lease.
+      const tier = inspect && level === 0 ? this.inspectionTier("ultra") : "standard";
       const exactParts: LocalId[] = [];
       for (const leaf of this.leaves)
         if (leaf.through >= level) {
-          const cost = measure(leaf, level);
+          const cost = measure(leaf, level, tier);
           exactParts.push(leaf.id);
           maxTriangles += cost.triangles;
           // 6 Float32 values per XYZ+normal, plus at most three Uint32 indices.
@@ -293,8 +317,9 @@ export class Fixture {
     };
   }
   /** @param level - Only requested representation. @param signal - Job fence.
+   * @param tier - Admitted close-up detail, never inferred from the material.
    * @returns Ordered transferable batches with stable per-component ranges. */
-  materialize(level: Level, signal: AbortSignal) {
+  materialize(level: Level, signal: AbortSignal, tier: Tier = "standard") {
     const grouped = new Map<Stock, Leaf[]>();
     for (const row of this.leaves)
       if (row.through >= level) {
@@ -302,6 +327,6 @@ export class Fixture {
         list.push(row);
         grouped.set(row.stock, list);
       }
-    return Array.from(grouped, ([finish, rows]) => draw(finish, rows, level, signal));
+    return Array.from(grouped, ([finish, rows]) => draw(finish, rows, level, signal, tier));
   }
 }

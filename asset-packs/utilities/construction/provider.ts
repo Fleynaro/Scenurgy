@@ -9,6 +9,7 @@ import {
   type BuiltAsset,
   type GalleryBuilder,
   type GalleryField,
+  type GalleryGeometryQuality as Tier,
   type GalleryValues,
   type PreparedAsset,
   type Provider,
@@ -116,14 +117,14 @@ export function register<F extends Fields>(model: Builder<F>, info: Card<F>) {
   }
   type Sealed = PreparedAsset & { readonly settings: Inputs<F> };
   /** @param pin - Host-verified artifact, not supplied by an editor assignment. */
-  function link(pin: PackPin) {
+  function constructLink(pin: PackPin, inspection?: { requested: Tier; effective: Tier }) {
     const create = (): Provider<Inputs<F>, Sealed, BuiltAsset> => ({
       prepare: (input, control) =>
         run<Sealed>("utilities.prepare", control, async () => {
           if (input.outputType !== undefined && input.outputType !== outputType) return unsupported;
           if (input.budget.work < 1 || input.budget.bytes < 1024) return exhausted;
           const settings = input.params,
-            construction = plan(settings).describe(id, info.kg);
+            construction = plan(settings).describe(id, info.kg, !!inspection);
           const value = await sealAssetRecipe({
             provider,
             outputType,
@@ -155,10 +156,14 @@ export function register<F extends Fields>(model: Builder<F>, info: Card<F>) {
           // Re-derive every serialized contract from the authenticated parameters.
           if (
             (await hashAssetRecipe(raw)) !== digest ||
-            canonicalAssetRecipe(raw.construction) !== canonicalAssetRecipe(f.describe(id, info.kg))
+            canonicalAssetRecipe(raw.construction) !==
+              canonicalAssetRecipe(f.describe(id, info.kg, !!inspection))
           )
             throw new ContractFault("InvalidAsset", "/utilities/recipe", "Construction mismatch");
-          const geometry = f.materialize(level, control.signal);
+          const tier =
+            inspection && level === 0 ? f.inspectionTier(inspection.requested) : "standard";
+          if (inspection) inspection.effective = tier;
+          const geometry = f.materialize(level, control.signal, tier);
           return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry } };
         }),
     });
@@ -185,6 +190,7 @@ export function register<F extends Fields>(model: Builder<F>, info: Card<F>) {
       create,
     });
   }
+  const link = (pin: PackPin) => constructLink(pin);
   const symbols: SymbolDefinition[] = [
     { kind: "type", id: outputType, label: name },
     { kind: "provider", id: provider, label: "Build " + name, outputs: [outputType] },
@@ -212,14 +218,31 @@ export function register<F extends Fields>(model: Builder<F>, info: Card<F>) {
         description,
         values: { ...decode(edits, true), lod: "near" },
       })),
-      async build({ lod, ...raw }: GalleryValues) {
-        const level = typeof lod === "string" ? modes.indexOf(lod) : -1;
-        if (level < 0) throw RangeError("Unknown utility detail");
-        const settings = decode(raw);
-        const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryFixture(manifest, link, settings, level, 0, palette(settings), model);
-      },
+      geometryQuality: true,
+      build: (values) => inspect(values),
+      buildGeometry: (values, context) => inspect(values, context.geometryQuality),
     };
+    async function inspect({ lod, ...raw }: GalleryValues, requested: Tier = "standard") {
+      const level = typeof lod === "string" ? modes.indexOf(lod) : -1;
+      if (level < 0) throw RangeError("Unknown utility detail");
+      const settings = decode(raw);
+      const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+      // One request-scoped link: do not change the public SDK or teach the
+      // portal about individual fixture roles. Mid/Far stay authoritative.
+      const inspection = { requested, effective: requested };
+      const built = await buildGalleryFixture(
+        manifest,
+        level === 0 ? (pin) => constructLink(pin, inspection) : link,
+        settings,
+        level,
+        0,
+        palette(settings),
+        model,
+      );
+      return inspection.effective === requested
+        ? built
+        : { ...built, facts: { ...built.facts, "Geometry (budget limit)": inspection.effective } };
+    }
   }
   /** Build a requested native survey for a trusted static host using the same
    * analytical plan, checked controls and material slots as the pinned SDK operation.

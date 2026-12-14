@@ -33,3 +33,14 @@ The [Vector World asset catalog](../generation/resolver/README.md) adapts indepe
 native fixtures by class. Builders own real geometry, fit controls and LOD. The caller
 supplies available space and verifies the placement; a Models preset does not select a
 world layout or grant physical support.
+
+## Geometry comparison
+
+**Geometry → High or Ultra**, with Near LOD, adds fitted bevels, rolled and
+cast contours and deeper relief. Standard and the existing distant stock do
+not change. Material quality stays independent of the geometry selector.
+
+![Matched Babylon renders of hydrant and access cover, Standard and Ultra geometry](geometry-quality.jpg)
+
+See the [construction tiers and budgets](construction/README.md) for measured
+triangle counts and unchanged stock checks.
