@@ -6,7 +6,12 @@ import izba from "./izba/gallery";
 import historic from "./historic/gallery";
 import stalinka from "./stalinka/gallery";
 
+import church from "./church/gallery";
+
 /** One cross-pack daylight stage. Geometry is constructed only on selection. */
-export default stagedGallery([...khrushchyovka, ...brezhnevka, ...stalinka, ...izba, ...historic], {
-  profile: "landscape",
-});
+export default stagedGallery(
+  [...khrushchyovka, ...brezhnevka, ...stalinka, ...izba, ...historic, ...church],
+  {
+    profile: "landscape",
+  },
+);

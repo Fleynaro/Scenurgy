@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 0,
+      "file": "gilded.jpg",
+      "camera": [-28, 10, 74, 0, 17.4, 0, 0.71],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 1,
+      "file": "octagons.jpg",
+      "camera": [31, 12, 60, 0, 15.2, 0, 0.72],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 2,
+      "file": "chapel.jpg",
+      "camera": [14, 4.5, 25, 0, 6.4, 0, 0.73],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 3,
+      "file": "lapis.jpg",
+      "camera": [24, 7, -54, 0, 14, 0, 0.76],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 4,
+      "file": "rose.jpg",
+      "camera": [-7, 6, 57, 0, 12, 0, 0.73],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 5,
+      "file": "belfry.jpg",
+      "camera": [32, 5, 41, 0, 11, 5.7, 0.85],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 6,
+      "file": "court.jpg",
+      "camera": [14, 11, 74, -15, 17, 0, 0.77],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 7,
+      "file": "weathered.jpg",
+      "camera": [-33, 7, 45, 0, 10, 4, 0.7],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 3,
+      "file": "detail.jpg",
+      "camera": [17, 21, -28, 4, 22.4, -3, 0.66],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 2,
+      "file": "gate.jpg",
+      "camera": [5, 2.9, 12, 0, 3.2, 5, 0.87],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "church",
+      "preset": 0,
+      "file": "apse.jpg",
+      "camera": [-23, 18, -78, 0, 20, -4, 0.74],
+      "quality": "ultra",
+      "geometryQuality": "ultra",
+      "context": true
+    }
+  ]
+}

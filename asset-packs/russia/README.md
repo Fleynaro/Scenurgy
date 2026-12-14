@@ -2,7 +2,7 @@
 
 [First-party packs](../README.md) · [Authoring rules](AGENTS.md) · [Asset SDK](../../packages/asset-sdk/README.md) · [Models](../../apps/client/gallery/README.md)
 
-Open **Models → Russia → Residential buildings**. Each builder represents an architectural system, not a list of fixed replicas. Pick an example, edit the dimensions and finishes, and change the seed to vary repairs, glazing and other repeated details. The labels describe construction, not an attribution to a specific official design series.
+Open **Models → Russia** and select a builder category. Each builder represents an architectural system, not a list of fixed replicas. Pick an example, edit the dimensions and finishes, and change the seed to vary repairs, glazing and other repeated details. The labels describe construction, not an attribution to a specific official design series.
 
 ## Families
 
@@ -11,6 +11,7 @@ Open **Models → Russia → Residential buildings**. Each builder represents an
 - [Stalinka / Сталинка](stalinka/README.md): masonry and plaster facades with ornamental bays, cornices, articulated corners and pitched roofs.
 - [Izba / Деревянная изба](izba/README.md): crossed log tails, boarded timber or a masonry lower level, carved windows, shutters and editable roof settlement.
 - [Historic urban house / Исторический городской дом](historic/README.md): merchant mansions, long institutional fronts and apartment houses with curved lights, balconies, domed corner oriels and separate condition controls.
+- [Orthodox church / Православный храм](church/README.md): adjustable nave, apses, domes, belfries, arcades, stairways and connected compounds in **Sacred architecture**.
 
 ## Integration boundary
 
