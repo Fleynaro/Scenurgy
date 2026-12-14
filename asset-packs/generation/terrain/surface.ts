@@ -6,7 +6,7 @@ import { fade, noise, PITCH, STAGE } from "./fields";
 /** Linear pigment, not lighting. Granite follows local steepness, while
  * variegated soil, flood sediment and the high snow line depend on the same
  * stable climate masks as foliage. No view direction or page-local noise. */
-function pigment(seed: number, p: Knot, slope: number): readonly number[] {
+export function pigment(seed: number, p: Knot, slope: number): readonly number[] {
   const grain = noise(seed ^ 313, p.x, p.z, 10);
   const zone = noise(seed ^ 91, p.x, p.z, 42);
   const field = fade(p.field, 14),

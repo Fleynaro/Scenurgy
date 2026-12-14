@@ -177,6 +177,7 @@ export interface Knot extends Survey, XZ {
 export interface Grading {
   readonly bounds: Bounds;
   grade(p: XZ, original: number): number;
+  floor(p: XZ): number | undefined;
 }
 
 /** Pure single-job elevation source. Memoized lattice knots never contain
@@ -201,7 +202,13 @@ export class LandSurface implements Surface {
     let y = this.landscape.elevation(p, s);
     if (s.wet > 6)
       for (const work of this.works) {
-        if (outside(p, work.bounds) < 24) y = work.grade(p, y);
+        const gap = outside(p, work.bounds);
+        if (gap < 24) {
+          const altered = work.grade(p, y);
+          // A shoulder near (but not inside) an excavation remains graded
+          // for traffic. The verified interior of the collar is never blended.
+          y = gap === 0 ? altered : mix(altered, y, max(fade(s.road - 8, 12), fade(s.wet - 6, 8)));
+        }
       }
     const sample = { ...p, ...s, y: Math.fround(y) };
     this.knots.set(key, sample);
@@ -225,7 +232,14 @@ export class LandSurface implements Surface {
     );
   }
 
-  readonly groundAt = (p: XZ) => this.interpolate(p, "y");
+  readonly groundAt = (p: XZ) => {
+    for (const work of this.works) {
+      if (outside(p, work.bounds) > 0) continue;
+      const level = work.floor(p);
+      if (level !== undefined) return level;
+    }
+    return this.interpolate(p, "y");
+  };
   readonly waterAt = (p: XZ) => (this.interpolate(p, "y") < STAGE ? STAGE : undefined);
   readonly wetDistance = (p: XZ) => this.interpolate(p, "wet");
 }

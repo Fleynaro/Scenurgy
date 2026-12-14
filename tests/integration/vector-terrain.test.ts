@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Feature, VectorMap, XZ } from "@scenurgy/generation-pack/authoring";
 import { pageBounds } from "@scenurgy/generation-pack/authoring";
-import { surfaceFor, surfaceMeshes } from "@scenurgy/generation-pack/terrain";
+import {
+  buildTerrain,
+  caveReservations,
+  surfaceFor,
+  surfaceMeshes,
+} from "@scenurgy/generation-pack/terrain";
 
 const map = (...features: Feature[]): VectorMap => ({
   version: 1,
@@ -149,5 +154,162 @@ describe("Vector terrain | actual surface packets", () => {
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(1);
     expect(surfaceFor(remote).wetDistance({ x: 0, z: 0 })).toBe(Infinity);
     expect(g.positions.every(Number.isFinite)).toBe(true);
+  });
+});
+
+async function excavated(input: VectorMap, x: number, z: number, lod: 0 | 1 | 2 = 1) {
+  const field = surfaceFor(input);
+  return buildTerrain(
+    {
+      map: input,
+      page: { x, z },
+      bounds: pageBounds({ x, z }),
+      lod,
+      resolve: () => Promise.reject(Error("Inactive vegetation should not be resolved")),
+      contextAt: () => ({ density: 0 }),
+      reservations: caveReservations(input, field),
+    },
+    field,
+  );
+}
+type Pieces = Awaited<ReturnType<typeof excavated>>["instances"];
+
+/** An exact half-edge test after world-space translation. A hidden face,
+ * unmatched T, open rim, or reversed wall makes the weld fail. */
+function closedInterior(pieces: Pieces) {
+  const pending = new Set<string>();
+  for (const i of pieces)
+    for (const mesh of i.meshes) {
+      const { positions: v, indices: faces } = mesh;
+      const points = Array.from({ length: v.length / 3 }, (_, j) => [
+        Number(v[3 * j]) + i.at.x,
+        Number(v[3 * j + 1]) + i.at.y,
+        Number(v[3 * j + 2]) + i.at.z,
+      ]);
+      for (let j = 0; j < faces.length; j += 3)
+        for (let k = 0; k < 3; k++) {
+          const a = points[Number(faces[j + k])],
+            b = points[Number(faces[j + ((k + 1) % 3)])];
+          if (!a || !b) throw Error("Index outside packet");
+          if (
+            (a[0] === b[0] && Math.abs(Number(a[0])) === 128) ||
+            (a[2] === b[2] && (a[2] === 0 || a[2] === 128))
+          )
+            continue;
+          const edge = a.join(",") + "/" + b.join(","),
+            reverse = b.join(",") + "/" + a.join(",");
+          if (edge === reverse || pending.has(edge))
+            throw Error("Degenerate or duplicate direction: " + edge);
+          if (!pending.delete(reverse)) pending.add(edge);
+        }
+    }
+  expect([...pending].slice(0, 10)).toEqual([]);
+}
+
+function trace(pieces: Pieces, p: XZ) {
+  return pieces
+    .flatMap((i) =>
+      i.meshes.flatMap((g) => hits(g, { x: p.x - i.at.x, z: p.z - i.at.z }).map((y) => y + i.at.y)),
+    )
+    .sort((a, b) => a - b)
+    .filter((height, i, all) => i === 0 || height - Number(all[i - 1]) > 1e-4);
+}
+
+describe("Vector terrain | galleries spanning signed owners", () => {
+  it("walks the actual dry cut through a skew cross-page vault under intact soil", async () => {
+    const at = { x: 15.37, z: 48.683 },
+      yaw = -1.18;
+    const input = map(region, { kind: "point", role: "cave", id: "decline", at, yaw });
+    const field = surfaceFor(input);
+    const west = await excavated(input, -1, 0, 2),
+      east = await excavated(input, 0, 0, 0);
+    expect([...east.issues, ...west.issues]).toEqual([]);
+    expect(caveReservations(input, field)).toHaveLength(1);
+    const pieces = [...west.instances, ...east.instances];
+    expect(pieces.filter((i) => i.classId === "cave")).toHaveLength(2);
+    closedInterior(pieces);
+    const lip = field.groundAt(at);
+    const station = (u: number, v: number) => ({
+      x: at.x + u * Math.cos(yaw) + v * Math.sin(yaw),
+      z: at.z - u * Math.sin(yaw) + v * Math.cos(yaw),
+    });
+    // Shear each route into a ray-aligned frame. A vertical-ray-only test
+    // misses an infinitely thin wall placed across the direction of travel.
+    // A valid second probe must hit the actual terminal wall at station 40.
+    const walkRays = (slope: number) =>
+      pieces.flatMap((i) =>
+        i.meshes.map((g) => {
+          const v = g.positions,
+            projected = new Float32Array(v.length);
+          for (let j = 0; j < v.length; j += 3) {
+            const dx = Number(v[j]) + i.at.x - at.x,
+              dz = Number(v[j + 2]) + i.at.z - at.z;
+            const along = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+            projected[j] = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+            projected[j + 1] = along;
+            projected[j + 2] = Number(v[j + 1]) + i.at.y - lip + slope * along;
+          }
+          return { ...g, positions: projected };
+        }),
+      );
+    const ramp = walkRays(4.7 / 16),
+      vault = walkRays(1.1 / 24);
+    for (const u of [-0.55, 0, 0.55]) {
+      for (const eye of [0.25, 1.9]) {
+        const blocked = ramp
+          .flatMap((g) => hits(g, { x: u, z: eye }))
+          .filter((d) => d > 0 && d < 16);
+        expect(blocked).toEqual([]);
+        const ahead = vault
+          .flatMap((g) => hits(g, { x: u, z: eye - 4.7 + (16 * 1.1) / 24 }))
+          .filter((d) => d > 16);
+        expect(Math.min(...ahead)).toBeCloseTo(40, 4);
+      }
+      let last = lip;
+      for (let i = 0; i < 159; i++) {
+        const d = i / 4 + 0.073;
+        const p = station(u, d);
+        const levels = trace(pieces, p),
+          floor = Number(levels[0]);
+        expect(floor).toBeGreaterThan(0);
+        expect(field.waterAt(p)).toBeUndefined();
+        expect(Math.abs(floor - last)).toBeLessThan(0.08);
+        if (d < 14) {
+          expect(levels).toHaveLength(1);
+          expect(field.groundAt(p)).toBeCloseTo(floor, 4);
+        }
+        if (d > 16.1) {
+          expect(levels).toHaveLength(3);
+          expect(Number(levels[1]) - floor).toBeGreaterThan(2.25);
+          expect(Number(levels[2]) - Number(levels[1])).toBeGreaterThan(0.7);
+          expect(lip - floor).toBeGreaterThan(4.6);
+        }
+        if (levels.length > 1) expect(Number(levels[1]) - floor).toBeGreaterThan(2.2);
+        last = floor;
+      }
+    }
+    expect((await excavated(input, 0, 0, 0)).instances).toEqual(east.instances);
+  });
+  it("refuses wet or road-obstructed hard portals without cutting a hidden lid", async () => {
+    const at = { x: 5, z: 63 },
+      yaw = -Math.PI / 2;
+    for (const blocker of [river, { ...river, role: "road" as const }]) {
+      const input = map(blocker, { kind: "point", role: "cave", id: "portal", at, yaw });
+      const result = await excavated(input, 0, 0);
+      expect(result.issues).toMatchObject([{ code: "conflict", source: "portal" }]);
+      expect(result.issues[0]?.message).toContain(blocker.id);
+      expect(caveReservations(input)).toHaveLength(0);
+      expect(result.instances.some((i) => i.classId === "cave")).toBe(false);
+    }
+  });
+  it("keeps exact angle and position over held-out translations rather than snapping", () => {
+    for (let i = 1; i <= 120; i++) {
+      const yaw = 2 * Math.PI * ((i * 0.61803398875) % 1),
+        at = { x: Math.sin(i * 16) * 470345, z: Math.cos(i * 27) * 631597 };
+      const input = map({ kind: "point", role: "cave", id: "other", at, yaw });
+      const field = surfaceFor(input);
+      const q = { x: at.x + 8 * Math.sin(yaw), z: at.z + 8 * Math.cos(yaw) };
+      expect(field.groundAt(at) - field.groundAt(q)).toBeCloseTo(2.35, 4);
+    }
   });
 });
