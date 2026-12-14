@@ -19,6 +19,7 @@ import type { SpaceHandle, SpaceOptions } from "./host";
 import { mountFleet, type FlightMount } from "./mount";
 import { flightFormation, SpaceFlight, type SpaceEvent, type SpacePose } from "./physics";
 import { occurrence, Signals } from "./signals";
+import { exhaustTarget, idleExhaust, spoolExhaust } from "./propulsion-light";
 
 /** @param canvas - The flight viewport. Its GL context belongs to this session.
  * @param options - Abortable UI lifetime, render budgets and HUD sink.
@@ -160,6 +161,8 @@ export async function fly(
     const input = new FlightInputs(),
       clock = new FixedClock();
     const effects = flightEffects(scene);
+    // A single envelope drives both hot metal and the detached plume.
+    let engineLight = idleExhaust;
     smoke = impactResidue(scene);
     const sightPoint = new Vector3(),
       sightRotation = Quaternion.Identity();
@@ -284,6 +287,7 @@ export async function fly(
           damage?.reset();
           detail.reset();
           physics.reset();
+          engineLight = idleExhaust;
           eyes.reset();
           resetTime();
           target = -1;
@@ -387,22 +391,27 @@ export async function fly(
           const next = playerPose(samples);
           if (next.disabled && !pose.disabled) options.onStatus("Hull disabled · R to reset");
           pose = next;
+          engineLight = spoolExhaust(
+            engineLight,
+            exhaustTarget(controls.throttle, controls.boost, controls.brake),
+            visualDt,
+          );
+          data.exhaustPower = engineLight.toFixed(4);
           for (let i = 0; i < mounts.length; i++) {
             const sample = samples[i];
             if (sample)
-              mounts[i]?.frame(sample, pose.position, i === 0 ? controls.throttle : 0, visualDt);
+              mounts[i]?.frame(
+                sample,
+                pose.position,
+                i === 0 ? engineLight : idleExhaust,
+                visualDt,
+              );
           }
           damage?.frame(samples, pose.position, visualDt);
           eyes.frame(pose, visualDt);
           detail.frame(samples, pose.position, camera);
           smoke?.frame(camera, pose.position, visualDt);
           visualDt = 0;
-          const power = Math.min(
-            1,
-            0.16 +
-              0.84 * Math.abs(controls.throttle) +
-              (0.12 * pose.speed) / player.profile.speedLimit,
-          );
           const outlets = player.exhausts;
           data.exhausts = String(outlets?.length ?? 0);
           data.residue = String(smoke?.active ?? 0);
@@ -410,7 +419,9 @@ export async function fly(
             cues,
             camera,
             pose.position,
-            outlets?.length ? { outlets, pose, centre: player.center, power } : undefined,
+            outlets?.length
+              ? { outlets, pose, centre: player.center, power: engineLight }
+              : undefined,
           );
           environment.visibility(camera.position, camera.maxZ, true, false);
           scene.render();

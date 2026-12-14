@@ -143,16 +143,16 @@ export function flightEffects(scene: Scene) {
             line.z * radius * 0.52,
           );
           const rgb = outlet.rgb;
-          glint(p, u, v, radius * (3.5 + power * 1.8), rgb, 0.30 + 0.43 * power);
-          glint(p, u, v, radius * (1.65 + 0.48 * power), rgb, 0.62 + 0.30 * power);
-          const span = radius * (0.8 + 3.2 * power);
+          glint(p, u, v, radius * (2.35 + power * 2.95), rgb, 0.04 + 0.58 * power);
+          glint(p, u, v, radius * (1.1 + 1.03 * power), rgb, 0.11 + 0.81 * power);
+          const span = radius * (0.3 + 3.7 * power);
           plumeTip.copyFrom(p).addInPlaceFromFloats(line.x * span, line.y * span, line.z * span);
           plumeTip.subtractToRef(camera.position, normal);
           Vector3.CrossToRef(line, normal, normal);
           if (normal.lengthSquared() > 0.00001) {
             normal.normalize().scaleInPlace(radius * (0.9 + power * 0.34));
             line.scaleInPlace(span);
-            glint(plumeTip, line, normal, 1, rgb, 0.14 + power * 0.6);
+            glint(plumeTip, line, normal, 1, rgb, 0.025 + power * 0.66);
           }
         }
       }

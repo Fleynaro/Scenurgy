@@ -11,7 +11,7 @@ import type { SpacePose, Vec3 } from "./physics";
 
 export interface FlightMount {
   readonly pilot: ReturnType<typeof mountPilot> | undefined;
-  frame(pose: SpacePose, origin: Vec3, thrust: number, dt: number): void;
+  frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number): void;
   /** Stage a complete hidden drawing. Calling frame again resumes presentation. */
   hide(): void;
   dispose(): void;
@@ -121,7 +121,6 @@ export function* mountHull(
     const pilot =
       i === 0 && ship.pilot && crew ? mountPilot(scene, hull, ship.pilot, crew) : undefined;
     const engines = ship.engines;
-    const limit = ship.profile.speedLimit;
     let previousPower = -1,
       previousHealth = 1;
     return {
@@ -131,9 +130,9 @@ export function* mountHull(
       },
       /** @param pose - Interpolated state, never mutated here.
        * @param origin - Rebase before sending positions to the GPU.
-       * @param thrust - Pilot intent; external hulls coast at idle.
+       * @param engineLight - Continuous presentation output; external hulls show idle.
        * @param dt - Presented simulation seconds. */
-      frame(pose: SpacePose, origin: Vec3, thrust: number, dt: number) {
+      frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number) {
         // An occupied player craft retires as one: never detach the pilot.
         // Remote hulls coast apart, retire, and are restored in place by R.
         if (pose.disabled || age > 0 || !root.isEnabled()) {
@@ -162,12 +161,12 @@ export function* mountHull(
           previousHealth = integrity;
         }
         const power = Math.round(
-          64 *
-            Math.min(1, 0.23 + 0.67 * Math.abs(thrust) + (0.21 * pose.speed) / limit) *
-            (0.45 + 0.55 * integrity),
+          // Fine quantization avoids redundant material writes at idle;
+          // it is not a throttle threshold and does not drive the plume.
+          256 * engineLight * (0.45 + 0.55 * integrity),
         );
         if (power !== previousPower) {
-          for (const c of engines) bank.set(c, power / 64);
+          for (const c of engines) bank.set(c, power / 256);
           previousPower = power;
         }
       },
