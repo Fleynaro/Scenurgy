@@ -315,7 +315,7 @@ export default function RangePanel({
         <div className="flight-help">
           {armed && (ram ? "Click to dent · " : "Click to fire · ")}Drag to look · Scroll to fly{" "}
           <span>
-            · WASD + Q/E to move · Shift to boost
+            · WASD + Q/E to move · Shift to boost · Alt to slow
             {armed && (ram ? " · Space to ram at center" : " · Space to fire at center")}
           </span>
         </div>

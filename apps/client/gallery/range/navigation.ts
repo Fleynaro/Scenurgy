@@ -1,6 +1,7 @@
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { FlightHost } from "./host";
+import { PRECISION_SCALE } from "../../rendering/flight/input";
 
 /** @param host - Retained right-handed inspection frame.
  * @param scale - Asset's reference length. Travel remains useful at any model scale.
@@ -19,7 +20,19 @@ export function navigation(
   const listeners = new AbortController(),
     { signal } = listeners;
   const keys = new Set<string>();
-  const moves = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "ShiftLeft", "ShiftRight"];
+  const moves = [
+    "KeyW",
+    "KeyA",
+    "KeyS",
+    "KeyD",
+    "KeyQ",
+    "KeyE",
+    "ShiftLeft",
+    "ShiftRight",
+    "AltLeft",
+    "AltRight",
+  ];
+  const precision = () => keys.has("AltLeft") || keys.has("AltRight");
   const forward = Vector3.Zero(),
     right = Vector3.Zero(),
     motion = Vector3.Zero();
@@ -67,12 +80,12 @@ export function navigation(
       y = axis("KeyE", "KeyQ"),
       z = axis("KeyW", "KeyS");
     if (!x && !y && !z) return false;
-    move(
-      x,
-      y,
-      z,
-      dt * (keys.has("ShiftLeft") || keys.has("ShiftRight") ? scale * 1.1 : stride * 0.24),
-    );
+    const speed = precision()
+      ? stride * 0.24 * PRECISION_SCALE
+      : keys.has("ShiftLeft") || keys.has("ShiftRight")
+        ? scale * 1.1
+        : stride * 0.24;
+    move(x, y, z, dt * speed);
     return true;
   }
   function fire(x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
@@ -94,7 +107,10 @@ export function navigation(
       if (
         event.ctrlKey ||
         event.metaKey ||
-        event.altKey ||
+        event.getModifierState("AltGraph") ||
+        (event.altKey &&
+          !["AltLeft", "AltRight"].includes(event.code) &&
+          (!precision() || !moves.includes(event.code))) ||
         (event.code === "Space" &&
           event.target instanceof Element &&
           event.target.closest("input,select,button,textarea,a"))

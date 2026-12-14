@@ -6,7 +6,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import { bindFlightInput } from "./input";
+import { bindFlightInput, PRECISION_SCALE } from "./input";
 import type { Vec2, Vec3 } from "@scenurgy/contracts";
 import type { FlightExpansion, FlightSession, FlightView } from "@scenurgy/player-sdk";
 import { markFlightPick } from "./selection";
@@ -341,7 +341,9 @@ export function createFlightView<T>(
         forward * cos * horizontal - side * handedness * sin,
       );
       const seconds = Math.min(0.05, Math.max(0, engine.getDeltaTime() / 1000));
-      const distance = seconds * span * 0.35 * (held.has("boost") ? 4 : 1);
+      // Precision takes priority when both modifiers are held.
+      const rate = held.has("precision") ? PRECISION_SCALE : held.has("boost") ? 4 : 1;
+      const distance = seconds * span * 0.35 * rate;
       const scale = distance / Math.max(1, velocity.length());
       velocity.scaleInPlace(scale);
       if (range) travel = [velocity.x, velocity.z];
