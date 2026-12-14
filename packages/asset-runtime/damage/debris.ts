@@ -11,7 +11,9 @@ const linear = (value: number) =>
 
 /** @param component - Author's sRGB pigment. @returns Linear, unlit albedo. */
 export function pigment(component: FractureComponent): Vec3 {
-  const [r, g, b] = component.coreColor ?? [0.28, 0.29, 0.3];
+  // Unspecified stock is neutral. Only a provider can tint its exposed
+  // material; the shared fallback must not shift the colour of a seam.
+  const [r, g, b] = component.coreColor ?? [0.29, 0.29, 0.29];
   return [linear(r), linear(g), linear(b)];
 }
 

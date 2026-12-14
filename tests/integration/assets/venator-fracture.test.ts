@@ -451,6 +451,13 @@ it.each(["near", "mid", "far"])(
     expect(m.flow.every(Number.isFinite)).toBe(true);
     expect(m.emission).toBeUndefined();
     expect(m.detail?.kind).toBe("laminate");
+    // Keep the actual uploaded section neutral even on mixed material cuts.
+    // This is not a screenshot white balance: the intact paint must survive.
+    const rgba = m.colors;
+    if (!rgba || rgba.length !== (m.positions.length / 3) * 4) throw Error("Missing stock pigment");
+    expect(
+      rgba.every((v, i) => (i % 4 === 3 ? v === 1 : v === rgba[i - (i % 4)] && v > 0 && v < 1)),
+    ).toBe(true);
     for (let i = 0; i < m.normals.length; i += 3) {
       const [x = 0, y = 0, z = 0] = m.normals.subarray(i, i + 3);
       if (Math.abs(Math.hypot(x, y, z) - 1) > 0.00001) throw Error("Malformed section normal");

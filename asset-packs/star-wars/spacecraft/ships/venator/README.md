@@ -139,21 +139,31 @@ versus strength; the latter is verified by the geometry tests.
 
 ### Solid sections in Models
 
-Leave **Structural frame density** at zero. A deep cut exposes graphite
-layers, tangled metal conduits and sparse copper strands on the new faces.
-The shape is real geometry: the next contact can reach the back of the
-cut and break through it. The wires are procedural material relief, not
-individual meshes. A single 3D coordinate field crosses folds, transitions
-between materials and cuts made at different times. It travels with
-released chunks; the shading follows the viewer lighting.
+Leave **Structural frame density** at zero. A deep cut exposes a dense
+mix of blackened sheet metal, crumpled channels, split strands and torn
+edges. The **wall of the cut is geometry**: a later contact can strike it
+or break through it. The small folds are **material relief, not silhouette
+geometry**. They change the PBR normal, not openings, picking or contact.
 
-| Below the command island                                                                         | Same cut, closer                                                                                |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| [![Dark section exposed under the command island](monolithic-bridge.jpg)](monolithic-bridge.jpg) | [![Tangled conduits crossing the exposed layers](monolithic-detail.jpg)](monolithic-detail.jpg) |
+A continuous 3D chart stays attached across cuts and follows released
+pieces. The [finish](../../../../../apps/client/gallery/rendering/laminate.ts)
+derives slopes from a procedural height field. HD resolves a finer swarf
+layer; neither mode adds a texture, an extra light or a draw for it.
+
+| Below the command island                                                                         | Same cut, closer                                                                                        |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| [![Dark section exposed under the command island](monolithic-bridge.jpg)](monolithic-bridge.jpg) | [![Folded sheets and torn strands in the exposed layers](monolithic-detail.jpg)](monolithic-detail.jpg) |
 
 | Starboard shoulder, first cut                                                                   | Second cut on the same line                                                                           |
 | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | [![A recessed surface beside the dorsal flight well](monolithic-wing.jpg)](monolithic-wing.jpg) | [![Open space visible through the surviving section](monolithic-through.jpg)](monolithic-through.jpg) |
+
+[![Same section and camera, illuminated from the other side with the Day rig](monolithic-day.jpg)](monolithic-day.jpg)
+
+**Light check:** compare the close view in the top row (Studio) with Day
+above. Both use eye `[47,146,-138]`, target `[0,56,-217]` and vertical FOV
+`0.68`. The folds stay in place while the highlights move. The provider
+selects grey backing, not a baked shadow or a screen-space overlay.
 
 These HD Babylon captures show the surviving stock without debris or HUD.
 For the upper pair, cast down from local `[0,400,-210]` at 95% and 1.60×.

@@ -25,6 +25,21 @@ type Stock = readonly [
   pigment?: FractureComponent["coreColor"],
   detachable?: true,
 ];
+/** @param color - Optional stock pigment in the provider's sRGB palette.
+ * @returns Neutral pigment for the exposed monolithic stock only. */
+function cutMetal(
+  color: FractureComponent["coreColor"],
+): NonNullable<FractureComponent["coreColor"]> {
+  // An exposed solid reveals carbonised backing, not the lacquer on its skin.
+  // Keep the value contrast between stocks without blue or copper filaments.
+  // Independently modelled open framing retains its own authored materials.
+  const [r, g, b] = color ?? [0.28, 0.29, 0.3];
+  // Match the authored two-decimal palette. Thousands of mounted small
+  // fittings should not carry redundant fractional tails in the packet.
+  const gray = Math.round(19.5 + 43 * (0.21 * r + 0.72 * g + 0.07 * b)) / 100;
+  return [gray, gray, gray];
+}
+
 // The fourth channel is the visible give under a blunt *game* contact,
 // not a real material coefficient or the inverse of fracture resistance.
 // For example, a brittle pane chips easily but should not stretch like foil.
@@ -217,6 +232,8 @@ export function venatorFracture(
   ) {
     if (!visible.has(part)) return;
     const supports = support && visible.has(support) ? [support] : anchor;
+    // Keep neutral, unpainted room fittings on the shared default.
+    const pigment = frame || (anchor && !coreColor) ? coreColor : cutMetal(coreColor);
     components.push({
       part,
       toughness,
@@ -228,7 +245,7 @@ export function venatorFracture(
       roughness,
       // Rigid lenses, panes and small fittings use the default stiff contact.
       ...(dent > 0 && { dent }),
-      ...(coreColor && { coreColor }),
+      ...(pigment && { coreColor: pigment }),
       ...(breakaway && { breakaway }),
       // Pose-only anchors and fittings suppressed at this LOD carry no
       // triangles. They must never look like already-destroyed supports.

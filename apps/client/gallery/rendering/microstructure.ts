@@ -1,3 +1,4 @@
+import { laminateTools, laminateFinish } from "./laminate";
 import type { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -15,7 +16,7 @@ export class Microstructure extends MaterialPluginBase {
   private readonly detail?: GalleryDetail;
   /** @param material - Viewer-owned PBR instance.
    * @param detail - Bounded presentation controls, independent of collision and opacity.
-   * @param hd - Enable the extra yarn band only for woven fabrics. */
+   * @param hd - Resolve finer yarn or torn metal only in the inspection tier. */
   constructor(
     material: PBRMaterial,
     detail: GalleryDetail,
@@ -27,20 +28,23 @@ export class Microstructure extends MaterialPluginBase {
     const defines = {
       ["SCENURGY_DETAIL_" + detail.kind.toUpperCase()]: true,
       ...(detail.kind === "weave" && { SCENURGY_BUNDLE_HD: false }),
+      ...(detail.kind === "laminate" && { SCENURGY_LAMINATE_HD: false }),
     };
     super(material, "Microstructure_" + detail.kind, 192, defines, true, true);
     this.detail = detail;
   }
 
-  /** @param hd - Recompile only the weave program on a tier transition. */
+  /** @param hd - Recompile only finishes with a fine band on a tier transition. */
   public setQuality(hd: boolean) {
-    if (this.hd === hd || this.detail?.kind !== "weave") return;
+    if (this.hd === hd || (this.detail?.kind !== "weave" && this.detail?.kind !== "laminate"))
+      return;
     this.hd = hd;
     this.markAllDefinesAsDirty();
   }
-  /** @param defines - Share a single extra program across all woven swatches. */
+  /** @param defines - Share one extra program per quality-aware finish, not per strength. */
   public override prepareDefines(defines: MaterialDefines) {
     if (this.detail?.kind === "weave") defines.SCENURGY_BUNDLE_HD = this.hd;
+    if (this.detail?.kind === "laminate") defines.SCENURGY_LAMINATE_HD = this.hd;
   }
 
   /** @returns A distinct Babylon effect define per GLSL program. The base
@@ -82,6 +86,12 @@ export class Microstructure extends MaterialPluginBase {
         CUSTOM_VERTEX_UPDATE_POSITION: "detailPoint=detailCoord;",
       };
     if (stage !== "fragment") return null;
+    if (this.detail?.kind === "laminate") {
+      return {
+        CUSTOM_FRAGMENT_DEFINITIONS: vary + noise + laminateTools,
+        CUSTOM_FRAGMENT_BEFORE_LIGHTS: laminateFinish,
+      };
+    }
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: vary + noise,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS:
@@ -125,58 +135,7 @@ vec3 detailBand(float value) {
 /** Frequencies are art-directed in millimetres for the coarse relief.
  * As the pixel footprint grows, fade each band before it aliases. The last
  * channel is a shallow slope field, so a close-up catches moving light. */
-const pattern: Record<GalleryDetail["kind"], string> = {
-  // A single continuous material field in bind-space repeat units. No
-  // face normal, atlas boundary or view can reset the course of a strand.
-  // Cohesion at a corner matters more than matching one cut silhouette.
-  laminate: `
-    vec3 qCore=detailPoint;
-    float pxCore=max(length(dFdx(qCore)),length(dFdy(qCore)));
-    float broadCore=1.-smoothstep(.18,.82,pxCore);
-    float fineCore=1.-smoothstep(.032,.155,pxCore);
-    float gritFade=1.-smoothstep(.015,.067,pxCore);
-    // Skew the domain before sampling. Long runs follow a common sheared
-    // field, while the matrix between them buckles at two finer scales.
-    vec3 basisCore=vec3(dot(qCore,vec3(.87,.27,-.41)),dot(qCore,vec3(-.38,.89,.19)),dot(qCore,vec3(.45,-.08,.83)));
-    vec3 bendCore=vec3(detailNoise(basisCore*.59),detailNoise(basisCore*.43+41.7),detailNoise(basisCore*.68-3.6));
-    vec3 core=basisCore+.63*bendCore+.071*sin(basisCore.yzx*3.47+basisCore.zxy*1.14);
-    float bodyCore=detailNoise(core*vec3(.86,1.37,.41));
-    float seamsCore=detailNoise(core.zxy*vec3(1.58,2.88,2.46)+2.2);
-    float gritCore=detailNoise(qCore*10.3);
-    float shredCore=smoothstep(.022,.33,gritCore+seamsCore);
-    // Crushed lamellae between the two intertwined conduit runs. More
-    // steel peels through where these anisotropic ridges bunch together.
-    float ridgeCore=detailNoise(vec3(.91*core.x,6.13*(core.y+.21*core.z),1.49*core.z));
-    float chipCore=smoothstep(.0,.11,ridgeCore+.17*bodyCore);
-    float rimCore=1.-smoothstep(.01,.065,abs(ridgeCore));
-    float pipeAxis=core.x+.36*core.z+.15*core.y+.068*sin(6.1*core.y+.79*core.z);
-    float pipeCore=abs(sin(pipeAxis*2.19));
-    float pipeSkin=1.-smoothstep(.116,.162,pipeCore);
-    float pipeGate=smoothstep(-.1,.26,bendCore.z+.48*bodyCore-.29*seamsCore);
-    float crimpCore=1.-smoothstep(.09,.23,abs(sin(9.8*core.z+8.4*core.y+1.6*bendCore.y)));
-    float sleeve=crimpCore*(1.-smoothstep(.17,.244,pipeCore))*pipeGate;
-    // Three-to-five filament bundles. Warp the whole family first, then
-    // split individual strands; the curves can cross without resetting
-    // at a panel boundary. Copper appears in sparse long exposed runs.
-    float sheetCore=core.z-.23*core.x+.28*core.y+.31*bendCore.x;
-    float bundleCore=sin(1.77*sheetCore+.41*sin(core.y*3.27+1.04*core.x));
-    float wireSkin=(1.-smoothstep(.208,.253,abs(bundleCore)))*smoothstep(-.19,.17,bendCore.y-.37*bodyCore);
-    float twistCore=sin(bundleCore*28.9+.33*sin(6.8*core.x+core.y*5.4));
-    float fibresCore=1.-smoothstep(.63,.98,abs(twistCore));
-    float copperCore=smoothstep(.041,.283,bodyCore+.68*bendCore.x);
-    vec3 metalCore=mix(vec3(.64,.69,.71),vec3(1.68,1.44,1.22),.45+bodyCore);
-    metalCore*=.81+.41*bodyCore+fineCore*(.85*seamsCore+.34*chipCore+.28*rimCore)+gritFade*(.44*gritCore+.32*shredCore);
-    metalCore=mix(metalCore,vec3(2.26,2.53,2.76)*(.86+bodyCore+.29*ridgeCore),pipeSkin*pipeGate*fineCore);
-    metalCore=mix(metalCore,vec3(3.64,3.54,3.18),sleeve*gritFade);
-    vec3 cableCore=mix(vec3(1.85,2.08,2.3),vec3(4.05,1.79,.85),copperCore);
-    metalCore=mix(metalCore,cableCore*(.69+gritFade*(1.02*fibresCore-.39)),wireSkin*fineCore);
-    vec3 broadSlope=detailBand(.084*bodyCore);
-    vec3 fineSlope=detailBand(.046*seamsCore+.014*chipCore+.012*rimCore+.075*max(0.,1.-43.*pipeCore*pipeCore)*pipeGate+.024*wireSkin);
-    vec3 gritSlope=detailBand(.007*gritCore+.008*shredCore+.016*wireSkin*fibresCore+.027*sleeve);
-    vec2 detailGradient=(broadSlope.yz*broadCore+fineSlope.yz*fineCore+gritSlope.yz*gritFade)/max(.008,pxCore);
-    detailGradient=clamp(detailGradient,vec2(-.76),vec2(.76));
-    surfaceAlbedo*=mix(vec3(1.),metalCore,detailAmount*broadCore);
-  `,
+const pattern: Record<Exclude<GalleryDetail["kind"], "laminate">, string> = {
   // About 1 mm of fine grain over 3 and 9 mm pigment variations.
   // The green channel varies most to suggest local warmth in a dielectric.
   grain: `
