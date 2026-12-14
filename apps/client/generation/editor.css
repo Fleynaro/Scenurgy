@@ -593,3 +593,48 @@
   background: #0f231eee;
   pointer-events: none;
 }
+
+.vector .world-prompt {
+  width: min(560px, calc(100vw - 28px));
+  max-height: min(760px, calc(100dvh - 28px));
+  padding: 20px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--edge);
+  border-radius: 12px;
+}
+.vector .world-prompt::backdrop {
+  background: rgb(2 9 12 / 70%);
+}
+.world-prompt form,
+.world-prompt section,
+.world-prompt label {
+  display: grid;
+  gap: 10px;
+}
+.world-prompt h2 {
+  margin-bottom: 10px;
+}
+.world-prompt textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 6em;
+  resize: vertical;
+  border: var(--edge);
+  border-radius: 7px;
+  background: var(--bg, #0c171b);
+  color: inherit;
+  font: inherit;
+  padding: 10px;
+}
+.world-prompt textarea[readonly] {
+  min-height: 8em;
+  font: 12px/1.5 ui-monospace, monospace;
+}
+.world-prompt .prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+}

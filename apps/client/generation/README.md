@@ -4,6 +4,26 @@ Choose **New world** on Home. The vector map is the input for world
 generation. You can draw requirements or start from a seed, then explore
 the generated scene. Use **Import** to resume an exported map.
 
+## Start with a text prompt
+
+Choose **Prompt to map**, describe the world, then **Draft map**. The
+configured local model relay converts only those words (and the current
+fallback seed) to the same v1 JSON that the vector tools already use.
+It does not receive the current drawing, change the seed unless requested
+in text, or start a geometry job. Inspect the proposed JSON and choose
+**Use draft** to replace the editable map; Undo restores the previous one.
+Use **Generate** only after reviewing the layout.
+
+Specific instructions such as “make a 300 m hillside town with a river
+running east to west, a bridge, a residential district north of the river,
+and one commercial building by the bridge” are easier to place than
+unsized landmarks. State a distinct indoor or outdoor scope, and let the
+generator choose the details you leave open. If the request needs
+clarification or is outside the current vocabulary, the editor keeps
+the current map. The local translator is optional; JSON import and the
+drawing tools work without it. Configure the existing model provider
+server-side; do not put API keys in client code.
+
 ## Author a document
 
 - Start with an editable example, clear it or choose **Exterior** /

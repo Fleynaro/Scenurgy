@@ -19,6 +19,7 @@ import { expect, it, vi } from "vitest";
 import {
   browserModelPromptTransport,
   modelPromptPath,
+  worldPromptPath,
 } from "../../apps/world-host/model-prompt/browser";
 import { chatModelPromptTransport } from "../../apps/world-host/model-prompt/host";
 import { localModelPromptEndpoint } from "../../apps/world-host/model-prompt/local-endpoint";
@@ -45,6 +46,9 @@ it("uses the repository .env in dev and built preview while keeping keys out of 
     parameters: { height: { value: 0.4, range: [0.1, 1, 0.1] } },
   };
   const reply = '{"kind":"patch","values":{"height":0.5}}';
+  const world = { prompt: "Небольшой город у озера", seed: 82 };
+  const worldMap = { version: 1, mode: "exterior", seed: 82, features: [] };
+  const worldReply = JSON.stringify({ kind: "map", map: worldMap });
   const requests: { url: string | undefined; header: string | undefined; body: string }[] = [];
   const provider = createServer((req, res) => {
     let body = "";
@@ -53,9 +57,14 @@ it("uses the repository .env in dev and built preview while keeping keys out of 
     });
     req.on("end", () => {
       requests.push({ url: req.url, header: req.headers.authorization, body });
+      const output = body.includes("Broken provider JSON")
+        ? '{"kind":"map","map":{"version":2}}'
+        : body.includes("VectorMap v1")
+          ? worldReply
+          : reply;
       res.writeHead(200, { "content-type": "application/json" }).end(
         JSON.stringify({
-          choices: [{ finish_reason: "stop", message: { role: "assistant", content: reply } }],
+          choices: [{ finish_reason: "stop", message: { role: "assistant", content: output } }],
         }),
       );
     });
@@ -73,6 +82,7 @@ it("uses the repository .env in dev and built preview while keeping keys out of 
     await mkdir(client, { recursive: true });
     await symlink(join(repository, "apps/world-host"), join(root, "apps/world-host"), "junction");
     await symlink(join(repository, "node_modules"), join(root, "node_modules"), "junction");
+    await symlink(join(repository, "tools"), join(root, "tools"), "junction");
     await copyFile(join(repository, "vite.config.ts"), join(root, "vite.config.ts"));
     await writeFile(join(root, "package.json"), '{"type":"module"}');
     // Include import.meta.env wholesale, so a regression in Vite's exposure policy is observable.
@@ -141,6 +151,24 @@ it("uses the repository .env in dev and built preview while keeping keys out of 
       const result = await post(model);
       expect(result.status).toBe(200);
       expect(await result.text()).toBe(reply);
+      const worldURL = origin + worldPromptPath;
+      const worldHead = await fetch(worldURL, { method: "HEAD" });
+      expect(worldHead.status).toBe(204);
+      expect(worldHead.headers.get("x-scenurgy-translation-timeout-ms")).toBe("27001");
+      const draft = await fetch(worldURL, {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: JSON.stringify(world),
+      });
+      expect(draft.status).toBe(200);
+      expect(await draft.json()).toEqual({ kind: "map", map: worldMap });
+      const refused = await fetch(worldURL, {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "Broken provider JSON", seed: 82 }),
+      });
+      expect(refused.status).toBe(422);
+      expect(await refused.text()).toBe("");
     };
     const dev = await createViteServer(config);
     try {
@@ -180,8 +208,31 @@ it("uses the repository .env in dev and built preview while keeping keys out of 
     } finally {
       await built.close();
     }
-    expect(requests).toHaveLength(2);
-    for (const request of requests) {
+    expect(requests).toHaveLength(6);
+    const modelRequests = requests.filter(({ body }) => !body.includes("VectorMap v1"));
+    const worldRequests = requests.filter(({ body }) => body.includes("VectorMap v1"));
+    expect(modelRequests).toHaveLength(2);
+    expect(worldRequests).toHaveLength(4);
+    let validWorldRequests = 0;
+    for (const request of worldRequests) {
+      if (request.body.includes("Broken provider JSON")) continue;
+      validWorldRequests++;
+      expect(request.body).toContain("Installed exterior object classes:");
+      expect(request.url).toBe("/profile/v1/chat/completions");
+      expect(request.header).toBe("Bearer " + key);
+      expect(request.body).not.toContain(key);
+      expect(JSON.parse(request.body)).toMatchObject({
+        model: "local-model",
+        messages: [
+          {
+            role: "system",
+          },
+          { role: "user", content: JSON.stringify(world) },
+        ],
+      });
+    }
+    expect(validWorldRequests).toBe(2);
+    for (const request of modelRequests) {
       expect(request.url).toBe("/profile/v1/chat/completions");
       expect(request.header).toBe("Bearer " + key);
       expect(request.body).not.toContain(key);
@@ -206,6 +257,7 @@ it("uses the repository .env in dev and built preview while keeping keys out of 
     try {
       const origin = address(disabled.httpServer);
       expect((await fetch(origin + "/api/models/prompt", { method: "HEAD" })).status).toBe(404);
+      expect((await fetch(origin + worldPromptPath, { method: "HEAD" })).status).toBe(404);
       expect((await fetch(origin + "/index.html")).status).toBe(200);
     } finally {
       await disabled.close();
@@ -231,7 +283,7 @@ it("uses the repository .env in dev and built preview while keeping keys out of 
     );
     await rm(root, { recursive: true, force: true });
   }
-}, 20_000);
+}, 45_000);
 
 /** @param transport - Inert provider fixture. @param verify - Assertions against the real HTTP listener. */
 async function withPromptRelay(

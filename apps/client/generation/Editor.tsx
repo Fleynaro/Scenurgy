@@ -7,6 +7,7 @@ import { Preview } from "./Preview";
 import type { VectorGateway, FrameData } from "./gateway";
 import type { Lod } from "@scenurgy/generation-pack";
 import { Board } from "./Board";
+import { WorldPrompt } from "./WorldPrompt";
 import type { Selection } from "./Board";
 import { Inspector, Mix, Numeric } from "./Inspector";
 import { examples } from "./examples";
@@ -279,6 +280,14 @@ export function Editor() {
                 <Icon name="download" size={16} /> Export
               </button>
             </div>
+            <WorldPrompt
+              seed={map.seed}
+              disabled={locked || !!busy}
+              apply={(draft) => {
+                apply(draft, true);
+                notify(`Prompt draft applied · ${String(draft.features.length)} features. Review the map, then Generate.`);
+              }}
+            />
             <button disabled={locked} onClick={() => check(map)}>
               Validate
             </button>

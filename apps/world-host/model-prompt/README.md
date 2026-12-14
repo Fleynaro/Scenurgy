@@ -1,7 +1,9 @@
 # Asset Browser model prompts
 
 This optional same-origin relay supports the Asset Browser's **Model prompt**.
-A prompt can edit only the installed parameters of the open model. The
+A Model prompt can edit only the installed parameters of the open model.
+The separate [world prompt](../../../tools/world-prompt/README.md) shares the local
+operator configuration but uses its own authoring contract. The
 [model codec](model.ts) admits parameter domains, limits the prompt to 4 KiB,
 and accepts only a parameter patch, clarification or unsupported message.
 The editor validates the complete amended draft with its normal builder

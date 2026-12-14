@@ -8,6 +8,7 @@
     "./authoring": "./authoring.ts",
     "./urban": "./urban/index.ts",
     "./providers": "./resolver/index.ts",
+    "./authoring-stock": "./resolver/authoring-stock.ts",
     "./sky": "./resolver/sky.ts",
     "./terrain": "./terrain/index.ts"
   },

@@ -16,6 +16,29 @@ export function chatModelPromptTransport(
   config: TranslatorConfig,
   send: typeof fetch = fetch,
 ): ModelPromptTransport {
+  return chatPromptTransport(
+    config,
+    modelInstructions,
+    (input) => {
+      validateModelRequest(readModelWire(input));
+      return input;
+    },
+    send,
+  );
+}
+
+/** @param config - Privileged, fixed endpoint configuration.
+ * @param instructions - Trusted server-owned system context for exactly one operation.
+ * @param admit - Check, normalize and return the bounded user message. Never returns a URL.
+ * @param send - Injectable HTTP client for loopback integration tests.
+ * @returns A single provider-call transport with no retries, redirections, credentials on redirects,
+ * or external tool access. A caller must separately validate the resulting assistant document. */
+export function chatPromptTransport(
+  config: TranslatorConfig,
+  instructions: string,
+  admit: (input: string) => string,
+  send: typeof fetch = fetch,
+): ModelPromptTransport {
   const { url, bearer, parameters } = chatCompletionSettings(config);
   return {
     async translate(input, signal) {
@@ -25,7 +48,7 @@ export function chatModelPromptTransport(
       )
         throw new ContractFault("BudgetExceeded", "", "Model prompt payload exceeds budget");
       signal.throwIfAborted();
-      validateModelRequest(readModelWire(input));
+      const userMessage = admit(input);
       const response = await send(url, {
         method: "POST",
         signal,
@@ -41,8 +64,8 @@ export function chatModelPromptTransport(
           {
             ...parameters,
             messages: [
-              { role: "system", content: modelInstructions },
-              { role: "user", content: input },
+              { role: "system", content: instructions },
+              { role: "user", content: userMessage },
             ],
           },
           wireLimits,

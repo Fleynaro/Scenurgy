@@ -1,6 +1,7 @@
 import { defineConfig, runnerImport } from "vite";
 import type { PreviewServer } from "vite";
 import type * as LocalEndpoint from "./apps/world-host/model-prompt/local-endpoint";
+import type * as WorldEndpoint from "./tools/world-prompt/model";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,9 +14,19 @@ const repositoryRoot = fileURLToPath(new URL(".", import.meta.url));
 async function installLocalTranslation(server: Pick<PreviewServer, "config" | "middlewares">) {
   const filename = join(repositoryRoot, "apps/world-host/model-prompt/local-endpoint.ts");
   const { module } = await runnerImport<typeof LocalEndpoint>(filename, { root: repositoryRoot });
-  const local = module.configuredModelPromptEndpoint((message) => {
-    server.config.logger.warn(message);
-  }, repositoryRoot);
+  const local = module.configuredModelPromptEndpoint(
+    (message) => {
+      server.config.logger.warn(message);
+    },
+    repositoryRoot,
+    async () => {
+      const filename = join(repositoryRoot, "tools/world-prompt/model.ts");
+      const { module } = await runnerImport<typeof WorldEndpoint>(filename, {
+        root: repositoryRoot,
+      });
+      return module;
+    },
+  );
   server.middlewares.use((request, response, next) => {
     // This check also covers transformed asset URLs in dev and accidentally copied dotfiles in preview.
     let path: string;
@@ -174,7 +185,8 @@ export default defineConfig({
         ".env.*",
         "*.{crt,pem}",
         "**/.git/**",
-        "**/model-prompt/{host,operator-config,local-endpoint}.ts",
+        "**/model-prompt/{host,operator-config,local-endpoint,world-request}.ts",
+        "**/tools/world-prompt/*.ts",
       ],
     },
   },

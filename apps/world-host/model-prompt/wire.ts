@@ -3,6 +3,8 @@ import type { InputLimits } from "@scenurgy/contracts";
 
 /** Same-origin capability and request endpoint, shared by both transport halves. */
 export const modelPromptPath = "/api/models/prompt";
+/** Same-origin relay for a vector map draft, not an asset patch. */
+export const worldPromptPath = "/api/world-prompt";
 export const availabilityHeader = "x-scenurgy-translation";
 export const timeoutHeader = "x-scenurgy-translation-timeout-ms";
 

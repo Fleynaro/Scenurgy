@@ -1,9 +1,17 @@
 import { Buffer } from "node:buffer";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ContractFault } from "@scenurgy/contracts";
-import { configuredModelPromptTransport } from "./host";
+import { Telemetry } from "@scenurgy/telemetry";
+import { worldPromptInput } from "./world-request";
+import type { WorldPromptTransport } from "./world-request";
+import { chatModelPromptTransport } from "./host";
 import { validateModelRequest } from "./model";
-import { TranslatorConfigurationError, translatorEnvironment } from "./operator-config";
+import {
+  TranslatorConfigurationError,
+  translatorConfig,
+  translatorEnvironment,
+} from "./operator-config";
+import type { TranslatorConfig } from "./operator-config";
 import {
   availabilityHeader,
   modelPromptPath,
@@ -11,6 +19,7 @@ import {
   timeoutHeader,
   translationTimeout,
   wireLimits,
+  worldPromptPath,
 } from "./wire";
 import type { ModelPromptTransport } from "./wire";
 
@@ -24,16 +33,33 @@ function isLocal(request: IncomingMessage): boolean {
   );
 }
 
-/** @param transport - Explicit operator installation or scripted loopback test.
+// One server diagnostic scope; no exporter or credentials configured by a requester.
+const telemetry = new Telemetry("scenurgy.prompt-host", false);
+
+/** @param transport - Explicit operator installation or scripted loopback test for Models.
  * @param limit - Optional trusted operator limit. A caller cannot change it in a POST.
+ * @param worldTransport - Independent vector authoring codec, sharing the same operator quota.
  * @returns Local development middleware. Only one interpretation runs at a time and at most
  * six start per minute. Each owns a bounded upload, deadline and upstream cancellation. */
-export function localModelPromptEndpoint(transport?: ModelPromptTransport, limit?: string) {
+export function localModelPromptEndpoint(
+  transport?: ModelPromptTransport,
+  limit?: string,
+  worldTransport?: WorldPromptTransport,
+) {
   const timeoutMs = translationTimeout(limit);
   let busy = false;
   const starts: number[] = [];
+  const checkedWorld: ModelPromptTransport | undefined = worldTransport && {
+    async translate(input, signal) {
+      const result = await worldTransport.translate(input, signal);
+      if ("fault" in result)
+        throw new ContractFault(result.fault, "", "World prompt was not admitted");
+      return result.json;
+    },
+  };
   return async (request: IncomingMessage, response: ServerResponse, next: () => void) => {
-    if (request.url !== modelPromptPath) {
+    const world = request.url === worldPromptPath;
+    if (request.url !== modelPromptPath && !world) {
       next();
       return;
     }
@@ -48,7 +74,8 @@ export function localModelPromptEndpoint(transport?: ModelPromptTransport, limit
       finish(403);
       return;
     }
-    if (!transport) {
+    const selected = world ? checkedWorld : transport;
+    if (!selected) {
       finish(404);
       return;
     }
@@ -93,13 +120,26 @@ export function localModelPromptEndpoint(transport?: ModelPromptTransport, limit
       stop.abort();
       request.destroy();
     }, timeoutMs);
+    const span = telemetry.start("prompt.translate", {
+      "prompt.operation": world ? "vector" : "model",
+    });
+    let outcome: "ok" | "error" | "cancelled" = "error";
     try {
-      const result = await forwardModelPrompt(request, transport, stop.signal);
+      const result = await forwardModelPrompt(request, selected, stop.signal, world);
+      stop.signal.throwIfAborted();
       response.setHeader("content-type", "application/json");
       finish(200, result);
+      outcome = "ok";
     } catch (error) {
-      finish(error instanceof ContractFault ? (error.code === "BudgetExceeded" ? 413 : 422) : 502);
+      outcome = stop.signal.aborted ? "cancelled" : "error";
+      const status =
+        error instanceof ContractFault ? (error.code === "BudgetExceeded" ? 413 : 422) : 502;
+      span.setAttribute("prompt.status", status);
+      // The model, prompts, native input and configured endpoint never become
+      // diagnostic attributes or HTTP errors. Only the bounded status escapes.
+      finish(status);
     } finally {
+      telemetry.finish(span, outcome);
       clearTimeout(timer);
       response.off("close", onClose);
       busy = false;
@@ -108,11 +148,13 @@ export function localModelPromptEndpoint(transport?: ModelPromptTransport, limit
 }
 
 /** @param request - Same-origin length-limited request. @param transport - Fixed operator backend.
- * @param signal - Client lifetime. @returns Untrusted provider text for browser-side strict admission. */
+ * @param signal - Client lifetime. @param world - True for structured map authoring.
+ * @returns Bounded provider text for Models or a canonically admitted draft for World. */
 async function forwardModelPrompt(
   request: IncomingMessage,
   transport: ModelPromptTransport,
   signal: AbortSignal,
+  world: boolean,
 ): Promise<string> {
   let length = 0;
   const chunks: Buffer[] = [];
@@ -130,21 +172,50 @@ async function forwardModelPrompt(
     throw new ContractFault("InvalidRequirement", "", "Model prompt input is not valid UTF-8");
   }
   // Never pass a caller-provided credential, provider or alternate command shape upstream.
-  validateModelRequest(readModelWire(input));
+  const normalized = world ? worldPromptInput(input) : input;
+  if (!world) validateModelRequest(readModelWire(normalized));
   signal.throwIfAborted();
-  return transport.translate(input, signal);
+  const translated = await transport.translate(normalized, signal);
+  signal.throwIfAborted();
+  return translated;
 }
 
 /** @param warn - Operator-facing diagnostic sink. It receives only fixed messages about settings.
  * @param directory - Optional trusted repository root. Vite dev and preview both supply it.
+ * @param loadWorld - Optional isolated source loader for the installed VectorMap stock.
  * @returns A disabled relay for an incomplete installation so offline tools remain available. */
-export function configuredModelPromptEndpoint(warn: (message: string) => void, directory?: string) {
+export function configuredModelPromptEndpoint(
+  warn: (message: string) => void,
+  directory?: string,
+  loadWorld?: () => Promise<{
+    configuredWorldPromptTransport(config: TranslatorConfig): WorldPromptTransport;
+  }>,
+) {
   try {
     const source = directory === undefined ? process.env : translatorEnvironment(directory);
-    return localModelPromptEndpoint(
-      configuredModelPromptTransport(source),
-      source.SCENURGY_TRANSLATOR_TIMEOUT_MS,
-    );
+    const config = translatorConfig(source);
+    const models = config && chatModelPromptTransport(config);
+    let installing: Promise<WorldPromptTransport> | undefined;
+    const world: WorldPromptTransport | undefined = config &&
+      loadWorld && {
+        async translate(input, signal) {
+          // Probe and ordinary startup stay independent of the full asset registry.
+          // The loader owns a new runner because Vite closes its startup runner.
+          const pending = (installing ??= loadWorld().then((m) =>
+            m.configuredWorldPromptTransport(config),
+          ));
+          let relay: WorldPromptTransport;
+          try {
+            relay = await pending;
+          } catch (error) {
+            if (installing === pending) installing = undefined;
+            throw error;
+          }
+          signal.throwIfAborted();
+          return relay.translate(input, signal);
+        },
+      };
+    return localModelPromptEndpoint(models, source.SCENURGY_TRANSLATOR_TIMEOUT_MS, world);
   } catch (error) {
     const reason =
       error instanceof TranslatorConfigurationError
