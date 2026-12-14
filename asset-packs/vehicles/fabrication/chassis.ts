@@ -43,6 +43,28 @@ export interface VehicleChassis {
     readonly pads?: readonly { readonly centre: MotionVec; readonly half: MotionVec }[];
     /** Maximum accumulated displacement from rest in metres. */
     readonly maxDepth: number;
+    /** Plastic response gain relative to the contact's suggested stroke. */
+    readonly crushScale?: number;
+    /** Installed mechanical leaves, not names for the host to interpret.
+     * The latch receiver sits on the impact hull, not the visible garnish.
+     * A stroke is a signed fraction of the actual opening arc in radians. */
+    readonly closures?: readonly {
+      readonly parts: readonly string[];
+      readonly pivot: MotionVec;
+      readonly axis: MotionVec;
+      readonly radians: number;
+      /** Unit outward hit direction, centre and half extents in metres. */
+      readonly outward: MotionVec;
+      readonly centre: MotionVec;
+      readonly half: MotionVec;
+      /** Release threshold in normalised contact work. A sheet may buckle
+       * along its length; a glazed leaf can instead move as a rigid unit. */
+      readonly yield: number;
+      readonly fold: number;
+      /** Free-edge landmark and panel indentation fraction. */
+      readonly latch: MotionVec;
+      readonly compliance: number;
+    }[];
   };
   /** Actual suspension stations; hub height at rest equals rolling radius. */
   readonly wheels: readonly {

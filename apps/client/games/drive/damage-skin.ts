@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { VehicleChassis } from "@scenurgy/vehicles-pack/motion";
+import { damageClosures } from "./damage-closures";
 import { wheelToe, type DriveDamage, type DriveDamageHit } from "./physics-damage";
 
 interface Sheet {
@@ -9,6 +10,7 @@ interface Sheet {
   rest: Float32Array;
   normals: Float32Array;
   mask?: Uint8Array;
+  tags?: Uint16Array;
   live?: { positions: Float32Array; normals: Float32Array };
 }
 
@@ -19,6 +21,7 @@ interface Sheet {
  * dent, even when they belong to different draws and have different normals. */
 export function damageSkin(skin: VehicleChassis["deformation"]) {
   const keys = new Set(skin?.panels);
+  const closures = damageClosures(skin?.closures);
   const sheets: Sheet[] = [];
   const limit = skin?.maxDepth ?? 0;
   const pads =
@@ -64,6 +67,7 @@ export function damageSkin(skin: VehicleChassis["deformation"]) {
         }
       }
     } else if (!keys.has(source.part)) return;
+    const tags = closures.bind(source);
     const normals = source.normals ?? mesh.getVerticesData("normal");
     if (normals)
       sheets.push({
@@ -71,11 +75,16 @@ export function damageSkin(skin: VehicleChassis["deformation"]) {
         rest: source.positions,
         normals: normals instanceof Float32Array ? normals : Float32Array.from(normals),
         ...(mask && { mask }),
+        ...(tags && { tags }),
       });
   }
 
   function dent(hit: DriveDamageHit) {
-    const { x, y, z, nx, ny, nz, radius, severity } = hit;
+    const { x, y, z, nx, ny, nz, severity } = hit;
+    // The physical footprint still governs mechanics. A crumple zone
+    // folds back from the contact and spreads load over adjoining panels.
+    const gain = skin?.crushScale ?? 1;
+    const radius = hit.radius * (1 + 0.23 * (gain - 1));
     const length = Math.hypot(nx, ny, nz);
     if (
       !(
@@ -89,18 +98,20 @@ export function damageSkin(skin: VehicleChassis["deformation"]) {
       return;
     centre.set(x, y, z);
     inward.set(nx, ny, nz).scaleInPlace(1 / length);
+    const release = closures.contact(hit, inward);
     // Offset the crease diagonally, but keep it tangent. A small sideways
     // buckle also breaks the silhouette on grazing hood and roof surfaces.
     crease.set(0.43, Math.abs(inward.y) < 0.9 ? 1 : 0, 0.28);
     inward.scaleAndAddToRef(-Vector3.Dot(crease, inward), crease);
     crease.normalize();
     inward.addInPlaceFromFloats(0.15 * crease.x, 0.15 * crease.y, 0.15 * crease.z).normalize();
-    const depth = Math.min(hit.depth, limit, 0.41 * radius);
+    const depth = Math.min(hit.depth * gain, limit, 0.5 * radius);
     const rr = radius * radius,
       frequency = 14 / radius;
     const ripple = 0.045 + 0.1 * Math.min(1, severity);
     for (const sheet of sheets) {
-      const { mesh, mask, rest } = sheet;
+      const { mesh, mask, rest, tags } = sheet;
+      const released = tags && release && tags.includes(release.tag);
       // Undo only this moving panel's rigid delta: an open door must
       // collect its own dent rather than dent the place it used to be.
       centre.subtractToRef(mesh.position, p);
@@ -118,12 +129,13 @@ export function damageSkin(skin: VehicleChassis["deformation"]) {
       // The blended lookup can move slightly farther than the half-diagonal.
       const span = radius + 1.25 * reach;
       if (
-        p.x + span <= minimum.x ||
-        p.x - span >= maximum.x ||
-        p.y + span <= minimum.y ||
-        p.y - span >= maximum.y ||
-        p.z + span <= minimum.z ||
-        p.z - span >= maximum.z
+        !released &&
+        (p.x + span <= minimum.x ||
+          p.x - span >= maximum.x ||
+          p.y + span <= minimum.y ||
+          p.y - span >= maximum.y ||
+          p.z + span <= minimum.z ||
+          p.z - span >= maximum.z)
       )
         continue;
       const current = sheet.live?.positions ?? rest;
@@ -155,11 +167,13 @@ export function damageSkin(skin: VehicleChassis["deformation"]) {
         }
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 >= rr) continue;
-        const room = initial
+        let room = initial
           ? 1
           : 1 -
             Math.hypot(a - Number(rest[i]), b - Number(rest[i + 1]), c - Number(rest[i + 2])) /
               limit;
+        const tag = tags?.[i / 3];
+        if (tag || release) room *= closures.compliance(tag ?? 0, rest, i);
         if (room <= 0.0001) continue;
         // Smooth compact support: both the stroke and the slope vanish
         // exactly at its edge. Repeated hits consume remaining travel.
@@ -194,6 +208,14 @@ export function damageSkin(skin: VehicleChassis["deformation"]) {
         normals[i + 2] = w * scale;
         dirty = true;
       }
+      // Keep rotated glass, handle and liner in the same paint batches.
+      // Rotate even distant travel of that particular leaf, never the
+      // neighbouring leaf or the rails that share its finish.
+      if (released) {
+        const data = (sheet.live ??= { positions: rest.slice(), normals: sheet.normals.slice() });
+        release.apply(rest, tags, data.positions, data.normals);
+        dirty = true;
+      }
       if (!dirty || !sheet.live) continue;
       if (initial) {
         mesh.setVerticesData("position", sheet.live.positions, true);
@@ -209,6 +231,7 @@ export function damageSkin(skin: VehicleChassis["deformation"]) {
     bind,
     dent,
     repair() {
+      closures.repair();
       for (const sheet of sheets)
         if (sheet.live) {
           sheet.mesh.setVerticesData("position", sheet.rest, false);

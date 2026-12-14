@@ -1,3 +1,4 @@
+import { impactClosures } from "./impact-closures";
 import type { VehicleChassis } from "../fabrication/chassis";
 import { steeringColumn, seatPorts } from "./boarding";
 import { plateMount } from "./fascia";
@@ -144,7 +145,9 @@ export function carRunningGear(
           return { centre, half };
         }),
       }),
-      maxDepth: Math.min(d.half * 0.5, d.nose * 0.24, car.p.height * 0.34),
+      maxDepth: Math.min(d.half * 0.64, d.nose * 0.29, car.p.height * 0.46),
+      crushScale: 1.55,
+      closures: impactClosures(model.mechanisms, car),
     },
     seats: seatPorts(car, glasshouse(car), stock, columnLock),
   };
