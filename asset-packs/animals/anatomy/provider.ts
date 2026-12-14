@@ -7,6 +7,7 @@ import {
   type BuildRequest,
   type BuiltAsset,
   type GalleryBuilder,
+  type GalleryMesh,
   type GalleryValues,
   type LocalPose,
   type PreparedAsset,
@@ -30,6 +31,8 @@ import { form, type Schema, type Values } from "./controls";
 export interface Blueprint {
   /** Skeletal inventory, independent of clocks. */ readonly model: Anatomy;
   /** Animation capability, not a species name. */ readonly locomotion: Locomotion;
+  /** Optional rest data decoded after admission, only for the requested LOD. */
+  readonly load?: (level: 0 | 1 | 2) => Promise<void>;
   /** Portrait framing radius, metres. */ readonly portrait: number;
 }
 /** Peak allowances cover skin, short clips and sparse offsets. Use fixed
@@ -216,13 +219,17 @@ export abstract class AnimalBuilder<P extends GalleryValues>
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decode(this.species, validatePreparedAsset(request.prepared));
-    const { model, locomotion, portrait } = this.anatomy(record.parameters);
+    const { model, locomotion, portrait, load } = this.anatomy(record.parameters);
     if (
       record.packageDigest !== this.digest ||
       (await hashAssetRecipe(record)) !== digest ||
       canonicalJson(record.construction) !== canonicalJson(construction(model))
     )
       throw new ContractFault("InvalidAsset", "/animals", "Mismatched animal inventory");
+    if (load) {
+      await load(level);
+      control.signal.throwIfAborted();
+    }
     const geometry = model.render(level, control.signal),
       rig = animalRig(model.joints, model.stature, portrait, locomotion);
     control.signal.throwIfAborted();
@@ -230,10 +237,12 @@ export abstract class AnimalBuilder<P extends GalleryValues>
   }
 }
 /** @param schema - Typed catalogue. @param create - Constructor.
+ * @param groom - Metric coordinate chart for the near coat.
  * @returns The same verification gateway for jobs and Gallery. */
 export function registration<S extends Schema>(
   schema: ReturnType<typeof family<S>>,
   create: (digest: string) => AnimalBuilder<Values<S>>,
+  groom: (mesh: GalleryMesh) => GalleryMesh = combCoat,
 ) {
   const link = (pin: PackPin) =>
     linkAssetProvider({
@@ -275,7 +284,7 @@ export function registration<S extends Schema>(
         const model = await (
           await import("@scenurgy/asset-sdk/gallery-provider")
         ).buildGalleryProvider(manifest, link, p, level, Number(p.seed), palette(level, p));
-        return level === 0 ? { ...model, meshes: model.meshes.map(combCoat) } : model;
+        return level === 0 ? { ...model, meshes: model.meshes.map(groom) } : model;
       },
     };
   }

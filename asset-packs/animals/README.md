@@ -12,6 +12,7 @@ skeletons and SDK motion requests, not these shapes or species names.
 
 - [Dogs](dogs/README.md): digitigrade limbs, optional integrated clothing and a shaped face.
 - [Horses](horses/README.md): equine anatomy, mane, tail, hooves, saddle and bridle.
+- [Horse · imported](imported-horse/README.md): an independently fitted, continuous CC0 skin in Models.
 
 - [Felids](felids/README.md): padded feet, facial whiskers and a programmable coat.
 - [Ruminants](ruminants/README.md): split hooves, simple horns or branched antlers.
@@ -56,7 +57,7 @@ independently. For score-driven facial timing use **Motion**; **Animate** keeps
 manual expression weights separate from its short skeletal clips.
 
 The [retained pose check](../../tests/integration/assets/animal-retained-pose.test.ts)
-reads indexed surfaces from Babylon at Near, Mid and Far for all seven cards.
+reads indexed surfaces from Babylon at Near, Mid and Far for all eight cards.
 It checks pause/seek, returns to rest, compatible pose restoration and
 attachment fit. A dog's coat follows the body and its collar the neck; the
 horse's saddle follows the trunk and its noseband follows the head. The

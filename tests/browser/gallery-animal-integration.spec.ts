@@ -50,7 +50,7 @@ test("captures actual HD horse expressions and a return to the same neutral face
   expect(await snap("horse-jaw-reset-hd")).toBe(neutral);
 });
 
-for (const species of ["horse", "dog"]) {
+for (const species of ["horse", "imported-horse", "dog"]) {
   test(
     species + " can scrub the fitted walking clip in a retained HD canvas",
     async ({ page }, info) => {

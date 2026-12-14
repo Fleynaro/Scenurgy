@@ -120,20 +120,22 @@ export class Anatomy extends Draft {
   private lo: V = [0, 0, 0];
   private hi: V = [0, 0, 0];
   /** @param trunk - Root centre. @param hull - Trunk collision size; not optical
-   * geometry. @param stature - Length for motion paths. @param mass - Kilograms. */
+   * geometry. @param stature - Length for motion paths. @param mass - Kilograms.
+   * @param swept - Regular lofts provide a ring grid; welded imports do not. */
   constructor(
     readonly trunk: V,
     readonly hull: V,
     readonly stature: number,
     readonly mass: number,
+    swept = true,
   ) {
-    super(["fur", "plume"]);
+    super(swept ? ["fur", "plume"] : []);
     this.joint("root", null, trunk);
     this.group("body", "body", null, trunk);
     this.cover(trunk, mul(hull, 0.5));
   }
   /** @param c - Datum. @param r - Half-extents at an anatomical station. */
-  private cover(c: V, r: V) {
+  cover(c: V, r: V) {
     const a = sub(c, r),
       b = add(c, r);
     this.lo = [Math.min(a[0], this.lo[0]), Math.min(a[1], this.lo[1]), Math.min(a[2], this.lo[2])];

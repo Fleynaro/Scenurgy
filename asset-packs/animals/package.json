@@ -6,6 +6,7 @@
   "exports": {
     ".": "./index.ts",
     "./manifest": "./manifest.ts",
+    "./imported-horse": "./imported-horse/index.ts",
     "./gallery": "./gallery.ts"
   },
   "dependencies": {
