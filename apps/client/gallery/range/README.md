@@ -116,6 +116,16 @@ both gravity settings and an absent floor. The [vehicle regression](../../../../
 measures real surviving vertices after three downward contacts and 65 seconds
 of motion, independently of the worker's cache.
 
+### Furniture inside Levels
+
+[Local fixture release](../../../../packages/asset-runtime/damage/fixtures.ts)
+uses typed assembly occurrences and the surviving indexed geometry. It
+changes only struck fixture domains, not the enclosing room. Furniture
+uses the observed local floor for visual landing; missing or unrelated
+floor evidence does not create a receiver. Thin faceplates can follow
+a verified host after support is resolved but cannot supply support
+themselves. See the [Archives, Venator and assembled Temple regressions](../../../../tests/integration/assets/level-fixtures.test.ts).
+
 ### Contact and lighting
 
 The [contact guide](contact.ts) adds two reusable, non-pickable draws only
