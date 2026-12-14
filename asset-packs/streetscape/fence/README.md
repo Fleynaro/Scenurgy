@@ -2,7 +2,7 @@
 
 [Streetscape](../README.md) · [Fence builder](index.ts) · [Survey validator](layout.ts)
 
-A vertical barrier, not an automatic property-boundary or path solver. The [urban reference gallery](../../../docs/images/README.md#3-settlements-and-cities) motivates clear silhouettes and real gaps. No image is sampled by the builder. Static open and closed gate states have distinct geometry and contact proxies; swinging is an authored angle, not a live animation or safety proof.
+A vertical barrier, not an automatic property-boundary or path solver. The [urban reference gallery](../../../docs/images/README.md#3-settlements-and-cities) motivates clear silhouettes and real gaps. No image is sampled by the builder. The static installation preserves its authored angle. Models and a [separately installed World gate](../world/README.md) also support a live signed swing after generation. Neither is a safety or navigation proof.
 
 **Layout.** Regular runs start at (-bays × pitch / 2, 0, 0), initially advance along X and optionally turn toward Z after half the spans. The alternative `survey` accepts two to six [x,y,z] post feet in asset-local metres, for example `[[-2,0,0],[0,0.3,0],[1,0.2,2]]`. It takes precedence over the four regular layout fields. Keep coordinates within ±32 m, horizontal spacing between 1 and 4 m, grade within ±35% and non-neighbouring feet at least 0.55 m apart. Empty or duplicate segments fail; use `[]` for regular placement. Survey errors are not replaced by a default run. One post belongs to each survey station, including turns; end and pier datums are stable. The host still checks non-adjacent panels, neighbouring features and swept gate clearances.
 

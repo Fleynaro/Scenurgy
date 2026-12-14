@@ -26,5 +26,5 @@ scale with the bounded construction plus indexed surface ranges; this is
 not a per-frame pass or a collision detector between separate objects.
 
 [Joinery](../../../asset-packs/furniture/world/README.md) retains its original
-public catalog locks and command hashes. Test with
+public catalog locks and command hashes. [Surveyed gates](../../../asset-packs/streetscape/world/README.md) opt in independently using the same receiver for a signed swing on angled contacts. Test with
 `npm exec vitest run tests/integration/world/furniture-scenarios.test.ts tests/integration/world/dresser-scenario.test.ts`.

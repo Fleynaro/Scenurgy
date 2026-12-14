@@ -300,5 +300,26 @@ export function register<D extends Dials>(
       };
     },
   } as const;
-  return { id, native, link, card, symbols };
+  // Explicit access to the surveyed native members for an installed host.
+  // This returns no preview meshes. A cold profile check needs only the
+  // construction and the authored joints; tessellation is requested later.
+  const mechanical = {
+    operation,
+    kind,
+    parse,
+    survey(parameters: GalleryValues) {
+      const settings = parse(parameters, true);
+      const work = entry.plan(settings);
+      const construction = work.describe(id, kg, true);
+      return {
+        construction,
+        joints: design.joints?.(settings, construction) ?? [],
+        materialize: (signal: AbortSignal) => ({
+          geometry: work.emit(0, signal),
+          palette: palette(settings, 0),
+        }),
+      };
+    },
+  };
+  return { id, native, link, card, symbols, mechanical };
 }
