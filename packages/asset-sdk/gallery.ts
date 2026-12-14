@@ -1,0 +1,247 @@
+import type { GalleryLightControl } from "./gallery-light-controls";
+import type { FractureRecipe } from "./gallery-fracture";
+import type { EquipmentBody } from "./equipment/contract";
+import type { AssetRig, AssetSkin } from "./rig";
+import type { SurfaceRange } from "./geometry";
+import type { GallerySurfaceMap } from "./gallery-surface-map";
+import type { MechanismManifest } from "./mechanisms";
+
+/** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
+export type GalleryValues = Readonly<Record<string, string | number | boolean>>;
+interface Field {
+  /** Optional data-only visibility clauses. Any clause may match. Every key
+   * within that clause must match one of its allowed values. Hidden fields
+   * still participate in admission, history, preset equality and serialization. */
+  readonly visibleWhen?: readonly Readonly<
+    Record<string, readonly (string | number | boolean)[]>
+  >[];
+  readonly key: string;
+  readonly label: string;
+  readonly help?: string;
+  readonly group?: string;
+}
+export type GalleryField = Field &
+  (
+    | {
+        readonly kind: "range";
+        readonly min: number;
+        readonly max: number;
+        readonly step: number;
+        readonly unit?: string;
+        /** Optional editor for packed sRGB8. The range must be 0 through
+         * 0xffffff in unit steps. Presets and saved values remain numbers. */
+        readonly display?: "color";
+      }
+    | {
+        readonly kind: "select";
+        readonly options: readonly { readonly value: string; readonly label: string }[];
+      }
+    | { readonly kind: "toggle" }
+    | { readonly kind: "json"; readonly maxBytes: number }
+  );
+export interface GalleryPreset {
+  /** Former builder ID of this exact name within this pack. Only a bookmark
+   * hint after a split: never an alias for settings, favorites or builds. */
+  readonly previousModelId?: string;
+  readonly name: string;
+  readonly description: string;
+  /** Every example is a complete reproducible set of controls. First is card default. */
+  readonly values: GalleryValues;
+}
+export interface GalleryBuilder {
+  /** Optional worker-local body adapter. Only advertise support in serialized metadata. */
+  readonly equipmentBody?: (values: GalleryValues) => EquipmentBody | Promise<EquipmentBody>;
+  /** Opt in only for an immutable, deterministic body depending exclusively
+   * on the checked values, including LOD. No implicit clock or shared state. */
+  readonly retainEquipmentBody?: true;
+  /** Legacy appearance controls left dormant while composing external layers. */
+  readonly equipmentOmitFields?: readonly string[];
+  /** Optional installed selections offered by this body when entering the outfit editor. */
+  readonly equipmentDefaults?: readonly string[];
+  /** Unique within a pack. Use lowercase letters, digits and hyphens. */
+  readonly id: string;
+  /** Former full pack/builder keys for reading bookmarks, favorites and settings.
+   * These never register callable providers or create additional cards. */
+  readonly previousKeys?: readonly string[];
+  /** Optional complete earlier schemas for importing settings files only.
+   * Each additive revision must supply defaults for exactly the controls
+   * introduced since that schema. Existing values must pass both domains. */
+  readonly previousSettings?: readonly {
+    readonly fields: readonly GalleryField[];
+    readonly additions: GalleryValues;
+    /** This exact revision was also published with the optional damage
+     * toggle. The fracture decorator expands both schemas during discovery;
+     * it never infers arbitrary historical combinations from field counts. */
+    readonly alsoDestructible?: true;
+    /** Explicit keys validated in the old file but discarded on import. */
+    readonly retired?: readonly string[];
+  }[];
+  readonly name: string;
+  readonly description: string;
+  readonly category: string;
+  readonly tags: readonly string[];
+  /** Advertise a rig in the catalog before geometry loads. Playback still checks the built rig. */
+  readonly rigged?: boolean;
+  /** Expensive cards require an explicit request to build a still and do not offer a turntable. */
+  readonly heavy?: boolean;
+  /** Highlight a representative object on a pack's first row. Does not override heavy loading. */
+  readonly featured?: boolean;
+  readonly fields: readonly GalleryField[];
+  readonly presets: readonly GalleryPreset[];
+  /** Optional packaged render for the card, from this builder (never a reference photograph).
+   * Use a bundler-resolved local asset URL. It does not enable a preview job. */
+  readonly previewImage?:
+    | string
+    | {
+        readonly url: string;
+        /** Optional exact tile in a packaged atlas of related renders, not a generated preview. */
+        readonly tile: {
+          readonly columns: number;
+          readonly rows: number;
+          readonly index: number;
+          readonly aspect: number;
+        };
+      };
+  /** Optional same-size thumbnails in preset order, left-to-right, top-to-bottom.
+   * Trusted module asset URLs are presentation metadata only. The final row
+   * can be padded. The inspector never takes URLs from saved values or prompts. */
+  readonly presetSheet?: {
+    /** Bundler-resolved URL to a single local sheet. */ readonly url: string;
+    /** Positive number of tiles across the image. */ readonly columns: number;
+    /** Width divided by height for each individual tile. */ readonly aspect: number;
+  };
+  /** @param values - Complete validated controls. @returns Local geometry, never a World write. */
+  build(values: GalleryValues): GalleryModel | Promise<GalleryModel>;
+}
+/** Opt-in close inspection detail. Scalar strength is linear in [0,1]. */
+export interface GalleryDetail {
+  /** Grain and weave use asset metres. Fibres follow a supplied growth chart. */
+  readonly kind: "grain" | "fibres" | "weave" | "laminate" | "section";
+  /** Opt a fibre chart in metres into dense surface pile. From 0 (close cropped)
+   * to 1 (long and wispy). Absence keeps discrete combed locks/barbs. */
+  readonly nap?: number;
+  /** Zero omits relief and pigment variation. */
+  readonly strength: number;
+}
+/** @param detail - Active sampler. @returns Width of a supplied flow stream.
+ * Fibres follow a 2D growth chart. A cut reveals a point in the volume
+ * of the original stock, including after a fragment moves or gets recut. */
+export function galleryFlowStride(detail?: GalleryDetail): 2 | 3 | 4 {
+  return detail?.kind === "section" ? 4 : detail?.kind === "laminate" ? 3 : 2;
+}
+/** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
+export interface GalleryMesh {
+  /** Optional analytic optical finish on a closed convex shell with outward
+   * normals. Thickness is (outer−inner)/outer in (0,0.25]; density is in [0,1].
+   * Uses tint plus live light, not emission. No physical volume or occlusion
+   * evidence is implied. Ordinary opacity is the fallback for basic clients. */
+  readonly scatteringShell?: {
+    readonly thickness: number;
+    readonly density: number;
+  };
+  /** Opt out of seeing the reverse of a coverage layer. This is a raster
+   * option only: it neither asserts closure nor changes any physical proxy. */
+  readonly frontFacesOnly?: true;
+  /** Display-only emission with linear vertex colour, independent of preview lighting. */
+  readonly unlit?: boolean;
+  /** Camera-relative rendering; not pickable and excluded from framing. */
+  readonly background?: boolean;
+  /** Optional fully fitted body region. Enables exact lower-layer masking by an opaque outer shell. */
+  readonly fitRegion?: string;
+  /** Presentation-only accent. A partner may substitute its declared sRGB colour. */
+  readonly participantTint?: boolean;
+  /** Optional bind weights and local deformation streams. */ readonly skin?: AssetSkin;
+  /** Inspector group. A shared draw uses the nearest common ancestor or the batch ID across roots. */
+  readonly part: string;
+  /** Exact per-range owners when a draw combines several construction slots.
+   * Offsets index this mesh's index stream. A triangle pick at face i uses
+   * the range containing 3*i, even when adjacent parts have identical paint.
+   * A damage projection may refine one owner into several substrate parts.
+   * Only those ranges carry sourcePart, the original interaction/light owner.
+   * Never infer it by parsing a fracture ID or by following a support edge.
+   */
+  readonly surfaces?: readonly (SurfaceRange & {
+    readonly part: string;
+    readonly sourcePart?: string;
+  })[];
+  readonly material: string;
+  /** sRGB components in [0,1]. */
+  readonly color: readonly [number, number, number];
+  /** Optional high-frequency base colour, independent of tessellation. */
+  readonly surfaceMap?: GallerySurfaceMap;
+  /** Optional PBR microstructure. */
+  readonly detail?: GalleryDetail;
+  /** Interleaved fibre UV or exposed-section bind XYZ, see galleryFlowStride. */
+  readonly flow?: Float32Array;
+  readonly positions: Float32Array;
+  readonly normals?: Float32Array;
+  /** Per-vertex linear RGBA, if emitted by the builder. */
+  readonly colors?: Float32Array;
+  readonly indices: Uint16Array | Uint32Array;
+  readonly roughness?: number;
+  readonly metallic?: number;
+  /** Strength of local metre-scale panel wear in the PBR inspector, from 0 to 1. */
+  readonly weathering?: number;
+  /** Optional reflected studio light on polished surfaces from 0 to 1. */
+  readonly clearFinish?: number;
+  /** Positive frequency multiplier for object-space wear. One keeps the original metre pitch. */
+  readonly weatheringScale?: number;
+  /** Nonnegative self-light multiplier of linear base color, zero for ordinary stock. */
+  readonly emission?: number;
+  readonly opacity?: number;
+}
+/** Small presentation hints in the same right-handed metre frame as the model.
+ * The host owns all lighting, stage resources, camera motion and quality budgets.
+ * Never transfer a Babylon object, external URL or extra draw as a stage hint.
+ * These hints do not become part of a recipe, part, pick or World placement. */
+export interface GalleryStage {
+  /** Four reusable treatments. Omit for the host’s category-based default. */
+  readonly profile: "orbit" | "deck" | "interior" | "landscape";
+  /** Initial eye XYZ, target XYZ, vertical field of view in radians. If absent,
+   * fit the indexed subject. Re-evaluate from the same dimensions as the build. */
+  readonly camera?: readonly [number, number, number, number, number, number, number];
+  /** Initial fitted elevation in radians above the horizontal [-1.45,1.45].
+   * Negative for overhead fittings. An explicit camera takes precedence. */
+  readonly elevation?: number;
+  /** Optional display receiver independent of the sky. A matte surface
+   * suits ordinary props, panel a workshop, and earth an outdoor subject. */
+  readonly floor?: "matte" | "panel" | "earth" | "none";
+  /** Sky visible through real openings. The orbit profile defaults to stars. */
+  readonly sky?: "stars" | "day" | "none";
+  /** Multiplier of the light rig, from 0.25 to 2; one preserves the rig's scale. */
+  readonly intensity?: number;
+  /** Opt-in outdoor sky cycle. Phase 0 is daylight, 0.5 sunset and 1 night;
+   * visibility is the metric 1/e transmittance haze distance. No wall or floor
+   * pigment stores the incident light. Omit to keep the legacy sky and rig. */
+  readonly atmosphere?: { readonly phase: number; readonly visibility: number };
+  /** At most two live practical lights. Emissive materials do not automatically
+   * add bulbs, and this presentation is not a claim about optical visibility. */
+  readonly lights?: readonly {
+    /** Stable ID for a declared runtime control. Unbound stage lights omit it. */
+    readonly id?: string;
+    /** Optical centre XYZ in local metres. */
+    readonly at: readonly [number, number, number];
+    /** Packed sRGB, 0xRRGGBB. */
+    readonly color: number;
+    /** Finite falloff cut-off in metres, strictly positive. */
+    readonly range: number;
+    /** Luminous intensity in candela, from 0 through 1,000,000. */
+    readonly intensity: number;
+  }[];
+}
+export interface GalleryModel {
+  /** Optional instance-local interaction metadata for exact semantic mesh owners. */
+  readonly mechanisms?: MechanismManifest;
+  /** Independently authored presentation controls for practical lamps. */
+  readonly lightControls?: readonly GalleryLightControl[];
+  /** Opt-in transient fracture capability, retained only on requested builds. */
+  readonly fracture?: FractureRecipe;
+  /** Optional bounded backdrop, camera and illumination, independent of LOD. */
+  readonly stage?: GalleryStage;
+  /** Opt in to the dark, ungrounded environment. Default previews are unchanged. */
+  readonly presentation?: "space";
+  /** Optional instance capabilities shared across all draws. */ readonly rig?: AssetRig;
+  readonly meshes: readonly GalleryMesh[];
+  /** Additional measured or declared information, e.g. ports, collision counts and LOD. */
+  readonly facts?: Readonly<Record<string, string | number>>;
+}

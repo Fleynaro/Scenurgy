@@ -1,0 +1,297 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262",
+  "setting": "site:setting",
+  "defaultSeed": "50105",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [1, 0.16, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.42, 0.56, 208],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "water"
+          }
+        ],
+        "id": "field.water",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "ref": "lodge"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "hall"
+          }
+        ],
+        "id": "use.1.gather",
+        "op": "site:use.gather"
+      },
+      {
+        "args": [
+          {
+            "ref": "hall"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "dock"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "fountain"
+          },
+          {
+            "shape": "pin3"
+          }
+        ],
+        "id": "pin3",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "lodge"
+          },
+          {
+            "ref": "hall"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "hall"
+          },
+          {
+            "ref": "fountain"
+          },
+          1
+        ],
+        "id": "link1",
+        "op": "site:connect"
+      },
+      {
+        "id": "quantity",
+        "op": "site:count",
+        "args": [
+          {
+            "ref": "homes"
+          },
+          11,
+          11
+        ]
+      },
+      {
+        "id": "district",
+        "op": "site:inside",
+        "args": [
+          {
+            "ref": "homes"
+          },
+          {
+            "shape": "area4"
+          }
+        ]
+      },
+      {
+        "id": "homeRoutes",
+        "op": "site:connect",
+        "args": [
+          {
+            "ref": "homes"
+          },
+          {
+            "ref": "hall"
+          },
+          1
+        ]
+      }
+    ],
+    "entities": [
+      {
+        "id": "lodge",
+        "reuse": "new",
+        "type": "site:House"
+      },
+      {
+        "id": "hall",
+        "reuse": "new",
+        "type": "site:Hall"
+      },
+      {
+        "id": "dock",
+        "reuse": "new",
+        "type": "site:Moor"
+      },
+      {
+        "id": "fountain",
+        "reuse": "new",
+        "type": "site:Well"
+      },
+      {
+        "id": "light0",
+        "reuse": "new",
+        "type": "site:Light"
+      },
+      {
+        "id": "light1",
+        "reuse": "new",
+        "type": "site:Light"
+      },
+      {
+        "id": "light2",
+        "reuse": "new",
+        "type": "site:Light"
+      },
+      {
+        "id": "light3",
+        "reuse": "new",
+        "type": "site:Light"
+      },
+      {
+        "id": "homes",
+        "reuse": "new",
+        "type": "site:House"
+      }
+    ],
+    "shapes": {
+      "area4": {
+        "kind": "volume",
+        "max": [96, 256, 93],
+        "min": [57, -64, 3]
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [13.5, 0, 49.5]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [70.5, 0, 46.5]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [49.5, 0, 1.5]
+      },
+      "pin3": {
+        "kind": "point",
+        "position": [67.5, 0, 28.5]
+      },
+      "water": {
+        "bounds": [0, 0, 32, 32],
+        "cellSize": 3,
+        "channel": "site:paint.water",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [16, 0, 1],
+          [17, 1, 1],
+          [16, 1, 1],
+          [17, 2, 1],
+          [18, 3, 1],
+          [17, 3, 1],
+          [18, 4, 1],
+          [18, 5, 1],
+          [18, 6, 1],
+          [17, 7, 1],
+          [18, 7, 1],
+          [17, 8, 1],
+          [16, 9, 1],
+          [17, 9, 1],
+          [15, 10, 1],
+          [16, 10, 1],
+          [15, 11, 1],
+          [14, 12, 1],
+          [15, 12, 1],
+          [14, 13, 1],
+          [14, 14, 1],
+          [14, 15, 1],
+          [15, 16, 1],
+          [14, 16, 1],
+          [15, 17, 1],
+          [16, 18, 1],
+          [15, 18, 1],
+          [16, 19, 1],
+          [17, 20, 1],
+          [16, 20, 1],
+          [18, 21, 1],
+          [17, 21, 1],
+          [18, 22, 1],
+          [18, 23, 1],
+          [18, 24, 1],
+          [18, 25, 1],
+          [17, 26, 1],
+          [18, 26, 1],
+          [16, 27, 1],
+          [17, 27, 1],
+          [16, 28, 1],
+          [15, 29, 1],
+          [16, 29, 1],
+          [15, 30, 1],
+          [14, 31, 1],
+          [15, 31, 1]
+        ],
+        "unit": "1"
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [96, 256, 96],
+      "unit": "m"
+    },
+    "seed": "50105"
+  }
+}

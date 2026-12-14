@@ -1,0 +1,103 @@
+/* Anchor inside the existing fullscreen owner, never over the form or
+   the world navigation. Do not change the size of the measured canvas. */
+.flight-stage:not(.in-flight):has(.sky-panel) {
+  position: relative;
+}
+.flight-stage canvas[hidden] ~ .sky-panel {
+  display: none;
+}
+.sky-panel.flight-glass {
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  color: var(--ink);
+  max-width: calc(100% - 1.5rem);
+  max-height: calc(100% - 1.5rem);
+  display: flex;
+  flex-direction: column;
+}
+.sky-panel .sky-toggle {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.55rem;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  justify-content: center;
+  padding-inline: 0.9rem;
+}
+.sky-toggle svg {
+  color: var(--accent);
+}
+.sky-panel .sky-editor {
+  width: min(18rem, 100%);
+  min-width: min(18rem, calc(100vw - 5rem));
+  padding: 0 0.9rem 0.65rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.84rem;
+}
+.sky-editor label,
+.sky-editor footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+.sky-editor b,
+.sky-editor footer span {
+  font: 0.8rem var(--mono, monospace);
+  color: var(--muted);
+}
+.sky-editor select {
+  text-transform: capitalize;
+}
+.sky-editor .sky-range input {
+  width: 100%;
+  margin: 0;
+  appearance: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.sky-editor details {
+  border-top: 1px solid var(--line);
+}
+.sky-editor summary {
+  line-height: 2.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.in-flight .sky-panel {
+  right: var(--hud-margin);
+  top: calc(var(--hud-margin) + 64px);
+  max-height: calc(100% - 145px);
+}
+/* Leave a complete control row available above the inspection panel. */
+.in-flight:has(.sky-panel) .flight-inspector {
+  top: calc(var(--hud-margin) + 118px);
+}
+@media (any-pointer: coarse) {
+  .in-flight .sky-panel {
+    max-height: calc(100% - 210px);
+  }
+}
+@media (max-height: 370px) {
+  .in-flight .sky-panel {
+    max-height: calc(100% - 105px);
+  }
+}
+
+/* A translucent panel over another translucent panel makes both illegible.
+   Keep inspection state, but temporarily remove its visual and input surface. */
+.in-flight:has(.sky-toggle[aria-expanded="true"]) .flight-inspector {
+  visibility: hidden;
+}
+@media (max-width: 580px) {
+  .in-flight:has(.sky-toggle[aria-expanded="true"]) .flight-expand span {
+    display: none;
+  }
+}

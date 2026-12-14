@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "0e4ad702334064df868bd98a2140baa2d54c5f46999bc4940717b2d7199fda43",
+  "setting": "nature:uplands",
+  "defaultSeed": "41018",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [
+          {
+            "ref": "region"
+          },
+          {
+            "unit": "m",
+            "value": 2.1
+          }
+        ],
+        "id": "relief",
+        "op": "nature:reliefAtLeast"
+      }
+    ],
+    "entities": [
+      {
+        "design": "nature:upland-v1",
+        "id": "region",
+        "reuse": "new",
+        "type": "nature:Terrain"
+      }
+    ],
+    "extent": {
+      "min": [
+        -64,
+        -24,
+        0
+      ],
+      "max": [
+        128,
+        24,
+        64
+      ],
+      "unit": "m"
+    },
+    "seed": "41018"
+  }
+}

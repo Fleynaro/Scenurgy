@@ -6,6 +6,8 @@
 > **Technology:** TypeScript, Babylon.js, browser-first thick client  
 > **Scope:** Single-player, director-driven interactive cinematics first; general gameplay later.
 
+**Generation transparency.** [Rule explorer and generation report](../apps/client/player/inspector/README.md) expose the installed programs, request-local rules, admitted requirements, accepted effects and measured entity bindings for the current player hosts.
+
 **Project-wide issue tracking:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md) is the central register for all known problems, statuses, accepted/proposed fixes and verification evidence. Maintain it whenever a new problem is found or a resolution changes; detailed architecture and test specifications remain in their respective documents.
 
 **First implementation deliverable.** Run the [pre-T05 contract checks](STAGE_1_WORLD_GENERATOR_PLAN.md#before-integrating-the-first-builders) before connecting the first builders. The [Stage 1 World Generator Plan](STAGE_1_WORLD_GENERATOR_PLAN.md) takes a director request from discovery and semantic resolution through real terrain, cities, authored objects, furnished interiors and underground levels to parallel chunk preparation, durable publication and a streamed Babylon view. Follow the [task dependencies](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order) for M0–M3. The [joined window fixture](STAGE_1_WORLD_GENERATOR_PLAN.md#cross-system-window-fixture) checks that materials, optical observations, damage, collision and LOD agree across a save. The [pack-installation test](STAGE_1_WORLD_GENERATOR_PLAN.md#independent-pack-installation-test) exercises extensibility through the public SDK. [ADR 0002](adr/0002-setting-content-and-first-generator.md) records the content requirement and roadmap change.
@@ -17,6 +19,8 @@
 **Materials and appearance.** The [Materials and Surface Appearance Plan](MATERIALS_PLAN.md) defines reusable material/texture providers, per-part surface slots, physical substance versus finish, coordinated design sets and director exceptions, native Babylon PBR/node graphs, durable appearance edits and mobile budgets. Stage 1 implements MAT01–MAT08 through the existing G18/G24 and provider gates.
 
 **Visual output reference gallery.** Review [docs/images](images/README.md) before implementing or accepting generated content. It collects annotated internet references for terrain, settlements, interiors, underground geometry, PBR materials, semantic parts, style variation and later-stage extensions. Use it to judge believable final 3D output, not debug geometry; Stage 1 executable and visual gates remain authoritative.
+
+[Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) maps the eleven implementation decisions to source, production paths, checks and remaining installation limits.
 
 ## 0. Fundamental architectural requirement — universality, flexibility and simplicity
 
@@ -53,6 +57,8 @@ Universality does not mean bypassing physical feasibility, committed world facts
 - Follow the normative [goal-driven resolution contract](GOAL_DRIVEN_GENERATION_PLAN.md) and its GD01–GD06 production acceptance gates. Existing F03–F06/F10–F11, security, physical verification and mobile gates remain mandatory.
 
 ### Mandatory anti-specialization review — how to detect architectural drift
+
+Use the neural-network overfitting analogy during design review. A generator can memorize stories through content tables and fixed layouts even when it has no learned weights. For each capability identify an invariant, record [independent recombinations](tests/GENERATION_GENERALIZATION.md), and measure the outcome after changing identities, location, scale, style and adjacent requirements. Keep the challenge corpus outside production dependencies.
 
 **Before writing code and before declaring a task done, every implementing agent MUST perform this review. A failed review blocks completion, even if the original preset and all existing tests pass.** Apply it to semantic rules, catalog entries, providers, orchestration, runtime mechanics and integration wiring.
 
@@ -330,6 +336,8 @@ The director submits versioned, validated JSON requirements and scoped declarati
 
 Context is arbitrary typed semantic information, not just a vector: era, style intensities, wealth, climate, civilization references, ownership and other relations. Property-specific policies propagate context through declared relationships. Continuous styles such as gothic 0.8 and futuristic 0.6 may coexist; reusable capability-based rules map them to named low-level controls. Explicit local defaults and scoped effect overrides allow an anomalous high-tech chair in a medieval tavern. Hard requirements and committed facts remain mandatory; incompatible hard constraints produce a conflict. Soft preferences rank feasible alternatives. Distinguish unknown, absent and complete collections.
 
+Use [ADR 0003](adr/0003-demand-led-composition.md) to locate rules, role solving, specialist algorithms and World publication. An edition lock selects eligible definitions, never a preselected topology for arbitrary requests. A new composition of existing capabilities must not require a new application handler.
+
 ### 5.3 Resolution and generation
 
 Read a revision-consistent World snapshot and pinned catalog. Bind existing or provisional entities, expand applicable rules, propagate typed domains, select coherent alternatives and search jointly with deterministic seeded variation. Treat named entity roles as reference variables with stable shared binding keys, explicit reuse/new policies and capacity/distinctness constraints. Re-run propagation after branch decisions; rebuild the bounded provisional graph from immutable roots and surviving decisions on backtrack or default invalidation. Track independent supports and do not mutate the catalog. Bound all creation, quantification and search. Report unsupported vocabulary, unavailable providers, proven contradictions and exhausted budgets separately.
@@ -563,6 +571,8 @@ Distinguish what the director knows from what a character can perceive. Do not r
 **Knowledge and disclosure (N03).** Separate authoritative World truth, mutable director intention, attributed character belief/knowledge (possibly false), and information disclosed to the player (including cutaways). Store meaningful knowledge/disclosure transitions with observer/recipient identity, proposition or fact reference, provenance and valid/recorded time. A dialogue statement is not automatically a true World fact; seeing an event does not imply every character knows it. Query context for character dialogue is filtered to that character's authorized information; director-private plans and hidden truth are not injected into character-facing context by default. Use existing typed facts/components/events and derived projections; no second general semantic graph or pixel-level memory. Preserve disclosure/knowledge across saves and separate continuations; read-only flashbacks cannot change current World or leak future-branch knowledge.
 
 ### 10.4 Characters, animation and cameras
+
+The first [procedural motion provider](../asset-packs/animations/README.md) runs against the [rig and timed track contracts](../packages/asset-sdk/motion.ts) in the [Asset Browser](../apps/client/gallery/motion/README.md). It accepts low-level data and sampled part transforms and returns seekable presentation frames. A future action host can use [contact synchronization, checkpoints and adaptive scheduling](../packages/asset-runtime/motion.ts). A displayed contact cannot authorize a World mutation. See [P02](PROJECT_ISSUES.md#p02) for performance evidence and [P06](PROJECT_ISSUES.md#p06) for composition limits.
 
 Define a common skeleton/rig and retargeting contract, character body proportions, clothing attachment points, facial channels, locomotion, hand/foot IK, root motion, gaze, gesture and action synchronization. Support conventional GLB characters and animations immediately; procedural realistic characters and motions are major long-term assets, not a blocker for initial action infrastructure.
 

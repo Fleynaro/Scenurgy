@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln-deck.jpg",
+      "preset": 1,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln-pilot.jpg",
+      "preset": 2,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln-seat.jpg",
+      "preset": 3,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln-entry.jpg",
+      "preset": 4,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln-stern.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [1.61, 4.54, -5.6, 0, 4.2, 0, 0.67]
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln-standard.jpg",
+      "preset": 0,
+      "quality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln-mid.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-fighter",
+      "file": "tie-ln-far.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}

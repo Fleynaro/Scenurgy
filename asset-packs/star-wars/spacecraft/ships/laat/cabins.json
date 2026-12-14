@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "tandem.jpg",
+      "camera": [3.91, 7.87, 6.97, 0, 4.28, 4.34, 0.55],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "pod.jpg",
+      "camera": [5.1, 2.36, 4.09, 3.5, 1.5, 2.25, 0.86],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "hd.jpg",
+      "camera": [15.34, 10.2, 19.1, 0, 3.25, 0, 0.6],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "front.jpg",
+      "camera": [1.18, 6.47, 6.93, 0, 3.91, 5.43, 0.555],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "pilot.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "view": "forward"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "interior.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "view": "observer"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "upper.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "view": "upper"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "port-interior.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "view": "portObserver"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "oblique.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "view": "observer"
+      },
+      "camera": [4.05, 2.22, 1.97, 3.39, 1.52, 2.57, 1.06]
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "port.jpg",
+      "camera": [-5.28, 2.02, 3.72, -3.5, 1.54, 2.25, 0.89],
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "view": "port"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "mid.jpg",
+      "camera": [15.34, 10.2, 19.1, 0, 3.25, 0, 0.6],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "far.jpg",
+      "camera": [15.34, 10.2, 19.1, 0, 3.25, 0, 0.6],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "standard.jpg",
+      "camera": [15.34, 10.2, 19.1, 0, 3.25, 0, 0.6],
+      "preset": 0,
+      "quality": "standard",
+      "context": true
+    }
+  ]
+}

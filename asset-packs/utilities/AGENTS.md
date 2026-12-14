@@ -1,0 +1,15 @@
+# Utilities authoring contract
+
+[Parent rules](../AGENTS.md) and [engineering gates](../../AGENTS.md) apply.
+
+- One standalone fixture per builder. No street planner, connections to external infrastructure, live systems or World mutation. Geometry may expose local reference ports only.
+- Use independent low-level shape, count, stock, finish and weathering controls. Examples are **editable data**; never branch on a style or preset. Check unseen combinations and malformed input.
+- Document dimensions, indices, poses, decisions and tolerances in English TSDoc. Keep one README per folder and the full field contract with units, ranges, defaults, reproduction and one or two generated screenshots per builder.
+- Emit addressable parts/surface ranges, physical substrate and appearance, optical response, supports, contact proxies and three genuinely cheaper levels. Test real hit geometry including apertures. Inspect production renders at all levels from perspective and four sides. Do not infer device, destruction or placement readiness from the inspector.
+
+**Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).
+
+## Destructible stock and section materials
+
+Apply the mandatory [solid-fracture and object-specific section-material contract](../AGENTS.md#8-continuous-solid-fracture-and-object-specific-section-materials) to every applicable builder here. A new cut through solid stock may not expose an empty shell; the cut material is authored for that object, not copied from another.

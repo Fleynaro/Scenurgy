@@ -1,0 +1,180 @@
+import { boardCanopy, galleryArticulation } from "../../shared/articulation";
+import { canopyFrame } from "./cockpit";
+import { checkedGalleryValues, type GalleryBuilder, type GalleryField } from "@scenurgy/asset-sdk";
+import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
+import { levels } from "../../shared/carrier-gallery";
+import { withAstromech } from "../../shared/astromech-bay";
+import { astromechFields, astromechDefaults } from "../../shared/astromech-well";
+import { decodeActis, fields, defaults } from "./refit/controls";
+import { actisInspectionManifest, linkActis } from "./refit/provider";
+import { wellLip } from "./refit/berth";
+import { mul } from "./surfaces";
+import { eta2Anakin, eta2ObiWan, eta2Fields } from "./parameters";
+import { finishes } from "./preview";
+
+const detail: GalleryField = {
+  key: "lod",
+  kind: "select",
+  label: "Geometry detail",
+  group: "Representation",
+  options: levels,
+};
+const equipment = {
+  ...defaults,
+  ...astromechDefaults,
+  cover: false,
+  seatColor: 0xb47946,
+  collar: true,
+  lod: "near",
+};
+
+/** A preset is a sparse art direction decision, never a different shape compiler. */
+export const eta2Gallery = {
+  id: "eta-2-jedi-starfighter",
+  name: "Eta-2 Jedi Starfighter",
+  description:
+    "Eta-2 Actis-class light interceptor. Split radiator wings, pilot station, rising canopy, removable R2–R9 astromech and deck supports.",
+  category: "Vehicles",
+  tags: [
+    "Star Wars",
+    "Eta-2",
+    "Actis",
+    "Jedi Interceptor",
+    "Anakin Skywalker",
+    "Obi-Wan Kenobi",
+    "Invisible Hand",
+    "Astromech",
+    "R2–R9",
+  ],
+  featured: true,
+  fields: [
+    ...eta2Fields.map((f) =>
+      f.key === "cover"
+        ? { ...f, label: "Close empty service well", visibleWhen: [{ astromech: [false] }] }
+        : f,
+    ),
+    ...fields,
+    ...astromechFields,
+    {
+      key: "collar",
+      group: "Astromech berth",
+      kind: "toggle",
+      label: "Fit shoulder retainer",
+      visibleWhen: [{ astromech: [true] }],
+    },
+    detail,
+  ],
+  previousSettings: [
+    {
+      fields: [...eta2Fields, detail],
+      additions: { ...defaults, ...astromechDefaults, astromech: false, collar: false },
+    },
+  ],
+  presets: [
+    {
+      name: "Anakin Skywalker · Yellow",
+      description: "Yellow enamel, independent R2 astromech, folded wings and closed canopy.",
+      values: { ...eta2Anakin, ...equipment, opacity: 42 },
+    },
+    {
+      name: "Obi-Wan Kenobi · Red",
+      description: "Deep red markings, cool grey foils, R4 and a smoked canopy.",
+      values: { ...eta2ObiWan, ...equipment, droidSeries: "R4", opacity: 47 },
+    },
+    {
+      name: "Invisible Hand · Open",
+      description:
+        "Red parked airframe with empty service socket, raised canopy and exposed pilot seat.",
+      values: { ...eta2ObiWan, ...equipment, astromech: false, canopy: 68 },
+    },
+    {
+      name: "Coruscant · Deployed",
+      description: "Extended heat radiators, illuminated exhaust recesses and no landing feet.",
+      values: {
+        ...eta2Anakin,
+        ...equipment,
+        gear: false,
+        upperFoils: 81,
+        lowerFoils: 81,
+        exhaust: 91,
+        opacity: 43,
+      },
+    },
+    {
+      name: "Refit · Split pose",
+      description:
+        "Bare silver crown, asymmetric foils, opposite socket and a half-open windscreen.",
+      values: {
+        ...eta2Anakin,
+        ...equipment,
+        paintColor: 0x1c636a,
+        foilColor: 0x93c1af,
+        canopy: 31,
+        droidSeries: "R7",
+        domeTurn: 54,
+        portSocket: false,
+        bands: 0,
+        upperFoils: 66,
+        lowerFoils: 12,
+        wear: 8,
+        polish: 95,
+        insignia: false,
+      },
+    },
+    {
+      name: "Azure · Half fold",
+      description: "Blue flight test, the four outboard leaves halfway to vertical.",
+      values: {
+        ...eta2Anakin,
+        ...equipment,
+        gear: false,
+        paintColor: 0x1c438a,
+        foilColor: 0x365ea5,
+        upperFoils: 42,
+        lowerFoils: 42,
+        opacity: 49,
+        exhaust: 52,
+        droidSeries: "R3",
+      },
+    },
+    {
+      name: "Gold · Boarding",
+      description: "Raised canopy, R2 installed and paired yokes in the flight deck.",
+      values: { ...eta2Anakin, ...equipment, canopy: 68, opacity: 45, domeTurn: -31 },
+    },
+  ],
+  /** @param values - Current inspector patch. @returns Verified refit with the resident
+   * admitted by the shared adapter after the empty ship has passed SDK verification. */
+  async build(values) {
+    const { lod = "near", ...raw } = values,
+      resident = { ...astromechDefaults },
+      airframe: Record<string, string | number | boolean> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
+      else airframe[key] = value;
+    }
+    checkedGalleryValues({ fields: astromechFields }, resident);
+    // A dormant shutter control is retained in the editor, never allowed
+    // to close through a mounted chassis. A vacant bay is open by default.
+    airframe.cover = !resident.astromech && (airframe.cover ?? false);
+    airframe.collar = resident.astromech && (airframe.collar ?? true);
+    const p = decodeActis(airframe),
+      k = p.length / 5.47,
+      level = levels.findIndex((v) => v.value === lod);
+    const motion = galleryArticulation([
+      boardCanopy("lid", "Canopy", mul(canopyFrame(p).pivot, k), [1, 0, 0], p.canopy, 68, -1),
+    ]);
+    const aircraft = await buildGalleryProvider(
+      await actisInspectionManifest(),
+      linkActis,
+      p,
+      level,
+      202,
+      finishes(p),
+      { min: [-3.2, 0, -3.3], max: [3.2, 4, 3.3] },
+      "standard",
+      motion.capture,
+    );
+    return withAstromech(motion.publish(aircraft), resident, mul(wellLip(p), k), k, level);
+  },
+} satisfies GalleryBuilder;

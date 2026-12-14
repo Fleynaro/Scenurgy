@@ -1,0 +1,227 @@
+import { describe, it, expect } from "vitest";
+import { buildModule, levelModel, planLevel, profiles, doors } from "@scenurgy/levels-pack";
+import type { Run, LevelIntent, Door } from "@scenurgy/levels-pack";
+import { discover, measure } from "../../../apps/client/gallery/catalog";
+import { levelExamples } from "@scenurgy/levels-pack/examples";
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+
+/** @param a - First triangle vertex. @param b - Second. @param c - Third.
+ * @param y - Height. @param z - Lateral coordinate. @returns Intersection
+ * with a +X ray in actual emitted float32 data. This oracle does not read
+ * profile samples, button metadata or the provider's contact predicates. */
+function plane(a: number[], b: number[], c: number[], y: number, z: number) {
+  const [ax = 0, ay = 0, az = 0] = a,
+    [bx = 0, by = 0, bz = 0] = b,
+    [cx = 0, cy = 0, cz = 0] = c;
+  const det = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+  if (Math.abs(det) < 1e-9) return;
+  const u = ((y - ay) * (cz - az) - (z - az) * (cy - ay)) / det;
+  const v = ((by - ay) * (z - az) - (bz - az) * (y - ay)) / det;
+  if (u >= 0 && v >= 0 && u + v <= 1) return ax + (bx - ax) * u + (cx - ax) * v;
+  return undefined;
+}
+/** @param meshes - Fragmented optical draws. @param start - Ray start.
+ * @param y - Height. @param z - Offset. @returns First visible occurrence. */
+function hit(meshes: readonly GalleryMesh[], start: number, y: number, z: number) {
+  let best = Infinity,
+    part = "";
+  for (const m of meshes) {
+    const p = (i: number) => {
+      const j = 3 * (m.indices[i] ?? 0);
+      return Array.from(m.positions.subarray(j, j + 3));
+    };
+    for (const range of m.surfaces ?? [])
+      for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i += 3) {
+        const x = plane(p(i), p(i + 1), p(i + 2), y, z);
+        if (x !== undefined && x > start && x < best) {
+          best = x;
+          part = range.part;
+        }
+      }
+  }
+  return { best, part };
+}
+/** @param door - Boundary topology. @param open - Retract its leaves.
+ * @returns A perpendicular transmission probe fixture, not a preset. */
+function gate(door: Door, open: boolean) {
+  const intent: LevelIntent = {
+    rooms: [
+      { id: "near", shape: "box", at: [0, 0, 0], width: 10 },
+      { id: "far", shape: "round" },
+    ],
+    links: [
+      {
+        id: "passage",
+        from: "near",
+        to: "far",
+        bearing: 0,
+        door,
+        open,
+        run: 6.71,
+        width: 3.62,
+        profile: "chamfer",
+        endProfile: "arch",
+      },
+    ],
+  };
+  const plan = planLevel(intent, 813);
+  const run = plan.links[0];
+  if (!run) throw new Error("Missing gate");
+  return { plan, run };
+}
+describe("level materialization", () => {
+  it("fits four door kinds, keeping the control pickable but the open aperture completely clear", async () => {
+    for (const style of doors.slice(1)) {
+      for (const open of [false, true]) {
+        const { plan, run } = gate(style, open);
+        const m = await levelModel(plan, 1);
+        const first = hit(m.meshes, 4, 1.51, 0.37);
+        if (open) {
+          expect(first.best).toBeGreaterThan(11);
+          expect(first.part.startsWith("cell.far")).toBe(true);
+        } else expect(first.part).toContain("door." + style);
+        expect(hit(m.meshes, 4, 1.24, 1.9).part).toBe("link.passage.control.-1.button");
+        const shell = await buildModule(run, 813, 2);
+        const x: number[] = [];
+        for (let i = 0; i < shell.contact.length; i += 9) {
+          const vertex = (offset: number) =>
+            Array.from(shell.contact.subarray(i + offset, i + offset + 3));
+          const result = plane(vertex(0), vertex(3), vertex(6), 1.51, 0.37);
+          if (result !== undefined) x.push(result);
+        }
+        if (open) expect(x).toEqual([]);
+        else expect(x[0]).toBeCloseTo(5.014, 4);
+      }
+    }
+  }, 15000);
+  it("contacts and opposing sockets survive representation changes on an unseen compound flight", async () => {
+    const request: LevelIntent = {
+      rooms: [
+        { id: "r1", shape: "round" },
+        { id: "r2", shape: "box" },
+      ],
+      links: [
+        {
+          id: "helix",
+          from: "r1",
+          to: "r2",
+          bearing: 19.1,
+          turn: -74.81,
+          run: 16.3,
+          rise: -3.77,
+          stairs: true,
+          width: 4.03,
+          endWidth: 3.22,
+          profile: "round",
+          endProfile: "vault",
+          finish: { lamps: 3, pipes: 6, overgrowth: 0.83 },
+        },
+      ],
+    };
+    const plan = planLevel(request, 296);
+    const flight = plan.links[0],
+      hall = plan.rooms[0];
+    if (!flight || !hall) throw Error();
+    const source = await buildModule(hall, 296, 2);
+    const port = source.construction.attachments[0]?.pose;
+    if (!port) throw Error();
+    let previous = Infinity,
+      digest = "";
+    for (const lod of [0, 1, 2] as const) {
+      const out = await buildModule(flight, 296, lod);
+      expect(out.stats.triangles).toBeLessThan(previous);
+      previous = out.stats.triangles;
+      expect(out.stats.bytes).toBeLessThan(8 * 1024 * 1024);
+      const opposite = out.construction.attachments[0]?.pose;
+      if (!opposite) throw Error();
+      expect(port.position).toEqual(opposite.position);
+      expect(
+        port.rotation[1] * opposite.rotation[1] + port.rotation[3] * opposite.rotation[3],
+      ).toBeCloseTo(0, 8);
+      if (digest) expect(out.digest).toBe(digest);
+      digest = out.digest;
+      const ranges = out.mesh.flatMap((m) => m.surfaces ?? []);
+      const treads = ranges.filter((p) => p.part.endsWith(".tread"));
+      expect(treads).toHaveLength(21);
+      const deck = out.mesh.find((m) => m.material === "levels:deck");
+      if (!deck) throw Error();
+      for (const [i, s] of treads.entries()) {
+        const y = flight.a.at[1] - (3.77 * i) / 21;
+        for (let j = s.firstIndex; j < s.firstIndex + s.indexCount; j++)
+          expect(deck.positions[3 * (deck.indices[j] ?? 0) + 1]).toBeCloseTo(y, 4);
+      }
+    }
+    const cancelled = new AbortController();
+    cancelled.abort();
+    await expect(levelModel(plan, 0, undefined, cancelled.signal)).rejects.toThrow();
+    await expect(levelModel(plan, 0, "link.unknown")).rejects.toThrow("Unknown module");
+  });
+  it("samples all ordered profile transitions with deterministic seeds", async () => {
+    const core = gate("split", true).run;
+    for (const [i, profile] of profiles.entries())
+      for (const [j, endProfile] of profiles.entries()) {
+        const r: Run = {
+          ...core,
+          a: { ...core.a, profile },
+          b: { ...core.b, profile: endProfile },
+        };
+        const out = await buildModule(r, 501 + i * 7 + j, 2);
+        expect(out.contact.every(Number.isFinite)).toBe(true);
+        expect(out.stats.triangles).toBeGreaterThan(30);
+      }
+  });
+  // Split the expanded Gallery by card so failures identify a public
+  // entry point and no single slow host must render all 144 models at once.
+  it.each(["corridor", "adapter", "gate", "stairs", "chamber", "layout"])(
+    "checks all %s presets through discovery and all LODs",
+    async (card) => {
+      const { builders, catalog } = await discover({
+        "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
+      });
+      expect(catalog.warnings).toEqual([]);
+      expect(catalog.items).toHaveLength(6);
+      const b = builders.get("levels/" + card);
+      if (!b) throw Error("Missing Workshop: " + card);
+      for (const p of b.presets) {
+        let total = Infinity;
+        for (const lod of [0, 1, 2] as const) {
+          const m = await b.build({ ...p.values, lod });
+          expect(measure(m).triangles).toBeLessThan(total);
+          total = measure(m).triangles;
+          for (const draw of m.meshes) {
+            let count = 0;
+            for (const s of draw.surfaces ?? []) {
+              if (
+                s.firstIndex !== count ||
+                !s.part.startsWith(draw.part + ".") ||
+                s.indexCount % 3 !== 0
+              )
+                throw Error("Incomplete part mapping");
+              count += s.indexCount;
+            }
+            if (count !== draw.indices.length) throw Error("Unowned triangles");
+          }
+        }
+      }
+      if (card !== "layout") return;
+      const layout = builders.get("levels/layout");
+      if (!layout) throw Error();
+      const layoutInput = {
+        layout: JSON.stringify({
+          decks: 2,
+          count: 3,
+          seed: 198,
+          rooms: [{ id: "drum", shape: "round", width: 14.3 }],
+        }),
+        lod: 2,
+        cut: 1,
+      };
+      expect((await layout.build(layoutInput)).facts?.Ports).toBe(8);
+      await expect(
+        layout.build({ ...layoutInput, layout: '{"impossible":true}' }),
+      ).rejects.toThrow();
+      expect(levelExamples.every((e) => planLevel(e.intent).links.length > 1)).toBe(true);
+    },
+    25000,
+  );
+});

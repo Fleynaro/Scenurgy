@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "24849b02a4cb4f58916a326c93664ba0093e40e0804ee64134c845c8fa1baa56",
+  "setting": "site:setting",
+  "defaultSeed": "246198",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [2.4],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0.24, 0.34, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.52, 0.47, 122],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "study"
+          }
+        ],
+        "id": "use.0.0",
+        "op": "built:use.Habitable"
+      },
+      {
+        "args": [
+          {
+            "ref": "study"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "study"
+          },
+          "east"
+        ],
+        "id": "facing0",
+        "op": "orientation:facing"
+      },
+      {
+        "args": [
+          {
+            "ref": "study"
+          },
+          1
+        ],
+        "id": "floors0",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "study"
+          },
+          0.12,
+          0.78,
+          24
+        ],
+        "id": "style0",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "porch"
+          }
+        ],
+        "id": "use.2.0",
+        "op": "built:use.Habitable"
+      },
+      {
+        "args": [
+          {
+            "ref": "porch"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "porch"
+          },
+          "north"
+        ],
+        "id": "facing2",
+        "op": "orientation:facing"
+      },
+      {
+        "args": [
+          {
+            "ref": "porch"
+          },
+          1
+        ],
+        "id": "floors2",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "porch"
+          },
+          0.91,
+          0.12,
+          205
+        ],
+        "id": "style2",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "stop"
+          },
+          {
+            "shape": "pin4"
+          }
+        ],
+        "id": "pin4",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "stop"
+          },
+          "west"
+        ],
+        "id": "facing4",
+        "op": "orientation:facing"
+      },
+      {
+        "args": [
+          {
+            "ref": "study"
+          },
+          {
+            "ref": "desk"
+          }
+        ],
+        "id": "link0",
+        "op": "site:servedBy"
+      },
+      {
+        "args": [
+          {
+            "ref": "porch"
+          },
+          {
+            "ref": "chest"
+          }
+        ],
+        "id": "link1",
+        "op": "site:servedBy"
+      },
+      {
+        "args": [
+          {
+            "ref": "study"
+          },
+          {
+            "ref": "porch"
+          },
+          1
+        ],
+        "id": "link2",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "porch"
+          },
+          {
+            "ref": "stop"
+          },
+          1
+        ],
+        "id": "link3",
+        "op": "site:connect"
+      }
+    ],
+    "entities": [
+      {
+        "id": "study",
+        "reuse": "new",
+        "type": "built:Housing"
+      },
+      {
+        "id": "desk",
+        "reuse": "new",
+        "type": "furnish:WritingDesk"
+      },
+      {
+        "id": "porch",
+        "reuse": "new",
+        "type": "built:Housing"
+      },
+      {
+        "id": "chest",
+        "reuse": "new",
+        "type": "props:TravelChest"
+      },
+      {
+        "id": "stop",
+        "reuse": "new",
+        "type": "street-fixtures:WaitingSeats"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [15.6, 0, 25.2]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [44.4, 0, 54]
+      },
+      "pin4": {
+        "kind": "point",
+        "position": [58.8, 0, 20.4]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [74.39999999999999, 256, 74.39999999999999],
+      "unit": "m"
+    },
+    "seed": "246198"
+  }
+}

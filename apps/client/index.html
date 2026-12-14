@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Scenurgy</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>
+      <style>
+        body {
+          background: #0c1518;
+          color: #f5f3e9;
+          font:
+            16px/1.5 system-ui,
+            sans-serif;
+        }
+        a {
+          display: block;
+          color: #b5ebc9;
+          padding: 10px 0;
+          min-height: 24px;
+        }
+      </style>
+      <a href="/" aria-label="Scenurgy home">SCENURGY</a>
+      <nav aria-label="Main menu">
+        <a href="/world.html">New world</a>
+        <a href="/world.html?continue=1">Continue</a>
+        <a href="/probe.html?terrain=1&amp;seed=41017">Explore terrain demo</a>
+        <a href="/world.html?type=site">World composer</a>
+        <a href="/probe.html">Run engine preview</a>
+        <a href="/models.html">Asset Browser</a>
+      </nav>
+      <p>Enable JavaScript to run the world viewer.</p>
+    </noscript>
+    <script type="module" src="./ui/Application.tsx"></script>
+  </body>
+</html>

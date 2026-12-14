@@ -1,0 +1,15 @@
+# Public Space builder gates
+
+Inherit [repository requirements](../../AGENTS.md), the [mandatory asset gates](../AGENTS.md) and [pack organization](../ORGANIZATION.md).
+
+- One independent fixture per request. Never place a square, course, path, group of fixtures or a World. Separate examples from geometry. Every builder needs editable low-level controls, not an era/style switch.
+- Document the mathematics, axes, units, tolerances, costs, omissions and failure cases in English. Keep a parameter table, reproducible Models link and actual generated screenshots in each builder README.
+- Resolve every visible part, including repeating details, to its stable construction slot, substance and optics. Never merge semantic hit addresses when batching materials. Inspect the real triangles and deliberate gaps, not only descriptor data.
+- Exercise all three genuine LODs, held-out combinations and invalid assignments locally. Contacts and support/attachment ports must not move with tessellation. Report the exact views and device limitations checked; static previews are not live safety or simulation evidence.
+
+**Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).
+
+## Destructible stock and section materials
+
+Apply the mandatory [solid-fracture and object-specific section-material contract](../AGENTS.md#8-continuous-solid-fracture-and-object-specific-section-materials) to every applicable builder here. A new cut through solid stock may not expose an empty shell; the cut material is authored for that object, not copied from another.

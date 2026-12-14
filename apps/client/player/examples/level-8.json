@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "fccee3122af9248f48efd50b3d8c9e7e1d60c37d03fea87e1f09d1b7df3b3594",
+  "setting": "levels:interior",
+  "defaultSeed": "71708",
+  "intent": {
+    "commit": { "allowPartial": false, "evidence": "staticGeometry", "extent": "declaredRoles" },
+    "constraints": [
+      {
+        "args": [
+          { "ref": "level" },
+          "{\"finish\":{\"abandonment\":0,\"accent\":5084059,\"chairRail\":0.105,\"cofferCount\":5,\"dado\":0.32,\"damage\":0,\"deck\":12964562,\"deckJoints\":0,\"edgeTrim\":0,\"glass\":0.11,\"glow\":0.8,\"grille\":0,\"guidance\":0,\"lamps\":1,\"lightWidth\":0.48,\"metal\":0,\"mullions\":0,\"overhead\":0,\"panels\":0,\"passageWindows\":0.68,\"pinstripe\":0.065,\"pipes\":0,\"plinth\":0.09,\"portalLight\":0,\"railHeight\":0.94,\"rib\":3960180,\"ribs\":0,\"rings\":0,\"roughness\":0.48,\"stripes\":0,\"tilePitch\":0.55,\"transoms\":0,\"wainscot\":9946043,\"wall\":15133675,\"windowBias\":1,\"windowHead\":0.81,\"windowSill\":0.36,\"windowSpan\":0.87,\"windows\":0.83},\"height\":3.1,\"links\":[{\"bearing\":0,\"door\":\"swing\",\"from\":\"admissions\",\"id\":\"access\",\"open\":true,\"run\":16,\"to\":\"studio\"},{\"bearing\":90,\"finish\":{\"abandonment\":0.49,\"damage\":0.49,\"overgrowth\":0.56,\"passageWindows\":1,\"windowBias\":0},\"from\":\"admissions\",\"id\":\"annex\",\"run\":11,\"to\":\"wing\",\"turn\":0}],\"profile\":\"square\",\"rooms\":[{\"depth\":9,\"id\":\"admissions\",\"shape\":\"box\",\"width\":11},{\"depth\":8,\"finish\":{\"abandonment\":0,\"accent\":12093780,\"cofferCount\":4,\"dado\":0.22,\"damage\":0,\"deck\":6511713,\"deckJoints\":0,\"edgeTrim\":0,\"glass\":0.2,\"glassTint\":10798296,\"glow\":0.65,\"grille\":0,\"guidance\":0,\"lamps\":2,\"lightWidth\":0.38,\"metal\":0,\"mullions\":1,\"overhead\":0,\"panels\":0,\"passageWindows\":1,\"pinstripe\":0.035,\"pipes\":0,\"plinth\":0.08,\"portalLight\":0,\"rib\":3619140,\"ribs\":0,\"rings\":0,\"roughness\":0.7,\"stripes\":0,\"tilePitch\":0.8,\"transoms\":0,\"wainscot\":11367762,\"wall\":15526110,\"windowBias\":-1,\"windowHead\":0.89,\"windowSill\":0.12,\"windowSpan\":0.95,\"windows\":0.87},\"id\":\"studio\",\"shape\":\"box\",\"width\":9},{\"depth\":9,\"finish\":{\"abandonment\":0.74,\"damage\":0.62,\"overgrowth\":0.93,\"unglazed\":0.6},\"id\":\"wing\",\"shape\":\"box\",\"width\":12}],\"seed\":312,\"width\":3.6}"
+        ],
+        "id": "layout",
+        "op": "levels:matchesGraph",
+        "strength": "hard"
+      }
+    ],
+    "entities": [{ "id": "level", "reuse": "new", "type": "levels:Assembly" }],
+    "extent": { "min": [-1032, -1032, -1032], "max": [1032, 1032, 1032], "unit": "m" },
+    "seed": "71708",
+    "expectedRevision": 0
+  }
+}

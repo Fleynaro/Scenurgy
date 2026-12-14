@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 0,
+      "file": "hd.jpg",
+      "camera": [-23, 17.85, 30.8, 0, 10.38, -0.51, 0.681],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 1,
+      "file": "parked.jpg",
+      "camera": [17.33, 7.1, 22.52, 0, 3.82, 1.73, 0.586],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 1,
+      "file": "ramp.jpg",
+      "camera": [2.85, 2.07, 13.08, 0, 2.09, 5.38, 0.72],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 1,
+      "file": "ingress.jpg",
+      "camera": [-0.17, 2.94, 3.96, 0.14, 2.84, -3.84, 1.141],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 1,
+      "file": "well.jpg",
+      "camera": [0.74, 2.84, 0.64, -0.28, 3.24, -3.96, 1.21],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 1,
+      "file": "transfer.jpg",
+      "camera": [0.23, 3.902, -3.874, -0.71, 5.703, -1.24, 1.55],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 1,
+      "file": "cabin.jpg",
+      "camera": [1.186, 6.357, -4.089, -0.11, 5.23, -1.27, 1.094],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 0,
+      "file": "cockpit.jpg",
+      "camera": [1.147, 15.41, 0.485, -0.13, 13.81, 1.48, 1.2],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 1,
+      "file": "hold.jpg",
+      "camera": [-0.16, 2.92, -3.72, 0, 2.33, 2.72, 1.1],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 0,
+      "file": "rear.jpg",
+      "camera": [15.5, 16.87, -34.72, 0, 10.7, 0, 0.7],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 2,
+      "file": "refit.jpg",
+      "camera": [-22.48, 16.7, 30.28, 0, 11.97, 0, 0.727],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 0,
+      "file": "pilot.jpg",
+      "camera": [0.011, 14.81, 1.275, 0, 14.409, 2.15, 1.185],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 0,
+      "file": "mid.jpg",
+      "camera": [-23, 17.85, 30.8, 0, 10.38, -0.51, 0.681],
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 0,
+      "file": "far.jpg",
+      "camera": [-23, 17.85, 30.8, 0, 10.38, -0.51, 0.681],
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+import { airframe } from "./spacecraft/shared/fracture/card";
+import { stagedGallery, withGalleryFracture, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import { cityCards } from "./city";
+import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
+import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
+import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
+import { broadsidePropCards } from "./props/invisible-hand/broadside-deck";
+import { escapeGalleryCards } from "./levels/invisible-hand/escape-pod-gallery";
+import { escapePodSceneGallery } from "./levels/invisible-hand/escape-pod-gallery/scene/gallery";
+import { escapePodCards } from "./props/invisible-hand/escape-pod-hatch";
+import { bridgeShellCards } from "./levels/invisible-hand/command-bridge";
+import { commandBridgeSceneGallery } from "./levels/invisible-hand/command-bridge/scene/gallery";
+import { bridgeFittingCards } from "./props/invisible-hand/command-bridge-fittings";
+import { mainHangarCards } from "./levels/invisible-hand/main-hangar";
+import hangarDeck, { hangarDeckCards } from "./levels/invisible-hand/main-hangar-deck";
+import { mainHangarSceneGallery } from "./levels/invisible-hand/main-hangar-scene";
+import { hangarEquipmentCards } from "./props/invisible-hand/hangar-equipment";
+import { droidGallery } from "./props/droids";
+import { delta7Gallery } from "./spacecraft/ships/delta-7";
+import { eta2Gallery } from "./spacecraft/ships/eta-2-jedi-starfighter";
+import { tieFighterGallery } from "./spacecraft/ships/tie-fighter";
+import { tieInterceptorGallery } from "./spacecraft/ships/tie-interceptor";
+import { tieBomberGallery } from "./spacecraft/ships/tie-bomber";
+import { arc170Gallery } from "./spacecraft/ships/arc-170";
+import { firesprayGallery } from "./spacecraft/ships/slave-i";
+import { xWingGallery } from "./spacecraft/ships/x-wing";
+import { lambdaGallery } from "./spacecraft/ships/lambda";
+import { yWingGallery } from "./spacecraft/ships/y-wing";
+import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
+import { mttGallery } from "./vehicles/ground/mtt";
+import {
+  generalsQuartersGallery,
+  quartersComponentCards,
+} from "./levels/invisible-hand/generals-quarters";
+import observationDeck, { deckComponentCards } from "./levels/invisible-hand/kit";
+import { observationRouteGallery } from "./levels/invisible-hand/observation-route";
+import { transferCorridorCards } from "./levels/invisible-hand/transfer-corridors";
+import { turboliftGallery } from "./levels/invisible-hand/turbolifts";
+import { walkInConsoleGallery } from "./props/invisible-hand/walk-in-console";
+import { handGallery } from "./props/invisible-hand";
+import { theedPalaceGallery } from "./levels/naboo/theed-palace";
+import palaceInteriors, { palaceComponentCards } from "./levels/naboo/theed-palace/interiors";
+import { palaceGallery } from "./props/theed-palace";
+import { nabooHangarCards } from "./levels/naboo/theed-palace/hangar";
+import { nabooN1Gallery } from "./spacecraft/ships/naboo-n1-starfighter";
+import nabooRoyalStarship from "./spacecraft/ships/naboo-royal-starship/gallery";
+import { powerHallGallery } from "./levels/naboo/theed-palace/power-core";
+import walkway from "./levels/walkway/gallery";
+import { consoleGallery } from "./props/console";
+import { starWarsManifest } from "./worker-assets";
+import arclight from "./spacecraft/ships/cruiser/gallery";
+import deathStar from "./spacecraft/stations/death-star/gallery";
+import invisibleHand from "./spacecraft/ships/invisible-hand/gallery";
+import laat from "./spacecraft/ships/laat/gallery";
+import millenniumFalcon from "./spacecraft/ships/millennium-falcon/gallery";
+import munificent from "./spacecraft/ships/munificent/gallery";
+import { lucrehulkGallery } from "./spacecraft/ships/lucrehulk";
+import { acclamatorGallery } from "./spacecraft/ships/acclamator";
+import imperial from "./spacecraft/ships/star-destroyer/gallery";
+import { jediLiftCards } from "./levels/jedi-temple/lift";
+import { jediAssemblyCards } from "./levels/jedi-temple/assembly";
+import { jediAnnexCards } from "./levels/jedi-temple/annex";
+import { templeHangarCards } from "./levels/jedi-temple/hangar";
+import { templeCorridorCards } from "./levels/jedi-temple/corridors";
+import { jediHallCards } from "./levels/jedi-temple/halls";
+import { jediTowerCards } from "./levels/jedi-temple/towers";
+import { deathStarFlightCards } from "./levels/death-star/flight";
+import { stationCards } from "./levels/death-star/station";
+import { venatorInspectionCard } from "./levels/venator/installation";
+import { venatorHangarCards } from "./levels/venator/hangars";
+import { venatorBridgeCards } from "./levels/venator/bridge";
+import { venatorLiftCards } from "./levels/venator/lift";
+import { venatorPassageCards } from "./levels/venator/passages";
+import { venatorRoomCards } from "./levels/venator/rooms";
+import { venatorLayoutCard } from "./levels/venator/layout";
+
+/** The editor projects a single subject with the same physical recipe in
+ * every context. Only a genuine landing-feet control changes the presentation
+ * of retractable craft. A parked fixture always rests in a deck inspection;
+ * neither preset names nor catalogue IDs select the shot.
+ * @param cards - Provider-owned stationary objects. @returns Decorated cards. */
+const onDeck = (cards: readonly GalleryBuilder[]) => stagedGallery(cards, { profile: "deck" });
+
+/** @param cards - Airframes that accept independent gear controls.
+ * @returns A deck with support under extended feet, orbit otherwise. */
+const retractable = (cards: readonly GalleryBuilder[]) =>
+  stagedGallery(cards, ({ gear, landingGear }) => ({
+    profile: gear === true || landingGear === true ? "deck" : "orbit",
+  }));
+
+/** Trusted preview discovery entry, loaded by the Model library worker. */
+const cards: readonly GalleryBuilder[] = [
+  ...stagedGallery(
+    [
+      airframe(arclight, "arclight"),
+      venatorInspectionCard,
+      airframe(invisibleHand, "hand"),
+      airframe(millenniumFalcon, "falcon"),
+      airframe(deathStar, "station"),
+      airframe(laat, "laat"),
+      airframe(munificent, "munificent"),
+      airframe(imperial, "imperial"),
+      airframe(acclamatorGallery, "acclamator"),
+    ],
+    { profile: "orbit" },
+  ),
+  ...stagedGallery([airframe(lucrehulkGallery, "lucrehulk")], ({ gear, ring }) => ({
+    profile: gear === 1 && ring === false ? "deck" : "orbit",
+  })),
+  ...cityCards,
+  powerHallGallery,
+  theedPalaceGallery,
+  generalsQuartersGallery,
+  observationRouteGallery,
+  commandBridgeSceneGallery,
+  escapePodSceneGallery,
+  ...escapeGalleryCards,
+  ...onDeck(escapePodCards(starWarsManifest)),
+  expressTurboliftGallery,
+  ...templeCorridorCards,
+  ...jediHallCards(starWarsManifest),
+  ...jediTowerCards,
+  ...jediAssemblyCards(starWarsManifest),
+  ...jediLiftCards(starWarsManifest),
+  ...jediAnnexCards(starWarsManifest),
+  ...templeHangarCards,
+  ...deathStarFlightCards,
+  ...stationCards,
+  venatorLayoutCard,
+  ...venatorHangarCards,
+  ...venatorBridgeCards,
+  ...venatorLiftCards,
+  ...venatorPassageCards,
+  ...venatorRoomCards,
+  shipLayoutGallery,
+  ...broadsideCards(starWarsManifest),
+  ...onDeck(broadsidePropCards(starWarsManifest)),
+  ...bridgeShellCards,
+  ...onDeck(bridgeFittingCards(starWarsManifest)),
+  mainHangarSceneGallery,
+  ...mainHangarCards,
+  hangarDeck,
+  ...hangarDeckCards,
+  ...onDeck(hangarEquipmentCards(starWarsManifest)),
+  ...onDeck(droidGallery(starWarsManifest)),
+  ...retractable([airframe(eta2Gallery, "eta"), airframe(delta7Gallery, "delta")]),
+  airframe(tieFighterGallery, "fighter"),
+  airframe(tieInterceptorGallery, "interceptor"),
+  airframe(tieBomberGallery, "bomber"),
+  // Extended feet alone should not put the deck through deployed wings.
+  ...stagedGallery([airframe(lambdaGallery, "lambda")], ({ gear, fold }) => ({
+    profile: gear === true && typeof fold === "number" && fold >= 60 ? "deck" : "orbit",
+  })),
+  ...retractable([
+    airframe(arc170Gallery, "arc"),
+    airframe(firesprayGallery, "firespray"),
+    airframe(xWingGallery, "xwing"),
+    airframe(yWingGallery, "ywing"),
+  ]),
+  ...onDeck([airframe(vultureDroidGallery, "vulture"), mttGallery]),
+  ...transferCorridorCards,
+  ...turboliftGallery,
+  ...quartersComponentCards,
+  observationDeck,
+  ...deckComponentCards,
+  ...onDeck(handGallery(starWarsManifest)),
+  ...onDeck([walkInConsoleGallery(starWarsManifest)]),
+  palaceInteriors,
+  ...palaceComponentCards,
+  ...onDeck(palaceGallery(starWarsManifest)),
+  ...nabooHangarCards,
+  ...retractable([airframe(nabooRoyalStarship, "royal")]),
+  ...stagedGallery([airframe(nabooN1Gallery, "n1")], { profile: "orbit" }),
+  walkway,
+  ...onDeck([consoleGallery(starWarsManifest)]),
+] satisfies readonly GalleryBuilder[];
+
+import { inspectLevel } from "./levels/shared/view";
+
+// Only this pack's interior cards share the module finish dictionaries.
+// Keep the spacecraft's own fracture recipe and the separate Props cards.
+export default cards.map((card) =>
+  card.category === "Levels"
+    ? withGalleryFracture(card, { buildEnabled: (values) => inspectLevel(card, values) })
+    : card,
+);

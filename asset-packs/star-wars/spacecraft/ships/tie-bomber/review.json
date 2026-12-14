@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "frames": [
+    { "pack": "star-wars", "model": "tie-bomber", "quality": "hd", "file": "hd.jpg" },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "hangar.jpg",
+      "preset": 1
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "pilot.jpg",
+      "preset": 2
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "seat.jpg",
+      "preset": 3
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "entry.jpg",
+      "preset": 4
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "rear.jpg",
+      "camera": [5.15, 4.24, -12.43, 1.42, 2.31, -1.32, 0.67]
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "under.jpg",
+      "camera": [-3.14, -0.65, 9.81, 1.41, 2.55, -0.84, 0.71]
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "mid.jpg",
+      "values": { "lod": "mid" }
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "far.jpg",
+      "values": { "lod": "far" }
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-bomber",
+      "quality": "hd",
+      "file": "rebuild.jpg",
+      "preset": 5
+    }
+  ]
+}

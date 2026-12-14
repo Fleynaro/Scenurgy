@@ -1,0 +1,107 @@
+/* Keep the preview operable even on the narrow, stacked phone inspector. */
+.model-inspector .inspector-tabs.with-outfit {
+  grid-template-columns: 1.4fr 1fr 0.9fr;
+}
+.model-inspector .inspector-tabs.with-outfit.with-rig {
+  grid-template-columns: 1.35fr 0.85fr 1fr 0.92fr 0.93fr;
+}
+.model-inspector .inspector-tabs.with-outfit button {
+  padding-inline: 1px;
+  font-size: clamp(0.72rem, 1vw, 0.85rem);
+  min-width: 0;
+}
+.model-inspector .inspector-tabs.with-outfit svg {
+  display: none;
+}
+.outfit-panel,
+.outfit-panel label,
+.outfit-picker,
+.outfit-list,
+.piece-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.outfit-panel {
+  margin-bottom: 16px;
+  gap: 12px;
+}
+.outfit-picker {
+  border: 1px solid #a0e3cc33;
+  border-radius: 11px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+}
+.outfit-panel :is(input, select) {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.outfit-filters,
+.outfit-list > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.outfit-panel :is(h3, p) {
+  margin: 0;
+}
+.outfit-panel p,
+.outfit-list small {
+  color: var(--muted);
+  font: 0.8rem/1.4 var(--sans);
+  overflow-wrap: anywhere;
+}
+.outfit-panel .replace-warning {
+  color: #ffd398;
+}
+.outfit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.outfit-heading button {
+  font-size: 0.8rem;
+  min-height: 34px;
+}
+.outfit-panel .equip-piece:enabled {
+  background: var(--accent);
+  color: #152623;
+  font-weight: 700;
+}
+.outfit-list {
+  max-height: 210px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.outfit-list > div {
+  grid-template-columns: minmax(0, 1fr) 42px;
+}
+.outfit-list button:first-of-type {
+  align-items: flex-start;
+  text-align: left;
+  white-space: normal;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 11px;
+}
+.outfit-list button:first-of-type[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: #80bba7;
+  background: var(--accent-muted);
+}
+.outfit-list button:last-of-type {
+  font-size: 1.2rem;
+}
+.piece-heading {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.piece-heading h3 {
+  color: var(--accent);
+}
+
+.outfit-notice {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}

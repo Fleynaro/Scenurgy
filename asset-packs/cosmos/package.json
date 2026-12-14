@@ -1,0 +1,27 @@
+{
+  "name": "@scenurgy/cosmos-pack",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./parameters": "./parameters.ts",
+    "./geometry": "./geometry.ts",
+    "./worlds": "./worlds/index.ts",
+    "./starlight": "./starlight/index.ts",
+    "./deep-sky": "./deep-sky/index.ts",
+    "./system": "./system/index.ts",
+    "./gallery": "./gallery.ts",
+    "./system/titles": "./system/titles.ts",
+    "./system/examples": "./system/examples.ts",
+    "./world/input": "./world/input.ts",
+    "./world": "./world/index.ts"
+  },
+  "dependencies": {
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/generation": "0.1.0",
+    "@scenurgy/solver": "0.1.0",
+    "@scenurgy/world": "0.1.0"
+  }
+}

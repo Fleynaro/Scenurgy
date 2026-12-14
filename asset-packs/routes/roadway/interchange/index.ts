@@ -1,0 +1,165 @@
+import { RouteSkin } from "../../core/skin";
+import { offset } from "../../core/index";
+import type { RoutePort } from "../../core/index";
+import { addBridge, bridgePalette, bridgeSettings } from "../../bridges/index";
+import { roadPalette, roadSettings } from "../section";
+import type { RoadEdits } from "../section";
+import { Pavement } from "../paving";
+import { markings } from "../markings";
+import { planNetwork } from "./plan";
+import type { RoadNetwork } from "./plan";
+import { addHub } from "./hub";
+import type { Mouth } from "./hub";
+import { measuredWidth, shaftCell, verifyOverpasses } from "./verify";
+import type { Cell } from "./verify";
+
+export { planNetwork, readNetwork } from "./plan";
+export type { RoadNetwork, RoadNode, RoadLink } from "./plan";
+export { measuredWidth } from "./verify";
+
+/**
+ * @param graph - Admitted XYZ network, solved in a single asset frame.
+ * @param edits - Common section and finish. Per-link edits override only
+ * the indicated dimensions; material and overlap policy are consistent.
+ * @param lod - Requested geometry level. @param signal - Cooperative fence.
+ * @returns Actual endpoints, contact measurements and crossing gaps.
+ * No renderer, placement service, live traffic or World registration required.
+ */
+function assemble(
+  graph: RoadNetwork,
+  edits: RoadEdits = {},
+  lod: 0 | 1 | 2 = 0,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  const common = roadSettings(edits);
+  const plan = planNetwork(graph, common);
+  const skin = new RouteSkin("network", lod, { ...roadPalette(common), ...bridgePalette() });
+  const cells: Cell[] = [],
+    ports: RoutePort[] = [];
+  const openings = new Map<string, Mouth[]>();
+  let joins = 0;
+  for (const { edge, path, p, from, to, ports: ends } of plan.spans) {
+    signal?.throwIfAborted();
+    const id = "link." + edge.id;
+    const row = new Pavement(skin, id, path, p);
+    const first = skin.contact.length;
+    row.build(!from.radius, !to.radius);
+    const last = skin.contact.length;
+    for (const end of ["start", "end"] as const) {
+      const node = end === "start" ? from : to;
+      const strips = ends
+        .filter((v) => v.id === end || v.id.startsWith(end + "."))
+        .map((v) => ({ ...v, id: id + "." + v.id }));
+      for (const strip of strips) measuredWidth(skin.contact, { first, last }, strip);
+      if (!node.radius) {
+        ports.push(...strips);
+        continue;
+      }
+      const list = openings.get(node.id) ?? [];
+      list.push({ edge: edge.id, strips });
+      openings.set(node.id, list);
+    }
+    markings(row);
+    const structure = edge.bridge ? bridgeSettings(edge.bridge) : undefined;
+    // Reserve the full wearing section plus the actual lateral stock. A
+    // girder, flange or handrail must not gain free clearance merely because
+    // a graph's centre lines are at different elevations.
+    const margin = structure?.member ?? 0;
+    const soffit =
+      p.thickness +
+      (structure
+        ? structure.depth + (structure.girderCount ? structure.girderDepth + 0.01 : 0)
+        : 0);
+    const top = Math.max(
+      p.walkLeft || p.walkRight ? p.curb : 0,
+      structure ? Math.max(structure.trussHeight, structure.railHeight) + structure.member : 0,
+      0.04,
+    );
+    for (let i = 0; i < row.bays; i++) {
+      const a = row.frame(i),
+        b = row.frame(i + 1);
+      const l = row.section.left - margin,
+        r = row.section.right + margin;
+      const polygon = [offset(a, l), offset(b, l), offset(b, r), offset(a, r)];
+      cells.push({
+        owner: id,
+        polygon,
+        low: Math.min(a.center[1], b.center[1]) - soffit,
+        top: Math.max(a.center[1], b.center[1]) + top,
+        deck: !!structure,
+      });
+    }
+    if (structure) {
+      const supports = addBridge(
+        skin,
+        id + ".bridge",
+        path,
+        row.section.width,
+        structure,
+        p.thickness,
+      );
+      for (const support of supports) {
+        cells.push(
+          shaftCell(id, support.center, support.radius, Math.max(...support.beam.map((v) => v[1]))),
+        );
+        // Reserve the transverse cap, not just the shaft centres. This prism is
+        // below the lowest structural member; deduct its half-depth on both sides.
+        const [a, b] = support.beam,
+          depth = Math.min(0.68, structure.pierWidth * 0.5);
+        const width = structure.pierWidth / 2;
+        const len = Math.hypot(a[0] - b[0], a[2] - b[2]);
+        const dx = ((a[2] - b[2]) * width) / len,
+          dz = ((b[0] - a[0]) * width) / len;
+        cells.push({
+          owner: id,
+          polygon: [
+            [a[0] + dx, a[1], a[2] + dz],
+            [b[0] + dx, b[1], b[2] + dz],
+            [b[0] - dx, b[1], b[2] - dz],
+            [a[0] - dx, a[1], a[2] - dz],
+          ],
+          low: Math.min(a[1], b[1]) - depth / 2,
+          top: Math.max(a[1], b[1]) + depth / 2,
+          deck: true,
+        });
+      }
+    }
+  }
+  for (const hub of plan.nodes) {
+    if (!hub.radius) continue;
+    const mouths = openings.get(hub.id);
+    if (!mouths || mouths.length < 2) throw new RangeError("Unserved hub " + hub.id);
+    joins += addHub(skin, hub, mouths, common, cells);
+  }
+  const gaps = verifyOverpasses(cells, plan.clearance);
+  return { skin, ports, joins, gaps, plan, common };
+}
+
+/** @param graph - Actual network in one frame. @param edits - Shared defaults.
+ * @param lod - Resident detail. @param signal - Cooperative cancel.
+ * @returns The same clearance and opening checks, measured physical cuts,
+ * and packed geometry as the sealed pathway. No authority to bind or write. */
+export function projectInterchange(
+  graph: RoadNetwork,
+  edits: RoadEdits = {},
+  lod: 0 | 1 | 2 = 0,
+  signal?: AbortSignal,
+) {
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal);
+  return { ...skin.project(signal), ports, joins, gaps };
+}
+
+/** @param graph - Actual network in one frame. @param edits - Shared defaults.
+ * @param lod - Resident detail. @param signal - Cooperative cancel.
+ * @returns Checked physical connections and the sealed, validated network. */
+export async function buildInterchange(
+  graph: RoadNetwork,
+  edits: RoadEdits = {},
+  lod: 0 | 1 | 2 = 0,
+  signal?: AbortSignal,
+) {
+  const { skin, ports, joins, gaps, plan, common } = assemble(graph, edits, lod, signal);
+  const built = await skin.build(ports, { graph, common }, signal);
+  return { ...built, ports, joins, gaps, plan };
+}

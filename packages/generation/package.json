@@ -1,0 +1,30 @@
+{
+  "name": "@scenurgy/generation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./rigid-fixture": "./rigid-fixture/scenario.ts",
+    "./rest": "./rest/index.ts",
+    "./planning": "./planning/index.ts",
+    "./routes/mesh": "./spatial/routes/mesh.ts",
+    "./routes/coverage": "./spatial/routes/coverage.ts",
+    "./routes/strip": "./spatial/routes/strip.ts",
+    "./routes/joint": "./spatial/routes/joint.ts",
+    "./routes/overpass": "./spatial/routes/overpass.ts",
+    "./routes/curved-strip": "./spatial/routes/curved-strip.ts",
+    "./routes/ramp": "./spatial/routes/ramp.ts",
+    "./routes/road-network": "./spatial/routes/road-network.ts",
+    "./routes/road-junction": "./spatial/routes/road-junction.ts",
+    "./installation": "./planning/installation.ts"
+  },
+  "dependencies": {
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/rule-sdk": "0.1.0",
+    "@scenurgy/solver": "0.1.0",
+    "@scenurgy/telemetry": "0.1.0",
+    "@scenurgy/world": "0.1.0"
+  }
+}

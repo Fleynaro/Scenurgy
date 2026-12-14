@@ -1,0 +1,265 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-window-gallery",
+      "preset": 0,
+      "file": "jedi-temple-window-gallery.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-processional-stair",
+      "preset": 0,
+      "file": "jedi-temple-processional-stair.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-gilded-arcade",
+      "preset": 0,
+      "file": "jedi-temple-gilded-arcade.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-lantern-passage",
+      "preset": 0,
+      "file": "jedi-temple-lantern-passage.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-archives",
+      "preset": 0,
+      "file": "jedi-archives.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-skylight-hall",
+      "preset": 0,
+      "file": "jedi-temple-skylight-hall.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-processional-hall",
+      "preset": 0,
+      "file": "jedi-temple-processional-hall.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-high-council-chamber",
+      "preset": 0,
+      "file": "jedi-temple-high-council-chamber.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-star-map-rotunda",
+      "preset": 0,
+      "file": "jedi-temple-star-map-rotunda.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-council-seat",
+      "preset": 0,
+      "file": "jedi-temple-council-seat.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-assembly",
+      "preset": 0,
+      "file": "jedi-temple-assembly.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 1
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-lift",
+      "preset": 0,
+      "file": "jedi-temple-lift.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-stack-hall",
+      "preset": 0,
+      "file": "jedi-temple-stack-hall.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-beacon-room",
+      "preset": 0,
+      "file": "jedi-temple-beacon-room.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-briefing-room",
+      "preset": 0,
+      "file": "jedi-temple-briefing-room.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-analysis-room",
+      "preset": 0,
+      "file": "jedi-temple-analysis-room.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-terminal-colonnade",
+      "preset": 0,
+      "file": "jedi-temple-terminal-colonnade.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-blue-colonnade",
+      "preset": 0,
+      "file": "jedi-temple-blue-colonnade.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-hangar",
+      "preset": 0,
+      "file": "jedi-temple-hangar.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-flight-aperture",
+      "preset": 0,
+      "file": "jedi-temple-flight-aperture.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-downlight",
+      "preset": 0,
+      "file": "jedi-temple-downlight.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-cargo-case",
+      "preset": 0,
+      "file": "jedi-temple-cargo-case.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": 0
+      }
+    }
+  ]
+}

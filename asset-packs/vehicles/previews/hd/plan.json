@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "vehicles",
+      "model": "modern-car",
+      "preset": 0,
+      "file": "modern-car.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "vehicles",
+      "model": "motorcycle",
+      "preset": 0,
+      "file": "motorcycle.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "vehicles",
+      "model": "modular-truck",
+      "preset": 0,
+      "file": "modular-truck.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "vehicles",
+      "model": "passenger-bus",
+      "preset": 0,
+      "file": "passenger-bus.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "vehicles",
+      "model": "modular-train",
+      "preset": 0,
+      "file": "modular-train.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "vehicles",
+      "model": "civil-aircraft",
+      "preset": 0,
+      "file": "civil-aircraft.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "vehicles",
+      "model": "procedural-ships",
+      "preset": 0,
+      "file": "procedural-ships.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

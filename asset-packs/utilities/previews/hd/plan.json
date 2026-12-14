@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "utilities",
+      "model": "drain-grate",
+      "preset": 0,
+      "file": "drain-grate.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "utilities",
+      "model": "access-cover",
+      "preset": 0,
+      "file": "access-cover.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "utilities",
+      "model": "service-pole",
+      "preset": 0,
+      "file": "service-pole.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "utilities",
+      "model": "service-cabinet",
+      "preset": 0,
+      "file": "service-cabinet.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "utilities",
+      "model": "hydrant",
+      "preset": 0,
+      "file": "hydrant.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "utilities",
+      "model": "pipe-section",
+      "preset": 0,
+      "file": "pipe-section.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "utilities",
+      "model": "water-stand",
+      "preset": 0,
+      "file": "water-stand.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "utilities",
+      "model": "condenser",
+      "preset": 0,
+      "file": "condenser.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

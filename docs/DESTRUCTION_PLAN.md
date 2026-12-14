@@ -5,6 +5,8 @@
 > **Parent:** [Engine plan §7](IMPLEMENTATION_PLAN.md#7-asset-sdk-packages-and-delivery), [§10](IMPLEMENTATION_PLAN.md#10-interactions-perception-and-cinematic-presentation), [roadmap](IMPLEMENTATION_PLAN.md#18-implementation-roadmap).
 > **Related:** [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [Entity/ECS](WORLD_ENTITY_ECS_PLAN.md), [Semantic catalog](SEMANTIC_CATALOG_PLAN.md), [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md), [Spatial layout](SPATIAL_LAYOUT_PLAN.md), [Project issues P13](PROJECT_ISSUES.md#p13). Baseline: [d12244ef](https://github.com/Fleynaro/Scenurgy/commit/d12244ef2079526e17d7171d29dabf05c2c81814).
 
+The first Models-only pilot has a separate [architecture decision](adr/0004-gallery-local-fracture.md). The wider World-level design below is not a claim of pilot support.
+
 ## 1. Decision: prepared fracture, local damage and ordinary rigid bodies
 
 **Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
@@ -42,6 +44,8 @@ The object provider describes **how it is built**, not how a future scene must p
 A builder can use ordinary geometry helpers: split along construction joints, generate block/plane cuts in a local solid, or use bounded seeded Voronoi cells clipped to simple closed volumes. Prefer stable construction-local keys to cell enumeration order. For imported/authored meshes use curated fracture assets or validated offline preparation; an arbitrary open triangle soup is not automatically fracturable. Preserve recognizable intact silhouettes and materials (P12), texture mapping and named part keys.
 
 A seam is not necessarily a visible crack. The intact mesh can remain a single draw-friendly surface or batched set. Its alternative pieces have matching external surfaces and paired interior faces that become visible only where a connection opens. Prepare valid normals/tangents, cap UVs and appropriate interior PBR materials (wood cross-section, masonry core, glass, metal). A shader-only crack is optional presentation, not evidence of a hole. Pieces must have valid positive mass/volume or an explicit thin-shell mass approximation, consistent local pivots, collision proxies, no unexplained gaps or overlapping solid volume. Internal faces may coincide at a seam but must not cause intact-state z-fighting.
+
+**Mandatory solid-section gate.** Follow the [pack-wide fracture and section-material contract](../asset-packs/AGENTS.md#8-continuous-solid-fracture-and-object-specific-section-materials). Nominally solid areas have no implicit cavities when exposed: internal face material, support and optical coverage remain local, continuous and signed by the provider. Reuse common procedural methods but author the cut texture for the specific object; never copy the Venator texture into another builder. Reveal a truly modeled interior where the breach meets it, preserving authored rooms, openings and separate panes. An exterior-only proxy is not evidence of an empty void inside stock that should contain equipment or structure. Check repeated cuts and post-detachment optics independently of the intact render.
 
 ### 2.1 Lazy preparation and granularity
 

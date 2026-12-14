@@ -1,0 +1,219 @@
+import type { Vec3 } from "@scenurgy/contracts";
+import { skin } from "./layout";
+import { inset, plate } from "./fascia";
+import type { Skin } from "./fascia";
+import type { ImperialMesh } from "./mesh";
+
+/**
+ * Half plans in (absolute X, Z) metres. Across the photographs, the front
+ * of each storey is a broad cut-off platform that widens in steps, not a
+ * smaller copy of the hull's triangular outline. Put a straight 136 m face
+ * at the foot, then step the shoulders back on each side, keeping both
+ * corners of every pitched roof at distinct Z stations for the ruled loft.
+ * The widest 500 m footprint fits the 790 m beam beneath it. Each plan
+ * tapers aft around the same support; none alters the signed dock datum.
+ */
+export const deckEnds = {
+  terraceBase: [
+    [0, 54],
+    [68, 52],
+    [134, 10],
+    [152, -85],
+    [190, -92],
+    [213, -251],
+    [225, -261],
+    [250, -538],
+    [237, -610],
+    [196, -644],
+    [0, -656],
+  ],
+  terraceMiddle: [
+    [0, -112],
+    [72, -114],
+    [100, -148],
+    [148, -153],
+    [172, -226],
+    [185, -438],
+    [205, -453],
+    [198, -575],
+    [171, -604],
+    [0, -628],
+  ],
+  terraceCrown: [
+    [0, -226],
+    [56, -228],
+    [81, -263],
+    [117, -272],
+    [128, -352],
+    [144, -365],
+    [150, -576],
+    [121, -603],
+    [0, -617],
+  ],
+} as const;
+
+/**
+ * Project a pair of rails along the front and back of a tapered neck.
+ * On the wider cheeks, leave a broad piece of cladding around three
+ * thin slots. In the reference these are almost edge-on at fleet scale.
+ * @param m - Writer bound to the spine or neck.
+ * @param wall - Bilinear contact patch on a full-height unchamfered face.
+ * @param out - Horizontal direction off that face.
+ * @param i - Perimeter side: 0/4 aft/fore, 2/6 transverse.
+ */
+export function pylonCladding(m: ImperialMesh, wall: Skin, out: Vec3, i: number): void {
+  if (i === 2 || i === 6) {
+    for (let j = 0; j < 3; j++) {
+      const v = 0.43 + j * 0.09;
+      const recess = plate(m, "steel", out, inset(wall, 0.37, v, 0.64, v + 0.039), 0.21);
+      if (m.level === 0) plate(m, "plate", out, inset(recess, 0.02, 0.73, 0.98, 0.99), 0.24);
+    }
+    return;
+  }
+  plate(m, "steel", out, inset(wall, 0.3, 0.03, 0.7, 0.97), 0.24);
+  for (const u of [0.17, 0.71])
+    plate(m, "plate", out, inset(wall, u, 0.01, u + 0.12, 0.99), 2.3, "slate");
+  if (m.level === 0) {
+    for (const u of [0.34, 0.47, 0.6])
+      plate(m, "ash", out, inset(wall, u, 0.05, u + 0.04, 0.96), 1.4, "slate");
+    for (const v of [0.23, 0.68])
+      plate(m, "slate", out, inset(wall, 0.29, v, 0.71, v + 0.06), 2, "steel");
+  }
+}
+
+/** The original 35 m domes sit on a lattice in the supplied front view.
+ * Sweep narrow vertical webs around a darker inner support. Each end
+ * penetrates the roof or housing, so no visible caps or loose wires.
+ * @param m - Addressed port or starboard sensor.
+ * @param ring - Existing sensor-local polar mapping, heights in hull metres.
+ * @param n - 12 azimuths close, 8 at middle range.
+ */
+export function domeCage(
+  m: ImperialMesh,
+  ring: (i: number, r: number, h: number) => Vec3,
+  n: number,
+): void {
+  const center = ring(0, 0, 0);
+  for (let i = 0; i < n; i++) {
+    const a = ring(i, 7, 290),
+      b = ring(i + 1, 7, 290);
+    const out: Vec3 = [a[0] - center[0], 0, a[2] - center[2]];
+    m.face("steel", out, a, b, ring(i + 1, 7, 313), ring(i, 7, 313));
+    // The skirt at Y=290 seats within the wing. At Y=317 the 14 m
+    // rim is inside the dome, below its equatorial radius of 17.5 m.
+    const s = i + 0.16;
+    const wall: Skin = [ring(i, 15, 290), ring(s, 15, 290), ring(s, 14, 317), ring(i, 14, 317)];
+    const mag = Math.hypot(out[0], out[2]);
+    plate(m, "pearl", [out[0] / mag, 0, out[2] / mag], wall, 0.89, "slate");
+    if (m.level === 0) {
+      const lo = i % 2 === 0 ? i + 0.16 : i + 1;
+      const hi = i % 2 === 0 ? i + 1 : i + 0.16;
+      const diagonal: Skin = [
+        ring(lo, 14, 294),
+        ring(lo + 0.13, 14, 294),
+        ring(hi + 0.13, 14, 315),
+        ring(hi, 14, 315),
+      ];
+      plate(m, "ash", [out[0] / mag, 0, out[2] / mag], diagonal, 0.63, "steel");
+    }
+  }
+}
+
+/**
+ * Face the central bridge post with stepped trim rather than more windows.
+ * Preserve the original 28 m glazed aperture at Y=284 and the open gap
+ * under the aerial. The two outside shoulders stay behind the lenses.
+ * @param m - Existing bridge job; dimensions are hull-local metres.
+ */
+export function commandFittings(m: ImperialMesh): void {
+  // Two asymmetric, splayed ramp housings overlap the gallery by a
+  // few metres at each end. Interpolate in roof coordinates so both
+  // feet meet the pitched armour rather than touching at the ridge only.
+  for (const side of [-1, 1]) {
+    const up: Vec3 = [0, 1, 0];
+    for (const [owner, z, h, rise, half] of [
+      ["terraceMiddle", -112, 40, 38, 39],
+      ["terraceCrown", -226, 78, 36, 28],
+    ] as const) {
+      m.use(owner);
+      const corner = (x: number, t: number, lift: number): Vec3 => [
+        side * x,
+        skin(x, t) + h + lift,
+        t,
+      ];
+      const slope: Skin = [
+        corner(0, z + 47, 0),
+        corner(half, z + 47, 0),
+        corner(half * 0.77, z - 3, rise),
+        corner(0, z - 3, rise),
+      ];
+      const trim = plate(m, "slate", up, slope, 3.7, "steel");
+      // Close the wedge's exposed side. Its rear disappears inside the
+      // terrace; the front and ridge share the roof and reflected half.
+      m.face("ash", [side, 0, 0], slope[1], slope[2], corner(half * 0.77, z - 3, 0));
+      if (m.level === 2) continue;
+      const cover = plate(m, "plate", up, inset(trim, 0.02, 0.09, 0.91, 0.87), 2.3, "ash");
+      if (m.level === 0)
+        for (let i = 0; i < 4; i++) {
+          const u = 0.08 + i * 0.22;
+          const vent = plate(m, "steel", up, inset(cover, u, 0.21, u + 0.1, 0.81), 0.34);
+          plate(m, "ash", up, inset(vent, 0.15, 0.46, 0.82, 0.94), 0.54);
+        }
+    }
+    m.use("terraceCrown");
+    // Concentrate the maintenance trunks at the exposed edges of the
+    // top deck. Both clear the base of the pylon at X=±33 m.
+    if (m.level !== 2)
+      for (const x of [48, 80]) {
+        const p = (r: number, z: number): Vec3 => [side * r, skin(r, z) + 114, z];
+        const rib: Skin = [p(x, -537), p(x + 8, -537), p(x + 4, -308), p(x - 3, -308)];
+        const trunk = plate(m, "ash", up, rib, 2.4, "slate");
+        if (m.level === 0)
+          for (let i = 0; i < 5; i++) {
+            const v = 0.04 + i * 0.19;
+            plate(
+              m,
+              i % 2 === 0 ? "steel" : "pearl",
+              up,
+              inset(trunk, 0.1, v, 0.9, v + 0.12),
+              0.43,
+            );
+          }
+      }
+  }
+  if (m.level === 2) return;
+  m.use("bridgeCore");
+  const face: Vec3 = [0, 0, 1];
+  // All strips seat behind the original projecting balcony at Z=-447.5.
+  const spine: Skin = [
+    [-8, 251, -460],
+    [8, 251, -460],
+    [11, 303, -458],
+    [-11, 303, -458],
+  ];
+  const post = plate(m, "steel", face, spine, 9, "slate");
+  for (const u of [0.03, 0.8])
+    plate(m, "plate", face, inset(post, u, 0.01, u + 0.17, 0.98), 2.6, "ash");
+  for (const sign of [-1, 1]) {
+    // Split the central balcony into a higher visor and two lower cheek
+    // shields. The warm optical slit remains physically in front of them.
+    m.block("slate", [sign * 13, 275, -447], [5, 8, 4]);
+    m.block("plate", [sign * 11, 290, -451], [13, 3, 11]);
+    m.block("ash", [sign * 19, 278, -453], [4, 25, 12]);
+  }
+  if (m.level !== 0) return;
+  for (let j = -5; j <= 5; j++) {
+    // The comb overhangs the lower service spine but not the viewport.
+    m.block("ash", [j * 1.65, 271, -446.4], [0.86, 9, 3.7]);
+  }
+  m.use("bridgeAerial");
+  for (const sign of [-1, 1]) {
+    // Step the support directly onto the sloped roof. Leave clear sky
+    // through the 30 m central opening and between the original mast ribs.
+    m.block("steel", [sign * 23, 316, -504], [5.2, 11, 3]);
+    m.block("slate", [sign * 23, 319, -502], [8.4, 1.6, 3]);
+    m.block("pearl", [sign * 23, 312, -504], [14, 2.3, 8]);
+    m.block("ash", [sign * 35, 306, -510], [13, 8, 16]);
+  }
+  for (let i = -6; i <= 6; i++) m.block("slate", [i * 7.5, 333, -510], [1.5, 2.9, 8]);
+}

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "public-space",
+      "model": "fountain",
+      "preset": 0,
+      "file": "fountain.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "public-space",
+      "model": "memorial",
+      "preset": 0,
+      "file": "memorial.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "public-space",
+      "model": "pergola",
+      "preset": 0,
+      "file": "pergola.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "public-space",
+      "model": "street-clock",
+      "preset": 0,
+      "file": "street-clock.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "public-space",
+      "model": "swing",
+      "preset": 0,
+      "file": "swing.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "public-space",
+      "model": "climbing-frame",
+      "preset": 0,
+      "file": "climbing-frame.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "public-space",
+      "model": "sports-goal",
+      "preset": 0,
+      "file": "sports-goal.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "public-space",
+      "model": "basketball-hoop",
+      "preset": 0,
+      "file": "basketball-hoop.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

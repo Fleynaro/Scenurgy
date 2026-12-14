@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "source": "apps/client/player/examples/thicket-trail.json",
+  "output": "apps/client/player/examples/results/thicket-trail.png",
+  "kind": "cpu",
+  "width": 960,
+  "height": 600,
+  "id": "thicket-trail",
+  "catalogLock": "8ebd15c4b433e55b14057fec9e2cebd28bad3a5ee09be5a886809fd1cb89519d",
+  "seed": "971033",
+  "inputSha256": "4d58338520dc4400135993dbb15c09652a64ffaa7f75a301f10f82400de27f7c",
+  "outputSha256": "93cf2719f148c05eae941af3bd4a5c86e0fad775a8c88becd9500d26d4ab1e70",
+  "bytes": 361257
+}

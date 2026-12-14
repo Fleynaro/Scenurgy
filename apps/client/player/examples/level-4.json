@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "fccee3122af9248f48efd50b3d8c9e7e1d60c37d03fea87e1f09d1b7df3b3594",
+  "setting": "levels:interior",
+  "defaultSeed": "71704",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [
+          {
+            "ref": "level"
+          },
+          "{\"count\":6,\"curvature\":0.85,\"finish\":{\"deck\":6182219,\"glow\":0.1,\"grille\":0,\"guidance\":0,\"lamps\":0,\"light\":15964997,\"metal\":0,\"overhead\":0,\"panels\":0,\"pipes\":0,\"rib\":4405042,\"rings\":0,\"roughness\":0.87,\"stone\":0.98,\"stripes\":0,\"wall\":8483432,\"windows\":0},\"height\":4,\"profile\":\"vault\",\"roundness\":0.78,\"seed\":72,\"width\":4.4}"
+        ],
+        "id": "layout",
+        "op": "levels:matchesGraph",
+        "strength": "hard"
+      }
+    ],
+    "entities": [
+      {
+        "id": "level",
+        "reuse": "new",
+        "type": "levels:Assembly"
+      }
+    ],
+    "extent": {
+      "min": [-1032, -1032, -1032],
+      "max": [1032, 1032, 1032],
+      "unit": "m"
+    },
+    "seed": "71704",
+    "expectedRevision": 0
+  }
+}

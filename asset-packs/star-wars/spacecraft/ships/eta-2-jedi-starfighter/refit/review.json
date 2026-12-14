@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "file": "hd-flight.jpg",
+      "camera": [-4.9, 4.2, 5.65, 0, 0.95, 0, 0.69],
+      "preset": 3,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "file": "hd.jpg",
+      "camera": [-4.7, 4.65, 5.45, 0, 0.8, 0, 0.653],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "file": "hd-detail.jpg",
+      "camera": [0.16, 2.65, 0.46, 0, 1.05, -0.9, 0.74],
+      "preset": 6,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "file": "well.jpg",
+      "camera": [-2.3, 2.022, 1.368, -1.157, 0.991, -0.18, 0.716],
+      "preset": 6,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "file": "split.jpg",
+      "camera": [-4.9, 4.2, 5.65, 0, 0.95, 0, 0.69],
+      "preset": 5,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "file": "folded.jpg",
+      "camera": [-4.9, 4.2, 5.65, 0, 0.95, 0, 0.69],
+      "preset": 3,
+      "quality": "hd",
+      "context": true,
+      "values": { "upperFoils": 0, "lowerFoils": 0 }
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "file": "red.jpg",
+      "camera": [3.66, 3.8, 6.265, 0, 0.93, 0.05, 0.608],
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "values": { "canopy": 53 }
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "file": "cockpit.jpg",
+      "camera": [-1.72, 3.11, 1.44, -0.29, 1.08, -0.64, 0.7],
+      "preset": 6,
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "hd.jpg",
+      "camera": [-6.72, 6.24, 5.17, -0.04, 1.3, 0.03, 0.562],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "gear.jpg",
+      "camera": [-8.36, 3.94, 4.98, 0, 1.11, 0.23, 0.556],
+      "preset": 3,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "astromech": true
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "boarding.jpg",
+      "camera": [-2.12, 3.91, -0.721, 0, 1.61, -2.18, 0.781],
+      "preset": 1,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "aft.jpg",
+      "camera": [4.1, 2.28, -7.68, 0, 1.31, -1.52, 0.537],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "pilot.jpg",
+      "camera": [0, 1.812, -2.65, 0, 1.343, -1.4, 1.239],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "well.jpg",
+      "camera": [-2.47, 2.427, 0.402, -1.095, 1.213, -1.07, 0.53],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "axial.jpg",
+      "camera": [-4.41, 7.67, 5.705, 0, 1.26, -0.27, 0.693],
+      "preset": 2,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "empty.jpg",
+      "camera": [-2.127, 3.837, -0.191, -1.105, 1.074, -1.07, 0.532],
+      "preset": 3,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "mid.jpg",
+      "camera": [-6.72, 6.24, 5.17, -0.04, 1.3, 0.03, 0.562],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "far.jpg",
+      "camera": [-6.72, 6.24, 5.17, -0.04, 1.3, 0.03, 0.562],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "standard.jpg",
+      "camera": [-6.72, 6.24, 5.17, -0.04, 1.3, 0.03, 0.562],
+      "preset": 0,
+      "quality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "delta-7",
+      "file": "lower.jpg",
+      "camera": [-4.15, -4.6, 4.671, 0, 1.037, 0.38, 0.831],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

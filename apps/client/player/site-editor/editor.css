@@ -1,0 +1,597 @@
+/* The sketch is a survey in local cell coordinates. Only authored data colours its map. */
+.site-editor {
+  --edge: #47625c;
+  --text: #e4f1ea;
+  --muted: #b5c9be;
+  --accent: #c6dfaa;
+  color: var(--text);
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: clamp(0.65rem, 2vw, 1.3rem);
+  background: #172723;
+  border: 1px solid var(--edge);
+  border-radius: 0.8rem;
+}
+.site-editor .site-heading,
+.site-editor .site-tool-title,
+.site-editor .site-ruler,
+.site-editor .site-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+}
+.site-editor .site-heading {
+  gap: 0.5rem 1rem;
+}
+.site-editor .site-heading h2 {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-family: Georgia, serif;
+  font-weight: 500;
+}
+.site-editor h2,
+.site-editor h3 {
+  margin: 0;
+  line-height: 1.2;
+}
+.site-editor h3 {
+  font-size: 1.05rem;
+}
+.site-editor .site-meta,
+.site-editor .site-ruler {
+  font:
+    0.77rem/1.4 ui-monospace,
+    monospace;
+  color: var(--muted);
+}
+.site-editor .site-heading .site-actions {
+  margin-left: auto;
+}
+#world-parameters .site-editor .site-intro {
+  color: var(--muted);
+  margin: 0.4rem 0 1rem;
+}
+.site-editor .site-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(15rem, 1fr);
+  gap: clamp(0.9rem, 2.5vw, 1.8rem);
+}
+.site-editor .site-drawing,
+.site-editor .site-object-panel {
+  min-width: 0;
+}
+.site-editor .site-object-panel {
+  border-left: 1px solid var(--edge);
+  padding-left: clamp(0.8rem, 2vw, 1.4rem);
+}
+.site-editor .site-object-panel h3 {
+  margin: 0.4rem 0 0.6rem;
+}
+#world-parameters .site-editor label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  min-width: 0;
+}
+#world-parameters .site-editor input,
+#world-parameters .site-editor select {
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  background: #101f1b;
+  border: 1px solid #5f7a6e;
+  border-radius: 0.35rem;
+  padding: 0.36rem 0.5rem;
+}
+#world-parameters .site-editor input[type="checkbox"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+#world-parameters .site-editor label:has(> input[type="checkbox"]) {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: start;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.site-editor button {
+  color: var(--text);
+  background: #293c33;
+  border: 1px solid #57735e;
+  border-radius: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  line-height: 1.18;
+  font-size: 0.86rem;
+}
+.site-editor button:enabled:hover {
+  background: #334d40;
+  border-color: #95b29a;
+}
+.site-editor button[aria-pressed="true"] {
+  background: #c7dfb0;
+  color: #17281d;
+  border-color: #d9edc5;
+  font-weight: 600;
+}
+.site-editor button[aria-pressed="true"]:enabled:hover {
+  background: #d1e7bd;
+}
+.site-editor :is(input, select, button, summary, [role="grid"]):focus-visible {
+  outline: 3px solid #9fd8f1;
+  outline-offset: 2px;
+  z-index: 2;
+}
+.site-editor .site-tool-title {
+  min-height: 2.8rem;
+  justify-content: space-between;
+}
+#world-parameters .site-editor .site-tool-title label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+#world-parameters .site-editor .site-tool-title input {
+  width: 4.4rem;
+}
+.site-editor .site-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0.6rem;
+}
+.site-editor .site-palette button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+.site-editor .site-palette button::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-radius: 2px;
+  background: var(--swatch);
+}
+.site-editor [data-brush="water"] {
+  --swatch: #3685a2;
+}
+.site-editor [data-brush="forest"] {
+  --swatch: #4c8550;
+}
+.site-editor [data-brush="rock"] {
+  --swatch: #8d9190;
+}
+.site-editor [data-brush="height"] {
+  --swatch: #b88a5b;
+}
+.site-editor [data-brush="clear"] {
+  --swatch: #99aa65;
+}
+.site-editor [data-brush="road"] {
+  --swatch: #e0bb7e;
+}
+.site-editor [data-brush="exclude"] {
+  --swatch: repeating-linear-gradient(135deg, #a84d4e 0px 2px, #e68c80 2px 4px);
+}
+.site-editor [data-brush="erase"] {
+  --swatch: #34483d;
+}
+.site-editor [data-brush="pin"] {
+  --swatch: #f6dab1;
+}
+.site-editor .site-ruler {
+  min-height: 1.9rem;
+  justify-content: space-between;
+  padding: 0.2rem 0.1rem;
+}
+.site-editor .site-ruler output {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+.site-editor .site-grid {
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-rows: repeat(var(--cells), minmax(0, 1fr));
+  width: 100%;
+  outline: 1px solid #658275;
+  background: #283c34;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.site-editor .site-grid-row {
+  display: grid;
+  grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+  min-height: 0;
+}
+.site-editor .site-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: #1e261e;
+  font:
+    bold clamp(0.45rem, 1.1vw, 0.85rem) / 1 ui-monospace,
+    monospace;
+  border-right: 1px solid rgba(185, 211, 186, 0.13);
+  border-bottom: 1px solid rgba(185, 211, 186, 0.13);
+  --fill: transparent;
+  --road: transparent;
+  --zone: transparent;
+  --density: 1;
+  background-image:
+    repeating-linear-gradient(135deg, transparent 0 3px, var(--zone) 3px 5px),
+    linear-gradient(to bottom, transparent 34%, var(--road) 35% 65%, transparent 66%),
+    linear-gradient(
+      color-mix(in srgb, var(--fill) calc(100% * var(--density)), transparent),
+      color-mix(in srgb, var(--fill) calc(100% * var(--density)), transparent)
+    );
+}
+.site-editor .site-cell:nth-child(5n) {
+  border-right-color: rgba(185, 211, 186, 0.38);
+}
+.site-editor .site-grid-row:nth-child(5n) .site-cell {
+  border-bottom-color: rgba(185, 211, 186, 0.38);
+}
+.site-editor .site-cell[data-layer="water"] {
+  --fill: #4289a7;
+}
+.site-editor .site-cell[data-layer="forest"] {
+  --fill: #5b985e;
+}
+.site-editor .site-cell[data-layer="rock"] {
+  --fill: #999c99;
+}
+.site-editor .site-cell[data-layer="height"] {
+  --fill: #c18b5b;
+}
+.site-editor .site-cell[data-layer="clear"] {
+  --fill: #9baf72;
+}
+.site-editor .site-cell[data-layer="marked"] {
+  --fill: #536456;
+}
+.site-editor .site-cell[data-road] {
+  --road: #e5bc7d;
+}
+.site-editor .site-cell[data-exclude] {
+  --zone: #dc8d86;
+}
+.site-editor .site-cell[data-pin] {
+  color: #1d2521;
+  background-color: #ffe3a4;
+  box-shadow: inset 0 0 0 2px #513c25;
+}
+.site-editor .site-grid:focus .site-cell[aria-selected="true"] {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+#world-parameters .site-editor .site-map p {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0.5rem 0 0;
+}
+.site-editor :is(details, .site-links) {
+  min-width: 0;
+}
+.site-editor details {
+  border-top: 1px solid var(--edge);
+  margin-top: 0.75rem;
+}
+.site-editor summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+  font-weight: 600;
+}
+.site-editor .site-object-panel > .site-actions {
+  margin: 0.5rem 0;
+}
+.site-editor .site-fields,
+.site-editor .site-landscape-fields {
+  display: grid;
+  gap: 0.6rem;
+  align-items: end;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.site-editor .site-landscape-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0.4rem 0 0.5rem;
+}
+.site-editor .site-links {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.5rem;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+.site-editor .site-links li {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+.site-editor .site-links li > button {
+  flex-shrink: 0;
+}
+.site-editor .site-district-panel p {
+  overflow-wrap: anywhere;
+}
+.site-editor .site-journey .site-fields > label:nth-child(-n + 2) {
+  grid-column: 1 / -1;
+}
+.site-editor :is(.site-journey, .site-bridges) button:disabled {
+  opacity: 0.65;
+}
+#world-parameters .site-editor .site-journey-issue {
+  color: #ffb6a2;
+  border-inline-start: 2px solid currentcolor;
+  padding-inline-start: 0.55rem;
+}
+.site-editor .site-landscape > .site-district-panel {
+  margin-block: 0.85rem;
+}
+#world-parameters .site-editor .site-feedback {
+  color: #f6dba3;
+  font-size: 0.9rem;
+  margin: 0.5rem 0 0;
+}
+#world-parameters .site-editor .site-feedback:empty {
+  margin: 0;
+}
+@media (max-width: 48rem) {
+  .site-editor .site-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site-editor .site-heading .site-actions {
+    margin-left: 0;
+  }
+  .site-editor .site-object-panel {
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+    padding: 0.6rem 0 0;
+  }
+}
+.site-navigation {
+  flex-basis: 100%;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.site-navigation output:empty {
+  display: none;
+}
+.site-editor .site-map-surface {
+  position: relative;
+}
+.site-editor .site-area {
+  position: absolute;
+  pointer-events: none;
+  border: 2px dashed #f3d79e;
+  background: rgb(231 201 117 / 13%);
+}
+.site-editor [data-brush="region"] {
+  --swatch: repeating-linear-gradient(45deg, #776544 0 2px, #e8ce99 2px 4px);
+}
+/* Intrinsic select sizing follows the longest role name. Allow every nesting level
+   to shrink so a legal long ID never changes the phone's layout viewport. */
+.site-navigation :is(label, select, output, details) {
+  min-width: 0;
+  max-width: 100%;
+}
+.site-navigation label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.site-navigation select {
+  width: min(100%, 23rem);
+  min-height: 44px;
+  padding: 0.4rem;
+  color: inherit;
+  background: #1c2634;
+  font: inherit;
+  border: 1px solid #8194ad;
+  border-radius: 0.4rem;
+}
+.site-navigation details {
+  flex: 1 1 100%;
+}
+.site-navigation summary {
+  width: fit-content;
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+}
+.site-navigation details p {
+  margin: 0;
+  color: #b5c9be;
+}
+.site-navigation details ul {
+  max-height: 15rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0 0 0 1.3rem;
+}
+.site-navigation details li {
+  margin-top: 0.45rem;
+}
+
+.site-editor .site-vectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.site-editor .site-vectors :is(polyline, polygon) {
+  fill: none;
+  stroke: #dcbd90;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.site-editor .site-vectors polygon {
+  stroke: #86cebb;
+  fill: rgb(97 200 179 / 11%);
+}
+.site-editor .site-vectors .assigned {
+  stroke-dasharray: 6 3;
+}
+.site-editor .site-vectors .highlighted {
+  stroke-width: 3.5;
+}
+.site-editor .site-vectors polygon.highlighted {
+  stroke: #cfef8d;
+  fill: rgb(195 236 152 / 14%);
+}
+.site-editor .site-vectors .line-water {
+  stroke: #66ccff;
+}
+.site-editor .site-vectors .line-clear {
+  stroke: #c0e499;
+}
+.site-editor .site-vectors .line-exclude {
+  stroke: #ff9892;
+}
+.site-editor .site-vectors .trip-bed {
+  stroke: #29332e;
+  stroke-width: 6;
+}
+.site-editor .site-vectors .trip-road {
+  stroke: #ffce68;
+  stroke-width: 3;
+  stroke-dasharray: 8 4;
+  stroke-linecap: butt;
+}
+.site-editor .site-vectors .trip-arrow {
+  stroke: #fff2cb;
+  stroke-width: 3;
+}
+.site-editor .site-vectors .preview {
+  stroke: #fff0c4;
+  stroke-dasharray: 5 3;
+}
+.site-editor .site-vectors circle {
+  fill: #fff0c4;
+}
+.site-editor .site-vector-panel {
+  border-top: 1px solid var(--edge);
+  padding: 0.65rem 0 0.2rem;
+}
+.site-editor .site-district-panel,
+.site-editor .site-vector-manage,
+.site-editor .site-vector-stage,
+.site-editor .site-conflicts {
+  padding: 0.7rem;
+  border: 1px solid var(--edge);
+  background: #12201e;
+  border-radius: 0.5rem;
+  margin-top: 0.6rem;
+}
+#world-parameters .site-editor :is(.site-vector-panel, .site-conflicts) p {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin: 0.45rem 0;
+  overflow-wrap: anywhere;
+}
+#world-parameters .site-editor .site-vector-stage p[role="status"],
+.site-editor .site-conflicts {
+  color: #ffb6a2;
+}
+.site-editor .site-conflicts button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.site-editor .site-zone-fields .site-actions {
+  margin-top: 0.6rem;
+}
+.site-editor .site-map .site-actions[hidden] {
+  display: none;
+}
+.site-editor .site-map .site-actions {
+  margin-bottom: 0.5rem;
+}
+.site-editor .site-cell[data-inherited]:not([data-conflict])::after {
+  content: "";
+  position: absolute;
+  bottom: 9%;
+  right: 9%;
+  width: clamp(2px, 18%, 5px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #c8ffca;
+  box-shadow: 0 0 0 1px #143522;
+  pointer-events: none;
+}
+.site-editor .site-cell[data-conflict] {
+  box-shadow: inset 0 0 0 2px #ff927b;
+  background: repeating-linear-gradient(135deg, #8e3934 0 4px, #ea7258 4px 7px);
+  color: white;
+}
+.site-editor .site-vector-panel [hidden],
+.site-editor .site-fields [hidden] {
+  display: none !important;
+}
+
+/* Outside the local map: a read-only preview, with exact keyboard-editable
+   coordinates beside it. Do not turn the original brush grid into a new scale. */
+.site-editor .street-edit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: 1.15rem;
+}
+.site-editor .street-edit canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: auto;
+  border: 1px solid var(--edge);
+  border-radius: 0.55rem;
+}
+.site-editor .street-edit .site-fields,
+.site-editor .street-edit .site-actions {
+  margin-block: 0.6rem;
+}
+.site-editor .street-edit .site-fields[hidden] {
+  display: none;
+}
+.site-editor .street-size {
+  font-variant-numeric: tabular-nums;
+}
+.site-editor .site-streets .site-links li {
+  flex-wrap: wrap;
+}
+.site-editor .site-streets .site-links span {
+  overflow-wrap: anywhere;
+}
+.site-editor .street-access {
+  border-inline-start: 2px solid var(--edge);
+  padding-inline-start: 0.75rem;
+}
+.site-editor .street-access button,
+.site-editor .street-access p {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,1094 @@
+{
+  "schemaVersion": 1,
+  "scope": "gallery-retained-runtime",
+  "entries": {
+    "animals/bird": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/crocodilian": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/dog": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/felid": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/horse": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/ruminant": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "animals/snake": {
+      "controls": [
+        "Animate: retained clip playback and seek",
+        "Animate: independent eye blinks, jaw and jaw-gated tongue motion"
+      ],
+      "evidence": "tests/integration/assets/animal-retained-pose.test.ts"
+    },
+    "atlas/kestrel": {
+      "controls": [
+        "hinged canopy inspection above the sealed hull"
+      ],
+      "evidence": "tests/integration/assets/courier-interactions.test.ts"
+    },
+    "buildings/apartments": {
+      "controls": [
+        "independent residential lobby entrances"
+      ],
+      "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
+    },
+    "buildings/commercial": {
+      "controls": [
+        "independent storefront entrances"
+      ],
+      "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
+    },
+    "buildings/houses": {
+      "controls": [
+        "front door"
+      ],
+      "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
+    },
+    "buildings/industrial": {
+      "controls": [
+        "personnel doors",
+        "narrow rigid loading doors"
+      ],
+      "evidence": "tests/integration/assets/buildings-entrance-mechanisms.test.ts"
+    },
+    "characters/human": {
+      "controls": [
+        "Outfit: refit installed layers on the same neutral body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "characters/species": {
+      "controls": [
+        "Outfit: refit installed layers on the same neutral body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "characters/wear-characters-base-bottom": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "characters/wear-characters-base-top": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "characters/wear-characters-headwear": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "furniture/bookcase": {
+      "controls": [
+        "lower door leaves"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/cheval-mirror": {
+      "controls": [
+        "framed mirror tilt"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/china-cabinet": {
+      "controls": [
+        "glazed and lower door leaves"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/console": {
+      "controls": [
+        "entry table drawers"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/drafting-table": {
+      "controls": [
+        "pivoting board and guides"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/dresser": {
+      "controls": [
+        "drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/dressing-table": {
+      "controls": [
+        "vanity drawers"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/filing-cabinet": {
+      "controls": [
+        "steel drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/footstool": {
+      "controls": [
+        "hinged cushion over a shallow compartment"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/kitchen-island": {
+      "controls": [
+        "cupboard door leaves",
+        "side drawers"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/leaf-table": {
+      "controls": [
+        "telescoping leaf pair with coordinated insert lift"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/linen-chest": {
+      "controls": [
+        "lid"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/nightstand": {
+      "controls": [
+        "drawer tray"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/rocking-chair": {
+      "controls": [
+        "guided rocking on twin rolling soles"
+      ],
+      "evidence": "tests/unit/furniture-runtime-rocking.test.ts"
+    },
+    "furniture/rocking-cradle": {
+      "controls": [
+        "guided basket rocking on twin rolling soles"
+      ],
+      "evidence": "tests/unit/furniture-runtime-rocking.test.ts"
+    },
+    "furniture/rolltop": {
+      "controls": [
+        "rolling tambour and attached pull",
+        "independent writing shelf"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/room-divider": {
+      "controls": [
+        "independently folding screen ends"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/serving-trolley": {
+      "controls": [
+        "folding grip and arms"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/sideboard": {
+      "controls": [
+        "cabinet doors",
+        "drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/task-chair": {
+      "controls": [
+        "seat and fitted backrest swivel about the fixed column"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/wardrobe": {
+      "controls": [
+        "hanging bay door leaves"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/writing-desk": {
+      "controls": [
+        "pedestal drawers"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "indoor-props/abacus": {
+      "controls": [
+        "independent row counters with sequential bead travel"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/bench-vise": {
+      "controls": [
+        "moving jaw, handle and telescoping screw and bridge"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/blender": {
+      "controls": [
+        "removable cover, clear and park path"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/bucket": {
+      "controls": [
+        "folding bail and grip"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/calculator": {
+      "controls": [
+        "editable seven-segment register with blank positions"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/camera": {
+      "controls": [
+        "telescoping barrel and rigid zoom collars"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/candlestick": {
+      "controls": [
+        "extinguish and relight taper when present"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/coffee-maker": {
+      "controls": [
+        "removable drip tray"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/computer": {
+      "controls": [
+        "one sliding tray per fitted media bay"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/cooker": {
+      "controls": [
+        "fold-down oven door and exposed racks",
+        "warming drawer when deep enough",
+        "independent interior light",
+        "near marked selectors"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/curtain": {
+      "controls": [
+        "draw drape and its suspension loops"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/desk-lamp": {
+      "controls": [
+        "practical lamp power: rated candela and lens emission"
+      ],
+      "evidence": "tests/browser/gallery-interactions.spec.ts"
+    },
+    "indoor-props/hair-dryer": {
+      "controls": [
+        "two-stage concentrator removal"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/hand-drill": {
+      "controls": [
+        "geared crank, drive wheel and spindle"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/headphones": {
+      "controls": [
+        "optional microphone boom"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/hourglass": {
+      "controls": [
+        "invert entire timer"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/incense-holder": {
+      "controls": [
+        "extinguish and relight incense when present"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/inkwell": {
+      "controls": [
+        "optional stopper hinge"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/iron": {
+      "controls": [
+        "marked mechanical temperature selector"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/kettle": {
+      "controls": [
+        "remove fitted lid",
+        "switch lit dock indicators when present"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/keyboard": {
+      "controls": [
+        "Escape, Return and Space key travel"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/lantern": {
+      "controls": [
+        "burner core and local lantern spill"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/laptop": {
+      "controls": [
+        "fitted clamshell lid"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/light-bulb": {
+      "controls": [
+        "single circuit for all physical filament strands"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/loudspeaker": {
+      "controls": [
+        "individual woofer excursion"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/microwave": {
+      "controls": [
+        "door"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/monitor": {
+      "controls": [
+        "adjustable stand height"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/mouse": {
+      "controls": [
+        "separate left and right rocker travel"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/notebook": {
+      "controls": [
+        "elastic release and cover hinge"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/oil-lamp": {
+      "controls": [
+        "extinguishable flame with retained wick and chimney"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/pen": {
+      "controls": [
+        "retractable point when rear clicker is fitted"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/pendant-light": {
+      "controls": [
+        "independent power for one or two heads, two circuits for larger arrays"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/pliers": {
+      "controls": [
+        "opposed jaws and handles"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/radio": {
+      "controls": [
+        "vernier knob and needle",
+        "optional telescopic aerial"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/refrigerator": {
+      "controls": [
+        "doors",
+        "freezer drawers"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/rotary-phone": {
+      "controls": [
+        "finger wheel detents on near and middle models"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/salt-shaker": {
+      "controls": [
+        "lift dispensing cap"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/scissors": {
+      "controls": [
+        "paired pivoting blades and loops"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/sewing-machine": {
+      "controls": [
+        "needle and hand wheel stroke"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/smartphone": {
+      "controls": [
+        "recessed SIM tray, card and contacts"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/soap-dispenser": {
+      "controls": [
+        "compress pump"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/stapler": {
+      "controls": [
+        "press lever engaging through the magazine"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/stockpot": {
+      "controls": [
+        "optional domed lid"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/table-fan": {
+      "controls": [
+        "manual blade index"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/tabletop-chest": {
+      "controls": [
+        "hinged lid with fittings"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/tape-measure": {
+      "controls": [
+        "fixed-pitch tape extension"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/teapot": {
+      "controls": [
+        "remove fitted lid"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/toaster": {
+      "controls": [
+        "lift carriage",
+        "browning dial where marked"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/tool-case": {
+      "controls": [
+        "lid"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/toothpaste-tube": {
+      "controls": [
+        "uncap and park tube"
+      ],
+      "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/typewriter": {
+      "controls": [
+        "lateral paper carriage and fitted accessories"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/wall-sconce": {
+      "controls": [
+        "independent power for one or two heads, two circuits for larger arrays"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "indoor-props/washing-machine": {
+      "controls": [
+        "loading door with open-bore drum",
+        "separate divided detergent tray"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "levels/gate": {
+      "controls": [
+        "split, iris, shutter and swing bulkheads"
+      ],
+      "evidence": "tests/integration/assets/levels-gate-mechanisms.test.ts"
+    },
+    "levels/layout": {
+      "controls": [
+        "independent bulkhead leaves"
+      ],
+      "evidence": "tests/browser/gallery-interactions.spec.ts"
+    },
+    "meridian/tidemark": {
+      "controls": [
+        "lift, transfer and set down the sealed mail chest between the runners"
+      ],
+      "evidence": "tests/integration/assets/courier-interactions.test.ts"
+    },
+    "public-space/fountain": {
+      "controls": [
+        "rotary nozzle distributor with retained jets",
+        "coping inlay circuit"
+      ],
+      "evidence": "tests/integration/assets/public-space-interactions.test.ts"
+    },
+    "public-space/memorial": {
+      "controls": [
+        "powered shaft ring circuit"
+      ],
+      "evidence": "tests/integration/assets/public-space-interactions.test.ts"
+    },
+    "public-space/street-clock": {
+      "controls": [
+        "synchronized time setting on installed faces",
+        "independent dial backlights"
+      ],
+      "evidence": "tests/integration/assets/public-space-interactions.test.ts"
+    },
+    "public-space/swing": {
+      "controls": [
+        "individual rigid cradles on fixed axle"
+      ],
+      "evidence": "tests/integration/assets/public-space-interactions.test.ts"
+    },
+    "rural-stock/draw-well": {
+      "controls": [
+        "crank with synchronized drum, variable rope span and optional suspended pail"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "rural-stock/greenhouse": {
+      "controls": [
+        "front leaves and independent optional rear entrance"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "rural-stock/stock-trough": {
+      "controls": [
+        "tank-bounded swivelling spout and separate inlet lever"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "rural-stock/wheelbarrow": {
+      "controls": [
+        "tip handles, tray and shoes around wheel axle"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "rural-stock/windpump": {
+      "controls": [
+        "bounded rotor index with ground clearance check"
+      ],
+      "evidence": "tests/integration/assets/rural-interactions.test.ts"
+    },
+    "settlement/site-boat": {
+      "controls": [
+        "rudder and linked tiller",
+        "mainsail furling when rigged"
+      ],
+      "evidence": "tests/integration/assets/settlement-operations.test.ts"
+    },
+    "settlement/site-lamp": {
+      "controls": [
+        "lens and co-located practical power"
+      ],
+      "evidence": "tests/integration/assets/settlement-operations.test.ts"
+    },
+    "settlement/site-tent": {
+      "controls": [
+        "independent left and right canvas flaps"
+      ],
+      "evidence": "tests/integration/assets/settlement-operations.test.ts"
+    },
+    "settlement/site-well": {
+      "controls": [
+        "synchronized windlass, cable and pail"
+      ],
+      "evidence": "tests/integration/assets/settlement-operations.test.ts"
+    },
+    "star-wars/arc-170": {
+      "controls": [
+        "pilot canopy",
+        "navigator canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/delta-7": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/eta-2-jedi-starfighter": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/invisible-hand-escape-pod-access": {
+      "controls": [
+        "independently addressed hatch slider on each visible pod occurrence"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
+    },
+    "star-wars/invisible-hand-escape-pod-hatch": {
+      "controls": [
+        "two synchronized, telescoping pairs of rigid hatch leaves"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
+    },
+    "star-wars/invisible-hand-express-turbolift": {
+      "controls": [
+        "retained installed cabin travel between two sealed landings"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-lift-interactions.test.ts"
+    },
+    "star-wars/invisible-hand-ship-layout": {
+      "controls": [
+        "nested, independently addressed escape-pod hatches"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-hatch-interactions.test.ts"
+    },
+    "star-wars/invisible-hand-turbolift-shaft": {
+      "controls": [
+        "service cabin travel to multiple measured sealed landings"
+      ],
+      "evidence": "tests/integration/assets/invisible-hand-lift-interactions.test.ts"
+    },
+    "star-wars/jedi-temple-assembly": {
+      "controls": [
+        "Council lift cabin, door thresholds closed"
+      ],
+      "evidence": "tests/integration/assets/jedi-temple-lift-motion.test.ts"
+    },
+    "star-wars/jedi-temple-cargo-case": {
+      "controls": [
+        "hinged lid with an open, modeled cargo volume"
+      ],
+      "evidence": "tests/integration/assets/jedi-temple-cargo-case-interactions.test.ts"
+    },
+    "star-wars/jedi-temple-flight-aperture": {
+      "controls": [
+        "independent port and starboard approach lamps and practical light circuits"
+      ],
+      "evidence": "tests/integration/assets/jedi-temple-approach-lights.test.ts"
+    },
+    "star-wars/jedi-temple-lift": {
+      "controls": [
+        "Council lift cabin, door thresholds closed"
+      ],
+      "evidence": "tests/integration/assets/jedi-temple-lift-motion.test.ts"
+    },
+    "star-wars/lambda": {
+      "controls": [
+        "wing foils"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/naboo-n1-starfighter": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/slave-i": {
+      "controls": [
+        "fitted boarding panels"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/tie-bomber": {
+      "controls": [
+        "cockpit hatch"
+      ],
+      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+    },
+    "star-wars/tie-fighter": {
+      "controls": [
+        "cockpit hatch"
+      ],
+      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+    },
+    "star-wars/tie-interceptor": {
+      "controls": [
+        "cockpit hatch"
+      ],
+      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+    },
+    "star-wars/venator": {
+      "controls": [
+        "main hangar opening"
+      ],
+      "evidence": "tests/integration/assets/venator-mechanisms.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-belt": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-boots": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-cuirass": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-gauntlets": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-gloves": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-greaves": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-helmet": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-pauldrons": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-classic-undersuit": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-belt": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-boots": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-crest": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-cuirass": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-gauntlets": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-gloves": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-greaves": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-helmet": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-pauldrons": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/wear-star-wars-patrol-undersuit": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "star-wars/x-wing": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/y-wing": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "streetscape/bollard": {
+      "controls": [
+        "marker banks across all luminous rings"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "streetscape/fence": {
+      "controls": [
+        "surveyed gate swing when present"
+      ],
+      "evidence": "tests/integration/assets/fence-gate-mechanisms.test.ts"
+    },
+    "streetscape/shelter": {
+      "controls": [
+        "under-eave strip circuits"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "streetscape/street-light": {
+      "controls": [
+        "independent power for one or two lanterns, two circuits for larger arrays"
+      ],
+      "evidence": "tests/unit/gallery-practical-power.test.ts"
+    },
+    "transit-fixtures/fare-gate": {
+      "controls": [
+        "reversible paired paddles",
+        "approach and exit indicator circuits"
+      ],
+      "evidence": "tests/integration/assets/transit-interactions.test.ts"
+    },
+    "transit-fixtures/platform-screen": {
+      "controls": [
+        "opposed sliding door assemblies",
+        "header light circuits"
+      ],
+      "evidence": "tests/integration/assets/transit-interactions.test.ts"
+    },
+    "transit-fixtures/stair-hood": {
+      "controls": [
+        "left and right soffit circuits when installed"
+      ],
+      "evidence": "tests/integration/assets/transit-interactions.test.ts"
+    },
+    "transit-fixtures/ticket-machine": {
+      "controls": [
+        "console illumination on displayed rows and confirm key"
+      ],
+      "evidence": "tests/integration/assets/transit-interactions.test.ts"
+    },
+    "utilities/access-cover": {
+      "controls": [
+        "three-phase lift, slide and seat of the actual plate"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/condenser": {
+      "controls": [
+        "independent fan spin and rotor indexing"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/drain-grate": {
+      "controls": [
+        "hinged casting or removable rack according to installed hardware"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/hydrant": {
+      "controls": [
+        "independent sealed cap indexing where hex heads exist"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/service-cabinet": {
+      "controls": [
+        "individual protective panels and attached vent banks over sealed backing"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "utilities/water-stand": {
+      "controls": [
+        "visible front and rear crosshead turns only"
+      ],
+      "evidence": "tests/integration/assets/utility-interactions.test.ts"
+    },
+    "vehicles/civil-aircraft": {
+      "controls": [
+        "hinged or sliding passenger doors",
+        "rigid cargo hatch",
+        "aft ramp"
+      ],
+      "evidence": "tests/integration/assets/aircraft-boarding-mechanisms.test.ts"
+    },
+    "vehicles/modern-car": {
+      "controls": [
+        "hood",
+        "trunk or hatch"
+      ],
+      "evidence": "tests/integration/assets/automobile-closures.test.ts"
+    },
+    "vehicles/modular-train": {
+      "controls": [
+        "boxcar and refrigerated car cargo doors",
+        "single and paired passenger entrance leaves"
+      ],
+      "evidence": "tests/integration/assets/train-door-mechanisms.test.ts"
+    },
+    "vehicles/modular-truck": {
+      "controls": [
+        "Fold fitted side mirrors independently",
+        "Articulate the first hitch with the downstream train where clearance permits"
+      ],
+      "evidence": "tests/integration/assets/vehicle-fittings.test.ts"
+    },
+    "vehicles/motorcycle": {
+      "controls": [
+        "Turn the front wheel on its spindle",
+        "Pull fitted hand levers and partially lift the fitted parking stand"
+      ],
+      "evidence": "tests/integration/assets/vehicle-fittings.test.ts"
+    },
+    "vehicles/passenger-bus": {
+      "controls": [
+        "swing, folding, single and split plug doors"
+      ],
+      "evidence": "tests/integration/assets/bus-door-mechanisms.test.ts"
+    },
+    "vehicles/procedural-ships": {
+      "controls": [
+        "Raise fitted oars, turn paddle wheels or retrieve fitted hoist lines",
+        "Switch fitted port and starboard running lights independently"
+      ],
+      "evidence": "tests/integration/assets/vehicle-fittings.test.ts"
+    },
+    "wardrobe/wear-wardrobe-backpack": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-gaiters": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-glasses": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-jacket": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-runners": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-tee": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    },
+    "wardrobe/wear-wardrobe-trousers": {
+      "controls": [
+        "Outfit: equip and remove this fitted layer on a retained body"
+      ],
+      "evidence": "tests/integration/assets/retained-wardrobe.test.ts"
+    }
+  }
+}

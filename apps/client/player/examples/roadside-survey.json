@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "15907b8f5633942baeed91ad0c5807f8af641e4795938ab6aca57c21adc95ba9",
+  "setting": "site:setting",
+  "defaultSeed": "11902",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [7.5],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [1.2, 0.22, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.8, 0.4, 192],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "course.old-public-road"
+          },
+          "road"
+        ],
+        "id": "course.old-public-road",
+        "op": "site:course"
+      },
+      {
+        "args": [
+          {
+            "ref": "trunk-beacon"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [23],
+        "id": "surveySide",
+        "op": "regional:survey"
+      },
+      {
+        "args": [
+          "cottages",
+          "built:Dwelling",
+          {
+            "shape": "frontage0"
+          },
+          2,
+          2
+        ],
+        "id": "frontage0",
+        "op": "regional:frontage"
+      },
+      {
+        "args": [
+          "cottages",
+          {
+            "shape": "frontage0Promenade"
+          }
+        ],
+        "id": "frontage0Promenade",
+        "op": "urbanrims:promenade"
+      },
+      {
+        "args": ["cottages", 1, 1],
+        "id": "frontage0Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "residents",
+          "built:MultiFamily",
+          {
+            "shape": "frontage1"
+          },
+          3,
+          3
+        ],
+        "id": "frontage1",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["residents", 1.18],
+        "id": "frontage1Sidewalk",
+        "op": "urbanrims:sidewalk"
+      },
+      {
+        "args": ["residents"],
+        "id": "frontage1Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["residents", 4, 4],
+        "id": "frontage1Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "market",
+          "built:Retail",
+          {
+            "shape": "frontage2"
+          },
+          1,
+          1
+        ],
+        "id": "frontage2",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["market", 2, 2],
+        "id": "frontage2Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": ["market", 0.22, 0.72, 32],
+        "id": "frontage2Palette",
+        "op": "regional:palette"
+      }
+    ],
+    "entities": [
+      {
+        "id": "trunk-beacon",
+        "reuse": "new",
+        "type": "site:Lamp"
+      }
+    ],
+    "shapes": {
+      "course.old-public-road": {
+        "kind": "path",
+        "vertices": [
+          [3.75, 86.25],
+          [168.75, 86.25]
+        ]
+      },
+      "frontage0": {
+        "kind": "volume",
+        "max": [-30, 256, 337.5],
+        "min": [-525, -64, -232.5]
+      },
+      "frontage0Promenade": {
+        "kind": "path",
+        "vertices": [
+          [-483.75, -131.25],
+          [-93.75, -86.25]
+        ]
+      },
+      "frontage1": {
+        "kind": "volume",
+        "max": [-30, 256, 337.5],
+        "min": [-525, -64, -232.5]
+      },
+      "frontage2": {
+        "kind": "volume",
+        "max": [-30, 256, 337.5],
+        "min": [-525, -64, -232.5]
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [18.75, 0, 48.75]
+      }
+    },
+    "extent": {
+      "min": [-525, -64, -232.5],
+      "max": [172.5, 256, 337.5],
+      "unit": "m"
+    },
+    "seed": "11902"
+  }
+}

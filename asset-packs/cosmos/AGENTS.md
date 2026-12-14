@@ -1,0 +1,21 @@
+# Cosmos asset pack requirements
+
+Inherits [repository AGENTS.md](../../AGENTS.md) and [asset pack AGENTS.md](../AGENTS.md).
+
+- Document mathematical construction in English, including coordinate frames, units, constants, equations and tolerances.
+- Preserve physical meaning: distances in metres unless stated, temperatures in kelvin, periods in seconds and stellar quantities in solar units. Keep normalized artistic controls separate from physical measurements.
+- Every visual provider must expose semantic parts, material slots, truthful collision/optical behavior and three genuinely different LODs through the public Asset SDK. A math kernel is not an installed provider.
+- Keep deterministic seed addressing independent of iteration order. No ambient randomness or global mutable state.
+- Bound tessellation and particle counts before allocation. Reject invalid inputs rather than silently clamping them.
+- Commit cohesive increments and publish each checkpoint immediately. Never claim unrun tests or visual inspections.
+
+**Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).
+
+## Composable parameter and builder documentation gate
+
+Follow the [shared variation and screenshot requirements](../AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Expose independent low-level controls; whole-object styles are editable parameter presets, never opaque style enums. Document each builder's parameters in its own README (or link its canonical reference) and embed genuine generated screenshots. The shared gate applies even where historical recipes must remain unchanged.
+
+## Destructible stock and section materials
+
+Apply the mandatory [solid-fracture and object-specific section-material contract](../AGENTS.md#8-continuous-solid-fracture-and-object-specific-section-materials) to every applicable builder here. A new cut through solid stock may not expose an empty shell; the cut material is authored for that object, not copied from another.

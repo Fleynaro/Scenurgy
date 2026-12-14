@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 0,
+      "file": "overview.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 0,
+      "file": "entrance.jpg",
+      "quality": "hd",
+      "camera": [0, 4.85, -411, 0, 8.36, -379, 0.72],
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 0,
+      "file": "spires.jpg",
+      "quality": "hd",
+      "camera": [-56, 476, -465, 0, 613, 0, 0.59],
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 0,
+      "file": "roof.jpg",
+      "quality": "hd",
+      "camera": [-299, 674, -510, 0, 490, 0, 0.925],
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 1,
+      "file": "terraces.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "values": {
+        "lod": 1
+      },
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "values": {
+        "lod": 2
+      },
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 0,
+      "file": "eco.jpg",
+      "quality": "eco",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "jedi-temple-exterior",
+      "preset": 0,
+      "file": "standard.jpg",
+      "quality": "standard",
+      "context": true
+    }
+  ]
+}

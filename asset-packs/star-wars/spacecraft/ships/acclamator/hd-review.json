@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "flank.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-306, 8, 32, -177, 0, -17, 0.418]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "flank-mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-306, 8, 32, -177, 0, -17, 0.418],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 1,
+      "file": "side.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-996, 406, 660, 10, 15, -29, 0.39]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 1,
+      "file": "side-mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-996, 406, 660, 10, 15, -29, 0.39],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-856, 528, 680, 24, 9, -20, 0.427]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 1,
+      "file": "grey.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-856, 528, 680, 24, 9, -20, 0.427]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "aft.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-735, -137, -585, 0, -14, -121, 0.469]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "keel.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [770, -717, 536, 26, -18, -53, 0.565]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "drives.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-212, -205, -825, 0, -18, -229, 0.54]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "profile.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [1290, 19, -72, 0, 16, 0, 0.36]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "bridge.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-158, 162, 63, 0, 91, -137, 0.46]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-856, 528, 680, 24, 9, -20, 0.427],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-856, 528, 680, 24, 9, -20, 0.427],
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 2,
+      "file": "patrol.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "inspector.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "standard.jpg",
+      "quality": "standard",
+      "context": true,
+      "camera": [-856, 528, 680, 24, 9, -20, 0.427]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "eco.jpg",
+      "quality": "eco",
+      "context": true,
+      "camera": [-856, 528, 680, 24, 9, -20, 0.427]
+    }
+  ]
+}

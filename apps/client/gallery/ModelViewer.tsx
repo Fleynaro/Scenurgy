@@ -1,0 +1,840 @@
+import { lazy, Suspense, useMemo, useRef, useState, useLayoutEffect, useEffect } from "react";
+import type { GalleryValues } from "@scenurgy/asset-sdk";
+import { Icon } from "../ui/Icon";
+import { OutfitPanel } from "./OutfitPanel";
+import { initialLook, isGarment, readLook, sameLook, saveLook, type Look } from "./wardrobe";
+import type { Card, Catalog } from "./catalog";
+import { checkedValues, packName } from "./catalog";
+import { Details } from "./Details";
+import { ModelPrompt } from "./ModelPrompt";
+import type { Output } from "./jobs";
+import { Parameters, DraftTools, variation } from "./Parameters";
+import type { GallerySession } from "./session";
+import { InteractionPanel } from "./interactions/Panel";
+import type { InteractionPlayer } from "./interactions/player";
+import { sameInstanceDetail, type DetailEdit } from "./interactions/continuity";
+import { RigInspector } from "./RigInspector";
+import type { RigPlayer } from "./rendering/rig";
+import { createViewer } from "./rendering";
+import type { CameraView, Viewer, ViewOptions } from "./rendering";
+import "./viewer.css";
+
+import type { Draft } from "./motion/playback";
+const RangePanel = lazy(() => import("./range/RangePanel"));
+const MotionEditor = lazy(() => import("./motion/Editor"));
+
+const lighting: readonly ViewOptions["light"][] = ["studio", "day", "dusk", "night"];
+const cameras: readonly CameraView[] = [
+  "perspective",
+  "front",
+  "back",
+  "left",
+  "right",
+  "top",
+  "bottom",
+];
+const defaultView: ViewOptions = {
+  light: "studio",
+  grid: false,
+  context: true,
+  quality: "standard",
+  rotate: false,
+  wireframe: false,
+  isolate: false,
+  intensity: 1,
+};
+type Displayed = Extract<Output, { kind: "build" }> & {
+  look: Look;
+  player: RigPlayer | undefined;
+  interactions: InteractionPlayer | undefined;
+};
+type Edit = { look: Look; before: Look[]; after: Look[] };
+const titleCase = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
+function save(blob: Blob, name: string) {
+  const link = document.createElement("a"),
+    url = URL.createObjectURL(blob);
+  link.download = name;
+  link.href = url;
+  link.click();
+  window.setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+/** @param props - A single installed builder and its current route session.
+ * @returns A retained Babylon stage. Parameter changes replace geometry, not the canvas.
+ * Displayed values and draft values differ while editing, on errors and during generation. */
+export default function ModelViewer({
+  item: entry,
+  catalog,
+  initialPreset,
+  motion,
+  session,
+  favorite,
+  star,
+}: {
+  readonly item: Card;
+  readonly initialPreset: number | null;
+  readonly catalog: Catalog;
+  readonly motion: boolean;
+  readonly session: GallerySession;
+  readonly favorite: boolean;
+  readonly star: () => void;
+}) {
+  const cards = useMemo(
+    () => new Map(catalog.items.filter(isGarment).map((card) => [card.wearable.id, card])),
+    [catalog],
+  );
+  const [edit, setEdit] = useState<Edit>(() => ({
+    look: initialLook(catalog, entry, initialPreset ?? 0),
+    before: [],
+    after: [],
+  }));
+  const { look } = edit;
+  const item = catalog.items.find((card) => card.key === look.key) ?? entry;
+  const [focus, select] = useState("");
+  const selected = look.outfit.find((p) => p.provider === focus) ?? look.outfit.at(-1);
+  const [inputRevision, markInput] = useState(0);
+  const [target, submit] = useState(look);
+  const [auto, setAuto] = useState(!!entry.wearable || !item.heavy);
+  const [displayed, display] = useState<Displayed>();
+  const [options, configure] = useState(defaultView);
+  const [busy, wait] = useState(true),
+    [error, fail] = useState(""),
+    [message, say] = useState(
+      initialPreset === null ? "Preset unavailable. Showing the default instead." : "",
+    );
+  const [index, highlight] = useState<number | null>(null);
+  const [tab, open] = useState<
+    "parameters" | "outfit" | "animation" | "motion" | "details" | "interact"
+  >(motion ? "motion" : entry.wearable ? "outfit" : "parameters");
+  const saved = useRef<{ draft: Draft; time: number } | null>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const capture = motion && new URLSearchParams(location.search).get("capture") === "1";
+  const [range, enterRange] = useState(false);
+  const supportsDamage = item.fields.some((f) => f.kind === "toggle" && f.key === "destructible");
+  const [full, expand] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null),
+    engine = useRef<Viewer | null>(null);
+  const root = useRef<HTMLElement>(null),
+    back = useRef<HTMLAnchorElement>(null),
+    file = useRef<HTMLInputElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const lastEdit = useRef({ key: "", time: 0 });
+  const applied = useRef<Look | undefined>(undefined);
+  const detail = useRef<DetailEdit | undefined>(undefined);
+  const pending = !sameLook(target, look);
+  const dirty = !displayed || !sameLook(displayed.look, look);
+  const worn = tab === "outfit" && selected ? cards.get(selected.provider) : undefined;
+  const editor = worn ?? item;
+  const controls = worn && selected ? selected.values : look.values;
+  const canDress = item.acceptsEquipment && cards.size > 0;
+
+  /** @param next - The complete recipe, never independent mutable body and garment drafts.
+   * @param regenerate - Explicit equip, remove and prompt actions build even in manual mode.
+   * @param key - Only coalesce consecutive drags on the very same builder and field. */
+  function changeLook(next: Look, regenerate: boolean, key = "") {
+    if (regenerate) submit({ ...next });
+    if (sameLook(next, look)) return;
+    const now = performance.now();
+    const merge = key && lastEdit.current.key === key && now - lastEdit.current.time < 450;
+    lastEdit.current = { key, time: now };
+    setEdit({
+      look: next,
+      before: merge ? edit.before : [...edit.before.slice(-39), look],
+      after: [],
+    });
+    fail("");
+    say("");
+  }
+  /** @param next - A complete body or piece parameter set. @param regenerate - Explicit request. */
+  function editChecked(next: GalleryValues, regenerate = false) {
+    const diff = editor.fields.filter((f) => next[f.key] !== controls[f.key]);
+    const key =
+      !regenerate && diff.length === 1 && diff[0]?.kind === "range"
+        ? editor.key + "/" + diff[0].key
+        : "";
+    changeLook(
+      worn
+        ? { ...look, outfit: look.outfit.map((p) => (p === selected ? { ...p, values: next } : p)) }
+        : { ...look, values: next },
+      regenerate,
+      key,
+    );
+  }
+  function apply(values: GalleryValues, field?: string) {
+    const checked = checkedValues(editor, values);
+    const resident = applied.current;
+    // Only a real body LOD selector supplies the edit token. Preset
+    // selection, file import and prompt replacement create new objects.
+    detail.current =
+      field === "lod" && !worn && resident ? { resident, values: checked } : undefined;
+    editChecked(checked);
+  }
+  function move(direction: "before" | "after") {
+    const previous = edit[direction].at(-1);
+    if (!previous) return;
+    lastEdit.current.key = "";
+    if (tab === "outfit" || previous.key !== look.key) submit(previous);
+    fail("");
+    say("");
+    setEdit({
+      look: previous,
+      before: direction === "before" ? edit.before.slice(0, -1) : [...edit.before, look],
+      after: direction === "after" ? edit.after.slice(0, -1) : [...edit.after, look],
+    });
+  }
+  function choose(next: number | null) {
+    highlight(next);
+    engine.current?.select(next);
+    if (next === null) configure((o) => (o.isolate ? { ...o, isolate: false } : o));
+    else {
+      open("details");
+      scroll.current?.scrollTo(0, 0);
+    }
+  }
+  useLayoutEffect(() => {
+    if (!canvas.current) return;
+    try {
+      engine.current = createViewer(canvas.current, choose);
+    } catch {
+      fail("WebGL could not start. Check hardware acceleration and reopen this model.");
+      wait(false);
+    }
+    return () => {
+      engine.current?.dispose();
+      engine.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!auto || !pending) return;
+    const timer = window.setTimeout(
+      () => {
+        submit({ ...look });
+      },
+      item.heavy ? 480 : 180,
+    );
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [pending, auto, look, item.heavy]);
+  useEffect(() => {
+    if (!engine.current) return;
+    wait(true);
+    fail("");
+    return session.request({ kind: "build", ...target }, (r) => {
+      wait(false);
+      if (r.kind === "error") {
+        fail(r.error);
+        return;
+      }
+      if (r.kind !== "build" || !engine.current) return;
+      try {
+        const prior = applied.current;
+        // Do not transplant a live door onto a different object, seed or
+        // loaded preset. Only an explicit representation change is a handoff.
+        const carry =
+          prior && sameInstanceDetail(prior, target, detail.current)
+            ? engine.current.interactions?.checkpoint()
+            : undefined;
+        const player = engine.current.setModel(r.model, !prior, carry);
+        if (!player)
+          open((current) =>
+            current === "animation" || current === "motion" ? "parameters" : current,
+          );
+        const { interactions } = engine.current;
+        if (!interactions) open((current) => (current === "interact" ? "parameters" : current));
+        applied.current = target;
+        if (detail.current?.values === target.values) detail.current = undefined;
+        highlight(null);
+        configure((o) => (o.isolate ? { ...o, isolate: false } : o));
+        display({ ...r, look: target, player, interactions });
+      } catch {
+        fail("Could not display the new geometry. Try another preset.");
+      }
+    });
+  }, [session, target]);
+  useEffect(() => {
+    engine.current?.setOptions(options);
+  }, [options]);
+  function camera(view: CameraView) {
+    configure((o) => ({ ...o, rotate: false }));
+    engine.current?.camera(view);
+  }
+  function toggle(flag: "grid" | "wireframe" | "rotate" | "isolate") {
+    configure((o) => ({ ...o, [flag]: !o[flag] }));
+  }
+  useEffect(() => {
+    const leave = () => {
+      if (document.fullscreenElement !== root.current) expand(false);
+    };
+    const shortcut = (e: KeyboardEvent) => {
+      if (range) {
+        if (e.code === "Escape") enterRange(false);
+        return;
+      }
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.repeat ||
+        (e.target instanceof Element && e.target.closest("input,select,textarea"))
+      )
+        return;
+      switch (e.code) {
+        case "KeyF":
+          camera("perspective");
+          break;
+        case "KeyG":
+          toggle("grid");
+          break;
+        case "KeyR":
+          toggle("rotate");
+          break;
+        case "KeyW":
+          toggle("wireframe");
+          break;
+        case "Escape":
+          if (document.fullscreenElement) {
+            void document.exitFullscreen().catch(leave);
+          } else if (full) expand(false);
+          else back.current?.click();
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+    };
+    document.addEventListener("fullscreenchange", leave);
+    window.addEventListener("keydown", shortcut);
+    return () => {
+      document.removeEventListener("fullscreenchange", leave);
+      window.removeEventListener("keydown", shortcut);
+    };
+  }, [full, range]);
+  function fullscreen() {
+    if (full) {
+      if (document.fullscreenElement === root.current)
+        void document.exitFullscreen().catch(() => {
+          expand(false);
+        });
+      expand(false);
+    } else {
+      expand(true);
+      if (document.fullscreenEnabled)
+        void root.current?.requestFullscreen().catch(() => {
+          /* Fixed layout still fills the window. */
+        });
+    }
+  }
+  async function snapshot() {
+    const controller = engine.current;
+    if (!controller) return;
+    try {
+      const png = await controller.capture();
+      if (controller === engine.current) save(png, item.id + ".png");
+    } catch {
+      say("Capture unavailable. Try after the model finishes drawing.");
+    }
+  }
+  async function read(f: File) {
+    try {
+      if (f.size > 65536) throw Error("Settings file exceeds 64 KiB.");
+      const data: unknown = JSON.parse(await f.text());
+      const next = readLook(catalog, item, data);
+      changeLook(next, !!next.outfit.length || !!look.outfit.length || next.key !== look.key);
+      open(next.outfit.length ? "outfit" : "parameters");
+      say("Settings loaded.");
+    } catch (e) {
+      say(e instanceof Error ? e.message : "Invalid settings.");
+    }
+  }
+  return (
+    <main
+      className={"model-viewer gallery" + (full ? " expanded" : "")}
+      ref={root}
+      data-model={entry.key}
+      data-range={range}
+      data-character={item.acceptsEquipment ? displayed?.look.key : undefined}
+      data-fitting-actor={displayed?.fitting?.actor}
+      data-fitting-body={
+        displayed?.fitting ? (displayed.fitting.reused ? "reused" : "prepared") : undefined
+      }
+      data-equipped={displayed?.look.outfit.map((p) => p.provider).join(" ")}
+      data-motion={!range && tab === "motion"}
+      data-capture={capture}
+    >
+      <header className="viewer-head">
+        <a ref={back} href="/models.html" aria-label="Back to models">
+          <Icon name="back" size={17} />
+          <span>Models</span>
+        </a>
+        <h1>{item.name}</h1>
+        <span className="pack-tag">{packName(item.pack)}</span>
+        <button
+          className="compact-btn"
+          title="Favorite"
+          aria-label={"Favorite " + entry.name}
+          aria-pressed={favorite}
+          onClick={star}
+        >
+          <Icon name="star" size={19} />
+        </button>
+        <button
+          className="compact-btn"
+          aria-label="Save PNG"
+          title="Save PNG"
+          disabled={!displayed}
+          onClick={() => {
+            void snapshot();
+          }}
+        >
+          <Icon name="camera" size={19} />
+        </button>
+        <button
+          className="compact-btn"
+          aria-label={full ? "Exit fullscreen" : "Fullscreen"}
+          title="Fullscreen"
+          onClick={fullscreen}
+        >
+          <Icon name={full ? "exit" : "expand"} size={19} />
+        </button>
+      </header>
+      <div className="workbench">
+        <section className="model-stage" aria-label="Model preview">
+          <canvas aria-label="3D model" tabIndex={0} ref={canvas} />
+          {range && displayed && engine.current && (
+            <>
+              <button
+                className="flight-exit"
+                onClick={() => {
+                  enterRange(false);
+                }}
+              >
+                <Icon name="close" size={15} />
+                Exit flight
+              </button>
+              <Suspense fallback={<div className="stage-info">Opening flight…</div>}>
+                <RangePanel
+                  supportsDamage={supportsDamage}
+                  look={displayed.look}
+                  viewer={engine.current}
+                  session={session}
+                />
+              </Suspense>
+            </>
+          )}
+          <div className="stage-lights">
+            <div className="light-modes" role="group" aria-label="Lighting">
+              {lighting.map((light) => (
+                <button
+                  key={light}
+                  aria-pressed={light === options.light}
+                  onClick={() => {
+                    configure({ ...options, light });
+                  }}
+                >
+                  {titleCase(light)}
+                </button>
+              ))}
+            </div>
+            <label title="Light intensity">
+              <Icon name="sun" size={17} />
+              <input
+                aria-label="Light intensity"
+                type="range"
+                min="0.15"
+                max="2"
+                step="0.05"
+                value={options.intensity}
+                onChange={(e) => {
+                  configure({ ...options, intensity: e.target.valueAsNumber });
+                }}
+              />
+            </label>
+            <div className="light-modes treatment-controls">
+              <button
+                aria-pressed={options.context !== false}
+                aria-label="Contextual scene"
+                title={
+                  options.context !== false
+                    ? "Show the neutral inspection stage"
+                    : "Show this model in context"
+                }
+                onClick={() => {
+                  configure({ ...options, context: options.context === false });
+                }}
+              >
+                Scene
+              </button>
+              <select
+                aria-label="Rendering quality"
+                title="Rendering quality · independent of model geometry"
+                value={options.quality}
+                onChange={(event) => {
+                  const quality = event.currentTarget.value;
+                  if (quality === "eco" || quality === "standard" || quality === "hd")
+                    configure({ ...options, quality });
+                }}
+              >
+                <option value="eco">Eco</option>
+                <option value="standard">Standard</option>
+                <option value="hd">HD</option>
+              </select>
+            </div>
+            <button
+              className="flight-open"
+              disabled={dirty || busy || pending}
+              title={
+                dirty || pending
+                  ? "Regenerate your draft to enable flight"
+                  : "Fly around the current model"
+              }
+              onClick={() => {
+                choose(null);
+                enterRange(true);
+              }}
+            >
+              <Icon name="fly" size={17} /> Flight mode
+            </button>
+          </div>
+          <div className="stage-tools">
+            <button
+              className="compact-btn"
+              title="Fit model (F)"
+              aria-label="Fit model"
+              onClick={() => {
+                camera("perspective");
+              }}
+            >
+              <Icon name="reset" />
+            </button>
+            <select
+              aria-label="Camera angle"
+              value=""
+              onChange={(e) => {
+                camera(e.target.value as CameraView);
+              }}
+            >
+              <option value="" disabled>
+                Views
+              </option>
+              {options.context !== false && tab !== "motion" && (
+                <option value="scene">Scene view</option>
+              )}
+              {displayed?.player && <option value="portrait">Portrait</option>}
+              {cameras.map((c) => (
+                <option key={c} value={c}>
+                  {titleCase(c)}
+                </option>
+              ))}
+            </select>
+            <button
+              className="compact-btn"
+              title="Auto-rotate (R)"
+              aria-label="Auto-rotate"
+              aria-pressed={options.rotate}
+              onClick={() => {
+                toggle("rotate");
+              }}
+            >
+              <Icon name="spin" />
+            </button>
+            <button
+              className="compact-btn"
+              title="Grid (G)"
+              aria-label="Grid"
+              aria-pressed={options.grid}
+              onClick={() => {
+                toggle("grid");
+              }}
+            >
+              <Icon name="grid" size={18} />
+            </button>
+            <button
+              className="compact-btn"
+              title="Wireframe (W)"
+              aria-label="Wireframe"
+              aria-pressed={options.wireframe}
+              onClick={() => {
+                toggle("wireframe");
+              }}
+            >
+              <Icon name="wire" size={19} />
+            </button>
+          </div>
+          <div className="stage-info" role="status" data-triangles={displayed?.summary.triangles}>
+            {busy
+              ? "Building…"
+              : dirty
+                ? "Draft not applied"
+                : displayed.summary.triangles.toLocaleString() + " triangles"}
+          </div>
+          <span className="stage-hint">
+            Drag to orbit · Scroll to zoom · Right-drag to pan · Click a part
+          </span>
+        </section>
+        <aside className="model-inspector" aria-label="Model inspector">
+          <div
+            className={
+              "inspector-tabs" +
+              (displayed?.player ? " with-rig" : "") +
+              (canDress ? " with-outfit" : "") +
+              (displayed?.interactions ? " with-interactions" : "")
+            }
+          >
+            <button
+              aria-pressed={tab === "parameters"}
+              onClick={() => {
+                open("parameters");
+                scroll.current?.scrollTo(0, 0);
+              }}
+            >
+              <Icon name="sliders" size={17} />
+              Parameters
+            </button>
+            {displayed?.interactions && (
+              <button
+                aria-pressed={tab === "interact"}
+                onClick={() => {
+                  choose(null);
+                  open("interact");
+                  scroll.current?.scrollTo(0, 0);
+                }}
+              >
+                Interact
+              </button>
+            )}
+            {canDress && (
+              <button
+                aria-pressed={tab === "outfit"}
+                onClick={() => {
+                  choose(null);
+                  open("outfit");
+                  scroll.current?.scrollTo(0, 0);
+                }}
+              >
+                Outfit
+              </button>
+            )}
+            {displayed?.player && (
+              <button
+                aria-pressed={tab === "animation"}
+                onClick={() => {
+                  choose(null);
+                  open("animation");
+                  scroll.current?.scrollTo(0, 0);
+                }}
+              >
+                <Icon name="play" size={16} />
+                Animate
+              </button>
+            )}
+            {displayed?.player && (
+              <button
+                aria-pressed={tab === "motion"}
+                disabled={displayed.look.key !== item.key}
+                onClick={() => {
+                  choose(null);
+                  open("motion");
+                  scroll.current?.scrollTo(0, 0);
+                }}
+              >
+                <Icon name="spark" size={16} /> Motion
+              </button>
+            )}
+            <button
+              aria-pressed={tab === "details"}
+              disabled={!displayed}
+              onClick={() => {
+                open("details");
+                scroll.current?.scrollTo(0, 0);
+              }}
+            >
+              <Icon name="layers" size={17} />
+              Inspect
+            </button>
+          </div>
+          <div className="inspector-scroll" ref={scroll}>
+            {!range &&
+              tab === "motion" &&
+              displayed?.player &&
+              displayed.look.key === item.key &&
+              engine.current &&
+              dock.current && (
+                <Suspense fallback={<p>Loading animation providers…</p>}>
+                  <MotionEditor
+                    player={displayed.player}
+                    viewer={engine.current}
+                    session={session}
+                    item={item}
+                    values={displayed.look.values}
+                    choose={(values) => {
+                      editChecked(values, true);
+                    }}
+                    saved={saved}
+                    capture={capture}
+                    dock={dock.current}
+                    save={save}
+                    parameters={() => {
+                      open("parameters");
+                      scroll.current?.scrollTo(0, 0);
+                    }}
+                  />
+                </Suspense>
+              )}
+            {!range && tab === "interact" && displayed?.interactions && (
+              <InteractionPanel player={displayed.interactions} />
+            )}
+            {tab === "animation" && displayed?.player && (
+              <RigInspector player={displayed.player} camera={camera} />
+            )}
+            {tab === "outfit" && (
+              <OutfitPanel
+                catalog={catalog}
+                cards={cards}
+                look={look}
+                active={selected?.provider ?? ""}
+                select={select}
+                apply={(next) => {
+                  changeLook(next, true);
+                }}
+              />
+            )}
+            {(tab === "parameters" || tab === "outfit") && (
+              <>
+                {tab === "parameters" && (
+                  <ModelPrompt
+                    key={"prompt:" + item.key}
+                    item={item}
+                    values={look.values}
+                    inputRevision={inputRevision}
+                    session={session}
+                    generate={(values) => {
+                      editChecked(values, true);
+                    }}
+                  />
+                )}
+                {tab === "parameters" && !!look.outfit.length && (
+                  <p className="outfit-notice">
+                    Editing the body under your outfit. Clear the outfit to restore built-in
+                    clothing controls.
+                  </p>
+                )}
+                {(tab === "parameters" || worn) && (
+                  <Parameters
+                    key={"controls:" + editor.key}
+                    item={editor}
+                    values={controls}
+                    omit={look.outfit.length ? editor.equipmentOmitFields : undefined}
+                    apply={apply}
+                    onInput={() => {
+                      markInput((revision) => revision + 1);
+                    }}
+                  />
+                )}
+                <div className="config-io">
+                  <button
+                    onClick={() => {
+                      save(
+                        new Blob([JSON.stringify(saveLook(look), null, 2)], {
+                          type: "application/json",
+                        }),
+                        item.id + ".json",
+                      );
+                    }}
+                  >
+                    <Icon name="download" size={15} />
+                    Save settings
+                  </button>
+                  <button onClick={() => file.current?.click()}>
+                    <Icon name="upload" size={15} />
+                    Load settings
+                  </button>
+                  <input
+                    hidden
+                    type="file"
+                    accept="application/json,.json"
+                    ref={file}
+                    aria-label="Load settings file"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void read(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+              </>
+            )}
+            {tab === "details" && displayed && (
+              <Details
+                model={displayed.model}
+                summary={displayed.summary}
+                index={index}
+                choose={choose}
+                isolate={options.isolate}
+                toggle={() => {
+                  toggle("isolate");
+                }}
+              />
+            )}
+          </div>
+          {(error || message) && (
+            <div className="gallery-warning" role={error ? "alert" : "status"}>
+              {error || message}
+            </div>
+          )}
+          {(tab === "parameters" || tab === "outfit") && (
+            <div className="apply-model">
+              <DraftTools
+                noControls={tab === "outfit" && !worn}
+                undo={
+                  edit.before.length
+                    ? () => {
+                        move("before");
+                      }
+                    : undefined
+                }
+                redo={
+                  edit.after.length
+                    ? () => {
+                        move("after");
+                      }
+                    : undefined
+                }
+                randomize={() => {
+                  apply(variation(editor, controls));
+                }}
+                reset={() => {
+                  apply(editor.presets[0]?.values ?? {});
+                }}
+              />
+              <div>
+                <label title="Rebuild automatically after you finish editing">
+                  <input
+                    type="checkbox"
+                    checked={auto}
+                    onChange={(e) => {
+                      setAuto(e.target.checked);
+                    }}
+                  />
+                  Live update
+                </label>
+                <button
+                  className="build-model"
+                  disabled={busy && !pending}
+                  onClick={() => {
+                    submit({ ...look });
+                  }}
+                >
+                  {busy ? "Building…" : "Regenerate"}
+                </button>
+              </div>
+            </div>
+          )}
+        </aside>
+        <div className="score-dock" ref={dock} />
+      </div>
+    </main>
+  );
+}

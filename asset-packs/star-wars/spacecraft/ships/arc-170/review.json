@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "hd.jpg",
+      "camera": [16.6, 14.36, 18.2, 0, 3.23, -0.35, 0.639],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "boarding.jpg",
+      "camera": [4.57, 8.93, 0.791, 0, 2.788, 0.379, 0.586],
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "values": { "gear": false }
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "pilot.jpg",
+      "camera": [0, 2.92, 1.548, 0, 2.551, 2.59, 1.18],
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "values": { "gear": false }
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "navigator.jpg",
+      "camera": [-0.468, 3.788, -1.594, 0.073, 2.705, -0.229, 1.034],
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "values": { "gear": false }
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "rear.jpg",
+      "camera": [-12.53, 10.9, -19.37, 0, 3.25, -0.81, 0.651],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "socket.jpg",
+      "camera": [1.45, 6.306, -3.591, 0, 4.503, -2.598, 0.558],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "empty.jpg",
+      "camera": [1.74, 5.24, -3.984, 0, 3.25, -2.632, 0.703],
+      "preset": 2,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "deck.jpg",
+      "camera": [9.2, 11.2, 19.13, 0, 2, -0.418, 0.693],
+      "preset": 1,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "mid.jpg",
+      "camera": [16.6, 14.36, 18.2, 0, 3.23, -0.35, 0.639],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": { "lod": "mid" }
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "far.jpg",
+      "camera": [16.6, 14.36, 18.2, 0, 3.23, -0.35, 0.639],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": { "lod": "far" }
+    }
+  ]
+}

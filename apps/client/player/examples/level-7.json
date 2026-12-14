@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "fccee3122af9248f48efd50b3d8c9e7e1d60c37d03fea87e1f09d1b7df3b3594",
+  "setting": "levels:interior",
+  "defaultSeed": "71707",
+  "intent": {
+    "commit": { "allowPartial": false, "evidence": "staticGeometry", "extent": "declaredRoles" },
+    "constraints": [
+      {
+        "args": [
+          { "ref": "level" },
+          "{\"finish\":{\"abandonment\":0.24,\"basalt\":5721150,\"blockLength\":0.85,\"calcite\":13087379,\"courses\":9,\"damage\":0.18,\"deck\":8549989,\"deckJoints\":0,\"edgeTrim\":0,\"grille\":0,\"guidance\":0,\"lamps\":0,\"metal\":0,\"mortar\":0.021,\"overhead\":0,\"panels\":0,\"pipes\":0,\"portalLight\":0,\"rib\":6772809,\"ribs\":0.78,\"rings\":0,\"roughness\":0.89,\"scree\":0.23,\"stone\":0.87,\"strata\":0.61,\"stripes\":0,\"tilePitch\":0.95,\"trim\":0.15,\"wall\":10324853,\"windows\":0},\"height\":4,\"links\":[{\"bearing\":0,\"endProfile\":\"arch\",\"finish\":{\"courses\":6,\"scree\":0.13},\"from\":\"arcade\",\"id\":\"descent\",\"profile\":\"vault\",\"rise\":-4,\"run\":17,\"stairs\":true,\"to\":\"landing\",\"turn\":-32},{\"bearing\":0,\"finish\":{\"abandonment\":0.38,\"archRise\":0.53,\"basalt\":4536111,\"bay\":2.1,\"blockLength\":0.85,\"calcite\":14006929,\"courses\":11,\"damage\":0.37,\"deck\":8549989,\"deckJoints\":0,\"edgeTrim\":0,\"grille\":0,\"guidance\":0,\"lamps\":0,\"metal\":0,\"mortar\":0.021,\"overgrowth\":0.15,\"overhead\":0,\"panels\":0,\"pipes\":0,\"portalLight\":0,\"recessRows\":2,\"reveal\":0.22,\"rib\":12231299,\"ribs\":0.78,\"rings\":0,\"roughness\":0.89,\"scree\":0.23,\"stone\":0.87,\"strata\":0.61,\"stripes\":0,\"tilePitch\":0.95,\"trim\":0.15,\"wall\":9336935,\"wetness\":0.26,\"windows\":0},\"from\":\"landing\",\"id\":\"ossuary\",\"run\":13,\"to\":\"vault\",\"turn\":0}],\"profile\":\"arch\",\"rooms\":[{\"depth\":11,\"finish\":{\"abandonment\":0,\"accent\":4932438,\"archPoint\":0.86,\"archRise\":0.61,\"basalt\":8746848,\"bay\":3,\"blockLength\":0.85,\"calcite\":15715968,\"contrastingTiles\":1,\"courses\":7,\"damage\":0,\"deck\":13221548,\"deckJoints\":0,\"edgeTrim\":0,\"glass\":0.19,\"grille\":0,\"guidance\":0,\"lamps\":0,\"metal\":0,\"mortar\":0.021,\"mullions\":1,\"overhead\":0,\"panels\":0,\"pipes\":0,\"plinth\":0.18,\"portalLight\":0,\"recessRows\":1,\"reveal\":0.2,\"rib\":9462833,\"ribs\":0.78,\"rings\":0,\"roughness\":0.4,\"scree\":0,\"stone\":0.41,\"strata\":0.61,\"stripes\":0,\"tilePitch\":0.95,\"transoms\":2,\"trim\":0.15,\"wall\":14142386,\"windowHead\":0.86,\"windowSill\":0.31,\"windowSpan\":0.53,\"windows\":0.51},\"height\":7,\"id\":\"arcade\",\"shape\":\"box\",\"width\":15},{\"depth\":8,\"height\":5.1,\"id\":\"landing\",\"shape\":\"box\",\"width\":10},{\"depth\":10,\"finish\":{\"abandonment\":0.38,\"archRise\":0.53,\"basalt\":4536111,\"bay\":2.1,\"blockLength\":0.85,\"calcite\":14006929,\"courses\":11,\"damage\":0.37,\"deck\":8549989,\"deckJoints\":0,\"edgeTrim\":0,\"grille\":0,\"guidance\":0,\"lamps\":0,\"metal\":0,\"mortar\":0.021,\"overgrowth\":0.15,\"overhead\":0,\"panels\":0,\"pipes\":0,\"portalLight\":0,\"recessRows\":2,\"reveal\":0.22,\"rib\":12231299,\"ribs\":0.78,\"rings\":0,\"roughness\":0.89,\"scree\":0.23,\"stone\":0.87,\"strata\":0.61,\"stripes\":0,\"tilePitch\":0.95,\"trim\":0.15,\"wall\":9336935,\"wetness\":0.26,\"windows\":0},\"height\":5,\"id\":\"vault\",\"shape\":\"box\",\"width\":12}],\"seed\":902,\"width\":4.3}"
+        ],
+        "id": "layout",
+        "op": "levels:matchesGraph",
+        "strength": "hard"
+      }
+    ],
+    "entities": [{ "id": "level", "reuse": "new", "type": "levels:Assembly" }],
+    "extent": { "min": [-1032, -1032, -1032], "max": [1032, 1032, 1032], "unit": "m" },
+    "seed": "71707",
+    "expectedRevision": 0
+  }
+}

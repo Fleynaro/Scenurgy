@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "coruscant-terrain",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "plazas.jpg"
+    },
+    {
+      "pack": "star-wars",
+      "model": "coruscant-terrain",
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "file": "canyon.jpg",
+      "camera": [-227, 293, -652, 126, -109, 96, 0.72]
+    }
+  ]
+}

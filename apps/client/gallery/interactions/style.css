@@ -1,0 +1,101 @@
+.model-inspector .inspector-tabs.with-interactions {
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+}
+.model-inspector .inspector-tabs.with-interactions button {
+  font-size: 0.83rem;
+  padding-inline: 5px;
+}
+.model-inspector .inspector-tabs.with-interactions svg {
+  display: none;
+}
+.interaction-panel,
+.interaction-card,
+.interaction-target,
+.interaction-panel > label {
+  display: grid;
+  gap: 10px;
+}
+.interaction-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 15px;
+}
+.interaction-panel > p,
+.flight-interaction > p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.interaction-reading,
+.interaction-target span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.interaction-reading strong,
+.interaction-card small {
+  overflow-wrap: anywhere;
+}
+.interaction-reading output,
+.interaction-target b {
+  font: 0.93rem var(--mono);
+  color: var(--accent);
+}
+.interaction-panel select {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+}
+.interaction-panel > label,
+.interaction-card,
+.interaction-target {
+  min-width: 0;
+}
+.interaction-target input {
+  width: 100%;
+  min-height: 26px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.interaction-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.interaction-actions button,
+.interaction-home {
+  min-height: 40px;
+  padding-inline: 5px;
+}
+.interaction-home {
+  background: none;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+.flight-interaction {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 7px);
+  width: min(320px, calc(100vw - 2 * var(--inner)));
+  padding: 11px;
+  max-height: 55dvh;
+  overflow: auto;
+  border-radius: 13px;
+  background: var(--glass);
+  pointer-events: auto;
+}
+.flight-interaction select {
+  min-height: 38px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.flight-initial {
+  color: var(--accent);
+  font-size: 0.82rem;
+}

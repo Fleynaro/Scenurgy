@@ -1,0 +1,84 @@
+import type { AssetProviderPack } from "@scenurgy/asset-sdk";
+import type { SymbolDefinition } from "@scenurgy/contracts";
+import { roles, street11Roles } from "./construction/assembly";
+import { key } from "./construction/frame";
+import { stock } from "./construction/surface";
+import fence from "./fence";
+import streetLight from "./street-light";
+import planter from "./planter";
+import bollard from "./bollard";
+import shelter from "./shelter";
+import waitingSeats from "./waiting-seats";
+import cycleRack from "./cycle-rack";
+import litterBin from "./litter-bin";
+import directionPost from "./direction-post";
+export { curbMount, type StreetFrame } from "./construction/frame";
+
+/** Discovery is data only: no worker starts, materials or meshes until demand. */
+const street11 = [fence, streetLight, planter, bollard, shelter];
+export const fixtures = [...street11, waitingSeats, cycleRack, litterBin, directionPost];
+/** @param version - SDK edition, not a branch or mutable lock.
+ * @param members - Installed providers. @param vocabulary - Exact stable
+ * part-role order for this edition. Keep v1.0.0 byte-for-byte replayable. */
+function edition(version: string, members: typeof fixtures, vocabulary: readonly string[]) {
+  const manifest = {
+    schemaVersion: 1,
+    namespace: "streetscape",
+    version,
+    dependencies: [],
+    symbols: [
+      ...members.flatMap((f) => f.symbols),
+      ...vocabulary.map(
+        (label): SymbolDefinition => ({ id: key("part." + label), kind: "type", label }),
+      ),
+      ...Array.from(
+        new Set([
+          "ground",
+          "datum",
+          "static-survey",
+          ...Object.values(stock).map((s) => "substance." + s),
+          ...Object.keys(stock).map((s) => "finish." + s),
+        ]),
+        (label): SymbolDefinition => ({ id: key(label), kind: "value", label }),
+      ),
+    ],
+  } as const;
+  const entry = {
+    manifest,
+    link: (pin) => members.map((f) => f.link(pin)),
+  } satisfies AssetProviderPack["current"];
+  return entry;
+}
+/** Hosts control installation, residency and world placement. Each retained
+ * edition links its original operations, never an alias to a newer catalog. */
+export const streetscape = {
+  current: edition("1.2.0", fixtures, roles),
+  retained: [
+    edition(
+      "1.0.0",
+      [fence],
+      [
+        "assembly",
+        "post",
+        "base",
+        "cap",
+        "collar",
+        "rail",
+        "picket",
+        "finial",
+        "brace",
+        "mortar",
+        "block",
+        "coping",
+        "hinge",
+        "handle",
+        "stile",
+        "fastener",
+        "medallion",
+        "band",
+      ],
+    ),
+    edition("1.1.0", street11, street11Roles),
+  ],
+} satisfies AssetProviderPack;
+export const streetscapeManifest = streetscape.current.manifest;

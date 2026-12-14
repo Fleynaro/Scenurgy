@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "28e5bc24bd7a6da4805508d3f022d279cf4588fbd95dddc31cb7bcab6b18cfce",
+  "setting": "layout:workshop",
+  "defaultSeed": "41001",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [
+          {
+            "ref": "worktop"
+          },
+          "trestle"
+        ],
+        "id": "base",
+        "op": "layout:style"
+      },
+      {
+        "args": [
+          {
+            "ref": "worktop"
+          },
+          {
+            "ref": "seat1"
+          }
+        ],
+        "id": "assigned.seat1",
+        "op": "layout:assigned"
+      },
+      {
+        "args": [
+          {
+            "ref": "seat1"
+          },
+          "walnut"
+        ],
+        "id": "finish.seat1",
+        "op": "layout:wood"
+      },
+      {
+        "args": [
+          {
+            "ref": "worktop"
+          },
+          {
+            "ref": "seat2"
+          }
+        ],
+        "id": "assigned.seat2",
+        "op": "layout:assigned"
+      },
+      {
+        "args": [
+          {
+            "ref": "worktop"
+          },
+          {
+            "ref": "seat3"
+          }
+        ],
+        "id": "assigned.seat3",
+        "op": "layout:assigned"
+      },
+      {
+        "args": [
+          {
+            "ref": "worktop"
+          },
+          {
+            "ref": "seat4"
+          }
+        ],
+        "id": "assigned.seat4",
+        "op": "layout:assigned"
+      }
+    ],
+    "entities": [
+      {
+        "id": "worktop",
+        "reuse": "new",
+        "type": "interior:Table"
+      },
+      {
+        "id": "seat1",
+        "reuse": "new",
+        "type": "interior:Chair"
+      },
+      {
+        "id": "seat2",
+        "reuse": "new",
+        "type": "interior:Chair"
+      },
+      {
+        "id": "seat3",
+        "reuse": "new",
+        "type": "interior:Chair"
+      },
+      {
+        "id": "seat4",
+        "reuse": "new",
+        "type": "interior:Chair"
+      }
+    ],
+    "overrides": [
+      {
+        "effect": "orientation",
+        "id": "firstOrientation",
+        "replacement": {
+          "args": [
+            {
+              "ref": "worktop"
+            },
+            {
+              "ref": "seat1"
+            }
+          ],
+          "id": "reverse",
+          "op": "layout:facesAway"
+        },
+        "rule": "layout:service",
+        "selector": {
+          "ref": "seat1"
+        }
+      }
+    ],
+    "extent": {
+      "min": [
+        -4,
+        0,
+        -4
+      ],
+      "max": [
+        4,
+        3,
+        4
+      ],
+      "unit": "m"
+    },
+    "seed": "41001",
+    "contexts": [
+      {
+        "id": "workshop",
+        "roles": [
+          "worktop"
+        ],
+        "defaults": [
+          {
+            "op": "layout:wood",
+            "value": "oak"
+          }
+        ]
+      },
+      {
+        "id": "seating",
+        "parent": "workshop",
+        "roles": [
+          "seat1",
+          "seat2",
+          "seat3",
+          "seat4"
+        ],
+        "defaults": [
+          {
+            "op": "layout:style",
+            "value": "upholstered"
+          }
+        ]
+      }
+    ]
+  }
+}

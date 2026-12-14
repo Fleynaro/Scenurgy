@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "abaeac005418eba2f603f21d04d2822d0684685f36caebd068ae0dba1f1fd840",
+  "setting": "site:setting",
+  "defaultSeed": "556",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [4],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0.75, 0.52, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.24, 0.65, 32],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "rock"
+          }
+        ],
+        "id": "field.rock",
+        "op": "site:paint"
+      },
+      {
+        "args": ["torrent", "river"],
+        "id": "feature.0",
+        "op": "site:feature"
+      },
+      {
+        "args": [
+          "torrent",
+          {
+            "shape": "zone.hills"
+          }
+        ],
+        "id": "feature.0.zone.0",
+        "op": "district:cross"
+      },
+      {
+        "args": [
+          "torrent",
+          {
+            "shape": "zone.meander"
+          }
+        ],
+        "id": "feature.0.zone.1",
+        "op": "district:cross"
+      },
+      {
+        "args": ["canopy", "forest"],
+        "id": "feature.1",
+        "op": "site:feature"
+      },
+      {
+        "args": [
+          "canopy",
+          {
+            "shape": "zone.hills"
+          }
+        ],
+        "id": "feature.1.zone.0",
+        "op": "district:contains"
+      },
+      {
+        "args": ["canopy", 36],
+        "id": "feature.1.area",
+        "op": "site:area"
+      },
+      {
+        "args": ["canopy", "torrent", 3],
+        "id": "feature.1.near",
+        "op": "site:featureNear"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          3,
+          4
+        ],
+        "id": "count.0",
+        "op": "site:count"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          {
+            "ref": "guest"
+          }
+        ],
+        "id": "include.0.0",
+        "op": "site:include"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          "torrent",
+          6
+        ],
+        "id": "coverage.0.0",
+        "op": "site:by"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          "canopy",
+          8
+        ],
+        "id": "coverage.0.1",
+        "op": "site:by"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          {
+            "shape": "zone.hills"
+          }
+        ],
+        "id": "inside.0.0",
+        "op": "site:inside"
+      },
+      {
+        "args": [
+          {
+            "ref": "guest"
+          },
+          "canopy",
+          4
+        ],
+        "id": "coverage.1.0",
+        "op": "site:by"
+      },
+      {
+        "args": [
+          {
+            "ref": "guest"
+          },
+          0.22,
+          0.78,
+          185
+        ],
+        "id": "style1",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "sink"
+          },
+          "canopy",
+          1
+        ],
+        "id": "coverage.2.0",
+        "op": "site:by"
+      },
+      {
+        "args": [
+          {
+            "ref": "sink"
+          },
+          {
+            "shape": "zone.hills"
+          }
+        ],
+        "id": "inside.2.0",
+        "op": "site:inside"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          {
+            "ref": "sink"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      }
+    ],
+    "entities": [
+      {
+        "id": "home",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "guest",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "sink",
+        "reuse": "new",
+        "type": "hollow:Subterranean"
+      }
+    ],
+    "shapes": {
+      "rock": {
+        "bounds": [0, 0, 33, 33],
+        "cellSize": 4,
+        "channel": "site:paint.rock",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [[30, 24, 0.83]],
+        "unit": "1"
+      },
+      "zone.hills": {
+        "kind": "region",
+        "vertices": [
+          [8, 12],
+          [120, 12],
+          [120, 96],
+          [100, 116],
+          [16, 116],
+          [8, 88]
+        ]
+      },
+      "zone.meander": {
+        "kind": "region",
+        "vertices": [
+          [36, 28],
+          [92, 28],
+          [96, 96],
+          [32, 96]
+        ]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [132, 256, 132],
+      "unit": "m"
+    },
+    "seed": "556"
+  }
+}

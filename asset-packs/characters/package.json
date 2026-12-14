@@ -1,0 +1,21 @@
+{
+  "name": "@scenurgy/characters-pack",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./manifest": "./manifest.ts",
+    "./wearables": "./wearables.ts",
+    "./equipment": "./equipment/index.ts",
+    "./gallery": "./gallery.ts",
+    "./parameters": "./human/parameters.ts",
+    "./species": "./species/index.ts"
+  },
+  "dependencies": {
+    "@scenurgy/animations-pack": "0.1.0",
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/generation": "0.1.0"
+  }
+}

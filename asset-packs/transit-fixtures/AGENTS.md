@@ -1,0 +1,16 @@
+# Transit fixtures
+
+Inherit the [root rules](../../AGENTS.md) and [all asset builder acceptance gates](../AGENTS.md).
+
+- Keep each fixture independently measurable. Do not place it, select its neighbours, compose a facility or declare a passage safe here.
+- Provide English documentation of frames, tolerances, units, geometric decisions and failure boundaries. Update each parameter reference, README and one or two actual generated screenshots with the affected builder.
+- Use individually addressable groups, semantic components, stable part and slot keys, physical stock, optical surfaces and real ports. Check independent ray probes, openings and proxy extents.
+- Preserve three real LODs and finite allocations. Recheck replay, substrate, contacts, held-out cases, bad inputs and camera comparisons locally. Disclose unsupported capabilities and outstanding checks.
+- Model independent controls, not an era/style switch. Presets are editable assignments in the very same schema the SDK accepts.
+
+**Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).
+
+## Destructible stock and section materials
+
+Apply the mandatory [solid-fracture and object-specific section-material contract](../AGENTS.md#8-continuous-solid-fracture-and-object-specific-section-materials) to every applicable builder here. A new cut through solid stock may not expose an empty shell; the cut material is authored for that object, not copied from another.

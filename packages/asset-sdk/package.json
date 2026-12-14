@@ -1,0 +1,17 @@
+{
+  "name": "@scenurgy/asset-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./gallery-provider": "./gallery-provider.ts",
+    "./skinned-mesh": "./skinned-mesh.ts",
+    "./rigid-fixture": "./rigid-fixture.ts",
+    "./mechanisms": "./mechanisms.ts"
+  },
+  "dependencies": {
+    "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/telemetry": "0.1.0"
+  }
+}

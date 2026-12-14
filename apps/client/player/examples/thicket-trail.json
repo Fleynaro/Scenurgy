@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "8ebd15c4b433e55b14057fec9e2cebd28bad3a5ee09be5a886809fd1cb89519d",
+  "setting": "site:setting",
+  "defaultSeed": "971033",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3.81],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [39.1, 0.45, 0, 1],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.67, 0.55, 154],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "road"
+          }
+        ],
+        "id": "field.road",
+        "op": "site:paint"
+      },
+      {
+        "args": ["spine", "rock"],
+        "id": "feature.0",
+        "op": "site:feature"
+      },
+      {
+        "args": ["spine", 23],
+        "id": "feature.0.area",
+        "op": "site:area"
+      },
+      {
+        "args": ["grove", "forest"],
+        "id": "feature.1",
+        "op": "site:feature"
+      },
+      {
+        "args": ["grove", 35],
+        "id": "feature.1.area",
+        "op": "site:area"
+      }
+    ],
+    "entities": [],
+    "shapes": {
+      "road": {
+        "bounds": [0, 0, 27, 27],
+        "cellSize": 3.81,
+        "channel": "site:paint.road",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [10, 8, 1],
+          [10, 9, 1],
+          [10, 10, 1],
+          [10, 11, 1],
+          [10, 12, 1],
+          [10, 13, 1],
+          [10, 14, 1],
+          [10, 15, 1],
+          [10, 16, 1],
+          [10, 17, 1],
+          [10, 18, 1],
+          [10, 19, 1]
+        ],
+        "unit": "1"
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [102.87, 256, 102.87],
+      "unit": "m"
+    },
+    "seed": "971033"
+  }
+}

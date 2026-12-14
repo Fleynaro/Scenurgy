@@ -1,0 +1,198 @@
+/* Both active world routes share the same physical canvas and focus treatment.
+   No viewport settings are applied to the standalone Studio or main menu. */
+.workspace [hidden] {
+  display: none !important;
+}
+.workspace {
+  --inset: clamp(1rem, 2.2vw, 1.8rem);
+  --field: color-mix(in srgb, var(--surface) 84%, black);
+  margin-inline: auto;
+  width: min(1440px, 100%);
+  padding: 0 clamp(18px, 5vw, 76px) 2rem;
+  color: var(--ink);
+  font: 1rem/1.5 var(--sans, system-ui);
+}
+.workspace-nav,
+.workspace-nav a,
+.viewer-bar,
+.world-actions,
+.workspace button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.workspace-nav {
+  justify-content: space-between;
+  min-height: 76px;
+  border-bottom: 1px solid var(--line);
+}
+.workspace-nav a {
+  text-decoration: none;
+  color: inherit;
+  min-height: 44px;
+}
+.workspace-nav .workspace-brand {
+  font-size: 1.02rem;
+  letter-spacing: 0.17em;
+  font-weight: 700;
+}
+.workspace-brand svg {
+  color: var(--accent);
+}
+.workspace-nav .workspace-back {
+  font-size: 0.91rem;
+  color: var(--muted);
+}
+.workspace-nav a:hover {
+  color: var(--accent);
+}
+.workspace h1 {
+  margin: 1.5rem 0 0;
+  font-size: clamp(1.95rem, 4vw, 3.15rem);
+  font-weight: 550;
+  line-height: 1.13;
+  letter-spacing: -0.045em;
+}
+.workspace button {
+  justify-content: center;
+  width: auto;
+  min-height: 44px;
+  padding: 0.62rem 1rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 550;
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--panel);
+  line-height: 1.25;
+  transition:
+    background 0.14s,
+    border-color 0.14s;
+}
+.workspace svg {
+  flex-shrink: 0;
+}
+.workspace button:enabled:hover {
+  background: color-mix(in srgb, var(--panel), var(--ink) 7%);
+  border-color: var(--muted);
+}
+.workspace button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.workspace .workspace-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  border-color: transparent;
+}
+.workspace .workspace-primary:enabled:hover {
+  background: color-mix(in srgb, var(--accent), white 20%);
+  border-color: transparent;
+}
+.workspace :is(select, input, textarea) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.7rem;
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--muted) 26%, var(--line));
+  border-radius: 8px;
+  font: inherit;
+  font-size: 1rem;
+}
+.workspace :is(button, select, input, textarea, summary, a):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.workspace canvas {
+  width: 100%;
+  height: min(65vh, 640px);
+  display: block;
+  border-radius: 12px;
+  touch-action: none;
+}
+.workspace canvas:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.workspace :is(output, [role="status"]) {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.workspace .viewer-bar {
+  justify-content: space-between;
+  margin: 1rem 0 0.8rem;
+  gap: 1rem;
+}
+.viewer-bar #status {
+  margin: 0;
+  font-size: 0.97rem;
+}
+.viewer-bar button {
+  flex-shrink: 0;
+}
+.workspace .world-actions {
+  flex-wrap: wrap;
+  margin-top: 0.8rem;
+}
+.world-screen .world-actions:has(#world-stop[hidden]) {
+  display: none;
+}
+.world-actions #world-stop {
+  margin-left: auto;
+}
+#terrain-camera-hint,
+#storage-status {
+  color: var(--muted);
+  margin: 0.8rem 0 0;
+  font-size: 0.9rem;
+}
+#storage-status:empty {
+  display: none;
+}
+.probe-layout output {
+  display: block;
+  font: 0.82rem/1.6 var(--mono, monospace);
+  margin-top: 0.9rem;
+}
+.probe-layout #world-camera-control {
+  margin-top: 1rem;
+  display: block;
+}
+.route-loading {
+  margin: 12vh auto;
+  text-align: center;
+  color: var(--muted);
+}
+@media (max-width: 540px) {
+  .workspace-nav {
+    min-height: 64px;
+    flex-wrap: wrap;
+  }
+  .workspace {
+    padding-inline: min(5vw, 18px);
+  }
+  .workspace-nav .workspace-brand {
+    font-size: 0.8rem;
+  }
+  .workspace-nav .workspace-back {
+    font-size: 0.82rem;
+  }
+  .workspace .viewer-bar {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .workspace canvas {
+    height: 50svh;
+  }
+  .world-actions #world-stop {
+    margin-left: 0;
+  }
+  .world-actions > button {
+    flex-grow: 1;
+  }
+}

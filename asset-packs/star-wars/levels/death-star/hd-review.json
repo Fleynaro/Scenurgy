@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "death-star-flight-bay",
+      "preset": 0,
+      "file": "death-star-flight-bay.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-flight-overlook",
+      "preset": 0,
+      "file": "death-star-flight-overlook.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-light-gallery",
+      "preset": 0,
+      "file": "death-star-light-gallery.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-deck",
+      "preset": 0,
+      "file": "death-star-deck.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 1
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-corridor",
+      "preset": 1,
+      "file": "death-star-station-corridor.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-stair",
+      "preset": 0,
+      "file": "death-star-station-stair.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-spine",
+      "preset": 1,
+      "file": "death-star-station-spine.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-briefing",
+      "preset": 0,
+      "file": "death-star-station-briefing.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-operations",
+      "preset": 0,
+      "file": "death-star-station-operations.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-instrument",
+      "preset": 0,
+      "file": "death-star-station-instrument.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-control",
+      "preset": 0,
+      "file": "death-star-station-control.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-service",
+      "preset": 0,
+      "file": "death-star-station-service.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star-station-shaft",
+      "preset": 0,
+      "file": "death-star-station-shaft.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    }
+  ]
+}

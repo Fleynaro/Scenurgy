@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "18d593e2a21452d01fbf51e53b082c9163256926ff1d2f680e7c939817e475df",
+  "setting": "rock:surveyed",
+  "defaultSeed": "41027",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [
+          {
+            "ref": "section"
+          },
+          {
+            "shape": "route"
+          },
+          {
+            "unit": "m",
+            "value": 2
+          },
+          {
+            "unit": "m",
+            "value": 2
+          }
+        ],
+        "id": "passage",
+        "op": "rock:supportsExteriorPassage"
+      }
+    ],
+    "entities": [
+      {
+        "id": "section",
+        "reuse": "new",
+        "type": "rock:PortalSection"
+      }
+    ],
+    "shapes": {
+      "route": {
+        "kind": "path",
+        "vertices": [
+          [
+            9,
+            2
+          ],
+          [
+            9,
+            11
+          ]
+        ]
+      }
+    },
+    "extent": {
+      "min": [
+        0,
+        -2,
+        0
+      ],
+      "max": [
+        12,
+        7,
+        12
+      ],
+      "unit": "m"
+    },
+    "seed": "41027"
+  }
+}

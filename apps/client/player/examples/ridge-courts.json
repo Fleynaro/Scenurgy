@@ -1,0 +1,413 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "fe56dbf9d26ffe052495d4205f36d0db5740e136d44c777dad4f5f8046e6b8bb",
+  "setting": "site:setting",
+  "defaultSeed": "194913",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [4.22],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [1.7, 0.08, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.4, 0.32, 292],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "forest"
+          }
+        ],
+        "id": "field.forest",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "shape": "rock"
+          }
+        ],
+        "id": "field.rock",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "shape": "height"
+          }
+        ],
+        "id": "field.height",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          "east"
+        ],
+        "id": "facing0",
+        "op": "orientation:facing"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          2
+        ],
+        "id": "floors0",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          0.79,
+          0.58,
+          196
+        ],
+        "id": "style0",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "annex"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "annex"
+          },
+          "north"
+        ],
+        "id": "facing1",
+        "op": "orientation:facing"
+      },
+      {
+        "args": [
+          {
+            "ref": "annex"
+          },
+          2
+        ],
+        "id": "floors1",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "annex"
+          },
+          0.16,
+          0.43,
+          41
+        ],
+        "id": "style1",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          {
+            "ref": "annex"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          {
+            "ref": "desk"
+          }
+        ],
+        "id": "link1",
+        "op": "site:servedBy"
+      },
+      {
+        "args": [
+          {
+            "ref": "desk"
+          },
+          {
+            "ref": "seat"
+          }
+        ],
+        "id": "link2",
+        "op": "site:servedBy"
+      },
+      {
+        "args": [
+          {
+            "ref": "annex"
+          },
+          {
+            "ref": "goods"
+          }
+        ],
+        "id": "link3",
+        "op": "site:servedBy"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          {
+            "shape": "lifted"
+          }
+        ],
+        "id": "study",
+        "op": "rooms:circulation"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          {
+            "shape": "curves"
+          }
+        ],
+        "id": "turn",
+        "op": "rooms:curveAt"
+      },
+      {
+        "args": [
+          {
+            "ref": "annex"
+          },
+          {
+            "shape": "ring"
+          }
+        ],
+        "id": "vault",
+        "op": "rooms:circulation"
+      }
+    ],
+    "entities": [
+      {
+        "id": "hub",
+        "reuse": "new",
+        "type": "rooms:Interior"
+      },
+      {
+        "id": "annex",
+        "reuse": "new",
+        "type": "rooms:Interior"
+      },
+      {
+        "id": "desk",
+        "reuse": "new",
+        "type": "furnish:WritingDesk"
+      },
+      {
+        "id": "seat",
+        "reuse": "new",
+        "type": "furnish:SpindleChair"
+      },
+      {
+        "id": "goods",
+        "reuse": "new",
+        "type": "props:Hamper"
+      }
+    ],
+    "shapes": {
+      "curves": {
+        "directed": true,
+        "edges": [
+          {
+            "from": "d",
+            "id": "edge5",
+            "to": "e"
+          },
+          {
+            "from": "h",
+            "id": "edge6",
+            "to": "f"
+          }
+        ],
+        "kind": "graph",
+        "nodes": ["d", "e", "h", "f"]
+      },
+      "forest": {
+        "bounds": [0, 0, 43, 43],
+        "cellSize": 4.22,
+        "channel": "site:paint.forest",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [21, 20, 0.95],
+          [20, 20, 0.98]
+        ],
+        "unit": "1"
+      },
+      "height": {
+        "bounds": [0, 0, 43, 43],
+        "cellSize": 4.22,
+        "channel": "site:paint.height",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [24, 20, 0.95],
+          [24, 21, 0.78]
+        ],
+        "unit": "1"
+      },
+      "lifted": {
+        "directed": true,
+        "edges": [
+          {
+            "from": "a",
+            "id": "edge0",
+            "to": "h"
+          },
+          {
+            "from": "h",
+            "id": "edge1",
+            "to": "b"
+          },
+          {
+            "from": "h",
+            "id": "edge2",
+            "to": "c"
+          },
+          {
+            "from": "b",
+            "id": "edge3",
+            "to": "d"
+          },
+          {
+            "from": "c",
+            "id": "edge4",
+            "to": "d"
+          },
+          {
+            "from": "d",
+            "id": "edge5",
+            "to": "e"
+          },
+          {
+            "from": "h",
+            "id": "edge6",
+            "to": "f"
+          }
+        ],
+        "kind": "graph",
+        "nodes": ["a", "b", "c", "d", "e", "f", "h"]
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [48.529999999999994, 0, 52.75]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [141.37, 0, 116.05]
+      },
+      "ring": {
+        "directed": true,
+        "edges": [
+          {
+            "from": "a",
+            "id": "edge0",
+            "to": "h"
+          },
+          {
+            "from": "h",
+            "id": "edge1",
+            "to": "b"
+          },
+          {
+            "from": "h",
+            "id": "edge2",
+            "to": "c"
+          },
+          {
+            "from": "b",
+            "id": "edge3",
+            "to": "d"
+          },
+          {
+            "from": "c",
+            "id": "edge4",
+            "to": "d"
+          }
+        ],
+        "kind": "graph",
+        "nodes": ["a", "b", "c", "d", "h"]
+      },
+      "rock": {
+        "bounds": [0, 0, 43, 43],
+        "cellSize": 4.22,
+        "channel": "site:paint.rock",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [23, 20, 0.96],
+          [24, 20, 0.96],
+          [25, 20, 0.96],
+          [23, 21, 0.96],
+          [24, 21, 0.96],
+          [25, 21, 0.96]
+        ],
+        "unit": "1"
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [181.45999999999998, 256, 181.45999999999998],
+      "unit": "m"
+    },
+    "seed": "194913"
+  }
+}

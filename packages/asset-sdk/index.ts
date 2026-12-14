@@ -1,0 +1,140 @@
+export type {
+  AssetBounds,
+  AssetConstruction,
+  AssetLod,
+  AssetPart,
+  AttachmentPort,
+  BodyRecipe,
+  ColliderRecipe,
+  ContactShape,
+  FractureBond,
+  FracturePiece,
+  FracturePolicy,
+  LocalPose,
+  OpticalSurface,
+  PrimitiveShape,
+  SupportPort,
+  SurfaceSlot,
+} from "./construction";
+export type { BuiltAsset, GeometryBatch, SurfaceMapping, SurfaceRange } from "./geometry";
+export type {
+  AssetRecipeRecord,
+  BuildRequest,
+  PreparedAsset,
+  Provider,
+  ProviderBudget,
+  ProviderControl,
+  ProviderData,
+  ProviderInput,
+  ProviderJobToken,
+  ProviderRead,
+  ProviderReadRequest,
+  ProviderResult,
+} from "./provider";
+export {
+  decodePlacedFloorRead,
+  placedFloorSupportQuery,
+  staticFloorSupportQuery,
+} from "./floor-support";
+export type { FloorEvidence, PlacedFloorEvidence, PlacedFloorSource } from "./floor-support";
+export { validateBuiltAsset, validatePreparedAsset } from "./validation";
+export { validateProjectedAssetBindings } from "./projected-bindings";
+export type { AssetProjectionBindings } from "./projected-bindings";
+export type { AssetValidationOptions } from "./validation";
+export type { GeometryReport } from "./check-geometry";
+export { applyPose, composePoses, rotateVector } from "./pose";
+export { checkBounds as validateAssetBounds, checkPose as validateLocalPose } from "./check-values";
+export {
+  assetRecipeLimits,
+  canonicalAssetRecipe,
+  decodeAssetRecipeRecord,
+  hashAssetRecipe,
+  sealAssetRecipe,
+} from "./recipe";
+export type { LinearRgb, SurfaceColor, SurfaceProfile } from "./surface-profile";
+export { linkAssetProvider } from "./link";
+export type {
+  AssetOperation,
+  AssetProviderEdition,
+  AssetProviderPack,
+  InstalledProvider,
+  ProviderLink,
+} from "./link";
+export { encodeTerrainContact, decodeTerrainContact } from "./terrain-contact";
+export type { TerrainContactLimits } from "./terrain-contact";
+export { galleryFlowStride } from "./gallery";
+export { galleryJson } from "./gallery-json";
+export { stagedGallery } from "./gallery-stage";
+export { withGalleryFracture } from "./gallery-fracture-card";
+export { galleryPracticals } from "./gallery-practicals";
+export { GallerySurfaceMapBudget, type GallerySurfaceMap } from "./gallery-surface-map";
+export type {
+  GalleryValues,
+  GalleryField,
+  GalleryPreset,
+  GalleryBuilder,
+  GalleryMesh,
+  GalleryDetail,
+  GalleryStage,
+  GalleryModel,
+} from "./gallery";
+export type {
+  AssetRig,
+  AssetSkin,
+  MotionClip,
+  JointTrack,
+  RigJoint,
+  RigExpression,
+  VertexMorph,
+} from "./rig";
+export { rigBuffers } from "./check-rig";
+export type { EnvironmentField, EnvironmentProjection, EnvironmentProvider } from "./environment";
+export type * from "./motion";
+
+export {
+  canonicalWearableSlots,
+  planWearableComposition,
+  wearableLayers,
+  wearableConflict,
+} from "./wearable";
+export type {
+  BodyMorphChannel,
+  BodyRegionId,
+  CharacterAppearanceTarget,
+  CharacterMorphologyProfile,
+  EquippedWearable,
+  OutfitRecipe,
+  WearableCompositionPlan,
+  WearableDefinition,
+  WearableDiagnostic,
+  WearableFitProfile,
+  WearableLayer,
+  WearableRigProfile,
+  WearableSlotDefinition,
+  WearableSlotId,
+} from "./wearable";
+export { defineWearable } from "./equipment/contract";
+export type {
+  EquipmentAnchor,
+  EquipmentBody,
+  OutfitItem,
+  OutfitPreset,
+  WearableFitContext,
+  WearableBuilder,
+  WearableProvider,
+} from "./equipment/contract";
+export { fittedShell, rigidSkin, outwardTriangle } from "./equipment/fit";
+export { checkedGalleryValues } from "./gallery-values";
+export { WearableMesh, wearableBounds, wearableColor } from "./wearable-mesh";
+export type { WearableFinish, WearableRing, WearablePoint } from "./wearable-mesh";
+export { verticalBearing, verticalBearingRecipeField } from "./vertical-bearing";
+export type {
+  VerticalMountCandidate,
+  VerticalMountReference,
+  VerticalMountMaterializer,
+  VerticalPatch,
+} from "./vertical-bearing";
+export type { FractureComponent, FractureCoreKind, FractureRecipe } from "./gallery-fracture";
+export { galleryContactRadius } from "./gallery-fracture";
+
+export * from "./gallery-light-controls";

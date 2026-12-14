@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "buildings",
+      "model": "houses",
+      "preset": 0,
+      "file": "houses.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "buildings",
+      "model": "apartments",
+      "preset": 0,
+      "file": "apartments.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "buildings",
+      "model": "commercial",
+      "preset": 0,
+      "file": "commercial.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "buildings",
+      "model": "industrial",
+      "preset": 0,
+      "file": "industrial.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

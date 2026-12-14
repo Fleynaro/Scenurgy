@@ -1,0 +1,12 @@
+# Temple masonry and fittings
+
+[Builder contracts, controls and measured examples](../README.md) · [Public exports](../index.ts)
+
+The helpers construct **components inside an owner**, not extra gallery rooms. A `Stock` belongs to exactly one call and one LOD. Create a named `Piece` under `stock.room` using `child(key, role, localOffset, yaw, peel)`. Positive Y rotation sends the local +Z face towards +X. The optional inspection mask propagates to children, not physical contact. `mount(key, role, offset, yaw, load)` also pairs the owner's support and the child's foot at the same pose.
+
+- [Stock](stock.ts) batches by finish and peel layer. One part can occupy many draws. One draw can contain many contiguous, individually pickable surface ranges. `solid` emits both streams; `skin` is optical relief only; `proxy` supplies a fixed collision envelope only. The part path, not a temporary batch number, is the identity.
+- [Masonry](masonry.ts): `endWall` receives a wall sign, floor elevations and optional wall height, then appends real sockets to the supplied list. `windowBay` pieces occupy local XY with +Z into the hall. Sill, spring, horizontal radius and rise describe an actual opening with a solid, transmitting pane. `arch` sweeps a rectangular band between concentric elliptical profiles. `blindDoor` requires a backing panel and creates **no** port. `column` and `effigy` revolve vertical radius profiles independently of contact detail.
+- [Coatings](surfaces.ts) bind named visual finishes to PBR responses. Mineral texture generation reuses the Theed stone chart. Transmissive glass and emitting opaque diffusers are separate materials. At LOD2, facade boundaries remain but no quarry allocation survives.
+- [Sealing](seal.ts) exports `finishTempleHall(stock, sockets)` at the package boundary. It checks the room lease, fingerprints physical triangles and retains an intact resident model for `verifyJediHall`. The returned static body has no simulated fracture or moving-door contract.
+
+Additional reusable component entry points: [racks, reading stations and memorials](../archives/fittings.ts), [paired flights](../skylight/stairs.ts), [capsule glazing](../skylight/roof.ts) and [standards, light bowls and pavement](../processional/ornament.ts). The public room examples show all three detail levels. Every fitting is assembled at a local frame; these functions do not decide where the next room is.

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "1193998f689c65d41de6499d3df496869c93d85c2a8d28bb4d6f534e6d41576e",
+  "setting": "layout:workshop",
+  "defaultSeed": "41047",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "equip",
+        "op": "layout:seatedWork"
+      }
+    ],
+    "entities": [],
+    "extent": {
+      "min": [-4, 0, -4],
+      "max": [4, 3, 4],
+      "unit": "m"
+    },
+    "seed": "41047"
+  }
+}

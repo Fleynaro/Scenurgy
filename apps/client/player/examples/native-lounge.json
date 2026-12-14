@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "f0cd440db08abdc0d22d69b859e7d9d90eafd8b75a275513550fbb5a328d6bb7",
+  "setting": "site:setting",
+  "defaultSeed": "123497",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [2.7],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0.09, 0, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.63, 0.37, 118],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "hill-room"
+          }
+        ],
+        "id": "use.0.0",
+        "op": "built:use.Habitable"
+      },
+      {
+        "args": [
+          {
+            "ref": "hill-room"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "hill-room"
+          },
+          1
+        ],
+        "id": "floors0",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "rim-house"
+          }
+        ],
+        "id": "use.1.0",
+        "op": "built:use.Habitable"
+      },
+      {
+        "args": [
+          {
+            "ref": "rim-house"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "rim-house"
+          },
+          1
+        ],
+        "id": "floors1",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "honey-seat"
+          },
+          0.18,
+          0.77,
+          46
+        ],
+        "id": "style2",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "violet-seat"
+          },
+          0.93,
+          0.52,
+          275
+        ],
+        "id": "style3",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "hill-room"
+          },
+          {
+            "ref": "honey-seat"
+          }
+        ],
+        "id": "link0",
+        "op": "site:servedBy"
+      },
+      {
+        "args": [
+          {
+            "ref": "rim-house"
+          },
+          {
+            "ref": "violet-seat"
+          }
+        ],
+        "id": "link1",
+        "op": "site:servedBy"
+      }
+    ],
+    "entities": [
+      {
+        "id": "hill-room",
+        "reuse": "new",
+        "type": "built:Housing"
+      },
+      {
+        "id": "rim-house",
+        "reuse": "new",
+        "type": "built:Housing"
+      },
+      {
+        "id": "honey-seat",
+        "reuse": "new",
+        "type": "furnish-lounge:Sofa"
+      },
+      {
+        "id": "violet-seat",
+        "reuse": "new",
+        "type": "furnish-lounge:Sofa"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [22.950000000000003, 0, 47.25]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [68.85000000000001, 0, 31.05]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [91.80000000000001, 256, 91.80000000000001],
+      "unit": "m"
+    },
+    "seed": "123497"
+  }
+}
