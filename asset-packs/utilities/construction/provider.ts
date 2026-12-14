@@ -217,15 +217,7 @@ export function register<F extends Fields>(model: Builder<F>, info: Card<F>) {
         if (level < 0) throw RangeError("Unknown utility detail");
         const settings = decode(raw);
         const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryFixture(
-          manifest,
-          link,
-          settings,
-          level,
-          0,
-          palette(settings, level),
-          model,
-        );
+        return buildGalleryFixture(manifest, link, settings, level, 0, palette(settings), model);
       },
     };
   }
@@ -240,7 +232,7 @@ export function register<F extends Fields>(model: Builder<F>, info: Card<F>) {
       return {
         construction: work.describe(id, info.kg),
         geometry: work.materialize(level, signal ?? inert.signal),
-        palette: palette(settings, level),
+        palette: palette(settings),
       };
     },
   } as const;

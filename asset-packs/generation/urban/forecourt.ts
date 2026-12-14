@@ -57,6 +57,7 @@ function forecourt(r: ResolveRequest) {
     meshes.push({
       part: id,
       material: kerb ? "paving-edge" : "paving",
+      stock: kerb ? "stone" : historic ? "ashlar" : "paving",
       color: colour,
       metallic: 0.01,
       roughness: kerb ? 0.75 : 0.88,

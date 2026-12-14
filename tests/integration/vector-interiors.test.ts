@@ -121,6 +121,16 @@ describe("Vector interiors | independent physical witnesses", () => {
         }
       }
     expect(rooms.every((r) => ids.has(r.id))).toBe(true);
+    // This path consumes native buildModule output, not a decorated Gallery card.
+    // Both envelope families must carry the provider's finish through instancing.
+    for (const module of [...rooms, ...graph]) {
+      const deck = module.meshes.find((m) => m.material === "levels:deck");
+      const lining = module.meshes.find(
+        (m) => m.material === "levels:wall" || m.material === "levels:basalt",
+      );
+      expect(deck?.stock).toBeDefined();
+      expect(lining?.stock).toBeDefined();
+    }
     expect(all.some((i) => i.providerId.startsWith("furniture."))).toBe(true);
     expect(
       all.every((i) =>

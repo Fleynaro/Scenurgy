@@ -1,3 +1,4 @@
+import { facing } from "../surface";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { finishes, type Finish } from "../houses/draft";
 import { houses } from "../houses/symbols";
@@ -170,6 +171,7 @@ export function palette(p: Industrial): Readonly<Record<string, GalleryFinish>> 
         houses.paint(role),
         {
           ...finish,
+          ...facing(role, stock[role], true),
           rgb: tint(finish.rgb, stain, wear),
           roughness: finish.roughness + (1 - finish.roughness) * wear,
           // Wall staining spans bays. Small sections use a finer scale. A little

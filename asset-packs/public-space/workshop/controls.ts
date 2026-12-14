@@ -103,9 +103,9 @@ export type Finish = keyof typeof substances;
 /** @param finish - Appearance. Fractions deliberately consistent with the preview. */
 export const transmission = (finish: Finish) =>
   finish === "water" ? 0.34 : finish === "glass" ? 0.67 : 0;
-/** @param values - Checked settings. @param level - Omit grain shading at distance.
+/** @param values - Checked settings.
  * @returns Only populated swatches. No scene lights, effects or world material slots are installed. */
-export function finishes(values: GalleryValues, level: number) {
+export function finishes(values: GalleryValues) {
   const result: Record<string, GalleryFinish> = {};
   const shine = Number(values.polish),
     wear = Number(values.wear);
@@ -119,14 +119,31 @@ export function finishes(values: GalleryValues, level: number) {
       weathering: wear,
       clearFinish: 0.35 * shine,
     };
-    let f: GalleryFinish = hard;
-    if (clear) f = { rgb, roughness: 0.09, opacity: 1 - clear };
-    else if (name === "trim") f = { ...hard, metallic: 0.74 };
-    else if (name === "timber")
-      f = { ...hard, detail: { kind: "grain", strength: level === 2 ? 0 : 0.84 } };
+    // One fixture can combine painted iron, bare fittings and sawn timber;
+    // appearance is per finish, never a single treatment on the whole bench.
+    let f: GalleryFinish =
+      name === "metal" || name === "paint" ? { ...hard, stock: "enamel" } : hard;
+    if (clear)
+      f = {
+        rgb,
+        roughness: 0.09,
+        opacity: 1 - clear,
+        ...(name === "glass" ? { stock: "glass" as const } : {}),
+      };
+    else if (name === "trim") f = { ...hard, stock: "metal", metallic: 0.74 };
+    else if (name === "timber") f = { ...hard, stock: "timber" };
     else if (name === "light") f = { rgb, emission: Number(values.emission), roughness: 0.32 };
     else if (name === "stone" || name === "cord" || name === "pad")
-      f = { rgb, roughness: 0.93 - 0.25 * shine, weathering: wear };
+      f = {
+        rgb,
+        roughness: 0.93 - 0.25 * shine,
+        weathering: wear,
+        ...(name === "stone"
+          ? { stock: "stone" as const }
+          : name === "pad"
+            ? { stock: "rubber" as const }
+            : {}),
+      };
     result[symbol("finish." + name)] = f;
   }
   return result;

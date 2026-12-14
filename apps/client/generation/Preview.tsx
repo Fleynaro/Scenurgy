@@ -134,6 +134,7 @@ export function Preview({
           <option value="eco">Eco</option>
           <option value="standard">Standard</option>
           <option value="hd">HD</option>
+          <option value="ultra">Ultra HD</option>
         </select>
         <button
           title={full ? "Restore" : "Expand"}

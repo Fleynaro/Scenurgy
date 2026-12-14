@@ -96,12 +96,16 @@ A mix not shipped as a preset: the same left bank carries alternately tapered op
 
 A complete module (retained height 1) opens inside the built geometry, following the entrance, bend and signed grade. A closed leaf is viewed from the approach side. Dark openings on the isolated modules are unconnected sockets. The layout is an ungrounded cutaway so a stage floor cannot hide the shell floor. In both modes the same shell supplies surviving diffusers, not luminous wall paint. The day sky is visible through real openings; it is not a wall texture.
 
-[10 capture recipes](context-review.json) · 6 cards. The frames use Chromium and Babylon at 1536 × 864, HD, live lighting and the selected geometry LOD. The largest subject in this set has 14,598 triangles. The maximum observed scene draw count was 50. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
+[10 capture recipes](context-review.json) · 6 cards. The frames use Chromium and Babylon at 1024 × 576, HD, live lighting and the selected geometry LOD. The largest subject in this set has 12,232 triangles. The maximum observed scene draw count was 41. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
+
+These finishes follow the [local construction controls](shell/README.md#local-metre-surface-finishes), not the preset name. Compare the broad painted panels and brushed floor in Engineering spine with the interrupted limestone beds in Limestone bend and the glazed tiles in Hospital ward. The 10 images use the shared stock sampler, with zero additional texture-map bytes reported; this excludes the environment probe, sky and shadows. The sampler adds fragment work, not triangles or individual draws.
+
+At a fixed camera, Engineering spine used 8,142 / 3,686 / 1,426 triangles and 10 / 9 / 4 draws at near / middle / far geometry with HD materials. At near geometry, all four material tiers (Eco, Standard, HD, Ultra HD) kept 635,076 geometry bytes and 10 draws. The far view drops pipe racks and small panel joints, not the wall coating or brushed deck. These are observations of this particular 18 m passage, not global limits.
 
 From the repository root, pass a **new** output directory:
 
 ```sh
-node tools/provider-fixtures/asset-review.mjs review-levels asset-packs/levels/context-review.json
+SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1024 node tools/provider-fixtures/asset-review.mjs review-levels asset-packs/levels/context-review.json
 ```
 
 Inspect each resulting image before replacing the corresponding documentation image. The generated report records the actual camera, geometry and renderer settings. HD controls sampling and material detail independently from geometry. Only the HD captures in this section and the corresponding builder reviews use this setup. Documentation images are never model textures.
@@ -146,7 +150,7 @@ doors and are unchanged. The preview does not generate concealed storage
 pockets, dynamic navigation or button-driven World events. A shutter is a
 rigid lift (not a simulated roll-up curtain) and the iris is a radial slider.
 
-**Bulkhead · split door** · 1,062 triangles · 2 live practicals.
+**Bulkhead · split door** · 420 triangles · 2 live practicals.
 
 ![Deck connector · Bridge climb · native Babylon HD](context-stairs.jpg)
 
@@ -156,9 +160,9 @@ rigid lift (not a simulated roll-up curtain) and the iris is a radial slider.
 
 **Hall & junction · Observation drum** · 8,454 triangles · 2 live practicals.
 
-![Connected level · Meridian observatory · native Babylon HD](context-layout.jpg)
+![Connected level · Independent bulkheads · native Babylon HD](context-layout.jpg)
 
-**Connected level · Meridian observatory** · 14,598 triangles.
+**Connected level · Independent bulkheads** · 12,232 triangles.
 
 ![Passage · Limestone bend · native Babylon HD](context-karst.jpg)
 
@@ -187,7 +191,7 @@ passage is not replaced by a wall. Door leaves, glazing and small fittings
 are distinct from the enclosing sheet. The assembly stays anchored.
 
 This opt-in, local visual state does not edit traversal, physics or a signed
-World recipe. The World worker explicitly requests the ordinary projection;
-only the exact Gallery mineral-grain display hint is omitted from its native
-surface survey. See [structural probes](../../tests/integration/assets/structure-fracture.test.ts)
+World recipe. The World worker requests the ordinary projection. Both paths
+carry the same [exposed finish](shell/README.md#local-metre-surface-finishes)
+per draw; stage lighting and the presentation tier are not saved geometry. See [structural probes](../../tests/integration/assets/structure-fracture.test.ts)
 and [Vector interior integration checks](../../tests/integration/vector-interiors.test.ts).

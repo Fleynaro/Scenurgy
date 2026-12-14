@@ -267,7 +267,7 @@ export function register<D extends Dials>(
           p,
           level,
           0,
-          palette(p, level),
+          palette(p),
           { min: [-48, -48, -48], max: [48, 48, 48] },
           "standard",
           design.joints || design.practicals
@@ -296,7 +296,7 @@ export function register<D extends Dials>(
       return {
         construction: work.describe(id, d.kg),
         geometry: work.emit(level, signal ?? inert.signal),
-        palette: palette(settings, level),
+        palette: palette(settings),
       };
     },
   } as const;
@@ -316,7 +316,7 @@ export function register<D extends Dials>(
         joints: design.joints?.(settings, construction) ?? [],
         materialize: (signal: AbortSignal) => ({
           geometry: work.emit(0, signal),
-          palette: palette(settings, 0),
+          palette: palette(settings),
         }),
       };
     },

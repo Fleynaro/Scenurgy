@@ -96,25 +96,21 @@ export const stock = {
   signal: "diffuser",
 } as const;
 export type Stock = keyof typeof stock;
-/** @param p - Complete checked settings. @param level - Only wood grain fades at far.
+/** @param p - Complete checked settings.
  * @returns PBR inspection descriptors indexed by registered appearance. Roughness
  * stays positive under polished finishes to limit high-frequency highlights. */
-export function palette(p: GalleryValues, level: number) {
+export function palette(p: GalleryValues) {
   const gloss = Number(p.gloss),
     weathering = Number(p.wear);
   const enamel = { roughness: 0.84 - 0.59 * gloss, clearFinish: 0.39 * gloss, weathering };
   const materials: Record<Stock, GalleryFinish> = {
-    body: { ...enamel, rgb: Number(p.body), metallic: 0.44 },
-    trim: { ...enamel, rgb: Number(p.trim), metallic: 0.69 },
-    inset: { ...enamel, rgb: Number(p.inset), metallic: 0.32 },
-    rubber: { rgb: 0x191c20, roughness: 0.92, weathering },
-    ceramic: { ...enamel, rgb: Number(p.ceramic ?? 0xe7e8d8) },
-    stone: { rgb: Number(p.stone ?? 0x999688), roughness: 0.9, weathering },
-    wood: {
-      ...enamel,
-      rgb: Number(p.wood ?? 0x8f623d),
-      detail: { kind: "grain", strength: level === 2 ? 0 : 0.7 },
-    },
+    body: { stock: "enamel", ...enamel, rgb: Number(p.body), metallic: 0.44 },
+    trim: { stock: "metal", ...enamel, rgb: Number(p.trim), metallic: 0.69 },
+    inset: { stock: "enamel", ...enamel, rgb: Number(p.inset), metallic: 0.32 },
+    rubber: { stock: "rubber", rgb: 0x191c20, roughness: 0.92, weathering },
+    ceramic: { stock: "ceramic", ...enamel, rgb: Number(p.ceramic ?? 0xe7e8d8) },
+    stone: { stock: "concrete", rgb: Number(p.stone ?? 0x999688), roughness: 0.9, weathering },
+    wood: { stock: "timber", ...enamel, rgb: Number(p.wood ?? 0x8f623d) },
     signal: {
       rgb: Number(p.signal ?? 0xd5cc92),
       roughness: 0.33,

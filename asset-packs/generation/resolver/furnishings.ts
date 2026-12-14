@@ -107,6 +107,7 @@ function apron(r: ResolveRequest) {
   const meshes = [slab, trim].map((b, i) => ({
     part: b.id,
     material: i ? "nosing" : "stone",
+    stock: i ? ("metal" as const) : ("stone" as const),
     positions: b.positions,
     normals: b.normals,
     indices: b.indices,

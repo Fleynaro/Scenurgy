@@ -142,8 +142,43 @@ export interface GalleryDetail {
 export function galleryFlowStride(detail?: GalleryDetail): 2 | 3 | 4 {
   return detail?.kind === "section" ? 4 : detail?.kind === "laminate" ? 3 : 2;
 }
+/** Optional physical-scale *appearance*, not a substance, style, texture URL or
+ * shader supplied by a provider. Units and treatment meanings are documented
+ * in the renderer README. These wire keys, not their indices, are stable. */
+const galleryStocks = [
+  "brick",
+  "clay",
+  "ashlar",
+  "stone",
+  "plaster",
+  "cast",
+  "concrete",
+  "ceramic",
+  "metal",
+  "enamel",
+  "panel",
+  "timber",
+  "upright",
+  "glass",
+  "rubber",
+  "asphalt",
+  "paving",
+  "gravel",
+  "marking",
+] as const;
+export type GalleryStock = (typeof galleryStocks)[number];
+
+/** @param input - Value received from a presentation worker.
+ * @returns True only for a supported material treatment, never an inherited object key. */
+export function isGalleryStock(input: unknown): input is GalleryStock {
+  return typeof input === "string" && galleryStocks.some((id) => id === input);
+}
+
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
+  /** Optional local-metre stock. Authored maps and explicit detail (including
+   * fracture sections) take precedence. Rigid lit geometry only. */
+  readonly stock?: GalleryStock;
   /** Optional analytic optical finish on a closed convex shell with outward
    * normals. Thickness is (outer−inner)/outer in (0,0.25]; density is in [0,1].
    * Uses tint plus live light, not emission. No physical volume or occlusion

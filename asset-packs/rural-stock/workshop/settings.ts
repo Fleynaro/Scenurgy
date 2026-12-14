@@ -130,15 +130,20 @@ export function palette(p: GalleryValues, level: number) {
   const stone = { roughness: 0.92, weathering: Number(p.wear) };
   const straw = { roughness: 0.94, weathering: Number(p.wear), detail: grain };
   const finishes: Record<Stock, GalleryFinish> = {
-    wood: { ...coated, rgb: rgb("wood", 0x91663c), detail: grain },
-    metal: { ...coated, rgb: rgb("metal", 0x4e7378), metallic: 0.48 },
-    trim: { ...coated, rgb: rgb("trim", 0xcca36b), metallic: 0.76 },
-    stripe: { ...coated, rgb: rgb("stripe", 0xf4eacf) },
-    glass: { rgb: rgb("glass", 0x82d3d8), roughness: 0.09, opacity: 1 - transmission("glass") },
+    wood: { stock: "timber", ...coated, rgb: rgb("wood", 0x91663c) },
+    metal: { stock: "enamel", ...coated, rgb: rgb("metal", 0x4e7378), metallic: 0.48 },
+    trim: { stock: "metal", ...coated, rgb: rgb("trim", 0xcca36b), metallic: 0.76 },
+    stripe: { stock: "enamel", ...coated, rgb: rgb("stripe", 0xf4eacf) },
+    glass: {
+      stock: "glass",
+      rgb: rgb("glass", 0x82d3d8),
+      roughness: 0.09,
+      opacity: 1 - transmission("glass"),
+    },
     water: { rgb: rgb("water", 0x47a1ae), roughness: 0.14, opacity: 1 - transmission("water") },
     rubber: { rgb: rgb("rubber", 0x232626), roughness: 0.86 },
-    stone: { ...stone, rgb: rgb("stone", 0xa8947b) },
-    ashlar: { ...stone, rgb: rgb("ashlar", 0x82684d) },
+    stone: { stock: "stone", ...stone, rgb: rgb("stone", 0xa8947b) },
+    ashlar: { stock: "stone", ...stone, rgb: rgb("ashlar", 0x82684d) },
     straw: { ...straw, rgb: rgb("straw", 0xd1963c) },
     fibre: { ...straw, rgb: rgb("fibre", 0xf1cd7a) },
     rope: {
@@ -146,7 +151,7 @@ export function palette(p: GalleryValues, level: number) {
       rgb: rgb("rope", 0x674225),
       detail: { kind: "weave", strength: level === 0 ? 0.74 : 0 },
     },
-    tile: { ...coated, rgb: rgb("tile", 0xad4830) },
+    tile: { stock: "clay", ...coated, rgb: rgb("tile", 0xad4830) },
   };
   return Object.fromEntries(Object.entries(finishes).map(([s, v]) => [key("finish." + s), v]));
 }

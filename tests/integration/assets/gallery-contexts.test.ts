@@ -165,11 +165,16 @@ describe("Levels shell context", () => {
     expect(cut.stage?.floor).toBe("none");
     expect(cut.stage?.lights).toEqual([]);
   });
-  it("selects mineral microstructure from emitted material and leaves the distant projection alone", async () => {
-    const close = await show(levels, "corridor", { lod: 0, cut: 1 }, 5),
-      far = await show(levels, "corridor", { lod: 2, cut: 1 }, 5);
-    expect(close.meshes.some((m) => m.detail?.kind === "grain")).toBe(true);
-    expect(far.meshes.every((m) => m.detail === undefined)).toBe(true);
+  it("keeps mineral stock when geometry coarsens without a competing near-only grain pass", async () => {
+    for (const lod of [0, 1, 2]) {
+      const model = await show(levels, "corridor", { lod, cut: 1 }, 5);
+      const mineral = model.meshes.filter(
+        (m) => m.material === "levels:basalt" || m.material === "levels:calcite",
+      );
+      expect(mineral).toHaveLength(2);
+      expect(mineral.every((m) => m.stock === "stone" && !m.detail && !m.surfaceMap)).toBe(true);
+      expect(model.meshes.find((m) => m.material === "levels:deck")?.stock).toBe("stone");
+    }
   });
   it("derives spill after cutting and retains no phantom illumination in unpowered stock", async () => {
     const lit = await show(levels, "corridor", { cut: 1 }),

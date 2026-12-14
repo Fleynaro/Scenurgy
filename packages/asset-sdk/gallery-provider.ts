@@ -1,7 +1,7 @@
 import { galleryArticulation, type GalleryJoint } from "./gallery-articulation";
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { PackPin } from "@scenurgy/contracts";
-import type { GalleryDetail, GalleryMesh, GalleryModel } from "./gallery";
+import type { GalleryDetail, GalleryMesh, GalleryModel, GalleryStock } from "./gallery";
 import type { AssetBounds, AssetConstruction, SurfaceSlot } from "./construction";
 import type { BuiltAsset, GeometryBatch, SurfaceRange } from "./geometry";
 import type { InstalledProvider } from "./link";
@@ -11,6 +11,8 @@ import { validateBuiltAsset } from "./validation";
 
 /** Worker-side swatch for a prepared appearance. RGB is packed sRGB8. */
 export interface GalleryFinish {
+  /** Opt a rigid swatch into procedural metre-scale PBR, independent of mesh LOD. */
+  readonly stock?: GalleryStock;
   /** Optional small-scale texture. A fibre finish requires a UV0 chart. */
   readonly detail?: GalleryDetail;
   /** Packed hexadecimal sRGB8, for example 0xbb8844. */ readonly rgb: number;
@@ -195,6 +197,7 @@ export function projectBuiltAsset(
       color: [((rgb >>> 16) & 255) / 255, ((rgb >>> 8) & 255) / 255, (rgb & 255) / 255],
       roughness,
       metallic: metallic ?? 0,
+      ...(finish.stock === undefined ? {} : { stock: finish.stock }),
       ...(finish.detail ? { detail: finish.detail } : {}),
       ...(finish.detail?.kind === "fibres" && batch.mapping.kind === "uv0"
         ? { flow: batch.mapping.uv }

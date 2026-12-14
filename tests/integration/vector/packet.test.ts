@@ -72,6 +72,18 @@ describe("Vector Worker admission and storage", () => {
     expect(() => readPacket(packet, stamp)).toThrow(/buffer/u);
   });
 
+  it("retains a known finish alongside a parent texture, but rejects arbitrary shader names", () => {
+    const { packet } = sample({ stock: "metal" });
+    expect(readPacket(structuredClone(packet), stamp).result.instances[0]?.meshes[0]?.stock).toBe(
+      "metal",
+    );
+    for (const stock of ["__proto__", "metal()", 1, ["clay"]]) {
+      const { packet: bad } = sample();
+      Object.assign(bad.result.instances[0]?.meshes[0] ?? {}, { stock });
+      expect(() => readPacket(bad, stamp)).toThrow(/material stock/u);
+    }
+  });
+
   it("bounds the allocation, not the visible view", () => {
     const tooLarge = new Float32Array(new ArrayBuffer(LIMITS.pageBytes + 4), 0, 9);
     const { packet } = sample({ positions: tooLarge });

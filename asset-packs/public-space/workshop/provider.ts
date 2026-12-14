@@ -207,7 +207,7 @@ export function register<D extends Schema>(
         const p = parse(settings),
           level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
         const { buildGalleryFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryFixture(manifest, link, p, level, 0, finishes(p, level), design);
+        return buildGalleryFixture(manifest, link, p, level, 0, finishes(p), design);
       },
     };
   }
@@ -222,7 +222,7 @@ export function register<D extends Schema>(
       return {
         construction: work.describe(id, meta.kg),
         geometry: work.build(level, signal ?? inert.signal),
-        palette: finishes(settings, level),
+        palette: finishes(settings),
       };
     },
   } as const;

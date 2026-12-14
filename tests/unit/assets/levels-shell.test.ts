@@ -170,6 +170,72 @@ describe("level materialization", () => {
         expect(out.stats.triangles).toBeGreaterThan(30);
       }
   });
+  it("carries each local finish into the assembled shell without linking it to fixture power or LOD", async () => {
+    const plan = planLevel({
+      seed: 19017,
+      rooms: [
+        { id: "m", shape: "box", width: 10, finish: { courses: 6, deckJoints: 1 } },
+        { id: "v", shape: "round", finish: { panels: 0, metal: 0, tilePitch: 0.67, dado: 0.28 } },
+      ],
+      links: [
+        {
+          id: "s",
+          from: "m",
+          to: "v",
+          run: 13,
+          bearing: 0,
+          finish: { pipes: 3, lamps: 2, damage: 0 },
+        },
+      ],
+      finish: { windows: 1, glass: 0.24, metal: 0.5, roughness: 0.56 },
+    });
+    const run = plan.links[0];
+    if (!run) throw Error("Missing link");
+    for (const lod of [0, 1, 2] as const) {
+      const model = await levelModel(plan, lod);
+      const draw = (id: string, paint: string) => {
+        const mesh = model.meshes.find((m) => m.part === id && m.material === "levels:" + paint);
+        if (!mesh) throw Error("Missing draw: " + id + "." + paint);
+        return mesh;
+      };
+      expect(draw("cell.m", "wall").stock).toBe("stone");
+      expect(draw("cell.m", "deck").stock).toBe("concrete");
+      expect(draw("cell.v", "wall").stock).toBe("plaster");
+      expect(draw("cell.v", "deck").stock).toBe("ceramic");
+      expect(draw("cell.v", "glass")).toMatchObject({ stock: "glass", opacity: 0.24, metallic: 0 });
+      expect(draw("link.s", "wall").stock).toBe("enamel");
+      expect(draw("link.s", "deck").stock).toBe("metal");
+      expect(draw("link.s", "wall").metallic).toBeLessThan(draw("link.s", "deck").metallic ?? 0);
+      expect(draw("cell.v", "wall").roughness).toBeGreaterThan(
+        draw("cell.v", "deck").roughness ?? 1,
+      );
+      expect(model.meshes.every((m) => !m.surfaceMap && !m.detail && !m.colors)).toBe(true);
+      if (lod === 0) {
+        expect(draw("link.s", "pipe").stock).toBe("enamel");
+        expect(draw("link.s", "steel").stock).toBe("metal");
+        expect(draw("link.s", "diffuser").stock).toBeUndefined();
+        const off = await buildModule(
+          { ...run, finish: { ...run.finish, glow: 0, light: 0xff0000 } },
+          plan.seed,
+          lod,
+        );
+        for (const mesh of off.mesh) {
+          if (
+            mesh.material === "levels:light" ||
+            mesh.material === "levels:diffuser" ||
+            mesh.material === "levels:button"
+          ) {
+            expect(mesh.emission).toBe(0);
+            expect(mesh.stock).toBeUndefined();
+          } else {
+            expect(mesh).toEqual(
+              model.meshes.find((m) => m.part === mesh.part && m.material === mesh.material),
+            );
+          }
+        }
+      }
+    }
+  });
   // Discovery is shared, but each published preset owns its entire LOD sweep.
   // The catalog can grow without one heavy layout hiding failures in later layouts.
   describe("discovered Levels workshop", async () => {
@@ -196,12 +262,24 @@ describe("level materialization", () => {
           async () => {
             const b = builders.get(card.key);
             if (!b) throw Error("Missing Workshop: " + card.key);
+            const stock = new Map<string, string>();
             let total = Infinity;
             for (const lod of [0, 1, 2] as const) {
               const m = await b.build({ ...p.values, lod });
               expect(measure(m).triangles).toBeLessThan(total);
               total = measure(m).triangles;
               for (const draw of m.meshes) {
+                if (
+                  !["levels:light", "levels:diffuser", "levels:button", "levels:leaves"].includes(
+                    draw.material,
+                  )
+                ) {
+                  const key = draw.part + "/" + draw.material;
+                  if (!draw.stock) throw Error("Missing material finish: " + key);
+                  if (stock.has(key) && stock.get(key) !== draw.stock)
+                    throw Error("LOD changed finish: " + key);
+                  stock.set(key, draw.stock);
+                }
                 let count = 0;
                 for (const s of draw.surfaces ?? []) {
                   if (

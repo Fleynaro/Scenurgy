@@ -2,6 +2,7 @@ import {
   checkedGalleryValues as checkedValues,
   GallerySurfaceMapBudget,
   galleryFlowStride,
+  isGalleryStock,
   rigBuffers,
 } from "@scenurgy/asset-sdk";
 import { measureModel } from "./rendering/bounds";
@@ -247,6 +248,7 @@ export function measure(model: GalleryModel, ultra = false): Summary {
     const frontOnly: unknown = mesh.frontFacesOnly;
     if (
       (frontOnly !== undefined && frontOnly !== true) ||
+      (mesh.stock !== undefined && !isGalleryStock(mesh.stock)) ||
       !optionalFlag(mesh.background) ||
       !optionalFlag(mesh.unlit) ||
       (mesh.background && (model.presentation !== "space" || mesh.skin))

@@ -1,7 +1,7 @@
 import { galleryPracticals, type GalleryModel, type GalleryStage } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { offset, station, type Cell, type Run } from "../plan/spatial";
-import { mix, inspectionGrain } from "./surface";
+import { mix } from "./surface";
 
 /** @param room - Certified convex room in metres, possibly in a distant layout.
  * @returns A port-relative eye facing across the floor, never an origin-based
@@ -79,15 +79,7 @@ export function inspectShell(model: GalleryModel, module: Cell | Run, cut: numbe
     sky: cut >= 1 && model.meshes.some((mesh) => mesh.material === "levels:glass") ? "day" : "none",
     lights,
   };
-  // The same rock kit occurs in rooms and swept tunnels. Add microscopic
-  // grain only where the actual surface declares mineral stock; do not
-  // infer stone from the name of a preset or texture every wall in a layout.
-  const meshes =
-    model.facts?.LOD === 0
-      ? model.meshes.map((draw) => {
-          const detail = inspectionGrain(draw.material);
-          return detail ? { ...draw, detail } : draw;
-        })
-      : model.meshes;
-  return { ...model, meshes, stage };
+  // Material stock already travels on the native batches, including
+  // through a cutaway. The inspection layer owns only framing and light.
+  return { ...model, stage };
 }

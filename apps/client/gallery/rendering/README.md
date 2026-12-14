@@ -44,6 +44,28 @@ For visual review, hold the model, pose, lens, resolution and light fixed. Compa
 
 Run `npx vitest run tests/unit/gallery-quality.test.ts tests/unit/gallery-stars.test.ts` for [sampling, supported hints, measured framing and UV repeats](../../../../tests/unit/gallery-quality.test.ts) and [sky ownership](../../../../tests/unit/gallery-stars.test.ts). Run `npm run test:browser -- gallery-quality.spec.ts` for the [real Models controls and retained canvas](../../../../tests/browser/gallery-quality.spec.ts).
 
+## Physical stock for built surfaces
+
+Providers can put a small `stock` hint on a finish. It describes the exposed substance,
+not a model ID or architectural style. Use `brick`, `ashlar`, `cast`, `panel` or `paving`
+for sheets where the shader should synthesize courses and joints. On geometry with
+modelled joints use continuous `clay`, `stone`, `concrete`, `enamel` or `ceramic` instead.
+Other continuous options are `plaster`, `metal`, `glass`, `rubber`, `timber` (horizontal
+grain), `upright` (vertical grain), `asphalt`, `gravel` and `marking`. Give the stripe,
+kerb and pavement their own finish; don't assign one material to the whole assembly.
+An explicit map or detail wins over stock, and the field is disabled on unlit, skinned,
+background and optical-shell geometry.
+
+Asset Browser and Vector World use the same Babylon PBR material plugin. Stock
+samples model-space metres, not stretched per-face 0..1 UVs. Neighbouring coplanar
+patches sharing a local frame stay registered when instanced. Dominant-axis projection
+is intended for architecture and fixtures, not seamless wrapping around curved assets.
+No baked light, extra geometry buffers, model-specific GPU textures or extra passes.
+Eco skips the field. Standard adds filtered pigment and roughness; HD adds fine relief
+to the shading normal, and Ultra adds a finer close-range band. Small features fade
+with projected footprint. These tiers alter sampling, not physical dimensions, collision,
+part identity or LOD. Set `weathering` on the projected finish to modulate weathering.
+
 ## Rigged draws
 
 The optional [SDK rig](../../../../packages/asset-sdk/rig.ts) is realized by [RigPlayer](rig.ts) inside this scene. Each absolute bind centre becomes a parent-local translation. The resulting Babylon skeleton is shared by all weighted material splits. Unweighted draws stay static. The controller keeps one native animation group for the selected clip, releases it before selecting another and resets untracked joints to bind. It samples Babylon quaternion and translation tracks with a normalized playhead. A scene-owned animation clock would continue while the preview sleeps, so the viewer explicitly advances the group from visible frame intervals capped at 80 ms. A seek can inspect the exact last sample. Playing wraps to the beginning. Shadows refresh with pose changes. Clicking refreshes posed triangle positions and bounds only for picking, while GPU skinning handles ordinary draws. Bind bounds remain the sizing reference for overview cameras. Portrait uses the rig's declared detail sphere. When a focus joint is supplied, the camera follows the animated centre through its actual ancestor matrices. It keeps manual orbit, zoom and pan relative to that centre, including on a paused seek or an LOD change.

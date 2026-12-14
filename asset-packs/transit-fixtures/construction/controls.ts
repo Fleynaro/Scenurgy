@@ -118,15 +118,15 @@ export function palette(p: GalleryValues) {
     weathering = Number(p.wear);
   const paint = { roughness: 0.78 - 0.56 * q, weathering, clearFinish: q * 0.35 };
   const factors: Record<Finish, Omit<GalleryFinish, "rgb">> = {
-    steel: { ...paint, metallic: 0.51 },
-    alloy: { ...paint, metallic: 0.79 },
-    stripe: { roughness: 0.45, weathering },
+    steel: { stock: "enamel", ...paint, metallic: 0.51 },
+    alloy: { stock: "metal", ...paint, metallic: 0.79 },
+    stripe: { stock: "enamel", roughness: 0.45, weathering },
     display: { roughness: 0.23 },
-    rubber: { roughness: 0.87, weathering },
-    concrete: { roughness: 0.94, weathering },
+    rubber: { stock: "rubber", roughness: 0.87, weathering },
+    concrete: { stock: "concrete", roughness: 0.94, weathering },
     lamp: { roughness: 0.19, emission: Number(p.emission) },
-    glass: { roughness: 0.09, opacity: 1 - Number(p.transmission) },
-    timber: { roughness: 0.68, weathering, detail: { kind: "grain", strength: 0.64 } },
+    glass: { stock: "glass", roughness: 0.09, opacity: 1 - Number(p.transmission) },
+    timber: { stock: "timber", roughness: 0.68, weathering },
   };
   return Object.fromEntries(
     Object.entries(factors)

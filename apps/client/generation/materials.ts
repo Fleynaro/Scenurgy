@@ -11,7 +11,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import { ClearFinish, ApertureEmission } from "../gallery/rendering/clear-finish";
 import { Microstructure, StockGrain } from "../gallery/rendering/microstructure";
 import { PanelPatina } from "../gallery/rendering/patina";
-import type { sampling } from "../gallery/rendering/quality";
+import { PhysicalSurface, effectiveStock } from "../gallery/rendering/physical-surface";
+import { highDetail, type sampling } from "../gallery/rendering/quality";
 
 /** Native SDK channels. Reuse neutral material plugins without importing any
  * gallery catalogue, model recipe selector or legacy World renderer. A map
@@ -19,7 +20,7 @@ import type { sampling } from "../gallery/rendering/quality";
 export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
   const textures = new Map<Uint8Array, RawTexture>();
   const finishes = new Map<string, PBRMaterial>();
-  const hd = quality.tier === "hd";
+  const hd = highDetail(quality.tier);
   const derivatives = scene.getEngine().getCaps().standardDerivatives;
   function texture(map: GallerySurfaceMap) {
     let image = textures.get(map.rgba);
@@ -45,7 +46,9 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
   function finish(p: GalleryMesh) {
     const map = p.surfaceMap;
     const image = map && texture(map);
+    const stock = effectiveStock(p);
     const key = [
+      stock,
       ...p.color,
       p.roughness,
       p.metallic,
@@ -103,7 +106,8 @@ export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
     }
     if (p.detail?.strength) new Microstructure(material, p.detail, hd);
     if (p.clearFinish) new ClearFinish(material, p.clearFinish);
-    if (p.weathering) new PanelPatina(material, p.weathering, p.weatheringScale);
+    if (stock && derivatives) new PhysicalSurface(material, stock, p.weathering, quality.tier);
+    else if (!stock && p.weathering) new PanelPatina(material, p.weathering, p.weatheringScale);
     finishes.set(key, material);
     return material;
   }

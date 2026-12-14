@@ -1,5 +1,5 @@
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
-import { key, type Level } from "./frame";
+import { key } from "./frame";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 
 /** Each finish batches one physical substrate. Layer pigment and gloss vary
@@ -22,32 +22,38 @@ export const stock = {
 export type Stock = keyof typeof stock;
 /** Wall thickness is geometric. Only clear glazing transmits a ray. */
 export const glassTransmission = 0.76;
-/** @param p - Admitted recipe, not UI state. @param level - Demand level.
+/** @param p - Admitted recipe, not UI state.
  * @returns Gallery swatches, using metre-anchored detail to avoid stretching
  * grain across consecutive spans. Finishes are independent of part addressing. */
-export function palette(p: GalleryValues, level: Level) {
+export function palette(p: GalleryValues) {
   const wear = Number(p.wear),
     polish = Number(p.polish);
   const color = (name: Stock, fallback: number) => Number(p[name] ?? fallback);
   const paint = { roughness: 0.82 - 0.59 * polish, weathering: wear, clearFinish: polish * 0.47 };
   const recipe: Record<Stock, GalleryFinish> = {
+    // A timber mast is sawn along local Y; slats follow their horizontal span.
     wood: {
+      stock: p.shaft === "wood" ? "upright" : "timber",
       ...paint,
       rgb: color("wood", 0x975633),
-      detail: { kind: "grain", strength: level === 2 ? 0 : 0.78 },
     },
-    metal: { ...paint, rgb: color("metal", 0x37484e), metallic: 0.55 },
-    trim: { ...paint, rgb: color("trim", 0xcb9844), metallic: 0.77 },
-    stone: { rgb: color("stone", 0xc0af94), roughness: 0.9, weathering: wear },
-    joint: { rgb: color("joint", 0x796b60), roughness: 0.97, weathering: wear },
-    glass: { rgb: color("glass", 0x92c7ce), roughness: 0.09, opacity: 1 - glassTransmission },
+    metal: { stock: "enamel", ...paint, rgb: color("metal", 0x37484e), metallic: 0.55 },
+    trim: { stock: "metal", ...paint, rgb: color("trim", 0xcb9844), metallic: 0.77 },
+    stone: { stock: "stone", rgb: color("stone", 0xc0af94), roughness: 0.9, weathering: wear },
+    joint: { stock: "concrete", rgb: color("joint", 0x796b60), roughness: 0.97, weathering: wear },
+    glass: {
+      stock: "glass",
+      rgb: color("glass", 0x92c7ce),
+      roughness: 0.09,
+      opacity: 1 - glassTransmission,
+    },
     light: { rgb: color("light", 0xffcc83), roughness: 0.26, emission: Number(p.emission ?? 0) },
-    paint: { ...paint, rgb: color("paint", 0xf1e8dc) },
+    paint: { stock: "enamel", ...paint, rgb: color("paint", 0xf1e8dc) },
     soil: { rgb: color("soil", 0x493429), roughness: 0.97 },
     leaf: { rgb: color("leaf", 0x427444), roughness: 0.74 },
     bloom: { rgb: color("bloom", 0xe75d70), roughness: 0.65 },
     heart: { rgb: color("heart", 0xffc044), roughness: 0.81 },
-    lining: { rgb: color("lining", 0x252931), roughness: 0.92 },
+    lining: { stock: "rubber", rgb: color("lining", 0x252931), roughness: 0.92 },
   };
   return Object.fromEntries(
     Object.entries(recipe).map(([name, finish]) => [key("finish." + name), finish]),

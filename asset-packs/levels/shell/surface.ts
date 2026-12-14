@@ -3,15 +3,7 @@ import { parseLocalId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Finish } from "../plan/spec";
 import { offset, tau } from "../plan/spatial";
-
-/** @param material - Fully qualified draw slot.
- * @returns Only the near inspection grain, never a signed construction field.
- * Both the viewer and the worker transport use this exact projection. */
-export function inspectionGrain(material: string) {
-  return material === "levels:basalt" || material === "levels:calcite"
-    ? ({ kind: "grain", strength: 0.74 } as const)
-    : undefined;
-}
+import { surfaceResponse } from "./stock";
 
 export type Paint =
   | "calcite"
@@ -102,14 +94,7 @@ export function finish(p: Paint, f: Finish) {
   return {
     color: [tone(16), tone(8), tone(0)] as const,
     emission: lit ? f.glow * (p === "diffuser" ? 1.45 : 1) : 0,
-    roughness:
-      p === "glass"
-        ? 0.13
-        : Math.max(
-            0.03 * f.wetness,
-            Math.min(1, f.roughness + 0.35 * f.abandonment) * (1 - 0.78 * f.wetness),
-          ),
-    metallic: substance(p, f) === "alloy" ? f.metal : 0,
+    ...surfaceResponse(p, f),
     weathering: opaque ? Math.min(1, 0.08 + f.abandonment * 0.78 + f.damage * 0.13) : 0,
     opacity: p === "glass" ? f.glass : 1,
   };

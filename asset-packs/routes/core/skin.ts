@@ -3,6 +3,7 @@ import type {
   AssetConstruction,
   AssetPart,
   GalleryMesh,
+  GalleryStock,
   GeometryBatch,
   LocalPose,
   SurfaceRange,
@@ -21,6 +22,43 @@ export interface RouteFinish {
   /** Linear self-light multiplier. */ readonly emission?: number;
   /** Normalized amount of local surface wear. */ readonly weathering?: number;
 }
+/** @param key - Stable palette role, also used by bridges and mixed networks.
+ * @param modelled - The skin carries individual transverse footway joints.
+ * @param finish - Resolved substance. @returns Observer treatment, deliberately
+ * outside the construction palette hash. Thin paint follows aggregate rather
+ * than looking like a polished slab. Modelled footpath blocks do not get
+ * another set of joints; only the continuous sidewalk strip needs them. */
+function finishStock(
+  key: string,
+  finish: RouteFinish,
+  modelled: boolean,
+): Pick<GalleryMesh, "stock"> {
+  if (key === "light" || finish.substance === "plant") return {};
+  if (key === "walk") return { stock: modelled ? "concrete" : "paving" };
+  if (key === "ballast" || key === "chips" || key === "shale") return { stock: "gravel" };
+  const stock: GalleryStock | undefined = routeStock.get(finish.substance);
+  return stock ? { stock } : {};
+}
+const routeStock = new Map<string, GalleryStock>([
+  ["asphalt", "asphalt"],
+  ["aggregate", "gravel"],
+  ["gravel", "gravel"],
+  ["earth", "gravel"],
+  ["concrete", "concrete"],
+  ["stone", "stone"],
+  ["clay", "clay"],
+  ["mortar", "concrete"],
+  ["alloy", "metal"],
+  ["metal", "metal"],
+  ["steel", "metal"],
+  ["timber", "timber"],
+  ["rubber", "rubber"],
+  ["ceramic", "ceramic"],
+  ["resin", "marking"],
+  ["paint", "marking"],
+  ["polymer", "marking"],
+]);
+
 /** One opaque finish batch. Contiguous index ranges still own separate hit identities. */
 interface Draw {
   /** Packed positions. */ p: number[];
@@ -188,6 +226,7 @@ export class RouteSkin {
       return {
         part: this.prefix,
         material: symbol(key),
+        ...finishStock(key, f, this.lod === 0),
         color: color(f),
         roughness: f.roughness ?? 0.8,
         metallic: f.metallic ?? 0,

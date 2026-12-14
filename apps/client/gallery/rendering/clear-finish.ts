@@ -13,7 +13,10 @@ export class ClearFinish extends MaterialPluginBase {
     material: PBRMaterial,
     private readonly strength: number,
   ) {
-    super(material, "ClearFinish", 195, {}, true, true);
+    // Babylon retains only the last plugin's implicit class define.
+    // A shared stock finish may follow this one. Its program must not
+    // inherit (or lose) this UBO entry based on which draw compiled first.
+    super(material, "ClearFinish", 195, { SCENURGY_CLEAR_FINISH: true }, true, true);
   }
   /** @returns Per-material scalar. All active strengths use the same shader. */
   public override getUniforms() {

@@ -60,7 +60,7 @@ The far bend retains the rock and ground silhouette. The arcade loses individual
 - [Lining](lining.ts) fits running bonds and arch tiers to the measured chart. Alternating half courses are clipped at both ends. A blind arch has its own back, jambs, ledge, crown and returns, not a door or a hole to an exterior scene. Loose facing, rails, drop-ceiling trim, joint lines and vents remain decorative. The wall itself is solid. Repeating components are batched by paint with distinct surface ranges. Mounting a deep finish over a shallow one may hide the latter. No furnishings, automatic exterior, dynamic damage or fluid simulation are generated.
 - Paving fits integral counts to avoid half a tile hanging off a bend. Longitudinal subdivisions cap at 12 per passage bay with at most 18 across it; an unclipped box fits at most 24 in either direction. Chamber sectors use radial divisions instead of leaking beyond a clipped corner. These are pitch targets, not count guarantees. A continuous low service band can run below a changing sequence of clerestories; placing the same pipe inputs on a different profile requires no new geometry code.
 
-The [Gallery matrix](../../../tests/unit/assets/levels-shell.test.ts) exercises 48 entries at each of three detail levels, including 9 complete graphs, with strict decreasing triangle counts and full range partitions. [Independent geometry probes](../../../tests/unit/assets/levels-fabric.test.ts) inspect actual contact coordinates for a held-out curved, tapering flight with one glazed wall, one eroded wall and a rock chamber. They check both historical settings schemas, confirm that changing erosion but not pigment changes the physical witness, and verify bounded floor displacement independently of normal smoothing.
+The [Gallery matrix](../../../tests/unit/assets/levels-shell.test.ts) exercises 49 entries at each of three detail levels, including 10 complete graphs, with strict decreasing triangle counts and full range partitions. [Independent geometry probes](../../../tests/unit/assets/levels-fabric.test.ts) inspect actual contact coordinates for a held-out curved, tapering flight with one glazed wall, one eroded wall and a rock chamber. They check both historical settings schemas, confirm that changing erosion but not pigment changes the physical witness, and verify bounded floor displacement independently of normal smoothing.
 
 ## Inspection, not construction
 
@@ -69,6 +69,43 @@ projection. Its eye follows the entrance or signed sweep in model metres; a
 closed door is viewed from the approach. An intact room can show daylight
 through actual glazing. The ungrounded section view avoids a second plane over
 the shallow deck. Only surviving lit diffuser index ranges can supply the two
-live preview lights. Near mineral surfaces can add a procedural grain; no
-changes flow back to the shape, collision, semantic slots or saved recipe.
-See [native review](../README.md#native-models-review).
+live preview lights. See [native review](../README.md#native-models-review).
+
+## Local-metre surface finishes
+
+[Stock](stock.ts) resolves the **exposed** surface once per draw from the
+local room or passage finish, not the Gallery card, scene name, camera or
+seed. [Skin](surface.ts) attaches that key when writing the native mesh.
+This covers standalone shapes, linked and sectioned layouts, and the
+[generated interior shell](../../generation/interiors/shell.ts). A parent
+may still apply an explicit map or an exposed fracture section over the
+finish. Neither a coating nor an inspector cutaway changes which substance
+lies behind it, who owns an index range, or where a socket mates.
+
+- A bonded, sculpted or eroded envelope has a mineral skin. Flat unpanelled
+  nonmetal walls and dados use plaster; technical wall and soffit paint and
+  service lines use enamel. The same batch may wrap into a ceiling.
+- Floors can expose continuous bedrock, glazed tiles, a jointed concrete
+  service slab or brushed deck stock. Steel, coated pipes, worn oxide,
+  markings and returns react differently to moving lights. Opacity belongs
+  to the pane. Lamps, controls and vegetation never receive a cladding pass.
+- Mortar gaps, bevels, grooves, drains and coffer joints are already
+  positioned by the actual wall, ceiling or floor chart. Use continuous
+  stock to avoid a second grid crossing those features. Material treatment
+  remains stable even when a coarser mesh omits small joints.
+- Dry roughness uses `r + k r (1 - r)` with a per-channel bias, preserving
+  both slider endpoints. Age adds scatter, a water film reduces it. Painted
+  metal favours a dielectric response rather than inheriting the exposed
+  alloy's specular response. Changing light tint or power cannot recolour
+  another draw.
+- The [shared sampler](../../../apps/client/gallery/rendering/physical-surface.ts)
+  applies Eco, Standard, HD or Ultra HD independently from geometry LOD.
+  Eco uses base PBR; Standard adds pigment and roughness variation; HD adds
+  filtered relief under live light, Ultra HD an additional fine band when
+  resolved. No per-surface textures, UV streams or extra batches are emitted.
+
+The [three-LOD matrix](../../../tests/unit/assets/levels-shell.test.ts)
+checks stock continuity and powers down a fixture in a mixed assembly.
+[Context tests](../../../tests/integration/assets/gallery-contexts.test.ts)
+catch a competing grain pass. [Vector tests](../../../tests/integration/vector-interiors.test.ts)
+also check native room and passage batches without a Gallery stage.

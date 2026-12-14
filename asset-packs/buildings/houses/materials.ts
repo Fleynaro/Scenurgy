@@ -1,3 +1,4 @@
+import { facing } from "../surface";
 import { houses } from "./symbols";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { finishes, type Finish } from "./draft";
@@ -48,6 +49,7 @@ function tint(a: number, b: number, f: number): number {
  * accent respectively. Blending the same weights for all five roles keeps the palette
  * coordinated. The explicit paint switch replaces only the colour contribution. */
 export function palette(p: House): Readonly<Record<string, GalleryFinish>> {
+  const stock = substances(p);
   const rows = [
     [p.alpine, 0xd39250, 0x603d36, 0xf6ddb5, 0x62381e, 0x41604e],
     [p.russian, 0x298475, 0x504d46, 0xfff5db, 0x503e2e, 0xe6ddbe],
@@ -122,6 +124,7 @@ export function palette(p: House): Readonly<Record<string, GalleryFinish>> {
         houses.paint(role),
         {
           ...swatch,
+          ...facing(role, stock[role], false),
           rgb: tint(swatch.rgb, patina, age * 0.64),
           roughness: tintRoughness(swatch.roughness, age),
           weathering: Math.min(1, 0.075 + age * 0.92),

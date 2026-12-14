@@ -31,6 +31,7 @@ import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
 import { ScatteringShell } from "./scattering-shell";
 import { ClearFinish, ApertureEmission } from "./clear-finish";
+import { PhysicalSurface, effectiveStock } from "./physical-surface";
 import { Microstructure, StockGrain } from "./microstructure";
 import { PanelPatina } from "./patina";
 import {
@@ -207,7 +208,7 @@ export function createViewer(
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
   const backdrop: Mesh[] = [];
-  const finishLeases: (StockGrain | Microstructure)[] = [];
+  const finishLeases: (StockGrain | Microstructure | PhysicalSurface)[] = [];
   const finishes = new Map<string, PBRMaterial>();
   const maps = new Map<Uint8Array, { id: number; texture: RawTexture }>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
@@ -271,10 +272,12 @@ export function createViewer(
       (source.opacity ?? 1) === 1
         ? (source.surfaceMap.grain ?? 0)
         : 0;
+    const stock = effectiveStock(source);
     const lens = lenses.get(ownerOf(source));
     const key = [
       lens?.light ?? "-",
       grain,
+      stock ?? "-",
       ...source.color,
       source.roughness ?? 0.7,
       source.metallic ?? 0,
@@ -327,7 +330,9 @@ export function createViewer(
       }
       if (source.clearFinish && source.clearFinish > 0)
         new ClearFinish(result, Math.min(1, source.clearFinish));
-      if (source.weathering && source.weathering > 0)
+      if (stock && engine.getCaps().standardDerivatives)
+        finishLeases.push(new PhysicalSurface(result, stock, source.weathering, quality.tier));
+      else if (!stock && source.weathering && source.weathering > 0)
         new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
       if (grain > 0 && engine.getCaps().standardDerivatives)
         finishLeases.push(new StockGrain(result, grain, highDetail(quality.tier)));
@@ -1108,7 +1113,10 @@ export function createViewer(
         quality = samples(next.quality);
         if (engine.getHardwareScalingLevel() !== 1 / quality.scale)
           engine.setHardwareScalingLevel(1 / quality.scale);
-        for (const finish of finishLeases) finish.setQuality(highDetail(quality.tier));
+        for (const finish of finishLeases) {
+          if (finish instanceof PhysicalSurface) finish.setQuality(quality.tier);
+          else finish.setQuality(highDetail(quality.tier));
+        }
         for (const { texture } of maps.values())
           texture.anisotropicFilteringLevel = quality.anisotropy;
         for (const finish of finishes.values())

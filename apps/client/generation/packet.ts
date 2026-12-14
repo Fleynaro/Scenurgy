@@ -1,4 +1,4 @@
-import { GallerySurfaceMapBudget, galleryFlowStride } from "@scenurgy/asset-sdk";
+import { GallerySurfaceMapBudget, galleryFlowStride, isGalleryStock } from "@scenurgy/asset-sdk";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
 import type { Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
@@ -105,6 +105,7 @@ function floats(array: Float32Array, size: number, full: boolean): void {
 
 function checkMesh(mesh: GalleryMesh, maps: GallerySurfaceMapBudget, full: boolean): void {
   const { positions, indices, colors, normals, flow, surfaceMap, surfaces } = mesh;
+  if (mesh.stock !== undefined && !isGalleryStock(mesh.stock)) invalid("material stock");
   if (!label(mesh.part) || !label(mesh.material) || !tint(mesh.color)) invalid("material or part");
   if (!(positions instanceof Float32Array) || positions.length < 9 || positions.length % 3)
     invalid("position shape");

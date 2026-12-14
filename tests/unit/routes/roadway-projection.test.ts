@@ -47,10 +47,14 @@ const solo = { walkLeft: 0, walkRight: 0, lanes: 1, shoulder: 0, crackDensity: 0
 // indexed semantic cuts and the complete named attachment frames too.
 function signature(
   value: Pick<Awaited<ReturnType<typeof buildRoadway>>, "meshes" | "ports" | "contact">,
+  original = false,
 ) {
   const digest = createHash("sha256").update(value.contact).update(JSON.stringify(value.ports));
   for (const batch of value.meshes) {
     const { positions, indices, normals, ...ranges } = batch;
+    // Only the opt-in observer treatment postdates the golden sample.
+    // Keep every previously recorded byte, including all base swatches.
+    if (original) delete (ranges as { stock?: string }).stock;
     if (!normals) throw new Error("Missing normals");
     digest
       .update(
@@ -76,6 +80,13 @@ const old = [
   "05eeedd8eb4248372b9c9a3c86f30ceb7ba922e926d22494358ede52493a4a0b",
   "22abb45568be8994217a363215cf622f4bcf41b4c0ce54725f8b80878baf8e7b",
 ];
+// Pin the extended inspection stream independently. A missing, stale or
+// substituted treatment in *both* producers must not slip past equivalence.
+const withTreatments = [
+  "f9fd11e63ed2f96c787b26832c6d9bcafe4abb0ca9cc7bf16c7a02667f80c93d",
+  "af972da352859aef673361b8c0dcad4179fa0b01d82a9a54f44c0765440fe579",
+  "c32ff7264f5637b6e930ba0f1518c41f2081a7e40366b00b774a919c6acad942",
+];
 it.each([0, 1, 2] as const)(
   "preserves elevated, rotated and graded route streams and seals at LOD %i",
   async (lod) => {
@@ -86,7 +97,8 @@ it.each([0, 1, 2] as const)(
     const sealed = await buildRoadway(curve, row, lod);
     const grade = await buildRoadway(planar, solo, lod, undefined, "vertical-planar");
     const bridge = await buildInterchange(graph, paired, lod);
-    const digest = createHash("sha256");
+    const digest = createHash("sha256"),
+      extended = createHash("sha256");
     for (const [projection, result] of [
       [walk, sealed],
       [plane, grade],
@@ -97,9 +109,11 @@ it.each([0, 1, 2] as const)(
       expect(projection.ports).toEqual(result.ports);
       expect(projection).not.toHaveProperty("recipe");
       expect(projection).not.toHaveProperty("construction");
-      digest.update(result.recipe.digest).update(result.digest).update(expected);
+      digest.update(result.recipe.digest).update(result.digest).update(signature(result, true));
+      extended.update(result.recipe.digest).update(result.digest).update(expected);
     }
     expect(digest.digest("hex")).toBe(old[lod]);
+    expect(extended.digest("hex")).toBe(withTreatments[lod]);
     expect(walk.damaged).toEqual(sealed.damaged);
     expect(network.gaps).toEqual(bridge.gaps);
     expect(network.joins).toBe(bridge.joins);
