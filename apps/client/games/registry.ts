@@ -14,8 +14,7 @@ export interface GameDescriptor {
 export const driveGame: GameDescriptor = {
   id: "drive",
   title: "Test drive",
-  description:
-    "Take a car onto city streets, across open country or through the woods.",
+  description: "Take a car onto city streets, across open country or through the woods.",
   href: "/games.html?game=drive",
   controls: [
     "W / ↑ · Accelerate",
@@ -34,8 +33,7 @@ export const driveGame: GameDescriptor = {
 export const spaceGame: GameDescriptor = {
   id: "space",
   title: "Space flight",
-  description:
-    "Choose a Star Wars spacecraft and explore an open practice arena.",
+  description: "Choose a Star Wars spacecraft and explore an open practice arena.",
   href: "/games.html?game=space",
   controls: [
     "W S · Thrust / reverse",
@@ -44,8 +42,8 @@ export const spaceGame: GameDescriptor = {
     "Q E · Roll",
     "Space · Brake",
     "Shift · Boost",
-    "Mouse · Look around",
-    "F / Click · Arcade pulse",
+    "Mouse · Steer · hold Z for free look · Home to recenter",
+    "F / Click · Fire blaster",
     "C · Change view",
     "R · Restart flight",
     "Esc · Release mouse and pause",
@@ -63,7 +61,6 @@ export function selectedGame(search: string): GameDescriptor | undefined {
   const keys = new URLSearchParams(search).getAll("game");
   if (keys.length === 0) return undefined;
   const game = games.find(({ id }) => id === keys[0]);
-  if (!game || keys.length !== 1)
-    throw RangeError("Choose one installed game.");
+  if (!game || keys.length !== 1) throw RangeError("Choose one installed game.");
   return game;
 }

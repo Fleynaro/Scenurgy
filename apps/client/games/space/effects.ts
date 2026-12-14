@@ -25,7 +25,7 @@ const fragmentSource = `
  varying vec4 tint;
  void main(){
    float rr=dot(radial,radial);
-   float core=1.-smoothstep(.0,.09,rr);
+   float core=1.-smoothstep(.0,.065,rr);
    float glow=max(0.,1.-rr);
    gl_FragColor=vec4(tint.rgb+.7*core,tint.a*(.65*glow*glow+.65*core));
  }
@@ -118,16 +118,21 @@ export function flightEffects(scene: Scene) {
         const t = age / lifetime;
         if (event.kind === "launch") {
           const end = event.end;
-          const travel = style.shape === "streak" ? 0.23 : style.shape === "halo" ? 0.035 : 0.092;
+          // Fictional bolts keep a legible silhouette rather than stretching
+          // arbitrarily to fill the range of the game cue.
+          const travel = style.shape === "streak" ? 0.11 : style.shape === "halo" ? 0.042 : 0.067;
           const fraction = travel + (1 - 2 * travel) * Math.min(1, t * 1.3);
           line.set(end.x - start.x, end.y - start.y, end.z - start.z);
           p.set(x + line.x * fraction, y + line.y * fraction, z + line.z * fraction);
           p.subtractToRef(camera.position, normal);
           const size = Math.max(0.03 * radius, normal.length() * 0.0035);
           Vector3.CrossToRef(line, normal, normal);
-          normal.normalize().scaleInPlace(size);
-          line.scaleInPlace(travel);
-          glint(p, line, normal, 1, style.rgb, 1 - t * t);
+          normal.normalize().scaleInPlace(size * (style.shape === "streak" ? 0.66 : 1));
+          const length = line.length();
+          line.scaleInPlace(
+            Math.min(travel, Math.max(2.4 * size, 1.6 * radius) / Math.max(0.001, length)),
+          );
+          if (normal.lengthSquared() > 0.00001) glint(p, line, normal, 1, style.rgb, 1 - t * t);
           glint(p, u, v, size * (style.shape === "halo" ? 4 : 1.65), style.rgb, 1 - t);
           if (style.shape === "spark") {
             normal.normalize().scaleInPlace(0.13);

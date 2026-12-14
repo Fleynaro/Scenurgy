@@ -102,15 +102,17 @@ class Ship extends Hull {
     const { turnRate, speedLimit, thrust } = this.tuning;
     const demand = this.axis.set(signed(input.pitch), signed(input.yaw), signed(input.roll));
     demand.scaleInPlace(turnRate / Math.max(1, demand.length()));
-    Vector3.LerpToRef(this.helm, demand, 1 - Math.exp(-8 * stepSeconds), this.helm);
+    // A short response time keeps small relative mouse corrections precise
+    // without bypassing the builder-authored angular speed limit.
+    Vector3.LerpToRef(this.helm, demand, 1 - Math.exp(-16 * stepSeconds), this.helm);
     if (input.brake) {
       // The explicit brake is a stabilizer, not ambient drag. A pilot
       // can arrest an impact tumble without resetting the session.
-      const damping = Math.exp(-3.6 * stepSeconds);
+      const damping = Math.exp(-7 * stepSeconds);
       this.velocity.scaleInPlace(damping);
       this.spin.scaleInPlace(damping);
       if (this.spin.lengthSquared() < 1e-8) this.spin.setAll(0);
-      if (this.velocity.lengthSquared() < 1e-8) this.velocity.setAll(0);
+      if (this.velocity.lengthSquared() < 0.0025) this.velocity.setAll(0);
     } else if (input.throttle) {
       // Releasing boost never deletes momentum. Restrict only further
       // powered acceleration; impacts remain free to exceed cruise speed.
@@ -121,7 +123,18 @@ class Ship extends Hull {
         this.velocity,
       );
       const speed = this.velocity.length();
-      if (speed > limit) this.velocity.scaleInPlace(limit / speed);
+      const nose = this.axes[2];
+      const along = Vector3.Dot(this.velocity, nose);
+      if (along * input.throttle > 0 && Math.abs(along) < speed) {
+        // Powered arcade assist: rotate velocity towards commanded forward
+        // (or reverse) travel without adding speed. An opposing throttle
+        // still brakes through zero first. With no throttle, drift is free.
+        const gain =
+          1 - Math.exp(-(3 + 2 * turnRate) * stepSeconds * Math.abs(signed(input.throttle)));
+        this.velocity.scaleInPlace(1 - gain);
+        nose.scaleAndAddToRef(Math.sign(along) * speed * gain, this.velocity);
+        this.velocity.scaleInPlace(Math.min(limit, speed) / this.velocity.length());
+      } else if (speed > limit) this.velocity.scaleInPlace(limit / speed);
     }
   }
 

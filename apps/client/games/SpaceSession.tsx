@@ -12,7 +12,7 @@ const touchCommands: readonly [SpaceAction, string, string][] = [
   ["right", "Yaw right", "↷"],
   ["up", "Pitch up", "⇑"],
   ["down", "Pitch down", "⇓"],
-  ["fire", "Arcade pulse", "Pulse"],
+  ["fire", "Fire fictional blaster", "Fire"],
 ];
 
 function TouchFlight({ handle }: { handle: SpaceHandle }) {
@@ -27,8 +27,7 @@ function TouchFlight({ handle }: { handle: SpaceHandle }) {
   function finish(pointer: number) {
     const action = active.current.get(pointer);
     active.current.delete(pointer);
-    if (action && ![...active.current.values()].includes(action))
-      handle.press(action, false);
+    if (action && ![...active.current.values()].includes(action)) handle.press(action, false);
   }
   return (
     <div className="game-touch space-touch" aria-label="Touch flight controls">
@@ -75,6 +74,8 @@ export function SpaceSession({
   const speed = useRef<HTMLSpanElement>(null);
   const health = useRef<HTMLSpanElement>(null);
   const camera = useRef<HTMLSpanElement>(null);
+  const sight = useRef<HTMLDivElement>(null);
+  const emitter = useRef<HTMLSpanElement>(null);
   const targetStatus = useRef<HTMLSpanElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   const [handle, setHandle] = useState<SpaceHandle>();
@@ -104,24 +105,33 @@ export function SpaceSession({
           },
           onFrame(data) {
             if (signal.aborted) return;
-            if (speed.current)
-              speed.current.textContent = String(Math.round(data.speed));
-            if (health.current)
-              health.current.textContent = String(
-                Math.round(data.health * 100),
-              );
+            if (speed.current) speed.current.textContent = String(Math.round(data.speed));
+            if (health.current) health.current.textContent = String(Math.round(data.health * 100));
             if (camera.current) camera.current.textContent = data.camera;
             if (targetStatus.current) {
               const text =
                 data.targetName && data.targetHealth !== undefined
-                  ? data.targetName +
-                    " · " +
-                    Math.round(data.targetHealth * 100) +
-                    "%"
+                  ? data.targetName + " · " + Math.round(data.targetHealth * 100) + "%"
                   : "";
               const label = targetStatus.current;
               label.hidden = !text;
               label.textContent = text;
+            }
+            if (sight.current) {
+              const p = data.sight;
+              sight.current.style.setProperty(
+                "--sight-x",
+                p ? (100 * p.x).toFixed(2) + "%" : "50%",
+              );
+              sight.current.style.setProperty(
+                "--sight-y",
+                p ? (100 * p.y).toFixed(2) + "%" : "50%",
+              );
+              sight.current.hidden = !p || data.paused;
+            }
+            if (emitter.current) {
+              emitter.current.textContent = data.emitter.label;
+              emitter.current.style.setProperty("--bolt", data.emitter.tint);
             }
             setPaused(data.paused);
           },
@@ -139,11 +149,7 @@ export function SpaceSession({
       .catch((reason: unknown) => {
         if (signal.aborted) return;
         releaseDriveLock(target);
-        fail(
-          reason instanceof Error
-            ? reason.message
-            : "Could not start space flight.",
-        );
+        fail(reason instanceof Error ? reason.message : "Could not start space flight.");
       });
     return () => {
       releaseDriveLock(target);
@@ -183,12 +189,7 @@ export function SpaceSession({
     };
   }, [handle, paused]);
 
-  const control = (
-    title: string,
-    glyph: ReactNode,
-    action: () => void,
-    disabled = false,
-  ) => (
+  const control = (title: string, glyph: ReactNode, action: () => void, disabled = false) => (
     <button type="button" disabled={disabled} onClick={action}>
       {glyph}
       {title}
@@ -232,11 +233,7 @@ export function SpaceSession({
         )}
       </div>
       {status && !error && (
-        <p
-          className="drive-note"
-          data-live={handle ? "true" : undefined}
-          role="status"
-        >
+        <p className="drive-note" data-live={handle ? "true" : undefined} role="status">
           {status}
         </p>
       )}
@@ -254,12 +251,16 @@ export function SpaceSession({
             <span ref={camera}>Chase</span> · Hull <span ref={health}>100</span>
             %
             <span className="space-contact" ref={targetStatus} hidden />
+            <span className="space-emitter" ref={emitter} />
+          </div>
+          <div className="space-sight" ref={sight} hidden aria-label="Ship forward reticle">
+            <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+              <path d="M15 4h-7v7 M23 4h7v7 M8 27v7h7 M30 27v7h-7 M12 19h4 M22 19h4" />
+              <circle cx="19" cy="19" r="1.5" />
+            </svg>
           </div>
           {paused ? (
-            <section
-              className="drive-note drive-pause"
-              aria-labelledby="space-paused"
-            >
+            <section className="drive-note drive-pause" aria-labelledby="space-paused">
               <h2 id="space-paused">Paused</h2>
               <details className="space-controls-notes">
                 <summary>Flight controls</summary>
@@ -269,12 +270,7 @@ export function SpaceSession({
                   ))}
                 </ul>
               </details>
-              <button
-                type="button"
-                ref={continueButton}
-                className="game-go"
-                onClick={resume}
-              >
+              <button type="button" ref={continueButton} className="game-go" onClick={resume}>
                 Continue flight
               </button>
             </section>

@@ -26,6 +26,8 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   });
   await expect(canvas).toHaveAttribute("data-seat", "true");
   await expect(canvas).toHaveAttribute("data-bodies", "2");
+  await expect(page.getByText("Laser bolt", { exact: true })).toBeVisible();
+  await expect(page.locator(".space-sight")).toBeVisible();
   const startPosition = await canvas.getAttribute("data-position");
   expect(startPosition).toBeTruthy();
   await canvas.focus();
@@ -36,10 +38,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
         timeout: 15000,
       })
       .toBeGreaterThan(1);
-    await expect(canvas).not.toHaveAttribute(
-      "data-position",
-      startPosition ?? "",
-    );
+    await expect(canvas).not.toHaveAttribute("data-position", startPosition ?? "");
   } finally {
     await page.keyboard.up("KeyW");
   }
@@ -60,9 +59,31 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   } finally {
     await page.keyboard.up("KeyF");
   }
+  // Boost does not require a second key, and Space can cancel all drift.
+  const speed = () => canvas.getAttribute("data-speed-mps").then(Number);
+  const cruise = await speed();
+  await page.keyboard.down("ShiftLeft");
+  try {
+    await expect.poll(speed, { timeout: 12000 }).toBeGreaterThan(cruise + 8);
+  } finally {
+    await page.keyboard.up("ShiftLeft");
+  }
+  await page.keyboard.down("Space");
+  try {
+    await expect.poll(speed, { timeout: 12000 }).toBeLessThan(0.4);
+  } finally {
+    await page.keyboard.up("Space");
+  }
+  const heading = await canvas.getAttribute("data-attitude");
+  await page.keyboard.down("KeyD");
+  try {
+    await expect(canvas).not.toHaveAttribute("data-attitude", heading ?? "");
+  } finally {
+    await page.keyboard.up("KeyD");
+  }
   const capture = async (name: string) => {
     await info.attach(name, {
-      body: await canvas.screenshot({ type: "jpeg", quality: 90 }),
+      body: await page.screenshot({ type: "jpeg", quality: 90 }),
       contentType: "image/jpeg",
     });
   };

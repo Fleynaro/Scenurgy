@@ -453,8 +453,7 @@
 .game-card[data-game="space"] {
   background:
     linear-gradient(90deg, #090e17fa, #090e17bc 38%, transparent 84%),
-    url("../../../asset-packs/star-wars/spacecraft/ships/x-wing/hd.jpg") center
-      52% / cover;
+    url("../../../asset-packs/star-wars/spacecraft/ships/x-wing/hd.jpg") center 52% / cover;
 }
 .space-cover {
   aspect-ratio: 16 / 9;
@@ -523,4 +522,36 @@
 }
 .space-controls-notes summary {
   cursor: pointer;
+}
+
+.space-sight {
+  position: absolute;
+  left: var(--sight-x, 50%);
+  top: var(--sight-y, 50%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  color: #d8fffa;
+  filter: drop-shadow(0 1px 2px #001317);
+}
+.space-sight svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+}
+.space-sight circle {
+  fill: currentColor;
+  stroke: none;
+}
+.space-emitter:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.space-emitter:not(:empty)::before {
+  content: "";
+  width: 0.8rem;
+  height: 0.15rem;
+  border-radius: 0.1rem;
+  background: var(--bolt, #fafafa);
+  box-shadow: 0 0 0.32rem var(--bolt, #fafafa);
 }

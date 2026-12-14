@@ -31,6 +31,8 @@ export interface SpaceOptions {
     camera: string;
     paused: boolean;
     fps: number;
+    sight?: { x: number; y: number };
+    emitter: { label: string; tint: string };
     targetName?: string;
     targetHealth?: number;
   }): void;

@@ -27,6 +27,27 @@ export class FlightInputs {
   private readonly physical = new Set<string>();
   private readonly touch = new Set<SpaceAction>();
   private mouse = false;
+  // Relative motion is a bounded angular displacement, not a sticky axis.
+  // RAF can present several ticks or none; only fixed ticks spend the delta.
+  private yawRemaining = 0;
+  private pitchRemaining = 0;
+  /** @param dx - Rightward viewport fraction. @param dy - Downward fraction.
+   * A sweep of half the viewport requests a quarter turn. Saturation is
+   * applied in simulation time, not per mouse event or per rendered frame. */
+  steer(dx: number, dy: number) {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    if (!this.held("left") && !this.held("right")) this.yawRemaining -= dx * Math.PI;
+    if (!this.held("up") && !this.held("down")) this.pitchRemaining += dy * Math.PI;
+  }
+  /** Drop pending motion on focus loss, pause and view-only gestures. */
+  centre() {
+    this.yawRemaining = this.pitchRemaining = 0;
+  }
+  /** @param action - Digital axes take precedence even for very short taps. */
+  private override(action: SpaceAction) {
+    if (action === "left" || action === "right") this.yawRemaining = 0;
+    if (action === "up" || action === "down") this.pitchRemaining = 0;
+  }
   private readonly state = {
     throttle: 0,
     pitch: 0,
@@ -38,21 +59,27 @@ export class FlightInputs {
   };
   /** @param code - Hardware key, independent of locale. @param held - Key edge. */
   key(code: string, held: boolean) {
-    if (!mapping.has(code)) return false;
-    if (held) this.physical.add(code);
-    else this.physical.delete(code);
+    const action = mapping.get(code);
+    if (!action) return false;
+    if (held) {
+      this.override(action);
+      this.physical.add(code);
+    } else this.physical.delete(code);
     return true;
   }
   /** @param action - One on-screen button. @param held - Pointer state. */
   press(action: SpaceAction, held: boolean) {
-    if (held) this.touch.add(action);
-    else this.touch.delete(action);
+    if (held) {
+      this.override(action);
+      this.touch.add(action);
+    } else this.touch.delete(action);
   }
   /** @param held - Primary mouse button, only inside pointer lock. */
   click(held: boolean) {
     this.mouse = held;
   }
   clearKeys() {
+    this.centre();
     this.mouse = false;
     this.physical.clear();
   }
@@ -65,21 +92,43 @@ export class FlightInputs {
     for (const key of this.physical) if (mapping.get(key) === action) return true;
     return false;
   }
-  /** @returns A reusable, read-only-to-consumers sample for all fixed ticks. */
-  sample(): SpaceInput {
+  /** @param dt - Admitted simulation seconds; omit to peek without consuming input.
+   * @param turnRate - This hull's maximum radians/second, matching Ship.begin.
+   * @returns Borrowed input, valid until the next call. */
+  sample(dt = 0, turnRate = 1): SpaceInput {
     const s = this.state;
-    s.throttle = Number(this.held("forward")) - Number(this.held("reverse"));
+    s.brake = this.held("brake");
+    s.boost = !s.brake && this.held("boost");
+    const forward = this.held("forward"),
+      reverse = this.held("reverse");
+    // Boost alone should move a resting ship. Reverse + boost remains reverse;
+    // braking wins over all powered motion, including the engine display.
+    s.throttle = s.brake ? 0 : Number(forward || (s.boost && !reverse)) - Number(reverse);
     s.yaw = Number(this.held("left")) - Number(this.held("right"));
     s.pitch = Number(this.held("down")) - Number(this.held("up"));
     s.roll = Number(this.held("rollRight")) - Number(this.held("rollLeft"));
-    s.brake = this.held("brake");
-    s.boost = this.held("boost");
+    const delta = Math.hypot(this.yawRemaining, this.pitchRemaining);
+    if (delta > 0 && dt > 0 && turnRate > 0) {
+      const step = turnRate * dt;
+      // A large flick on a slow capital ship must not leave seconds of
+      // uncommanded rotation. Keep at most 0.42 s of queued stick motion.
+      const remaining = Math.min(delta, turnRate * 0.42);
+      const fraction = Math.min(1, remaining / step) / delta;
+      s.yaw += this.yawRemaining * fraction;
+      s.pitch += this.pitchRemaining * fraction;
+      // The physics lane normalises the combined stick, including roll.
+      // Only deduct the part of the requested turn that was actually sent.
+      const spent = Math.min(remaining, step) / Math.max(1, Math.hypot(s.yaw, s.pitch, s.roll));
+      const keep = remaining - spent > 1e-9 ? (remaining - spent) / delta : 0;
+      this.yawRemaining *= keep;
+      this.pitchRemaining *= keep;
+    }
     s.fire = this.mouse || this.held("fire");
     return s;
   }
 }
 
-/** @param canvas - The only keyboard target. @param input - Session buffer.
+/** @param canvas - Owner of this flight's pointer and keyboard. @param input - Session buffer.
  * @param view - Same pointer protocol as driving. @param actions - Game lifecycle.
  * @param enabled - Reject gestures during warm-up, pause and teardown. */
 export function bindFlight(
@@ -89,17 +138,58 @@ export function bindFlight(
   actions: SpaceHandle,
   enabled: () => boolean,
 ) {
-  const look = bindLook(canvas, view, enabled);
+  let looking = false;
+  /** @param held - Hold Z for view-only motion in any camera mode.
+   * Never replay a pending mouse turn when transferring ownership. */
+  function freeLook(held: boolean) {
+    looking = held;
+    input.centre();
+    view.hold(held);
+  }
+  const look = bindLook(
+    canvas,
+    {
+      turn(dx, dy) {
+        if (looking) view.turn(dx, dy);
+        else input.steer(dx, dy);
+      },
+      zoom(amount) {
+        view.zoom(amount);
+      },
+      hold() {
+        // A touch drag can end between two ticks. Leave the angular delta
+        // queued on pointer-up; the key, not the drag, owns free look.
+      },
+      reset() {
+        freeLook(false);
+        view.reset();
+      },
+    },
+    enabled,
+  );
+  const doc = canvas.ownerDocument;
   function key(e: KeyboardEvent) {
     const down = e.type === "keydown";
-    if (down && (!enabled() || e.ctrlKey || e.metaKey || e.altKey || e.isComposing)) return;
+    // Pointer lock and keyboard focus are independent in browsers. Retain
+    // flight when focus falls back to body, never hijack form controls.
+    const active =
+      enabled() &&
+      (doc.activeElement === canvas ||
+        doc.activeElement === doc.body ||
+        doc.activeElement === null);
+    if (down && (!active || e.ctrlKey || e.metaKey || e.altKey || e.isComposing)) return;
+    if (e.code === "KeyZ") {
+      if (!e.repeat && looking !== down) freeLook(down);
+      if (active) e.preventDefault();
+      return;
+    }
     if (!input.key(e.code, down)) {
       if (!down || e.repeat) return;
       if (e.code === "KeyC") actions.cycleCamera();
       else if (e.code === "KeyR") actions.reset();
       else return;
     }
-    e.preventDefault();
+    if (active) e.preventDefault();
   }
   function down(e: PointerEvent) {
     if (!enabled()) return;
@@ -116,6 +206,7 @@ export function bindFlight(
     if (e.button === 0 || e.type === "pointercancel") input.click(false);
   }
   const clear = () => {
+    freeLook(false);
     input.clearKeys();
   };
   const pause = () => {
@@ -124,8 +215,8 @@ export function bindFlight(
   const hidden = () => {
     if (document.hidden) pause();
   };
-  canvas.addEventListener("keydown", key);
-  canvas.addEventListener("keyup", key);
+  window.addEventListener("keydown", key);
+  window.addEventListener("keyup", key);
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
@@ -139,6 +230,7 @@ export function bindFlight(
     },
     reset() {
       look.cancel();
+      freeLook(false);
       input.clear();
     },
     /** @param value - Capture only on an explicit resume gesture. */
@@ -153,8 +245,8 @@ export function bindFlight(
       input.clear();
       look.dispose();
       releaseDriveLock(canvas);
-      canvas.removeEventListener("keydown", key);
-      canvas.removeEventListener("keyup", key);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("keyup", key);
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointerup", up);
       canvas.removeEventListener("pointercancel", up);

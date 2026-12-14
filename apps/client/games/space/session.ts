@@ -1,6 +1,6 @@
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { sampling } from "../../gallery/rendering/quality";
 import { createStage } from "../../gallery/rendering/stage";
@@ -81,6 +81,19 @@ export async function fly(
     const input = new FlightInputs(),
       clock = new FixedClock();
     const effects = flightEffects(scene);
+    const sightPoint = new Vector3(),
+      sightRotation = Quaternion.Identity();
+    const sightDistance = Math.max(500, player.half[2] * 6);
+    const emission = player.profile.emission;
+    const emitter = {
+      label:
+        emission.shape === "streak"
+          ? "Laser bolt"
+          : emission.shape === "halo"
+            ? "Energy pulse"
+            : "Blaster burst",
+      tint: "#" + emission.rgb.toString(16).padStart(6, "0"),
+    };
     const queue = new PresentationQueue(
       engine.webGLVersion >= 2 ? canvas.getContext("webgl2") : null,
     );
@@ -120,6 +133,9 @@ export async function fly(
         data.hits = String(cues.hits);
         data.disabled = String(cues.disabled);
         data.camera = eyes.name;
+        data.attitude = [pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w]
+          .map((n) => n.toFixed(5))
+          .join(",");
         data.view = eyes.view;
         data.fps = fps.toFixed(1);
         data.paused = String(paused);
@@ -128,7 +144,20 @@ export async function fly(
         const targetHealth = contact ? Math.max(0, Math.min(1, contact.integrity)) : undefined;
         if (targetHealth === undefined) delete data.contactIntegrity;
         else data.contactIntegrity = targetHealth.toFixed(3);
+        // The sight is a projection of the fictional craft's own heading,
+        // not a lock-on, predicted lead or change to the simulation.
+        sightRotation.set(pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w);
+        sightPoint.set(0, 0, sightDistance).rotateByQuaternionToRef(sightRotation, sightPoint);
+        Vector3.TransformCoordinatesToRef(sightPoint, scene.getTransformMatrix(), sightPoint);
+        const sx = 0.5 + 0.5 * sightPoint.x,
+          sy = 0.5 - 0.5 * sightPoint.y;
+        const sight =
+          sx > 0 && sx < 1 && sy > 0 && sy < 1 && sightPoint.z >= 0 && sightPoint.z <= 1
+            ? { x: sx, y: sy }
+            : undefined;
         options.onFrame({
+          emitter,
+          ...(sight && { sight }),
           ...(targetName && targetHealth !== undefined && { targetName, targetHealth }),
           speed: pose.speed,
           health: pose.integrity,
@@ -227,7 +256,7 @@ export async function fly(
             visualDt +=
               clock.advance(seconds, (dt) => {
                 cues.tick(dt);
-                physics.step(dt, controls);
+                physics.step(dt, input.sample(dt, player.profile.turnRate));
               }) * clock.stepSeconds;
           }
           if (paused && !dirty) return;

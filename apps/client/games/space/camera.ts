@@ -17,7 +17,6 @@ export class FlightCamera {
   private tilt = 0;
   private zoomScale = 1;
   private held = false;
-  private rest = 0;
   private mode: "Chase" | "Cockpit" | "Nose" = "Chase";
   constructor(
     private readonly camera: TargetCamera,
@@ -49,14 +48,12 @@ export class FlightCamera {
     this.reset();
   }
   reset() {
-    this.bearing = this.tilt = this.rest = 0;
+    this.bearing = this.tilt = 0;
     this.zoomScale = 1;
-    this.held = false;
   }
   /** @param active - Do not recentre against an active pointer. */
   hold(active: boolean) {
     this.held = active;
-    this.rest = 1.6;
   }
   /** @param dx - Horizontal viewport fraction. @param dy - Vertical fraction. */
   turn(dx: number, dy: number) {
@@ -66,7 +63,6 @@ export class FlightCamera {
         ? Math.atan2(Math.sin(a), Math.cos(a))
         : Math.max(-1.7, Math.min(1.7, a));
     this.tilt = Math.max(-1.28, Math.min(1.2, this.tilt + dy * 2.3));
-    this.rest = 1.6;
   }
   /** @param amount - Logarithmic zoom delta, independent of craft size. */
   zoom(amount: number) {
@@ -75,11 +71,13 @@ export class FlightCamera {
   /** @param pose - Interpolated vehicle orientation. The ship is the GL
    * origin even after a very long flight. @param dt - Presented seconds. */
   frame(pose: Pick<SpacePose, "rotation" | "speed">, dt: number) {
-    if (!this.held && pose.speed > 1) {
-      const gain = Math.exp(-3.6 * Math.max(0, dt - this.rest));
-      this.rest = Math.max(0, this.rest - dt);
+    if (!this.held && (this.bearing || this.tilt)) {
+      // Releasing free look hands the mouse back to steering even at rest.
+      // Return without snapping or waiting for the ship to build speed.
+      const gain = Math.exp(-14 * dt);
       this.bearing *= gain;
       this.tilt *= gain;
+      if (Math.abs(this.tilt) + Math.abs(this.bearing) < 1e-5) this.bearing = this.tilt = 0;
     }
     const { x, y, z, w } = pose.rotation;
     this.scratch.set(x, y, z, w);
