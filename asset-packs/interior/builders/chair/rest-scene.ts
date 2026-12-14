@@ -342,6 +342,8 @@ export const joinerySeatScenario = Object.freeze({
   installation,
   authority,
   draft,
+  // Read the requested edits for review; only full re-admission proves the draft.
+  demand: choice,
   capability,
   restore,
 });
