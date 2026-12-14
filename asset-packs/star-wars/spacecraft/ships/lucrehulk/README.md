@@ -20,6 +20,10 @@ The [ring](ring.ts) sweeps a bevelled section around the open centre. Each [hang
 
 +Z points through the gap, +X to starboard, +Y up. The origin is the ring centre. From `release = 0` to `0.25`, the aft collar retracts while the sphere stays at the origin. The remaining travel lowers the module along −Y by up to 42% of the beam. For a free-standing Core Ship use `ring: false`: its origin then stays at the centre of the sphere, regardless of the separation slider.
 
+## Docking under Flight damage
+
+At zero release the capped **seat** of the wider arm touches the smaller socket on the sphere. Damage uses that real contact, not a permanent relationship to the ring. A shallow mark keeps the joint intact. A complete break releases the remaining Core Ship as a moving assembly, including its window strips, raised repair patches, command tower and landing gear. The [drawing projection](docking.ts) gives offset coatings a local parent without making them load-bearing. A core that has already separated cannot be pulled loose a second time by damage to the arm. [Native geometry checks](../../../../../tests/integration/assets/lucrehulk-fracture.test.ts) cover all three detail levels and both sides of the joint.
+
 ## Service galleries and rim
 
 ![Looking across the docked core towards the inner wall](ring.jpg)

@@ -1,10 +1,8 @@
 import { expect, it } from "vitest";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
-import { createGalleryDamageSession, type DetachedSection } from "@scenurgy/asset-runtime";
+import { createGalleryDamageSession } from "@scenurgy/asset-runtime";
 import { checkedGalleryValues, type GalleryMesh } from "@scenurgy/asset-sdk";
 import cards from "@scenurgy/star-wars-pack/gallery";
-import { detachedSections } from "../../../apps/client/gallery/range/sections";
+import { settledDrift } from "./detached-drift";
 
 async function frigate(lod: string) {
   const card = cards.find((item) => item.id === "munificent");
@@ -22,39 +20,6 @@ function hasStock(meshes: readonly GalleryMesh[], owner: string) {
       mesh.indices.length &&
       (mesh.surfaces?.some((s) => s.part === owner && s.indexCount > 0) ?? mesh.part === owner),
   );
-}
-
-// Exercise the presentation pool as well as the worker geometry. The body
-// should still be in motion long after the cosmetic particles have expired.
-function follow(section: DetachedSection, pole: number, scale: number) {
-  const engine = new NullEngine(),
-    scene = new Scene(engine);
-  const groups = detachedSections(
-    {
-      scene,
-      upload() {
-        /* Only the shared pose is under test. */
-      },
-    },
-    scale,
-  );
-  try {
-    groups.add(section);
-    const pivot = scene.meshes[0]?.parent;
-    if (!pivot) throw Error("No pivot on the detached cap");
-    expect(scene.meshes.every((mesh) => mesh.parent === pivot)).toBe(true);
-    const start = pivot.computeWorldMatrix(true).getTranslation().y;
-    expect(start).toBeCloseTo(section.position[1], 3);
-    for (let frame = 0; frame < 240; frame++) groups.tick(1 / 60, 0);
-    const end = pivot.computeWorldMatrix(true).getTranslation().y;
-    expect(groups.count).toBe(1);
-    expect((end - start) * pole).toBeGreaterThan(scale * 0.08);
-    expect(end).toBeCloseTo(section.position[1] + 4 * section.velocity[1], 3);
-  } finally {
-    groups.dispose();
-    scene.dispose();
-    engine.dispose();
-  }
 }
 
 it.each([
@@ -79,7 +44,7 @@ it.each([
     expect(hasStock(session.meshes, crown(pole))).toBe(false);
     expect(cast(pole * 105, -199)).toBeUndefined();
     expect(cast(-pole * 105, -199)?.part).toBe(crown(-pole));
-    if (lod === "near") follow(released, pole, session.scale);
+    if (lod === "near") settledDrift(released, 1, session.scale);
     const second = cast(pole * 37, -241);
     if (!second) throw Error("Missing surviving aft collar");
     expect(session.impact(second, 0.88, 1.25).removed).toBeGreaterThan(0);

@@ -8,6 +8,7 @@ import * as delta from "../../ships/delta-7/identity";
 import * as eta from "../../ships/eta-2-jedi-starfighter/identity";
 import * as lambda from "../../ships/lambda/identity";
 import * as lucrehulk from "../../ships/lucrehulk/identity";
+import { coreLaminates } from "../../ships/lucrehulk/docking";
 import { surfaceKey } from "../../ships/naboo-n1-starfighter/refit-controls";
 import * as royal from "../../ships/naboo-royal-starship/identity";
 import * as firespray from "../../ships/slave-i/identity";
@@ -259,12 +260,21 @@ export const frames = {
     // and the Core Ship may translate; never assert a permanent support link.
     roots: ["carrier", "core"],
     solid: ["carrier", "core", "wall", "trench"],
+    laminateDrawing: coreLaminates,
     members: [
       "arm",
+      // The outer ring of the telescopic arm is wider than the core
+      // socket. Only the actual, capped seat spans the annular gap at
+      // release zero. Let contact disappear with the arm or the pose.
+      "arm.seat",
       "arm.sleeve",
       "stern",
       "core.neck",
       "core.socket",
+      "core.bridge0",
+      "core.bridge1",
+      "core.mast",
+      "core.crossbar",
       ...pair(".hangar", ".hangar.inner", ".hangar.outer", ".hangar.deck", ".hangar.ceiling"),
     ],
     drives: ["drive", ...pair(".drive")],
