@@ -27,7 +27,7 @@ import { decodeInspection, metric, stations, type InspectionControls } from "./s
 import { CabinSkin, fitStation, fittings, type Fitting } from "./cabin-fittings";
 
 import { baySides, emitterId, leaves, panelId } from "./layout";
-import { canopy, hull } from "./fuselage";
+import { inspectionCanopy, hull } from "./fuselage";
 import { cabin, doors } from "./bay";
 import { nacelles } from "./nacelles";
 import { blisters, wingBubble } from "./blisters";
@@ -261,13 +261,16 @@ class Inspection implements Provider<InspectionControls, Recipe, BuiltAsset> {
    * @returns Only the batches of the requested detail and installed stations. */
   build(request: BuildRequest<Recipe>, control: ProviderControl) {
     const rooms = stations(request.prepared.parameters);
+    // Device quality is a near-only fabrication choice. Neither the v1
+    // hangar recipe nor a distant transport knows about console trim.
+    const detail = request.level === 0 ? request.geometryQuality : undefined;
     const flight = (m: CabinSkin) => {
-      canopy(m);
-      for (const f of rooms) if (!f.pod) fitStation(m, f);
+      inspectionCanopy(m, detail);
+      for (const f of rooms) if (!f.pod) fitStation(m, f, detail);
     };
     const sides = (m: CabinSkin) => {
       blisters(m);
-      for (const f of rooms) if (f.pod) fitStation(m, f);
+      for (const f of rooms) if (f.pod) fitStation(m, f, detail);
     };
     const airfoil = (m: CabinSkin, seed: number) => {
       wing(m, seed);

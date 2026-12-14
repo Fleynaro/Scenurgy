@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "laat-forward-standard.jpg",
+      "camera": [0, 4.19, 5.27, 0, 3.725, 5.86, 0.768],
+      "values": {
+        "view": "forward"
+      },
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "laat-forward-ultra.jpg",
+      "camera": [0, 4.19, 5.27, 0, 3.725, 5.86, 0.768],
+      "values": {
+        "view": "forward"
+      },
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "file": "laat-globe-ultra.jpg",
+      "camera": [3.5, 2.014, 2.194, 3.5, 1.57, 2.707, 0.778],
+      "values": {
+        "view": "observer"
+      },
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    }
+  ]
+}

@@ -1,5 +1,10 @@
 import { boardCanopy, galleryArticulation, linkedLeaves } from "../../shared/articulation";
-import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import {
+  checkedGalleryValues,
+  type GalleryBuilder,
+  type GalleryValues,
+  type GalleryBuildContext,
+} from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   astromechDefaults,
@@ -157,64 +162,72 @@ export const arc170Gallery = {
     ),
   ],
   /** @param values - Inspector edits. @returns Validated aircraft plus the separate optional child. */
-  async build(values) {
-    const { lod = "near", ...raw } = values,
-      resident = { ...astromechDefaults },
-      aircraft: Record<string, number | boolean | string> = {};
-    for (const [key, value] of Object.entries(raw)) {
-      if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
-      else aircraft[key] = value;
-    }
-    checkedGalleryValues({ fields: astromechFields }, resident);
-    // An empty refit should admit the full chassis through the aperture.
-    if (!resident.astromech) aircraft.retainer = false;
-    const p = decodeArc170Parameters(aircraft),
-      f = frame(p),
-      level = levels.findIndex((e) => e.value === lod);
-    // The centre wing is fixed; only the two leaves at each end of
-    // the nacelle take part. Preserve the installed airframe datum rather
-    // than changing deck clearance (a gear-dependent construction choice).
-    const leaves = linkedLeaves(
-      "radiators",
-      "Split radiators",
-      p.foilAngle / 38,
-      38,
-      sides.flatMap((side) =>
-        sides.map((face) => ({
-          root: (side < 0 ? "port" : "starboard") + ".wing." + (face < 0 ? "lower" : "upper"),
-          pivot: mul(blade(f, p, side, face).point(0, 0, 0), f.k),
-          direction: side * face,
-        })),
-      ),
-    );
-    const motion = galleryArticulation([
-      ...f.stations.map((station, i) =>
-        boardCanopy(
-          station.id + ".hood",
-          i === 0 ? "Pilot canopy" : "Navigator canopy",
-          mul(station.pivot, f.k),
-          [0, 0, 1],
-          i === 0 ? p.canopy : p.aftCanopy,
-          104,
-          1,
-          station.id + "-canopy",
-        ),
-      ),
-      ...(!p.gear ? [leaves] : []),
-    ]);
-    const ship = await buildGalleryProvider(
-      await arc170InspectionManifest(),
-      linkArc170,
-      p,
-      level,
-      416,
-      arc170Finishes(p),
-      undefined,
-      "standard",
-      (stock) => {
-        motion.capture(stock);
-      },
-    );
-    return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
-  },
+  build: (values) => buildShip(values),
+  buildGeometry: buildShip,
 } satisfies GalleryBuilder;
+
+/** @param values - Authored controls and camera distance.
+ * @param context - Presentation-only geometry budget. Preserve the same
+ * verified recipe, stage, joints and materials across device profiles.
+ * @returns Fresh inspection geometry with the existing live controls. */
+async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
+  const { lod = "near", ...raw } = values,
+    resident = { ...astromechDefaults },
+    aircraft: Record<string, number | boolean | string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
+    else aircraft[key] = value;
+  }
+  checkedGalleryValues({ fields: astromechFields }, resident);
+  // An empty refit should admit the full chassis through the aperture.
+  if (!resident.astromech) aircraft.retainer = false;
+  const p = decodeArc170Parameters(aircraft),
+    f = frame(p),
+    level = levels.findIndex((e) => e.value === lod);
+  // The centre wing is fixed; only the two leaves at each end of
+  // the nacelle take part. Preserve the installed airframe datum rather
+  // than changing deck clearance (a gear-dependent construction choice).
+  const leaves = linkedLeaves(
+    "radiators",
+    "Split radiators",
+    p.foilAngle / 38,
+    38,
+    sides.flatMap((side) =>
+      sides.map((face) => ({
+        root: (side < 0 ? "port" : "starboard") + ".wing." + (face < 0 ? "lower" : "upper"),
+        pivot: mul(blade(f, p, side, face).point(0, 0, 0), f.k),
+        direction: side * face,
+      })),
+    ),
+  );
+  const motion = galleryArticulation([
+    ...f.stations.map((station, i) =>
+      boardCanopy(
+        station.id + ".hood",
+        i === 0 ? "Pilot canopy" : "Navigator canopy",
+        mul(station.pivot, f.k),
+        [0, 0, 1],
+        i === 0 ? p.canopy : p.aftCanopy,
+        104,
+        1,
+        station.id + "-canopy",
+      ),
+    ),
+    ...(!p.gear ? [leaves] : []),
+  ]);
+  const ship = await buildGalleryProvider(
+    await arc170InspectionManifest(),
+    linkArc170,
+    p,
+    level,
+    416,
+    arc170Finishes(p),
+    undefined,
+    "standard",
+    (stock) => {
+      motion.capture(stock);
+    },
+    context?.geometryQuality,
+  );
+  return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
+}

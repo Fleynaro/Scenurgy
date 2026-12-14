@@ -1,6 +1,7 @@
 import type {
   AssetConstruction,
   AttachmentPort,
+  GalleryGeometryQuality,
   ColliderRecipe,
   LocalPose,
 } from "@scenurgy/asset-sdk";
@@ -24,17 +25,17 @@ export const limits = [37500, 15500, 7500].map((maxTriangles) => ({
 }));
 const key = (s: string) => parseLocalId(s, "/arc170");
 const aligned: LocalPose["rotation"] = [0, 0, 0, 1];
-/** @param p - Complete drawing. @returns Topology and delayed cuts for the
+/** @param p - Complete drawing. @param quality - Near presentation only. @returns Topology and delayed cuts for the
  * requested model only. A new renderer LOD never changes a fitted part. */
-export function drawing(p: Arc170Controls) {
+export function drawing(p: Arc170Controls, quality: GalleryGeometryQuality = "standard") {
   const f = frame(p),
     list: Piece[] = [];
   const put: Put = (name, role, parent, centre, coat, draw, through = 2) =>
     list.push({ name, role, parent, centre, coat, draw, through });
   hull(p, f, put);
   for (const station of f.stations) {
-    greenhouse(p, f, put, station);
-    if (p.interior) furniture(p, f, put, station);
+    greenhouse(p, f, put, station, p.interior ? quality : undefined);
+    if (p.interior) furniture(p, f, put, station, quality);
   }
   greenhouse(p, f, put);
   for (const d of sides) {

@@ -8,6 +8,25 @@ Two empty tandem seats are visible through the stepped canopies. The open troop 
 
 [Star Wars pack](../../../README.md) · [Asset SDK](../../../../../packages/asset-sdk/README.md) · [Model library](../../../../../apps/client/gallery/README.md) · [Vector World design](../../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
+## Near geometry: from Eco to Ultra
+
+On **Near**, [the inspection provider](inspection.ts) uses the independent device geometry budget across both tandem seats and the optional pair of observation pods. Eco thins the binnacle, Standard retains the original drawing. High and Ultra subdivide the tandem arches without shifting the seal boundaries. [The folded console](console-trim.ts) follows the same curved shelf as the stock panel. The tangent of its adjustable arc and the rise of the panel determine the local dial axis. Real recesses, a stepped ferrule, tilted key caps, opaque return faces and engraved marks surround two luminous traces. Ultra also resolves finer calibration marks and individual key legends. This is artwork, not a live flight simulation.
+
+The cost of the first Models preset is **38,544 / 39,172 / 42,824 / 45,832** triangles in Eco / Standard / High / Ultra, always 83 batches, below 50,000 triangles. Removing the pods removes their trim. All readouts stay on their own panel-light circuit, separate from the aft emitters and sliding troop doors. The pinned transport used by World and hangars does not select this inspection drawing.
+
+| Standard geometry · HD material                      | Ultra geometry · HD material                                |
+| ---------------------------------------------------- | ----------------------------------------------------------- |
+| ![Standard forward panel](laat-forward-standard.jpg) | ![Ultra forward panel, same camera](laat-forward-ultra.jpg) |
+
+![Ultra starboard observation globe](laat-globe-ultra.jpg)
+
+The [fixed comparison](flight-deck-review.json) changes only geometry between paired frames. Mid and Far keep their original mesh buffers. [Regression tests](../../../../../tests/integration/assets/republic-large-cockpit-quality.test.ts) check actual registered Models paths, resolved surface ownership, active controls, distance cuts and budget limits. Counts exclude renderer passes; they are not a device FPS measurement.
+
+```sh
+node_modules/.bin/vitest run tests/integration/assets/republic-large-cockpit-quality.test.ts --maxWorkers=1 --minWorkers=1
+SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1280 node tools/provider-fixtures/asset-review.mjs /tmp/laat-crew-review asset-packs/star-wars/spacecraft/ships/laat/flight-deck-review.json
+```
+
 ## Four empty stations in Models
 
 Open `/models.html?model=star-wars%2Flaat-gunship`. Choose **Padded tandem** to inspect the two seats, then **Observation blister** for the side cabin. Use **Representation → Inspection camera** to look out from either seat or either globe. The camera starts at the actual eye attachment, not at a separate miniature or a mock cockpit. None of the views adds crew.
@@ -28,8 +47,8 @@ The [flight-deck drawing](fuselage.ts) turns the two upper hull strips down into
 
 ### Live boarding panels and power
 
-| Boarding panels closed | Both sides open |
-| --- | --- |
+| Boarding panels closed                            | Both sides open                                                 |
+| ------------------------------------------------- | --------------------------------------------------------------- |
 | ![Three leaves covering the bay](live-closed.jpg) | ![Open deck with fixed rails and overhead grips](live-open.jpg) |
 
 Babylon, **Republic transport**, **Near**, **HD**, same camera below

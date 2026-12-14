@@ -1,3 +1,4 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, down } from "../cruiser/mesh";
 import { sample } from "../../shared/paint";
@@ -242,11 +243,20 @@ const canopyRows: readonly (readonly [number, number, number, number, Paint])[] 
   [6.873, 2.927, 0.484, 3.55, "stripe"],
   [7.018, 3.023, 0.36, 3.339, "stripe"],
 ];
+/** @param m - Signed World drawer. Keep the assembly callback unary;
+ * the exterior scheduler passes a seed as its second argument. */
+export function canopy(m: Skin) {
+  inspectionCanopy(m);
+}
+
 /** @param m - Canopy shell. Vary angular window width with position to wrap
  * opaque frames around each pane. The stepped seats are behind the glazing.
+ * @param quality - Near inspection sampling, absent in the signed World.
  */
-export function canopy(m: Skin) {
-  const halves = count(m, 14, 9, 4);
+export function inspectionCanopy(m: Skin, quality: GalleryGeometryQuality = "standard") {
+  // Keep the original frame and pane breakpoints below. Fractional
+  // tessellation samples can otherwise shift the glazing width by a rib.
+  const halves = count(m, quality === "ultra" ? 42 : quality === "high" ? 28 : 14, 9, 4);
   for (const [i, row] of canopyRows.entries()) {
     const next = canopyRows[i + 1];
     const ring = ([z, y, w, h]: typeof row, k: number): Vec3 => {
@@ -263,7 +273,8 @@ export function canopy(m: Skin) {
       if (!next) continue;
       const t = ring(next, j),
         r = ring(next, j + 1),
-        u = Math.abs((j + 0.5) / halves);
+        angle = Math.abs((j + 0.5) / halves),
+        u = halves > 14 ? (Math.floor(angle * 14) + 0.5) / 14 : angle;
       const pane = row[4] === "glass" || row[4] === "carbon";
       const edge = m.furnished ? (i < 8 ? 0.608 : 0.667) : i < 8 ? 0.55 : 0.652;
       const coat: Paint =

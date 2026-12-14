@@ -1,3 +1,7 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { cross } from "../../shared/sheet-metal";
+import { dial } from "../../shared/instrument-face";
+import { annunciator, coaming, crewDisplay, grip, indicators } from "./crew-trim";
 import type { Vec3 } from "@scenurgy/contracts";
 import { add, mid, mul, sub, up, front } from "../../shared/sheet-metal";
 import { block, pipe, sides, type Frame, type Station, type Put } from "./frame";
@@ -7,8 +11,17 @@ import type { Arc170Controls } from "./parameters";
  * blister faces back but is a service enclosure, not a third crew position.
  * @param p - Pigment-independent rail gauge and dome rise.
  * @param f - Local drawing frame. @param put - Append-only occurrence list.
- * @param s - Omit to draw the fixed rear enclosure. */
-export function greenhouse(p: Arc170Controls, f: Frame, put: Put, s?: Station) {
+ * @param s - Omit to draw the fixed rear enclosure.
+ * @param quality - Refine the near crew glazing, not the fixed service dome. */
+export function greenhouse(
+  p: Arc170Controls,
+  f: Frame,
+  put: Put,
+  s?: Station,
+  quality: GalleryGeometryQuality = "standard",
+) {
+  const refine = quality === "high" || quality === "ultra",
+    fine = quality === "ultra";
   const { at } = f,
     id = s?.id ?? "utility",
     y = s?.y ?? 0.78,
@@ -38,14 +51,33 @@ export function greenhouse(p: Arc170Controls, f: Frame, put: Put, s?: Station) {
   // Paired skin faces keep the overhead view through glazing from either
   // side of the cockpit without needing global two-sided materials.
   put(base, s ? "pane" : "blister", "keel", move(at(0, y + 0.4, z)), "glass", (m) => {
-    const count = m.n(16, 10, 6);
+    const count = m.n(fine ? 40 : refine ? 24 : quality === "eco" ? 10 : 16, 10, 6);
     for (let j = 0; j < count; j++) {
       const a = (Math.PI * j) / count,
         b = (Math.PI * (j + 1)) / count,
         outward = turn([Math.cos((a + b) / 2), Math.sin((a + b) / 2), 0]);
       for (const sign of sides) {
-        for (let i = 0; i < last; i++)
-          m.sheet(mul(outward, sign), point(i, a), point(i, b), point(i + 1, b), point(i + 1, a));
+        for (let i = 0; i < last; i++) {
+          const p0 = point(i, a),
+            p1 = point(i, b),
+            p2 = point(i + 1, b),
+            p3 = point(i + 1, a);
+          // Derivatives along the elliptical bow and the section stack.
+          // The cross product is in the already-rotated frame: directions
+          // follow the opening hood and both sides meet at the same seam.
+          // At end stations use a one-sided tangent, never the flat cap.
+          const smooth = (v: Vec3) => {
+            const row = v === p0 || v === p1 ? i : i + 1;
+            const angle = v === p0 || v === p3 ? a : b;
+            const tangent = sub(point(row, angle + 0.01), point(row, angle - 0.01));
+            const along = sub(
+              point(Math.min(row + 1, last), angle),
+              point(Math.max(row - 1, 0), angle),
+            );
+            return mul(cross(tangent, along), sign * facing);
+          };
+          m.sheet(mul(outward, sign), p0, p1, p2, p3, refine ? smooth : undefined);
+        }
         for (const i of [0, last])
           m.sheet(
             mul(front, facing * sign * (i === 0 ? -1 : 1)),
@@ -60,7 +92,7 @@ export function greenhouse(p: Arc170Controls, f: Frame, put: Put, s?: Station) {
   // cannot lose its seals when edited. Bow interiors are visible overhead.
   for (const i of [0, 2, last])
     put(base + ".arch" + String(i), "frame", base, point(i, Math.PI / 2), "cast", (m) => {
-      const n = m.n(14, 9, 6);
+      const n = m.n(fine ? 32 : refine ? 20 : quality === "eco" ? 10 : 14, 9, 6);
       for (let j = 0; j < n; j++)
         m.tube(
           point(i, (Math.PI * j) / n),
@@ -147,8 +179,17 @@ export function greenhouse(p: Arc170Controls, f: Frame, put: Put, s?: Station) {
 /** Distinct empty seats on independent rails. The front crew member has a
  * central stick, the second has a broad chart screen and an encoder wheel.
  * @param p - Interior detailing and finish controls. @param f - Common frame.
- * @param put - Occurrence writer. @param s - Crew position, never a character. */
-export function furniture(p: Arc170Controls, f: Frame, put: Put, s: Station) {
+ * @param put - Occurrence writer. @param s - Crew position, never a character.
+ * @param quality - Near visual fidelity, untouched by texture resolution. */
+export function furniture(
+  p: Arc170Controls,
+  f: Frame,
+  put: Put,
+  s: Station,
+  quality: GalleryGeometryQuality,
+) {
+  const close = quality === "high" || quality === "ultra",
+    fine = quality === "ultra";
   const { at } = f,
     { id, y, z, seat } = s,
     pilot = id === "pilot",
@@ -241,54 +282,59 @@ export function furniture(p: Arc170Controls, f: Frame, put: Put, s: Station) {
     at(0, y + 0.098, plane),
     "graphite",
     (m) => {
-      for (const d of sides)
-        for (let j = 0; j < 7; j++)
-          m.box(at(d * (0.282 + j * 0.028), y + 0.095, plane), [0.014, 0.004, 0.242]);
+      if (close) coaming(m, at(0, y + 0.0945, plane), fine);
+      else
+        for (const d of sides)
+          for (let j = 0; j < 7; j++)
+            m.box(at(d * (0.282 + j * 0.028), y + 0.095, plane), [0.014, 0.004, 0.242]);
     },
     0,
   );
   const width = pilot ? 0.345 : 0.624;
-  block(
-    put,
-    id + ".monitor",
-    "instrument",
-    consoleId,
-    "dark",
-    at(0, y - 0.11, plane - 0.163),
-    [width + 0.053, 0.269, 0.049],
-    1,
-    0.14,
-  );
-  block(
-    put,
-    id + ".display",
-    "instrument",
-    id + ".monitor",
-    "display",
-    at(0, y - 0.11, plane - 0.192),
-    [width, 0.209, 0.018],
-    1,
-    0.14,
-  );
-  // Physically raised interruptions, not bright rectangles baked on the panel.
-  put(
-    id + ".grid",
-    "instrument",
-    id + ".display",
-    at(0, y - 0.12, plane - 0.204),
-    "graphite",
-    (m) => {
-      for (let j = 0; j < 4; j++)
-        m.box(
-          at(0, y - 0.175 + j * 0.041, plane - 0.217 + j * 0.0058),
-          [width * 0.96, 0.004, 0.006],
-          0.14,
-        );
-      for (const d of sides)
-        m.box(at(d * width * 0.235, y - 0.11, plane - 0.21), [0.004, 0.193, 0.007], 0.14);
-    },
-    0,
-  );
+  if (close) crewDisplay(put, id, at(0, y - 0.11, plane - 0.163), width, pilot, fine);
+  else {
+    block(
+      put,
+      id + ".monitor",
+      "instrument",
+      consoleId,
+      "dark",
+      at(0, y - 0.11, plane - 0.163),
+      [width + 0.053, 0.269, 0.049],
+      1,
+      0.14,
+    );
+    block(
+      put,
+      id + ".display",
+      "instrument",
+      id + ".monitor",
+      "display",
+      at(0, y - 0.11, plane - 0.192),
+      [width, 0.209, 0.018],
+      1,
+      0.14,
+    );
+    // Physically raised interruptions, not bright rectangles baked on the panel.
+    put(
+      id + ".grid",
+      "instrument",
+      id + ".display",
+      at(0, y - 0.12, plane - 0.204),
+      "graphite",
+      (m) => {
+        for (let j = 0; j < 4; j++)
+          m.box(
+            at(0, y - 0.175 + j * 0.041, plane - 0.217 + j * 0.0058),
+            [width * 0.96, 0.004, 0.006],
+            0.14,
+          );
+        for (const d of sides)
+          m.box(at(d * width * 0.235, y - 0.11, plane - 0.21), [0.004, 0.193, 0.007], 0.14);
+      },
+      0,
+    );
+  }
   for (const d of sides) {
     const key = id + (d < 0 ? ".port" : ".starboard");
     pipe(
@@ -377,56 +423,120 @@ export function furniture(p: Arc170Controls, f: Frame, put: Put, s: Station) {
       );
     }
     const axis = d * (pilot ? 0.36 : 0.424);
-    block(
-      put,
-      key + ".statusBank",
-      "panel",
-      consoleId,
-      "shell",
-      at(axis, y - 0.132, plane - 0.156),
-      [pilot ? 0.24 : 0.138, 0.259, 0.071],
-      0,
-      0.14,
-    );
-    // Only the pilot's narrower display leaves room for inner analogue dials.
-    if (pilot) {
-      const centre = at(d * 0.285, y - 0.119, plane - 0.198);
-      pipe(
-        put,
-        key + ".gauge",
-        "instrument",
-        consoleId,
-        "dark",
-        centre,
-        add(centre, [0, 0, -0.027]),
-        0.057,
-        0,
-      );
+    const base = at(axis, y - 0.132, plane - 0.156);
+    if (close)
       put(
-        key + ".dial",
-        "instrument",
+        key + ".statusBank",
+        "panel",
         consoleId,
-        centre,
-        "steel",
+        base,
+        "shell",
         (m) => {
-          m.ring(add(centre, [0, 0, -0.029]), up, [1, 0, 0], 0.051, 0.045, 16);
-          m.box(add(centre, [0, 0.018, -0.033]), [0.007, 0.037, 0.006]);
+          annunciator(m, base, pilot ? 0.24 : 0.138, d, pilot ? 0.05 : 0, fine);
         },
         0,
       );
-    }
-    for (let j = 0; j < 3; j++)
+    else
       block(
         put,
-        key + ".status" + String(j),
-        "lamp",
+        key + ".statusBank",
+        "panel",
         consoleId,
-        j === 0 ? "amber" : "red",
-        at(pilot ? d * 0.41 : axis, y - 0.065 - j * 0.066, plane - 0.195 - j * 0.009),
-        [0.061, 0.024, 0.036],
+        "shell",
+        at(axis, y - 0.132, plane - 0.156),
+        [pilot ? 0.24 : 0.138, 0.259, 0.071],
         0,
         0.14,
       );
+    // Only the pilot's narrower display leaves room for inner analogue dials.
+    if (pilot) {
+      const centre = at(d * 0.285, y - 0.119, plane - 0.198);
+      if (close) {
+        // Keep the same dark and steel owners. The needle and registration
+        // marks are engraved steel, not an invented lighting channel.
+        const meter = dial(
+          add(centre, [0, -0.002, 0.012]),
+          add(centre, [0, 0.004, -0.032]),
+          0.057,
+          d < 0 ? 0.69 : 0.35,
+          fine ? 32 : 20,
+          d < 0 ? "needle" : "levels",
+        );
+        put(
+          key + ".gauge",
+          "instrument",
+          consoleId,
+          add(centre, [0, 0, -0.0135]),
+          "dark",
+          meter.plate,
+          0,
+        );
+        put(
+          key + ".dial",
+          "instrument",
+          consoleId,
+          centre,
+          "steel",
+          (m) => {
+            meter.casing(m);
+            meter.scale(m);
+            meter.light(m);
+          },
+          0,
+        );
+      } else {
+        pipe(
+          put,
+          key + ".gauge",
+          "instrument",
+          consoleId,
+          "dark",
+          centre,
+          add(centre, [0, 0, -0.027]),
+          0.057,
+          0,
+        );
+        put(
+          key + ".dial",
+          "instrument",
+          consoleId,
+          centre,
+          "steel",
+          (m) => {
+            m.ring(add(centre, [0, 0, -0.029]), up, [1, 0, 0], 0.051, 0.045, 16);
+            m.box(add(centre, [0, 0.018, -0.033]), [0.007, 0.037, 0.006]);
+          },
+          0,
+        );
+      }
+    }
+    for (let j = 0; j < 3; j++) {
+      const lamp = at(pilot ? d * 0.41 : axis, y - 0.065 - j * 0.066, plane - 0.195 - j * 0.009);
+      if (close)
+        put(
+          key + ".status" + String(j),
+          "lamp",
+          consoleId,
+          lamp,
+          j === 0 ? "amber" : "red",
+          (m) => {
+            indicators(m, lamp, j, fine);
+          },
+          0,
+        );
+      else
+        block(
+          put,
+          key + ".status" + String(j),
+          "lamp",
+          consoleId,
+          j === 0 ? "amber" : "red",
+          lamp,
+          [0.061, 0.024, 0.036],
+          0,
+          0.14,
+        );
+    }
   }
   if (pilot) {
     const handle = at(0, y - 0.253, z + 0.27);
@@ -441,17 +551,30 @@ export function furniture(p: Arc170Controls, f: Frame, put: Put, s: Station) {
       0.032,
       1,
     );
-    pipe(
-      put,
-      id + ".grip",
-      "control",
-      consoleId,
-      "dark",
-      handle,
-      add(handle, [0, 0.174, -0.04]),
-      0.051,
-      1,
-    );
+    if (close)
+      put(
+        id + ".grip",
+        "control",
+        consoleId,
+        add(handle, [0, 0.087, -0.02]),
+        "dark",
+        (m) => {
+          grip(m, handle, fine);
+        },
+        1,
+      );
+    else
+      pipe(
+        put,
+        id + ".grip",
+        "control",
+        consoleId,
+        "dark",
+        handle,
+        add(handle, [0, 0.174, -0.04]),
+        0.051,
+        1,
+      );
     block(
       put,
       id + ".thumb",

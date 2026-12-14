@@ -8,7 +8,28 @@
 | --------------------------------------------------- | ---------------------------------------------------- |
 | ![Rear of the ARC-170](./rear.jpg)                  | ![Republic boarding configuration](./deck.jpg)       |
 
-The three supplied reference views define the planform, tandem glazing and droid location. The [Star Wars Databank](https://www.starwars.com/databank/arc-170-starfighter) names the ship and describes a crew of three. This commissioned version intentionally has **two** seating positions. The third, aft-facing blister covers a service tray, not a seat. No crew figures, flight simulation, animated boarding or motion are included.
+The three supplied reference views define the planform, tandem glazing and droid location. The [Star Wars Databank](https://www.starwars.com/databank/arc-170-starfighter) names the ship and describes a crew of three. This commissioned version intentionally has **two** seating positions. The third, aft-facing blister covers a service tray, not a seat. No crew figures, flight simulation or animated boarding are included. Both hoods and the airborne radiator leaves retain their own live controls.
+
+## Near geometry: from Eco to Ultra
+
+On **Near**, [the two crew stations](cockpit.ts) take the optional device geometry budget from the Models build context, not the recipe or material selector. Eco samples fewer canopy arcs, Standard retains the existing drawing. High and Ultra use normal derivatives along each elliptical bow and the section stack, carried through each independent hood rotation. The flat end windows remain deliberate hard breaks. The rear service blister is not a third crew station.
+
+[The close-up tooling](crew-trim.ts) fits the original console pitch and instrument slots. A recessed display has a bevel, dark backing, luminous index tapes and a bank ladder for the pilot or nested contours for the navigator. Turned ferrules, stepped handgrip, switch guard rails and folded coaming vents use physical relief. Ultra adds finer graduations, fluting and fasteners, not a different livery or a brighter lamp. The artwork is decorative, not a live flight simulation. The astromech is a separately admitted child.
+
+On preset 0 with the resident removed, Eco / Standard / High / Ultra cost **18,700 / 19,372 / 22,594 / 27,396** triangles and 15 airframe batches. A busy Ultra gear-down drawing with all hardware counts at their maxima costs 28,768 of 37,500 triangles. Disabling the interior keeps the original shell at every tier.
+
+| Standard geometry · HD material                     | Ultra geometry · HD material                               |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| ![Standard pilot panel](arc-170-pilot-standard.jpg) | ![Ultra pilot panel, same camera](arc-170-pilot-ultra.jpg) |
+
+![Ultra navigator’s survey display](arc-170-navigator-ultra.jpg)
+
+The [fixed comparison](flight-deck-review.json) changes only geometry between paired frames. Mid and Far keep their original mesh buffers. [Regression tests](../../../../../tests/integration/assets/republic-large-cockpit-quality.test.ts) check actual registered Models paths, resolved surface ownership, active controls, distance cuts and budget limits. Counts exclude renderer passes; they are not a device FPS measurement.
+
+```sh
+node_modules/.bin/vitest run tests/integration/assets/republic-large-cockpit-quality.test.ts --maxWorkers=1 --minWorkers=1
+SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1280 node tools/provider-fixtures/asset-review.mjs /tmp/arc-170-crew-review asset-packs/star-wars/spacecraft/ships/arc-170/flight-deck-review.json
+```
 
 ## Boarding and equipment
 

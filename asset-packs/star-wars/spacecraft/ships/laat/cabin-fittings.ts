@@ -1,3 +1,5 @@
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { panelTrim } from "./console-trim";
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, up, down } from "../cruiser/mesh";
 import { rail, shift } from "./round";
@@ -100,9 +102,11 @@ function cushion(
 }
 
 /** @param m - Active writer. @param f - Datum plus fixed mounting point.
+ * @param quality - Optional near inspection tier, never an authored input.
  * Every station is a physical seat, not a hidden pilot mesh. Nothing spans
  * the pad centre. A downward probe from the eye lands on the cushion itself. */
-export function fitStation(m: CabinSkin, f: Station) {
+export function fitStation(m: CabinSkin, f: Station, quality: GalleryGeometryQuality = "standard") {
+  const close = quality === "ultra" || quality === "high";
   const at: Point = (x, y, z) => shift(f.seat, [x, y, z]);
   const fixed: Point = (x, y, z) => shift(f.mount, [x, y, z]);
   const use = (role: Fitting) => {
@@ -249,7 +253,7 @@ export function fitStation(m: CabinSkin, f: Station) {
         fixed(s * 0.286, 0.267, 0.216),
         0.035,
         0.029,
-        8,
+        quality === "ultra" ? 20 : close ? 14 : 8,
       );
       if (!m.level) {
         rail(
@@ -283,10 +287,11 @@ export function fitStation(m: CabinSkin, f: Station) {
     }
   }
   use("console");
-  panel(m, fixed, pod);
+  panel(m, fixed, pod, quality === "ultra" ? 32 : close ? 24 : quality === "eco" ? 12 : 16);
   if (m.level !== 2) {
     use("readout");
-    indicators(m, fixed, pod);
+    if (close) panelTrim(m, arc(m, fixed, pod), quality === "ultra");
+    else indicators(m, fixed, pod, quality === "eco");
   }
   m.select();
 }
@@ -308,10 +313,11 @@ function arc(m: CabinSkin, origin: Point, pod: boolean): Point {
   };
 }
 
-/** @param m - Writer. @param fixed - Fixed dashboard frame. @param pod - Shorten for the bubble. */
-function panel(m: CabinSkin, fixed: Point, pod: boolean) {
+/** @param m - Writer. @param fixed - Fixed dashboard frame. @param pod - Shorten for the bubble.
+ * @param samples - Strip count along the near curved shelf. */
+function panel(m: CabinSkin, fixed: Point, pod: boolean, samples: number) {
   const at = arc(m, fixed, pod);
-  const n = m.level === 0 ? 16 : m.level === 1 ? 8 : 4;
+  const n = m.level === 0 ? samples : m.level === 1 ? 8 : 4;
   for (let i = 0; i < n; i++) {
     const a = (2 * i) / n - 1,
       b = (2 * (i + 1)) / n - 1;
@@ -335,9 +341,10 @@ function panel(m: CabinSkin, fixed: Point, pod: boolean) {
 }
 
 /** @param m - Writer. @param fixed - Independent of the seat slide.
+ * @param eco - Omit sub-centimetre divisions without dropping either lamp circuit.
  * @param pod - Match dashboard radius. Each illuminated element belongs to
  * the display. There is no projected glow or simulated lighting on the surround. */
-function indicators(m: CabinSkin, fixed: Point, pod: boolean) {
+function indicators(m: CabinSkin, fixed: Point, pod: boolean, eco: boolean) {
   const at = arc(m, fixed, pod);
   // Small slices conform to the arc; a single flat quad across the full
   // display would disappear behind its faceted housing at maximum curvature.
@@ -372,6 +379,11 @@ function indicators(m: CabinSkin, fixed: Point, pod: boolean) {
   for (const s of [-1, 1]) {
     const base = s * 0.704;
     rect("steel", base - 0.217, base + 0.217, 0.12, 0.902, 0.007);
+    if (eco) {
+      rect("trench", base - 0.17, base + 0.17, 0.19, 0.81, 0.012);
+      rect(s < 0 ? "window" : "signal", base - 0.11, base + 0.11, 0.43, 0.55, 0.017);
+      continue;
+    }
     if (!m.level) {
       rect("trench", base - 0.194, base + 0.194, 0.169, 0.855, 0.012);
       if (s < 0) {

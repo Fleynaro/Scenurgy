@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "arc-170-pilot-standard.jpg",
+      "camera": [0, 4.088864, 1.548, 0, 3.639, 2.323, 0.743],
+      "values": {
+        "canopy": 97
+      },
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "arc-170-pilot-ultra.jpg",
+      "camera": [0, 4.088864, 1.548, 0, 3.639, 2.323, 0.743],
+      "values": {
+        "canopy": 97
+      },
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "arc-170-navigator-ultra.jpg",
+      "camera": [0, 4.468864, -1.122, 0, 4.01, -0.365, 0.743],
+      "values": {
+        "aftCanopy": 97
+      },
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    }
+  ]
+}
