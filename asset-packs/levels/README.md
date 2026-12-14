@@ -139,6 +139,8 @@ owners that inherit the same transform. Far shutters omit intermediate decorativ
 ribs. Shape and placement are stable across LOD. Cutaways intentionally retain
 only outputs whose owners survived clipping.
 
+![Actual Babylon Gallery capture: split gate closed, then open in the same instance](context-gate-runtime.jpg)
+
 These are renderer mechanisms, not Havok or World commands. The leaves are
 omitted from the Gallery's static contact envelope so it cannot expose a stale
 closed panel. Persistent/signed World editions still build the original static

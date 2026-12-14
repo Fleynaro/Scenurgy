@@ -90,6 +90,7 @@ export default register(new ChinaCabinetBuilder(controls), {
   category: "Storage",
   description:
     "A shallow glazed vitrine with translucent shelves rises above a deeper two-door serving cupboard.",
+  galleryMotion: true,
   mass: 74,
   examples: [
     ["Display", "Brass pulls and a partly opened vitrine.", { ...walnut }],

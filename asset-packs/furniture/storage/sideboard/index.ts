@@ -58,6 +58,7 @@ export default register(new SideboardBuilder(controls), {
   category: "Storage",
   description:
     "A continuous buffet top spans an independently divided drawer strip and a bank of framed cupboards.",
+  galleryMotion: true,
   mass: 69,
   examples: [
     ["Buffet", "Raised doors and a three-drawer strip.", { ...walnut }],

@@ -63,6 +63,7 @@ export default register(new BookcaseBuilder(controls), {
   category: "Storage",
   description:
     "A plinth, optional lower doors and independently divided bays support rows of open shelves.",
+  galleryMotion: true,
   mass: 47,
   examples: [
     ["Library", "Two columns, five shelves and a brass-fronted cupboard.", { ...walnut }],

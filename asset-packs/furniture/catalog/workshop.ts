@@ -1,4 +1,9 @@
 import type { AssetConstruction, AssetPart, ColliderRecipe, LocalPose } from "@scenurgy/asset-sdk";
+import type {
+  MechanismControl,
+  MechanismManifest,
+  MechanismOutput,
+} from "@scenurgy/asset-sdk/mechanisms";
 import { add, along, axes, Batch, euler, mix, scale, type Basis } from "./mesh";
 import { key, local, substrates, type V, type Lod, type Stock, type Studio } from "./stock";
 
@@ -31,6 +36,19 @@ function envelope(basis: Basis, d: V): V {
     Math.abs(basis[0][i]) * d[0] + Math.abs(basis[1][i]) * d[1] + Math.abs(basis[2][i]) * d[2];
   return [project(0), project(1), project(2)];
 }
+/** One reusable moving joint in asset-space metres. Every newly emitted
+ * semantic part shares that motion unless the joinery anchors it explicitly. */
+interface JointMotion extends Omit<MechanismControl, "outputs"> {
+  readonly motion:
+    | Omit<Extract<MechanismOutput, { kind: "translate" }>, "part">
+    | Omit<Extract<MechanismOutput, { kind: "hinge" }>, "part">;
+  readonly fixed?: readonly string[];
+}
+interface JointBinding {
+  readonly descriptor: Omit<JointMotion, "fixed">;
+  readonly leaves: readonly Leaf[];
+}
+
 /** A recipe is planned once as variably sized joinery, not as high-poly mesh.
  * Only materialisation allocates vertex/index arrays for the requested LOD. */
 export class Workshop {
@@ -38,9 +56,40 @@ export class Workshop {
   private readonly mounts = new Map<string, V>();
   private readonly feet = new Map<string, V>();
   private readonly edge: number;
-  /** @param params - Controls that affect all joints in this piece. */
-  constructor(params: Studio) {
+  private readonly joints: JointBinding[] = [];
+  /** @param params - Controls that affect all joints in this piece.
+   * @param interactive - True only for an independently versioned transient
+   * Gallery request, never during plan/replay of authenticated World recipes. */
+  constructor(
+    params: Studio,
+    readonly interactive = false,
+  ) {
     this.edge = 0.012 + 0.15 * params.rounding;
+  }
+  /** Emit the joint geometry once and retain exact produced leaf ownership.
+   * Addresses come from the machining joint, not a label search on rendered
+   * data. Fixed hardware still belongs to the original material/semantic batches. */
+  moving(joint: JointMotion, emit: () => void): void {
+    const start = this.leaves.length;
+    emit();
+    if (!this.interactive) return;
+    const { fixed, ...descriptor } = joint;
+    const anchored = new Set(fixed);
+    this.joints.push({
+      descriptor,
+      leaves: this.leaves.slice(start).filter((leaf) => !anchored.has(leaf.id)),
+    });
+  }
+  /** Resolve outputs for only the actual resident LOD. A distant missing
+   * moulding has no optical geometry and therefore no phantom moving output. */
+  mechanisms(level: Lod): MechanismManifest | undefined {
+    const controls = this.joints.flatMap(({ descriptor: { motion, ...descriptor }, leaves }) => {
+      const outputs = leaves
+        .filter((leaf) => leaf.last >= level)
+        .map((leaf) => ({ ...motion, part: leaf.id }));
+      return outputs.length ? [{ ...descriptor, outputs }] : [];
+    });
+    return controls.length ? { schemaVersion: 1, controls } : undefined;
   }
   /** @param id - Semantic role and occurrence. @param stock - Surface role.
    * @param at - Centre. @param size - Width, height and depth. @param angles -
@@ -204,6 +253,11 @@ export class Workshop {
     const groups = new Set<string>(),
       ids = new Set<string>();
     const colliders: ColliderRecipe[] = [];
+    // Preview-only moving stock is never certified as a frozen body proxy.
+    // Signed recipes have no recorded joints and keep their original colliders.
+    const moving = this.interactive
+      ? new Set(this.joints.flatMap(({ leaves }) => leaves.map((leaf) => leaf.id)))
+      : undefined;
     const min: [number, number, number] = [Infinity, Infinity, Infinity],
       max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     const slots = this.leaves.map(({ id, stock, at, size, last }) => {
@@ -222,7 +276,7 @@ export class Workshop {
         parts.push({ id: parent, parent: root, type: key("part.assembly"), pose: zero });
       }
       parts.push({ id: part, parent, type: key("part." + role), pose: pose(at) });
-      if (last === 2)
+      if (last === 2 && !moving?.has(id))
         colliders.push({
           id: part,
           part,

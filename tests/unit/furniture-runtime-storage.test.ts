@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+import { createMechanismState, type MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
+import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import type { GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
+import type { Vec3 } from "@scenurgy/contracts";
+import gallery from "@scenurgy/furniture-pack/gallery";
+
+/** Collect precise owner ranges even when distinct moving and static stock
+ * share the same PBR draw. Individual materials are not mechanism targets. */
+function trace(model: GalleryModel) {
+  return model.meshes.flatMap((draw) =>
+    (draw.surfaces ?? [{ part: draw.part, firstIndex: 0, indexCount: draw.indices.length }]).map(
+      (range) => ({ draw, ...range }),
+    ),
+  );
+}
+
+async function build(id: string, edits: GalleryValues = {}) {
+  const builder = gallery.find((card) => card.id === id);
+  const initial = builder?.presets[0]?.values;
+  if (!builder || !initial) throw new RangeError("Missing furniture fixture");
+  return builder.build({ ...initial, ...edits });
+}
+
+function controls(model: GalleryModel) {
+  validateMechanismManifest(model.mechanisms, new Set(trace(model).map(({ part }) => part)));
+  return model.mechanisms;
+}
+
+function point(v: Vec3, pose: MechanismPose | undefined): Vec3 {
+  if (!pose) return v;
+  const [x, y, z, w] = pose.rotation,
+    [vx, vy, vz] = v;
+  const a = 2 * (y * vz - z * vy),
+    b = 2 * (z * vx - x * vz),
+    c = 2 * (x * vy - y * vx);
+  return [
+    vx + w * a + y * c - z * b + pose.translation[0],
+    vy + w * b + z * a - x * c + pose.translation[1],
+    vz + w * c + x * b - y * a + pose.translation[2],
+  ];
+}
+
+/** A ray from above, outside the closed carcass. Read the real posed
+ * triangles and semantic owner, not nominal bounds, material or a proxy. */
+function ray(model: GalleryModel, poses: readonly MechanismPose[], X: number, Z: number) {
+  let highest = -Infinity,
+    owner: string | undefined;
+  const byPart = new Map(poses.map((pose) => [pose.part, pose]));
+  for (const { draw, firstIndex, indexCount, part } of trace(model)) {
+    const v = (i: number) => {
+      const pos = 3 * (draw.indices[i] ?? NaN);
+      return point(
+        [
+          draw.positions[pos] ?? NaN,
+          draw.positions[pos + 1] ?? NaN,
+          draw.positions[pos + 2] ?? NaN,
+        ],
+        byPart.get(part),
+      );
+    };
+    for (let i = firstIndex; i < firstIndex + indexCount; i += 3) {
+      const [x, y, z] = v(i),
+        [a, b, c] = v(i + 1),
+        [d, e, f] = v(i + 2);
+      const area = (a - x) * (f - z) - (d - x) * (c - z);
+      if (Math.abs(area) < 1e-10) continue;
+      const u = ((X - x) * (f - z) - (Z - z) * (d - x)) / area,
+        v2 = ((a - x) * (Z - z) - (c - z) * (X - x)) / area;
+      if (u < 0 || v2 < 0 || u + v2 > 1) continue;
+      const Y = y + (b - y) * u + (e - y) * v2;
+      if (Y > highest) {
+        highest = Y;
+        owner = part;
+      }
+    }
+  }
+  return owner;
+}
+
+describe("Furniture runtime storage joinery", () => {
+  it.each(["near", "mid", "far"])(
+    "exposes only the selected drawer's real tray at %s",
+    async (lod) => {
+      const model = await build("dresser", { open: 0, lod });
+      const binding = controls(model);
+      const [left, right] = binding.controls;
+      if (!left || !right) throw new RangeError("Expected independent drawers");
+      expect(left.path).toEqual(["drawer", "tier", "0", "0"]);
+      expect(right.path).toEqual(["drawer", "tier", "0", "1"]);
+      const state = createMechanismState(binding),
+        before = state.poses(0);
+      const first = left.outputs[0];
+      if (first?.kind !== "translate") throw new Error("Expected sliding tray");
+      // Dressers defaults: two top bays, overall depth 0.52m. A sample
+      // halfway into the extended travel lands in the open empty liner.
+      const z = 0.52 * 0.49 + first.delta[2] * 0.5;
+      expect(ray(model, before, -0.265, z)).toBeUndefined();
+      const positions = model.meshes.map(({ positions }) => positions.slice());
+      state.setTarget(left, 1, 0);
+      const after = state.poses(left.durationTicks);
+      expect(ray(model, after, -0.265, z)).toBe("bottom.tier.0.0");
+      expect(ray(model, after, 0.265, z)).toBeUndefined();
+      expect(ray(model, after, 0, 0)).toBe("top.cap");
+      expect(
+        after
+          .filter((pose, i) => pose.translation[2] !== before[i]?.translation[2])
+          .map((pose) => pose.part),
+      ).toEqual(left.outputs.map((output) => output.part));
+      expect(model.meshes.map(({ positions }) => positions)).toEqual(positions);
+    },
+  );
+
+  it.each(["near", "mid", "far"])("rotates only the chosen cabinet leaf at %s", async (lod) => {
+    const model = await build("wardrobe", { opening: 0, lod });
+    const binding = controls(model);
+    const [left, right] = binding.controls;
+    if (!left || !right) throw new RangeError("Expected two hinged leaves");
+    const state = createMechanismState(binding),
+      initial = state.poses(0);
+    const stationary = trace(model).map(({ part }) => part);
+    if (lod !== "far") expect(stationary).toContain("hinge.hanging.0.left");
+    expect(stationary).toContain("door.hanging.1");
+    expect(left.outputs.some((output) => output.part.startsWith("knob.") || lod === "far")).toBe(
+      true,
+    );
+    state.setTarget(left, 0.7, 10);
+    const moving = state
+      .poses(60)
+      .filter((pose, i) => pose.rotation[1] !== initial[i]?.rotation[1]);
+    expect(moving.map((pose) => pose.part)).toEqual(left.outputs.map((out) => out.part));
+    expect(moving.every(({ part }) => !part.startsWith("hinge.") && !part.endsWith(".case"))).toBe(
+      true,
+    );
+    expect(state.read(right, 60).current).toBe(0);
+    // Probe the actual panel corner relative to the unrotated pivot; it
+    // swings toward the front (+Z), not through shelves inside the case.
+    const first = left.outputs.find((out) => out.part === "door.hanging.0");
+    const pose = moving.find((item) => item.part === "door.hanging.0");
+    if (first?.kind !== "hinge" || !pose) throw new Error("Missing hinged slab");
+    const [x, y, z] = first.pivot;
+    expect(point([x + 0.25, y, z], pose)[2]).toBeGreaterThan(z + 0.17);
+  });
+
+  it.each([
+    ["dresser", 5],
+    ["wardrobe", 2],
+    ["nightstand", 1],
+    ["sideboard", 7],
+    ["china-cabinet", 4],
+    ["bookcase", 2],
+  ] as const)("offers exact %s storage controls in all three LODs", async (id, expected) => {
+    for (const lod of ["near", "mid", "far"]) {
+      const binding = controls(await build(id, { lod }));
+      expect(binding.controls.length).toBe(expected);
+      expect(new Set(binding.controls.map((control) => JSON.stringify(control.path))).size).toBe(
+        expected,
+      );
+    }
+  });
+
+  it("does not invent mechanisms on open-only or unmodified stock", async () => {
+    expect((await build("bookcase", { doors: 0 })).mechanisms).toBeUndefined();
+    expect((await build("coffee-table")).mechanisms).toBeUndefined();
+    expect((await build("filing-cabinet")).mechanisms).toBeUndefined();
+  });
+});

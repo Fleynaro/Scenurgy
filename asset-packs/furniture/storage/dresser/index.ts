@@ -58,6 +58,7 @@ export default register(new DresserBuilder(controls), {
   category: "Storage",
   description:
     "Independently split top and lower drawers fit a stepped carcass with adjustable cup pulls.",
+  galleryMotion: true,
   mass: 42,
   examples: [
     ["Chest", "Two small upper drawers over broad lower ones.", { ...walnut }],

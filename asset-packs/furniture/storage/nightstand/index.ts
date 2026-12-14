@@ -70,6 +70,7 @@ export default register(new NightstandBuilder(controls), {
   category: "Storage",
   description:
     "A single floating drawer above an open shelf sits between four tall tapered nightstand legs.",
+  galleryMotion: true,
   mass: 11,
   examples: [
     ["Bedside", "Knob pull and a single open lower tray.", { ...walnut }],

@@ -75,6 +75,7 @@ export default register(new WardrobeBuilder(controls), {
   category: "Storage",
   description:
     "A hanging rail, deep hat shelf, framed hinged doors and turned crest form a free-standing wardrobe.",
+  galleryMotion: true,
   mass: 82,
   examples: [
     ["Armoire", "Raised panels, hat shelf and exposed rail.", { ...walnut }],

@@ -15,6 +15,7 @@ import {
   type ProviderInput,
   type ProviderResult,
 } from "@scenurgy/asset-sdk";
+import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import {
   canonicalJson,
   ContractFault,
@@ -38,7 +39,7 @@ interface Piece {
   readonly operation: ReturnType<typeof key>;
   readonly output: ReturnType<typeof key>;
   readonly parse: (input: unknown, complete?: boolean) => GalleryValues;
-  readonly plan: (params: GalleryValues) => Workshop;
+  readonly plan: (params: GalleryValues, preview?: boolean) => Workshop;
   readonly wall: boolean;
   readonly mass: number;
 }
@@ -57,11 +58,15 @@ function unpack(item: Piece, record: PreparedAsset): Recipe {
 }
 /** Preparation stays analytical and cheap. Every build checks the pins and
  * recomputes the logical inventory before allocating a single vertex buffer. */
+/** Private-only trace of this successful transient Gallery construction. */
+type GalleryMotion = (manifest: MechanismManifest | undefined) => void;
+
 class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> {
   /** @param item - Admitted blueprint. @param pin - Installed immutable pack. */
   constructor(
     private readonly item: Piece,
     private readonly pin: PackPin,
+    private readonly captureMotion?: GalleryMotion,
   ) {}
   /** @param input - Sparse request. @param control - Host lease and cancellation. */
   async prepare(
@@ -83,7 +88,7 @@ class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> 
       packageDigest: this.pin.digest,
       catalog: input.catalog,
       dependencyFingerprint: input.dependencyFingerprint,
-      construction: plan(parameters).declare(wall, mass),
+      construction: plan(parameters, this.captureMotion !== undefined).declare(wall, mass),
     });
     control.signal.throwIfAborted();
     return { kind: "Witness", value };
@@ -99,7 +104,7 @@ class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> 
     if (level !== 0 && level !== 1 && level !== 2)
       return { kind: "Unknown", reason: "Unsupported" };
     const { digest, ...record } = unpack(this.item, validatePreparedAsset(request.prepared));
-    const work = this.item.plan(record.parameters),
+    const work = this.item.plan(record.parameters, this.captureMotion !== undefined),
       inventory = work.declare(this.item.wall, this.item.mass);
     if (
       record.packageDigest !== this.pin.digest ||
@@ -115,6 +120,7 @@ class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> 
       budget.triangles < lease.maxTriangles
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
+    this.captureMotion?.(work.mechanisms(level));
     return {
       kind: "Witness",
       value: {
@@ -138,6 +144,8 @@ export function register<S extends Dials>(
     description: string;
     mass: number;
     wall?: boolean;
+    /** Preview checked motion for item classes with certified real joinery. */
+    galleryMotion?: boolean;
     examples: readonly (readonly [string, string, Partial<Inputs<S>>])[];
   },
 ) {
@@ -175,21 +183,22 @@ export function register<S extends Dials>(
     parse,
     wall,
     mass,
-    plan(params) {
+    plan(params, preview) {
       const p = parse(params, true),
-        work = new Workshop(p as Studio);
+        work = new Workshop(p as Studio, preview);
       builder.compose(work, p);
       return work;
     },
   };
-  const link = (pin: PackPin) =>
+  const constructLink = (pin: PackPin, captureMotion?: GalleryMotion) =>
     linkAssetProvider({
       pin,
       id: operation,
       params: parse,
       prepared: (record) => unpack(piece, record),
-      create: () => new FurnitureOperation(piece, pin),
+      create: () => new FurnitureOperation(piece, pin, captureMotion),
     });
+  const link = (pin: PackPin) => constructLink(pin);
   const symbols: SymbolDefinition[] = [
     { id: output, kind: "type", label: name },
     { id: operation, kind: "provider", label: "Construct " + name, outputs: [output] },
@@ -227,14 +236,21 @@ export function register<S extends Dials>(
                   })();
         const params = parse(raw, true);
         const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(
+        let mechanisms: MechanismManifest | undefined;
+        const model = await buildGalleryProvider(
           manifest,
-          link,
+          descriptor.galleryMotion
+            ? (pin) =>
+                constructLink(pin, (built) => {
+                  mechanisms = built;
+                })
+            : link,
           params,
           level,
           0,
           palette(params as Studio, level),
         );
+        return mechanisms === undefined ? model : { ...model, mechanisms };
       },
     };
   }
