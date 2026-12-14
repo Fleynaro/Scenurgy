@@ -8,7 +8,7 @@ One assignment describes a powered platform with an interchangeable [cab](cab/RE
 
 [Layout](layout.ts) works in right-handed metres, Y up, +Z forward, x = 0 at vehicle centre. The origin is the road below the front face of the cab. Widths and lengths precede the common scale. Nominal dimensions grow to accommodate physical minima. A bonnet, two rows or a berth increase the cab length when necessary. A short bed stretches for the wheel envelope. Steering and powered axle counts are bounded by the available axles. For 4×2, 4×4, 6×4, 6×6, 8×4 or 8×8 set the axle count to half the first number and driven count to half the second. Dual tyres do not change this notation. A lift request only affects an available non-driven pusher. The radius and pitch determine the minimum wheelbase. An inboard tyre width limit reserves a clear central frame tunnel.
 
-A semitrailer requires a clear tractor deck. A mounted body uses a drawbar even when the saved preference is semi. A second trailer always has a drawbar. The frame behind the cab reserves the swept radius of a kingpin corner. Drawbars allow for hopper tip and the trailer corner projected onto its parent's longitudinal axis. Each unit is placed by rotating its local pin and subtracting that vector from the previous socket. This permits opposite joint angles without moving the preceding unit. The assembly is a static pose for inspection and placement. Dynamic steering and load simulation are out of scope.
+A semitrailer requires a clear tractor deck. A mounted body uses a drawbar even when the saved preference is semi. A second trailer always has a drawbar. The frame behind the cab reserves the swept radius of a kingpin corner. Drawbars allow for hopper tip and the trailer corner projected onto its parent's longitudinal axis. Each unit is placed by rotating its local pin and subtracting that vector from the previous socket. This permits opposite joint angles without moving the preceding unit. The assembly is the bind pose for placement. Live trailer, mirror and road-wheel controls do not simulate steering or cargo loads.
 
 Run `npx vitest run tests/unit/truck-layout.test.ts` for the [layout matrix](../../../tests/unit/truck-layout.test.ts).
 
@@ -118,3 +118,7 @@ same camera, with the rear trailer continuing beyond the right edge at
 maximum travel. Reset restores the original pixels without another
 model build. [Geometry checks](../../../tests/integration/assets/vehicle-fittings.test.ts)
 compare both trailers against an independently built pose at all three LODs.
+
+### Rolling axles
+
+Each tractor or follower has its own `drive/roll` stroke (0–360°). [Vehicle drive](../fabrication/drive.ts) samples all of them from a signed odometer in metres and each unit’s scaled radius. A raised pusher is not road-driven. Brake calipers, mudguards and suspension do not spin. On a swinging trailer each wheel inherits its actual beam’s live hitch transform. [Assembly checks](../../../tests/integration/assets/heavy-wheelsets.test.ts) combine reverse travel, different tyre sizes and both follower frames at all three LODs. No collision or force model is implied.

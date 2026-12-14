@@ -110,8 +110,11 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 
 ## Live showroom fittings
 
-Turn the front wheel on its spindle in Models. The tyre, rim, spokes and
-brake rotors move together; the pin, guard and calipers stay fixed.
+Turn the front, rear and fitted sidecar wheels on their own spindles in Models.
+Each slider covers 0–360°. [Vehicle drive](../fabrication/drive.ts) derives
+their phases from one signed odometer using the actual scaled rolling radii.
+Tyres, rims, spokes and brake rotors move together; pins, guards and calipers stay fixed.
+Both equal-radius pulleys follow the rear wheel; the chain/belt path itself is static.
 Fitted hand levers move independently at Near and Mid. Lift the fitted
 side or centre stand partway to inspect its pivot, not to enter a riding
 mode. These are retained presentation poses, not changes to signed World

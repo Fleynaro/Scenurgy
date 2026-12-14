@@ -63,7 +63,7 @@ export interface AutomobilePreview {
 }
 
 export function assembly(p: CarParameters, variation: number, preview?: AutomobilePreview): Car {
-  const car = new Car(p, variation);
+  const car = new Car(p, variation, preview !== undefined);
   body(car, preview?.service);
   cabin(car, preview?.cabin, preview !== undefined);
   fascia(car);

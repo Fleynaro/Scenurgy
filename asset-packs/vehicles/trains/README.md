@@ -125,3 +125,7 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Modular train · Ural 302**
 
 ![Modular train, Ural 302, rendered in the asset inspector](../previews/hd/modular-train.jpg)
+
+### Live rolling stock
+
+Each ordinary rail car gets one full-turn `train.carN/drive/roll` channel. The retained axle rods, wheels, flanges and brake discs follow their own bogie axes; springs, bearing boxes, shoes, body and doors do not spin. [Vehicle drive](../fabrication/drive.ts) resolves one signed distance through each fitted diameter and honors reversed cars. The rail path and body placement themselves are not advanced. Steam drivers with constrained coupling rods, monorails and magnetic suspension do not acquire conventional bogie controls. [Tests](../../../tests/integration/assets/train-wheelsets.test.ts) exercise straight repeats and reversed mixed-radius cars on curves.

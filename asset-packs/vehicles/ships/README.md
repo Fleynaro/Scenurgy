@@ -86,7 +86,7 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 ## Live showroom fittings
 
 Use Models to raise the oars around their rowlocks, rotate a fitted
-paddle assembly without turning its guards, or retrieve individual
+paddle assembly through a full 0–360° stroke without turning its guards, or retrieve individual
 derrick lines from the tip. On mixed paddle-and-oar refits both motions are withheld because the equipment shares an envelope.
 Port and starboard running lights switch independently with
 their own lenses. Controls follow installed stock, not the vessel name:

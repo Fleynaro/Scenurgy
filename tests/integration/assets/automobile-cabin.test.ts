@@ -13,7 +13,8 @@ import { expect, it } from "vitest";
  * independently of a provider's private station or vertex numbering scheme. */
 function auditCabin(meshes: readonly GalleryMesh[], belt: number) {
   const edges = new Map<string, { count: number; winding: number }>(),
-    panes = new Set<string>();
+    panes = new Set<string>(),
+    beltEdges = new Map<string, { count: number; length: number }>();
   let triangles = 0,
     perimeter = 0,
     highest = -Infinity;
@@ -29,7 +30,7 @@ function auditCabin(meshes: readonly GalleryMesh[], belt: number) {
       // Only the glasshouse boundary. Ignore equipment, wipers and all trim
       // carried on the external stalks instead of the opening itself.
       if (
-        !/^cabin(?:\.(?:sunroof|windshield|backlight)(?:\.(?:seal|frame))?|\.(?:left|right)(?:\.(?:pillar[A-D]|front|rear|quarter)(?:\.seal)?)?)?$/u.test(
+        !/^cabin(?:\.(?:sunroof|windshield|backlight)(?:\.(?:seal|frame))?|\.(?:left|right)(?:\.(?:pillar[A-D]|front|rear|quarter)(?:\.(?:seal|moulding))?)?)?$/u.test(
           part,
         )
       )
@@ -40,10 +41,13 @@ function auditCabin(meshes: readonly GalleryMesh[], belt: number) {
             b = 3 * (is[i + ((k + 1) % 3)] ?? NaN);
           highest = Math.max(highest, p[a + 1] ?? NaN);
           if (p[a + 1] === threshold && p[b + 1] === threshold) {
-            perimeter += Math.hypot(
+            const id = [key(a), key(b)].sort().join("/");
+            const length = Math.hypot(
               (p[a] ?? NaN) - (p[b] ?? NaN),
               (p[a + 2] ?? NaN) - (p[b + 2] ?? NaN),
             );
+            const edge = beltEdges.get(id);
+            beltEdges.set(id, { count: (edge?.count ?? 0) + 1, length });
             continue;
           }
           const x = key(a),
@@ -57,6 +61,7 @@ function auditCabin(meshes: readonly GalleryMesh[], belt: number) {
       }
     }
   }
+  for (const { count, length } of beltEdges.values()) if (count === 1) perimeter += length;
   return {
     triangles,
     panes,

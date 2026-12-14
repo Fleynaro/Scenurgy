@@ -34,6 +34,7 @@ const serviceTypes = [
   "CoolantLine",
   "CargoLiner",
   "CargoTieDown",
+  "ReverseLamp",
 ] as const;
 
 /** Resolve a private, baked-closed render recipe once, then publish immutable

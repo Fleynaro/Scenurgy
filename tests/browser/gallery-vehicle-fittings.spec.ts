@@ -31,8 +31,16 @@ test("the installed truck swings both trailers about one socket without posting 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Interact").click();
   const choice = page.getByLabel("Control", { exact: true });
-  await expect(choice.locator("option")).toHaveCount(3, { timeout: 20000 });
-  await choice.selectOption({ index: 2 });
+  await expect(
+    choice.locator("option").filter({ hasText: /Fold .* mirror|articulation/i }),
+  ).toHaveCount(3, { timeout: 20000 });
+  await expect(choice.locator("option").filter({ hasText: /Roll wheels/ })).toHaveCount(3);
+  const articulation = await choice
+    .locator("option")
+    .filter({ hasText: /articulation/i })
+    .getAttribute("value");
+  if (!articulation) throw Error("Missing coupling");
+  await choice.selectOption(articulation);
   const control = page.locator(".interaction-card");
   await expect(control).toHaveAttribute("data-path", "trailer1/coupling");
   const count = () => page.evaluate(() => performance.getEntriesByName("truck-build").length);

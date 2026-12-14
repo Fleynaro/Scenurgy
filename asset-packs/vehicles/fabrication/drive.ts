@@ -40,10 +40,9 @@ export interface VehicleDriveSample {
   readonly compressionMetres?: Readonly<Record<string, number>>;
 }
 
-const tau = 2 * Math.PI;
-/** One turn plus a quarter makes endpoint changes visible on asymmetric
- * wheels, yet leaves enough room for the entire continuous host phase. */
-export const rollingSweep = 1.25 * tau;
+/** One normalized stroke is exactly one physical turn. The slider may
+ * visit either endpoint; the host wraps its odometer into [0, 1). */
+export const rollingSweep = 2 * Math.PI;
 
 /** @param radius - Rolling radius after whole-asset scaling, in metres.
  * @param outputs - Rotating stock only, all on that rolling radius.
@@ -62,7 +61,7 @@ export function rollingControl(
     path,
     label,
     initial: 0,
-    endpointLabels: ["Reverse", "Forward"],
+    endpointLabels: ["0°", "360°"],
     durationTicks: 75,
     outputs,
     drive: { kind: "roll", radius },
@@ -115,7 +114,7 @@ function valid(raw: unknown): raw is DriveChannel {
       "radius" in raw &&
       typeof raw.radius === "number" &&
       Number.isFinite(raw.radius) &&
-      raw.radius > 0 &&
+      raw.radius >= 1e-8 &&
       raw.radius <= 1e6
     );
   if (
@@ -203,9 +202,11 @@ export function compileVehicleDrive(manifest: MechanismManifest) {
         if (input.kind === "roll") {
           // Reduce physical distance before dividing. Equal travel does NOT
           // imply equal angles when a trailer carries smaller road tyres.
-          const length = tau * input.radius;
-          const along = distanceMetres % length;
-          fractions.set(key, (along < 0 ? along + length : along) / (input.radius * rollingSweep));
+          const length = rollingSweep * input.radius;
+          const phase = (distanceMetres % length) / length;
+          // Rounding 1 − ε to 1 and returning a signed zero both lose
+          // canonical phase at a wrap. Both endpoints mean the bind pose.
+          fractions.set(key, phase < 0 ? (1 + phase) % 1 : Math.abs(phase));
         } else if (input.kind === "steer") {
           fractions.set(key, (1 + steering) / 2);
         } else {

@@ -56,6 +56,18 @@ it.each(["near", "mid", "far"] as const)(
     };
     const { joint, hub, mount } = wishbone(d, 1, d.front);
     const top: Vec3 = [hub[0], hub[1] + d.r, hub[2]];
+    const key = mechanismAddressKey(must(manifest.controls.find((c) => c.id === "roll")));
+    expect(fractions.get(key)).toBeCloseTo(0.25, 12);
+    expect(drive.sample({ distanceMetres: (-Math.PI * d.r) / 2 }).get(key)).toBeCloseTo(0.75, 12);
+    // Compare transformed points, not equivalent q and −q quaternions.
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      const pose = rig.sample(new Map([[key, f]]));
+      equal(placement("frontRight.tyre", top, pose), [
+        d.track,
+        d.r * (1 + Math.cos(2 * Math.PI * f)),
+        d.front + d.r * Math.sin(2 * Math.PI * f),
+      ]);
+    }
     const focus = placement("frontRight.tyre", hub);
     const moved = placement("frontRight.tyre", top);
     expect(focus[1] - hub[1]).toBeCloseTo(y, 7);

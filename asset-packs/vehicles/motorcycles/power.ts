@@ -1,6 +1,6 @@
 import { sides, hand, mix, move, polar, annulus, cuts, turn, type V } from "./forms";
 import type { Bike } from "./assembly";
-import { rad } from "./layout";
+import { gearboxAxis, rad } from "./layout";
 
 /** @param t - Vehicle plan. @returns Nothing. The centre of the gearbox
  * anchors cylinder banks, final drive and exhaust paths. Dimensions are
@@ -14,7 +14,7 @@ export function power(t: Bike) {
   // 42% of the bay to keep its front footwell; a conventional frame
   // can afford 72%. The remaining height houses the upper banks.
   const span = Math.min(d.bay * (d.step ? 0.42 : 0.72), 0.51);
-  const at: V = [0, d.lower + h * 0.305, d.crank];
+  const at = gearboxAxis(d);
   const radius = Math.min(h * 0.27, span * 0.345);
   t.group("power", "PowerUnit", at);
   t.proxy("power", [0, d.lower + h / 2, d.crank], [w, h, span]);

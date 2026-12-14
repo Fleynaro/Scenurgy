@@ -2,20 +2,21 @@ import type { GalleryModel } from "@scenurgy/asset-sdk";
 import type { MechanismControl, MechanismVector } from "@scenurgy/asset-sdk/mechanisms";
 import { articulate, hinge, installedStock, scaled, within } from "../fabrication/showroom";
 import { hand, sides } from "./forms";
-import { layout, rad, type Layout } from "./layout";
+import { rollingControl, rollingSweep } from "../fabrication/drive";
+import { layout, gearboxAxis, rad, type Layout } from "./layout";
 import type { MotorcycleParameters } from "./parameters";
 
 /** @param part - Indexed owner emitted by wheels.ts.
- * @returns True only for the stock on the rotating side of the front
- * bearing. The through-pin, suspension, calipers and mudguard are fixed.
- * The rear sprocket and its fixed-length chain are deliberately unrelated. */
-function onSpindle(part: string) {
+ * @param root - One fitted wheel, including any sidecar outrigger.
+ * @returns The rotating side of the bearing only. Through-pin, suspension,
+ * brake calipers, shields and mudguard must stay in the fixed frame. */
+function onSpindle(part: string, root: string) {
   return (
-    within(part, "bike.front.tyre") ||
-    within(part, "bike.front.rim") ||
-    part === "bike.front.hub" ||
-    part === "bike.front.drum" ||
-    ((within(part, "bike.front.leftBrake") || within(part, "bike.front.rightBrake")) &&
+    within(part, root + ".tyre") ||
+    within(part, root + ".rim") ||
+    part === root + ".hub" ||
+    part === root + ".drum" ||
+    ((within(part, root + ".leftBrake") || within(part, root + ".rightBrake")) &&
       !part.endsWith(".caliper"))
   );
 }
@@ -51,16 +52,33 @@ export function motorcycleFittings(model: GalleryModel, p: MotorcycleParameters)
   const d = layout(p);
   const stock = installedStock(model);
   const controls: MechanismControl[] = [];
-  const rotating = stock.filter(onSpindle);
-  if (rotating.length)
-    controls.push({
-      id: "turn",
-      path: ["front", "spindle"],
-      label: "Turn front wheel",
-      initial: 0,
-      durationTicks: 90,
-      outputs: hinge(rotating, scaled(d.front.at, p.scale), [1, 0, 0], rad(137)),
-    });
+  for (const wheel of [d.front, d.rear, d.third]) {
+    if (!wheel) continue;
+    const root = "bike." + wheel.id;
+    const rotating = stock.filter((part) => onSpindle(part, root));
+    if (!rotating.length) continue;
+    const outputs = hinge(rotating, scaled(wheel.at, p.scale), [1, 0, 0], rollingSweep);
+    // Chain and belt drives in power.ts have equal pitch radii. Both
+    // pulleys turn once with the rear wheel; their straight runs don't
+    // orbit the wheel. A shaft casing and bevel housing stay fixed.
+    if (wheel === d.rear && p.drive !== "shaft") {
+      for (const [i, at] of [wheel.at, gearboxAxis(d)].entries()) {
+        const part = "bike.transmission.gear" + String(i);
+        if (stock.includes(part))
+          outputs.push(...hinge([part], scaled(at, p.scale), [1, 0, 0], rollingSweep));
+      }
+    }
+    const name = wheel === d.front ? "front" : wheel === d.rear ? "rear" : "sidecar";
+    controls.push(
+      rollingControl(
+        wheel.r * p.scale,
+        outputs,
+        [wheel.id, "spindle"],
+        "Turn " + name + " wheel",
+        "turn",
+      ),
+    );
+  }
 
   // Choose the small service stroke that remains clear of both grips.
   // The bar is 19 mm in radius and the lever tube is 6 mm: even at the

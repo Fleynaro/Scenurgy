@@ -1,3 +1,5 @@
+import { roadWheelsets } from "../fabrication/road-wheelsets";
+import { layout } from "./layout";
 import { vehicleCard } from "../fabrication/card";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
@@ -97,7 +99,14 @@ const bus: GalleryBuilder = vehicleCard({
       },
       context.geometryQuality,
     );
-    return motion.publish(model);
+    return roadWheelsets(
+      motion.publish(model),
+      layout(p).map((unit) => ({
+        ...unit,
+        axles: unit.axles.map((z, i) => ({ beam: "frame.axle" + String(i), z, lift: 0 })),
+      })),
+      p.scale,
+    );
   },
 });
 export default [bus] satisfies readonly GalleryBuilder[];

@@ -48,8 +48,11 @@ export function shipFittings(
       if (visible.has(axle) && visible.has(axle + ".guard") && stockOnAxle.length > 1) {
         // Same shaft for both wheels. One transform per finish; leave the
         // guards, hull, gunwale and deck machinery bolted in place.
+        // The complete float envelope fits below the guard: even at Mid
+        // the chord apothem 1.115 cos(0.44π/10) R exceeds the conservative
+        // swept corner (1 + hypot(0.065, 0.08)) R, independently of angle.
         const pivot: V = [0, p.paddleRadius * 0.73, 0];
-        floats.push(...hinge(stockOnAxle, pivot, [1, 0, 0], Math.PI * 0.96));
+        floats.push(...hinge(stockOnAxle, pivot, [1, 0, 0], Math.PI * 2));
       }
     }
   }
@@ -58,6 +61,7 @@ export function shipFittings(
       id: "turn",
       path: ["paddles"],
       label: "Turn paddle wheels",
+      endpointLabels: ["0°", "360°"],
       initial: 0,
       durationTicks: 96,
       outputs: floats,
@@ -112,6 +116,7 @@ export function shipFittings(
         color: tint.rgb,
         emission: tint.emission,
         on: true,
+        continuous: true,
         range: 2.7,
         intensity: 1.3,
       },
@@ -119,5 +124,9 @@ export function shipFittings(
   });
   if (!heads.length) return motion;
   const { lights, lightControls } = galleryLightRig(heads);
-  return { ...motion, stage: { profile: "deck" as const, lights }, lightControls };
+  return {
+    ...motion,
+    stage: { profile: "deck" as const, lights },
+    lightControls,
+  };
 }

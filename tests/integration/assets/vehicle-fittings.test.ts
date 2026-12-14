@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { applyPose, type GalleryModel, type GalleryValues } from "@scenurgy/asset-sdk";
-import { createMechanismState, type MechanismPose } from "@scenurgy/asset-runtime/mechanisms";
-import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import {
+  createMechanismState,
+  compileDirectMechanismRig,
+  type MechanismPose,
+} from "@scenurgy/asset-runtime/mechanisms";
+import { mechanismAddressKey, validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import vehicles from "@scenurgy/vehicles-pack/gallery";
 import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
 import { interval } from "./live-geometry";
@@ -93,8 +97,18 @@ for (const trailerKind of ["semi", "drawbar"]) {
       const preset = "Jetty · Containers";
       const { model, extra } = await build(truck, { ...common, trailerAngle: 32 }, preset);
       const target = await build(truck, { ...common, trailerAngle: -32 }, preset);
-      expect(extra).toBeLessThan(40);
-      const { control, state, end } = motion(model, "swing");
+      // Original fittings budget plus at most eight split finishes per rolling axle.
+      const axles = new Set(
+        model.mechanisms?.controls
+          .filter((c) => c.id === "roll")
+          .flatMap((c) => c.outputs.map((o) => o.part.split(".").slice(0, 3).join("."))),
+      );
+      expect(extra).toBeLessThan(40 + 8 * axles.size);
+      const { control } = motion(model, "swing");
+      const manifest = model.mechanisms;
+      validateMechanismManifest(manifest);
+      const rig = compileDirectMechanismRig(manifest, model.motionParents);
+      const end = rig.sample(new Map([[mechanismAddressKey(control), 0]]));
       expect(control.initial).toBe(1);
       const posed = trailerExtents(model, end),
         oracle = trailerExtents(target.model, []);
@@ -103,14 +117,18 @@ for (const trailerKind of ["semi", "drawbar"]) {
       expect(oracle.has(trailerKind === "semi" ? "trailer1.kingpin" : "trailer1.tongue")).toBe(
         true,
       );
-      expect(new Set(control.outputs.map((o) => o.part))).toEqual(new Set(oracle.keys()));
+      const direct = new Set(control.outputs.map((o) => o.part));
+      const children = (model.motionParents ?? []).filter((link) => direct.has(link.parent));
+      expect(children.length).toBeGreaterThan(0);
+      expect(new Set([...direct, ...children.map((link) => link.part)])).toEqual(
+        new Set(oracle.keys()),
+      );
       let worst = 0;
       for (const [owner, box] of oracle)
         for (const [j, n] of box.entries())
           worst = Math.max(worst, Math.abs(n - (posed.get(owner)?.[j] ?? NaN)));
       expect(worst).toBeLessThan(0.00003);
-      state.setTarget(control, control.initial, 120);
-      expect(trailerExtents(model, state.poses(240))).toEqual(trailerExtents(model, []));
+      expect(trailerExtents(model, rig.sample(new Map()))).toEqual(trailerExtents(model, []));
     },
   );
 }
@@ -140,7 +158,7 @@ it.each(levels)(
 
 it("does not expose articulation with no mirror, a locked short drawbar or an isolated cab", async () => {
   const { model } = await build(truck, { mirrors: "none", trailerCount: 0 });
-  expect(model.mechanisms).toBeUndefined();
+  expect(model.mechanisms?.controls.map((c) => c.id)).toEqual(["roll"]);
   const stowed = await build(truck, {
     mirrors: "none",
     bodyKind: "dump",
@@ -150,7 +168,7 @@ it("does not expose articulation with no mirror, a locked short drawbar or an is
     trailerAngle: 0,
     hitchGap: 0.65,
   });
-  expect(stowed.model.mechanisms).toBeUndefined();
+  expect(stowed.model.mechanisms?.controls.map((c) => c.id)).toEqual(["roll", "roll"]);
 });
 
 it.each(levels)(
@@ -165,8 +183,9 @@ it.each(levels)(
         frontBrake: "twinDisc",
         pullback: 0.34,
       });
-      expect(extra).toBeLessThanOrEqual(14);
-      const { control, end } = motion(model, "turn");
+      // Second spindle, independent gearbox and any electrical banks.
+      expect(extra).toBeLessThanOrEqual(26);
+      const { control, state: wheels, end } = motion(model, "turn", "front");
       const owners = new Set(control.outputs.map((o) => o.part));
       for (const member of ["rim", "tyre", "hub", "leftBrake", "rightBrake"])
         expect(owners.has("bike.front." + member)).toBe(true);
@@ -177,7 +196,17 @@ it.each(levels)(
       }
       const spoke = control.outputs.find((o) => o.part.includes(".spoke"));
       if (!spoke) throw Error("Fixture needs a visible spoke");
-      expect(interval(model, spoke.part, end, 1)).not.toEqual(interval(model, spoke.part, [], 1));
+      const before = interval(model, spoke.part, [], 1);
+      const quarter = interval(
+        model,
+        spoke.part,
+        wheels.poses(Math.floor(control.durationTicks / 4)),
+        1,
+      );
+      expect(quarter).not.toEqual(before);
+      const full = interval(model, spoke.part, end, 1);
+      expect(full[0]).toBeCloseTo(before[0], 6);
+      expect(full[1]).toBeCloseTo(before[1], 6);
       const standMotion = motion(model, "lift");
       const shoe = "bike.frame.leftStand.shoe";
       expect(standMotion.control.outputs.length).toBe(stand === "side" ? 2 : 4);
@@ -229,9 +258,10 @@ it.each(levels)(
       expect(interval(model, name + ".guard", end, 1)).toEqual(
         interval(model, name + ".guard", [], 1),
       );
-      expect(interval(model, name + ".blade0", end, 1)[1]).toBeLessThan(
-        interval(model, name + ".blade0", [], 1)[1] - 1,
-      );
+      const start = interval(model, name + ".blade0", [], 1)[1];
+      const halfway = interval(model, name + ".blade0", state.poses(control.durationTicks / 2), 1);
+      expect(halfway[1]).toBeLessThan(start - 1);
+      expect(interval(model, name + ".blade0", end, 1)[1]).toBeCloseTo(start, 6);
       const full = interval(model, name + ".guard", [], 0);
       for (const tick of [0, 7, 26, 41, 69, 96]) {
         const now = interval(model, name + ".blade4", state.poses(tick), 0);

@@ -159,3 +159,10 @@ export function layout(p: MotorcycleParameters) {
 }
 /** The shared frame has no dependency on presets, UI or mutable scene state. */
 export type Layout = ReturnType<typeof layout>;
+
+/** @param d - Authored frame before assembly scaling.
+ * @returns Centre of the crankcase and the transmission's transverse input
+ * shaft. Sharing the casting datum keeps the pulley centred on the gearbox. */
+export function gearboxAxis(d: Layout): V {
+  return [0, d.lower + (d.upper - d.lower) * 0.305, d.crank];
+}

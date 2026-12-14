@@ -84,13 +84,26 @@ function signal(car: Car, id: string, panel: Panel, rear: boolean): void {
     id + ".signal",
     "Indicator",
     panel.at(0.5, 0.5, 34),
-    rear ? ["amber", "reflector"] : ["amber"],
+    rear && !car.previewOptics ? ["amber", "reflector"] : ["amber"],
     (m) => {
       fill(m, crop(panel, rear ? 0.6 : 0, 1, 0, 1), "amber", 34, 2);
-      if (rear) fill(m, crop(panel, 0, 0.57, 0, 1), "reflector", 34, 3);
+      if (rear && !car.previewOptics) fill(m, crop(panel, 0, 0.57, 0, 1), "reflector", 34, 3);
     },
     1,
   );
+  // Preserve the very same cutout, index density and lamp stock. Assigning
+  // its own owner keeps reverse independent of either amber turn signal.
+  if (rear && car.previewOptics)
+    car.add(
+      id + ".reverse",
+      "ReverseLamp",
+      panel.at(0.285, 0.5, 34),
+      ["reflector"],
+      (m) => {
+        fill(m, crop(panel, 0, 0.57, 0, 1), "reflector", 34, 3);
+      },
+      1,
+    );
 }
 
 /** @param car - Resolved optical package. @param id - Stable side-qualified name.
@@ -191,9 +204,12 @@ function frontLamp(car: Car, side: number, inner: number): void {
           ["reflector", "head"],
           (m) => {
             if (!m.level) fill(m, finger, "reflector", 31, 2);
-            fill(m, crop(finger, 0.16, 0.88, 0.12, 0.9), "head", 35);
+            // One low-cost strip replaces all individual fingers at Far;
+            // never repurpose the DRL as a headlight after a LOD change.
+            if (m.level === 2) fill(m, crop(panel, 0.17, 0.77, 0.31, 0.51), "head", 35, 2);
+            else fill(m, crop(finger, 0.16, 0.88, 0.12, 0.9), "head", 35);
           },
-          1,
+          car.previewOptics && i === Math.floor(count / 2) ? 2 : 1,
         );
       }
     } else {

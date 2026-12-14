@@ -61,8 +61,8 @@ test("Models picks an exact shared-mesh tyre, mirror and window and the selected
   const clean = await pixels();
   await pick(0.207, 0.531, "frontRight.tyre");
   await expect(inspect.locator("strong")).toContainText(/tyre/i);
-  await expect(stageAction).toHaveText("Forward · Roll wheels");
-  await expect(inspectorAction).toHaveText("Forward · Roll wheels");
+  await expect(stageAction).toHaveText("360° · Roll wheels");
+  await expect(inspectorAction).toHaveText("360° · Roll wheels");
   const colored = await pixels();
   let changed = 0;
   for (let k = 0; k < clean.length; k += 4) {

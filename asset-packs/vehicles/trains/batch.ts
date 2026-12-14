@@ -97,6 +97,10 @@ function merge(draw: Draw): GalleryMesh {
       surfaces.push({
         slot: parseLocalId(mesh.part + "." + role, "/trains/batch/slot"),
         part: mesh.part,
+        // The only lamp on a short wagon may not have a second range.
+        // Keep its exact semantics when later wagons share this material.
+        ...(mesh.partType && { partType: mesh.partType }),
+        ...(mesh.substance && { substance: mesh.substance }),
         firstIndex: index,
         indexCount: mesh.indices.length,
       });

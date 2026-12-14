@@ -1,3 +1,4 @@
+import { roadWheelsets } from "../fabrication/road-wheelsets";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
 import type { MechanismControl, MechanismVector } from "@scenurgy/asset-sdk/mechanisms";
 import { articulate, hinge, installedStock, scaled, within } from "../fabrication/showroom";
@@ -74,7 +75,8 @@ function mount(p: TruckParameters, a: Drawing, side: number) {
 export function truckFittings(model: GalleryModel, p: TruckParameters) {
   const stock = installedStock(model);
   const controls: MechanismControl[] = [];
-  const [lead, first] = layout(p);
+  const units = layout(p);
+  const [lead, first] = units;
   if (!lead) throw Error("No truck frame");
   if (p.mirrors !== "none") {
     const a = drawing(new Truck(p, lead));
@@ -108,5 +110,12 @@ export function truckFittings(model: GalleryModel, p: TruckParameters) {
         outputs: hinge(parts, [0, 0, lead.socket * p.scale], [0, 1, 0], 2 * angle * degree),
       });
   }
-  return articulate(model, stock, controls);
+  return roadWheelsets(
+    articulate(model, stock, controls),
+    units.map((unit) => ({
+      ...unit,
+      axles: unit.axles.map((axle, i) => ({ ...axle, beam: "chassis.axle" + String(i + 1) })),
+    })),
+    p.scale,
+  );
 }

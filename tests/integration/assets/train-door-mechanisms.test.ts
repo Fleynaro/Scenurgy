@@ -39,8 +39,8 @@ it.each([0, 1, 2])(
     expect(Number(start.facts?.Reused)).toBeGreaterThan(0);
     const manifest = start.mechanisms;
     validateMechanismManifest(manifest);
-    expect(manifest.controls).toHaveLength(12);
-    expect(new Set(manifest.controls.map(({ path }) => path?.join("/"))).size).toBe(12);
+    expect(manifest.controls.filter((c) => c.id === "cargo-doors")).toHaveLength(12);
+    expect(new Set(manifest.controls.map(({ path }) => path?.join("/"))).size).toBe(18);
     // A reused model and reversed wagon must resolve distinct paths and bounds.
     for (const path of [
       ["train.car4", "left"],
@@ -156,7 +156,7 @@ it.each([
     const model = await buildTrain(request, lod, 19);
     const manifest = model.mechanisms;
     validateMechanismManifest(manifest);
-    expect(manifest.controls).toHaveLength(4);
+    expect(manifest.controls.filter((c) => c.id === "passenger-doors")).toHaveLength(4);
     const live = createMechanismState(manifest);
     const control = manifest.controls.find((c) => c.path?.join("/") === car.id + "/right/door0");
     const bay = stock.doors[0];

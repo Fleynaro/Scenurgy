@@ -207,10 +207,13 @@ export interface Part {
 export class Car {
   readonly parts: Part[] = [];
   readonly d: ReturnType<typeof layout>;
-  /** @param p - Canonical dimensions, finish and equipment. @param seed - Deterministic plate serial. */
+  /** @param p - Canonical dimensions, finish and equipment. @param seed - Deterministic plate serial.
+   * @param previewOptics - Use independent rear lenses and a reduced
+   * Far matrix light. Signed recipes retain the exact stock geometry. */
   constructor(
     readonly p: CarParameters,
     readonly seed = 75,
+    readonly previewOptics = false,
   ) {
     this.d = layout(p);
   }

@@ -9,12 +9,50 @@ import { planTrain, type TrainRequest, type Member } from "./formation";
 import { trainsManifest, linkTrain } from "./index";
 import { palette } from "./materials";
 import { batch } from "./batch";
-import { mountMechanismControl } from "@scenurgy/asset-sdk/mechanisms";
+import { mountMechanismControl, type MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
 import { vanAperture } from "./freight/van";
 import { place, rotate } from "./track";
+import { hinge, installedStock } from "../fabrication/showroom";
+import { installDrive, rollingControl, rollingSweep } from "../fabrication/drive";
 import { Car } from "./mesh";
 import { coaches } from "./parameters";
 import { layout as coachLayout } from "./passenger/layout";
+
+/** @param model - ONE resolved body and its own bogies after any template reuse.
+ * @param car - Placed occurrence, including every independently yawed swivel.
+ * @returns A signed road-distance channel on actual rail wheelsets only.
+ * Reversing a coach flips its local +Z, not the direction of train travel.
+ * A maglev, monorail or coupled steam frame has no ordinary bogie wheelsets;
+ * don't infer any from requested axle counts or names on the superstructure. */
+function fitWheelsets(model: GalleryModel, car: Member): GalleryModel {
+  const stock = new Set(installedStock(model));
+  const radius = car.diameter / 2;
+  const outputs: MechanismOutput[] = [];
+  for (const [i, truck] of car.trucks.entries()) {
+    // Same absolute bogie frame as fabricate(). Never use the chord of
+    // the whole carriage as the tangent at both ends of a tight curve.
+    const base = car.id + ".truck" + String(i) + ".axle";
+    const frame = { origin: place(car, truck.origin), yaw: car.yaw + truck.yaw };
+    const axis = rotate(frame.yaw, [car.reverse ? -1 : 1, 0, 0]);
+    for (let j = 0; j < car.p.axles; j++) {
+      const rod = base + String(j);
+      const parts = [rod];
+      for (const side of [".left", ".right"]) {
+        const wheel = rod + side;
+        // A brake disc turns with the wheel, not a brake shoe, spring,
+        // bearing or yoke. The axle rod disappears at the coarsest LOD.
+        parts.push(wheel, wheel + ".flange", wheel + ".brake");
+      }
+      const owners = parts.filter((id) => stock.has(id));
+      if (!owners.length) continue;
+      const pivot = place(frame, [0, radius, j * car.pitch - car.wheelbase / 2]);
+      outputs.push(...hinge(owners, pivot, axis, rollingSweep));
+    }
+  }
+  return outputs.length
+    ? installDrive(model, [rollingControl(radius, outputs, [car.id, "drive"])])
+    : model;
+}
 
 /** Each set of leaves owns the two actual runners on its occurrence. */
 function vanDoors(car: Member): GalleryJoint[] {
@@ -198,7 +236,7 @@ export async function buildTrain(
         "/trains/preview",
         "Reduce the near range or use a coarser level",
       );
-    models.push(model);
+    models.push(fitWheelsets(model, car));
   }
   const merged = batch(models);
   const controls = models.flatMap((model) => model.mechanisms?.controls ?? []);

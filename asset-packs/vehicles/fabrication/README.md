@@ -86,3 +86,33 @@ SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1024 \
 
 Change only `quality` in a copy of the [plan](../materials-hd/plan.json) for a
 matched comparison. The oak bow is preset 4, not the cost-table vessel.
+
+## Live lighting
+
+In **Models → Interact**, use the **lighting** groups after construction.
+The [circuit inventory](light-circuits.ts) uses part types, occurrence paths
+and exact finishes. [Projection](lighting.ts) resolves the rated palette even
+when the recipe starts cold. Only controls supported by actual surfaces at
+this LOD are published. Doors, mirrors and other moving assemblies keep their
+own motion domains; no regenerated geometry or World recipe edits on input.
+
+- Road vehicles: dim the headlight clusters, running or fog lamps, tail/brake
+  and reverse lights, left/right signals and dashboard independently where
+  fitted. Tail and braking share a lens bank on cars, so lower the same
+  slider for a running light or raise it for braking. The car's clear reverse
+  optic no longer shares the amber signal's switch. Trucks carry their rear
+  circuits through trailers. Buses also separate route, cabin and step lamps.
+- Rail stock: projectors and separately installed upper lamps, rear markers,
+  instrument, route, passenger, table and door lights. Large consists bank up
+  to 128 owners per circuit. A freight wagon with no lit parts gets none.
+- Aircraft: navigation, strobes, beacon, taxi, cabin and display power.
+  Watercraft: continuously adjustable port and starboard practicals.
+- The contextual stage has **at most two real light sources**. A stationary
+  forward road cluster uses one directed beam per side, even with a ten-cell
+  matrix. A moving assembly, dashboard, marker or tail lamp uses its own
+  emissive surface, not a floating point light. Neutral inspection shows
+  the surface without the stage. Fractions control brightness, not traffic
+  logic, blink timing, an electrical circuit simulator or vehicle physics.
+
+See the [worker and runtime checks](../../../tests/integration/assets/vehicle-lighting.test.ts)
+and [native browser exercise](../../../tests/browser/gallery-interactions.spec.ts).

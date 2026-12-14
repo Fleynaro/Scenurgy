@@ -54,6 +54,51 @@ async function workbench(page: Page, model: string) {
   };
 }
 
+test("resident road lights dim independently without a second vehicle build", async ({
+  page,
+}, info) => {
+  const { button, settled, noRebuild, frame } = await workbench(page, "vehicles%2Fmodern-car");
+  await page.getByLabel("Camera angle").selectOption("front");
+  await button("Interact").click();
+  const select = page.getByLabel("Control", { exact: true });
+  async function light(label: string) {
+    const option = select.locator("option").filter({ hasText: label });
+    await expect(option).toHaveCount(1);
+    const value = await option.getAttribute("value");
+    if (!value) throw Error("Missing electrical address");
+    await select.selectOption(value);
+  }
+  const slider = page.getByLabel("Target position");
+  await light("Headlights");
+  const samples = new Set<string>();
+  for (const percent of [0, 35, 100]) {
+    await slider.fill(String(percent));
+    await settled(percent / 100);
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    samples.add(await frame());
+    await page
+      .getByLabel("3D model")
+      .screenshot({ path: info.outputPath("head-" + String(percent) + ".jpg") });
+  }
+  expect(samples.size).toBe(3);
+  await light("Left turn signals");
+  await slider.fill("26");
+  await settled(0.26);
+  await light("Right turn signals");
+  await settled(1);
+  await light("Reversing lights");
+  await settled(0);
+  await slider.fill("67");
+  await settled(0.67);
+  await light("Headlights");
+  await settled(1);
+  await light("Left turn signals");
+  await settled(0.26);
+  await noRebuild();
+});
+
 test("live bulkheads use independent occurrence paths and one retained model", async ({
   page,
 }, info) => {
@@ -585,7 +630,7 @@ test("car running gear composes steering, rolling and suspension on retained geo
   };
   const poses = new Set([await read()]);
   for (const [label, action] of [
-    [/Roll wheels/, "Forward"],
+    [/Roll wheels/, "360°"],
     [/Steer$/, "Right"],
     [/frontRight.*Wheel travel/, "Compress"],
   ] as const) {
@@ -594,8 +639,22 @@ test("car running gear composes steering, rolling and suspension on retained geo
     const value = await option.getAttribute("value");
     if (!value) throw Error("Missing running gear control");
     await control.selectOption(value);
-    await button(action).click();
-    await settled(1);
+    if (action === "360°") {
+      // A complete revolution looks like the bind pose. Check a real
+      // intermediate position before exercising the endpoint and rewind.
+      const slider = page.getByLabel("Target position");
+      await slider.fill("25");
+      await settled(0.25);
+      const quarter = await read();
+      await button(action).click();
+      await settled(1);
+      expect(await read()).not.toBe(quarter);
+      await slider.fill("25");
+      await settled(0.25);
+    } else {
+      await button(action).click();
+      await settled(1);
+    }
     poses.add(await read());
   }
   expect(poses.size).toBe(4);
