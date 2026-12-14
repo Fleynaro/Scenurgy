@@ -1,0 +1,55 @@
+# Asset fracture in Models
+
+[Design documentation](../README.md) · [Gallery fracture ADR](../adr/0004-gallery-local-fracture.md) · [Flight viewer](../../apps/client/gallery/range/README.md)
+
+This branch extends the existing local Flight sandbox. In **Models**, choose a
+supported card and open **Flight mode → Enable damage**. A card's optional
+**Destructible** setting is off for ordinary inspection; the sandbox requests
+the enabled projection when armed. **Reset damage** returns to intact
+geometry. The session is transient. It does not alter a signed World recipe
+or save destruction as a durable World event.
+
+| Family | Verified behaviors |
+| --- | --- |
+| Generic Levels | Six cards use backed, local recesses for opaque floor, wall and ceiling surfaces. Repeated contact cannot advance through the backing. Glass remains separate; openings remain actual geometry. |
+| Buildings | Four families keep real foundations fixed; fragments use authored structural and finish ownership. Local test rays check held-out structure and detached stock. |
+| Vehicles | Seven families use authored frame and material responses. The windshield case tests a real new view through to the far pane; glass fragments keep the source transparency. |
+| Trees | Branching, evergreen and scatter projections keep a rooted stump. A severed trunk carries the complete crown, including foliage attached beyond a local join. |
+| Star Wars spacecraft | The Venator pilot is retained. Another 21 spacecraft plus the exterior Death Star station register actual hull and glazing. A TIE wing detaches without moving its opposite; the Invisible Hand keel has a visible interior section and detached stock. |
+
+### Actual renderer evidence
+
+Both frames below are 1360×768 HD captures from Babylon WebGL2 using the
+actual registered builder and retained damage session. They are close-up
+viewer/geometry evidence, not by themselves proof of the worker or Flight
+controls. The clean and reset frames matched byte for byte in both cases.
+
+![Timber exposed in a timber-clad house next to the undamaged glass pane](timber-house-section.jpg)
+
+**Timber house:** Near geometry, timber cladding, no cutaway; the cut exposes
+timber rather than the uniform façade pigment. The original doorway and
+attached ground are still visible.
+
+![Beveled chamber cut with a continuous masonry backing](closed-masonry-recess.jpg)
+
+**Closed chamber recess:** Basic chamber stock, Far geometry with the bare
+shell and HD materials. The cut creates a bevel, aggregate finish and an
+opaque rear surface inside the room, not a route outside. The Level's
+higher-detail builds may first expose applied panels or trim.
+
+### Regression commands
+
+Run focused tests from the repository root:
+
+```sh
+npx vitest run tests/integration/assets/structure-fracture.test.ts tests/integration/assets/vehicle-fracture.test.ts tests/integration/assets/spacecraft-fracture.test.ts tests/integration/nature/tree-fracture.test.ts
+npx vitest run tests/unit/gallery-damage.test.ts tests/unit/gallery-islands.test.ts tests/unit/gallery-recoil.test.ts tests/unit/gallery-microstructure.test.ts
+npx vitest run tests/integration/player/levels.test.ts
+```
+
+The measured checks distinguish provider/LOD admission, edit responses,
+actual joins and scoped browser proof; they don't establish every projectile
+placement, fast mobile rendering, structural engineering behavior, persistent
+World damage, or a dynamic stress simulation. Optional sections use one extra
+draw with bind-space material coordinates; their material tags do not change
+the navigation, attachments or reach of the cut.
