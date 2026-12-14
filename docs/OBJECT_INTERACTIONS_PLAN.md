@@ -50,3 +50,21 @@ A pilot is complete only when two instances, stop/reverse, safe bounds, motion
 at two LODs and an untouched stationary silhouette are shown through the actual
 viewer. World support additionally requires mid-motion save/restore, stale and
 unauthorized denials, and consistent moving-body, visibility and traversal probes.
+
+## Current acceptance surfaces
+
+Check these gates independently. A green Gallery test is not a passing World
+test, and a clear aperture probe is not a route planner.
+
+| Surface | Available behavior | Evidence or remaining boundary |
+| --- | --- | --- |
+| Models → Interact | Existing model varies its owned leaves/joints without a new worker build. Different copies and actuator phases stay independent. | [Browser tests](../tests/browser/gallery-interactions.spec.ts) and [catalog evidence](asset-interaction-coverage.json). |
+| World → Levels with interactions | Commands target a pinned child occurrence; native moving contacts and renderer consume the same tick. Save/Continue resumes at the captured pose and admits subsequent commands in the continued lineage. | [Browser tests](../tests/browser/levels-interactions.spec.ts). Legacy static Levels is intentionally unchanged. Continued lineage has a bounded archive-depth limit, not unlimited compaction. |
+| Passage clearance | On-demand local upright-capsule sweep through the chosen aperture against current native geometry; missing coverage never implies clearance. | Works only where validated native contact admission succeeded. No floor, full-route, multi-actor or future-tick claim. |
+| Aperture visibility | Probe a selected nearby aperture from the current camera against the verified exact optical surfaces, using current committed mechanism state. | [Browser test](../tests/browser/levels-optics.spec.ts). Beyond admitted coverage the result is Unknown; this is not NPC sight or automatic visibility updates every frame. |
+| Remaining rollout | Expand independent child controls and add verified adapters for other World providers. | [Audit](ASSET_INTERACTION_AUDIT.md) separates implemented Gallery motion from candidate controls, passive assets and unresolved designs. |
+
+Run only the affected browser group after the local build, for example
+`npm run test:browser -- tests/browser/levels-interactions.spec.ts tests/browser/levels-optics.spec.ts --workers=1`.
+The corresponding local test files avoid building the browser bundle while
+checking descriptor validation, real geometry, native contacts and replay.
