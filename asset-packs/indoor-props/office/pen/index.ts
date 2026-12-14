@@ -1,3 +1,4 @@
+import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 
 /** Turned writing pen with contrasting section, shoulder rings, pocket clip and retractable tip. The recipe uses right-handed millimetres, +Y up.
@@ -85,5 +86,28 @@ export default article({
         true,
       );
     }
+
+    if (!g.interactive || !cap) return;
+    // A retracted cartridge lives just behind the nose instead of needing
+    // a second build when clicked. Keep the old native recipe untouched.
+    const stroke = tip || 3;
+    if (!tip)
+      g.rod(
+        "front.point",
+        "ink",
+        [b + nose - stroke - 0.1, 0, 0],
+        [b + nose - 0.1, 0, 0],
+        r * 0.17,
+        0.42,
+      );
+    g.joint({
+      id: "click",
+      path: ["cartridge"],
+      label: "Writing point",
+      initial: tip ? 1 : 0,
+      durationTicks: 12,
+      stops: detents(["Retracted", "Extended"]),
+      motions: [{ root: "front.point", kind: "translate", delta: [stroke + 0.1, 0, 0] }],
+    });
   },
 });

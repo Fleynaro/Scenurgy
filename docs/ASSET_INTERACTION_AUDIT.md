@@ -120,6 +120,15 @@ a count of all implemented gameplay/World interactions. An entry can still
 qualify its supported presets, LOD or geometry variants; each case
 must be checked by the linked test, independently of this inventory guard.
 
+The **abacus** has an independent count per row. Only one bead at a time
+crosses the gap, even during a reversal. Other retained operations are the
+**bench vise** (jaw, handle and telescoping members), **typewriter** carriage,
+**pen** point with a rear button, **sewing machine** needle and hand wheel,
+**toaster** lift and marked knob, and **rotary phone** finger wheel. Dials
+without their index/holes are omitted at far LOD. These are mechanical
+operations, not typing, telephone, fabric, heating or force simulation.
+Signed native articles remain static.
+
 The **laptop** lid and display close onto the keyboard deck as one rigid
 module. Moving stock is fitted to the base length and clears the keys even
 on the shallowest held-out model. The knuckles and their supports stay fixed.

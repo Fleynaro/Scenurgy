@@ -76,6 +76,18 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "indoor-props/abacus": {
+      "controls": [
+        "independent row counters with sequential bead travel"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/bench-vise": {
+      "controls": [
+        "moving jaw, handle and telescoping screw and bridge"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/blender": {
       "controls": [
         "removable cover, clear and park path"
@@ -124,6 +136,12 @@
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
     },
+    "indoor-props/pen": {
+      "controls": [
+        "retractable point when rear clicker is fitted"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/pendant-light": {
       "controls": [
         "independent power for one or two heads, two circuits for larger arrays"
@@ -137,17 +155,42 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/rotary-phone": {
+      "controls": [
+        "finger wheel detents on near and middle models"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/sewing-machine": {
+      "controls": [
+        "needle and hand wheel stroke"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/stapler": {
       "controls": [
         "press lever engaging through the magazine"
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/toaster": {
+      "controls": [
+        "lift carriage",
+        "browning dial where marked"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/tool-case": {
       "controls": [
         "lid"
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/typewriter": {
+      "controls": [
+        "lateral paper carriage and fitted accessories"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
     },
     "indoor-props/wall-sconce": {
       "controls": [

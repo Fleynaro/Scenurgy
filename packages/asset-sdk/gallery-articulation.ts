@@ -17,6 +17,9 @@ export interface GalleryJoint {
   readonly initial: number;
   /** Full range ticks. The same authored motion can move several roots. */
   readonly durationTicks: number;
+  /** Stable physical detents, including the pose already present in geometry.
+   * The generic runtime validates IDs, order, range and initial membership. */
+  readonly stops?: NonNullable<MechanismControl["stops"]>;
   readonly motions: readonly OwnedMotion[];
 }
 
@@ -64,6 +67,7 @@ export function galleryArticulation(joints: readonly GalleryJoint[]) {
             label: joint.label,
             initial: joint.initial,
             durationTicks: joint.durationTicks,
+            ...(joint.stops && { stops: joint.stops }),
             outputs: outputs.sort((a, b) => a.part.localeCompare(b.part)),
           });
       }

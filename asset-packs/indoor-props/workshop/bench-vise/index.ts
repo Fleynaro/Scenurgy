@@ -1,3 +1,4 @@
+import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 
 /** Adjustable shop vise with two free jaw faces, a running screw, padded jaws and sliding tommy bar. The recipe uses right-handed millimetres, +Y up.
@@ -100,5 +101,47 @@ export default article({
         0.8,
         0,
       );
+
+    if (!g.interactive) return;
+    // Treat the movable jaw and its handle as a carriage. The two exposed
+    // spans telescope about their own fixed ends instead of pulling the
+    // foot across the worktop. Plate faces remain exactly 0..170 mm apart.
+    const initial = opening / 170;
+    const jaw = [
+      "jaw.body1",
+      "jaw.plate1",
+      "lead.hub",
+      "lead.bar",
+      "lead.stop-1",
+      "lead.stop1",
+      ...Array.from({ length: ribs }, (_, i) => "jaw.rib" + String(i)),
+    ];
+    g.joint({
+      id: "gap",
+      path: ["jaw"],
+      label: "Jaw opening",
+      initial,
+      durationTicks: 96,
+      stops: detents(["Clamped", "One-quarter", "Half", "Three-quarters", "Fully open"], initial),
+      motions: [
+        ...jaw.map((root) => ({ root, kind: "translate" as const, delta: [170, 0, 0] as const })),
+        {
+          root: "base.bridge",
+          kind: "axialScale",
+          anchor: [fixed - c / 2, 0, 0],
+          axis: [1, 0, 0],
+          initialScale: 1,
+          finalScale: 1 + 170 / (2.5 * c),
+        },
+        {
+          root: "lead.screw",
+          kind: "axialScale",
+          anchor: [fixed, 0, 0],
+          axis: [1, 0, 0],
+          initialScale: 1,
+          finalScale: 1 + 170 / (2 * c + 42),
+        },
+      ],
+    });
   },
 });

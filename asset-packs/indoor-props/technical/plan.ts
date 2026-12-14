@@ -86,7 +86,7 @@ const thread = [12, 8, 4] as const;
  * its own hierarchy and topology. The same plan then backs three budgeted representations. */
 export class Workshop {
   private readonly pieces: Piece[] = [];
-  private readonly joints: GalleryJoint[] = [];
+  private readonly joints: (GalleryJoint & { readonly through?: Level })[] = [];
   private readonly practicals: GalleryPracticalHead[] = [];
   /** Register a fixture's actual optical centre in authored millimetres. */
   practical(
@@ -120,6 +120,14 @@ export class Workshop {
     readonly interactive = false,
     private readonly inspectionMount?: "ceiling" | "wall",
   ) {}
+
+  /** @param joint - Authored motion in the same millimetre frame as its
+   * actual stock. @param through - Last LOD with visible proof of travel:
+   * a perfectly symmetric knob with a missing index mark is not an action.
+   * A signed native provider never acquires a mutable control from this. */
+  joint(joint: GalleryJoint, through: Level = 2): void {
+    if (this.interactive) this.joints.push({ ...joint, through });
+  }
 
   /** Emit one real rigid hinge. The occurrence and its roots match the
    * declared construction hierarchy. The hinge datum is in authoring mm. */
@@ -565,16 +573,18 @@ export class Workshop {
     };
     if (!this.joints.length) return model;
     const motion = galleryArticulation(
-      this.joints.map((joint) => ({
-        ...joint,
-        motions: joint.motions.map((v) =>
-          v.kind === "hinge"
-            ? { ...v, pivot: local(v.pivot) }
-            : v.kind === "translate"
-              ? { ...v, delta: mul(v.delta, scale) }
-              : v,
-        ),
-      })),
+      this.joints
+        .filter((joint) => lod <= (joint.through ?? 2))
+        .map((joint) => ({
+          ...joint,
+          motions: joint.motions.map((v) =>
+            v.kind === "hinge"
+              ? { ...v, pivot: local(v.pivot) }
+              : v.kind === "translate"
+                ? { ...v, delta: mul(v.delta, scale) }
+                : { ...v, anchor: local(v.anchor) },
+          ),
+        })),
     );
     motion.capture(construction);
     return { ...model, ...motion.publish(model) };

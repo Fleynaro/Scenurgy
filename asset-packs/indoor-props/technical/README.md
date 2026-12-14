@@ -27,6 +27,22 @@ never use it for optical answers, detailed grasp or physical clearance. No movab
 joints, load ratings, destruction, registered World provider or published simulation
 are implied by the inspection path.
 
+## Retained Gallery mechanisms
+
+The Gallery variant may publish a mechanism over exact stock owners. An
+article attaches translations, hinge pivots and telescope anchors in the
+same drawing units as the visible stock. The Workshop scales these once,
+removing controls whose owners are absent. An optional last visible LOD
+also suppresses controls if a round knob survives but its mark does not.
+A published joint is a visual operation on the bound model, not a claim
+that the native collision proxy moves or that a device is simulated.
+
+Use [detents](detents.ts) for physically named settings, including the
+as-built pose even when it falls between settings. One [abacus](../office/abacus/index.ts)
+row has one count with ordered bead phases. The [vise](../workshop/bench-vise/index.ts)
+moves the jaw and handle together but telescopes the exposed screw about
+its stationary end. No preset name or card ID is needed by the player.
+
 ## Fidelity and checks
 
 [Mesh fabrication](mesh.ts) uses bevel strips and corner caps for cast stock,

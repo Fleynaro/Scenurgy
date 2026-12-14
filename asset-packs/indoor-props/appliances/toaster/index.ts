@@ -1,3 +1,4 @@
+import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 
 /** Multi-slot toaster with lever track, browning dial, crumb tray and top trim. The recipe uses right-handed millimetres, +Y up.
@@ -80,6 +81,41 @@ export default article({
       [w * 0.28, h * 0.33 + r * 0.45, d / 2 + 15],
       [3, r * 0.69, 3],
       0,
+      1,
+    );
+
+    if (!g.interactive) return;
+    // Restore the authored lever fraction exactly. Travel lies inside the
+    // vertical rubber guide and never scales the already built paddle.
+    const initial = Math.min(1, Math.max(0, (lever - 0.15) / 0.65));
+    g.joint({
+      id: "position",
+      path: ["lever"],
+      label: "Lift carriage",
+      initial,
+      durationTicks: 22,
+      stops: detents(["Lowered", "Raised"], initial),
+      motions: [{ root: "lever.paddle", kind: "translate", delta: [0, 0.65 * h, 0] }],
+    });
+    // Never present a rotating round knob after its index stripe vanishes.
+    g.joint(
+      {
+        id: "turn",
+        path: ["control"],
+        label: "Browning dial",
+        initial: 0.5,
+        durationTicks: 28,
+        stops: detents(["Light", "Medium", "Dark"]),
+        motions: [
+          {
+            root: "control",
+            kind: "hinge",
+            pivot: [w * 0.28, h * 0.33, d / 2],
+            axis: [0, 0, 1],
+            radians: -Math.PI * 1.35,
+          },
+        ],
+      },
       1,
     );
   },

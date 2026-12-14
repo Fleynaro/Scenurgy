@@ -1,3 +1,4 @@
+import { detents } from "../../technical/detents";
 import { article } from "../../technical/builder";
 
 /** Cantilevered sewing head with a feed bed, thread spool, presser foot and hand wheel. The recipe uses right-handed millimetres, +Y up.
@@ -100,5 +101,27 @@ export default article({
         1,
       );
     }
+
+    if (!g.interactive) return;
+    // The visible needle and drive wheel share one half-stroke. The foot,
+    // support, bobbin and bed stay fixed. This is not cloth simulation.
+    g.joint({
+      id: "lift",
+      path: ["drive"],
+      label: "Needle position",
+      initial: 0,
+      durationTicks: 21,
+      stops: detents(["In bed", "Mid travel", "Raised"]),
+      motions: [
+        { root: "head.needle", kind: "translate", delta: [0, Math.min(46, h * 0.156), 0] },
+        {
+          root: "drive",
+          kind: "hinge",
+          pivot: [w * 0.553, y - h * 0.23, 0],
+          axis: [1, 0, 0],
+          radians: Math.PI,
+        },
+      ],
+    });
   },
 });
