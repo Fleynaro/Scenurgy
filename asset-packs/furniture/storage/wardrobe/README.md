@@ -66,3 +66,12 @@ Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "wardr
 **Wardrobe · Armoire** · 5,040 triangles.
 
 [HD settings and reproduction](../../README.md#native-models-review)
+
+## Runtime door review
+
+![Actual Babylon captures: only the right leaf opens in the same live wardrobe](runtime-doors.jpg)
+
+In Models, load **Armoire** and use **Interactions → door / hanging / 1**. While
+the left door remains at its authored partial angle, the right opens on its
+own jamb. The pull moves with its panel, with no change to the shelf, rail or
+carcass. See [the joinery and runtime budgets](../README.md#runtime-controls-in-models).

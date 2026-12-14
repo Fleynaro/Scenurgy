@@ -40,3 +40,18 @@ Handles, fine trim and hinge hardware can be omitted by Far LOD; outputs
 list the actual parts retained at that LOD. Every exposed joint pose is local
 to the existing model's right-handed metres. These are transient Gallery controls
 and do not change signed World recipes, collider state, saves or navigation.
+
+Default Gallery geometry counts before the renderer splits batches for motion:
+
+| Card             | Near triangles | Mid triangles | Far triangles | Default controls |
+| ---------------- | -------------: | ------------: | ------------: | ---------------: |
+| Bookcase         |           5280 |          1792 |           288 |                2 |
+| China cabinet    |           7908 |          2724 |           396 |                4 |
+| Chest of drawers |           8208 |          2976 |           372 |                5 |
+| Nightstand       |           3696 |          1152 |           208 |                1 |
+| Sideboard        |          10608 |          3744 |           516 |                7 |
+| Wardrobe         |           5040 |          1696 |           232 |                2 |
+
+These are stock authoring/draw figures, not a browser or device time budget.
+Compare the [runtime drawer frames](dresser/README.md#runtime-drawer-review)
+and [runtime hinge frames](wardrobe/README.md#runtime-door-review).
