@@ -135,7 +135,7 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
       box(part, "foot", [cx - 11, elevation(156), aftLimit], [cx + 11, elevation(157.5), -146]);
     }
   }
-  box("engines", "tail", [-19, -8, -470], [19, 28, -355]);
+  box("sternYoke", "tail", [-19, -8, -470], [19, 28, -355]);
   for (const [i, d] of drives.entries()) {
     const r = d.radius * 0.85;
     box("engines", "bell" + String(i), [d.x - r, d.y - r, d.end], [d.x + r, d.y + r, -355]);
@@ -217,7 +217,9 @@ export function refitConstruction(p: VenatorRefitParameters): AssetConstruction 
     lods: refitLimits.map((limit, level) => ({
       ...limit,
       level,
-      exactParts: refitParts.map((c) => local(c.id)),
+      // At fleet distance the bank's fascia and flange details are omitted.
+      // Its eight shafts and central spine remain individually addressable.
+      exactParts: refitParts.filter((c) => level < 2 || c.id !== "engines").map((c) => local(c.id)),
       ports: ports.map((c) => c.id),
       deviation:
         ((limit.deviation * p.length) / 1000) * Math.max(1, p.beam / 100, p.bridgeHeight / 100),

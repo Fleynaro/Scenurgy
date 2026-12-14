@@ -86,7 +86,7 @@ than floating in place when it separates. **Dorsal door ribs** also changes
 both the resistance and the flexibility of each shutter. Simulated damage
 belongs to the current inspection session, not to the intact builder preset.
 
-The default exterior has 28 response records (4,562 bytes total as UTF-8
+The default Near exterior has 37 response records (6,350 bytes total as UTF-8
 JSON, including the section recipe). The Near build has 41,874 triangles in
 73 model draws, with or without damage enabled.
 
@@ -141,7 +141,12 @@ versus strength; the latter is verified by the geometry tests.
 
 The eight drive housings have separate support identities in this preview.
 A cut through one neck releases its aft casing with momentum, not the entire
-bank. The original material batches and signed World recipe stay unchanged.
+bank. The centreline stern yoke is separate from the transom and the flanges:
+a surviving patch of bulkhead cannot anchor the distal yoke after a complete
+cut through its neck. The original material batches and signed World recipe
+stay unchanged.
+
+![Centreline stern yoke drifting separately after a dorsal cut in Models](stern-yoke-drift.jpg)
 
 Leave **Structural frame density** at zero. A deep cut exposes a dense
 mix of blackened sheet metal, crumpled channels, split strands and torn

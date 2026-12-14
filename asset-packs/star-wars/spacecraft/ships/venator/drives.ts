@@ -560,10 +560,13 @@ function tail(m: Skin): void {
 
 /** @param m - Complete engine assembly in drawing coordinates. Draw all eight
  * connected shafts and their armoured spine at the selected representation only.
+ * @param own - Models-only surface binding. A yoke has its own physical
+ * connection to the transom; it is neither a nozzle nor a fascia over one.
+ * The archived World writer deliberately keeps its original single owner.
  */
 export function inspectionEngineBank(
   m: Skin,
-  own?: (part: (typeof driveParts)[number] | "engines") => void,
+  own?: (part: (typeof driveParts)[number] | "sternYoke") => void,
 ): void {
   if (m.level < 2) bulkhead(m);
   for (const [i, drive] of drives.entries()) {
@@ -572,7 +575,7 @@ export function inspectionEngineBank(
     own?.(part);
     nozzle(m, drive);
   }
-  own?.("engines");
+  own?.("sternYoke");
   tail(m);
 }
 

@@ -94,7 +94,7 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   expect(ordinary.facts).toMatchObject({ Triangles: 41874, Draws: 73 });
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
-  expect(enabled.fracture?.components.length).toBe(36);
+  expect(enabled.fracture?.components.length).toBe(37);
   // Eight semantic drive profiles add under 1.7 KiB; no extra views or buffers.
   expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(6400);
 }, 30000);
@@ -694,6 +694,53 @@ it.each(["near", "mid", "far"])(
     expect(Math.hypot(...(found?.velocity ?? [0, 0, 0]))).toBeGreaterThan(0);
     expect(session.pick(nearAft, forward, 72)?.part).not.toBe(target);
     expect(session.pick(farAft, forward, 72)?.part).toBe("portOuterDrive");
+  },
+  30000,
+);
+
+it.each(["near", "mid", "far"])(
+  "releases the isolated central stern beam without pulling the outer engine at %s",
+  async (lod) => {
+    const model = await inspect({ destructible: true, lod });
+    const session = createGalleryDamageSession(model);
+    const scale = 1.137,
+      down = [0, -1, 0] as const;
+    const beamRay = [0, 220, -465 * scale] as const;
+    const engineRay = [-107 * scale, -4 * scale, -550] as const;
+    const ahead = [0, 0, 1] as const;
+    const intactBeam = session.pick(beamRay, down);
+    if (!intactBeam || intactBeam.point[1] < 28) throw Error("Missing intact aft beam stock");
+    const intactEngine = session.pick(engineRay, ahead, 72);
+    expect(intactEngine?.part).toBe("portOuterDrive");
+
+    const shallow = createGalleryDamageSession(model);
+    const scratch = shallow.pick([0, 240, -367 * scale], down);
+    if (!scratch) throw Error("Missing shallow-contact surface");
+    shallow.impact(scratch, 0.32, 0.8);
+    expect(shallow.pick(beamRay, down)?.part).toBe(intactBeam.part);
+
+    // Dorsal hit ahead of the aft beam. Measuring several separate cross
+    // sections independently confirmed the original cut already left a
+    // continuous gap; the aft piece nonetheless stayed in the original draw.
+    const hit = session.pick([0, 240, -367 * scale], down);
+    if (!hit) throw Error("Missing stern cut surface");
+    const edit = session.impact(hit, 0.92, 1.45);
+    expect(session.pick(beamRay, down)).toBeUndefined();
+    const hasOriginalBeam = (group: NonNullable<typeof edit.detached>[number]) =>
+      group.meshes.some((m) => {
+        const [dx, dy, dz] = group.position;
+        for (let i = 0; i + 2 < m.positions.length; i += 3) {
+          const x = dx + (m.positions[i] ?? Infinity),
+            y = dy + (m.positions[i + 1] ?? Infinity),
+            z = dz + (m.positions[i + 2] ?? Infinity);
+          if (Math.abs(x) < 22 * scale && y > 23 * scale && z < -450 * scale) return true;
+        }
+        return false;
+      });
+    const beamPieces = edit.detached?.filter(hasOriginalBeam) ?? [];
+    expect(beamPieces.length).toBeGreaterThan(0);
+    expect(beamPieces.some((part) => Math.hypot(...part.velocity) > 0)).toBe(true);
+    expect(session.pick(engineRay, ahead, 72)?.part).toBe("portOuterDrive");
   },
   30000,
 );

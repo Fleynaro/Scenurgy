@@ -49,6 +49,7 @@ const plating = (dent: number): Stock => [0.88, 7.5, 0.42, dent, [0.18, 0.21, 0.
 const armour = plating(0.8);
 const spine = plating(0.66);
 const spar: Stock = [0.77, 3.8, 0.32, 0.28, [0.29, 0.31, 0.34]];
+const drive: Stock = [0.51, 2.7, 0.85, 0.32, [0.2, 0.16, 0.14]];
 const casing: Stock = [0.56, 1.75, 0.68, 0.78, [0.23, 0.25, 0.27]];
 const rack: Stock = [0.36, 0.72, 0.91, 0.6, [0.28, 0.21, 0.15]];
 const glass: Stock = [0.17, 0.18, 0.98, 0, [0.39, 0.57, 0.63], true];
@@ -72,6 +73,10 @@ const loadPaths = {
   bridge: "carrier",
   portPylon: "carrier",
   starboardPylon: "carrier",
+  // The raked spine crosses the actual stern plate at z=-355. Its distal
+  // shell can lose every seam even while the transom and flanges survive.
+  // Keep those appliqués out of the structural graph.
+  sternYoke: "carrier",
 } as const satisfies Partial<Record<ShellPart, FractureComponent["structure"]>>;
 const structure: Readonly<Partial<Record<string, FractureComponent["structure"]>>> = loadPaths;
 const driveOwners = new Set<string>(driveParts);
@@ -122,8 +127,9 @@ function shellStock(
     dockRim: [spar, "keel"],
     dockCeiling: [casing, "keel"],
     serviceTrench: [rack, "keel"],
-    // The bulkhead and centreline yoke remain separate from their eight shafts.
-    engines: [[0.51, 2.7, 0.85, 0.32, [0.2, 0.16, 0.14]], "hull"],
+    // Equal stock does not imply that these independent pieces move together.
+    engines: [drive, "hull"],
+    sternYoke: [drive, "hull"],
   };
 }
 
@@ -264,7 +270,6 @@ export function venatorFracture(
   }
 
   for (const [part, [stock, support]] of Object.entries(shellStock(p))) add(part, stock, support);
-  const drive: Stock = [0.51, 2.7, 0.85, 0.32, [0.2, 0.16, 0.14]];
   for (const part of driveParts) add(part, drive, ["hull", "engines"]);
   for (const room of rooms) {
     const anchor = roomAnchors[room.id];

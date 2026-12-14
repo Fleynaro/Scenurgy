@@ -11,6 +11,7 @@ import { driveParts } from "./drives";
  * parent's buffers, not its pick identity. Each component uses ship-local
  * coordinates just like the plates, so its transform is the identity. */
 const children = {
+  sternYoke: ["VenatorSternYoke", "engines"],
   portLeaf: ["VenatorShutter", "hangar"],
   starboardLeaf: ["VenatorShutter", "hangar"],
   portGallery: ["VenatorGallery", "hangar"],
