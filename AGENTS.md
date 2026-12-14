@@ -20,6 +20,8 @@ Cloud agent sessions and local workspaces are disposable: context limits, cancel
 
 ## Required project documents
 
+- [VECTOR_WORLD_GENERATION_PLAN.md](docs/VECTOR_WORLD_GENERATION_PLAN.md): isolated vector authoring and generation branch. This standalone path does not change the legacy coordinator or bypass World publication.
+
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
 - [TESTING_PLAN.md](docs/TESTING_PLAN.md): executable testing, independent geometry/semantic probes, provider fixture matrices, agent visual review, baseline policy, coverage, reproducibility and Q01–Q05; mandatory from Stage 1.
 - [Visual reference gallery](docs/images/README.md): expected visual qualities and inspection targets; review before implementing or accepting generation providers. External references are not runtime assets or test evidence.
