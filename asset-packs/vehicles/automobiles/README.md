@@ -62,6 +62,47 @@ The [typed field list](parameters.ts) is authoritative for allowed values, incre
 
 The [builder](builder.ts) seals an inventory with a body root, parent-local component poses, separate substance, finish and optical slots, two body boxes, four approximate tyre spheres and four road support ports. Panes transmit a fraction of light determined by tint. The [mesh writer](mesh.ts) preserves owner ranges while batching by finish. A count pass sizes owned typed arrays before a single emission pass at the requested level. Coarser representations reduce surface rows, tyre segments and spokes' cross sections, then drop small fittings. The inventory, support datums and contacts persist. Only actual surfaces are listed in the level's exact coverage.
 
+## Open the hood and luggage compartment
+
+In Models or Flight, open **Interact** and choose **Hood** or **Trunk**.
+Each command moves the geometry that was already built, without a new generation
+job. The real lid, folded underside, and deck-mounted scoop or spoiler travel
+together; the surround, apron and recessed compartment stay on the body. A
+wagon, van, hatchback, SUV or off-roader has a roof-hinged liftgate including its
+rear glass, frame and seal. A pickup already has an open bed, so it does not
+advertise an enclosed trunk.
+
+Use the [service controls](service-settings.ts) to change the contents before
+building:
+
+| Control                        | Effect                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Power unit                     | Straight-bank engine, V engine with two covers, electric motor and inverter, or a bare bay. |
+| Engine orientation             | Lay the package across the front axle or along the centerline.                              |
+| Engine footprint / height      | Independently fit the length/width and height within the actual bay.                        |
+| Engine cover                   | Dark polymer, satin metal, or body-coloured finish.                                         |
+| Cooling and auxiliary hardware | Adds radiator, smaller battery, reservoir and a bent service line.                          |
+| Cargo well depth               | Changes the recessed floor, constrained by the actual underbody.                            |
+| Cargo fittings                 | Adds liner and separate anchor fittings.                                                    |
+
+The lids and well liners persist at all three LODs. At Far, the power device is
+reduced to its main castings; hoses, caps and small hardware are omitted. All
+materials respond to scene lights. These are visual interactions in Gallery;
+the World v1 provider and its existing kinematic proxies are unchanged. There
+is no powertrain simulation or animated collision proxy for these preview
+hinges.
+
+![Carmine S in Models with both lids open at HD](runtime-service-bays.jpg)
+
+**Cabin detail.** The [preview controls](cabin-interior.ts) add seat bolsters
+and rails, belts and buckles, fitted door cards, controls, pedals, floor mats
+and an open cupholder. Adjust the bolsters or console height independently;
+choose analogue gauges, a digital instrument display or the era-appropriate
+default. Medium simplifies the fittings; Far retains the basic original
+cabin. These visual controls do not add new pins to the World provider.
+
+![Interior inspection with belts, side bolsters and console cupholder](preview-cabin-detail.jpg)
+
 ## Measured costs
 
 Local runs built all 28 examples at each level through the linked provider and checked the buffers against the SDK. Ranges include each allocated position, normal and index buffer. The construction record adds 96,662–146,658 UTF-8 JSON bytes for 179–263 logical parts and 344–516 surface slots, shared across levels.
@@ -72,7 +113,7 @@ Local runs built all 28 examples at each level through the linked provider and c
 | Medium | 12,250–15,456 | 25,334–31,940 |     681,516–859,296 |   23–26 |       155–239 |       22,000 |
 | Far    |   5,100–6,266 | 10,580–13,032 |     284,520–350,364 |   17–23 |       120–183 |        9,000 |
 
-These are static kinematic assets with simplified cabin furnishings. Steering, opening panels, deformation, engine simulation and projected headlights are outside this builder. The collision proxies intentionally simplify the silhouette. Software-rendered browser checks do not measure mobile frame rates.
+These baseline measurements are for static kinematic assets. Steering, deformation, engine simulation and projected headlights are outside this builder. The collision proxies intentionally simplify the silhouette. Software-rendered browser checks do not measure mobile frame rates.
 
 Run `npm run test:builder -- --provider modern-car` for the recipe, contact, optics, random recombination and gallery checks. Run `npm run test:browser -- automobile.spec.ts` for the actual editor and camera exports.
 

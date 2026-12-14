@@ -15,6 +15,14 @@ import gallery from "@scenurgy/vehicles-pack/gallery";
 import vehicles from "@scenurgy/vehicles-pack/manifest";
 import { defaults, fields, parameters } from "@scenurgy/vehicles-pack/automobiles/parameters";
 import {
+  defaultCabinDetail,
+  readCabinDetail,
+} from "../../../asset-packs/vehicles/automobiles/cabin-interior";
+import {
+  serviceDefaults,
+  serviceSettings,
+} from "../../../asset-packs/vehicles/automobiles/service-settings";
+import {
   canonicalHash,
   canonicalJson,
   loadCatalog,
@@ -431,7 +439,16 @@ for (const parity of [0, 1]) {
         bodies = new Set<string>();
       for (const [i, entry] of item.presets.entries()) {
         names.add(entry.name);
-        const { seed, lod, ...pins } = entry.values;
+        const { seed, lod, ...preview } = entry.values;
+        const settings = serviceSettings(preview);
+        expect(Object.keys(readCabinDetail(preview))).toEqual(Object.keys(defaultCabinDetail));
+        if (entry.name.includes("Electric")) expect(settings.powerUnit).toBe("electric");
+        const pins = Object.fromEntries(
+          Object.entries(preview).filter(
+            ([key]) =>
+              !Object.hasOwn(serviceDefaults, key) && !Object.hasOwn(defaultCabinDetail, key),
+          ),
+        );
         expect(lod).toBe("near");
         expect(typeof seed).toBe("number");
         const p = parameters(pins);
@@ -439,6 +456,11 @@ for (const parity of [0, 1]) {
         bodies.add(p.body);
         if (i % 2 !== parity) continue;
         const model = await item.build(entry.values);
+        const owners = model.meshes.flatMap((m) => m.surfaces?.map((r) => r.part) ?? [m.part]);
+        expect(
+          owners.some((name) => name.startsWith("cabin.interior.")),
+          entry.name,
+        ).toBe(true);
         const count = model.meshes.reduce((sum, m) => sum + m.indices.length / 3, 0);
         expect(count, entry.name).toBeGreaterThan(0);
         expect(count, entry.name).toBeLessThanOrEqual(budget.triangles);

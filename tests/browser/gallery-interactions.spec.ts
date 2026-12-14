@@ -208,3 +208,53 @@ test("named lift destinations drive the installed cabin and allow a mid-trip hol
   expect(await frame()).toBe(lower);
   await noRebuild();
 });
+
+test("car hood and trunk open independently on one resident model", async ({ page }, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(page, "vehicles%2Fmodern-car");
+  await page.getByLabel("Camera angle").selectOption("top");
+  await page.getByLabel("Rendering quality").selectOption("hd");
+  await button("Interact").click();
+  const control = page.getByLabel("Control", { exact: true });
+  const select = async (label: RegExp) => {
+    const option = control.locator("option").filter({ hasText: label });
+    await expect(option).toHaveCount(1);
+    const id = await option.getAttribute("value");
+    if (!id) throw new Error("Missing control address");
+    await control.selectOption(id);
+  };
+  const repaint = async () => {
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    return frame();
+  };
+  await select(/hood|bonnet/i);
+  await settled(0);
+  const closed = await repaint();
+  await button("Open").click();
+  await settled(1);
+  const exposedBay = await repaint();
+  expect(exposedBay).not.toBe(closed);
+  await select(/trunk|boot/i);
+  await settled(0);
+  await button("Open").click();
+  await settled(1);
+  const bothOpen = await repaint();
+  expect(bothOpen).not.toBe(exposedBay);
+  expect(bothOpen).not.toBe(closed);
+  await page.getByLabel("3D model").screenshot({ path: info.outputPath("car-bays-hd.png") });
+  await page.getByLabel("Camera angle").selectOption("perspective");
+  await repaint();
+  await page.getByLabel("3D model").screenshot({ path: info.outputPath("car-open-hd.png") });
+  await page.getByLabel("Camera angle").selectOption("top");
+  await select(/hood|bonnet/i);
+  await settled(1);
+  await button("Close").click();
+  await settled(0);
+  await select(/trunk|boot/i);
+  await settled(1);
+  await button("Close").click();
+  await settled(0);
+  expect(await repaint()).toBe(closed);
+  await noRebuild();
+});

@@ -1,6 +1,7 @@
 import type { GalleryPreset } from "@scenurgy/asset-sdk";
 import { defaults } from "./parameters";
 import type { CarParameters } from "./parameters";
+import type { ServiceSettings } from "./service-settings";
 
 /** Every showroom entry specifies real exterior dimensions in metres and
  * a paint swatch in packed sRGB. Optional equipment uses the public defaults. */
@@ -12,6 +13,7 @@ type Specification = Pick<CarParameters, "body" | "length" | "width" | "height" 
  * @param seed - Fixed gallery seed, independent of display order.
  * @param spec - Authored proportions, colours and equipment. All percentages
  * have exactly the same meaning as in the parameter inspector.
+ * @param service - Optional explicit Models equipment, separate from World parameters.
  * @returns A complete control snapshot. Selecting one car after another
  * therefore cannot inherit the previous car's optional fittings or preview LOD.
  * Only the decorative plate serial depends on the seed. */
@@ -20,8 +22,9 @@ function preset(
   description: string,
   seed: number,
   spec: Specification,
+  service?: Partial<ServiceSettings>,
 ): GalleryPreset {
-  return { name, description, values: { ...defaults, ...spec, seed, lod: "near" } };
+  return { name, description, values: { ...defaults, ...spec, ...service, seed, lod: "near" } };
 }
 
 /** Display-only compositions. Equipment is varied independently of the shell:
@@ -246,6 +249,7 @@ export const presets: readonly GalleryPreset[] = [
       trim: "black",
       finish: "satin",
     },
+    { powerUnit: "electric", engineAuxiliaries: false },
   ),
   preset(
     "Borough · Boxy sedan",
@@ -383,6 +387,7 @@ export const presets: readonly GalleryPreset[] = [
       trim: "smoke",
       finish: "satin",
     },
+    { powerUnit: "electric", engineAuxiliaries: false },
   ),
 
   // Touring roofs, luggage equipment and different working clearances.
@@ -964,6 +969,7 @@ export const presets: readonly GalleryPreset[] = [
       stripeWidth: 68,
       trim: "smoke",
     },
+    { powerUnit: "vee", engineMount: "longitudinal" },
   ),
   preset(
     "Solar · Restomod coupe",

@@ -17,7 +17,10 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { ContractFault, deriveSeedDigest, parseLocalId } from "@scenurgy/contracts";
 import { body } from "./body";
+import { serviceBays } from "./service-bays";
+import type { ServiceSettings } from "./service-settings";
 import { cabin } from "./cabin";
+import type { CabinDetail } from "./cabin-interior";
 import { fascia } from "./fascia";
 import { wheels } from "./wheels";
 import { Car, Pen, slot } from "./mesh";
@@ -53,12 +56,19 @@ function relative(at: V, parent: V): LocalPose {
 /** @param p - Complete assignment. @param variation - Stable registration draw.
  * @returns The common fabrication plan. Creating part declarations allocates
  * neither vertices nor triangles. Only Pen.render invokes their closures. */
-export function assembly(p: CarParameters, variation: number): Car {
+/** Unpublished fabrication variant used only by the ephemeral Models preview. */
+export interface AutomobilePreview {
+  readonly service: ServiceSettings;
+  readonly cabin?: CabinDetail;
+}
+
+export function assembly(p: CarParameters, variation: number, preview?: AutomobilePreview): Car {
   const car = new Car(p, variation);
-  body(car);
-  cabin(car);
+  body(car, preview?.service);
+  cabin(car, preview?.cabin);
   fascia(car);
   wheels(car);
+  if (preview) serviceBays(car, preview.service);
   return car;
 }
 
@@ -271,8 +281,12 @@ function matches(expected: unknown, stored: unknown): boolean {
 /** One stateless object provider. A fresh plan and its render buffers belong
  * to exactly one invocation. There are no renderer, ECS or queue dependencies. */
 export class AutomobileBuilder implements Provider<CarParameters, AutomobileRecipe, BuiltAsset> {
-  /** @param packageDigest - Manifest digest approved by the installation. */
-  constructor(private readonly packageDigest: string) {}
+  /** @param packageDigest - Manifest digest approved by the installation.
+   * @param preview - Ephemeral Models assignment, never used by a World link. */
+  constructor(
+    private readonly packageDigest: string,
+    private readonly preview?: AutomobilePreview,
+  ) {}
 
   /** @param input - Admitted controls and ownership fence.
    * @param control - Cooperative job cancellation.
@@ -305,7 +319,7 @@ export class AutomobileBuilder implements Provider<CarParameters, AutomobileReci
       recipeVersion: 1,
       parameters: { ...p, design },
       variation,
-      construction: construction(assembly(p, variation)),
+      construction: construction(assembly(p, variation, this.preview)),
     });
     control.signal.throwIfAborted();
     return { kind: "Witness", value };
@@ -326,7 +340,7 @@ export class AutomobileBuilder implements Provider<CarParameters, AutomobileReci
     if (!fits(budget, level)) return { kind: "Unknown", reason: "BudgetExceeded" };
     const prepared = decodeAutomobileRecipe(validatePreparedAsset(input.prepared));
     const { digest, ...record } = prepared;
-    const car = assembly(record.parameters, record.variation);
+    const car = assembly(record.parameters, record.variation, this.preview);
     if (
       record.packageDigest !== this.packageDigest ||
       !matches(construction(car), record.construction) ||
