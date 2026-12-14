@@ -190,7 +190,7 @@
     },
     "vehicles/modular-train": {
       "controls": [
-        "boxcar and refrigerated car cargo doors"
+        "boxcar and refrigerated car cargo doors", "single and paired passenger entrance leaves"
       ],
       "evidence": "tests/integration/assets/train-door-mechanisms.test.ts"
     },

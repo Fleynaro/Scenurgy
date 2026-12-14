@@ -47,6 +47,7 @@ export class Car {
     p: TrainParameters,
     readonly d: Dimensions,
     readonly seed = 0,
+    readonly interactive = false,
   ) {
     this.p = { ...p, scale: 1 };
   }

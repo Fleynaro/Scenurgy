@@ -96,7 +96,10 @@ one pair per side of each occurrence. The existing open geometry has a real
 loading aperture at all LODs. Templates keep their geometry reuse; mounted
 controls are renamed and transformed per copy. A repeated neighboring car,
 fixed tracks and its opposite-side door remain independent. Passenger
-vestibules and baggage shutters are not yet part of this freight pilot.
+vestibules have an independent Gallery-only hinged mechanism: the meeting
+seal moves with a real leaf and no phantom mullion blocks the opening.
+The old signed passenger plan stays fully static. Baggage shutters do not
+have a live rolling mechanism.
 
 Lambda's paired side wings fold together about the original coaxial hubs.
 The dorsal fin and hub rings stay fixed. The boarding staircase changes

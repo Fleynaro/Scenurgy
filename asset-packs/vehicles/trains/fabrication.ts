@@ -13,10 +13,10 @@ import { place } from "./track";
  * @returns One rigid car frame followed by all its independent swivels.
  * These sections are a worker-local plan. The renderer never chooses a
  * body algorithm and the construction path never needs a preview mesh. */
-export function fabricate(d: Member, seed = 0): Car[] {
+export function fabricate(d: Member, seed = 0, interactive = false): Car[] {
   const { p } = d,
     kind = p.kind;
-  const body = new Car(p, { ...d, kind }, seed),
+  const body = new Car(p, { ...d, kind }, seed, interactive),
     result = [body];
   const coach = (coaches as readonly string[]).includes(kind);
   if (kind !== "steam") {

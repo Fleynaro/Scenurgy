@@ -11,7 +11,10 @@ import { palette } from "./materials";
 import { batch } from "./batch";
 import { mountMechanismControl } from "@scenurgy/asset-sdk/mechanisms";
 import { vanAperture } from "./freight/van";
-import { rotate } from "./track";
+import { place, rotate } from "./track";
+import { Car } from "./mesh";
+import { coaches } from "./parameters";
+import { layout as coachLayout } from "./passenger/layout";
 
 /** Each set of leaves owns the two actual runners on its occurrence. */
 function vanDoors(car: Member): GalleryJoint[] {
@@ -30,6 +33,40 @@ function vanDoors(car: Member): GalleryJoint[] {
       delta: rotate(car.yaw, [0, 0, (end * opening) / 2]),
     })),
   }));
+}
+
+/** Hinges in the exact resolved vestibule frame. The baggage rolling shutter
+ * has different physics and never borrows a swing joint. */
+function passengerDoors(car: Member): GalleryJoint[] {
+  const { p } = car;
+  if (!(coaches as readonly string[]).includes(p.kind) || p.kind === "baggage") return [];
+  const s = coachLayout(new Car(p, { ...car, kind: p.kind }));
+  return ([-1, 1] as const).flatMap((side) => {
+    const bank = side < 0 ? "left" : "right";
+    return s.doors.map((bay, i): GalleryJoint => {
+      const id = "door" + String(i);
+      const root = car.id + ".coach." + bank + "." + id;
+      return {
+        id: "passenger-doors",
+        path: [car.id, bank, id],
+        label:
+          (side < 0 ? "Left" : "Right") +
+          " passenger door " +
+          String(i + 1) +
+          " · Car " +
+          String(car.index + 1),
+        initial: 0,
+        durationTicks: 62,
+        motions: Array.from({ length: s.leaves }, (_, leaf) => ({
+          root: root + ".leaf" + String(leaf),
+          kind: "hinge",
+          pivot: place(car, [side * s.half, s.base, leaf === 0 ? bay.a + 0.05 : bay.b - 0.05]),
+          axis: [0, side * (leaf === 0 ? 1 : -1), 0],
+          radians: (88 * Math.PI) / 180,
+        })),
+      };
+    });
+  });
 }
 
 /** @param car - Solved member. @param level - Effective car detail.
@@ -130,13 +167,13 @@ export async function buildTrain(
       car.level ?? Math.min(2, level + (car.index < near ? 0 : car.index < near * 2 ? 1 : 2));
     const k = template(car, detail),
       hit = k ? templates.get(k) : undefined;
-    const motion = galleryArticulation(vanDoors(car));
+    const motion = galleryArticulation([...vanDoors(car), ...passengerDoors(car)]);
     const model = hit
       ? repeat(hit.source, hit.car, car)
       : motion.publish(
           await buildGalleryProvider(
             trainsManifest,
-            linkTrain,
+            (pin) => linkTrain(pin, true),
             { ...request, member: car.index },
             detail,
             seed,
