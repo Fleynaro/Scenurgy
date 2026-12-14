@@ -2,6 +2,14 @@
 
 [Tests](../README.md) · [Client](../../apps/client/README.md)
 
+[Flight damage](gallery-destruction.spec.ts) uses the [shared Models
+fixture](gallery-damage-fixture.ts) to inspect real worker-backed assets.
+The Alpine lodge must change on contact without any whole-building drift.
+Check the frozen `house-cut` and compare `house-baseline` with `house-reset`
+at identical HD settings. The bowl is a passive flight-only control; the
+corridor is deliberately no longer one. Run
+`npm run test:browser -- gallery-destruction.spec.ts --project chromium-reference`.
+
 [The turning courts](site-turning-courts.spec.ts) opens the editable example
 through the public menus and checks the restored World identity. It uses
 ordinary W input on the actual ground controller. Read-only frame reports

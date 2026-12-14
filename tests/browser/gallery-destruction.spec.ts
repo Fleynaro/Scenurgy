@@ -268,3 +268,34 @@ test("the principal half drifts in zero gravity, later hits still pick it, and r
   expect(await capture("recoil-reset")).toBe(intact);
   expect(failures).toEqual([]);
 });
+
+test("anchors the Alpine lodge through a worker edit and resets the same HD view", async ({
+  page,
+}, info) => {
+  const { button, canvas, range, capture, failures, arm } = await inspect(
+    page,
+    info,
+    "buildings/houses",
+  );
+  await arm();
+  await page.getByLabel("Freeze on hit").check();
+  // Use the faster pulse so a software renderer still has ample time
+  // to present the real approach. No ray or timing injection.
+  await page.getByLabel("Impact tool").selectOption("pulse");
+  await page.getByLabel("Impact power").press("End");
+  const original = await capture("house-baseline");
+  await canvas.click();
+  await expect(range).toHaveAttribute("data-hits", "1", { timeout: 60000 });
+  await expect(button("Resume effects")).toBeVisible({ timeout: 18000 });
+  expect(Number(await range.getAttribute("data-removed"))).toBeGreaterThan(0);
+  await expect(range).toHaveAttribute("data-pieces", /^[1-9]/);
+  await expect(range).toHaveAttribute("data-body-drift", "0");
+  expect(await capture("house-cut")).not.toBe(original);
+  await button("Reset damage").click();
+  await expect(range).toHaveAttribute("data-hits", "0", { timeout: 20000 });
+  await expect(range).toHaveAttribute("data-damage", "armed", { timeout: 20000 });
+  await expect(range).toHaveAttribute("data-pieces", "0");
+  await expect(range).toHaveAttribute("data-body-drift", "0");
+  expect(await capture("house-reset")).toBe(original);
+  expect(failures).toEqual([]);
+});
