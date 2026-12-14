@@ -50,3 +50,7 @@ These requirements are release gates, not optional suggestions. Apply them to ev
 ### Definition of done
 
 Before committing a builder change, review the three gates above, run the applicable local fixture matrix and semantic/geometry checks, inspect actual rendered images and record evidence in the builder documentation or verification report. Do not waive these requirements merely because an existing model or test passes. Existing noncompliant builders must be brought into compliance when modified; report known remaining gaps explicitly. Do not claim a test, optical query, visual review or performance measurement that was not actually performed.
+
+## Destructible stock and section materials
+
+Apply the mandatory [solid-fracture and object-specific section-material contract](../AGENTS.md#8-continuous-solid-fracture-and-object-specific-section-materials) to every applicable builder here. A new cut through solid stock may not expose an empty shell; the cut material is authored for that object, not copied from another.
