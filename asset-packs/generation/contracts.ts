@@ -117,6 +117,7 @@ export type Asset = Readonly<{
   min: XYZ;
   max: XYZ;
   frontYaw?: number;
+  anchor?: XYZ;
 }>;
 export type Resolved =
   | Readonly<{ asset: Asset; issue?: never }>

@@ -1,0 +1,249 @@
+import type { Area, Bounds, Context, Feature, Need, Page, VectorMap, XZ } from "../contracts";
+import { validateMap } from "./admission";
+import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
+import { completionReach, extendRoad, macroFeatures } from "./macro";
+import { compareId, expand, featureBounds, pointBounds, spatialIndex } from "./spatial";
+
+export type Obligation = Readonly<{
+  id: string;
+  source: string;
+  need: Need;
+  floor?: number;
+  points: readonly XZ[];
+  area?: Area;
+}>;
+
+type WeightedTriangle = Readonly<{ a: XZ; b: XZ; c: XZ; sum: number }>;
+
+function weightedTriangles(polygon: readonly XZ[]): readonly WeightedTriangle[] {
+  const n = polygon.length;
+  if (n < 3) return [];
+  const edges = polygon.map((p) => ({
+    x: BigInt(Math.round(p.x * 1000)),
+    z: BigInt(Math.round(p.z * 1000)),
+  }));
+  const turn = (i: number, j: number, k: number) => {
+    const a = edges[i]!;
+    const b = edges[j]!;
+    const c = edges[k]!;
+    return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+  };
+  let area = 0n;
+  for (let i = 1; i + 1 < n; ++i) area += turn(0, i, i + 1);
+  const side = area > 0n ? 1n : -1n;
+  const order = polygon.map((_, i) => i);
+  const triangles: WeightedTriangle[] = [];
+  let sum = 0;
+  // A validated simple polygon has an ear. Exact turns still matter for a
+  // narrow valid notch at a large world coordinate, not just on the editor.
+  while (order.length >= 3) {
+    let clipped = false;
+    for (let k = 0; k < order.length; ++k) {
+      const i = order[(k + order.length - 1) % order.length]!;
+      const j = order[k]!;
+      const l = order[(k + 1) % order.length]!;
+      const size = turn(i, j, l) * side;
+      if (size === 0n) {
+        order.splice(k, 1);
+        clipped = true;
+        break;
+      }
+      if (
+        size < 0n ||
+        order.some(
+          (m) =>
+            m !== i &&
+            m !== j &&
+            m !== l &&
+            turn(i, j, m) * side >= 0n &&
+            turn(j, l, m) * side >= 0n &&
+            turn(l, i, m) * side >= 0n,
+        )
+      )
+        continue;
+      sum += Number(size);
+      triangles.push({ a: polygon[i]!, b: polygon[j]!, c: polygon[l]!, sum });
+      order.splice(k, 1);
+      clipped = true;
+      break;
+    }
+    if (!clipped) return [];
+  }
+  return triangles;
+}
+
+// A seeded shift of an indexed low-discrepancy sequence, not a mutable PRNG.
+function fraction(n: number, base: number): number {
+  let result = 0;
+  let weight = 1;
+  while (n) {
+    weight /= base;
+    result += (n % base) * weight;
+    n = Math.floor(n / base);
+  }
+  return result;
+}
+
+function candidates(seed: number, id: string, triangles: readonly WeightedTriangle[]): XZ[] {
+  const final = triangles.at(-1);
+  if (!final) return [];
+  const da = dice(seed, id + ":area");
+  const du = dice(seed, id + ":u");
+  const dv = dice(seed, id + ":v");
+  return Array.from({ length: LIMITS.candidates }, (_, i) => {
+    const target = ((fraction(i + 1, 2) + da) % 1) * final.sum;
+    let lo = 0;
+    let hi = triangles.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (target < triangles[mid]!.sum) hi = mid;
+      else lo = mid + 1;
+    }
+    const { a, b, c } = triangles[lo]!;
+    const u = Math.sqrt((fraction(i + 1, 3) + du) % 1);
+    const v = (fraction(i + 1, 5) + dv) % 1;
+    return {
+      x: a.x + u * ((b.x - a.x) * (1 - v) + (c.x - a.x) * v),
+      z: a.z + u * ((b.z - a.z) * (1 - v) + (c.z - a.z) * v),
+    };
+  });
+}
+
+function requirements(map: VectorMap): readonly Obligation[] {
+  const list: Obligation[] = [];
+  for (const feature of map.features) {
+    const floor = feature.floor === undefined ? {} : { floor: feature.floor };
+    if (feature.kind === "point" && feature.need) {
+      const n = feature.need;
+      const yaw = n.yaw ?? feature.yaw;
+      list.push({
+        id: "pin:" + feature.id,
+        source: feature.id,
+        ...floor,
+        need: { ...n, ...(yaw === undefined ? {} : { yaw }) },
+        points: [feature.at],
+      });
+    } else if (feature.kind === "area" && feature.required?.length) {
+      const triangles = weightedTriangles(feature.points);
+      for (const { id, count = 1, ...need } of feature.required) {
+        for (let i = 0; i < count; ++i) {
+          const key = "area:" + feature.id.length + ":" + feature.id + ":" + id + ":" + i;
+          list.push({
+            id: key,
+            source: feature.id,
+            ...floor,
+            area: feature,
+            need,
+            points: candidates(map.seed, key, triangles),
+          });
+        }
+      }
+    }
+  }
+  return list;
+}
+
+function areaSize(feature: Feature): number {
+  if (feature.kind !== "area") return 0;
+  const box = boundsOf(feature.points);
+  return (box.max.x - box.min.x) * (box.max.z - box.min.z);
+}
+
+function widthOf(feature: Extract<Feature, { kind: "line" }>): number {
+  return feature.width ?? (feature.role === "road" ? 7 : feature.role === "river" ? 18 : 2.6);
+}
+
+function contains(feature: Feature, point: XZ): boolean {
+  switch (feature.kind) {
+    case "area":
+      return pointInPolygon(point, feature.points);
+    case "point":
+      return Math.abs(feature.at.x - point.x) < 1e-7 && Math.abs(feature.at.z - point.z) < 1e-7;
+    case "line":
+      return feature.points
+        .slice(1)
+        .some((b, i) => segmentDistance(point, feature.points[i]!, b) <= widthOf(feature) * 0.5);
+  }
+}
+
+export type Prepared = Readonly<{
+  map: VectorMap;
+  contextAt: (p: XZ, floor?: number) => Context;
+  featuresFor: (bounds: Bounds) => VectorMap;
+  forPage: (page: Page) => VectorMap;
+  obligations: readonly Obligation[];
+}>;
+
+/** Compile source constraints and the spatial index once per request revision. */
+export function prepareMap(input: unknown): {
+  prepared?: Prepared;
+  issues: ReturnType<typeof validateMap>["issues"];
+} {
+  const checked = validateMap(input);
+  if (!checked.map) return { issues: checked.issues };
+  const canonical = checked.map;
+  const cityIndex = spatialIndex(
+    canonical.features.flatMap((f) =>
+      f.kind === "area" && (f.role === "city" || f.role === "settlement")
+        ? [{ bounds: featureBounds(f), value: f }]
+        : [],
+    ),
+  );
+  const map: VectorMap =
+    canonical.mode === "interior"
+      ? canonical
+      : {
+          ...canonical,
+          features: canonical.features.map((f) => {
+            if (f.kind !== "line" || f.role !== "road") return f;
+            const near = [
+              ...new Set([
+                ...cityIndex(expand(pointBounds(f.points[0]!), 256)),
+                ...cityIndex(expand(pointBounds(f.points.at(-1)!), 256)),
+              ]),
+            ].sort(compareId);
+            return near.length ? extendRoad(f, near) : f;
+          }),
+        };
+  const index = spatialIndex(
+    map.features.map((value) => ({ value, bounds: featureBounds(value) })),
+  );
+  const contextual = spatialIndex(
+    canonical.features
+      .filter((f) => f.context !== undefined)
+      .map((value) => ({ value, bounds: featureBounds(value) })),
+  );
+  const ranks = new Map(canonical.features.map((f) => [f.id, areaSize(f)]));
+  const contextAt = (p: XZ, floor?: number): Context => {
+    const scopes = contextual(pointBounds(p)).filter(
+      (f) => contains(f, p) && (f.floor === undefined || f.floor === (floor ?? 0)),
+    );
+    // Wide defaults first, then more specific geometry; explicit higher
+    // priority wins even in overlap. Zero-valued axes remain own values.
+    scopes.sort(
+      (a, b) =>
+        (a.priority ?? 0) - (b.priority ?? 0) ||
+        (ranks.get(b.id) ?? 0) - (ranks.get(a.id) ?? 0) ||
+        { area: 0, line: 1, point: 2 }[a.kind] - { area: 0, line: 1, point: 2 }[b.kind] ||
+        compareId(a, b),
+    );
+    return Object.assign({}, canonical.context, ...scopes.map((f) => f.context)) as Context;
+  };
+  function featuresFor(bounds: Bounds): VectorMap {
+    if (map.mode === "interior") return map;
+    const local = index(expand(bounds, 384)).sort(compareId);
+    const competitors = index(completionReach(bounds));
+    const features = [...local, ...macroFeatures(map, bounds, competitors)].sort(compareId);
+    return { ...map, features };
+  }
+  return {
+    prepared: {
+      map,
+      contextAt,
+      featuresFor,
+      forPage: (page) => featuresFor(pageBounds(page)),
+      obligations: requirements(canonical),
+    },
+    issues: [],
+  };
+}

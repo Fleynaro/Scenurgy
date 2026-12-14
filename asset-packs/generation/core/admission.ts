@@ -242,6 +242,8 @@ function features(raw: readonly unknown[], mode: VectorMap["mode"]): readonly Fe
           refuse("Floor only applies in interior mode.", source, "unsupported");
         const kind = select(o.kind, ["area", "line", "point"], "feature kind", source);
         if (kind === "point") {
+          if (++budget.vertices > LIMITS.vertices)
+            refuse("Map vertex budget exceeded.", source, "budget");
           keys(o, [...BASE, "at", "need", "width", "depth", "height", "yaw"], source);
           const role = select(o.role, POINT, "point role", source);
           if (
