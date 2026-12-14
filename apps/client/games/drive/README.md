@@ -110,3 +110,34 @@ The [delayed handoff test](../../../../tests/integration/physics/drive-residency
 holds a moving car until a prepared neighbour can be drawn, then crosses
 the old edge at a distant signed address. See also the [physics tests](../../../../tests/unit/drive-physics.test.ts)
 and [Games verification steps](../README.md#verification).
+
+### Steering and release
+
+The [tyre model](physics-tyres.ts) filters the signed demand **once**, on
+admitted physics ticks. The same rack fraction drives contact forces and the
+displayed mechanism. Both front wheels turn in parallel; a geometry change
+to independent wheel angles would also require independent visual pivots.
+
+- Keep the actual steering stop at parking speeds. Reduce available angle
+  towards `atan2(8 × wheelbase, v²)` at speed. The 8 m/s² target is an
+  input assist, not a guarantee of traction. Measure planar speed at the
+  steering axle, including sideways motion from yaw. A sliding car, especially
+  in reverse, can lose forward speed without actually slowing down.
+- Engage at 2.5 available strokes/s and unwind at 5, **both** limited to
+  0.77 rad/s at the road wheels. A 34° stop takes 93 ticks from neutral at
+  low speed. Reversing input spends only the time left after reaching centre
+  on the opposite stroke. Releasing does not snap yaw or cancel momentum.
+
+These are game calibrations, not real-vehicle specifications. The separate
+rise/return rates and speed assist follow NVIDIA’s
+[Vehicle Controls example](https://github.com/NVIDIAGameWorks/PhysX-3.4/blob/master/PhysX_3.4/Documentation/PhysXGuide/_sources/Manual/Vehicles.txt#L547-L610).
+See also [parallel versus Ackermann steering](https://www.mathworks.com/help/vdynblks/ref/kinematicsteering.html).
+The [native steering checks](../../../../tests/integration/physics/drive-steering.test.ts)
+use the real showroom car and Havok, not a prescribed path. They compare
+dry-road circles, a 100 ms tap, sustained steering, reverse release and loose
+ground. Release settling tracks the last tick above 0.5°/s during two seconds
+of observation. This is a regression test, not a tyre model validation.
+
+```sh
+npx vitest run tests/integration/physics/drive-steering.test.ts
+```

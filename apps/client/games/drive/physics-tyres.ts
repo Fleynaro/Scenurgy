@@ -5,6 +5,9 @@ import type { DriveGround, GroundPoint } from "./contact";
 import type { DriveInput, DriveRig, DriveTuning } from "./physics-contract";
 
 const gravity = 9.81;
+// Bound wheel travel in radians/second, not in complete strokes of an
+// arbitrary vehicle. A wide steering stop must take longer to reach.
+const roadWheelSlew = 0.77;
 
 /** Reused wheel-local state. The motion path is vertical at the tyre; the
  * provider maps its ordinate to the actual wishbone arc at render time. */
@@ -28,6 +31,10 @@ export class Tyres {
   /** Wheelbase × dry lateral acceleration, m²/s². Independent of visual LOD. */
   private readonly cornering: number;
   private readonly lockSpeedSquared: number;
+  /** Metres from the rigid body's centre plane to the front axle. */
+  private readonly steerAxleZ: number;
+  /** Maximum normalized stroke per second, including during countersteer. */
+  private readonly rackSpeed: number;
   private readonly stations: Station[];
   private readonly center = new Vector3();
   private readonly up = new Vector3();
@@ -52,11 +59,17 @@ export class Tyres {
     // Wheelbase, not body length: the overhang plays no part in the
     // rolling curvature. Calibration guarantees two axles of two stations.
     let wheelbase = 0;
-    for (const wheel of rig.wheels) wheelbase += Math.abs(wheel.z) / 2;
+    let front = 0;
+    for (const wheel of rig.wheels) {
+      wheelbase += Math.abs(wheel.z) / 2;
+      if (wheel.z > 0) front += wheel.z / 2;
+    }
+    this.steerAxleZ = front;
     // Keep ~0.8 g of lateral authority on a dry road, reserving some grip
     // for traction. This is a steering assist, not extra grip on loose soil.
     this.cornering = wheelbase * 8;
     this.lockSpeedSquared = this.cornering / Math.tan(rig.maxSteer);
+    this.rackSpeed = roadWheelSlew / rig.maxSteer;
     this.stations = rig.wheels.map((w) => ({
       id: w.station,
       hub: new Vector3(w.x, w.radius, w.z),
@@ -114,6 +127,35 @@ export class Tyres {
     return Vector3.Dot(v, this.front);
   }
 
+  /** @param dt - Admitted seconds of simulated time.
+   * @param speedSquared - Planar speed squared of the steering axle, m²/s².
+   * @param previous - Last mechanical stroke, not a raw input.
+   * @param request - Signed steering demand; saturates at ±1.
+   * @returns The single signed rack fraction for tyres, column and hands. */
+  private steer(dt: number, speedSquared: number, previous: number, request: number): number {
+    // a = v² tan(steer) / wheelbase. Keep the mechanical stop at parking
+    // speeds, then reduce lock with speed, identically in reverse.
+    const range =
+      speedSquared <= this.lockSpeedSquared
+        ? 1
+        : Math.atan2(this.cornering, speedSquared) / this.rig.maxSteer;
+    const target = limit(request, 1) * range;
+    // A short keyboard tap should make a correction, not start a hard turn.
+    // Rates are per available stroke; small highway corrections can unwind
+    // faster than they build without exceeding the physical wheel speed.
+    const engage = Math.min(this.rackSpeed, range * 2.5);
+    const release = Math.min(this.rackSpeed, range * 5);
+    const crossing = previous * target < 0;
+    if (crossing) {
+      // Budget the crossing tick once: release to centre, then spend only
+      // the remaining time moving away in the other direction.
+      const remaining = dt - Math.abs(previous) / release;
+      if (remaining > 0) return limit(target, engage * remaining);
+    }
+    const unwind = crossing || Math.abs(target) < Math.abs(previous);
+    return previous + limit(target - previous, dt * (unwind ? release : engage));
+  }
+
   /** @param dt - Fixed step seconds.
    * @param body - Native dynamic chassis; receives impulses only here.
    * @param linear - Pre-step linear velocity.
@@ -133,16 +175,14 @@ export class Tyres {
   ): number {
     const { tune, n, side, tangent, impulse, velocity } = this;
     const speed = this.speed(linear);
-    // a = v² tan(steer) / wheelbase. Use the actual mechanical stop at
-    // parking speed, then reduce lock as 1/v², including in reverse.
-    // Scale the slew rate too: a key press at speed should not slam the
-    // entire reduced rack range into the suspension in a single tick.
-    const range =
-      speed * speed <= this.lockSpeedSquared
-        ? 1
-        : Math.atan2(this.cornering, speed * speed) / this.rig.maxSteer;
-    const demand = limit(input.steering, 1) * range;
-    const rack = lastSteer + limit(demand - lastSteer, range * dt * 3.7);
+    body.getAngularVelocityToRef(this.angular);
+    // Using forward speed alone grants *more* lock as a reversing car starts
+    // sliding sideways. Include the steering axle's lateral motion instead:
+    // v + ω × r projected onto the chassis plane at the axle centreline.
+    // Ignore heave and roll travel; a bump should not steer the car.
+    const acrossAxle =
+      Vector3.Dot(linear, this.right) + Vector3.Dot(this.angular, this.up) * this.steerAxleZ;
+    const rack = this.steer(dt, speed * speed + acrossAxle * acrossAxle, lastSteer, input.steering);
     const steer = rack * this.rig.maxSteer;
     const gas = limit(input.throttle, 1);
     const braking = Math.max(
@@ -155,7 +195,6 @@ export class Tyres {
       : gas *
         tune.acceleration *
         Math.max(0, 1 - (speed / (gas < 0 ? tune.reverseSpeed : tune.maxSpeed)) ** 2);
-    body.getAngularVelocityToRef(this.angular);
     for (const w of this.stations) {
       const point = w.point;
       if (!point) throw Error("Missing wheel contact sample");
