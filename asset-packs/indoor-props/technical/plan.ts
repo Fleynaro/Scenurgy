@@ -142,6 +142,19 @@ export class Workshop {
   }
   /** Translate real drawer stock in millimetres with the same ownership. */
   slide(path: string, label: string, delta: Point, roots: readonly string[]): void {
+    this.trajectory(path, label, [{ delta }], roots);
+  }
+  /** Translate dismantled stock along the whole clearance path. No owner
+   * position is teleported, and every stage reverses in opposite order. */
+  trajectory(
+    path: string,
+    label: string,
+    moves: readonly {
+      readonly delta: Point;
+      readonly phase?: readonly [number, number];
+    }[],
+    roots: readonly string[],
+  ): void {
     if (!this.interactive) return;
     this.joints.push({
       path: [path],
@@ -149,8 +162,30 @@ export class Workshop {
       label,
       initial: 0,
       durationTicks: 48,
-      motions: roots.map((root) => ({ root, kind: "translate", delta })),
+      motions: roots.flatMap((root) => moves.map((move) => ({ root, kind: "translate", ...move }))),
     });
+  }
+  /** Hollow profile with geometric walls, rim and no cap over the mouth. */
+  vessel(
+    name: string,
+    stock: Finish,
+    low: number,
+    high: number,
+    a: number,
+    b: number,
+    thickness: number,
+  ) {
+    const r = Math.max(a, b);
+    if (thickness <= 0 || thickness >= Math.min(a, b)) throw Error("Inverted vessel wall");
+    this.record(
+      name,
+      stock,
+      [-r, low, -r],
+      [r, high, r],
+      2,
+      (lod) => 8 * ring[lod],
+      (batch, lod) => batch.annularWall(low, high, a, b, thickness, ring[lod]),
+    );
   }
   /** Register one solid with its metric envelope, not a mesh-derived bound that might
    * shrink when a coarser tessellation misses a curved extremum. */

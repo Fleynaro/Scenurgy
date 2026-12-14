@@ -249,6 +249,49 @@ export class Batch {
     this.cap(a, u, v, ra, mul(w, -1), sides, true);
     this.cap(b, u, v, rb, w, sides, false);
   }
+  /** Closed shell stock but a genuinely open vessel passage. The four
+   * rings are outside, inside, lower return and top lip: no full disk. */
+  annularWall(
+    lo: number,
+    hi: number,
+    a: number,
+    b: number,
+    thickness: number,
+    sides: number,
+  ): void {
+    for (let i = 0; i < sides; i++) {
+      const t = (turn * i) / sides,
+        u = (turn * (i + 1)) / sides;
+      const normal: Point = [Math.cos((t + u) / 2), 0, Math.sin((t + u) / 2)];
+      const p = (radius: number, y: number, angle: number): Point => [
+        radius * Math.cos(angle),
+        y,
+        radius * Math.sin(angle),
+      ];
+      this.face(normal, p(a, lo, t), p(a, lo, u), p(b, hi, u), p(b, hi, t));
+      this.face(
+        mul(normal, -1),
+        p(a - thickness, lo, t),
+        p(b - thickness, hi, t),
+        p(b - thickness, hi, u),
+        p(a - thickness, lo, u),
+      );
+      this.face(
+        [0, 1, 0],
+        p(b, hi, t),
+        p(b, hi, u),
+        p(b - thickness, hi, u),
+        p(b - thickness, hi, t),
+      );
+      this.face(
+        [0, -1, 0],
+        p(a, lo, t),
+        p(a - thickness, lo, t),
+        p(a - thickness, lo, u),
+        p(a, lo, u),
+      );
+    }
+  }
   /** Ellipsoid with unique poles, not a collapsed end ring. The inverse radii give the
    * normalized gradient of x²/rx² + y²/ry² + z²/rz², including flattened mouse shells. */
   oval(c: Point, r: Point, sides: number): void {

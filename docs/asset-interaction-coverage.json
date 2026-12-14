@@ -76,11 +76,23 @@
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
     },
+    "indoor-props/blender": {
+      "controls": [
+        "removable cover, clear and park path"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
     "indoor-props/desk-lamp": {
       "controls": [
         "practical lamp power: rated candela and lens emission"
       ],
       "evidence": "tests/browser/gallery-interactions.spec.ts"
+    },
+    "indoor-props/inkwell": {
+      "controls": [
+        "optional stopper hinge"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
     "indoor-props/laptop": {
       "controls": [
@@ -104,6 +116,12 @@
       "controls": [
         "doors",
         "freezer drawers"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/stapler": {
+      "controls": [
+        "press lever engaging through the magazine"
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },

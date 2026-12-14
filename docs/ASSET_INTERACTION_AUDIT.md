@@ -152,3 +152,11 @@ The street-light Gallery card uses the existing measured head socket and lens
 owner for its one- and two-lantern variants. Power is switched only when
 both a rated practical and the actual lens exist; larger arrays remain
 static. No native street-light stock or stage contract changed.
+
+The blender's cover clears its open jug, moves to the side and lands on the
+display worktop; the underlying chamber has an annular wall rather than a
+solid glass cap. The optional inkwell stopper exposes the actual ink surface.
+The stapler press lowers its lever and magazine towards a hard geometric
+stop above its fixed anvil. These are retained visual actions, not pouring,
+staple consumption or other operational simulation. Native recipes keep
+their original geometry.

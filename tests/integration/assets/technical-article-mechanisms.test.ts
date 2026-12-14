@@ -7,6 +7,9 @@ import microwave from "../../../asset-packs/indoor-props/appliances/microwave";
 import toolbox from "../../../asset-packs/indoor-props/workshop/tool-case";
 import laptop from "../../../asset-packs/indoor-props/electronics/laptop";
 import refrigerator from "../../../asset-packs/indoor-props/appliances/refrigerator";
+import blender from "../../../asset-packs/indoor-props/appliances/blender";
+import inkwell from "../../../asset-packs/indoor-props/office/inkwell";
+import stapler from "../../../asset-packs/indoor-props/office/stapler";
 
 /** Ray along negative depth or height. Read exact moved triangles, not an
  * enclosing stock proxy. The interior must really become visible. */
@@ -158,5 +161,90 @@ it.each([0, 1, 2] as const)(
     expect(first(model, state.poses(100), 1, 0.021, -0.04)?.startsWith("input.") ?? false).toBe(
       true,
     );
+  },
+);
+
+it.each([0, 1, 2] as const)("removes and parks a real hollow blender cover at LOD %d", (lod) => {
+  const values = { ...blender.presets[0]?.values, lod, size: 1.3 };
+  const m = blender.build(values);
+  const manifest = m.mechanisms;
+  validateMechanismManifest(manifest);
+  const cover = manifest.controls[0];
+  if (!cover) throw Error("Missing cover");
+  expect(cover.outputs.every(({ part }) => part === "jug.lid" || part === "jug.stopper")).toBe(
+    true,
+  );
+  const state = createMechanismState(manifest);
+  expect(first(m, state.poses(0), 1, 0.053, 0.007)).toBe("jug.lid");
+  state.setTarget(cover, 1, 0);
+  const lift = state.poses(5).find(({ part }) => part === "jug.lid")?.translation;
+  expect(lift?.[0]).toBe(0);
+  expect(lift?.[1]).toBeGreaterThan(0.02);
+  const end = state.poses(48);
+  expect(first(m, end, 1, 0.053, 0.007)).toBe("jug.floor");
+  const shape = m.construction.parts.find(({ id }) => id === "jug.lid");
+  if (!shape) throw Error("No fitted lid");
+  const p = end.find(({ part }) => part === "jug.lid")?.translation;
+  if (!p) throw Error("No parked lid");
+  expect(first(m, end, 1, p[0] + 0.053, 0.007)).toBe("jug.lid");
+  expect(shape.pose.position[1] + p[1]).toBeCloseTo((0.017 * values.size) / 2, 6);
+  state.setTarget(cover, 0, 49);
+  expect(first(m, state.poses(98), 1, 0.053, 0.007)).toBe("jug.lid");
+  expect(blender.buildNative(values, lod).mechanisms).toBeUndefined();
+});
+
+it.each([0, 1, 2] as const)("opens the optional inkwell lid above real liquid at LOD %d", (lod) => {
+  const values = { ...inkwell.presets[0]?.values, lod };
+  const m = inkwell.build(values);
+  const manifest = m.mechanisms;
+  validateMechanismManifest(manifest);
+  const lid = manifest.controls[0];
+  if (!lid) throw Error("Missing lid fixture");
+  expect(lid.outputs.map(({ part }) => part)).toEqual(["stopper.lid"]);
+  const state = createMechanismState(manifest);
+  expect(first(m, state.poses(0), 1, 0.005, 0.003)).toBe("stopper.lid");
+  state.setTarget(lid, 1, 0);
+  expect(first(m, state.poses(48), 1, 0.005, 0.003)).toBe("ink.pool");
+  expect(inkwell.build({ ...values, lid: 0 }).mechanisms).toBeUndefined();
+});
+
+it.each([0, 1, 2] as const)(
+  "brings the actual stapler magazine to the anvil without penetration, LOD %d",
+  (lod) => {
+    const values = { ...stapler.presets[0]?.values, lod, length: 181 };
+    const m = stapler.build(values);
+    const manifest = m.mechanisms;
+    validateMechanismManifest(manifest);
+    const press = manifest.controls[0];
+    if (!press) throw Error("Missing press");
+    expect(press.outputs.some(({ part }) => part === "feed.magazine")).toBe(true);
+    expect(
+      press.outputs.every(({ part }) => !part.startsWith("base.") && !part.startsWith("hinge.")),
+    ).toBe(true);
+    const state = createMechanismState(manifest);
+    state.setTarget(press, 1, 0);
+    const pose = state.poses(48).find(({ part }) => part === "feed.magazine");
+    if (!pose) throw Error("Missing feed");
+    let lowest = Infinity,
+      before = Infinity;
+    for (const d of m.meshes)
+      for (const range of d.surfaces ?? []) {
+        if (range.part !== "feed.magazine") continue;
+        for (const k of d.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount)) {
+          const p: Vec3 = [
+            d.positions[3 * k] ?? NaN,
+            d.positions[3 * k + 1] ?? NaN,
+            d.positions[3 * k + 2] ?? NaN,
+          ];
+          before = Math.min(before, p[1]);
+          lowest = Math.min(
+            lowest,
+            applyPose(p, { position: pose.translation, rotation: pose.rotation })[1],
+          );
+        }
+      }
+    expect(before - lowest).toBeGreaterThan(0.019);
+    expect(lowest - 0.0155).toBeGreaterThan(0.0002);
+    expect(lowest - 0.0155).toBeLessThan(0.0015);
   },
 );
