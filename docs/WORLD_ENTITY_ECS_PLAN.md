@@ -4,7 +4,7 @@
 >
 > **Scope:** World identity, semantic classification, component composition, spatial hierarchy, relations, semantic parts, capabilities, mechanics, systems, generation, persistence and pack extension.
 >
-> **Companion documents:** [Engine implementation plan](IMPLEMENTATION_PLAN.md), [Semantic layer plan](SEMANTIC_LAYER_PLAN.md), [Spatial layout plan](SPATIAL_LAYOUT_PLAN.md), [Project issues](PROJECT_ISSUES.md). Preserve the adopted F03–F06, F10–F11 and N01–N08 contracts.
+> **Companion documents:** [Engine implementation plan](IMPLEMENTATION_PLAN.md), [Vector generation](VECTOR_WORLD_GENERATION_PLAN.md), [Spatial layout plan](SPATIAL_LAYOUT_PLAN.md), [Project issues](PROJECT_ISSUES.md). Preserve durable authority and N01–N08; this is a World runtime proposal, not the preview’s document schema.
 
 ## Contents
 
@@ -29,7 +29,7 @@
 
 ## 1. Architecture principles
 
-**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+**Fundamental director freedom requirement (MANDATORY): The director may specify any supported characteristics of the future world at any supported level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context and constraints.**
 
 Entity identity, typed properties, relations, semantic parts and scoped collections must permit sparse requests at arbitrary scales. No fixed containment depth or compulsory parent chain: an isolated room or a world with coarse regional distributions and a pinned chair part must use the same model. Provisional collection membership and count can remain symbolic until resolved; do not confuse unknown membership with empty membership or materialization with existence. Preserve explicit identities, committed state and mutation authority when the engine completes the remaining choices.
 
@@ -39,25 +39,25 @@ Use a hybrid architecture: open semantic types and a typed relationship graph fo
 
 Do not conflate semantic inheritance, TypeScript inheritance, spatial containment, part-whole composition, ownership, runtime component composition and resource residency. They are different structures. A city is located on a planet; it is not a subtype of Planet. A character equipped with a jetpack may fly without becoming a new software subclass.
 
-The semantic core remains **Entity, Constraint and Rule**. Type declarations, relationship signatures, component schemas, capability contracts and solver roles are vocabulary or operational records, not new fundamental semantic abstractions. No RDF, separate template engine, fixed universal profile vector or second authoritative graph.
+Keep the durable entity, typed properties/relations, and observed capabilities separate from vector requests. Public data is versioned and scoped. Do not introduce a second authoritative graph or require a second general-purpose constraint engine.
 
 ```mermaid
 flowchart TD
     D[Director / player / Studio] --> API[World API]
-    API --> GEN[Semantic planner / GenerationCoordinator]
+    API --> PREP[Admit native initial-state proposals]
     API --> ACT[Capability resolver / ActionScheduler]
-    GEN --> TX[World transaction boundary]
+    PREP --> TX[World transaction boundary]
     ACT --> SIM[Active ECS / mechanics]
     SIM --> TX
     TX --> W[Authoritative World and event journal]
     W --> Q[Semantic and spatial query projections]
-    Q --> GEN
+    Q --> PREP
     Q --> ACT
     W --> RT[Runtime component projection / residency]
     RT --> SIM
     RT --> P[Presentation / Babylon adapter]
     SIM --> P
-    SDK[Versioned asset packs / SDK] --> GEN
+    SDK[Versioned asset packs / SDK] --> PREP
     SDK --> ACT
     SDK --> SIM
     SDK --> P
@@ -94,9 +94,9 @@ interface PartRef {
 }
 ```
 
-The World/timeline scope is explicit at API and persistence boundaries. Never silently bind a reference to a different timeline or reuse a durable ID for another object. Runtime slot IDs and generation counters may reject stale handles; they are not durable identity. Keep resolved committed membership separate from provisional type domains, role variables and branch-local identities. Preserve F03 existential binding and distinctness; rule firing does not itself allocate a committed entity.
+The World/timeline scope is explicit at API and persistence boundaries. Never silently bind a reference to a different timeline or reuse a durable ID for another object. Runtime slot IDs and generation counters may reject stale handles; they are not durable identity. Keep resolved committed membership separate from provisional provider choices and preview-local identities. Preserve explicit identity and distinctness; preparing geometry does not allocate a committed entity.
 
-A catalog design can realize many entities. Where a pack declares a named individual, World also owns the unique binding of (continuity instance, qualified subject key) to a durable entity on that timeline. Commit this with genesis and keep a tombstone on destruction. Copy the binding as of the fork checkpoint on a new continuation and fence the parent timeline. A display name, chosen provider, asset hash, current frame or mesh count cannot establish uniqueness. Query and reuse across cold chunks through the same authoritative projection. See [setting and subject resolution](SEMANTIC_LAYER_PLAN.md#521-resolving-a-setting-design-and-named-subject).
+A catalog design can realize many entities. Where a pack declares a named individual, World also owns the unique binding of (continuity instance, qualified subject key) to a durable entity on that timeline. Commit this with genesis and keep a tombstone on destruction. Copy the binding as of the fork checkpoint on a new continuation and fence the parent timeline. A display name, chosen provider, asset hash, current frame or mesh count cannot establish uniqueness. Query and reuse across cold chunks through the same authoritative projection. See [setting and subject resolution](adr/0002-setting-content-and-first-generator.md).
 
 | Concept | Representation |
 | --- | --- |
@@ -105,7 +105,7 @@ A catalog design can realize many entities. Where a pack declares a named indivi
 | Faction, family, organization, fictional law or currency | Entity when independently identifiable; otherwise typed value/vocabulary |
 | Type, component schema, relation signature, capability declaration | Registered metadata |
 | Seat, handle, tabletop, contact point | Semantic part, optionally entity-backed |
-| Role variable, constraint domain, solver branch | Provisional planning record |
+| Uncommitted candidate or preview identity | Provisional planning record |
 | Frame, chunk, mesh, physics handle, LOD | Spatial/runtime/resource record |
 | Action, scene, reservation, control lease, command result | Operational record with its own lifetime and identity |
 | Event, fact, belief, disclosure | Typed record with provenance and relevant time scope |
@@ -174,14 +174,14 @@ Proposed responsibilities, not mandatory one-class-per-row implementation:
 | --- | --- |
 | World, WorldTransaction | Authoritative state, clock, revision and mutation/effect boundary |
 | EntityStore, EntityRef | Stable identity, lookup, lifecycle and references |
-| TypeRegistry, RuleRegistry | Vocabulary, subtype queries and rules |
+| TypeRegistry | Registered vocabulary and subtype queries |
 | ComponentRegistry, ComponentStore | Versioned schemas, data ownership and component queries |
 | RelationStore | Typed edges, relation queries and projections |
 | CapabilityRegistry, MechanicRegistry | Contracts, discovery, compatibility and applicability |
 | SystemScheduler | Active system scheduling and declared access |
 | ActionScheduler | Lifecycle, channels, dependencies, reservations and cleanup |
 | FrameGraph, SpatialIndex | Reference frames, spatial queries and transitions |
-| GenerationCoordinator | Joint semantic/provider/spatial planning and verification |
+| Generation boundary | Candidate geometry and local context; no power to change existing entities |
 | AssetRegistry | Providers, manifests, recipes, resource and version resolution |
 | EventStore | Ordered durable events, snapshots and restore |
 | PresentationRuntime | Babylon meshes, physics adapter, animation and audio |
@@ -313,7 +313,7 @@ Entity identity is independent of its component set. Characters can acquire equi
 
 Capabilities may derive from own components, parts, equipment, another usable entity or the environment. Track actual source/dependency bindings. Removing one of two independent compatible sources must not remove the other. Do not copy a jetpack's fuel into its wearer just to expose flight.
 
-Validate coupled structural changes, schema dependencies, relations, references and authority atomically. Avoid transient invalid combinations such as a removed hand still holding an object. Generation rules cannot automatically mutate existing committed entities when a guard changes.
+Validate coupled structural changes, schema dependencies, relations, references and authority atomically. Avoid transient invalid combinations such as a removed hand still holding an object. Context changes do not automatically mutate existing committed entities.
 
 If a running action loses a prerequisite, fence obsolete callbacks and apply the declared interruption, handoff or supported replan policy, preserving committed effects and releasing resources safely. Loss of flight does not guarantee a safe landing. Coordinate with F10 and N04. Track this proposed lifecycle contract in [P08](PROJECT_ISSUES.md#p08).
 
@@ -357,7 +357,7 @@ The [Spatial Layout Plan](SPATIAL_LAYOUT_PLAN.md) is authoritative for shared V1
 | Graph | Connectivity, traversable portals, routes |
 | Chunk/cell | Streaming, resource partitioning and job scheduling |
 
-These are spatial data/value representations or specialist outputs, not mandatory entity types. A director supplies layout constraints or typed geometry; the existing coordinator verifies joint witnesses. Keep stable feature IDs and one owner record across chunks, shared boundary commitments and bounded provider-declared dependencies. Do not impose a universal pixel grid or require global materialization. Preserve F05/F06/N02/N06/N07.
+These are spatial data/value representations, not mandatory entity types. Vector generation supplies a bounded scene from admitted geometry; observed readiness and durable fact authority are separate. Keep stable feature IDs and one owner record across chunks, shared boundary commitments and bounded provider-declared dependencies. Do not impose a universal pixel grid or require global materialization. Preserve local ownership and the spatial safety contracts N02/N06/N07.
 
 ## 9. Relations and context
 
@@ -402,28 +402,18 @@ Keys and attachment contracts survive supported LOD changes, unloading and pinne
 
 ## 11. Generation and director integration
 
-A director requests entities, capabilities, properties and relationships, not ECS row layouts. The existing planner resolves roles, rules, domains and provider alternatives jointly. Providers supply component initialization proposals, geometry, parts, recipe, relation proposals and actual capability realization evidence.
+The [vector editor](../apps/client/generation/README.md) validates an
+authoring document. The [typed registry](../asset-packs/generation/resolver/README.md)
+selects and measures compatible native providers. Its prepared occurrences
+are not durable ECS rows and cannot equip, move or mutate extant entities.
+If a future authoritative operation consumes a verified occurrence, it must
+bind its own entity and frame identities, prove contextual fit and capability
+readiness, and write through the authorized World event boundary.
 
-Example: wealthy magical bartender in a medieval forest tavern (illustrative DSL normalized to the existing canonical IR):
-
-```ts
-ensure("forest", "base:Forest");
-ensure("tavern", "base:Tavern");
-require(locatedIn(ref("tavern"), ref("forest")));
-ensure("bartender", "base:Character");
-require(locatedIn(ref("bartender"), ref("tavern")));
-require(hasCapability(ref("bartender"), "fantasy:CastSpell"));
-require(hasCapability(ref("bartender"), "base:ServeDrink"));
-prefer(greaterThan(ref("bartender").clothingLuxury, 0.8));
-```
-
-A real request includes scope, role reuse/new policy, evidence level, typed properties, hard/default/soft strength and budget. If clothing luxury is mandatory, use a hard requirement with defined realization semantics rather than the illustrative preference.
-
-Character rules contribute body/clothing; magic rules contribute compatible resource/skill/mechanic bindings; service rules contribute tools, workspace and accessible semantic parts. Independent providers compose through GenerationCoordinator; there is no magical-bartender builder in core. Verify schemas, dependency closure, actual capability realization and joint spatial fit. F11 exact-revision/fenced atomic commit publishes surviving IDs, initial state, relations, evidence and recipe. Roll back provisional component choices with their branch supports (F04). Builders never directly mutate World.
-
-Query existing committed entities first. A flight requirement cannot silently equip an existing human or change their species. Acquiring flight is an actual authorized action, or a legitimate refinement only for genuinely undefined facts under N03. Static generation cannot choose runtime observations or guarantee future outcomes (F10).
-
-Expose discovery, query, ensure, action start/cancel/wait and actual outcomes through the existing director protocol. Prefer Enter, Sit, Speak, MoveTo to raw component patches or per-frame transform commands. Distinguish unsupported vocabulary, no provider, contradiction, budget exhaustion, stale revision, unavailable resources and action failure; preserve N08.
+A generated or bound flight-capable character is not flying. Initial shape,
+equipment, a powered capability, observed motion and authority are separate
+conditions. Acquiring a runtime capability must be a committed initialization
+or an authorized action. History and observation provenance apply under N03.
 
 ## 12. Systems and action scheduling
 
@@ -471,7 +461,7 @@ Semantic graph and ECS views may use different physical indexes but must not be 
 
 Example: one authoritative seat-occupancy record drives actor and seat queries. Runtime physics pose samples may be transient, but meaningful movement outcomes and safe-point checkpoint state must be captured under explicit effect contracts. Do not log every animation bone sample; do not discard required causal state.
 
-All durable domain changes (including add/remove component, type transition, relation, part binding and actual effects) use versioned events and deterministic reducers. Generic schema-aware structural events may be useful; domain events preserve meaning and provenance. Preserve exact-revision F11, writer/job fencing and durable command deduplication. [Receipt-only writes](STAGE_1_WORLD_GENERATOR_PLAN.md#7-authoritative-commitment-save-and-recovery) advance the command cursor without touching entity state, World revision or ECS projections.
+All durable domain changes (including add/remove component, type transition, relation, part binding and actual effects) use versioned events and deterministic reducers. Generic schema-aware structural events may be useful; domain events preserve meaning and provenance. Preserve exact revision, writer/job fencing and durable command deduplication. Read-only observations advance the command cursor without touching entity state, World revision or ECS projections.
 
 At safe-point save, reconcile relevant runtime state, persist paired event and command cursors, matching director checkpoint when applicable, pinned pack/schema versions, committed recipes and necessary evidence. Restore reducers reconstruct facts without replaying physics, network calls, actions or historical presentation effects. Rebuild runtime resources from restored state. Missing historical versions require explicit recoverable error or validated migration. Evicting runtime rows or meshes is not entity deletion.
 
@@ -485,28 +475,28 @@ Cold entities remain queryable within completeness and budget. Query does not ma
 
 ## 15. Extensible asset packs
 
-Packs may register types, properties, relations, rules, component schemas, builders and spatial specialists, realization evidence, capabilities, mechanics, actions/events, pure reducers, scheduled systems and presentation bindings through public versioned SDK contracts.
+Packs may register types, properties, relations, component schemas and native builders, realization evidence, capabilities, mechanics, actions/events, pure reducers, scheduled systems and presentation bindings through public versioned SDK contracts.
 
 A magic pack supplies Mana and CastSpell; a propulsion pack supplies jetpacks and equipment-mediated flight; a fantasy architecture pack combines living-building types, interior spaces and locomotion. Core does not need genre-specific imports.
 
 Manifest metadata is discoverable without executing all code or loading all geometry. Validate namespace collisions, dependencies, schema compatibility, access permissions and implementation availability. Pin versions/hashes in World/save. Use trusted curated packs first; worker isolation/signatures alone are not a sandbox (P04).
 
-Do not create an independent Template, component-composition DSL or second dependency solver when typed schemas, ordinary semantic rules and existing coordinator/scheduler suffice. Prove SDK generality with independent packs before freezing interfaces.
+Do not create a parallel authority, component DSL or layout mechanism when existing typed contracts and explicit runtime capability boundaries suffice. Prove SDK generality with independent packs before freezing interfaces.
 
 ## 16. Adversarial thought experiments
 
-Additional model-level acceptance specifications, not executed tests. Reuse [semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md), [narrative stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) and SL01–SL10.
+Additional model-level acceptance specifications, not executed tests. Reuse [vector holdouts](tests/GENERATION_GENERALIZATION.md), [narrative stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) and SL01–SL10.
 
 | ID | Scenario and oracle |
 | --- | --- |
 | E01 | Magical bartender from independent packs. Actual mechanics, parts and resources must realize required capabilities. Reject echoed capability flags or ignored hard properties (F01). |
 | E02 | Living house combines Building and Actor. Multiple-parent membership works; cycles and incompatible schemas reject; no core subclass. Changing a role preserves ID. |
 | E03 | Equip two independent flight sources; remove one, then the other during flight. Preserve remaining support, then fence invalid action and apply actual interruption. Save/reload and reject late callbacks. |
-| E04 | Shared seat role and two actors competing for one seat. Authoritative occupancy and ECS/semantic queries agree; no duplicated seat or stale capacity acceptance (F03/F11). |
+| E04 | Shared seat role and two actors competing for one seat. Authoritative occupancy and ECS/semantic queries agree; no duplicated seat or stale capacity acceptance (exact revision and stable identity). |
 | E05 | Move medieval chair to futuristic room. Live environment changes, intrinsic design does not (F02). |
 | E06 | Train-roof fight and moving-car dialogue. Correct frame/velocity transfer, channels, compatible concurrent speech/gesture, actual barriers and cleanup (NS03/NS15). |
 | E07 | Deep-space rescue and portal between universes. No mandatory planet; identity/atomic crossing preserved; unready destination cannot teleport actor (NS04/NS05). |
-| E08 | River/building/cave spans chunks. Vary generation/unload order; stable IDs/owner, boundary continuity, no duplicate physics bodies (F05/F06/N02/N07). |
+| E08 | River/building/cave spans chunks. Vary generation/unload order; stable IDs/owner, boundary continuity, no duplicate physics bodies (N02/N07). |
 | E09 | Replace wheel or prosthesis and change LOD. Stable keys, explicit retirement/rebinding, no stale action on replacement; pinned restore (F12). |
 | E10 | Locked drawer and secret letter. Truth, false belief and disclosure separate; unload never erases history or completeness (NS07). |
 | E11 | Authorized abstract offscreen war then scope activation. Actual effects persist, no duplicate simulation or fabricated perception (NS08). |
@@ -549,7 +539,7 @@ Align with the [engine roadmap](IMPLEMENTATION_PLAN.md#18-implementation-roadmap
 | Milestone | Entity/ECS scope |
 | --- | --- |
 | M0–M1 | IDs, vocabulary, minimal authoritative entity/property/relation/component storage, schemas, transactions/reducers and consistent query projections |
-| M2 | Pack registration, type/composition rules, provider realization, semantic parts and chair/table/tavern vertical slice |
+| M2 | Pack registration, type/composition contracts, provider realization, semantic parts and chair/table/tavern vertical slice |
 | M3 | Frames, spaces, topology, layout, persistent recipes, streaming and cold queries; SL01–SL10 |
 | M4 | Capability/mechanic/action contracts, active ECS systems, contacts, dynamic equipment and structural change safety; door, sitting and moving-frame fixtures |
 | M5 | Director discovery and cinematic composition, activation, authority, recovery and scripted-director integration |

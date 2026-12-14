@@ -1,6 +1,6 @@
 # Unfurnished house interiors
 
-[Residential builder](../README.md) · [Stage 1 rooms and stairs](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#houses-rooms-stairs-and-furnishing) · [Construction contract](../../../../packages/asset-sdk/README.md) · [Visual targets](../../../../docs/images/README.md#4-building-shells-rooms-furniture-and-vertical-circulation)
+[Residential builder](../README.md) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Construction contract](../../../../packages/asset-sdk/README.md) · [Visual targets](../../../../docs/images/README.md#4-building-shells-rooms-furniture-and-vertical-circulation)
 
 The [interior pass](index.ts) appends stock and semantic groups to a job-local [Draft](../draft.ts). Its invariant is a continuous, supported route from the central threshold to every room and level. The shell supplies the ground floor and the [facade](../facade/README.md) supplies the entrance. Coordinates are right-handed metres with +Y up, +Z towards the street and the footprint centred on XZ. The floor at index i starts at plinth + i × storeyHeight. Layout is deterministic and independent of decoration seeds.
 

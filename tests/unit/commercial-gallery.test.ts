@@ -5,7 +5,7 @@ import {
   modelPayload,
   readModelReply,
   validateModelRequest,
-} from "../../apps/world-host/director-translation/model";
+} from "../../apps/world-host/model-prompt/model";
 
 const card = gallery.find((c) => c.id === "commercial");
 if (!card) throw Error("Missing commercial builder");

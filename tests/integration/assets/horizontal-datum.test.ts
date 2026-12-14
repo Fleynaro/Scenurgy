@@ -10,7 +10,7 @@ import {
 } from "@scenurgy/contracts";
 import { furniture, furnitureManifest } from "@scenurgy/furniture-pack";
 import homewares, { buildHomeware, buildSeatedKettle } from "@scenurgy/indoor-props-pack/home";
-import { readHorizontalDatum, type HorizontalDatumDemand } from "@scenurgy/generation";
+import { readHorizontalDatum, type HorizontalDatumDemand } from "@scenurgy/asset-sdk";
 
 const id = (v: string) => parseLocalId(v, "");
 const key = (v: string) => parseSymbol(v, "");

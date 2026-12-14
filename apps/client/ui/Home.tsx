@@ -14,18 +14,11 @@ const destinations = [
     href: "/models.html",
   },
   {
-    id: "terrain",
-    title: "Explore terrain demo",
-    description: "Survey a mountain landscape shaped by a single seed.",
-    icon: "mountain",
-    href: "/probe.html?terrain=1&seed=41017",
-  },
-  {
-    id: "composer",
-    title: "World composer",
-    description: "Draw a site plan and bring its features into the world.",
-    icon: "map",
-    href: "/world.html?type=site",
+    id: "studio",
+    title: "Open Studio",
+    description: "Preview native assembly, materials and physics in isolation.",
+    icon: "layers",
+    href: "/studio.html",
   },
   {
     id: "preview",
@@ -146,7 +139,7 @@ export function Home() {
         </a>
         <div className="home-utilities">
           <span className="home-build">
-            <i aria-hidden="true" /> Stage 1 <span> / Dev build</span>
+            <i aria-hidden="true" /> Dev build
           </span>
           <Settings />
         </div>
@@ -160,18 +153,12 @@ export function Home() {
               Imagine a world. <em>Shape its story.</em>
             </h1>
             <p className="home-intro">
-              Build procedural landscapes and settlements, then explore them in 3D.
+              Draw a map or start from a seed. Generate landscapes, cities and interiors, then
+              explore them in 3D.
             </p>
             <div className="home-start">
-              <a className="home-primary" href="/world.html">
+              <a className="home-primary" href="/generation.html">
                 <Icon name="plus" size={19} /> New world
-              </a>
-              <a className="home-continue" href="/world.html?continue=1">
-                <Icon name="resume" size={17} /> Continue
-              </a>
-              {/* Native navigation deliberately boots an isolated page, not the World writer. */}
-              <a className="home-continue" href="/generation.html">
-                <Icon name="layers" size={18} /> Vector world generator
               </a>
             </div>
           </div>
@@ -201,7 +188,7 @@ export function Home() {
         </section>
       </nav>
       <footer className="home-footer">
-        <Icon name="checkpoint" size={16} /> Continue opens the checkpoint saved on this device.
+        <Icon name="download" size={16} /> Export your map from the world editor to keep your draft.
       </footer>
     </main>
   );

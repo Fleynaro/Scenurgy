@@ -10,7 +10,6 @@ import type { StaticContactGrant, StaticContactPayload } from "../physics/static
 import { createGroundedTraversal } from "../physics/traversal";
 import type { GroundedTraversal, GroundPose, StairFlight } from "../physics/traversal";
 import type { GroundViewpoint } from "../world/checkpoint-slot";
-import type { PlayerControls } from "./capabilities/contract";
 import { bindSightControl } from "./perception/control";
 import type { ObserveSight } from "./perception/control";
 import { bindWalkingInput } from "./walking-input";
@@ -36,6 +35,12 @@ export interface WalkingWorld {
   readonly observeSight?: ObserveSight;
 }
 
+interface GroundedControls {
+  readonly canvas: HTMLCanvasElement;
+  readonly status: HTMLElement;
+  readonly step: HTMLButtonElement;
+}
+
 const profile = Object.freeze({
   radius: 0.35,
   height: 1.8,
@@ -57,7 +62,7 @@ let activated = 0;
  * @returns An interaction installer and an optional save-barrier observer bookmark. */
 export function createGroundedView(
   world: WalkingWorld,
-  controls: PlayerControls,
+  controls: GroundedControls,
   signal: AbortSignal,
   observe: (phase: string) => Pick<OperationObservation, "finish">,
 ) {

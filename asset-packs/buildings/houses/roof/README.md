@@ -1,6 +1,6 @@
 # Roof construction
 
-[Residential house](../README.md) · [Construction and optics](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory) · [Geometry checks](../../../../tests/unit/house-roof.test.ts)
+[Residential house](../README.md) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Geometry checks](../../../../tests/unit/house-roof.test.ts)
 
 [roof](index.ts) is a local construction pass inside the house provider. It consumes admitted house dimensions and style strengths, appends named shapes to the shared draft and never allocates renderer resources or schedules another provider. The client, registry, styles and seed do not supply vertex coordinates. A roof covers one axis-aligned rectangular volume in metres with +Y up and the principal facade on +Z. The underside bears on the top of the last storey.
 

@@ -1,6 +1,6 @@
 # Two-storey hall: deck and stairwell
 
-[Settlement pack](../README.md) · [Public API](index.ts) · [Stage 1 building contract](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md)
+[Settlement pack](../README.md) · [Public API](index.ts) · [Vector World design](../../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
 This is a pinned T08 construction, not an arbitrary building grammar. The hall has two levels around a real stair opening, a west doorway, an enclosed storage bay, repeated unglazed windows and a pitched roof. The shell does **not** supply the stair or prove a walking route. A scene that promises ascent must add the stair and independently check the approaches, headroom, support and connection to the upper deck.
 

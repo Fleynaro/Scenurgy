@@ -1,16 +1,12 @@
-import { useLayoutEffect, useState } from "react";
-import type { PlayerView } from "../player/capabilities/contract";
+import { useLayoutEffect } from "react";
 import { boot } from "../main";
-import { FlightViewport } from "../player/FlightViewport";
 import { WorkspaceHeader } from "../ui/Workspace";
 
-/** @returns An isolated diagnostic screen. Each visit owns a fresh probe lease,
- * even when the module has already been cached by an earlier navigation. */
+/** An isolated physics and material reference with a fresh lease per visit. */
 export default function ProbeScreen() {
-  const [flight, expose] = useState<PlayerView["flight"]>();
   useLayoutEffect(() => {
     const lifetime = new AbortController();
-    void boot(lifetime.signal, expose).catch((error: unknown) => {
+    void boot(lifetime.signal).catch((error: unknown) => {
       console.error(error);
     });
     return () => {
@@ -20,28 +16,12 @@ export default function ProbeScreen() {
   return (
     <main className="workspace probe-layout">
       <WorkspaceHeader />
-      <h1>
-        {new URLSearchParams(location.search).get("terrain") === "1"
-          ? "Terrain demo"
-          : "Engine preview"}
-      </h1>
-      <FlightViewport flight={flight} hidden={false}>
-        <p id="status" role="status" aria-label="Foundation status" aria-live="polite">
-          Initializing WebGL, Havok and worker…
-        </p>
-      </FlightViewport>
-      <label id="world-camera-control" hidden>
-        World camera
-        <select id="world-camera" disabled />
-      </label>
-      <p id="terrain-camera-hint" hidden>
-        Focus the terrain and hold A or D to move the camera west or east. Drag to orbit and scroll
-        to zoom.
+      <h1>Engine preview</h1>
+      <p id="status" role="status" aria-label="Foundation status" aria-live="polite">
+        Initializing WebGL, Havok and worker…
       </p>
-      <div className="world-actions">
-        <button id="terrain-step" type="button" hidden disabled>
-          View eastern terrain
-        </button>
+      <canvas id="viewport" aria-label="Physics and PBR reference scene" />
+      <div className="probe-actions">
         <button id="measure" type="button" disabled>
           Measure probe
         </button>

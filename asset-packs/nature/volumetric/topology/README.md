@@ -1,6 +1,6 @@
 # Room and passage topology on a recovered solid
 
-[Parent volume capability](../README.md) · [Dungeon and cave contract](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#dungeons-caves-and-terrain-openings) · [Native and adversarial tests](../../../../tests/integration/nature/chamber-network.test.ts)
+[Parent volume capability](../README.md) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Native and adversarial tests](../../../../tests/integration/nature/chamber-network.test.ts)
 
 **Responsibility.** `verifyChamberNetwork` from `@scenurgy/nature-pack` is a headless physical verifier. Supply the independently authorized substrate/cuts, two materialized triangle streams, room identities and envelopes, and the body to check. It does not generate a room for a story, scan World, take the director’s graph as evidence, grant excavation rights, plan a new layout, register rules or render. A changed room arrangement, branch, loop, bend, translation, role spelling or count uses the same verifier.
 

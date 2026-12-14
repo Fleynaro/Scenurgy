@@ -1,6 +1,4 @@
-import { reviewSoil } from "./soil-review-scene";
 import { FinishFrame } from "../../apps/client/rendering/finish-frame";
-import { SiteSurfaceDetail } from "../../apps/client/rendering/site/surface-detail";
 import { StoneDetail } from "../../apps/client/rendering/stone-detail";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
@@ -425,8 +423,6 @@ function openReview() {
         engine.getDeltaTime = original;
       }
     },
-    /** @returns Signed soil probes in a fresh scene on this engine. */
-    soil: () => reviewSoil(engine, gl),
     /** @returns Native surface readbacks along identical eye-to-ground rays.
      * Shift the draw and camera together, undoing an equal signed origin change.
      * Lighting, physical distances, seed and weather stay fixed. */
@@ -449,7 +445,7 @@ function openReview() {
       try {
         // Keep every material alive to exercise Babylon's shared shader cache.
         // Disposing each one after its draw can hide an incompatible UBO reuse.
-        for (const slot of ["earth", "wood", "water", "stone", "plain", "preview"] as const) {
+        for (const slot of ["stone", "plain", "preview"] as const) {
           const board = CreateGround(slot, { width: 8, height: 8 }, scene);
           boards.push(board);
           const m = new PBRMaterial(slot, scene);
@@ -458,8 +454,6 @@ function openReview() {
           m.albedoColor = new Color3(0.25, 0.29, 0.31);
           if (slot === "stone") new StoneDetail(m, frame);
           else if (slot === "preview") new StoneDetail(m);
-          else if (slot !== "plain") new SiteSurfaceDetail(m, slot, frame);
-          if (slot === "water") lease.reflectWater(m);
           if (slot !== "preview") new WindowHorizon(m, () => undefined);
           board.material = m;
           try {

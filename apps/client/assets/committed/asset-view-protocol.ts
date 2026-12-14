@@ -1,20 +1,26 @@
 import { decodeAssetRecipeRecord } from "@scenurgy/asset-sdk";
 import type { AssetRecipeRecord, ProviderJobToken } from "@scenurgy/asset-sdk";
-import { decodeStrictJson, defaultInputLimits, parseSymbol } from "@scenurgy/contracts";
+import {
+  decodeStrictJson,
+  defaultInputLimits,
+  parseDurableId,
+  parseLocalId,
+  parseSymbol,
+} from "@scenurgy/contracts";
 import type { QualifiedSymbol } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import { decodeAssetPreview } from "../preview/asset-preview-protocol";
 import type { AssetPreviewReply } from "../preview/asset-preview-protocol";
 import { isWorkerTrace } from "../../compute/compute-protocol";
-import { decodeWorkerManifests, logicalCount, logicalFields } from "../../compute/logic/logic-input";
-import type { LogicalManifest } from "../../compute/logic/logic-input";
-import { decodeProviderJobToken } from "./static-asset-protocol";
+import { wireCount, wireFields } from "../../compute/wire-fields";
+import { decodeWorkerManifests } from "./worker-catalog";
+import type { WorkerManifest } from "./worker-catalog";
 
 /** Exact visual demand against an already accepted recipe. */
 export interface AssetViewInput {
   /** Requested type supported by the accepted recipe's registered producer. */ readonly type: QualifiedSymbol;
   /** Authorized setting for those pinned dependencies. */ readonly setting: QualifiedSymbol;
-  /** Exact bytes for the recipe's historical catalog. */ readonly manifests: readonly LogicalManifest[];
+  /** Exact bytes for the recipe's historical catalog. */ readonly manifests: readonly WorkerManifest[];
   /** Full original provider data from the committed binding. */ readonly recipe: AssetRecipeRecord;
   /** Desired provider representation in finest-first order. */ readonly level: number;
   /** Runtime application fence, excluded from durable recipe identity. */ readonly token: ProviderJobToken;
@@ -56,7 +62,7 @@ export function isAssetViewWork(value: unknown): value is AssetViewWork {
 
 /** @param buffer - Transferred UTF-8 data. @returns The exact demand and retained recipe. */
 export function decodeAssetViewInput(buffer: ArrayBuffer): AssetViewInput {
-  const input = logicalFields(
+  const input = wireFields(
     decodeStrictJson(new TextDecoder("utf-8", { fatal: true }).decode(buffer)),
     ["type", "setting", "manifests", "recipe", "level", "token"],
   );
@@ -65,7 +71,7 @@ export function decodeAssetViewInput(buffer: ArrayBuffer): AssetViewInput {
     setting: parseSymbol(input.setting, "/setting"),
     manifests: decodeWorkerManifests(input.manifests),
     recipe: decodeAssetRecipeRecord(input.recipe),
-    level: logicalCount(input.level),
+    level: wireCount(input.level),
     token: decodeProviderJobToken(input.token),
   };
 }
@@ -83,11 +89,32 @@ export function decodeAssetViewReply(
   trace: string,
   recipe: string,
 ): AssetPreviewReply {
-  const reply = logicalFields(raw, ["kind", "version", "requestHash", "geometry"]);
+  const reply = wireFields(raw, ["kind", "version", "requestHash", "geometry"]);
   if (reply.kind !== "asset.view.result" || reply.version !== 1 || reply.requestHash !== expected)
     throw new RangeError("Asset view result belongs to another demand");
   const projection = decodeAssetPreview(reply.geometry, trace);
   if (projection.digest !== recipe)
     throw new RangeError("Asset view recipe differs from the committed binding");
   return projection;
+}
+/** @param input - Raw job token fields. @returns The exact worker session and attempt fence. */
+function decodeProviderJobToken(input: unknown): ProviderJobToken {
+  const row = wireFields(input, [
+    "world",
+    "timeline",
+    "revision",
+    "writerEpoch",
+    "session",
+    "branch",
+    "job",
+  ]);
+  return {
+    world: parseDurableId(row.world, "/token/world"),
+    timeline: parseDurableId(row.timeline, "/token/timeline"),
+    revision: wireCount(row.revision),
+    writerEpoch: wireCount(row.writerEpoch),
+    session: parseDurableId(row.session, "/token/session"),
+    branch: parseLocalId(row.branch, "/token/branch"),
+    job: parseLocalId(row.job, "/token/job"),
+  };
 }

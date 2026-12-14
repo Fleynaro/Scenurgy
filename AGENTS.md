@@ -1,6 +1,6 @@
 # AGENTS.md — Scenurgy
 
-These instructions apply to the entire repository, including maintained asset packs. Read [the engine architecture and implementation plan](docs/IMPLEMENTATION_PLAN.md) before architectural changes. It is a draft roadmap, not a claim that its proposed interfaces already exist. Preserve owner-approved invariants; record significant deviations in an ADR and explain them to the owner.
+These instructions apply to the entire repository, including maintained asset packs. Read [the vector generation architecture](docs/VECTOR_WORLD_GENERATION_PLAN.md) before architectural changes. It is a draft roadmap, not a claim that its proposed interfaces already exist. Preserve owner-approved invariants; record significant deviations in an ADR and explain them to the owner.
 
 ## Incremental commits and immediate remote publication — mandatory
 
@@ -15,105 +15,39 @@ Cloud agent sessions and local workspaces are disposable: context limits, cancel
 
 ## Asset variation is an architectural requirement
 
-- The director may specify any supported characteristic at any level, from a distribution to one component of an individual object. The engine resolves unspecified details autonomously within the stated context, rules, physical constraints and budgets.
+- The director may specify any supported characteristic at any level, from a distribution to one component of an individual object. The engine resolves unspecified details autonomously within the stated spatial context, physical constraints and budgets.
 - See [asset pack builder gates](asset-packs/AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Parameterize parts and combine their controls; an era or style label is an editable preset, not an object-wide enum or an alternate implementation. Design for combinations not seen in examples, like validating a model on held-out data rather than memorizing its training set. Keep each builder's parameter reference and actual render screenshots in its README.
 
-## Required project documents
+## World generation architecture
 
-- [VECTOR_WORLD_GENERATION_PLAN.md](docs/VECTOR_WORLD_GENERATION_PLAN.md): isolated vector authoring and generation branch. This standalone path does not change the legacy coordinator or bypass World publication.
-
-- [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
-- [TESTING_PLAN.md](docs/TESTING_PLAN.md): executable testing, independent geometry/semantic probes, provider fixture matrices, agent visual review, baseline policy, coverage, reproducibility and Q01–Q05; mandatory from Stage 1.
-- [Visual reference gallery](docs/images/README.md): expected visual qualities and inspection targets; review before implementing or accepting generation providers. External references are not runtime assets or test evidence.
-- [MATERIALS_PLAN.md](docs/MATERIALS_PLAN.md): reusable PBR/material providers, stable part/slot bindings, substance versus appearance, design sets and exceptions, Babylon graph validation, resource budgets and MAT01–MAT08.
-- [GOAL_DRIVEN_GENERATION_PLAN.md](docs/GOAL_DRIVEN_GENERATION_PLAN.md): mandatory goal-driven resolution, abstraction boundaries and GD01–GD06 acceptance gates.
-- [STAGE_1_WORLD_GENERATOR_PLAN.md](docs/STAGE_1_WORLD_GENERATOR_PLAN.md): current implementation sequence, including the blocking architecture recovery checkpoint for P20.
-- [SEMANTIC_LAYER_PLAN.md](docs/SEMANTIC_LAYER_PLAN.md): normative semantic and generation contracts.
-- [WORLD_ENTITY_ECS_PLAN.md](docs/WORLD_ENTITY_ECS_PLAN.md): companion design for entity identity, semantic types, component composition, capability/mechanic contracts and ECS; validate proposed API and storage choices before freezing.
-- [BUILDER_ARCHITECTURE_PLAN.md](docs/BUILDER_ARCHITECTURE_PLAN.md): focused provider roles, composition, versioned interfaces, bounded context/dependencies, batching, caching, and B01–B15 verification gates, including authored setting content.
-- [SPATIAL_LAYOUT_PLAN.md](docs/SPATIAL_LAYOUT_PLAN.md): basic declarative spatial requirements, frame-aware shape/field/graph contracts, chunk boundaries and spatial regression gates.
-- [PROJECT_ISSUES.md](docs/PROJECT_ISSUES.md): central issue register, current statuses, fixes and verification evidence. Consult before changing an affected subsystem; update whenever discovering a problem or changing its resolution status.
-- [SEMANTIC_LAYER_STRESS_TESTS.md](docs/SEMANTIC_LAYER_STRESS_TESTS.md) and [NARRATIVE_DIRECTOR_STRESS_TESTS.md](docs/NARRATIVE_DIRECTOR_STRESS_TESTS.md): counterexamples and regression specifications. Proposed repairs that are not approved in the normative plans must not be treated as adopted decisions.
-
-- [SEMANTIC_VISION_PLAN.md](docs/SEMANTIC_VISION_PLAN.md): proposed observer-relative vision, optical surface queries, recognition, tick snapshots, bounded workers and V01–V13 gates; never equate collision or hidden truth with recognized visibility.
-
-## Architecture
-
-- Scenurgy is a general-purpose high-level game and cinematic engine. Universality, flexibility and simplicity are governing requirements: prefer reusable composable primitives, algorithms and extension contracts over hardcoded story-, genre- or asset-specific behavior. Do not impose permanent architectural limits merely because initial implementation coverage is narrow. Identify missing capabilities explicitly; preserve physical feasibility, authority, committed facts and resource budgets.
-- The single-player client owns World state and simulation. The director supplies intentions and controls narrative progression; it does not override physical constraints or committed facts.
-- Keep logical World separate from Babylon.js runtime objects. Reuse Babylon.js capabilities rather than reimplementing rendering, physics or animation unnecessarily.
-- Distinguish commands, running actions, immutable domain events and presentation. All durable state mutations go through the authoritative event/transaction pipeline. Restore must not replay historical side effects.
-- Use a native typed TypeScript entity/relationship graph. Entity, Constraint and Rule are the three fundamental semantic concepts. Do not introduce an external semantic graph standard, a separate template engine or a fixed universal profile vector. Coherent families are ordinary guarded rule alternatives; context is extensible typed properties and relationships.
-- Director JSON and trusted TypeScript authoring combinators must normalize to one validated semantic IR. Rules derive obligations; the solver propagates domains and jointly searches compatible bindings, families and parameter assignments. Never execute arbitrary director-generated code, silently weaken hard constraints or confuse search exhaustion with proven infeasibility.
-- Resolve shared semantic roles as typed reference variables with explicit reuse/new, identity, capacity and scope constraints (F03). Rule supports do not define entity identity. Use immutable roots and scoped overlays, guarded derivations, provenance and reversible search; V1 rebuilds bounded provisional state when assumptions are invalidated (F04).
-- GenerationCoordinator owns bounded joint planning, shared variables and iterative specialist feedback (F05). Distinguish validated witnesses, proven cuts under assumptions, exact rejected assignments and unknown results. Validate the joint plan before commitment; heuristic failure is not proof.
-- Distinguish committed facts, provisional choices, durable deferred obligations/reservations and independent asset residency. Future promises need sufficient feasibility evidence at their declared scope; pending goals are not satisfied facts. Defer materialization independently of solving (F06).
-- Static generation may assign only authorized provisional decisions and initial state. Existing facts and runtime observations are read-only to generation; future state changes require director-authorized actions with actual lifecycle/condition barriers and events (F10).
-- Concrete builders and content belong to independently deliverable asset packs. Core may depend on SDK contracts, not concrete providers. Packs may extend semantics and mechanics only through public, versioned interfaces.
-- Geometric placement is a builder responsibility, not an application or presentation responsibility. Given admitted role requirements and bounded observations, the placement builder proposes transforms, physical joins and evidence. The logical solver binds roles and checks requirements, the coordinator/F11 joint verifier owns publication, and the browser owns display. Do not hardwire placement math or authored rules into a browser example; keep old content-addressed readers in explicit headless compatibility.
-- Follow the builder companion: split providers by cohesive algorithms, not style variants or tiny helpers; use declarative dependencies and the existing coordinator, never synchronous nested worker waits. Verify typed cross-pack ports, shared variable ownership and composed spatial operations. Use bounded immutable context with complete query/dependency fingerprints; batches and caches must preserve per-key identity and semantics, and cache hits never bypass F11 or actual verification.
-- Use the shared spatial value types and semantic predicates for exterior and interior layouts; no separate sketch rule engine or fixed spatial hierarchy. Keep planning scopes independent of streaming chunks, assign canonical shared boundaries and stable feature owners, and validate SL01–SL10 as applicable. Use specialized providers and local grids/voxels where helpful.
-- Workers return proposals and evidence; they do not directly mutate World. Bound concurrency, preserve chunk continuity, reject stale results, and use deterministic seeds and stable IDs. Respect committed generation decisions and versioned asset dependencies.
-- V1 uses parallel preparation and serialized authoritative commitment with exact whole-World revision validation, timeline/writer/session/job fencing and atomic durable command identity/outcome records (F11). Reject stale or canceled proposals and retry from fresh inputs within budget. Do not implement fine-grained concurrent merges as a silent replacement for this contract.
-
-- N01–N08 are adopted architecture requirements; see [engine plan](docs/IMPLEMENTATION_PLAN.md), [ADR](docs/adr/0001-narrative-execution-and-continuity.md) and [narrative gates](docs/NARRATIVE_DIRECTOR_STRESS_TESTS.md). Do not require a planet or generate an entire universe for scene entry. Separate static commitment, runtime readiness and actual setup/action barriers; preserve committed facts on activation failure (N01).
-- Keep exact-revision F11; bound retry and authorized safe planning windows, prioritize reachable frontier, enforce traversal readiness and resume/fail safely on expiry (N02). Use typed transition mechanics across frames with pose/velocity/contact semantics and actual crossing events (N06). Combine residency demands from actors, cameras, actions and destinations within budgets; unloading is not an implicit simulation policy (N07).
-- Separate truth, director intentions, attributed knowledge/belief and player disclosure. Time-scoped genesis/refinement must respect complete history and causal provenance. Offscreen outcomes require authorized checked mechanics, never automatic generation rule effects (N03).
-- Fence exclusive control-channel handoffs and choice contexts by epoch, check authority at effect time and use deterministic tick ordering and explicit disconnect policy (N04). Persist director decisions/outbox before dispatch, reconcile command outcomes and match checkpoints with client timeline/cursor; never regenerate a committed decision as a retry (N05).
-- Bound narrative repair and distinguish capability gaps, contradictions, exhaustion, stale results and runtime failure. Only the director may authorize revised hard requirements; no infinite re-prompt loop or fake readiness (N08).
-
-## Fundamental rule — goal-driven composition, not special cases (MANDATORY)
-
-**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
-
-The director may combine coarse intent with sparse exact pins, named exceptions, bounded counts, ranges, densities, distributions, relationships, and scoped rules at any depth. No mandatory world hierarchy or pre-enumerated list of ordinary objects, coordinates, or connections may be imposed on the director. Unknown or omitted is not zero, prohibition, or a demand to fill every gap: exactly two isolated houses in a field must remain two, while a dense residential region may need the engine to choose many houses. Explicit hard constraints and committed facts are preserved; replaceable defaults and preferences guide only free choices. Accept open-ended intent through extensible vocabulary; report unsupported requirements, contradictions, and exhausted budgets honestly. This is a requirement on expressiveness and autonomous completion, not a promise of unlimited content or computation.
-
-**Implementation and review obligation:** Treat an engine that only places a pre-expanded list of objects as incomplete. Rules must derive bounded multiplicities, dependencies and missing details from higher-level intent; specialists choose geometry and return feedback to the shared search. Do not make the director, translator, preset author or GUI enumerate objects the engine is supposed to infer. Test sparse, dense, mixed-scale and negative requests through the public entry point before claiming a generation feature complete. See [the goal-driven acceptance gates](docs/GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) and [Stage 1](docs/STAGE_1_WORLD_GENERATOR_PLAN.md#1-release-contract).
-
-**Check for overfitting like a neural-network author.** Treat the [twenty director requests](docs/tests/GENERATION_GENERALIZATION.md) and every preset as examples. Before coding, state an invariant and name an unseen combination it predicts. Reserve independent combinations before tuning. Verify them through the same production gateway and inspect actual committed geometry or evidence. Rename roles, change the seed and scale, move pins, vary a provider or style, remove an enabling condition and try contradictory constraints. Report what generalised and where the generator still declines. A branch keyed by a fixture, label, seed, position, count or exact bundle of features fails this review even when hidden in data. After fixing a challenge, keep it as a regression and add a fresh challenge.
-
-**Always seek the smallest reusable mechanism that covers the widest meaningful family of cases. Complexity must emerge from composing knowledge, goals, constraints and capabilities, not from multiplying special-case rules, classes, handlers or builders.** This is an owner-approved architecture invariant, not a style preference. Read the [main plan's mandatory anti-specialization review](docs/IMPLEMENTATION_PLAN.md#mandatory-anti-specialization-review--how-to-detect-architectural-drift) and [goal-driven contract](docs/GOAL_DRIVEN_GENERATION_PLAN.md) before modifying generation, semantics, catalog, providers, integration or mechanics.
-
-- Express what must be achieved, not a predetermined implementation, unless the director explicitly requires that implementation. Rules should target abstract types, capabilities and scoped relations; their derived goals/roles must be eligible to trigger subsequent rules. For example, a functioning staffed tavern needs a service worker; service work requires a compatible workstation; seated work requires usable seating, support and access. Reuse these rules in other venues and settings. Do not write a separate chair-placement rule for every tavern, office, restaurant or spacecraft. Respect context, explicit constraints, identity, capacity, creation authority and evidence.
-- The semantic solver owns what is needed, candidate discovery, existential role expansion, alternatives, constraints and backtracking. The common coordinator derives specialist jobs from those goals and integrates their feedback. Geometry builders own how to realize a bounded typed subproblem and report measured evidence or classified failure. Do not make a builder, UI, translator, preset or compatibility adapter secretly decide the entire scene.
-- Do not add a production request recognizer keyed by preset, concrete scene type, exact role count/order/names, fixed bounds or a hand-enumerated combination of otherwise composable capabilities. Do not move the same hardcoding into a manifest or fixture helper. Adding an eligible compatible provider should require registration, not changes to the semantic kernel or unrelated providers/rules.
-- Legitimate domain knowledge, concrete authored designs and distinct mathematical algorithms are allowed. Keep them scoped and document the reason for intrinsic restrictions. Do not replace simple code with speculative frameworks, unnecessary layers, giant generic builders or unbounded inference merely to appear abstract. Preserve deterministic work budgets, physical correctness, committed facts and trust boundaries. Unsupported requests remain explicit; never fabricate success.
-
-### Mandatory "What if?" self-review
-
-Perform this review **before implementation, whenever a narrow fix suggests a new branch, and before each relevant commit/task completion**. Inspect the actual code and call path, not only the proposed design.
-
-| Ask | Required response if the answer exposes a special case |
-| --- | --- |
-| What if the number, order, names, size, era, nesting or context of objects changes? | Generalize to scoped typed matches, cardinality, parameters and reusable composition rather than another scene branch. |
-| What if an unrelated concrete object or new pack supplies the same capability? | Match the minimum semantic interface and discover compatible providers through the registry; preserve explicit concrete pins. |
-| What if the director specifies only the goal, without child objects or builder IDs? | Derive bounded supported roles and prerequisites in the common solver, not a caller-side recipe. |
-| What if the first geometric solution fails, or a new derived requirement appears? | Feed evidence/prerequisites back into the same bounded search and try eligible alternatives. |
-| Can one rule cover ten or a thousand variants? Can existing rules compose instead of a new rule? | Reuse or extract the smallest meaningful abstraction; do not duplicate logic with different names, styles or types. |
-| Is the restriction intrinsic to the algorithm or just inherited from a fixture? | Document genuine limits; remove arbitrary scene-wide assumptions. |
-| Would a new unseen combination pass without modifying production code? | Add production-path substitution/composition tests rather than a fixture-specific patch. |
-| Is the abstraction actually simpler and bounded? | Reject speculative layers, redundant systems and uncontrolled combinatorial search. |
-
-In every relevant change report, include a concise **What if? review**: abstract problem/goal, reused mechanisms, ownership boundary, at least two materially different applications and a negative counterexample, what changes when a compatible provider is installed, any new concrete branches/restrictions and their justification, actual tests and remaining limitations. Test novel combinations and independent geometric witnesses where relevant; record applicable [GD01–GD06](docs/GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) evidence. For an incremental task, report pending gates honestly rather than requiring unrelated future content.
-
-**A failed abstraction review blocks completion even if the original example and every existing test pass.** Fix the common mechanism instead of adding another exception. If a necessary general capability is missing, implement the smallest shared contract or record the blocker in the issue register; never claim general support from a finite demo.
-
-### Test the abstraction against the production path
-
-Start at the public request and trace the proposed change through rule activation, authorization, candidate selection, independent evidence and publication. Remove the example name and all optional concrete hints. Which requirement still causes each object to exist? A seat should be near the surface it serves because of a verified directed use. Merely sharing the room supplies no such requirement.
-
-1. **Remove or reverse a dependency.** Remove its last support and check that the derived obligation disappears. Keep a second independent support and check that the same obligation survives once. Reverse the endpoints and verify that direction still matters.
-2. **Change the supplier and the evidence.** Register a compatible implementation under its own pin. Force the first candidate to fail a physical check, then retry with a mandatory pin, a missing observation and an exhausted budget. Check the final identities and geometry and assert that discarded branches left no writes.
-3. **Inspect the production diff.** A new example made entirely from installed capabilities should need only input data. Explain any new file, operation, provider, catalog change or branch by the independent knowledge or algorithm it adds. When only the combination changed, repair the common mechanism. Check the UI, translator, manifest, registry and helpers for hidden scene orchestration.
-
-- Pass context explicitly using the intended world/frame, owner or relation scope, setting, pinned revision, lifetime and provenance. Preserve ownership and proposed versus committed values; don't leak an override/default into a sibling, borrow observations across scopes, or treat unknown membership as empty. Use the existing replacement and precedence rules, not order of discovery.
-- Acceptance uses at least two materially different cases through one applicable runtime and catalog, plus an adversarial negative. Use real rule chaining and actual provider or proof changes; rename/reorder roles and check unknown or incompatible contexts without mutating the World. Fixed reference adapters may remain as fixtures or exact-version replay during migration, never as the pattern for a new feature.
-- Think across a hundred arrangements, not just the motivating scene. Vary object types, role names, orders, mirrored/rotated and translated frames (including signed coordinates), overlapping but compatible features, excluded or unobserved space, contradictory versus optional intent, and stale or exhausted evidence. For bounded numerical kernels, exercise at least 100 deterministic/reference-oracle variants where appropriate; keep explicit counterexamples for architectural mistakes. Encode differences as input facts, scopes, constraints and provider capabilities, never a cascade of scene/file names.
-- A painted field is typed data, not an implicit placement instruction. A hard predicate must say what geometry and coverage it constrains; a soft predicate only ranks already feasible alternatives. Preserve unpainted as unknown, scope to the declared frame and owner, and do not approximate an exact hard region with its centre, a bounding box of a concave shape, or a preview pixel mask.
-
-### Active Stage 1 recovery
-
-Before continuing scene/content integration in `stage-1/world-generator`, reconcile the current governing documentation and follow the [blocking architecture recovery checkpoint](docs/STAGE_1_WORLD_GENERATOR_PLAN.md#architecture-recovery-checkpoint--mandatory-before-more-content-integration) for P20. Reopen T04/T05 as necessary, pass T05g before further dependent integration, and migrate finite furnishing/hall/crossing/river-site paths to the common pipeline. Use the [path inventory and remaining exit tests](docs/GOAL_DRIVEN_MIGRATION.md) to identify the responsible layer. Preserve working geometric algorithms and tests. Isolated reference adapters do not count as general production coverage. Do not treat an older branch-local plan as permission to bypass this requirement.
+- `asset-packs/generation` owns canonical vector admission, world-space planning,
+  deterministic completion and provider resolution. New World opens the editor
+  in `apps/client/generation`. Preview generation uses the dedicated Worker
+  pool. Read the [generation plan](docs/VECTOR_WORLD_GENERATION_PLAN.md), the
+  [public contract](asset-packs/generation/contracts.ts) and the
+  [editor guide](apps/client/generation/README.md).
+- Author points, lines and polygons in metres. Inherit individual axes with
+  explicit precedence and override them at a narrower scope. Zero is a value,
+  not an unset field. Resolve unspecified detail deterministically from the
+  seed, geography and available providers. Do not add general-purpose
+  inference or a parallel world-generation route.
+- Keep spatial planning, local asset construction and render presentation
+  separate. Select independent builders via the class resolver; a new
+  compatible builder requires a registration, not a new central branch.
+  Never hardcode behavior based on preset names, seeds or exact test inputs.
+- Reject invalid, conflicting, unsupported or over-budget requests explicitly.
+  Keep terrain and street joins stable across signed pages and job ordering.
+  Keep true geometry, material, named-part, collision and LOD evidence separate
+  from placeholders or metadata assertions.
+- Before a change, ask how it behaves when scale, seed, topology, context,
+  provider, order or chunk boundaries vary. Check two materially different
+  production-path outcomes and a negative when pertinent. Measure covered
+  geometry, determinism, work and resource use, not merely output counts.
+- Consult the relevant [documentation](docs/README.md), including
+  [testing](docs/TESTING_PLAN.md), [materials](docs/MATERIALS_PLAN.md),
+  [semantic vision](docs/SEMANTIC_VISION_PLAN.md) and
+  [destruction](docs/DESTRUCTION_PLAN.md) for independent features. A preview
+  does not imply gameplay integration, persistent saves or mobile readiness.
 
 ## TypeScript and code quality
 
@@ -131,7 +65,7 @@ Before continuing scene/content integration in `stage-1/world-generator`, reconc
 
 ## Semantic file and folder tree — mandatory
 
-- Keep the repository a clear, intentional tree organized by responsibility. At a glance, a maintainer should be able to find the entry point, the semantic rules, their geometry or runtime implementation, and the relevant tests. Do not leave unrelated modules in a flat application root or add more prefixed siblings to an existing pile.
+- Keep the repository a clear, intentional tree organized by responsibility. At a glance, a maintainer should be able to find the entry point, the placement algorithms, their geometry or runtime implementation, and the relevant tests. Do not leave unrelated modules in a flat application root or add more prefixed siblings to an existing pile.
 - Reserve application and package roots for public entry points, manifests, configuration, and the root README. Group feature-specific files under a descriptive feature folder; group genuinely shared code under the layer that owns it. Do not name a reusable verifier, solver, or renderer after the first example that used it.
 - Use descriptive folder and file names that explain ownership. Introduce meaningful subfolders when a feature or layer begins to span distinct responsibilities; do not replace a flat pile with a `misc` bucket, placeholder folders, unnecessary one-file wrappers, or a maze of barrel re-exports.
 - Preserve intended dependency direction and public package entry points. When moving code, update all imports, worker/entry URLs, test paths, coverage rules, and documentation links together. A structure-only change must not silently change behavior, save data, catalog pins, or public contracts.
@@ -148,7 +82,7 @@ Before continuing scene/content integration in `stage-1/world-generator`, reconc
 - Write abundant, meaningful English TSDoc and inline comments throughout the codebase, particularly geometric and mathematical solvers. Document every parameter, return contract, class, field and method; explain why each non-obvious computation, branch, tolerance, equation, coordinate conversion, workaround, fallback or ordering constraint exists, what invariant it protects, and why alternatives are unsuitable when relevant. Use derivations or references for complex math. Comment density follows algorithm complexity, not a numeric quota: never pad with syntax restatements or misleading boilerplate. Keep explanations next to the code and update them with behavior.
 - In every change, review affected README files, cross-links, comments and examples. CI must check maintained-directory README presence and local documentation links (including code/README references where statically resolvable), and review must assess actual substance and accuracy; a blank/template README or comment count is not compliance. Missing or misleading documentation blocks completion. Document exceptions narrowly in the owning README and require review.
 
-Read the [Stage 1 preset, input and starter catalog contract](docs/STAGE_1_WORLD_GENERATOR_PLAN.md#generation-entry-and-ten-release-presets) before implementing generation UI or first-party providers. Preserve the common gateway and registry, offline presets/forms, bounded optional-network text translation, and GP01–GP05. Never implement special-case preset geometry or present unsupported functionality as ready.
+Generation examples are editable vector documents. Use the same admission and engine path as new input.
 
 ## Tests and visual validation — mandatory
 
@@ -157,7 +91,7 @@ Read the [Stage 1 preset, input and starter catalog contract](docs/STAGE_1_WORLD
 - Generated assets must look materially believable in the production renderer under a deliberately lit scene, not merely pass an unlit preview. Apply and verify the [asset-pack realism and PBR gate](asset-packs/AGENTS.md#6-visual-realism-and-efficient-pbr); measure the cost of the finished asset at each LOD. **Do not bake scene lighting into any asset texture or vertex channel.**
 - Use the [shared contextual presentation and HD rules](asset-packs/AGENTS.md#7-reusable-context-scenes-and-material-quality) in Models and in README captures. Compose one generic stage from reusable environments across pack boundaries; never add per-object scene code. Keep material quality separate from mesh LOD and physical evidence.
 - Check semantic parts, geometry validity, colliders, interactions, resource budgets, determinism, disposal and LOD consistency where applicable. Screenshots do not replace these assertions.
-- Test event replay, save/load, rule conflicts and overrides, concurrent generation, stale revisions, cancellation and cross-chunk continuity when changing those systems.
+- Test event replay, save/load, context conflicts and overrides, concurrent generation, stale revisions, cancellation and cross-chunk continuity when changing those systems.
 - Execute the narrative regression gates corresponding to N01–N08 before claiming the affected feature works; use scripted director, virtual-clock race/crash schedules and actual runtime readiness checks before LLM integration.
 - For every changed visual provider, run its targeted fixture matrix, render four canonical orthographic sides plus perspective (or appropriate location views), OPEN the actual PNG/contact sheets with an image-capable tool, inspect and fix defects, then rerun and inspect. Use independent hard probes for support, forbidden collisions, clearances, actual semantic bindings and applicable budgets. A path or passing pixel diff alone is not visual review. If images cannot be inspected, report review pending.
 - Use the shared fixture runner and report/repro protocol, preserve minimized failing inputs/seeds/schedules, enforce coverage and applicable gate mappings. Keep baseline comparisons strict for unchanged-output changes; intentional visual changes require scoped candidate review and documented acceptance with hard checks passing.
@@ -166,16 +100,16 @@ Read the [Stage 1 preset, input and starter catalog contract](docs/STAGE_1_WORLD
 ## Observability — mandatory
 
 - Integrate OpenTelemetry through the project telemetry facade. Instrument all important operations with meaningful spans, durations, outcomes and structured logs.
-- Provide abundant DEBUG/TRACE logging of decisions, constraints, candidate selection/rejections, solver branches, fallbacks, worker scheduling, action transitions, commits and recovery when enabled for diagnosis. Check log level/sampling before constructing expensive payloads; aggregate hot-loop counters and bound buffers/export work so disabled or overloaded telemetry does not stall frames. Use INFO/WARN/ERROR for their respective operational meanings.
+- Provide abundant DEBUG/TRACE logging of decisions, constraints, candidate selection/rejections, planner decisions, fallbacks, worker scheduling, action transitions, commits and recovery when enabled for diagnosis. Check log level/sampling before constructing expensive payloads; aggregate hot-loop counters and bound buffers/export work so disabled or overloaded telemetry does not stall frames. Use INFO/WARN/ERROR for their respective operational meanings.
 - Propagate trace context through RPC, asynchronous operations and workers. Include appropriate command/request/action IDs, world revision, chunk/entity IDs, provider/package versions and seeds in diagnostic context.
 - Close spans on success, failure and cancellation. Keep diagnostic logs separate from domain events. Never log secrets or unnecessary private data.
 - Preserve a high-detail development/Studio mode while using configurable filtering, batching and sampling in production. Avoid unbounded cardinality and per-vertex/per-frame span floods. Telemetry failures must not break simulation.
 
 ## Performance and resource ownership
 
-- Mobile responsiveness is a governing requirement and release blocker, not later polish. Follow [main plan §0/§13](docs/IMPLEMENTATION_PLAN.md#fundamental-requirement--performance-and-responsiveness-on-weak-devices) and [Stage 1 G24](docs/STAGE_1_WORLD_GENERATOR_PLAN.md#mobile-performance-contract-mandatory). Profile on physical modest smartphones early and repeat after performance-sensitive changes. No unsupported claim of smoothness from desktop-only or emulated runs.
-- Use one bounded persistent compute pool with a one-worker progress path; move nontrivial semantic search, planning/geometry/LOD, expensive validation, optical ray batches and fracture preparation off the render thread. Keep snapshots scoped and transferable buffers owned; no full-World copies, per-branch messages, unbounded catch-up or nested worker waits. Measure cloning, GC, scheduling, main-thread upload/activation/disposal and GPU cost as well as worker speed. Enforce per-frame and resident/peak resource budgets. Never relax hard correctness constraints to meet FPS.
-- From the first Stage 1 builder, require construction-derived semantic/optical surface bindings, typed attachment/support ports, explicit fracture policy and pinned recipes for applicable breakable objects, and provider-owned LOD recipes. Validate G20–G23 including working baseline optical queries and damage; use shared helpers, preserve identities and avoid eager fine fracture geometry. See [Stage 1](docs/STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory), [Destruction](docs/DESTRUCTION_PLAN.md) and [Vision](docs/SEMANTIC_VISION_PLAN.md).
+- Mobile responsiveness is a governing requirement, not later polish. Profile on physical modest smartphones early and repeat after performance-sensitive changes. No unsupported claim of smoothness from desktop-only or emulated runs.
+- Use one bounded persistent compute pool with a one-worker progress path; move nontrivial planning/geometry/LOD, expensive validation, optical ray batches and fracture preparation off the render thread. Keep snapshots scoped and transferable buffers owned; no full-World copies, per-branch messages, unbounded catch-up or nested worker waits. Measure cloning, GC, scheduling, main-thread upload/activation/disposal and GPU cost as well as worker speed. Enforce per-frame and resident/peak resource budgets. Never relax hard correctness constraints to meet FPS.
+- Require construction-derived semantic/optical surface bindings, typed attachment/support ports, explicit applicable fracture policy and provider-owned LOD. Use shared helpers and avoid eager fine fracture geometry. See [Destruction](docs/DESTRUCTION_PLAN.md) and [Vision](docs/SEMANTIC_VISION_PLAN.md).
 - Use stable LOD semantics, instancing, culling, appropriate colliders and explicit cleanup. Avoid blocking main-thread generation or unbounded GPU uploads.
 - Measure performance-sensitive changes; do not claim optimization without evidence.
 
@@ -188,4 +122,4 @@ Read the [Stage 1 preset, input and starter catalog contract](docs/STAGE_1_WORLD
 
 ## Definition of done
 
-A change is complete only after the applicable mandatory goal-driven/anti-specialization review and evidence above pass, and its behavior, strict typing, meaningful documentation, diagnostic instrumentation, tests, visual evidence where applicable, resource cleanup and compatibility consequences are addressed. Update the central issue register and related documentation as applicable. Run relevant checks available in the environment. Report failures, limitations, unverified assumptions and decisions that require owner review. Do not claim an implementation or test run that did not occur.
+A change is complete only after the applicable anti-specialization review and evidence above pass, and its behavior, strict typing, meaningful documentation, diagnostic instrumentation, tests, visual evidence where applicable, resource cleanup and compatibility consequences are addressed. Update the central issue register and related documentation as applicable. Run relevant checks available in the environment. Report failures, limitations, unverified assumptions and decisions that require owner review. Do not claim an implementation or test run that did not occur.

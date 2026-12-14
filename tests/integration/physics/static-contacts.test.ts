@@ -2,38 +2,17 @@ import { native } from "./static-contact-scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
-import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import { sealNumericMeshBuffer } from "@scenurgy/generation";
-import { WorldJournal } from "@scenurgy/world";
-import {
-  installedTerrainPortals,
-  restoreTerrainPortal,
-  terrainPortalDraft,
-  terrainPortalGeneration,
-  portalScope,
-} from "@scenurgy/nature-pack/portals";
+import { canonicalHash, parseDurableId } from "@scenurgy/contracts";
+import { sealNumericMeshBuffer } from "@scenurgy/asset-sdk";
 import { describe, expect, it } from "vitest";
-import {
-  activateStaticContacts,
-  retainedStaticContactPin,
-} from "../../../apps/client/physics/static-contacts";
+import { activateStaticContacts } from "../../../apps/client/physics/static-contacts";
 import type { StaticContactPayload } from "../../../apps/client/physics/static-contacts";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
-import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
 
 const frame = parseDurableId("tests:static-contact", ""),
   owner = parseDurableId("tests:independent-floor", "");
 const stamp = { frame, epoch: 9, tick: 41 },
   covered = { min: [-3, -2, -3], max: [4, 3, 4] } as const;
-const profile = {
-  radius: 0.35,
-  height: 1.8,
-  stepMetres: 0.125,
-  maxGrade: 0.125,
-  skinMetres: 0.02,
-  groundSearchMetres: 0.25,
-  endpointError: 1e-5,
-};
 function floor(): StaticContactPayload {
   return {
     owner,
@@ -57,92 +36,6 @@ async function floorPin() {
   };
 }
 describe("all-or-nothing native static collision installation", () => {
-  it("installs a recovered World contact pin, not the drawn surface or a provider-proposed hash, and walks into the real mouth", async () => {
-    const { catalog } = await installedTerrainPortals(),
-      signal = new AbortController().signal;
-    const base = {
-      world: parseDurableId("tests:contact-lease", ""),
-      timeline: parseDurableId("tests:root", ""),
-      catalog,
-      seed: parseWorldSeed(41007),
-      revision: 0,
-      nextSequence: 1,
-      writerEpoch: 1,
-    };
-    const journal = new WorldJournal(base),
-      host = await terrainPortalGeneration(journal);
-    expect(
-      await host.handle(
-        canonicalJson(
-          terrainPortalDraft(journal.head(), {
-            from: [9, 2],
-            to: [9, 11],
-            widthM: 2,
-            headroomM: 2,
-          }),
-        ),
-        signal,
-      ),
-    ).toMatchObject({ kind: "Committed" });
-    const cold = WorldJournal.recover(base, {
-      head: journal.head(),
-      batches: journal.batches(undefined, 2),
-      receipts: journal.commandReceipts(undefined, 2),
-    });
-    const portal = await restoreTerrainPortal(cold, signal);
-    if (!portal) throw Error("Missing retained physical section");
-    const binding = cold.read().asset(portal.owner);
-    if (!binding) throw Error("Missing checked asset binding");
-    const pin = retainedStaticContactPin(binding),
-      s = { frame: portal.frame, epoch: 1, tick: 7 };
-    const grant = { ...s, covered: { min: portalScope.min, max: portalScope.max }, pins: [pin] };
-    expect(() =>
-      retainedStaticContactPin({ ...binding, pose: { ...binding.pose, position: [1, 0, 0] } }),
-    ).toThrow(/frame-local/);
-    await native(async (scene, e) => {
-      // Visible faces and native contact are independently indexed. Swapping in the actual
-      // legitimate rendered mesh must fail despite its equivalent visible boundary.
-      await expect(
-        activateStaticContacts(
-          scene,
-          grant,
-          [{ ...pin, collision: portal.mesh.geometry }],
-          () => s,
-        ),
-      ).rejects.toMatchObject({ code: "InvalidAsset" });
-      expect(e.getBodies()).toHaveLength(0);
-      const lease = await activateStaticContacts(
-        scene,
-        grant,
-        [{ ...pin, collision: portal.mesh.collision }],
-        () => s,
-      );
-      if (lease.kind !== "Activated") throw Error("Expected verified native contacts");
-      const walk = createGroundedTraversal(scene, lease.current, profile);
-      try {
-        expect(lease.bodies).toBe(1);
-        expect(lease.triangles).toBe(portal.mesh.collision.indices.length / 3);
-        expect(scene.meshes).toHaveLength(0); // No rendering geometry can satisfy these physical probes.
-        expect(walk.reset(s, [9, portal.metrics.floorMm / 1000 + 1, 2.5]).kind).toBe("Placed");
-        for (let i = 0; i < 48; i++) expect(walk.step(s, [0, 1]).kind).toBe("Moved");
-        expect(walk.snapshot()?.centre[2]).toBeCloseTo(8.5, 4);
-        for (let i = 0; i < 32; i++) walk.step(s, [0, 1]);
-        expect(walk.step(s, [0, 1])).toMatchObject({
-          kind: "Blocked",
-          reason: "obstacle",
-          owner: pin.owner,
-        });
-      } finally {
-        walk.dispose();
-        lease.dispose();
-        lease.dispose();
-      }
-      expect(e.getBodies()).toHaveLength(0);
-      expect(scene.transformNodes).toHaveLength(0);
-      expect(lease.current().covered).toBeUndefined();
-    });
-    expect(cold.head().commandCursor).toBe(1);
-  });
   it("snapshots both pin and candidate before hashing, supports disjoint owners, revokes on new native membership and never destroys a caller's body", async () => {
     const first = await floorPin(),
       raisedOwner = parseDurableId("tests:raised", "");

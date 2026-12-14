@@ -1,12 +1,12 @@
 # Applications
 
-[Root](../README.md) · [Architecture](../docs/IMPLEMENTATION_PLAN.md)
+[Root](../README.md) · [Generation architecture](../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
-Applications compose engine packages at runtime:
+- [Browser client](client/README.md): Home, the vector world editor, Asset
+  Browser, worker/renderer lifecycle and diagnostics.
+- [Model prompt host](world-host/README.md): optional server-side relay for
+  adjusting a builder's parameters in the Asset Browser.
+- [Studio](studio/README.md): independent engine and asset previews.
 
-- [Browser client](client/README.md): player, worker/renderer lifecycle and diagnostics.
-- [World host](world-host/README.md): headless authoring, preset exchange and reviewed Director translation.
-- [Studio](studio/README.md): a separate entry and isolated reference previews.
-
-The authoritative journal is the engine's [World package](../packages/world/README.md); applications
-must use its checked command path instead of writing state from rendering or specialist code.
+Vector generation runs offline in the browser. Rendering does not own the
+logical entity journal or turn a preview into a saved simulation.

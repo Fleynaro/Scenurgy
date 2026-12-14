@@ -23,20 +23,6 @@ Run `npm exec vitest run tests/unit/routes/roadway.test.ts`. The gallery matrix 
 
 ### Vertical-depth planar slab
 
-The normal roadway sweeps depth perpendicular to the graded lane. An
-opt-in signed composition can instead call `buildRoadway(path, edits, lod,
-signal, "vertical-planar")` for a straight unbanked, intact strip without
-sidelines/sidewalks. Its structural depth follows world Y, so a sloping
-soffit does not project past a vertical cut shared with a different
-grade. The single planar bay retains the native pavement and base slots
-and independent contact triangles at one exact cap per end; further
-structural tessellation does not improve a plane. Existing gallery
-presets, non-planar profiles and their recipe bytes do not change.
-Logical tangent sockets retain their real grade. There is no automatic
-connection merely because a new structural cut exists; the
-[World approach](../../../apps/client/composition/transport/README.md#add-one-measured-grade-to-a-new-upper-crossing)
-measures both full meshes, clearance and foundations before publishing.
-
 ### Survey an inclined curve before placement
 
 [`surveyRouteCurve`](curve-survey.ts) exports the native path's paired bare
@@ -45,7 +31,7 @@ It accepts an unbanked 5–135° circular turn, 2–80 m arc length and a 1.8–
 cross-section. Grade and easing are the normal independent path properties.
 Its packed values say **what to verify**, not what has been built. Pass
 actual independent mesh streams and the two effective mouths to the
-[exact curved grade measurement](../../../packages/generation/spatial/routes/README.md#curved-grade-surface-and-mouths).
+[curved grade measurement](curve-survey.ts).
 The measurement is detached; it cannot replace a ground, bearing or runtime
 World connection contract.
 

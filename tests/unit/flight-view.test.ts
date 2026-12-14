@@ -9,8 +9,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, expect, it, vi } from "vitest";
-import { parseDurableId, type SurfaceCell, type Vec2, type Vec3 } from "@scenurgy/contracts";
-import { flightWindow, guardFlight } from "../../apps/client/terrain/generation/flight-window";
+import type { Vec2, Vec3 } from "@scenurgy/contracts";
 import { createFlightView } from "../../apps/client/rendering/flight";
 import { markFlightPick } from "../../apps/client/rendering/flight/selection";
 
@@ -475,37 +474,17 @@ it.each([-1, 1])(
     const { scene, canvas, frame } = viewport(sign > 0);
     const first = { x: -300_011, z: 42_305 };
     const second = { x: first.x + sign, z: first.z };
-    let visible: SurfaceCell = first;
+    let visible = first;
     let release = () => {};
     const paused = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let start = () => {};
-    const started = new Promise<void>((resolve) => {
-      start = resolve;
+    // Keep the injected range unchanged until a whole neighboring window
+    // is available. Signed load ordering is tested at Vector's real gateway;
+    // this camera fixture exercises its reusable pitched travel equations.
+    const shift = paused.then(() => {
+      visible = second;
     });
-    // Hold a real incoming strip past arbitrary frame boundaries. Neither the
-    // eye nor the demand calculation may use that strip as installed coverage.
-    const surface = flightWindow<SurfaceCell>({
-      owner: parseDurableId("region:slope", ""),
-      frame: parseDurableId("frame:camera", ""),
-      recipe: "1".repeat(64),
-      current: () => true,
-      async load(cell) {
-        if (cell.x === first.x + sign * 3) {
-          start();
-          await paused;
-        }
-        return { value: cell, bytes: 16 };
-      },
-      show: (cell) => {
-        visible = cell;
-      },
-      dispose() {},
-    });
-    expect(await surface.shift(first)).toBe("Ready");
-    const shift = surface.shift(second);
-    await started;
     const x = (first.x + 0.5) * 64 + sign * 144,
       y = 2.5,
       z = (first.z + 0.5) * 64;
@@ -517,7 +496,10 @@ it.each([-1, 1])(
       dz = Math.cos(yaw) * Math.cos(pitch) * speed;
     const fraction = 0.125 / Math.abs(dx);
     const eye: Vec3 = [x - sign * 0.125, y, z];
-    const guard = (position: Vec2) => guardFlight(visible, position);
+    const guard = ([x, z]: Vec2): Vec2 => {
+      const cx = (visible.x + 0.5) * 64;
+      return [Math.min(cx + 144, Math.max(cx - 144, x)), z];
+    };
     let heading: Vec2 = [0, 0];
     const view = createFlightView({
       scene,
@@ -577,7 +559,7 @@ it.each([-1, 1])(
       const bookmark = session.position();
       expect(bookmark[1]).toBeCloseTo(low[1] + speed, 8);
       release();
-      expect(await shift).toBe("Ready");
+      await shift;
       frame();
       expect(session.position()).toEqual(bookmark);
       expect(scene.activeCamera?.position.x).toBeCloseTo(bookmark[0] - second.x * 64, 7);
@@ -590,7 +572,6 @@ it.each([-1, 1])(
       release();
       session.exit();
       await shift;
-      await surface.close();
     }
   },
 );

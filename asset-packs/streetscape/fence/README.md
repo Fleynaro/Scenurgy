@@ -71,37 +71,6 @@ Manor ironwork, measured on the actual SDK gallery path. The stable logical inve
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
 
-
-## Optional dry verge entry
-
-One separately installed [Site adapter](site-gate.ts) offers a measured
-pedestrian opening in a three-bay fence. It reuses the original native
-builder: two fixed panels and a real centre leaf held at 90 degrees share
-four level piers. Period, richness and hue change post and rail substances,
-pitch, height, pier width, picket fill, hardware and coating, without
-selecting a style-specific geometry path.
-
-Both returned tiers retain the native foot, indexed member and slot
-identities. Starting from the actual two middle ground datums, the reader
-requires a conservatively empty 0.84 m × 2.10 m prism through the whole
-assembly, with a 10 mm margin beyond its observed depth. Each drawn
-triangle and posed solid box must separate on at least one axis. A
-conservative overlap refuses rather than inferring a missing clearance;
-an ambiguous grazing case is not rounded into empty space.
-
-The existing [signed V3 verge receiver](../../../apps/client/composition/transport/sidewalk-fixtures/README.md)
-still checks the complete native terrain bearing and both public walks.
-It cannot attach fence owners across separate cells. The single dry
-station budget, explicit review, exact cold reader, and no-on-walk rule
-are unchanged. A static open leaf is not an animation, a locked door or
-automatic access to any unrelated property.
-
-[Ordinary World verification](../../../tests/integration/spatial/signed-gated-fence.test.ts)
-checks cold publication beside independent civic stock, the physical
-opening and solid neighbouring panels at both tiers, and refusal on
-insufficient soil or a substituted closed gate. The images above remain
-the separate native Gallery source, not a new World screenshot.
-
 ## HD inspection
 
 Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).

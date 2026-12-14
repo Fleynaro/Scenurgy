@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 import type { Page, Route } from "@playwright/test";
 
-const endpoint = "**/api/director/translate";
+const endpoint = "**/api/models/prompt";
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.SCENURGY_NO_GAMEPADS === "1")
+    await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+});
 
 /** @param route - Same-origin capability probe or an explicit model submission.
  * @param reply - Scripted untrusted model output. @returns When the browser has the response. */
@@ -161,7 +166,7 @@ test("editing a prompt or a pending numeric field and cancelling fence late mode
     });
     await ui.prompt.fill("Use a darker wood");
     const sent = page.waitForRequest(
-      (req) => req.method() === "POST" && req.url().endsWith("/api/director/translate"),
+      (req) => req.method() === "POST" && req.url().endsWith("/api/models/prompt"),
     );
     await ui.start.click();
     await sent;

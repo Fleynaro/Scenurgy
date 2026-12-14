@@ -34,3 +34,5 @@ export type {
 } from "./damage/types";
 export { createGalleryDamageSession } from "./damage/session";
 export type { DetachedSection } from "./damage/types";
+
+export { installAssetPacks, type AssetPackRegistration } from "./installation";

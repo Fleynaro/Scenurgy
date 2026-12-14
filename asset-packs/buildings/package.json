@@ -4,14 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./fit-out": "./fit-out.ts",
-    "./workroom-fit-out": "./workroom-fit-out.ts",
-    "./stack-fit-out": "./stack-fit-out.ts",
-    "./shared-fit-out": "./shared-fit-out.ts",
     ".": "./index.ts",
     "./manifest": "./manifest.ts",
     "./gallery": "./gallery.ts",
-    "./site": "./site.ts",
     "./houses": "./houses/index.ts",
     "./houses/draft": "./houses/draft.ts",
     "./houses/interior": "./houses/interior/index.ts",
@@ -58,7 +53,6 @@
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
     "@scenurgy/contracts": "0.1.0",
-    "@scenurgy/generation": "0.1.0",
-    "@scenurgy/settlement-pack": "0.1.0"
+    "@scenurgy/asset-runtime": "0.1.0"
   }
 }

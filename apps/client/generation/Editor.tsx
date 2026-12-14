@@ -19,7 +19,7 @@ const starter = first;
 const empty: readonly XZ[] = [];
 
 /** Export only the admitted vector document, never active geometry, Worker
- * ownership, selection or a checkpoint in the existing World service. */
+ * ownership, selection or a durable runtime checkpoint. */
 function download(map: VectorMap) {
   const a = document.createElement("a");
   const file = new Blob([JSON.stringify(map)], { type: "application/json" });
@@ -492,6 +492,9 @@ export function Editor() {
               <p>Seed-only plan. Draw to add specific requirements or generate as is.</p>
             )}
           </div>
+          <p className="draft-note">
+            Export this map before leaving. Import it to resume editing later.
+          </p>
           <section className="window">
             <h3>Preview window</h3>
             <div className="pair">

@@ -135,16 +135,6 @@ export const builderCases: readonly BuilderCase[] = [
       "Extreme valid dimensions and load contract, repeated seeds, out-of-domain width and insufficient work.",
   },
   {
-    provider: "site",
-    name: "stock-matrix",
-    file: "tests/integration/assets/site-geometry.test.ts",
-    title:
-      "measured site stock geometry reads footprints, bounds, normals and every attributed index across all forms, three production styles and both LODs",
-    seeds: [8137, 8138, 8139],
-    probes:
-      "108 prepared representations across the installed forms, periods and LODs. Read back actual vertices, normalized normals, complete picking ranges and rotated reservation bounds.",
-  },
-  {
     ...arclight,
     name: "flight-bay",
     title: "measures the split prow and sliding flight bay at every Arclight LOD",

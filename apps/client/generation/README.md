@@ -1,8 +1,8 @@
 # Vector world generator
 
-Select **Vector world generator** on Home. This is its own Vite entry, not a
-new tab inside the existing World or a migration of an old save. Choosing
-**New world** still opens the existing workflow.
+Choose **New world** on Home. The vector map is the input for world
+generation. You can draw requirements or start from a seed, then explore
+the generated scene. Use **Import** to resume an exported map.
 
 ## Author a document
 
@@ -34,7 +34,7 @@ new tab inside the existing World or a migration of an old save. Choosing
 - **Validate** checks the document, not physical feasibility. **Export** and
   **Import** exchange an admitted v1 JSON vector document only. Invalid
   imports do not replace the draft. Keep a file before leaving the page;
-  the editing session and undo history are deliberately not World saves.
+  the map file does not include rendered geometry, camera pose or runtime checkpoints.
 
 ## Generate and inspect
 

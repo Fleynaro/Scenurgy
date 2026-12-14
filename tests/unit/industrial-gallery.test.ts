@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import gallery from "@scenurgy/buildings-pack/gallery";
 import { checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
-import { modelPayload, readModelReply } from "../../apps/world-host/director-translation/model";
+import { modelPayload, readModelReply } from "../../apps/world-host/model-prompt/model";
 import { defaults } from "@scenurgy/buildings-pack/industrial/parameters";
 
 const card = gallery.find((item) => item.id === "industrial");

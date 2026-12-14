@@ -1,18 +1,18 @@
-# Vector World: independent authoring and generation
+# Vector World: world generation architecture
 
-**Design decision and implementation plan, 2026-12-14.** Base `stage-1/world-generator` at `95567b10a1b4877f05e480fb03d2def2f545779a`; work on `feature/vector-world-generation`. This is a plan and acceptance checklist, not a statement that the tests have passed. Record actual results separately. Review this document independently **before** changing production code.
+**Current generation foundation and acceptance plan.** This is a design and verification contract. For implemented controls and measured outcomes, see the [editor guide](../apps/client/generation/README.md).
 
 ## 1. Decision, boundaries and user path
 
-The director may give as much or as little spatial information as desired **within a geometric vocabulary**. Rich worlds should emerge when the only input is a seed. A small, deliberately drawn constraint must also survive local completion. The baseline failure was not just building count: scattered houses on large empty lots looked like a diagram. Success means an explorable, dense, varied and connected 3D result from the actual builders, not a debug drawing.
+The director may give as much or as little spatial information as desired **within a geometric vocabulary**. Rich worlds should emerge when the only input is a seed. A small, deliberately drawn constraint must also survive local completion. A dense city must be measured by occupied ground, connected streets and usable stock, not the count of scattered building instances. Success means an explorable, dense, varied and connected 3D result from the actual builders, not a debug drawing.
 
-**Narrow architecture exception to the old composition path.** On explicit owner request, this alternative is independent of P20. No legacy coordinators, semantic solver, rule program, layout planner, semantic IR, world installation or snapshot reader is involved. Do not create a similar system under new names. Only the existing asset packs provide model content. Reuse neutral SDK values, math and infrastructure (TypeScript, Vite, browser worker transport, telemetry, Babylon); expose clean pack subpaths instead of importing a site/world registration. A type-only import is not a reason to pull a barrel into the worker. Test the emitted worker **and lazy chunks** as well as direct imports. No changes to old generation semantics, signed recipes, F11, World save formats, old GUI/provider defaults or Stage acceptance status. The alternate scene is observer-only, never an unverified write into the old World. Any later durable export would require a separately approved authority and publication path. This is a branch-local design decision; cross-link it as an ADR.
+**One generation path.** A vector document is the source of intent for both modes. Use dependency-local geometry and trusted asset pack leaves through the typed registry. Keep renderer, UI, simulation, and any persistent state authority outside generation. Use resolved static and lazy graphs to check the actual dependencies, not whether a button is visible. Output is an observer scene; a future durable install would require a distinct, reviewed authority and verification boundary.
 
-**Entry point:** open the existing app, select the prominent **Vector World** action on Home (plus HTML fallback), choose exterior or interior, draw or start empty, then **Generate**. `apps/client/generation.html` is an additional Vite MPA entry, not a hidden sample URL. Preserve the existing World button. A production UI path mounts the real generated meshes in a navigable Babylon scene with camera movement, picking, status and regeneration. A worker returning data, an SVG map, a CPU contact sheet, an imported fixture or a test-only renderer is not this result. The director can export/import **the map**, not a saved playable World. Include camera movement or page re-centering for distant locations; distinguish a static initial viewport from continuous streaming in the evidence report.
+**Entry point:** choose **New world** from Home, then choose exterior or interior, draw or start empty, and **Generate**. The canonical page is [generation.html](../apps/client/generation.html). It shows actual native meshes in Babylon with camera, picking, status and streamed demand, not a debug map. Import and export are for the authored vector document, not a playable simulation snapshot.
 
 ## 2. Stable dependency graph and wire contract
 
-- New `asset-packs/generation` workspace package **@scenurgy/generation-pack**, never the existing **@scenurgy/generation**. Keep the cold public `/authoring` subpath limited to value types, validation, geometry/math, PAGE_SIZE, owner and LIMITS. The worker loads the execution API and actual pack adapters. Export a typed public generation entry point with no browser or renderer dependencies. No concrete asset imports in UI, core planners or presets. No browser callbacks into generation.
+- [Generation](../asset-packs/generation/README.md) exposes the workspace package **@scenurgy/generation-pack**. Keep the cold public `/authoring` subpath limited to value types, validation, geometry/math, PAGE_SIZE, owner and LIMITS. The worker loads the execution API and actual pack adapters. Export a typed public generation entry point with no browser or renderer dependencies. No concrete asset imports in UI, core planners or presets. No browser callbacks into generation.
 - Flow: validated vector document → immutable spatial index and stable macro/source descriptors → terrain/wet field + reserved road graph → exact pins and regional demands → contextual lot/street/building infill → terrain cover and foliage outside reservations → native local mesh packets → measured validation → bounded scene staging and swap. Interior mode takes the same document contract into module layout → shell ports → placement → the same packet path. Geometry-dependent requests are resolved through the class registry and narrow typed shell/road/terrain adapters; do not serialize a pack's private build API into a map.
 - Public boundary: `validateMap(unknown)`, `generatePage({map,page,lod}, signal?)` and type exports per Appendix A. Inputs and outputs are cloneable data; signals are worker-local. Use a separate job envelope for generation epoch, document revision/hash, view/page key, LOD, version and cancellation. Validate packets again before committing render resources. Index data is immutable and reusable for the same canonical request revision. No global mutable random stream, no nested workers, no date/locale/order-dependent outcomes.
 
@@ -52,7 +52,7 @@ Roadway, bridge and interchange adapters build real native paths and geometry. O
 
 One scoped interior document, integer storeys, explicit frame transform at presentation. Place convex native Levels cells or decompose more complex admissible rooms into compatible cells with shared real openings. Unsupported outlines are diagnosed, never replaced with bounding boxes. Sparse entry, destination, object and room pins induce required rooms, corridors and a walkable connectivity graph even when no outline is drawn. Empty maps infer a complete furnished layout. Detailed polylines constrain the centerline and width; insert native bends/adapters and junctions where required. A corridor may branch, turn or change elevation via compatible stairs. Preserve occupied floor/headroom and portals. Detect conflicting anchors, impossible geometry or unavailable module types explicitly rather than relocating required points. A cave-style room is not the same claim as an exposed underground cave in terrain.
 
-Use a local clearance/occupancy index through rooms, thresholds and paths. Measure and reserve striding volume, swing/arrival volumes and exits before furnishing. Select room uses by context, find wall and island slots, resolve furniture dimensions via the same registry, place on actual floor, and support props on measured flat surfaces with adequate contact. Fit, yaw, walkability and clearance are geometry predicates, never inferred from a class label. Furniture receives effective room/building parent context with independently addressable overrides. Standalone interiors can inherit a building's effective context as the document context, not by replaying the old World. Do not advertise connected exterior-building interiors or underground networks without actual matching port and roof tests.
+Use a local clearance/occupancy index through rooms, thresholds and paths. Measure and reserve striding volume, swing/arrival volumes and exits before furnishing. Select room uses by context, find wall and island slots, resolve furniture dimensions via the same registry, place on actual floor, and support props on measured flat surfaces with adequate contact. Fit, yaw, walkability and clearance are geometry predicates, never inferred from a class label. Furniture receives effective room/building parent context with independently addressable overrides. Standalone interiors can inherit a building's effective context as the document context. Do not advertise connected exterior-building interiors or underground networks without actual matching port and roof tests.
 
 ## 5. Native provider boundary
 
@@ -69,15 +69,15 @@ Use a typed registry keyed by requested class, filtered by explicit provider and
 | cosmos | Native observer-relative celestial/stellar geometry for applicable sky conditions. No second planet generator. |
 | nature | Tree variants, grass, shrub, rock, cover and physical graded cave. |
 | buildings | Native houses, apartments, commercial, industrial and suitable derived uses, real dimensions and facades. |
-| settlement | Isolated apron/entrance or road geometry leaf; never site specialists, plans or prior survey. |
+| Stock apron | Neutral native entry/apron geometry with measured front and support bounds. |
 | routes | Native roads, bends, bridge deck and joined interchange components with real approaches. |
 | streetscape | Lighting, street furniture, fences, planted edges and shelter. |
 | public-space | Civic fixtures/landmarks or play areas with free clearance. |
 | transit-fixtures | Station furniture/structure only, no moving transport. |
 | utilities | Compatible ground-supported service fittings. |
 | rural-stock | Farm details at field edges and appropriate settlements. |
-| levels | Native Cell/Run module shells and passage joins, independent of prior planning. |
-| interior | Clean furniture/joinery construction leaf, not retained semantic programs. |
+| levels | Native Cell/Run module shells and passage joins, with directly measured native connections. |
+| interior | Clean furniture/joinery construction leaf, using native schemas and output contracts. |
 | furniture | Contextual chairs, tables, storage, sofa alternatives and other usable native classes. |
 | indoor-props | Placeable room/home and technical objects on verified supports. |
 | animals | Excluded actor content. |
@@ -91,23 +91,23 @@ Use a typed registry keyed by requested class, filtered by explicit provider and
 
 ## 6. Editor and runtime
 
-Home → Vector World works without typing a URL. Keep one shared map model for both modes. SVG point, path and polygon tools, freehand simplified in metres to editable vector vertices, drag, insert/remove, undo/redo, zoom/pan, cancel active stroke, keyboard/touch equivalents, selected-feature inspector, seed, global and local mixed context sliders with an **unset** state, class/provider/parameters, required count, width, heading, floor, local validation, JSON import/export, examples, reset and Generate/Cancel. Never feed display pixels to planning. Expose the authoring schema including accepted controls and bounds. Distinguish auto default, explicitly disabled zero, inferred versus pinned markers, rejected geometry and pending owner demand. Preserve draft and previous results after invalid edits; mark stale previews visibly. Avoid silently converting mode-incompatible features.
+Home → New world opens the canonical Vector World editor without typing a URL. Keep one shared map model for both modes. SVG point, path and polygon tools, freehand simplified in metres to editable vector vertices, drag, insert/remove, undo/redo, zoom/pan, cancel active stroke, keyboard/touch equivalents, selected-feature inspector, seed, global and local mixed context sliders with an **unset** state, class/provider/parameters, required count, width, heading, floor, local validation, JSON import/export, examples, reset and Generate/Cancel. Never feed display pixels to planning. Expose the authoring schema including accepted controls and bounds. Distinguish auto default, explicitly disabled zero, inferred versus pinned markers, rejected geometry and pending owner demand. Preserve draft and previous results after invalid edits; mark stale previews visibly. Avoid silently converting mode-incompatible features.
 
-Heavy work runs in the production module worker via the established bounded compute infrastructure. The page renderer handles shared SDK mesh arrays, correct winding/UVs/normals, PBR per slot incl. opacity, live directional/sky lighting, sharp detail with independent quality vs LOD and no baked light; geometry remains from the actual pack. Render at exterior and interior scales with near/far planes, camera presets, orbit and close street/room navigation. Include measurable ready/cancel/stale/error states. Keep legacy Home links and old World functional. Package/client manifests, TS paths, Vite/worker entries, lockfile and tests must agree.
+Heavy work runs in the production module worker via the established bounded compute infrastructure. The page renderer handles shared SDK mesh arrays, correct winding/UVs/normals, PBR per slot incl. opacity, live directional/sky lighting, sharp detail with independent quality vs LOD and no baked light; geometry remains from the actual pack. Render at exterior and interior scales with near/far planes, camera presets, orbit and close street/room navigation. Include measurable ready/cancel/stale/error states. Models, Studio and the engine probe remain independent app surfaces. Package/client manifests, TS paths, Vite/worker entries, lockfile and tests must agree.
 
-## 7. Parallel implementation and evidence
+## 7. Implementation and evidence ownership
 
-1. **Architecture checkpoint:** owner-approved exception above, independent critique and resolution log, no production code before recorded review. Root owns package, wire primitives, validation/indexing, macro completion, exact prepass, orchestration and publication. Architect owns class registry and exterior stock. Urban owns roads/bridge/network adapters, zoning and infill. Terrain owns sampling, grades, cave and vegetation placement. Interiors owns Levels composition, furniture/prop/interior leaf providers. Editor owns client/worker/rendering. Independent reviewer owns isolation graph, hard adversarial tests and exit audit. One integrator, no concurrent edits to shared roots. Coordinate typed adapter variants explicitly.
-2. **First vertical slice:** publish shared typed boundary, empty and sparse documents, geometry validation, registry replacement fixture, real worker → real native mesh → reachable GUI path. Preserve scaffold limitations. Follow with independent domain checkpoints and immediately verify authorized remote recovery for each coherent passing increment. Never force-push or merge into Stage 1. Use focused Vitest and scoped TS/lint/docs, no full suite or CI launch. 
-3. **Integrate:** shared hard reservations, road-to-bank/city-grade interfaces, cross-owner negative seams, non-default providers, mixed-context interiors, streamed regeneration. Measure, inspect and repair before any completion claim. Preserve counterexamples as tests, add new holdouts after tuning.
-4. **Review:** compare user brief against results row by row. Report branch SHA, command and counts, seeds/maps/camera, timing and scope of each result, Babylon captures and remaining blockers. Builder README, parent links and pack AGENTS must include actual visual references, applicable LOD/material and no-baked-light gates, documented parameter ranges, deterministic limits and reproduction steps.
+1. Keep the public data and worker wire contracts small and testable. Core owns admission, source indexing and signed ownership; the local domains own native terrain, transport, urban and interior geometry; the registry owns compatible provider admission; the client owns leases and presentation.
+2. Test the actual end-to-end path with empty and sparse documents, cancelled jobs, alternative compatible providers and a real Worker and Babylon renderer.
+3. Measure source-scoped quotas, exterior and indoor joins, native style axes, cache reuse and bounded flight on unseen combinations. Preserve counterexamples and add fresh holdouts after tuning.
+4. Report the exact revision, commands, map/seed, scope, camera, measured results and gaps. Use focused tests while iterating. Inspect actual screenshots rather than treating a package-unit result as end-to-end evidence.
 
 ### Fixed acceptance matrix, independent of implementation presets
 
 | Gate | Positive and adversarial evidence required |
 | --- | --- |
-| Isolation | Walk actual Vite production editor and dedicated Worker static, lazy and re-export dependency graph; no old planning/solver/World or excluded stock. Check Home still routes to old path separately. |
-| Authoring | Draw, edit and save/reopen from Home; empty input, sparse pins, detailed mixed drawings and changed seeds. Reject duplicate ID, nonfinite, unsupported relationship, invalid union, crossed ring, ambiguous hard context and conflicting duplicate yaw. Check robust ±1,000 km millimetre near-collinearity. |
+| Isolation | Walk actual Vite production editor and dedicated Worker static, lazy and re-export dependency graph; no write-authority, executable map payload or excluded stock. Check Home opens the canonical editor. |
+| Authoring | Draw, edit, export and reimport from Home; empty input, sparse pins, detailed mixed drawings and changed seeds. Reject duplicate ID, nonfinite, unsupported relationship, invalid union, crossed ring, ambiguous hard context and conflicting duplicate yaw. Check robust ±1,000 km millimetre near-collinearity. |
 | Hard placements | Concave notched area, rotated edge pin, two overlapping priorities, area obligations spanning pages. Assert actual geometry, quantity and identity across orders/LODs; fail underwater pin, incompatible parameter and over-budget coverage with attributable error. |
 | Resolver | Install a second sofa or house, remove first, force rejection and exact-provider failure. Check independent axes on actual controls incl. explicit zero child, omitted values deterministic. Exercise all 16 eligible pack roles, absent roles remain open. |
 | Urban | On a fixed dry dense-core window away from interchange count **union of native ground footprints clipped to gross window ≥25%**, not shoulders, plots or all floors. Median center height greater than fringe, mixed silhouettes, multiple non-axis-parallel frontages, connected streets, no unintended intersections. Confirm a held-out skewed district and a small village. |
@@ -119,58 +119,18 @@ Heavy work runs in the production module worker via the established bounded comp
 
 Use ≥100 seeded variants for bounded geometric predicates where feasible, not 100 expensive full simulations. Don't add branches for map names, coordinates, seeds, test IDs, camera position or object counts. Aim for quick in-scope local verification and report open gates precisely.
 
-## Appendix A. Initial integration signatures
+## Appendix A. Where to read the current interfaces
 
-Source code is the eventual type authority; this is the reviewed implementation split. Agreed clarifications: river full width defaults to 18 m and requires ≥8 m on 4 m terrain sampling; vehicle road defaults to 7 m. `~auto:` names are reserved for synthetic features. Terrain also exports `caveReservations(map)` before hard placement. Urban provides `routeProviders` for road, bridge, junction and interchange with a private typed `ResolveRequest.route` payload, not an authoring field. Road payloads bypass template caching. `resolver/assets.ts` exposes the measured asset helper. For other native stock key cache entries by effective physical controls, variant seed, provider, context, limits and LOD; reuse stable cohorts without conflating unique occurrence IDs. Keep all public UI authoring exports cold.
-All paths relative to asset-packs/generation. Public package @scenurgy/generation-pack. Root owns contracts.ts, core/, package, index.ts (execution boundary) and /authoring (pure editor entry) and integration. Architectural design draft for review; no implementation before critic. All properties and arrays readonly. Optional fields absent (TS exact optional). Units metres, right-handed coordinates in math, +Y up; yaw maps local +Z to (sin yaw, cos yaw) in world XZ, yaw radians. World XZ float64, author vertices quantized to mm on admission (report canonical map); signed page index XZ integers, half-open 128m via Math.floor. Geometry near local origin, index positions via float64 transform; renderer rebases before Float32 projection.
-    
-    type XZ = {x:number; z:number}
-    type XYZ = XZ & {y:number}
-    type Bounds = {min:XZ; max:XZ}
-    type Page = XZ
-    type Values = Readonly<Record<string,string|number|boolean>>
-    type Context = {era?:string; gothic?:number; royal?:number; scifi?:number; cost?:number; density?:number; [k:string]: number|string|undefined}
-    type Need = {classId:string; providerId?:string; params?:Values; context?:Context; yaw?:number}
-    type FeatureBase = {id:string; context?:Context; priority?:number; floor?:number}
-    type Area = FeatureBase & {kind:"area"; role:"forest"|"field"|"lake"|"mountain"|"city"|"settlement"|"district"|"room"|"cave"|"context"; points:readonly XZ[]; required?:readonly (Need & {id:string; count?:number})[]}
-    type Line = FeatureBase & {kind:"line"; role:"river"|"road"|"corridor"; points:readonly XZ[]; width?:number; height?:number}
-    type Pin = FeatureBase & {kind:"point"; role:"object"|"cave"|"room"|"entry"|"exit"; at:XZ; need?:Need; width?:number; depth?:number; height?:number; yaw?:number}
-    type Feature = Area|Line|Pin
-    type VectorMap = {version:1; seed:number; mode:"exterior"|"interior"; context?:Context; features:readonly Feature[]}
-    type Issue = {code:"invalid"|"conflict"|"unsupported"|"budget"|"cancelled"|"failed"; message:string; source?:string; bounds?:Bounds}
-    type Lod = 0|1|2
-    type Instance = {id:string; classId:string; providerId:string; at:XYZ; yaw:number; meshes:readonly GalleryMesh[]; source?:string; params?:Values; context?:Context}
-    type PageResult = {version:1; page:Page; bounds:Bounds; instances:readonly Instance[]; issues:readonly Issue[]; dependencies:readonly Page[]}
-    type PageJob = {map:VectorMap; page:Page; lod:Lod}
-    function validateMap(input:unknown): {map?:VectorMap; issues:readonly Issue[]}
-    function generatePage(job:PageJob,signal?:AbortSignal): Promise<PageResult>
-    export {validateMap,generatePage}; export type { ... }  // via index.ts
-
-Interior scope is one VectorMap, integer floor per feature (default 0), XZ local to that map; separate cave and interior entry types (no fictitious through-wall connection). Interior generation bounded, paginated output with signatures stable across load order; room labels via id, exit is destination room with traversable threshold. Empty features infer. Context numeric [0,1], era medieval/modern/scifi, unknown dimension must explicitly reject if not implemented. No relation vocabulary.
-    
-Pack-internal synchronous math and async provider contract in contracts.ts; root owns primitives. Feature sets below are normalized by root. Expand active sources by bounded interest, not carte blanche scene scan. Derived features stable identity; no exceptions based on IDs.
-    
-    type ResolveRequest = Need & {id:string; seed:number; lod:Lod; signal?:AbortSignal; maxWidth?:number; maxDepth?:number}
-    type Asset = {classId:string; providerId:string; params:Values; meshes:readonly GalleryMesh[]; min:XYZ; max:XYZ; frontYaw?:number}
-    type Resolved = {asset:Asset; issue?:never}|{issue:Issue; asset?:never}
-    type Resolve = (request:ResolveRequest)=>Promise<Resolved>
-    type Provider = {id:string; classes:readonly string[]; build:(request:ResolveRequest)=>Promise<Resolved>}
-    type Surface = {wetDistance:(p:XZ)=>number; groundAt:(p:XZ)=>number; waterAt:(p:XZ)=>number|undefined}
-    type ContextAt = (p:XZ,floor?:number)=>Context
-    type Reservation = {id:string; bounds:Bounds; floor?:number}
-    type PageInput = {map:VectorMap; page:Page; bounds:Bounds; lod:Lod; signal?:AbortSignal; contextAt:ContextAt; resolve:Resolve; reservations:readonly Reservation[]}
-    type Parts = {instances:readonly Instance[]; issues:readonly Issue[]; dependencies:readonly Page[]; reservations:readonly Reservation[]}
-    const PAGE_SIZE=128
-    function owner(p:XZ):Page
-    function inBounds(bounds:Bounds,p:XZ):boolean
-    function dice(seed:number,key:string):number // [0,1)
-    // core/index.ts reexports PAGE_SIZE, owner, inBounds, dice
-
-Domain interfaces:
-- resolver/index.ts (architect): createResolver(providers?:readonly Provider[], options?:{includeDefaults?:boolean}):Resolve; supplied providers extend default native providers unless includeDefaults is false, duplicate IDs rejected. Shared helper assetResult(request,providerId,params,meshes,frontYaw?):Resolved validates geometry and measures unrotated actual extents. Per job cache by effective inputs, no transferred buffers left in cache. Native buildings: building, house, apartment, commercial, industrial, tavern; plant stock: tree, shrub, grass, rock, flower; streetscape + amenities: fence, street-light, bench, planter, shelter, plus classes documented by adapter. Use bare nouns, not pack IDs. Root passes interior providers when needed.
-- interiors/index.ts: export const interiorProviders:readonly Provider[]; export async function buildInterior(input:PageInput):Promise<Parts>. Includes interior point/required placement, Levels shell assembly, all interior object adapters. Native rooms and corridors are typed domain geometries behind shell adapter owned here, no serializing provider-specific payload in map.
-- terrain/index.ts: export function surfaceFor(map:VectorMap):Surface; export async function buildTerrain(input:PageInput,surface:Surface):Promise<Parts>. Includes vegetation placement and physical caves, hill/water/terrain fields; output local geometry relative to page lower-left. Surface values in world coordinates. Surface pure, bounded, no page-dependent height transitions; expose derived city/settlement area data from root preprocessing to terrain grading. root/urban reservations forbid vegetation.
-- urban/index.ts: export async function buildUrban(input:PageInput,surface:Surface):Promise<Parts>. Includes city/settlement district planning, road graph & real crossings, terrain tie-ins, resolved native buildings/streetscape; emits reservations including swept road intervals (split for precision, avoid indiscriminate enclosing AABBs). Read input.reservations generated by root for exact and area required objects. Resolve uses maxWidth/maxDepth in builder-local axes. Compare full rotated measured footprint before placement. Export stable geometric street hints if needed for mandatory placement.
-- root validates, canonicalizes, infers autonomous regions and corridors, resolves required exterior objects before free infill (using area-aware dry footprint and street constraints; consult urban for route reservations), then builds urban, then terrain vegetating outside occupied space. Input.map may include deterministic synthetic regions, with same shape and collision-proof ID prefix. Never change authored vertex identity/meaning. Place object at requested geometric center by compensating native local centroid (y ground minus min.y for surface-standing assets; avoid altering native embedded roots). At rigid placement, normalize front via frontYaw at load. Road/Levels/cave geometry adapters remain domain-owned and behind class selection if alternate providers offered.
-- page dependencies for offscreen owner: instance emitted by one centre/start owner only; generate reachable neighbour owners as bounded demand, include dependency geometry only where meeting initial viewport, no recursive world expansion. Distinct IDs for clipped pieces (water/ground etc); one globally stable id per occurrence. Client dedups by owner/id. Editor owns worker dispatch + transfer set (dedup shared ArrayBuffers), cancellation, tests via Home → Generate. Root owns integration API and final scene status/route. Signal never transferred. No Studio/World/P20 links beyond navigation.
-All widths full metres, not radius. Surface calls accept {x,z}, not two arguments. wetDistance signed positive dry, water sea level 0 m, urban and surface road reference 5 m, eased margin outside; include road 2 m shoulders + 4 m triangulation support. Placement uses signed local envelopes. Root macro completion exposes all derived city/settlement/road/river features as VectorMap features per stable bounded 384 m halo (+ wider indexing radius for the region envelopes and crossing dependencies). Urban/Levels may expose domain evidence in exported helper returning Parts subtype; do not store nonportable execution details in instances. Recommended class params for houses/apartments/commercial/industrial: {width,depth,floors} metres and positive storeys, resolved actual bounds can be larger due to balconies and roof; use maxWidth/maxDepth envelope with slack if unpinned.
+- [Public contract](../asset-packs/generation/contracts.ts) defines authored
+  shapes, supported contextual fields, page and instance results, and native
+  resolver interfaces. [Authoring](../asset-packs/generation/authoring.ts) is the
+  cold admission entry. The reviewed geometry design above is explanatory;
+  the checked source is normative for wire types and current limits.
+- [Generation package](../asset-packs/generation/README.md) explains reusable
+  revisions and provider substitution. Its local [urban](../asset-packs/generation/urban/README.md),
+  [terrain](../asset-packs/generation/terrain/README.md) and
+  [interior](../asset-packs/generation/interiors/README.md) modules own their
+  domain-specific geometry and diagnostics.
+- [Editor and worker](../apps/client/generation/README.md) document transfer,
+  demand and preview. The [acceptance protocol](TESTING_PLAN.md) distinguishes
+  renderer evidence from durable authority and physical-device measurements.

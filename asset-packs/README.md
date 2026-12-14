@@ -1,6 +1,6 @@
 # First-party asset packs
 
-[Engine root](../README.md) · [Asset SDK](../packages/asset-sdk/README.md) · [Stage 1 starter catalog](../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#starter-builder-catalog-mandatory)
+[Engine root](../README.md) · [Asset SDK](../packages/asset-sdk/README.md) · [Vector world generation](generation/README.md)
 
 The [pack organization guide](ORGANIZATION.md) defines module ownership, public entry points and compatibility rules for new and updated builders.
 
@@ -24,9 +24,13 @@ The [settlement pack](settlement/README.md) owns bounded single-frame ground-rou
 
 ## Registering a contributor
 
-A pack offering generation entry points exports a default `GenerationPack` from a top-level `manifest.ts`. [Settlement](settlement/manifest.ts) exposes site generation and historical access editions. [Interior](interior/manifest.ts) exposes a furnishing specialist and worker providers. [Nature](nature/manifest.ts) supplies two independent physical measurement operations. Provider-only packs can export just an ID and an asset loader. Gallery-only modules retain their own opt-in gallery registration.
-
-The [installation](../packages/generation/planning/installation.ts) is built from trusted modules before reading a request. A director can select visible types, operations and parameters. A runtime string never becomes an import path. The [rule SDK](../packages/rule-sdk/README.md) owns declaration syntax. Use a pack's `semantics/rules` for obligations, its specialists for scoped measurements and its builders for physical construction. Shared metric and search operations belong in the [spatial solver](../packages/spatial-solver/README.md).
+Individual assets supply typed builder inputs, generated geometry and model
+examples. A builder can be used in the Asset Browser independently of the world
+generator. To make it available to the world generator, provide a typed offer
+in the [generation resolver](generation/resolver/README.md). Register compatible
+classes and validate the generated footprint and representation. A runtime
+request string never becomes an import path. The planner determines placement;
+a provider builds the requested local object.
 
 The [Buildings pack](buildings/README.md) groups architectural builders. [Houses](buildings/houses/README.md) owns the private house parameter schema and construction geometry, including independent style weights.
 
@@ -39,7 +43,7 @@ The [Atmosphere pack](atmosphere/README.md) supplies a read-only, time-seekable 
 The [Animations pack](animations/README.md) owns procedural movement. Its examples use the Asset Browser and the current actor rig. A motion provider can be installed independently of any specific geometry builder.
 
 - [Animals](animals/README.md): procedural skinned anatomy, local clothing and rigged Gallery studies.
-[Levels](levels/README.md) owns multistorey shell layout: authored port relationships and aggregate room demand share one metre-based spatial search.
+  [Levels](levels/README.md) owns multistorey shell layout: authored port relationships and aggregate room demand share one metre-based spatial search.
 
 - [Indoor props](indoor-props/README.md): reusable, editable household objects with item-level geometry and render evidence.
 

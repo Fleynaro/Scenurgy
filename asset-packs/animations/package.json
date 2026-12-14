@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
-    "@scenurgy/generation": "0.1.0",
-    "zod": "^3.24.2"
+    "zod": "^3.24.2",
+    "@scenurgy/asset-runtime": "0.1.0"
   }
 }

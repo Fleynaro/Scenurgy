@@ -1,8 +1,7 @@
-import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { sealNumericMeshBuffer, validatePreparedAsset } from "@scenurgy/asset-sdk";
 import type { GeometryBatch, LocalPose } from "@scenurgy/asset-sdk";
 import { canonicalHash, ContractFault, parseDurableId } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
-import { sealNumericMeshBuffer } from "@scenurgy/generation";
 import type { AssetBinding } from "@scenurgy/world";
 
 /** One asset owner's independently retained contact pin. The candidate never nominates its digest. */

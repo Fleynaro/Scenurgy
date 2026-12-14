@@ -1,6 +1,6 @@
 # Passenger decks and driver station
 
-[Bus provider](../README.md) · [Vehicles](../../README.md) · [SDK](../../../../packages/asset-sdk/README.md) · [Construction and LOD requirements](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Visual reference goals](../../../../docs/images/README.md)
+[Bus provider](../README.md) · [Vehicles](../../README.md) · [SDK](../../../../packages/asset-sdk/README.md) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Visual reference goals](../../../../docs/images/README.md)
 
 ## Scope and call path
 

@@ -18,7 +18,7 @@ import {
   starWarsSetting,
 } from "@scenurgy/star-wars-pack";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
-import { loadWorkerCatalog } from "../../../apps/client/compute/logic/logic-input";
+import { loadWorkerCatalog } from "../../../apps/client/assets/committed/worker-catalog";
 import {
   axisHit,
   budget,

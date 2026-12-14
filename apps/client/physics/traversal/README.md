@@ -1,6 +1,6 @@
 # Grounded traversal in a static frame
 
-[Parent: native physics adapters](../README.md) · [Physics contract](../../../../docs/PHYSICS_PLAN.md) · [Native acceptance cases](../../../../tests/integration/physics/grounded-traversal.test.ts tests/integration/physics/grounded-seams.test.ts)
+[Parent: native physics adapters](../README.md) · [Physics contract](../../../../docs/PHYSICS_PLAN.md) · [Native seam cases](../../../../tests/integration/physics/grounded-seams.test.ts)
 
 [The controller](index.ts) consumes normalized X/Z movement in fixed host ticks. It owns **one native query capsule**, not a simulated dynamic body. The host supplies already activated, independently checked solid bodies, ownership attribution and a complete local coverage certificate for its current right-handed metre frame. A reconstructed World mesh, render bounds or a saved pose alone is not this certificate. No DOM input, clock, renderer, collider activation, checkpoint persistence or World writes live here.
 
@@ -21,7 +21,9 @@ A successful placement or completed tick keeps the last support query’s **nomi
 
 This is local conservative exploration, **not** a universal route/support proof or a navigation solver. Floor support is sampled, so a narrow gap between probes can be missed. No continuous support or actor-footprint coverage can be inferred for an arbitrary mesh. A steep edge, discontinuous stair or low headroom can hold a move; the controller does not slide, jump, fall, push moving bodies or infer a ramp. The host owns streaming, camera integration, input scheduling, actors and persistent progress.
 
-Run `npm exec -- vitest run tests/integration/physics/grounded-traversal.test.ts tests/integration/physics/grounded-seams.test.ts`. The test restores two independently generated and oriented passages, walks in both directions against their actual Havok triangles, and checks ledges, slope, precision, coverage, lifecycle and stale observations. This is not a claim about browser controls, mobile performance or a complete six-room dungeon.
+Run `npm exec -- vitest run tests/integration/physics/grounded-seams.test.ts tests/integration/physics/grounded-flights.test.ts`
+for supported movement, coverage, native contacts and lease behavior. These
+local tests do not establish mobile performance or arbitrary pathfinding.
 
 ### Optional measured flights
 
@@ -52,6 +54,4 @@ These discrete stances are not animated feet or a general navigation mesh.
 For a host-approved change of projection, `adopt` requires the nominated
 centre and existing support owner to match a fresh native observation
 **before** mutating the controller. It never accepts the full downward spawn
-search as a valid rebase. The host must establish both source and translation;
-see [site carry](../../rendering/site/frontier-contact.ts) and the
-[paired-scene regression](../../../../tests/integration/assets/site-carry.test.ts).
+search as a valid rebase. The host must establish both source and translation before the candidate may become active.

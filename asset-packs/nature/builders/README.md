@@ -1,7 +1,5 @@
 # Nature geometry
 
-[Nature pack](../README.md) · [Specialists](../specialists/README.md)
-
 [Tile construction](tile.ts) reads a bounded, frame-local height source and emits indexed terrain and a shared edge profile. [Water construction](water-mesh.ts) consumes a lake witness and surveyed banks, clips the wet faces and provides a measurable surface. [The tree prototype](tree/README.md) supplies reusable geometry for separately selected sites.
 
 [Ground-cover stock](ground/README.md) provides distinct directly buildable blades, sedges, heath and weathered stone at three detail levels. Model preparation alone is not authority to place them.

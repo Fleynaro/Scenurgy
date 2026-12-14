@@ -1,6 +1,6 @@
 # Coarse local hydrology
 
-[Nature pack](../README.md) · [Stage 1 relief and watersheds](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#relief-watersheds-and-surface-composition)
+[Nature pack](../README.md) · [Vector World design](../../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
 ![Blue lake inside its surveyed bank](lake-surface.jpg)
 

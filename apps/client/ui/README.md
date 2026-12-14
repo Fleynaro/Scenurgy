@@ -1,17 +1,27 @@
-# Player UI
+# Browser UI shell
 
-[Parent overview](../README.md) · [Procedural GUI plan](../../../docs/GUI_PLAN.md)
+[Parent overview](../README.md) · [World editor](../generation/README.md)
 
-[Application.tsx](Application.tsx) mounts the React player shell. [Home.tsx](Home.tsx) owns the main menu and its native modal settings dialog. All destinations have document URLs, including the lazy [Asset Browser](../gallery/README.md), the seeded terrain tour and the public World composer. The menu can paint and open settings before a generator, physics engine or worker is loaded.
+[Application.tsx](Application.tsx) mounts the React shell. [Home.tsx](Home.tsx)
+accompanies the single **New world** action with independent tools: the
+[Asset Browser](../gallery/README.md), [diagnostic probe](../diagnostics/README.md)
+and [Studio](../../studio/README.md). The editor and Studio retain native
+document navigation; booting the menu loads no Babylon scene or geometry worker.
 
-[Main menu capture](menu.png) · [Workspace header](Workspace.tsx) · [Workspace styles](workspace.css) · [Player and inspector](../player/README.md#free-flight-and-selection)
+[WorkspaceHeader](Workspace.tsx) supplies shared navigation for the browser
+and probe. Ordinary in-tab shell links participate in browser history and
+retire the previous screen resources. Downloads, alternate-tab clicks and
+fragments keep native behavior.
 
-Ordinary same-tab links use browser history and tear down the preceding screen. Bookmarks, alternate-tab clicks, downloads and Studio keep native browser behavior. The same entry module also handles direct loads at the existing HTML addresses.
+[AtlasLandscape.tsx](AtlasLandscape.tsx) draws a fixed procedural illustration
+for the menu using local vector silhouettes, layered ridges and clipped
+hatching. It never observes or generates a World. [Typography](typography/README.md)
+contains the licensed offline fonts.
 
-[AtlasLandscape.tsx](AtlasLandscape.tsx) draws a fixed vector relief plate using shared spruce silhouettes, layered ridges and clipped hatching. This is menu artwork and carries no World observations. [BrandMark.tsx](BrandMark.tsx), [Icon.tsx](Icon.tsx) and [shell.css](shell.css) supply the local vector marks and shared palette. [Typography](typography/README.md) contains the licensed, offline display and interface faces.
+[shell.ts](shell.ts) validates the versioned device appearance preference and
+applies high contrast and reduced motion. The native preferences dialog keeps
+focus contained and restores it to its opener. If storage fails, changes stay
+effective within the session.
 
-[shell.ts](shell.ts) validates the existing versioned appearance record at boot and applies it to the document. Saving updates the current session even when local storage is unavailable. Native modal focus containment, Escape and return to the opener work with keyboard input. The system reduced-motion preference remains effective alongside the in-app preference. These settings do not write to World.
-
-Run `npm run dev` to open the player. [Browser shell tests](../../../tests/browser/shell.spec.ts) exercise renderer isolation, keyboard navigation, saved appearance, small-screen layout and the independent Studio entry.
-
-[Workspace navigation](Workspace.tsx) accepts optional route-owned tools. The World route opens [Rule explorer and Generation report](../player/inspector/README.md) on demand without loading the inspector on the home or gallery routes.
+Run the [shell tests](../../../tests/browser/shell.spec.ts) to verify menu
+navigation, native preferences, keyboard interaction and small-screen layout.

@@ -66,36 +66,6 @@ Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "sofa"
 
 ### Optional native Site rest supplier
 
-[`furnish-lounge:Sofa`](../../site-lounge.ts) is an independently enrolled
-supplier of the ordinary `site:Rest` role. A fitted Building or Level can
-offer its real floor through `site:servedBy`. The pack projects separate
-period, richness and hue inputs into the same dimensions, cushion count,
-arm section, scroll size, tufting, turn relief and material controls
-described above. It never matches an example name. The optional namespace
-does not replace the native Gallery recipe, existing Furniture readers or
-the active catalog.
-
-For the measured fitted-home combination, register the explicit package
-through the usual host installation:
-`installSiteProviders([fitDwelling(partitions), tabletopFurniture, loungeSite])`,
-where `loungeSite` is exported by `@scenurgy/furniture-pack/site-lounge`.
-The checked lock is
-`f0cd440db08abdc0d22d69b859e7d9d90eafd8b75a275513550fbb5a328d6bb7`.
-The exact optional link also admits the
-[editable lounge example](../../../../apps/client/player/examples/native-lounge.json)
-through Custom presets. It does not change Standard, the default provider
-roster, or the available authoring tools.
-
-The [focused generation test](../../../../tests/integration/generation/site-native-lounge.test.ts)
-recovers a two-bay and a four-bay sofa over separate retained fitted
-floors, checks their actual feet, both Site detail tiers, and independent
-Havok and optical cushion hits. A smaller occupied room zone accepts an
-abstract rest supplier, but will not substitute it for a hard sofa pin.
-This checks static rest furniture, not animation or sitting simulation.
-
-Reproduce locally with
-`npx vitest run tests/integration/generation/site-native-lounge.test.ts --minWorkers=1 --maxWorkers=1 --no-file-parallelism`.
-
 ## Native Models review
 
 ![Rolled-arm sofa · Club · native Babylon HD](context.jpg)

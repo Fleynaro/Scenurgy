@@ -22,7 +22,7 @@ const packs = import.meta.glob<{ default: readonly GalleryBuilder[] }>([
   "../../asset-packs/buildings/gallery.ts",
   "../../asset-packs/levels/gallery.ts",
   "../../asset-packs/nature/gallery.ts",
-  "../../asset-packs/settlement/gallery.ts",
+  "../../asset-packs/cosmos/gallery.ts",
 ]);
 
 function source() {
@@ -42,7 +42,7 @@ it("renders true package pictures, a sibling enlarge action and a separate manua
     "buildings/houses",
     "nature/vegetation-scatter",
     "levels/corridor",
-    "settlement/site-surface",
+    "cosmos/space-system",
   ]) {
     const item = catalog.items.find((card) => card.key === key);
     assert(item?.heavy, key);
@@ -64,12 +64,12 @@ it("renders true package pictures, a sibling enlarge action and a separate manua
     expect(actions).toContain("Generate preview for " + item.name);
     expect(actions).not.toContain("href=");
     expect(html).not.toContain("preview-frames");
-    if (key === "settlement/site-surface") {
+    if (key === "cosmos/space-system") {
       assert(poster?.cpuDefault);
-      expect(poster.url).toContain("settlement--site-surface.png");
+      expect(poster.url).toContain("cosmos--space-system.png");
       const pixels = readFileSync(
         new URL(
-          "../../apps/client/gallery/default-previews/settlement--site-surface.png",
+          "../../apps/client/gallery/default-previews/cosmos--space-system.png",
           import.meta.url,
         ),
       );
@@ -93,7 +93,7 @@ it("renders true package pictures, a sibling enlarge action and a separate manua
 
 it("never queues a cold image on a passive lookup and labels unavailable enlargement honestly", async () => {
   const { catalog } = await discover(packs);
-  const item = catalog.items.find(({ key }) => key === "settlement/site-surface");
+  const item = catalog.items.find(({ key }) => key === "cosmos/space-system");
   assert(item);
   const { port, release } = source();
   const job = { kind: "cover", key: item.key } satisfies PreviewJob;

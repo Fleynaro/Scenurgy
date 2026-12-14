@@ -1,12 +1,16 @@
-# Independent design review: isolated vector generation
+# Independent review: vector generation design and holdouts
 
-**Scope.** Reviewed the original Director brief and the Stage 1 baseline at `95567b10`. This is a gate on the *design*, not a claim about code, visual quality, performance or release readiness.
+**Scope.** This is a design review against the director brief, not a claim about code, visual quality, performance or release readiness. See the [canonical design](VECTOR_WORLD_GENERATION_PLAN.md) and [recorded browser evidence](../apps/client/generation/README.md).
 
 **Expressiveness is not unbounded search.** All valid combinations of supported map primitives (points, paths, N-gons, scoped stock, counts, contexts and level anchors) use one public pipeline. Do not whitelist scenarios. This does not include arbitrary relational predicates, unlimited budgets or physically impossible demands. Distinguish malformed input, unsupported feature/class, geometric contradiction, and exhausted work budget with the responsible feature IDs/fields. Never silently erase, shift or weaken a hard input. A budget refusal is not proof of impossibility.
 
-## Why the prior evidence did not establish the requested result
+## What constitutes evidence
 
-The Stage 1 status file itself separates 110 premises from actual occupied area (a little over 12% gross ground slabs), a suspended deck with 3.955 m clearance from a connected interchange with approaches, and loading a distant signed survey from discovering a fresh city. The new path needs to measure what is *present and usable*, not just what was requested, counted, connected in metadata or shown in a preview. Do not route this through the old solver to pass a familiar test.
+A count of premises does not measure occupied ground. A visible elevated deck
+does not establish a traversable interchange. Loading a distant authored
+survey is not discovery of a fresh city from the seed. Measure what is
+present, continuous and usable, not what was requested, connected in a
+debug diagram or shown at one angle.
 
 ## Independent holdouts for implementation
 
@@ -14,7 +18,7 @@ Use generated inputs as well as examples. Freeze test seeds and assertions outsi
 
 | Failure to guard against | Probe and observable pass condition |
 |---|---|
-| Accidental P20 reuse | Start from the new public editor page and follow its main and Worker imports. No runtime edge into old planning, rule, specialist or World execution, including indirect pack barrels. A public pack adapter yielding real geometry and physical measurements is allowed; screenshots, example lookup tables or World receipt rewrites are not the new path. |
+| Runtime boundary leak | Follow actual imports from the editor and worker, including lazy provider chains. Only the pure authoring subpath runs before demand. Native geometry builders and neutral SDK/infrastructure are allowed; durable write authority, unrelated pack content and unsafe map payloads are not. |
 | Only presets work | Generate from an empty drawing at multiple seeds; request a negative-coordinate remote city window before the origin. Change only a local polygon. Unaffected remote pages stay byte-equivalent after stable ordering. No work proportional to distance, polygon area or a long line's bounding box. |
 | Silently losing the Director's intent | Concave district with a notch, two overlapping areas, one exactly pinned oriented building and an area class/count spanning chunks. Assert actual pivots/attributes and global count, including after eviction; bounds respect the polygon, not its AABB. Self-crossing polygon, zero-length edge, non-finite coordinates, impossible dry pin inside hard water, unknown class, exhausted work budget, impossible quantity and unsupported relations/tags each produce a stable attributable error; normalize only representation-preserving edits such as winding. No partial success presented as complete. |
 | Cracks, duplicates and disappearing owners | Compare a joined window to individual signed pages in reverse completion order, one versus several Workers, including mixed LOD and an object centered outside the visible page. Exactly one visible instance per key, no missing overhang, equal shared heights, consistent normals, cross-sections and water. Cancel an old revision in flight; it cannot replace a newer one. |
@@ -32,13 +36,18 @@ Use generated inputs as well as examples. Freeze test seeds and assertions outsi
 - Preserve zero-valued child controls under a nonzero inherited context. Contradictory duplicate yaw instructions on one pin, an unknown relation and a non-finite material parameter each have a distinct invalid input, not an accepted map with missing data.
 - Reverse completion order and transfer a multi-part packet whose meshes share typed buffers. Re-request after eviction and compare final transforms and buffers. A Worker cannot serve an already detached or stale cached buffer.
 
-## Isolation test contract
+## Dependency test contract
 
-Build just the real vector editor HTML (`apps/client/generation.html`) and its actual Worker (`apps/client/generation/generation.worker.ts`) in memory with Vite. At Rollup buildEnd walk resolved static **and dynamic** imports from each new entry, including lazy provider modules (Worker plugin registration is separate). Fail on runtime links to old packages/generation, solver, spatial-solver, rule-sdk, world, Stage-specific coordinators/hosts or pack specialists/semantics. Print an import chain on failure. Type-only edges vanish after transformation. Allow pure SDK/contracts and native pack construction leaves, even if a sibling export in the same package serves Stage 1. A re-export barrel that reaches a prohibited runtime subsystem is not a pure leaf. Reject an empty graph or missing Worker. Do not scan unrelated legacy pages: they legitimately import their existing generators. The old production boundary rejects retired readers only and is not sufficient here.
+Build the [editor HTML](../apps/client/generation.html) and its actual
+[Worker](../apps/client/generation/generation.worker.ts) with Vite. Walk resolved
+static and dynamic imports, including lazy provider adapters. Reject an empty
+graph and missing Worker. A re-export barrel is not a pure leaf if it activates
+unrelated runtime. The first-use Home path must enter this same editor.
+Keep Models and Studio separate from generation.
 
 ## Review findings
 
-- §§1–2 separate the requested geometric experiment from the existing P20 writer, define a public cold editor path and give measured placement priority over infill. Source-level quotas and pending offscreen assignments address the common error of interpreting success on one page as global success.
+- §§1–2 separate observer geometry from durable authority, define a public cold editor path and give measured placement priority over infill. Source-level quotas and pending offscreen assignments address the common error of interpreting success on one page as global success.
 - §3 explicitly restricts heavy work to a bounded pool and makes station-dependent border decisions independent of completion order. Review expanded the proposed nine extra owners to a full 16-page perimeter around a 3×3 window. The independent 96 MiB CPU geometry cap and explicit one-page/alternate LOD recovery prevent treating a truncated window as valid. A response's version alone must not authorize stale installation.
 - §4's route and terrain requirements are strong enough to reject disconnected bridge props, painted cave entrances and flat placeholder cities. Keep measurements independent of the graph's declarations.
 
@@ -47,4 +56,4 @@ Build just the real vector editor HTML (`apps/client/generation.html`) and its a
 
 ## Verdict
 
-**PASS for implementation.** Reviewed the full plan, including the revised dependency and memory limits, against the original brief. No remaining architectural blocker. The prior gate on production changes may open on the isolated feature branch only. This approves the design, not the implementation: no runtime test has passed by virtue of this review, and none of the listed acceptance checks can be claimed without evidence.
+**PASS for implementation.** Reviewed the full plan, including the revised dependency and memory limits, against the original brief. No remaining architectural blocker. This approves the design, not the implementation: no runtime test has passed by virtue of this review, and none of the listed acceptance checks can be claimed without evidence.

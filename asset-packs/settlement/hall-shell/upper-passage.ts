@@ -1,10 +1,10 @@
 import type { PrismBuffers, ArchitecturalPrism } from "../geometry/prism-mesh";
 import { emitPrismBuffers, prismCounts } from "../geometry/prism-mesh";
 import { prismRecord, readPrismStream } from "../geometry/prism-stream";
-import { readFaces } from "@scenurgy/generation/routes/mesh";
-import type { Face, Point, RouteMesh } from "@scenurgy/generation/routes/mesh";
-import { inspectRouteStrip } from "@scenurgy/generation/routes/strip";
-import type { WalkMouth } from "@scenurgy/generation/routes/joint";
+import { readFaces } from "@scenurgy/asset-sdk/geometry-evidence/mesh";
+import type { Face, Point, RouteMesh } from "@scenurgy/asset-sdk/geometry-evidence/mesh";
+import { inspectRouteStrip } from "@scenurgy/asset-sdk/geometry-evidence/strip";
+import type { WalkMouth } from "@scenurgy/asset-sdk/geometry-evidence/joint";
 import { checkHallAnchor, hallShellProfile } from "./profile";
 import type { HallShellRequest } from "./profile";
 

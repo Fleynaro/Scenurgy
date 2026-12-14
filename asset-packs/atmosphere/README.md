@@ -10,7 +10,7 @@ const field = daylight.prepare({ hour: 5.5, daySeconds: 1200, latitude: -32, vis
 const lighting = field.sample(50); // 06:30 local solar time
 ```
 
-An environment field projects conditions; it neither places an object nor supplies authoritative weather to a semantic rule. It is deliberately **not** a candidate for a geometry operation or a forged sky collider. Installation consists of the public versioned SDK provider exported by this workspace. A replacement may implement the same projection contract without modifying any semantic solver, catalog pin, saved layout or scene-specific recipe.
+An environment field projects conditions; it neither places an object nor supplies authoritative weather to generation. It is deliberately **not** a candidate for a geometry operation or a forged sky collider. Installation consists of the public versioned SDK provider exported by this workspace. A replacement may implement the same projection contract without modifying any semantic solver, catalog pin, saved layout or scene-specific recipe.
 
 [Optical transport checks](../../tests/unit/atmosphere.test.ts) exercise poles, off-Earth declinations, horizon transitions, negative inputs, independent phase geometry, sparse controls and seek invariance. Run `npx vitest run tests/unit/atmosphere.test.ts`. The tested field alone is not evidence of a rendered image, observed weather or mobile throughput.
 

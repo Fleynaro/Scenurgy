@@ -5,8 +5,6 @@ import { type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { acceptsKey, discover, readSettings } from "../../apps/client/gallery/catalog";
 import { Parameters } from "../../apps/client/gallery/Parameters";
 import { presetCard, presetIndex, presetLink } from "../../apps/client/gallery/preset-links";
-import { PreviewExamples } from "../../apps/client/player/examples/PreviewExamples";
-import { examples } from "../../apps/client/player/examples/catalog";
 
 const instrument: GalleryBuilder = {
   id: "scope",
@@ -126,27 +124,5 @@ describe("trusted gallery preview links", () => {
   ])("does not accept URL controls or ambiguous selectors (#%#)", (selector) => {
     const query = new URLSearchParams("model=optics%2Fscope&preset=" + selector);
     expect(presetIndex(instrument.presets, query)).toBeNull();
-  });
-
-  it("renders Cosmos in a separate group without installing any of these as world drafts", () => {
-    const menu = renderToStaticMarkup(createElement(PreviewExamples));
-    expect(menu).toContain("without terrain");
-    expect(menu).toContain("new tab");
-    expect(menu).toContain('target="_blank" rel="noopener noreferrer"');
-    expect(menu).not.toContain("<button");
-    expect(menu).not.toContain("layout=");
-    for (const name of [
-      "Solar System",
-      "Binary dawn",
-      "Exoplanet moons",
-      "Rubble stream",
-      "Galactic encounter",
-      "Stellar nursery",
-    ]) {
-      expect(menu).toContain(
-        'href="' + presetLink("cosmos/space-system", name).replaceAll("&", "&amp;") + '"',
-      );
-      expect(examples.some((example) => example.title === name)).toBe(false);
-    }
   });
 });

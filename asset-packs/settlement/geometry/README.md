@@ -10,4 +10,4 @@ Provides the exact lower-level prism emitter, surfaced streams and independent c
 and an interior aperture at an exact integer-millimetre threshold. It checks frame, orientation,
 clear width, headroom and interior reach without referring to a particular shell or site. This is
 a static seam check: the caller still owes the actual surface and solid proof from both builders.
-See [perpendicular and perturbed boundary tests](../../../tests/integration/settlement/flush-entrance.test.ts).
+The geometric evidence contract is independent of the room and pavement builders.

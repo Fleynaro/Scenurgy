@@ -49,7 +49,7 @@ import {
 } from "@scenurgy/star-wars-pack";
 import { walkInConsoleSymbols } from "@scenurgy/star-wars-pack/props/invisible-hand/walk-in-console";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
-import { loadWorkerCatalog } from "../../../apps/client/compute/logic/logic-input";
+import { loadWorkerCatalog } from "../../../apps/client/assets/committed/worker-catalog";
 
 /** @param packs - Selected manifest data. @returns The live worker catalog and its digest-checked executable registry. */
 async function install(...packs: readonly Pick<PackPin, "namespace" | "version">[]) {

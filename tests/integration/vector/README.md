@@ -1,0 +1,19 @@
+# Vector world generation integration
+
+Run `npm run test:vector` from the checkout root. The tests call the shipping
+authoring and generation modules and require emitted provider geometry, not
+test-created outlines or designer names.
+
+- [Dependency boundary](isolation.test.ts): verifies the deployed world
+  entry, the installed workspaces and Vite's independently resolved client
+  and module-worker graphs.
+- [Metropolis geometry](metropolis.test.ts): actual slab area, varied
+  oriented native buildings, stable placement across three geometry tiers.
+- [Distant discovery](remote-discovery.test.ts): native streets and
+  buildings from local signed requests without generating the origin.
+- [Authored footprints](footprint.test.ts) and [context](context.test.ts):
+  exact requirements, quota ownership, diagnostics and local overrides.
+- [Exterior](../vector-terrain.test.ts) and [interior](../vector-interiors.test.ts):
+  measurable natural passages, seams, openings, stairs and furnished rooms.
+- [Browser workflow](../../browser/vector-editor.spec.ts): the real Home
+  action, map editor and Babylon preview with automatic chunk demand.

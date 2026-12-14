@@ -2,7 +2,7 @@ import type { AssetRig, MotionRequest } from "@scenurgy/asset-sdk";
 import { expect, it } from "vitest";
 import manifest from "@scenurgy/animations-pack/manifest";
 import { HumanMotionBuilder, humanMotion } from "@scenurgy/animations-pack";
-import { installGenerationPacks } from "@scenurgy/generation/installation";
+import { installAssetPacks } from "@scenurgy/asset-runtime";
 
 const rig: AssetRig = {
   joints: [
@@ -73,7 +73,7 @@ const request: MotionRequest = {
 };
 
 it("retargets an unseen moving support with independent speech, marker and interference", async () => {
-  const [builder] = await installGenerationPacks([manifest]).motions();
+  const [builder] = await installAssetPacks([manifest]).motions();
   expect(builder).toBe(humanMotion);
   const score = humanMotion.compile(rig, request);
   const second = new HumanMotionBuilder().compile(rig, structuredClone(request));

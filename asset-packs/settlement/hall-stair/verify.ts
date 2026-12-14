@@ -21,7 +21,7 @@ function measureFlight(
   const riseMm = first.yMm - floorMm,
     goingMm = first.toXmm - first.fromXmm,
     clearWidthMm = first.maxZmm - first.minZmm;
-  // These are the Stage 1 reference walker bounds. This fixture does not prove that arbitrary
+  // These are the reference walker bounds. This fixture does not prove that arbitrary
   // stairs that exceed them are impossible for every actor.
   if (riseMm < 150 || riseMm > 200 || goingMm < 250 || goingMm > 320 || clearWidthMm < 700) return;
   let x = first.fromXmm,

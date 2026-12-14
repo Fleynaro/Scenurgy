@@ -5,38 +5,20 @@ test.beforeEach(async ({ page }) => {
     await page.context().addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
 });
 
-test("a named Cosmos preview opens in Asset Browser without replacing the world draft", async ({
+test("a non-default Cosmos preset bookmark opens directly in the Asset Browser", async ({
   page,
 }, info) => {
-  await page.goto("/world.html");
-  const seed = page.getByLabel("World seed");
-  await seed.fill("70145");
-  await page.getByText("Ready-made examples", { exact: true }).click();
-  const cosmos = page.getByRole("region", { name: "Cosmos" });
-  await expect(cosmos.getByRole("link", { name: "Solar System", exact: true })).toHaveAttribute(
-    "href",
-    "/models.html?model=cosmos%2Fspace-system&preset=Solar+System",
-  );
-  await page.locator("#ready-examples").screenshot({ path: info.outputPath("examples.png") });
-
-  // A non-default selection distinguishes real named support from a link
-  // that ignores its query and happens to display the first system.
-  const opened = page.context().waitForEvent("page");
-  await cosmos.getByRole("link", { name: "Binary dawn", exact: true }).click();
-  const gallery = await opened;
-  await expect(gallery.locator('[data-model="cosmos/space-system"]')).toBeVisible({
+  // A non-default selection proves that the URL restored a genuinely named
+  // preset, rather than ignoring it and displaying the first system.
+  await page.goto("/models.html?model=cosmos%2Fspace-system&preset=Binary+dawn");
+  await expect(page.locator('[data-model="cosmos/space-system"]')).toBeVisible({
     timeout: 30000,
   });
-  await expect(gallery.locator("#model-preset option:checked")).toHaveText("Binary dawn");
-  await expect(gallery.getByLabel("3D model")).toHaveAttribute("data-ready", "true", {
-    timeout: 30000,
-  });
-  await expect(gallery.getByRole("alert")).toHaveCount(0);
-  await gallery.getByLabel("3D model").screenshot({ path: info.outputPath("binary-dawn.png") });
-  await gallery.close();
-  await expect(seed).toHaveValue("70145");
-  await expect(page.getByRole("button", { name: "Two roofs", exact: true })).toBeVisible();
-  expect(page.workers()).toHaveLength(0);
+  await expect(page.locator("#model-preset option:checked")).toHaveText("Binary dawn");
+  const canvas = page.getByLabel("3D model");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30000 });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await canvas.screenshot({ path: info.outputPath("binary-dawn.png") });
 });
 
 test("Solar System and an exact custom arrangement both render without a terrain draft", async ({

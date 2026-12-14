@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 const path = "/models.html";
-const cover = '[data-builder="settlement/site-house"] .model-cover';
+const cover = '[data-builder="settlement/gable-cottage"] .model-cover';
 /** @param page - Live production or development workbench. Wait for geometry, textures and shader readiness. */
 async function painted(page: Page) {
   await expect(page.locator(".stage-info")).toContainText("triangles", { timeout: 30000 });
@@ -44,12 +44,15 @@ test("a lazy catalog keeps stills, enlargement, optional azimuth and generation 
   const slot = page.locator(cover);
   await slot.hover({ position: { x: 7, y: 58 } });
   await expect(page.locator(".preview-frames")).toHaveCount(0);
-  const enlarge = page.getByRole("button", { name: "Enlarge preview for House", exact: true });
+  const enlarge = page.getByRole("button", {
+    name: "Enlarge preview for Gable cottage",
+    exact: true,
+  });
   await enlarge.click();
-  const modal = page.getByRole("dialog", { name: "House preview" }),
+  const modal = page.getByRole("dialog", { name: "Gable cottage preview" }),
     strip = modal.locator(".preview-frames");
   await expect(modal).toBeVisible();
-  await expect(modal.getByRole("img", { name: "Preview of House" })).toBeVisible();
+  await expect(modal.getByRole("img", { name: "Preview of Gable cottage" })).toBeVisible();
   await expect(strip).toHaveCount(0);
   await expect(page.locator("canvas")).toHaveCount(0);
   await expect(page).toHaveURL(/\/models\.html$/u);
@@ -68,7 +71,7 @@ test("a lazy catalog keeps stills, enlargement, optional azimuth and generation 
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
   await expect(enlarge).toBeFocused();
-  await page.getByRole("button", { name: "Favorite House", exact: true }).click();
+  await page.getByRole("button", { name: "Favorite Gable cottage", exact: true }).click();
   await page.getByRole("button", { name: "Favorites", exact: true }).click();
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.getByRole("button", { name: "Clear all" }).click();
@@ -80,7 +83,7 @@ test("a lazy catalog keeps stills, enlargement, optional azimuth and generation 
   await expect(page.getByText("No matching models")).toBeVisible();
   await page.getByRole("button", { name: "Reset filters" }).click();
   await page.getByLabel("Preview loading").selectOption("manual");
-  const heavy = page.locator('[data-builder="settlement/site-surface"]');
+  const heavy = page.locator('[data-builder="cosmos/space-system"]');
   const trees = page.locator('[data-builder="nature/vegetation-scatter"]');
   await expect(trees.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
   const treesPreview = trees.getByRole("button", { name: /^Enlarge preview for/u });
@@ -92,7 +95,7 @@ test("a lazy catalog keeps stills, enlargement, optional azimuth and generation 
   await expect(trees.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
   await expect(heavy.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
   await expect(heavy.locator("img")).toHaveCount(1);
-  const generate = heavy.getByRole("button", { name: "Generate preview for Surveyed site" });
+  const generate = heavy.getByRole("button", { name: "Generate preview for Space system" });
   await generate.focus();
   await expect(generate).toHaveCSS("opacity", "1");
   await generate.press("Enter");
@@ -110,7 +113,7 @@ test("an isolated view replaces geometry, retains navigation and inspects the cu
   await page.goto(path);
   await page.getByLabel("Asset pack").selectOption("settlement");
   await page.getByRole("button", { name: "Architecture", exact: true }).click();
-  await page.getByRole("link", { name: "House", exact: true }).click();
+  await page.getByRole("link", { name: "Gable cottage", exact: true }).click();
   await painted(page);
   const canvas = page.getByLabel("3D model");
   const original = await canvas.elementHandle();
@@ -124,11 +127,16 @@ test("an isolated view replaces geometry, retains navigation and inspects the cu
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(status).toHaveAttribute("data-triangles", first, { timeout: 15000 });
   await page.getByLabel("Live update").uncheck();
-  await page.getByLabel("Design period value").fill("0.67");
-  await page.getByLabel("Design period value").press("Enter");
+  await page.getByLabel("Geometry view").selectOption("timber");
   await expect(status).toHaveText("Draft not applied");
   await page.getByRole("button", { name: "Regenerate", exact: true }).click();
   await painted(page);
+  await expect(status).not.toHaveAttribute("data-triangles", first);
+  // Use the complete cottage for optical picking; the exposed joinery is sparse.
+  await page.getByLabel("Geometry view").selectOption("assembly");
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await painted(page);
+  await expect(status).toHaveAttribute("data-triangles", first);
   expect(await original?.evaluate((n) => n.isConnected)).toBe(true);
   const day = await canvas.screenshot();
   await page.getByRole("button", { name: "Night", exact: true }).click();

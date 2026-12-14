@@ -96,7 +96,6 @@ body {
 .home-settings-opener,
 .home-start,
 .home-primary,
-.home-continue,
 .home-card-icons,
 .home-card-symbol,
 .home-footer,
@@ -259,8 +258,7 @@ body {
   gap: 10px;
   margin-top: clamp(23px, 2.3vw, 34px);
 }
-.home-primary,
-.home-continue {
+.home-primary {
   min-height: 46px;
   justify-content: center;
   gap: 9px;
@@ -282,19 +280,7 @@ body {
 .home-settings .home-primary:hover {
   background: color-mix(in srgb, var(--accent), white 20%);
 }
-.home-shell .home-continue {
-  border-color: #536665;
-  background: rgb(16 30 34 / 84%);
-}
-.home-continue svg {
-  color: var(--muted);
-}
-.home-shell .home-continue:hover {
-  border-color: var(--accent);
-  background: #223535;
-}
-.home-primary:active,
-.home-continue:active {
+.home-primary:active {
   transform: translateY(1px);
 }
 .home-toolkit {
@@ -318,7 +304,7 @@ body {
 }
 .home-cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(10px, 1.35vw, 19px);
 }
 .home-card {
@@ -337,7 +323,7 @@ body {
   --card-ink: #d2c6ed;
   --card-well: #353346;
 }
-.home-card-composer {
+.home-card-studio {
   --card-ink: #b1d3da;
   --card-well: #273b40;
 }
@@ -496,7 +482,6 @@ body {
 :root[data-contrast="high"] .home-intro {
   color: var(--ink);
 }
-:root[data-contrast="high"] .home-continue,
 :root[data-contrast="high"] .home-card-symbol {
   border: 1px solid var(--line);
 }
@@ -585,8 +570,7 @@ body {
   .home-start {
     margin-top: 18px;
   }
-  .home-primary,
-  .home-continue {
+  .home-primary {
     min-height: 44px;
     padding: 0 15px;
     font-size: 0.88rem;

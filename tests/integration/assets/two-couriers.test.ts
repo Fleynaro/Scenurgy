@@ -17,7 +17,7 @@ import {
   parseWorldSeed,
 } from "@scenurgy/contracts";
 import { AssetRegistry } from "@scenurgy/asset-runtime";
-import { measureStaticPlacement } from "@scenurgy/generation";
+import { measureStaticPlacement } from "@scenurgy/asset-sdk";
 
 /** Load the shipment bytes and both manifest locks through the same ports the production coordinator sees. */
 async function install(reverse: boolean, missing = false) {
@@ -44,7 +44,13 @@ async function install(reverse: boolean, missing = false) {
   const model = (p: string, n: string, level: 0 | 1) =>
     readFile(
       new URL(
-        "../../../asset-packs/" + p + "/courier/" + n + "-" + (level === 0 ? "near" : "far") + ".glb",
+        "../../../asset-packs/" +
+          p +
+          "/courier/" +
+          n +
+          "-" +
+          (level === 0 ? "near" : "far") +
+          ".glb",
         import.meta.url,
       ),
     );

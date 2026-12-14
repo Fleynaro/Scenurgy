@@ -1,5 +1,4 @@
-/* Both active world routes share the same physical canvas and focus treatment.
-   No viewport settings are applied to the standalone Studio or main menu. */
+/* Shared shell geometry for the asset browser and diagnostic workspace. */
 .workspace [hidden] {
   display: none !important;
 }
@@ -14,8 +13,7 @@
 }
 .workspace-nav,
 .workspace-nav a,
-.viewer-bar,
-.world-actions,
+.probe-actions,
 .workspace button {
   display: flex;
   align-items: center;
@@ -123,45 +121,17 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.workspace .viewer-bar {
-  justify-content: space-between;
+.probe-layout [role="status"] {
   margin: 1rem 0 0.8rem;
-  gap: 1rem;
 }
-.viewer-bar #status {
-  margin: 0;
-  font-size: 0.97rem;
-}
-.viewer-bar button {
-  flex-shrink: 0;
-}
-.workspace .world-actions {
+.workspace .probe-actions {
   flex-wrap: wrap;
   margin-top: 0.8rem;
-}
-.world-screen .world-actions:has(#world-stop[hidden]) {
-  display: none;
-}
-.world-actions #world-stop {
-  margin-left: auto;
-}
-#terrain-camera-hint,
-#storage-status {
-  color: var(--muted);
-  margin: 0.8rem 0 0;
-  font-size: 0.9rem;
-}
-#storage-status:empty {
-  display: none;
 }
 .probe-layout output {
   display: block;
   font: 0.82rem/1.6 var(--mono, monospace);
   margin-top: 0.9rem;
-}
-.probe-layout #world-camera-control {
-  margin-top: 1rem;
-  display: block;
 }
 .route-loading {
   margin: 12vh auto;
@@ -182,17 +152,10 @@
   .workspace-nav .workspace-back {
     font-size: 0.82rem;
   }
-  .workspace .viewer-bar {
-    flex-wrap: wrap;
-    gap: 0.45rem;
-  }
   .workspace canvas {
     height: 50svh;
   }
-  .world-actions #world-stop {
-    margin-left: 0;
-  }
-  .world-actions > button {
+  .probe-actions > button {
     flex-grow: 1;
   }
 }

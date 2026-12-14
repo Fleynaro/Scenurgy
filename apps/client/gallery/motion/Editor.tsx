@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { GalleryValues, MotionProvider } from "@scenurgy/asset-sdk";
-import { installation } from "../../composition/installed-packs";
+import { installation } from "../../assets/installed-packs";
 import { Icon } from "../../ui/Icon";
 import type { Card } from "../catalog";
 import type { Viewer } from "../rendering";

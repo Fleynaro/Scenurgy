@@ -1,12 +1,15 @@
-# Design-level end-to-end tests
+# Design-level end-to-end verification
 
-[Documentation index](../README.md) · [Testing plan](../TESTING_PLAN.md) · [Stage 1 verification](../STAGE_1_WORLD_GENERATOR_PLAN.md#8-verification-fixtures-and-oracles)
+[Documentation](../README.md) · [Test plan](../TESTING_PLAN.md) · [Vector acceptance](../VECTOR_WORLD_GENERATION_PLAN.md#fixed-acceptance-matrix-independent-of-implementation-presets)
 
-These Markdown cases are architectural thought experiments, not executable tests or passing runtime evidence. They exercise the entire path from director intent and catalog discovery to semantic resolution, actual geometry, World commitment, streaming, runtime action and recovery.
+[Generation holdouts](GENERATION_GENERALIZATION.md) name useful combinations
+and independent checks against actual geometry, stream ownership and typed
+failure. These requirements do not themselves establish a test run. The
+[browser specs](../../tests/browser/README.md) and
+[integration specs](../../tests/integration/README.md) own executable evidence.
+Consult the [editor guide](../../apps/client/generation/README.md) for captured
+Babylon views, opening instructions and recorded limitations.
 
-- [E2E-001 — River city courier](E2E_001_RIVER_CITY_COURIER.md): route/bridge/parcel constraints, identity, deferred generation, action barriers, failure and recovery.
-
-Implement executable cases in the shared Vitest/Playwright harness when the corresponding milestones land. Keep the original counterexample, map assertions to existing gates, record deterministic inputs and independent oracles, and report actual execution separately in the [issue register](../PROJECT_ISSUES.md). The [ten Stage 1 presets](../STAGE_1_WORLD_GENERATOR_PLAN.md#generation-entry-and-ten-release-presets) complement these cases; do not replace negative or later-runtime tests.
-The [generalization protocol](GENERATION_GENERALIZATION.md) also has a [runtime matrix](../../tests/integration/generation/site-composition.test.ts). Its measurements cover the current bounded survey only.
-
-The [Standard provider inventory](STANDARD_PACK_COVERAGE.md) separates actual ordinary World coverage from installed choices and records a blocked physical outdoor approach.
+[Narrative stress cases](../NARRATIVE_DIRECTOR_STRESS_TESTS.md) are explicitly
+prospective and separate from static geometry: they need actual mechanics,
+history, control and recovery to count as playability evidence.

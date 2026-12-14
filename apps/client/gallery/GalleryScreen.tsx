@@ -164,8 +164,8 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
           <h1>Asset Browser</h1>
           <p>
             {items?.length} builders <span>·</span> {packs.length} asset packs
-            <a className="animation-shortcut" href="/world.html#preset-library">
-              <Icon name="grid" size={14} /> World presets
+            <a className="animation-shortcut" href="/generation.html">
+              <Icon name="map" size={14} /> New world
             </a>
             {rigged && (
               <a

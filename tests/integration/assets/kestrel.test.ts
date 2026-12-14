@@ -19,7 +19,7 @@ import {
   parseWorldSeed,
 } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
-import { measureStaticPlacement } from "@scenurgy/generation";
+import { measureStaticPlacement } from "@scenurgy/asset-sdk";
 
 /** @param value - Test-scoped durable identity. @returns Branded key. */
 const id = (value: string) => parseDurableId(value, "");

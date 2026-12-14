@@ -1,12 +1,4 @@
-import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import type { Vec3 } from "@scenurgy/contracts";
-import { WorldJournal } from "@scenurgy/world";
-import {
-  installedTerrainPortals,
-  restoreTerrainPortal,
-  terrainPortalDraft,
-  terrainPortalGeneration,
-} from "@scenurgy/nature-pack/portals";
+import { parseDurableId } from "@scenurgy/contracts";
 import { describe, expect, it } from "vitest";
 import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
 import type { TraversalProfile } from "../../../apps/client/physics/traversal";
@@ -26,7 +18,6 @@ const frame = parseDurableId("tests:ground-frame", ""),
   owner = parseDurableId("tests:support", "");
 const cover = { min: [-6, -2, -6], max: [14, 8, 14] } as const;
 const probe = { ...actor, maxDistance: 12 };
-const signal = new AbortController().signal;
 
 type Rect = readonly [number, number, number, number];
 /** Actual upward-facing support triangles: a narrow gap, grade or ledge is in the native
@@ -53,101 +44,6 @@ function floor(rect: Rect, height: (x: number) => number): IndexedContact {
 }
 
 describe("grounded traversal in the actual static Havok snapshot", () => {
-  it.each([
-    {
-      demand: { from: [2, 9.5] as const, to: [10, 9.5] as const, widthM: 3, headroomM: 3 },
-      direction: [1, 0] as const,
-    },
-    {
-      demand: { from: [9, 2] as const, to: [9, 11] as const, widthM: 2, headroomM: 2 },
-      direction: [0, 1] as const,
-    },
-  ])(
-    "walks a recovered aperture, stops before its solid backing, resets and walks back: $direction",
-    async ({ demand, direction }) => {
-      const { catalog } = await installedTerrainPortals();
-      const genesis = {
-        world: parseDurableId("tests:native-walker", ""),
-        timeline: parseDurableId("tests:root", ""),
-        catalog,
-        seed: parseWorldSeed(41007),
-        revision: 0,
-        nextSequence: 1,
-        writerEpoch: 1,
-      };
-      const journal = new WorldJournal(genesis);
-      const operation = await terrainPortalGeneration(journal);
-      expect(
-        await operation.handle(canonicalJson(terrainPortalDraft(journal.head(), demand)), signal),
-      ).toMatchObject({ kind: "Committed" });
-      const cold = WorldJournal.recover(genesis, {
-        head: journal.head(),
-        batches: journal.batches(undefined, 2),
-        receipts: journal.commandReceipts(undefined, 2),
-      });
-      const real = await restoreTerrainPortal(cold, signal);
-      if (!real) throw Error("Missing restored terrain contact");
-      const k = direction[0] === 1 ? 0 : 2;
-      await withNativeContacts(
-        {
-          frame: real.frame,
-          covered: { min: [0, -2, 0], max: [12, 7, 12] },
-          bodies: [{ owner: real.owner, contact: real.mesh.collision }],
-          profile: probe,
-        },
-        (_independent, { scene, domain }) => {
-          const walker = createGroundedTraversal(scene, () => domain, actor);
-          const from: Vec3 = [
-            demand.from[0] + direction[0] * 0.5,
-            real.metrics.floorMm / 1000 + 1,
-            demand.from[1] + direction[1] * 0.5,
-          ];
-          try {
-            expect(walker.reset(domain, from)).toMatchObject({
-              kind: "Placed",
-              pose: { support: real.owner },
-            });
-            for (let step = 0; step < 48; step++)
-              expect(walker.step(domain, direction).kind).toBe("Moved");
-            const inside = walker.snapshot();
-            if (!inside) throw Error("Expected accepted interior centre");
-            expect(inside.centre[k]).toBeCloseTo(8.5, 4);
-            expect(inside.centre[1]).toBeCloseTo(real.metrics.floorMm / 1000 + 0.92, 4);
-            // There is no key/magic name for a wall. Further user input meets the actual slab in
-            // either orientation, despite the commanded direction staying valid and unbounded in time.
-            let hits = 0;
-            for (let more = 0; more < 32; more++) {
-              const before = walker.snapshot(),
-                advance = walker.step(domain, direction);
-              if (advance.kind === "Blocked") {
-                expect(advance).toMatchObject({ reason: "obstacle", owner: real.owner });
-                expect(walker.snapshot()).toBe(before);
-                hits++;
-              }
-            }
-            expect(hits).toBeGreaterThan(0);
-            const axisEnd = k === 0 ? demand.to[0] : demand.to[1];
-            expect(walker.snapshot()?.centre[k]).toBeLessThanOrEqual(axisEnd - actor.radius + 1e-4);
-            // A cold player controller is a new lease. It may not trust an old support ID or
-            // native epoch, nor does repositioning it mutate/resubmit the saved World.
-            const resumed = createGroundedTraversal(scene, () => domain, actor);
-            try {
-              expect(resumed.restore(domain, inside)).toEqual({ kind: "Placed", pose: inside });
-              for (let step = 0; step < 48; step++)
-                expect(resumed.step(domain, [-direction[0], -direction[1]]).kind).toBe("Moved");
-              expect(resumed.snapshot()?.centre[k]).toBeCloseTo(from[k], 4);
-            } finally {
-              resumed.dispose();
-            }
-            expect(cold.head().commandCursor).toBe(1);
-          } finally {
-            walker.dispose();
-          }
-        },
-      );
-    },
-  );
-
   it("holds on an unsupported edge or a discontinuous riser and does not commit even a good first half", async () => {
     const other = parseDurableId("tests:ledge", "");
     // The starting foot ends at x=.15, so the next step from .0625 has a supported midpoint

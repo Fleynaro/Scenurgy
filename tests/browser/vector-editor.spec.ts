@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-test("Home opens independent vector authoring with reversible, editable primitives", async ({
+test("New world opens vector authoring with reversible, editable primitives", async ({
   page,
 }, info) => {
   const errors: string[] = [];
@@ -7,9 +7,10 @@ test("Home opens independent vector authoring with reversible, editable primitiv
   await page.goto("/");
   await expect(page.getByRole("link", { name: "New world" })).toHaveAttribute(
     "href",
-    "/world.html",
+    "/generation.html",
   );
-  await page.getByRole("link", { name: "Vector world generator" }).click();
+  await expect(page.getByRole("link", { name: "World composer" })).toHaveCount(0);
+  await page.getByRole("link", { name: "New world" }).click();
   await expect(page).toHaveURL(/generation\.html$/);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const board = page.getByRole("application", { name: "Vector drawing board" });
@@ -82,7 +83,7 @@ test("Generate reaches native workers, supports flight, fences invalid edits and
     workers.add(worker.url());
   });
   await page.goto("/");
-  await page.getByRole("link", { name: "Vector world generator" }).click();
+  await page.getByRole("link", { name: "New world" }).click();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const canvas = page.getByLabel("Generated 3D world");
   await page
@@ -128,7 +129,7 @@ for (const radius of ["0", "1"])
         errors.push(e.message);
       });
       await page.goto("/");
-      await page.getByRole("link", { name: "Vector world generator" }).click();
+      await page.getByRole("link", { name: "New world" }).click();
       await page
         .getByRole("combobox", { name: "Example" })
         .selectOption({ label: "Seed only · exterior" });

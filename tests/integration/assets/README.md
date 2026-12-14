@@ -16,12 +16,6 @@ The [industrial district](industrial-fixture.ts) reuses the apartment catalog an
 
 [Floor placement](floor-placement.test.ts) checks directed relations and exclusion zones against transformed stock, including reversed registration order and partial evidence.
 
-[Site geometry](site-geometry.test.ts) independently reads the union of both detail levels from transferred indexed vertices and compares it with the prepared local bounds for all 18 stock forms, all quarter turns, and one- or ten-metre surveys with off-centre placements.
-
-[Native site entrances](site-frontage.test.ts) reconstruct both pavement rims from the final indexed ground, door and bay surfaces on two cold mixed sites. They install the complete [near-tier contacts](../../../apps/client/rendering/site/physical-surfaces.ts) in one Havok scene per seed. Short rays check centre and edge support, and upright sweeps follow the approach both ways, stopping clear of closed doors and parked vehicles. An isolated bay retains its own pad but gets no imaginary road. Run `npm exec vitest run tests/integration/assets/site-frontage.test.ts`. This is exterior contact evidence, not an indoor passage or vehicle maneuver.
-
-[Cold site streaming](site-streaming.test.ts) commits mixed services on opposite banks, reopens the journal, then compares both current site detail levels through the client compute pool and a [local worker transport](site-transport.ts) with real transferable buffers. Tests for an optional catalog can pass an independently linked worker installation to the same transport without activating it in the player. SHA-256 over each owner, material and part's indexed vertex stream checks winding, position, normal and colour through strip retries, without depending on draw order or vertex numbering. The 5 MiB worker-page cap is not a bound on the joined scene, GPU memory or phone frame time. Run `npm exec vitest run tests/integration/assets/site-streaming.test.ts` separately from browser and device checks.
-
 The [Arclight cruiser tests](arclight.test.ts) open the installed pack through the public asset registry. Transverse slices count the actual engine outlets and bow prongs. A dorsal ray measures the surface revealed by the sliding flight bay covers. The 100-assignment matrix measures indexed hull lengths and bilateral beam extents for both parameter extremes and off-grid lengths. Separate cases cover repeatable geometry, bound liveries, light and detail controls, cancellation and resource limits. Run `npm run test:builder -- --provider arclight` or select one case in the [builder fixture catalog](../../../tools/provider-fixtures/README.md).
 
 The [Venator probes](venator.test.ts) share [indexed geometry measurements](starship-probes.ts) with Arclight. They check the paired towers, eight engine faces, deck openings, support geometry and resource budget in the [second cruiser family](../../../asset-packs/star-wars/spacecraft/ships/venator/README.md). Run `npm run test:builder -- --provider venator`.
@@ -72,98 +66,7 @@ The [rail fixture](train-fixture.ts) links the [train pack](../../../asset-packs
 
 [Species gallery](species-gallery.test.ts) validates and builds all 36 [presets](../../../asset-packs/characters/species/gallery.ts) at three detail levels. It checks decreasing triangle counts, skinned meshes, finish roughness and the facial channel count.
 
-The [signed group control](site-group.test.ts) replays the same 55 addresses
-through the individual and grouped transports, with every geometry stream
-checked against direct construction. Five 25-block windows move along X
-through 1, −1, −2, 0 and 1. After overlap the bursts contain 25, 10, 5, 10 and
-5 owners. Prearranged groups of up to three produce 22 worker dispatches
-including the cold open instead of 55. This is a deterministic transport
-check, **not** a wall-clock benchmark. The independent
-[two-axis native run](site-turnaround.test.ts) allows real completion
-order to vary and compares the counter with actual sends.
-
-[Signed avenue readback](site-avenue.test.ts) creates two [new opt-in Worlds](site-avenue-world.ts),
-one west of the survey and one a million stations east. It compares the
-unchanged closed assignment, checkpoints, relinks the providers in reverse
-order, and reads every occupied street or parcel page in both orders through
-the transferred worker protocol. Corrupt or unauthorized witnesses must not
-advance the journal. Run `npm exec -- vitest run tests/integration/assets/site-avenue.test.ts`.
-These are explicit installations, not bundled browser or native checks.
-
-[Street support](site-avenue-support.test.ts) checks the preceding two
-Worlds at the original outlet and on signed pages. It requires full split
-lanes on **both** sides of each junction and at a separate page cut. The
-[shared corner edit](../settlement/dry-cuts.ts) removes 0.125 mm while
-leaving the centreline unchanged. Pairing a good draw with that contact or
-the converse must fail. A real Havok preparation refuses both cuts without
-binding new bodies or retiring a valid shape. These are preflight checks,
-not evidence of a completed actor journey.
-
-[Native street circuit](site-avenue-walk.test.ts) carries a real local walker
-from the west World over its original street and entire two-ended signed
-branch, then traverses the circuit the other way before returning to the
-local scene. It checks ownership, position, pavement height and tick transfer,
-including 44 handoffs, 220 evictions, 157 recooks and both junction failures.
-The direct short rays preserve the original failure at world X −73.402 m,
-Z −66.650 m and the two neighbouring owners. Run
-`npm exec -- vitest run tests/integration/assets/site-avenue-walk.test.ts`.
-This uses real Havok with a null renderer, not a phone or frame-time trial.
-
-[Remote support](site-avenue-remote.test.ts) chooses the first consecutive
-perpendicular owner cuts inside one resident window of the cold east World.
-It makes that choice before reading the surfaces. Two independent scenes
-receive the same 25 pages in opposite orders. A new traveller starts only
-on already verified remote support, traverses the turn and walks back
-without resetting. A shortened lane on any of the four signed approaches
-must not disturb their current pose. This is not a journey over the
-million-station gap or a camera teleport between surveys.
-Run `npm exec -- vitest run tests/integration/assets/site-avenue-remote.test.ts`.
-
-[Paired route transfers](site-connector-worker.test.ts) use [independently
-installed readers](connector-transfer.ts) for the west and south Worlds.
-They compare local batches and each selected signed block after recovery,
-including all street pages, every plot's center and a repeated cold read.
-The worker scheduling adapter is local; buffer ownership, packet digests,
-pool admission and worker-side verification use the real implementations.
-Copies, missing authority, foreign locks, altered arms and DTO flags cannot
-produce a paired transfer. No bundled edition, physical crossing or browser
-is exercised. Run
-`npm exec -- vitest run tests/integration/assets/site-connector-worker.test.ts`.
-
-[Paired support](site-connector-support.test.ts) places the nearest marked
-station four cells inside the survey, then reopens the two cold Worlds
-through those same transfers. It preserves both directions of every arm.
-A [station-side cut](../settlement/dry-cuts.ts) uses the incident triangle's
-centroid, not the first equal rim coordinate. Removing the final 0.125 mm
-at one corner on the inward half immediately before the outlet must fail
-for each axis, even if **only** the opaque or **only** the solid stream is
-deficient. Real Havok shapes are prepared without publishing bodies.
-This is not a walking or presentation trial.
-Run `npm exec -- vitest run tests/integration/assets/site-connector-support.test.ts`.
-
-[Owned-plan circuits](site-connector-walk.test.ts) and the original west
-trial use a [single traversal harness](site-street-walk.ts). Each paired
-World first rejects a visitor carrying equal plan bytes but no ownership
-of the measured survey, even when both sessions share one exact mesh.
-A newly admitted actor then starts on its own survey, walks the inferred
-arm, both signed junctions and the home leg, and walks the loop in
-reverse. Every rebase checks the measured actor and its tick. Short rays
-separately probe both shoulders and the centre of the old inward arm.
-
-These are independent trips, not one longer path. At 4.3 m pitch and
-41 analogue steps per station, west covers 1,427.6 horizontal metres
-(13,612 ticks, 44 handoffs, 220 evictions and 157 recooks); south covers
-1,376 horizontal metres (13,120 ticks, 40 handoffs, 200 evictions and
-143 recooks). The original unpaired west control retains its own exact
-13,120 ticks, 44 handoffs, 220 evictions and 157 recooks.
-
-Each paired World was issued through the compute transport. Native pages for
-these circuits are constructed directly from the single recovered
-projection. These are actual null-renderer Havok sessions, not browser
-frame-time, display publication or mobile measurements.
-Run `npm exec -- vitest run tests/integration/assets/site-avenue-walk.test.ts tests/integration/assets/site-connector-walk.test.ts`.
-
-[Standard frontier compute](site-frontier-compute.test.ts) holds actual terrain
-work while the production spectator prepares its Havok window. It checks
-single-worker admission, exact signed-source rebind after another reader,
-late-miss retirement, and an unchanged return to the original displayed meshes.
+[Measured route strips](route-strip.test.ts), [paired route joints](route-joint.test.ts),
+[flush entrances](flush-entrance.test.ts), [ground approaches](ground-approach.test.ts) and
+[solid paving](level-pavement.test.ts) verify shared geometric primitives independently
+of a world generator.

@@ -18,71 +18,27 @@
 
 [Performance cases](performance.test.ts) check ring wraparound, percentiles and monotonic timing without relying on wall-clock sleeps.
 
-[Rule declarations](rule-sdk.test.ts) exercise mixed obligations through the public gateway, alternative suppliers, typed groups and scoped overrides. [Pack rule digests](pack-rule-pins.test.ts) preserve five historical and active program bundles. Run `npx vitest run tests/unit/rule-sdk.test.ts tests/unit/pack-rule-pins.test.ts`.
-
 [Contract tests](contracts.test.ts) exercise canonical ordering, UTF-8 SHA-256, malformed values, limits, decimal seeds and independent keyed digests.
 
 [Wire tests](wire.test.ts) reject duplicate escaped JSON names, malformed syntax, excessive input, incompatible units and wrong identity forms before semantic processing.
 
 [Catalog tests](catalog.test.ts) use independent synthetic setting manifests to check exact pins, scoped aliases, type graph validation and cursor fencing. No provider execution occurs.
 
-[Inspector catalog tests](inspector-catalog.test.ts) match every shipped rule body and scoped vocabulary against its owning installation. They check retained floor types and pins, default protections, guarded effects, new provider subtypes and request-local rules.
-
-[Normalize tests](normalize.test.ts) admit the full twelve-constraint river-town example through the shared JSON/TS boundary, compare canonical order/seed/units, and check malformed or unauthorized requests. The fixtures are metadata only; no generated geometry is claimed.
-
-[Preset manifest tests](presets.test.ts) preserve all ten IDs, canonical default seeds and nonempty required capability/evidence metadata. They are not visual or world-generation acceptance tests.
-
-[Schema tests](wire-schema.test.ts) exercise structural export and grammar isolation; [artifact tests](artifact.test.ts) use an independent Node hash to validate actual byte snapshots. The normalize cases additionally exercise lexical rule/quantifier scopes, effect authority, structured values, instrumented phases and immutable IR.
-
 [World view tests](world-view.test.ts) exercise persistent index rotations and range reads, old snapshot isolation, subject tombstones and duplicate genesis rejection.
 
 [Preview reply tests](asset-preview.test.ts) exercise the transferred construction table, including parent cycles, missing bindings, duplicate identities and port limits before Babylon installation.
 
-[Static worker protocol cases](static-asset-protocol.test.ts) check the exact job fence, allocation cap and request-hash/trace correlation while preserving provider-native inputs and classified non-witnesses.
-
-[Finite search tests](finite-search.test.ts) compare the initial solver with independent exhaustive enumeration and check proof/unknown/budget distinctions and slice parity.
-
-[T04 intervals](interval.test.ts), [objectives](objective.test.ts) and [local rule grounding](rules.test.ts) test conservative arithmetic and independent finite witnesses, weighted priority scoring and incomplete evidence, independent rule supports and branch rebuilding. The finite-search tests additionally cover dynamic narrowing and cumulative propagation limits.
-
-[Scalar defaults](defaults.test.ts) verify precedence, mandatory pins, equal-rank conflict and rebuilding from independent supports. Finite search tests also verify exhaustive versus best-found ranking and preservation of hard-feasible candidates on budget exhaustion.
-
-[Specialist graph tests](specialist-graph.test.ts) compare the coordinator's component plan with an independent transitive closure matrix. They check both edge directions, input permutations, read deduplication, invalid producer references and input caps. A long chain and feedback ring exercise the explicit traversal stacks.
-
 [Compute pool tests](compute-pool.test.ts) drive the bounded one-slot client transport, cancellation and failure recovery using a controlled endpoint and virtual watchdog clock. Structured clone detaches the reference transfer, stale transport replies are injected after replacement, and cancellation from the result decoder closes its own diagnostic outcome.
-
-The [unit-policy regression](normalize.test.ts) compares complete admitted IR and hash for the same sketch in metres, centimetres and millimetres. It covers tight and broad grants, raw decimals that alias a binary64 bound, and rejection of fractional field indices. The [wire cases](wire.test.ts) exercise exact lattice ticks separately from continuous coordinates.
-
-[Logical worker result tests](logic-result.test.ts) refuse mismatched request hashes, traces and World writer stamps, and check terminal status, binding values and finite ranking evidence. Actual structured-clone transfer and solver execution are covered in the browser suite.
 
 [Asset SDK validation](asset-validation.test.ts) measures emitted triangle counts and buffer bytes directly. Negative controls exercise malformed part and support references, optical transmission, fracture mass and cap slots, missing material coverage, invalid winding and backing-store retention. These descriptor fixtures are independent of a renderer or provider class.
 
 [Beveled stock geometry](beveled-box.test.ts) welds actual vertex positions for independent closed-surface checks, measures the analytic bevel radius and checks cost and transformed extents. It covers collapsed core axes, a cheaper sharp level and preallocation failures. Provider visuals require their own fixture captures.
 
-[Commitment group cases](normalize.test.ts) verify JSON and typed canonical equality, hash changes under policy changes, rejection of repeated and unknown roots, preservation of unlisted requirements and exact host authorization. [Structural schema checks](wire-schema.test.ts) confirm the optional group shape and supported policies are visible to external consumers.
-
 [Coarse tree](coarse-tree.test.ts) reconstructs closed triangle topology, winding, normals, coverage and normalized bounds from the actual trunk and crown buffers.
 
 [Crossing deck tests](crossing-deck.test.ts) traverse indexed triangles in both real surface streams to measure open end portals, underside, footing seats and guard spacing. They corrupt one stream at a time and check equivalent triangulations, fixed memory bounds, placement precision and telemetry isolation.
 
-[Finite layout candidate assembly](finite-layout-proposal.test.ts) checks shared fresh identities, conflicting declarations, event ordering, count ceilings and ownership of detached data. It tests provisional World deltas, not physical feasibility.
-
-[Capability offer preparation](capability-offers.test.ts) exercises multiple independent realizations of one operation, exact and exhausted bounds, cancellation, provider refusal, and ambiguous offer IDs. Finite scope closure and independent F11 verification are different responsibilities.
-
 [Static surface projections](static-surface-projection.test.ts) validate actual render indices, frame translations and backing-store bounds before any GPU allocation.
-
-[Constructive goal closure](constructive-goals.test.ts) admits typed requests, derives bounded multistage role and relation requirements, checks exact authored reuse and independent supports, and runs the resulting constraints through a real logical session with absent, false and true evidence.
-
-[Site sketch operations](site-editor.test.ts) check explicit zero versus unknown samples, overlapping paint, reversible connected strokes, local identity and strict form decoding.
-
-[Site prompt tests](site-prompt.test.ts) expand counts, services, styles and painted regions through the existing composer reader, then check valid and reversed dependencies. [Model prompt tests](model-prompt.test.ts) exercise scoped parameter descriptions, whole-patch validation and error responses. Run `npx vitest run tests/unit/site-prompt.test.ts tests/unit/model-prompt.test.ts` without a provider key.
-
-[Constructive closure cases](constructive-goals.test.ts) compare direct, inferred and nested positive uses on false, missing and true measurements. They also check both endpoint premises, independent proof removal, finite slot alternatives, exact work boundaries and existing-only grants.
-
-[Population grounding](role-populations.test.ts) tests mixed-radix count traversal at the 4,096-fact boundary, exact external work accounting, empty populations, identity preservation and invalid resource limits.
-
-[Specialist execution](specialist-execution.test.ts) compares one-worker and reordered parallel schedules with an independent recurrence. It covers discovered dependencies, cycles requiring joint output, cancellation, stale evidence, failed ports and closure budgets.
-
-[Viewport presentation](viewport-presentation.test.ts) checks independent canvases, nested overlays, hidden-tab suspension and explicit paint barriers. The [inspector browser case](../browser/generation-inspector.spec.ts) checks a resize while covered and native draws after closing the modal.
 
 [Residential construction](house-parameters.test.ts) checks the typed house controls against the public editor, continuous style admission, malformed assignments and stable feature variation.
 
@@ -107,3 +63,10 @@ The [bus platform checks](bus-layout.test.ts) exercise 160 platform assignments,
 ### Motion
 
 [Installation](motion-registration.test.ts) checks lazy discovery and duplicate IDs. [Admission](motion-admission.test.ts) covers bounded data and temporal dependencies. [Pose compilation](motion-program.test.ts) checks speech, layered control, observations and gait envelopes. [Kinematics](motion-kinematics.test.ts) checks distances, swivel limits, static balance, contacts, additive poses and prerequisite order. [Runtime](motion-runtime.test.ts) verifies pinned restoration, clocked contact onset and adaptive display sampling. Run `npx vitest run motion` to include [catalog integration](../integration/motion-catalog.test.ts).
+
+### Vector world generation
+
+Use `npm run test:vector` for authoring, independent style overrides,
+provider choice, dense road parameters, signed ownership, edition-local
+viewport controls and Worker gateway checks. The integration suite separately
+requires real provider buffers, not placeholder meshes.

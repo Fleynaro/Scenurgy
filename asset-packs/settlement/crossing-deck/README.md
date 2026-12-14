@@ -1,6 +1,6 @@
 # Straight crossing deck
 
-[Settlement pack](../README.md) · [Public API](index.ts) · [Stage 1 construction and transport plan](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Executable examples](../../../tests/unit/crossing-deck.test.ts)
+[Settlement pack](../README.md) · [Public API](index.ts) · [Vector World design](../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Executable examples](../../../tests/unit/crossing-deck.test.ts)
 
 `buildCrossingDeck` constructs a timber bridge with a continuous riding surface, two stringers, seven transverse ties, and two complete side rails. Timber posts and four stone end piers carry the rails. Two full-width stone end abutments sit directly under the deck. There is **no rail between the two end piers**. The 3 m opening is traversable in the local geometry at both ends.
 

@@ -8,7 +8,7 @@
 
 ![Coarse evergreen reference grove, perspective and four sides](evergreen-review.png)
 
-This review sheet is from the [real WebGL2 fixture](../../../../tests/browser/tree-review.spec.ts), seed 41017, six 720×480 camera captures from the production-compiled code. The grove sits on the known 2% X / 3% Z support slope; orthographic close-ups isolate a single accepted tree against a plain backdrop to avoid foreground occlusion. The fixture reads both actual instanced GL draw sizes, picks a triangle of the selected crown and checks the instance key; the two meshes/materials are explicitly retired. The headless cloud diagnostic disabled unsupported gamepad access in the temporary browser harness; neither the client nor the checked-in test overrides device APIs. This is a coarse visual reference, not an approved image-diff baseline, physical-phone measurement or full-detail woodland.
+This review sheet is from the real WebGL2 inspection, seed 41017, six 720×480 camera captures from the production-compiled code. The grove sits on the known 2% X / 3% Z support slope; orthographic close-ups isolate a single accepted tree against a plain backdrop to avoid foreground occlusion. The fixture reads both actual instanced GL draw sizes, picks a triangle of the selected crown and checks the instance key; the two meshes/materials are explicitly retired. These are recorded development captures, not a current browser automation gate. This is a coarse visual reference, not an approved image-diff baseline, physical-phone measurement or full-detail woodland.
 
 See the [parent module](../README.md) for the installation and responsibility boundaries.
 

@@ -1,15 +1,10 @@
-# Player SDK
+# View contracts
 
-[Engine packages](../README.md) · [Installing a player presentation](../../apps/client/player/capabilities/README.md)
+[Packages](../README.md)
 
-A live view can supply a one-use `PlayerAmendment` with an inert review and explicit submit. After checked redisplay the current route can request a fresh port at the new head of the same root journal. An unresolved delivery exposes only an exact retry. A committed delivery exposes only a checked re-projection of the same journal. A terminal refusal has no retry of the old approval: the player verifies the unchanged World and its closed command history before reopening the original view and Save. Editing fields or closing the view retires its review signal. An optional `describeReview` can name the concrete selected option beside the verbatim admitted bytes. The [player session](../../apps/client/player/amendment.ts) takes no generation grant from a review, checkpoint or public command.
-
-`@scenurgy/player-sdk` is the public TypeScript contract for a bundled player presentation. The [registration and capability](index.ts) describe menu order, editable fields and Director prompt codecs, independently granted catalog editions, command admission, activation and disposal. A pack can use `allocatePlayerDraft` and `playerGenesis` to follow the shared host address convention. A restored source supplies the recovered journal and optional viewpoint. It grants no new generation command.
-
-An admission grant may include `graphIssue` for local editing. It receives the resolved operation, an already-admitted graph, strength and optional owner type. A message keeps the edit open for correction. Returning no message does not grant placement. Never serialize the callback or take it from a file or translator. The [editor](../../apps/world-host/request-editor/README.md) still validates the entire candidate with the caller's own grant.
-
-The [view contracts](view.ts) expose flight controls, inspection values and saved viewpoints independently of the renderer. Keep renderer and worker initialization in `open` and dispose resources when an attempt ends. Import the registration from the player bundle only. A pack's headless installation continues to expose its own catalog and specialists.
-
-An optional `editFields.link` may attach exact extra requirements to an otherwise editable form. The registration must verify the complete semantic hash before exposing a `LinkedPlayerFields` author. Its optional parameter views can disclose dependent values but must not duplicate them in field snapshots. Re-author with a fresh identity and the independently resolved edition. When a lossless round trip is impossible, keep the original advanced command active instead. See [the site presentation](../../apps/client/player/capabilities/site.player.ts).
-
-A registration can explicitly install optional authoring tools with their own labels and exact catalog digests under its **same** capability ID. They neither add menu types nor replace the initial form or a retained edition. The [registry](../../apps/client/player/capabilities/registry.ts) rejects a second owner for a tool pin and an ambiguous label. A file digest can only select a candidate: independent genesis, admission, worker lookup and runtime authority are still required. Keep operation and renderer imports lazy until the matching tool actually needs them.
+The [public view types](view.ts) describe a scoped camera flight session,
+presentation residency controls, picked surface data and optional observer
+bookmarks. The Models viewer and Vector World can reuse these contracts
+without sharing ownership of a preview, opening a journal, or deciding how
+a new world is generated. All mutable camera and input state belongs to the
+live renderer.

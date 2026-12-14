@@ -31,12 +31,7 @@ export type {
   ProviderReadRequest,
   ProviderResult,
 } from "./provider";
-export {
-  decodePlacedFloorRead,
-  placedFloorSupportQuery,
-  staticFloorSupportQuery,
-} from "./floor-support";
-export type { FloorEvidence, PlacedFloorEvidence, PlacedFloorSource } from "./floor-support";
+export type { FloorEvidence } from "./floor-support";
 export { validateBuiltAsset, validatePreparedAsset } from "./validation";
 export { validateProjectedAssetBindings } from "./projected-bindings";
 export type { AssetProjectionBindings } from "./projected-bindings";
@@ -135,3 +130,19 @@ export type {
 } from "./vertical-bearing";
 export type { FractureComponent, FractureRecipe } from "./gallery-fracture";
 export { galleryContactRadius } from "./gallery-fracture";
+
+export { triangleTouchesBox, type ClearanceBox } from "./clearance-box";
+export {
+  measureStaticPlacement,
+  type PlacementEvidence,
+  type StaticPlacement,
+  type StaticPlacementOptions,
+  type SurfaceSample,
+} from "./static-placement";
+export { readHorizontalDatum, type HorizontalDatumDemand } from "./horizontal-datum";
+export {
+  sealMeshLayer,
+  sealNumericMeshBuffer,
+  maxNumericMeshEvidenceItems,
+  type ContactRenderLayers,
+} from "./mesh-witness";

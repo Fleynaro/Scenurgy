@@ -43,7 +43,7 @@ The [committed asset worker](../../apps/client/assets/committed/worker-asset-reg
 
 The [worker registry](../../apps/client/assets/committed/worker-asset-registry.ts) resolves `registry.discover("frigate", { setting: starWarsSetting })` through the catalog. A second eligible provider would advertise the same output in a new pinned manifest and link its own operation. An explicit `star-wars:munificent-v1` pin still selects that design. This uses the same mechanism as the three cruiser classes. A frigate request cannot select a cruiser or borrow the operation in the Atlas setting.
 
-The [registry tests](../../tests/integration/assets/arclight-catalog.test.ts) exercise a 741.375 m unmarked frigate with tall fins and the named Death Star in the same pack. The [gallery checks](../../tests/unit/pack-gallery.test.ts) resize a 947 m hull with independent wing, fin and lighting changes. These are isolated asset operations. They leave fleet composition, placement and continuity to the host and cover only the pack-level portion of the [goal-driven acceptance gates](../../docs/GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).
+The [registry tests](../../tests/integration/assets/arclight-catalog.test.ts) exercise a 741.375 m unmarked frigate with tall fins and the named Death Star in the same pack. The [gallery checks](../../tests/unit/pack-gallery.test.ts) resize a 947 m hull with independent wing, fin and lighting changes. These are isolated asset operations. They leave fleet composition, placement and continuity to the host and cover only the pack-level portion of the [Vector World design](../../docs/VECTOR_WORLD_GENERATION_PLAN.md).
 
 ## Model library
 

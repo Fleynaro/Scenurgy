@@ -1,7 +1,7 @@
 import { canonicalJson } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import { ComputeAdmissionBusy, type ComputePool } from "../../compute/compute-pool";
-import { logicalFields } from "../../compute/logic/logic-input";
+import { wireFields } from "../../compute/wire-fields";
 import { sameOpticalStamp } from "../static-rays";
 import type { OpticalStamp, OpticalBatchReading } from "../static-rays";
 import { countOpticalWork } from "../work";
@@ -79,7 +79,7 @@ export async function installWorkerOptics(
         ...(signal && { signal }),
         observe: () => telemetry.observe("compute.dispatch", telemetry.extract(trace)),
         decode: (raw) => {
-          const r = logicalFields(raw, ["action", "lease", "traceId", "spanId", "parent", "data"]);
+          const r = wireFields(raw, ["action", "lease", "traceId", "spanId", "parent", "data"]);
           if (
             r.action !== action ||
             r.lease !== lease ||
@@ -108,8 +108,7 @@ export async function installWorkerOptics(
     // Failure to enqueue this message cannot retain unbounded resources. The worker has
     // exactly one capped slot; the next install replaces it and realm teardown always frees it.
     void dispatch("release", "null", [], 256, undefined, (raw) => {
-      if (logicalFields(raw, ["kind"]).kind !== "Released")
-        throw new Error("Invalid optical release");
+      if (wireFields(raw, ["kind"]).kind !== "Released") throw new Error("Invalid optical release");
     }).catch(() => {});
   }
   lifetime.addEventListener("abort", dispose, { once: true });
@@ -122,7 +121,7 @@ export async function installWorkerOptics(
       2 * bytes + witness.bytes + metadata.length * 4 + triangles * 1024 + 4096,
       local.signal,
       (raw) => {
-        const r = logicalFields(raw, ["kind", "stamp"]);
+        const r = wireFields(raw, ["kind", "stamp"]);
         if (r.kind !== "Installed" || !sameOpticalStamp(stamp, decodeOpticalStamp(r.stamp)))
           throw new RangeError("Mismatched installed optical snapshot");
       },
@@ -162,7 +161,7 @@ export async function installWorkerOptics(
           (raw) => {
             if (typeof raw === "object" && raw && "kind" in raw && raw.kind === "Unavailable")
               return undefined;
-            const row = logicalFields(raw, ["kind", "stamp", "results"]);
+            const row = wireFields(raw, ["kind", "stamp", "results"]);
             if (
               row.kind !== "Observed" ||
               !sameOpticalStamp(stamp, decodeOpticalStamp(row.stamp)) ||

@@ -1,6 +1,6 @@
 # Commercial floor planning
 
-[Commercial and public buildings](../README.md) · [Pack requirements](../../AGENTS.md) · [Building layout](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#houses-rooms-stairs-and-furnishing) · [Asset SDK](../../../../packages/asset-sdk/README.md)
+[Commercial and public buildings](../README.md) · [Pack requirements](../../AGENTS.md) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md) · [Asset SDK](../../../../packages/asset-sdk/README.md)
 
 [Interior controls](controls.ts) declare the floor layout portion of a commercial recipe. The parent decoder owns validation and the gallery uses the same defaults and limits. This module owns empty spaces, their separations and static vertical circulation. Furnishing, tenants, simulated lifts, evacuation rules and actor navigation belong outside the geometric provider.
 

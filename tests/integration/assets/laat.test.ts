@@ -5,7 +5,7 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { composePoses, decodeAssetRecipeRecord, validatePreparedAsset } from "@scenurgy/asset-sdk";
 import type { AssetConstruction, ProviderData } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
-import { measureStaticPlacement } from "@scenurgy/generation";
+import { measureStaticPlacement } from "@scenurgy/asset-sdk";
 import { decodeLaatRecipe, laatDesign } from "@scenurgy/star-wars-pack";
 import {
   axisHit,

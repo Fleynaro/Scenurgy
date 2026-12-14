@@ -4,7 +4,7 @@ import {
   type FractureHit,
 } from "@scenurgy/asset-runtime";
 import { bodyBalance } from "./range/balance";
-import { installation } from "../composition/installed-packs";
+import { installation } from "../assets/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
 import { rigBuffers } from "@scenurgy/asset-sdk";
 import type { GalleryBuilder, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";

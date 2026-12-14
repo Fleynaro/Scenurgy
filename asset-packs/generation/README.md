@@ -1,9 +1,9 @@
 # Vector World asset pack
 
-This pack hosts the separate geometric generation path described in the
-[reviewed plan](../../docs/VECTOR_WORLD_GENERATION_PLAN.md). It never
-imports the previous semantic planner or grants authority to write a saved
-World. Existing native mesh providers are reused where the plan names them.
+This pack implements Scenurgy’s world generator from
+[versioned vector maps](../../docs/VECTOR_WORLD_GENERATION_PLAN.md).
+It reuses native asset providers, but generating a preview does not grant
+authority to write a saved World.
 
 The cold `@scenurgy/generation-pack/authoring` API validates a versioned
 vector document without loading geometry providers. Coordinates are metres
@@ -29,7 +29,7 @@ transfer geometry must snapshot buffers first if a resolver may reuse them.
 The public path also accepts a separate trusted provider catalog for
 substitution tests; unknown or pinned impossible stock is diagnosed.
 The [urban](urban/README.md), [terrain](terrain/README.md), and [interior](interiors/README.md) notes document their independent gates. Shape or asset combinations outside
-the admitted vocabulary report diagnostics instead of invoking the old solver.
+the admitted vocabulary report source-attributed diagnostics.
 
 A district drawn without a city derives a buildable region from that same
 polygon. Districts wholly inside an authored city only refine its context.

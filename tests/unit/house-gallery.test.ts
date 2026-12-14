@@ -4,7 +4,7 @@ import type { GalleryModel } from "@scenurgy/asset-sdk";
 import gallery from "@scenurgy/buildings-pack/gallery";
 import { defaults, houseFields } from "@scenurgy/buildings-pack/houses/parameters";
 import { acceptsKey, checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
-import { modelPayload } from "../../apps/world-host/director-translation/model";
+import { modelPayload } from "../../apps/world-host/model-prompt/model";
 
 const house = gallery.find((builder) => builder.id === "houses");
 if (!house) throw Error("No houses builder");

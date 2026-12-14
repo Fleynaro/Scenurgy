@@ -272,13 +272,13 @@ function detail(v: GalleryValues) {
   return v.lod === 2 ? 2 : v.lod === 1 ? 1 : 0;
 }
 /** @param intent - Exact authored graph. @param lod - Requested representation.
- * @param cut - Inspector-only section (World always requests 1).
+ * @param cut - Inspector-only section of the assembled meshes.
  * @returns The same values consumed by the installed Gallery worker. */
 export function levelValues(intent: LevelIntent, lod: number, cut = 1) {
   return { layout: JSON.stringify(intent), lod, cut };
 }
 /** Editable graph inspector. No example ID reaches build; a new valid
- * document works with the same decoder, solver and shell implementation. */
+ * document works with the same geometric decoder, planner and shell implementation. */
 class Layout implements GalleryBuilder {
   readonly category = "Levels";
   readonly id = "layout";
@@ -287,9 +287,8 @@ class Layout implements GalleryBuilder {
     "Edit an entire sparse level graph. Omitted dimensions and connections are generated.";
   readonly tags = ["rooms", "stairs", "branching", "corridors", "director"];
   readonly heavy = true;
-  // The World renders document the same installed named graphs this card
-  // builds, not World-only furniture or terrain. Show the assembled views.
-  readonly previewImage = new URL("./world/world-interiors.jpg", import.meta.url).href;
+  // The contact sheet shows the assembled room and passage geometry.
+  readonly previewImage = new URL("./previews/layout.jpg", import.meta.url).href;
   readonly featured = true;
   readonly fields: GalleryField[] = [
     { key: "layout", label: "Director intent", kind: "json", maxBytes: limits.maxBytes },
