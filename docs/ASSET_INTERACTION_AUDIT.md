@@ -1,0 +1,56 @@
+# Runtime interaction audit: installed Models catalog
+
+[Machine-readable audit](asset-interaction-audit.json) · [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md) · [Entity/ECS and mechanics](WORLD_ENTITY_ECS_PLAN.md)
+
+This is an inventory and migration backlog, **not a catalog of implemented controls**. The definitions are read only by a developer check; production code must discover actual capabilities from the built occurrence, never from this file or a switch on a builder key.
+
+## Scope and status
+
+The inventory uses the same trusted pack and wearable discovery as the Gallery worker. It validates installed descriptors without building any meshes or loading a Babylon scene. It contains 453 canonical builder keys in 22 packs, including synthesized wearable cards and the separate Coruscant civic rotunda. Cosmetic presets, old bookmark aliases and the seven outfit presets are not additional builder identities. The audit is for what was actually registered, not a promise about every generated mesh or a claim that a runtime migration passed.
+
+| Classification | Count | Meaning                                                                                                                                                                                                                                           |
+| -------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direct         |   215 | The builder is a sensible owner of one or more _candidate_ capabilities. A moving part may still require extraction, a pivot, an implementation or a test.                                                                                        |
+| Composite      |    88 | Relevant capabilities belong to independently addressable children or the scene. A composite forwards their identity and availability; no duplicate controller on the parent. Families are an upper bound, not guaranteed in every configuration. |
+| Passive        |   141 | No useful authored mechanism was identified. Camera inspection, generic pickup (when supported), damage and world traversal are separate.                                                                                                         |
+| Unresolved     |     9 | The entry has an explicit blocker. Do not expose a fictional or inert control.                                                                                                                                                                    |
+
+`animations` and `atmosphere` have no Models builder cards. The former publishes humanoid and animal motion providers; playback/pose and facial controls attach to the target rig, not an `animations/*` object. The latter supplies sky and canopy/environment systems; lighting, time and weather attach to scene/region services, not to each model. This audit does not enumerate World-only recipes, compatibility projections, or individual generated occurrences. Audit those separately against installed World providers as part of durable command/replay integration.
+
+## Families and ownership
+
+| Family                                       | Candidate state after generation                                                                | Where it belongs                                                                                                                                                                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `access`                                     | Closed/open fraction, latch or lock when modeled                                                | Each independent hinge/slider mount: hangar blade pair, normal door, hatch, fence gate, train or bus door, platform barrier, shutter.                                                                        |
+| `storage`                                    | Independent lid/roll top/cupboard door angle, drawer travel                                     | The actual storage child. Counts, dimensions and style of moving panels stay in the builder.                                                                                                                 |
+| `lift`, `hoist`                              | Request a floor; actual cabin progress; windlass/rope travel                                    | Lift car owns translation; landing doors remain access occurrences. Hoist owns its own drum and bucket. Passing checks must include floor alignment and blocked doors.                                       |
+| `light`, `scene`                             | On/off and bounded intensity for a real fixture; day/dusk/night on a whole scene                | Fixture group controls real renderer emitters; a scene profile controls time and global lighting. No baked halos, meaningless per-window toggles, or assigning a light control to every emissive decoration. |
+| `flight`, `transport`, `docking`             | Independently articulated wings/gear/ramp, steering or running parts, physical socket occupancy | Actual part and mount metadata; preview articulation isn't flight/vehicle physics. Crew and astromechs remain independent occupants. Docking is not a look slider.                                           |
+| `pose`, `equipment`                          | Clip or procedural playback, expression, gaze, equip/unequip                                    | Rig instance and mounted item at a stable typed slot. Keep morphology and garment shape as construction inputs.                                                                                              |
+| `articulation`, `rock`, `rotor`              | Bounded joint, folding action, rocking or spinning where assembled                              | The specific articulated mount or joint. An optional generation switch can omit the mechanism and its runtime cost.                                                                                          |
+| `seat`, `rest`                               | Enter/leave a seat or rest position                                                             | A validated actor mount/approach with occupancy; not a switch on furniture geometry.                                                                                                                         |
+| `console`, `operate`, `time-display`, `flow` | Actual power, operation or readout, valve/flow                                                  | A locally modeled actor/device state or simulation adapter. A purely decorative button or tap is not implementation evidence.                                                                                |
+
+For example, both Venator's exterior build and an assembled interior may refer to the same functional hangar opening **if they are representations of the same occurrence**. They must not each publish their own conflicting hangar state. Conversely, two identical door segments in a level require two occurrence IDs and must move independently. Lift cabin and floors share one lift state without coupling unrelated shaft modules. Three TIE cabins may reuse the same kit but not the same state. A low-LOD or non-interior build should show only capabilities it can actually operate. City towers and the two Coruscant rotundas stay passive façades; the Coruscant demo may change scene lighting without exposing thousands of individual controls.
+
+## Builder-only inputs and compatibility
+
+Keep seed, dimensions, assembly topology, component counts, build/material options, LOD/HD, and style/era parameter mixtures in construction settings. A generation field like `opening` can still specify the **initial** pose for old presets; after construction, a runtime change should write instance state and perform a bounded part update without regenerating the parent. Never reinterpret a similar field name (e.g. number of door leaves, hole aperture, tilt of a decorative rail) as a valid runtime mechanism.
+
+Stable instance IDs, safe default/rest transforms, and declared bounds are required before exposing a control. Use independent authored moving parts and actual geometry, do not derive physical behavior from a mesh name or face label. Keep colliders, vision/occlusion and accessibility in sync when crossing from the ephemeral Gallery to World. Preserve signed World recipes/asset bindings and previous gallery settings schemas; Gallery interaction alone must neither mutate old saves nor append World events. Durable World interactions require explicit authority, validated transitions, persistence, and replay tests.
+
+## Focused acceptance batches
+
+1. **Reusable access:** Venator long doors, generic gate, escape-pod hatch, platform screen and fence gate. Test two identical doors in one parent, both independent and stable across allowed LODs; no parent rebuild, no static hinge movement, and no ghost collision at the previous position.
+2. **Storage and fittings:** use the same state contract on a wardrobe door, drawer, roll top, laptop hinge and refrigerator. Compare default/rest frames and boundary travel; refuse services if geometry is omitted or if there is no actual part/pivot.
+3. **Ships/vehicles and lifts:** isolate canopy, wing, gear, boarding and docking channels. Test a Venator and reusable TIE cockpit placed twice; ensure moving a preview control is not confused with simulation. Test Jedi Temple elevator doors against cabin availability at multiple decks. Add both parent-and-child and child-only invocations.
+4. **Fixture groups and devices:** real lighting on/off in Babylon, not a baked texture; independent power and articulation; no fake effect from a nonfunctional control. Keep ambient/global profiles out of objects.
+5. **Actors and mounts:** exercise the existing animation/equipment owners with compatible and incompatible target rigs before adding a second UI. Persistent gameplay needs typed actions, not raw Gallery sliders.
+
+Run this focused drift check from the repository root whenever a Models builder is registered, removed or renamed:
+
+```sh
+node node_modules/vite-node/vite-node.mjs --config vitest.config.ts tools/gallery-interaction-audit.ts
+```
+
+New keys fail as **Needs review**; removed keys fail as **No longer registered**. The check also validates classifications, known families, sorted keys, reasons for passive/unresolved entries and discovery warnings. Add or update the audit record after reviewing the descriptor and the real emitted structure. The checker intentionally does not count candidates as implementations; validate each claimed runtime capability separately with a moving-occurrence fixture and focused browser/runtime tests.
