@@ -67,3 +67,49 @@ test("Home opens independent vector authoring with reversible, editable primitiv
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   expect(errors).toEqual([]);
 });
+
+test("Generate reaches native workers, supports flight, fences invalid edits and reuses a verified frame", async ({
+  page,
+  context,
+}, info) => {
+  test.setTimeout(120000);
+  if (process.env.SCENURGY_NO_GAMEPADS === "1")
+    await context.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+  const errors: string[] = [],
+    workers = new Set<string>();
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("worker", (worker) => {
+    workers.add(worker.url());
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Vector world generator" }).click();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const canvas = page.getByLabel("Generated 3D world");
+  await page
+    .getByRole("combobox", { name: "Example" })
+    .selectOption({ label: "Seed only · exterior" });
+  await page.getByRole("combobox", { name: "Extent" }).selectOption("0");
+  await button("Generate").click();
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 70000 });
+  expect([...workers].some((s) => /generation\.worker/.test(s))).toBe(true);
+  await expect(page.getByText(/initial draw calls/)).toContainText("triangles");
+  await page.screenshot({ path: info.outputPath("native-world.png") });
+  await button("Fly").click();
+  await expect(button("Fly")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(button("Fly")).toHaveAttribute("aria-pressed", "false");
+  await button("Edit map").click();
+  await button("Generate").click();
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 12000 });
+  await expect(page.getByText(/worker slots/)).toContainText(/[1-9]\d* cached .* 0 ms worker sum/);
+  await button("Edit map").click();
+  await button("Point").click();
+  await page.getByRole("application").click({ position: { x: 165, y: 110 } });
+  await page.getByLabel("Object class").fill("bad class id!");
+  await button("Generate").click();
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByLabel("Object class")).toHaveValue("bad class id!");
+  await button("Previous result").click();
+  await expect(page.getByText(/Previous result · Draft changed/)).toBeVisible();
+  expect(errors).toEqual([]);
+});

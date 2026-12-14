@@ -1,0 +1,139 @@
+import { galleryFlowStride } from "@scenurgy/asset-sdk";
+import type { GalleryMesh, GallerySurfaceMap } from "@scenurgy/asset-sdk";
+import { Material } from "@babylonjs/core/Materials/material";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import type { Scene } from "@babylonjs/core/scene";
+import { ClearFinish, ApertureEmission } from "../gallery/rendering/clear-finish";
+import { Microstructure, StockGrain } from "../gallery/rendering/microstructure";
+import { PanelPatina } from "../gallery/rendering/patina";
+import type { sampling } from "../gallery/rendering/quality";
+
+/** Native SDK channels. Reuse neutral material plugins without importing any
+ * gallery catalogue, model recipe selector or legacy World renderer. A map
+ * shared by several occurrences retains one GPU texture in this scene. */
+export function surfaces(scene: Scene, quality: ReturnType<typeof sampling>) {
+  const textures = new Map<Uint8Array, RawTexture>();
+  const finishes = new Map<string, PBRMaterial>();
+  const hd = quality.tier === "hd";
+  const derivatives = scene.getEngine().getCaps().standardDerivatives;
+  function texture(map: GallerySurfaceMap) {
+    let image = textures.get(map.rgba);
+    if (!image) {
+      image = RawTexture.CreateRGBATexture(
+        map.rgba,
+        map.width,
+        map.height,
+        scene,
+        true,
+        false,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      image.gammaSpace = true;
+      image.hasAlpha = !!map.alpha;
+      image.wrapU = Texture.WRAP_ADDRESSMODE;
+      image.wrapV = map.repeatV ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
+      image.anisotropicFilteringLevel = quality.anisotropy;
+      textures.set(map.rgba, image);
+    }
+    return image;
+  }
+  function finish(p: GalleryMesh) {
+    const map = p.surfaceMap;
+    const image = map && texture(map);
+    const key = [
+      ...p.color,
+      p.roughness,
+      p.metallic,
+      p.opacity,
+      p.emission,
+      p.unlit,
+      p.frontFacesOnly,
+      p.background,
+      p.clearFinish,
+      p.weathering,
+      p.weatheringScale,
+      p.detail?.kind,
+      p.detail?.strength,
+      p.detail?.nap,
+      image?.uniqueId,
+      map?.alphaCutoff,
+      map?.emissionMask,
+      map?.grain,
+    ].join("/");
+    const cached = finishes.get(key);
+    if (cached) return cached;
+    const material = new PBRMaterial(p.material, scene);
+    material.albedoColor = Color3.FromArray(p.color).toLinearSpace();
+    material.metallic = p.metallic ?? 0;
+    material.roughness = p.roughness ?? 0.7;
+    material.alpha = p.opacity ?? 1;
+    material.unlit = !!p.unlit || !!p.background;
+    material.disableDepthWrite = !!p.background;
+    material.emissiveColor = material.albedoColor.scale(p.emission ?? 0);
+    material.backFaceCulling = !!p.frontFacesOnly;
+    material.twoSidedLighting = !p.frontFacesOnly;
+    material.enableSpecularAntiAliasing = hd && derivatives;
+    if (image) {
+      material.albedoTexture = image;
+      if (map.emissionMask && p.emission) new ApertureEmission(material);
+      if (map.alpha) {
+        material.useAlphaFromAlbedoTexture = true;
+        material.transparencyMode =
+          map.alphaCutoff === undefined
+            ? Material.MATERIAL_ALPHABLEND
+            : Material.MATERIAL_ALPHATEST;
+        if (map.alphaCutoff !== undefined) material.alphaCutOff = map.alphaCutoff;
+      }
+      if (
+        map.grain &&
+        map.repeatV &&
+        !map.alpha &&
+        !p.detail &&
+        !p.unlit &&
+        !p.emission &&
+        material.alpha === 1 &&
+        derivatives
+      )
+        new StockGrain(material, map.grain, hd);
+    }
+    if (p.detail?.strength) new Microstructure(material, p.detail, hd);
+    if (p.clearFinish) new ClearFinish(material, p.clearFinish);
+    if (p.weathering) new PanelPatina(material, p.weathering, p.weatheringScale);
+    finishes.set(key, material);
+    return material;
+  }
+  return (p: GalleryMesh) => {
+    const mesh = new Mesh(p.part, scene);
+    const data = new VertexData();
+    data.positions = p.positions;
+    data.indices = p.indices;
+    if (p.normals) data.normals = p.normals;
+    else {
+      data.normals = new Float32Array(p.positions.length);
+      VertexData.ComputeNormals(p.positions, p.indices, data.normals, {
+        useRightHandedSystem: true,
+      });
+    }
+    if (p.colors) {
+      data.colors = p.colors;
+      mesh.hasVertexAlpha = p.colors.some((v, i) => i % 4 === 3 && v < 0.999);
+    }
+    if (p.surfaceMap) data.uvs = p.surfaceMap.uv;
+    data.applyToMesh(mesh);
+    if (p.detail?.strength)
+      mesh.setVerticesData(
+        "detailCoord",
+        p.flow ?? p.positions,
+        false,
+        p.flow ? galleryFlowStride(p.detail) : 3,
+      );
+    mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+    mesh.material = finish(p);
+    return mesh;
+  };
+}

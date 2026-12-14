@@ -35,3 +35,30 @@ new tab inside the existing World or a migration of an old save. Choosing
   **Import** exchange an admitted v1 JSON vector document only. Invalid
   imports do not replace the draft. Keep a file before leaving the page;
   the editing session and undo history are deliberately not World saves.
+
+## Generate and inspect
+
+**Generate** requests the dashed area from a dedicated pool of one or two
+module Workers. The map is the input, not the example name or a raster.
+**Cancel generation** closes the current leases. An error or cancellation
+does not substitute a different draft or publish a partial frame. After an
+edit, **Previous result** explicitly labels the old preview as stale. Only
+the most recent successful window is reused, within this tab.
+
+* Start with **Far** geometry for a neighbourhood. Request **Single page**
+  before trying Mid/Near on a large district. An owner outside the window
+  contributes a whole occurrence only if its geometry reaches into the
+  window. Requests beyond the one-hop, packet or resident budgets report
+  a problem instead of thinning the plan. This is a bounded preview, not
+  endless background streaming: pan the map and generate again to travel.
+* **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
+  **Standard** and **HD** are separate from geometry: they change GPU
+  sampling and material quality on the same Worker result. Use **Expand**
+  for a larger canvas. The details below the canvas show page/owner counts,
+  transferred buffers and metadata, worker time, scene setup and draws.
+* Drag to orbit, wheel to zoom and right-drag to pan. Contextual view
+  buttons target actual generated occurrences. **Floor plan** is a
+  non-destructive slice at the selected storey. **Fly** enables WASD,
+  E/Q, drag-look and click inspection of source, class, provider and native
+  part. Escape leaves flight, then expanded view, then the 3D preview.
+  The camera is an observer; it neither simulates collision nor saves state.

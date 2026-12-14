@@ -88,6 +88,18 @@ export default defineConfig({
       "react/jsx-dev-runtime",
       "react-dom",
       "react-dom/client",
+      // Vector editing deliberately keeps telemetry behind Generate. Discover its
+      // dev dependencies up front, or Vite reloads and discards unsaved shapes.
+      "@opentelemetry/api",
+      "@opentelemetry/api-logs",
+      "@opentelemetry/core",
+      "@opentelemetry/exporter-logs-otlp-http",
+      "@opentelemetry/exporter-metrics-otlp-http",
+      "@opentelemetry/exporter-trace-otlp-http",
+      "@opentelemetry/resources",
+      "@opentelemetry/sdk-logs",
+      "@opentelemetry/sdk-metrics",
+      "@opentelemetry/sdk-trace-base",
       // The isolated viewer is loaded only after selecting a card.
       "@babylonjs/core/Cameras/arcRotateCamera",
       "@babylonjs/core/Animations/animation",

@@ -3,6 +3,9 @@ import { LIMITS, owner, PAGE_SIZE, validateMap } from "@scenurgy/generation-pack
 import type { Feature, Issue, VectorMap, XZ } from "@scenurgy/generation-pack";
 import { BrandMark } from "../ui/BrandMark";
 import { Icon } from "../ui/Icon";
+import { Preview } from "./Preview";
+import type { VectorGateway, FrameData } from "./gateway";
+import type { Lod } from "@scenurgy/generation-pack";
 import { Board } from "./Board";
 import type { Selection } from "./Board";
 import { Inspector, Mix, Numeric } from "./Inspector";
@@ -67,6 +70,83 @@ export function Editor() {
   const [listPage, setListPage] = useState(0);
   const from = Math.min(listPage * 24, Math.max(0, Math.floor((filtered.length - 1) / 24) * 24));
 
+  const [lod, detail] = useState<Lod>(2);
+  const [hour, sun] = useState(15);
+  const [rendered, publish] = useState<FrameData>();
+  const [view, show] = useState(false);
+  const [busy, progress] = useState("");
+  const latest = useRef(0),
+    gateway = useRef<VectorGateway | undefined>(undefined);
+  function cancel() {
+    latest.current++;
+    gateway.current?.cancel();
+    progress("");
+    notify("Generation cancelled.");
+  }
+  useEffect(() => {
+    // No invalidated worker result may replace the visible frame. Retain
+    // the last good frame, explicitly marked as a previous result.
+    latest.current++;
+    gateway.current?.cancel();
+    progress("");
+  }, [page.x, page.z, map, lod, hour, radius]);
+  useEffect(
+    () => () => {
+      latest.current++;
+      gateway.current?.dispose();
+    },
+    [],
+  );
+  const stale =
+    !!rendered &&
+    (map !== rendered.map ||
+      hour !== rendered.hour ||
+      lod !== rendered.lod ||
+      radius !== rendered.radius ||
+      page.x !== rendered.center.x ||
+      page.z !== rendered.center.z);
+  async function generate() {
+    const epoch = ++latest.current;
+    warn("");
+    progress("Starting the generator…");
+    const current = () => latest.current === epoch;
+    try {
+      const runtime = await import("./gateway");
+      if (!current()) return;
+      const service = (gateway.current ??= new runtime.VectorGateway());
+      try {
+        const result = await service.generate(
+          { map, lod, hour, center: page, radius },
+          (status) => {
+            if (current()) progress(status);
+          },
+        );
+        if (!current()) return;
+        if (!result.instances.length) {
+          warn("No visible geometry. Fit a feature or request another window.");
+          return;
+        }
+        publish(result);
+        show(true);
+        notify("Window ready · Return to the map to change the request.");
+      } catch (e) {
+        if (!current()) return;
+        if (e instanceof runtime.RequestIssue) {
+          const issue = e.issues[0];
+          if (issue?.source && map.features.some((f) => f.id === issue.source))
+            select({ id: issue.source, vertex: 0 });
+          const hint = issue?.code === "budget" ? " Try Far or a single page." : "";
+          warn(e.issues.slice(0, 5).map(problem).join(" · ") + hint);
+          return;
+        }
+        throw e;
+      }
+    } catch (e) {
+      if (current()) warn(e instanceof Error ? e.message : "Unable to start generation.");
+    } finally {
+      if (current()) progress("");
+    }
+  }
   function apply(next: VectorMap, replace = false, save = true) {
     if (next === map) return;
     if (save) {
@@ -110,6 +190,7 @@ export function Editor() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (view) return;
       if (
         e.target instanceof HTMLElement &&
         e.target.closest("input,textarea,select,[contenteditable]")
@@ -169,37 +250,75 @@ export function Editor() {
           <span>SCENURGY</span>
         </a>
         <h1>Vector world generator</h1>
-        <div className="file-tools">
-          <button disabled={locked} onClick={() => file.current?.click()}>
-            <Icon name="upload" size={16} /> Import
-          </button>
-          <input
-            ref={file}
-            hidden
-            type="file"
-            accept=".json,application/json"
-            aria-label="Open vector map"
-            onChange={(e) => {
-              const source = e.target.files?.[0];
-              e.target.value = "";
-              if (source) void read(source);
-            }}
-          />
-          <button
-            disabled={locked}
-            onClick={() => {
-              const valid = check(map);
-              if (valid) download(valid);
-            }}
-          >
-            <Icon name="download" size={16} /> Export
-          </button>
-        </div>
-        <button disabled={locked} onClick={() => check(map)}>
-          Validate
-        </button>
+        {!view && (
+          <>
+            <div className="file-tools">
+              <button disabled={locked} onClick={() => file.current?.click()}>
+                <Icon name="upload" size={16} /> Import
+              </button>
+              <input
+                ref={file}
+                hidden
+                type="file"
+                accept=".json,application/json"
+                aria-label="Open vector map"
+                onChange={(e) => {
+                  const source = e.target.files?.[0];
+                  e.target.value = "";
+                  if (source) void read(source);
+                }}
+              />
+              <button
+                disabled={locked}
+                onClick={() => {
+                  const valid = check(map);
+                  if (valid) download(valid);
+                }}
+              >
+                <Icon name="download" size={16} /> Export
+              </button>
+            </div>
+            <button disabled={locked} onClick={() => check(map)}>
+              Validate
+            </button>
+            {rendered && (
+              <button
+                onClick={() => {
+                  show(true);
+                }}
+              >
+                {stale ? "Previous result" : "View 3D"}
+              </button>
+            )}
+            {busy ? (
+              <button className="primary" onClick={cancel}>
+                Cancel generation
+              </button>
+            ) : (
+              <button
+                disabled={locked}
+                className="primary"
+                onClick={() => {
+                  void generate();
+                }}
+              >
+                Generate
+              </button>
+            )}
+          </>
+        )}
       </header>
-      <div className="workspace">
+      {view && rendered && (
+        <Preview
+          frame={rendered}
+          floor={floor}
+          stale={stale}
+          leave={() => {
+            show(false);
+          }}
+        />
+      )}
+      <div className="workspace" hidden={view}>
         <aside className="layers-panel">
           <div className="rail-title">
             <h2>World plan</h2>
@@ -391,6 +510,32 @@ export function Editor() {
                 <option value="0">Single page</option>
               </select>
             </label>
+            <div className="pair">
+              <label>
+                Geometry
+                <select
+                  value={lod}
+                  onChange={(e) => {
+                    detail(Number(e.target.value) as Lod);
+                  }}
+                >
+                  <option value="2">Far</option>
+                  <option value="1">Mid</option>
+                  <option value="0">Near</option>
+                </select>
+              </label>
+              {map.mode === "exterior" && (
+                <Numeric
+                  name="Hour"
+                  min={0}
+                  max={24}
+                  value={hour}
+                  write={(n) => {
+                    sun(n ?? 15);
+                  }}
+                />
+              )}
+            </div>
             <p>
               The dashed {windowSize} m square follows the map centre. Pan to request another
               window.
@@ -467,7 +612,7 @@ export function Editor() {
         </aside>
       </div>
       <footer>
-        <span role={error ? "alert" : "status"}>{error || message}</span>
+        <span role={error ? "alert" : "status"}>{error || busy || message}</span>
         <small>
           {map.mode.toUpperCase()} · X {page.x} / Z {page.z}
         </small>

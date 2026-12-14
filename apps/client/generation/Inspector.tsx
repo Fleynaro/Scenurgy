@@ -63,7 +63,7 @@ export function Numeric({
   );
 }
 
-const axes = ["density", "cost", "gothic", "royal", "scifi"] as const;
+const axes = ["density", "cost", "warmth", "gothic", "royal", "scifi"] as const;
 /** Each local attribute inherits independently. Never normalize the axes into a style choice. */
 export function Mix({
   value = {},
