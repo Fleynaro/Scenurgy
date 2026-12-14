@@ -55,6 +55,8 @@ export async function startDrive(
     cleanup.length = 0;
     for (const key of [
       "ready",
+      "vehicleModel",
+      "occupants",
       "page",
       "instances",
       "retained",
@@ -100,15 +102,17 @@ export async function startDrive(
       gateway.generate(request, notify),
     ]);
     signal.throwIfAborted();
+    canvas.dataset.vehicleModel = options.model ?? "vehicles/modern-car";
+    canvas.dataset.occupants = String(vehicle.crew.length);
     notify("Finding a clear starting point…");
     await sliced(ground.prepare(frame), signal);
     signal.throwIfAborted();
     ground.commit(frame);
     const { halfWidth, halfLength } = vehicle.rig;
-    const spawn = ground.spawn(halfWidth, halfLength);
+    const spawn = ground.spawn(halfWidth, halfLength, undefined, vehicle.rig.height);
     if (!spawn)
       throw Error(
-        "No clear, dry starting point for this car. Move the page or choose another world.",
+        "No clear, dry starting point for this vehicle. Move the page or choose another world.",
       );
     notify("Preparing suspension and contact surfaces…");
     const events: { deliver: (hit: DriveImpact) => void } = { deliver: () => undefined };

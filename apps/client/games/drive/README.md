@@ -87,7 +87,9 @@ both snapshots and the local displacement set. No save or packet is edited.
   replacement and car reset; a fresh session clears them.
 - [Spawn](spawn.ts) ranks installed lane poses, then looks for a clear patch
   of dry ground on an expanding grid. It checks the oriented footprint,
-  support slope, corners, axle lines, centre and a short forward margin.
+  installed roof clearance, support slope, corners, centre and a short
+  forward margin. A long vehicle must also fit the conservative contact
+  radius of the first tick inside the committed world, not just its tyres.
   No fit returns no spawn, not a guessed altitude or a road requirement.
 - Per snapshot: up to 80,000 projected faces, 320,000 irregular face links
   (512 per cell), 16,384 boxes and 98,304 box links. Over-budget staging fails
@@ -99,23 +101,41 @@ both snapshots and the local displacement set. No save or packet is edited.
 
 [DrivePhysics](physics.ts) provides `create`, `step`, `sample`, `reset` and
 `dispose`. A private Havok V2 scene uses a NullEngine, not a second render
-pass. One rigid chassis receives four [suspension and grip](physics-tyres.ts)
-loads and a bounded active set of [solid proxies](physics-blocks.ts).
+pass. One rigid chassis receives one [suspension and grip](physics-tyres.ts)
+load per installed hub station. A twin tyre group uses one shared hub. The
+[solid proxy set](physics-blocks.ts) is local and bounded.
 [Game contacts](contact.ts) and [vehicle calibration](physics-contract.ts)
 use metres, +Y up, +Z forward and positive yaw towards +X. Tick at 120 Hz.
 Missing support or excess simultaneous obstacles hold the simulation, not
 an invisible floor. Up to 256 released occurrences persist within a session.
 
-These are game proxies, not deformable tyres, gear simulation, arbitrary
-mesh interiors, cave driving, saved crash state or an authoritative traffic
-model. Test both the dry countryside and dense road networks:
+- Supported layouts are a rider-balanced inline pair, a sidecar with an
+  actual third contact, and two through five mirrored road axles. Station
+  keys identify suspension readings and crash damage, never vehicle types.
+- Provider handling calibrates mass, acceleration, braking, speed limits
+  and grip. Explicit session settings take precedence. Static load is
+  divided among stations; adding an axle does not double propulsion.
+- Inline steering requests a bank from curvature and speed, limited by
+  the installed rider's lean range. A damped angular impulse acts on the
+  body, so the tyres, rider and camera follow the same roll. It neither
+  tilts a stationary bike at full lock nor balances a bike in free flight.
+  With traction the service brake can damp excess yaw during a banked stop.
+  A sidecar relies on its real support triangle, not the rider assist.
+
+These are game proxies, not articulated trailer joints, deformable tyres,
+gear simulation, arbitrary mesh interiors, cave driving, saved crash state
+or an authoritative traffic model. Test both the dry countryside and dense
+road networks:
 
 ```sh
-npx vitest run tests/integration/vector/drive-ground.test.ts tests/unit/drive-physics.test.ts
+npx vitest run tests/integration/vector/drive-ground.test.ts tests/unit/drive-physics.test.ts tests/unit/drive-fleet.test.ts
 ```
 
 The [contact checks](../../../../tests/integration/vector/drive-ground.test.ts)
 cover signed seams, wet and stacked surfaces, clearance and cancellation.
+The [fleet checks](../../../../tests/unit/drive-fleet.test.ts) exercise actual
+Havok steering and braking, a banked high-speed stop, sidecars on either
+side, six- and ten-station suspension, impacts, held frames and reset.
 The [delayed handoff test](../../../../tests/integration/physics/drive-residency.test.ts)
 holds a moving car until a prepared neighbour can be drawn, then crosses
 the old edge at a distant signed address. See also the [physics tests](../../../../tests/unit/drive-physics.test.ts)
@@ -125,12 +145,16 @@ and [Games verification steps](../README.md#verification).
 
 The [tyre model](physics-tyres.ts) filters the signed demand **once**, on
 admitted physics ticks. The same rack fraction drives contact forces and the
-displayed mechanism. Both front wheels turn in parallel; a geometry change
-to independent wheel angles would also require independent visual pivots.
+displayed mechanism. A signed ratio at each hub specifies how much of
+the rack it follows. Parallel front steering remains the default. Multiple
+steering and fixed axles use an effective wheelbase derived from the slope
+of rack ratio versus axle position.
 
 - Keep the actual steering stop at parking speeds. Reduce available angle
-  towards `atan2(8 × wheelbase, v²)` at speed. The 8 m/s² target is an
-  input assist, not a guarantee of traction. Measure planar speed at the
+  towards `atan2(a × wheelbase, v²)` at speed. The 8 m/s² upper target is
+  reduced by track width and centre of mass height for tall or narrow
+  vehicles, or by the rider's lean limit. This assists the input; it does
+  not guarantee traction. Measure planar speed at the
   steering axle, including sideways motion from yaw. A sliding car, especially
   in reverse, can lose forward speed without actually slowing down.
 - Engage at 2.5 available strokes/s and unwind at 5, **both** limited to

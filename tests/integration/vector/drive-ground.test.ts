@@ -151,6 +151,19 @@ describe("Driving | resident, outward-facing surfaces", () => {
     expect(ground.sample(64, 64)?.y).toBe(12);
   });
 
+  it("requires the actual roof clearance and the first tick's full contact lease", () => {
+    const ground = new ResidentGround(
+      ordinary([sheet("base"), sheet("overhead", "building", 3.1, "steel", 0.15)]),
+    );
+    expect(ground.spawn(1.2, 6, undefined, 2.9)).toBeDefined();
+    expect(ground.spawn(1.2, 6, undefined, 4.3)).toBeUndefined();
+    expect(ground.spawn(1.2, 6, undefined, NaN)).toBeUndefined();
+    ground.replace(ordinary([sheet("base")]));
+    const pose = ground.spawn(1.2, 6, { x: 3, z: 64 }, 4.3);
+    if (!pose) throw Error("Expected an alternative launch in the same foreground");
+    expect(ground.covers(pose.x, pose.z, Math.hypot(1.2, 6, 4.3) + 2)).toBe(true);
+  });
+
   it("uses real lane centres ahead of sidewalks and rejects an obstructed footprint", () => {
     const pavement = sheet("lane", "road", 0.08, "routes:road");
     const duplicate = {

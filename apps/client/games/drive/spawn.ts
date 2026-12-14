@@ -1,6 +1,7 @@
 import type { XZ, XYZ } from "@scenurgy/generation-pack";
 import type { DriveGround, GroundBlock } from "./contact";
 import type { SurfaceGrid } from "./surface";
+import { contactReach } from "./physics-contract";
 
 type Site = XZ & { yaw: number };
 
@@ -25,18 +26,25 @@ function overlap(at: Site, b: GroundBlock, w: number, l: number) {
 
 /** @param ground - Committed query methods.
  * @param at - Candidate on the actual stamped world. @param w - Half width.
- * @param l - Half length. @param lane - Require road across the entire vehicle.
+ * @param l - Half length. @param h - Roof clearance. @param lane - Require road across the entire vehicle.
  * @returns Dry centre with its sampled height only if the footprint and
  * a short lead-in are free. This is an admission test, not pathfinding. */
-function clear(ground: DriveGround, at: Site, w: number, l: number, lane: boolean) {
-  const { x, z, yaw } = at,
-    p = ground.sample(x, z);
+function clear(ground: DriveGround, at: Site, w: number, l: number, h: number, lane: boolean) {
+  const { x, z, yaw } = at;
+  // A road-centre candidate near the lease edge can fit the tyres but
+  // immediately freeze on the first conservative hull query.
+  if (
+    ground.covers &&
+    !ground.covers(x, z, contactReach({ halfLength: l, halfWidth: w, height: h }))
+  )
+    return;
+  const p = ground.sample(x, z);
   if (!p || p.ny < 0.975 || (lane ? p.kind !== "road" : p.kind === "walk")) return;
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
   const clearance = { blocked: false };
   ground.nearby(x, z, Math.hypot(w + 0.25, l + 1), (b) => {
-    if (b.yMax > p.y + 0.02 && b.yMin < p.y + 2.5 && overlap(at, b, w + 0.25, l + 1))
+    if (b.yMax > p.y + 0.02 && b.yMin < p.y + h && overlap(at, b, w + 0.25, l + 1))
       clearance.blocked = true;
   });
   if (clearance.blocked) return;
@@ -57,6 +65,7 @@ function clear(ground: DriveGround, at: Site, w: number, l: number, lane: boolea
 /** @param ground - Committed native query. @param grid - Same lease's indexed travel arms.
  * @param w - Vehicle half width. @param l - Vehicle half length.
  * @param requested - Preferred absolute XZ, otherwise the middle of the active page.
+ * @param height - Actual installed clearance, metres. Default only for shape-less queries.
  * @returns A fresh support pose or undefined. Never invent a floor at sea level. */
 export function pickSpawn(
   ground: DriveGround,
@@ -64,6 +73,7 @@ export function pickSpawn(
   w: number,
   l: number,
   requested?: XZ,
+  height = 2.5,
 ): (XYZ & { yaw: number }) | undefined {
   const { min, max } = grid.bounds;
   const origin = requested ?? { x: (min.x + max.x) / 2, z: (min.z + max.z) / 2 };
@@ -71,6 +81,8 @@ export function pickSpawn(
     !(
       w > 0 &&
       l > 0 &&
+      height > 0 &&
+      Number.isFinite(height) &&
       origin.x >= min.x &&
       origin.x < max.x &&
       origin.z >= min.z &&
@@ -83,14 +95,14 @@ export function pickSpawn(
   const dist = (v: XZ) => (v.x - origin.x) ** 2 + (v.z - origin.z) ** 2;
   const lanes = grid.lanes.slice().sort((a, b) => dist(a) - dist(b));
   for (const candidate of lanes.slice(0, 256)) {
-    const valid = clear(ground, candidate, w, l, true);
+    const valid = clear(ground, candidate, w, l, height, true);
     if (valid) return valid;
   }
   // A forest or field doesn't need a road. Search expanding square shells,
   // then coarsen the pitch for a distant clearing. Bound even all-water maps.
   const search = (x: number, z: number) => {
     for (const yaw of [0, Math.PI / 2]) {
-      const valid = clear(ground, { x, z, yaw }, w, l, false);
+      const valid = clear(ground, { x, z, yaw }, w, l, height, false);
       if (valid) return valid;
     }
     return;

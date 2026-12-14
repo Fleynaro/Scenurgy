@@ -205,8 +205,21 @@ function fork(t: Bike, crown: V) {
     // inner leg. Inverting the fork swaps which end gets the larger sleeve.
     // The gaiter also switches sides of this same seal, not world up.
     const cut = p.fork === "inverted" ? 0.47 : 0.43;
-    t.rod(name, "Stanchion", "trim", a, b, r * 0.86);
     const inverted = p.fork === "inverted";
+    // Leave 22% of the fork length empty inside the closed sleeve,
+    // beyond the 16.5% hard stop. Otherwise compression punches the
+    // polished leg through the crown (or through the lower axle boss).
+    // Only the hidden end changes; retain the sealed parent datum.
+    t.rod(
+      name,
+      "Stanchion",
+      "trim",
+      inverted ? a : mix(a, b, 0.22),
+      inverted ? mix(a, b, 0.78) : b,
+      r * 0.86,
+      2,
+      mix(a, b),
+    );
     t.rod(
       name + ".slider",
       "ForkSlider",

@@ -8,6 +8,14 @@ export interface DriveRig {
   readonly height: number;
   /** Positive magnitude in radians at either mechanical steering stop. */
   readonly maxSteer: number;
+  /** A balanced inline pair uses active rider lean. Three or more contacts
+   * provide a real lateral support polygon and must not request this assist. */
+  readonly balance?: { readonly maxLean: number };
+  /** Optional provider stock, overridden by an explicit session calibration. */
+  readonly handling?: Pick<
+    DriveTuning,
+    "massKg" | "acceleration" | "braking" | "maxSpeed" | "reverseSpeed"
+  > & { readonly grip?: number };
   readonly wheels: readonly {
     readonly station: string;
     /** +X across, +Z towards the nose. X and Z are hub offsets. */
@@ -17,6 +25,9 @@ export interface DriveRig {
     readonly radius: number;
     /** Available positive jounce in metres. */
     readonly stroke: number;
+    /** Signed fraction of the mechanical rack angle. Omit only when the
+     * nose half alone steers; explicit zero is a fixed axle, wherever fitted. */
+    readonly steer?: number;
   }[];
 }
 
@@ -86,7 +97,82 @@ export interface DriveTuning {
   readonly sagFraction: number;
 }
 
-/** @param rig - Installed four-station recipe.
+/** @param wheel - Installed contact. @returns Fraction of the common rack
+ * applied at this station. The original two-axle port steers its positive Z pair. */
+export function rackRatio(wheel: DriveRig["wheels"][number]): number {
+  return wheel.steer ?? Number(wheel.z > 0);
+}
+
+/** @param rig - Bounds-checked, non-coincident suspension stations.
+ * @returns True for a rider-balanced pair, a sidecar tripod or mirrored
+ * road axles. Do not silently accept a car missing a corner as a sidecar. */
+function supported(rig: DriveRig): boolean {
+  const { wheels, balance } = rig;
+  if (wheels.length === 2) {
+    return (
+      !!balance && balance.maxLean > 0 && balance.maxLean <= 1 && wheels.every((w) => w.x === 0)
+    );
+  }
+  if (balance) return false;
+  if (wheels.length === 3) {
+    // Centring the hull shifts the two inline contacts to the same
+    // non-zero X. Require a real, distinct support between them; a car
+    // missing one corner has no such third station.
+    return wheels.some(
+      (front) =>
+        rackRatio(front) > 0 &&
+        wheels.some(
+          (rear) =>
+            rear.x === front.x &&
+            rackRatio(rear) === 0 &&
+            wheels.some(
+              (third) =>
+                rackRatio(third) === 0 &&
+                Math.abs(third.x - front.x) > 0.1 &&
+                third.z > rear.z &&
+                third.z < front.z,
+            ),
+        ),
+    );
+  }
+  return (
+    wheels.length % 2 === 0 &&
+    wheels.every(
+      (w) =>
+        Math.abs(w.x) > 0.1 &&
+        wheels.some(
+          (mate) => mate.x === -w.x && mate.z === w.z && rackRatio(mate) === rackRatio(w),
+        ),
+    )
+  );
+}
+
+/** @param wheels - Installed axle positions and signed fractions of the rack.
+ * @returns Effective wheelbase in metres. In the small-angle rolling
+ * approximation, local lateral velocity is u + yawRate × z. The least
+ * squares slope of the rack fractions is inverse wheelbase: 1/L for a
+ * front pair, also meaningful for two steer axles or several fixed bogies.
+ * Reject a backwards or degenerate fit before loading native physics. */
+export function effectiveWheelbase(wheels: DriveRig["wheels"]): number {
+  const mean = wheels.reduce((sum, w) => sum + w.z, 0) / wheels.length;
+  let variance = 0,
+    covariance = 0;
+  for (const w of wheels) {
+    variance += (w.z - mean) ** 2;
+    covariance += (w.z - mean) * rackRatio(w);
+  }
+  if (!(covariance > 0.001)) throw Error("Invalid road steering calibration");
+  return variance / covariance;
+}
+
+/** @param rig - Vehicle half-extents in metres, including roof stock.
+ * @returns Conservative native contact radius plus a two-metre buffer
+ * for travel and static body churn. Spawn and first tick must agree. */
+export function contactReach(rig: Pick<DriveRig, "halfLength" | "halfWidth" | "height">): number {
+  return Math.hypot(rig.halfLength, rig.halfWidth, rig.height) + 2;
+}
+
+/** @param rig - Installed road rig.
  * @param options - Optional handling overrides.
  * @returns A bounded value copy; reject malformed geometry before loading WASM. */
 export function calibrate(rig: DriveRig, options: Partial<DriveTuning>): DriveTuning {
@@ -94,34 +180,45 @@ export function calibrate(rig: DriveRig, options: Partial<DriveTuning>): DriveTu
   const { halfLength, halfWidth, height, maxSteer } = rig;
   if (
     !(
-      halfLength >= 1 &&
-      halfLength <= 6 &&
-      halfWidth >= 0.4 &&
-      halfWidth <= 2 &&
-      height >= 0.6 &&
-      height <= 5 &&
+      halfLength >= 0.4 &&
+      halfLength <= 25 &&
+      halfWidth >= 0.1 &&
+      halfWidth <= 8 &&
+      height >= 0.3 &&
+      height <= 25 &&
       maxSteer > 0 &&
       maxSteer <= 1
     ) ||
-    w.length !== 4 ||
-    new Set(w.map((t) => t.station)).size !== 4 ||
-    new Set(w.map((t) => 2 * Number(t.x > 0) + Number(t.z > 0))).size !== 4 ||
+    w.length < 2 ||
+    w.length > 10 ||
+    new Set(w.map((t) => t.station)).size !== w.length ||
+    new Set(w.map((t) => [t.x, t.z].join(":"))).size !== w.length ||
     w.some(
       (t) =>
         !t.station ||
+        typeof t.station !== "string" ||
+        t.station.length > 256 ||
         !(
-          Math.abs(t.x) > 0.1 &&
+          Number.isFinite(t.x + t.z + t.radius + t.stroke + rackRatio(t)) &&
+          Math.abs(rackRatio(t)) <= 1 &&
           Math.abs(t.x) <= halfWidth &&
-          Math.abs(t.z) > 0.1 &&
           Math.abs(t.z) <= halfLength &&
           t.stroke >= 0.002 &&
           t.stroke <= 0.6 &&
           t.radius >= 0.1 &&
-          t.radius <= 1.2
+          t.radius <= 2.5
         ),
+    ) ||
+    !supported(rig) ||
+    !w.some(
+      (front) =>
+        rackRatio(front) > 0 && w.some((rear) => rackRatio(rear) <= 0 && front.z - rear.z > 0.2),
     )
   )
-    throw Error("Invalid four-wheel calibration");
+    throw Error(
+      "Invalid road calibration: expected an inline pair, a sidecar, four-wheel or multi-axle support",
+    );
+  effectiveWheelbase(w);
   const value = {
     massKg: 1400,
     acceleration: 6.1,
@@ -131,10 +228,11 @@ export function calibrate(rig: DriveRig, options: Partial<DriveTuning>): DriveTu
     grip: 1,
     dampingRatio: 0.78,
     sagFraction: 0.46,
+    ...rig.handling,
     ...options,
   };
   const limits: Record<keyof DriveTuning, number> = {
-    massKg: 15000,
+    massKg: 100000,
     acceleration: 25,
     braking: 35,
     maxSpeed: 65,

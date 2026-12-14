@@ -58,12 +58,22 @@ export class Bike {
   }
   /** @param id - Part with cylindrical stock. @param type - Semantic type.
    * @param paint - Swatch. @param a - First end. @param b - Other end.
-   * @param r - Radius in metres. @param last - Lowest visible detail. */
-  rod(id: string, type: Component, paint: Paint, a: V, b: V, r: number, last = 2) {
+   * @param r - Radius in metres. @param last - Lowest visible detail.
+   * @param centre - Keep the setup datum fixed when hidden ends shorten. */
+  rod(
+    id: string,
+    type: Component,
+    paint: Paint,
+    a: V,
+    b: V,
+    r: number,
+    last = 2,
+    centre: V = mix(a, b),
+  ) {
     this.part(
       id,
       type,
-      mix(a, b),
+      centre,
       [paint],
       (m) => {
         // Turned stanchions and collars catch highlights along their axis.

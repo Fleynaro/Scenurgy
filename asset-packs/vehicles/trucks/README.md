@@ -122,3 +122,18 @@ compare both trailers against an independently built pose at all three LODs.
 ### Rolling axles
 
 Each tractor or follower has its own `drive/roll` stroke (0–360°). [Vehicle drive](../fabrication/drive.ts) samples all of them from a signed odometer in metres and each unit’s scaled radius. A raised pusher is not road-driven. Brake calipers, mudguards and suspension do not spin. On a swinging trailer each wheel inherits its actual beam’s live hitch transform. [Assembly checks](../../../tests/integration/assets/heavy-wheelsets.test.ts) combine reverse travel, different tyre sizes and both follower frames at all three LODs. No collision or force model is implied.
+
+### Test drive
+
+[Cab and running-gear installation](drive.ts) admits rigid trucks with a built
+driving position. The wheel is calibrated to its visible rim; even the quarry
+hauler retains a human-sized steering wheel. A real second cushion, the second
+side of a bench or a rear crew row provides passenger places; a bunk is not a
+seat. An elevated pusher bears no weight. Additional steer axles receive less
+lock as their distance from the rear bogie decreases. Body and load dimensions
+give a game estimate of mass and acceleration, not certified payload data.
+
+Cab doors and an installed bonnet have individual collision leaves; axles,
+steering and interior furniture are not folded as painted sheet. Trailers keep
+their [Gallery coupling and wheel controls](showroom.ts) but do not claim a
+rigid drive calibration. A hitch would need another simulated body.

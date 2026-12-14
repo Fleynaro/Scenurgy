@@ -116,3 +116,23 @@ own motion domains; no regenerated geometry or World recipe edits on input.
 
 See the [worker and runtime checks](../../../tests/integration/assets/vehicle-lighting.test.ts)
 and [native browser exercise](../../../tests/browser/gallery-interactions.spec.ts).
+
+## Occupied road trials
+
+[Road frame](road-frame.ts) records wheel centres and occupancy from the actual
+construction in metres, not nominal seat counts or material batch bounds.
+[Trial installation](road-trial.ts) applies a single source-to-chassis translation
+to a copy of the visual model, its hinges and practical light locations before
+binding. The chassis then faces +Z with the origin on the road, centred under
+the hull. Raw Models cards keep their original, potentially asymmetric origins.
+Call `centerRoadVehicle` before `vehicleChassis` on an intact Mid or Near
+assembly without Flight fracture data. A second call does nothing.
+
+A grounded twin tyre pair shares one support and compression stroke. Each axle
+carries an explicit steering fraction; rolling stock follows the kingpin and
+vertical travel, while a brake caliper can translate and steer but never spins.
+Paint wear, broken lights, separated aprons, bent hubs and yielding cab leaves
+operate on named stock in the same centred frame. These are collision responses,
+not a second simulation of fracture fragments. The
+[road tests](../../../tests/integration/assets/heavy-drive.test.ts) exercise
+steering, hand contact, seated crew, front impacts and repairs.

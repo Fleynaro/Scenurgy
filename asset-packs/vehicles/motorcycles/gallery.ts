@@ -1,5 +1,10 @@
 import { vehicleCard } from "../fabrication/card";
-import type { GalleryBuildContext, GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
+import type {
+  AssetConstruction,
+  GalleryBuildContext,
+  GalleryBuilder,
+  GalleryValues,
+} from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
 import { design, fields, parameters } from "./parameters";
@@ -68,6 +73,7 @@ async function preview(values: GalleryValues, context: GalleryBuildContext) {
   const [{ motorcyclesManifest, linkMotorcycle }, { palette }, { motorcycleFittings }] =
     await Promise.all([import("./index"), import("./materials"), import("./showroom")]);
   const finishes = palette(p);
+  let construction: AssetConstruction | undefined;
   const model = await buildGalleryProvider(
     motorcyclesManifest,
     linkMotorcycle,
@@ -77,8 +83,11 @@ async function preview(values: GalleryValues, context: GalleryBuildContext) {
     finishes,
     { min: [-8, 0, -8], max: [8, 8, 8] },
     "assembly",
-    undefined,
+    (installed) => {
+      construction = installed;
+    },
     context.geometryQuality,
   );
-  return motorcycleFittings(model, p);
+  if (!construction) throw Error("Missing motorcycle stock");
+  return motorcycleFittings(model, p, construction);
 }

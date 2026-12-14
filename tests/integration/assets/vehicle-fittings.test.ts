@@ -183,8 +183,10 @@ it.each(levels)(
         frontBrake: "twinDisc",
         pullback: 0.34,
       });
-      // Second spindle, independent gearbox and any electrical banks.
-      expect(extra).toBeLessThanOrEqual(26);
+      // Include the fork, swingarm and loaded carriers behind the two
+      // spindles. Still one partition per unique motion × material.
+      expect(model.mechanisms?.controls.filter((c) => c.id === "compress")).toHaveLength(2);
+      expect(extra).toBeLessThanOrEqual(29);
       const { control, state: wheels, end } = motion(model, "turn", "front");
       const owners = new Set(control.outputs.map((o) => o.part));
       for (const member of ["rim", "tyre", "hub", "leftBrake", "rightBrake"])

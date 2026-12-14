@@ -1,5 +1,5 @@
 import { vehicleCard } from "../fabrication/card";
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { AssetConstruction, GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
 import { design, fields, parameters } from "./parameters";
@@ -73,6 +73,7 @@ const truck: GalleryBuilder = vehicleCard({
       import("./showroom"),
     ]);
     const finishes = palette(p);
+    let assembly: AssetConstruction | undefined;
     const model = await buildGalleryProvider(
       trucksManifest,
       linkTruck,
@@ -82,10 +83,15 @@ const truck: GalleryBuilder = vehicleCard({
       finishes,
       { min: [-160, 0, -160], max: [160, 80, 160] },
       "assembly",
-      undefined,
+      (construction) => {
+        assembly = construction;
+      },
       context.geometryQuality,
     );
-    return truckFittings(model, p);
+    const equipped = truckFittings(model, p);
+    if (!assembly || level === 2 || p.trailerCount) return equipped;
+    const { truckDrive } = await import("./drive");
+    return truckDrive(equipped, p, assembly);
   },
 });
 export default [truck] satisfies readonly GalleryBuilder[];

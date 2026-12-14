@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+
+test("the driving garage selects each supported family and uses its own preset and passenger budget", async ({
+  page,
+}) => {
+  await page.goto("/games.html?game=drive");
+  const type = page.getByLabel("Vehicle type", { exact: true });
+  const passengers = page.getByLabel("Passengers", { exact: true });
+  await expect(type).toHaveValue("vehicles/modern-car");
+  await passengers.selectOption("3");
+  for (const [id, label, maximum] of [
+    ["vehicles/motorcycle", "Motorcycle", 2],
+    ["vehicles/modular-truck", "Truck", 3],
+    ["vehicles/passenger-bus", "Bus", 3],
+  ] as const) {
+    await type.selectOption(id);
+    const presets = page.getByLabel(label, { exact: true });
+    expect(await presets.locator("option").count()).toBeGreaterThan(1);
+    await expect(presets.locator("option:checked")).toHaveCount(1);
+    await expect(page.getByLabel(label + " geometry")).toHaveValue("standard");
+    const counts = await passengers
+      .locator("option")
+      .evaluateAll((xs) =>
+        xs.map((node) => (node instanceof HTMLOptionElement ? Number(node.value) : NaN)),
+      );
+    expect(Math.max(...counts)).toBe(maximum);
+  }
+  await expect(page.getByRole("button", { name: "Start driving", exact: true })).toBeEnabled();
+});
+
+for (const [model, label] of [
+  ["vehicles/motorcycle", "Motorcycle"],
+  ["vehicles/modular-truck", "Truck"],
+  ["vehicles/passenger-bus", "Bus"],
+] as const) {
+  test(`drives and resets the selected ${label.toLowerCase()} on generated terrain`, async ({
+    page,
+  }, info) => {
+    test.setTimeout(155_000);
+    if (process.env.SCENURGY_NO_GAMEPADS === "1")
+      await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/games.html?game=drive");
+    await page.getByLabel("Vehicle type", { exact: true }).selectOption(model);
+    if (model === "vehicles/motorcycle")
+      await page.getByLabel(label, { exact: true }).selectOption({ label: "Gorse · Scrambler" });
+    await page.getByRole("radio", { name: /^Field/u }).check();
+    await page.getByLabel(label + " geometry").selectOption("eco");
+    await page.getByLabel("Passengers", { exact: true }).selectOption("1");
+    await page.getByRole("button", { name: "Start driving", exact: true }).click();
+    const canvas = page.getByLabel("Driving viewport");
+    const alert = page.getByRole("alert");
+    await Promise.race([
+      expect(canvas)
+        .toHaveAttribute("data-ready", "true", { timeout: 100_000 })
+        .catch(async (error: unknown) => {
+          const status = (await page.getByRole("status").allTextContents()).join(" ");
+          throw new Error("The generated drive did not start: " + status, { cause: error });
+        }),
+      alert.waitFor({ timeout: 105_000 }).then(async () => {
+        throw Error((await alert.innerText()) || "Could not start driving");
+      }),
+    ]);
+    await expect(canvas).toHaveAttribute("data-vehicle-model", model);
+    await expect(canvas).toHaveAttribute("data-occupants", "2");
+    const start = await canvas.getAttribute("data-position");
+    const heading = Number(await canvas.getAttribute("data-heading"));
+    await canvas.focus();
+    await page.keyboard.down("KeyW");
+    try {
+      await expect
+        .poll(async () => Number(await canvas.getAttribute("data-speed-kmh")), {
+          timeout: 22_000,
+        })
+        .toBeGreaterThan(3);
+      await page.keyboard.down("KeyD");
+      await expect
+        .poll(async () => Math.abs(Number(await canvas.getAttribute("data-heading")) - heading), {
+          timeout: 14_000,
+        })
+        .toBeGreaterThan(0.06);
+    } finally {
+      await page.keyboard.up("KeyD");
+      await page.keyboard.up("KeyW");
+    }
+    await expect(canvas).not.toHaveAttribute("data-position", start ?? "");
+    await info.attach(label.toLowerCase() + "-drive", {
+      body: JSON.stringify(
+        await canvas.evaluate((el) => (el instanceof HTMLCanvasElement ? { ...el.dataset } : {})),
+      ),
+      contentType: "application/json",
+    });
+    await page.keyboard.press("KeyC");
+    await expect(canvas).toHaveAttribute("data-camera", "Cockpit", { timeout: 10_000 });
+    // The global shortcut resets even while the cursor is captured. Verify
+    // motion really stopped, not just an already-zero cosmetic value.
+    await page.keyboard.press("KeyR");
+    await expect
+      .poll(async () => Number(await canvas.getAttribute("data-speed-kmh")))
+      .toBeLessThan(0.35);
+    await expect(canvas).toHaveAttribute("data-vehicle-damage", "0.00000");
+    expect(errors).toEqual([]);
+  });
+}

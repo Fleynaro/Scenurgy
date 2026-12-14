@@ -2,19 +2,23 @@
 
 [Client](../README.md) · [Vector editor](../generation/README.md) · [Vehicle motion](../../../asset-packs/vehicles/fabrication/drive.ts)
 
-**Home → Games → Test drive** opens the garage. Pick a vehicle and a
-landscape. To try your own model or world without losing the current draft,
-use **Test drive** from either the Modern car in Models or an exterior map
-in the vector editor. Allow a new tab. The garage supplies the missing
-selection. Controls are listed on the [game card](registry.ts).
+**Home → Games → Test drive** opens the garage. Pick a road vehicle,
+a preset, a passenger count and a landscape. The available vehicles are cars,
+motorcycles, rigid trucks or tractors without trailers, and single-section
+buses. The simulator drives one chassis at a time; it does not strip trailers
+or joints from a selected model. Use **Test drive** on a compatible Models card
+or on an exterior map in the vector editor without losing the current draft.
+Allow a new tab. The garage supplies the missing selection. Controls are
+listed on the [game card](registry.ts). Passenger count is capped by the built
+vehicle's available seats.
 
 City, Forest and Field use ordinary vector maps. Selecting **Editor map**
 keeps the authored map and signed page; the game requires room for an
 active 3 × 3 neighbourhood, even for a single-page editor preview.
 If no dry, supported spawn fits, choose a different area rather than
-forcing the car onto an obstacle. The car uses Near LOD for its visible
+forcing the car onto an obstacle. The vehicle uses supported Near or Mid LOD for its visible
 mechanisms; the Eco, Standard, High and Ultra geometry tiers remain
-independent. A new session starts with an intact car, not the last damage
+independent. A new session starts with an intact vehicle, not the last damage
 or control pose from Models.
 
 ## Pause → Graphics
@@ -50,7 +54,7 @@ exercises these changes, switches to focused Near and drives on.
 
 ```mermaid
 flowchart LR
-  Models["Models: car settings"] --> H["One-use selection"]
+  Models["Models: vehicle settings"] --> H["One-use selection"]
   Map["Editor: exterior map + focus"] --> H
   H --> G["Games: garage"]
   Home["Home: Games"] --> G
@@ -59,8 +63,8 @@ flowchart LR
   W --> F["Native instances"]
   F --> D["Visible window"]
   F --> C["Local contact grid"]
-  S --> V["Car and crew worker"]
-  V --> R["Car rig and seat frames"]
+  S --> V["Vehicle and crew worker"]
+  V --> R["Chassis and seat frames"]
   R --> P["Fixed-step vehicle controller"]
   C --> P
   P --> O["Pose, wheel travel, grip and impact events"]
@@ -108,7 +112,7 @@ The [clock](clock.ts) takes elapsed **seconds**, not milliseconds. Defaults:
 excess time and discard outstanding debt if collision coverage is not ready.
 Reset on a new session. Keep the physics timestep independent of drawing.
 Static projection and uploads belong to staging, not the hot wheel loop.
-One isolated Havok V2 chassis consumes four suspension samples, traction,
+One isolated Havok V2 chassis consumes its authored wheel stations, traction,
 brake and steering input. Ground support and lateral slip are distinct;
 changing surface grip should not require a new car model. Apply impact
 changes to the struck occurrence, never to the shared template or the map.
@@ -116,7 +120,8 @@ changes to the struck occurrence, never to the shared template or the map.
 The driving rig uses measured wheel radii, station travel and seat frames.
 An absolute travel sample drives wheel roll, rack and suspension through
 the same vehicle mechanism calibration as Models. Driver hands target the
-moving rim with arm reach limits; available space limits passenger fitting.
+moving rim or handlebar grips with arm reach limits; available space limits
+passenger fitting.
 A visual mechanism is not a physics integrator. This sandbox does not prove
 traffic, entering or leaving the car, persistence or mobile frame rate.
 
@@ -124,7 +129,8 @@ traffic, entering or leaving the car, persistence or mobile frame rate.
 
 Run `npx vitest run tests/unit/minigame-launch.test.ts` for route validation,
 one-shot selection, blocked launches, frame-rate independence and clock
-backpressure. Also check the rendered game on urban and uneven off-road
+backpressure. The [fleet browser checks](../../../tests/browser/drive-fleet-picker.spec.ts)
+exercise selection, steering in a generated field and reset. Also check the rendered game on urban and uneven off-road
 terrain. Change the authored seed, positive and negative page coordinates,
 vehicle proportions and rendering tier. Check wheel contact, driver hands,
 braking, camera changes, unloaded edges, restart and teardown. Measure load

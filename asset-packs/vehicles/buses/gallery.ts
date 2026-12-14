@@ -1,7 +1,7 @@
 import { roadWheelsets } from "../fabrication/road-wheelsets";
 import { layout } from "./layout";
 import { vehicleCard } from "../fabrication/card";
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { AssetConstruction, GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider, galleryArticulation } from "@scenurgy/asset-sdk/gallery-provider";
 import { ContractFault } from "@scenurgy/contracts";
 import { design, fields, parameters } from "./parameters";
@@ -85,6 +85,7 @@ const bus: GalleryBuilder = vehicleCard({
       import("./materials"),
     ]);
     const motion = galleryArticulation(boardingMechanisms(p));
+    let assembly: AssetConstruction | undefined;
     const model = await buildGalleryProvider(
       busesManifest,
       linkBus,
@@ -95,18 +96,24 @@ const bus: GalleryBuilder = vehicleCard({
       { min: [-160, 0, -160], max: [160, 80, 160] },
       "assembly",
       (construction) => {
+        assembly = construction;
         motion.capture(construction);
       },
       context.geometryQuality,
     );
-    return roadWheelsets(
+    const units = layout(p);
+    const equipped = roadWheelsets(
       motion.publish(model),
-      layout(p).map((unit) => ({
+      units.map((unit) => ({
         ...unit,
         axles: unit.axles.map((z, i) => ({ beam: "frame.axle" + String(i), z, lift: 0 })),
       })),
       p.scale,
     );
+    const [lead, second] = units;
+    if (!assembly || level === 2 || !p.driverCab || !lead || second) return equipped;
+    const { busDrive } = await import("./drive");
+    return busDrive(equipped, p, lead, assembly);
   },
 });
 export default [bus] satisfies readonly GalleryBuilder[];

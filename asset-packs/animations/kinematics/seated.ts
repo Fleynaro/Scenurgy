@@ -9,6 +9,7 @@ import {
   add,
   clamp,
   arc,
+  axis,
   euler,
   inverse,
   length,
@@ -32,6 +33,23 @@ export interface SeatedContact {
   readonly floor: number;
   readonly ceiling: number;
   readonly toeStop: number;
+  /** A straddled cushion has no footwell. The opposed peg and grip are
+   * mirrored in the saddle's sagittal plane, never in the sidecar's. */
+  readonly straddle?: {
+    /** Uniform assembly scale, also applied to the occupant. */
+    readonly scale: number;
+    /** Top of +X foot support, in the same basis as the cushion. */
+    readonly peg: V;
+    /** Present for the operator only; the rear passenger has fixed pegs. */
+    readonly handlebar?: {
+      /** Centre of the +X grip and pivot on the steering stem, in metres. */
+      readonly grip: V;
+      readonly pivot: V;
+      /** Unit rake axis and mechanical travel to the +X stop, in radians. */
+      readonly axis: V;
+      readonly lock: number;
+    };
+  };
   /** Absent on passenger seats. The wheel lies in the plane spanned by
    * local X and up, with lock radians of rotation at full right input. */
   readonly steering?: {
@@ -96,10 +114,13 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
   const lift = (rig.stature ?? crown) * 0.053;
   // One uniform scale leaves all bones and the inverse bind palette intact.
   // Seat registration is independent of shoe height or the local root offset.
-  const size = Math.min(1, (seat.ceiling - seat.support[1]) / (crown - hips[1] + lift));
+  const saddle = seat.straddle,
+    bar = saddle?.handlebar;
+  const size =
+    saddle?.scale ?? Math.min(1, (seat.ceiling - seat.support[1]) / (crown - hips[1] + lift));
   if (
     !Number.isFinite(size) ||
-    size < 0.51 ||
+    size < (saddle ? 0.5 : 0.51) ||
     seat.floor >= seat.support[1] ||
     seat.toeStop <= seat.support[2]
   )
@@ -113,6 +134,47 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
   const handoff = compileWheelTransfer(wheel?.lock ?? 0);
   const tilt = wheel ? euler([Math.atan2(wheel.up[2], wheel.up[1]), 0, 0]) : rest;
   const towardDriver: V = wheel ? [0, wheel.up[2], -wheel.up[1]] : zero;
+  // Mirror the unturned grips about the actual saddle centre, then
+  // follow the *same* inclined steering stem as the mesh. Do not bend
+  // elbows by rotating shoulders around a fictitious car wheel.
+  const handles = (sign: number, input: number): V => {
+    if (!bar) throw Error("No handlebar fitted");
+    const grip: V = [
+      seat.support[0] + sign * (bar.grip[0] - seat.support[0]),
+      bar.grip[1],
+      bar.grip[2],
+    ];
+    return local(
+      add(bar.pivot, rotateVector(sub(grip, bar.pivot), axis(bar.axis, input * bar.lock))),
+    );
+  };
+  const bend = (point: V, q: Q) => add(hips, rotateVector(sub(point, hips), q));
+  let torso = rest;
+  if (saddle) {
+    // Solve the riding posture once per fit, including the distant hand
+    // at both stops. Keep the pelvis on the seat, shoulders over the
+    // tank and gaze ahead. A pillion has no steering reach constraint.
+    torso = euler([0.11, 0, 0]);
+    if (bar) {
+      const arm = joint("leftUpperArm").at,
+        elbow = joint("leftForearm").at;
+      const span = length(sub(arm, elbow)) + length(sub(elbow, joint("leftHand").at)) + 0.053;
+      const targets = [handles(1, -1), handles(1, 0), handles(1, 1)];
+      let best = Infinity;
+      for (let i = 4; i <= 44; i++) {
+        const candidate = euler([i * 0.025, 0, 0]);
+        const shoulder = bend(arm, candidate);
+        const error = Math.max(0, ...targets.map((t) => length(sub(t, shoulder)) - span));
+        if (error < best) {
+          best = error;
+          torso = candidate;
+        }
+        if (!error) break;
+      }
+    }
+    base[joint("hips").index] = torso;
+    base[joint("neck").index] = inverse(torso);
+  }
   const arms = (["left", "right"] as const).map((side) => {
     // The character rig faces +Z; its anatomical left is positive X.
     const sign: -1 | 1 = side === "left" ? 1 : -1;
@@ -129,17 +191,28 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
       Math.max(0, ((length(upper) + length(lower)) * 0.967) ** 2 - drop ** 2),
     );
     const dz = Math.min(reach, (seat.toeStop - seat.support[2]) / size - 0.205);
-    const leg = solveLinks(
-      { upper, lower, flex: 2.68, bindPole: [0, 0, 1] },
-      [sign * 0.022, drop, dz],
-      [0, 0, 1],
-    );
-    base[thigh.index] = leg.rotation;
+    const peg = saddle?.peg;
+    const target: V = peg
+      ? sub(
+          add(local([seat.support[0] + sign * (peg[0] - seat.support[0]), peg[1], peg[2]]), [
+            0,
+            foot.at[1] + 0.01,
+            -0.09,
+          ]),
+          bend(thigh.at, torso),
+        )
+      : [sign * 0.022, drop, dz];
+    const leg = solveLinks({ upper, lower, flex: 2.68, bindPole: [0, 0, 1] }, target, [
+      saddle ? sign * 0.52 : 0,
+      0,
+      1,
+    ]);
+    base[thigh.index] = saddle ? multiply(inverse(torso), leg.rotation) : leg.rotation;
     base[knee.index] = leg.hinge;
     base[foot.index] = inverse(multiply(leg.rotation, leg.hinge));
     // Reuse the motion pack's thumb opposition, phalanx curls and handedness.
     const grip = performanceLayer(
-      { kind: "grip", id: "hold", side, curl: wheel ? 0.72 : 0.13 },
+      { kind: "grip", id: "hold", side, curl: wheel || bar ? 0.72 : 0.13 },
       1,
       1,
     )(0, 0);
@@ -163,6 +236,7 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
     const shoulder = joint(side + "UpperArm"),
       elbow = joint(side + "Forearm"),
       hand = joint(side + "Hand");
+    const socket = saddle ? bend(shoulder.at, torso) : shoulder.at;
     const chain = {
       upper: sub(elbow.at, shoulder.at),
       lower: sub(hand.at, elbow.at),
@@ -172,7 +246,7 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
     // A wrist centred on the rim leaves the fingers hanging beyond it.
     // Register the root of the curled middle finger, slightly into the palm.
     const neutral = sub(joint(side + "Middle1").at, hand.at);
-    const offset: V = [-sign * 0.017, 0, 0];
+    const offset: V = bar ? zero : [-sign * 0.017, 0, 0];
     const grasp = add(neutral, offset);
     return (angles: Q[], steering: number) => {
       let palm: V, turn: Q;
@@ -194,6 +268,11 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
         if (release > 0)
           for (const { index, closed, relaxed } of fingers)
             angles[index] = slerp(closed, relaxed, release);
+      } else if (bar) {
+        palm = handles(sign, steering);
+        const restPalm = euler([-Math.PI / 2, 0, 0]);
+        const heading = rotateVector(neutral, restPalm);
+        turn = multiply(arc(unit(heading, zero), unit(sub(palm, socket), zero)), restPalm);
       } else {
         // Passenger rests both hands on the lap, not on a second invisible wheel.
         palm = add(hips, [sign * 0.146, 0.11, 0.282]);
@@ -205,21 +284,21 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
       // the upper pole to horizontal, never up across the horizon.
       const over = wheel ? clamp((-sign * wheel.lock * steering) / (Math.PI / 2)) : 0;
       const pole: V = [sign * (wheel ? 0.12 + over * 0.5 : 0.4), -1 + over, -0.38];
-      let result = solveLinks(chain, sub(target, shoulder.at), pole);
+      let result = solveLinks(chain, sub(target, socket), pole);
       if (wheel) {
         // Turning the entire palm rigidly with the column would kink
         // the wrist at crossover. Roll part way toward the solved
         // forearm, preserving the *same knuckle* in the wheel frame.
         // A single second solve, never an unbounded iterative IK loop.
-        const forearm = sub(sub(target, shoulder.at), rotateVector(chain.upper, result.rotation));
+        const forearm = sub(sub(target, socket), rotateVector(chain.upper, result.rotation));
         const knuckle = sub(palm, rotateVector(offset, turn));
         const heading = rotateVector(neutral, turn);
         const roll = arc(unit(heading, zero), unit(forearm, zero));
         turn = multiply(slerp(rest, roll, 0.45), turn);
         target = sub(knuckle, rotateVector(neutral, turn));
-        result = solveLinks(chain, sub(target, shoulder.at), pole);
+        result = solveLinks(chain, sub(target, socket), pole);
       }
-      angles[shoulder.index] = result.rotation;
+      angles[shoulder.index] = saddle ? multiply(inverse(torso), result.rotation) : result.rotation;
       angles[elbow.index] = result.hinge;
       angles[hand.index] = multiply(inverse(multiply(result.rotation, result.hinge)), turn);
       return size * result.residual;
@@ -228,6 +307,13 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
   return {
     origin,
     size,
+    /** @param point - Eye datum in the character bind frame.
+     * @returns Eye in vehicle space. Neck counter-rotation preserves gaze. */
+    eye(point: V): V {
+      if (!saddle) return add(origin, scale(point, size));
+      const neck = joint("neck").at;
+      return add(origin, scale(add(bend(neck, torso), sub(point, neck)), size));
+    },
     /** @param steering - Signed rack input, not a wrapped wheel-turn phase.
      * @returns Parent-local GPU palette and worst grip reach error in metres. */
     sample(steering: number) {

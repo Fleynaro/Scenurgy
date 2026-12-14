@@ -1,15 +1,19 @@
 import { useRef, useState } from "react";
-import {
-  checkedGalleryValues,
-  type GalleryBuilder,
-  type GalleryGeometryQuality,
-} from "@scenurgy/asset-sdk";
+import { checkedGalleryValues, type GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import vehicles from "@scenurgy/vehicles-pack/gallery";
 import { Icon } from "../ui/Icon";
 import { readDrive, type DriveSelection, type DriveRequest } from "./launch";
 import type { GameDescriptor } from "./registry";
 import { terrainOptions } from "./terrain-options";
 import { DriveSession } from "./DriveSession";
+import {
+  defaultRoadModel,
+  driveConfigurationError,
+  driveModels,
+  roadModels,
+  supportsDrive,
+  type RoadModel,
+} from "./drive-catalog";
 
 const qualities = ["eco", "standard", "high", "ultra"] as const;
 
@@ -17,27 +21,38 @@ const qualities = ["eco", "standard", "high", "ultra"] as const;
  * consume sessionStorage. Validate custom settings against the public card.
  * The atlas belongs to the pack. Do not build 28 warm-up cars to browse. */
 export function entry(game: GameDescriptor) {
-  const car = vehicles.find((c) => c.id === "modern-car");
-  if (!car?.presets.length) throw Error("The modern car is not installed.");
   const choice = readDrive() ?? {};
+  const initial = choice.model ?? defaultRoadModel;
+  const card = resolveCard(initial);
   const staged = choice.values
-    ? { ...choice, values: checkedGalleryValues(car, choice.values) }
+    ? { ...choice, model: initial, values: checkedGalleryValues(card, choice.values) }
     : choice;
-  return <DriveSetup game={game} car={car} staged={staged} worlds={terrainOptions(choice.world)} />;
+  return <DriveSetup game={game} staged={staged} worlds={terrainOptions(choice.world)} />;
+}
+
+function resolveCard(model: RoadModel) {
+  const card = vehicles.find((entry) => entry.id === roadModels[model].card);
+  if (!card?.presets.length) throw Error("The selected road vehicle is not installed.");
+  return card;
 }
 
 function DriveSetup({
   game,
-  car,
   staged,
   worlds,
 }: {
   game: GameDescriptor;
-  car: GalleryBuilder;
   staged: DriveSelection;
   worlds: ReturnType<typeof terrainOptions>;
 }) {
-  const [preset, choose] = useState(staged.values ? -1 : 0);
+  const [model, selectModel] = useState(staged.model ?? defaultRoadModel);
+  function firstPreset(id: RoadModel) {
+    return resolveCard(id).presets.findIndex((entry) => !driveConfigurationError(id, entry.values));
+  }
+  const [preset, choose] = useState(
+    staged.values ? -1 : firstPreset(staged.model ?? defaultRoadModel),
+  );
+  const [passengers, seatCount] = useState(staged.passengers ?? -1);
   const [region, select] = useState(0);
   const [geometry, quality] = useState<GalleryGeometryQuality>(
     staged.geometryQuality ?? "standard",
@@ -57,6 +72,9 @@ function DriveSetup({
       />
     );
 
+  const car = resolveCard(model);
+  const product = roadModels[model];
+  const custom = model === (staged.model ?? defaultRoadModel) ? staged.values : undefined;
   const sheet = car.presetSheet,
     sample = car.presets[preset];
   return (
@@ -65,8 +83,8 @@ function DriveSetup({
         <a href="/games.html">
           <Icon name="back" size={17} /> Games
         </a>
-        <a href="/models.html?model=vehicles%2Fmodern-car">
-          Customize a car <Icon name="diagonal" size={16} />
+        <a href={"/models.html?model=" + encodeURIComponent(model)}>
+          Customize {product.title.toLowerCase()} <Icon name="diagonal" size={16} />
         </a>
       </header>
       <h1>{game.title}</h1>
@@ -74,22 +92,47 @@ function DriveSetup({
         onSubmit={(event) => {
           event.preventDefault();
           try {
-            const values = checkedGalleryValues(car, sample?.values ?? staged.values);
+            const values = checkedGalleryValues(car, sample?.values ?? custom);
+            const limitation = driveConfigurationError(model, values);
+            if (limitation) throw Error(limitation);
             const slot = worlds[region];
             if (!slot) throw Error("Choose an exterior world.");
             // Distance LOD is independent of the user's inspection geometry.
             // Use the near rig for a vehicle attached to the active camera.
             launch({
               world: slot.world,
+              model,
+              ...(passengers < 0 ? {} : { passengers }),
               values: { ...values, lod: "near" },
               geometryQuality: geometry,
             });
           } catch (e) {
-            report(e instanceof Error ? e.message : "Check the car settings.");
+            report(e instanceof Error ? e.message : "Check the vehicle settings.");
           }
         }}
       >
         <section className="game-car" aria-label="Vehicle">
+          <label>
+            Vehicle type
+            <select
+              aria-label="Vehicle type"
+              value={model}
+              onChange={(event) => {
+                const next = event.currentTarget.value;
+                if (!supportsDrive(next)) return;
+                selectModel(next);
+                choose(firstPreset(next));
+                if (passengers > roadModels[next].passengers) seatCount(-1);
+                report("");
+              }}
+            >
+              {driveModels.map((id) => (
+                <option key={id} value={id}>
+                  {roadModels[id].title}
+                </option>
+              ))}
+            </select>
+          </label>
           {sheet && sample ? (
             <div className="game-picture" style={{ aspectRatio: sheet.aspect }}>
               <img
@@ -105,30 +148,34 @@ function DriveSetup({
           ) : (
             <div className="game-picture staged">
               <Icon name="checkpoint" size={56} />
-              Your custom build
+              {sample ? sample.name : "Your custom build"}
             </div>
           )}
           <label>
-            Car
+            {product.title}
             <select
-              aria-label="Car"
+              aria-label={product.title}
               value={preset}
               onChange={(e) => {
                 choose(Number(e.currentTarget.value));
               }}
             >
-              {staged.values && <option value={-1}>Current car · Asset Browser</option>}
-              {car.presets.map((v, i) => (
-                <option key={v.name} value={i}>
-                  {v.name}
-                </option>
-              ))}
+              {custom && (
+                <option value={-1}>Current {product.title.toLowerCase()} · Asset Browser</option>
+              )}
+              {car.presets.map((v, i) =>
+                driveConfigurationError(model, v.values) ? null : (
+                  <option key={v.name} value={i}>
+                    {v.name}
+                  </option>
+                ),
+              )}
             </select>
           </label>
           <label>
-            Car geometry
+            {product.title} geometry
             <select
-              aria-label="Car geometry"
+              aria-label={product.title + " geometry"}
               value={geometry}
               onChange={(e) => {
                 const tier = qualities.find((q) => q === e.currentTarget.value);
@@ -143,7 +190,30 @@ function DriveSetup({
               ))}
             </select>
           </label>
-          <small>Near LOD · Use Eco for a lighter mesh.</small>
+          <label>
+            Passengers
+            <select
+              aria-label="Passengers"
+              value={passengers}
+              onChange={(e) => seatCount(Number(e.currentTarget.value))}
+            >
+              <option value={-1}>Automatic</option>
+              {Array.from({ length: product.passengers + 1 }, (_, count) => (
+                <option key={count} value={count}>
+                  {count}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>Near LOD · Passenger count is limited by installed seats.</small>
+          {model === "vehicles/motorcycle" && (
+            <small>
+              Test drive fits the bars and footrests to the rider without changing your model.
+            </small>
+          )}
+          {driveConfigurationError(model, sample?.values ?? custom ?? {}) && (
+            <small>{driveConfigurationError(model, sample?.values ?? custom ?? {})}</small>
+          )}
         </section>
         <section className="game-world">
           <fieldset>

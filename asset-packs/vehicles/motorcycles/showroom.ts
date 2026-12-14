@@ -1,4 +1,5 @@
-import type { GalleryModel } from "@scenurgy/asset-sdk";
+import { bikeRunningGear } from "./running-gear";
+import type { AssetConstruction, GalleryModel } from "@scenurgy/asset-sdk";
 import type { MechanismControl, MechanismVector } from "@scenurgy/asset-sdk/mechanisms";
 import { articulate, hinge, installedStock, scaled, within } from "../fabrication/showroom";
 import { hand, sides } from "./forms";
@@ -46,9 +47,13 @@ function lever(p: MotorcycleParameters, d: Layout, side: number): MechanismVecto
 }
 
 /** @param model - Current material batches. @param p - Same checked fabrication pins.
- * @returns Bench motions only; no pretend ride physics. A rotated hand
- * lever does not stop a vehicle and a raised stand does not change contacts. */
-export function motorcycleFittings(model: GalleryModel, p: MotorcycleParameters) {
+ * @param construction - Validated same-build sockets.
+ * @returns Bench levers and wheel rotation, with a coupled road chassis. */
+export function motorcycleFittings(
+  model: GalleryModel,
+  p: MotorcycleParameters,
+  construction: AssetConstruction,
+) {
   const d = layout(p);
   const stock = installedStock(model);
   const controls: MechanismControl[] = [];
@@ -128,5 +133,5 @@ export function motorcycleFittings(model: GalleryModel, p: MotorcycleParameters)
         ),
       });
   }
-  return articulate(model, stock, controls);
+  return bikeRunningGear(articulate(model, stock, controls), p, d, stock, construction);
 }

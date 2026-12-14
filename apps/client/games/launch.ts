@@ -3,10 +3,15 @@ import { LIMITS, validateMap } from "@scenurgy/generation-pack/authoring";
 import type { WindowRequest } from "../generation/gateway";
 import { visiblePages } from "../generation/window";
 import { driveGame } from "./registry";
+import { defaultRoadModel, roadModels, supportsDrive, type RoadModel } from "./drive-catalog";
 
 /** A complete selection for one session. No meshes, solver state or World handles. */
 export interface DriveRequest {
   readonly world: WindowRequest;
+  /** Omission preserves an ordinary car launch from a world without vehicle choices. */
+  readonly model?: RoadModel;
+  /** Only occupied, installed seats are mounted, with a bounded rider budget. */
+  readonly passengers?: number;
   readonly values: GalleryValues;
   readonly geometryQuality: GalleryGeometryQuality;
 }
@@ -50,7 +55,7 @@ function windowRequest(value: unknown): WindowRequest {
 /** @param fields - Untrusted scalar bag. @returns Plain data only. The game's
  * installed card must still validate field names, domains and combinations.
  * Importing that card here would put the vehicles pack in the editor graph. */
-function carValues(fields: unknown): GalleryValues {
+function vehicleValues(fields: unknown): GalleryValues {
   if (!object(fields)) throw RangeError("Missing vehicle settings.");
   const entries = Object.entries(fields);
   if (!entries.length || entries.length > 1024) throw RangeError("Invalid vehicle setting count.");
@@ -78,10 +83,22 @@ function carValues(fields: unknown): GalleryValues {
 function admit(data: unknown): DriveSelection {
   if (
     !object(data) ||
-    Object.keys(data).some((key) => !["world", "values", "geometryQuality"].includes(key))
+    Object.keys(data).some(
+      (key) => !["world", "model", "values", "geometryQuality", "passengers"].includes(key),
+    )
   )
     throw RangeError("Invalid game selection.");
-  const { world, values, geometryQuality } = data;
+  const { world, model, values, geometryQuality, passengers } = data;
+  if (model !== undefined && !supportsDrive(model)) throw RangeError("Invalid driving vehicle.");
+  const maxPassengers = roadModels[model ?? defaultRoadModel].passengers;
+  if (
+    passengers !== undefined &&
+    (typeof passengers !== "number" ||
+      !Number.isInteger(passengers) ||
+      passengers < 0 ||
+      passengers > maxPassengers)
+  )
+    throw RangeError("Invalid passenger count.");
   if (
     !(
       geometryQuality === undefined ||
@@ -94,7 +111,9 @@ function admit(data: unknown): DriveSelection {
     throw RangeError("Invalid vehicle geometry.");
   return {
     ...(world === undefined ? {} : { world: windowRequest(world) }),
-    ...(values === undefined ? {} : { values: carValues(values) }),
+    ...(model === undefined ? {} : { model }),
+    ...(values === undefined ? {} : { values: vehicleValues(values) }),
+    ...(passengers === undefined ? {} : { passengers }),
     ...(geometryQuality === undefined ? {} : { geometryQuality }),
   };
 }

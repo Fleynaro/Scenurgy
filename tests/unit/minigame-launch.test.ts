@@ -160,6 +160,21 @@ describe("cold game routes and independent editor handoffs", () => {
     }
   });
 
+  it("hands off the exact road vehicle and bounds the passenger choice before opening a tab", () => {
+    const { child, open } = browser();
+    expect(() => openDrive({ model: "vehicles/motorcycle", passengers: 3 })).toThrow(/Passenger/i);
+    const wrong = { model: "vehicles/aircraft" };
+    expect(() => openDrive(wrong as Parameters<typeof openDrive>[0])).toThrow(/driving vehicle/i);
+    expect(open).not.toHaveBeenCalled();
+    openDrive({ model: "vehicles/motorcycle", values: { seed: 72 }, passengers: 1 });
+    vi.stubGlobal("window", child);
+    expect(readDrive()).toEqual({
+      model: "vehicles/motorcycle",
+      values: { seed: 72 },
+      passengers: 1,
+    });
+  });
+
   it("reports blocked popups and closes incomplete destination tabs", () => {
     vi.stubGlobal("window", { location: { origin: "https://game.invalid" }, open: () => null });
     expect(() => {

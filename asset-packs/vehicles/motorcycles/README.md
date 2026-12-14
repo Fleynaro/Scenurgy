@@ -94,7 +94,7 @@ npx playwright test tests/browser/motorcycle.spec.ts --project=chromium-referenc
 - [Gallery](../../../tests/integration/assets/motorcycle-gallery.test.ts): 48 different colour-independent occupancy masks, 144 verified builds with decreasing bytes and triangles, 128 non-preset combinations plus a steep fastback regression.
 - [Browser](../../../tests/browser/motorcycle.spec.ts): preset sheet, conditional controls, retained draft, worker-built LODs, seven views per level and provider inspection. On a headless host without peripheral services, set `SCENURGY_NO_GAMEPADS=1` to disable only gamepad discovery.
 
-Scope: static, kinematic assets. The rider, hands, feet, passenger and free carrier have attachment targets, not a riding simulation. Box proxies and conservative bounds are not exact collision or optical geometry. No steering sweep, suspension simulation, fracture, autonomous traffic or new street-spawn rule is claimed. Highly unusual combinations can intersect visually; the checks are not a universal clearance proof. The browser evidence is desktop Chromium with software WebGL, not phone performance certification.
+Scope: the signed asset has attachment targets, not an embedded game session. The separate Test drive host consumes the completed installation. Box proxies and conservative bounds are not exact collision or optical geometry. The demonstration does not spawn autonomous traffic. Highly unusual combinations can intersect visually; the checks are not a universal clearance proof. The browser evidence is desktop Chromium with software WebGL, not phone performance certification.
 
 ## What if the example names disappear?
 
@@ -113,10 +113,18 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 Turn the front, rear and fitted sidecar wheels on their own spindles in Models.
 Each slider covers 0–360°. [Vehicle drive](../fabrication/drive.ts) derives
 their phases from one signed odometer using the actual scaled rolling radii.
-Tyres, rims, spokes and brake rotors move together; pins, guards and calipers stay fixed.
+Tyres, rims, spokes and brake rotors spin together; pins, guards and calipers follow the carriers without spinning.
 Both equal-radius pulleys follow the rear wheel; the chain/belt path itself is static.
 Fitted hand levers move independently at Near and Mid. Lift the fitted
 side or centre stand partway to inspect its pivot, not to enter a riding
 mode. These are retained presentation poses, not changes to signed World
 physics. [Geometry checks](../../../tests/integration/assets/vehicle-fittings.test.ts)
 exercise both stand designs and verify the shoe clears the ground.
+
+## Test drive
+
+[Running gear](running-gear.ts) uses the real inline tyre pair, plus the offset third contact only when a pod is installed. It keeps two-wheel balance separate from three-point support. The steering head turns the bars and fork; the front slider travels along the inclined stem. The rear arm swings around the frame pivot while the pin cancels its extra rotation. Chassis load, steering and signed road distance can all change in the same frame. A hardtail reserves just 9 mm of tyre compliance. This is a reduced handling model: no articulated chain tension or ragdoll dismount.
+
+[Boarding](boarding.ts) reads the actual construction sockets. A solo saddle carries one rider, the extra pad carries a passenger, a passenger pod carries another, and a cargo pod never creates a seat. The sidecar adapter centres road stock and contact datums together, not the gallery card. The [animation layer](../../animations/kinematics/seated.ts) fits the forward lean once, keeps the head upright, places boots on the supplied footrests and tracks both grips through the full steering range. Only the disposable road build stows the stand and [adjusts reach](layout.ts) for stretched display frames (pullback, rake and, when needed, footboards). Extreme custom dimensions can still exceed anatomical reach; the sampler exposes hand residual in metres.
+
+Wheel wear changes the affected carrier independently. Painted tank, fairing, tail and sidecar trim can deform and scuff; the installed lamps break locally without hiding unrelated surfaces sharing the same finish. [Mounted checks](../../../tests/integration/assets/drive-motorcycle.test.ts) exercise a sport bike, a pillion, passenger and freight outfits, a chopper, steering under simultaneous wheel travel, and lamp/paint repair.

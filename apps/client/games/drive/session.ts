@@ -179,7 +179,12 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     },
     reset() {
       if (signal.aborted) return;
-      const spawn = ground.spawn(vehicle.rig.halfWidth, vehicle.rig.halfLength);
+      const spawn = ground.spawn(
+        vehicle.rig.halfWidth,
+        vehicle.rig.halfLength,
+        undefined,
+        vehicle.rig.height,
+      );
       if (!spawn) {
         notify("No clear reset point in the active pages.");
         return;

@@ -127,3 +127,15 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 ### Rolling axles
 
 Each `sectionN/drive/roll` mechanism spans one turn (0–360°) about the section’s installed transverse axle lines. Paired tyres, hubs, drums and brake discs move, not the liners, calipers or doors. [Vehicle drive](../fabrication/drive.ts) maps signed cumulative road travel in metres to all installed rolling channels after model scaling. [Assembly checks](../../../tests/integration/assets/heavy-wheelsets.test.ts) cover three non-collinear sections at all three LODs. The body and its joint angles are still authored, not simulated.
+
+### Test drive
+
+[Bus installation](drive.ts) uses the installed driver control wheel and
+forward-facing seats from the actual section. Fill the lower deck first, then
+the upper deck; a rear-facing or inward-facing seat is not a forward-facing
+socket. Cabless and articulated versions retain Gallery controls but do not
+pretend to be a single drivable rigid body. For driving, begin with doors shut.
+A damaged swing or folding door yields about its jamb; a pocket slider can
+dent without a fictional hinge. Wheel carriers, passenger seats and steering
+equipment remain separate from exterior deformation. Empty-service handling
+is estimated from floor area and deck count.

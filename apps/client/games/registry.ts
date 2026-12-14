@@ -14,7 +14,7 @@ export interface GameDescriptor {
 export const driveGame: GameDescriptor = {
   id: "drive",
   title: "Test drive",
-  description: "Take a car onto city streets, across open country or through the woods.",
+  description: "Drive a car, motorcycle, truck or bus through cities and open country.",
   href: "/games.html?game=drive",
   controls: [
     "W / ↑ · Accelerate",

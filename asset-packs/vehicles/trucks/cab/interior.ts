@@ -356,8 +356,11 @@ function dashboard(
     },
     0,
   );
-  const hub: V = [x, a.belt - 0.028, front - Math.min(0.627, setback * 0.636)];
-  const radius = Math.min(0.211, half * 0.369, setback * 0.206);
+  // Scaling a quarry hauler should not require scaling its operator. Keep
+  // the actual column and rim (not just virtual hand targets) within reach.
+  const depthToHub = Math.max(Math.min(0.627, setback * 0.636), setback - 0.13 - 0.39 / t.p.scale);
+  const hub: V = [x, a.belt - 0.028, front - depthToHub];
+  const radius = cabWheelRadius(half, setback, t.p.scale);
   t.add(
     id + ".column",
     "SteeringColumn",
@@ -418,4 +421,11 @@ function dashboard(
     1,
   );
   return hub;
+}
+
+/** @param half - Trimmed cab half width. @param setback - Seat to scuttle.
+ * @param scale - Vehicle scale. @returns Model-space wheel radius, capped
+ * at a human-sized 225 mm regardless of mining truck scale. */
+export function cabWheelRadius(half: number, setback: number, scale: number): number {
+  return Math.min(0.211, half * 0.369, setback * 0.206, 0.225 / scale);
 }

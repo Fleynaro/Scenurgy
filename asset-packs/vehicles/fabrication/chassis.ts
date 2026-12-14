@@ -12,6 +12,23 @@ export interface SeatPort {
   readonly ceiling: number;
   /** First obstacle ahead of the occupant's feet. */
   readonly toeStop: number;
+  /** A straddled cushion has no footwell. The opposed peg and grip are
+   * mirrored in the saddle's sagittal plane, never in the sidecar's. */
+  readonly straddle?: {
+    /** Uniform assembly scale, also applied to the occupant. */
+    readonly scale: number;
+    /** Top of +X foot support, in the same basis as the cushion. */
+    readonly peg: MotionVec;
+    /** Present for the operator only; the rear passenger has fixed pegs. */
+    readonly handlebar?: {
+      /** Centre of the +X grip and pivot on the steering stem, in metres. */
+      readonly grip: MotionVec;
+      readonly pivot: MotionVec;
+      /** Unit rake axis and mechanical travel to the +X stop, in radians. */
+      readonly axis: MotionVec;
+      readonly lock: number;
+    };
+  };
   /** Only a driving position advertises hand-wheel contact. */
   readonly steering?: {
     /** Transform owner of the physical wheel in the installed manifest. */
@@ -33,6 +50,17 @@ export interface VehicleChassis {
   readonly height: number;
   /** Maximum front wheel angle from straight ahead, in radians. */
   readonly maxSteer: number;
+  /** Present only on two-wheel inline rigs. Positive lean limit in radians. */
+  readonly balance?: { readonly maxLean: number };
+  /** Native handling calibration in kg, m/s and m/s². Never infer it from LOD. */
+  readonly handling?: {
+    readonly massKg: number;
+    readonly acceleration: number;
+    readonly braking: number;
+    readonly maxSpeed: number;
+    readonly reverseSpeed: number;
+    readonly grip?: number;
+  };
   /** Opt-in collision skin. Bind by actual surface owners rather than
    * a material name or the coarse part on a packed draw. All listed
    * panels share one continuous rest space, including adjoining trim. */
@@ -75,6 +103,8 @@ export interface VehicleChassis {
     readonly z: number;
     readonly radius: number;
     readonly stroke: number;
+    /** Signed fraction of steering rack angle; absent retains the normal front axle. */
+    readonly steer?: number;
     /** Parts on the hub side of a bent carrier. Signed radians around
      * chassis +Z at full station damage; no axle names inferred by a host. */
     readonly camber?: { readonly parts: readonly string[]; readonly radians: number };

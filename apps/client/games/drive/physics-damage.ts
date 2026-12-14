@@ -1,4 +1,4 @@
-import type { DriveRig } from "./physics-contract";
+import { rackRatio, type DriveRig } from "./physics-contract";
 
 interface XYZ {
   readonly x: number;
@@ -20,7 +20,11 @@ export interface DriveDamageHit extends XYZ {
   readonly depth: number;
   /** Panel response may be stronger than the running-gear calibration.
    * Omit for direct visual stamps from a test or a future tool. */
-  readonly bodywork?: { readonly severity: number; readonly radius: number; readonly depth: number };
+  readonly bodywork?: {
+    readonly severity: number;
+    readonly radius: number;
+    readonly depth: number;
+  };
 }
 
 /** A new snapshot only on a damaging strike. No hit list, renderer state,
@@ -63,9 +67,7 @@ export function damageHit(
     !Number.isFinite(speed + point.x + point.y + point.z + inward.x + inward.y + inward.z)
   )
     return;
-  const closure = unit(
-    (speed - minimumImpactSpeed) / (saturatedImpactSpeed - minimumImpactSpeed),
-  );
+  const closure = unit((speed - minimumImpactSpeed) / (saturatedImpactSpeed - minimumImpactSpeed));
   const stockFactor = released ? 0.22 : 1;
   const severity = closure ** mechanicalExponent * stockFactor;
   const panelSeverity = closure ** bodyworkExponent * stockFactor;
@@ -118,7 +120,7 @@ export function accumulateDamage(
     const prior = previous?.wheels[wheel.station] ?? 0;
     const wear = prior + (1 - prior) * hit.severity * proximity;
     wheels[wheel.station] = wear;
-    if (wheel.z > 0) imbalance += Math.sign(wheel.x) * wear;
+    imbalance += rackRatio(wheel) * Math.sign(wheel.x) * wear;
     drag += wear;
   }
   const prior = previous?.total ?? 0;

@@ -15,7 +15,7 @@ import HavokPhysics from "@babylonjs/havok";
 import type { DriveGround } from "./contact";
 import { accumulateDamage } from "./physics-damage";
 import { Roadside } from "./physics-blocks";
-import { calibrate } from "./physics-contract";
+import { calibrate, contactReach } from "./physics-contract";
 import type {
   DriveImpact,
   DriveInput,
@@ -140,16 +140,28 @@ export class DrivePhysics {
       scene,
     );
     this.chassis.shape = this.shape;
-    const centreHeight = rig.height * 0.36;
+    // Equal spring shares require the weight line through the support
+    // centroid, not the hull centre. Otherwise a third axle pitches a bus
+    // at rest and an outrigger can never carry a rider's weight. The
+    // legacy four-corner port retains its mass datum and designed rake.
+    const massCentre = new Vector3(0, rig.height * 0.36, 0);
+    if (rig.handling || rig.wheels.length !== 4) {
+      for (const w of rig.wheels) {
+        massCentre.x += w.x / rig.wheels.length;
+        massCentre.z += w.z / rig.wheels.length;
+      }
+    }
     this.chassis.setMassProperties({
       mass: tune.massKg,
-      centerOfMass: new Vector3(0, centreHeight, 0),
+      centerOfMass: massCentre,
     });
     this.chassis.setAngularDamping(0.45);
     plugin.setActivationControl(this.chassis, PhysicsActivationControl.ALWAYS_ACTIVE);
     plugin.setVelocityLimits(72, 10);
     this.dynamic = [this.chassis];
-    this.tyres = new Tyres(rig, tune, centreHeight);
+    const rollInertia = rig.balance ? this.chassis.getMassProperties().inertia?.z : 0;
+    if (rig.balance && !(rollInertia && rollInertia > 0)) throw Error("Missing roll inertia");
+    this.tyres = new Tyres(rig, tune, massCentre, (rollInertia ?? 0) * tune.massKg);
     this.blocks = new Roadside(scene, plugin, this.chassis, this.origin, rig, (hit) => {
       // V2 has finished and the native impact manifold was reduced to a
       // single stamp per obstacle. The next admitted tick sees the new wear.
@@ -162,7 +174,7 @@ export class DrivePhysics {
     });
     // At 120Hz, 72m/s covers 60cm. A two-metre apron also covers
     // rotation and avoids repeatedly cooking stock at a grazing contact.
-    this.reach = Math.hypot(rig.halfLength, rig.halfWidth, rig.height) + 2;
+    this.reach = contactReach(rig);
     this.reset(start);
   }
 

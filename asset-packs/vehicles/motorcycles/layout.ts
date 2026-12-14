@@ -1,5 +1,6 @@
 import type { V } from "../fabrication/panels";
-import type { MotorcycleParameters } from "./parameters";
+import type { GalleryValues } from "@scenurgy/asset-sdk";
+import { defaults, parameters, type MotorcycleParameters } from "./parameters";
 
 /** @param degrees - Positive rake tips the crown towards the rider.
  * @returns Radians for construction in the vertical YZ plane. */
@@ -165,4 +166,43 @@ export type Layout = ReturnType<typeof layout>;
  * shaft. Sharing the casting datum keeps the pulley centred on the gearbox. */
 export function gearboxAxis(d: Layout): V {
   return [0, d.lower + (d.upper - d.lower) * 0.305, d.crank];
+}
+
+/** @param values - Checked Models pins. Ignore only fields external to the
+ * fabrication ledger (e.g. LOD). @returns Disposable ride setup overrides,
+ * never an edit to a preset. A stretched display frame may put the grips
+ * beyond a rider's reach. Fit real parts before building so the rendered
+ * controls, contact sockets and steering axis still agree. */
+export function fitDriveMotorcycle(values: GalleryValues): GalleryValues {
+  const p = parameters(
+    Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(defaults, key))),
+  );
+  const d = layout(p);
+  // One side of a 129 mm grip follows 19% of pullback, the other stays
+  // at full pullback. Reserve 200 mm for motion of the far hand at lock.
+  const span = 0.905;
+  const reach = 0.72;
+  const pullback = Math.min(
+    0.34,
+    Math.max(p.pullback, Math.ceil((100 * (d.neck - d.rider - reach)) / span) / 100),
+  );
+  const over = d.neck - d.rider - span * pullback - reach;
+  // Only after reaching the final handlebar detent move the steering head:
+  // a rake r retracts it by (crownY − hubY) tan(r). The wheelbase stays put.
+  const rake =
+    over <= 0
+      ? p.rake
+      : Math.min(
+          48,
+          Math.ceil(Math.atan(Math.tan(rad(p.rake)) + over / (d.crown - d.front.r)) / rad(1)),
+        );
+  // A boot rests at its ball, approximately 90 mm ahead of the ankle.
+  // Reserve lateral room to straddle the engine on extended forward pegs.
+  const forward = d.ahead - 0.09 - d.rider;
+  return {
+    stand: "none",
+    ...(pullback !== p.pullback && { pullback }),
+    ...(rake !== p.rake && { rake }),
+    ...(p.footrest === "forward" && forward > 0.79 && { footrest: "boards" }),
+  };
 }

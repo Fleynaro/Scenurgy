@@ -126,10 +126,11 @@ export class ResidentGround implements DriveGround {
   }
 
   /** @param halfWidth - Vehicle X radius. @param halfLength - Vehicle Z radius.
-   * @param preferred - Optional absolute search origin. @returns Safe pose if found. */
-  spawn(halfWidth: number, halfLength: number, preferred?: XZ) {
+   * @param preferred - Optional absolute search origin. @param height - Roof height
+   * of the installed rig in metres. @returns Safe pose if found. */
+  spawn(halfWidth: number, halfLength: number, preferred?: XZ, height?: number) {
     if (!this.active) return;
-    return pickSpawn(this, this.active.surfaces, halfWidth, halfLength, preferred);
+    return pickSpawn(this, this.active.surfaces, halfWidth, halfLength, preferred, height);
   }
 
   /** @inheritdoc */

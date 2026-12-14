@@ -133,15 +133,11 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
       const player = new RigPlayer(scene, actor.rig, [{ mesh, source: actor.mesh }], () => {});
       players.push(player);
       player.solve(seated.sample(0));
-      if (seat.steering) {
+      if (seat.steering || seat.straddle?.handlebar) {
         const view = actor.firstPerson;
         const draw = mesh.subMeshes[0];
         if (!view || !draw || mesh.subMeshes.length !== 1) throw Error("Missing cockpit partition");
-        eye = [
-          seated.origin[0] + seated.size * view.eye[0],
-          seated.origin[1] + seated.size * view.eye[1],
-          seated.origin[2] + seated.size * view.eye[2],
-        ];
+        eye = seated.eye(view.eye);
         const full = draw.indexCount;
         face = (active) => {
           draw.indexCount = active ? view.bodyIndices : full;

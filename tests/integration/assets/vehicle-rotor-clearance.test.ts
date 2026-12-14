@@ -7,6 +7,7 @@ import { parameters } from "@scenurgy/vehicles-pack/motorcycles/parameters";
 import { layout } from "@scenurgy/vehicles-pack/motorcycles/layout";
 import { compileVehicleDrive } from "@scenurgy/vehicles-pack/motion";
 import { expect, it } from "vitest";
+import { interval } from "./live-geometry";
 import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
 
 function must<T>(v: T | undefined): T {
@@ -91,7 +92,8 @@ it.each(["near", "mid", "far"])(
     const drive = compileVehicleDrive(manifest);
     const frame = layout(p);
     const map = drive.sample({ distanceMetres: (p.scale * Math.PI * p.frontRadius) / 2 });
-    expect(map.size).toBe(3);
+    // Three spindles, three independently suspended hubs, one stem.
+    expect(map.size).toBe(7);
     for (const wheel of [frame.front, frame.rear, must(frame.third)]) {
       const key = "bike." + wheel.id;
       const c = must(manifest.controls.find((c) => c.path?.[0] === wheel.id && c.id === "turn"));
@@ -152,5 +154,27 @@ it.each(["near", "mid"])(
       expect(c.outputs.every((o) => o.kind === "hinge" && o.radians === 2 * Math.PI)).toBe(true);
       expect(c.endpointLabels).toEqual(["0°", "360°"]);
     }
+  },
+);
+
+it.each(["inverted", "telescopic"])(
+  "keeps the %s stanchion inside its sliding sleeve at full travel",
+  async (fork) => {
+    const card = must(gallery.find((c) => c.id === "motorcycle"));
+    const p = parameters({ fork, rake: 35 });
+    const model = bindMechanisms(await card.build({ ...p, seed: 52, lod: "mid" }));
+    const manifest = must(model.mechanisms);
+    const links = compileDirectMechanismRig(manifest, model.motionParents);
+    const gear = compileVehicleDrive(manifest);
+    const owners = ["bike.fork.left", "bike.fork.left.slider"] as const;
+    const [bottom, top] = fork === "inverted" ? owners : ([owners[1], owners[0]] as const);
+    const full = links.sample(gear.sample({ distanceMetres: 0, compressionMetres: { front: 1 } }));
+    const [lo, hi] = interval(model, bottom, full, 1);
+    const [a, b] = interval(model, top, full, 1);
+    expect(lo).toBeGreaterThan(interval(model, bottom, [], 1)[0] + 0.05);
+    expect(b).toBeCloseTo(interval(model, top, [], 1)[1], 6);
+    expect(lo).toBeLessThan(a);
+    expect(hi).toBeGreaterThan(a);
+    expect(hi).toBeLessThan(b);
   },
 );
