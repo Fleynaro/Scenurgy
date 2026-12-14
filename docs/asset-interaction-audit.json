@@ -940,7 +940,7 @@
     },
     "settlement/site-boat": {
       "classification": "direct",
-      "families": ["transport"]
+      "families": ["articulation", "transport"]
     },
     "settlement/site-cave": {
       "classification": "passive",

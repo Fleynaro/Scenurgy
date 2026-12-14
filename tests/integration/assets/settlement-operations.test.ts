@@ -57,6 +57,77 @@ it.each([50, 85, 100, 125])(
 );
 
 for (const detail of ["near", "far"]) {
+  it.each([50, 90, 125])(
+    "boat " + detail + " keeps the tiller and blade on one axle without turning the hull at %d%%",
+    async (scale) => {
+      for (const period of [0.12, 0.62, 0.63, 0.94]) {
+        const model = await build("boat", { detail, scale, period });
+        const manifest = model.mechanisms;
+        validateMechanismManifest(manifest);
+        const [helm, cloth] = manifest.controls;
+        if (!helm || helm.id !== "helm") throw Error("Missing helm control");
+        const rigged = period < 0.63;
+        const camera = model.stage?.camera;
+        if (!camera || model.stage.profile !== "deck") throw Error("Missing dry inspection deck");
+        expect(camera[0]).toBeLessThan(0);
+        expect(camera[2]).toBeGreaterThan(0);
+        expect(camera[4]).toBeLessThan(camera[1]);
+        expect(manifest.controls).toHaveLength(rigged ? 2 : 1);
+        expect(model.meshes.some((m) => m.part === "boat / mast")).toBe(rigged);
+        expect(model.meshes.some((m) => m.part === "boat / sail")).toBe(rigged);
+        const state = createMechanismState(manifest);
+        const span = (part: string, tick: number, axis: 0 | 1 | 2 = 0) =>
+          interval(model, "boat / " + part, state.poses(tick), axis);
+        const fixed = ["gunwale", "hull", "gudgeon", "thwart", ...(rigged ? ["mast"] : [])];
+        const bounds = (tick: number) =>
+          fixed.map((part) => ([0, 1, 2] as const).map((axis) => span(part, tick, axis)));
+        const original = bounds(0);
+        const beam = span("hull", 0)[1];
+        const stern = span("gunwale", 0, 2)[1];
+        const rail = span("gunwale", 0, 1)[1];
+        const centre = (part: string, tick: number) => {
+          const [a, b] = span(part, tick);
+          return (a + b) / 2;
+        };
+        expect(centre("tiller", 0)).toBeCloseTo(0, 6);
+        expect(centre("rudder-blade", 0)).toBeCloseTo(0, 6);
+        const height = cloth ? span("sail", 0, 1) : undefined;
+        const sailWidth = cloth ? span("sail", 0)[1] : undefined;
+        state.setTarget(helm, 0, 0);
+        if (cloth) state.setTarget(cloth, 1, 0);
+        const port = centre("rudder-blade", 27);
+        expect(port).toBeLessThan(-0.04 * beam);
+        expect(centre("tiller", 27)).toBeGreaterThan(0.15 * beam);
+        state.setTarget(helm, 1, 27);
+        for (const tick of [27, 38, 54, 59, 70, 80, 81]) {
+          expect(bounds(tick)).toEqual(original);
+          expect(span("rudder-blade", tick, 2)[0]).toBeGreaterThan(stern);
+          expect(span("tiller", tick, 1)[0]).toBeGreaterThan(rail);
+          expect(span("rudder-stock", tick, 2)[1]).toBeLessThan(span("gudgeon", tick, 2)[1]);
+          expect(span("rudder-stock", tick, 2)[0]).toBeGreaterThan(span("gudgeon", tick, 2)[0]);
+          if (height) expect(span("sail", tick, 1)).toEqual(height);
+        }
+        expect(centre("tiller", 54)).toBeCloseTo(0, 6);
+        expect(centre("rudder-blade", 81)).toBeCloseTo(-port, 6);
+        expect(centre("tiller", 81)).toBeLessThan(-0.15 * beam);
+        if (cloth && sailWidth) {
+          expect(span("sail", 81)[1]).toBeLessThan(sailWidth * 0.075);
+          expect(span("sail", 81)[1]).toBeGreaterThan(sailWidth * 0.04);
+          state.setTarget(cloth, 0.5, 81);
+        }
+        state.setTarget(helm, 0.5, 81);
+        const restored = createMechanismState(manifest, state.snapshot());
+        expect(restored.poses(121)).toEqual(state.poses(121));
+        expect(centre("tiller", 121)).toBeCloseTo(0, 6);
+        if (cloth && sailWidth) {
+          expect(span("sail", 121)[1]).toBeCloseTo(sailWidth * 0.5275, 5);
+          state.setTarget(cloth, 0, 121);
+          expect(span("sail", 161)[1]).toBeCloseTo(sailWidth, 6);
+        }
+      }
+    },
+  );
+
   it.each([50, 105, 125])(
     "well " + detail + " reels a taut tangent line through reversal at %d%%",
     async (scale) => {

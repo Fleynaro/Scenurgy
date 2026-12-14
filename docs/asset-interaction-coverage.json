@@ -587,6 +587,13 @@
       ],
       "evidence": "tests/integration/assets/public-space-interactions.test.ts"
     },
+    "settlement/site-boat": {
+      "controls": [
+        "rudder and linked tiller",
+        "mainsail furling when rigged"
+      ],
+      "evidence": "tests/integration/assets/settlement-operations.test.ts"
+    },
     "settlement/site-lamp": {
       "controls": [
         "lens and co-located practical power"

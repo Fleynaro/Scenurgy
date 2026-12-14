@@ -4,7 +4,7 @@
 
 Select a standalone stock card and open **Interact**. These controls act on the
 current instance without issuing another worker build. They do not alter signed
-survey stock, saved scenes or the site planner. The three HD frames below are
+survey stock, saved scenes or the site planner. The HD frames below are
 native Models canvases captured with the same [browser test](../../../../tests/browser/gallery-settlement-interactions.spec.ts).
 
 | Tent · both leaves drawn | Well · bucket raised | Lamp · power on |
@@ -21,6 +21,21 @@ native Models canvases captured with the same [browser test](../../../../tests/b
 - **Lantern power** switches the installed lens and a point light at its
   measured centre. The posts, cage, cap and scene lights keep their original
   state. No lighting is baked into the housing.
+
+- **Rudder angle** on both boat presets turns the blade and tiller together
+  on fixed stern fittings. The control starts amidships and stops at ±35°.
+  The **Sailing skiff** additionally exposes **Mainsail**: draw the cloth
+  towards its fixed mast-side edge in two stages, or set it again while
+  keeping the current rudder angle. The **Open launch** has no sail control.
+  [Rig geometry](gallery-rig.ts) is local to the Models preview. These are
+  installed mechanical parts, not steering physics, boarding or propulsion.
+
+The common dry inspection deck keeps the rudder visible. Both captures show
+the same boat with the blade held to starboard and a fixed camera.
+
+| Mainsail set | Mainsail furled |
+| --- | --- |
+| ![Skiff with deployed sail](../../previews/interaction-boat-starboard.jpg) | ![The same skiff with folded sail and unchanged tiller](../../previews/interaction-boat-furled.jpg) |
 
 [Installation](gallery-fittings.ts) reads the actual construction datums.
 [Focused tests](../../../../tests/integration/assets/settlement-operations.test.ts)

@@ -256,7 +256,8 @@ const cards: Record<SiteForm, StockCard> = {
   boat: {
     name: "Boat",
     category: "Vehicles",
-    description: "An open hull with thwarts, gunwales and a period-dependent mast and sail.",
+    description:
+      "An open hull with a working tiller and rudder. Rigged boats can furl their triangular sail.",
     dimensions: [2.5, 5],
     controls: ["scale", "period", "detail"],
     examples: [

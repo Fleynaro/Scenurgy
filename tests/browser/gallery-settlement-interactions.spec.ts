@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 
 /** Compare native retained canvases, not UI changes. The worker counter
  * makes an accidental rebuild fail even if two frames look identical. */
-for (const id of ["tent", "well", "lamp"]) {
+for (const id of ["tent", "well", "lamp", "boat"]) {
   test("Settlement " + id + " operates its installed fittings in place", async ({ page }, info) => {
     if (process.env.SCENURGY_NO_GAMEPADS === "1")
       await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
@@ -47,6 +47,28 @@ for (const id of ["tent", "well", "lamp"]) {
       });
       return createHash("sha256").update(pixels).digest("hex");
     };
+    if (id === "boat") {
+      const destination = page.getByLabel("Destination", { exact: true });
+      const choice = page.getByLabel("Control", { exact: true });
+      await expect(choice.locator("option")).toHaveCount(2);
+      const neutral = await frame(0.5, "start");
+      await destination.selectOption("port");
+      const port = await frame(0, "port");
+      expect(port).not.toBe(neutral);
+      await destination.selectOption("starboard");
+      const starboard = await frame(1, "starboard");
+      expect(starboard).not.toBe(port);
+      await choice.selectOption({ index: 1 });
+      await destination.selectOption("stow");
+      expect(await frame(1, "furled")).not.toBe(starboard);
+      await destination.selectOption("set");
+      expect(await frame(0, "set")).toBe(starboard);
+      await choice.selectOption({ index: 0 });
+      await destination.selectOption("centre");
+      expect(await frame(0.5, "reset")).toBe(neutral);
+      expect(await count()).toBe(built);
+      return;
+    }
     const initial = await frame(id === "lamp" ? 1 : 0, "start");
     if (id === "lamp") {
       const destination = page.getByLabel("Destination", { exact: true });

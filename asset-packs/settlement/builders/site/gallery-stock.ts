@@ -36,7 +36,7 @@ export function previewStock(
   // Only these isolated Models cards install working replacements. Neither
   // a World survey nor a site-surface thumbnail acquires extra geometry.
   const fittings =
-    item.form === "tent" || item.form === "well" || item.form === "lamp"
+    item.form === "boat" || item.form === "tent" || item.form === "well" || item.form === "lamp"
       ? inspectionFittings(mesh, item.id)
       : undefined;
   buildSiteStock(

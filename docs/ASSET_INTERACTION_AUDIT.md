@@ -247,3 +247,8 @@ not controls on the entire settlement or a change to signed site geometry.
 [Surface and light readback](../tests/integration/assets/settlement-operations.test.ts)
 and [HD browser checks](../tests/browser/gallery-settlement-interactions.spec.ts)
 exercise the generated members, retained playhead and light, not a parameter rebuild.
+
+The **boat** card adds working articulation, not transport simulation. Its
+rudder and tiller share one fixed pin axis. Only the rigged stock exposes
+the additional canvas control. No boarding, propulsion or World movement
+is inferred from this evidence.

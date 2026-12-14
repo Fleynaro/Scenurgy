@@ -1,4 +1,5 @@
 import { siteGalleryModel } from "./gallery-model";
+import { boatRig } from "./gallery-rig";
 import { galleryLightRig, type GalleryModel } from "@scenurgy/asset-sdk";
 import {
   validateMechanismManifest,
@@ -15,6 +16,7 @@ import { Extent, mix, type SiteMesh, type SitePoint, Stock } from "./stream";
 export function inspectionFittings(mesh: SiteMesh, owner: string) {
   const stock = new Stock(mesh, owner, [0, 0, 0]);
   const controls: MechanismControl[] = [];
+  const rig = owner === "boat" ? boatRig(stock) : undefined;
   const shaft = new Extent(),
     lens = new Extent();
   let pigment: number | undefined;
@@ -23,6 +25,7 @@ export function inspectionFittings(mesh: SiteMesh, owner: string) {
     {
       detail: mesh.detail,
       face(id, part, material, color, points, shading, tints) {
+        if (rig?.observe(part, points, color)) return;
         if (owner === "well") {
           // The survey has a short, fixed line down the axle centre. Replace
           // only that proxy in Models: two ropes would betray the moving bail.
@@ -59,6 +62,7 @@ export function inspectionFittings(mesh: SiteMesh, owner: string) {
     /** @returns The same physical stock plus its occurrence-local fittings.
      * Fully emit new surfaces before sealing the original batch streams. */
     finish() {
+      if (rig) controls.push(...rig.finish());
       if (owner === "well") {
         if (spindleColor === undefined) throw Error("Missing well spindle material");
         controls.push(windlass(stock, shaft, spindleColor));
@@ -68,7 +72,7 @@ export function inspectionFittings(mesh: SiteMesh, owner: string) {
       if (!controls.length) return model;
       const mechanisms = { schemaVersion: 1, controls } as const;
       validateMechanismManifest(mechanisms, new Set(model.meshes.map((m) => m.part)));
-      return { ...model, mechanisms };
+      return { ...model, mechanisms, ...(rig && { stage: rig.stage() }) };
     },
   };
 }
