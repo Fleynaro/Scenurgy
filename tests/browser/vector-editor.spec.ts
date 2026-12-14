@@ -122,6 +122,7 @@ for (const radius of ["0", "1"])
       test.setTimeout(135000);
       if (process.env.SCENURGY_NO_GAMEPADS === "1")
         await context.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+      await page.setViewportSize({ width: 900, height: 620 });
       const errors: string[] = [];
       page.on("pageerror", (e) => {
         errors.push(e.message);
@@ -152,22 +153,37 @@ for (const radius of ["0", "1"])
           displayedMeshes: d.displayedMeshes,
           activeMeshes: d.activeMeshes,
           instances: d.instances,
+          retained: d.retained,
+          packetBytes: d.packetBytes,
         }));
       const start = await pose();
       expect(start.page).toBe(wide ? "-1:0" : "0:0");
       const fixed = Number(start.displayedMeshes) - Number(start.activeMeshes);
       const move = async (key: string, destination: string) => {
-        await page.keyboard.down("Shift");
+        // Stop when the *request* begins. Holding boost through a slow GPU
+        // handoff would keep moving diagonally into a different Z page.
+        if (!wide) await page.keyboard.down("Shift");
         await page.keyboard.down(key);
         try {
-          await expect(canvas).toHaveAttribute("data-page", destination, { timeout: 30000 });
+          await page.waitForFunction(
+            (address) => {
+              const el = document.querySelector<HTMLCanvasElement>("canvas[data-follow]");
+              return el?.dataset.follow === "loading" || el?.dataset.page === address;
+            },
+            destination,
+            { timeout: 45000 },
+          );
         } finally {
           await page.keyboard.up(key);
-          await page.keyboard.up("Shift");
+          if (!wide) await page.keyboard.up("Shift");
         }
+        await expect(canvas).toHaveAttribute("data-page", destination, { timeout: 30000 });
         await expect(canvas).toHaveAttribute("data-follow", "streaming", { timeout: 15000 });
+        if (wide) await expect(page.getByText(/worker slots/)).toContainText("4 cached");
         await expect(canvas).toHaveCount(1);
         const next = await pose();
+        if (wide) expect(Number(next.retained)).toBeGreaterThan(0);
+        expect(Number(next.packetBytes)).toBeLessThanOrEqual(96 * 1024 * 1024);
         expect(next.look).toBe(start.look);
         expect(Number(next.displayedMeshes) - Number(next.activeMeshes)).toBe(fixed);
         const world = (next.eye ?? "").split(",").map(Number);
@@ -184,6 +200,10 @@ for (const radius of ["0", "1"])
       if (wide) expect(Number(across.eye?.split(",")[0])).toBeGreaterThan(8);
       else expect(Number(across.eye?.split(",")[0])).toBeLessThanOrEqual(0);
       const back = wide ? await move("a", "-1:0") : await move("d", "0:0");
+      await test.info().attach("signed-hop", {
+        body: JSON.stringify({ start, across, back }),
+        contentType: "application/json",
+      });
       expect(back.instances).toBe(start.instances);
       expect(back.activeMeshes).toBe(start.activeMeshes);
       await page.keyboard.press("Escape");

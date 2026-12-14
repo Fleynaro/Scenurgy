@@ -20,6 +20,7 @@ interface WindowLease {
   readonly size: Vector3;
   readonly span: number;
   readonly triangles: number;
+  readonly retained: number;
 }
 
 /** A replacement is staged only once all page and fringe packets are
@@ -115,5 +116,15 @@ export function install(
   const center = high.add(low).scale(0.5),
     size = high.subtract(low);
   const span = Math.max(1, size.x, size.y, size.z);
-  return { origin, binding, templates, casters, center, size, span, triangles };
+  return {
+    origin,
+    binding,
+    templates,
+    casters,
+    center,
+    size,
+    span,
+    triangles,
+    retained: retained.length,
+  };
 }

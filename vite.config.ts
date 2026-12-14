@@ -115,6 +115,7 @@ export default defineConfig({
       "@babylonjs/core/Lights/hemisphericLight",
       "@babylonjs/core/Materials/PBR/pbrMaterial",
       "@babylonjs/core/Materials/shaderMaterial",
+      "@babylonjs/core/Materials/Textures/texture",
       "@babylonjs/core/Materials/Textures/rawTexture",
       // Keep the optional inspector treatment inside the initial optimizer
       // graph so opening Models cannot replace the active shader registry.

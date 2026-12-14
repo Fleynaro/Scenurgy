@@ -71,6 +71,8 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
           return;
         }
         accepted = result;
+        // Wake a stationary renderer exactly once after the last transfer.
+        demand.notice("Installing page " + key);
       },
       (error: unknown) => {
         if (alive && ticket === attempt) deny(key, error);

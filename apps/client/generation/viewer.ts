@@ -103,6 +103,8 @@ export function present(
       stage.shadows.frustumEdgeFalloff = 0.03;
       canvas.dataset.page = pageKey(frame.center);
       canvas.dataset.instances = String(frame.instances.length);
+      canvas.dataset.retained = String(lease.retained);
+      canvas.dataset.packetBytes = String(frame.stats.bytes);
       canvas.dataset.activeMeshes = String(lease.binding.size);
       canvas.dataset.displayedMeshes = String(scene.meshes.length);
       return viewpoints(frame, center, size, floor);
@@ -131,7 +133,10 @@ export function present(
           cancel: () => {
             gateway.cancel();
           },
-          notice,
+          notice(message) {
+            dirty = 2;
+            notice(message);
+          },
           replace(next) {
             const then = performance.now();
             const updated = install(next, create, lease);
@@ -141,6 +146,7 @@ export function present(
             shots = refresh();
             start = then;
             settled = false;
+            delete canvas.dataset.ready;
             dirty = 2;
             publish(next);
           },
@@ -227,13 +233,20 @@ export function present(
         Math.abs(camera.inertialRadiusOffset) +
         Math.abs(camera.inertialPanningX) +
         Math.abs(camera.inertialPanningY);
-      if (settled && !dirty && !moving && !flight.active) return;
+      if (settled && !dirty && !moving && !flight.hasInput) return;
       try {
         dirty = Math.max(0, dirty - 1);
         // Reserve depth precision for centimetre-scale curbs. A five-centimetre
         // street near plane also used at 400 m would alias separate asphalt
         // and terrain sheets, despite their actual eight-centimetre gap.
         camera.minZ = Math.max(0.035, Math.min(4, camera.radius * 0.008));
+        // The shared free camera defaults to a street-level near plane.
+        // Climb above rooftops without losing depth separation at kerbs.
+        if (session && scene.activeCamera && frame.map.mode === "exterior")
+          scene.activeCamera.minZ = Math.max(
+            0.036,
+            Math.min(0.9, scene.activeCamera.position.y * 0.0038),
+          );
         scene.render();
         if (session) {
           // Logical and projected coordinates allow visual QA to distinguish
