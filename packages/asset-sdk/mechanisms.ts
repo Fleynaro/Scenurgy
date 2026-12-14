@@ -54,6 +54,11 @@ export interface MechanismControl extends MechanismAddress {
   /** Full-range travel time in fixed ticks. Partial moves scale by distance. */
   readonly durationTicks: number;
   readonly outputs: readonly MechanismOutput[];
+  /** Optional presentation labels for the normalized endpoints (never authority). */
+  readonly endpointLabels?: readonly [zero: string, one: string];
+  /** In Models a short cosmetic stroke returns to its rest pose automatically.
+   * This is a player affordance, not a new World command or a physics event. */
+  readonly pulse?: true;
   /** Omit for continuous targets. A stop command may still hold between destinations. */
   readonly stops?: readonly MechanismStop[];
 }
@@ -277,6 +282,14 @@ export function validateMechanismManifest(
       !record(control) ||
       !isMechanismAddress(control) ||
       !label(control.label) ||
+      (control.endpointLabels !== undefined &&
+        (!Array.isArray(control.endpointLabels) ||
+          control.endpointLabels.length !== 2 ||
+          control.stops !== undefined ||
+          !label(control.endpointLabels[0]) ||
+          !label(control.endpointLabels[1]))) ||
+      (control.pulse !== undefined &&
+        (control.pulse !== true || control.initial !== 0 || control.stops !== undefined)) ||
       (control.stops !== undefined && !validStops(control.stops, control.initial)) ||
       !isMechanismFraction(control.initial) ||
       typeof control.durationTicks !== "number" ||

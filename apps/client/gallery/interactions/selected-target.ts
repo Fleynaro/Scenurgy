@@ -1,3 +1,4 @@
+import type { InteractionPlayer } from "./player";
 import type { MechanismStop } from "@scenurgy/asset-sdk/mechanisms";
 
 /** @param stops - Provider-admitted destinations, in order of travel; absent for continuous controls.
@@ -9,4 +10,14 @@ export function nextPartTarget(stops: readonly MechanismStop[] | undefined, targ
   // A multiple-position control moves to the next authored stop (wrapping
   // at the last); never make up Open/Close endpoints for a lift or detent.
   return stops.find(({ value }) => value > target) ?? stops[0];
+}
+
+/** Shared labels for the viewport, inspector and full continuous controls.
+ * The visual material fraction is not the physical travel of a door. */
+export function endpointNames(
+  control: NonNullable<ReturnType<InteractionPlayer["controlForPart"]>>,
+): readonly [string, string] {
+  if ("kind" in control)
+    return control.kind === "emission" ? ["Off", "Full"] : ["Turn off", "Turn on"];
+  return control.endpointLabels ?? ["Close", "Open"];
 }

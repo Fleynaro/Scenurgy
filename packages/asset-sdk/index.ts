@@ -149,3 +149,4 @@ export {
   maxNumericMeshEvidenceItems,
   type ContactRenderLayers,
 } from "./mesh-witness";
+export * from "./gallery-overlays";

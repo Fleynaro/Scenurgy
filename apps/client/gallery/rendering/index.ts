@@ -3,6 +3,7 @@ import {
   galleryLensOwners,
   type GalleryLightControl,
 } from "@scenurgy/asset-sdk";
+import { EmissionBank } from "./emission-bank";
 import type { FlightHost, FlightLayer } from "../range/host";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -214,6 +215,7 @@ export function createViewer(
   const lenses = new Map<string, GalleryLightControl>();
   const emitterDraws = new Map<string, Mesh[]>();
   const practicalPower = new Map<string, number>();
+  const dimmers = new EmissionBank();
   let flight: FlightLayer | undefined;
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
@@ -285,7 +287,9 @@ export function createViewer(
     const stock = effectiveStock(source);
     const windows = showsWindows(source) && !!engine.getCaps().standardDerivatives;
     const lens = lenses.get(ownerOf(source));
+    const circuit = dimmers.forMesh(source);
     const key = [
+      dimmers.key(circuit, source) ?? "-",
       lens?.light ?? "-",
       grain,
       stock ?? "-",
@@ -364,6 +368,7 @@ export function createViewer(
       result.wireframe = options.wireframe;
       // Part highlighting never changes lamp output or the source surface's finish.
       result.emissiveColor = result.albedoColor.scale(source.emission ?? 0);
+      if (circuit) dimmers.attach(circuit, source, result);
       finishes.set(key, result);
     }
     return result;
@@ -729,6 +734,7 @@ export function createViewer(
     flight?.dispose();
     interactions?.dispose();
     interactions = undefined;
+    dimmers.clear();
     lenses.clear();
     emitterDraws.clear();
     practicalPower.clear();
@@ -1043,8 +1049,7 @@ export function createViewer(
             mesh.renderingGroupId = space ? 1 : 0;
             // Structured cloning duplicates pixels by identity; keep the original GPU texture.
             mesh.material =
-              (index === undefined ? undefined : original(index)?.material) ??
-              material(source);
+              (index === undefined ? undefined : original(index)?.material) ?? material(source);
             dirty();
           },
         });
@@ -1089,6 +1094,7 @@ export function createViewer(
             c.outputs.filter((o) => o.kind === "axialScale").map((o) => o.part),
           ),
         );
+        dimmers.install(model.emissionControls);
         for (const effect of model.lightControls ?? [])
           for (const owner of galleryLensOwners(effect)) lenses.set(owner, effect);
         parts = indexGalleryParts(model.meshes);
@@ -1112,7 +1118,11 @@ export function createViewer(
             } else mesh.renderingGroupId = 1;
           } else stage.shadows.addShadowCaster(mesh);
         }
-        if (model.mechanisms?.controls.length || model.lightControls?.length)
+        if (
+          model.mechanisms?.controls.length ||
+          model.lightControls?.length ||
+          model.emissionControls?.length
+        )
           interactions = createInteractionPlayer(
             model.mechanisms,
             items,
@@ -1120,6 +1130,10 @@ export function createViewer(
             carry,
             model.lightControls,
             setPractical,
+            model,
+            (control, value) => {
+              dimmers.set(control, value);
+            },
           );
         if (model.rig)
           player = new RigPlayer(

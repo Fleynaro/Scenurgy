@@ -1,9 +1,17 @@
+import { motionFrames } from "./motion-frames";
+import type { GalleryEmissionControl, GalleryModel } from "@scenurgy/asset-sdk";
 import { displayedOwners, routes, sameProjection, type Routes } from "./continuity";
 import { Matrix, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { galleryLensOwners, lightStops, type GalleryLightControl, type GalleryMesh } from "@scenurgy/asset-sdk";
+import {
+  galleryLensOwners,
+  lightStops,
+  type GalleryLightControl,
+  type GalleryMesh,
+} from "@scenurgy/asset-sdk";
 import {
   mechanismAddressKey,
+  mechanismTravelTicks,
   type MechanismManifest,
   type MechanismControl,
 } from "@scenurgy/asset-sdk/mechanisms";
@@ -31,10 +39,12 @@ export interface InteractionContinuation {
 /** @param control - Stable, validated provider declaration. @returns Conservative
  * exact check: changing the label is harmless, changing a pivot is not. */
 type PowerControl = GalleryLightControl & { readonly stops: typeof lightStops };
-type GalleryControl = MechanismControl | PowerControl;
+type Dimmer = GalleryEmissionControl & { readonly stops?: never };
+type GalleryControl = MechanismControl | PowerControl | Dimmer;
+const dimmer = (c: GalleryControl): c is Dimmer => "kind" in c && c.kind === "emission";
 const power = (c: GalleryControl): c is PowerControl => "kind" in c && Object.is(c.kind, "light");
 
-function signature(control: GalleryControl) {
+function signature(control: GalleryControl, frames: ReturnType<typeof motionFrames>) {
   return JSON.stringify([
     control.initial,
     control.durationTicks,
@@ -47,7 +57,9 @@ function signature(control: GalleryControl) {
           control.hideWhenOff,
           control.ratedEmission,
         ]
-      : "geometry",
+      : dimmer(control)
+        ? ["emission", control.parts, control.materials, control.ratings, control.coldReflectance]
+        : ["geometry", control.pulse, frames?.signature(control)],
   ]);
 }
 
@@ -99,6 +111,8 @@ export function createInteractionPlayer(
   previous?: InteractionContinuation,
   effects: readonly GalleryLightControl[] = [],
   applyLight?: (effect: GalleryLightControl, value: number) => void,
+  overlay?: Pick<GalleryModel, "motionParents" | "emissionControls">,
+  applyEmission?: (effect: GalleryEmissionControl, value: number) => void,
 ) {
   const byPart = new Map<string, Mesh[]>();
   for (const { source, mesh } of draws) {
@@ -110,13 +124,19 @@ export function createInteractionPlayer(
   const controls: readonly GalleryControl[] = [
     ...(manifest?.controls ?? []),
     ...effects.map((effect) => ({ ...effect, stops: lightStops })),
+    ...(overlay?.emissionControls ?? []),
   ];
+  const frames = motionFrames(overlay?.motionParents, manifest);
   const controlByPart = new Map<string, GalleryControl>();
   for (const control of controls) {
     const parts = power(control)
       ? galleryLensOwners(control)
-      : control.outputs.map(({ part }) => part);
-    for (const part of parts) controlByPart.set(part, control);
+      : dimmer(control)
+        ? control.parts
+        : control.outputs.map(({ part }) => part);
+    // Prefer the local mechanical action on a moving illuminated owner.
+    // Its independent material control remains in the Interact panel.
+    for (const part of parts) if (!controlByPart.has(part)) controlByPart.set(part, control);
   }
   // Separate clocks share a tick origin. Only in-flight owners are sampled,
   // even if thousands of parked sibling doors are present in a layout.
@@ -130,8 +150,8 @@ export function createInteractionPlayer(
       const travel =
         previous &&
         matched &&
-        matched.signature === signature(control) &&
-        (power(control)
+        matched.signature === signature(control, frames) &&
+        (power(control) || dimmer(control)
           ? !matched.paths
           : matched.paths &&
             sameProjection(matched.paths, routes(control), previous.owners, owners))
@@ -139,7 +159,7 @@ export function createInteractionPlayer(
           : undefined;
       return [
         control,
-        power(control)
+        power(control) || dimmer(control)
           ? createTimedGalleryControlState(control, travel)
           : createMechanismState({ schemaVersion: 1, controls: [control] }, travel),
       ] as const;
@@ -172,30 +192,63 @@ export function createInteractionPlayer(
     if (current === control.initial) displaced.delete(control);
     else displaced.add(control);
   }
+  // Schedule the return on the same fixed clock. Derive it from the
+  // segment, so dropping frames or restoring a moving LOD cannot lengthen
+  // the stroke. No wall-clock callbacks can escape a disposed instance.
+  const returns = new Map<GalleryControl, number>();
+  function schedule(control: GalleryControl) {
+    if (!("pulse" in control)) return;
+    const segment = state(control).snapshot().changes[0];
+    if (segment && segment.target === 1)
+      returns.set(
+        control,
+        segment.tick + mechanismTravelTicks(segment.from, 1, control.durationTicks),
+      );
+    else returns.delete(control);
+  }
   function target(control: GalleryControl, fraction?: number) {
     if (disposed) return;
+    if ("pulse" in control) {
+      if (fraction !== 0 && fraction !== 1) throw Error("Invalid momentary action");
+      if (fraction === 1 && read(control).moving) return;
+    }
     if (fraction === undefined) state(control).stop(control, tick);
     else state(control).setTarget(control, fraction, tick);
+    schedule(control);
     update(control);
     publish();
     redraw();
   }
+  function place(pose: MechanismPose) {
+    for (const mesh of byPart.get(pose.part) ?? []) applyMechanismTransform(mesh, pose, matrix);
+  }
   function apply(control: GalleryControl) {
+    const end = returns.get(control);
+    if (end !== undefined && tick >= end) {
+      state(control).setTarget(control, 0, end);
+      returns.delete(control);
+    }
     if (power(control)) applyLight?.(control, read(control).current);
+    else if (dimmer(control)) applyEmission?.(control, read(control).current);
     else
-      for (const pose of state(control).poses(tick))
-        for (const mesh of byPart.get(pose.part) ?? []) applyMechanismTransform(mesh, pose, matrix);
+      for (const pose of state(control).poses(tick)) {
+        if (!frames?.stage(pose)) place(pose);
+      }
     update(control);
   }
-  for (const control of controls)
-    if (power(control) || previous?.states.has(mechanismAddressKey(control))) apply(control);
+  for (const control of controls) {
+    if (previous?.states.has(mechanismAddressKey(control))) schedule(control);
+    if (power(control) || dimmer(control) || previous?.states.has(mechanismAddressKey(control)))
+      apply(control);
+  }
+  frames?.flush(place);
   return {
     checkpoint(): InteractionContinuation {
       const changes = new Map<string, MovingChild>();
       for (const control of new Set([...active, ...displaced]))
         changes.set(mechanismAddressKey(control), {
-          signature: signature(control),
-          ...(!power(control) && { paths: routes(control) }),
+          signature: signature(control, frames),
+          ...(!power(control) && !dimmer(control) && { paths: routes(control) }),
           travel: state(control).snapshot(),
         });
       return { tick, states: changes, owners: changes.size ? owners() : new Set<string>() };
@@ -232,6 +285,7 @@ export function createInteractionPlayer(
       remainder -= steps;
       tick += steps;
       for (const control of active) apply(control);
+      frames?.flush(place);
       publish();
       return true;
     },
@@ -239,6 +293,7 @@ export function createInteractionPlayer(
       disposed = true;
       byPart.clear();
       controlByPart.clear();
+      returns.clear();
       active.clear();
       displaced.clear();
       subscribers.clear();

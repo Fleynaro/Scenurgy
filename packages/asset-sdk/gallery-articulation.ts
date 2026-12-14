@@ -20,6 +20,8 @@ export interface GalleryJoint {
   /** Stable physical detents, including the pose already present in geometry.
    * The generic runtime validates IDs, order, range and initial membership. */
   readonly stops?: NonNullable<MechanismControl["stops"]>;
+  readonly endpointLabels?: NonNullable<MechanismControl["endpointLabels"]>;
+  readonly pulse?: true;
   readonly motions: readonly OwnedMotion[];
 }
 
@@ -91,6 +93,8 @@ export function galleryArticulation(joints: readonly GalleryJoint[]) {
           initial: joint.initial,
           durationTicks: joint.durationTicks,
           ...(joint.stops && { stops: joint.stops }),
+          ...(joint.endpointLabels && { endpointLabels: joint.endpointLabels }),
+          ...(joint.pulse && { pulse: joint.pulse }),
           // Preserve Gallery draw membership, but durable addresses must
           // have locale-independent order. Stable sort retains the phase
           // sequence on a member driven by multiple operations.

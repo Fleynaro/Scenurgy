@@ -1,4 +1,5 @@
 import type { QualifiedSymbol } from "@scenurgy/contracts";
+import type { GalleryEmissionControl, GalleryMotionParent } from "./gallery-overlays";
 import type { GalleryLightControl } from "./gallery-light-controls";
 import type { FractureRecipe } from "./gallery-fracture";
 import type { EquipmentBody } from "./equipment/contract";
@@ -231,16 +232,17 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
    * Only those ranges carry sourcePart, the original interaction/light owner.
    * Never infer it by parsing a fracture ID or by following a support edge.
    */
-  readonly surfaces?: readonly (SurfaceRange & GallerySurfaceSemantics & {
-    readonly part: string;
-    readonly sourcePart?: string;
-    /** Optional unsigned opening token (1..0xffffff), shared only by co-planar
-     * panes of one unmodelled room. The LAST two triangles of this range
-     * form its upright, exterior-facing quad; any preceding stock is the
-     * backing and returns of that pane. Visual-only, never a physical room,
-     * activation, transparency or collision claim. */
-    readonly windowOpening?: number;
-  })[];
+  readonly surfaces?: readonly (SurfaceRange &
+    GallerySurfaceSemantics & {
+      readonly part: string;
+      readonly sourcePart?: string;
+      /** Optional unsigned opening token (1..0xffffff), shared only by co-planar
+       * panes of one unmodelled room. The LAST two triangles of this range
+       * form its upright, exterior-facing quad; any preceding stock is the
+       * backing and returns of that pane. Visual-only, never a physical room,
+       * activation, transparency or collision claim. */
+      readonly windowOpening?: number;
+    })[];
   readonly material: string;
   /** sRGB components in [0,1]. */
   readonly color: readonly [number, number, number];
@@ -311,6 +313,10 @@ export interface GalleryModel {
   readonly mechanisms?: MechanismManifest;
   /** Independently authored presentation controls for practical lamps. */
   readonly lightControls?: readonly GalleryLightControl[];
+  /** Continuous luminous stock, independent of the two actual stage lights. */
+  readonly emissionControls?: readonly GalleryEmissionControl[];
+  /** Rigid design-frame mounting relationships between independent joints. */
+  readonly motionParents?: readonly GalleryMotionParent[];
   /** Opt-in transient fracture capability, retained only on requested builds. */
   readonly fracture?: FractureRecipe;
   /** Optional bounded backdrop, camera and illumination, independent of LOD. */

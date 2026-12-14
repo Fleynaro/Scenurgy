@@ -1,5 +1,7 @@
 import {
   galleryFlowStride,
+  emissionRating,
+  validateGalleryOverlays,
   galleryLensOwners,
   prepareGalleryLightRig,
   validateGalleryLightControls,
@@ -83,7 +85,8 @@ function domains(manifest: MechanismManifest) {
  * range keeps its slot identity. Neither a material nor a shared inspector
  * group is evidence that two parts belong to the same mechanism. */
 export function bindMechanisms(model: GalleryModel): GalleryModel {
-  if (!model.mechanisms && !model.lightControls) return model;
+  if (!model.mechanisms && !model.lightControls && !model.emissionControls && !model.motionParents)
+    return model;
   model = prepareGalleryLightRig(model);
   const owners = new Set<string>();
   for (const mesh of model.meshes) {
@@ -107,7 +110,11 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
     validateMechanismManifest(model.mechanisms, owners);
     // Extra provider fields are legal in a portable mechanical manifest,
     // but must not route a rigid control into the Gallery-only light path.
-    if (model.mechanisms.controls.some((c) => "kind" in c && c.kind === "light"))
+    if (
+      model.mechanisms.controls.some(
+        (c) => "kind" in c && (c.kind === "light" || c.kind === "emission"),
+      )
+    )
       throw Error("Ambiguous mechanical and practical control.");
   }
   // Optional stage hints normally fall back silently. A declared practical
@@ -116,15 +123,34 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
   if (model.lightControls?.length && !admittedStage(model.stage))
     throw Error("The practical light control requires an admitted Gallery stage.");
   validateGalleryLightControls(model, owners);
+  const dimmers = validateGalleryOverlays(model);
   const moving = model.mechanisms ? domains(model.mechanisms) : new Map<string, string>();
   // Emission ranges get their own material owner, not a fictitious transform.
   for (const control of model.lightControls ?? [])
     for (const lens of galleryLensOwners(control)) moving.set(lens, control.lens);
+  // Child deltas are expressed relative to their exact (possibly moving)
+  // carrier. Never merge them merely because their local coefficients agree.
+  const linked = new Set(model.motionParents?.flatMap(({ part, parent }) => [part, parent]));
   const meshes: GalleryMesh[] = [];
   for (const mesh of model.meshes) {
     const groups = new Map<string | undefined, Range[]>();
     for (const range of mesh.surfaces ?? []) {
-      const part = moving.get(range.sourcePart ?? range.part);
+      const id = range.sourcePart ?? range.part;
+      const dimmer = dimmers.get(id);
+      // Only the luminous swatch gets a new material domain. Painted casings
+      // keep sharing their old draw even when an adjacent lens is dimmable.
+      const domain = moving.get(id);
+      const rating = dimmer && emissionRating(dimmer, mesh, range.slot);
+      const part =
+        rating || domain !== undefined
+          ? JSON.stringify([
+              domain,
+              linked.has(id) ? id : null,
+              rating && dimmer.parts[0],
+              rating?.rgb,
+              rating?.emission,
+            ])
+          : undefined;
       const group = groups.get(part);
       if (group) group.push(range);
       else groups.set(part, [range]);

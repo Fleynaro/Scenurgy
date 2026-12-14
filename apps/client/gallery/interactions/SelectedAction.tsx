@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { nextPartTarget } from "./selected-target";
+import { endpointNames, nextPartTarget } from "./selected-target";
 import type { InteractionPlayer } from "./player";
 
 type Control = NonNullable<ReturnType<InteractionPlayer["controlForPart"]>>;
@@ -19,14 +19,13 @@ function BoundPartAction({
   // While moving, use the requested destination so another click can reverse
   // the stroke immediately. A stopped partial position is also its target.
   const target = useSyncExternalStore(player.subscribe, () => player.read(control).target);
-  const next = nextPartTarget(control.stops, target);
+  const pulse = "pulse" in control;
+  const next = pulse ? { label: "Preview", value: 1 } : nextPartTarget(control.stops, target);
   if (!next) return null;
   const label =
-    "kind" in control && control.kind === "light"
-      ? next.value === 1
-        ? "Turn on"
-        : "Turn off"
-      : next.label;
+    pulse || (control.stops && !("kind" in control))
+      ? next.label
+      : endpointNames(control)[next.value === 1 ? 1 : 0];
   return (
     <button
       className="selected-part-action"

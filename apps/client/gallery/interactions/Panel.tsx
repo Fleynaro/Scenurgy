@@ -1,3 +1,4 @@
+import { endpointNames } from "./selected-target";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
 import type { InteractionPlayer } from "./player";
@@ -35,6 +36,7 @@ export function InteractionPanel({
   if (!control) return null;
   const { current, target, moving } = player.read(control);
   const { stops } = control;
+  const [low, high] = endpointNames(control);
   const destination = stops?.find((stop) => stop.value === target);
   const initial = stops?.find((stop) => stop.value === control.initial);
   // A stopped stroke can lie between two named destinations. Keep that
@@ -79,7 +81,16 @@ export function InteractionPanel({
           </output>
         </div>
         {control.path?.length ? <small>{control.path.join(" / ")}</small> : null}
-        {stops ? (
+        {"pulse" in control ? (
+          <button
+            disabled={moving}
+            onClick={() => {
+              player.target(control, 1);
+            }}
+          >
+            Preview · {control.label}
+          </button>
+        ) : stops ? (
           <>
             <label className="interaction-target">
               Destination
@@ -131,7 +142,7 @@ export function InteractionPanel({
                   player.target(control, 0);
                 }}
               >
-                Close
+                {low}
               </button>
               {halt}
               <button
@@ -140,7 +151,7 @@ export function InteractionPanel({
                   player.target(control, 1);
                 }}
               >
-                Open
+                {high}
               </button>
             </div>
           </>
