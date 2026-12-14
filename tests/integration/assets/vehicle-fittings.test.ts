@@ -274,3 +274,14 @@ it("does not invent fittings for an unequipped hull", async () => {
   expect(model.mechanisms).toBeUndefined();
   expect(model.lightControls).toBeUndefined();
 });
+
+it.each(["near", "mid"])(
+  "ship %s: mixed oars and floats cannot sweep through each other",
+  async (lod) => {
+    const { model } = await build(ship, { lod, oars: 13 }, "Delta paddle saloon");
+    expect(model.lightControls).toHaveLength(2);
+    expect(
+      model.mechanisms?.controls.some(({ id }) => id === "turn" || id === "raise") ?? false,
+    ).toBe(false);
+  },
+);

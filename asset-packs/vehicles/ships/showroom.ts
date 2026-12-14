@@ -29,7 +29,8 @@ export function shipFittings(
     const rim = "vessel.rim" + sideID(s);
     // Raise each bank around its actual rowlocks. Rolling about Z (not Y)
     // keeps the aft rake and spacing in Z unchanged, even on a narrow bow.
-    // A paddle conversion occupies the same sweep: never offer both there.
+    // A mixed refit shares one sweep. Even a stationary oar can cross a
+    // turning float, so suppress travel on both fittings when they coexist.
     if (!p.paddle)
       for (let j = 0; j < p.oars; j++) {
         const part = rim + ".oar" + tag(j);
@@ -38,7 +39,7 @@ export function shipFittings(
         const pin: V = [s * d.edge(t) * 0.988, p.freeboard + 0.18, d.z(t)];
         oars.push(...hinge([part], pin, [0, 0, 1], (s * Math.PI) / 12));
       }
-    if (p.paddle && level < 2) {
+    if (p.paddle && !p.oars && level < 2) {
       const axle = "vessel.wheel" + sideID(s);
       const stockOnAxle = stock.filter((part) => part === axle || part.startsWith(axle + ".blade"));
       // Lowest detail uses five straight guard chords. Their apothem is

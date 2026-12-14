@@ -87,8 +87,8 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 
 Use Models to raise the oars around their rowlocks, rotate a fitted
 paddle assembly without turning its guards, or retrieve individual
-derrick lines from the tip. A paddle installation takes precedence over
-oar travel. Port and starboard running lights switch independently with
+derrick lines from the tip. On mixed paddle-and-oar refits both motions are withheld because the equipment shares an envelope.
+Port and starboard running lights switch independently with
 their own lenses. Controls follow installed stock, not the vessel name:
 Far does not expose the coarse guard or absent lamps as moving parts.
 There is no cargo simulation, sailing or change to signed World physics.
