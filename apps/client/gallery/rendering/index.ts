@@ -225,6 +225,7 @@ export function createViewer(
     last = 0,
     awaitingShaders = true,
     pristine = true;
+  let paintedRadius: number | undefined;
   let orthoRatio = Math.tan(camera.fov / 2);
   const aspect = () => Math.max(1, engine.getRenderWidth()) / Math.max(1, engine.getRenderHeight());
   const selectedPart = () => (selected === null ? undefined : items[selected]?.source.part);
@@ -434,6 +435,10 @@ export function createViewer(
     engine.beginFrame();
     scene.render();
     engine.endFrame();
+    if (camera.radius !== paintedRadius) {
+      paintedRadius = camera.radius;
+      canvas.dataset.cameraRadius = String(paintedRadius);
+    }
     if (awaitingShaders) {
       awaitingShaders = !scene.isReady(true);
       canvas.dataset.ready = String(!awaitingShaders && items.length > 0);
@@ -708,38 +713,92 @@ export function createViewer(
   resize.observe(canvas);
 
   let press: { id: number; x: number; y: number } | undefined;
+  let zoomDrag: { id: number; y: number } | undefined;
   const signal = listeners.signal;
+  // Babylon listens in the bubbling phase, where Ctrl+left normally pans.
+  // Own the entire zoom gesture before that handler or the part picker sees it.
+  const pointerListeners = { signal, capture: true };
+  function consumeZoom(event: PointerEvent): void {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  function endZoom(): void {
+    const drag = zoomDrag;
+    zoomDrag = undefined;
+    if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
+  }
+  window.addEventListener("blur", endZoom, { signal });
   document.addEventListener(
     "visibilitychange",
     () => {
       // On return the first paint displays the last visible pose, discarding hidden time.
       last = 0;
-      if (!document.hidden) wake();
+      if (document.hidden) endZoom();
+      else wake();
     },
     { signal },
   );
   canvas.addEventListener(
     "pointerdown",
     (e) => {
+      if (!flight && e.pointerType === "mouse" && e.isPrimary && e.ctrlKey && e.button === 0) {
+        consumeZoom(e);
+        press = undefined;
+        zoomDrag = { id: e.pointerId, y: e.clientY };
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch {
+          // An inactive pointer may not be captured. Leaving the canvas ends the gesture.
+        }
+        canvas.focus({ preventScroll: true });
+        camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+        camera.inertialPanningX = camera.inertialPanningY = 0;
+        return;
+      }
       press =
         e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
       wake();
     },
-    { signal },
+    pointerListeners,
   );
   canvas.addEventListener(
     "pointermove",
     (e) => {
+      if (zoomDrag?.id === e.pointerId) {
+        consumeZoom(e);
+        if (!(e.buttons & 1)) {
+          endZoom();
+          return;
+        }
+        const dy = e.clientY - zoomDrag.y;
+        zoomDrag.y = e.clientY;
+        if (dy !== 0) {
+          // Scale relative to the current distance: one 180 CSS pixel drag
+          // doubles or halves it on both room-sized and kilometre-sized assets.
+          camera.radius = Math.min(
+            camera.upperRadiusLimit ?? Infinity,
+            Math.max(camera.lowerRadiusLimit ?? 0, camera.radius * Math.pow(2, dy / 180)),
+          );
+          pristine = false;
+          wake();
+        }
+        return;
+      }
       if (!e.buttons && !press) return;
       if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) press = undefined;
       pristine = false;
       wake();
     },
-    { signal },
+    pointerListeners,
   );
   canvas.addEventListener(
     "pointerup",
     (e) => {
+      if (zoomDrag?.id === e.pointerId) {
+        consumeZoom(e);
+        endZoom();
+        return;
+      }
       if (
         !flight &&
         !layer &&
@@ -765,16 +824,28 @@ export function createViewer(
       press = undefined;
       wake();
     },
-    { signal },
+    pointerListeners,
   );
   canvas.addEventListener(
     "pointercancel",
-    () => {
+    (e) => {
+      if (zoomDrag?.id === e.pointerId) {
+        consumeZoom(e);
+        endZoom();
+      }
       press = undefined;
       wake();
     },
-    { signal },
+    pointerListeners,
   );
+  for (const event of ["lostpointercapture", "pointerleave"] as const)
+    canvas.addEventListener(
+      event,
+      (e) => {
+        if (zoomDrag?.id === e.pointerId && !canvas.hasPointerCapture(e.pointerId)) endZoom();
+      },
+      { signal },
+    );
   for (const event of ["wheel", "keydown", "keyup"] as const)
     canvas.addEventListener(
       event,
@@ -836,6 +907,7 @@ export function createViewer(
         frameView(context() ? "scene" : "perspective");
         camera.getViewMatrix(true);
       };
+      endZoom();
       camera.detachControl();
       press = undefined;
       // Keep concealed draws separate from the inspector and orbit bounds.
@@ -1171,6 +1243,7 @@ export function createViewer(
     dispose() {
       if (!alive) return;
       alive = false;
+      endZoom();
       listeners.abort();
       resize.disconnect();
       cancelAnimationFrame(frame);
@@ -1181,6 +1254,7 @@ export function createViewer(
       scene.dispose();
       engine.dispose();
       delete canvas.dataset.ready;
+      delete canvas.dataset.cameraRadius;
       delete canvas.dataset.quality;
       delete canvas.dataset.stage;
     },

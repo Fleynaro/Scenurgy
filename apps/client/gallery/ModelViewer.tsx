@@ -646,7 +646,7 @@ export default function ModelViewer({
                 : displayed.summary.triangles.toLocaleString() + " triangles"}
           </div>
           <span className="stage-hint">
-            Drag to orbit · Scroll to zoom · Right-drag to pan · Click a part
+            Drag to orbit · Ctrl + drag or scroll to zoom · Right-drag to pan · Click a part
           </span>
         </section>
         <aside className="model-inspector" aria-label="Model inspector">
