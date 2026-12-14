@@ -94,3 +94,13 @@ The [camera plan](hd-review.json) records all frames, including tier checks and 
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/acclamator-review asset-packs/star-wars/spacecraft/ships/acclamator/hd-review.json
 npx vitest run tests/integration/assets/acclamator.test.ts
 ```
+
+## Flight: exposed structure
+
+With Damage enabled, the capped tail, mast and dorsal trunk contain bundled conduits. The command island, roof and capsule expose compact equipment instead. They use different procedural PBR patterns on the same four-metre chart at reference scale. Neither adds a draw or internal plates to the intact model. This exterior has no walkable hangar: the recessed drive faces, gaps beside the tail and panoramic glass remain independent.
+
+![Exposed equipment beneath the port cheek · Near HD](island-cut.jpg)
+
+![Conduit bundles after a second cut on the same tapered fin · Near HD](tail-repeat.jpg)
+
+These are native Babylon Flight captures at 1360 × 768, with the Republic preset, HD Orbit lighting at 1.26 gain and no gravity. [Live-mesh checks](../../../../../tests/integration/assets/acclamator-fracture.test.ts) probe the exposed surfaces on all three LODs, including the second cut and unchanged sight lines into both drives.
