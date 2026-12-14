@@ -77,6 +77,7 @@ export function design<const F extends Controls>(recipe: Recipe<F>): Article {
         min,
         max,
         step: 1,
+        ...(key === "detail" ? { geometryLod: true as const } : {}),
         ...(unit ? { unit } : {}),
         ...(max === 0xffffff ? { display: "color" as const } : {}),
       });

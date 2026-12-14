@@ -23,7 +23,8 @@ import { checkedValues, packName } from "./catalog";
 import { Details } from "./Details";
 import { ModelPrompt } from "./ModelPrompt";
 import type { Output } from "./jobs";
-import { Parameters, DraftTools, variation } from "./Parameters";
+import { Parameters, DraftTools, parameterVisible, variation } from "./Parameters";
+import { meshDetail } from "./meshDetail";
 import type { GallerySession } from "./session";
 import { InteractionPanel } from "./interactions/Panel";
 import type { InteractionPlayer } from "./interactions/player";
@@ -69,6 +70,9 @@ type Displayed = Extract<Output, { kind: "build" }> & {
   interactions: InteractionPlayer | undefined;
 };
 type Edit = { look: Look; before: Look[]; after: Look[] };
+/** A submitted recipe owns its continuity token. Subsequent draft edits
+ * cannot change or clear the checkpoint policy of an in-flight build. */
+type Build = { readonly look: Look; readonly detail: DetailEdit | undefined };
 const titleCase = (text: string) =>
   text.slice(0, 1).toUpperCase() + text.slice(1);
 function save(blob: Blob, name: string) {
@@ -120,7 +124,8 @@ export default function ModelViewer({
   const selected =
     look.outfit.find((p) => p.provider === focus) ?? look.outfit.at(-1);
   const [inputRevision, markInput] = useState(0);
-  const [target, submit] = useState(look);
+  const [request, submit] = useState<Build>({ look, detail: undefined });
+  const target = request.look;
   const [auto, setAuto] = useState(!!entry.wearable || !item.heavy);
   const [displayed, display] = useState<Displayed>();
   const [options, configure] = useState(defaultView);
@@ -152,7 +157,7 @@ export default function ModelViewer({
   const scroll = useRef<HTMLDivElement>(null);
   const lastEdit = useRef({ key: "", time: 0 });
   const applied = useRef<Look | undefined>(undefined);
-  const detail = useRef<DetailEdit | undefined>(undefined);
+  const draftDetail = useRef<DetailEdit | undefined>(undefined);
   const pending = !sameLook(target, look);
   const dirty = !displayed || !sameLook(displayed.look, look);
   const worn =
@@ -160,12 +165,34 @@ export default function ModelViewer({
   const editor = worn ?? item;
   const controls = worn && selected ? selected.values : look.values;
   const canDress = item.acceptsEquipment && cards.size > 0;
+  const lod = useMemo(() => meshDetail(item.fields), [item]);
+  const resident = displayed?.look.key === item.key ? displayed.look : undefined;
+  const currentRecipe = resident ?? look;
+  const availableLod =
+    lod &&
+    parameterVisible(
+      lod.field,
+      currentRecipe.values,
+      currentRecipe.outfit.length ? item.equipmentOmitFields : undefined,
+    )
+      ? lod
+      : undefined;
+  const lodLocked = range || busy || !resident || (target !== resident && !error);
+  const shownLod = availableLod
+    ? String(
+        (target.key === item.key && !error ? target : currentRecipe).values[availableLod.field.key],
+      )
+    : "";
+  const buildingDetail = !!request.detail && target !== displayed?.look && !error;
 
   /** @param next - The complete recipe, never independent mutable body and garment drafts.
    * @param regenerate - Explicit equip, remove and prompt actions build even in manual mode.
    * @param key - Only coalesce consecutive drags on the very same builder and field. */
   function changeLook(next: Look, regenerate: boolean, key = "") {
-    if (regenerate) submit({ ...next });
+    if (regenerate) {
+      draftDetail.current = undefined;
+      submit({ look: { ...next }, detail: undefined });
+    }
     if (sameLook(next, look)) return;
     const now = performance.now();
     const merge =
@@ -199,29 +226,48 @@ export default function ModelViewer({
       key,
     );
   }
+  /** @param values - A complete Parameters draft. @param field - An explicit field edit, not a preset. */
   function apply(values: GalleryValues, field?: string) {
     const checked = checkedValues(editor, values);
-    const resident = applied.current;
-    // Only a real body LOD selector supplies the edit token. Preset
-    // selection, file import and prompt replacement create new objects.
-    detail.current =
-      field === "lod" && !worn && resident
-        ? { resident, values: checked }
+    // This path stays draft-first. Only the body's native LOD field may
+    // carry a live pose when the user later regenerates this exact recipe.
+    draftDetail.current =
+      field !== undefined && field === lod?.field.key && !worn && resident
+        ? { resident, field, values: checked }
         : undefined;
     editChecked(checked);
+  }
+  /** @param optionId - DOM value of a declared native geometry choice.
+   * Rebuild the installed model now; leave unrelated draft changes pending.
+   * An Outfit selection edits a garment below, not the toolbar's active body. */
+  function changeDetail(optionId: string) {
+    if (lodLocked || !availableLod) return;
+    const choice = availableLod.options.find(({ value }) => String(value) === optionId);
+    const field = availableLod.field.key;
+    if (!choice || resident.values[field] === choice.value) return;
+    const values = checkedValues(item, { ...resident.values, [field]: choice.value });
+    const draftValues =
+      look.values === resident.values
+        ? values
+        : checkedValues(item, { ...look.values, [field]: choice.value });
+    draftDetail.current = undefined;
+    changeLook({ ...look, values: draftValues }, false);
+    submit({ look: { ...resident, values }, detail: { resident, field, values } });
   }
   /** @param values - A complete reset or randomized recipe for the active editor.
    * Apply an explicit Outfit action immediately, just like equip and remove.
    * Ordinary field edits and the body parameter tools still honor manual mode. */
   function applyDraftTool(values: GalleryValues) {
-    detail.current = undefined;
+    draftDetail.current = undefined;
     editChecked(checkedValues(editor, values), worn !== undefined);
   }
   function move(direction: "before" | "after") {
     const previous = edit[direction].at(-1);
     if (!previous) return;
     lastEdit.current.key = "";
-    if (tab === "outfit" || previous.key !== look.key) submit(previous);
+    draftDetail.current = undefined;
+    if (tab === "outfit" || previous.key !== look.key)
+      submit({ look: previous, detail: undefined });
     fail("");
     say("");
     setEdit({
@@ -260,17 +306,19 @@ export default function ModelViewer({
     };
   }, []);
   useEffect(() => {
-    if (!auto || !pending) return;
+    // A live draft may be scheduled afterwards, but must not supersede
+    // the explicit LOD pass before the resident pose has been handed off.
+    if (!auto || !pending || buildingDetail) return;
     const timer = window.setTimeout(
       () => {
-        submit({ ...look });
+        submit({ look: { ...look }, detail: draftDetail.current });
       },
       item.heavy ? 480 : 180,
     );
     return () => {
       window.clearTimeout(timer);
     };
-  }, [pending, auto, look, item.heavy]);
+  }, [pending, auto, look, item.heavy, buildingDetail]);
   useEffect(() => {
     if (!engine.current) return;
     wait(true);
@@ -287,7 +335,7 @@ export default function ModelViewer({
         // Do not transplant a live door onto a different object, seed or
         // loaded preset. Only an explicit representation change is a handoff.
         const carry =
-          prior && sameInstanceDetail(prior, target, detail.current)
+          prior && sameInstanceDetail(prior, target, request.detail)
             ? engine.current.interactions?.checkpoint()
             : undefined;
         const player = engine.current.setModel(r.model, !prior, carry);
@@ -301,8 +349,7 @@ export default function ModelViewer({
         if (!interactions)
           open((current) => (current === "interact" ? "parameters" : current));
         applied.current = target;
-        if (detail.current?.values === target.values)
-          detail.current = undefined;
+        if (draftDetail.current === request.detail) draftDetail.current = undefined;
         highlight(null);
         configure((o) => (o.isolate ? { ...o, isolate: false } : o));
         display({ ...r, look: target, player, interactions });
@@ -310,7 +357,7 @@ export default function ModelViewer({
         fail("Could not display the new geometry. Try another preset.");
       }
     });
-  }, [session, target]);
+  }, [session, request, target]);
   useEffect(() => {
     engine.current?.setOptions(options);
   }, [options]);
@@ -551,6 +598,32 @@ export default function ModelViewer({
                 <option value="eco">Eco</option>
                 <option value="standard">Standard</option>
                 <option value="hd">HD</option>
+              </select>
+            </div>
+            <div className="light-modes detail-controls">
+              <span aria-hidden="true">LOD</span>
+              <select
+                aria-label="Mesh LOD"
+                title={
+                  availableLod
+                    ? "Mesh level of detail · independent of rendering quality"
+                    : "This model does not expose alternate mesh levels here"
+                }
+                value={shownLod}
+                disabled={!availableLod || lodLocked}
+                onChange={(event) => {
+                  changeDetail(event.currentTarget.value);
+                }}
+              >
+                {availableLod ? (
+                  availableLod.options.map(({ value, label }) => (
+                    <option key={value} value={String(value)}>
+                      {label}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">Single detail</option>
+                )}
               </select>
             </div>
             <button
@@ -903,7 +976,7 @@ export default function ModelViewer({
                   className="build-model"
                   disabled={busy && !pending}
                   onClick={() => {
-                    submit({ ...look });
+                    submit({ look: { ...look }, detail: draftDetail.current });
                   }}
                 >
                   {busy ? "Building…" : "Regenerate"}

@@ -7,6 +7,8 @@ import type { Look } from "../wardrobe";
  * cannot opt in just by happening to differ in its LOD field alone. */
 export interface DetailEdit {
   readonly resident: Look;
+  /** Exact geometry field from the installed provider schema. */
+  readonly field: string;
   readonly values: GalleryValues;
 }
 
@@ -21,15 +23,15 @@ export function sameInstanceDetail(old: Look, next: Look, edit?: DetailEdit): bo
     edit.values !== next.values ||
     old.key !== next.key ||
     old.outfit !== next.outfit ||
-    old.values.lod === undefined ||
-    next.values.lod === undefined ||
-    old.values.lod === next.values.lod
+    old.values[edit.field] === undefined ||
+    next.values[edit.field] === undefined ||
+    old.values[edit.field] === next.values[edit.field]
   )
     return false;
   const keys = Object.keys(old.values);
   return (
     keys.length === Object.keys(next.values).length &&
-    keys.every((k) => k === "lod" || old.values[k] === next.values[k])
+    keys.every((k) => k === edit.field || old.values[k] === next.values[k])
   );
 }
 

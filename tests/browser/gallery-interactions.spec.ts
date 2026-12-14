@@ -124,7 +124,9 @@ test("hangar travel, stop, neutral and flight preserve pose and guard the damage
   await button("Contextual scene").click();
   await button("Interact").click();
   await settled(0.5);
+  const toolbar = page.getByLabel("Mesh LOD", { exact: true });
   await button("Flight mode").click();
+  await expect(toolbar).not.toBeVisible();
   const damage = page.getByLabel("Enable damage");
   await expect(damage).toBeDisabled();
   await button("Interact").click();
@@ -149,14 +151,14 @@ test("hangar travel, stop, neutral and flight preserve pose and guard the damage
   // An explicit rebuild of an unchanged recipe is a fresh instance instead.
   await button("Parameters").click();
   await page.getByLabel("Live update").uncheck();
-  await page.getByLabel("Geometry detail").selectOption("mid");
+  await button("Interact").click();
   const status = page.locator(".stage-info[data-triangles]");
   const before = await status.getAttribute("data-triangles");
-  await button("Regenerate").click();
+  await toolbar.press("ArrowDown");
+  await expect(toolbar).toHaveValue("mid");
   await expect
     .poll(() => status.getAttribute("data-triangles"), { timeout: 25000 })
     .not.toBe(before);
-  await button("Interact").click();
   await settled(0.25);
   await button("Parameters").click();
   await button("Regenerate").click();

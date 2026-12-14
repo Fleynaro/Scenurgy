@@ -196,6 +196,7 @@ export function family<C extends Controls>(f: Family<C>) {
       ...fields,
       {
         key: "detail",
+        geometryLod: true,
         label: "LOD (0 = close)",
         kind: "range",
         min: 0,

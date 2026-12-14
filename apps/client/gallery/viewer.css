@@ -134,6 +134,19 @@
 .model-stage option {
   background: var(--surface);
 }
+.detail-controls {
+  min-width: 0;
+  max-width: 100%;
+}
+.detail-controls span {
+  padding-inline-start: 7px;
+  color: var(--muted);
+  font: 600 0.72rem var(--mono);
+}
+.detail-controls select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
 .model-stage button[aria-pressed="true"] {
   background: var(--accent-muted);
   color: var(--accent);
@@ -659,11 +672,11 @@
     padding: 3px 8px;
   }
 
-  .stage-lights .treatment-controls {
+  .stage-lights :is(.treatment-controls, .detail-controls) {
     height: 32px;
     padding: 2px;
   }
-  .stage-lights .treatment-controls :is(button, select) {
+  .stage-lights :is(.treatment-controls, .detail-controls) :is(button, select) {
     padding: 1px 5px;
     min-height: 26px;
     font-size: 0.79rem;

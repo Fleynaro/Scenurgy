@@ -16,6 +16,9 @@ interface Field {
     Record<string, readonly (string | number | boolean)[]>
   >[];
   readonly key: string;
+  /** Marks a provider's real geometry representation when its serialized
+   * key is not the standard "lod". Not material quality or an art parameter. */
+  readonly geometryLod?: true;
   readonly label: string;
   readonly help?: string;
   readonly group?: string;

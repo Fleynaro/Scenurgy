@@ -181,6 +181,26 @@ function RangeField({
   );
 }
 
+/** @param field - Installed control descriptor. @param values - Complete checked recipe.
+ * @param omit - Controls suppressed by the current composition.
+ * @returns Whether the installed control is meaningful for this recipe. */
+export function parameterVisible(
+  field: GalleryField,
+  values: GalleryValues,
+  omit?: readonly string[],
+): boolean {
+  return (
+    !omit?.includes(field.key) &&
+    (!field.visibleWhen ||
+      field.visibleWhen.some((clause) =>
+        Object.entries(clause).every(([key, allowed]) => {
+          const value = values[key];
+          return value !== undefined && allowed.includes(value);
+        }),
+      ))
+  );
+}
+
 /** @param props - Installed schema and draft only. @returns The complete controls for any pack. */
 export function Parameters({
   item,
@@ -204,17 +224,7 @@ export function Parameters({
   const sheet = item.presetSheet;
   // Evaluate the pack's serializable clauses against the complete draft. A
   // preset or undo can remove the entire selected group in a single update.
-  const active = item.fields.filter(
-    (f) =>
-      !omit?.includes(f.key) &&
-      (!f.visibleWhen ||
-        f.visibleWhen.some((clause) =>
-          Object.entries(clause).every(([key, allowed]) => {
-            const value = values[key];
-            return value !== undefined && allowed.includes(value);
-          }),
-        )),
-  );
+  const active = item.fields.filter((field) => parameterVisible(field, values, omit));
   const groups = Array.from(new Set(active.flatMap((f) => (f.group ? [f.group] : []))));
   const selected = groups.length >= 6 && groups.includes(group) ? group : "";
   const visible = selected ? active.filter((f) => f.group === selected) : active;

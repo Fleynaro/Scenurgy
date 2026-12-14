@@ -116,7 +116,7 @@ it("drops motion on a changed joint, timing, address, stop, static member or abs
 it("requires the exact resident and detail-field edit, not a near-identical preset, file or rebuild", () => {
   const old: Look = { key: "dealer/car", values: { seed: 1, lod: "near", wheel: 5 }, outfit: [] };
   const next: Look = { ...old, values: { ...old.values, lod: "mid" } };
-  const edits = { resident: old, values: next.values };
+  const edits = { resident: old, field: "lod", values: next.values };
   expect(sameInstanceDetail(old, { ...next }, edits)).toBe(true);
   expect(sameInstanceDetail(old, next)).toBe(false);
   expect(sameInstanceDetail({ ...old }, next, edits)).toBe(false);
@@ -124,6 +124,16 @@ it("requires the exact resident and detail-field edit, not a near-identical pres
   expect(sameInstanceDetail(old, { ...next, key: "rooms/a" }, edits)).toBe(false);
   expect(sameInstanceDetail(old, { ...next, outfit: [] }, edits)).toBe(false);
   for (const values of [old.values, { ...next.values, seed: 2 }, { lod: "mid", seed: 1 }]) {
-    expect(sameInstanceDetail(old, { ...next, values }, { resident: old, values })).toBe(false);
+    expect(sameInstanceDetail(old, { ...next, values }, { resident: old, field: "lod", values })).toBe(false);
   }
+});
+
+it("accepts an explicitly declared numeric representation without treating material detail as LOD", () => {
+  const old: Look = { key: "nature/tree", values: { detail: 0, seed: 12 }, outfit: [] };
+  const next: Look = { ...old, values: { ...old.values, detail: 3 } };
+  const edit = { resident: old, field: "detail", values: next.values };
+  expect(sameInstanceDetail(old, next, edit)).toBe(true);
+  expect(sameInstanceDetail(old, next, { ...edit, field: "lod" })).toBe(false);
+  const wrong = { ...next, values: { detail: 3, seed: 13 } };
+  expect(sameInstanceDetail(old, wrong, { ...edit, values: wrong.values })).toBe(false);
 });

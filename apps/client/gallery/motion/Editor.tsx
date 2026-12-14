@@ -127,9 +127,14 @@ export default function Editor({
           };
         } else {
           const prior = saved.current;
-          if (prior && all.includes(prior.draft.provider)) install(prior.draft, prior.time);
-          else install(preset(first));
-          viewer.camera("perspective");
+          if (prior && all.includes(prior.draft.provider)) {
+            // A new mesh detail retargets the retained score at the same
+            // cursor. Do not replace its selected view with Perspective.
+            install(prior.draft, prior.time);
+          } else {
+            install(preset(first));
+            viewer.camera("perspective");
+          }
         }
       })
       .catch((err: unknown) => {

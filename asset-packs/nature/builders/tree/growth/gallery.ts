@@ -74,6 +74,7 @@ export class BranchingTreeBuilder implements GalleryBuilder {
     {
       kind: "range",
       key: "detail",
+      geometryLod: true,
       label: "LOD (0 = close)",
       group: "08 · Display",
       min: 0,
