@@ -36,3 +36,55 @@ same native housing, apartment, commercial and industrial families. It maps a re
 class, scoped styles, seed and measured parcel dimensions to the ordinary editable
 controls. A completed building reports its native bounds and effective parameters; the
 generator owns fit and placement while Models can still inspect every family independently.
+
+## Close inspection: profiled joinery
+
+All four **Buildings** cards accept Geometry separately from distance LOD
+and material quality. In Models choose **Near** and compare **Standard**,
+**High** and **Ultra**. Eco and Standard share the original surveyed stock.
+Mid and Far always use their existing distance geometry, including on Ultra.
+The selection is for Models and its flight inspection, not a new World recipe.
+
+[Joinery](inspection.ts) works in member-local metres after the section cut.
+High eases frame arrises, slopes the outer half of the sill and rounds the grip.
+Ultra forms a stepped glazing bead, a drip lip and three tangent chords per
+handrail quadrant. +Z faces out of the elevation; yaw and stair slope come
+from the survey. Each section remains a closed solid inside the existing
+contact box. The finish, surface slot and owner remain the same; no extra
+glass sheet, handrail entity, doorway collision, light or draw is inserted.
+When damage is on, the private survey uses the requested tier before mapping
+fracture ranges. As usual, damage omits decorative room illusions on glass.
+
+The preflight reserves at most 6 MiB above the original conservative 32-bit
+index budget and stays within the 64 MiB Models limit. If needed, the inspector
+reports the actual fallback: profile only members centred within 12 m or
+4 m above grade, then use original stock. All 124 installed presets admitted
+Near Ultra sections; one large commercial preset used the 12 m cap. All 372
+Standard/Near, Ultra/Mid and Ultra/Far comparisons matched the preceding stock
+buffers, surface metadata and mechanisms. These are desktop measurements,
+not device timing claims.
+
+| First preset | Near Standard → High → Ultra triangles | Near Standard → Ultra buffer bytes | Material batches | Far triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Alpine lodge | 13,404 → 15,560 → 19,296 | 723,960 → 963,696 | 17 | 3,344 |
+| Amber Avenue | 44,828 → 65,280 → 105,856 | 2,420,712 → 5,349,792 | 12 | 6,618 |
+| Helix Exchange | 59,072 → 89,564 → 150,548 | 3,176,544 → 7,627,512 | 10 | 6,244 |
+| Copper Junction | 34,412 → 39,796 → 49,492 | 1,843,272 → 2,456,952 | 15 | 9,334 |
+
+Regression: `npx vitest run tests/integration/assets/buildings-joinery.test.ts tests/integration/assets/buildings-entrance-mechanisms.test.ts`.
+
+### Babylon close-up check
+
+Alpine lodge, seed 41017, Near, HD materials, landscape context, studio
+light at intensity 1, grid off, 920 × 640. Both pairs show the existing
+stock under the same light. Camera tuples are local eye XYZ, target XYZ
+(metres), vertical field of view (radians). Wood still uses the existing
+material projection; a new grain direction per timber was not added here.
+
+| Detail | Standard | Ultra |
+| --- | --- | --- |
+| Balcony grip | ![Rectangular stock](previews/joinery/standard-rail.jpg) | ![Rolled upper edge](previews/joinery/ultra-rail.jpg) |
+| Sash and sill | ![Flat window rail](previews/joinery/standard-sash.jpg) | ![Rebated sash, glazing bar and drip edge](previews/joinery/ultra-sash.jpg) |
+
+- Balcony: `[-3.09,4.91,8.58, -2.16,4.48,7.55, 0.46]`
+- Sash: `[-1.95,1.63,6.39, -2.663,1.243,5.7, 0.50]`

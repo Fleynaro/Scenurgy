@@ -1,4 +1,4 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { apartmentFields } from "./parameters";
 import { examples } from "./examples";
 
@@ -68,9 +68,10 @@ export default [
       },
       ...apartmentFields,
     ],
-    /** @param values - Isolated complete gallery draft. @param destructible - Attach optional inspection damage. @returns The selected worker projection. */
-    async build(values, destructible = false) {
-      return (await import("./preview")).preview(values, destructible);
+    /** @param values - Isolated complete gallery draft. @param destructible - Attach optional inspection damage.
+     * @param quality - Optional inspection geometry independent of distance and materials. @returns The selected worker projection. */
+    async build(values, destructible = false, quality?: GalleryGeometryQuality) {
+      return (await import("./preview")).preview(values, destructible, quality);
     },
   },
 ] satisfies readonly GalleryBuilder[];

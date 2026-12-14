@@ -1,12 +1,18 @@
 import { apertures } from "../surface";
-import type { GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
+import type {
+  GalleryGeometryQuality,
+  GalleryMesh,
+  GalleryModel,
+  GalleryValues,
+} from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { variationKey } from "./builder";
 import { houses, legacyHouses } from "./symbols";
 import { survey } from "./construction";
 import type { Draft, Shape } from "./draft";
 import { palette, substances } from "./materials";
-import { mesh, slot } from "./mesh";
+import { inspectJoinery } from "../inspection";
+import { slot } from "./mesh";
 import { publishBuildingMotion } from "./gallery-motion";
 import { decodeHouse, type House } from "./parameters";
 
@@ -32,14 +38,20 @@ function below(s: Shape, p: House, storey: number) {
 
 /** @param d - One local, possibly sectioned draft. @param p - Resolved materials.
  * @param destructible - Keep the actual pane throughout a damage inspection.
+ * @param detail - Selected inspection batches, emitted after the storey cut.
  * @returns Draws with the exact ranges used by the runtime mesh, plus shader-only swatches.
  * The gallery has no physical residency or durable recipe. Avoid preparing the other two
  * levels or a detailed room inventory for a disposable distant preview. */
-function display(d: Draft, p: House, destructible: boolean): GalleryMesh[] {
+function display(
+  d: Draft,
+  p: House,
+  destructible: boolean,
+  detail: ReturnType<typeof inspectJoinery>,
+): GalleryMesh[] {
   const finishes = palette(p);
   const owners = new Map(d.shapes.map((s) => [slot(s), s]));
   const aperture = apertures(d, destructible || (d.level === 0 && p.interior));
-  return mesh(d).map((batch) => {
+  return detail.batches.map((batch) => {
     const surfaces = batch.surfaces.map((range) => {
       const s = owners.get(range.slot);
       if (!s) throw Error("Unbound residential draw");
@@ -70,9 +82,14 @@ function display(d: Draft, p: House, destructible: boolean): GalleryMesh[] {
 }
 
 /** @param values - Complete checked editor state.
- * @param destructible - Include stock only in an opted-in flight preview. @returns A fresh, transferable model.
+ * @param destructible - Include stock only in an opted-in flight preview.
+ * @param quality - Optional close-range stock profile. @returns A fresh, transferable model.
  * Camera sections are presentation only and cannot mutate the resident house recipe. */
-export async function preview(values: GalleryValues, destructible = false): Promise<GalleryModel> {
+export async function preview(
+  values: GalleryValues,
+  destructible = false,
+  quality?: GalleryGeometryQuality,
+): Promise<GalleryModel> {
   const { seed, lod, cutaway, ...params } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -98,12 +115,14 @@ export async function preview(values: GalleryValues, destructible = false): Prom
   const rooms = Array.from(d.groups.values()).filter(
     (g) => g.type === "Room" && (!cut || g.position[1] < p.plinth + cut * p.storeyHeight),
   ).length;
-  const meshes = display(d, p, destructible);
+  const detail = inspectJoinery(d, quality);
+  const meshes = display(d, p, destructible, detail);
   return publishBuildingMotion(d, {
     ...(destructible
       ? (await import("../fracture")).buildingDamage(d, substances(p), p.storeyHeight, meshes)
       : { meshes }),
     facts: {
+      ...detail.facts,
       Provider: houses.provider,
       LOD: level,
       Storeys: p.floors,

@@ -1,19 +1,30 @@
 import { apertures } from "../surface";
 import { publishBuildingMotion } from "../houses/gallery-motion";
-import type { GalleryModel, GalleryValues, GalleryMesh } from "@scenurgy/asset-sdk";
+import type {
+  GalleryGeometryQuality,
+  GalleryModel,
+  GalleryValues,
+  GalleryMesh,
+} from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { houses } from "../houses/symbols";
-import { mesh, slot } from "../houses/mesh";
+import { inspectJoinery } from "../inspection";
+import { slot } from "../houses/mesh";
 import { palette, substances } from "./materials";
 import { decodeCommercial } from "./parameters";
 import { survey } from "./survey";
 import { variationKey } from "./variation";
 
 /** @param values - Complete data from the gallery worker.
- * @param destructible - Include stock only in an opted-in flight preview. @returns A single transferable
+ * @param destructible - Include stock only in an opted-in flight preview.
+ * @param quality - Optional close-range stock profile. @returns A single transferable
  * representation, with the same triangle ownership and swatches as the asset recipe.
  * An editor cut removes upper storeys before allocating buffers. */
-export async function preview(values: GalleryValues, destructible = false): Promise<GalleryModel> {
+export async function preview(
+  values: GalleryValues,
+  destructible = false,
+  quality?: GalleryGeometryQuality,
+): Promise<GalleryModel> {
   const { lod, seed, cutaway, ...pins } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -51,7 +62,8 @@ export async function preview(values: GalleryValues, destructible = false): Prom
     d,
     destructible || (level === 0 && p.interior) || p.glassOpacity < 0.5,
   );
-  const meshes = mesh(d).map((batch): GalleryMesh => {
+  const detail = inspectJoinery(d, quality);
+  const meshes = detail.batches.map((batch): GalleryMesh => {
     const surfaces = batch.surfaces.map((range) => {
       const s = owners.get(range.slot);
       if (!s) throw Error("Unbound commercial surface");
@@ -92,6 +104,7 @@ export async function preview(values: GalleryValues, destructible = false): Prom
       ? (await import("../fracture")).buildingDamage(d, substances(p), p.storeyHeight, meshes)
       : { meshes }),
     facts: {
+      ...detail.facts,
       Provider: "buildings:commercial",
       LOD: level,
       Storeys: p.floors,

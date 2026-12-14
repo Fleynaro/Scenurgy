@@ -58,15 +58,34 @@ const faces: readonly (readonly [V, number, number, number, number])[] = [
   [[0, 0, 1], 4, 5, 7, 6],
 ];
 
+/** Optional, presentation-only cross-section. Counts are exact so it can
+ * replace one stock box in an existing finish without splitting its owner. */
+export interface StockSection {
+  /** Position / normal pairs including end seams. */ readonly vertices: number;
+  /** Elements, not bytes. */ readonly indices: number;
+  /** @param pose - Same rigid transform as the surveyed box.
+   * @param patch - Append one outward fan; optional corner normals only
+   * smooth tangent strips, never the hard joint between cap and side. */
+  emit(
+    pose: LocalPose,
+    patch: (points: readonly V[], normal: V, reverse?: boolean, corners?: readonly V[]) => void,
+  ): void;
+}
+
 /** @param finish - Single draw role.
+ * @param sections - Optional near inspection stock, never part of the signed recipe.
  * @param shapes - Ordered feature patches of this finish.
  * @returns One transferable draw. Index ranges retain the original pick identities.
  * Sizing before allocation avoids JS number arrays and concatenated scratch buffers. */
-function batch(finish: Finish, shapes: readonly Shape[]): GeometryBatch {
+function batch(
+  finish: Finish,
+  shapes: readonly Shape[],
+  sections?: ReadonlyMap<Shape, StockSection>,
+): GeometryBatch {
   let vertices = 0,
     indexCount = 0;
   for (const s of shapes) {
-    const n = counts(s);
+    const n = sections?.get(s) ?? counts(s);
     vertices += n.vertices;
     indexCount += n.indices;
   }
@@ -78,17 +97,19 @@ function batch(finish: Finish, shapes: readonly Shape[]): GeometryBatch {
     i = 0;
   /** @param points - Ordered planar cycle in the asset frame.
    * @param normal - Unit outward direction.
+   * @param corners - Unit corner normals in asset axes for tangent sections.
    * @param reverse - Reverse triangles for a mirrored polygon without disturbing the fan anchor. */
-  function patch(points: readonly V[], normal: V, reverse = false) {
+  function patch(points: readonly V[], normal: V, reverse = false, corners?: readonly V[]) {
     const base = v;
     for (const point of points) {
+      const vertexNormal = corners?.[v - base] ?? normal;
       const offset = v++ * 3;
       positions[offset] = point[0];
       positions[offset + 1] = point[1];
       positions[offset + 2] = point[2];
-      normals[offset] = normal[0];
-      normals[offset + 1] = normal[1];
-      normals[offset + 2] = normal[2];
+      normals[offset] = vertexNormal[0];
+      normals[offset + 1] = vertexNormal[1];
+      normals[offset + 2] = vertexNormal[2];
     }
     for (let j = base + 2; j < v; j++) {
       indices[i++] = base;
@@ -99,7 +120,10 @@ function batch(finish: Finish, shapes: readonly Shape[]): GeometryBatch {
   for (const shape of shapes) {
     const { points, outward, center, size } = shape;
     const firstIndex = i;
-    if (points && outward) {
+    const profile = sections?.get(shape);
+    if (profile) {
+      profile.emit({ position: center, rotation: rotation(shape.options) }, patch);
+    } else if (points && outward) {
       const [a, b, c] = points;
       if (!a || !b || !c) throw Error("Incomplete patch " + shape.id);
       const [x, y, z] = sub(b, a),
@@ -183,8 +207,13 @@ function batch(finish: Finish, shapes: readonly Shape[]): GeometryBatch {
 }
 
 /** @param d - One level only. @param signal - Optional worker cancellation.
+ * @param sections - Optional replacements supplied by the local inspection only.
  * @returns At most one transferable draw per active finish, independent of feature count. */
-export function mesh(d: Draft, signal?: AbortSignal): GeometryBatch[] {
+export function mesh(
+  d: Draft,
+  signal?: AbortSignal,
+  sections?: ReadonlyMap<Shape, StockSection>,
+): GeometryBatch[] {
   const groups = new Map<Finish, Shape[]>();
   for (const s of d.shapes) {
     const group = groups.get(s.finish);
@@ -193,6 +222,6 @@ export function mesh(d: Draft, signal?: AbortSignal): GeometryBatch[] {
   }
   return Array.from(groups, ([finish, shapes]) => {
     signal?.throwIfAborted();
-    return batch(finish, shapes);
+    return batch(finish, shapes, sections);
   });
 }
