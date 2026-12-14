@@ -402,3 +402,27 @@ for (const id of ["tabletop-chest", "curtain", "notebook"]) {
     },
   );
 }
+
+test("escape pod hatches retain their stock from closed to open and back", async ({
+  page,
+}, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(
+    page,
+    "star-wars%2Finvisible-hand-escape-pod-hatch&preset=Docked",
+  );
+  await button("Interact").click();
+  await expect(page.getByText("Escape hatch", { exact: true })).toBeVisible();
+  await settled(0);
+  const closed = await frame();
+  await page
+    .getByLabel("3D model")
+    .screenshot({ path: info.outputPath("escape-hatch-closed.png") });
+  await button("Open").click();
+  await settled(1);
+  expect(await frame()).not.toBe(closed);
+  await page.getByLabel("3D model").screenshot({ path: info.outputPath("escape-hatch-open.png") });
+  await button("Close").click();
+  await settled(0);
+  expect(await frame()).toBe(closed);
+  await noRebuild();
+});

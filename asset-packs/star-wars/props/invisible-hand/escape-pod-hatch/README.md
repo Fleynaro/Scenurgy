@@ -80,3 +80,5 @@ The default has 68 semantic parts including the root and 82 conservative contact
 four leaves and their attached seams. The collar, cassette and separate cabin do
 not move. `openFraction` is the initial position, not a rebuild-on-change control.
 The freestanding interior has no hatch interaction of its own.
+
+![Native Models capture: closed and open on the same resident hatch](retained-gallery-hatch.jpg)
