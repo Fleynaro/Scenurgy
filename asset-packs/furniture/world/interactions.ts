@@ -18,14 +18,39 @@ const dresserRuntime = {
   ],
 } as const;
 
-async function install() {
-  const packageDigest = await canonicalHash(dresserRuntime);
-  const manifestBytes = new TextEncoder().encode(canonicalJson(dresserRuntime));
+export const dresserScenarioRules = Object.freeze({
+  setting: key("dresserScenario"),
+  operation: key("matchesDresserJoinery"),
+});
+const scenarioManifest = {
+  ...dresserRuntime,
+  version: "2.1.0",
+  symbols: [
+    ...dresserRuntime.symbols,
+    {
+      kind: "setting" as const,
+      id: dresserScenarioRules.setting,
+      label: "Dedicated drawer interaction scenario",
+    },
+    {
+      kind: "operation" as const,
+      id: dresserScenarioRules.operation,
+      label: "The case is built to the complete admitted joinery parameters",
+      signature: {
+        args: [{ kind: "entity" as const }, { kind: "text" as const }],
+        result: { kind: "boolean" as const },
+      },
+    },
+  ],
+} as const;
+async function install(manifest: typeof dresserRuntime | typeof scenarioManifest = dresserRuntime) {
+  const packageDigest = await canonicalHash(manifest);
+  const manifestBytes = new TextEncoder().encode(canonicalJson(manifest));
   const metadata = await loadCatalog(
     [
       {
-        namespace: dresserRuntime.namespace,
-        version: dresserRuntime.version,
+        namespace: manifest.namespace,
+        version: manifest.version,
         digest: packageDigest,
       },
     ],
@@ -42,6 +67,7 @@ async function install() {
   return Object.freeze({
     metadata,
     interaction,
+    parameterize: dresser.interactionParameters,
     prepare: (edits: GalleryValues, dependencyFingerprint: string, signal: AbortSignal) =>
       dresser.prepareInteraction(pin, edits, dependencyFingerprint, signal),
     build: (recipe: AssetRecipeRecord, signal: AbortSignal) =>
@@ -54,4 +80,11 @@ let installed: ReturnType<typeof install> | undefined;
  * signed Site stock, render-only Gallery catalog, or static furniture v1. */
 export function installFurnitureInteractions() {
   return (installed ??= install());
+}
+
+let scenario: ReturnType<typeof install> | undefined;
+
+/** Explicit scenario edition; the existing v2 native pin remains immutable. */
+export function dresserWorldInstallation() {
+  return (scenario ??= install(scenarioManifest));
 }

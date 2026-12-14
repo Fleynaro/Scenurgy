@@ -10,11 +10,14 @@
     "./site-lounge": "./site-lounge.ts",
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
-    "./world/interactions": "./world/interactions.ts"
+    "./world/interactions": "./world/interactions.ts",
+    "./world/scenario": "./world/scenario.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/generation": "0.1.0",
     "@scenurgy/settlement-pack": "0.1.0",
-    "@scenurgy/contracts": "0.1.0"
+    "@scenurgy/world": "0.1.0"
   }
 }

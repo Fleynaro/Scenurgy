@@ -72,3 +72,15 @@ catalogs. The v2 host must grant and bind the prepared asset explicitly, and
 partition the native lease's collider IDs from its static contact projection.
 This is not a registration in the World Generator's furnishing solver, the
 Player UI, or live placement/support policy.
+
+The standalone transport edition at `@scenurgy/furniture-pack/world/scenario`
+has its own v2.1 catalog lock. It is explicitly linked with
+`dresserWorldCapability()` and admitted as ordinary `World.Generate` using
+`dresserWorldDraft`. Each reviewed request installs one isolated dresser
+fixture at the scenario's authored placement; the coordinator checks the
+full normalized demand and independently verifies exact construction and the
+swept contact envelope before publication. Link the same edition's interaction
+profile and an actor grant to the host's installed transport to submit
+`World.Interact`. Continue opens detached verified geometry, original
+admission, and the persisted drawer track without a new generation write.
+There is no automatic Site placement, floor simulation, or new Player screen.

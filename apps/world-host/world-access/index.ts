@@ -1,3 +1,5 @@
+import { InstalledLayoutRegistry } from "@scenurgy/generation";
+import type { GenerationResult, InstalledLayoutCapability } from "@scenurgy/generation";
 import { canonicalJson, decodeStrictJson } from "@scenurgy/contracts";
 import { executeMechanismCommand, WorldFault } from "@scenurgy/world";
 import type {
@@ -45,10 +47,10 @@ export class WorldAccess<OrdinaryResult> {
     const raw = decodeStrictJson(source);
     if (typeof raw !== "object" || raw === null || !("op" in raw))
       throw new WorldFault("InvalidProposal", "Missing public World operation");
-    if (raw.op !== "World.Interact") return this.ordinary(source, signal);
+    const { op, ...request } = raw;
+    if (op !== "World.Interact") return this.ordinary(source, signal);
     const session = this.session;
     if (!session) throw new WorldFault("Unauthorized", "No World interaction grant");
-    const { op: _, ...request } = raw;
     return executeMechanismCommand(
       this.journal,
       request,
@@ -65,4 +67,20 @@ export class WorldAccess<OrdinaryResult> {
       signal,
     );
   }
+}
+
+/** Compose the standard public generation/query transport with a separately
+ * granted interaction session. Requests never choose an installation or grant. */
+export function openInstalledWorldAccess(
+  journal: WorldJournal,
+  layouts: readonly InstalledLayoutCapability[],
+  session?: WorldInteractionSession,
+  review?: Parameters<InstalledLayoutRegistry["handle"]>[3],
+): WorldAccess<GenerationResult> {
+  const registry = new InstalledLayoutRegistry(layouts);
+  return new WorldAccess(
+    journal,
+    (source, signal) => registry.handle(journal, source, signal, review),
+    session,
+  );
 }

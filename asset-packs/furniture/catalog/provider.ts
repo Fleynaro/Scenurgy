@@ -349,7 +349,7 @@ export function register<S extends Dials>(
     };
     const prepared = { ...data, digest };
     validateBuiltAsset(prepared, built);
-    return { prepared, built };
+    return { prepared, built, palette: palette(data.parameters as Studio, 0) };
   }
   // InstalledWorldMechanisms has already checked the recipe envelope digest.
   // Re-derive the analytical joints and inventory without allocating geometry.
@@ -363,6 +363,7 @@ export function register<S extends Dials>(
     card,
     buildNative,
     prepareInteraction,
+    interactionParameters: (input: unknown) => parse(input, true),
     buildInteraction,
     interactionProfile,
   };
