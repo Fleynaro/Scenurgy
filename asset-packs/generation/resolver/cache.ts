@@ -4,7 +4,7 @@ import { LIMITS } from "../core/geometry";
 /** @param asset - A measured physical template.
  * @returns A conservative admission charge. A tiny typed view must not
  * smuggle a large retained backing store past the page budget. */
-function charge(asset: Asset): number {
+export function charge(asset: Asset): number {
   let bytes = 0;
   for (const mesh of asset.meshes) {
     // Character rigs are not part of the eligible exterior inventory.

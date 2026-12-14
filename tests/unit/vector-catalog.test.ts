@@ -95,6 +95,28 @@ describe("Actual vector-world stock", () => {
     expect(unusual.asset?.params).toMatchObject(pins);
     expect(unusual.asset?.bearingRadius).toBe(0.22);
   });
+  it("reserves pinned plant overhangs independently of cached render order", async () => {
+    const resolve = createResolver();
+    for (const classId of ["tree", "rock", "grass", "flower", "shrub"]) {
+      const point = { ...request, seed: 161, classId, lod: 2 as const };
+      const far = await resolve(point);
+      const plan = await resolve({ ...point, reserveLods: true });
+      if (!far.asset || !plan.asset) throw Error("No geometry for " + classId);
+      expect(plan.asset.anchor).toEqual(far.asset.anchor);
+      expect(plan.asset.meshes.length).toBe(far.asset.meshes.length);
+      for (const lod of [1, 0] as const) {
+        const v = await resolve({ ...point, lod });
+        if (!v.asset) throw Error(v.issue.message);
+        for (const k of ["x", "y", "z"] as const) {
+          expect(v.asset.min[k]).toBeGreaterThanOrEqual(plan.asset.min[k]);
+          expect(v.asset.max[k]).toBeLessThanOrEqual(plan.asset.max[k]);
+        }
+      }
+      const again = await resolve({ ...point, id: "sibling", reserveLods: true });
+      expect(again.asset).toBe(plan.asset);
+      expect((await resolve(point)).asset).toBe(far.asset);
+    }
+  });
   it("shares an in-flight woodland atlas, not a transferred buffer", async () => {
     const resolve = createResolver();
     const input = { ...request, classId: "tree", lod: 2 as const };

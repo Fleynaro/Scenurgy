@@ -45,6 +45,7 @@ export function createResolver(
       r.maxWidth,
       r.maxDepth,
       r.lod,
+      r.reserveLods,
     ]);
     return cache(key, r, resolve);
   };

@@ -1,5 +1,6 @@
 import type { Provider, Resolve, ResolveRequest, Resolved } from "../contracts";
-import { dice } from "../core/geometry";
+import { dice, LIMITS } from "../core/geometry";
+import { charge } from "./cache";
 import { rejection, assetResult } from "./assets";
 
 /**
@@ -33,7 +34,10 @@ export function registry(providers: readonly Provider[]): Resolve {
       .sort((a, b) => rank(b) - rank(a) || (a.id < b.id ? -1 : 1));
     let failure: Resolved | undefined;
     for (const provider of candidates) {
-      const result = await attempt(provider, request);
+      const result =
+        request.reserveLods && provider.variableFootprint
+          ? await reserve(provider, request)
+          : await attempt(provider, request);
       if (result.asset) return result;
       // A thrown implementation bug or incomplete evidence is not evidence of
       // physical incompatibility; don't let a backup hide a broken provider.
@@ -51,6 +55,53 @@ export function registry(providers: readonly Provider[]): Resolve {
       )
     );
   };
+}
+
+/**
+ * @param provider - One identity whose silhouettes vary between tiers.
+ * @param request - Canonical projection plus the need for placement bounds.
+ * @returns Only the canonical mesh and pivot, but the union of the measured
+ * local envelopes. The most detailed crown need not be the widest: a sparse
+ * mid-distance spray can extend past both the near and far silhouettes.
+ *
+ * Project alternate tiers sequentially without admitting either to the LRU.
+ * Charge all three against a single request ceiling, even if a builder happens
+ * to share an atlas. Ordinary infill and render requests never pay this cost.
+ */
+async function reserve(provider: Provider, request: ResolveRequest): Promise<Resolved> {
+  const first = await attempt(provider, request);
+  if (first.issue) return first;
+  const a = first.asset;
+  const min = { ...a.min },
+    max = { ...a.max };
+  // If no explicit socket is supplied, preserve the placement pivot implied
+  // by the original bounds. A wider branch must not move an existing trunk.
+  const anchor = a.anchor ?? { x: (min.x + max.x) / 2, y: min.y, z: (min.z + max.z) / 2 };
+  let cost = charge(a);
+  const overflow = () =>
+    rejection(request, "budget", provider.id + ": tier reservation exceeds the geometry budget");
+  if (cost > LIMITS.pageBytes) return overflow();
+  for (const lod of [0, 1, 2] as const) {
+    if (lod === request.lod) continue;
+    const projected = await attempt(provider, { ...request, lod });
+    if (projected.issue) return projected;
+    cost += charge(projected.asset);
+    if (cost > LIMITS.pageBytes) return overflow();
+    for (const key of ["x", "y", "z"] as const) {
+      min[key] = Math.min(min[key], projected.asset.min[key]);
+      max[key] = Math.max(max[key], projected.asset.max[key]);
+    }
+  }
+  if (
+    max.x - min.x > (request.maxWidth ?? Infinity) + 0.0001 ||
+    max.z - min.z > (request.maxDepth ?? Infinity) + 0.0001
+  )
+    return rejection(
+      request,
+      "conflict",
+      provider.id + ": combined tier footprint exceeds available space",
+    );
+  return { asset: { ...a, min, max, anchor } };
 }
 
 /** @param provider - Compatible class candidate. @param request - Hard constraints.

@@ -58,6 +58,38 @@ describe("Isolated vector provider selection", () => {
       );
     }
   });
+  it("reserves the measured union without moving the original pivot or inflating normal draws", async () => {
+    const calls: number[] = [];
+    const varying: Provider = {
+      id: "test.crown",
+      classes: ["seat"],
+      variableFootprint: true,
+      build(r) {
+        calls.push(r.lod);
+        const positions = mesh.positions.slice();
+        // Equal-width shapes, biased left at Near and to the right at Mid.
+        const shift = r.lod === 2 ? 0 : r.lod === 1 ? 4 : -2;
+        for (const i of [0, 3, 6]) positions[i] = Number(positions[i]) + shift;
+        return Promise.resolve(assetResult(r, this.id, {}, [{ ...mesh, positions }]));
+      },
+    };
+    const resolve = registry([varying]);
+    const point = { ...need, lod: 2 as const };
+    const visible = await resolve(point);
+    expect(calls).toEqual([2]);
+    const reservation = await resolve({ ...point, reserveLods: true });
+    expect(calls).toEqual([2, 2, 0, 1]);
+    expect(reservation.asset?.anchor).toEqual({ x: 0.5, y: 0, z: 0.5 });
+    expect(reservation.asset?.min.x).toBe(-3);
+    expect(reservation.asset?.max.x).toBe(6);
+    expect(reservation.asset?.meshes).toEqual(visible.asset?.meshes);
+    const refused = await resolve({ ...point, reserveLods: true, maxWidth: 4 });
+    expect(refused.issue?.code).toBe("conflict");
+    const single = registry([{ id: varying.id, classes: varying.classes, build: varying.build }]);
+    calls.length = 0;
+    await single({ ...point, reserveLods: true });
+    expect(calls).toEqual([2]);
+  });
   it("rejects results cancelled during an asynchronous native operation", async () => {
     const controller = new AbortController();
     const result = registry([compatible])({ ...need, signal: controller.signal });

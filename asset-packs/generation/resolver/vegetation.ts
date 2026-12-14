@@ -13,6 +13,7 @@ const root = { x: 0, y: 0, z: 0 };
 const trees: Provider = {
   id: "nature.branching-tree",
   classes: ["tree"],
+  variableFootprint: true,
   build: (r) => Promise.resolve(shape(r)),
 };
 
@@ -84,6 +85,7 @@ function understory(classId: string, card: GalleryBuilder): Provider {
   return {
     id,
     classes: [classId],
+    variableFootprint: true,
     async build(r) {
       const preset = card.presets[Math.floor(dice(r.seed, id) * card.presets.length)];
       if (!preset) return rejection(r, "failed", "Missing understory morphology");
