@@ -1,5 +1,6 @@
 import type { VehicleChassis } from "../fabrication/chassis";
 import { steeringColumn, seatPorts } from "./boarding";
+import { plateMount } from "./fascia";
 import { glasshouse } from "./cabin";
 import type { Car } from "./mesh";
 import type { GalleryModel, GalleryMotionParent } from "@scenurgy/asset-sdk";
@@ -70,7 +71,19 @@ export function carRunningGear(
         Math.asin(Math.min(1, (rise + d.travel) / radius)) - rest,
       );
       const stroke = reach * Math.sin(radians) + rise * (Math.cos(radians) - 1);
-      wheels.push({ station: id, x: hub[0], z: hub[2], radius: d.r, stroke });
+      wheels.push({
+        station: id,
+        x: hub[0],
+        z: hub[2],
+        radius: d.r,
+        stroke,
+        // Lean the outboard assembly, never the wishbone or its fixed
+        // pickup. The spindle centre remains on the suspension path.
+        camber: {
+          parts: stock.includes(caliper) ? [...rotating, caliper] : rotating,
+          radians: side * 0.29,
+        },
+      });
       const travel: MechanismOutput[] = hinge([swing, ...arms], mount, [0, 0, side], radians);
       // The second, equal and opposite rotation keeps the wheel upright as
       // its centre follows the suspension arc. Two real pivots remain fixed
@@ -112,6 +125,27 @@ export function carRunningGear(
     height: car.p.height,
     maxSteer: limit,
     wheels,
+    deformation: {
+      // Keep the welded shell, closures, fascia, lamps, door lining and
+      // jammed service bays together. The steering column and anchored
+      // furniture never bend with a painted batch that happens to share
+      // their finish. Wheel response is independently calibrated above.
+      panels: stock.filter(
+        (part) =>
+          !wheels.some((wheel) => within(part, wheel.station)) &&
+          !within(part, "cabin.dash") &&
+          part !== "cabin.insideMirror" &&
+          (!within(part, "cabin.interior") || /^cabin\.interior\.(left|right)Door/.test(part)) &&
+          !/^cabin\.(front|rear)(Left|Right)Seat/.test(part),
+      ),
+      ...(car.p.plate && {
+        pads: [-1, 1].map((end) => {
+          const { centre, half } = plateMount(car, end);
+          return { centre, half };
+        }),
+      }),
+      maxDepth: Math.min(d.half * 0.5, d.nose * 0.24, car.p.height * 0.34),
+    },
     seats: seatPorts(car, glasshouse(car), stock, columnLock),
   };
   return {

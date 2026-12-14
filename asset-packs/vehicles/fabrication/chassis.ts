@@ -33,6 +33,17 @@ export interface VehicleChassis {
   readonly height: number;
   /** Maximum front wheel angle from straight ahead, in radians. */
   readonly maxSteer: number;
+  /** Opt-in collision skin. Bind by actual surface owners rather than
+   * a material name or the coarse part on a packed draw. All listed
+   * panels share one continuous rest space, including adjoining trim. */
+  readonly deformation?: {
+    readonly panels: readonly string[];
+    /** Small laminated stock in panel-local metres. A decal, embossed
+     * lettering and its backing must move as one even on dissimilar meshes. */
+    readonly pads?: readonly { readonly centre: MotionVec; readonly half: MotionVec }[];
+    /** Maximum accumulated displacement from rest in metres. */
+    readonly maxDepth: number;
+  };
   /** Actual suspension stations; hub height at rest equals rolling radius. */
   readonly wheels: readonly {
     readonly station: string;
@@ -40,6 +51,9 @@ export interface VehicleChassis {
     readonly z: number;
     readonly radius: number;
     readonly stroke: number;
+    /** Parts on the hub side of a bent carrier. Signed radians around
+     * chassis +Z at full station damage; no axle names inferred by a host. */
+    readonly camber?: { readonly parts: readonly string[]; readonly radians: number };
   }[];
   /** No seat is implied by exterior glass or by a nominal passenger count. */
   readonly seats: readonly SeatPort[];

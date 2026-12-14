@@ -12,6 +12,7 @@ import type { GalleryMesh, MotionVec } from "@scenurgy/asset-sdk";
 import { compileVehicleDrive, type VehicleDriveSample } from "@scenurgy/vehicles-pack/motion";
 import { applyMechanismTransform, ownerOf } from "../../gallery/interactions/player";
 import { RigPlayer } from "../../gallery/rendering/rig";
+import { damageSkin, wheelCamber, type WheelWear } from "./damage-skin";
 import type { DriveVehicle } from "./vehicle";
 
 /** @param scene - Game's right-handed physical scene. @param parent - Chassis transform owned
@@ -21,6 +22,8 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
   const { model } = vehicle;
   if (!model.mechanisms) throw Error("Missing drive calibration");
   const drive = compileVehicleDrive(model.mechanisms);
+  const skin = damageSkin(vehicle.rig.deformation);
+  const camber = wheelCamber(vehicle.rig.wheels);
   // Ranges with identical motion chains already share a native draw. Keep
   // exactly one transform for its owner plus all carrier joints, not one
   // quaternion evaluation per decorative spoke or neighbouring tread.
@@ -104,6 +107,7 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
     for (const mesh of meshes) mesh.dispose();
     for (const material of materials.values()) material.dispose();
     players.length = drivers.length = meshes.length = 0;
+    skin.dispose();
     stock.clear();
     materials.clear();
   }
@@ -111,7 +115,9 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
     for (const source of model.meshes) {
       const key = ownerOf(source);
       const group = stock.get(key) ?? [];
-      group.push(upload(source, key));
+      const mesh = upload(source, key);
+      group.push(mesh);
+      skin.bind(source, mesh);
       stock.set(key, group);
     }
     for (const { actor, seat } of vehicle.crew) {
@@ -145,29 +151,41 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
     dispose();
     throw error;
   }
+  function articulate(fractions: ReadonlyMap<string, number>) {
+    for (const pose of motion.sample(fractions)) {
+      const group = stock.get(pose.part);
+      if (group)
+        for (const mesh of group) {
+          applyMechanismTransform(mesh, pose, scratch);
+          camber.apply(pose.part, mesh);
+        }
+    }
+  }
   return {
+    dent: skin.dent,
+    repair() {
+      skin.repair();
+      if (camber.update() && previous.size) articulate(previous);
+    },
     /** Midpoint between the driver's actual corneal anchors; chassis-local metres. */
     eye,
     /** @param active - Hide only the inside of the driver's head at the eye point. */
     cockpit: face,
     /** @param state - Absolute telemetry so waiting on a page never causes hidden phase drift. */
-    sample(state: VehicleDriveSample) {
+    sample(state: VehicleDriveSample & { readonly damage?: WheelWear }) {
       const steering = state.steering ?? 0;
       // Compare normalized strokes, not references to the mutable physics
       // sample. A stopped car can stay in a moving scene without invalidating
       // every wheel transform. Sampling still validates each submitted value.
       const fractions = drive.sample(state);
-      let changed = false;
+      let changed = camber.update(state.damage);
       for (const [key, value] of fractions) {
         if (previous.get(key) === value) continue;
         changed = true;
         previous.set(key, value);
       }
       if (!changed) return;
-      for (const pose of motion.sample(fractions)) {
-        const group = stock.get(pose.part);
-        if (group) for (const mesh of group) applyMechanismTransform(mesh, pose, scratch);
-      }
+      articulate(fractions);
       if (steering !== lastSteering) {
         for (const solve of drivers) solve(steering);
         lastSteering = steering;

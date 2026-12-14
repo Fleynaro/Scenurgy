@@ -107,7 +107,7 @@ Missing support or excess simultaneous obstacles hold the simulation, not
 an invisible floor. Up to 256 released occurrences persist within a session.
 
 These are game proxies, not deformable tyres, gear simulation, arbitrary
-mesh interiors, cave driving, persistent damage or an authoritative traffic
+mesh interiors, cave driving, saved crash state or an authoritative traffic
 model. Test both the dry countryside and dense road networks:
 
 ```sh
@@ -150,4 +150,46 @@ of observation. This is a regression test, not a tyre model validation.
 
 ```sh
 npx vitest run tests/integration/physics/drive-steering.test.ts
+```
+
+### Crash damage
+
+Keep the load-bearing collision shape and the cosmetic mesh separate. The
+car does not need a deformable-body solver: the admitted native contact gives
+us a location and the closing component of velocity. A glancing contact should
+do less damage than a square hit at the same approach speed. Do not infer
+damage from ground support forces or treat a breakaway street prop as a wall.
+
+- `DriveImpact.vehicle` uses chassis-local positions and inward normals; the
+  obstacle contact still uses world coordinates. The driving session owns
+  damage, not the asset template or a streamed world chunk.
+- Mechanical damage addresses installed wheel station keys and changes the
+  tyre response. Visual mesh names and artist materials must not decide the
+  available steering, load or grip. Conversely, cosmetic deformation must
+  not replace or rebuild the rigid-body collider.
+- Cosmetic response is opt-in and evaluated on impact. Retain door and other
+  pivot ownership; update affected geometry without rebuilding the asset
+  or doing a mesh scan on every simulation tick.
+- Reset repairs the player's car. Previously knocked-down props retain their
+  own occurrence state; do not resurrect them as a side effect of car repair.
+
+These are deliberately game-calibrated approximations. BeamNG's
+[deformation groups](https://documentation.beamng.com/modding/vehicle/sections/beams/)
+and [flexbody material changes](https://documentation.beamng.com/modding/vehicle/sections/flexbodies/)
+illustrate why a part's response should be authored separately from contact
+detection; Scenurgy does not run BeamNG's soft-body solver. The
+[PhysX vehicle reference](https://nvidia-omniverse.github.io/PhysX/physx/5.6.1/docs/Vehicles.html)
+likewise separates tyre forces, load and slip from body collision.
+
+| Unloaded body | After a localized native collision |
+| --- | --- |
+| ![Intact drive sedan in Babylon](collision-intact.jpg) | ![Deformed front corner and altered wheel alignment in Babylon](collision-corner.jpg) |
+
+The preview replays a recorded Havok contact into the actual drive-mounted
+sedan. A matching reset restored the unbent silhouette. The current Drive
+collider stays rigid: dents and steering faults do not imply detached panels
+or shattered glass. Models’ separate fracture inspection is unchanged.
+
+```sh
+npx vitest run tests/unit/drive-damage.test.ts tests/integration/assets/drive-damage-skin.test.ts
 ```

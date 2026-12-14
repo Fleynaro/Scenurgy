@@ -92,8 +92,28 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   own(() => {
     look.dispose();
   });
+  let damageHits = 0;
+  // The station map changes only on collision. Do not stringify it per
+  // frame or sample a deformed mesh to infer mechanical state.
+  function reportDamage(lastHit: string) {
+    const d = physics.sample().damage;
+    const data = canvas.dataset;
+    data.vehicleDamage = (d?.total ?? 0).toFixed(5);
+    data.driveLoss = (d?.driveLoss ?? 0).toFixed(5);
+    data.steeringPull = (d?.steeringPull ?? 0).toFixed(5);
+    data.wheelDamage = JSON.stringify(d?.wheels ?? {});
+    data.damageHits = String(damageHits);
+    data.lastHit = lastHit;
+  }
+  reportDamage("");
   session.events.deliver = (hit) => {
     ++impacts;
+    if (hit.vehicle) {
+      const stamp = hit.vehicle;
+      ++damageHits;
+      car.dent(stamp);
+      reportDamage([stamp.x, stamp.y, stamp.z, stamp.severity].map((n) => n.toFixed(5)).join(","));
+    }
     eyes.bump(hit.speed);
     if (hit.broken) {
       ground.release(hit.id);
@@ -162,6 +182,9 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
         return;
       }
       physics.reset(spawn);
+      damageHits = 0;
+      car.repair();
+      reportDamage("");
       eyes.reset();
       stopTime();
       held = false;

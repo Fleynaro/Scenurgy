@@ -4,6 +4,27 @@ import { lighting } from "./fascia-lights";
 import { bevel, contour, crop, endPanel, fill, rings, socket } from "./fascia-surface";
 import type { Panel } from "./fascia-surface";
 
+/** @param car - Adapted shell. @param end - Signed face.
+ * @returns The planar laminated mounting block shared by the lettering,
+ * plinth and bending calibration. One physical mount across all finishes. */
+export function plateMount(car: Car, end: number) {
+  const p = endPanel(car, end);
+  const height = p.at(0, 1, 0)[1] - p.at(0, 0, 0)[1];
+  const w = Math.min(0.474, 0.536 * car.d.half, 0.92 * height);
+  const h = w / 4.7;
+  const [x, y, z] = p.at(0, end === 1 ? 0.429 : 0.47, 54);
+  return {
+    x,
+    y,
+    z,
+    w,
+    h,
+    normal: p.normal,
+    centre: [x, y, z - end * 0.034] as const,
+    half: [w * 0.53, h * 0.61, 0.042] as const,
+  };
+}
+
 /** @param car - Resolved vehicle. @param end - Front +1, rear −1.
  * @param name - Parent assembly ID.
  * Fit a rigid registration plate to the central mounting boss. Unlike the
@@ -11,15 +32,11 @@ import type { Panel } from "./fascia-surface";
  * when either the face height or the available central width is limiting.
  * Front and rear use the same decorative serial, with no jurisdiction claim. */
 function numberPlate(car: Car, end: number, name: string): void {
-  const p = endPanel(car, end);
-  const height = p.at(0, 1, 0)[1] - p.at(0, 0, 0)[1];
-  const w = Math.min(0.474, 0.536 * car.d.half, 0.92 * height);
-  const h = w / 4.7;
-  const [x, y, z] = p.at(0, end === 1 ? 0.429 : 0.47, 54);
+  const { x, y, z, w, h, normal } = plateMount(car, end);
   // Mirror the local reading direction for a viewer at the tail. Relief is
   // measured from the face of the rectangular plate, not the curved bumper.
   const panel: Panel = {
-    normal: p.normal,
+    normal,
     at: (u, v, mm) => [x + end * (u - 0.5) * w, y + (v - 0.5) * h, z + (end * mm) / 1000],
   };
   car.add(
