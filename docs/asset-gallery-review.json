@@ -1052,6 +1052,11 @@
       "sha256": "90bf19af7e46a2555a1f950bafc5249c8d324b0dd0ff42442aefadad7f8482e3"
     },
     {
+      "key": "russia/brezhnevka",
+      "image": "asset-packs/russia/brezhnevka/slab.jpg",
+      "sha256": "c82908d7cb7eafa30a92a8d30f42f9788d3b5d24cca2d68837c3d3204ea05433"
+    },
+    {
       "key": "russia/khrushchyovka",
       "image": "asset-packs/russia/khrushchyovka/panel.jpg",
       "sha256": "049e58ecf9169b76090f7c7b21fe5260662236268c91919d1bef38e0aa2294b9"

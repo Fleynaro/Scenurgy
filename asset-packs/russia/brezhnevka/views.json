@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 0,
+      "file": "slab.jpg",
+      "quality": "ultra",
+      "camera": [31, 10, 49, 1, 15.5, 0, 0.762]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 5,
+      "file": "brick-bays.jpg",
+      "quality": "ultra",
+      "camera": [-15, 11, 24, -2, 14, 5, 0.77]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 6,
+      "file": "tower.jpg",
+      "quality": "hd",
+      "camera": [22, 7, 54, 0, 22, 0, 0.87]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 1,
+      "file": "tile.jpg",
+      "quality": "hd",
+      "camera": [-23, 12, 48, 0, 21, 0, 0.982]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 2,
+      "file": "courtyard.jpg",
+      "quality": "hd",
+      "camera": [-31, 24, -46, -1, 14, 0, 0.669]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "ultra",
+      "camera": [31, 10, 49, 1, 15.5, 0, 0.762],
+      "values": { "lod": "mid" }
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "ultra",
+      "camera": [31, 10, 49, 1, 15.5, 0, 0.762],
+      "values": { "lod": "far" }
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 5,
+      "file": "detail-eco.jpg",
+      "quality": "eco",
+      "camera": [-9, 8, 17, -5, 11, 6, 0.615]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 5,
+      "file": "detail-standard.jpg",
+      "quality": "standard",
+      "camera": [-9, 8, 17, -5, 11, 6, 0.615]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 5,
+      "file": "detail-hd.jpg",
+      "quality": "hd",
+      "camera": [-9, 8, 17, -5, 11, 6, 0.615]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 5,
+      "file": "detail-ultra.jpg",
+      "quality": "ultra",
+      "camera": [-9, 8, 17, -5, 11, 6, 0.615]
+    }
+  ]
+}

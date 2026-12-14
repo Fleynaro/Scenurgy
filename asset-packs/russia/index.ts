@@ -4,8 +4,10 @@ import { finishes } from "@scenurgy/buildings-pack/houses/draft";
 import { key, paint } from "./architecture";
 import { khrushchyovka, linkKhrushchyovka } from "./khrushchyovka";
 export * from "./khrushchyovka";
+import { brezhnevka, linkBrezhnevka } from "./brezhnevka";
+export * from "./brezhnevka";
 
-const families = [khrushchyovka];
+const families = [khrushchyovka, brezhnevka];
 const types = new Set(families.flatMap((f) => f.parts));
 const values = [
   "levelSite",
@@ -45,5 +47,8 @@ export const russiaManifest = {
   ],
 } as const;
 export const russiaPack = {
-  current: { manifest: russiaManifest, link: (pin) => [linkKhrushchyovka(pin)] },
+  current: {
+    manifest: russiaManifest,
+    link: (pin) => [linkKhrushchyovka(pin), linkBrezhnevka(pin)],
+  },
 } satisfies AssetProviderPack;

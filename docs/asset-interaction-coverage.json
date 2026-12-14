@@ -635,6 +635,12 @@
       ],
       "evidence": "tests/integration/assets/rural-interactions.test.ts"
     },
+    "russia/brezhnevka": {
+      "controls": [
+        "Independent entrance leaves in Models"
+      ],
+      "evidence": "tests/integration/assets/russia-brezhnevka.test.ts"
+    },
     "russia/khrushchyovka": {
       "controls": [
         "Independent entrance leaves in Models"

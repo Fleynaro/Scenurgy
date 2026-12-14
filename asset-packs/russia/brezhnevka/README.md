@@ -1,0 +1,93 @@
+# Brezhnevka · Брежневка
+
+[Russia](../README.md) / Residential buildings / `russia:brezhnevka`.
+Open **Models → Russia → Brezhnevka**, choose a preset and build it. These are
+editable studies of apartment façades, not claims of exact historic series.
+One provider builds the whole block. It does not call the Khrushchyovka
+builder or dispatch on a style name.
+
+![Nine-storey concrete sections, staggered loggia stacks, stair doors and blind end wall](slab.jpg)
+
+[All controls, units, limits and defaults](controls.md) ·
+[Eight editable presets](gallery.ts) · [Render recipes](views.json) ·
+[Integration tests](../../../tests/integration/assets/russia-brezhnevka.test.ts)
+
+## Varying the building
+
+- A section has two apartment wings and one stair/lift bay. Its structural width
+  is `coreWidth + 2 × bays × bayWidth`; reserve extra room for the ends,
+  canopy, stairs, roof, ribs and balconies. Grade is Y=0; front is +Z.
+  Try one section with 15 floors, two bays per wing and a recessed central stair;
+  then turn up the pier depth. For a long slab, repeat sections, vary
+  `stagger`, and push just the outermost bay forward with `shoulder`.
+- `stride`, `run` and `phase` describe where stacks repeat **across** a wing.
+  `backShift` offsets the courtyard pattern. Face densities gate entire stacks;
+  `glazing`, guards, replacement sashes and air conditioners vary **within**
+  a stack. A fixed seed keeps tenant choices in place as depths change.
+  At `inset = 0` balconies project. At 1 the apartment window and backing
+  move a full slab depth inside the wall line. Outer screens are real translucent
+  glazing, distinct from the optical rooms behind the apartment sashes.
+- Choose a distinct `endFinish` and `endColour` for a blind russet or gray
+  gable. Give it its own narrow window stacks with `endLights`, or assemble
+  the blue-tiled shop block with full `colourBands` and a nonzero `annexDepth`.
+  Keep the flat parapet and lift rooms or switch to a pitched metal roof.
+- Old paint (`age`), loss of finish (`wear`), dirt (`grime`), panel repair,
+  metal oxidation, glazing haze and sash replacement are separate inputs.
+  The seed picks variations by semantic address, not by draw order. Tint
+  encodes pigment loss only, never baked lighting. Wall, brick, timber,
+  weatherproof enamel and glass use the shared renderer's material stocks.
+
+![Warm brick, loggia glazing, replacement frames and recessed optical rooms](brick-bays.jpg)
+
+## What a hit means
+
+[Survey](survey.ts) emits a metric assembly, then [the shared projection](../architecture.ts)
+batches matching finishes. Each triangle range retains its own surface,
+substance, owner and type. For example, `section1.front.left1.floor2.window.pane`
+is a WindowPane, not the entire apartment or balcony. An entrance control
+swings just that leaf and its hardware. The model has a closed stair lobby
+behind the door. Apartments, shops and lift machinery are **not walkable**;
+there is no claimed travel port. The SDK assembly requires ground support.
+
+Opt into **Destructible** to generate a grounded damage profile, with occupied
+masonry cores per section and separate brittle glazing. Open balconies stay
+open. Optical room mapping is disabled for this mode; there is no hidden
+walkable interior. The tests create a runtime session, not a proof of every
+post-impact configuration.
+
+## Rendering and cost
+
+Near keeps the joint grid, sills, sash bars, guard bars, clips and roof fittings.
+Mid reduces the fine fittings and window subdivisions. Far uses proxy faces but
+retains the apartment rhythm, actual loggia depth, entry leaves and roof profile.
+None of these options selects a material tier. In the fixed close camera of
+[views.json](views.json), Eco drops the brick relief, Standard supplies the
+masonry, HD adds the view-dependent optical rooms, and Ultra HD refines the
+response at the same **43,448 triangles** on the brick sample.
+
+These images use the shared Models landscape stage, 1536 × 864 Babylon /
+Chromium, Near + Ultra HD. Panel seed 3051 and brick seed 51021 come from
+presets 0 and 5. Panel overview + brick detail framed above; the review plan
+also supplies common cameras for LOD and tier comparisons.
+
+| Sample     | Triangles | Measured bytes | Geometry draws | View draws |
+| ---------- | --------: | -------------: | -------------: | ---------: |
+| Panel Near |    64,320 |      4,334,976 |             18 |         20 |
+| Panel Mid  |    16,306 |      1,208,972 |             17 |         19 |
+| Panel Far  |     9,758 |        795,412 |             14 |         16 |
+| Brick Near |    43,448 |      2,934,864 |             17 |         18 |
+
+Buffer and surface-range sizes are Gallery estimates, not peak GPU memory.
+The Ultra pass reported no uploaded per-asset maps, a shared 32,760-byte
+probe and a 2048 shadow target. Interactive partitioning may split the door
+batches. No mobile FPS measurement. Dense custom combinations may exceed
+host budgets; reduce sections or detail rather than discard semantic ranges.
+The signed SDK counts the complete description, including Near features, even
+when building a lower LOD.
+
+From the repository root, using the workspace's Chromium installation:
+
+```sh
+npx vitest run tests/integration/assets/russia-brezhnevka.test.ts
+SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs .brezhnevka-review asset-packs/russia/brezhnevka/views.json
+```
