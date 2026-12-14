@@ -93,5 +93,17 @@ export default article({
     g.rod("shade.reflector", "shell", at(length * 0.18), at(length), shade * 0.36, shade);
     g.rod("shade.lip", "accent", at(length - 4), at(length + 3), shade * 1.02, shade * 1.02, 1);
     g.rod("shade.diffuser", "glow", at(length + 2), at(length + 6), shade * 0.89);
+    // Rating and geometric emission are independent. The practical sits
+    // just outside the actual diffuser, not at the centre of the shade.
+    g.practical(
+      "lamp",
+      "shade.diffuser",
+      at(length + 9),
+      p.lightColor,
+      1.15,
+      0.8,
+      p.brightness || 0.58,
+      p.brightness > 0,
+    );
   },
 });

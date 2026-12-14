@@ -102,7 +102,7 @@ const coverage: unknown = JSON.parse(readFileSync(coveragePath, "utf8"));
 if (
   !isRecord(coverage) ||
   coverage.schemaVersion !== 1 ||
-  coverage.scope !== "gallery-moving-geometry" ||
+  coverage.scope !== "gallery-retained-runtime" ||
   !isRecord(coverage.entries)
 )
   throw new Error("Invalid interaction coverage schema");

@@ -248,6 +248,8 @@ export function createStage(scene: Scene) {
   }
   const restLight = Vector3.Zero();
   return {
+    setPracticalPower: host.setPracticalPower,
+    resetPracticalPower: host.resetPracticalPower,
     shadows,
     /** Live incident light used by opt-in scattering finishes. */
     key,

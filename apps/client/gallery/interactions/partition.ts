@@ -1,4 +1,8 @@
-import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import {
+  validateGalleryLightControls,
+  type GalleryMesh,
+  type GalleryModel,
+} from "@scenurgy/asset-sdk";
 import {
   validateMechanismManifest,
   type MechanismManifest,
@@ -108,7 +112,7 @@ function domains(manifest: MechanismManifest) {
  * range keeps its slot identity. Neither a material nor a shared inspector
  * group is evidence that two parts belong to the same mechanism. */
 export function bindMechanisms(model: GalleryModel): GalleryModel {
-  if (model.mechanisms === undefined) return model;
+  if (!model.mechanisms && !model.lightControls) return model;
   const owners = new Set<string>();
   for (const mesh of model.meshes) {
     if (mesh.surfaces?.length) {
@@ -127,8 +131,11 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
       if (offset !== mesh.indices.length) throw Error("Incomplete mechanism surface partition.");
     } else owners.add(mesh.part);
   }
-  validateMechanismManifest(model.mechanisms, owners);
-  const moving = domains(model.mechanisms);
+  if (model.mechanisms) validateMechanismManifest(model.mechanisms, owners);
+  validateGalleryLightControls(model, owners);
+  const moving = model.mechanisms ? domains(model.mechanisms) : new Map<string, string>();
+  // Emission ranges get their own material owner, not a fictitious transform.
+  for (const control of model.lightControls ?? []) moving.set(control.lens, control.lens);
   const meshes: GalleryMesh[] = [];
   for (const mesh of model.meshes) {
     const groups = new Map<string | undefined, Range[]>();

@@ -129,8 +129,18 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
   }
   if (lights !== undefined) {
     if (!array(lights) || lights.length > 2) return;
+    const names = new Set<string>();
     for (let i = 0; i < lights.length; i++) {
       const l = lights[i];
+      if (l?.id !== undefined) {
+        if (
+          typeof l.id !== "string" ||
+          !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u.test(l.id) ||
+          names.has(l.id)
+        )
+          return;
+        names.add(l.id);
+      }
       if (
         !l ||
         !coordinates(l.at, 3) ||
@@ -156,7 +166,8 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
     ...(intensity !== undefined && { intensity }),
     ...(camera && { camera: [...camera] }),
     ...(lights && {
-      lights: lights.map(({ at, color, range, intensity }) => ({
+      lights: lights.map(({ id, at, color, range, intensity }) => ({
+        ...(id && { id }),
         at: [...at] as const,
         color,
         range,

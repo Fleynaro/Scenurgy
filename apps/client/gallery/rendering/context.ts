@@ -151,6 +151,12 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
   let probeKind: GalleryStage["profile"] | undefined;
   const lamps: PointLight[] = [];
   let hints: GalleryStage | undefined;
+  let lightScale = 1;
+  const power = new Map<string, number>();
+  const named = new Map<string, { bulb: PointLight; rated: number }>();
+  function brightness(bulb: PointLight, rated: number, id?: string) {
+    bulb.intensity = rated * lightScale * (id ? (power.get(id) ?? 1) : 1);
+  }
   return {
     /** @param next - Admitted data for this projection, undefined for inspection.
      * @param allowProbe - Disabled for economy sampling or unsupported hardware. */
@@ -189,6 +195,7 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
       processing.toneMappingEnabled = !!profile;
       processing.exposure = profile === "interior" ? 1.35 : profile === "orbit" ? 1.18 : 1;
       const lights = next?.lights ?? [];
+      named.clear();
       while (lamps.length > lights.length) lamps.pop()?.dispose();
       for (const [i, light] of lights.entries()) {
         const bulb =
@@ -207,13 +214,26 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
         bulb.intensityMode = Light.INTENSITYMODE_LUMINOUSINTENSITY;
         bulb.range = light.range;
         bulb.radius = Math.min(0.3, 0.025 * light.range);
+        if (light.id) named.set(light.id, { bulb, rated: light.intensity });
+        brightness(bulb, light.intensity, light.id);
       }
     },
     /** @param scale - Complete current direct-light multiplier. */
     light(scale: number) {
+      lightScale = scale;
       scene.environmentIntensity = probe ? (hints?.profile === "orbit" ? 0.65 : 0.95) * scale : 1;
-      for (const [i, light] of lamps.entries())
-        light.intensity = (hints?.lights?.[i]?.intensity ?? 0) * scale;
+      for (const [i, bulb] of lamps.entries()) {
+        const point = hints?.lights?.[i];
+        brightness(bulb, point?.intensity ?? 0, point?.id);
+      }
+    },
+    setPracticalPower(id: string, value: number) {
+      power.set(id, value);
+      const entry = named.get(id);
+      if (entry) brightness(entry.bulb, entry.rated, id);
+    },
+    resetPracticalPower() {
+      power.clear();
     },
     /** @param eye - Current camera position. @param far - Current far clip.
      * @param perspective - No artificial sky in orthographic engineering views. */

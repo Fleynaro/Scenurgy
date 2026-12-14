@@ -4,6 +4,7 @@ import type { LocalId } from "@scenurgy/contracts";
 import type {
   AssetConstruction,
   AssetPart,
+  GalleryLightControl,
   GalleryMesh,
   GalleryModel,
   GeometryBatch,
@@ -85,6 +86,30 @@ const thread = [12, 8, 4] as const;
 export class Workshop {
   private readonly pieces: Piece[] = [];
   private readonly joints: GalleryJoint[] = [];
+  private readonly practicals: {
+    readonly id: string;
+    readonly lens: string;
+    readonly at: Point;
+    readonly color: number;
+    readonly reach: number;
+    readonly candela: number;
+    readonly emission: number;
+    readonly on: boolean;
+  }[] = [];
+  /** Register a fixture's actual optical centre in authored millimetres. */
+  practical(
+    id: string,
+    lens: string,
+    at: Point,
+    color: number,
+    reach: number,
+    candela: number,
+    emission: number,
+    on: boolean,
+  ) {
+    if (this.interactive && color)
+      this.practicals.push({ id, lens, at, color, reach, candela, emission, on });
+  }
   /** Native providers retain their authored variants and never acquire live state. */
   constructor(readonly interactive = false) {}
 
@@ -453,7 +478,36 @@ export class Workshop {
         surfaces,
       });
     }
+    const residents = new Set(construction.lods[lod]?.exactParts);
+    const practicals = this.practicals.filter(({ lens }) => residents.has(id(lens)));
+    const lightControls: GalleryLightControl[] = practicals.map((q) => ({
+      kind: "light",
+      id: "power",
+      path: [q.id],
+      label: "Lamp power",
+      initial: q.on ? 1 : 0,
+      durationTicks: 9,
+      light: q.id,
+      lens: q.lens,
+      ratedEmission: q.emission,
+    }));
     const model: ArticleModel = {
+      ...(lightControls.length
+        ? ({
+            lightControls,
+            stage: {
+              profile: "deck",
+              floor: "matte",
+              lights: practicals.map((q) => ({
+                id: q.id,
+                at: local(q.at),
+                color: q.color,
+                range: q.reach * ratio,
+                intensity: q.candela * ratio * ratio,
+              })),
+            },
+          } as const)
+        : {}),
       meshes,
       geometry,
       construction,

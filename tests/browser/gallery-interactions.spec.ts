@@ -258,3 +258,57 @@ test("car hood and trunk open independently on one resident model", async ({ pag
   expect(await repaint()).toBe(closed);
   await noRebuild();
 });
+
+test("desk lamp power switches the retained lens and scene illumination", async ({
+  page,
+}, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(page, "indoor-props%2Fdesk-lamp");
+  await button("Interact").click();
+  await settled(1);
+  const lit = await frame();
+  const canvas = page.getByLabel("3D model");
+  // Sample nonoverlapping model pixels, excluding the gallery DOM.
+  const samples = () =>
+    canvas.evaluate(async (el) => {
+      if (!(el instanceof HTMLCanvasElement)) throw Error("Missing model framebuffer");
+      const img = new Image();
+      img.src = el.toDataURL();
+      await img.decode();
+      const pixel = document.createElement("canvas");
+      pixel.width = img.width;
+      pixel.height = img.height;
+      const ctx = pixel.getContext("2d");
+      if (!ctx) throw Error("Missing sample target");
+      ctx.drawImage(img, 0, 0);
+      return [
+        [0.662, 0.41, 0.012],
+        [0.62, 0.795, 0.041],
+      ].map(([x, y, size]) => {
+        if (x === undefined || y === undefined || size === undefined) throw Error("Missing region");
+        const { data } = ctx.getImageData(
+          Math.floor(pixel.width * (x - size)),
+          Math.floor(pixel.height * (y - size)),
+          Math.floor(pixel.width * size * 2),
+          Math.floor(pixel.height * size * 2),
+        );
+        let brightness = 0;
+        for (let i = 0; i < data.length; i += 4)
+          brightness += ((data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0)) / 3;
+        return brightness / (data.length / 4);
+      });
+    });
+  const [litLens = 0, litDesk = 0] = await samples();
+  await canvas.screenshot({ path: info.outputPath("desk-lamp-on.png"), animations: "disabled" });
+  const power = page.getByLabel("Destination", { exact: true });
+  await power.selectOption("off");
+  await settled(0);
+  expect(await frame()).not.toBe(lit);
+  const [offLens = 0, offDesk = 0] = await samples();
+  expect(litLens - offLens).toBeGreaterThan(4);
+  expect(litDesk - offDesk).toBeGreaterThan(18);
+  await canvas.screenshot({ path: info.outputPath("desk-lamp-off.png"), animations: "disabled" });
+  await power.selectOption("on");
+  await settled(1);
+  expect(await frame()).toBe(lit);
+  await noRebuild();
+});

@@ -115,7 +115,7 @@ simulation, latching or World access is implied.
 [Implemented Gallery evidence](asset-interaction-coverage.json) is tracked
 separately from the candidate inventory. The audit command validates that
 each credited card exists and has a focused witness file. The reported
-`evidencedGalleryCards` is a lower bound for moving Gallery geometry, not
+`evidencedGalleryCards` is a lower bound for retained Gallery interactions, not
 a count of all implemented gameplay/World interactions. An entry can still
 qualify its supported presets, LOD or geometry variants; each case
 must be checked by the linked test, independently of this inventory guard.
@@ -134,3 +134,11 @@ Apartment blocks and commercial complexes use the same entrance actuator.
 The hinge points follow the exact rotated or translated wing placement.
 Operating one address does not alter another branch, public frame, canopy
 or hinge hardware. Fixed bridge openings do not advertise door motion.
+
+
+The **desk lamp** is the first independently controllable light. The builder
+supplies an exact diffuser owner and a separately named rated scene light;
+the existing fixed-tick control switches both while retaining model buffers.
+The shader-emitted diffuser and real light falling onto the desk were checked
+independently in Chromium. Fixture housing and neighboring lights keep their
+own materials/intensities; there is no baked spill or signed World output.

@@ -88,6 +88,27 @@ export function createMechanismState(
       ),
     });
   }
+  return timeline(controls, snapshot);
+}
+
+/** An already validated overlay may reuse the exact normalized control
+ * clock without installing mechanical outputs or claiming World authority. */
+export function createTimedGalleryControlState(
+  control: MechanismAddress & Pick<ControlState, "initial" | "durationTicks" | "stops">,
+  snapshot?: unknown,
+): MechanismState {
+  const { id, path, durationTicks, initial, stops } = control;
+  const state = {
+    address: { id, ...(path && { path: [...path] }) },
+    durationTicks,
+    initial,
+    ...(stops && { stops: stops.map((stop) => ({ ...stop })) }),
+    parts: [],
+  };
+  return timeline(new Map([[mechanismAddressKey(control), state]]), snapshot);
+}
+
+function timeline(controls: Map<string, ControlState>, snapshot: unknown): MechanismState {
   function find(address: MechanismAddress): ControlState {
     const key = mechanismAddressKey(address);
     const control = controls.get(key);

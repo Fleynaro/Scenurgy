@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "scope": "gallery-moving-geometry",
+  "scope": "gallery-retained-runtime",
   "entries": {
     "buildings/apartments": {
       "controls": [
@@ -75,6 +75,12 @@
         "hanging bay door leaves"
       ],
       "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "indoor-props/desk-lamp": {
+      "controls": [
+        "practical lamp power: rated candela and lens emission"
+      ],
+      "evidence": "tests/browser/gallery-interactions.spec.ts"
     },
     "indoor-props/laptop": {
       "controls": [

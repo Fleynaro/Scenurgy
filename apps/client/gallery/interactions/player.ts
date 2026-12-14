@@ -1,6 +1,6 @@
 import { Matrix, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { lightStops, type GalleryLightControl, type GalleryMesh } from "@scenurgy/asset-sdk";
 import {
   mechanismAddressKey,
   type MechanismManifest,
@@ -8,6 +8,7 @@ import {
 } from "@scenurgy/asset-sdk/mechanisms";
 import {
   createMechanismState,
+  createTimedGalleryControlState,
   MECHANISM_TICKS_PER_SECOND,
   type MechanismPose,
   type MechanismSnapshot,
@@ -25,12 +26,16 @@ export interface InteractionContinuation {
 
 /** @param control - Stable, validated provider declaration. @returns Conservative
  * exact check: changing the label is harmless, changing a pivot is not. */
-function signature(control: MechanismControl) {
+type PowerControl = GalleryLightControl & { readonly stops: typeof lightStops };
+type GalleryControl = MechanismControl | PowerControl;
+const power = (c: GalleryControl): c is PowerControl => "kind" in c && c.kind === "light";
+
+function signature(control: GalleryControl) {
   return JSON.stringify([
     control.initial,
     control.durationTicks,
     control.stops?.map(({ id, value }) => [id, value]),
-    control.outputs,
+    power(control) ? [control.light, control.lens, control.ratedEmission] : control.outputs,
   ]);
 }
 
@@ -75,10 +80,12 @@ export function applyMechanismTransform(mesh: Mesh, pose: MechanismPose, matrix:
  * @returns A disposable local preview; no World authority, worker request,
  * geometry upload or React rebuild of the surrounding inspector per tick. */
 export function createInteractionPlayer(
-  manifest: MechanismManifest,
+  manifest: MechanismManifest | undefined,
   draws: readonly { source: GalleryMesh; mesh: Mesh }[],
   redraw: () => void,
   previous?: InteractionContinuation,
+  effects: readonly GalleryLightControl[] = [],
+  applyLight?: (effect: GalleryLightControl, value: number) => void,
 ) {
   const byPart = new Map<string, Mesh[]>();
   for (const { source, mesh } of draws) {
@@ -87,7 +94,10 @@ export function createInteractionPlayer(
     if (group) group.push(mesh);
     else byPart.set(owner, [mesh]);
   }
-  const controls = manifest.controls;
+  const controls: readonly GalleryControl[] = [
+    ...(manifest?.controls ?? []),
+    ...effects.map((effect) => ({ ...effect, stops: lightStops })),
+  ];
   // Separate clocks share a tick origin. Only in-flight owners are sampled,
   // even if thousands of parked sibling doors are present in a layout.
   const states = new Map(
@@ -97,12 +107,14 @@ export function createInteractionPlayer(
         matched && matched.signature === signature(control) ? matched.travel : undefined;
       return [
         control,
-        createMechanismState({ schemaVersion: 1, controls: [control] }, travel),
+        power(control)
+          ? createTimedGalleryControlState(control, travel)
+          : createMechanismState({ schemaVersion: 1, controls: [control] }, travel),
       ] as const;
     }),
   );
-  const active = new Set<MechanismControl>();
-  const displaced = new Set<MechanismControl>();
+  const active = new Set<GalleryControl>();
+  const displaced = new Set<GalleryControl>();
   const matrix = Matrix.Identity();
   let tick = previous?.tick ?? 0,
     remainder = 0,
@@ -113,22 +125,22 @@ export function createInteractionPlayer(
     revision++;
     for (const notify of subscribers) notify();
   }
-  function state(control: MechanismControl) {
+  function state(control: GalleryControl) {
     const controller = states.get(control);
     if (!controller) throw Error("Expired mechanism owner.");
     return controller;
   }
-  function read(control: MechanismControl) {
+  function read(control: GalleryControl) {
     return state(control).read(control, tick);
   }
-  function update(control: MechanismControl) {
+  function update(control: GalleryControl) {
     const { moving, current } = read(control);
     if (moving) active.add(control);
     else active.delete(control);
     if (current === control.initial) displaced.delete(control);
     else displaced.add(control);
   }
-  function target(control: MechanismControl, fraction?: number) {
+  function target(control: GalleryControl, fraction?: number) {
     if (disposed) return;
     if (fraction === undefined) state(control).stop(control, tick);
     else state(control).setTarget(control, fraction, tick);
@@ -136,15 +148,15 @@ export function createInteractionPlayer(
     publish();
     redraw();
   }
-  function apply(control: MechanismControl) {
-    for (const pose of state(control).poses(tick))
-      for (const mesh of byPart.get(pose.part) ?? []) applyMechanismTransform(mesh, pose, matrix);
+  function apply(control: GalleryControl) {
+    if (power(control)) applyLight?.(control, read(control).current);
+    else
+      for (const pose of state(control).poses(tick))
+        for (const mesh of byPart.get(pose.part) ?? []) applyMechanismTransform(mesh, pose, matrix);
     update(control);
   }
-  if (previous) {
-    for (const control of controls)
-      if (previous.states.has(mechanismAddressKey(control))) apply(control);
-  }
+  for (const control of controls)
+    if (power(control) || previous?.states.has(mechanismAddressKey(control))) apply(control);
   return {
     checkpoint(): InteractionContinuation {
       const changes = new Map<string, { signature: string; travel: MechanismSnapshot }>();

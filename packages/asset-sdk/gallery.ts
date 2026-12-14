@@ -1,3 +1,4 @@
+import type { GalleryLightControl } from "./gallery-light-controls";
 import type { FractureRecipe } from "./gallery-fracture";
 import type { EquipmentBody } from "./equipment/contract";
 import type { AssetRig, AssetSkin } from "./rig";
@@ -195,6 +196,8 @@ export interface GalleryStage {
   /** At most two live practical lights. Emissive materials do not automatically
    * add bulbs, and this presentation is not a claim about optical visibility. */
   readonly lights?: readonly {
+    /** Stable ID for a declared runtime control. Unbound stage lights omit it. */
+    readonly id?: string;
     /** Optical centre XYZ in local metres. */
     readonly at: readonly [number, number, number];
     /** Packed sRGB, 0xRRGGBB. */
@@ -208,6 +211,8 @@ export interface GalleryStage {
 export interface GalleryModel {
   /** Optional instance-local interaction metadata for exact semantic mesh owners. */
   readonly mechanisms?: MechanismManifest;
+  /** Independently authored presentation controls for practical lamps. */
+  readonly lightControls?: readonly GalleryLightControl[];
   /** Opt-in transient fracture capability, retained only on requested builds. */
   readonly fracture?: FractureRecipe;
   /** Optional bounded backdrop, camera and illumination, independent of LOD. */

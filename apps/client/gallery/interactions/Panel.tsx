@@ -51,7 +51,7 @@ export function InteractionPanel({
   );
   return (
     <section className="interaction-panel" aria-label="Live controls">
-      {!compact && <p>Move parts on this model. Regenerating creates a new instance.</p>}
+      {!compact && <p>Operate this model. Regenerating creates a new instance.</p>}
       {controls.length > 1 && (
         <label>
           Control

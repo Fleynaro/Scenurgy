@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { createTimedGalleryControlState } from "@scenurgy/asset-runtime/mechanisms";
+import { lightStops, validateGalleryLightControls } from "@scenurgy/asset-sdk";
+import { contextHost } from "../../apps/client/gallery/rendering/context";
+import { admittedStage } from "../../apps/client/gallery/rendering/quality";
+import { bindMechanisms } from "../../apps/client/gallery/interactions/partition";
+import desk from "../../asset-packs/indoor-props/lighting/desk-lamp";
+
+describe("Gallery practical power", () => {
+  it.each([0, 1, 2] as const)("binds only the real named lens and light at LOD %d", (lod) => {
+    const m = desk.build({ ...desk.presets[0]?.values, lod });
+    const control = m.lightControls?.[0];
+    const point = admittedStage(m.stage)?.lights?.[0];
+    if (!control || !point) throw Error("Missing authored pair");
+    expect(point.id).toBe(control.light);
+    expect(point.intensity).toBeGreaterThan(0);
+    const packed = bindMechanisms(m);
+    const lens = packed.meshes.find((v) => v.surfaces?.some((s) => s.part === control.lens));
+    expect(lens?.surfaces?.every((range) => range.part === control.lens)).toBe(true);
+    expect(lens?.part).toBe(control.lens);
+    expect(m.mechanisms).toBeUndefined();
+    expect(desk.buildNative({}, lod).lightControls).toBeUndefined();
+    expect(() =>
+      validateGalleryLightControls(
+        { ...m, lightControls: [{ ...control, light: "missing" }] },
+        new Set([control.lens]),
+      ),
+    ).toThrow("Unbound");
+  });
+
+  it("drives only the existing named Babylon lamp from the same timeline", () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+      const host = contextHost(scene, new DirectionalLight("key", Vector3.Down(), scene));
+      const m = desk.build({ ...desk.presets[0]?.values, brightness: 0, lod: 0 });
+      const control = m.lightControls?.[0];
+      const stage = m.stage;
+      const light = stage?.lights?.[0];
+      if (!control || !stage || !light) throw Error("Missing lamp");
+      expect(control.initial).toBe(0);
+      const state = createTimedGalleryControlState({ ...control, stops: lightStops });
+      // Another source with the same nominal candela must not be aliased.
+      host.apply({ ...stage, lights: [light, { ...light, id: "unrelated" }] }, false);
+      host.setPracticalPower(control.light, state.read(control, 0).current);
+      host.light(2);
+      const lamps = scene.lights.filter((l) => l instanceof PointLight);
+      expect(lamps.map((l) => l.intensity)).toEqual([0, 2 * light.intensity]);
+      state.setTarget(control, 1, 0);
+      host.setPracticalPower(control.light, state.read(control, 9).current);
+      expect(lamps.map((l) => l.intensity)).toEqual([2 * light.intensity, 2 * light.intensity]);
+      expect(scene.lights.filter((l) => l instanceof PointLight)).toEqual(lamps);
+      expect(state.poses(9)).toEqual([]);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+});
