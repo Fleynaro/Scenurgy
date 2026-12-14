@@ -436,7 +436,10 @@ export function drawer(
     b.board("liner." + id + ".back", "wood", [x, y, face - d], [w - t, h * 0.87, t]);
     b.board("bottom." + id, "inset", [x, y - h * 0.38, face - d / 2], [w - t, t, d]);
   };
-  if (!b.interactive) return build();
+  if (!b.interactive) {
+    build();
+    return;
+  }
   b.moving(
     {
       id: "open",

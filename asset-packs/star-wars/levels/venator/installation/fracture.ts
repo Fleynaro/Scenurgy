@@ -90,6 +90,8 @@ function shellStock(p: VenatorRefitParameters): Record<ShellPart, Mount> {
     starboardGallery: [casing, "hangar"],
     portLeaf: [leaf, "portGallery"],
     starboardLeaf: [leaf, "starboardGallery"],
+    portRoll: [leaf, "portLeaf"],
+    starboardRoll: [leaf, "starboardLeaf"],
     portRibs: [rib, "portLeaf"],
     starboardRibs: [rib, "starboardLeaf"],
     bridge: [spar, "hull"],

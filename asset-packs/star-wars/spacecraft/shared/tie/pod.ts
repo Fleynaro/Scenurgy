@@ -1,3 +1,4 @@
+import { tieHatchLeaf } from "./identity";
 import type { Vec3 } from "@scenurgy/contracts";
 import { across, add, front, mid, mul, sub, tau, up } from "../panel-writer";
 import { unit, type Layout, type Put, type Writer } from "./drawing";
@@ -383,13 +384,13 @@ function access(p: TieControls, l: Layout, put: Put) {
   put("hinge", "hinge", "throat", l.hinge, "joint", (w) => {
     w.tube(sub(l.hinge, mul(across, 0.19)), add(l.hinge, mul(across, 0.19)), 0.049);
   });
-  put("lid", "hatch", "throat", l.lid, "hull", (w) => {
+  put(tieHatchLeaf, "hatch", "throat", l.lid, "hull", (w) => {
     w.tube(cap(0), cap(0.052), rim, r + 0.012, w.n(48, 32, 16));
   });
   put(
     "lid.seal",
     "trim",
-    "lid",
+    tieHatchLeaf,
     cap(-0.003),
     "joint",
     (w) => {
@@ -400,7 +401,7 @@ function access(p: TieControls, l: Layout, put: Put) {
   put(
     "lid.plate",
     "plate",
-    "lid",
+    tieHatchLeaf,
     cap(0.063),
     "edge",
     (w) => {
@@ -414,7 +415,7 @@ function access(p: TieControls, l: Layout, put: Put) {
       put(
         "lid.vent" + String(i + 2),
         "vent",
-        "lid",
+        tieHatchLeaf,
         a,
         "joint",
         (w) => {
@@ -427,7 +428,7 @@ function access(p: TieControls, l: Layout, put: Put) {
   put(
     "lid.latch",
     "latch",
-    "lid",
+    tieHatchLeaf,
     latch,
     "metal",
     (w) => {

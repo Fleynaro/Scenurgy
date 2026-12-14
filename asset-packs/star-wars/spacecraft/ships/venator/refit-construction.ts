@@ -11,7 +11,7 @@ import { drives } from "./drives";
 import { section } from "./loft";
 import { slots } from "./materials";
 import { venatorMounts, venatorSockets, venatorDatums, waistBack } from "./mounts";
-import { leafEdge, roller, upperStations, well } from "./refit-deck";
+import { leafEdge, takeUp, upperStations, well } from "./refit-deck";
 import type { VenatorRefitParameters } from "./refit-parameters";
 import { local, refitParts, socketNames } from "./refit-skin";
 import { bellyY, dock, pocketY, trench } from "./ventral";
@@ -105,8 +105,13 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
         side(part, key, inset, r, -e, e);
       }
       if (!fore) continue;
-      const travel = roller(s);
-      side(sign < 0 ? "portLeaf" : "starboardLeaf", key, edge, travel, h, h + 4);
+      // Match the authored initial pose at the same interfaces as the mesh.
+      // These construction proxies are not a live collision simulation.
+      const lock = edge + takeUp.shoe;
+      const track = sign < 0 ? "portGallery" : "starboardGallery";
+      side(sign < 0 ? "portLeaf" : "starboardLeaf", key, edge, lock, h, h + 4);
+      side(sign < 0 ? "portRoll" : "starboardRoll", key, lock, takeUp.drum, h, h + 4);
+      side(track, "rail" + key, takeUp.drum, w, h, h + 4);
       const shoulder = p.includeInteriors ? venatorSockets.main.width / 2 : well.lip;
       if (w > shoulder)
         side(sign < 0 ? "portGallery" : "starboardGallery", key, shoulder, w, low, h);

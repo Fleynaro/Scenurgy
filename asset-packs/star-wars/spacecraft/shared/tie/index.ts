@@ -12,6 +12,7 @@ export {
 export { type TieAnchors, construction, anchors } from "./construction";
 export { stage, inspection as tieInspectionManifest, type TieModel } from "./preview";
 export { layout } from "./drawing";
+export { mountTieHatch, tieHatchControlId, type TieHatchMount } from "./hatch-mechanism";
 /** Standalone module for a sibling hull. Its origin is the projection of the
  * pod centre onto the deck; it includes no neighbouring wing geometry. */
 const design = starKey("tie-pod-v1");

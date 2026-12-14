@@ -12,6 +12,8 @@ import { Skin } from "./skin";
 const children = {
   portLeaf: ["VenatorShutter", "hangar"],
   starboardLeaf: ["VenatorShutter", "hangar"],
+  portRoll: ["VenatorRollingPanel", "portLeaf"],
+  starboardRoll: ["VenatorRollingPanel", "starboardLeaf"],
   portGallery: ["VenatorGallery", "hangar"],
   starboardGallery: ["VenatorGallery", "hangar"],
   portRibs: ["VenatorReinforcement", "portLeaf"],

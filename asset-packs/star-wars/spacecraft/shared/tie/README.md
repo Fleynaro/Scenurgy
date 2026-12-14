@@ -157,3 +157,28 @@ A preset is an editable assignment, never a switch in the generator.
 | `cant`     | Inward fold              | 12–40°     | —      | 31     |
 | `shoulder` | Forward end of waist     | 0.58–1.13m | —      | 0.78   |
 | `rake`     | Tip chord forward extent | 0.22–1.22m | —      | 0.61   |
+
+### Runtime dorsal hatch
+
+Gallery **Interactions → Dorsal hatch** adjusts the already-built Fighter,
+Interceptor, Bomber, or standalone pilot module. The recipe's **Hatch
+rotation** sets the starting pose; live control is normalized from 0 to 1 over
+the same 0–110° travel, with a full stroke taking 90 fixed ticks (1.5 seconds).
+Only actual hatch-leaf ranges are driven: the pressure rim, hinge barrel, front
+glass and stationary hull do not move. Near has vents when requested; Mid
+retains the cap, plate, seal and latch; Far still has a genuine moving leaf.
+The preview does not regenerate geometry each frame or change authoring
+parameters. Static World collision and its boarding anchors still describe the
+built pose; this Gallery control does not imply live boarding in World.
+
+A sibling assembly can map the reusable control using `mountTieHatch` alongside
+the corresponding range-owner remapping. Supply an occurrence path (for example
+`["port"]`), and a rigid transformation in the assembly frame. Hinge points
+are transformed as positions, the axis as a direction. Two copies of the same
+cockpit can then take separate `dorsal-hatch` commands.
+
+Reproduce the geometry and fixed-tick checks with:
+
+```sh
+npx vitest run tests/integration/assets/tie-runtime-hatch.test.ts
+```

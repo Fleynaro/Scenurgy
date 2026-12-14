@@ -89,11 +89,11 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   expect("Fracture components" in ordinary.facts).toBe(false);
   expect(ordinary.facts["Mounted rooms"]).toBe(0);
   expect(enabled.facts["Mounted rooms"]).toBe(0);
-  expect(ordinary.facts).toMatchObject({ Triangles: 41874, Draws: 73 });
+  expect(ordinary.facts).toMatchObject({ Triangles: 42010, Draws: 73 });
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
-  expect(enabled.fracture?.components.length).toBe(28);
-  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(4352);
+  expect(enabled.fracture?.components.length).toBe(30);
+  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(4480);
 }, 30000);
 
 it.each(["near", "mid", "far"])(
@@ -195,6 +195,7 @@ it("keeps the two pylon and shutter chains distinct; structural edits affect onl
     expect(part(side + "Pod").supports).toEqual([side + "Pylon"]);
     expect(part(side + "Visor").supports).toEqual([side + "Pod"]);
     expect(part(side + "Visor").toughness).toBeLessThan(part(side + "Pod").toughness);
+    expect(part(side + "Roll").supports).toEqual([side + "Leaf"]);
     expect(part(side + "Ribs").supports).toEqual([side + "Leaf"]);
     expect(give(side + "Visor")).toBe(0);
     expect(give(side + "Wing")).toBeGreaterThan(give("hull"));

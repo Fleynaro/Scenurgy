@@ -17,6 +17,7 @@ import {
 } from "../../../spacecraft/ships/venator/refit";
 import type { VenatorRoom } from "./fracture";
 import { installRoom } from "./placement";
+import { flightDeckDoors } from "./shutters";
 import { buildVenatorInspectionHull } from "./hull";
 
 export { installRoom };
@@ -33,7 +34,15 @@ const additions = {
 } as const;
 
 const refitFields: readonly GalleryField[] = [
-  ...previous.fields,
+  ...previous.fields.map((field) =>
+    field.key === "bayOpening"
+      ? {
+          ...field,
+          label: "Initial hangar opening",
+          help: "Initial position of the main shutters. Operate them live under Main hangar doors.",
+        }
+      : field,
+  ),
   {
     kind: "range",
     key: "ventralRecess",
@@ -190,6 +199,7 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
     : undefined;
   return {
     ...exterior,
+    mechanisms: flightDeckDoors(adjusted),
     ...(fracture && { fracture }),
     presentation: "space" as const,
     meshes,

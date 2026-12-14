@@ -30,6 +30,9 @@ const flag = (group: string, label: string, value: boolean) => ({
   value,
   kind: "toggle" as const,
 });
+/** Maximum dorsal lid travel in degrees; shared by native and live poses. */
+export const tieHatchTravelDegrees = 110;
+
 /** Dorsal hatch and viewport radii are both below the circumscribed 45° face
  * boundary of the spherical pod, even at the smallest admitted pod size.
  * Thus editing either opening independently never intersects the other. */
@@ -52,7 +55,7 @@ const fields = {
   centre: n(frame, "Centre pane radius", 0.29, 0.2, 0.35),
   strut: n(frame, "Mullion width", 0.035, 0.024, 0.054, 0.001),
   hatch: n(frame, "Hatch clear diameter", 0.88, 0.78, 1.04),
-  opening: n(frame, "Hatch rotation", 0, 0, 110, 1, "°"),
+  opening: n(frame, "Hatch rotation", 0, 0, tieHatchTravelDegrees, 1, "°"),
   panelCount: n(frame, "Hull divisions", 12, 6, 18, 1, ""),
   hatchGrille: flag(frame, "Hatch vents", true),
   interior: flag(cabin, "Fitted interior", true),
