@@ -170,8 +170,15 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
     /** Parts measure the new shape. Reversing this order would detach pristine
      * stock, and would paint the wrong contact patch on a buckled panel. */
     dent(hit: DriveDamageHit) {
-      skin.dent(hit);
-      parts.dent(hit);
+      // Optional bodywork tuning must not rescue a malformed base stamp.
+      if (
+        !(hit.radius > 0 && hit.depth > 0 && hit.severity > 0) ||
+        !Number.isFinite(hit.radius + hit.depth + hit.severity)
+      )
+        return;
+      const local = hit.bodywork ? { ...hit, ...hit.bodywork } : hit;
+      skin.dent(local);
+      parts.dent(local);
     },
     parts: parts.state,
     frameDamage: parts.frame,

@@ -18,6 +18,9 @@ export interface DriveDamageHit extends XYZ {
   readonly severity: number;
   readonly radius: number;
   readonly depth: number;
+  /** Panel response may be stronger than the running-gear calibration.
+   * Omit for direct visual stamps from a test or a future tool. */
+  readonly bodywork?: { readonly severity: number; readonly radius: number; readonly depth: number };
 }
 
 /** A new snapshot only on a damaging strike. No hit list, renderer state,
@@ -34,6 +37,12 @@ export interface DriveDamage {
 }
 
 const unit = (v: number) => Math.max(0, Math.min(1, v));
+// Game calibration in m/s of normal closing speed. Keep the parking
+// dead zone and hard-strike ceiling; raise the response between them.
+const minimumImpactSpeed = 2;
+const saturatedImpactSpeed = 22;
+const mechanicalExponent = 1.35;
+const bodyworkExponent = 1.08;
 
 /** @param rig - Authored dimensions in metres.
  * @param point - Native point transformed back into the chassis.
@@ -50,11 +59,19 @@ export function damageHit(
   released: boolean,
 ): DriveDamageHit | undefined {
   if (
-    !(speed > 2) ||
+    !(speed > minimumImpactSpeed) ||
     !Number.isFinite(speed + point.x + point.y + point.z + inward.x + inward.y + inward.z)
   )
     return;
-  const severity = unit((speed - 2) / 20) ** 1.35 * (released ? 0.22 : 1);
+  const closure = unit(
+    (speed - minimumImpactSpeed) / (saturatedImpactSpeed - minimumImpactSpeed),
+  );
+  const stockFactor = released ? 0.22 : 1;
+  const severity = closure ** mechanicalExponent * stockFactor;
+  const panelSeverity = closure ** bodyworkExponent * stockFactor;
+  const polarRadius = (amount: number) =>
+    Math.min(1.35, Math.max(0.32, rig.halfWidth * (0.38 + 0.76 * Math.sqrt(amount))));
+  const depth = Math.min(0.4, rig.halfWidth * 0.42);
   // The sweep may report the surface a fraction of a tick ahead of the
   // body. Clamp that overshoot, without snapping side impacts to corners.
   return {
@@ -66,8 +83,13 @@ export function damageHit(
     nz: inward.z,
     speed,
     severity,
-    radius: Math.min(1.35, Math.max(0.32, rig.halfWidth * (0.38 + 0.76 * Math.sqrt(severity)))),
-    depth: Math.min(0.4, rig.halfWidth * 0.42) * severity,
+    radius: polarRadius(severity),
+    depth: depth * severity,
+    bodywork: {
+      severity: panelSeverity,
+      radius: polarRadius(panelSeverity),
+      depth: depth * panelSeverity,
+    },
   };
 }
 

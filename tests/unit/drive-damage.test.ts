@@ -49,6 +49,17 @@ it("distinguishes yield, normal closing speed and one-shot breakaway", () => {
   expect(strike(0.68, 2.23, 0.32, 80).severity).toBe(1);
 });
 
+it("responds more visibly at city speeds without retuning handling or parking contacts", () => {
+  const skim = strike(0.68, 2.23, 0.32, 2.1);
+  const crossing = strike(0.68, 2.23, 0.32, 10);
+  expect(skim.bodywork?.severity).toBeLessThan(0.005);
+  expect(crossing.severity).toBeCloseTo(0.4 ** 1.35, 9);
+  expect(crossing.bodywork?.severity).toBeGreaterThan(0.36);
+  expect(crossing.bodywork?.depth).toBeGreaterThan(0.13);
+  expect(strike(0.68, 2.23, 0.32, 10, true).bodywork?.severity).toBeLessThan(0.09);
+  expect(strike(0.68, 2.23, 0.32, 22).bodywork?.severity).toBe(1);
+});
+
 it("mirrors local wear, preserves the opposite axle and penalises a hub more than a high panel", () => {
   const right = accumulateDamage(rig, undefined, strike(0.75, 1.35));
   const left = accumulateDamage(rig, undefined, strike(-0.75, 1.35));
