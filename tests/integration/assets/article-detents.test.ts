@@ -187,6 +187,12 @@ it.each([
   "table-fan",
   "coffee-maker",
   "hair-dryer",
+  "smartphone",
+  "calculator",
+  "keyboard",
+  "mouse",
+  "iron",
+  "loudspeaker",
 ])("restores the exact initial pose and retains the static native recipe: %s", (id) => {
   const b = article(id);
   for (const lod of lods)
@@ -195,6 +201,8 @@ it.each([
       const { mechanisms } = bindMechanisms(b.build({ ...values, lod }));
       if (
         (id === "rotary-phone" && lod === 2) ||
+        (id === "calculator" && lod !== 0) ||
+        (id === "iron" && lod === 2) ||
         (id === "pen" && values.cap === 0) ||
         (id === "computer" && values.bays === 0) ||
         (id === "headphones" && values.boom === 0) ||
@@ -477,3 +485,147 @@ it.each(lods)(
     }
   },
 );
+
+it.each(lods)("extracts the real SIM card from a side pocket, LOD %d", (lod) => {
+  for (const [thickness, width, length] of [
+    [5, 51, 95],
+    [23, 108, 204],
+  ] as const) {
+    const phone = bind("smartphone", lod, { thickness, width, length, cameras: 4, buttons: 4 });
+    const { model, state } = phone;
+    const x = -0.0005 * width,
+      z = length * 0.00014;
+    state.setTarget(phone.first, 1, 0);
+    const poses = state.poses(60),
+      [lo, hi] = interval(model, "subscriber.card", poses);
+    expect(hi).toBeLessThan(x);
+    expect(interval(model, "subscriber.rail", poses)[1]).toBeGreaterThan(x);
+    expect(poses.every((p) => p.part.startsWith("subscriber."))).toBe(true);
+    expect(first(model, poses, 1, (lo + hi) / 2, z)).toBe("subscriber.card");
+    expect(first(model, [], 1, (lo + hi) / 2, z)).toBeUndefined();
+    expect(poses.filter((p) => p.part.includes("contact"))).toHaveLength(lod === 2 ? 0 : 6);
+  }
+});
+
+it.each(lods)("compresses marked switches without displacing neighbouring keys, LOD %d", (lod) => {
+  const key = bind("keyboard", lod, { travel: 2, rise: 0, rows: 7, columns: 16, padColumns: 5 });
+  expect(key.manifest.controls).toHaveLength(3);
+  expect(key.model.meshes.length).toBeLessThan(13);
+  const space = key.manifest.controls.find((c) => c.label === "Space key");
+  if (!space) throw Error("Missing long cap");
+  key.state.setTarget(space, 1, 0);
+  const down = key.state.poses(11);
+  expect(interval(key.model, "keys.r6.c3.cap", down, 1)[1]).toBeCloseTo(0.0155, 7);
+  for (const p of down) if (p.part !== "keys.r6.c3.cap") expect(p.translation[1]).toBe(0);
+
+  const mouse = bind("mouse", lod, { length: 140, rise: 50, split: 6 });
+  mouse.state.setTarget(mouse.first, 1, 0);
+  const pressed = mouse.state.poses(10);
+  expect(pressed).toHaveLength(2);
+  expect(interval(mouse.model, "switches.key1", pressed, 1)).toEqual(
+    interval(mouse.model, "switches.key1", [], 1),
+  );
+  expect(interval(mouse.model, "switches.key-1", pressed, 1)[1]).toBeLessThan(
+    interval(mouse.model, "switches.key-1", [], 1)[1],
+  );
+});
+
+it.each(lods)(
+  "moves one suspended cone and cap but not its baffle or neighbour at LOD %d",
+  (lod) => {
+    const speaker = bind("loudspeaker", lod, { woofers: 4, height: 900, fill: 0.86 });
+    const { model, state } = speaker;
+    expect(speaker.manifest.controls).toHaveLength(4);
+    for (const [i, pos] of [0, 1].entries()) {
+      state.setTarget(speaker.first, pos, 25 * i);
+      const poses = state.poses(25 * i + 20);
+      const [back, front] = interval(model, "drivers.woofer0.cone", poses, 2);
+      expect(back).toBeCloseTo(interval(model, "drivers.woofer0.cone", [], 2)[0], 7);
+      expect(front - back).toBeCloseTo(pos ? 0.012 : 0.006, 7);
+      expect(poses.some((p) => p.part.endsWith(".surround"))).toBe(false);
+      expect(interval(model, "drivers.woofer1.cone", poses, 2)).toEqual(
+        interval(model, "drivers.woofer1.cone", [], 2),
+      );
+      if (lod !== 2) {
+        const [a, b] = interval(model, "drivers.woofer0.dustCap", poses, 2);
+        expect((a + b) / 2 - front).toBeCloseTo(-0.001, 7);
+      }
+    }
+  },
+);
+
+it.each([0, 1] as const)(
+  "indexes the iron pointer against stationary flank marks, LOD %d",
+  (lod) => {
+    const {
+      model,
+      state,
+      first: control,
+    } = bind("iron", lod, { length: 222, dial: 25, width: 110 });
+    for (const [step, f] of [0, 0.25, 0.5, 0.75, 1].entries()) {
+      state.setTarget(control, f, step * 40);
+      const poses = state.poses(step * 40 + 35);
+      expect(poses.map((p) => p.part)).toEqual(["controls.dial", "controls.pointer"]);
+      const [x0, x1] = interval(model, "controls.pointer", poses),
+        [z0, z1] = interval(model, "controls.pointer", poses, 2);
+      const a = (f - 0.5) * Math.PI * 0.8;
+      expect((x0 + x1) / 2).toBeCloseTo(0.025 * Math.cos(a), 7);
+      expect((z0 + z1) / 2).toBeCloseTo(-0.222 * 0.16 - 0.025 * Math.sin(a), 7);
+    }
+  },
+);
+
+it("edits twelve real digit places, including leading blanks, by testing visible bars", () => {
+  const calc = bind("calculator", 0, {
+    digits: 12,
+    width: 90,
+    length: 108,
+    entry: 1700253,
+    columns: 4,
+    rows: 4,
+  });
+  const { model, state, manifest } = calc;
+  expect(manifest.controls).toHaveLength(12);
+  expect(model.meshes.length).toBeLessThan(95);
+  // Named segments in visual order: top, upper sides, middle, lower sides,
+  // bottom. Probe actual emitted geometry, not an echoed input value.
+  const expected = [
+    "abcefg",
+    "cf",
+    "acdeg",
+    "acdfg",
+    "bcdf",
+    "abdfg",
+    "abdefg",
+    "acf",
+    "abcdefg",
+    "abcdfg",
+    "",
+  ];
+  for (const [step, digit] of [8, 1, 4, 10, 2, 7, 0, 5, 9, 6, 3].entries()) {
+    state.setTarget(calc.first, digit / 10, 50 * step);
+    const poses = state.poses(50 * step + 45);
+    let glyph = "";
+    for (const [j, ch] of ["a", "b", "c", "d", "e", "f", "g"].entries()) {
+      const owner = "display.digit0bar" + String(j);
+      const [a, b] = interval(model, owner, poses),
+        [c, d] = interval(model, owner, poses, 2);
+      const hit = first(model, poses, 1, (a + b) / 2, (c + d) / 2);
+      if (hit === owner) glyph += ch;
+      else expect(hit).toEqual("display.glass");
+    }
+    expect(glyph).toBe(expected[digit]);
+    expect(
+      poses
+        .filter((p) => !p.part.startsWith("display.digit0bar"))
+        .every((p) => p.translation[1] === 0),
+    ).toBe(true);
+  }
+  const high = manifest.controls[11];
+  if (!high) throw Error("Absent leading slot");
+  expect(high.initial).toBe(1);
+  state.setTarget(high, 0.8, 600);
+  expect(interval(model, "display.digit11bar4", state.poses(650), 1)[1]).toBeGreaterThan(
+    interval(model, "display.glass", [], 1)[1],
+  );
+});

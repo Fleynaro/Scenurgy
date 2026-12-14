@@ -12,6 +12,11 @@ The CPU studio render above uses **Office mouse**, not a concept illustration. O
 - **Compact pointer**: Low narrow shell without side buttons.
 - **Wide palm rest**: High grip, four auxiliary buttons and a wide scroll wheel.
 
+## Retained Gallery inspection
+
+**Interact**: separate left and right rocker travel.
+Inspect either rocker without moving the other or the encoder. No OS input events.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

@@ -420,7 +420,7 @@
     },
     "indoor-props/iron": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/kettle": {
       "classification": "direct",
@@ -428,7 +428,7 @@
     },
     "indoor-props/keyboard": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/ladle": {
       "classification": "passive",
@@ -454,7 +454,7 @@
     },
     "indoor-props/loudspeaker": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/microwave": {
       "classification": "direct",
@@ -471,7 +471,7 @@
     },
     "indoor-props/mouse": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "articulation"]
     },
     "indoor-props/notebook": {
       "classification": "direct",
@@ -586,7 +586,7 @@
     },
     "indoor-props/smartphone": {
       "classification": "direct",
-      "families": ["operate"]
+      "families": ["operate", "storage"]
     },
     "indoor-props/soap-dish": {
       "classification": "passive",

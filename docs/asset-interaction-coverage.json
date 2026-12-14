@@ -161,6 +161,12 @@
       ],
       "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
     },
+    "indoor-props/calculator": {
+      "controls": [
+        "editable seven-segment register with blank positions"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/camera": {
       "controls": [
         "telescoping barrel and rigid zoom collars"
@@ -242,12 +248,24 @@
       ],
       "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
     },
+    "indoor-props/iron": {
+      "controls": [
+        "marked mechanical temperature selector"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/kettle": {
       "controls": [
         "remove fitted lid",
         "switch lit dock indicators when present"
       ],
       "evidence": "tests/integration/assets/homeware-mechanisms.test.ts"
+    },
+    "indoor-props/keyboard": {
+      "controls": [
+        "Escape, Return and Space key travel"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
     },
     "indoor-props/lantern": {
       "controls": [
@@ -267,6 +285,12 @@
       ],
       "evidence": "tests/unit/gallery-practical-power.test.ts"
     },
+    "indoor-props/loudspeaker": {
+      "controls": [
+        "individual woofer excursion"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
     "indoor-props/microwave": {
       "controls": [
         "door"
@@ -276,6 +300,12 @@
     "indoor-props/monitor": {
       "controls": [
         "adjustable stand height"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/mouse": {
+      "controls": [
+        "separate left and right rocker travel"
       ],
       "evidence": "tests/integration/assets/article-detents.test.ts"
     },
@@ -344,6 +374,12 @@
     "indoor-props/sewing-machine": {
       "controls": [
         "needle and hand wheel stroke"
+      ],
+      "evidence": "tests/integration/assets/article-detents.test.ts"
+    },
+    "indoor-props/smartphone": {
+      "controls": [
+        "recessed SIM tray, card and contacts"
       ],
       "evidence": "tests/integration/assets/article-detents.test.ts"
     },

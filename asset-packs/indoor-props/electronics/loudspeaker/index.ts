@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 import { turn } from "../../technical/mesh";
 
 /** Ported loudspeaker with concentric woofer surrounds, recessed cones and a separate tweeter. The recipe uses right-handed millimetres, +Y up.
@@ -58,6 +59,31 @@ export default article({
       g.rod(id + ".cone", "accent", [0, y, z + 3], [0, y, z + 12], r, r * 0.88);
       g.loop(id + ".surround", "ink", [0, y, z + 10], "xy", r * 0.82, r * 0.82, r * 0.125);
       g.oval(id + ".dustCap", "rubber", [0, y, z + 11], [r * 0.34, r * 0.34, r * 0.21], 1);
+      if (g.interactive) {
+        // Inspection excursion: the chassis, surround and fasteners stay
+        // put. The flexible cone changes its axial depth from the clamped
+        // seat; the rigid centre cap follows its tip without being stretched.
+        const amplitude = Math.min(3, r * 0.09);
+        g.joint({
+          path: [id],
+          id: "travel",
+          label: "Woofer " + String(i + 1) + " excursion",
+          initial: 0.5,
+          durationTicks: 18,
+          stops: detents(["Inward", "Relaxed", "Outward"]),
+          motions: [
+            {
+              root: id + ".cone",
+              kind: "axialScale",
+              axis: [0, 0, 1],
+              anchor: [0, y, z + 3],
+              initialScale: 1 - amplitude / 9,
+              finalScale: 1 + amplitude / 9,
+            },
+            { root: id + ".dustCap", kind: "translate", delta: [0, 0, 2 * amplitude] },
+          ],
+        });
+      }
       for (let j = 0; j < screws; j++) {
         const x = Math.cos((turn * j) / screws) * r * 0.96,
           sy = y + Math.sin((turn * j) / screws) * r * 0.96;

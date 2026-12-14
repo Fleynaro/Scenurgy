@@ -12,6 +12,11 @@ The CPU studio render above uses **Steam iron**, not a concept illustration. Ope
 - **Dry press**: Solid, short, vent-free casting with a low arch.
 - **Travel iron**: Small pointed sole with a narrow handle.
 
+## Retained Gallery inspection
+
+**Interact**: marked mechanical temperature selector.
+Near and Mid only. The flanking mark travels with the selector while the tick scale stays fixed. No thermal simulation.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

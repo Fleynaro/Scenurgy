@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 
 /** Staggered key matrix with sculpted rows, a wide space bar and an optional numeric island. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -83,12 +84,8 @@ export default article({
           (i + span / 2) * pitch +
           (i < columns ? stagger * (row % 2) : stagger + 0.6 * pitch);
         const id = "keys.r" + String(row) + ".c" + String(i);
-        const stock =
-          wide || (!row && !i) || (i === columns - 1 && row === rows - 2)
-            ? "accent"
-            : row === 0 || i >= columns
-              ? "rubber"
-              : "dial";
+        const dedicated = wide || (!row && !i) || (i === columns - 1 && row === rows - 2);
+        const stock = dedicated ? "accent" : row === 0 || i >= columns ? "rubber" : "dial";
         g.box(
           id + ".cap",
           stock,
@@ -104,6 +101,21 @@ export default article({
             ? 2
             : 1,
         );
+        // The three marked key assemblies are individual switches. Keep
+        // the hundreds of ordinary legend/cap ranges in the static batch:
+        // one extra draw for each ordinary glyph would dominate this prop.
+        if (g.interactive && dedicated) {
+          const name = wide ? "Space" : row === 0 ? "Escape" : "Return";
+          g.joint({
+            path: [id],
+            id: "travel",
+            label: name + " key",
+            initial: 0,
+            durationTicks: 9,
+            stops: detents(["Released", "Depressed"]),
+            motions: [{ root: id, kind: "translate", delta: [0, -Math.min(4, travel * 0.75), 0] }],
+          });
+        }
         if (!wide)
           g.box(
             id + ".legend",

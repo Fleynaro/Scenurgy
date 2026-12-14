@@ -219,3 +219,12 @@ The Invisible Hand escape hatch moves all four rail leaves and their fitted
 seams. In the access corridor, the control belongs to each installed pod, not
 to the room. The independently mounted cabin stays fixed, and cutaway views
 do not advertise controls for hidden pods.
+
+**Smartphone** inspection slides a SIM card from its fitted side slot.
+The **calculator** exposes each real seven-segment place, including blank,
+at Near only. **Keyboard** Escape, Return and Space offer switch travel;
+**mouse** rockers pivot separately. The **loudspeaker** flexes each woofer
+with its rigid dust cap and the **iron** indexes a selector against fixed
+ticks. These controls do not claim operating-system input, arithmetic, sound
+or temperature simulation. Only the three named keys are independently
+animated, so a large key matrix stays batched.

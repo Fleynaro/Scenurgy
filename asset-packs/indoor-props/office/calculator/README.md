@@ -12,6 +12,11 @@ The CPU studio render above uses **Desk total**, not a concept illustration. Ope
 - **Pocket**: Narrow, thin four-column layout without solar cells.
 - **Engineering**: Large keypad with many columns and a long register.
 
+## Retained Gallery inspection
+
+**Interact**: editable seven-segment register with blank positions.
+Near only. Each decimal place has ten digit stops and a blank. This is a readout, not an arithmetic evaluator.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

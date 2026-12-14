@@ -12,6 +12,11 @@ The CPU studio render above uses **Workstation**, not a concept illustration. Op
 - **Travel board**: Flat compact keyboard without a numeric block.
 - **Terminal**: Thick rim, deep caps and separate macro column.
 
+## Retained Gallery inspection
+
+**Interact**: Escape, Return and Space key travel.
+Three marked switches move independently; the rest remain batched. No typing emulator.
+
 ## Parameters
 
 Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.

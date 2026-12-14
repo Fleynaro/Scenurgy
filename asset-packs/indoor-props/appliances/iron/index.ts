@@ -1,4 +1,5 @@
 import { article } from "../../technical/builder";
+import { detents } from "../../technical/detents";
 
 /** Pressed sole with a tapered nose, arched hand grip, steam selector and filler cap. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -98,6 +99,44 @@ export default article({
       [0, 9 + h * 0.8, joint + d * tip * 0.32],
       11,
       11,
+      1,
+    );
+
+    if (!g.interactive) return;
+    // The temperature pointer sits on the selector's flank, not hidden
+    // underneath the handle. The five ticks belong to the stationary tank.
+    // These detents set the mechanical dial only, not a thermal simulation.
+    const total = Math.PI * 0.8;
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 4 - 0.5) * total;
+      g.rod(
+        "tank.index" + String(i),
+        "steel",
+        [(dial + 2) * Math.cos(angle), h + 9, -d * 0.16 - (dial + 2) * Math.sin(angle)],
+        [(dial + 5) * Math.cos(angle), h + 9, -d * 0.16 - (dial + 5) * Math.sin(angle)],
+        0.83,
+        0.83,
+        1,
+        true,
+      );
+    }
+    g.box("controls.pointer", "ink", [dial, h + 17, -d * 0.16], [1.5, 13, 2.2], 0, 1);
+    g.joint(
+      {
+        path: ["controls"],
+        id: "heat",
+        label: "Temperature dial",
+        initial: 0.5,
+        durationTicks: 30,
+        stops: detents(["Min", "Low", "Medium", "High", "Max"]),
+        motions: ["controls.dial", "controls.pointer"].map((root) => ({
+          root,
+          kind: "hinge",
+          pivot: [0, h + 9, -d * 0.16],
+          axis: [0, 1, 0],
+          radians: total,
+        })),
+      },
       1,
     );
   },
