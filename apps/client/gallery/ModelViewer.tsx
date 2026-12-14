@@ -17,6 +17,7 @@ import type { CameraView, Viewer, ViewOptions } from "./rendering";
 import "./viewer.css";
 
 import type { Draft } from "./motion/playback";
+const RangePanel = lazy(() => import("./range/RangePanel"));
 const MotionEditor = lazy(() => import("./motion/Editor"));
 
 const lighting: readonly ViewOptions["light"][] = ["studio", "day", "dusk", "night"];
@@ -106,6 +107,8 @@ export default function ModelViewer({
   const saved = useRef<{ draft: Draft; time: number } | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const capture = motion && new URLSearchParams(location.search).get("capture") === "1";
+  const [range, enterRange] = useState(false);
+  const supportsDamage = item.fields.some((f) => f.kind === "toggle" && f.key === "destructible");
   const [full, expand] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<Viewer | null>(null);
@@ -245,6 +248,10 @@ export default function ModelViewer({
       if (document.fullscreenElement !== root.current) expand(false);
     };
     const shortcut = (e: KeyboardEvent) => {
+      if (range) {
+        if (e.code === "Escape") enterRange(false);
+        return;
+      }
       if (
         e.ctrlKey ||
         e.metaKey ||
@@ -283,7 +290,7 @@ export default function ModelViewer({
       document.removeEventListener("fullscreenchange", leave);
       window.removeEventListener("keydown", shortcut);
     };
-  }, [full]);
+  }, [full, range]);
   function fullscreen() {
     if (full) {
       if (document.fullscreenElement === root.current)
@@ -326,9 +333,10 @@ export default function ModelViewer({
       className={"model-viewer gallery" + (full ? " expanded" : "")}
       ref={root}
       data-model={entry.key}
+      data-range={range}
       data-character={item.acceptsEquipment ? displayed?.look.key : undefined}
       data-equipped={displayed?.look.outfit.map((p) => p.provider).join(" ")}
-      data-motion={tab === "motion"}
+      data-motion={!range && tab === "motion"}
       data-capture={capture}
     >
       <header className="viewer-head">
@@ -370,6 +378,27 @@ export default function ModelViewer({
       <div className="workbench">
         <section className="model-stage" aria-label="Model preview">
           <canvas aria-label="3D model" tabIndex={0} ref={canvas} />
+          {range && displayed && engine.current && (
+            <>
+              <button
+                className="flight-exit"
+                onClick={() => {
+                  enterRange(false);
+                }}
+              >
+                <Icon name="close" size={15} />
+                Exit flight
+              </button>
+              <Suspense fallback={<div className="stage-info">Opening flight…</div>}>
+                <RangePanel
+                  supportsDamage={supportsDamage}
+                  look={displayed.look}
+                  viewer={engine.current}
+                  session={session}
+                />
+              </Suspense>
+            </>
+          )}
           <div className="stage-lights">
             <div className="light-modes" role="group" aria-label="Lighting">
               {lighting.map((light) => (
@@ -428,6 +457,21 @@ export default function ModelViewer({
                 <option value="hd">HD</option>
               </select>
             </div>
+            <button
+              className="flight-open"
+              disabled={dirty || busy || pending}
+              title={
+                dirty || pending
+                  ? "Regenerate your draft to enable flight"
+                  : "Fly around the current model"
+              }
+              onClick={() => {
+                choose(null);
+                enterRange(true);
+              }}
+            >
+              <Icon name="fly" size={17} /> Flight mode
+            </button>
           </div>
           <div className="stage-tools">
             <button
@@ -574,7 +618,8 @@ export default function ModelViewer({
             </button>
           </div>
           <div className="inspector-scroll" ref={scroll}>
-            {tab === "motion" &&
+            {!range &&
+              tab === "motion" &&
               displayed?.player &&
               displayed.look.key === item.key &&
               engine.current &&

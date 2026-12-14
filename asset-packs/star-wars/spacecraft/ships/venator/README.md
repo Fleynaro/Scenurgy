@@ -68,6 +68,149 @@ To reproduce all ten HD views with the shared Babylon inspection rig:
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/venator-hd asset-packs/star-wars/spacecraft/ships/venator/refit-hd.json
 ```
 
+## Optional damage in Models
+
+**Destructible** (`destructible`, boolean, default `false`) adds a
+[fracture recipe](../../../levels/venator/installation/fracture.ts) to the
+inspection build. This is independent of **Generate interiors**. It can
+append the optional service decks below, but never pre-cuts fragments or
+changes the existing draws. With the switch off there is no fracture
+property and no service-deck geometry. Older settings retain their prior
+damage preference. Neither signed World geometry nor saved levels change.
+
+The recipe references the actual triangle-range owners, not whole paint
+batches. Plating exposes a deep alloy section; ribbed doors, service banks,
+drives, glass and instruments respond differently. Each command pod depends
+on its own pylon. Installed bridge fittings follow the starboard pod rather
+than floating in place when it separates. **Dorsal door ribs** also changes
+both the resistance and the flexibility of each shutter. Simulated damage
+belongs to the current inspection session, not to the intact builder preset.
+
+With **Basic compartments** off and no framing, the exterior has 28 response
+records (4,119 bytes as UTF-8 JSON). With the default service decks and no
+framing or installed rooms, Near has 490 records (83,308 bytes). This is
+metadata, separate from geometry upload and runtime working memory.
+
+**Try it:** open the Venator card and select **Flight mode**, then check
+**Enable damage**. The range requests the opt-in recipe for the active settings without changing
+the ordinary gallery build. Click a surface or press Space to send an arcade
+projectile; use WASD to fly. **Power**, **Radius**, **Gravity** and **Freeze on
+hit** are range controls. **Reset damage** restores the same intact build.
+Disabling damage alone leaves existing changes in view.
+See the [range guide](../../../../../apps/client/gallery/range/README.md)
+for controls and the reproducible Chromium test.
+
+| First impact                                                                     | Ion pulse at a second site                                                             | Two openings after effects expire                                                        |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [![Arcade projectile hits below the bridge](range-impact.jpg)](range-impact.jpg) | [![Blue impact with the first breach still visible](range-pulse.jpg)](range-pulse.jpg) | [![Persistent openings in the intact remainder](range-breaches.jpg)](range-breaches.jpg) |
+
+These are actual HD Babylon captures from the Models flight range. The two
+hits use 77% at 1.00× and 78% at 0.95×, respectively. [A third hit along the
+same line](range-repeat.jpg) at 80% and 1.10× strikes deeper hull through the
+second opening and expands it. The range retains cut
+geometry when particles expire; it does not persist it into World saves or
+simulate whole-ship dynamics.
+
+### Blunt contact in Models
+
+The same opt-in recipe supplies a separate `dent` response for contact.
+The outer sheets and shutter leaves yield more than the structural frame
+or keel. Glass, small fittings and indicators use the stiff default:
+they can travel with a dented panel, but pressing them does not turn them
+into soft metal. The part at the point of contact sets the response.
+A broad contact and a strong contact are independent choices.
+
+This mode deforms existing surfaces without punching a hole or emitting
+fragments. The revised shape remains pickable for subsequent contacts or
+cuts in the same session. Reset restores the original mesh. No new
+subdivision is stored on the builder or in a saved World.
+
+The [Ship ram](../../../../../apps/client/gallery/range/README.md) tool in
+the flight range exposes **Strength** and **Contact area** (0.25×–4.00×).
+These are independent arcade controls, not physical collision units.
+
+| Before contact                                                                         | Tug approaching the contact footprint                                       | Bent shutter, no perforation                                                          |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [![Original Venator deck from the matching viewpoint](ram-before.jpg)](ram-before.jpg) | [![Contact tug approaches the shutter](ram-approach.jpg)](ram-approach.jpg) | [![Shutter stays visibly bowed after the larger contact](ram-wide.jpg)](ram-wide.jpg) |
+
+All three are native HD captures from the Models viewer. The [first dent
+at 1.00× area](ram-dent.jpg) is narrower than the next 4.00× contact.
+The images show one sequence, not an independent measurement of footprint
+versus strength; the latter is verified by the geometry tests.
+
+### Basic compartments in Models
+
+**Interiors → Basic compartments** (`compartments`, default `true`) takes
+effect only on a damage-enabled build. Ordinary inspection loads none of
+these draws. Switch it off to study the outer shell or ribs alone.
+[Compartment geometry](../../../levels/venator/installation/compartments.ts)
+is built **before** damage, never drawn as a flat cap over a hole.
+
+At Near, the spine beneath the command island contains five deck levels,
+a longitudinal passage, cross-passages, framed side doors, lockers and
+pump assemblies. With **Running lights** on, small door strips emit light
+without painting it onto the walls. Wing workshops follow the sloped hull
+and leave the dorsal flight well and both side apertures open. The rooms
+are section detail, not an extra playable level or a navigation mesh.
+**Generate interiors** still controls the separate fitted hangars and bridge.
+
+| Added service geometry      |  Near | Medium | Far |
+| --------------------------- | ----: | -----: | --: |
+| Triangles without framing   | 9,720 |  1,440 | 276 |
+| Triangles alongside framing | 7,824 |  1,536 | 300 |
+| Additional draws, lights on |     5 |      2 |   1 |
+
+Medium retains floors and open crosswalls. Far keeps only the primary
+deck silhouettes. With framing enabled the lowest central tier gives way
+to the keel rails, and narrower workshops fit between stations. Decks
+and fittings can be cut or displaced independently but never hold two
+severed hull sections together.
+
+### Inspect the opening and the detached bow
+
+| Same contact, compartments off                                                 | Same contact, compartments on                                                                                    |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| [![Empty shell after the contact](compartments-off.jpg)](compartments-off.jpg) | [![Floors, partitions and equipment exposed below the command island](compartments-on.jpg)](compartments-on.jpg) |
+
+| Bow section just released                                                                    | Same section drifting farther with no camera movement                                    |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [![Detached bow with the original hull materials](section-release.jpg)](section-release.jpg) | [![The same section farther away at a later time](section-drift.jpg)](section-drift.jpg) |
+
+These four HD Babylon captures are from the actual **Flight mode**. The
+first pair uses the same center-deck contact and camera. The second pair
+records one detached structural group, separate from transient debris, in
+two successive frames after a wider contact. The stock is no longer part
+of the hull's picking geometry; the [integration tests](../../../../../tests/integration/assets/venator-fracture.test.ts)
+verify the missing bow and preserve the source model.
+
+### Structural frame density in Models
+
+Under **Interiors**, set **Structural frame density** (`frameDensity`, 0–100%)
+to **65%**, apply the settings and enter the range. This adds [real internal
+structure](../../../levels/venator/installation/framing.ts) before any impact.
+Look through an opening beside the forward hangar to see the transverse
+ribs, longitudinal rails, diagonal bracing and copper service runs. A later
+hit can cut the exposed structure itself. Both hangars stay clear.
+
+The slider is independent of **Destructible** and **Generate interiors**.
+At zero (default for existing settings) the builder skips the frame module
+and its buffers. Higher values fill gaps between fixed stations without
+moving existing members. Medium drops conduits and fine bracing; Far keeps
+only the primary lower ribs and rails. At 65% Near adds 5,100 triangles
+in three material draws. At 100%, Near / Medium / Far add 6,972 / 2,508 /
+696 triangles in 3 / 2 / 1 draws respectively.
+
+### Same breach, different frame density
+
+| Frame density 0%                                                                     | Frame density 65%                                                                                         |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| [![Same opening without internal framing](range-frame-off.jpg)](range-frame-off.jpg) | [![Ribs, catwalk stock and conduit revealed by the same opening](range-frame-65.jpg)](range-frame-65.jpg) |
+
+Both views are actual HD Models captures after the same arcade hit and after
+debris has expired. In the Near exterior preset, 65% adds 5,100 triangles in
+three material draws; 0% adds none. The planet and incident lighting are the
+same in both captures.
+
 ## Historical views only · retained World v1
 
 The models, facts, geometry checks and registry tables below describe the

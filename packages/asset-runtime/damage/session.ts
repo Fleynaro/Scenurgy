@@ -1,0 +1,237 @@
+import { separate } from "./detached";
+import { galleryContactRadius } from "@scenurgy/asset-sdk";
+import { prepareBend } from "./deform";
+import { finiteTriple } from "./geometry";
+import type { FractureComponent, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import type { Vec3 } from "@scenurgy/contracts";
+import { profilesFor, admitDraws } from "./admission";
+import { Ejecta, expose } from "./debris";
+import { at, dot, offset, sub } from "./geometry";
+import { project, SectionStock } from "./projection";
+import { carve, stampAt, type Cut, type Stamp } from "./section";
+import { envelope, Release } from "./support";
+import { nearest, overlaps, survey } from "./survey";
+import type { FractureDelta, FractureHit, GalleryDamageSession } from "./types";
+
+/** The latest chart is reusable only until another operation changes the
+ * session revision. Earlier sites keep small pressure hints, never meshes. */
+interface PressSite {
+  readonly part: string;
+  readonly center: Vec3;
+  readonly normal: Vec3;
+  readonly radius: number;
+  readonly compression: number;
+}
+interface PressPose {
+  readonly site: PressSite;
+  readonly anchor: FractureHit;
+  readonly depth: number;
+  readonly warp: ReturnType<typeof prepareBend>;
+}
+
+/** @param model - Immutable opt-in Gallery build. @returns One worker-owned
+ * damage instance, independent of its source and every other instance.
+ * No pre-tessellation, renderer references or World mutations. */
+export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSession {
+  if (!model.fracture) throw new RangeError("No fracture recipe for this model");
+  const { scale } = model.fracture;
+  const assembly = model.fracture.components.some((c) => c.structure === "root");
+  const { profiles, dependents } = profilesFor(model.fracture);
+  let meshes = [...model.meshes];
+  const stockCount = meshes.length;
+  admitDraws(meshes);
+  let pages = meshes.map((m) => (m.background ? [] : survey(m, profiles)));
+  let parts = envelope(pages, stockCount);
+  if (parts.size !== profiles.size || !parts.size)
+    throw new RangeError("Unbound fracture component");
+  let revision = 0;
+  const recent: PressSite[] = [];
+  let active: PressPose | undefined;
+  const response = (part: string): FractureComponent => {
+    const profile = profiles.get(part);
+    if (!profile) throw new RangeError("Unknown fracture component");
+    return profile;
+  };
+  function pick(origin: Vec3, direction: Vec3, maxDistance = Infinity) {
+    const hit = nearest(meshes, pages, origin, direction, maxDistance);
+    return hit ? { ...hit, revision } : undefined;
+  }
+  function validate(hit: FractureHit, intensity: number) {
+    if (
+      hit.revision !== revision ||
+      !finiteTriple(hit.point) ||
+      !(Math.abs(Math.hypot(...hit.normal) - 1) < 1e-5) ||
+      !finiteTriple(hit.normal) ||
+      !(intensity >= 0 && intensity <= 1) ||
+      !at(pages, hit.mesh).some(
+        (p) => p.range.part === hit.part && overlaps(p, hit.point, scale * 1e-6),
+      )
+    )
+      throw new RangeError("Invalid or outdated fracture contact");
+  }
+  function deform(hit: FractureHit, intensity: number, areaScale = 1): FractureDelta {
+    validate(hit, intensity);
+    const radius = galleryContactRadius(scale, areaScale);
+    const compliance = response(hit.part).dent ?? 0;
+    const noChange = { changed: [], debris: [], radius, removed: 0 };
+    if (!intensity) return noChange;
+    if (!compliance) return { ...noChange, reason: "rigid" };
+    // Nearby picks on the existing contact's flat centre count as one
+    // press. Require the same owner, face direction and contact area;
+    // opposite skins and materially different footprints are independent.
+    const old = recent.find((site) => {
+      if (site.part !== hit.part || site.radius !== radius || dot(site.normal, hit.normal) < 0.9)
+        return false;
+      const delta = sub(hit.point, site.center);
+      return dot(delta, delta) < (radius * 0.18) ** 2;
+    });
+    const pose = active && active.site === old ? active : undefined;
+    const prior = old?.compression ?? 0;
+    const reference = galleryContactRadius(scale) * compliance;
+    // The axial falloff is monotone up to 0.54 radius. Further same-site
+    // pressure holds that limit instead of folding through the back skin.
+    const capacity = Math.min(0.54 * radius, 0.5 * reference);
+    const more = Math.min(capacity - prior, reference * intensity * 0.27);
+    if (more <= capacity * 1e-9) return { ...noChange, reason: "saturated" };
+    const anchor = pose?.anchor ?? hit;
+    const depth = (pose?.depth ?? 0) + more;
+    const warp = pose?.warp ?? prepareBend(meshes, pages, anchor, radius);
+    const result = publish(warp(depth), { radius, debris: [], removed: 0 });
+    if (result.changed.length) {
+      if (old) recent.splice(recent.indexOf(old), 1);
+      const site = {
+        part: hit.part,
+        center: offset(anchor.point, anchor.normal, -depth),
+        normal: anchor.normal,
+        radius,
+        compression: prior + more,
+      };
+      recent.unshift(site);
+      if (recent.length > 64) recent.pop();
+      active = { site, anchor, depth, warp };
+    }
+    return result;
+  }
+  function impact(hit: FractureHit, intensity: number, radiusScale = 1): FractureDelta {
+    validate(hit, intensity);
+    if (!(radiusScale >= 0.25 && radiusScale <= 2)) throw new RangeError("Invalid fracture extent");
+    if (intensity === 0) return { debris: [], changed: [], radius: 0, removed: 0 };
+    const radius = scale * (0.008 + 0.067 * intensity) * radiusScale;
+    const stamps = new Map<string, Stamp>();
+    const drafts = new Map<number, Map<number, Cut>>();
+    const release = new Release(parts, intensity);
+    let cutCount = 0,
+      corners = 0;
+    // Local search always uses the latest surviving geometry.
+    for (const [index, list] of pages.entries()) {
+      const mesh = at(meshes, index);
+      for (const page of list) {
+        if (!overlaps(page, hit.point, 1.85 * radius)) continue;
+        const c = response(page.range.part);
+        let stamp = stamps.get(c.part);
+        if (!stamp) {
+          stamp = stampAt(hit, c, radius, intensity, revision + 1);
+          stamps.set(c.part, stamp);
+        }
+        for (let i = page.first; i < page.end; i += 3) {
+          const cut = carve(mesh, i, stamp);
+          if (!cut) continue;
+          // A giant coincident stack may split into many strips per face.
+          // Bound scratch space during clipping, not only final GPU vertices.
+          corners += cut.inside.length;
+          for (const poly of cut.retained) corners += poly.length;
+          if (++cutCount > 100000 || corners > 450000)
+            throw new RangeError("Fracture edit budget exceeded");
+          let byFace = drafts.get(index);
+          if (!byFace) {
+            byFace = new Map();
+            drafts.set(index, byFace);
+          }
+          byFace.set(i, cut);
+          if (index < stockCount) release.record(c, cut);
+        }
+      }
+    }
+    release.propagate(profiles, dependents);
+    const stock = new SectionStock(),
+      ejecta = new Ejecta(revision + 1, hit, radius, intensity);
+    const next = [...meshes];
+    let removed = 0;
+    for (const [index, list] of pages.entries()) {
+      const mesh = at(meshes, index);
+      const edits = drafts.get(index);
+      if (!edits && !list.some((page) => release.dropped.has(page.range.part))) continue;
+      for (const page of list) {
+        const detached = release.dropped.has(page.range.part);
+        if (detached) removed += (page.end - page.first) / 3;
+        if (!edits) continue;
+        const c = response(page.range.part);
+        for (let i = page.first; i < page.end; i += 3) {
+          const cut = edits.get(i);
+          if (!cut) continue;
+          if (!detached) removed++;
+          // Removing an older lining must never regrow it beneath a hole.
+          if (index < stockCount && !detached) expose(stock, cut, c);
+          if (stock.positions.length > 450000)
+            throw new RangeError("Fracture lining budget exceeded");
+          ejecta.sample(mesh, cut);
+        }
+      }
+      next[index] = project(mesh, list, edits ?? new Map<number, Cut>(), release.dropped);
+    }
+    if (stock.positions.length) next[stockCount] = stock.finish(next[stockCount]);
+    const result = { radius, debris: ejecta.emit(), removed };
+    if (!assembly) return publish(next, result);
+    const current = next.map((m, i) => (meshes[i] === m ? at(pages, i) : survey(m, profiles)));
+    const detached = separate(
+      {
+        original: meshes,
+        pages,
+        stockCount,
+        profiles,
+        dependents,
+        dropped: release.dropped,
+        drafts,
+        next,
+        current,
+        scale,
+      },
+      hit,
+      intensity,
+      revision + 1,
+    );
+    return publish(next, detached.length ? { ...result, detached } : result);
+  }
+  function publish(next: GalleryMesh[], result: Omit<FractureDelta, "changed">): FractureDelta {
+    const updated = [...pages];
+    const changed: { index: number; mesh: GalleryMesh }[] = [];
+    let faces = 0,
+      vertices = 0;
+    for (const [index, mesh] of next.entries()) {
+      faces += mesh.indices.length / 3;
+      vertices += mesh.positions.length / 3;
+      if (faces > 450000 || vertices > 1500000)
+        throw new RangeError("Fracture session geometry budget exceeded");
+      if (mesh === meshes[index]) continue;
+      updated[index] = survey(mesh, profiles);
+      changed.push({ index, mesh });
+    }
+    // Atomic publication: refusal leaves the previous revision usable.
+    if (!changed.length) return { ...result, changed };
+    parts = envelope(updated, stockCount);
+    meshes = next;
+    pages = updated;
+    active = undefined;
+    revision++;
+    return { changed, ...result };
+  }
+  return {
+    scale,
+    pick,
+    impact,
+    deform,
+    get meshes() {
+      return meshes;
+    },
+  };
+}

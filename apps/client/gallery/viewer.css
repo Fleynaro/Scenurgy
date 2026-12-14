@@ -735,3 +735,44 @@
 .parameter-json button {
   justify-self: start;
 }
+
+.model-stage .flight-open,
+.model-stage .flight-exit {
+  gap: 7px;
+  min-height: 44px;
+  background: var(--glass);
+  border: 1px solid #ffffff30;
+  color: var(--accent);
+}
+.model-stage .flight-exit {
+  position: absolute;
+  top: var(--inner);
+  right: var(--inner);
+  z-index: 2;
+}
+.model-viewer[data-range="true"] {
+  height: 100dvh;
+  min-height: 0;
+}
+.model-viewer[data-range="true"] .workbench {
+  display: flex;
+  flex: 1;
+}
+.model-viewer[data-range="true"] .model-stage {
+  flex: 1;
+  height: auto;
+}
+.model-viewer[data-range="true"]:has(.flight[data-damage="armed"]) canvas:not(:active) {
+  cursor: crosshair;
+}
+.model-viewer[data-range="true"]
+  :is(
+    .model-inspector,
+    .score-dock,
+    .stage-lights,
+    .stage-tools,
+    .stage-info[data-triangles],
+    .stage-hint
+  ) {
+  display: none;
+}

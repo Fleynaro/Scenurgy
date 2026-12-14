@@ -1,10 +1,32 @@
+import type { FractureDelta, FractureHit } from "@scenurgy/asset-runtime";
+import type { Vec3 } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
-import type { AssetRig, MotionRequest, MotionFrame, GalleryModel } from "@scenurgy/asset-sdk";
+import type {
+  AssetRig,
+  MotionRequest,
+  MotionFrame,
+  GalleryModel,
+  GalleryMesh,
+} from "@scenurgy/asset-sdk";
 import type { Look } from "./wardrobe";
 import type { Catalog, Summary } from "./catalog";
 
+/** A damage build may append concealed layers, but cannot reinterpret
+ * a loaded mesh index as an unrelated surface. */
+export interface StockDraw {
+  readonly part: string;
+  readonly material: string;
+  readonly coordinates: number;
+  readonly indices: number;
+}
+
 /** One worker owns the callable pack catalog. UI jobs contain only keys and primitive values. */
 export type Request =
+  | ({ kind: "range.open"; prefix: readonly StockDraw[] } & Look)
+  | { kind: "range.pick"; epoch: number; origin: Vec3; direction: Vec3 }
+  | { kind: "range.impact"; epoch: number; intensity: number; radiusScale: number }
+  | { kind: "range.deform"; epoch: number; intensity: number; areaScale: number }
+  | { kind: "range.close"; epoch: number }
   | {
       kind: "motion";
       provider: string;
@@ -18,6 +40,10 @@ export type Request =
   | { kind: "cover" | "spin"; key: string };
 export type Task = Request & { token: number; trace?: TraceCarrier };
 export type Output =
+  | { kind: "range.open"; epoch: number; scale: number; extra: readonly GalleryMesh[] }
+  | { kind: "range.pick"; hit: FractureHit | undefined }
+  | { kind: "range.impact" | "range.deform"; delta: FractureDelta }
+  | { kind: "range.close" }
   | { kind: "motion"; frames: readonly MotionFrame[] }
   | { kind: "catalog"; catalog: Catalog }
   | { kind: "build"; model: GalleryModel; summary: Summary }

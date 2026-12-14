@@ -1,7 +1,12 @@
+import {
+  createGalleryDamageSession,
+  type GalleryDamageSession,
+  type FractureHit,
+} from "@scenurgy/asset-runtime";
 import { installation } from "../composition/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
 import { rigBuffers } from "@scenurgy/asset-sdk";
-import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import { buildPreview, discoverWardrobe, type WardrobeModule } from "./wardrobe-registry";
 import { discover, measure } from "./catalog";
 import type { Output, Task } from "./jobs";
@@ -20,6 +25,13 @@ const installed = discoverWardrobe(
 const telemetry = new Telemetry("scenurgy.gallery.worker", false);
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
+// GallerySession serializes requests; this is one worker-local scratch copy,
+// never a second pool or a mutation of the displayed model or signed World.
+// A late close from a cancelled preview must not release a newer one.
+let range:
+  | { epoch: number; damage: GalleryDamageSession; hit: FractureHit | undefined }
+  | undefined;
+
 /** @param model - Validated, ephemeral geometry. @param spin - Encode only one initial view
  * unless the user starts scrubbing. @returns Compressed imagery, never a GPU context per card. */
 async function picture(model: GalleryModel, spin: boolean): Promise<Blob> {
@@ -36,12 +48,60 @@ async function picture(model: GalleryModel, spin: boolean): Promise<Blob> {
   return sheet.convertToBlob({ type: "image/webp", quality: 0.9 });
 }
 
+/** @param mesh - Surviving or separated batch in the worker.
+ * @returns Geometry using the already uploaded source material. Never send
+ * shared atlas bytes per section or transfer the worker's live stock. */
+function resident(mesh: GalleryMesh): GalleryMesh {
+  return mesh.surfaceMap
+    ? { ...mesh, surfaceMap: { ...mesh.surfaceMap, rgba: new Uint8Array(0) } }
+    : mesh;
+}
+
 /** @param task - A single bounded build. The owner serializes requests and drops stale replies. */
 async function run(task: Task): Promise<void> {
   const send = (result: Output, transfer: Transferable[] = []) => {
     scope.postMessage({ ...result, token: task.token }, transfer);
   };
   try {
+    if (task.kind === "range.close") {
+      if (range?.epoch === task.epoch) range = undefined;
+      send({ kind: task.kind });
+      return;
+    }
+    if (
+      task.kind === "range.pick" ||
+      task.kind === "range.impact" ||
+      task.kind === "range.deform"
+    ) {
+      if (!range || range.epoch !== task.epoch) throw Error("Flight expired. Reopen the range.");
+      if (task.kind === "range.pick") {
+        range.hit = range.damage.pick(task.origin, task.direction);
+        send({ kind: task.kind, hit: range.hit });
+      } else {
+        const hit = range.hit;
+        if (!hit) throw Error("No pending contact.");
+        range.hit = undefined;
+        // The same pick and revision cover both tools. Never reconstruct the
+        // intact model here: a later cut must see the already bent surface.
+        const delta =
+          task.kind === "range.deform"
+            ? range.damage.deform(hit, task.intensity, task.areaScale)
+            : range.damage.impact(hit, task.intensity, task.radiusScale);
+        // Clone only changed geometry. Transferring the current indices would
+        // detach the survivor tree used by the next pick. Map pixels are already
+        // resident on the GPU; only the UV coordinates can have changed.
+        const changed = delta.changed.map(({ index, mesh }) => ({
+          index,
+          mesh: resident(mesh),
+        }));
+        const detached = delta.detached?.map((group) => ({
+          ...group,
+          meshes: group.meshes.map(resident),
+        }));
+        send({ kind: task.kind, delta: { ...delta, changed, ...(detached ? { detached } : {}) } });
+      }
+      return;
+    }
     if (task.kind === "motion") {
       const span = telemetry.start(
         "motion.bake",
@@ -78,6 +138,33 @@ async function run(task: Task): Promise<void> {
     const registry = await installed;
     if (task.kind === "catalog") {
       send({ kind: "catalog", catalog: registry.catalog });
+      return;
+    }
+    if (task.kind === "range.open") {
+      range = undefined;
+      const model = await buildPreview(registry, task.key, {
+        ...task,
+        values: { ...task.values, destructible: true },
+      });
+      measure(model);
+      // A capable builder may add concealed geometry at the tail. A missed
+      // prefix would bind an edited surface to the wrong material or hide
+      // the wrong intact draw. Reject it before installing any live session.
+      for (const [index, base] of task.prefix.entries()) {
+        const draw = model.meshes[index];
+        if (
+          !draw ||
+          draw.part !== base.part ||
+          draw.material !== base.material ||
+          draw.positions.length !== base.coordinates ||
+          draw.indices.length !== base.indices
+        )
+          throw Error("Damage projection did not preserve the displayed model.");
+      }
+      const extra = model.meshes.slice(task.prefix.length);
+      const damage = createGalleryDamageSession(model);
+      range = { epoch: task.token, damage, hit: undefined };
+      send({ kind: task.kind, epoch: task.token, scale: damage.scale, extra });
       return;
     }
     const model = await buildPreview(registry, task.key, task.kind === "build" ? task : undefined);

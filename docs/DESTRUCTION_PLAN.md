@@ -5,6 +5,8 @@
 > **Parent:** [Engine plan §7](IMPLEMENTATION_PLAN.md#7-asset-sdk-packages-and-delivery), [§10](IMPLEMENTATION_PLAN.md#10-interactions-perception-and-cinematic-presentation), [roadmap](IMPLEMENTATION_PLAN.md#18-implementation-roadmap).
 > **Related:** [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [Entity/ECS](WORLD_ENTITY_ECS_PLAN.md), [Semantic catalog](SEMANTIC_CATALOG_PLAN.md), [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md), [Spatial layout](SPATIAL_LAYOUT_PLAN.md), [Project issues P13](PROJECT_ISSUES.md#p13). Baseline: [d12244ef](https://github.com/Fleynaro/Scenurgy/commit/d12244ef2079526e17d7171d29dabf05c2c81814).
 
+The first Models-only pilot has a separate [architecture decision](adr/0004-gallery-local-fracture.md). The wider World-level design below is not a claim of pilot support.
+
 ## 1. Decision: prepared fracture, local damage and ordinary rigid bodies
 
 **Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**

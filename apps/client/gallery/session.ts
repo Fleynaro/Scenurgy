@@ -88,7 +88,7 @@ export class GallerySession {
       if (i >= 0) this.pending.splice(i, 1);
       // One active long bake may be inside a synchronous solver. Terminate
       // it before accepting a replacement to fence all obsolete frames.
-      if (this.active === next && job.kind === "motion") {
+      if (this.active === next && (job.kind === "motion" || job.kind === "range.open")) {
         this.stop();
         this.pump();
       }

@@ -1,3 +1,4 @@
+import type { FractureRecipe } from "./gallery-fracture";
 import type { EquipmentBody } from "./equipment/contract";
 import type { AssetRig, AssetSkin } from "./rig";
 import type { SurfaceRange } from "./geometry";
@@ -198,6 +199,8 @@ export interface GalleryStage {
   }[];
 }
 export interface GalleryModel {
+  /** Opt-in transient fracture capability, retained only on requested builds. */
+  readonly fracture?: FractureRecipe;
   /** Optional bounded backdrop, camera and illumination, independent of LOD. */
   readonly stage?: GalleryStage;
   /** Opt in to the dark, ungrounded environment. Default previews are unchanged. */

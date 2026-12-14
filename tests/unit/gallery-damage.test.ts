@@ -1,0 +1,272 @@
+import { describe, expect, it } from "vitest";
+import { createGalleryDamageSession, type GalleryDamageSession } from "@scenurgy/asset-runtime";
+import type { GalleryMesh, FractureComponent, GalleryModel } from "@scenurgy/asset-sdk";
+import { parseLocalId } from "@scenurgy/contracts";
+
+/** One large slat: no vertex near its middle. A centroid-only cutter or
+ * pre-computed shards would either miss this contact or erase the corner. */
+function sheet(part: string, z = 0, x = 0, size = 5): GalleryMesh {
+  const uv = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
+  return {
+    part,
+    material: "tile",
+    color: [0.5, 0.4, 0.3],
+    positions: new Float32Array([
+      x - size,
+      -size,
+      z,
+      x + size,
+      -size,
+      z,
+      x + size,
+      size,
+      z,
+      x - size,
+      size,
+      z,
+    ]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    flow: uv.slice(),
+    colors: new Float32Array(16).fill(0.5),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    surfaceMap: { width: 1, height: 1, uv, rgba: new Uint8Array([18, 25, 30, 255]) },
+  };
+}
+function profile(part: string, opts: Partial<FractureComponent> = {}): FractureComponent {
+  return { part, toughness: 0.65, roughness: 0.5, thickness: 0.1, ...opts };
+}
+function build(
+  meshes: GalleryMesh[],
+  components = meshes.map((m) => profile(m.part)),
+  scale = 10,
+): GalleryModel {
+  return { meshes, fracture: { scale, components } };
+}
+function required<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error("Expected measured value");
+  return v;
+}
+function above(state: GalleryDamageSession, x = 0, y = 0) {
+  return required(state.pick([x, y, 4], [0, 0, -1]));
+}
+/** Independent projected triangle-area witness in the XY plane. */
+function projected(mesh: GalleryMesh) {
+  const xy = (i: number, axis: number) =>
+    required(mesh.positions[3 * required(mesh.indices[i]) + axis]);
+  let twiceArea = 0;
+  for (let i = 0; i < mesh.indices.length; i += 3) {
+    const area =
+      (xy(i + 1, 0) - xy(i, 0)) * (xy(i + 2, 1) - xy(i, 1)) -
+      (xy(i + 2, 0) - xy(i, 0)) * (xy(i + 1, 1) - xy(i, 1));
+    expect(area).toBeGreaterThanOrEqual(-1e-5);
+    twiceArea += area;
+  }
+  return twiceArea / 2;
+}
+
+describe("Gallery fracture • local surface transactions", () => {
+  it("takes true two-sided, finite segment contacts and ignores a camera-relative sky", () => {
+    const m = build([sheet("back", -2), sheet("front")]);
+    const state = createGalleryDamageSession({
+      ...m,
+      meshes: [...m.meshes, { ...sheet("sky", 2), background: true }],
+    });
+    expect(state.pick([0, 0, 4], [0, 0, -2], 3.99)).toBeUndefined();
+    expect(state.pick([0, 0, 4], [0, 0, -2], 4)).toMatchObject({ part: "front", distance: 4 });
+    expect(state.pick([0, 0, -1], [0, 0, 1])?.normal[2]).toBe(-1);
+    expect(state.pick([6, 0, 3], [0, 0, -1])).toBeUndefined();
+    expect(state.pick([0, 0, 0], [1, 0, 0])).toBeUndefined();
+    expect(() => state.pick([0, 0, 4], [0, 0, 0])).toThrow();
+  });
+  it("perforates a wide face, not its entire material batch; repeats through the gap", () => {
+    const front = sheet("screen"),
+      rear = sheet("backing", -2);
+    const model = build([front, rear]),
+      a = createGalleryDamageSession(model),
+      b = createGalleryDamageSession(model);
+    const hit = above(a, 2, -1);
+    expect(a.meshes[0]).toBe(front);
+    const result = a.impact(hit, 1);
+    expect(result.changed.map((c) => c.index)).toEqual([0, 2]);
+    expect(result.removed).toEqual(1);
+    expect(a.meshes[1]).toBe(rear);
+    expect(result.debris.length).toBeGreaterThan(1);
+    expect(result.debris.length).toBeLessThanOrEqual(20);
+    const wall = required(a.meshes[0]);
+    expect(projected(wall)).toBeLessThan(99.9);
+    expect(projected(wall)).toBeGreaterThan(98);
+    expect(projected(front)).toBe(100);
+    expect(above(a, 2, -1).part).toBe("backing");
+    expect(above(b, 2, -1).part).toBe("screen");
+    a.impact(above(a, 2, -1), 1);
+    expect(a.pick([2, -1, 3], [0, 0, -1])).toBeUndefined();
+    a.impact(above(a, -3, 1), 1);
+    expect(a.pick([2, -1, 3], [0, 0, -1])).toBeUndefined();
+    expect(above(a, -3, 1).part).toBe("backing");
+    expect(above(a, 0, 0).part).toBe("screen");
+    expect(a.meshes.length).toBe(3);
+  });
+  it("reconstructs all interpolated channels, while keeping atlas bytes and part bindings", () => {
+    const panel = sheet("panel");
+    const state = createGalleryDamageSession(build([panel]));
+    state.impact(above(state), 1);
+    const m = required(state.meshes[0]),
+      uv = required(m.surfaceMap).uv;
+    expect(m.surfaceMap?.rgba).toBe(panel.surfaceMap?.rgba);
+    expect(m.surfaces).toMatchObject([
+      { part: "panel", firstIndex: 0, indexCount: m.indices.length },
+    ]);
+    expect(m.flow).toEqual(uv);
+    expect(m.colors?.length).toBe((4 * m.positions.length) / 3);
+    for (let i = 0; i < uv.length; i += 2) {
+      expect(uv[i]).toBeCloseTo(0.5 + required(m.positions[i * 1.5]) / 10, 5);
+      expect(uv[i + 1]).toBeCloseTo(0.5 + required(m.positions[i * 1.5 + 1]) / 10, 5);
+      expect(m.normals?.[i * 1.5 + 2]).toBe(1);
+    }
+    expect(state.meshes[1]?.emission).toBeUndefined();
+  });
+  it("leaves a re-pickable recess on tough stock and immediately opens weak stock", () => {
+    const sturdy = createGalleryDamageSession(
+      build([sheet("A")], [profile("A", { toughness: 1 })]),
+    );
+    const thin = createGalleryDamageSession(build([sheet("A")], [profile("A", { toughness: 0 })]));
+    sturdy.impact(above(sturdy), 0.3);
+    thin.impact(above(thin), 0.3);
+    expect(thin.pick([0, 0, 3], [0, 0, -1])).toBeUndefined();
+    const dent = above(sturdy);
+    expect(dent.point[2]).toBeLessThan(0);
+    expect(dent.mesh).toBe(1);
+    sturdy.impact(dent, 0.3);
+    expect(sturdy.pick([0, 0, 2], [0, 0, -1])).toBeUndefined();
+  });
+  it("keeps disjoint exact owners in the same draw with independent responses", () => {
+    const slot = parseLocalId("outer", "/test");
+    const state = createGalleryDamageSession(
+      build(
+        [
+          {
+            ...sheet("batch"),
+            surfaces: [
+              { part: "A", slot, firstIndex: 0, indexCount: 3 },
+              { part: "B", slot, firstIndex: 3, indexCount: 3 },
+            ],
+          },
+        ],
+        [profile("A", { toughness: 1 }), profile("B", { toughness: 0 })],
+      ),
+    );
+    expect(above(state, 1, -2).part).toBe("A");
+    expect(above(state, -2, 1).part).toBe("B");
+    state.impact(above(state, -2, 1), 0.25);
+    expect(state.pick([-2, 1, 3], [0, 0, -1])).toBeUndefined();
+    state.impact(above(state, 1, -2), 0.25);
+    expect(above(state, 1, -2).part).toBe("A");
+    expect(above(state, -3, 3).part).toBe("B");
+  });
+  it("propagates only after the last support detaches, then releases a dependent chain", () => {
+    const ids = ["clipA", "clipB", "frame", "label", "adjacent"];
+    const components = [
+      profile("clipA", { breakaway: true }),
+      profile("clipB", { breakaway: true }),
+      profile("frame", { supports: ["clipA", "clipB"] }),
+      profile("label", { supports: ["frame"] }),
+      profile("adjacent"),
+    ];
+    const sheets = ids.map((id, i) => sheet(id, 0, i * 2, 0.2));
+    const s = createGalleryDamageSession(build(sheets, components));
+    s.impact(above(s, 0.19), 1);
+    expect(s.meshes[0]?.indices.length).toBe(0);
+    expect(s.meshes[2]).toBe(sheets[2]);
+    const second = s.impact(above(s, 2), 1);
+    expect(second.changed.map((c) => c.index)).toEqual([1, 2, 3]);
+    expect(s.pick([6, 0, 2], [0, 0, -1])).toBeUndefined();
+    expect(s.meshes[4]).toBe(sheets[4]);
+  });
+  it("bounds shards on dense draws and repeats deterministic edits across independent instances", () => {
+    const meshes = Array.from({ length: 60 }, (_, i) => sheet("wall" + String(i), -i / 500));
+    const model = build(meshes),
+      a = createGalleryDamageSession(model),
+      b = createGalleryDamageSession(structuredClone(model));
+    const result = a.impact(above(a), 1);
+    expect(result.debris.length).toBe(20);
+    expect(result.debris).toEqual(b.impact(above(b), 1).debris);
+    expect(a.meshes).toEqual(b.meshes);
+    expect(
+      result.debris.every(
+        (d) => d.lifetime > 0 && d.velocity.every(Number.isFinite) && d.mesh.indices.length === 24,
+      ),
+    ).toBe(true);
+  });
+  it("preserves local holes across renamed and rescaled contacts including shared diagonals", () => {
+    for (let i = 0; i < 120; i++) {
+      const size = 0.1 * 2 ** (i % 13),
+        x = size * ((i % 4) - 2),
+        part = "p" + String(i);
+      const state = createGalleryDamageSession(
+        build([sheet(part, 0, x, size)], [profile(part, { thickness: size / 40 })], 2 * size),
+      );
+      const dx = i % 2 === 0 ? 0 : Math.cos(i) * size * 0.55;
+      const hit = above(state, x + dx, 0);
+      state.impact(hit, 1, 0.25 + (i % 8) / 4);
+      expect(state.pick([x + dx, 0, 4], [0, 0, -1])).toBeUndefined();
+      expect(above(state, x + 0.7 * size, -0.8 * size).part).toBe(part);
+    }
+  });
+  it("rejects stale contacts, invalid controls and zero-cost no-ops without mutation", () => {
+    const s = createGalleryDamageSession(build([sheet("tile")]));
+    const hit = above(s),
+      old = s.meshes;
+    expect(s.impact(hit, 0)).toEqual({ debris: [], changed: [], radius: 0, removed: 0 });
+    expect(() => s.impact(hit, Number.NaN)).toThrow();
+    expect(() => s.impact(hit, 1, 3)).toThrow();
+    expect(s.meshes).toBe(old);
+    s.impact(hit, 1);
+    const changed = s.meshes;
+    expect(() => s.impact(hit, 1)).toThrow();
+    expect(s.meshes).toBe(changed);
+  });
+  it("refuses invalid coverage, ambiguous owners, unsupported geometry and unbounded inputs", () => {
+    const panel = sheet("P"),
+      p = profile("P");
+    for (const model of [
+      { meshes: [panel] },
+      build([panel], [p, p]),
+      build([panel], [p, profile("unbound")]),
+      build([panel], [{ ...p, supports: ["P"] }]),
+      build([panel], [{ ...p, supports: ["?"] }]),
+      build([panel], [{ ...p, toughness: 2 }]),
+      build([panel], [p], Infinity),
+      build([{ ...panel, surfaces: [] }]),
+      build([{ ...panel, indices: new Uint16Array([0, 1, 9]) }]),
+      build([{ ...panel, indices: new Uint32Array(900003) }]),
+      build([{ ...panel, colors: new Float32Array(1) }]),
+    ])
+      expect(() => createGalleryDamageSession(model)).toThrow();
+  });
+  it("retains a hundred separated edits in a single revision chain, with one extra draw", () => {
+    const s = createGalleryDamageSession(build([sheet("stock")]));
+    for (let i = 0; i < 100; i++) {
+      const x = (i % 10) - 4.5,
+        y = Math.floor(i / 10) - 4.5;
+      s.impact(above(s, x, y), 0.9, 0.25);
+    }
+    for (let i = 0; i < 100; i++) {
+      const x = (i % 10) - 4.5,
+        y = Math.floor(i / 10) - 4.5;
+      expect(s.pick([x, y, 3], [0, 0, -1])).toBeUndefined();
+    }
+    expect(s.meshes.length).toBe(2);
+    expect(above(s, 0, 0).part).toBe("stock");
+  });
+  it("refuses excessive clipping before committing a partial revision", () => {
+    const panel = sheet("stack"),
+      indices = new Uint32Array(3 * 9000);
+    for (let i = 0; i < indices.length; i += 3) indices.set([0, 1, 2], i);
+    const s = createGalleryDamageSession(build([{ ...panel, indices }]));
+    const old = s.meshes,
+      contact = above(s, 1, -2);
+    expect(() => s.impact(contact, 1)).toThrow(/budget/);
+    expect(s.meshes).toBe(old);
+    expect(above(s, 1, -2)).toEqual(contact);
+  });
+});

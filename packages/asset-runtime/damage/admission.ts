@@ -1,0 +1,79 @@
+import { finiteTriple } from "./geometry";
+import type { FractureComponent, FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
+const structure = new Set<string>(["root", "carrier", "trim"]);
+const normalized = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
+/** @param recipe - Optional transient capability. @returns Indexed descriptors.
+ * A malformed or cyclic graph must not fabricate support. */
+export function profilesFor(recipe: FractureRecipe) {
+  const profiles = new Map<string, FractureComponent>();
+  const dependents = new Map<string, string[]>();
+  if (!(recipe.scale > 0) || !Number.isFinite(recipe.scale) || recipe.components.length > 32768)
+    throw new RangeError("Invalid fracture scale or component budget");
+  let links = 0;
+  const waiting = new Map<string, number>(),
+    queue: string[] = [];
+  for (const c of recipe.components) {
+    if (
+      typeof c.part !== "string" ||
+      !c.part ||
+      c.part.length > 512 ||
+      profiles.has(c.part) ||
+      !normalized(c.toughness) ||
+      (c.structure !== undefined && !structure.has(c.structure)) ||
+      (c.dent !== undefined && !normalized(c.dent)) ||
+      !normalized(c.roughness) ||
+      !Number.isFinite(c.thickness) ||
+      c.thickness < 0 ||
+      c.thickness > recipe.scale ||
+      (c.coreColor && (!finiteTriple(c.coreColor) || !c.coreColor.every(normalized))) ||
+      (c.breakaway !== undefined && typeof c.breakaway !== "boolean")
+    )
+      throw new RangeError("Invalid fracture response");
+    profiles.set(c.part, c);
+    const supports = c.supports ?? [];
+    links += supports.length;
+    if (supports.length > 32 || links > 65536 || new Set(supports).size !== supports.length)
+      throw new RangeError("Invalid fracture support fanout");
+    if (supports.length) waiting.set(c.part, supports.length);
+    else queue.push(c.part);
+    for (const support of supports) {
+      const children = dependents.get(support) ?? [];
+      children.push(c.part);
+      dependents.set(support, children);
+    }
+  }
+  // Iterative validation keeps stack usage flat even for deep chains.
+  for (const owner of queue) {
+    for (const child of dependents.get(owner) ?? []) {
+      const n = (waiting.get(child) ?? 0) - 1;
+      waiting.set(child, n);
+      if (!n) queue.push(child);
+    }
+  }
+  if (queue.length !== profiles.size) throw new RangeError("Missing or cyclic fracture supports");
+  return { profiles, dependents };
+}
+/** @param meshes - Actual input geometry. @returns Nothing. The preview
+ * profile is rigid; changing skinned vertices requires an updated pose. */
+export function admitDraws(meshes: readonly GalleryMesh[]) {
+  let faces = 0,
+    vertices = 0;
+  if (!meshes.length || meshes.length > 4096) throw new RangeError("Invalid damage draw count");
+  for (const m of meshes) {
+    const n = m.positions.length / 3;
+    faces += m.indices.length / 3;
+    vertices += n;
+    if (
+      !Number.isInteger(n) ||
+      m.indices.length % 3 ||
+      m.skin ||
+      faces > 300000 ||
+      vertices > 1000000 ||
+      (m.normals && m.normals.length !== 3 * n) ||
+      (m.colors && m.colors.length !== 4 * n) ||
+      (m.surfaceMap && m.surfaceMap.uv.length !== 2 * n) ||
+      (m.flow && m.flow.length !== 2 * n)
+    )
+      throw new RangeError("Invalid rigid fracture draw or geometry budget");
+  }
+}

@@ -1,0 +1,120 @@
+import type { FractureComponent, GalleryMesh } from "@scenurgy/asset-sdk";
+import type { Vec3 } from "@scenurgy/contracts";
+import type { FractureHit, FractureShard } from "./types";
+import { at, cross, dot, jitter, offset, sub, unit } from "./geometry";
+import { freshEdge, type Cut } from "./section";
+import type { SectionStock } from "./projection";
+
+const origin: Vec3 = [0, 0, 0];
+const linear = (value: number) =>
+  value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+
+/** @param stock - New walls only, never the original outer pigment.
+ * @param cut - Clipped polygon on a real face. @param component - Owner profile.
+ * @returns Nothing. Backfill a shallow dent but leave a true aperture
+ * at higher settings. A subsequent contact can remove either. */
+export function expose(stock: SectionStock, cut: Cut, component: FractureComponent) {
+  const { stamp: s, inside } = cut;
+  const [r, g, b] = component.coreColor ?? [0.28, 0.29, 0.3];
+  const color: Vec3 = [linear(r), linear(g), linear(b)];
+  const inner = inside.map(({ p }) => {
+    // Shared displacement welds adjacent sections without an edge search.
+    const delta = sub(p, s.point);
+    return offset(offset(p, delta, -0.18), s.normal, -s.depth + 0.18 * dot(delta, s.normal));
+  });
+  for (let i = 0; i < inside.length; i++) {
+    const j = (i + 1) % inside.length,
+      a = at(inside, i),
+      next = at(inside, j);
+    const x = at(inner, i),
+      y = at(inner, j);
+    if (freshEdge(a, next, s)) {
+      stock.add(component.part, color, a.p, next.p, y);
+      stock.add(component.part, color, a.p, y, x);
+    }
+    if (s.dent && i > 1) stock.add(component.part, color, at(inner, 0), at(inner, i - 1), x);
+  }
+}
+interface Candidate {
+  readonly score: number;
+  readonly center: Vec3;
+  readonly mesh: GalleryMesh;
+}
+/** Keep only twenty samples. No persistent physics body per triangle. */
+export class Ejecta {
+  private readonly candidates: Candidate[] = [];
+  private readonly random: () => number;
+  /** @param serial - Instance event ordinal. @param hit - Current contact.
+   * @param radius - Common display length. @param force - Normalized amount. */
+  constructor(
+    serial: number,
+    private readonly hit: FractureHit,
+    private readonly radius: number,
+    private readonly force: number,
+  ) {
+    this.random = jitter(392389 + serial);
+  }
+  /** @param mesh - Source finish. @param cut - Removed polygon.
+   * @returns Nothing. Even a giant isolated triangle yields many fragments. */
+  sample(mesh: GalleryMesh, cut: Cut) {
+    const { inside, stamp } = cut;
+    const centroid = inside.reduce<Vec3>((p, v) => offset(p, v.p, 1 / inside.length), origin);
+    for (let j = 0; j < inside.length; j++) {
+      const a = at(inside, j).p,
+        b = at(inside, (j + 1) % inside.length).p;
+      const n = cross(sub(a, centroid), sub(b, centroid));
+      const score = dot(n, n) * (0.25 + this.random());
+      if (
+        score < 1e-22 ||
+        (this.candidates.length === 20 && score <= at(this.candidates, 19).score)
+      )
+        continue;
+      const center = offset(centroid, sub(offset(a, sub(b, a), 0.5), centroid), 0.66);
+      const size = 0.48 + this.random() * 0.52;
+      const height = Math.min(stamp.depth, Math.sqrt(Math.hypot(...n)) * 0.34);
+      const normal = unit(n);
+      const positions: number[] = [];
+      const front = [centroid, a, b].map((p) => offset(origin, sub(p, center), size));
+      for (const face of [front, front.map((p) => offset(p, normal, -height))])
+        for (const point of face) positions.push(...point);
+      this.candidates.push({
+        score,
+        center,
+        mesh: {
+          part: mesh.part,
+          material: mesh.material,
+          color: mesh.color,
+          roughness: mesh.roughness ?? 0.8,
+          metallic: mesh.metallic ?? 0,
+          positions: new Float32Array(positions),
+          indices: new Uint16Array([
+            0, 1, 2, 3, 5, 4, 0, 3, 4, 0, 4, 1, 1, 4, 5, 1, 5, 2, 2, 5, 3, 2, 3, 0,
+          ]),
+        },
+      });
+      this.candidates.sort((a, b) => b.score - a.score);
+      if (this.candidates.length > 20) this.candidates.pop();
+    }
+  }
+  /** @returns Local transforms. Motion gravity belongs to the viewer. */
+  emit(): FractureShard[] {
+    const range = () => this.random() * 2 - 1;
+    return this.candidates.map(({ mesh, center }) => {
+      const direction = offset(
+        sub(center, this.hit.point),
+        this.hit.normal,
+        this.radius * (0.23 + this.random()),
+      );
+      const v = offset(direction, [range(), range(), range()], this.radius * 0.36);
+      const multiplier = (0.42 + this.random() * 1.9) * (this.force + 0.35);
+      const speed = (this.radius * multiplier) / Math.max(Math.hypot(...v), 1e-8);
+      return {
+        mesh,
+        position: center,
+        velocity: offset(origin, v, speed),
+        spin: [range() * 4, range() * 4, range() * 4],
+        lifetime: 2.4 + this.random() * 3.1,
+      };
+    });
+  }
+}

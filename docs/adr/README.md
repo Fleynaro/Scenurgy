@@ -9,3 +9,4 @@ This directory records significant architectural decisions, context, rejected al
 - [ADR 0003 — Compose from requirements, not named scenes](0003-demand-led-composition.md): where rules, context, solving and geometry belong; one-lock controls and migration of finite editions.
 
 When adding an ADR, include date, status, authority, context, alternatives, consequences and verification, then link it from the relevant plan and this index. Implementation evidence remains in the [issue register](../PROJECT_ISSUES.md).
+- [ADR 0004 — Opt-in local fracture in the Models viewer](0004-gallery-local-fracture.md): provider-owned data, independent runtime and session-only damage.
