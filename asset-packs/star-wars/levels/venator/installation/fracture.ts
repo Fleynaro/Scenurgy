@@ -247,6 +247,9 @@ export function venatorFracture(
       ...(dent > 0 && { dent }),
       ...(pigment && { coreColor: pigment }),
       ...(breakaway && { breakaway }),
+      // Either command pod can outlive its narrow neck in the artwork.
+      // A surviving pylon foot is not a mount for the pod above the cut.
+      ...((part === "portPod" || part === "starboardPod") && { contactMount: true as const }),
       // Pose-only anchors and fittings suppressed at this LOD carry no
       // triangles. They must never look like already-destroyed supports.
       ...(supports && { supports }),

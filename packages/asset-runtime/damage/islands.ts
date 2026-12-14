@@ -18,6 +18,8 @@ export interface SeparationInput {
   readonly current: Page[][];
   readonly scale: number;
 }
+export const MAX_CARRIER_FACETS = 160000;
+
 interface Group {
   parent: number;
   area: number;
@@ -92,7 +94,8 @@ export function split(input: SeparationInput) {
           if (prior && !released && !edits?.has(k)) continue;
           const f = face(m, i, k, part);
           if (f) facets.push(f);
-          if (facets.length > 160000) throw new RangeError("Fracture carrier budget exceeded");
+          if (facets.length > MAX_CARRIER_FACETS)
+            throw new RangeError("Fracture carrier budget exceeded");
         }
       }
     }

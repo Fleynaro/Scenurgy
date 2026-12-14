@@ -568,3 +568,49 @@ it("keeps the recessed stock behind a departing lip instead of assigning loose w
   s.impact(second, 0.88, 1.25);
   expect(s.pick([80, 400, 44], [0, -1, 0])).toBeUndefined();
 }, 30000);
+
+// The lower pylon and its optically separate command pod share a real edge
+// at the neck. A side cut can remove that edge without consuming the foot.
+// Pick the surviving roof from above, independently of semantic page counts.
+it.each(["near", "mid", "far"])(
+  "releases the whole starboard command pod after its neck is severed at %s",
+  async (lod) => {
+    const model = await inspect({ destructible: true, lod });
+    const owners = (meshes: readonly GalleryMesh[], part: string) =>
+      meshes.some((m) =>
+        m.surfaces
+          ? m.surfaces.some((r) => r.part === part && r.indexCount > 0)
+          : m.part === part && m.indices.length > 0,
+      );
+    const side = [95, 118, -255] as const,
+      inboard = [-1, 0, 0] as const;
+    const below = [0, -1, 0] as const,
+      starboard = [28, 400, -228] as const,
+      port = [-28, 400, -228] as const;
+
+    const intact = createGalleryDamageSession(model);
+    const superficial = intact.pick(side, inboard);
+    if (!superficial) throw Error("Missing pylon");
+    expect(intact.pick(starboard, below)?.part).toBe("starboardPod");
+    const restrained = intact.impact(superficial, 0.38);
+    expect(restrained.detached?.some((p) => owners(p.meshes, "starboardPod"))).not.toBe(true);
+    expect(intact.pick(starboard, below)?.part).toBe("starboardPod");
+
+    const damaged = createGalleryDamageSession(model);
+    const neck = damaged.pick(side, inboard);
+    if (!neck) throw Error("Missing pylon");
+    expect(neck.part).toBe("starboardPylon");
+    const severed = damaged.impact(neck, 0.85, 1.3);
+    // The pod doesn't just vanish: it is removed from picking and uploaded
+    // as one detached body with an impulse that does not require gravity.
+    const groups = severed.detached?.filter((p) => owners(p.meshes, "starboardPod")) ?? [];
+    expect(groups).toHaveLength(1);
+    expect(Math.hypot(...groups[0]!.velocity)).toBeGreaterThan(0);
+    expect(owners(damaged.meshes, "starboardPod")).toBe(false);
+    expect(damaged.pick(starboard, below)?.part).not.toBe("starboardPod");
+    expect(owners(damaged.meshes, "starboardPylon")).toBe(true);
+    expect(damaged.pick(port, below)?.part).toBe("portPod");
+    expect(severed.detached?.some((p) => owners(p.meshes, "portPod"))).toBe(false);
+  },
+  30000,
+);

@@ -38,7 +38,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
   const recipe = model.fracture;
   const { scale } = recipe;
   const core = recipe.components.find((c) => c.solid);
-  const assembly = model.fracture.components.some((c) => c.structure === "root");
+  const assembly = model.fracture.components.some((c) => c.structure === "root" || c.contactMount);
   const { profiles, dependents } = profilesFor(model.fracture);
   let meshes = [...model.meshes];
   const stockCount = meshes.length;

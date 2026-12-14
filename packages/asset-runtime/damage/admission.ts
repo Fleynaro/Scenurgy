@@ -36,7 +36,8 @@ export function profilesFor(recipe: FractureRecipe) {
         throw new RangeError("Invalid fracture clearance");
     }
   }
-  let links = 0;
+  let links = 0,
+    contactMounts = 0;
   const waiting = new Map<string, number>(),
     queue: string[] = [];
   for (const c of recipe.components) {
@@ -60,6 +61,11 @@ export function profilesFor(recipe: FractureRecipe) {
     profiles.set(c.part, c);
     const supports = c.supports ?? [];
     links += supports.length;
+    if (
+      c.contactMount !== undefined &&
+      (c.contactMount !== true || !supports.length || ++contactMounts > 64)
+    )
+      throw new RangeError("Invalid fracture contact mount");
     if (supports.length > 32 || links > 65536 || new Set(supports).size !== supports.length)
       throw new RangeError("Invalid fracture support fanout");
     if (supports.length) waiting.set(c.part, supports.length);

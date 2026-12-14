@@ -20,6 +20,9 @@ export interface FractureComponent {
   readonly breakaway?: boolean;
   /** Fall away after all listed supporting parts are lost. */
   readonly supports?: readonly string[];
+  /** A rigid fitting with a modeled joint follows its last surviving
+   * support contact, even if other surfaces of that support still exist. */
+  readonly contactMount?: true;
   /** Exposed inner stock, sRGB in [0,1]. Never encode lighting. */
   readonly coreColor?: readonly [number, number, number];
 }
