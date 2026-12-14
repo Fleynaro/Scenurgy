@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "scope": "gallery-moving-geometry",
+  "entries": {
+    "furniture/bookcase": {
+      "controls": [
+        "lower door leaves"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/china-cabinet": {
+      "controls": [
+        "glazed and lower door leaves"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/dresser": {
+      "controls": [
+        "drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/filing-cabinet": {
+      "controls": [
+        "steel drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/linen-chest": {
+      "controls": [
+        "lid"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/nightstand": {
+      "controls": [
+        "drawer tray"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/sideboard": {
+      "controls": [
+        "cabinet doors",
+        "drawer trays"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "furniture/wardrobe": {
+      "controls": [
+        "hanging bay door leaves"
+      ],
+      "evidence": "tests/unit/furniture-runtime-storage.test.ts"
+    },
+    "indoor-props/microwave": {
+      "controls": [
+        "door"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/refrigerator": {
+      "controls": [
+        "doors",
+        "freezer drawers"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "indoor-props/tool-case": {
+      "controls": [
+        "lid"
+      ],
+      "evidence": "tests/integration/assets/technical-article-mechanisms.test.ts"
+    },
+    "levels/layout": {
+      "controls": [
+        "independent bulkhead leaves"
+      ],
+      "evidence": "tests/browser/gallery-interactions.spec.ts"
+    },
+    "star-wars/arc-170": {
+      "controls": [
+        "pilot canopy",
+        "navigator canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/delta-7": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/eta-2-jedi-starfighter": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/jedi-temple-assembly": {
+      "controls": [
+        "Council lift cabin, door thresholds closed"
+      ],
+      "evidence": "tests/integration/assets/jedi-temple-lift-motion.test.ts"
+    },
+    "star-wars/jedi-temple-lift": {
+      "controls": [
+        "Council lift cabin, door thresholds closed"
+      ],
+      "evidence": "tests/integration/assets/jedi-temple-lift-motion.test.ts"
+    },
+    "star-wars/lambda": {
+      "controls": [
+        "wing foils"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/naboo-n1-starfighter": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/slave-i": {
+      "controls": [
+        "fitted boarding panels"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/tie-bomber": {
+      "controls": [
+        "cockpit hatch"
+      ],
+      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+    },
+    "star-wars/tie-fighter": {
+      "controls": [
+        "cockpit hatch"
+      ],
+      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+    },
+    "star-wars/tie-interceptor": {
+      "controls": [
+        "cockpit hatch"
+      ],
+      "evidence": "tests/integration/assets/tie-runtime-hatch.test.ts"
+    },
+    "star-wars/venator": {
+      "controls": [
+        "main hangar opening"
+      ],
+      "evidence": "tests/integration/assets/venator-mechanisms.test.ts"
+    },
+    "star-wars/x-wing": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "star-wars/y-wing": {
+      "controls": [
+        "canopy"
+      ],
+      "evidence": "tests/integration/assets/star-wars-boarding-mechanisms.test.ts"
+    },
+    "streetscape/fence": {
+      "controls": [
+        "surveyed gate swing when present"
+      ],
+      "evidence": "tests/integration/assets/fence-gate-mechanisms.test.ts"
+    },
+    "vehicles/civil-aircraft": {
+      "controls": [
+        "hinged or sliding passenger doors",
+        "rigid cargo hatch",
+        "aft ramp"
+      ],
+      "evidence": "tests/integration/assets/aircraft-boarding-mechanisms.test.ts"
+    },
+    "vehicles/modern-car": {
+      "controls": [
+        "hood",
+        "trunk or hatch"
+      ],
+      "evidence": "tests/integration/assets/automobile-closures.test.ts"
+    },
+    "vehicles/modular-train": {
+      "controls": [
+        "boxcar and refrigerated car cargo doors"
+      ],
+      "evidence": "tests/integration/assets/train-door-mechanisms.test.ts"
+    },
+    "vehicles/passenger-bus": {
+      "controls": [
+        "swing, folding, single and split plug doors"
+      ],
+      "evidence": "tests/integration/assets/bus-door-mechanisms.test.ts"
+    }
+  }
+}

@@ -108,3 +108,11 @@ drawers are scaled with the article; the appliance's remaining controls,
 hardware and other doors retain their own frames. All three retain their
 unchanged native static recipe and collider semantics. No power, cooking
 simulation, latching or World access is implied.
+
+[Implemented Gallery evidence](asset-interaction-coverage.json) is tracked
+separately from the candidate inventory. The audit command validates that
+each credited card exists and has a focused witness file. The reported
+`evidencedGalleryCards` is a lower bound for moving Gallery geometry, not
+a count of all implemented gameplay/World interactions. An entry can still
+qualify its supported presets, LOD or geometry variants; each case
+must be checked by the linked test, independently of this inventory guard.

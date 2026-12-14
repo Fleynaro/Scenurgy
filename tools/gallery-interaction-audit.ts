@@ -1,12 +1,9 @@
 // Development-only acceptance guard. Neither World nor the Gallery runtime reads the audit.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { discover } from "../apps/client/gallery/catalog";
-import {
-  discoverWardrobe,
-  type WardrobeModule,
-} from "../apps/client/gallery/wardrobe-registry";
+import { discoverWardrobe, type WardrobeModule } from "../apps/client/gallery/wardrobe-registry";
 
 const classes = ["direct", "composite", "passive", "unresolved"] as const;
 const families = new Set([
@@ -43,20 +40,12 @@ function isClassification(value: unknown): value is Classification {
 
 /** Enumerate the same trusted modules as the Gallery worker without building any asset. */
 const { catalog } = await discoverWardrobe(
-  discover(
-    import.meta.glob<{ default: readonly GalleryBuilder[] }>(
-      "../asset-packs/*/gallery.ts",
-    ),
-  ),
+  discover(import.meta.glob<{ default: readonly GalleryBuilder[] }>("../asset-packs/*/gallery.ts")),
   import.meta.glob<WardrobeModule>("../asset-packs/*/wearables.ts"),
 );
 const path = resolve(process.cwd(), "docs/asset-interaction-audit.json");
 const manifest: unknown = JSON.parse(readFileSync(path, "utf8"));
-if (
-  !isRecord(manifest) ||
-  manifest.schemaVersion !== 1 ||
-  !isRecord(manifest.entries)
-)
+if (!isRecord(manifest) || manifest.schemaVersion !== 1 || !isRecord(manifest.entries))
   throw new Error("Invalid interaction audit schema");
 
 const installed = new Set(catalog.items.map(({ key }) => key));
@@ -93,29 +82,51 @@ for (const [key, entry] of Object.entries(manifest.entries)) {
   }
   const { classification, reason } = entry;
   const declared: readonly unknown[] = entry.families;
-  const hasCandidates =
-    classification === "direct" || classification === "composite";
+  const hasCandidates = classification === "direct" || classification === "composite";
   if (
     hasCandidates !== declared.length > 0 ||
-    declared.some(
-      (family) => typeof family !== "string" || !families.has(family),
-    ) ||
+    declared.some((family) => typeof family !== "string" || !families.has(family)) ||
     new Set(declared).size !== declared.length ||
-    ((!hasCandidates || reason !== undefined) &&
-      (typeof reason !== "string" || !reason.trim()))
+    ((!hasCandidates || reason !== undefined) && (typeof reason !== "string" || !reason.trim()))
   ) {
     errors.push("Invalid families or missing review reason: " + key);
     continue;
   }
   counts[classification]++;
 }
-if (errors.length)
-  throw new Error("Gallery interaction audit failed:\n" + errors.join("\n"));
+// Keep implemented and verified Gallery mechanisms separate from the
+// classification of what could eventually be authored. This is a lower
+// bound from existing tests, never a claim about every candidate or World.
+const coveragePath = resolve(process.cwd(), "docs/asset-interaction-coverage.json");
+const coverage: unknown = JSON.parse(readFileSync(coveragePath, "utf8"));
+if (
+  !isRecord(coverage) ||
+  coverage.schemaVersion !== 1 ||
+  coverage.scope !== "gallery-moving-geometry" ||
+  !isRecord(coverage.entries)
+)
+  throw new Error("Invalid interaction coverage schema");
+const verified = Object.entries(coverage.entries);
+for (const [card, proof] of verified) {
+  if (
+    !installed.has(card) ||
+    !isRecord(proof) ||
+    !Array.isArray(proof.controls) ||
+    !proof.controls.length ||
+    !proof.controls.every((x) => typeof x === "string" && x.trim().length > 0) ||
+    typeof proof.evidence !== "string" ||
+    !/^tests\/[a-z0-9/-]+\.(test|spec)\.ts$/u.test(proof.evidence) ||
+    !existsSync(resolve(process.cwd(), proof.evidence))
+  )
+    errors.push("Invalid enacted Gallery coverage: " + card);
+}
+if (errors.length) throw new Error("Gallery interaction audit failed:\n" + errors.join("\n"));
 console.log(
   JSON.stringify(
     {
       cards: installed.size,
       packs: new Set(catalog.items.map(({ pack }) => pack)).size,
+      evidencedGalleryCards: verified.length,
       ...counts,
     },
     null,
