@@ -9,18 +9,36 @@ const origin: Vec3 = [0, 0, 0];
 const linear = (value: number) =>
   value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 
+/** @param component - Author's sRGB pigment. @returns Linear, unlit albedo. */
+export function pigment(component: FractureComponent): Vec3 {
+  // Unspecified stock is neutral. Only a provider can tint its exposed
+  // material; the shared fallback must not shift the colour of a seam.
+  const [r, g, b] = component.coreColor ?? [0.29, 0.29, 0.29];
+  return [linear(r), linear(g), linear(b)];
+}
+
 /** @param stock - New walls only, never the original outer pigment.
  * @param cut - Clipped polygon on a real face. @param component - Owner profile.
+ * @param lipOnly - Unsupported open stock can have a rim, never an end plate.
  * @returns Nothing. Backfill a shallow dent but leave a true aperture
  * at higher settings. A subsequent contact can remove either. */
-export function expose(stock: SectionStock, cut: Cut, component: FractureComponent) {
+export function expose(
+  stock: SectionStock,
+  cut: Cut,
+  component: FractureComponent,
+  lipOnly = false,
+) {
   const { stamp: s, inside } = cut;
-  const [r, g, b] = component.coreColor ?? [0.28, 0.29, 0.3];
-  const color: Vec3 = [linear(r), linear(g), linear(b)];
+  const color = pigment(component);
+  // A fallback rim belongs to an unsupported film. Do not invent more
+  // stock than its gauge. Independent, non-solid fittings still use
+  // their original section and retain their authored local response.
+  const depth = lipOnly ? Math.min(s.depth, component.thickness) : s.depth;
+  const slope = lipOnly ? Math.min(0.18, (depth / s.radius) * 0.35) : 0.18;
   const inner = inside.map(({ p }) => {
     // Shared displacement welds adjacent sections without an edge search.
     const delta = sub(p, s.point);
-    return offset(offset(p, delta, -0.18), s.normal, -s.depth + 0.18 * dot(delta, s.normal));
+    return offset(offset(p, delta, -slope), s.normal, -depth + slope * dot(delta, s.normal));
   });
   for (let i = 0; i < inside.length; i++) {
     const j = (i + 1) % inside.length,
@@ -32,7 +50,8 @@ export function expose(stock: SectionStock, cut: Cut, component: FractureCompone
       stock.add(component.part, color, a.p, next.p, y);
       stock.add(component.part, color, a.p, y, x);
     }
-    if (s.dent && i > 1) stock.add(component.part, color, at(inner, 0), at(inner, i - 1), x);
+    if (!lipOnly && s.dent && i > 1)
+      stock.add(component.part, color, at(inner, 0), at(inner, i - 1), x);
   }
 }
 interface Candidate {

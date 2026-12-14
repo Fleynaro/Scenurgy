@@ -64,6 +64,8 @@ export interface GalleryBuilder {
   readonly previousSettings?: readonly {
     readonly fields: readonly GalleryField[];
     readonly additions: GalleryValues;
+    /** Explicit keys validated in the old file but discarded on import. */
+    readonly retired?: readonly string[];
   }[];
   readonly name: string;
   readonly description: string;
@@ -105,12 +107,18 @@ export interface GalleryBuilder {
 /** Opt-in close inspection detail. Scalar strength is linear in [0,1]. */
 export interface GalleryDetail {
   /** Grain and weave use asset metres. Fibres follow a supplied growth chart. */
-  readonly kind: "grain" | "fibres" | "weave";
+  readonly kind: "grain" | "fibres" | "weave" | "laminate";
   /** Opt a fibre chart in metres into dense surface pile. From 0 (close cropped)
    * to 1 (long and wispy). Absence keeps discrete combed locks/barbs. */
   readonly nap?: number;
   /** Zero omits relief and pigment variation. */
   readonly strength: number;
+}
+/** @param detail - Active sampler. @returns Width of a supplied flow stream.
+ * Fibres follow a 2D growth chart. A cut reveals a point in the volume
+ * of the original stock, including after a fragment moves or gets recut. */
+export function galleryFlowStride(detail?: GalleryDetail): 2 | 3 {
+  return detail?.kind === "laminate" ? 3 : 2;
 }
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
@@ -148,7 +156,7 @@ export interface GalleryMesh {
   readonly surfaceMap?: GallerySurfaceMap;
   /** Optional PBR microstructure. */
   readonly detail?: GalleryDetail;
-  /** Interleaved cross-fibre and along-fibre coordinates, one pair per vertex. */
+  /** Interleaved fibre UV or exposed-section bind XYZ, see galleryFlowStride. */
   readonly flow?: Float32Array;
   readonly positions: Float32Array;
   readonly normals?: Float32Array;

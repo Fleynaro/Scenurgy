@@ -17,7 +17,9 @@ option already selected. The viewer does not open a damage session for browsing.
 - Drag to look, scroll or use + / − to move, WASD to fly, Q/E to descend/ascend,
   Shift to boost and F to fit. P pauses effects without pausing the camera.
 - Pick an **Impact tool**. Burst and ion pulse keep independent **Power**
-  and **Radius** controls. Gravity affects even fragments already in flight.
+  and **Radius** controls. The surviving body drifts as well as the released
+  assemblies. Gravity affects released material even after launch, not the
+  subject. **Fit** reframes the current moving model; it does not stop it.
 - Choose **Ship ram** to press the surface without cutting a hole. **Strength**
   controls the requested indentation; **Contact area** is a relative area,
   not a length. At 4× the footprint radius doubles, while at 0.25× it halves.
@@ -56,6 +58,39 @@ after drifting 12 reference spans or when superseded by new groups beyond
 the 16-group, 512-draw or 240,000-triangle residency budget. Retiring it
 never heals the model. Sections are visual; later picks refer to the
 surviving object, not the departing pieces.
+### Surviving body motion
+
+The [worker balance cache](balance.ts) estimates the centre of the remaining
+stock from actual triangle area × normalized owner thickness, with a minimum
+gauge for open sheets. At first enable it measures the original batches;
+afterward it only remeasures changed batches and the released sections.
+Sky and new cut walls carry no weight. A finer tessellation or different
+chip budget must not indirectly make an object heavier. The worker sends a
+small local response on effective changes: inward contact and the opposite
+of the estimated momentum of departing groups, plus a moment about the new
+centre for off-axis impacts. This is an inspection approximation, **not**
+a mass-conserving volume or inertia-tensor solver.
+
+[Recoil](recoil.ts) advances one rigid transform for the original subject,
+concealed layers and every replacement draw. Linear and angular speeds are
+bounded at 0.028 spans/s and 0.095 rad/s even on repeated cuts. Changing
+the pivot preserves both its pose and the old velocity at the new centre.
+A released part inherits that instant's orientation, velocity at its own
+centre (including angular motion) and spin, then moves independently in
+the scene. Nothing is re-uploaded on motion alone. Pausing freezes these
+transforms; stepping advances 1/30 second. The Flight group's
+`data-body-drift` reports cumulative centre travel in model units on sparse
+state changes, including freeze and each manual step, not every paint.
+
+The camera ray is transformed into the displayed body frame on input. The
+worker still picks only the edited local geometry. A successful pick locks
+the cue to that local point, even if the body moves before the reply or
+during approach; the burst originates at the current scene point. A miss or
+a refused edit cannot cause recoil. Disarm preserves motion and scars.
+Reset/exit remove the borrowed parent and release the temporary draws.
+
+### Contact and lighting
+
 The [contact guide](contact.ts) adds two reusable, non-pickable draws only
 on the first ram: a small lit tug and a footprint ring. The tug is an
 approach cue, not a second simulated vessel. Its path cannot affect the
@@ -86,7 +121,10 @@ freeze point, on a second impact, after all fragments expire and after reset.
 A second pass covers a paused ram, mid-flight tool change, a wider repeat
 contact and a burst on the changed hull. Both compare reset and intact PNG
 digests from the same browser session. For the bounded draw pool and contact
-aid lifecycle run `npx vitest run tests/unit/gallery-range.test.ts` directly.
+aid lifecycle run `npx vitest run tests/unit/gallery-range.test.ts tests/unit/gallery-recoil.test.ts`.
+The [recoil checks](../../../../tests/unit/gallery-recoil.test.ts) exercise
+re-tessellation, moving-frame repicks, independent assemblies, camera refit,
+and 128 substeps against a single integration interval.
 
 The flight-only checks cover a level corridor and a rigged character with no
 damage capability. The safe-switch regression also cancels a paused approach,

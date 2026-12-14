@@ -66,7 +66,7 @@ The [camera contact sheet](camera-review.jpg) shows the first interior table pre
 [Clear finish](clear-finish.ts) adds an optional pair of analytic strip lights in reflected view space for polished materials. The shader adds linear radiance before tone mapping. It has no texture, geometry or extra draw pass. The cache key includes the finish strength. Cards and material slots keep the underlying finish and optical behaviour.
 
 [Microstructure](microstructure.ts) is an optional GLSL extension on the existing
-PBR draw. It adds filtered pigment and tangent-plane relief for three
+PBR draw. It adds filtered pigment and tangent-plane relief for four
 [SDK finish choices](../../../../packages/asset-sdk/README.md#close-range-finishes).
 The plugin class key separates programs even if a garment and its wearer have
 identical swatches. A dedicated immutable attribute follows skinning and sparse
@@ -80,6 +80,24 @@ the return to Standard and separate these effects from ordinary hair.
 Mesh disposal releases the attribute. The CPU thumbnail retains the base pigment. Lower
 character LODs omit this effect. The shader is an approximation of fine surface
 variation and does not simulate subsurface transport or translucent fibres.
+
+### Exposed laminate
+
+Only a mesh requesting `detail.kind: "laminate"` uses the
+[folded-stock shader](laminate.ts). The damage projection supplies a
+three-component chart in original material pitches. A buckled matrix,
+bounded strips in three independently oriented fields and broken strands
+share that chart. There is no per-component atlas or projected lighting.
+The material owner chooses pigment; the shader modulates it by a scalar.
+
+The fragment program differentiates each height band **before** applying
+its pixel-footprint filter. A reciprocal surface basis converts those
+slopes to a world normal even under oblique lighting. HD adds small filings
+to the same material pass; the tier never alters geometry or section
+topology. This costs fragment arithmetic only on exposed stock. It is not
+parallax, self-occlusion or silhouette displacement. See the
+[lighting comparison](../../../../asset-packs/star-wars/spacecraft/ships/venator/README.md#solid-sections-in-models)
+and [material program tests](../../../../tests/unit/gallery-microstructure.test.ts).
 
 ## Procedural preview layer
 

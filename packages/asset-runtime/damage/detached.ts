@@ -1,8 +1,11 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { at, jitter, offset, sub, unit } from "./geometry";
+import { bindLining } from "./lining";
 import { project } from "./projection";
 import { split, type SeparationInput } from "./islands";
+import { unmounted, releasePassengers } from "./passengers";
+import { releaseMounts } from "./mounts";
 import type { DetachedSection, FractureHit } from "./types";
 import type { Page } from "./survey";
 import type { Cut } from "./section";
@@ -77,8 +80,12 @@ export function separate(
   revision: number,
 ) {
   const { original, pages, next, current, profiles, dropped, drafts, scale } = input;
-  const tags = split(input),
+  const passengers = unmounted(profiles);
+  const { tags, carriers } = split(input, passengers.size > 0),
     pieces = new Map<string | number, Piece>();
+  releaseMounts(input, tags);
+  if (carriers && passengers.size) releasePassengers(input, tags, carriers, passengers);
+  const sections = bindLining(input, tags);
   let total = 0;
   function append(id: string | number, draw: number, mesh: GalleryMesh) {
     const n = mesh.indices.length / 3;
@@ -124,6 +131,7 @@ export function separate(
     next[draw] = project(m, groups.get(0) ?? [], empty, none);
     for (const [id, list] of groups) if (id) append(id, draw, project(m, list, empty, none));
   }
+  for (const [id, mesh] of sections) append(id, input.stockCount, mesh);
   // Explicit support loss is independent of a cut through connected stock.
   // Reuse the surviving subset of a dropped assembly, excluding the actual
   // missing polygons; collapse its attachment chain into a single group.

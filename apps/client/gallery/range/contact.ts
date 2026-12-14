@@ -5,6 +5,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { FlightHost } from "./host";
 
 // A little range-only survey tug. All of its facets are one ordinary lit
@@ -94,9 +95,13 @@ function tug(): GalleryMesh {
 }
 
 /** @param host - Existing Models stage. Neither marker participates in picking.
+ * @param frame - Parent in which the worker supplied the local contact.
  * @returns One reusable approach animation and contact footprint. The actual
  * surface response belongs exclusively to the worker, not this illustration. */
-export function contactGuide(host: Pick<FlightHost, "scene" | "group" | "upload">) {
+export function contactGuide(
+  host: Pick<FlightHost, "scene" | "group" | "upload">,
+  frame?: TransformNode,
+) {
   const body = new Mesh("Flight · survey tug", host.scene);
   host.upload(body, tug());
   const ring = CreateTorus(
@@ -110,6 +115,7 @@ export function contactGuide(host: Pick<FlightHost, "scene" | "group" | "upload"
   edge.disableDepthWrite = true;
   ring.material = edge;
   for (const mesh of [ring, body]) {
+    if (frame) mesh.parent = frame;
     mesh.isPickable = false;
     mesh.renderingGroupId = host.group;
     mesh.setEnabled(false);

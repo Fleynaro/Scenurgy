@@ -3,6 +3,7 @@ import {
   type GalleryDamageSession,
   type FractureHit,
 } from "@scenurgy/asset-runtime";
+import { bodyBalance } from "./range/balance";
 import { installation } from "../composition/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
 import { rigBuffers } from "@scenurgy/asset-sdk";
@@ -29,7 +30,12 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 // never a second pool or a mutation of the displayed model or signed World.
 // A late close from a cancelled preview must not release a newer one.
 let range:
-  | { epoch: number; damage: GalleryDamageSession; hit: FractureHit | undefined }
+  | {
+      epoch: number;
+      damage: GalleryDamageSession;
+      balance: ReturnType<typeof bodyBalance>;
+      hit: FractureHit | undefined;
+    }
   | undefined;
 
 /** @param model - Validated, ephemeral geometry. @param spin - Encode only one initial view
@@ -98,7 +104,11 @@ async function run(task: Task): Promise<void> {
           ...group,
           meshes: group.meshes.map(resident),
         }));
-        send({ kind: task.kind, delta: { ...delta, changed, ...(detached ? { detached } : {}) } });
+        send({
+          kind: task.kind,
+          response: range.balance(delta, hit, task.intensity),
+          delta: { ...delta, changed, ...(detached ? { detached } : {}) },
+        });
       }
       return;
     }
@@ -163,7 +173,13 @@ async function run(task: Task): Promise<void> {
       }
       const extra = model.meshes.slice(task.prefix.length);
       const damage = createGalleryDamageSession(model);
-      range = { epoch: task.token, damage, hit: undefined };
+      if (!model.fracture) throw Error("Missing damage projection.");
+      range = {
+        epoch: task.token,
+        damage,
+        balance: bodyBalance(model.fracture, model.meshes),
+        hit: undefined,
+      };
       send({ kind: task.kind, epoch: task.token, scale: damage.scale, extra });
       return;
     }

@@ -13,7 +13,7 @@ import { buildAssemblies, decodeExterior, prepareExterior } from "../../shared/e
 import type { ExteriorRecipe } from "../../shared/exterior";
 import { commandIsland } from "./bridge";
 import type { Part } from "../cruiser/materials";
-import { engineBank } from "./drives";
+import { inspectionEngineBank } from "./drives";
 import { venatorSockets } from "./mounts";
 import { refitConstruction, refitLimits } from "./refit-construction";
 import { shutters, upperHull } from "./refit-deck";
@@ -106,7 +106,14 @@ export class VenatorRefitBuilder
         ["hangar", shutters],
         ["bridge", towers],
         ["keel", ventral],
-        ["engines", engineBank],
+        [
+          "engines",
+          (m) => {
+            inspectionEngineBank(m, (part) => {
+              m.use(part);
+            });
+          },
+        ],
       ],
       input,
       control,

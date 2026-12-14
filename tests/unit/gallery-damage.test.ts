@@ -139,6 +139,27 @@ describe("Gallery fracture • local surface transactions", () => {
     sturdy.impact(dent, 0.3);
     expect(sturdy.pick([0, 0, 2], [0, 0, -1])).toBeUndefined();
   });
+  it.each([true, false])(
+    "discards a swallowed panel’s unsupported floor, not its namesake’s intact recess (root: %s)",
+    (root) => {
+      const state = createGalleryDamageSession(
+        build(
+          [sheet("plate", 0, 0, 0.08), sheet("plate", 0, 2, 0.9)],
+          [profile("plate", { toughness: 1, ...(root ? { structure: "root" } : {}) })],
+        ),
+      );
+      state.impact(above(state, 2), 0.55);
+      const retained = above(state, 2);
+      expect(retained.mesh).toBe(2);
+      expect(retained.point[2]).toBeLessThan(0);
+      // Both recesses share the same owner and draw. Only the small one
+      // loses its entire perimeter; it must not leave a pickable wafer.
+      state.impact(above(state), 0.55);
+      expect(state.pick([0, 0, 4], [0, 0, -1])).toBeUndefined();
+      expect(above(state, 2).point).toEqual(retained.point);
+      expect(above(state, 2).mesh).toBe(2);
+    },
+  );
   it("keeps disjoint exact owners in the same draw with independent responses", () => {
     const slot = parseLocalId("outer", "/test");
     const state = createGalleryDamageSession(

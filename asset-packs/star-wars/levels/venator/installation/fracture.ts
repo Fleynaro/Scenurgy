@@ -4,11 +4,13 @@ import type {
   FractureRecipe,
   GalleryMesh,
 } from "@scenurgy/asset-sdk";
+import { driveParts } from "../../../spacecraft/ships/venator/drives";
 import type { RefitSkin } from "../../../spacecraft/ships/venator/refit-skin";
 import type { VenatorRefitParameters } from "../../../spacecraft/ships/venator/refit";
 import type { Role as HangarRole } from "../../invisible-hand/main-hangar/identity";
 import type { BridgeRole } from "../bridge/identity";
-import type { CompartmentMember } from "./compartments";
+import { metres } from "../../../spacecraft/ships/cruiser/mesh";
+import { venatorDatums, venatorSockets, waistBack } from "../../../spacecraft/ships/venator/mounts";
 import type { FrameMember } from "./framing";
 import { scopedLevelId } from "../../shared/assembly";
 
@@ -24,6 +26,21 @@ type Stock = readonly [
   pigment?: FractureComponent["coreColor"],
   detachable?: true,
 ];
+/** @param color - Optional stock pigment in the provider's sRGB palette.
+ * @returns Neutral pigment for the exposed monolithic stock only. */
+function cutMetal(
+  color: FractureComponent["coreColor"],
+): NonNullable<FractureComponent["coreColor"]> {
+  // An exposed solid reveals carbonised backing, not the lacquer on its skin.
+  // Keep the value contrast between stocks without blue or copper filaments.
+  // Independently modelled open framing retains its own authored materials.
+  const [r, g, b] = color ?? [0.28, 0.29, 0.3];
+  // Match the authored two-decimal palette. Thousands of mounted small
+  // fittings should not carry redundant fractional tails in the packet.
+  const gray = Math.round(19.5 + 43 * (0.21 * r + 0.72 * g + 0.07 * b)) / 100;
+  return [gray, gray, gray];
+}
+
 // The fourth channel is the visible give under a blunt *game* contact,
 // not a real material coefficient or the inverse of fracture resistance.
 // For example, a brittle pane chips easily but should not stretch like foil.
@@ -32,6 +49,7 @@ const plating = (dent: number): Stock => [0.88, 7.5, 0.42, dent, [0.18, 0.21, 0.
 const armour = plating(0.8);
 const spine = plating(0.66);
 const spar: Stock = [0.77, 3.8, 0.32, 0.28, [0.29, 0.31, 0.34]];
+const drive: Stock = [0.51, 2.7, 0.85, 0.32, [0.2, 0.16, 0.14]];
 const casing: Stock = [0.56, 1.75, 0.68, 0.78, [0.23, 0.25, 0.27]];
 const rack: Stock = [0.36, 0.72, 0.91, 0.6, [0.28, 0.21, 0.15]];
 const glass: Stock = [0.17, 0.18, 0.98, 0, [0.39, 0.57, 0.63], true];
@@ -55,13 +73,20 @@ const loadPaths = {
   bridge: "carrier",
   portPylon: "carrier",
   starboardPylon: "carrier",
+  // The raked spine crosses the actual stern plate at z=-355. Its distal
+  // shell can lose every seam even while the transom and flanges survive.
+  // Keep those appliqués out of the structural graph.
+  sternYoke: "carrier",
 } as const satisfies Partial<Record<ShellPart, FractureComponent["structure"]>>;
 const structure: Readonly<Partial<Record<string, FractureComponent["structure"]>>> = loadPaths;
+const driveOwners = new Set<string>(driveParts);
 
 /** The physical carrier differs from optical grouping: each command pod sits
  * on its own pylon, not directly on the common bridge. The two chains must
  * remain independent even though both use the very same glazing material. */
-function shellStock(p: VenatorRefitParameters): Record<ShellPart, Mount> {
+function shellStock(
+  p: VenatorRefitParameters,
+): Record<Exclude<ShellPart, (typeof driveParts)[number]>, Mount> {
   // More ribs stiffen a shutter but do not thicken the decorative skin.
   // Across the allowed 6–48 ribs, leaf give falls from 88% to 46%.
   // Even the stiffest infill yields more readily than a rib itself.
@@ -102,9 +127,9 @@ function shellStock(p: VenatorRefitParameters): Record<ShellPart, Mount> {
     dockRim: [spar, "keel"],
     dockCeiling: [casing, "keel"],
     serviceTrench: [rack, "keel"],
-    // Eight outlets share one optical owner. A single lost nozzle should
-    // therefore leave a ragged local cut rather than discard the drive bank.
-    engines: [[0.51, 2.7, 0.85, 0.32, [0.2, 0.16, 0.14]], "hull"],
+    // Equal stock does not imply that these independent pieces move together.
+    engines: [drive, "hull"],
+    sternYoke: [drive, "hull"],
   };
 }
 
@@ -168,7 +193,6 @@ interface RoomStock {
  * @param meshes - The exact assembled draw list for this LOD.
  * @param rooms - Borrowed construction tables of the installed rooms only.
  * @param frame - Only enabled, physically present members.
- * @param lining - Optional interior members in the same local frame.
  * @returns Plain transferable records, one per visible owner. No mesh,
  * material, collider, pose or pre-tessellated fragment is copied here. */
 export function venatorFracture(
@@ -176,7 +200,6 @@ export function venatorFracture(
   meshes: readonly GalleryMesh[],
   rooms: readonly RoomStock[],
   frame?: readonly FrameMember[],
-  lining?: readonly CompartmentMember[],
 ): FractureRecipe {
   const visible = new Set<string>();
   for (const mesh of meshes) {
@@ -186,34 +209,68 @@ export function venatorFracture(
   }
 
   const components: FractureComponent[] = [];
+  // The explicitly installed open lattice remains inspectable. The default
+  // solid edition has no pre-existing interior mesh. These covering skins
+  // bound one core; doors, applied details and occupants are independent.
+  const solid = new Set<ShellPart>([
+    "hull",
+    "keel",
+    "portWing",
+    "starboardWing",
+    "bridge",
+    "portPylon",
+    "starboardPylon",
+    // A recessed belt is also the side wall, not just a rack mounted on
+    // a continuous plate. It must be cut against the very same planes as
+    // the sloped armour above and below. The sleeves themselves still
+    // reserve real empty space at both lateral mouths.
+    "portServiceBank",
+    "starboardServiceBank",
+    "portWaistFrame",
+    "waistFrame",
+    "serviceTrench",
+    "dockCeiling",
+    "dockRim",
+  ]);
 
   function add(
     part: string,
     [toughness, depth, roughness, dent, coreColor, breakaway]: Stock,
-    support?: string,
+    support?: string | readonly string[],
     anchor?: readonly ShellPart[],
   ) {
     if (!visible.has(part)) return;
-    const supports = support && visible.has(support) ? [support] : anchor;
+    const candidates = typeof support === "string" ? [support] : support;
+    const supports = candidates?.filter((id) => visible.has(id));
+    const structureKind = driveOwners.has(part) ? "carrier" : structure[part];
+    // Keep neutral, unpainted room fittings on the shared default.
+    const pigment = frame || (anchor && !coreColor) ? coreColor : cutMetal(coreColor);
     components.push({
       part,
       toughness,
-      ...(structure[part] && { structure: structure[part] }),
+      ...(!frame && solid.has(part as ShellPart) && { solid: true }),
+      ...(structureKind && { structure: structureKind }),
       // Scale in integer drawing millimetres before division. Keeps decimals
       // stable across editor lengths and avoids long float tails in exports.
       thickness: (Math.round(depth * 1000) * p.length) / 1_000_000,
       roughness,
       // Rigid lenses, panes and small fittings use the default stiff contact.
       ...(dent > 0 && { dent }),
-      ...(coreColor && { coreColor }),
+      ...(pigment && { coreColor: pigment }),
       ...(breakaway && { breakaway }),
+      // Either command pod can outlive its narrow neck in the artwork.
+      // A surviving pylon foot is not a mount for the pod above the cut.
+      ...((part === "portPod" || part === "starboardPod" || driveOwners.has(part)) && {
+        contactMount: true as const,
+      }),
       // Pose-only anchors and fittings suppressed at this LOD carry no
       // triangles. They must never look like already-destroyed supports.
-      ...(supports && { supports }),
+      ...(supports?.length ? { supports } : anchor && { supports: anchor }),
     });
   }
 
   for (const [part, [stock, support]] of Object.entries(shellStock(p))) add(part, stock, support);
+  for (const part of driveParts) add(part, drive, ["hull", "engines"]);
   for (const room of rooms) {
     const anchor = roomAnchors[room.id];
     if (!visible.has(anchor[0])) throw Error("Missing Venator room mount: " + room.id);
@@ -234,19 +291,35 @@ export function venatorFracture(
     };
     for (const member of frame) add(member.part, frameStock[member.role], member.anchor);
   }
-  if (lining) {
-    // A service deck can remain inside a breached outer sheet, but is not
-    // an extra bridge tying together two otherwise separate hull islands.
-    const inside: Record<CompartmentMember["role"], Stock> = {
-      deck: [0.98, 0.65, 0.39, 0.34],
-      wall: [0.91, 0.56, 0.54, 0.5],
-      machinery: [0.75, 0.37, 0.45, 0.26],
-      cargo: [0.59, 0.31, 0.58, 0.49, undefined, true],
-      lamp: optical,
-    };
-    for (const member of lining) add(member.part, inside[member.role], member.support);
-  }
   if (components.length !== visible.size)
     throw Error("Venator fracture recipe is missing a visible construction owner");
-  return { scale: p.length, components };
+  if (frame) return { scale: p.length, components };
+  const [, mainY, mainZ] = venatorDatums.main,
+    [aftX, aftY, aftZ] = venatorDatums.aft;
+  const main = venatorSockets.main,
+    aft = venatorSockets.aft;
+  const width = p.includeInteriors ? main.width / 2 : main.clearWidth / 2 + 0.3;
+  const depth = main.depth / 2;
+  // Clearance is a negative volume, never a source of filling. Register
+  // the sleeves of both lateral mouths and the upward-open flight well.
+  // A fitted room has a wider working envelope than the exterior reveal.
+  const clearances = [
+    { min: metres(p, [-width, mainY, mainZ - depth]), max: metres(p, [width, 100, mainZ + depth]) },
+    ...([-1, 1] as const).map((side) => {
+      const fitted = side === 1 && p.includeInteriors;
+      const limit = fitted ? aftX - aft.depth / 2 : waistBack;
+      const half = (fitted ? aft.width : aft.clearWidth) / 2;
+      return {
+        min: metres(p, [side < 0 ? -150 : limit, aftY, aftZ - half]),
+        max: metres(p, [
+          side < 0 ? -limit : 150,
+          aftY + (fitted ? aft.height : aft.clearHeight),
+          aftZ + half,
+        ]),
+      };
+    }),
+  ];
+  // Six metres per course in the reference drawing. This is a UV scale,
+  // not physical hardware, scene lighting or a second set of decks.
+  return { scale: p.length, components, section: { pitch: p.length * 0.006, clearances } };
 }

@@ -1,3 +1,4 @@
+import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import type { FlightHost, FlightLayer } from "../range/host";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -291,7 +292,11 @@ export function createViewer(
       result.metallic = source.metallic ?? 0;
       if (source.detail?.strength) {
         const detail = new Microstructure(result, source.detail, quality.tier === "hd");
-        if (source.detail.kind === "weave" || source.detail.nap !== undefined)
+        if (
+          source.detail.kind === "weave" ||
+          source.detail.kind === "laminate" ||
+          source.detail.nap !== undefined
+        )
           finishLeases.push(detail);
       }
       if (source.clearFinish && source.clearFinish > 0)
@@ -597,7 +602,7 @@ export function createViewer(
         "detailCoord",
         source.flow ?? source.positions,
         false,
-        source.flow ? 2 : 3,
+        source.flow ? galleryFlowStride(source.detail) : 3,
       );
     mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
     // Concentric transparent shells share a centre. Use an explicit final
@@ -832,6 +837,11 @@ export function createViewer(
             }
             if (draws.length) dirty();
           },
+          // Sky geometry follows the eye, never the moving subject.
+          stock: () => [
+            ...items.filter(({ source }) => !source.background).map(({ mesh }) => mesh),
+            ...extra,
+          ],
           original,
           upload: (mesh, source, index) => {
             geometry(mesh, source);

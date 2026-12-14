@@ -1,3 +1,4 @@
+import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { finiteTriple } from "./geometry";
 import type { FractureComponent, FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
 const structure = new Set<string>(["root", "carrier", "trim"]);
@@ -9,7 +10,34 @@ export function profilesFor(recipe: FractureRecipe) {
   const dependents = new Map<string, string[]>();
   if (!(recipe.scale > 0) || !Number.isFinite(recipe.scale) || recipe.components.length > 32768)
     throw new RangeError("Invalid fracture scale or component budget");
-  let links = 0;
+  const { section } = recipe;
+  if (section !== undefined) {
+    if (
+      typeof section !== "object" ||
+      Object.is(section, null) ||
+      !Number.isFinite(section.pitch) ||
+      section.pitch < recipe.scale * 1e-6 ||
+      section.pitch > recipe.scale
+    )
+      throw new RangeError("Invalid fracture section");
+    const boxes = section.clearances;
+    if (boxes !== undefined) {
+      const malformed = (box: (typeof boxes)[number]) => {
+        const { min, max } = box;
+        return (
+          !finiteTriple(min) ||
+          !finiteTriple(max) ||
+          min[0] >= max[0] ||
+          min[1] >= max[1] ||
+          min[2] >= max[2]
+        );
+      };
+      if (!Array.isArray(boxes) || boxes.length > 32 || boxes.some(malformed))
+        throw new RangeError("Invalid fracture clearance");
+    }
+  }
+  let links = 0,
+    contactMounts = 0;
   const waiting = new Map<string, number>(),
     queue: string[] = [];
   for (const c of recipe.components) {
@@ -19,6 +47,7 @@ export function profilesFor(recipe: FractureRecipe) {
       c.part.length > 512 ||
       profiles.has(c.part) ||
       !normalized(c.toughness) ||
+      (c.solid !== undefined && (typeof c.solid !== "boolean" || (c.solid && !section))) ||
       (c.structure !== undefined && !structure.has(c.structure)) ||
       (c.dent !== undefined && !normalized(c.dent)) ||
       !normalized(c.roughness) ||
@@ -32,6 +61,11 @@ export function profilesFor(recipe: FractureRecipe) {
     profiles.set(c.part, c);
     const supports = c.supports ?? [];
     links += supports.length;
+    if (
+      c.contactMount !== undefined &&
+      (c.contactMount !== true || !supports.length || ++contactMounts > 64)
+    )
+      throw new RangeError("Invalid fracture contact mount");
     if (supports.length > 32 || links > 65536 || new Set(supports).size !== supports.length)
       throw new RangeError("Invalid fracture support fanout");
     if (supports.length) waiting.set(c.part, supports.length);
@@ -72,7 +106,8 @@ export function admitDraws(meshes: readonly GalleryMesh[]) {
       (m.normals && m.normals.length !== 3 * n) ||
       (m.colors && m.colors.length !== 4 * n) ||
       (m.surfaceMap && m.surfaceMap.uv.length !== 2 * n) ||
-      (m.flow && m.flow.length !== 2 * n)
+      (m.flow &&
+        (m.flow.length !== galleryFlowStride(m.detail) * n || !m.flow.every(Number.isFinite)))
     )
       throw new RangeError("Invalid rigid fracture draw or geometry budget");
   }

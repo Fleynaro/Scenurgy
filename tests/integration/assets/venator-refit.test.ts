@@ -206,7 +206,9 @@ describe("Venator flight-deck refit", () => {
         last = count;
         const d = draws(p, built);
         expect(new Set(d.map((r) => r.part))).toEqual(
-          new Set(p.construction.parts.map((v) => v.id)),
+          new Set(
+            p.construction.parts.filter((v) => level < 2 || v.id !== "engines").map((v) => v.id),
+          ),
         );
         expect(d.some((r) => r.appearance === "star-wars:vnt-window")).toBe(false);
         expect(geometryDigest(await build(structuredClone(p), level))).toBe(geometryDigest(built));

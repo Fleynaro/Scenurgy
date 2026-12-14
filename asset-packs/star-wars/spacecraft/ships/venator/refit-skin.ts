@@ -5,11 +5,13 @@ import type { Part } from "../cruiser/materials";
 import { parts } from "../cruiser/materials";
 import type { VenatorRefitParameters } from "./refit-parameters";
 import { Skin } from "./skin";
+import { driveParts } from "./drives";
 
 /** The original assemblies retain their roles; new features share their
  * parent's buffers, not its pick identity. Each component uses ship-local
  * coordinates just like the plates, so its transform is the identity. */
 const children = {
+  sternYoke: ["VenatorSternYoke", "engines"],
   portLeaf: ["VenatorShutter", "hangar"],
   starboardLeaf: ["VenatorShutter", "hangar"],
   portGallery: ["VenatorGallery", "hangar"],
@@ -32,13 +34,15 @@ const children = {
   portVisor: ["VenatorViewport", "portPod"],
   starboardVisor: ["VenatorViewport", "starboardPod"],
 } as const;
-type Child = keyof typeof children;
+type DrivePart = (typeof driveParts)[number];
+type Child = keyof typeof children | DrivePart;
 
 /** Ship-local triangles can be independently named within the same draw. */
 export const refitParts = [
   ...Object.entries(parts).map(([id, type]) => ({ id, type, parent: id === "hull" ? "" : "hull" })),
+  ...driveParts.map((id) => ({ id, type: "VenatorDrive", parent: "engines" })),
   ...Object.keys(children).map((id) => {
-    const [type, parent] = children[id as Child];
+    const [type, parent] = children[id as keyof typeof children];
     return { id, type, parent };
   }),
 ];
@@ -56,6 +60,7 @@ export const refitSymbols: readonly SymbolDefinition[] = [
     new Set(Object.values(children).map(([type]) => type)),
     (label): SymbolDefinition => ({ id: starKey(label), kind: "type", label }),
   ),
+  { id: starKey("VenatorDrive"), kind: "type", label: "Venator drive" },
   ...Object.values(socketNames).map(
     (label): SymbolDefinition => ({ id: starKey(label), kind: "value", label }),
   ),

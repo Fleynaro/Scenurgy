@@ -1,3 +1,4 @@
+import { laminateTools, laminateFinish } from "./laminate";
 import type { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -15,7 +16,7 @@ export class Microstructure extends MaterialPluginBase {
   private readonly detail?: GalleryDetail;
   /** @param material - Viewer-owned PBR instance.
    * @param detail - Bounded presentation controls, independent of collision and opacity.
-   * @param hd - Enable the additional yarn or pile bands on eligible swatches. */
+   * @param hd - Resolve finer yarn, fur pile or torn metal in the inspection tier. */
   constructor(
     material: PBRMaterial,
     detail: GalleryDetail,
@@ -28,21 +29,30 @@ export class Microstructure extends MaterialPluginBase {
       ["SCENURGY_DETAIL_" + detail.kind.toUpperCase()]: true,
       ...(detail.nap !== undefined && { SCENURGY_PILE: true }),
       ...((detail.kind === "weave" || detail.nap !== undefined) && { SCENURGY_BUNDLE_HD: false }),
+      ...(detail.kind === "laminate" && { SCENURGY_LAMINATE_HD: false }),
     };
     super(material, "Microstructure_" + detail.kind, 192, defines, true, true);
     this.detail = detail;
   }
 
-  /** @param hd - Only recompute the program on a relevant tier transition. */
+  /** @param hd - Recompile only finishes with fine detail on a tier transition. */
   public setQuality(hd: boolean) {
-    if (this.hd === hd || (this.detail?.kind !== "weave" && this.detail?.nap === undefined)) return;
+    if (
+      this.hd === hd ||
+      (this.detail?.kind !== "weave" &&
+        this.detail?.kind !== "laminate" &&
+        this.detail?.nap === undefined)
+    )
+      return;
     this.hd = hd;
     this.markAllDefinesAsDirty();
   }
-  /** @param defines - Share an HD program across all swatches of a given kind. */
+
+  /** @param defines - Share one extra program per quality-aware finish, not per strength. */
   public override prepareDefines(defines: MaterialDefines) {
     if (this.detail?.kind === "weave" || this.detail?.nap !== undefined)
       defines.SCENURGY_BUNDLE_HD = this.hd;
+    if (this.detail?.kind === "laminate") defines.SCENURGY_LAMINATE_HD = this.hd;
   }
 
   /** @returns A distinct Babylon effect define per GLSL program. The base
@@ -90,6 +100,12 @@ export class Microstructure extends MaterialPluginBase {
         CUSTOM_VERTEX_UPDATE_POSITION: "detailPoint=detailCoord;",
       };
     if (stage !== "fragment") return null;
+    if (this.detail?.kind === "laminate") {
+      return {
+        CUSTOM_FRAGMENT_DEFINITIONS: vary + noise + laminateTools,
+        CUSTOM_FRAGMENT_BEFORE_LIGHTS: laminateFinish,
+      };
+    }
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: vary + noise,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS:
@@ -147,7 +163,7 @@ vec3 pileBand(vec2 uv,float layer) {
 /** Frequencies are art-directed in millimetres for the coarse relief.
  * As the pixel footprint grows, fade each band before it aliases. The last
  * channel is a shallow slope field, so a close-up catches moving light. */
-const pattern: Record<GalleryDetail["kind"], string> = {
+const pattern: Record<Exclude<GalleryDetail["kind"], "laminate">, string> = {
   // About 1 mm of fine grain over 3 and 9 mm pigment variations.
   // The green channel varies most to suggest local warmth in a dielectric.
   grain: `

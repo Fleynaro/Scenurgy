@@ -1,3 +1,4 @@
+import { rotate, type MovingBody } from "./recoil";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -20,7 +21,8 @@ export function drift(
   velocity.scaleAndAddToRef(dt, node.position);
   node.position.y -= (pull * dt * dt) / 2;
   velocity.y -= pull * dt;
-  spin.scaleAndAddToRef(dt, node.rotation);
+  if (node.rotationQuaternion) rotate(node.rotationQuaternion, spin, dt);
+  else spin.scaleAndAddToRef(dt, node.rotation);
 }
 
 interface Assembly {
@@ -38,10 +40,15 @@ const maxGroups = 16,
 
 /** @param host - A single model's existing PBR stage.
  * @param scale - Reference span, independent of world coordinates or camera.
+ * @param body - Optional moving parent sampled only at release.
  * @returns An ordered residency pool. Sections never consume the short-lived
  * chip slots, shrink on a timer, or return to the intact model when retired.
  * Each material stream is uploaded once, not at the animation frequency. */
-export function detachedSections(host: Pick<FlightHost, "scene" | "upload">, scale: number) {
+export function detachedSections(
+  host: Pick<FlightHost, "scene" | "upload">,
+  scale: number,
+  body?: MovingBody,
+) {
   const groups: Assembly[] = [];
   const reachSquared = (12 * scale) ** 2;
   let residentDraws = 0,
@@ -74,7 +81,10 @@ export function detachedSections(host: Pick<FlightHost, "scene" | "upload">, sca
     )
       retire(0);
     const pivot = new TransformNode("Flight · detached section", host.scene);
-    pivot.position.set(...section.position);
+    const velocity = new Vector3(...section.velocity),
+      spin = new Vector3(...section.spin);
+    if (body) body.release(pivot, section.position, velocity, spin);
+    else pivot.position.set(...section.position);
     try {
       for (const [i, source] of section.meshes.entries()) {
         const mesh = new Mesh("Flight · detached " + source.part, host.scene);
@@ -90,8 +100,8 @@ export function detachedSections(host: Pick<FlightHost, "scene" | "upload">, sca
     groups.push({
       pivot,
       origin: pivot.position.clone(),
-      velocity: new Vector3(...section.velocity),
-      spin: new Vector3(...section.spin),
+      velocity,
+      spin,
       draws,
       triangles,
     });

@@ -72,11 +72,11 @@ SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 node 
 
 **Destructible** (`destructible`, boolean, default `false`) adds a
 [fracture recipe](../../../levels/venator/installation/fracture.ts) to the
-inspection build. This is independent of **Generate interiors**. It can
-append the optional service decks below, but never pre-cuts fragments or
-changes the existing draws. With the switch off there is no fracture
-property and no service-deck geometry. Older settings retain their prior
-damage preference. Neither signed World geometry nor saved levels change.
+inspection build. This is independent of **Generate interiors**. It adds no
+geometry to the intact model. Older settings retain their damage preference.
+The previous Basic compartments checkbox is retired: both values still
+import but neither adds partitions. Neither the signed World geometry nor
+the separately mounted levels change.
 
 The recipe references the actual triangle-range owners, not whole paint
 batches. Plating exposes a deep alloy section; ribbed doors, service banks,
@@ -86,10 +86,9 @@ than floating in place when it separates. **Dorsal door ribs** also changes
 both the resistance and the flexibility of each shutter. Simulated damage
 belongs to the current inspection session, not to the intact builder preset.
 
-With **Basic compartments** off and no framing, the exterior has 28 response
-records (4,119 bytes as UTF-8 JSON). With the default service decks and no
-framing or installed rooms, Near has 490 records (83,308 bytes). This is
-metadata, separate from geometry upload and runtime working memory.
+The default Near exterior has 37 response records (6,350 bytes total as UTF-8
+JSON, including the section recipe). The Near build has 41,874 triangles in
+73 model draws, with or without damage enabled.
 
 **Try it:** open the Venator card and select **Flight mode**, then check
 **Enable damage**. The range requests the opt-in recipe for the active settings without changing
@@ -138,47 +137,70 @@ at 1.00× area](ram-dent.jpg) is narrower than the next 4.00× contact.
 The images show one sequence, not an independent measurement of footprint
 versus strength; the latter is verified by the geometry tests.
 
-### Basic compartments in Models
+### Solid sections in Models
 
-**Interiors → Basic compartments** (`compartments`, default `true`) takes
-effect only on a damage-enabled build. Ordinary inspection loads none of
-these draws. Switch it off to study the outer shell or ribs alone.
-[Compartment geometry](../../../levels/venator/installation/compartments.ts)
-is built **before** damage, never drawn as a flat cap over a hole.
+The eight drive housings have separate support identities in this preview.
+A cut through one neck releases its aft casing with momentum, not the entire
+bank. The centreline stern yoke is separate from the transom and the flanges:
+a surviving patch of bulkhead cannot anchor the distal yoke after a complete
+cut through its neck. The original material batches and signed World recipe
+stay unchanged.
 
-At Near, the spine beneath the command island contains five deck levels,
-a longitudinal passage, cross-passages, framed side doors, lockers and
-pump assemblies. With **Running lights** on, small door strips emit light
-without painting it onto the walls. Wing workshops follow the sloped hull
-and leave the dorsal flight well and both side apertures open. The rooms
-are section detail, not an extra playable level or a navigation mesh.
-**Generate interiors** still controls the separate fitted hangars and bridge.
+![Centreline stern yoke drifting separately after a dorsal cut in Models](stern-yoke-drift.jpg)
 
-| Added service geometry      |  Near | Medium | Far |
-| --------------------------- | ----: | -----: | --: |
-| Triangles without framing   | 9,720 |  1,440 | 276 |
-| Triangles alongside framing | 7,824 |  1,536 | 300 |
-| Additional draws, lights on |     5 |      2 |   1 |
+Leave **Structural frame density** at zero. A deep cut exposes a dense
+mix of blackened sheet metal, crumpled channels, split strands and torn
+edges. The **wall of the cut is geometry**: a later contact can strike it
+or break through it. The small folds are **material relief, not silhouette
+geometry**. They change the PBR normal, not openings, picking or contact.
 
-Medium retains floors and open crosswalls. Far keeps only the primary
-deck silhouettes. With framing enabled the lowest central tier gives way
-to the keel rails, and narrower workshops fit between stations. Decks
-and fittings can be cut or displaced independently but never hold two
-severed hull sections together.
+A continuous 3D chart stays attached across cuts and follows released
+pieces. The [finish](../../../../../apps/client/gallery/rendering/laminate.ts)
+derives slopes from a procedural height field. HD resolves a finer swarf
+layer; neither mode adds a texture, an extra light or a draw for it.
 
-### Inspect the opening and the detached bow
+| Below the command island                                                                         | Same cut, closer                                                                                        |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| [![Dark section exposed under the command island](monolithic-bridge.jpg)](monolithic-bridge.jpg) | [![Folded sheets and torn strands in the exposed layers](monolithic-detail.jpg)](monolithic-detail.jpg) |
 
-| Same contact, compartments off                                                 | Same contact, compartments on                                                                                    |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| [![Empty shell after the contact](compartments-off.jpg)](compartments-off.jpg) | [![Floors, partitions and equipment exposed below the command island](compartments-on.jpg)](compartments-on.jpg) |
+| Starboard shoulder, first cut                                                                   | Second cut on the same line                                                                           |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [![A recessed surface beside the dorsal flight well](monolithic-wing.jpg)](monolithic-wing.jpg) | [![Open space visible through the surviving section](monolithic-through.jpg)](monolithic-through.jpg) |
+
+[![Same section and camera, illuminated from the other side with the Day rig](monolithic-day.jpg)](monolithic-day.jpg)
+
+**Light check:** compare the close view in the top row (Studio) with Day
+above. Both use eye `[47,146,-138]`, target `[0,56,-217]` and vertical FOV
+`0.68`. The folds stay in place while the highlights move. The provider
+selects grey backing, not a baked shadow or a screen-space overlay.
+
+These HD Babylon captures show the surviving stock without debris or HUD.
+For the upper pair, cast down from local `[0,400,-210]` at 95% and 1.60×.
+For the lower pair, cast down from `[80,400,44]` twice at 88% and 1.25×.
+The first shoulder cut adds 1,488 section triangles at Near in **one**
+additional draw. The next cut reuses that draw.
+
+[![Recess in the swept port service bank near the engines](monolithic-stern.jpg)](monolithic-stern.jpg)
+
+The stern view looks obliquely into a recess in the swept service bank.
+Cast along local +Z from `[-168.276,0,-500.28]` at 75% and 1.10×. This
+sidewall follows the same cut as the adjoining plates. The aperture far
+forward of this point is a real hangar, not a missing section.
+
+The [builder](../../../levels/venator/installation/fracture.ts) identifies
+solid skins and reserves the dorsal and side openings. The [shared
+runtime](../../../../../packages/asset-runtime/damage/README.md) resolves
+the section from current geometry. It does not fill unpaired sheets.
+Selecting an explicit structural frame instead exposes the open lattice
+below. **Generate interiors** still controls the actual hangars and bridge.
+
+### Detached bow
 
 | Bow section just released                                                                    | Same section drifting farther with no camera movement                                    |
 | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | [![Detached bow with the original hull materials](section-release.jpg)](section-release.jpg) | [![The same section farther away at a later time](section-drift.jpg)](section-drift.jpg) |
 
-These four HD Babylon captures are from the actual **Flight mode**. The
-first pair uses the same center-deck contact and camera. The second pair
-records one detached structural group, separate from transient debris, in
+This earlier HD Babylon pair from **Flight mode** records one detached structural group, separate from transient debris, in
 two successive frames after a wider contact. The stock is no longer part
 of the hull's picking geometry; the [integration tests](../../../../../tests/integration/assets/venator-fracture.test.ts)
 verify the missing bow and preserve the source model.

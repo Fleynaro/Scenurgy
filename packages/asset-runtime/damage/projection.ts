@@ -1,3 +1,4 @@
+import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import type { GalleryMesh, SurfaceRange } from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import { at, cross, dot, sub, unit, vertex as pointAt } from "./geometry";
@@ -119,7 +120,7 @@ export function project(
     surfaces: ranges,
     ...(mesh.normals ? { normals: channel(mesh.normals, 3) } : {}),
     ...(mesh.colors ? { colors: channel(mesh.colors, 4) } : {}),
-    ...(mesh.flow ? { flow: channel(mesh.flow, 2) } : {}),
+    ...(mesh.flow ? { flow: channel(mesh.flow, galleryFlowStride(mesh.detail)) } : {}),
     ...(mesh.surfaceMap
       ? { surfaceMap: { ...mesh.surfaceMap, uv: channel(mesh.surfaceMap.uv, 2) } }
       : {}),
@@ -129,6 +130,9 @@ export function project(
 const scarSlot = parseLocalId("freshSection", "/fracture");
 /** Single PBR draw with varying pigment, no extra material per component. */
 export class SectionStock {
+  private readonly chart: number[] = [];
+  /** @param pitch - Optional repeat length in model units for layered stock. */
+  constructor(readonly pitch?: number) {}
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly colors: number[] = [];
@@ -147,6 +151,14 @@ export class SectionStock {
       3,
     );
     this.positions.push(...a, ...b, ...c);
+    if (this.pitch) {
+      // Preserve ALL three bind coordinates: a fold must expose the
+      // same strands from either side, even when the dominant axis
+      // changes. project() interpolates the chart before a detached
+      // group is recentered; geometry edits never advance the pattern.
+      for (const p of [a, b, c])
+        this.chart.push(p[0] / this.pitch, p[1] / this.pitch, p[2] / this.pitch);
+    }
     for (let i = 0; i < 3; i++) {
       this.normals.push(...normal);
       this.colors.push(...color, 1);
@@ -171,8 +183,12 @@ export class SectionStock {
       part: "section",
       material: "fracture:freshSection",
       color: [1, 1, 1],
-      roughness: 0.87,
-      metallic: 0.16,
+      ...(this.pitch && {
+        detail: { kind: "laminate" as const, strength: 1 },
+        flow: pack(this.chart, prior?.flow),
+      }),
+      roughness: this.pitch ? 0.65 : 0.87,
+      metallic: this.pitch ? 0.35 : 0.16,
       positions: pack(this.positions, prior?.positions),
       normals: pack(this.normals, prior?.normals),
       colors: pack(this.colors, prior?.colors),

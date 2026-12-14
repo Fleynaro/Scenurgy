@@ -80,6 +80,9 @@ export function mountFlight(
     () => {
       damage?.pause();
     },
+    () => {
+      damage?.refit();
+    },
   );
   update();
   return {

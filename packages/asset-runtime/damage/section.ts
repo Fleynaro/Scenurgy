@@ -53,6 +53,21 @@ export function stampAt(
     const axis = offset(offset([0, 0, 0], s, Math.cos(angle)), v, Math.sin(angle));
     planes.push({ axis, limit: r * (0.9 + component.roughness * 0.31 * (random() - 0.5)) });
   }
+  if (component.solid && !dent) {
+    // A chipped volume should not read as a perfect flat-bottomed bore.
+    // Five independently inclined facets taper the foot of the recess;
+    // the small central floor retains full reach. The same half-spaces
+    // partition the exterior, old scars and all fresh section boundaries.
+    for (let i = 0; i < 5; i++) {
+      const angle = rotation + (2 * Math.PI * (i + 0.35 * random())) / 5;
+      const slope = 0.32 + random() * 0.46;
+      const tangent = offset(offset([0, 0, 0], s, Math.cos(angle)), v, Math.sin(angle));
+      planes.push({
+        axis: unit(offset(offset([0, 0, 0], n, -1), tangent, slope)),
+        limit: (r * (0.99 + random() * 0.12)) / Math.hypot(1, slope),
+      });
+    }
+  }
   return { point: hit.point, normal: n, planes, radius: r, depth, dent };
 }
 function distance(point: Vec3, origin: Vec3, plane: Plane) {

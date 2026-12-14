@@ -6,12 +6,14 @@ import type { FlightHost } from "./host";
  * @param scale - Asset's reference length. Travel remains useful at any model scale.
  * @param launch - A CSS-pixel tap or keyboard reticle converted into a world ray.
  * @param pause - Toggle the simulation clock independently of camera input.
+ * @param align - Reframe the fitted eye when a body has drifted.
  * @returns Lease-local controls. There is no document-wide pointer lock. */
 export function navigation(
   host: FlightHost,
   scale: number,
   launch: (origin: Vec3, direction: Vec3) => void,
   pause: () => void,
+  align: () => void,
 ) {
   const { camera, canvas, scene, wake } = host;
   const listeners = new AbortController(),
@@ -34,6 +36,7 @@ export function navigation(
     if (host.framedEye) stride = Math.min(scale, Math.max(1e-4, camera.radius));
     else camera.radius *= canvas.clientWidth < 810 ? 1.22 : 1.12;
     camera.getViewMatrix(true);
+    align();
     camera.minZ = Math.max(1e-6, stride * 0.00012);
     camera.maxZ = Math.max(camera.maxZ, scale * 40);
     wake();

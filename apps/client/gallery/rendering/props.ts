@@ -1,3 +1,4 @@
+import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -122,7 +123,7 @@ export function createProps(
               "detailCoord",
               source.flow ?? source.positions,
               false,
-              source.flow ? 2 : 3,
+              source.flow ? galleryFlowStride(source.detail) : 3,
             );
           if (source.participantTint) {
             const key = prop.color + "/" + source.material;
