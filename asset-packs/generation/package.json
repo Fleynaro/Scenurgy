@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./authoring": "./authoring.ts"
+    "./authoring": "./authoring.ts",
+    "./urban": "./urban/index.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",

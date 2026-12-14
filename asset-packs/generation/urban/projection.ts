@@ -1,0 +1,115 @@
+import {
+  planNetwork,
+  projectInterchange,
+  roadSettings,
+  type RoadLink,
+  type RoadNetwork,
+  type RoadEdits,
+} from "@scenurgy/routes-pack/roadway";
+import type { Context, Lod } from "../contracts";
+import type { RouteSpec, StreetLink } from "./types";
+
+/**
+ * @param span - Directed road use and the Director's full corridor width.
+ * @returns A physical cross-section whose total is exactly that width.
+ * Allocate sidewalks only when two usable strips fit. Narrow service roads
+ * still have a real 1.8 m minimum driving surface, not two fictitious lanes.
+ */
+function allocate(span: StreetLink): NonNullable<RoadLink["section"]> {
+  const w = span.width;
+  if (!Number.isFinite(w) || w < 2 || w > 30) throw new RangeError("Road corridor outside 2–30 m");
+  const walk = span.use || w < 4 ? 0 : Math.min(2, (w - 3.2) * 0.25);
+  const shoulder = Math.min(span.use === "trunk" ? 0.3 : 0.25, (w - 2 * walk - 1.8) / 2);
+  const carriage = w - 2 * (walk + shoulder);
+  const lanes = Math.max(1, Math.round(carriage / 3.12));
+  return {
+    lanes,
+    laneWidth: carriage / lanes,
+    shoulder,
+    walkLeft: walk,
+    walkRight: walk,
+    ...(lanes === 1 && { opposing: 0 }),
+  };
+}
+
+/** @param route - Typed local station graph. @returns A native, local-metre graph. */
+function graph(route: RouteSpec): RoadNetwork {
+  return {
+    nodes: route.nodes.map(({ x, y, z, supportY }, i) => ({
+      id: "n" + String(i),
+      at: [x, y, z],
+      ...(supportY !== undefined && { footY: supportY }),
+    })),
+    edges: route.links.map((span, i) => ({
+      id: "e" + String(i),
+      from: "n" + String(span.from),
+      to: "n" + String(span.to),
+      ...(span.bend && { bend: span.bend }),
+      section: allocate(span),
+      ...(span.deck && {
+        bridge: {
+          piers: span.deck.piers,
+          footY: span.deck.baseY,
+          depth: 0.35,
+          girderCount: span.deck.beam ? 5 : 2,
+          girderDepth: span.deck.beam ?? 0.4,
+          railHeight: 1,
+          railRows: 2,
+          panelLength: 5,
+          pierWidth: 1,
+          shaftSpread: span.deck.beam ? 0.5 : 0,
+        },
+      }),
+    })),
+    clearance: route.clearance ?? 4.5,
+  };
+}
+
+/**
+ * @param context - Local material axes, independent of the path topology.
+ * @returns A common surface for the whole junction. Historical paving loses
+ * contemporary line paint; sci-fi accents and wear remain independent axes.
+ */
+function finish(context: Context): RoadEdits {
+  const age = context.era === "medieval";
+  const tech = context.scifi ?? (context.era === "scifi" ? 0.8 : 0);
+  const value = context.cost ?? 0.5;
+  return {
+    course: age ? "stone" : tech > 0.65 ? "concrete" : "asphalt",
+    pavement: age ? 0x807469 : tech > 0.65 ? 0x647580 : 0x40444a,
+    walkColor: age ? 0xada08e : 0xb9b7af,
+    gradeLimit: 0.1,
+    roughness: 0.93 - 0.18 * value,
+    wear: 0.42 * (1 - value),
+    stripe: age ? 0 : 0.13,
+    emission: tech * 0.64,
+    reflectorPitch: 0,
+    crackDensity: 0,
+    walkPitch: 2.4,
+    ...(age && { jointPitch: 2, jointColumns: 3 }),
+  };
+}
+
+/**
+ * @param route - Worker-owned metre geometry. @param context - Surface controls.
+ * @param lod - Native mesh detail, independent of physical clearance.
+ * @param signal - Job cancellation before planning or mesh projection.
+ * @returns Native meshes and measured clearance, contact, port and slope
+ * evidence. The route pack checks actual clipped mouths and pier footprints.
+ * No SDK seal, renderer or legacy World generation operation is invoked.
+ */
+export function projectStreet(route: RouteSpec, context: Context, lod: Lod, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const network = graph(route);
+  const edits = finish(context);
+  const { spans } = planNetwork(network, roadSettings(edits));
+  let grade = 0;
+  for (const { path, p } of spans) {
+    // The inner lane travels a shorter arc than the road centreline. Include
+    // the full cross-section here, including the side with the longest walk.
+    const half = p.lanes * p.laneWidth * 0.5 + p.shoulder + Math.max(p.walkLeft, p.walkRight);
+    const run = path.length - ((Math.abs(path.bend ?? 0) * Math.PI) / 180) * half;
+    grade = Math.max(grade, (Math.abs(path.rise ?? 0) * 1.5) / run);
+  }
+  return { ...projectInterchange(network, edits, lod, signal), grade };
+}

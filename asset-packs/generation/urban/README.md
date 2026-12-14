@@ -20,3 +20,30 @@ requires a measured continuous road surface, dry fitted approach, positive
 under-deck space, legal approach grade and independently checked crossings.
 Density likewise refers to occupied native ground area in a gross land window,
 not the number of proposed buildings, floors or parcels.
+
+## Native transport projection
+
+[Crossings](interchange.ts) take two physical block pitches (79–84 m
+across, 111–115 m along), slip-lane turn (8–15°) and grade separation
+(6.40–6.48 m). The two raised and two lower hubs connect via four curved
+one-lane ramps. Eight external sockets continue into the neighbouring road
+network. The perpendicular through roads have no shared central vertex.
+Evenly paired supports under the upper road deliberately miss the lower
+lane. These dimensions leave room for the actual, trimmed cubic approaches;
+they are not a library of pre-built exchanges.
+
+[Projection](projection.ts) allocates sealed kerb-to-kerb sections, pavement,
+line markings, bridge beams, bearings and columns via the native
+[Routes interchange](../../routes/roadway/interchange/README.md). Native LOD
+changes trim and paint detail without changing contacts. No UI actions,
+persistent World rules, renderer or actors live here. Local endpoints
+and geometry are measured before accepting the assembly: reject mouths
+without continuous support, aliased crossing geometry, peak inner-edge grade
+above 10%, or a vehicle passage below 4.5 m free height. Inputs are not
+widened to make a course fit.
+
+Run `npm exec vitest run tests/unit/vector-urban.test.ts`. The
+[probes](../../../tests/unit/vector-urban.test.ts) trace the native
+optical triangles, test the through routes with and without the ramps,
+vary LOD and dimensions, and sweep 101 different widths. This verifies
+a bounded physical building block, not yet a connected city or World save.

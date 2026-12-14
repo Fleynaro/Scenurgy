@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { projectStreet, raisedCrossing, type RouteSpec } from "@scenurgy/generation-pack/urban";
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+
+/**
+ * @param meshes - Actual indexed optical batches, not contact metadata.
+ * @param x - Local cross-section station. @param z - Local depth.
+ * @returns Every triangle height at that XZ. A ray through a nominal
+ * clearance volume must not hit a shaft, paint, girder or hidden roadway.
+ */
+function sample(meshes: readonly GalleryMesh[], x: number, z: number) {
+  const hits: number[] = [];
+  for (const { positions: p, indices: t } of meshes) {
+    const at = (index: number, k: number) => p[(t[index] ?? -1) * 3 + k] ?? NaN;
+    for (let i = 0; i < t.length; i += 3) {
+      const ax = at(i, 0),
+        az = at(i, 2);
+      const bx = at(i + 1, 0) - ax,
+        bz = at(i + 1, 2) - az;
+      const cx = at(i + 2, 0) - ax,
+        cz = at(i + 2, 2) - az;
+      const d = bx * cz - bz * cx;
+      if (Math.abs(d) < 1e-10) continue;
+      const u = ((x - ax) * cz - (z - az) * cx) / d;
+      const v = ((z - az) * bx - (x - ax) * bz) / d;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001)
+        hits.push(at(i, 1) * (1 - u - v) + at(i + 1, 1) * u + at(i + 2, 1) * v);
+    }
+  }
+  return hits;
+}
+
+/** @param route - Actual directed junction graph. @returns Reachable terminal
+ * count when ramps are omitted or restored. No central transfer is invented. */
+function through(route: RouteSpec, ramps: boolean) {
+  const seen = new Set<number>([0]);
+  for (const i of seen)
+    for (const link of route.links) {
+      if (!ramps && link.use === "ramp") continue;
+      if (link.from === i) seen.add(link.to);
+      if (link.to === i) seen.add(link.from);
+    }
+  return seen.size;
+}
+
+describe("native street graph", () => {
+  it.each([0, 1, 2] as const)(
+    "joins all arms but separates the crossing vertically at LOD %i",
+    (lod) => {
+      const rise = 6.41 + lod * 0.03;
+      const layout = raisedCrossing({
+        across: 79.2 + lod,
+        along: 111 + lod,
+        turn: 9 + lod * 2,
+        rise,
+      });
+      expect(through(layout, true)).toBe(layout.nodes.length);
+      expect(through(layout, false)).toBeLessThan(layout.nodes.length);
+      const m = projectStreet(layout, { cost: 0.9, scifi: 0.3 }, lod);
+      expect(m.grade).toBeLessThanOrEqual(0.1);
+      expect(m.ports.filter((p) => p.surface === "road")).toHaveLength(8);
+      expect(m.gaps).toHaveLength(1);
+      expect(m.gaps[0]?.metres).toBeGreaterThanOrEqual(4.5);
+      for (const x of [-2.81, -0.84, 0.75, 2.63]) {
+        const hits = sample(m.meshes, x, 1.65);
+        expect(hits.some((y) => Math.abs(y) < 1e-4)).toBe(true);
+        expect(hits.some((y) => Math.abs(y - rise) < 1e-4)).toBe(true);
+        expect(hits.some((y) => y > 0.2 && y < 4.7)).toBe(false);
+      }
+      // Probe both sides of each trimmed junction, including the two slopes.
+      for (let x = -188; x < 188; x += 7.83)
+        expect(sample(m.meshes, x, 1.1).some((y) => y >= -0.001 && y <= rise + 0.001)).toBe(true);
+    },
+  );
+  it("allocates narrow, arterial and broad sections without widening any authored envelope", () => {
+    for (let i = 0; i <= 100; i++) {
+      const width = 2 + (28 * i) / 100;
+      const model = projectStreet(
+        {
+          nodes: [
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 12 },
+          ],
+          links: [{ from: 0, to: 1, width }],
+        },
+        {},
+        2,
+      );
+      const total = model.ports.reduce((sum, p) => sum + p.width, 0);
+      expect(total / 2).toBeCloseTo(width, 6);
+    }
+  });
+  it("refuses an implausible grade before display", () => {
+    const route = raisedCrossing({ across: 82, along: 111, turn: 12, rise: 18 });
+    expect(() => projectStreet(route, {}, 2)).toThrow(/grade/u);
+  });
+});
