@@ -65,6 +65,7 @@ export type { TerrainContactLimits } from "./terrain-contact";
 export { galleryFlowStride } from "./gallery";
 export { galleryJson } from "./gallery-json";
 export { stagedGallery } from "./gallery-stage";
+export { withGalleryFracture } from "./gallery-fracture-card";
 export { galleryPracticals } from "./gallery-practicals";
 export { GallerySurfaceMapBudget, type GallerySurfaceMap } from "./gallery-surface-map";
 export type {
