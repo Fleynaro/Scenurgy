@@ -1,4 +1,7 @@
 import { expect, it } from "vitest";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
+import { mechanismFrame } from "../../../apps/client/rendering/mechanism-frame";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
@@ -9,6 +12,10 @@ import {
 } from "@scenurgy/world-host/world-access";
 import { WorldJournal } from "@scenurgy/world";
 import { parseDurableId } from "@scenurgy/contracts";
+import {
+  authoringTools,
+  resolvePlayerCatalog,
+} from "../../../apps/client/player/capabilities/registry";
 import { registration } from "../../../apps/client/player/capabilities/furniture.player";
 import { receiveFurniture } from "../../../apps/client/player/capabilities/furniture/session";
 import { controlAddress } from "../../../apps/client/player/mechanism-motion";
@@ -138,3 +145,104 @@ it("refuses unreviewed commands, unparseable dials, a changed approval hash and 
     await telemetry.shutdown();
   }
 });
+
+/** Cross-check the analytic camera envelope against the actual rendered
+ * vertex positions, including intermediate hinge extrema. No cached form
+ * dimensions, whole-mesh names or builder-specific opening axes. */
+function checkFraming(model: Awaited<ReturnType<typeof receiveFurniture>>["model"]) {
+  const frame = mechanismFrame(model);
+  const state = createMechanismState(model.mechanisms);
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const project = mountMechanismDraws(scene, model);
+    const controls = model.mechanisms.controls;
+    const duration = Math.max(...controls.map((c) => c.durationTicks));
+    for (const control of controls) state.setTarget(control, 0, 0);
+    for (const control of controls) state.setTarget(control, 1, duration);
+    const point = new Vector3();
+    let outside = -Infinity;
+    for (let step = 0; step <= 12; step++) {
+      project(state.poses(duration + Math.round((duration * step) / 12)));
+      for (const mesh of scene.meshes) {
+        if (step && mesh.isWorldMatrixFrozen) continue;
+        const matrix = mesh.computeWorldMatrix(true);
+        const p = mesh.getVerticesData("position");
+        const indices = mesh.getIndices();
+        if (!p || !indices) throw Error("Missing inspection geometry");
+        for (const index of indices) {
+          const n = index * 3;
+          Vector3.TransformCoordinatesFromFloatsToRef(
+            Number(p[n]),
+            Number(p[n + 1]),
+            Number(p[n + 2]),
+            matrix,
+            point,
+          );
+          outside = Math.max(
+            outside,
+            Math.abs(point.x - frame.center[0]) - frame.size[0] / 2,
+            Math.abs(point.y - frame.center[1]) - frame.size[1] / 2,
+            Math.abs(point.z - frame.center[2]) - frame.size[2] / 2,
+          );
+        }
+      }
+    }
+    expect(outside).toBeLessThan(0.00001);
+    expect(Number.isFinite(outside)).toBe(true);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+}
+
+const tools = authoringTools(capability) ?? [];
+it("exposes every certified editor under the same World type without reusing catalog grants", async () => {
+  expect(capability.id).toBe("furniture-dresser");
+  expect(capability.title).toBe("Dresser with interactions");
+  expect(tools.map(({ label }) => label)).toEqual(
+    pack.furnitureWorldScenarios.map(({ label }) => label),
+  );
+  const chest = tools.find(({ label }) => label === "Linen chest")?.capability;
+  if (!chest) throw Error("Missing hinged editor");
+  const values = new Map(chest.parameters.map((p) => [p.id, p.initial]));
+  const request = await chest.author(seed, suffix, values);
+  const genesis = await chest.genesis(request);
+  expect((await resolvePlayerCatalog(genesis.catalog, request)).capability).toBe(chest);
+  expect(genesis.catalog).not.toEqual((await capability.genesis(request)).catalog);
+  await expect(capability.review(request, request.command)).rejects.toThrow();
+  await expect(chest.author(seed, suffix, values.set("opening", "1.5"))).rejects.toThrow();
+  await expect(chest.author(seed, suffix, values.set("opening", "106"))).rejects.toThrow();
+}, 30000);
+
+for (const item of pack.furnitureWorldScenarios) {
+  it(
+    "delivers the actual " + item.label + " editor through its signed World installation",
+    async () => {
+      const tool = tools.find(({ label }) => label === item.label)?.capability;
+      if (!tool) throw Error("Unregistered editor");
+      expect(tool.id).toBe(capability.id);
+      expect(tool.parameters.map(({ id }) => id)).toEqual(item.fields.map(({ id }) => id));
+      const values = new Map(tool.parameters.map((p) => [p.id, p.initial]));
+      const telemetry = new Telemetry("test", false);
+      try {
+        const request = await tool.author(seed, suffix, values);
+        const { model, motion, binding, journal } = await receiveFurniture(
+          item,
+          { kind: "fresh", request },
+          signal,
+          (phase) => telemetry.observe(phase),
+        );
+        expect(binding.owner).toEqual(item.scenario.owner);
+        expect(journal.head().catalog).toBe((await item.installation()).metadata.lock);
+        expect(model.meshes.length).toBeGreaterThan(0);
+        checkFraming(model);
+        expect(model.mechanisms.controls.length).toBeGreaterThan(0);
+        for (const control of model.mechanisms.controls)
+          expect(motion.at(control).current).toBeCloseTo(control.initial);
+      } finally {
+        await telemetry.shutdown();
+      }
+    },
+  );
+}

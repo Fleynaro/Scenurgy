@@ -33,3 +33,12 @@ The [detail stream](detail-stream.ts) owns one outstanding or staged replacement
 The [presentation control](presentation.ts) suspends routine frames per canvas while a modal covers it or the page is hidden. [WorldScreen](../player/WorldScreen.tsx) acquires the hold before the inspector loads and releases it on close or unmount. The engine, resize observer, camera and displayed bindings keep their existing owners. Initial readiness and explicit camera paint barriers can complete under the overlay. Releasing a hold cannot start another loop, reopen a disposed scene or resume a different canvas. See the [lifetime checks](../../../tests/unit/viewport-presentation.test.ts) and the [mobile native draw check](../../../tests/browser/generation-inspector.spec.ts).
 
 [Atmosphere](atmosphere/README.md) projects the installed optical field into an owned scene lease. Its non-pickable screen, solar and lunar lights, fill and visibility fog have no traversal or placement authority.
+
+## Interactive object inspection
+
+The [inspection studio](mechanism-studio.ts) frames the entire certified range
+of an isolated object. Its [swept bounds](mechanism-frame.ts) account for
+signed hinge extrema between endpoints, slide travel and the original starting
+pose. The [mesh projection](mechanism-draws.ts) updates transforms on existing
+material ranges, without committing any change to the World. The [furniture
+editor](../player/capabilities/furniture/README.md) demonstrates both motions.

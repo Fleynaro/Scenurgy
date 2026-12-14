@@ -11,33 +11,69 @@ import type {
   PlayerParameter,
   PlayerRegistration,
 } from "@scenurgy/player-sdk";
-import type * as Furniture from "@scenurgy/furniture-pack/world/scenario";
+import {
+  furnitureWorldCatalogs,
+  furnitureWorldFields,
+} from "@scenurgy/furniture-pack/world/fields";
+import type { FurnitureWorldFields } from "@scenurgy/furniture-pack/world/fields";
+import type { FurnitureWorldScenario } from "@scenurgy/furniture-pack/world/scenario";
 
 // Keep menu discovery inert. This projection's authority is the pack's opt-in
 // installation, not a Gallery builder, preset ID or the origin of a saved JSON.
-export interface FurnitureScenario {
-  installation: typeof Furniture.dresserWorldInstallation;
-  authority: typeof Furniture.dresserWorldAuthority;
-  draft: typeof Furniture.dresserWorldDraft;
-  capability: typeof Furniture.dresserWorldCapability;
-  demand: typeof Furniture.readDresserWorldDemand;
-  restore: typeof Furniture.restoreDresserWorld;
+export type FurnitureScenario = Pick<
+  FurnitureWorldScenario,
+  "installation" | "authority" | "draft" | "capability" | "demand" | "restore"
+>;
+
+type Dial = FurnitureWorldFields["fields"][number];
+
+/** Short integer ranges are convenient selects. Body dimensions and hinge
+ * settings show the pack's real units and scale, not a second editor schema. */
+function parameter({ id, label, initial, min, max, step, choices }: Dial): PlayerParameter {
+  const options =
+    choices ??
+    (step === 1 && max - min <= 12
+      ? Array.from({ length: max - min + 1 }, (_, i) => String(min + i))
+      : undefined);
+  return options
+    ? { id, label, initial, choices: options }
+    : {
+        id,
+        label: label + " · " + String(min) + "–" + String(max) + " / step " + String(step),
+        initial,
+      };
 }
 
-interface FurnitureForm {
-  readonly id: string;
-  readonly label: string;
-  readonly fields: readonly PlayerParameter[];
+/** Refuse a malformed count or off-grid measurement instead of silently
+ * substituting a nearby value on the way to a permanent generation record. */
+function readDial({ id, min, max, step }: Dial, raw: string) {
+  const text = raw.trim();
+  const value = Number(text);
+  const steps = (value - min) / step;
+  if (
+    !/^(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(text) ||
+    !Number.isFinite(value) ||
+    value < min ||
+    value > max ||
+    Math.abs(steps - Math.round(steps)) > 1e-7
+  )
+    throw new ContractFault(
+      "InvalidRequirement",
+      "/" + id,
+      "Expected a measurement on the displayed scale",
+    );
+  return [id, value] as const;
 }
 
-/** Numeric controls author only the physical facts selected here. All other
- * admitted parameters are sealed by the same provider that will rebuild them.
- * @param form - Eager, presentation-only schema.
- * @param load - Deferred exact host installation. */
-function furniturePlayer(
-  form: FurnitureForm,
-  load: () => Promise<FurnitureScenario>,
-): PlayerCapability {
+/** Each sibling author owns a separate catalog and form. Only this local
+ * registration can dispatch it, never an identifier supplied by a save. */
+function furniturePlayer(form: FurnitureWorldFields): PlayerCapability {
+  async function load(): Promise<FurnitureScenario> {
+    const { furnitureWorldScenarios } = await import("@scenurgy/furniture-pack/world/scenario");
+    const kit = furnitureWorldScenarios.find((item) => item.id === form.id);
+    if (!kit) throw Error("Uninstalled furniture tool");
+    return kit;
+  }
   async function genesis(context: PlayerDraftContext) {
     const installed = await (await load()).installation();
     return playerGenesis(context, installed.metadata.lock);
@@ -62,12 +98,14 @@ function furniturePlayer(
     throw new ContractFault("InvalidRequirement", "/constraints", "Unsupported furniture joinery");
   }
   return {
-    id: "furniture-" + form.id,
-    title: form.label + " with interactions",
-    parameters: form.fields,
+    // Retain the first public menu handle. The installed catalog, not
+    // this presentation ID, distinguishes the sibling deployments.
+    id: "furniture-dresser",
+    title: form.id === "dresser" ? "Dresser with interactions" : form.label + " with interactions",
+    parameters: form.fields.map(parameter),
     checkpointContinuation: true,
     requirementsHint:
-      "Build one piece, then move its parts independently. Save a checkpoint to keep the pose.",
+      form.label + ": Choose a piece above, then interact with its parts. Save to keep the pose.",
     cameraHint: "Drag to orbit and scroll to zoom. This inspection has no walking surface.",
     viewportLabel: "Interactive furniture",
     admission,
@@ -77,16 +115,7 @@ function furniturePlayer(
       const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
       const kit = await load();
       const edits = Object.fromEntries(
-        form.fields.map(({ id }) => {
-          const text = requireField(fields, id).trim();
-          if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(text) || !Number.isFinite(Number(text)))
-            throw new ContractFault(
-              "InvalidRequirement",
-              "/" + id,
-              "Expected a finite decimal value",
-            );
-          return [id, Number(text)] as const;
-        }),
+        form.fields.map((dial) => readDial(dial, requireField(fields, dial.id))),
       );
       const draft = await kit.draft(await genesis(context), edits, new AbortController().signal);
       return review(context, canonicalJson(draft));
@@ -99,34 +128,18 @@ function furniturePlayer(
   };
 }
 
+const [first, ...siblings] = furnitureWorldFields;
+if (!first || first.id !== "dresser") throw Error("Missing primary furniture editor");
+
 export const registration: PlayerRegistration = {
   order: 67,
-  capability: furniturePlayer(
-    {
-      id: "dresser",
-      label: "Dresser",
-      fields: [
-        {
-          id: "rows",
-          label: "Drawer tiers",
-          initial: "4",
-          choices: ["2", "3", "4", "5", "6", "7"],
-        },
-        { id: "split", label: "Small top drawers", initial: "2", choices: ["1", "2", "3", "4"] },
-        { id: "columns", label: "Lower columns", initial: "1", choices: ["1", "2"] },
-        { id: "open", label: "Upper-left drawer travel (0–0.7)", initial: "0.23" },
-      ],
-    },
-    async () => {
-      const pack = await import("@scenurgy/furniture-pack/world/scenario");
-      return {
-        installation: pack.dresserWorldInstallation,
-        authority: pack.dresserWorldAuthority,
-        draft: pack.dresserWorldDraft,
-        demand: pack.readDresserWorldDemand,
-        capability: pack.dresserWorldCapability,
-        restore: pack.restoreDresserWorld,
-      };
-    },
-  ),
+  capability: furniturePlayer(first),
+  tools: {
+    primary: first.label,
+    alternatives: siblings.map((form) => {
+      const catalog = furnitureWorldCatalogs[form.id];
+      if (!catalog) throw Error("Missing furniture catalog");
+      return { label: form.label, catalog, capability: furniturePlayer(form) };
+    }),
+  },
 };

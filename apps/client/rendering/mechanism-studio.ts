@@ -6,7 +6,8 @@ import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
-import { measureModel, orbitRadius, reviewElevation } from "../gallery/rendering/bounds";
+import { orbitRadius, reviewElevation } from "../gallery/rendering/bounds";
+import { mechanismFrame } from "./mechanism-frame";
 import { mountMechanismDraws } from "./mechanism-draws";
 
 /** Inspect an isolated subject in its own frame. No substitute floor or
@@ -15,7 +16,7 @@ import { mountMechanismDraws } from "./mechanism-draws";
  * @param model - Measured material ranges of the installed provider.
  * @returns A presentation lease, with no actuation or clock authority. */
 export function createMechanismStudio(canvas: HTMLCanvasElement, model: GalleryModel) {
-  const bounds = measureModel(model);
+  const bounds = mechanismFrame(model);
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
   const scene = new Scene(engine);
   try {
@@ -49,22 +50,20 @@ export function createMechanismStudio(canvas: HTMLCanvasElement, model: GalleryM
     edge.diffuse = new Color3(0.74, 0.84, 1);
     edge.intensity = 1.65;
     const project = mountMechanismDraws(scene, model);
-    // Include travel room beyond the measured, closed rest silhouette.
+    // The exact swept frame includes room even for a lid opening past vertical.
     // Fitting only at layout changes leaves the observer still during motion.
-    const items = model.meshes.map((source) => ({ source }));
+    const items = [bounds];
     function fit() {
       engine.resize();
-      camera.radius =
-        1.13 *
-        orbitRadius(
-          items,
-          bounds.center,
-          camera.alpha,
-          camera.beta,
-          camera.fov,
-          engine.getAspectRatio(camera),
-          0.8,
-        );
+      camera.radius = orbitRadius(
+        items,
+        bounds.center,
+        camera.alpha,
+        camera.beta,
+        camera.fov,
+        engine.getAspectRatio(camera),
+        0.82,
+      );
     }
     fit();
     window.addEventListener("resize", fit);
