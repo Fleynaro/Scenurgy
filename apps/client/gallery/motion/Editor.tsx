@@ -11,7 +11,7 @@ import type { GallerySession } from "../session";
 import { Playback, reason, type Draft } from "./playback";
 import { storyboard } from "./storyboard";
 import { Inspection } from "./Inspection";
-import { Composition } from "./Composition";
+import { Composition } from "./MotionComposition";
 import { Transport } from "./Transport";
 import "./editor.css";
 
