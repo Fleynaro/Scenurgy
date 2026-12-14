@@ -2,6 +2,7 @@ import type { FractureComponent, FractureCoreKind, GalleryMesh } from "@scenurgy
 import type { Vec3 } from "@scenurgy/contracts";
 import type { FractureHit, FractureShard } from "./types";
 import { at, cross, dot, jitter, offset, sub, unit } from "./geometry";
+import { craze } from "./glass";
 import { freshEdge, type Cut, type Stamp } from "./section";
 import type { SectionStock } from "./projection";
 
@@ -61,8 +62,13 @@ export function expose(
   // stock than its gauge. Independent, non-solid fittings still use
   // their original section and retain their authored local response.
   const recess = component.recessDepth !== undefined;
-  const depth = lipOnly ? Math.min(s.depth, component.thickness) : s.depth;
-  const slope = lipOnly ? Math.min(0.18, (depth / s.radius) * 0.35) : 0.18;
+  // A pane has a thin rough edge, not an opaque metal bevel whose width
+  // grows with the contact radius. Even a small chip must not seal the
+  // transmitted opening with a fake backing polygon.
+  const pane = component.coreKind === "glass";
+  const thin = lipOnly || pane;
+  const depth = thin ? Math.min(s.depth, component.thickness) : s.depth;
+  const slope = thin ? Math.min(0.18, (depth / s.radius) * 0.35) : 0.18;
   const inner = inside.map(({ p }) => {
     if (recess) return offset(p, s.normal, -depth);
     // Shared displacement welds adjacent sections without an edge search.
@@ -76,6 +82,7 @@ export function expose(
     const x = at(inner, i),
       y = at(inner, j);
     if (freshEdge(a, next, s)) {
+      if (pane) craze(stock, cut, component.part, color, depth, a.p, next.p);
       // Only the perimeter needs a second pair of triangles. Leave large
       // backing polygons and the ordinary through-cut path untouched.
       let left = a.p,
@@ -89,7 +96,7 @@ export function expose(
       stock.add(component.part, color, left, right, y, component.coreKind);
       stock.add(component.part, color, left, y, x, component.coreKind);
     }
-    if (!lipOnly && (s.dent || recess) && i > 1)
+    if (!thin && (s.dent || recess) && i > 1)
       stock.add(component.part, color, at(inner, 0), at(inner, i - 1), x, component.coreKind);
   }
 }

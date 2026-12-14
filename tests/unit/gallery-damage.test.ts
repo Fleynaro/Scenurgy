@@ -435,3 +435,43 @@ it("uses the authored wood pigment for atlas-free chips instead of its white bas
     expect(mesh.color).toEqual(coreColor);
   }
 });
+
+it.each([0.035, 0.8])("keeps a pane edge inside its gauge with no opaque cap at %f", (power) => {
+  const thickness = 0.003;
+  const pane = { ...sheet("pane"), opacity: 0.37 };
+  const fracture = profile("pane", {
+    coreKind: "glass",
+    thickness,
+    toughness: 0.12,
+    roughness: 0.98,
+  });
+  const state = createGalleryDamageSession(build([pane], [fracture]));
+  const result = state.impact(above(state), power, 1.4);
+  expect(result.removed).toBeGreaterThan(0);
+  expect(result.debris.length).toBeGreaterThan(0);
+  expect(result.debris.every((d) => d.mesh.opacity === pane.opacity)).toBe(true);
+  expect(state.pick([0, 0, 1], [0, 0, -1])).toBeUndefined();
+  expect(state.pick([0, 0, -1], [0, 0, 1])).toBeUndefined();
+  const section = required(state.meshes[1]);
+  expect(section.indices.length).toBeLessThan(300);
+  let tip = 0;
+  let lo = 0;
+  let hi = 0;
+  for (const index of section.indices) {
+    const x = required(section.positions[3 * index]);
+    const y = required(section.positions[3 * index + 1]);
+    const z = required(section.positions[3 * index + 2]);
+    tip = Math.max(tip, Math.hypot(x, y));
+    lo = Math.min(lo, z);
+    hi = Math.max(hi, z);
+  }
+  expect(lo).toBeCloseTo(-thickness, 6);
+  expect(hi).toBe(0);
+  // Stress ticks sit on remaining glass. They neither enter the aperture
+  // nor spread unbounded to the corners of a very large source triangle.
+  expect(tip).toBeGreaterThan(result.radius * 1.12);
+  expect(tip).toBeLessThan(result.radius * 2.6);
+  const response = state.impact(above(state, result.radius * 1.2), 1);
+  expect(response.removed).toBeGreaterThan(0);
+  expect(state.pick([0, 0, 1], [0, 0, -1])).toBeUndefined();
+});
