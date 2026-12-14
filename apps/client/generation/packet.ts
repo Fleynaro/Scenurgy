@@ -1,6 +1,12 @@
 import { GallerySurfaceMapBudget, galleryFlowStride } from "@scenurgy/asset-sdk";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { LIMITS, pageBounds, sectorBounds, PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
+import {
+  LIMITS,
+  pageBounds,
+  sectorBounds,
+  apronBounds,
+  PAGE_SIZE,
+} from "@scenurgy/generation-pack/authoring";
 import type { Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
 
 export interface Stamp {
@@ -9,6 +15,7 @@ export interface Stamp {
   readonly page: Page;
   readonly lod: Lod;
   readonly horizon?: true;
+  readonly apron?: 3 | 5;
 }
 export interface PacketSky {
   readonly sun: XYZ;
@@ -171,10 +178,15 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
     stamp.revision !== expected.revision ||
     !same(stamp.page, expected.page) ||
     stamp.horizon !== expected.horizon ||
+    stamp.apron !== expected.apron ||
     stamp.lod !== expected.lod
   )
     invalid("stale or mismatched job");
-  const bounds = expected.horizon ? sectorBounds(expected.page) : pageBounds(expected.page);
+  const bounds = expected.apron
+    ? apronBounds(expected.page, expected.apron)
+    : expected.horizon
+      ? sectorBounds(expected.page)
+      : pageBounds(expected.page);
   if (
     !result ||
     !Object.is(result.version, 1) ||
@@ -244,6 +256,24 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
     )
       invalid("sky");
     meshes(sky.stars);
+  }
+  if (expected.apron && !result.issues.length) {
+    const item = packet.result.instances[0];
+    if (
+      sky ||
+      stamp.horizon ||
+      stamp.lod !== 2 ||
+      result.dependencies.length ||
+      result.instances.length !== 1 ||
+      !item ||
+      item.classId !== "survey" ||
+      item.providerId !== "generation:apron" ||
+      item.at.y !== 0 ||
+      item.yaw !== 0 ||
+      !same(item.at, bounds.min) ||
+      !item.meshes.some((m) => m.part === "terrain")
+    )
+      invalid("missing or invalid terrain apron");
   }
   if (expected.horizon && !result.issues.length) {
     const cells = new Set<string>();

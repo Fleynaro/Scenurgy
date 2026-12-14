@@ -47,8 +47,10 @@ the most recent successful window is reused, within this tab.
 
 - **Horizon** defaults to **Wide** for exterior maps. The dashed 3 × 3
   neighbourhood stays native (384 m). Another 112 real, simplified
-  landscape pages extend the visible width to 1,408 m. **Compact** covers
-  896 m. **Detail only** restores the isolated native view. This selector
+  landscape pages extend the populated width to 1,408 m; sparse ground
+  and water continue to 4,992 m across. **Compact** covers 896 m of
+  survey geometry with 3,456 m of terrain. **Detail only** restores the
+  isolated native view. This selector
   is independent of geometry and material quality. At the signed world
   limits the distant ring truncates rather than wrapping. Indoor views
   never request it.
@@ -177,6 +179,14 @@ openings and decorated buildings arrive with the native window. Expect
 a detail change on promotion, particularly if a tight plot needs fallback
 stock. The outer ring is not a navigable or interactive world.
 
+Beyond that square, the same worker lanes request one coarse land and
+water mesh pair per centre. Samples stay aligned to a 64 m absolute grid;
+a fan along each inner edge rejoins every 4 m sample, including shared
+shoreline heights, normals and colours. There is no underlying slab inside
+the populated window. This outermost strip approximates small features;
+it cannot resolve every narrow watercourse or road. It is reused when only
+time or LOD changes. It remains finite and ends at the signed world limit.
+
 Only the latest complete survey is cached (24 MiB maximum, also charged
 against the same 96 MiB frame limit). A lateral move reuses 30 or 36
 sectors depending on alignment. The editor reports actual sector hits,
@@ -190,7 +200,8 @@ order, and exercise native ownership masks.
 
 #### Worker and render timing, 2026-12-14
 
-A new two-worker run of **Metropolis**, seed 321, page (−1, 0), 3 × 3
+Before the terrain extension, a two-worker run of **Metropolis**, seed
+321, page (−1, 0), 3 × 3
 Far, Wide, HD, Chromium software WebGL2, 1,050 × 524 canvas, used the
 editor and Worker bundled directly with esbuild. Both passes showed 664
 native occurrences and 112 distant pages. The initial frame charged
@@ -209,3 +220,14 @@ previous measurement above used a different bundle and software workload;
 the numbers show where time was spent, not a controlled hardware speedup.
 Scene mount still varies substantially. The outer edge is visible when
 zooming far enough out. No FPS, sustained flight or GPU peak claim.
+
+
+A repeat at the same pose with the outer terrain enabled still showed
+664 native objects. The coarse soil and water cost two additional meshes,
+12,939 triangles and 372,740 charged bytes vs the ring alone. The frame
+total was 79,667,106 bytes, 977,749 triangles and 1,010 initial draws.
+Generation took 13.44 s including 1.82 s for the entire distant projection;
+scene mount was 5.27 s. The shorter **Detail only** comparison used a
+warm cache; its timing is not a cold baseline. Compare **Survey** as well
+as **Skyline**: the gallery sky cube has to be drawn before the land,
+otherwise it hides real relief beyond the nearest cube face.

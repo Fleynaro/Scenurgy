@@ -104,6 +104,7 @@ export function present(
       canvas.dataset.page = pageKey(frame.center);
       canvas.dataset.instances = String(frame.instances.length);
       canvas.dataset.horizon = String(frame.surround?.length ?? 0);
+      canvas.dataset.apron = String(frame.apron?.meshes.length ?? 0);
       canvas.dataset.retained = String(lease.retained);
       canvas.dataset.packetBytes = String(frame.stats.bytes);
       canvas.dataset.activeMeshes = String(lease.binding.size);

@@ -41,8 +41,9 @@ export function install(
     fresh: Mesh[] = [],
     retained: Mesh[] = [];
   let triangles = 0;
-  const horizon = new Set(frame.surround?.flatMap((i) => i.meshes));
-  for (const item of [...frame.instances, ...(frame.surround ?? [])])
+  const backdrop = [...(frame.surround ?? []), ...(frame.apron ? [frame.apron] : [])];
+  const horizon = new Set(backdrop.flatMap((i) => i.meshes));
+  for (const item of [...frame.instances, ...backdrop])
     for (const part of item.meshes) {
       const previous = groups.get(part);
       if (previous) previous.push(item);
@@ -82,6 +83,11 @@ export function install(
           mesh.thinInstanceSetBuffer("matrix", transforms, 16, true);
           mesh.thinInstanceEnablePicking = true;
         }
+        // The gallery daylight cube lives in group 0, only half a far
+        // plane away along each axis. It writes no depth but, as an alpha
+        // test draw, can overwrite already-drawn opaque terrain behind it.
+        // Paint *all* land and stock together, after the sky and stars.
+        mesh.renderingGroupId = 1;
         mesh.isPickable = !horizon.has(part);
         mesh.receiveShadows = !part.unlit && !horizon.has(part);
         mesh.freezeWorldMatrix();

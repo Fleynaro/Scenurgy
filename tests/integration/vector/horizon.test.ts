@@ -113,6 +113,45 @@ describe("Two-scale exterior projections", () => {
     expect(displace(draw, new Set())).toBe(draw);
     expect(digest(batch)).toBe(before);
   }, 15_000);
+  it("stitches the coarse terrain to every sample at the populated edge and keeps the centre empty", async () => {
+    const session = openVectorGeneration({
+      version: 1,
+      mode: "exterior",
+      seed: 93846,
+      features: [],
+    });
+    const stamp = { page: { x: 4544, z: 3504 }, epoch: 1, revision: 1, apron: 5, lod: 2 } as const;
+    const result = await session.page(stamp);
+    expect(result.issues).toEqual([]);
+    const packet = readPacket({ stamp, elapsedMs: 1, result }, stamp);
+    expect(packetBytes(packet)).toBeLessThan(1024 * 1024);
+    const outer = result.instances[0];
+    if (!outer) throw Error("No apron");
+    const { x, z } = stamp.page;
+    const inner = await distant(session, { x: x + 4, z });
+    const active = inner.instances.find(
+      (i) => i.at.x === (x + 5) * PAGE_SIZE && i.at.z === z * PAGE_SIZE,
+    );
+    const offset = z * PAGE_SIZE - outer.at.z;
+    const line = seam(outer, (x + 6) * PAGE_SIZE - outer.at.x)
+      .filter(([, p]) => p !== undefined && p >= offset && p <= offset + PAGE_SIZE)
+      .map(([y, p, ...rest]) => [y, Number(p) - offset, ...rest]);
+    expect(line).toHaveLength(33);
+    expect(line).toEqual(seam(active, PAGE_SIZE));
+    const ground = outer.meshes[0];
+    if (!ground) throw Error("Missing apron terrain");
+    const centerX = (x + 0.5) * PAGE_SIZE - outer.at.x,
+      centerZ = offset + 0.5 * PAGE_SIZE;
+    const a = ground.positions;
+    let nearest = Infinity;
+    for (let i = 0; i < a.length; i += 3)
+      nearest = Math.min(
+        nearest,
+        Math.max(Math.abs(Number(a[i]) - centerX), Math.abs(Number(a[i + 2]) - centerZ)),
+      );
+    expect(nearest).toBe(5.5 * PAGE_SIZE);
+    expect(ground.indices.length / 3).toBeLessThan(14000);
+  }, 15000);
   it("clamps at the signed world boundary and fences malformed or cancelled requests", async () => {
     const session = openVectorGeneration({
       version: 1,

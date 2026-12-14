@@ -12,6 +12,7 @@ export interface SurveyState {
   /** The complete admitted cache for this revision and nobody else's. */
   packets: Map<string, Packet>;
   instances: Instance[];
+  apron?: Instance;
   stats: {
     cells: number;
     sectors: number;
@@ -66,7 +67,7 @@ interface SurveyDemand {
   center: Page;
   detail: ReadonlySet<string>;
   native: ReadonlySet<string>;
-  radius: HorizonRadius;
+  radius: 3 | 5;
   signal: AbortSignal;
   available: number;
   workers: number;
@@ -84,6 +85,15 @@ export async function survey(demand: SurveyDemand): Promise<SurveyState> {
   const addresses = sectors(center, radius);
   const packets = new Map<string, Packet>();
   const key = (p: Page) => [revision, "survey", pageKey(p)].join("/");
+  // The coarse terrain is camera-centred, not a sector. Dispatch it in
+  // the same lanes so it can overlap the nearest sector but never consume
+  // a third Worker. It survives time/LOD edits, not a change of origin.
+  const outer = [revision, "apron", radius, pageKey(center)].join("/");
+  const jobs = addresses.map((page): [string, Stamp] => [
+    key(page),
+    { epoch, revision, page, lod: 2, horizon: true },
+  ]);
+  jobs.unshift([outer, { epoch, revision, page: center, lod: 2, apron: radius }]);
   let work = 0,
     hits = 0,
     bytes = 0,
@@ -96,13 +106,14 @@ export async function survey(demand: SurveyDemand): Promise<SurveyState> {
       throw new RangeError("Survey exceeds the resident budget. Select a shorter horizon.");
   };
   async function lane() {
-    for (let page = addresses[work++]; page; page = addresses[work++]) {
+    for (let job = jobs[work++]; job; job = jobs[work++]) {
       signal.throwIfAborted();
-      const id = key(page);
+      const [id, stamp] = job;
       let packet = demand.cache.get(id);
-      if (packet) hits++;
-      else {
-        packet = await demand.load({ epoch, revision, page, lod: 2, horizon: true }, id);
+      if (packet) {
+        if (stamp.horizon) hits++;
+      } else {
+        packet = await demand.load(stamp, id);
         signal.throwIfAborted();
         if (packet.result.issues.length)
           throw Error(packet.result.issues.map((i) => i.message).join(" · "));
@@ -110,12 +121,10 @@ export async function survey(demand: SurveyDemand): Promise<SurveyState> {
       }
       charge(packetBytes(packet));
       packets.set(id, packet);
-      demand.progress(
-        "Surveying horizon " + String(packets.size) + " of " + String(addresses.length),
-      );
+      demand.progress("Surveying horizon " + String(packets.size) + " of " + String(jobs.length));
     }
   }
-  await Promise.all(Array.from({ length: Math.min(demand.workers, addresses.length) }, lane));
+  await Promise.all(Array.from({ length: Math.min(demand.workers, jobs.length) }, lane));
   signal.throwIfAborted();
   const instances: Instance[] = [];
   const cells = new Set<string>();
@@ -142,12 +151,14 @@ export async function survey(demand: SurveyDemand): Promise<SurveyState> {
           : { ...item, meshes },
       );
     }
+  const apron = packets.get(outer)?.result.instances[0];
   return {
+    ...(apron && { apron }),
     packets,
     instances,
     stats: {
       cells: cells.size,
-      sectors: packets.size,
+      sectors: addresses.length,
       hits,
       bytes,
       workerMs,

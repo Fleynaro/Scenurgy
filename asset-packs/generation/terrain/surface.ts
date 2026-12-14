@@ -50,9 +50,9 @@ export function pigment(
 /** Share the complete soil sample at the physical zipper: normals, pigments,
  * and UV phase have to meet, not just heights. The halo is analytic across
  * page borders, so the answer is independent of terrain streaming order. */
-export function soilSample(surface: LandSurface, s: Knot, contextAt?: ContextAt) {
-  const dx = (surface.knot(s.x + PITCH, s.z).y - surface.knot(s.x - PITCH, s.z).y) / (2 * PITCH);
-  const dz = (surface.knot(s.x, s.z + PITCH).y - surface.knot(s.x, s.z - PITCH).y) / (2 * PITCH);
+export function soilSample(surface: LandSurface, s: Knot, contextAt?: ContextAt, pitch = PITCH) {
+  const dx = (surface.knot(s.x + pitch, s.z).y - surface.knot(s.x - pitch, s.z).y) / (2 * pitch);
+  const dz = (surface.knot(s.x, s.z + pitch).y - surface.knot(s.x, s.z - pitch).y) / (2 * pitch);
   const slope = Math.hypot(dx, dz),
     len = Math.sqrt(1 + slope * slope);
   const rgb = pigment(surface.landscape.seed, s, slope, contextAt);
@@ -149,6 +149,8 @@ export function surfaceMeshes(
   /** Distant pages keep the same normals, macro pigments and shoreline.
    * Do not allocate a unique grain atlas for every subpixel patch. */
   distant = false,
+  /** Omit the entire populated square when making a coarse apron. */
+  opening?: Bounds,
 ): Instance[] {
   const { min, max } = bounds;
   const water = new Water(min);
@@ -158,12 +160,18 @@ export function surfaceMeshes(
     indices: number[] = [];
   const uv: number[] = [];
   const vertices = new Map<Knot, number>();
+  const stride = 16 * PITCH;
   const vertex = (s: Knot): number => {
     const old = vertices.get(s);
     if (old !== undefined) return old;
     const id = positions.length / 3;
     vertices.set(s, id);
-    const v = soilSample(surface, s, contextAt);
+    // Use the coarse lattice for outer normals too, rather than evaluating
+    // four unused high-resolution neighbours at every unshared point.
+    const outer =
+      opening &&
+      (s.x < opening.min.x || s.x > opening.max.x || s.z < opening.min.z || s.z > opening.max.z);
+    const v = soilSample(surface, s, contextAt, outer ? stride : PITCH);
     positions.push(s.x - min.x, s.y, s.z - min.z);
     normals.push(v.nx, v.ny, v.nz);
     if (!distant) soilUV(uv, min, s);
@@ -174,14 +182,60 @@ export function surfaceMeshes(
   // zipper. Keeping all perimeter samples means the neighbouring page
   // needs no knowledge of this simplification, even at a diagonal seam.
   const level = surface.knot(min.x, min.z).y;
-  let compact = distant && level > STAGE;
+  let compact = distant && !opening && level > STAGE;
   for (let z = min.z; compact && z <= max.z; z += PITCH)
     for (let x = min.x; x <= max.x; x += PITCH)
       if (surface.knot(x, z).y !== level) {
         compact = false;
         break;
       }
-  if (compact) {
+  if (opening) {
+    // The 64 m grid is tied to the absolute landscape, not the view. Only
+    // cells bordering the inner window need a zipper. Their finer vertices
+    // must also split the water sheet, otherwise a shared bank can leak.
+    const emit = (a: Knot, b: Knot, c: Knot) => {
+      indices.push(vertex(a), vertex(b), vertex(c));
+      water.face(a, b, c);
+    };
+    for (let z = min.z; z < max.z; z += stride) {
+      signal?.throwIfAborted();
+      const innerZ = z >= opening.min.z && z < opening.max.z;
+      for (let x = min.x; x < max.x; x += stride) {
+        const innerX = x >= opening.min.x && x < opening.max.x;
+        if (innerX && innerZ) continue;
+        const west = innerZ && x === opening.max.x,
+          east = innerZ && x + stride === opening.min.x,
+          south = innerX && z === opening.max.z,
+          north = innerX && z + stride === opening.min.z;
+        const a = surface.knot(x, z),
+          b = surface.knot(x, z + stride),
+          c = surface.knot(x + stride, z),
+          d = surface.knot(x + stride, z + stride);
+        if (!(west || east || south || north)) {
+          emit(a, b, c);
+          emit(c, b, d);
+          continue;
+        }
+        const center = surface.knot(x + stride / 2, z + stride / 2);
+        const fan = (from: Knot, to: Knot, split: boolean) => {
+          const n = split ? stride / PITCH : 1;
+          let current = from;
+          for (let i = 1; i <= n; i++) {
+            const next = surface.knot(
+              from.x + ((to.x - from.x) * i) / n,
+              from.z + ((to.z - from.z) * i) / n,
+            );
+            emit(center, current, next);
+            current = next;
+          }
+        };
+        fan(a, b, west);
+        fan(b, d, north);
+        fan(d, c, east);
+        fan(c, a, south);
+      }
+    }
+  } else if (compact) {
     const center = vertex(surface.knot((min.x + max.x) / 2, (min.z + max.z) / 2));
     for (let i = 0; i < max.x - min.x; i += PITCH) {
       const fan = (x: number, z: number, dx: number, dz: number) => {

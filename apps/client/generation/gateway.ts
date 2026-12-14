@@ -20,6 +20,7 @@ export interface FrameData extends WindowRequest {
   readonly sky?: PacketSky;
   /** Purely visual: no collisions, interactions or picking. */
   readonly surround?: readonly Instance[];
+  readonly apron?: Instance;
   readonly stats: Readonly<{
     epoch: number;
     revision: number;
@@ -289,6 +290,7 @@ export class VectorGateway {
         stats,
         ...(sky && { sky }),
         ...(distant && { surround: distant.instances }),
+        ...(distant?.apron && { apron: distant.apron }),
       };
     } catch (e) {
       if (signal.aborted) outcome = "cancelled";

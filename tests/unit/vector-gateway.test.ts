@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { LIMITS, pageBounds, sectorBounds } from "@scenurgy/generation-pack/authoring";
+import { LIMITS, pageBounds, sectorBounds, apronBounds } from "@scenurgy/generation-pack/authoring";
 import type { Instance, Page } from "@scenurgy/generation-pack";
 import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { PageWork } from "../../apps/client/generation/generation.worker";
@@ -42,6 +42,22 @@ function tile(page: Page, positions = new Float32Array([1, 0, 1, 1, 0, 2, 2, 0, 
 
 function reply({ stamp, sky }: PageWork, dependencies: readonly Page[] = []): Packet {
   const { page } = stamp;
+  if (stamp.apron) {
+    const bounds = apronBounds(page, stamp.apron);
+    const item = tile(page);
+    const surface = {
+      ...item,
+      providerId: "generation:apron",
+      classId: "survey",
+      at: { ...bounds.min, y: 0 },
+      meshes: item.meshes.map((m) => ({ ...m, part: "terrain" })),
+    };
+    return {
+      stamp,
+      elapsedMs: 2,
+      result: { version: 1, page, bounds, instances: [surface], dependencies: [], issues: [] },
+    };
+  }
   if (stamp.horizon) {
     const instances = [0, 1, 2, 3].map((i) => {
       const item = tile({ x: page.x + Math.floor(i / 2), z: page.z + (i % 2) });
@@ -138,6 +154,7 @@ describe("Vector generation window with a scheduled transport", () => {
     const initial = await gateway.generate({ ...request, horizon: 5 }, quiet);
     expect(initial.stats.horizon).toMatchObject({ hits: 0, sectors: 36, cells: 112 });
     expect(initial.instances).toHaveLength(9);
+    expect(initial.apron?.providerId).toBe("generation:apron");
     expect(new Set([...initial.instances, ...(initial.surround ?? [])].map((i) => i.id)).size).toBe(
       121,
     );
@@ -154,6 +171,9 @@ describe("Vector generation window with a scheduled transport", () => {
       { ...request, horizon: 5, center: shifted.center, hour: 19, lod: 1 },
       quiet,
     );
+    expect(shifted.apron).not.toBe(initial.apron);
+    expect(edited.apron).toBe(shifted.apron);
+    expect(sent.filter((w) => w.stamp.apron)).toHaveLength(2);
     expect(edited.stats.horizon).toMatchObject({ hits: 36, sectors: 36, cells: 112 });
     expect(sent.filter((j) => j.stamp.horizon)).toHaveLength(42);
     const indoor = await gateway.generate(

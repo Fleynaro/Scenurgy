@@ -93,3 +93,21 @@ export function sectorBounds(page: Page): Bounds {
     }).max,
   };
 }
+
+/** @param page - Observer's centre in signed pages. @param distance -
+ * Radius in whole 128 m pages. @returns Square clipped to the address
+ * domain. The visual apron never invents terrain beyond the world limit. */
+export function landscapeBounds(page: Page, distance: number): Bounds {
+  const lower = (n: number) => Math.max(-LIMITS.pageIndex, n - distance) * PAGE_SIZE;
+  const upper = (n: number) => (Math.min(LIMITS.pageIndex, n + distance) + 1) * PAGE_SIZE;
+  return {
+    min: { x: lower(page.x), z: lower(page.z) },
+    max: { x: upper(page.x), z: upper(page.z) },
+  };
+}
+
+/** @param page - Observer's centre. @param ring - Populated survey radius.
+ * @returns A controlled-resolution extension, not another native window. */
+export function apronBounds(page: Page, ring: 3 | 5): Bounds {
+  return landscapeBounds(page, ring === 5 ? 19 : 13);
+}

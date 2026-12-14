@@ -1,4 +1,10 @@
-import { openVectorGeneration, LIMITS, pageBounds, sectorBounds } from "@scenurgy/generation-pack";
+import {
+  openVectorGeneration,
+  LIMITS,
+  pageBounds,
+  sectorBounds,
+  apronBounds,
+} from "@scenurgy/generation-pack";
 import type { Bounds, PageGeneration, Issue, PageResult } from "@scenurgy/generation-pack";
 import { Telemetry } from "@scenurgy/telemetry";
 import type { TraceCarrier } from "@scenurgy/telemetry";
@@ -37,6 +43,8 @@ function request(value: unknown): value is PageWork {
       (n) => Number.isSafeInteger(n) && Math.abs(n) <= LIMITS.pageIndex,
     ) &&
     [0, 1, 2].includes(stamp.lod) &&
+    (stamp.apron === undefined ||
+      ([3, 5].includes(stamp.apron) && stamp.lod === 2 && !stamp.horizon && !crop && !sky)) &&
     (stamp.horizon === undefined ||
       (Object.is(stamp.horizon, true) &&
         stamp.lod === 2 &&
@@ -72,7 +80,7 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
   const { stamp, sky, crop } = work;
   const { revision, page, lod } = stamp;
   const span = telemetry.start(
-    stamp.horizon ? "vector.survey" : "vector.page",
+    stamp.apron ? "vector.apron" : stamp.horizon ? "vector.survey" : "vector.page",
     { lod, owner: !!crop },
     telemetry.extract(work.trace),
   );
@@ -83,7 +91,13 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
     const raw: PageResult = sky?.only
       ? { version: 1, page, bounds: pageBounds(page), instances: [], dependencies: [], issues: [] }
       : await runner.session.page(
-          { page, lod, ...(crop && { crop }), ...(stamp.horizon && { horizon: true }) },
+          {
+            page,
+            lod,
+            ...(crop && { crop }),
+            ...(stamp.horizon && { horizon: true }),
+            ...(stamp.apron && { apron: stamp.apron }),
+          },
           signal,
         );
     signal.throwIfAborted();
@@ -104,7 +118,11 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
     if (signal.aborted) self.postMessage({ kind: "compute.cancelled", version: 1, id });
     else {
       const message = error instanceof Error ? error.message.slice(0, 400) : "Page failed.";
-      const bounds = stamp.horizon ? sectorBounds(page) : pageBounds(page);
+      const bounds = stamp.apron
+        ? apronBounds(page, stamp.apron)
+        : stamp.horizon
+          ? sectorBounds(page)
+          : pageBounds(page);
       const issue: Issue = {
         code: /budget|capacity/i.test(message) ? "budget" : "failed",
         message,

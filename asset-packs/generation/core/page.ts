@@ -14,10 +14,16 @@ import type {
 } from "../contracts";
 import { buildInterior, interiorProviders } from "../interiors";
 import { createResolver } from "../resolver";
-import { buildTerrain, caveReservations, prepareExcavations, surfaceFor } from "../terrain";
+import {
+  buildTerrain,
+  caveReservations,
+  prepareExcavations,
+  surfaceFor,
+  surfaceMeshes,
+} from "../terrain";
 import { buildUrban, routeProviders, streetReservations } from "../urban";
 import { horizon } from "./horizon";
-import { LIMITS, owner, pageBounds, sectorBounds } from "./geometry";
+import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
 import { authoredSource, ContextConflict, prepareMap } from "./prepare";
 import { compareId } from "./spatial";
@@ -25,7 +31,7 @@ import { compareId } from "./spatial";
 type PageOptions = Readonly<{ providers?: readonly Provider[]; includeDefaults?: boolean }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
-type LocalJob = Readonly<{ page: Page; lod: Lod; horizon?: true; crop?: Bounds }>;
+type LocalJob = Readonly<{ page: Page; lod: Lod; horizon?: true; apron?: 3 | 5; crop?: Bounds }>;
 const flatBounds: Bounds = { min: { x: 0, z: 0 }, max: { x: 0, z: 0 } };
 
 function bad(page: Page, bounds: Bounds, issues: readonly Issue[]): PageResult {
@@ -41,6 +47,8 @@ function assertValidAddress(raw: LocalJob): boolean {
     Math.abs(page.x) <= LIMITS.pageIndex &&
     Math.abs(page.z) <= LIMITS.pageIndex &&
     (lod === 0 || lod === 1 || lod === 2) &&
+    (raw.apron === undefined ||
+      ([3, 5].includes(raw.apron) && !raw.horizon && !raw.crop && lod === 2)) &&
     (!raw.horizon || (lod === 2 && !raw.crop && page.x % 2 === 0 && page.z % 2 === 0)) &&
     (!raw.crop ||
       ([raw.crop.min.x, raw.crop.min.z, raw.crop.max.x, raw.crop.max.z].every(Number.isFinite) &&
@@ -191,16 +199,22 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           { code: "invalid", message: "Invalid signed page or detail tier." },
         ]);
       const address = job.page;
-      const bounds = job.horizon ? sectorBounds(address) : pageBounds(address);
+      const bounds = job.apron
+        ? apronBounds(address, job.apron)
+        : job.horizon
+          ? sectorBounds(address)
+          : pageBounds(address);
       const stop = () =>
         bad(address, bounds, [{ code: "cancelled", message: "Page request was cancelled." }]);
       if (signal?.aborted) return stop();
       if (!prepared) return bad(address, bounds, issues);
-      const zoningIssues = prepared.zoningIssues(bounds);
+      // Survey placements and zoning only for the populated window. The
+      // apron samples the same signed elevation field, never builds stock.
+      const zoningIssues = job.apron ? [] : prepared.zoningIssues(bounds);
       if (zoningIssues.length) return bad(address, bounds, zoningIssues);
       try {
         if (
-          job.horizon &&
+          (job.horizon || job.apron) &&
           (prepared.map.mode !== "exterior" || !defaults || options.providers?.length)
         )
           return bad(address, bounds, [
@@ -209,7 +223,8 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
               message: "Distant projection requires the native exterior catalog.",
             },
           ]);
-        const map = job.horizon ? prepared.featuresFor(bounds) : prepared.forPage(address);
+        const map =
+          job.horizon || job.apron ? prepared.featuresFor(bounds) : prepared.forPage(address);
         const request = {
           page: address,
           map,
@@ -224,6 +239,34 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           return signal?.aborted ? stop() : packet(address, bounds, [interior]);
         }
         const surface = surfaceFor(map, survey);
+        if (job.apron) {
+          const fields = surfaceMeshes(
+            bounds,
+            surface,
+            () => false,
+            signal,
+            prepared.contextAt,
+            true,
+            landscapeBounds(address, job.apron),
+          );
+          return packet(address, bounds, [
+            {
+              instances: [
+                {
+                  id: JSON.stringify(["apron", address.x, address.z, job.apron]),
+                  providerId: "generation:apron",
+                  classId: "survey",
+                  at: { ...bounds.min, y: 0 },
+                  yaw: 0,
+                  meshes: fields.flatMap((i) => i.meshes),
+                },
+              ],
+              reservations: [],
+              dependencies: [],
+              issues: [],
+            },
+          ]);
+        }
         const committedPlan = await plan(signal);
         const reservations = [
           ...caveReservations(map, surface),
