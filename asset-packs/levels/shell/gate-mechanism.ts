@@ -48,13 +48,28 @@ type Leaf = Extract<MechanismOutput, { kind: "translate" | "hinge" }>;
 /** Generate both the bind-position leaf and its trajectory from the same
  * canonical aperture. Open cuts retain the real render geometry: changing a
  * control never asks the planner, builder, worker or contact mesh to rebuild.
- * Only Gallery uses this version; the signed static World gate is untouched. */
+ * Gallery and interactive World use this version; the signed static World
+ * gate is untouched. */
 export function buildGalleryGate(
   skin: Skin,
   socket: Socket,
   kind: Exclude<Door, "none">,
   isOpen: boolean,
   path: readonly string[],
+): MechanismControl {
+  return describeGate(skin, socket, kind, isOpen, path, skin);
+}
+
+/** The same local door contract is available without a mesh emitter. The
+ * World host passes a trusted aperture, not worker or archived controls.
+ * Optional triangles use exactly the descriptors returned by this call. */
+export function describeGate(
+  frame: Pick<Skin, "prefix" | "lod">,
+  socket: Socket,
+  kind: Exclude<Door, "none">,
+  isOpen: boolean,
+  path: readonly string[],
+  skin?: Skin,
 ): MechanismControl {
   const outline = section(socket);
   const { width, height, at, yaw } = socket;
@@ -83,6 +98,7 @@ export function buildGalleryGate(
    * sector per leaf, joined at the centre, hence each wedge is also convex. */
   const panel = (leaf: Leaf, poly: readonly Vec2[]) => {
     outputs.push(leaf);
+    if (!skin) return;
     const p = ([z, y]: Vec2, side: number) => toWorld([plane + (side * thickness) / 2, y, z], leaf);
     const first = poly[0];
     if (!first) return;
@@ -107,6 +123,7 @@ export function buildGalleryGate(
   ) => {
     const part = id + "." + name;
     outputs.push({ ...leaf, part });
+    if (!skin) return;
     skin.box(
       part,
       paint,
@@ -173,7 +190,7 @@ export function buildGalleryGate(
       const a = vertex(outline, i);
       // Finer ribs represent separate roll-up slats, but the first
       // runtime model moves the whole panel up like a guillotine.
-      if (skin.lod < 2 || i % 3 === 0)
+      if (frame.lod < 2 || i % 3 === 0)
         fitting(leaf, "slat." + String(i), "rib", [-0.028, a[1], 0], [0.029, -a[0] * 1.96, 0.036]);
     }
   } else {
@@ -209,6 +226,6 @@ export function buildGalleryGate(
   }
   return mountGateControl(
     { id: "open", label: "Bulkhead opening", initial, durationTicks: travel, outputs },
-    { origin: at, yaw, owner: skin.prefix, path },
+    { origin: at, yaw, owner: frame.prefix, path },
   );
 }

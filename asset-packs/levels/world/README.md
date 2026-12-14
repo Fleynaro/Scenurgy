@@ -54,7 +54,11 @@ certified to block walking in this implementation.
 
 A host can explicitly link `levelsMechanismCapability()` to
 `InstalledWorldMechanisms` and supply an actor-scoped grant and fixed-tick
-clock to `WorldAccess`. A client may address e.g. `["link","alpha","gate"]`
+clock to `WorldAccess`. On the first lookup for each immutable recipe, the
+[installed resolver](interactions.ts) re-admits the original graph, reuses its
+exact world-seed derivation, then computes the gate inventory without emitting
+meshes. A matching outer digest alone cannot authorize a changed slide, pivot,
+duration or sibling output. Later lookups reuse the checked index. A client may address e.g. `["link","alpha","gate"]`
 and control `open`, but it cannot select an installed decoder, clock, or
 progress in the wire. A cold journal or Continue fork rechecks the original
 binding and every post-birth command against the pinned provider profile and

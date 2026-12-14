@@ -17,6 +17,8 @@ import { planLevel } from "../plan/search";
 import type { LevelIntent } from "../plan/spec";
 import { limits } from "../plan/spec";
 import { address, fingerprint, levelModel, sockets, staticPose } from "../shell/assembly";
+import { resolveLevelSeed } from "./input";
+import { gateInventory } from "./interactions";
 import { levelsEdition, levelsIds, levelsScope, levelsWorldForCatalog } from "./catalog";
 
 type Birth = Pick<
@@ -120,6 +122,15 @@ async function survey(
     attachments: AttachmentPort[] = [];
   const measurements = [];
   const manifest = interactive ? model.mechanisms : undefined;
+  // A perfectly well-formed worker response can still describe another
+  // aperture or omit one. Reject before committing any contact inventory.
+  if (
+    interactive &&
+    canonicalJson(manifest ?? null, assetRecipeLimits) !==
+      canonicalJson(gateInventory(plan) ?? null, assetRecipeLimits)
+  ) {
+    throw new RangeError("Gate inventory disagrees with installed apertures");
+  }
   const moving = new Map(
     manifest?.controls.flatMap((control) =>
       control.outputs.map((output) => [output.part, output] as const),
@@ -387,11 +398,7 @@ export async function measureLevels(
   )
     throw new RangeError("Foreign level address");
   const source = retain(ir, authored);
-  // A World seed is a 128-bit decimal identity. Include all its digits
-  // instead of taking Number(seed), which would alias nearby large roots.
-  const seed =
-    authored.seed ??
-    Number.parseInt((await canonicalHash([edition.version, head.seed])).slice(0, 8), 16);
+  const seed = await resolveLevelSeed(authored, edition.version, head.seed);
   const layout = { ...authored, seed };
   const plan = planLevel(layout);
   const model = worker

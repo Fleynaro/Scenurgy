@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
+import { hashAssetRecipe } from "@scenurgy/asset-sdk";
+import { freezeData, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { prepareMechanismOptics } from "../../../apps/client/perception/mechanism-rays";
 import type { OpticalStamp } from "../../../apps/client/perception/static-rays";
@@ -17,7 +18,7 @@ import {
   restoreLevels,
   restoreLevelsOpticalMembers,
 } from "@scenurgy/levels-pack/world";
-import type { LevelsWorldEdition } from "@scenurgy/levels-pack/world";
+import type { LevelIntent, LevelsWorldEdition } from "@scenurgy/levels-pack/world";
 import gallery from "@scenurgy/levels-pack/gallery";
 import { InstalledWorldMechanisms, WorldAccess } from "@scenurgy/world-host/world-access";
 import type { WorldInteractionDraft } from "@scenurgy/world-host/world-access";
@@ -35,7 +36,7 @@ const beta = {
   controlId: "open",
 };
 
-async function publish(kind: LevelsWorldEdition) {
+async function publish(kind: LevelsWorldEdition, alternate?: LevelIntent) {
   const { catalog } = await levelsWorld(kind);
   const genesis: WorldGenesis = {
     world: id("world"),
@@ -50,7 +51,7 @@ async function publish(kind: LevelsWorldEdition) {
   const builder = gallery.find(({ id }) => id === "layout");
   const preset = builder?.presets.find(({ name }) => name === "Independent bulkheads");
   if (!builder || typeof preset?.values.layout !== "string") throw new Error("Missing graph");
-  const draft = levelsDraft(journal.head(), decodeLevel(preset.values.layout));
+  const draft = levelsDraft(journal.head(), alternate ?? decodeLevel(preset.values.layout));
   const recipient = await levelsCapability(async (values) => {
     expect(values.gateMotion ?? false).toBe(kind === "interactive");
     return structuredClone(await builder.build(values));
@@ -304,3 +305,69 @@ it("projects the exact pinned Levels faces: opening a rotated World gate changes
     await restoreLevelsOpticalMembers(journal, [parseLocalId("link.missing", "")], signal),
   ).toBeUndefined();
 });
+
+// A digest authenticates bytes, not whether the original room graph owns
+// those travel vectors. Simulate a detached, well-formed but inconsistent
+// recipe after cold loading, before the first public command is resolved.
+it("rechecks retained gate profiles against their authored aperture before granting a host command", async () => {
+  const { journal } = await publish("interactive");
+  const binding = journal.read().asset(levelsIds.owner);
+  const manifest = (await restoreLevels(journal, signal))?.model.mechanisms;
+  const first = manifest?.controls[0],
+    second = manifest?.controls[1];
+  if (!binding || !manifest || !first || !second) throw Error("Two gates required");
+  const installed = new InstalledWorldMechanisms([await levelsMechanismCapability()]);
+  const { digest, ...body } = binding.recipe;
+  expect(await hashAssetRecipe(body)).toBe(digest);
+  await expect(installed.resolve(binding, alpha)).resolves.toMatchObject({ durationTicks: 90 });
+  for (const wrong of [
+    { ...first, durationTicks: 180 },
+    { ...first, initial: 1 - first.initial },
+    { ...first, outputs: second.outputs },
+    {
+      ...first,
+      outputs: first.outputs.map((output) =>
+        output.kind === "translate" ? { ...output, delta: [0, 0, 0.02] } : output,
+      ),
+    },
+  ]) {
+    const data = { ...body, mechanisms: { ...manifest, controls: [wrong, second] } };
+    const recipe = freezeData({ ...data, digest: await hashAssetRecipe(data) });
+    await expect(installed.resolve({ ...binding, recipe }, alpha)).rejects.toMatchObject({
+      code: "InvalidAsset",
+    });
+  }
+  await expect(installed.resolve(binding, beta)).resolves.toMatchObject({ durationTicks: 90 });
+  expect(journal.head().revision).toBe(1);
+});
+
+it("recovers a mixed run of doors when only the World specifies the seed", async () => {
+  const links = (["swing", "shutter", "iris"] as const).map((door, i) => ({
+    id: door,
+    door,
+    from: "room" + String(i),
+    to: "room" + String(i + 1),
+    open: i % 2 === 0,
+    bearing: 0,
+    run: 8,
+    width: 3.1,
+  }));
+  const { journal } = await publish("interactive", {
+    rooms: Array.from({ length: 4 }, (_, i) => ({ id: "room" + String(i) })),
+    links,
+  });
+  const binding = journal.read().asset(levelsIds.owner);
+  if (!binding) throw Error("No admitted mixed layout");
+  const installed = new InstalledWorldMechanisms([await levelsMechanismCapability()]);
+  // Simultaneous requests must share one cold recipe and independent addresses.
+  await Promise.all(
+    links.map(async (link) => {
+      const profile = await installed.resolve(binding, {
+        ...alpha,
+        occurrencePath: ["link", link.id, "gate"],
+      });
+      expect(profile).toEqual({ durationTicks: 90, initial: link.open ? 1 : 0 });
+    }),
+  );
+  await expect(installed.resolve(binding, alpha)).resolves.toBeUndefined();
+}, 10000);

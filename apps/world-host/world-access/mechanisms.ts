@@ -11,7 +11,9 @@ export interface InstalledMechanismCapability {
   readonly provider: string;
   readonly packageDigest: string;
   readonly recipeVersion: number;
-  /** Decode manifest from retained recipe data, not from a live model, a UI field, or request JSON. */
+  /** Decode the manifest from the retained source, not a live model or UI.
+   * A provider may return a promise when deterministic admission needs a
+   * hash. Synchronous decoders can still use short-lived scratch storage. */
   readonly read: (recipe: AssetRecipeRecord) => unknown;
 }
 
@@ -86,7 +88,10 @@ export class InstalledWorldMechanisms {
         "/world/mechanisms/recipe",
         "Retained mechanism recipe digest mismatch",
       );
-    const parsed = read(recipe);
+    const decoded = read(recipe);
+    // Copy synchronous scratch before yielding. Asynchronous sources return
+    // an independent inventory and share this same per-recipe cold load.
+    const parsed: unknown = decoded instanceof Promise ? await decoded : decoded;
     if (parsed === undefined) return noControls;
     const prepared = validatePreparedAsset(recipe);
     const names = new Set<string>(prepared.construction.parts.map((part) => part.id));
