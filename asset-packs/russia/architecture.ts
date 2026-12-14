@@ -80,14 +80,14 @@ export function project(
   if (!destructible) return publishBuildingMotion(d, { meshes, facts });
   const damage = buildingDamage(d, substances, storeyHeight, meshes);
   if (!solidCores?.size) return publishBuildingMotion(d, { ...damage, facts });
-  // Model an occupied residential mass at a masonry bond scale, not as
+  // Model an occupied residential mass at a structural stock scale, not as
   // disconnected wafer panels. Never fill a real opening, enclose a balcony
   // or promote incidental glazing, trim or a foundation into fracture stock.
   const matched = new Set<string>();
   const components = damage.fracture.components.map((c) => {
     if (!solidCores.has(c.part)) return c;
-    if (c.fixed || c.coreKind !== "masonry" || c.breakaway)
-      throw Error("Not an occupied masonry core: " + c.part);
+    if (c.fixed || (c.coreKind !== "masonry" && c.coreKind !== "wood") || c.breakaway)
+      throw Error("Not an occupied timber or masonry core: " + c.part);
     matched.add(c.part);
     return { ...c, solid: true };
   });

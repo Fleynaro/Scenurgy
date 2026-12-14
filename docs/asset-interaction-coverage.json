@@ -641,6 +641,13 @@
       ],
       "evidence": "tests/integration/assets/russia-brezhnevka.test.ts"
     },
+    "russia/izba": {
+      "controls": [
+        "Individual entrance and balcony doors",
+        "Independent pairs of shutters on unboarded openings"
+      ],
+      "evidence": "tests/integration/assets/russia-izba.test.ts"
+    },
     "russia/khrushchyovka": {
       "controls": [
         "Independent entrance leaves in Models"

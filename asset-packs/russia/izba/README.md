@@ -1,0 +1,45 @@
+# Izba · Деревянная изба
+
+[Russia](../README.md) · [Builder and public vocabulary](index.ts) · [All controls, ranges and defaults](controls.md) · [Editable recipes](gallery.ts)
+
+**Models → Russia → Residential buildings → Izba.** Start with a village log house, two-storey gallery, abandoned homestead, shuttered hewn timber, painted lap siding, green lace, merchant house or weathered town house. The eight examples use one construction pipeline. None of their names or seeds selects geometry.
+
+![Crossed logs and blue-white carved surrounds](carving.jpg)
+![Painted two-storey gallery](gallery.jpg)
+![Partly stripped roof and nailed window closures](ruin.jpg)
+![Dark hewn walls and green pivoting shutters](shutters.jpg)
+![Painted siding and a shed dormer](dormer.jpg)
+![Hip roof above a masonry podium](merchant.jpg)
+![Window carpentry and log ends](detail.jpg)
+
+## Construction
+
+- [Survey](survey.ts) uses +Z for the street and +Y for height. Set width, depth, storeys, plate height, plinth, foundation, and an optional masonry ground level. The lower finish and arch only apply to a two-storey house; plaster is a finish on brick. A west outshot occupies its own volume and leaves that return blind on the lower floor. Its length is a fraction of the return; its offset runs from the yard to the street.
+- [Wall courses](wall.ts) are scribed around **planned apertures**. Round and hewn timber use the nearest whole number of courses. Returns start half a course higher. Round heads get separate cut stock and narrow growth rings. Horizontal lap or vertical boards use the plank width instead. Far retains the envelope, not every groove or projecting tail.
+- [Windows](window.ts) fit the available bay after material and motion clearances. Bay counts, width and height are requests: the builder leaves jambs at each edge and a space for the crown, reducing crowded counts before assembly. Narrow bays omit shutters. The first transom divides the upper light, with the rest distributed below it. Trim, crown rise, curvature and lace are separate; masonry uses a brick eyebrow instead. Glazing gets the shared optical room field only in intact Models previews.
+- [Porch](porch.ts) replaces one bay on the selected elevation. An upper balcony is on the street face only; over a street porch its deck doubles as the entrance hood. Height determines stair count. Choose zero rail height for an open side. Controls belong to each door and each fitted pair of shutters. Fixed boarding takes precedence. An open exterior leaf **does not** imply a walkable room or an SDK access port.
+- [Roof](roof.ts) interpolates from gables (hip = 0) to shortened ridges. Overhang and verge are independent. Attic lights and drip apron are gable-only. Hip length is constrained by the plate; a dormer is a separate east-side option. Differential settlement lowers the ridge rather than detaching the eaves. Damage strips some cover back to the substrate; the plate remains supported.
+- [Finishes](finishes.ts) keep silvering, paint loss, contamination, sheet corrosion, boarding and structural neglect distinct. Repairs can retain working windows and intact roof panels. Stable local hashes govern each opening and member. No light, shadows or reflection are baked into pigment. Use the common **Eco / Standard / HD / Ultra HD** material selector independently of Near / Mid / Far geometry.
+
+## Evidence and limits
+
+[Integration tests](../../../tests/integration/assets/russia-izba.test.ts) exercise discovery, stable surface picks, dimensions, seeds, cancellation, working controls, optical panes, budget reduction, SDK seals and optional local destruction. Fixed grade supports stay put; unmodelled storeys are independently closed timber or masonry stock, not a hollow tube. The glazing is brittle. These are exterior Models builds, not a world-generation placement rule, saved gameplay interior or a whole-building collapse certification.
+
+[Reproduction cameras](views.json) use the shared daylight landscape and native Babylon renderer. From repository root:
+
+```sh
+SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs ./test-results/izba asset-packs/russia/izba/views.json
+```
+
+Measured at 1536 × 864, Ultra HD, Babylon / Chromium 134. Counts exclude the two common stage draws and include only the geometry payload (not the probe or 2048 shadow). This is not an FPS claim.
+
+| Survey                    | Triangles | Geometry bytes | Draws |
+| ------------------------- | --------: | -------------: | ----: |
+| Village log house · Near  |    21,596 |      1,847,544 |    15 |
+| Same · Mid                |     4,902 |        415,700 |    14 |
+| Same · Far                |     1,798 |        154,836 |    13 |
+| Two-storey gallery · Near |    47,694 |      4,045,572 |    15 |
+| Abandoned · Near          |    18,474 |      1,584,828 |    18 |
+| Hewn · Near               |    14,482 |      1,269,292 |    15 |
+| Painted · Near            |    12,822 |      1,125,396 |    13 |
+| Merchant · Near           |    19,890 |      1,616,428 |    13 |

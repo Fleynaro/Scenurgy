@@ -1057,6 +1057,11 @@
       "sha256": "c82908d7cb7eafa30a92a8d30f42f9788d3b5d24cca2d68837c3d3204ea05433"
     },
     {
+      "key": "russia/izba",
+      "image": "asset-packs/russia/izba/carving.jpg",
+      "sha256": "08f1c3724246535b1f695e85fa2982f8e0e6d84ba2412f7031b2b2a8de84f1f9"
+    },
+    {
       "key": "russia/khrushchyovka",
       "image": "asset-packs/russia/khrushchyovka/panel.jpg",
       "sha256": "049e58ecf9169b76090f7c7b21fe5260662236268c91919d1bef38e0aa2294b9"
