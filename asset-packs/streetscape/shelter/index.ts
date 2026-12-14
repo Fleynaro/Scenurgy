@@ -1,3 +1,4 @@
+import { galleryLightRig, type AssetConstruction, type GalleryModel } from "@scenurgy/asset-sdk";
 import type { Assembly } from "../construction/assembly";
 import type { V } from "../construction/frame";
 import {
@@ -47,6 +48,32 @@ type Settings = Values<typeof controls>;
  * transmissive panes rather than a tinted cube around the waiting area. */
 class ShelterBuilder {
   readonly controls = controls;
+  /** @param p - Checked roof settings. @param stock - Existing native strip poses.
+   * @returns Under-eave lighting, with no stage override for a bare canopy. */
+  practicals(p: Settings, stock: AssetConstruction): Pick<GalleryModel, "stage" | "lightControls"> {
+    if (!p.canopyLights || !p.light) return {};
+    const parts = new Map(stock.parts.map((part) => [String(part.id), part.pose.position]));
+    const heads = Array.from({ length: p.canopyLights }, (_, i) => {
+      const lens = "canopy.diffuser." + String(i);
+      const centre = parts.get(lens);
+      if (!centre) throw Error("Missing canopy strip");
+      // Stay clear of the 47 mm diffuser even under a steeply leaning roof.
+      const [x, y, z] = centre;
+      return {
+        id: "strip." + String(i),
+        lens,
+        label: "Eave strip " + String(i + 1) + " power",
+        at: [x, y - 0.047 / 2 - 0.012, z] as const,
+        color: p.light,
+        range: 2.1 * p.height,
+        intensity: 1.5 * p.height * p.height,
+        emission: p.emission || 0.8,
+        on: p.emission > 0,
+      };
+    });
+    const { lights, lightControls } = galleryLightRig(heads);
+    return { stage: { profile: "landscape", floor: "earth", sky: "day", lights }, lightControls };
+  }
   /** @param w - Build plan. @param p - Bounded, admitted canopy data. */
   compose(w: Assembly, p: Settings) {
     const span = p.bays * p.pitch,

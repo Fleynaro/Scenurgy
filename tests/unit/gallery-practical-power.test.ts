@@ -5,9 +5,15 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { createTimedGalleryControlState } from "@scenurgy/asset-runtime/mechanisms";
-import { galleryLensOwners, lightStops, validateGalleryLightControls } from "@scenurgy/asset-sdk";
+import {
+  type GalleryModel,
+  galleryLensOwners,
+  lightStops,
+  validateGalleryLightControls,
+} from "@scenurgy/asset-sdk";
 import { contextHost } from "../../apps/client/gallery/rendering/context";
 import { admittedStage } from "../../apps/client/gallery/rendering/quality";
+import { createInteractionPlayer } from "../../apps/client/gallery/interactions/player";
 import { bindMechanisms } from "../../apps/client/gallery/interactions/partition";
 import { articles } from "@scenurgy/indoor-props-pack/technical";
 import outdoors from "@scenurgy/streetscape-pack/gallery";
@@ -36,12 +42,12 @@ describe("Gallery practical power", () => {
     expect(lens?.part).toBe(control.lens);
     expect(m.mechanisms).toBeUndefined();
     expect(desk.buildNative({}, lod).lightControls).toBeUndefined();
-    expect(() =>
-      { validateGalleryLightControls(
+    expect(() => {
+      validateGalleryLightControls(
         { ...m, lightControls: [{ ...control, light: "missing" }] },
         new Set([control.lens]),
-      ); },
-    ).toThrow("Unbound");
+      );
+    }).toThrow("Unbound");
   });
 
   it("drives only the existing named Babylon lamp from the same timeline", () => {
@@ -227,3 +233,117 @@ it("refuses shared, orphan or excessive lenses and conflicting standby ratings b
     /practical/iu,
   );
 });
+
+/** @param model - A projected, retained fixture. @param count - Actual number
+ * of distinct emitting pieces. Each powered piece must belong to exactly one
+ * circuit and the other circuit must remain illuminated through a complete
+ * off/on cycle. Native materials and buffers are never mutated to do this. */
+function checkFixture(model: GalleryModel, count: number) {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const host = contextHost(scene, new DirectionalLight("key", Vector3.Down(), scene));
+    const stage = model.stage,
+      effects = model.lightControls;
+    if (!stage || !effects?.length) throw Error("Missing practical circuit");
+    const owners = effects.flatMap(galleryLensOwners);
+    expect(owners).toHaveLength(count);
+    expect(new Set(owners).size).toBe(count);
+    const luminous = model.meshes.filter((m) => (m.emission ?? 0) > 0);
+    expect(new Set(luminous.flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]))).toEqual(
+      new Set(owners),
+    );
+    for (const mesh of luminous) {
+      const circuit = effects.find((c) =>
+        galleryLensOwners(c).includes(mesh.surfaces?.[0]?.part ?? mesh.part),
+      );
+      if (!circuit) throw Error("Missing diffuser");
+      expect(mesh.surfaces?.every((s) => galleryLensOwners(circuit).includes(s.part))).toBe(true);
+    }
+    host.apply(stage, false);
+    host.light(1);
+    const source = scene.lights.filter((light) => light instanceof PointLight);
+    expect(stage.lights).toHaveLength(effects.length);
+    expect(effects.length).toBeLessThanOrEqual(2);
+    const player = createInteractionPlayer(
+      undefined,
+      [],
+      () => {},
+      undefined,
+      effects,
+      (c, v) => {
+        host.setPracticalPower(c.light, v);
+      },
+    );
+    const original = source.map((p) => p.intensity);
+    for (const [i, c] of player.controls.entries()) {
+      expect(original[i]).toBeGreaterThan(0);
+      player.target(c, 0);
+      player.advance(1);
+      expect(source.map((p) => p.intensity)).toEqual(
+        original.map((rated, j) => (i === j ? 0 : rated)),
+      );
+      player.target(c, 1);
+      player.advance(1);
+      expect(source.map((p) => p.intensity)).toEqual(original);
+    }
+    expect(player.atRest()).toBe(true);
+    player.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+}
+
+it.each([0, 1, 2] as const)(
+  "uses the actual lantern, oil flame and all filament strands at LOD %d",
+  (lod) => {
+    for (const id of ["lantern", "oil-lamp", "light-bulb"]) {
+      const item = fixture(id);
+      const deck = {
+        ...item.presets[0]?.values,
+        lod,
+        size: 1.43,
+        ...(id === "light-bulb" ? { filaments: 7, tilt: 0.29 } : {}),
+      };
+      const model = bindMechanisms(item.build(deck));
+      expect(model.lightControls).toHaveLength(1);
+      expect(!!model.lightControls?.[0]?.hideWhenOff).toBe(id === "oil-lamp");
+      checkFixture(model, id === "light-bulb" ? 7 : 1);
+      const dark = item.build({ ...deck, brightness: 0 });
+      expect(dark.stage?.lights).toEqual([]);
+      expect(bindMechanisms(dark).lightControls?.[0]?.initial).toBe(0);
+      expect(item.buildNative({}, lod).lightControls).toBeUndefined();
+    }
+  },
+);
+
+it.each(["near", "mid", "far"] as const)(
+  "binds every ring or canopy strip without phantom controls at %s",
+  async (lod) => {
+    for (const id of ["bollard", "shelter"]) {
+      const item = outdoors.find((v) => v.id === id);
+      if (!item) throw Error("Missing installed " + id);
+      const deck = {
+        ...item.presets[0]?.values,
+        lod,
+        ...(id === "bollard"
+          ? { posts: 8, rings: 5, rise: -0.12, luminous: true, ropes: 2 }
+          : { canopyLights: 5, lean: 0.43, crown: 0.71 }),
+      };
+      const model = bindMechanisms(await item.build(deck));
+      checkFixture(model, id === "bollard" ? 40 : 5);
+      const [a, b] = model.stage?.lights ?? [];
+      if (!a || !b) throw Error("Missing circuit");
+      expect(a.at[1]).not.toBe(b.at[1]);
+      const absent = await item.build({
+        ...deck,
+        ...(id === "bollard" ? { luminous: false } : { canopyLights: 0 }),
+      });
+      expect(absent.lightControls).toBeUndefined();
+      const dormant = await item.build({ ...deck, emission: 0 });
+      expect(dormant.stage?.lights).toEqual([]);
+      expect(bindMechanisms(dormant).lightControls?.map((l) => l.initial)).toEqual([0, 0]);
+    }
+  },
+);

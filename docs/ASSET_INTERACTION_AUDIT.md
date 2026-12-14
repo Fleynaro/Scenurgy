@@ -151,6 +151,10 @@ circuit, not an invented point between shades or a sum of all bulb ratings.
 This is a bounded lighting approximation, not a full photometric simulation.
 A zero-brightness build exposes no static lights: the retained player installs
 the reserved rating at zero and can switch it on without another build.
+The same two-circuit bound covers every luminous ring of a bollard chain
+and every strip of a transit shelter; reflective bands and absent lights
+stay passive. A filament bundle is one head, not one switch per wire.
+The carry lantern has a fixed burner; only the oil flame vanishes on Off.
 Signed World recipes, physical hardware and collision semantics are unchanged.
 
 The blender's cover clears its open jug, moves to the side and lands on the

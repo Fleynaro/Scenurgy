@@ -17,6 +17,9 @@ power switches. Larger arrays use two contiguous banks; each bank switches
 all of its diffusers and one practical light at a real head, never a
 fictional source between bulbs. A zero-brightness build supplies no static
 light; the retained preview reserves its rated light in the off state.
+The lantern drives its actual burner core. An extinguished oil flame disappears
+entirely, leaving the wick and glass in place; a cold light bulb instead keeps
+all one to seven filaments visible and switches them as a single circuit.
 The [focused checks](../../../tests/unit/gallery-practical-power.test.ts)
 exercise the ownership, light budget and off/on behavior at all three LODs.
 

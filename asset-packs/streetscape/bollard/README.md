@@ -63,3 +63,10 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Bollards & link barriers · Night markers**
 
 ![Bollards & link barriers, Night markers, rendered in the asset inspector](../previews/hd/bollard.jpg)
+
+## Models → Interact
+
+All marker bands on the same post share power. Up to eight posts with
+five rings each are grouped into at most two circuits; a display practical
+sits just outside a surveyed top band on each. Bare posts and reflective trim
+have no switch. The static native stock and pavement contacts do not change.

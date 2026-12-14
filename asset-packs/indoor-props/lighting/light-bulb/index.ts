@@ -107,6 +107,26 @@ export default article({
         true,
       );
       g.rod("filament.strand" + String(i), "glow", low, high, 1.43, 1.29, 2, true);
+      // All strands are fed by one fitting. Use the actual midpoint of
+      // the first hot strand for spill; no phantom light in the base.
+      if (i === 0 && g.interactive)
+        g.practical(
+          "fitting",
+          "filament.strand0",
+          [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, z],
+          p.lightColor,
+          0.64,
+          0.21,
+          p.brightness || 0.58,
+          p.brightness > 0,
+          "Filament power",
+          {
+            linkedLenses: Array.from(
+              { length: filaments - 1 },
+              (_, k) => "filament.strand" + String(k + 1),
+            ),
+          },
+        );
       g.rod(
         "filament.return" + String(i),
         "steel",

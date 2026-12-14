@@ -6,6 +6,7 @@ import type {
   AssetConstruction,
   AssetPart,
   GalleryMesh,
+  GalleryPracticalHead,
   GalleryModel,
   GeometryBatch,
   SurfaceSlot,
@@ -86,17 +87,7 @@ const thread = [12, 8, 4] as const;
 export class Workshop {
   private readonly pieces: Piece[] = [];
   private readonly joints: GalleryJoint[] = [];
-  private readonly practicals: {
-    readonly id: string;
-    readonly lens: string;
-    readonly label: string;
-    readonly at: Point;
-    readonly color: number;
-    readonly reach: number;
-    readonly candela: number;
-    readonly emission: number;
-    readonly on: boolean;
-  }[] = [];
+  private readonly practicals: GalleryPracticalHead[] = [];
   /** Register a fixture's actual optical centre in authored millimetres. */
   practical(
     id: string,
@@ -108,9 +99,21 @@ export class Workshop {
     emission: number,
     on: boolean,
     label = "Lamp power",
+    effect: Pick<GalleryPracticalHead, "linkedLenses" | "hideWhenOff"> = {},
   ) {
     if (!this.interactive || !color) return;
-    this.practicals.push({ id, lens, label, at, color, reach, candela, emission, on });
+    this.practicals.push({
+      id,
+      lens,
+      label,
+      at,
+      color,
+      range: reach,
+      intensity: candela,
+      emission,
+      on,
+      ...effect,
+    });
   }
   /** Native providers retain their authored variants and never acquire live state. */
   constructor(
@@ -183,7 +186,9 @@ export class Workshop {
       [r, high, r],
       2,
       (lod) => 8 * ring[lod],
-      (batch, lod) => { batch.annularWall(low, high, a, b, thickness, ring[lod]); },
+      (batch, lod) => {
+        batch.annularWall(low, high, a, b, thickness, ring[lod]);
+      },
     );
   }
   /** Register one solid with its metric envelope, not a mesh-derived bound that might
@@ -526,15 +531,10 @@ export class Workshop {
     const rig = practicals.length
       ? galleryLightRig(
           practicals.map((q) => ({
-            id: q.id,
-            lens: q.lens,
-            label: q.label,
+            ...q,
             at: local(q.at),
-            color: q.color,
-            range: q.reach * ratio,
-            intensity: q.candela * ratio * ratio,
-            emission: q.emission,
-            on: q.on,
+            range: q.range * ratio,
+            intensity: q.intensity * ratio * ratio,
           })),
         )
       : undefined;

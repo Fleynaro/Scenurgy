@@ -36,7 +36,13 @@ function signature(control: GalleryControl) {
     control.durationTicks,
     control.stops?.map(({ id, value }) => [id, value]),
     power(control)
-      ? [control.light, control.lens, control.linkedLenses, control.ratedEmission]
+      ? [
+          control.light,
+          control.lens,
+          control.linkedLenses,
+          control.hideWhenOff,
+          control.ratedEmission,
+        ]
       : control.outputs,
   ]);
 }

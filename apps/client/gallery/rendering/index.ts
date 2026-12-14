@@ -634,6 +634,9 @@ export function createViewer(
   function setLensEmission(mesh: Mesh, lens: GalleryLightControl) {
     if (!(mesh.material instanceof PBRMaterial)) return;
     const value = (practicalPower.get(lens.light) ?? lens.initial) * lens.ratedEmission;
+    // Visibility is separate from selection/isolation, which own setEnabled.
+    // A cold filament stays in place; an extinguished flame must vanish.
+    if (lens.hideWhenOff) mesh.isVisible = value > 0;
     mesh.material.albedoColor.scaleToRef(value, mesh.material.emissiveColor);
     if (selectedPart() === mesh.name)
       mesh.material.emissiveColor.addInPlace(new Color3(0.23, 0.12, 0.025));

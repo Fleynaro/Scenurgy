@@ -69,3 +69,10 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Stops & canopies · City line**
 
 ![Stops & canopies, City line, rendered in the asset inspector](../previews/hd/shelter.jpg)
+
+## Models → Interact
+
+The actual overhead diffuser strips are switchable in one or two circuits.
+Each circuit uses a practical just below a real strip, following the measured
+roof rise and lean. Omit the strips for an unpowered canopy with no switch.
+No socket or power state is invented in the signed native construction.

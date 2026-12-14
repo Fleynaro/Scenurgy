@@ -15,6 +15,9 @@ export interface GalleryLightControl extends MechanismAddress {
   readonly lens: string;
   /** Other luminous surfaces on this same circuit, never their casing. */
   readonly linkedLenses?: readonly string[];
+  /** A visible effect such as a flame ceases to exist when extinguished.
+   * Permanent glass and filament hardware must never use this flag. */
+  readonly hideWhenOff?: boolean;
   /** Keep a dark fixture dark for consumers of the immutable static stage.
    * Only the retained worker installs its rated light, initially at zero. */
   readonly standby?: Omit<Practical, "id">;
@@ -28,7 +31,9 @@ export const lightStops = [
 
 /** A surveyed emitting head. The builder supplies actual optical centres,
  * not object bounds, guessed material names or positions synthesized by UI. */
-export interface GalleryPracticalHead extends Practical {
+export interface GalleryPracticalHead
+  extends Practical,
+    Pick<GalleryLightControl, "linkedLenses" | "hideWhenOff"> {
   readonly id: string;
   readonly lens: string;
   readonly label: string;
@@ -55,11 +60,15 @@ export function galleryLightRig(heads: readonly GalleryPracticalHead[], circuits
       !record(head) ||
       !isMechanismAddress({ id: head.id }) ||
       ids.has(head.id) ||
-      lenses.has(head.lens)
+      (head.linkedLenses !== undefined &&
+        (!array(head.linkedLenses) || head.linkedLenses.length > 31))
     )
       throw Error("Invalid or duplicate fixture head");
     ids.add(head.id);
-    lenses.add(head.lens);
+    for (const lens of [head.lens, ...(head.linkedLenses ?? [])]) {
+      if (lenses.has(lens)) throw Error("Duplicate fixture lens");
+      lenses.add(lens);
+    }
   }
   const lights: Practical[] = [];
   const lightControls: GalleryLightControl[] = [];
@@ -75,6 +84,7 @@ export function galleryLightRig(heads: readonly GalleryPracticalHead[], circuits
       bank.some(
         (head) =>
           head.on !== pilot.on ||
+          head.hideWhenOff !== pilot.hideWhenOff ||
           head.color !== pilot.color ||
           head.emission !== pilot.emission ||
           head.range !== pilot.range ||
@@ -83,6 +93,13 @@ export function galleryLightRig(heads: readonly GalleryPracticalHead[], circuits
     )
       throw Error("Conflicting fixture head ratings");
     const { id, at, color, range, intensity, on, emission, label, lens } = pilot;
+    // A head may have physically connected sub-elements, such as several
+    // filaments sharing a base. Do not split them across different banks.
+    const linkedLenses = bank.flatMap((head) => [
+      ...(head === pilot ? [] : [head.lens]),
+      ...(head.linkedLenses ?? []),
+    ]);
+    if (linkedLenses.length > 31) throw Error("Too many lenses on a practical circuit");
     const rated = { at, color, range, intensity };
     if (on) lights.push({ id, ...rated });
     lightControls.push({
@@ -94,7 +111,8 @@ export function galleryLightRig(heads: readonly GalleryPracticalHead[], circuits
       durationTicks: 9,
       light: id,
       lens,
-      ...(bank.length > 1 && { linkedLenses: bank.filter((h) => h !== pilot).map((h) => h.lens) }),
+      ...(linkedLenses.length > 0 && { linkedLenses }),
+      ...(pilot.hideWhenOff && { hideWhenOff: true }),
       ...(!on && { standby: rated }),
       ratedEmission: emission,
     });
@@ -193,6 +211,7 @@ export function validateGalleryLightControls(model: GalleryModel, owners: Readon
       "outputs" in c ||
       "stops" in c ||
       c.standby !== undefined ||
+      (c.hideWhenOff !== undefined && typeof c.hideWhenOff !== "boolean") ||
       !isMechanismAddress(c) ||
       typeof c.label !== "string" ||
       !c.label.trim() ||

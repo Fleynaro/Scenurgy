@@ -312,3 +312,46 @@ test("desk lamp power switches the retained lens and scene illumination", async 
   expect(await frame()).toBe(lit);
   await noRebuild();
 });
+
+test("burner and grouped pendant circuits switch in place without darkening other heads", async ({
+  page,
+}, info) => {
+  // One flame is transient. Four pendant diffusers are permanent glass linked
+  // in two circuits. Both use the same retained player and signed-off budget.
+  for (const [id, count] of [
+    ["oil-lamp", 1],
+    ["pendant-light", 2],
+  ] as const) {
+    const { button, settled, frame, noRebuild } = await workbench(page, "indoor-props%2F" + id);
+    await button("Interact").click();
+    await settled(1);
+    const power = page.getByLabel("Destination", { exact: true });
+    const control = page.getByLabel("Control", { exact: true });
+    const canvas = page.getByLabel("3D model");
+    const states = new Set<string>([await frame()]);
+    const pick = async (i: number) => {
+      if (count === 2) {
+        await expect(control.locator("option")).toHaveCount(2);
+        await control.selectOption({ index: i });
+      }
+    };
+    await canvas.screenshot({ path: info.outputPath(id + "-on.png") });
+    for (let i = 0; i < count; i++) {
+      await pick(i);
+      await settled(1);
+      await power.selectOption("off");
+      await settled(0);
+      states.add(await frame());
+      await canvas.screenshot({ path: info.outputPath(id + "-off-" + String(i) + ".png") });
+    }
+    expect(states.size).toBe(count + 1);
+    for (let i = count - 1; i >= 0; i--) {
+      await pick(i);
+      await settled(0);
+      await power.selectOption("on");
+      await settled(1);
+      expect(await frame()).toBe([...states][i]);
+    }
+    await noRebuild();
+  }
+});
