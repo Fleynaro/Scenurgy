@@ -1,4 +1,8 @@
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import {
+  isGalleryContactResponse,
+  type GalleryContactResponse,
+  type GalleryMesh,
+} from "@scenurgy/asset-sdk";
 import type { Issue, ResolveRequest, Resolved, Values, XYZ } from "../contracts";
 
 /** @param request - Caller-owned occurrence. @param code - Recovery category.
@@ -15,6 +19,7 @@ export function rejection(request: ResolveRequest, code: Issue["code"], message:
  * @param meshes - Native local geometry, already materialized by the provider.
  * @param frontYaw - Direction facing the street, radians from local +Z towards +X.
  * @param anchor - Stable native local placement pivot across render LODs.
+ * @param contact - Optional checked sandbox contact response from the producer.
  * @returns Measured dimensions or an explicit failure, never an assumed lot fit.
  *
  * Index validation precedes the render boundary. Measure even the far side of a
@@ -27,6 +32,7 @@ export function assetResult(
   meshes: readonly GalleryMesh[],
   frontYaw?: number,
   anchor?: XYZ,
+  contact?: GalleryContactResponse,
 ): Resolved {
   if (request.signal?.aborted) return rejection(request, "cancelled", "Asset build cancelled");
   const min = { x: Infinity, y: Infinity, z: Infinity };
@@ -34,6 +40,7 @@ export function assetResult(
   const invalid = () =>
     rejection(request, "failed", providerId + ": incomplete or invalid indexed geometry");
   if (!meshes.length || !Number.isFinite(frontYaw ?? 0)) return invalid();
+  if (contact !== undefined && !isGalleryContactResponse(contact)) return invalid();
   if (anchor && !Number.isFinite(anchor.x + anchor.y + anchor.z)) return invalid();
   for (const { positions, indices, normals, colors, part, material, color, surfaceMap } of meshes) {
     if (
@@ -87,6 +94,7 @@ export function assetResult(
       min,
       max,
       ...(anchor ? { anchor } : {}),
+      ...(contact ? { contact } : {}),
       ...(frontYaw !== undefined ? { frontYaw } : {}),
     },
   };

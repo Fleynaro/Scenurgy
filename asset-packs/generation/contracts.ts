@@ -1,4 +1,4 @@
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { GalleryContactResponse, GalleryMesh } from "@scenurgy/asset-sdk";
 import type { RouteSpec } from "./urban/types";
 
 export type XZ = Readonly<{ x: number; z: number }>;
@@ -91,6 +91,7 @@ export type Instance = Readonly<{
   at: XYZ;
   yaw: number;
   meshes: readonly ProjectedMesh[];
+  contact?: GalleryContactResponse;
   source?: string;
   params?: Values;
   context?: Context;
@@ -120,6 +121,7 @@ export type Asset = Readonly<{
   providerId: string;
   params: Values;
   meshes: readonly GalleryMesh[];
+  contact?: GalleryContactResponse;
   min: XYZ;
   max: XYZ;
   frontYaw?: number;

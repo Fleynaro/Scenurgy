@@ -189,6 +189,7 @@ export async function materialize(
       classId: a.classId,
       providerId: a.providerId,
       meshes: a.meshes,
+      ...(a.contact ? { contact: a.contact } : {}),
       params: a.params,
       context: s.request.context ?? {},
       yaw,

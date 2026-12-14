@@ -274,6 +274,9 @@ class StreetLightBuilder {
 }
 export default register(new StreetLightBuilder(), {
   id: "street-light",
+  // Sandbox-only detachable footing. Native support leases still own the
+  // installed column; recipes and geometry are identical with no game host.
+  contact: { kind: "breakaway", speed: 7 },
   name: "Street & park lights",
   category: "Lighting",
   kg: 64,

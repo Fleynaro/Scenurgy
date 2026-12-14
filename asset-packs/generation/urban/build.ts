@@ -77,8 +77,19 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
       issues.push(problem);
       continue;
     }
-    const { providerId, meshes, params } = result.asset;
-    instances.push({ id, source, classId, providerId, meshes, at, yaw, params, context });
+    const { providerId, meshes, params, contact } = result.asset;
+    instances.push({
+      id,
+      source,
+      classId,
+      providerId,
+      meshes,
+      at,
+      yaw,
+      params,
+      context,
+      ...(contact ? { contact } : {}),
+    });
   }
   const district = await infill(input, surface, plan);
   instances.push(...district.instances);

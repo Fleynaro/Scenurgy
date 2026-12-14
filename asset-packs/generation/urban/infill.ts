@@ -300,7 +300,7 @@ export async function infill(
           issues.push({ ...result.issue, source: lot.source });
           break;
         }
-        const { providerId, meshes, params, min, max, frontYaw, anchor } = result.asset;
+        const { providerId, meshes, params, min, max, frontYaw, anchor, contact } = result.asset;
         // A sparse BBox is not an anchor. A native trunk/base or nominal
         // origin stays at the same position if the roof, lamp head or
         // foliage changes silhouette between render tiers. Set a porch back
@@ -339,6 +339,7 @@ export async function infill(
           meshes,
           params,
           context,
+          ...(contact ? { contact } : {}),
         });
         break;
       }

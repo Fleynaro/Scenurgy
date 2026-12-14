@@ -154,3 +154,6 @@ export {
 } from "./mesh-witness";
 export * from "./gallery-overlays";
 export * from "./gallery-water";
+
+export { isGalleryContactResponse } from "./gallery-contact";
+export type { GalleryContactResponse } from "./gallery-contact";

@@ -1,4 +1,9 @@
-import { GallerySurfaceMapBudget, galleryFlowStride, validGalleryStock } from "@scenurgy/asset-sdk";
+import {
+  GallerySurfaceMapBudget,
+  galleryFlowStride,
+  isGalleryContactResponse,
+  validGalleryStock,
+} from "@scenurgy/asset-sdk";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import {
   LIMITS,
@@ -251,6 +256,7 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
       !label(item.providerId) ||
       !point(item.at) ||
       !Number.isFinite(item.yaw) ||
+      (item.contact !== undefined && !isGalleryContactResponse(item.contact)) ||
       !Array.isArray(item.meshes) ||
       !item.meshes.length
     )

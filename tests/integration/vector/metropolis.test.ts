@@ -40,6 +40,9 @@ async function windowSurvey(session: PageGeneration, page: Page) {
   const load = async (address: Page) => {
     const result = await session.page({ page: address, lod: 2 });
     expect(result.issues).toEqual([]);
+    for (const item of result.instances)
+      expect(item.contact?.kind).toBe(item.classId === "street-light" ? "breakaway" : undefined);
+
     return result;
   };
   const primary = await load(page);
@@ -48,6 +51,7 @@ async function windowSurvey(session: PageGeneration, page: Page) {
   // the original page excludes neighbours not visible in this window.
   for (const owned of primary.dependencies) all.push(...(await load(owned)).instances);
   expect(new Set(all.map((i) => i.id)).size).toBe(all.length);
+  expect(all.some((i) => i.contact?.kind === "breakaway")).toBe(true);
   return survey(all, primary.bounds);
 }
 

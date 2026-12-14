@@ -69,7 +69,7 @@ function register(namespace: string, cards: readonly GalleryBuilder[]): Provider
           );
         }
         const model = await card.build(values);
-        return assetResult(r, id, values, model.meshes, 0);
+        return assetResult(r, id, values, model.meshes, 0, undefined, card.contact);
       },
     };
   });

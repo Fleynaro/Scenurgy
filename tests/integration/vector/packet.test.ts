@@ -72,6 +72,23 @@ describe("Vector Worker admission and storage", () => {
     expect(() => readPacket(packet, stamp)).toThrow(/buffer/u);
   });
 
+  it("preserves authored sandbox contact on one instance, rejecting unknown responses", () => {
+    const { packet } = sample();
+    Object.assign(packet.result.instances[0] ?? {}, { contact: { kind: "breakaway", speed: 7 } });
+    const wire = readPacket(structuredClone(packet), stamp, "frame");
+    expect(wire.result.instances[0]?.contact).toEqual({ kind: "breakaway", speed: 7 });
+    expect(wire.result.instances[1]?.contact).toBeUndefined();
+    for (const contact of [
+      { kind: "breakaway", speed: -7 },
+      { kind: "breakaway", speed: 700 },
+      { kind: "combine", speed: 7 },
+      { kind: "breakaway", speed: 7, host: "unknown" },
+    ]) {
+      Object.assign(packet.result.instances[0] ?? {}, { contact });
+      expect(() => readPacket(packet, stamp, "frame")).toThrow(/instance/u);
+    }
+  });
+
   it("keeps bounded finish contrast through cloning but rejects malformed and orphan values", () => {
     for (const stockStrength of [0, 0.37, 1]) {
       const { packet } = sample({ stock: "timber", stockStrength });

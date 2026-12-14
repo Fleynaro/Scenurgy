@@ -367,6 +367,7 @@ export async function projectRequired(
       at: p.at,
       yaw: p.yaw,
       meshes: asset.meshes,
+      ...(asset.contact ? { contact: asset.contact } : {}),
       source: p.obligation.source,
       params: asset.params,
       ...(p.request.context ? { context: p.request.context } : {}),

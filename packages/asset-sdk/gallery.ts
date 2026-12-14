@@ -9,6 +9,7 @@ import type { SurfaceRange } from "./geometry";
 import type { GallerySurfaceMap } from "./gallery-surface-map";
 import type { MechanismManifest } from "./mechanisms";
 import type { GeometryQuality } from "./provider";
+import type { GalleryContactResponse } from "./gallery-contact";
 
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
 export type GalleryValues = Readonly<Record<string, string | number | boolean>>;
@@ -65,6 +66,8 @@ export interface GalleryBuildContext {
 }
 
 export interface GalleryBuilder {
+  /** Opt-in independent contact response for sandbox sessions, not a signed World binding. */
+  readonly contact?: GalleryContactResponse;
   /** Opt in only when the builder realizes more than one useful geometry budget. */
   readonly geometryQuality?: true;
   buildGeometry?(
