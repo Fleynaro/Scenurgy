@@ -5,6 +5,13 @@ import type { DurableId } from "@scenurgy/contracts";
 import type { WorldJournal, WorldMechanismAction } from "@scenurgy/world";
 import { InstalledWorldMechanisms, WorldAccess } from "@scenurgy/world-host/world-access";
 import type { InstalledMechanismCapability } from "@scenurgy/world-host/world-access";
+import {
+  indexInteractionList,
+  interactionInlineStops,
+  interactionPage,
+  interactionPageSize,
+  visibleInteractionUpdates,
+} from "./interaction-list";
 import { controlAddress } from "./runtime";
 import type { LevelMotion } from "./runtime";
 
@@ -27,7 +34,12 @@ export function mountInteractionPanel(
   const legend = document.createElement("legend");
   legend.textContent = "Level interactions";
   panel.append(legend);
-  const rows: (() => void)[] = [];
+  const index = indexInteractionList(mechanisms.controls);
+  let matching = index(""),
+    page = 0;
+  const rows = document.createElement("div");
+  rows.className = "level-interaction-rows";
+  const refresh = visibleInteractionUpdates<{ sample(): boolean }>((row) => row.sample());
   const installed = new InstalledWorldMechanisms([provider]);
   const writable = () =>
     !signal.aborted && live() && (!journal.head().parent || checkpointWritable);
@@ -70,7 +82,7 @@ export function mountInteractionPanel(
       return;
     }
     pending = true;
-    update();
+    update(true);
     try {
       const { world, timeline, catalog, revision } = journal.head();
       const result = await access.handle(
@@ -96,15 +108,14 @@ export function mountInteractionPanel(
       if (live()) message.textContent = "Interaction refused by the World.";
     } finally {
       pending = false;
-      if (live()) update();
+      if (live()) update(true);
     }
   }
 
-  for (const control of mechanisms.controls) {
-    const label = (control.path ?? []).join(" / ") || control.id;
+  function mountRow({ control, label, key }: ReturnType<typeof index>[number]) {
     const row = document.createElement("div");
     row.className = "level-interaction-row";
-    row.dataset.mechanism = mechanismAddressKey(control);
+    row.dataset.mechanism = key;
     const title = document.createElement("span");
     title.textContent = label + ": " + control.label;
     const reading = document.createElement("output");
@@ -121,11 +132,27 @@ export function mountInteractionPanel(
       buttons.push(element);
       return element;
     }
-    for (const stop of control.stops ?? [
+    const stops = control.stops ?? [
       { label: "Open", value: 1 },
       { label: "Close", value: 0 },
-    ])
-      button(stop.label, { kind: "target", target: stop.value });
+    ];
+    let destinations: HTMLSelectElement | undefined;
+    if (stops.length > interactionInlineStops) {
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", label + " destination");
+      const hint = new Option("Choose destination…", "");
+      hint.disabled = true;
+      select.add(hint);
+      select.value = "";
+      for (const [i, stop] of stops.entries()) select.add(new Option(stop.label, String(i)));
+      select.addEventListener("change", () => {
+        const picked = stops[Number(select.value)];
+        if (picked) void command(control, { kind: "target", target: picked.value });
+        select.value = "";
+      });
+      row.append(select);
+      destinations = select;
+    } else for (const stop of stops) button(stop.label, { kind: "target", target: stop.value });
     const stop = button("Stop", { kind: "stop" });
     const range = control.stops?.length ? undefined : document.createElement("input");
     if (range) {
@@ -140,24 +167,92 @@ export function mountInteractionPanel(
       );
       row.append(range);
     }
-    rows.push(() => {
+    function sample() {
       const state = motion.at(control);
       const value = String(Math.round(state.current * 100)) + "%";
+      const disabled = pending || !writable();
       if (reading.value !== value) reading.value = value;
-      for (const entry of buttons) entry.disabled = pending || !writable();
-      stop.disabled ||= !state.moving;
-      if (range) {
-        range.disabled = pending || !writable();
-        if (range !== document.activeElement) range.value = String(state.target);
+      for (const entry of buttons) {
+        const next = disabled || (entry === stop && !state.moving);
+        if (entry.disabled !== next) entry.disabled = next;
       }
-    });
-    panel.append(row);
+      if (destinations && destinations.disabled !== disabled) destinations.disabled = disabled;
+      if (range) {
+        if (range.disabled !== disabled) range.disabled = disabled;
+        const target = String(state.target);
+        if (range !== document.activeElement && range.value !== target) range.value = target;
+      }
+      return state.moving;
+    }
+    range?.addEventListener("blur", sample);
+    rows.append(row);
+    return { sample };
   }
-  panel.append(message);
-  function update() {
-    for (const refresh of rows) refresh();
+
+  const previous = document.createElement("button"),
+    next = document.createElement("button"),
+    count = document.createElement("output");
+  previous.type = next.type = "button";
+  previous.textContent = "Previous interactions";
+  next.textContent = "Next interactions";
+  count.setAttribute("aria-live", "polite");
+  const navigation = document.createElement("div");
+  navigation.className = "level-interaction-navigation";
+  const search = document.createElement("input");
+  search.type = "search";
+  search.setAttribute("aria-label", "Find level interactions");
+  search.placeholder = "Find by occurrence or control";
+  search.maxLength = 160;
+  navigation.append(search, previous, next, count);
+  if (matching.length > interactionPageSize) panel.append(navigation);
+  panel.append(rows, message);
+  if (matching.length) canvas.before(panel);
+  function showPage() {
+    rows.replaceChildren();
+    const { start, rows: current } = interactionPage(matching, page);
+    refresh.replace(current.map(mountRow));
+    previous.disabled = page === 0;
+    next.disabled = start + current.length >= matching.length;
+    count.value = current.length
+      ? `${start + 1}–${start + current.length} of ${matching.length} interactions`
+      : "No matching interactions";
   }
-  if (rows.length) canvas.before(panel);
-  update();
-  return { update, pending: () => pending, dispose: () => panel.remove() };
+  previous.addEventListener("click", () => {
+    if (!previous.disabled) {
+      page--;
+      showPage();
+      (previous.disabled ? next : previous).focus();
+    }
+  });
+  next.addEventListener("click", () => {
+    if (!next.disabled) {
+      page++;
+      showPage();
+      (next.disabled ? previous : next).focus();
+    }
+  });
+  search.addEventListener("input", () => {
+    matching = index(search.value);
+    page = 0;
+    showPage();
+  });
+
+  let observed = journal.read();
+  function update(force = false) {
+    if (!live() || signal.aborted) return;
+    const current = journal.read();
+    if (force || current !== observed) {
+      observed = current;
+      refresh.refreshAll();
+    } else refresh.animate();
+  }
+  showPage();
+  return {
+    update,
+    pending: () => pending,
+    dispose: () => {
+      refresh.replace([]);
+      panel.remove();
+    },
+  };
 }

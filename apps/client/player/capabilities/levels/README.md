@@ -55,6 +55,9 @@ or stop a stroke without regenerating the layout. **Walk on ground** checks
 the real structural triangle contacts plus the selected moving leaf's
 authored Havok boxes; the mesh and boxes sample the same fixed ticks. Loading
 the original **Levels** edition still uses its signed, static geometry.
+Larger control lists are searchable by occurrence path or control name, and
+show at most eight controls at once. Long named-stop lists use a destination
+picker. Page changes do not reset or retarget a moving occurrence.
 
 **Save checkpoint** captures the current simulation tick along with the
 World history. **Continue** reconstructs the moving pose at that tick and
