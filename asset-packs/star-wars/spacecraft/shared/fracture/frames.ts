@@ -4,6 +4,8 @@ import { defaults as handDefaults } from "../../ships/invisible-hand/parameters"
 import { defaults as arcDefaults } from "../../ships/cruiser/parameters";
 import { well } from "../../ships/cruiser/decks";
 import { surveyTower } from "../../ships/cruiser/inspection";
+import { hangar, shuttle, skin } from "../../ships/star-destroyer/layout";
+import { defaults as imperialDefaults } from "../../ships/star-destroyer/parameters";
 import { starKey } from "../../ships/cruiser/identity";
 import * as acclamator from "../../ships/acclamator/identity";
 import * as arc from "../../ships/arc-170/identity";
@@ -275,8 +277,39 @@ export const frames = {
     optics: keys("mun-signal", "mun-ion", "mun-core"),
   },
   imperial: {
-    // The ventral opening and its shutter remain free sheets. Only the
-    // opposing outer wedge and stacked terraces form paired dense stock.
+    // Both apertures are real cut-outs. The roofs witness the underside
+    // of the occupied volume *above* each dock. The deck, shutter position
+    // and all cargo fittings remain independent of the protected air.
+    composite: true,
+    uprights: ["bridgeNeck"],
+    clearances: ({ length }) => {
+      const scale = Number(length ?? imperialDefaults.length) / 1600;
+      return [hangar, shuttle].map(({ aft, fore, half, ceiling }) => ({
+        min: [-half * scale, -skin(0, aft) * scale, aft * scale],
+        max: [half * scale, ceiling * scale, fore * scale],
+      }));
+    },
+    // Structural cells in the wedge, service bundles in both tapered
+    // pylons and closely packed equipment in the command block. Give
+    // all three continuous coordinates across contiguous band owners.
+    machinery: { kind: "honeycomb", pitch: 6.5 / 1600 },
+    courses: new Map([
+      ["bridgeNeck", { kind: "bundles", color: [0.29, 0.295, 0.31] }],
+      ["sternSpine", { kind: "bundles", color: [0.29, 0.295, 0.31] }],
+      ["bridgeCore", { kind: "machinery", color: [0.26, 0.27, 0.28] }],
+      ["bridgePort", { kind: "machinery", color: [0.26, 0.27, 0.28] }],
+      ["bridgeStarboard", { kind: "machinery", color: [0.26, 0.27, 0.28] }],
+    ] as const),
+    inlays: [
+      "bridgeCore",
+      "bridgePort",
+      "bridgeStarboard",
+      "bridgeNeck",
+      "sternSpine",
+      "bayRoof",
+      "forwardBay",
+    ],
+    laminates: new Map([["bridgeWindows", "bridgeCore"]]),
     roots: ["hull", ...wedgeSides],
     solid: [
       "hull",
@@ -286,9 +319,6 @@ export const frames = {
       "terraceBase",
       "terraceMiddle",
       "terraceCrown",
-    ],
-    members: [
-      "bay",
       "forwardBay",
       "bayRoof",
       "bridgeNeck",
@@ -296,8 +326,8 @@ export const frames = {
       "bridgePort",
       "bridgeStarboard",
       "sternSpine",
-      ...pair("Buttress", "Rail"),
     ],
+    members: ["bay", ...pair("Buttress", "Rail")],
     drives: [
       "drive.center",
       "drive.port",

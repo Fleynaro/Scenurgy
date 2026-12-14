@@ -72,6 +72,8 @@ export interface Airframe {
   readonly solid?: readonly string[];
   /** Compound silhouettes may contain overlapping closed outer members. */
   readonly composite?: true;
+  /** Closed-sided uprights whose buried end has no redundant plate. */
+  readonly uprights?: readonly string[];
   /** Explicit empty bays, in physical units after applying current controls. */
   readonly clearances?: (
     values: GalleryValues,
@@ -196,6 +198,7 @@ export function fractureShip(
             ? (course?.kind ?? frame.machinery.kind)
             : "metal",
       ...(solid && { solid: true }),
+      ...(solid && frame.uprights?.includes(id) && { lateralStock: true }),
       ...(substrate && { supports: [substrate] }),
       ...(main
         ? { structure: "root" }
