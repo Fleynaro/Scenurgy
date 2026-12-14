@@ -157,6 +157,19 @@ children and remap the referenced semantic IDs and anchors into their output
 frame. The [runtime contract](../asset-runtime/mechanisms/README.md) explains
 the sampling law and current interaction boundaries.
 
+### Interactive fixture survey
+
+[The fixture provider](rigid-fixture.ts) seals a v2 assignment, construction
+and joint inventory together. On profile read the same parameter parser and
+analytical plan must reproduce the complete assignment and control graph;
+only a requested build runs the materializer and validates actual buffers.
+An opt-in [rigid fixture receiver](../generation/rigid-fixture/README.md)
+supplies the separate installation and publication checks. For providers
+using [articulation](gallery-articulation.ts), `capture(construction)` then
+`inventory()` binds every authored joint to the full slot survey. Unlike
+render LODs, durable ownership cannot silently drop a memberless joint, and
+output order is independent of the user's sorting locale.
+
 ### Analytic rigid travel
 
 Group a validated control's outputs by part, keeping their original order.

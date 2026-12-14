@@ -1,11 +1,6 @@
-import type {
-  AssetRecipeRecord,
-  BuiltAsset,
-  GalleryValues,
-  PreparedAsset,
-} from "@scenurgy/asset-sdk";
-import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
-import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import type { AssetRecipeRecord, GalleryValues } from "@scenurgy/asset-sdk";
+import type { RigidFixtureProvider } from "@scenurgy/asset-sdk/rigid-fixture";
+export type { RigidFixturePin, RigidFixtureProvider } from "@scenurgy/asset-sdk/rigid-fixture";
 import { canonicalHash, canonicalJson, loadCatalog } from "@scenurgy/contracts";
 import type { QualifiedSymbol, SymbolDefinition } from "@scenurgy/contracts";
 
@@ -21,37 +16,6 @@ export interface RigidFixtureFields {
     readonly step: number;
     readonly choices?: readonly string[];
   }[];
-}
-
-/** Authored recipe and full contact inventory. Re-reading a committed profile
- * must not allocate GPU buffers, call a renderer or rematerialize the object. */
-type PreparedFixture = PreparedAsset & {
-  readonly outputType: QualifiedSymbol;
-  readonly mechanisms: MechanismManifest;
-  readonly parameters: GalleryValues;
-};
-export interface RigidFixturePin {
-  readonly catalog: string;
-  readonly packageDigest: string;
-}
-export interface RigidFixtureProvider {
-  interactionParameters(input: unknown): GalleryValues;
-  interactionProfile(pin: RigidFixturePin, recipe: AssetRecipeRecord): MechanismManifest;
-  prepareInteraction(
-    pin: RigidFixturePin,
-    edits: GalleryValues,
-    dependencyFingerprint: string,
-    signal: AbortSignal,
-  ): Promise<PreparedFixture>;
-  buildInteraction(
-    pin: RigidFixturePin,
-    recipe: AssetRecipeRecord,
-    signal: AbortSignal,
-  ): Promise<{
-    readonly prepared: PreparedFixture;
-    readonly built: BuiltAsset;
-    readonly palette: Record<string, GalleryFinish>;
-  }>;
 }
 
 /** The host explicitly links one analytical builder to a separate catalog.

@@ -7,6 +7,7 @@
     ".": "./index.ts",
     "./gallery-provider": "./gallery-provider.ts",
     "./skinned-mesh": "./skinned-mesh.ts",
+    "./rigid-fixture": "./rigid-fixture.ts",
     "./mechanisms": "./mechanisms.ts"
   },
   "dependencies": {
