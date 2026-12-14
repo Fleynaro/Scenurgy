@@ -68,14 +68,16 @@ it("reads all four earlier generations of Venator settings without silently enab
     ...refit,
     destructible: false,
     frameDensity: 0,
-    compartments: true,
   });
   const live = { ...refit, destructible: true };
-  expect(settings(live)).toEqual({ ...live, frameDensity: 0, compartments: true });
+  expect(settings(live)).toEqual({ ...live, frameDensity: 0 });
   const framed = { ...live, frameDensity: 65 };
-  expect(settings(framed)).toEqual({ ...framed, compartments: true });
+  expect(settings(framed)).toEqual({ ...framed });
   const stripped = { ...framed, compartments: false };
-  expect(settings(stripped)).toEqual(stripped);
+  expect(settings(stripped)).toEqual(framed);
+  expect(settings({ ...stripped, compartments: true })).toEqual(framed);
+  expect(() => settings({ ...stripped, compartments: "true" })).toThrow();
+  expect(item.fields.map((f) => f.key)).not.toContain("compartments");
   await expect(inspect({ compartments: "true" })).rejects.toThrow();
   expect(() => settings({ ...live, destructible: 1 })).toThrow();
   await expect(inspect({ destructible: "false" })).rejects.toThrow();
@@ -84,7 +86,7 @@ it("reads all four earlier generations of Venator settings without silently enab
 
 it("adds no render buffers or triangles and omits all fracture data by default", async () => {
   const ordinary = await inspect();
-  const enabled = await inspect({ destructible: true, compartments: false });
+  const enabled = await inspect({ destructible: true });
   expect("fracture" in ordinary).toBe(false);
   expect("Fracture components" in ordinary.facts).toBe(false);
   expect(ordinary.facts["Mounted rooms"]).toBe(0);
@@ -93,7 +95,7 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
   expect(enabled.fracture?.components.length).toBe(28);
-  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(4352);
+  expect(Buffer.byteLength(JSON.stringify(enabled.fracture))).toBeLessThan(4800);
 }, 30000);
 
 it.each(["near", "mid", "far"])(
@@ -101,7 +103,6 @@ it.each(["near", "mid", "far"])(
   async (lod) => {
     const values = {
       includeInteriors: true,
-      compartments: false,
       lod,
       bayOpening: 64,
       bridgeHeight: 105,
@@ -330,7 +331,7 @@ it.each([
 
 it("exposes an existing lower rib through a cut, then cuts the rib itself", async () => {
   const preview = await inspect({ frameDensity: 65 });
-  const live = await inspect({ frameDensity: 65, destructible: true, compartments: false });
+  const live = await inspect({ frameDensity: 65, destructible: true });
   expect("fracture" in preview).toBe(false);
   expect(fingerprint(preview.meshes)).toBe(fingerprint(live.meshes));
   const session = createGalleryDamageSession(live);
@@ -422,129 +423,74 @@ it("changes contact area independently of strength on a continuous portion of th
   expect(stronger.depth).toBeGreaterThan(wide.depth);
 }, 30000);
 
-// The Gallery worker can add small new draws, but must never have to
-// retransmit or re-index a previous model to arm a flight session.
-it.each([
-  ["near", 10500, 5],
-  ["mid", 1750, 2],
-  ["far", 350, 1],
-] as const)(
-  "appends only the real compartment drawings at %s and leaves the fitted bays clear",
-  async (lod, triangles, draws) => {
-    for (const frameDensity of [0, 100]) {
-      const settings = {
-        lod,
-        length: 1000,
-        beam: 100,
-        ventralRecess: 14,
-        frameDensity,
-        includeInteriors: frameDensity === 100,
-        bayOpening: 100,
-      };
-      const idle = await inspect(settings);
-      const live = await inspect({ ...settings, destructible: true });
-      expect("Compartment triangles" in idle.facts).toBe(false);
-      expect(fingerprint(live.meshes.slice(0, idle.meshes.length))).toBe(fingerprint(idle.meshes));
-      const annex = live.meshes.slice(idle.meshes.length);
-      expect(annex.length).toBeGreaterThan(0);
-      expect(annex.length).toBeLessThanOrEqual(draws);
-      expect(annex.every((m) => m.part === "venatorCompartment")).toBe(true);
-      const faces = annex.reduce((n, m) => n + m.indices.length / 3, 0);
-      expect(faces).toBeLessThanOrEqual(triangles);
-      expect(faces).toBe(live.facts["Compartment triangles"]);
-      const owners = annex.flatMap((m) => m.surfaces?.map((s) => s.part) ?? []);
-      expect(new Set(owners).size).toBe(owners.length);
-      const recipe = live.fracture;
-      if (!recipe) throw Error("No live compartment stock");
-      const index = new Map(recipe.components.map((row) => [row.part, row]));
-      expect(index.get("hull")?.structure).toBe("root");
-      expect(index.get("starboardWing")?.structure).toBe("carrier");
-      // No decorative beam or lamp may form a second attachment path
-      // across damage. Every compartment must ultimately reach its own hull.
-      for (const id of owners) {
-        const owner = index.get(id);
-        if (!owner || owner.structure || !owner.supports) throw Error("Unbound cabin part: " + id);
-        let next = owner;
-        for (let depth = 0; depth < 4 && !next.structure; depth++) {
-          const support = index.get(next.supports?.[0] ?? "");
-          if (!support) throw Error("Missing support on " + id);
-          next = support;
-        }
-        expect(next.part).toBe(id.split(".")[1]);
-      }
-      expect(Buffer.byteLength(JSON.stringify(recipe))).toBeLessThan(1200 * 1024);
-      for (const x of [-25, 0, 25]) {
-        expect(blocked(annex, [x, 2, 218], [0, 0, 1], 200)).toBe(false);
-        expect(blocked(annex, [x, 20, 218], [0, 1, 0], 29)).toBe(false);
-      }
-      for (const z of [-150, -119, -88]) {
-        expect(blocked(annex, [80, 1, z], [1, 0, 0], 40)).toBe(false);
-        expect(blocked(annex, [-80, 1, z], [1, 0, 0], 40)).toBe(false);
-      }
+// Arming never installs hidden rooms or geometry. The indexed packet
+// is byte-identical, including the full fitted modules when requested.
+it.each(["near", "mid", "far"])(
+  "activates a single exposed-stock draw at %s only after contact",
+  async (lod) => {
+    const opts = { lod, includeInteriors: true, bayOpening: 100 };
+    const idle = await inspect(opts);
+    const active = await inspect({ ...opts, destructible: true });
+    expect(fingerprint(active.meshes)).toBe(fingerprint(idle.meshes));
+    expect(active.fracture?.section?.pitch).toBeGreaterThan(0);
+    expect(profile(active.fracture, "starboardWing").solid).toBe(true);
+    expect(profile(active.fracture, "portVisor").solid).toBeUndefined();
+    const s = createGalleryDamageSession(active);
+    const fire = () => {
+      const hit = s.pick([80, 400, 44], [0, -1, 0]);
+      if (!hit) throw new Error("Section missed");
+      return s.impact(hit, 0.88, 1.25);
+    };
+    fire();
+    const index = active.meshes.length;
+    expect(s.meshes.length).toBe(index + 1);
+    const m = s.meshes[index];
+    if (!m?.normals || !m.flow) throw new Error("Missing live section chart");
+    expect(m.indices.length / 3).toBeLessThan(5000);
+    expect(m.flow.length).toEqual((m.positions.length / 3) * 2);
+    expect(m.flow.every(Number.isFinite)).toBe(true);
+    expect(m.emission).toBeUndefined();
+    expect(m.detail?.kind).toBe("laminate");
+    for (let i = 0; i < m.normals.length; i += 3) {
+      const [x = 0, y = 0, z = 0] = m.normals.subarray(i, i + 3);
+      if (Math.abs(Math.hypot(x, y, z) - 1) > 0.00001) throw Error("Malformed section normal");
     }
+    // The next hit must come from the section, not a slab added to the
+    // intact ship. With enough depth, the *second* contact passes through.
+    expect(s.pick([80, 400, 44], [0, -1, 0])?.mesh).toEqual(index);
+    expect(fire().removed).toBeGreaterThan(0);
+    expect(s.pick([80, 400, 44], [0, -1, 0])).toBeUndefined();
+    expect(s.meshes.length).toBe(index + 1);
+    expect(fingerprint(active.meshes)).toBe(fingerprint(idle.meshes));
   },
   30000,
 );
 
-it("has a continuous corridor with true side doorways, overhead lintels and multiple occupied decks", async () => {
-  const model = await inspect({ destructible: true, length: 1000, beam: 100 });
-  const annex = model.meshes.filter((mesh) => mesh.part === "venatorCompartment");
-  for (const y of [-18, -6, 6, 18, 30]) {
-    expect(blocked(annex, [0, y, -64], [0, 1, 0], 0.4)).toBe(true);
-    expect(blocked(annex, [0, y + 3, -143], [0, 0, 1], 155)).toBe(false);
-    expect(blocked(annex, [0, y + 3, -61.4], [1, 0, 0], 10)).toBe(false);
-    expect(blocked(annex, [0, y + 3, -72], [1, 0, 0], 10)).toBe(true);
-    expect(blocked(annex, [0, y + 9, -61.4], [1, 0, 0], 10)).toBe(true);
+it("preserves the dorsal well and lateral entrances even when a cut reaches across them", async () => {
+  const active = await inspect({
+    destructible: true,
+    includeInteriors: true,
+    bayOpening: 100,
+    length: 1000,
+    beam: 100,
+  });
+  for (const [x, z] of [
+    [30, 65],
+    [50, -119],
+  ] as const) {
+    const session = createGalleryDamageSession(active);
+    const hit = session.pick([x, 400, z], [0, -1, 0]);
+    if (!hit) throw Error("Expected a roof");
+    session.impact(hit, 0.95, 1.6);
+    const section = session.meshes.slice(active.meshes.length);
+    expect(section.length).toBe(1);
+    for (const z of [35, 58, 77, 94]) {
+      for (const x of [-17, -3, 9, 17])
+        expect(blocked(section, [x, 3, z], [0, 1, 0], 42)).toBe(false);
+    }
+    for (const z of [-140, -118, -97]) {
+      for (const sign of [-1, 1])
+        expect(blocked(section, [sign * 94, 1, z], [sign, 0, 0], 25)).toBe(false);
+    }
   }
-  expect(
-    annex
-      .filter((m) => m.emission)
-      .every((m) => m.surfaces?.every((s) => s.part.endsWith(".lamp"))),
-  ).toBe(true);
-  expect(annex.some((m) => m.emission)).toBe(true);
-  const unlit = await inspect({ destructible: true, runningLights: false });
-  expect(unlit.meshes.some((m) => m.part === "venatorCompartment" && m.emission)).toBe(false);
-}, 30000);
-
-it("reveals a pre-existing deck beneath the tower, then reaches farther inside the same opening", async () => {
-  const model = await inspect({ destructible: true });
-  const sim = createGalleryDamageSession(model);
-  const through = () => sim.pick([-4, 400, -64], [0, -1, 0]);
-  const top = through();
-  if (!top) throw Error("No tower above spine");
-  expect(top.part).toBe("bridge");
-  sim.impact(top, 0.85, 1.2);
-  const inside = through();
-  if (!inside) throw Error("Empty section");
-  expect(inside.part).toMatch(/^venatorCompartment\.hull\./);
-  expect(inside.distance).toBeGreaterThan(top.distance + 35);
-  expect(profile(model.fracture, inside.part).supports).toEqual(["hull"]);
-  const cut = sim.impact(inside, 0.86, 0.65);
-  expect(cut.changed.some(({ mesh }) => mesh.part === "venatorCompartment")).toBe(true);
-  expect(through()?.part).not.toBe(inside.part);
-}, 30000);
-
-it("releases one real multipart bow only when a cut severs it from the main carrier", async () => {
-  const model = await inspect({ destructible: true });
-  const idle = fingerprint(model.meshes);
-  const moderate = createGalleryDamageSession(model);
-  const central = moderate.pick([-34, 400, -49], [0, -1, 0]);
-  if (!central) throw Error("Cannot probe the ordinary centre deck hit");
-  expect(moderate.impact(central, 0.85, 1.3).detached ?? []).toEqual([]);
-
-  const flight = createGalleryDamageSession(model);
-  const strike = flight.pick([0, 400, 365], [0, -1, 0]);
-  if (!strike) throw Error("Cannot probe the bow separation line");
-  const intact = flight.pick([0, 400, 500], [0, -1, 0]);
-  expect(intact).toBeDefined();
-  const result = flight.impact(strike, 1, 2);
-  expect(result.detached).toHaveLength(1);
-  const bow = result.detached?.[0];
-  if (!bow) throw Error("The severed bow is missing");
-  expect(bow.position[2]).toBeGreaterThan(365);
-  expect(bow.velocity[2]).toBeGreaterThan(0);
-  expect(new Set(bow.meshes.map(({ material }) => material)).size).toBeGreaterThan(3);
-  expect(bow.meshes.reduce((sum, m) => sum + m.indices.length / 3, 0)).toBeGreaterThan(1_500);
-  expect(flight.pick([0, 400, 500], [0, -1, 0])).toBeUndefined();
-  expect(fingerprint(model.meshes)).toBe(idle);
 }, 30000);

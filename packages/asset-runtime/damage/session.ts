@@ -1,3 +1,4 @@
+import { SolidSection } from "./solid";
 import { separate } from "./detached";
 import { galleryContactRadius } from "@scenurgy/asset-sdk";
 import { prepareBend } from "./deform";
@@ -34,7 +35,9 @@ interface PressPose {
  * No pre-tessellation, renderer references or World mutations. */
 export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSession {
   if (!model.fracture) throw new RangeError("No fracture recipe for this model");
-  const { scale } = model.fracture;
+  const recipe = model.fracture;
+  const { scale } = recipe;
+  const core = recipe.components.find((c) => c.solid);
   const assembly = model.fracture.components.some((c) => c.structure === "root");
   const { profiles, dependents } = profilesFor(model.fracture);
   let meshes = [...model.meshes];
@@ -118,6 +121,14 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     if (intensity === 0) return { debris: [], changed: [], radius: 0, removed: 0 };
     const radius = scale * (0.008 + 0.067 * intensity) * radiusScale;
     const stamps = new Map<string, Stamp>();
+    // One geometric stamp for the connected stock, regardless of where
+    // different builders split its paint or assign support identities.
+    const primary = response(hit.part);
+    const bulk = core
+      ? new SolidSection(
+          stampAt(hit, primary.solid ? primary : core, radius, intensity, revision + 1),
+        )
+      : undefined;
     const drafts = new Map<number, Map<number, Cut>>();
     const release = new Release(parts, intensity);
     let cutCount = 0,
@@ -130,7 +141,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
         const c = response(page.range.part);
         let stamp = stamps.get(c.part);
         if (!stamp) {
-          stamp = stampAt(hit, c, radius, intensity, revision + 1);
+          stamp = c.solid && bulk ? bulk.stamp : stampAt(hit, c, radius, intensity, revision + 1);
           stamps.set(c.part, stamp);
         }
         for (let i = page.first; i < page.end; i += 3) {
@@ -153,7 +164,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       }
     }
     release.propagate(profiles, dependents);
-    const stock = new SectionStock(),
+    const stock = new SectionStock(recipe.section?.pitch),
       ejecta = new Ejecta(revision + 1, hit, radius, intensity);
     const next = [...meshes];
     let removed = 0;
@@ -171,7 +182,10 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
           if (!cut) continue;
           if (!detached) removed++;
           // Removing an older lining must never regrow it beneath a hole.
-          if (index < stockCount && !detached) expose(stock, cut, c);
+          if (!detached) {
+            if (bulk && c.solid) bulk.collect(cut, c, index < stockCount);
+            else if (index < stockCount) expose(stock, cut, c);
+          }
           if (stock.positions.length > 450000)
             throw new RangeError("Fracture lining budget exceeded");
           ejecta.sample(mesh, cut);
@@ -179,6 +193,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       }
       next[index] = project(mesh, list, edits ?? new Map<number, Cut>(), release.dropped);
     }
+    bulk?.finish(stock, meshes, pages, profiles, release.dropped, recipe);
     if (stock.positions.length) next[stockCount] = stock.finish(next[stockCount]);
     const result = { radius, debris: ejecta.emit(), removed };
     if (!assembly) return publish(next, result);

@@ -9,6 +9,32 @@ export function profilesFor(recipe: FractureRecipe) {
   const dependents = new Map<string, string[]>();
   if (!(recipe.scale > 0) || !Number.isFinite(recipe.scale) || recipe.components.length > 32768)
     throw new RangeError("Invalid fracture scale or component budget");
+  const { section } = recipe;
+  if (section !== undefined) {
+    if (
+      typeof section !== "object" ||
+      Object.is(section, null) ||
+      !Number.isFinite(section.pitch) ||
+      section.pitch < recipe.scale * 1e-6 ||
+      section.pitch > recipe.scale
+    )
+      throw new RangeError("Invalid fracture section");
+    const boxes = section.clearances;
+    if (boxes !== undefined) {
+      const malformed = (box: (typeof boxes)[number]) => {
+        const { min, max } = box;
+        return (
+          !finiteTriple(min) ||
+          !finiteTriple(max) ||
+          min[0] >= max[0] ||
+          min[1] >= max[1] ||
+          min[2] >= max[2]
+        );
+      };
+      if (!Array.isArray(boxes) || boxes.length > 32 || boxes.some(malformed))
+        throw new RangeError("Invalid fracture clearance");
+    }
+  }
   let links = 0;
   const waiting = new Map<string, number>(),
     queue: string[] = [];
@@ -19,6 +45,7 @@ export function profilesFor(recipe: FractureRecipe) {
       c.part.length > 512 ||
       profiles.has(c.part) ||
       !normalized(c.toughness) ||
+      (c.solid !== undefined && (typeof c.solid !== "boolean" || (c.solid && !section))) ||
       (c.structure !== undefined && !structure.has(c.structure)) ||
       (c.dent !== undefined && !normalized(c.dent)) ||
       !normalized(c.roughness) ||

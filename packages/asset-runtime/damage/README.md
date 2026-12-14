@@ -29,6 +29,12 @@ Pick directions need not be normalized. Reach is inclusive, default infinite. On
 
 Admission is linear in index count and graph size. A query scans page bounds, then candidate triangles. Edits revisit affected batches plus the compact page summaries and reachable support edges; no per-frame full-model scan is needed. The worst case is still linear in all visible faces if pages have overlapping extents. Current ceilings: 4,096 rigid input draws, 300k triangles, 1M vertices, 32,768 owners, 32 supports per owner and 65,536 total links. Each edit permits up to 100k intersected faces, 450k intermediate polygon corners and 50k fresh lining faces. Revisions stop at 450k triangles or 1.5M vertices. Reset rather than silently erasing older holes on refusal.
 
+## Opt-in solid stock
+
+Set `solid: true` on covering components and provide `fracture.section.pitch` in model units. Reserve intentional openings with the recipe's optional `clearances`. Do not mark decorative fittings or independent shutters as stock. The [solid section](solid.ts) trims each new cutter face against live skin boundaries and voids, not against the model's bounding box. [Paired witnesses](witness.ts) classify the resulting strips using the upper and lower sides of the current stock, including earlier scars. This targets layered Y-up models, not arbitrary non-manifold CSG. An unpaired sheet gets its ordinary thin edge rather than a membrane across open space.
+
+All exposed stock shares one draw; a material-space flow channel retains the surface coordinates on recuts. The [laminate pattern](../../../apps/client/gallery/rendering/microstructure.ts) supplies derivative-filtered relief and pigment without a baked light source. The [synthetic tests](../../../tests/unit/gallery-solid.test.ts) exercise solid and open sheets, reserved channels and picking through a second cut.
+
 ## Persistent pressure without subtraction
 
 `instance.deform(contact, intensity, areaScale)` works on the same latest worker-owned stock as `impact`. It returns changed draws, no fragments, no cut walls and zero removals. A provider chooses direct-contact compliance `dent` in [0,1] per part. Missing or zero means no direct dent (`reason: "rigid"`); existing fracture recipes are unchanged. Once pressed, **all nearby stock in that envelope** follows one field driven by the contacted part, including coincident render seams and old exposed lining. This is geometric coupling by proximity, not contact detection between physically separate bodies or material-by-material stress simulation.

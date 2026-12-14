@@ -126,6 +126,57 @@ vec3 detailBand(float value) {
  * As the pixel footprint grows, fade each band before it aliases. The last
  * channel is a shallow slope field, so a close-up catches moving light. */
 const pattern: Record<GalleryDetail["kind"], string> = {
+  // Immutable local coordinates in authored repeat units. Staggered
+  // patch fields and independent cable routes avoid an endless horizontal
+  // ribbon. No colour in this material knows which way the light points.
+  laminate: `
+    vec2 uvCore=detailPoint.xy;
+    float pxCore=max(length(dFdx(uvCore)),length(dFdy(uvCore)));
+    float broadCore=1.-smoothstep(.16,.74,pxCore);
+    float fineCore=1.-smoothstep(.022,.115,pxCore);
+    vec2 blockCore=uvCore*vec2(.33,.58);
+    blockCore.x+=detailHash(vec3(4.3,floor(blockCore.y),91.))*3.5;
+    vec2 idCore=floor(blockCore);
+    vec2 boxCore=fract(blockCore)-.5;
+    float seedCore=detailHash(vec3(idCore,83.));
+    float variantCore=detailHash(vec3(idCore,31.));
+    vec2 runCore=mix(boxCore,boxCore.yx,step(.61,variantCore));
+    float oxideCore=detailNoise(vec3(uvCore*1.8,34.));
+    float gritCore=detailNoise(vec3(uvCore*8.,7.));
+    float seamCore=1.-smoothstep(.451,.5,max(abs(boxCore.x),abs(boxCore.y)));
+    vec3 alloyCore=mix(vec3(.56,.62,.69),vec3(1.49,1.37,1.21),variantCore);
+    alloyCore*=.72+seamCore*.31+.59*oxideCore+.31*gritCore*fineCore;
+    // Cassettes are a mix of broken flanges, overlapping plates and
+    // short ribs. Multiple frequencies fade independently at distance.
+    vec2 ribCore=runCore*vec2(4.+floor(seedCore*4.),2.);
+    float jointCore=step(.14,seedCore)*smoothstep(.58,.84,abs(ribCore.y));
+    float cutCore=abs(fract(ribCore.x)-.5);
+    float toothCore=(1.-smoothstep(.16,.23,cutCore))*jointCore*seamCore;
+    float nickCore=smoothstep(.38,.48,cutCore)*seamCore;
+    vec3 metalCore=alloyCore*(1.+(.55*toothCore-.32*nickCore)*fineCore);
+    // The trace ends inside a patch, not on every single panel seam.
+    // Cooler conduit and the occasional exposed copper filament use
+    // independent admission. A discontinuity is a broken end, not light.
+    float endCore=runCore.x+.1*oxideCore;
+    float pieceCore=step(.39,seedCore)*seamCore*(1.-smoothstep(.12+variantCore*.29,.23+variantCore*.29,endCore));
+    float pipeCore=abs(runCore.y+.18+.06*sin(7.*runCore.x+seedCore*38.))/(.035+.042*variantCore);
+    float casingCore=pieceCore*(1.-smoothstep(.8,1.,pipeCore));
+    float ringCore=pieceCore*(1.-smoothstep(1.06,1.39,pipeCore))*(1.-smoothstep(.02,.047,abs(runCore.x+.12)));
+    metalCore=mix(metalCore,vec3(2.55,2.59,2.57),casingCore*fineCore);
+    metalCore=mix(metalCore,vec3(4.6,4.2,3.8),ringCore*fineCore);
+    float routeCore=runCore.y-.07-.138*sin(6.4*runCore.x+variantCore*8.);
+    float harnessCore=step(.51,seedCore)*seamCore*(1.-smoothstep(.074,.108,abs(routeCore)));
+    float strandCore=abs(fract(routeCore*16.+.5)-.5)*2.;
+    float brokenCore=step(abs(runCore.x+.06),.18+detailHash(vec3(idCore,floor(routeCore*16.+.5)))*.26);
+    float cableCore=harnessCore*brokenCore*(1.-smoothstep(.52,.95,strandCore));
+    metalCore=mix(metalCore,mix(vec3(1.74,2.1,2.34),vec3(4.72,1.37,.47),step(.74,variantCore)),cableCore*fineCore);
+    vec3 broadSlope=detailBand(.018*seamCore+.031*oxideCore);
+    vec3 fineSlope=detailBand(.018*toothCore-.01*nickCore+.014*gritCore+.03*ringCore+
+      .052*pieceCore*max(0.,1.-pipeCore*pipeCore)+.014*harnessCore*brokenCore*(1.-strandCore*strandCore));
+    vec2 detailGradient=(broadSlope.yz*broadCore+fineSlope.yz*fineCore)/max(.009,pxCore);
+    detailGradient=clamp(detailGradient,vec2(-.71),vec2(.71));
+    surfaceAlbedo*=mix(vec3(1.),metalCore,detailAmount*broadCore);
+  `,
   // About 1 mm of fine grain over 3 and 9 mm pigment variations.
   // The green channel varies most to suggest local warmth in a dielectric.
   grain: `

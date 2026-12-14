@@ -61,6 +61,8 @@ export interface GalleryBuilder {
   readonly previousSettings?: readonly {
     readonly fields: readonly GalleryField[];
     readonly additions: GalleryValues;
+    /** Explicit keys validated in the old file but discarded on import. */
+    readonly retired?: readonly string[];
   }[];
   readonly name: string;
   readonly description: string;
@@ -102,7 +104,7 @@ export interface GalleryBuilder {
 /** Opt-in close inspection detail. Scalar strength is linear in [0,1]. */
 export interface GalleryDetail {
   /** Grain and weave use asset metres. Fibres follow a supplied growth chart. */
-  readonly kind: "grain" | "fibres" | "weave";
+  readonly kind: "grain" | "fibres" | "weave" | "laminate";
   /** Zero omits relief and pigment variation. */
   readonly strength: number;
 }
@@ -142,7 +144,7 @@ export interface GalleryMesh {
   readonly surfaceMap?: GallerySurfaceMap;
   /** Optional PBR microstructure. */
   readonly detail?: GalleryDetail;
-  /** Interleaved cross-fibre and along-fibre coordinates, one pair per vertex. */
+  /** Interleaved fibre or exposed-section chart coordinates, one pair per vertex. */
   readonly flow?: Float32Array;
   readonly positions: Float32Array;
   readonly normals?: Float32Array;

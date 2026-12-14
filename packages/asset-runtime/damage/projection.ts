@@ -129,6 +129,9 @@ export function project(
 const scarSlot = parseLocalId("freshSection", "/fracture");
 /** Single PBR draw with varying pigment, no extra material per component. */
 export class SectionStock {
+  private readonly chart: number[] = [];
+  /** @param pitch - Optional repeat length in model units for layered stock. */
+  constructor(readonly pitch?: number) {}
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly colors: number[] = [];
@@ -147,6 +150,16 @@ export class SectionStock {
       3,
     );
     this.positions.push(...a, ...b, ...c);
+    if (this.pitch) {
+      // Store the chart ONCE in asset space. Subsequent projections
+      // interpolate it; sections in flight must not swim through a texture.
+      // Use the best-conditioned chart at each face. A wall shares a
+      // common vertical datum with its neighbour even across a hard edge.
+      const [x, y, z] = normal.map(Math.abs) as [number, number, number];
+      const floor = y >= x && y >= z;
+      for (const p of [a, b, c])
+        this.chart.push(p[!floor && x > z ? 2 : 0] / this.pitch, p[floor ? 2 : 1] / this.pitch);
+    }
     for (let i = 0; i < 3; i++) {
       this.normals.push(...normal);
       this.colors.push(...color, 1);
@@ -171,8 +184,12 @@ export class SectionStock {
       part: "section",
       material: "fracture:freshSection",
       color: [1, 1, 1],
-      roughness: 0.87,
-      metallic: 0.16,
+      ...(this.pitch && {
+        detail: { kind: "laminate" as const, strength: 1 },
+        flow: pack(this.chart, prior?.flow),
+      }),
+      roughness: this.pitch ? 0.65 : 0.87,
+      metallic: this.pitch ? 0.35 : 0.16,
       positions: pack(this.positions, prior?.positions),
       normals: pack(this.normals, prior?.normals),
       colors: pack(this.colors, prior?.colors),

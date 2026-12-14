@@ -68,8 +68,13 @@ export function readSettings(item: Card, data: unknown): GalleryValues {
   if (item.previousSettings && values && typeof values === "object" && !Array.isArray(values)) {
     const count = Object.keys(values).length;
     const previous = item.previousSettings.find((schema) => schema.fields.length === count);
-    if (previous)
-      return checkedValues(item, { ...previous.additions, ...checkedValues(previous, values) });
+    if (previous) {
+      const old = checkedValues(previous, values);
+      const retained = Object.fromEntries(
+        Object.entries(old).filter(([key]) => !previous.retired?.includes(key)),
+      );
+      return checkedValues(item, { ...previous.additions, ...retained });
+    }
   }
   return checkedValues(item, values);
 }
@@ -122,17 +127,20 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
           if (!preset.name || !preset.description) throw Error("Incomplete example");
           checkedValues(builder, preset.values);
         }
-        // Each additive release increases the field count. Check this index
-        // is unambiguous and that defaults cover only and all added fields.
+        // The field-count index must be unambiguous even if a later
+        // revision retires a control. Validate removals as well as additions.
         const counts = new Set<number>();
         for (const previous of builder.previousSettings ?? []) {
           const keys = new Set(previous.fields.map((field) => field.key));
+          const retired = new Set(previous.retired ?? []);
           if (
             !keys.size ||
-            keys.size >= names.size ||
+            keys.size === names.size ||
+            retired.size !== (previous.retired?.length ?? 0) ||
+            [...retired].some((k) => !keys.has(k) || names.has(k)) ||
             keys.size !== previous.fields.length ||
             counts.has(keys.size) ||
-            previous.fields.some((field) => !names.has(field.key))
+            previous.fields.some((field) => !names.has(field.key) && !retired.has(field.key))
           )
             throw Error("Invalid or ambiguous previous settings schema");
           counts.add(keys.size);
@@ -256,11 +264,11 @@ export function measure(model: GalleryModel): Summary {
     const { detail, flow } = mesh;
     if (
       (detail &&
-        (!["grain", "fibres", "weave"].includes(detail.kind) ||
+        (!["grain", "fibres", "weave", "laminate"].includes(detail.kind) ||
           !Number.isFinite(detail.strength) ||
           detail.strength < 0 ||
           detail.strength > 1)) ||
-      (detail?.kind === "fibres") !== !!flow ||
+      (detail?.kind === "fibres" || detail?.kind === "laminate") !== !!flow ||
       (flow &&
         (!(flow instanceof Float32Array) ||
           flow.length !== count * 2 ||

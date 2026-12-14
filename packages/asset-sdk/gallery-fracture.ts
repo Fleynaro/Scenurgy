@@ -6,6 +6,8 @@ export interface FractureComponent {
   /** Structural skin opts into geometric separation. One or more root parts
    * supply principal-body witnesses. Cosmetic trim never bridges a cut. */
   readonly structure?: "root" | "carrier" | "trim";
+  /** Joined bounding skin of a dense core. Do not mark applied trim, glazing, or independently mounted rooms. */
+  readonly solid?: boolean;
   /** Resistance [0,1]. Even tough surfaces can break. */
   readonly toughness: number;
   /** Direct-contact compliance [0,1]. Omit or use zero for rigid stock. */
@@ -27,6 +29,18 @@ export interface FractureRecipe {
   /** Model reference length in local units. */
   readonly scale: number;
   readonly components: readonly FractureComponent[];
+  /** Opt-in layered stock inferred between actual opposing local skins.
+   * Bearings use the standard Gallery Y-up frame. Cavities are exclusion
+   * boxes in model coordinates, never surrogate occupied volumes. */
+  readonly section?: {
+    /** Physical pitch of a repeat in the exposed material chart. */
+    readonly pitch: number;
+    /** Preserve intended empty spaces (e.g. independently mounted modules). */
+    readonly clearances?: readonly {
+      readonly min: readonly [number, number, number];
+      readonly max: readonly [number, number, number];
+    }[];
+  };
 }
 
 /** @param scale - Gallery fracture reference length in local coordinates.
