@@ -12,11 +12,19 @@ or save destruction as a durable World event.
 | Family | Verified behaviors |
 | --- | --- |
 | Generic Levels | Six cards use backed, local recesses for opaque floor, wall and ceiling surfaces. Repeated contact cannot advance through the backing. Glass remains separate; openings remain actual geometry. |
-| Star Wars Levels | All 94 registered interior cards were ray-picked and edited. The Theed Palace, Jedi Temple assembly, and Invisible Hand ship layout exceed the safe geometry budget in Near detail: choose Mid or Far for Flight damage. Existing windows and authored walkways keep separate responses. |
+| Star Wars Levels | All 94 registered interior cards were ray-picked and edited; all 801 preset/LOD combinations were admitted, including the Near Theed Palace, Jedi Temple assembly and Invisible Hand. Whole-scene detail stays intact; only bounded overlapping anchored surface draws are editable at one time. Existing panes and authored walkways keep separate responses. |
 | Buildings | Four families keep real foundations fixed; fragments use authored structural and finish ownership. Local test rays check held-out structure and detached stock. |
 | Vehicles | Seven families use authored frame and material responses. The windshield case tests a real new view through to the far pane; glass fragments keep the source transparency. |
 | Trees | Branching, evergreen and scatter projections keep a rooted stump. A severed trunk carries the complete crown, including foliage attached beyond a local join. |
 | Star Wars spacecraft | The Venator pilot is retained. Another 21 spacecraft plus the exterior Death Star station register actual hull and glazing. A TIE wing detaches without moving its opposite; the Invisible Hand keel has a visible interior section and detached stock. |
+
+**Near Theed Palace in the normal Models Flight UI:** the Worker retained
+453,810 source triangles and returned only two replacement draws (2,185
+wall faces and 53 backing faces); it did not re-transfer texture pixels.
+WebGL2 buffer uploads recorded 170,250 bytes from contact through the frame,
+including transient debris, compared to 40,455,904 bytes at initial load.
+The model did not drift and reset returned the exact intact canvas. This is
+one measured desktop software-rendered contact, not a mobile frame-rate claim.
 
 ### Actual renderer evidence
 
