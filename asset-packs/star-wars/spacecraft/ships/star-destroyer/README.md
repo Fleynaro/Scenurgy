@@ -94,3 +94,13 @@ Run `npm run build`, then `npx playwright test tests/browser/star-destroyer.spec
 ## What if only the port side is visible?
 
 The opposite side stays in the recipe. A ray first touches the facing side, whether both rails share one finish or use different ones. The central dock is behind the closed leaves even though its datum remains at the roof. Use the first visible surface and its range binding. Reading the part inventory alone would disclose hidden components.
+
+## Flight: exposed structure
+
+With Damage enabled, cuts reveal cellular structure in the wedge, folded conduit bundles in the bridge neck and stern spine, and compact equipment in the command galleries. These procedural finishes share a 6.5 m pitch on the 1,600 m hull and respond to the scene lights. They add no partitions or extra geometry to the intact model. The main hangar and shuttle bay keep their own clear volumes, even behind closed shutters.
+
+![Bridge neck after a second cut at the same point · Near HD](neck-repeat.jpg)
+
+![Stern spine alongside the recessed gallery · Near HD](stern-cut.jpg)
+
+Both views use Babylon Flight at 1360 × 768 with HD Orbit lighting at 1.26 gain, gravity off. [Live-mesh checks](../../../../../tests/integration/assets/imperial-fracture.test.ts) probe the exposed surfaces and both docking bays on all three LODs. They also check that a second cut deepens the opening without displacing the opposite wall.
