@@ -276,3 +276,112 @@ describe("source-relative structural cuts", () => {
     }
   });
 });
+
+import { openVectorGeneration, type Provider, type Instance } from "@scenurgy/generation-pack";
+import { routeProviders } from "@scenurgy/generation-pack/urban";
+
+describe("full native entrances across signed page owners", () => {
+  it("connects a skew short stroke to both settlements with coincident, opposed, width-matched mouths", async () => {
+    const zone = (id: string, x: number, z: number, w: number, h: number, era: string) => ({
+      kind: "area" as const,
+      id,
+      role: "city" as const,
+      context: { era },
+      points: [
+        { x: x - w, z: z - h },
+        { x: x - w, z: z + h },
+        { x: x + w, z: z + h },
+        { x: x + w, z: z - h },
+      ],
+    });
+    const map: VectorMap = {
+      version: 1,
+      mode: "exterior",
+      seed: 321,
+      features: [
+        zone("a", -274, 0, 178, 238, "medieval"),
+        zone("b", 304, 0, 197, 228, "modern"),
+        {
+          kind: "line",
+          id: "pass",
+          role: "road",
+          width: 7,
+          points: [
+            { x: -26, z: -8 },
+            { x: 34, z: 9 },
+          ],
+        },
+        {
+          kind: "line",
+          id: "water",
+          role: "river",
+          width: 18,
+          points: [
+            { x: -36, z: -382 },
+            { x: 8, z: 13 },
+            { x: -14, z: 322 },
+          ],
+        },
+      ],
+    };
+    // Observe the exact provider request reaching the public page path. Forward
+    // it to the native projector, not to a mock with invented station positions.
+    const native = routeProviders.find((p) => p.classes.includes("road"));
+    if (!native) throw Error("No roadway provider");
+    const ports = new Map<string, ReturnType<typeof projectStreet>["ports"]>();
+    const witness: Provider = {
+      ...native,
+      build(r) {
+        if (!r.route) throw Error("Lost station graph");
+        ports.set(r.id, projectStreet(r.route, r.context ?? {}, r.lod).ports);
+        return native.build(r);
+      },
+    };
+    const world = openVectorGeneration(map, { providers: [witness], includeDefaults: false });
+    const items: Instance[] = [];
+    for (const z of [0, -1])
+      for (const x of [0, -1, 1, -2]) {
+        const page = await world.page({ page: { x, z }, lod: 2 });
+        expect(page.issues).toEqual([]);
+        items.push(...page.instances.filter((i) => ports.has(i.id)));
+      }
+    type Mouth = { item: Instance; width: number; dx: number; dz: number };
+    const grouped = new Map<string, Mouth[]>();
+    for (const item of items) {
+      const c = Math.cos(item.yaw),
+        s = Math.sin(item.yaw);
+      for (const port of ports.get(item.id) ?? []) {
+        if (port.surface !== "road") continue;
+        const [x, y, z] = port.center,
+          [u, , v] = port.forward;
+        const key = [item.at.x + x * c + z * s, item.at.y + y, item.at.z + z * c - x * s]
+          .map((p) => Math.round(p * 1e4))
+          .join(":");
+        const group = grouped.get(key) ?? [];
+        group.push({ item, width: port.width, dx: u * c + v * s, dz: v * c - u * s });
+        grouped.set(key, group);
+      }
+    }
+    const deck = items.find((i) => i.classId === "bridge");
+    if (!deck) throw Error("Road did not meet water");
+    const adjacent = new Map<Instance, Instance[]>();
+    const join = (a: Instance, b: Instance) => adjacent.set(a, [...(adjacent.get(a) ?? []), b]);
+    for (const group of grouped.values()) {
+      const [a, b] = group;
+      if (!a || !b) {
+        // An unconnected end is allowed only outside the authored connection.
+        expect(a?.item.source).not.toBe("pass");
+        continue;
+      }
+      expect(group).toHaveLength(2);
+      expect(a.width).toBeCloseTo(b.width, 6);
+      expect(Math.hypot(a.dx + b.dx, a.dz + b.dz)).toBeLessThan(1e-6);
+      join(a.item, b.item);
+      join(b.item, a.item);
+    }
+    const seen = new Set([deck]);
+    for (const item of seen) for (const other of adjacent.get(item) ?? []) seen.add(other);
+    expect([...seen].some((i) => i.source === "a" && i.context?.era === "medieval")).toBe(true);
+    expect([...seen].some((i) => i.source === "b" && i.context?.era === "modern")).toBe(true);
+  }, 15000);
+});
