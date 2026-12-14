@@ -1,0 +1,375 @@
+import { starKey } from "../../ships/cruiser/identity";
+import * as acclamator from "../../ships/acclamator/identity";
+import * as arc from "../../ships/arc-170/identity";
+import * as delta from "../../ships/delta-7/identity";
+import * as eta from "../../ships/eta-2-jedi-starfighter/identity";
+import * as lambda from "../../ships/lambda/identity";
+import * as lucrehulk from "../../ships/lucrehulk/identity";
+import { surfaceKey } from "../../ships/naboo-n1-starfighter/refit-controls";
+import * as royal from "../../ships/naboo-royal-starship/identity";
+import * as firespray from "../../ships/slave-i/identity";
+import * as xwing from "../../ships/x-wing/identity";
+import * as ywing from "../../ships/y-wing/identity";
+import * as tie from "../tie/identity";
+import type { Airframe } from "./stock";
+
+// Expand *exact* owner identities from a bilateral drawing, not arbitrary
+// prefixes: a wing's hundreds of decals must never become a load path.
+const pair = (...suffixes: string[]) => suffixes.flatMap((s) => ["port" + s, "starboard" + s]);
+const keys = (...names: string[]) => names.map(starKey);
+const pods = pair(".pod");
+const wings = pair(".wing");
+const wingPanels = pair("Wing");
+
+// The newer sheet-metal kits already distinguish lens, alloy and upholstery
+// in their construction contracts. Read those actual bindings: dimming a
+// lamp, changing paint or folding a wing has no effect on stock selection.
+function finishes<T extends string>(
+  substances: Readonly<Record<T, string>>,
+  paint: (key: T) => string,
+  ...transparent: T[]
+) {
+  const optics: string[] = [],
+    padding: string[] = [];
+  for (const key of Object.keys(substances) as T[]) {
+    if (substances[key] === "lens") optics.push(paint(key));
+    if (substances[key] === "hand.vinyl") padding.push(paint(key));
+  }
+  return { glass: transparent.map(paint), optics, padding };
+}
+const twinIon = {
+  roots: ["pod"],
+  members: [
+    "rear",
+    "throat",
+    "window",
+    "liner",
+    "hinge",
+    "lid",
+    // At coarse LOD the sleeve touches the pylon through the end
+    // flange. Omitting that bridge leaves the entire outer wing aloft.
+    ...pair(
+      "",
+      ".mount",
+      ".mount.flange",
+      ".mount.insert",
+      ".cap",
+      ".cap.flange",
+      ".cap.insert",
+      ".spar",
+      ".spar.lower",
+      ".spar.upper",
+      ".spar.aft",
+      ".spar.fore",
+    ),
+    ...[0, 1, 2].flatMap((i) => pair(".spar.collar" + String(i))),
+  ],
+  panels: [tie.paint("cell")],
+  ...finishes(tie.stocks, tie.paint, "glass"),
+};
+// In the TIE family the pilot pod is a hollow pressure shell. The side
+// foils need both a structural rail and a separate compliant collector.
+const twinSide = pair(".lower", ".upper");
+const wedgeSides = pair("Deck", "Belly");
+const transportSides = pair(".deck", ".belly", ".rim", ".transom", ".belt");
+const freighterSides = pair("Mandible");
+
+// The declarations are linked explicitly by the pack's Gallery registration.
+// Missing parts on a simplified or optional assembly contribute nothing. The
+// survey below uses actual surviving IDs and fails closed if no root exists.
+export const frames = {
+  arclight: {
+    roots: ["hull", "keel"],
+    solid: ["hull", "keel", ...wingPanels],
+    members: ["bridge", "hangar"],
+    drives: ["engines"],
+    glass: keys("glass", "aqua"),
+    optics: keys("beacon", "ion", "core"),
+  },
+  hand: {
+    roots: ["hull", "keel"],
+    solid: ["hull", "keel", ...wingPanels],
+    members: ["bridge", "hangar"],
+    drives: ["engines"],
+    glass: keys("ih-window", "ih-glass"),
+    optics: keys("ih-signal", "ih-core", "ih-ion"),
+  },
+  falcon: {
+    roots: ["hull"],
+    solid: ["hull", ...freighterSides],
+    members: ["docks", "cockpit", "dish"],
+    drives: ["engines"],
+    glass: keys("mf-glass", "mf-window"),
+    optics: keys("mf-ion", "mf-core"),
+  },
+  station: {
+    // The open construction sector is scaffolding, not paired spherical skin.
+    roots: ["hull"],
+    solid: ["hull", "trench"],
+    members: ["dish", "framework"],
+    optics: keys("station-light", "station-red"),
+  },
+  laat: {
+    // The troop cabin and pilot blisters are intentionally hollow.
+    roots: ["hull", "cabin"],
+    members: [
+      "canopy",
+      "doors",
+      "pods",
+      ...wingPanels,
+      "forward.frame",
+      "upper.frame",
+      ...pair(".frame"),
+    ],
+    drives: ["nacelles"],
+    solid: ["nacelles", ...wingPanels],
+    glass: keys("laat-clear", "laat-glass", "laatCabin.glass", "laat-window"),
+    optics: keys("laat-signal", "laatCabin.window", "laatCabin.signal"),
+  },
+  munificent: {
+    roots: ["hull", "hull.keel", "waist", "waist.stringer"],
+    solid: ["hull.port", "hull.starboard", ...pair("Shell"), "hood.port", "hood.starboard"],
+    members: [
+      "waist.saddle",
+      "wings.port",
+      "wings.starboard",
+      "bridge",
+      "bridge.head",
+      "bridge.neck",
+      "fins",
+      "fins.upper",
+      "fins.lower",
+    ],
+    drives: [
+      "engines",
+      "engines.upper",
+      "engines.sump",
+      "engines.portInner",
+      "engines.portOuter",
+      "engines.starboardInner",
+      "engines.starboardOuter",
+    ],
+    glass: keys("mun-window", "mun-glass"),
+    optics: keys("mun-signal", "mun-ion", "mun-core"),
+  },
+  imperial: {
+    // The ventral opening and its shutter remain free sheets. Only the
+    // opposing outer wedge and stacked terraces form paired dense stock.
+    roots: ["hull", ...wedgeSides],
+    solid: [
+      "hull",
+      ...wedgeSides,
+      ...pair("Trench"),
+      "transom",
+      "terraceBase",
+      "terraceMiddle",
+      "terraceCrown",
+    ],
+    members: [
+      "bay",
+      "forwardBay",
+      "bayRoof",
+      "bridgeNeck",
+      "bridgeCore",
+      "bridgePort",
+      "bridgeStarboard",
+      "sternSpine",
+      ...pair("Buttress", "Rail"),
+    ],
+    drives: [
+      "drive.center",
+      "drive.port",
+      "drive.starboard",
+      "aux.port.upper",
+      "aux.port.lower",
+      "aux.starboard.upper",
+      "aux.starboard.lower",
+    ],
+    glass: keys("imperial-window"),
+    optics: keys("imperial-core", "imperial-ion"),
+  },
+  acclamator: {
+    roots: ["body", "keel", ...pair(".deck", ".belly")],
+    solid: ["body", "keel", ...transportSides],
+    members: ["spine", "bridge", "island", "tail", ...pair(".neck", ".brace")],
+    drives: pair(".drive", ".aux"),
+    ...finishes(acclamator.stocks, acclamator.paint, "glass"),
+  },
+  lucrehulk: {
+    // Either half is a complete inspectable model. The docking arm may retract
+    // and the Core Ship may translate; never assert a permanent support link.
+    roots: ["carrier", "core"],
+    solid: ["carrier", "core", "wall", "trench"],
+    members: [
+      "arm",
+      "arm.sleeve",
+      "stern",
+      "core.neck",
+      "core.socket",
+      ...pair(".hangar", ".hangar.inner", ".hangar.outer", ".hangar.deck", ".hangar.ceiling"),
+    ],
+    drives: ["drive", ...pair(".drive")],
+    ...finishes(lucrehulk.stocks, lucrehulk.paint),
+  },
+  eta: {
+    roots: ["capsule", "cowl"],
+    members: [
+      "left",
+      "right",
+      "left.tine",
+      "right.tine",
+      "left.upper",
+      "right.upper",
+      "left.lower",
+      "right.lower",
+      "rim",
+      "socket",
+    ],
+    drives: ["left.pod", "right.pod"],
+    solid: ["left.pod", "right.pod", "left.tine", "right.tine"],
+    ...finishes(eta.substances, eta.paint, "glaze"),
+  },
+  delta: {
+    roots: ["keel", "trunk"],
+    solid: ["nose", "tail", ...wings, ...pair(".engine")],
+    members: ["tub", "fin", "bulkhead", ...pair(".sill", ".skirt", ".wall", ".leading")],
+    drives: pair(".engine"),
+    ...finishes(delta.substances, delta.paint, "glass"),
+  },
+  fighter: {
+    ...twinIon,
+    // Each hexagonal frame has six closed rail segments and two spoke
+    // planes. The collector itself remains a thin, compliant sheet.
+    members: [
+      ...twinIon.members,
+      ...[0, 1, 2, 3, 4, 5].flatMap((i) =>
+        pair(...[".edge", ".inner", ".outer"].map((stem) => stem + String(i))),
+      ),
+    ],
+  },
+  interceptor: {
+    ...twinIon,
+    members: [
+      ...twinIon.members,
+      ...pair(
+        ".waist",
+        ".lower.aft",
+        ".lower.sweep",
+        ".upper.aft",
+        ".upper.sweep",
+        ".lower.brace",
+        ".upper.brace",
+      ),
+    ],
+  },
+  bomber: {
+    ...twinIon,
+    members: [...twinIon.members, ...twinSide, "bridge", "bridge.beam", "sleeve", "cap"],
+    solid: ["aux", "aux.end"],
+  },
+  lambda: {
+    roots: ["body", "keel"],
+    members: [
+      "bow",
+      "nose",
+      "neck",
+      "aft",
+      "bridge",
+      "dorsal",
+      "bonnet",
+      ...pair(".arm", ".hub", ".wall", ".pod"),
+    ],
+    solid: ["dorsal", ...wings],
+    drives: ["jets"],
+    ...finishes(lambda.substances, lambda.paint, "glass"),
+  },
+  arc: {
+    roots: ["keel", "aft"],
+    solid: [
+      ...wings,
+      ...pair(".beak.shell", ".wing.lower", ".wing.upper", ".pod.cowling", ".pod.trunk"),
+    ],
+    members: [
+      "tail",
+      "tail.deck",
+      "pilot.floor",
+      "navigator.floor",
+      "well",
+      ...pair(".side", ".ledge", ".wing.saddle", ".wing.joint"),
+    ],
+    drives: pods,
+    ...finishes(arc.substances, arc.paint, "glass"),
+  },
+  firespray: {
+    // The cargo hold and ramp in this pivoting craft must remain open.
+    roots: ["body", "keel"],
+    members: [
+      "belt",
+      "bar",
+      "ramp",
+      ...pair(".spine", ".entry", ".bearing", ".bearing.arm", ".bearing.shaft"),
+    ],
+    solid: pair(".skirt", ".bearing.wing"),
+    drives: ["distributor", ...pair(".jet")],
+    ...finishes(firespray.substances, firespray.paint, "glass"),
+  },
+  xwing: {
+    roots: ["body", "rear"],
+    solid: ["nose", ...twinSide, ...pair(".lower.pod", ".upper.pod")],
+    members: [
+      "coaming",
+      "socket",
+      "bath",
+      ...pair(".lower.hinge", ".lower.shoulder", ".upper.hinge", ".upper.shoulder"),
+    ],
+    drives: pair(".lower.pod", ".upper.pod"),
+    ...finishes(xwing.substances, xwing.paint, "glass"),
+  },
+  ywing: {
+    roots: ["keel", "spar", "stern"],
+    solid: ["tank", "pod.nose", ...pair(".pod.head", ".pod")],
+    members: [
+      "cross",
+      "shoulder",
+      "pod",
+      "pod.floor",
+      "bulkhead",
+      ...pair(".ledge", ".backing", ".cheek", ".pod.wing", ".pod.hoop"),
+    ],
+    drives: pods,
+    ...finishes(ywing.substances, ywing.paint, "glass"),
+  },
+  vulture: {
+    roots: ["vulture.body.belly", "vulture.body.port", "vulture.body.starboard"],
+    solid: [
+      "vulture.body.port",
+      "vulture.body.starboard",
+      "vulture.dome",
+      ...twinSide.map((s) => "vulture." + s),
+    ],
+    members: [
+      "vulture.port",
+      "vulture.starboard",
+      "vulture.port.flange",
+      "vulture.starboard.flange",
+    ],
+    optics: keys("vulture.finish.light"),
+  },
+  royal: {
+    roots: ["shell", "afterbody"],
+    solid: ["shell", "afterbody", "prow", ...pair(".foil")],
+    members: ["bridge", ...pair(".fore", ".aft")],
+    drives: pods,
+    glass: [royal.paint("glazing")],
+    optics: [royal.paint("light")],
+  },
+  n1: {
+    roots: ["hull"],
+    solid: ["nose", "tail", ...wings, ...pair(".nacelle")],
+    members: ["socket", "tub", "canopy.rim", ...pair(".leading", ".finial", ".cowl")],
+    drives: pair(".nacelle"),
+    glass: [surfaceKey("visor")],
+    padding: [surfaceKey("seat")],
+    optics: [surfaceKey("display"), surfaceKey("drive")],
+  },
+} satisfies Record<string, Airframe>;

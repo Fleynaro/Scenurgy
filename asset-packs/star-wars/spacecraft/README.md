@@ -14,6 +14,42 @@ Folder paths do not form part of saved recipe identities. Public operations, sta
 
 The [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md) and [Vulture Droid](ships/vulture-droid/README.md) are standalone ships used in the [Invisible Hand Main Hangar](../levels/invisible-hand/main-hangar-scene/README.md).
 
+## Flight damage
+
+In **Models**, open a standalone spacecraft, choose **Flight mode** and switch
+on **Enable damage**. It is off by default. A landing pose, folded wings or a
+detached Core Ship are surveyed as built, not substituted with the default
+shape. Use **Reset damage** to restore the original inspection. This does not
+persist edits into World saves.
+
+The [airframe records](shared/fracture/frames.ts) cover the 21 other ships
+and the station. The Venator retains its dedicated construction recipe.
+Each record lists load paths by stable part ID and identifies physical
+finishes from its own kit. The [stock projection](shared/fracture/stock.ts)
+measures only indexed geometry in the selected LOD. A combined legacy
+drawing can contain both metal and glazing: the projection splits their
+**hit ranges**, not their draw calls. No extra polygons, section textures or
+fracture graphs are prepared for an ordinary inspection.
+
+- Paired shell regions reveal dense metal stock. Open cabins, ramps and the
+  gaps between parts are not filled by a solid bounding box.
+- Brittle panes retain their original tint and transparency when released;
+  flexible trim and thin collectors do not prop up a broken airframe.
+- The TIE array load paths include the collars, spoke rails and outer frame.
+  The two sides can separate independently. Exposed small fittings follow
+  measured contact with surviving geometry. This is a geometric approximation,
+  not a physical strength simulation.
+
+[Flight regressions](../../../tests/integration/assets/spacecraft-fracture.test.ts)
+check old settings, three independent detail levels, dry geometry, cockpit
+fragments, separated array geometry and a capital-ship cut. They exercise
+standalone Models builds, not copies embedded in a level or persistent World
+damage. Repeat with:
+
+```sh
+npx vitest run tests/integration/assets/spacecraft-fracture.test.ts
+```
+
 ## Native Gallery review
 
 The [flight and parking profiles](../gallery.ts) share the same geometry. Switching `gear` on the Eta-2 or `landingGear` on the royal yacht changes the stage without checking a preset name. The Vulture keeps its static display pose. Flight cameras look from an elevation of 0.36 rad, deck cameras from 0.27 rad. **Scene view** fits the indexed vertices at the current aspect ratio; the subject stays inspectable from other angles.

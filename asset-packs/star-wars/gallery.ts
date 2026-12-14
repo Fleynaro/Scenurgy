@@ -1,3 +1,4 @@
+import { airframe } from "./spacecraft/shared/fracture/card";
 import { stagedGallery, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { cityCards } from "./city";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
@@ -91,19 +92,19 @@ const retractable = (cards: readonly GalleryBuilder[]) =>
 export default [
   ...stagedGallery(
     [
-      arclight,
+      airframe(arclight, "arclight"),
       venatorInspectionCard,
-      invisibleHand,
-      millenniumFalcon,
-      deathStar,
-      laat,
-      munificent,
-      imperial,
-      acclamatorGallery,
+      airframe(invisibleHand, "hand"),
+      airframe(millenniumFalcon, "falcon"),
+      airframe(deathStar, "station"),
+      airframe(laat, "laat"),
+      airframe(munificent, "munificent"),
+      airframe(imperial, "imperial"),
+      airframe(acclamatorGallery, "acclamator"),
     ],
     { profile: "orbit" },
   ),
-  ...stagedGallery([lucrehulkGallery], ({ gear, ring }) => ({
+  ...stagedGallery([airframe(lucrehulkGallery, "lucrehulk")], ({ gear, ring }) => ({
     profile: gear === 1 && ring === false ? "deck" : "orbit",
   })),
   ...cityCards,
@@ -142,16 +143,21 @@ export default [
   ...hangarDeckCards,
   ...onDeck(hangarEquipmentCards(starWarsManifest)),
   ...onDeck(droidGallery(starWarsManifest)),
-  ...retractable([eta2Gallery, delta7Gallery]),
-  tieFighterGallery,
-  tieInterceptorGallery,
-  tieBomberGallery,
+  ...retractable([airframe(eta2Gallery, "eta"), airframe(delta7Gallery, "delta")]),
+  airframe(tieFighterGallery, "fighter"),
+  airframe(tieInterceptorGallery, "interceptor"),
+  airframe(tieBomberGallery, "bomber"),
   // Extended feet alone should not put the deck through deployed wings.
-  ...stagedGallery([lambdaGallery], ({ gear, fold }) => ({
+  ...stagedGallery([airframe(lambdaGallery, "lambda")], ({ gear, fold }) => ({
     profile: gear === true && typeof fold === "number" && fold >= 60 ? "deck" : "orbit",
   })),
-  ...retractable([arc170Gallery, firesprayGallery, xWingGallery, yWingGallery]),
-  ...onDeck([vultureDroidGallery, mttGallery]),
+  ...retractable([
+    airframe(arc170Gallery, "arc"),
+    airframe(firesprayGallery, "firespray"),
+    airframe(xWingGallery, "xwing"),
+    airframe(yWingGallery, "ywing"),
+  ]),
+  ...onDeck([airframe(vultureDroidGallery, "vulture"), mttGallery]),
   ...transferCorridorCards,
   ...turboliftGallery,
   ...quartersComponentCards,
@@ -163,8 +169,8 @@ export default [
   ...palaceComponentCards,
   ...onDeck(palaceGallery(starWarsManifest)),
   ...nabooHangarCards,
-  ...retractable([nabooRoyalStarship]),
-  ...stagedGallery([nabooN1Gallery], { profile: "orbit" }),
+  ...retractable([airframe(nabooRoyalStarship, "royal")]),
+  ...stagedGallery([airframe(nabooN1Gallery, "n1")], { profile: "orbit" }),
   walkway,
   ...onDeck([consoleGallery(starWarsManifest)]),
 ] satisfies readonly GalleryBuilder[];
