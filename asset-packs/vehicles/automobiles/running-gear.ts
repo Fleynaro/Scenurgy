@@ -15,6 +15,7 @@ import {
 } from "../fabrication/drive";
 import { hinge, installedStock, within } from "../fabrication/showroom";
 import { maxArmSwing, wishbone } from "./layout";
+import { finishDamage } from "./finish-damage";
 
 /** @param model - Native material batches and existing closure hinges.
  * @param car - The axle, arch, dashboard and hub datums of this car.
@@ -126,6 +127,7 @@ export function carRunningGear(
     height: car.p.height,
     maxSteer: limit,
     wheels,
+    finishDamage: finishDamage(stock, car),
     deformation: {
       // Keep the welded shell, closures, fascia, lamps, door lining and
       // jammed service bays together. The steering column and anchored

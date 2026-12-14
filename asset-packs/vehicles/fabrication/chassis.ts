@@ -79,6 +79,28 @@ export interface VehicleChassis {
      * chassis +Z at full station damage; no axle names inferred by a host. */
     readonly camber?: { readonly parts: readonly string[]; readonly radians: number };
   }[];
+  /** Localised surface failure. Owner IDs select occurrences, never a
+   * material-wide visibility or emission switch. All coordinates are
+   * local metres. A dose of one represents one severe direct impact. */
+  readonly finishDamage?: {
+    readonly paint: {
+      readonly materials: readonly string[];
+      readonly exposed: number;
+      readonly yield: number;
+    };
+    readonly assemblies: readonly {
+      readonly kind: "lamp" | "bumper";
+      readonly parts: readonly string[];
+      /** Optional continuous apron shared with the fixed sheet above.
+       * Release complete tessellation rows below this builder datum. */
+      readonly skirt?: { readonly part: string; readonly ceiling: number };
+      /** Outward normal of the mounting face. */
+      readonly outward: MotionVec;
+      readonly yield: number;
+      /** Emitting stock breaks away to expose a dark reflector bed. */
+      readonly lenses?: readonly string[];
+    }[];
+  };
   /** No seat is implied by exterior glass or by a nominal passenger count. */
   readonly seats: readonly SeatPort[];
 }

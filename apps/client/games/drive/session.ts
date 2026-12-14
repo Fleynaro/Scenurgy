@@ -104,6 +104,9 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     data.wheelDamage = JSON.stringify(d?.wheels ?? {});
     data.damageHits = String(damageHits);
     data.lastHit = lastHit;
+    data.paintDamage = String(car.parts.paint);
+    data.brokenLamps = String(car.parts.lamps);
+    data.detachedBumpers = String(car.parts.bumpers);
   }
   reportDamage("");
   session.events.deliver = (hit) => {
@@ -262,6 +265,9 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
         body.position.set(p.x - ox, p.y, p.z - oz);
         Quaternion.RotationYawPitchRollToRef(p.yaw, p.pitch, p.roll, rotation);
         car.sample(p);
+        // Advance debris in the same committed origin as the car and ground.
+        // Loading holds and pauses do not advance its age off-screen.
+        car.frameDamage(ox, oz, visualElapsed, ground);
         props.tick(visualElapsed);
         eyes.frame(p, region.origin, ground, visualElapsed);
         visualElapsed = 0;

@@ -13,6 +13,8 @@ import { compileVehicleDrive, type VehicleDriveSample } from "@scenurgy/vehicles
 import { applyMechanismTransform, ownerOf } from "../../gallery/interactions/player";
 import { RigPlayer } from "../../gallery/rendering/rig";
 import { damageSkin, wheelCamber, type WheelWear } from "./damage-skin";
+import { damageParts } from "./damage-parts";
+import type { DriveDamageHit } from "./physics-damage";
 import type { DriveVehicle } from "./vehicle";
 
 /** @param scene - Game's right-handed physical scene. @param parent - Chassis transform owned
@@ -23,6 +25,7 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
   if (!model.mechanisms) throw Error("Missing drive calibration");
   const drive = compileVehicleDrive(model.mechanisms);
   const skin = damageSkin(vehicle.rig.deformation);
+  const parts = damageParts(vehicle.rig, parent);
   const camber = wheelCamber(vehicle.rig.wheels);
   // Ranges with identical motion chains already share a native draw. Keep
   // exactly one transform for its owner plus all carrier joints, not one
@@ -103,6 +106,7 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
   }
   /** Dispose owned GPU assets even when an invalid skin interrupts installation. */
   function dispose() {
+    parts.dispose();
     for (const player of players) player.dispose();
     for (const mesh of meshes) mesh.dispose();
     for (const material of materials.values()) material.dispose();
@@ -118,6 +122,7 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
       const mesh = upload(source, key);
       group.push(mesh);
       skin.bind(source, mesh);
+      parts.bind(source, mesh);
       stock.set(key, group);
     }
     for (const { actor, seat } of vehicle.crew) {
@@ -162,8 +167,16 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
     }
   }
   return {
-    dent: skin.dent,
+    /** Parts measure the new shape. Reversing this order would detach pristine
+     * stock, and would paint the wrong contact patch on a buckled panel. */
+    dent(hit: DriveDamageHit) {
+      skin.dent(hit);
+      parts.dent(hit);
+    },
+    parts: parts.state,
+    frameDamage: parts.frame,
     repair() {
+      parts.repair();
       skin.repair();
       if (camber.update() && previous.size) articulate(previous);
     },

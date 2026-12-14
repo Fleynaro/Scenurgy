@@ -181,15 +181,30 @@ detection; Scenurgy does not run BeamNG's soft-body solver. The
 [PhysX vehicle reference](https://nvidia-omniverse.github.io/PhysX/physx/5.6.1/docs/Vehicles.html)
 likewise separates tyre forces, load and slip from body collision.
 
-| Unloaded body | After a localized native collision |
+| Resting stock | Localized front impact |
 | --- | --- |
-| ![Intact drive sedan in Babylon](collision-intact.jpg) | ![Deformed front corner and altered wheel alignment in Babylon](collision-corner.jpg) |
+| ![Intact drive sedan](impact-stock.jpg) | ![Buckled hood, damaged front parts and shed bumper](impact-front.jpg) |
 
-The preview replays a recorded Havok contact into the actual drive-mounted
-sedan. A matching reset restored the unbent silhouette. The current Drive
-collider stays rigid: dents and steering faults do not imply detached panels
-or shattered glass. Models’ separate fracture inspection is unchanged.
+A hard strike can unseat the nearest hood, boot or side-door latch. Borrow
+the installed hinge descriptor, not a guessed orientation: the fixed edge
+stays tied to its pivot while the rest of the leaf bends and fills the new
+opening. Before a strike nothing is articulated for damage. Side-door
+interior trim and glazing move with the installed leaf rather than the
+chassis. The same physical patch can grow with repeated contacts.
+
+Paint loss is a bounded coating layer on the underlying live triangles.
+Optical clusters and bumpers use builder-authored rigid assemblies: only
+damaged lenses are replaced, and a released bumper stops following the
+body, carries its own motion in absolute coordinates and settles on loaded
+ground. Damage and debris are owned by the driving session and reset along
+with the car. This does not install debris as a new world obstacle or
+replace the rigid chassis collider. Whole-car fracture and windshield
+fracture in Models are unchanged.
+
+The captures use a mounted production sedan in Babylon and replay admitted
+Havok contacts. Short warm hits and expensive first uploads are separate
+costs; these captures are not mobile performance proof.
 
 ```sh
-npx vitest run tests/unit/drive-damage.test.ts tests/integration/assets/drive-damage-skin.test.ts
+npx vitest run tests/unit/drive-damage.test.ts tests/integration/assets/drive-damage-skin.test.ts tests/integration/assets/drive-closures.test.ts tests/integration/assets/drive-damage-parts.test.ts
 ```
