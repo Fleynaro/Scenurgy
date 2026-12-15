@@ -81,12 +81,27 @@ export class Sculpt {
         tip = mask("nose"),
         orbit = mask("orbit"),
         ear = mask("ear"),
-        sweep = (this.traits?.pointedEars ?? 0) * mask("helix"),
-        fan = (this.traits?.finEars ?? 0) * mask("auricle"),
+        // Blend the upper ear as one rim. Keep the existing fan and
+        // elf responses when no cat lift is requested.
+        cat = this.traits?.catEars ?? 0,
+        sum = Math.max(
+          1,
+          cat + Math.min(1, (this.traits?.pointedEars ?? 0) + (this.traits?.finEars ?? 0)),
+        ),
+        lift = (cat * mask("earApex")) / sum,
+        feline = this.traits?.feline ?? 0,
+        reptile = this.traits?.reptile ?? 0,
+        pad = feline * mask("whiskerPad"),
+        nose = feline * tip,
+        plane = reptile * mask("snoutPlane"),
+        sweep = ((this.traits?.pointedEars ?? 0) * mask("helix")) / sum,
+        fan = ((this.traits?.finEars ?? 0) * mask("auricle")) / sum,
         expansion = (this.traits?.largeEyes ?? 0) * mask("orbit"),
         snout = (this.traits?.muzzle ?? 0) * mask("muzzle"),
         ridge = (this.traits?.brow ?? 0) * mask("brow");
       const dx =
+        s * 15 * lift +
+        x * (0.17 * nose + 0.13 * plane + 0.05 * pad) +
         s * (46 * sweep + 28 * fan + (u - 33) * 0.34 * expansion) +
         x * snout * 0.085 +
         x * (p.jawWidth - 0.5) * 0.3 * mask("jaw") +
@@ -97,6 +112,9 @@ export class Sculpt {
         s * ear * (12 * (p.earAngle - 0.5) + (u - 70) * 0.32 * (p.earSize - 0.5)) +
         x * mouth * 0.31 * (p.mouthWidth - 0.5);
       const dy =
+        124 * lift +
+        3 * nose +
+        2 * plane +
         47 * sweep +
         (y - 1613) * 0.42 * fan +
         (y - 1644 - this.w) * 0.48 * expansion -
@@ -113,7 +131,12 @@ export class Sculpt {
         ear * (y - 1622) * 0.35 * (p.earSize - 0.5) +
         mask("brow") * 5 * (p.browHeight - 0.5);
       const dz =
-        -20 * sweep -
+        -8 * lift -
+        4 * nose +
+        8 * pad +
+        11 * plane -
+        6 * tip * reptile -
+        20 * sweep -
         16 * fan +
         33 * snout +
         10 * ridge +

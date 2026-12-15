@@ -2,6 +2,10 @@ import type { Draft, V } from "../mesh";
 import { expressions, point } from "./expression";
 import { type Face, type Side } from "./frame";
 
+/** @param i - Authored follicle index on one side of the head.
+ * @returns Coordinates in the supplied face chart and animation offsets in metres. */
+type Follicle = (i: number) => { root: V; offsets: Readonly<Record<string, V>> };
+
 /**
  * @param d - Shared inventory and deferred mesh writer.
  * @param f - Current cheek and temple profile.
@@ -9,19 +13,21 @@ import { type Face, type Side } from "./frame";
  * @param amount - Unit coat response. A swept fan of tapered guard
  * hairs turns from the cheekbone at 98 mm down to the jaw at 50 mm.
  * Each tuft rides the muscle field at its root, including cheek puff.
+ * @param bind - Alternate registered surface and its actual facial motion.
  */
-export function cheekFur(d: Draft, f: Face, side: Side, amount: number): void {
+export function cheekFur(d: Draft, f: Face, side: Side, amount: number, bind?: Follicle): void {
   const prefix = side > 0 ? "ruff.left." : "ruff.right.";
   for (let i = 0; i < 9; i++) {
     // Stagger the roots and reach so the silhouette breaks into clumps.
     // Stay beyond the eye patch (u=52). The upper tufts kick out across
     // the cheek, while the lower ones hang beneath the jaw.
     const u = side * (59 + 4 * Math.sin(7.13 * i));
-    const root = f.skin(u, 98 - 6 * i);
+    const bound = bind?.(i);
+    const root = bound?.root ?? f.skin(u, 98 - 6 * i);
     const length = (22 + 4.7 * Math.cos(2.37 * i)) * Math.sqrt(amount);
     const last = i % 4 === 0 ? 2 : i % 2 === 0 ? 1 : 0;
     d.part(prefix + String(i), "FurTuft", "head", f.pos(root), "fur", last, (m, lod) => {
-      const offsets = expressions(f, root, u);
+      const offsets = bound?.offsets ?? expressions(f, root, u);
       /** @param angle - Angle in radians about the shaft, starting above.
        * @param v - Root to free end.
        * @param lift - Extra radial factor for individual raised fibres.
@@ -80,15 +86,17 @@ export function cheekFur(d: Draft, f: Face, side: Side, amount: number): void {
  * @param amount - Unit response of the tactile whiskers. A dark root and
  * warm tip run along each of five slender tapered ribbons on the muzzle.
  * They inherit the smile field at the follicle, without another joint.
+ * @param bind - Alternate registered surface and its actual facial motion.
  */
-export function whiskers(d: Draft, f: Face, side: Side, amount: number): void {
+export function whiskers(d: Draft, f: Face, side: Side, amount: number, bind?: Follicle): void {
   const prefix = side > 0 ? "whisker.left." : "whisker.right.";
   for (let i = 0; i < 5; i++) {
     const u = side * (14 + (i % 2) * 6);
-    const root = f.skin(u, f.mouth + 19 - i * 2.4);
+    const bound = bind?.(i);
+    const root = bound?.root ?? f.skin(u, f.mouth + 19 - i * 2.4);
     const span = (52 + 7 * Math.sin(i * 3.7)) * amount;
     d.part(prefix + String(i), "whisker", "head", f.pos(root), "fur", i % 2 ? 0 : 1, (m, lod) => {
-      const offsets = expressions(f, root, u);
+      const offsets = bound?.offsets ?? expressions(f, root, u);
       m.grid(
         1,
         lod ? 4 : 8,

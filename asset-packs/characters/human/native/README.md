@@ -23,11 +23,11 @@ their actual face positions at identical height, body blend and skin colour.
 ## Blend humanoid profiles
 
 The [supported controls](mix.ts) use the shared [Species resolver](../../species/parameters.ts).
-Mix twenty-two profiles continuously: unassigned weight stays human; totals over
+Mix all 30 profiles continuously: unassigned weight stays human; totals over
 one are normalized. `bodyBlend` scales the inherited frame; `paletteBlend`
 scales the inherited pigments. Neither disables local face edits.
-Twenty-five trims adjust pointed ears, muzzle, brow, eye enlargement, slit
-pupils, cranium, spots, tusks, frame breadth, arm length, neck length, ear fans, horns, crest, spikes, tendrils, antennae, stripes, tail length, tail fin, dorsal sail, claws, fur, scales and barbels.
+Twenty-eight trims adjust pointed ears, muzzle, brow, eye enlargement, slit
+pupils, cranium, spots, tusks, frame breadth, arm length, neck length, ear fans, horns, crest, spikes, tendrils, antennae, stripes, tail length, tail fin, dorsal sail, claws, fur, scales, barbels, feline pads, reptilian bridge and upright ears.
 
 | High elf | Ash elf | Wood elf |
 | --- | --- | --- |
@@ -90,12 +90,32 @@ facial action offsets. Long sleeves or trousers hide the covered fringe.
 | Frost giant, Nightwing | Fur tufts on exposed limbs |
 
 Tufts and scutes are geometry plus pigment, not simulated hair or a
-complete coat. The [admission list](mix.ts) excludes eight profiles that
-still need feline or reptilian specialization. They remain available on
-the standard Species card. The 35 presets have three LODs each. Tests
-check 740,600 Near face orientations against the unedited source cages
-and exercise the tail links in Babylon with a walk pose. This detects
-inverted patches, not every possible self-intersection.
+complete coat.
+
+## Humanoid head variants
+
+All [Species controls](../../species/parameters.ts) are available here,
+including the three facial trims. At 0 a trim removes its trait, 0.5
+inherits the mixture, and 1 gives the full response. Try separately
+raising the ears (`catEars`), increasing whisker-pad volume (`feline`)
+or changing the snout plane (`reptile`). These are vertex changes; they
+work with `paletteBlend: 0`. The upper ears keep the original folded rim
+by limiting displacement at 23 [source IDs](atlas.ts). Individual [ruff
+and whisker](../head/coat.ts) roots inherit the local facial actions.
+
+| Saurian | Basalt drake | Viper | Copperfin |
+| --- | --- | --- | --- |
+| ![Saurian](saurian.jpg) | ![Basalt drake](drake.jpg) | ![Viper](viper.jpg) | ![Copperfin](copperfin.jpg) |
+| **Lynxkin** | **Tundra pelt** | **Dune hound** | **Snowcat** |
+| ![Lynxkin](lynx.jpg) | ![Tundra pelt](tundra.jpg) | ![Dune hound](hound.jpg) | ![Snowcat](snowcat.jpg) |
+
+These remain humanoids, not a swap to animal skulls, paws or digitigrade
+skeletons. Coverage means 30 profile sliders and 28 additional trait
+controls, not exact visual parity with the separate procedural Species
+generator. The 43 presets have three LODs each. Tests check 909,880 Near
+face orientations against the unedited source cages and exercise the tail
+links in Babylon with a walk pose. This detects inverted patches, not every
+possible self-intersection.
 
 ## Original reference pass
 
@@ -158,7 +178,7 @@ as a geometric displacement of the underlying point.
 
 ## Scope and tradeoffs
 
-- The [card](gallery.ts) exposes 114 fields including LOD. It retains the
+- The [card](gallery.ts) exposes 125 fields including LOD. It retains the
   [body proportions](../body/parameters.ts), stature, muscle and fat, source
   blend, skin, hair and headwear, plus the [face controls](../head/parameters.ts).
   Eye size, spacing, tilt, lid opening/fold, jaw, chin, cheeks, nose width,

@@ -125,7 +125,15 @@ export function nativeDraft(p: Human) {
         foreheadBand * smooth(0.05, 0.87, Math.cos(0.205 * Math.abs(x) - 0.073 * y)));
     // A pale, forked pattern on the upper face contrasts with the darker
     // bands on the body. Keep the mouth, jaw and eye rims clear.
-    const dye = (lash ? 0.54 : 1) * (1 - 0.82 * freckles);
+    // Distinguish the sensory pad from the broader bridge. Pigment here
+    // follows the edited tip; the actual relief lives in Sculpt.position.
+    const pad =
+      (f.traits?.feline ?? 0) *
+      (v.zones.nose ?? 0) *
+      smooth(1619, 1606, y) *
+      smooth(1592, 1601, y) *
+      smooth(143, 155, z);
+    const dye = (lash ? 0.54 : 1) * (1 - 0.82 * freckles) * (1 - 0.85 * pad);
     const tint: V = [
       dye * (1 + 0.13 * blush + 0.41 * band),
       dye * (1 - 0.14 * blush + 1.21 * band),

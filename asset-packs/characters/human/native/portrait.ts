@@ -1,6 +1,7 @@
 import type { Draft, V } from "../mesh";
 import { Face, ramp } from "../head/frame";
 import { expressions } from "../head/expression";
+import { cheekFur, whiskers } from "../head/coat";
 import { hairstyle } from "../head/hair";
 import { smooth, prefix, type Side, type Level } from "../body/frame";
 import { type Binding, atlas, read } from "./atlas";
@@ -178,11 +179,44 @@ function eye(d: Draft, f: Portrait, side: Side) {
   );
 }
 
+// Follicles in profile order, mirrored by correspondence, not by ID
+// arithmetic. Cheek sets stop short of both the socket and the lower lip.
+const follicles = {
+  ruffLeft: [7898, 7595, 7665, 7668, 7584, 7567, 7174, 7179, 7183],
+  whiskerLeft: [6884, 6889, 6946, 6771, 6928],
+  ruffRight: [2764, 2461, 2531, 2534, 2450, 2433, 2041, 2046, 2050],
+  whiskerRight: [1751, 1756, 1813, 1638, 1795],
+} as const;
+
+/** @param d - Shared body and appendage graph. @param f - Actual face.
+ * @param side - Anatomical side. Fit the same fibre and ribbon sweeps
+ * as Species to native cheek vertices, preserving expression ownership. */
+function coat(d: Draft, f: Portrait, side: Side) {
+  const t = f.fit.traits;
+  if (!t || Math.max(t.fur, t.feline) < 0.005) return;
+  const chart = new Scalp(f.fit);
+  const root = (ids: readonly number[]) => (i: number) => {
+    const v = read(atlas().bindings, read(ids, i));
+    return { root: chart.local(f.fit.position(v)), offsets: f.actions(v) };
+  };
+  if (t.fur >= 0.005)
+    cheekFur(d, chart, side, t.fur, root(side === 1 ? follicles.ruffLeft : follicles.ruffRight));
+  if (t.feline >= 0.005)
+    whiskers(
+      d,
+      chart,
+      side,
+      t.feline,
+      root(side === 1 ? follicles.whiskerLeft : follicles.whiskerRight),
+    );
+}
+
 /** @param d - Draw inventory with welded native mouth and inverted socket.
  * @param f - Motion chart for hair, eyes and oral accessories only. */
 export function portrait(d: Draft, f: Portrait) {
   for (const side of [1, -1] as const) {
     eye(d, f, side);
+    coat(d, f, side);
     canine(d, f, side, f.fit.traits?.tusks ?? 0);
   }
   const t = f.fit.traits;

@@ -6,7 +6,12 @@ import { faceChannels, defaults } from "@scenurgy/characters-pack";
 import gallery from "@scenurgy/characters-pack/gallery";
 import { studioStock } from "@scenurgy/characters-pack/studio-authoring";
 import { atlas, Sculpt, inspectNative } from "@scenurgy/characters-pack/studio-native";
-import { resolveSpecies, speciesParameters } from "@scenurgy/characters-pack/species";
+import {
+  resolveSpecies,
+  speciesParameters,
+  mixFields,
+  speciesIds,
+} from "@scenurgy/characters-pack/species";
 import { checkedValues, measure } from "../../apps/client/gallery/catalog";
 import { RigPlayer } from "../../apps/client/gallery/rendering/rig";
 import { expect, it } from "vitest";
@@ -269,7 +274,14 @@ it("blends native ear coordinates continuously without a hidden replacement ear"
   expect(half.position[1]).toBeCloseTo((base.position[1] + full.position[1]) / 2, 7);
   expect(sample(1, 0).position).toEqual(base.position);
   expect(half.sliders.map((s) => s.key)).toContain("pointedEars");
-  expect(() => inspectNative({ lynx: 0.5 })).toThrow();
+  const high = inspectNative({ catEars: 1 })(tip.id);
+  expect(high.position[1] - base.position[1]).toBeGreaterThan(0.05);
+  expect(high.sliders.map((s) => s.key)).toContain("catEars");
+  const pad = atlas().bindings.find((v) => (v.zones.whiskerPad ?? 0) > 0.85);
+  if (!pad) throw Error("Missing whisker pad");
+  const edits = inspectNative({ lynx: 0.5 })(pad.id).sliders.map((s) => s.key);
+  expect(edits).toContain("feline");
+  expect(edits).toContain("reptile");
 });
 
 it("normalizes overweight ancestry and decouples pigment from actual drawn geometry", async () => {
@@ -451,3 +463,32 @@ it("fits claws, coat and barbels on both neutral references; covered limbs omit 
     }
   }
 }, 20000);
+
+it("shares the entire Species control schema and wires every source profile as an editable preset", () => {
+  const fields = new Set(card.fields.map((f) => f.key));
+  for (const { key } of mixFields) expect(fields.has(key), key).toBe(true);
+  for (const id of speciesIds) {
+    const profile = card.presets.find(({ values }) => values[id] === 1);
+    expect(profile, id).toBeDefined();
+  }
+});
+it("has facial relief without a palette change and reuses the ruff and whisker surfaces", async () => {
+  const lynx = read(card.presets, 36).values;
+  const parts = async (g: number, lod: string) => {
+    const model = await card.build(
+      checkedValues(card, { ...lynx, lod, paletteBlend: 0, feline: g, fur: g }),
+    );
+    return new Set(model.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? []));
+  };
+  const full = await parts(1, "near"),
+    far = await parts(1, "far"),
+    hidden = await parts(0, "near");
+  for (const side of ["left", "right"]) {
+    for (const id of ["ruff." + side + ".0", "whisker." + side + ".0"]) {
+      expect(full.has(id), id).toBe(true);
+      expect(hidden.has(id), id).toBe(false);
+    }
+    expect(far.has("ruff." + side + ".0")).toBe(true);
+    expect(far.has("whisker." + side + ".0")).toBe(false);
+  }
+}, 15000);

@@ -87,13 +87,45 @@ export function anatomy(g: number, [x, y, z]: V): string {
   return y > 1577 ? side + "Cheek" : "jaw";
 }
 
+// The auricle is folded into itself. Simply multiplying the common elf
+// mask by 124 mm reverses the upper rim. At the 23 constrained source
+// IDs below, project the rise onto positive oriented areas on both bases
+// (and 15%, 50%, 80% blends). Keep all original triangles and seam IDs.
+// These are unit slider coefficients, not absolute positions or rig weights.
+const apex: Readonly<Record<number, number>> = {
+  2574: 0.01582,
+  2577: 0.31028,
+  2595: 0.07235,
+  2597: 0.25408,
+  2599: 0.66463,
+  2728: 0.03532,
+  2732: 0.77607,
+  2737: 0.06764,
+  2747: 0.0453,
+  2749: 0.00643,
+  4227: 0.89923,
+  4246: 0.68112,
+  7711: 0.33058,
+  7729: 0.06671,
+  7731: 0.26492,
+  7733: 0.66594,
+  7862: 0.04053,
+  7865: 0.30251,
+  7866: 0.76869,
+  7881: 0.04648,
+  7883: 0.00847,
+  9523: 0.90617,
+  9542: 0.69082,
+};
+
 /** Reference labels alone cannot distinguish a nasal tip from a cheek
  * within group 17. Compact overlapping falloffs in corresponding neutral
  * space let edits fade through shared edges. No angle depends on a pose.
  * @param at - Midpoint of the homologous positions, millimetres.
  * @param groups - All incident sculpt sets, not just an arbitrary last face.
+ * @param id - Homologous source ID, stable across both references.
  * @returns Sparse unit edit weights. */
-function masks([x, y, z]: V, groups: readonly number[]) {
+function masks([x, y, z]: V, groups: readonly number[], id: number) {
   const u = Math.abs(x);
   const weights: Record<string, number> = {};
   const assign = (key: string, w: number) => {
@@ -129,8 +161,14 @@ function masks([x, y, z]: V, groups: readonly number[]) {
     if (groups.includes(4) || groups.includes(5)) {
       // Spread a fan across the outer rim instead of adding a second ear.
       assign("auricle", smooth(82, 98, u) * smooth(66, 37, z));
-      assign("helix", smooth(79, 96, u) * smooth(1606, 1651, y) * smooth(66, 37, z));
+      const helix = smooth(79, 96, u) * smooth(1606, 1651, y) * smooth(66, 37, z);
+      assign("helix", helix);
+      assign("earApex", apex[id] ?? helix);
     }
+    // The nose pad, upper whisker pads and the bridge-to-snout plane
+    // are separate from whole-muzzle projection and the jaw masks.
+    assign("whiskerPad", patch(17, 1589, 29, 23) * front);
+    assign("snoutPlane", patch(0, 1605, 57, 41) * front);
     assign("muzzle", patch(0, 1563, 79, 78) * smooth(41, 127, z));
     assign("jaw", patch(43, 1558, 40, 51) * smooth(28, 93, z));
     assign("chin", patch(0, 1534, 49, 47) * front);
@@ -197,7 +235,7 @@ function load() {
       female,
       region: anatomy(read(groups, 0), centre),
       side: centre[0] > 0 ? 1 : -1,
-      zones: masks(centre, groups),
+      zones: masks(centre, groups, id),
     };
   });
   // Diffuse body-only edit stencils twice along actual edges. E.g. the

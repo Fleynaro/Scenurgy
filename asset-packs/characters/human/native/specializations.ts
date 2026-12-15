@@ -29,6 +29,14 @@ const studies: readonly (readonly [SpeciesId, Partial<Species>])[] = [
   ["cobalt", { femininity: 0.94, irisSize: 0.67, eyeOpening: 0.45, topColor: 0x27415f }],
   ["nightwing", { femininity: 0.67, irisSize: 0.66, topColor: 0x372a46 }],
   ["kelp", { femininity: 0.8, irisSize: 0.69, topColor: 0x354e52 }],
+  ["saurian", { femininity: 0.34, irisSize: 0.62, eyeOpening: 0.4, topColor: 0x323e3a }],
+  ["lynx", { femininity: 0.8, irisSize: 0.68, eyeOpening: 0.42, topColor: 0x27353d }],
+  ["tundra", { femininity: 0.14, irisSize: 0.61, eyeOpening: 0.44, topColor: 0x514842 }],
+  ["duneHound", { femininity: 0.27, irisSize: 0.65, eyeOpening: 0.43, topColor: 0x675449 }],
+  ["drake", { femininity: 0.08, irisSize: 0.6, eyeOpening: 0.4, topColor: 0x444541 }],
+  ["viper", { femininity: 0.81, irisSize: 0.7, eyeOpening: 0.5, topColor: 0x39334a }],
+  ["copperfin", { femininity: 0.54, irisSize: 0.71, eyeOpening: 0.37, topColor: 0x343332 }],
+  ["snowcat", { femininity: 0.96, irisSize: 0.74, eyeOpening: 0.39, topColor: 0x414553 }],
 ];
 
 /** Dense scalp crowns fit best uncovered; a custom hairstyle is still editable. */
