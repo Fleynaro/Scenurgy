@@ -93,7 +93,7 @@ function graph(route: RouteSpec): RoadNetwork {
       from: "n" + String(span.from),
       to: "n" + String(span.to),
       ...(span.bend && { bend: span.bend }),
-      section: allocate(span),
+      section: { ...allocate(span), ...(span.crossing && { crossing: 1 }) },
       ...(span.use === "ramp" && { oneWay: true }),
       ...(span.deck && {
         bridge: {
@@ -150,7 +150,10 @@ export function finish(context: Context): RoadEdits {
 export function projectStreet(route: RouteSpec, context: Context, lod: Lod, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const network = graph(route);
-  const edits = finish(context);
+  const edits = {
+    ...finish(context),
+    ...(route.links.some((link) => link.crossing) && { crossDepth: 1.5 }),
+  };
   const { spans } = planNetwork(network, roadSettings(edits));
   // Validate graph size and node indices before traversing the transfer network.
   verifyTransfers(route);

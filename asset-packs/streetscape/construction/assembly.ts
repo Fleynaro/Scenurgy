@@ -205,6 +205,46 @@ export class Assembly {
     const [rx, rz] = typeof radius === "number" ? [radius, radius] : radius;
     this.push(group, role, id, material, a, b, mul(x, rx), mul(z, rz), round, theta, options);
   }
+  /** A die-cut plate facing +Z. Its full XYZ size is conservative, so
+   * contact stays simple while a ray can miss clipped corners. The fan
+   * centre is strictly internal; every directed edge sees it on the right.
+   * @param group - Local assembly. @param role - Member kind. @param id - Stable occurrence.
+   * @param material - Finish. @param centre - Metres. @param size - Full extents.
+   * @param outline - Clockwise normalized XY vertices. @param options - LOD and contact. */
+  plate(
+    group: string,
+    role: Role,
+    id: string,
+    material: Stock,
+    centre: V,
+    size: V,
+    outline: NonNullable<Sweep["outline"]>,
+    options: Pick<Shape, "last" | "solid"> = {},
+  ) {
+    if (
+      outline.length < 3 ||
+      outline.length > 32 ||
+      outline.some(([x, y], i) => {
+        const v = outline[(i + 1) % outline.length];
+        return !v || !(Math.max(Math.abs(x), Math.abs(y)) <= 1 && x * v[1] - y * v[0] < -1e-8);
+      })
+    )
+      throw RangeError("Invalid plate profile");
+    const [x, y, z] = mul(size, 0.5);
+    this.push(
+      group,
+      role,
+      id,
+      material,
+      add(centre, [0, 0, -z]),
+      add(centre, [0, 0, z]),
+      [x, 0, 0],
+      [0, -y, 0],
+      false,
+      0,
+      { ...options, outline },
+    );
+  }
   /** @param group - Parent. @param role - Member type. @param suffix - Feature
    * occurrence. @param material - Surface. @param a - Start. @param b - End.
    * @param x - First half-axis. @param z - Second half-axis. @param round -
@@ -221,7 +261,7 @@ export class Assembly {
     z: V,
     round: boolean,
     angle: number,
-    o: Shape,
+    o: Shape & Pick<Sweep, "outline">,
   ) {
     const id = local(group + "." + role + "." + suffix),
       taper = o.taper ?? 1,
@@ -240,6 +280,7 @@ export class Assembly {
       x,
       z,
       round,
+      ...(o.outline && { outline: o.outline }),
       broad: o.broad ?? false,
       fine: o.fine ?? false,
       angle,

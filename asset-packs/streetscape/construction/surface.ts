@@ -1,10 +1,11 @@
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
+import { trafficSignalState, type SignalPhase } from "../traffic-signal/state";
 import { key } from "./frame";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 
 /** Each finish batches one physical substrate. Layer pigment and gloss vary
  * independently; a grey painted wooden picket never silently becomes steel. */
-export const stock = {
+export const street12Stock = {
   wood: "timber",
   metal: "steel",
   trim: "metal",
@@ -19,6 +20,17 @@ export const stock = {
   heart: "pollen",
   lining: "rubber",
 } as const;
+// New coatings must not change the catalog hashes of earlier editions.
+export const stock = {
+  ...street12Stock,
+  warning: "coating",
+  blue: "coating",
+  priority: "coating",
+  ink: "coating",
+  red: "diffuser",
+  amber: "diffuser",
+  green: "diffuser",
+} as const;
 export type Stock = keyof typeof stock;
 /** Wall thickness is geometric. Only clear glazing transmits a ray. */
 export const glassTransmission = 0.76;
@@ -30,7 +42,25 @@ export function palette(p: GalleryValues) {
     polish = Number(p.polish);
   const color = (name: Stock, fallback: number) => Number(p[name] ?? fallback);
   const paint = { roughness: 0.82 - 0.59 * polish, weathering: wear, clearFinish: polish * 0.47 };
+  // A generated world carries only the current material, not a running
+  // signal controller. Keep cold lenses dark there too. The interactive
+  // projection supplies full RGB to the existing per-fixture dimmers.
+  const state = trafficSignalState((p.phase ?? "off") as SignalPhase);
+  function lens(k: keyof typeof state, fallback: number): GalleryFinish {
+    const hot = color(k, fallback);
+    const emission = state[k] * Number(p.emission ?? 0);
+    const cold = (v: number) => Math.round((v & 255) * 0.22);
+    const rgb = emission ? hot : (cold(hot >> 16) << 16) | (cold(hot >> 8) << 8) | cold(hot);
+    return { rgb, roughness: 0.22, clearFinish: 0.78, emission };
+  }
   const recipe: Record<Stock, GalleryFinish> = {
+    warning: { stock: "enamel", ...paint, rgb: color("warning", 0xc11c2d) },
+    blue: { stock: "enamel", ...paint, rgb: color("blue", 0x1058ae) },
+    priority: { stock: "enamel", ...paint, rgb: color("priority", 0xffc528) },
+    ink: { stock: "enamel", ...paint, rgb: color("ink", 0x16191b) },
+    red: lens("red", 0xff2d15),
+    amber: lens("amber", 0xffb20c),
+    green: lens("green", 0x1aff76),
     // A timber mast is sawn along local Y; slats follow their horizontal span.
     wood: {
       stock: p.shaft === "wood" ? "upright" : "timber",

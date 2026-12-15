@@ -41,7 +41,11 @@ async function windowSurvey(session: PageGeneration, page: Page) {
     const result = await session.page({ page: address, lod: 2 });
     expect(result.issues).toEqual([]);
     for (const item of result.instances)
-      expect(item.contact?.kind).toBe(item.classId === "street-light" ? "breakaway" : undefined);
+      expect(item.contact?.kind).toBe(
+        ["street-light", "traffic-sign", "traffic-signal"].includes(item.classId)
+          ? "breakaway"
+          : undefined,
+      );
 
     return result;
   };

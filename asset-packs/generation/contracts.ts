@@ -115,6 +115,9 @@ export type ResolveRequest = Need &
     maxDepth?: number;
     route?: RouteSpec;
     reserveLods?: true;
+    /** Functional setting of an inferred fixture. Exact authored stock
+     * requests omit this and retain all gallery controls and alternatives. */
+    streetside?: "avenue" | "local" | "square" | "rural" | "platform" | "junction";
   }>;
 export type Asset = Readonly<{
   classId: string;
@@ -147,7 +150,11 @@ export type Surface = Readonly<{
   bearing?: (footprint: readonly XZ[]) => GroundBearing | undefined;
 }>;
 export type ContextAt = (p: XZ, floor?: number, inherited?: Context) => Context;
-export type Reservation = Readonly<{ id: string; bounds: Bounds; floor?: number }>;
+export type Reservation = Readonly<{
+  id: string;
+  bounds: Bounds;
+  floor?: number;
+}>;
 export type PageInput = Readonly<{
   map: VectorMap;
   page: Page;

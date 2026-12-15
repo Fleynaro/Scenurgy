@@ -5,6 +5,7 @@ import { hits } from "./metric";
 import type { SurveyInput } from "./district";
 import { streets } from "./network";
 import { infill } from "./infill";
+import { directTraffic, realizeTraffic } from "./traffic";
 
 /**
  * @param input - Immutable worker request, owning rectangle and registry.
@@ -26,7 +27,10 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
     if (hits(input.bounds, run)) visible.add(id);
   }
   for (const piece of pieces) {
-    const { at, yaw, id, classId, source, route } = piece;
+    const { at, yaw, id, classId, source } = piece;
+    const directed = classId === "junction" ? directTraffic(piece, input.contextAt(at)) : undefined;
+    const route = directed?.route ?? piece.route;
+    if (directed) await realizeTraffic(input, piece, directed, instances, issues, dependencies);
     if (!inBounds(input.bounds, at)) {
       if (visible.has(id)) {
         const page = owner(at);

@@ -1,0 +1,211 @@
+import type { ResolveRequest, Values, XZ } from "../contracts";
+import { dice } from "../core";
+import type { Parcel } from "./frontage";
+import { collectorWidth } from "./interchange";
+import { offset } from "./metric";
+
+export interface Kind {
+  classId: string;
+  params?: Values;
+}
+export interface Slot {
+  id: string;
+  at: XZ;
+  width: number;
+  depth: number;
+  options: readonly Kind[];
+  step?: number;
+  /** Coupled planter and trunk share an address. Never commit only half. */
+  planting?: true;
+  /** Relative to local +Z, which points out to the street. */
+  turn?: number;
+  streetside?: NonNullable<ResolveRequest["streetside"]>;
+}
+
+/** Keep the accessible through path **inside** the lot; the native road's
+ * own sidewalk is additional and cannot be counted across an unbuilt seam. */
+export const clearWalk = 1.9;
+export const doorHalfWidth = 2.2;
+
+/**
+ * @param lot - Measured, unobstructed approach, including the whole verge.
+ * @param seed - World seed, never a chunk or camera key.
+ * @param use - Preferred land use before native stock fitting.
+ * @param step - Real height of this paving above the local grade.
+ * @returns Bounded physical bays. Their longitudinal intervals are disjoint;
+ * rejection removes a fitting, never shifts neighbours into the passage.
+ */
+export function pockets(lot: Parcel, seed: number, use: string, step: number): Slot[] {
+  const { at, yaw, width, depth, verge, id, corridor, roadWidth, station, block } = lot;
+  const pick = (key: string) => dice(seed, id + ":" + key);
+  const rural = !step;
+  const park = use === "park";
+  const court = park || lot.court;
+  const major = roadWidth >= collectorWidth;
+  const setting = rural ? "rural" : court ? "square" : major ? "avenue" : "local";
+  const capacity = width / 2 - doorHalfWidth - 0.45;
+  const band = verge - clearWalk - 0.18;
+  if (capacity < 1.5 || band < 1) return [];
+  const result: Slot[] = [];
+  // An outward-facing lamp head serves the street. A seat faces the clear
+  // promenade, not the exhaust of the nearest carriageway.
+  const place = (
+    tag: string,
+    x: number,
+    span: number,
+    options: Kind[],
+    turn = 0,
+    lift = 0,
+    platform = false,
+  ) => {
+    result.push({
+      id: id + ":" + tag,
+      at: offset(at, yaw, x, depth / 2 + clearWalk + band / 2),
+      width: span,
+      depth: band,
+      options,
+      step: step + lift,
+      turn,
+      ...((tag === "bed" || tag === "tree") && { planting: true as const }),
+      streetside: platform ? "platform" : setting,
+    });
+  };
+  const rest = (x: number, span: number) => {
+    const pair = span >= 4.5;
+    const sign = Math.sign(x);
+    place("seat", x - (pair ? sign * 0.82 : 0), 2.8, [{ classId: "bench" }], Math.PI);
+    if (pair) place("bin", x + sign * 1.72, 0.93, [{ classId: "litter-bin" }]);
+  };
+  const plant = (x: number, span: number) => {
+    if (rural) {
+      place("hedge", x, span, [{ classId: "shrub" }]);
+      return;
+    }
+    // Deliberate nesting, not an intersection with a second amenity: the
+    // same owner leases a soil socket and the trunk planted in its centre.
+    place("bed", x, span, [
+      {
+        classId: "planter",
+        params: {
+          width: 1.54,
+          depth: 1.34,
+          height: 0.2,
+          clumps: 10,
+          spread: 0.15,
+          growth: 0.27,
+          flowering: 0,
+          taper: 0.99,
+        },
+      },
+    ]);
+    place(
+      "tree",
+      x,
+      span,
+      [
+        {
+          classId: "tree",
+          params: {
+            height: major ? 5.7 : 4.8,
+            radius: 0.8,
+            depth: 0.52,
+            crownBase: 0.48,
+            bend: 0.08,
+            flare: 0.19,
+            rootCount: 0,
+            cluster: 0.52,
+            irregularity: 0.16,
+            pendant: 0.04,
+            crooked: 0.13,
+            droop: 0.06,
+            leafDensity: 0.94,
+            lean: 0,
+            windsweep: 0,
+            trunkRadius: 0.13,
+            rootExposure: 0,
+          },
+        },
+      ],
+      0,
+      0.2,
+    );
+  };
+  // All parcels of a corridor use a common side and pitch, even if a
+  // preceding plot was rejected. Secondary mews alternate lit pockets.
+  const side = dice(seed, corridor + ":foot") < 0.5 ? -1 : 1;
+  const lit = !rural && (!lot.court || (block + station) % 2 === 0 || park);
+  const half = Math.min(capacity, 5.6);
+  const inner = doorHalfWidth + half / 2;
+  const room = capacity - half;
+  const outer = doorHalfWidth + half + room / 2;
+  if (lit) {
+    const x = room >= 2.9 ? outer : inner;
+    place("light", side * x, 1.2, [{ classId: "street-light" }]);
+  }
+  if (rural) {
+    if (pick("hedge") < 0.75) plant(side * inner, half);
+    if (use === "tavern" || pick("rest") < 0.23) rest(-side * inner, half);
+    else if (capacity >= 6.3 && pick("boundary") < 0.64)
+      place("boundary", -side * (doorHalfWidth + capacity / 2), capacity, [
+        {
+          classId: "fence",
+          params: {
+            survey: "[]",
+            corner: 0,
+            rise: 0,
+            gate: false,
+            opening: 0,
+            bays: 3,
+            pitch: 2,
+          },
+        },
+      ]);
+    return result;
+  }
+  if (room >= 2.9) plant(-side * outer, room - 0.12);
+  else if (!lit && pick("shade") < 0.75) plant(side * inner, half);
+  // A collector's service cadence is shared by both sides, not by all
+  // similarly named streets. The first served lot on a block is downstream
+  // of the kerb return. Disable stops on service courts and elevated ramps.
+  const cadence = lot.density >= 0.7 ? 3 : 4;
+  const phase = Math.floor(dice(seed, corridor + ":service") * cadence);
+  if (
+    major &&
+    !court &&
+    !lot.exposed &&
+    station === 0 &&
+    (block + phase) % cadence === 0 &&
+    lot.kerbReach > 0 &&
+    band >= 1.8 &&
+    half >= 5.6 &&
+    (use === "commercial" || use === "apartment")
+  ) {
+    // The seats are nested under the canopy facing the arriving curb;
+    // there is no lean rail. The sign is upstream, outside the eave.
+    const x = -side * inner;
+    place("platform", x + 0.47, 4.3, [{ classId: "shelter" }], 0, 0, true);
+    place("waiting", x + 0.47, 2.8, [{ classId: "bench" }], 0, 0, true);
+    place(
+      "stop",
+      x - 2.23,
+      1.04,
+      [{ classId: "traffic-sign", params: { symbol: "bus-stop" } }],
+      -Math.PI / 2,
+      0,
+      true,
+    );
+    return result;
+  }
+  const draw = pick("destination");
+  // A shop needs cycle parking; a threshold on a factory does not need a
+  // bench, a memorial or a shelter. Leave some frontages completely quiet.
+  if (park || (use === "apartment" && draw < 0.63) || (use === "commercial" && draw < 0.35))
+    rest(-side * inner, half);
+  else if (use === "commercial" && draw < 0.8 && !lot.exposed)
+    place("cycles", -side * inner, half, [{ classId: "cycle-rack" }]);
+  else if (use !== "industrial" && draw < 0.86)
+    place("flowers", -side * inner, half, [{ classId: "planter" }]);
+  if (room >= 2.9 && !park && use === "commercial" && pick("entry") < 0.42)
+    place("flowers-inner", side * inner, half, [{ classId: "planter" }]);
+  return result;
+}

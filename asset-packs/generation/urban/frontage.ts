@@ -18,6 +18,14 @@ export interface Parcel {
   readonly width: number;
   readonly depth: number;
   readonly verge: number;
+  /** Full at-grade carriageway and both sidewalks. Zero is a pedestrian court. */
+  readonly roadWidth: number;
+  /** Position in the full, uncut row, including skipped and vacant parcels. */
+  readonly station: number;
+  readonly count: number;
+  /** Opposite fronts inherit the same corridor and block station. */
+  readonly corridor: string;
+  readonly block: number;
   /** Surveyed street apron. The building itself keeps its narrower plot. */
   readonly pavingWidth: number;
   readonly kerbReach: number;
@@ -225,6 +233,13 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               width,
               depth,
               verge,
+              roadWidth,
+              station: k,
+              count,
+              corridor: northSouth
+                ? address(source, "row", "east", j + Number(axis === "n"))
+                : address(source, "row", "north", i + Number(axis === "e")),
+              block: northSouth ? i : j,
               bounds: retained,
               pavingWidth,
               kerbReach,

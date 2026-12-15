@@ -11,6 +11,9 @@ import { pressing, type Station } from "./profile";
 /** A convex homothetic sweep. Independent section axes support shearing a
  * masonry course to meet a slope while leaving all piers vertical. */
 export interface Sweep {
+  /** Exact clockwise convex blank around the cap origin, XY in [-1,1].
+   * Regulatory shapes must not round into one another with distance. */
+  readonly outline?: readonly (readonly [number, number])[];
   /** Structural finish policy, never parsed from id. */ readonly role: string;
   /** Physical owner and slot. */ readonly id: LocalId;
   /** Start and end centres. */ readonly a: V;
@@ -53,6 +56,10 @@ export function sides(shape: Sweep, level: Level, tier: Tier = "standard") {
  * @returns Exact costs; one end fan per cap, two triangles per wall band
  * and sector. Close milled corners have analytic normals at the tangencies. */
 export function cost(shape: Sweep, level: Level, tier: Tier = "standard") {
+  if (shape.outline) {
+    const n = shape.outline.length;
+    return { triangles: 4 * n, vertices: 6 * n + 2, profile: undefined, smooth: false, n };
+  }
   const n = sides(shape, level, tier);
   const profile = level === 0 ? pressing(shape, tier) : undefined;
   const bands = (profile?.length ?? 2) - 1;
@@ -72,6 +79,7 @@ export function cost(shape: Sweep, level: Level, tier: Tier = "standard") {
  * retain flat faces because the fillet never consumes a full half-width. */
 function section(s: Sweep, level: Level, n: number): V[] {
   const combine = (x: number, z: number) => add(mul(s.x, x), s.z, z);
+  if (s.outline) return s.outline.map(([x, y]) => combine(x, -y));
   if (s.round)
     return Array.from({ length: n }, (_, i) =>
       combine(Math.cos((i * 2 * Math.PI) / n), Math.sin((i * 2 * Math.PI) / n)),

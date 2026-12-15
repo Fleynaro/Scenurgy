@@ -2,7 +2,7 @@ import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { roles, street11Roles } from "./construction/assembly";
 import { key } from "./construction/frame";
-import { stock } from "./construction/surface";
+import { stock, street12Stock } from "./construction/surface";
 import fence from "./fence";
 import streetLight from "./street-light";
 import planter from "./planter";
@@ -12,15 +12,24 @@ import waitingSeats from "./waiting-seats";
 import cycleRack from "./cycle-rack";
 import litterBin from "./litter-bin";
 import directionPost from "./direction-post";
+import trafficSign from "./traffic-sign";
+import trafficSignal from "./traffic-signal";
+export { trafficSignalState, type SignalPhase } from "./traffic-signal/state";
 export { curbMount, type StreetFrame } from "./construction/frame";
 
 /** Discovery is data only: no worker starts, materials or meshes until demand. */
 const street11 = [fence, streetLight, planter, bollard, shelter];
-export const fixtures = [...street11, waitingSeats, cycleRack, litterBin, directionPost];
+const street12 = [...street11, waitingSeats, cycleRack, litterBin, directionPost];
+export const fixtures = [...street12, trafficSign, trafficSignal];
 /** @param version - SDK edition, not a branch or mutable lock.
  * @param members - Installed providers. @param vocabulary - Exact stable
  * part-role order for this edition. Keep v1.0.0 byte-for-byte replayable. */
-function edition(version: string, members: typeof fixtures, vocabulary: readonly string[]) {
+function edition(
+  version: string,
+  members: typeof fixtures,
+  vocabulary: readonly string[],
+  finishes = street12Stock,
+) {
   const manifest = {
     schemaVersion: 1,
     namespace: "streetscape",
@@ -36,8 +45,8 @@ function edition(version: string, members: typeof fixtures, vocabulary: readonly
           "ground",
           "datum",
           "static-survey",
-          ...Object.values(stock).map((s) => "substance." + s),
-          ...Object.keys(stock).map((s) => "finish." + s),
+          ...Object.values(finishes).map((s) => "substance." + s),
+          ...Object.keys(finishes).map((s) => "finish." + s),
         ]),
         (label): SymbolDefinition => ({ id: key(label), kind: "value", label }),
       ),
@@ -52,7 +61,7 @@ function edition(version: string, members: typeof fixtures, vocabulary: readonly
 /** Hosts control installation, residency and world placement. Each retained
  * edition links its original operations, never an alias to a newer catalog. */
 export const streetscape = {
-  current: edition("1.2.0", fixtures, roles),
+  current: edition("1.3.0", fixtures, roles, stock),
   retained: [
     edition(
       "1.0.0",
@@ -79,6 +88,7 @@ export const streetscape = {
       ],
     ),
     edition("1.1.0", street11, street11Roles),
+    edition("1.2.0", street12, roles),
   ],
 } satisfies AssetProviderPack;
 export const streetscapeManifest = streetscape.current.manifest;

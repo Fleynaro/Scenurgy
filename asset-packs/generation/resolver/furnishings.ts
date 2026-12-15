@@ -10,6 +10,7 @@ import service from "@scenurgy/utilities-pack/gallery";
 import { dice } from "../core/geometry";
 import type { Provider, ResolveRequest, Values } from "../contracts";
 import { assetResult, rejection } from "./assets";
+import { streetFinish } from "./streetside";
 
 /**
  * @param card - A registered physical component with its own complete schema.
@@ -21,7 +22,12 @@ import { assetResult, rejection } from "./assets";
  */
 function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
   const key = card.id;
-  const initial = card.presets[Math.floor(dice(r.seed, key + ":profile") * card.presets.length)];
+  // Public-space layout uses the neutral construction baseline, never an
+  // independently chosen showcase variant (quay, ruin, orbital terminal...).
+  const profile = streetFinish(r);
+  const initial = Object.keys(profile).length
+    ? card.presets[0]
+    : card.presets[Math.floor(dice(r.seed, key + ":profile") * card.presets.length)];
   if (!initial) throw Error("No compatible stock recipe");
   const c = r.context ?? {};
   const cost = c.cost ?? 0.24 + 0.55 * dice(r.seed, key + ":craft"),
@@ -36,7 +42,10 @@ function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
     arch: 0.15 + 0.42 * royal + 0.27 * gothic,
     emission: 0.3 + 0.45 * tech + 0.2 * cost,
   };
-  const values = { ...initial.values, lod: (["near", "mid", "far"] as const)[r.lod] };
+  const values = {
+    ...initial.values,
+    lod: (["near", "mid", "far"] as const)[r.lod],
+  };
   for (const field of card.fields) {
     if (field.kind !== "range") continue;
     const x = field.key === "seed" ? dice(r.seed, key + ":detail") : style[field.key];
@@ -46,7 +55,7 @@ function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
       [field.key]: Number((field.min + Math.round(x * n) * field.step).toFixed(8)),
     });
   }
-  return checkedGalleryValues(card, { ...values, ...r.params });
+  return checkedGalleryValues(card, { ...values, ...profile, ...r.params });
 }
 
 /** @param namespace - Producer namespace. @param cards - Native ground fixtures.

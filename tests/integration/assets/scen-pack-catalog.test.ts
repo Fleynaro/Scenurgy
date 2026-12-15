@@ -26,6 +26,8 @@ it("discovers route families and independent streetscape through the regular Mod
     "streetscape/cycle-rack",
     "streetscape/litter-bin",
     "streetscape/direction-post",
+    "streetscape/traffic-sign",
+    "streetscape/traffic-signal",
   ]) {
     const builder = builders.get(key);
     if (!builder) throw Error("Missing asset " + key);

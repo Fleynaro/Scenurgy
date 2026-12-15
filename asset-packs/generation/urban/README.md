@@ -138,3 +138,29 @@ Each portrait has its own occurrence run in the existing opaque skyline
 draw, so a foreground tree removes the entire matching silhouette. See
 [the sector tests](../../../tests/integration/vector/horizon.test.ts) for
 placement, tip heights, deterministic replay, mesh budgets and displacement.
+
+## Kerb service and pedestrian priority
+
+[Measured furnishing bays](pockets.ts) reserve 1.9 m along the facade plus
+an independent 4.4 m clear approach at the centre. The native pavement
+next to the road is additional. Stations follow signed corridor and plot
+addresses, not the order of accepted neighbours. Validate the rotated stock
+envelope after fitting. A tree socket and its tree survive or fail together.
+An optional bench faces the walking line; its bin occupies a separate bay.
+A commercial front can take cycle stands instead. A shelter only occurs on
+a served, flush collector frontage, with a road-facing bench and an upstream
+stop marker. This is a stop-spacing policy, not a timetable or a bus route.
+A small group may be split across owners. It must be unchanged on replay.
+
+[Junction control](traffic.ts) reads physical, at-grade incidents, not
+intersections inferred from a screen image. Major four-arm hubs with traffic
+demand use paired, opposing initial phases. Lesser controlled intersections
+use direction-specific priority, yield or pedestrian indications. The native
+route projection owns the zebra. A sign faces the incoming driver; no post is
+placed in the crossing. Skip ramps, flyovers, skew forks, and medieval streets.
+These are initial signal states, not a running traffic clock.
+
+[Integration probes](../../../tests/integration/vector/street-context.test.ts)
+measure bay separation and verify crossing geometry, exclusions, traffic
+orientation, and a platform straddling the 256 m page line in opposite load
+orders and at two levels of detail.

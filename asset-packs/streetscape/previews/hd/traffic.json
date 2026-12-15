@@ -1,0 +1,347 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 0,
+      "file": "traffic-sign-0.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.19,
+        2.489,
+        1.82,
+        0,
+        2.45,
+        0.066,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 1,
+      "file": "traffic-sign-1.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.19,
+        2.3181,
+        1.82,
+        0,
+        2.2791,
+        0.066,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 2,
+      "file": "traffic-sign-2.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.19,
+        2.509,
+        1.82,
+        0,
+        2.47,
+        0.066,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 3,
+      "file": "traffic-sign-3.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.19,
+        2.489,
+        1.82,
+        0,
+        2.45,
+        0.066,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 4,
+      "file": "traffic-sign-4.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.19,
+        2.449,
+        1.82,
+        0,
+        2.41,
+        0.066,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 5,
+      "file": "traffic-sign-5.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.19,
+        2.815,
+        2.11,
+        0,
+        2.776,
+        0.066,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 6,
+      "file": "traffic-sign-6.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.19,
+        2.189,
+        1.82,
+        0,
+        2.15,
+        0.066,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 7,
+      "file": "traffic-sign-7.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.19,
+        1.489,
+        1.82,
+        0,
+        1.45,
+        0.066,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-signal",
+      "preset": 0,
+      "file": "traffic-signal-0.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.49,
+        2.615,
+        2.25,
+        0,
+        2.576,
+        0.055,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-signal",
+      "preset": 1,
+      "file": "traffic-signal-1.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.49,
+        2.6422,
+        2.25,
+        0,
+        2.6032,
+        0.055,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-signal",
+      "preset": 2,
+      "file": "traffic-signal-2.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.49,
+        1.8674,
+        2.25,
+        0,
+        1.8284,
+        0.055,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-signal",
+      "preset": 3,
+      "file": "traffic-signal-3.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.49,
+        2.6694,
+        2.25,
+        0,
+        2.6304,
+        0.055,
+        0.57
+      ]
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 0,
+      "file": "traffic-sign-rear.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.6,
+        2.637,
+        -1.8,
+        0,
+        2.45,
+        0,
+        0.62
+      ],
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 3,
+      "file": "traffic-sign-mid.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        -0.6,
+        2.637,
+        1.8,
+        0,
+        2.45,
+        0,
+        0.62
+      ],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-sign",
+      "preset": 2,
+      "file": "traffic-sign-far.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.32,
+        2.657,
+        2.12,
+        0,
+        2.47,
+        0,
+        0.62
+      ],
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-signal",
+      "preset": 0,
+      "file": "traffic-signal-rear.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.83,
+        2.763,
+        -2.4,
+        0,
+        2.576,
+        0,
+        0.62
+      ],
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-signal",
+      "preset": 2,
+      "file": "traffic-signal-mid.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.55,
+        2.0154,
+        2,
+        0,
+        1.8284,
+        0,
+        0.62
+      ],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "traffic-signal",
+      "preset": 1,
+      "file": "traffic-signal-far.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.2,
+        2.7902,
+        2.4,
+        0,
+        2.6032,
+        0,
+        0.62
+      ],
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}
