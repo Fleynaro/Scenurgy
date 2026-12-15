@@ -82,11 +82,12 @@ export class Sculpt {
         orbit = mask("orbit"),
         ear = mask("ear"),
         sweep = (this.traits?.pointedEars ?? 0) * mask("helix"),
+        fan = (this.traits?.finEars ?? 0) * mask("auricle"),
         expansion = (this.traits?.largeEyes ?? 0) * mask("orbit"),
         snout = (this.traits?.muzzle ?? 0) * mask("muzzle"),
         ridge = (this.traits?.brow ?? 0) * mask("brow");
       const dx =
-        s * (46 * sweep + (u - 33) * 0.34 * expansion) +
+        s * (46 * sweep + 28 * fan + (u - 33) * 0.34 * expansion) +
         x * snout * 0.085 +
         x * (p.jawWidth - 0.5) * 0.3 * mask("jaw") +
         x * (p.chinWidth - 0.5) * 0.35 * chin +
@@ -97,6 +98,7 @@ export class Sculpt {
         x * mouth * 0.31 * (p.mouthWidth - 0.5);
       const dy =
         47 * sweep +
+        (y - 1613) * 0.42 * fan +
         (y - 1644 - this.w) * 0.48 * expansion -
         2.4 * ridge -
         chin * 13 * (p.chinLength - 0.5) -
@@ -111,7 +113,8 @@ export class Sculpt {
         ear * (y - 1622) * 0.35 * (p.earSize - 0.5) +
         mask("brow") * 5 * (p.browHeight - 0.5);
       const dz =
-        -20 * sweep +
+        -20 * sweep -
+        16 * fan +
         33 * snout +
         10 * ridge +
         chin * (p.chinProjection - 0.5) * 15 +

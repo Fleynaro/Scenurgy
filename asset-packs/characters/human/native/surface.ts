@@ -1,5 +1,6 @@
+import { bodyPigment } from "../../species/body";
 import { Draft, type Mesh, type Skin, type V } from "../mesh";
-import { type Level } from "../body/frame";
+import { smooth, type Level } from "../body/frame";
 import type { Human } from "../parameters";
 import { atlas, read, type Triangle } from "./atlas";
 import { Sculpt } from "./sculpt";
@@ -73,8 +74,8 @@ function regions(level: Level) {
  * @returns A single native skin on Scenurgy's hierarchy. The physical bind
  * ports and joint order are the same for all three render budgets. */
 export function nativeDraft(p: Human) {
-  const d = new Draft(["hair", "brows"]),
-    f = new Sculpt(p),
+  const f = new Sculpt(p),
+    d = new Draft(["hair", "brows"], f.traits ? bodyPigment(p, f.traits) : undefined),
     face = new Portrait(f);
   const { bindings } = atlas(),
     joints = bind(d, f);
@@ -110,8 +111,25 @@ export function nativeDraft(p: Human) {
       v.groups.includes(17) && (v.groups.includes(2) || v.groups.includes(3)) && v.male[1] > 1643;
     const freckles =
       (f.traits?.spots ?? 0) * (v.zones.cheek ?? 0) * Math.max(0, Math.sin(id * 34.705)) ** 15;
+    // Pigment bands follow the undeformed cheek, not the screen or
+    // the moving face normal. Suppress them outside the facial zones.
+    const [x, y, z] = v.male;
+    const stripes = f.traits?.stripes ?? 0;
+    const cheekBand = smooth(18, 42, Math.abs(x)) * smooth(1555, 1596, y) * smooth(1630, 1616, y);
+    const foreheadBand = smooth(1665, 1688, y) * smooth(1745, 1714, y);
+    const band =
+      stripes *
+      smooth(68, 118, z) *
+      (cheekBand * smooth(0.1, 0.9, Math.cos(0.19 * (y - 0.48 * Math.abs(x)) - 1.7)) +
+        foreheadBand * smooth(0.05, 0.87, Math.cos(0.205 * Math.abs(x) - 0.073 * y)));
+    // A pale, forked pattern on the upper face contrasts with the darker
+    // bands on the body. Keep the mouth, jaw and eye rims clear.
     const dye = (lash ? 0.54 : 1) * (1 - 0.82 * freckles);
-    const tint: V = [dye * (1 + 0.13 * blush), dye * (1 - 0.14 * blush), dye * (1 - 0.12 * blush)];
+    const tint: V = [
+      dye * (1 + 0.13 * blush + 0.41 * band),
+      dye * (1 - 0.14 * blush + 1.21 * band),
+      dye * (1 - 0.12 * blush + 1.61 * band),
+    ];
     const lip = (v.zones.vermilion ?? 0) * 0.6;
     const stain = (shift: number) => {
       const base = (p.skinColor >> shift) & 255;
@@ -122,7 +140,7 @@ export function nativeDraft(p: Human) {
       record.pos,
       read((weights ??= skin(f)), id),
       record.offsets,
-      lip ? [stain(16), stain(8), stain(0)] : tint,
+      lip ? [stain(16), stain(8), stain(0)] : y < 1485 ? undefined : tint,
     );
     indices.set(id, index);
     return index;

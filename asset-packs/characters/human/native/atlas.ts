@@ -127,6 +127,8 @@ function masks([x, y, z]: V, groups: readonly number[]) {
     // Move the outer helix, not the temple behind it. The same source
     // point has the same reach as the profile blend changes.
     if (groups.includes(4) || groups.includes(5)) {
+      // Spread a fan across the outer rim instead of adding a second ear.
+      assign("auricle", smooth(82, 98, u) * smooth(66, 37, z));
       assign("helix", smooth(79, 96, u) * smooth(1606, 1651, y) * smooth(66, 37, z));
     }
     assign("muzzle", patch(0, 1563, 79, 78) * smooth(41, 127, z));

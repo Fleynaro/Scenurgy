@@ -4,6 +4,8 @@ import { expressions } from "../head/expression";
 import { hairstyle } from "../head/hair";
 import { smooth, prefix, type Side, type Level } from "../body/frame";
 import { type Binding, atlas, read } from "./atlas";
+import { crown } from "../../species/crown";
+import { Scalp } from "./attachment";
 import { canine } from "./detail";
 import type { Sculpt } from "./sculpt";
 
@@ -102,7 +104,7 @@ function eye(d: Draft, f: Portrait, side: Side) {
       const rings = ([5, 3, 2] as const)[l];
       const sections = ([32, 18, 10] as const)[l];
       const extent =
-        Math.min(radius * 0.74, (5.45 + 2.14 * p.irisSize) * (1 + 0.57 * orbit)) *
+        Math.min(radius * 0.74, (5.8 + 2.15 * p.irisSize) * (1 + 0.57 * orbit)) *
         (pupil ? 0.44 : 1);
       m.grid(
         sections,
@@ -183,6 +185,9 @@ export function portrait(d: Draft, f: Portrait) {
     eye(d, f, side);
     canine(d, f, side, f.fit.traits?.tusks ?? 0);
   }
+  const t = f.fit.traits;
+  if (t && (t.horns || t.tendrils || t.antennae || t.crest || t.spikes))
+    crown(d, f.p, { ...t, tusks: 0, barbels: 0 }, new Scalp(f.fit));
   hairstyle(d, f);
   const { fit } = f;
   const centre = fit.head([0, 1559, 118 + fit.w * 7 + 30 * (fit.traits?.muzzle ?? 0)]);

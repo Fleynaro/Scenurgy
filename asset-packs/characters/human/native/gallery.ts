@@ -5,12 +5,20 @@ import type {
   GalleryValues,
 } from "@scenurgy/asset-sdk";
 import { withHeadControl } from "../../equipment/controls";
-import { palette } from "../materials";
+import { palette, finish } from "../materials";
 import { parameters } from "../parameters";
 import { speciesDefaults, mixDefaults, type Species } from "../../species/parameters";
 import { speciesPalette } from "../../species/materials";
 import { nativeFields, nativeInput } from "./mix";
+import { forms } from "./specializations";
 import { portraits } from "./examples";
+
+/** @param base - A job-local standard or Species appearance.
+ * @returns A less chalk-white sclera for the wider native eye opening.
+ * Pigment is stable under lighting and does not affect legacy cards. */
+function optics(base: ReturnType<typeof palette>) {
+  return { ...base, [finish("sclera")]: { rgb: 0xcbbdb0, roughness: 0.36 } };
+}
 
 // Unsupported cuts stay on the production card. Avoid displaying dead
 // sliders or silently rendering the old procedural body as a substitute.
@@ -100,7 +108,7 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
     name: "Human · Studio mesh",
     category: "Characters",
     description:
-      "Experimental native Studio topology. Edit faces, blend six humanoid profiles, and test Scenurgy motion. Fitted sportswear only.",
+      "Experimental native Studio topology. Edit faces, blend humanoid profiles, and test Scenurgy motion. Fitted sportswear only.",
     tags: ["Human", "Studio", "Anatomy", "Native", "Rig", "Человек", "Персонаж"],
     fields: controls,
     rigged: true,
@@ -159,6 +167,7 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
         topColor: 0x854432,
       }),
       ...portraits.map((row) => example(...row)),
+      ...forms.map((row) => example(...row)),
     ],
     async build(values) {
       const { lod, ...input } = values,
@@ -181,7 +190,7 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
             raw,
             level,
             1,
-            speciesPalette(raw, level),
+            optics(speciesPalette(raw, level)),
             undefined,
             "assembly",
           ),
@@ -196,7 +205,7 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
           p,
           level,
           1,
-          palette(p, level),
+          optics(palette(p, level)),
         ),
       );
     },

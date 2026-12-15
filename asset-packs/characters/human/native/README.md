@@ -23,11 +23,11 @@ their actual face positions at identical height, body blend and skin colour.
 ## Blend humanoid profiles
 
 The [supported controls](mix.ts) use the shared [Species resolver](../../species/parameters.ts).
-Mix six profiles continuously: unassigned weight stays human; totals over
+Mix eleven profiles continuously: unassigned weight stays human; totals over
 one are normalized. `bodyBlend` scales the inherited frame; `paletteBlend`
 scales the inherited pigments. Neither disables local face edits.
-Eleven trims adjust pointed ears, muzzle, brow, eye enlargement, slit
-pupils, cranium, spots, tusks, frame breadth, arm length and neck length.
+Eighteen trims adjust pointed ears, muzzle, brow, eye enlargement, slit
+pupils, cranium, spots, tusks, frame breadth, arm length, neck length, ear fans, horns, crest, spikes, tendrils, antennae and stripes.
 
 | High elf | Ash elf | Wood elf |
 | --- | --- | --- |
@@ -42,14 +42,33 @@ and body proportions shift in the same rest frame as the fitted rig.
 [Tusks](detail.ts) are extra surfaces attached to lower lip vertices 6956
 and 1823, not spikes baked into the original topology. Run
 `inspectNative({ ashElf: 0.6, orc: 0.4 })(6956)` to inspect the attachment
-and jaw motion. This is a humanoid subset: no tails, fur, animal heads,
-extra limbs or unlisted Species profiles. Other active traits are rejected,
-not silently replaced with a colour change.
+and jaw motion. The 15 frames above document the first set of face edits, before the
+sclera was warmed and the iris widened slightly.
 
-All 15 examples above are Chromium/Babylon HD Near captures, 720×405.
-The tests check the 19 presets at all three LODs and compare 402,040 Near
-face orientations against the corresponding unedited cages. This detects
-inverted surface patches, not every possible self-intersection.
+## Crown and ear studies
+
+[Register](attachment.ts) the shared [crown sweeps](../../species/crown.ts)
+on the actual head. A fixed radial probe finds a triangle and barycentric
+coordinates on the reference cage. At build time those same weights locate
+the attachment on the three edited vertices. This keeps the root on skin
+without a second head or a per-frame search. Ear fins widen the actual
+auricle; horns, eight spikes, the crest, antennae and tendrils are distinct,
+selectable growths. The head carries them rigidly, without secondary sway.
+
+| Tideborn | Nightborne | Orchid | Pearl seer |
+| --- | --- | --- | --- |
+| ![Profile of scalp tendrils](tideborn.jpg) | ![Angular blue portrait](nightborne.jpg) | ![Fan ears and antennae](orchid.jpg) | ![Vault and feelers](pearl.jpg) |
+
+| Suncrest · Near | Mid | Far |
+| --- | --- | --- |
+| ![Horns and tendrils](suncrest.jpg) | ![Mid](suncrest-mid.jpg) | ![Far](suncrest-far.jpg) |
+
+The [admission list](mix.ts) includes the six original profiles and these
+five. Other active profiles are rejected rather than imitated with pigment.
+No tails, fur, animal heads, extra limbs or other Species profiles yet.
+The 24 presets have three LODs each. Automated tests compare 507,840 Near
+face orientations against their corresponding unedited cages. This detects
+inverted patches, not all possible self-intersections.
 
 ## Original reference pass
 
@@ -112,7 +131,7 @@ as a geometric displacement of the underlying point.
 
 ## Scope and tradeoffs
 
-- The [card](gallery.ts) exposes 84 fields including LOD. It retains the
+- The [card](gallery.ts) exposes 96 fields including LOD. It retains the
   [body proportions](../body/parameters.ts), stature, muscle and fat, source
   blend, skin, hair and headwear, plus the [face controls](../head/parameters.ts).
   Eye size, spacing, tilt, lid opening/fold, jaw, chin, cheeks, nose width,

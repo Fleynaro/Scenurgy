@@ -292,7 +292,7 @@ it("normalizes overweight ancestry and decouples pigment from actual drawn geome
 
 // Compare each face with the same point on the untreated male/female blend.
 // Testing only the index order would miss a folded eyelid under the brow.
-it("keeps all 19 edited Near cages facing their own source normals", () => {
+it("keeps all edited Near cages facing their own source normals", () => {
   const { bindings, faces } = atlas();
   const cross = (a: readonly number[], b: readonly number[], c: readonly number[]) => {
     const x = read(b, 0) - read(a, 0),
@@ -317,3 +317,38 @@ it("keeps all 19 edited Near cages facing their own source normals", () => {
     }
   }
 }, 20000);
+
+it("keeps the individual crown surfaces editable, including when a hybrid is simplified", async () => {
+  const values = read(card.presets, 20).values;
+  const parts = async (gain: number) => {
+    const model = await card.build(
+      checkedValues(card, {
+        ...values,
+        lod: "far",
+        spikes: gain,
+        crest: gain,
+        horns: gain,
+        antennae: gain,
+        tendrils: gain,
+      }),
+    );
+    return new Set(model.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? []));
+  };
+  const active = await parts(1),
+    inactive = await parts(0);
+  for (const id of [
+    "horn.left",
+    "horn.right.sheath",
+    "tendril.left",
+    "antenna.right.bulb",
+    "spike.left.3",
+    "crest.ray.5",
+  ]) {
+    expect(active.has(id), id).toBe(true);
+    expect(inactive.has(id), id).toBe(false);
+  }
+  const tip = atlas().bindings.reduce((a, b) =>
+    (a.zones.auricle ?? 0) > (b.zones.auricle ?? 0) ? a : b,
+  );
+  expect(inspectNative({ orchid: 1 })(tip.id).sliders.map((s) => s.key)).toContain("finEars");
+}, 15000);

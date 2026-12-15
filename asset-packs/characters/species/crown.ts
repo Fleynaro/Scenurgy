@@ -379,11 +379,11 @@ function crest(d: Draft, f: Face, size: number): void {
 /** @param d - Draft whose head and dental arches have already been declared.
  * @param p - Admitted proportions with the same morphology as the face.
  * @param t - Final dimensionless channels after ancestry and local edits.
+ * @param f - An optional registered chart for experiments; standard builds still use Face.
  * All roots sample the anatomy even under hair and fitted headwear. Small
  * features can be occluded by cloth. Longer ones emerge through it like a
  * fitted opening. There is no extra cloth simulation or secondary rig. */
-export function crown(d: Draft, p: Human, t: Traits): void {
-  const f = new Face(p);
+export function crown(d: Draft, p: Human, t: Traits, f: Face = new Face(p)): void {
   if (t.crest >= minimum) crest(d, f, t.crest);
   for (const side of [-1, 1] as const) {
     const name = side === 1 ? "left" : "right";

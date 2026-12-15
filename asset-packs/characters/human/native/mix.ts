@@ -4,10 +4,29 @@ import { mixDefaults, mixFields, speciesParameters } from "../../species/paramet
 // Only advertise complete profiles whose required features are registered to
 // this cage. A reptilian muzzle, fur or an articulated tail requires more than
 // a new dye and should remain on the separate, fully featured Species card.
-export const nativeParents = ["highElf", "ashElf", "woodElf", "orc", "grey", "stonekin"] as const;
+export const nativeParents = [
+  "highElf",
+  "ashElf",
+  "woodElf",
+  "orc",
+  "grey",
+  "stonekin",
+  "tideborn",
+  "suncrest",
+  "nightborne",
+  "orchid",
+  "pearl",
+] as const;
 
 const supported = new Set<string>([
   ...nativeParents,
+  "tendrils",
+  "horns",
+  "antennae",
+  "crest",
+  "spikes",
+  "stripes",
+  "finEars",
   "bodyBlend",
   "paletteBlend",
   "pointedEars",
