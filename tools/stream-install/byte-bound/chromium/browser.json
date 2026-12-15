@@ -1,0 +1,725 @@
+{
+  "pin": "52c3e2f89e6d8570aa42b0c9630760afb3dd0e04",
+  "tree": "c40a69f40c013bfcc071a242bb155529d77604f2",
+  "scenario": {
+    "scenario": {
+      "name": "Hillside homes",
+      "x": "-2",
+      "z": "0",
+      "lod": "1",
+      "horizon": "0",
+      "radius": "0",
+      "count": 4
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "chromium": "134.0.6998.35",
+    "processes": {
+      "browser": 1,
+      "zygote": 2,
+      "network.mojom.networkservice": 1,
+      "gpu": 1,
+      "renderer": 1
+    },
+    "start": [
+      "-2:0",
+      "-186.2400,73.8283,84.4800",
+      "-0.081015,-0.954181,-0.288055",
+      900,
+      409
+    ],
+    "windows": [
+      {
+        "page": [
+          -2,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 6307384,
+        "workers": 2,
+        "triangles": 96525,
+        "classes": {
+          "grass": 282,
+          "shrub": 10,
+          "street-light": 5,
+          "house": 5,
+          "fence": 10,
+          "tree": 18,
+          "public-paving": 10,
+          "park-table": 1,
+          "road": 9,
+          "traffic-sign": 5,
+          "junction": 5,
+          "terrain": 1
+        },
+        "yards": 9,
+        "hash": 465427824
+      },
+      {
+        "page": [
+          -1,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 8160486,
+        "workers": 2,
+        "triangles": 146861,
+        "classes": {
+          "grass": 203,
+          "shrub": 7,
+          "park-table": 7,
+          "tree": 31,
+          "house": 11,
+          "fence": 20,
+          "street-light": 6,
+          "public-paving": 14,
+          "road": 5,
+          "traffic-sign": 4,
+          "junction": 2,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 356442862
+      },
+      {
+        "page": [
+          0,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 10916344,
+        "workers": 2,
+        "triangles": 167450,
+        "classes": {
+          "grass": 48,
+          "house": 15,
+          "park-table": 5,
+          "fence": 21,
+          "tree": 26,
+          "street-light": 9,
+          "public-paving": 19,
+          "shrub": 6,
+          "road": 9,
+          "traffic-sign": 3,
+          "traffic-signal": 2,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 19,
+        "hash": 785209493
+      },
+      {
+        "page": [
+          0,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 7981722,
+        "workers": 2,
+        "triangles": 105583,
+        "classes": {
+          "grass": 126,
+          "shrub": 6,
+          "house": 11,
+          "tree": 20,
+          "street-light": 4,
+          "public-paving": 14,
+          "park-table": 2,
+          "fence": 5,
+          "road": 7,
+          "traffic-signal": 2,
+          "traffic-sign": 3,
+          "junction": 3,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 1896048584
+      },
+      {
+        "page": [
+          1,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 9583568,
+        "workers": 2,
+        "triangles": 141745,
+        "classes": {
+          "grass": 50,
+          "shrub": 14,
+          "house": 13,
+          "fence": 16,
+          "tree": 26,
+          "street-light": 10,
+          "public-paving": 18,
+          "park-table": 2,
+          "road": 7,
+          "traffic-sign": 3,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 15,
+        "hash": 946936840
+      }
+    ],
+    "fenceViews": [
+      [
+        -128,
+        73.8283,
+        68.1
+      ],
+      [
+        0,
+        73.8283,
+        32.1
+      ],
+      [
+        114.1333,
+        73.8283,
+        0
+      ],
+      [
+        128,
+        73.8283,
+        -3.9
+      ]
+    ],
+    "fixedView": [
+      "1:-1",
+      900,
+      434,
+      "2f6025a4abb33ed3d2b154ed3f9738eac6959d31976a28806aaac17119fb8199"
+    ]
+  },
+  "trials": [
+    {
+      "name": "A1",
+      "bundle": [
+        "0ac426c33a2ffed9b3d51bcd0b6428cdcebdaa458f3154fc9ef75ce366951251",
+        "ad26c92721e15ba054eaf6a67819a937dfd2cba92794ce335577269019af2deb"
+      ],
+      "start": "2026-12-15T07:05:01Z",
+      "end": "2026-12-15T07:06:02Z",
+      "hostStealPct": 23.84,
+      "slots": [
+        "121111",
+        "12121",
+        "121112",
+        "12121",
+        "121212"
+      ],
+      "jobs": 33,
+      "startupMs": 9734,
+      "bootCentre": {
+        "id": 1,
+        "roundTrip": 3257.7,
+        "service": 3040.0,
+        "compute": 2962.7,
+        "inbound": 173.6,
+        "outbound": 44.1
+      },
+      "bootGateway": 4832.8,
+      "flightToLastGpuReady": 41972.6,
+      "holdMs": [
+        3012.6,
+        5375.8,
+        1869.6,
+        3283.3
+      ],
+      "hold": {
+        "n": 4,
+        "p50": 3012.6,
+        "p95": 5375.8,
+        "p99": 5375.8,
+        "max": 5375.8
+      },
+      "totalHold": 13541.3,
+      "ticks": {
+        "n": 588,
+        "p50": 16.7,
+        "p95": 424.1,
+        "p99": 1263.4,
+        "max": 1705.4
+      },
+      "callbacks": {
+        "n": 587,
+        "p50": 16.7,
+        "p95": 425.6,
+        "p99": 1264.5,
+        "max": 1710.6
+      },
+      "submissions": {
+        "n": 46,
+        "p50": 636.0,
+        "p95": 2645.2,
+        "p99": 4550.7,
+        "max": 4550.7
+      },
+      "warmCentres": [
+        {
+          "id": 8,
+          "roundTrip": 1908.0,
+          "service": 1889.4,
+          "compute": 1833.3,
+          "inbound": 1.1,
+          "outbound": 17.5
+        },
+        {
+          "id": 14,
+          "roundTrip": 3259.3,
+          "service": 3206.6,
+          "compute": 3131.3,
+          "inbound": 0.8,
+          "outbound": 51.9
+        },
+        {
+          "id": 21,
+          "roundTrip": 498.6,
+          "service": 483.0,
+          "compute": 452.4,
+          "inbound": 3.5,
+          "outbound": 12.1
+        },
+        {
+          "id": 27,
+          "roundTrip": 1930.3,
+          "service": 1892.9,
+          "compute": 1770,
+          "inbound": 0.3,
+          "outbound": 37.1
+        }
+      ],
+      "warmCentreService": 7471.9,
+      "guardToCommit": [
+        3013.7,
+        5382.7,
+        1870.6,
+        3283.8
+      ],
+      "stages": {
+        "centre": 7596.2,
+        "owners": 2742.6,
+        "delivery": 0.0,
+        "staging": 1649.4,
+        "drain": 53.3,
+        "warm": 1422.4,
+        "publish": 84.8
+      },
+      "maxOverlapBytes": 19874752,
+      "pssMiB": 780.5,
+      "roleMiB": {
+        "browser": 41.5,
+        "zygote": 18.2,
+        "network.mojom.networkservice": 25.3,
+        "gpu": 204.3,
+        "renderer": 491.3
+      },
+      "pssSamples": 148,
+      "heapMiB": 95.3
+    },
+    {
+      "name": "B1",
+      "bundle": [
+        "272a9b3a504907f4f7971d8f04b63ab6256bc71bb33750a79d4dee7a9b9f0587",
+        "8e01dfdf63a3a22576a7b7632a43cdb3f471d83b267f4528b5da9ce6566c721b"
+      ],
+      "start": "2026-12-15T07:06:02Z",
+      "end": "2026-12-15T07:06:59Z",
+      "hostStealPct": 25.86,
+      "slots": [
+        "121111",
+        "12112",
+        "121212",
+        "12121",
+        "121121"
+      ],
+      "jobs": 33,
+      "startupMs": 10905,
+      "bootCentre": {
+        "id": 1,
+        "roundTrip": 1502.1,
+        "service": 1276.9,
+        "compute": 1234.5,
+        "inbound": 196.5,
+        "outbound": 28.7
+      },
+      "bootGateway": 2966.9,
+      "flightToLastGpuReady": 38158.4,
+      "holdMs": [
+        2518.2,
+        2976.6,
+        1619,
+        1698.8
+      ],
+      "hold": {
+        "n": 4,
+        "p50": 1698.8,
+        "p95": 2976.6,
+        "p99": 2976.6,
+        "max": 2976.6
+      },
+      "totalHold": 8812.6,
+      "ticks": {
+        "n": 368,
+        "p50": 16.8,
+        "p95": 705.7,
+        "p99": 1397,
+        "max": 1925.1
+      },
+      "callbacks": {
+        "n": 367,
+        "p50": 16.8,
+        "p95": 705.7,
+        "p99": 1398.3,
+        "max": 1925.1
+      },
+      "submissions": {
+        "n": 46,
+        "p50": 668.1,
+        "p95": 1913.6,
+        "p99": 2322.0,
+        "max": 2322.0
+      },
+      "warmCentres": [
+        {
+          "id": 8,
+          "roundTrip": 1113.7,
+          "service": 1092.6,
+          "compute": 1006.9,
+          "inbound": 2.6,
+          "outbound": 18.5
+        },
+        {
+          "id": 14,
+          "roundTrip": 1420.3,
+          "service": 1373.7,
+          "compute": 1321.8,
+          "inbound": 2.2,
+          "outbound": 44.4
+        },
+        {
+          "id": 21,
+          "roundTrip": 412.9,
+          "service": 397.2,
+          "compute": 343.8,
+          "inbound": 0.7,
+          "outbound": 15.0
+        },
+        {
+          "id": 27,
+          "roundTrip": 812.5,
+          "service": 787.9,
+          "compute": 748.4,
+          "inbound": 4.1,
+          "outbound": 20.5
+        }
+      ],
+      "warmCentreService": 3651.4,
+      "guardToCommit": [
+        2519.0,
+        2978.6,
+        1619.5,
+        1699.2
+      ],
+      "stages": {
+        "centre": 3759.4,
+        "owners": 2071.9,
+        "delivery": 0.0,
+        "staging": 1683.7,
+        "drain": 53.3,
+        "warm": 1168.5,
+        "publish": 76.9
+      },
+      "maxOverlapBytes": 19874752,
+      "pssMiB": 742.1,
+      "roleMiB": {
+        "browser": 40.9,
+        "zygote": 17.7,
+        "network.mojom.networkservice": 25.6,
+        "gpu": 205.7,
+        "renderer": 452.2
+      },
+      "pssSamples": 135,
+      "heapMiB": 94.2
+    },
+    {
+      "name": "B2",
+      "bundle": [
+        "272a9b3a504907f4f7971d8f04b63ab6256bc71bb33750a79d4dee7a9b9f0587",
+        "8e01dfdf63a3a22576a7b7632a43cdb3f471d83b267f4528b5da9ce6566c721b"
+      ],
+      "start": "2026-12-15T07:08:16Z",
+      "end": "2026-12-15T07:08:58Z",
+      "hostStealPct": 16.34,
+      "slots": [
+        "121111",
+        "12112",
+        "121212",
+        "12121",
+        "121212"
+      ],
+      "jobs": 33,
+      "startupMs": 7957,
+      "bootCentre": {
+        "id": 1,
+        "roundTrip": 1305.1,
+        "service": 1119.3,
+        "compute": 1054.1,
+        "inbound": 156.7,
+        "outbound": 29.1
+      },
+      "bootGateway": 2065,
+      "flightToLastGpuReady": 25916.1,
+      "holdMs": [
+        1710.7,
+        1865.8,
+        1351,
+        1832.5
+      ],
+      "hold": {
+        "n": 4,
+        "p50": 1710.7,
+        "p95": 1865.8,
+        "p99": 1865.8,
+        "max": 1865.8
+      },
+      "totalHold": 6760.0,
+      "ticks": {
+        "n": 284,
+        "p50": 16.8,
+        "p95": 540.1,
+        "p99": 907.5,
+        "max": 1155.6
+      },
+      "callbacks": {
+        "n": 283,
+        "p50": 16.7,
+        "p95": 539.8,
+        "p99": 911.2,
+        "max": 1152.0
+      },
+      "submissions": {
+        "n": 46,
+        "p50": 487.7,
+        "p95": 1276.1,
+        "p99": 1468.1,
+        "max": 1468.1
+      },
+      "warmCentres": [
+        {
+          "id": 8,
+          "roundTrip": 901.8,
+          "service": 883.4,
+          "compute": 852.9,
+          "inbound": 0.1,
+          "outbound": 18.3
+        },
+        {
+          "id": 14,
+          "roundTrip": 923.2,
+          "service": 900.3,
+          "compute": 864.3,
+          "inbound": 0.2,
+          "outbound": 22.7
+        },
+        {
+          "id": 21,
+          "roundTrip": 397,
+          "service": 386.1,
+          "compute": 343.6,
+          "inbound": 0.2,
+          "outbound": 10.7
+        },
+        {
+          "id": 27,
+          "roundTrip": 796.2,
+          "service": 784.3,
+          "compute": 753.1,
+          "inbound": 0.5,
+          "outbound": 11.4
+        }
+      ],
+      "warmCentreService": 2954.1,
+      "guardToCommit": [
+        1711.7,
+        1866.7,
+        1351.5,
+        1833.1
+      ],
+      "stages": {
+        "centre": 3018.2,
+        "owners": 1249.6,
+        "delivery": 0.0,
+        "staging": 1342.0,
+        "drain": 42.3,
+        "warm": 1024.8,
+        "publish": 84.0
+      },
+      "maxOverlapBytes": 19874752,
+      "pssMiB": 801.1,
+      "roleMiB": {
+        "browser": 40.2,
+        "zygote": 18.4,
+        "network.mojom.networkservice": 25.2,
+        "gpu": 207,
+        "renderer": 510.3
+      },
+      "pssSamples": 98,
+      "heapMiB": 110.3
+    },
+    {
+      "name": "A2",
+      "bundle": [
+        "0ac426c33a2ffed9b3d51bcd0b6428cdcebdaa458f3154fc9ef75ce366951251",
+        "ad26c92721e15ba054eaf6a67819a937dfd2cba92794ce335577269019af2deb"
+      ],
+      "start": "2026-12-15T07:08:58Z",
+      "end": "2026-12-15T07:09:57Z",
+      "hostStealPct": 22.1,
+      "slots": [
+        "121111",
+        "12121",
+        "121112",
+        "12121",
+        "121212"
+      ],
+      "jobs": 33,
+      "startupMs": 11920,
+      "bootCentre": {
+        "id": 1,
+        "roundTrip": 3025.5,
+        "service": 2772.5,
+        "compute": 2719.3,
+        "inbound": 228.9,
+        "outbound": 24.1
+      },
+      "bootGateway": 3750.6,
+      "flightToLastGpuReady": 36601.2,
+      "holdMs": [
+        3377.8,
+        4555.8,
+        1734.8,
+        2373.7
+      ],
+      "hold": {
+        "n": 4,
+        "p50": 2373.7,
+        "p95": 4555.8,
+        "p99": 4555.8,
+        "max": 4555.8
+      },
+      "totalHold": 12042.1,
+      "ticks": {
+        "n": 543,
+        "p50": 16.7,
+        "p95": 472.3,
+        "p99": 1066.5,
+        "max": 1408.8
+      },
+      "callbacks": {
+        "n": 542,
+        "p50": 16.7,
+        "p95": 472.5,
+        "p99": 1066.7,
+        "max": 1408.4
+      },
+      "submissions": {
+        "n": 46,
+        "p50": 554.1,
+        "p95": 1971.8,
+        "p99": 3811.8,
+        "max": 3811.8
+      },
+      "warmCentres": [
+        {
+          "id": 8,
+          "roundTrip": 2180.3,
+          "service": 2149.8,
+          "compute": 2030,
+          "inbound": 0.2,
+          "outbound": 30.3
+        },
+        {
+          "id": 14,
+          "roundTrip": 2387.9,
+          "service": 2354.9,
+          "compute": 2301.7,
+          "inbound": 0.4,
+          "outbound": 32.6
+        },
+        {
+          "id": 21,
+          "roundTrip": 404.7,
+          "service": 387.0,
+          "compute": 309.5,
+          "inbound": 4.3,
+          "outbound": 13.4
+        },
+        {
+          "id": 27,
+          "roundTrip": 1453.9,
+          "service": 1434.2,
+          "compute": 1403.5,
+          "inbound": 1.0,
+          "outbound": 18.7
+        }
+      ],
+      "warmCentreService": 6325.9,
+      "guardToCommit": [
+        3379.1,
+        4556.5,
+        1735.5,
+        2374.1
+      ],
+      "stages": {
+        "centre": 6426.8,
+        "owners": 2186.0,
+        "delivery": 0.0,
+        "staging": 1965.3,
+        "drain": 46.2,
+        "warm": 1335.1,
+        "publish": 83.7
+      },
+      "maxOverlapBytes": 19874752,
+      "pssMiB": 814,
+      "roleMiB": {
+        "browser": 41.4,
+        "zygote": 17.9,
+        "network.mojom.networkservice": 25.3,
+        "gpu": 205.3,
+        "renderer": 524.1
+      },
+      "pssSamples": 137,
+      "heapMiB": 85.2
+    }
+  ]
+}
