@@ -328,7 +328,7 @@ export async function infill(
         target.push(instance);
         if (kind === "public-paving" && providerId === "base.public-paving") {
           const turf = gardenGrass(lot, instance, input.map.seed, input.lod);
-          if (turf) target.push(turf);
+          if (turf) target.push({ ...turf, meshes: pool(turf.meshes) });
         }
         break;
       }

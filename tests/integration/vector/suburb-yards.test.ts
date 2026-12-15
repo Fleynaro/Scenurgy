@@ -2,6 +2,8 @@ import { surfaceFor } from "@scenurgy/generation-pack/terrain";
 import { describe, expect, it } from "vitest";
 import { createResolver, openVectorGeneration } from "@scenurgy/generation-pack";
 import { routeProviders, relative } from "@scenurgy/generation-pack/urban";
+import { LIMITS } from "@scenurgy/generation-pack/authoring";
+import { readPacket, packetBytes } from "../../../apps/client/generation/packet";
 import { urbanExamples } from "../../../apps/client/generation/urban-examples";
 
 /** Recover the real paving courses from the public provider, rather than
@@ -121,6 +123,31 @@ it("sets houses on measured level terraces and routes both walks and grass over 
     (i) => i.classId === "public-paving" && i.params?.layout === "garden-home",
   );
   expect(profiles.length).toBeGreaterThanOrEqual(4);
+  // Count the *actual* structured-clone charge, not raw mesh lengths. A
+  // single rejected Near packet would make the whole district disappear.
+  const stamp = { page, lod: 0 as const, epoch: 1, revision: 1 };
+  expect(packetBytes(readPacket({ stamp, result: near, elapsedMs: 0 }, stamp))).toBeLessThan(
+    LIMITS.pageBytes - 1024 * 1024,
+  );
+  const houses = near.instances.filter((i) => i.classId === "house");
+  const dining = near.instances.filter((i) => i.id.endsWith(":dining"));
+  expect(dining.length).toBeGreaterThan(0);
+  expect(dining.length).toBeLessThan(houses.length);
+  expect(new Set(houses.map((i) => i.params?.roof)).size).toBeGreaterThan(1);
+  expect(new Set(houses.map((i) => i.params?.roofColour)).size).toBeGreaterThan(4);
+  for (const table of dining) {
+    const id = table.id.slice(0, -7);
+    const house = houses.find((i) => i.id === id);
+    if (!house) continue;
+    const pos = relative(house.at, house.yaw, table.at);
+    expect(table.classId).toBe("park-table");
+    expect(pos.z + 1.925).toBeLessThan(-Number(house.params?.depth) / 2);
+    expect(Math.abs(table.at.y - house.at.y)).toBeLessThan(0.02);
+    const orchard = near.instances.find((i) => i.id === id + ":orchard");
+    if (orchard) expect(relative(house.at, house.yaw, orchard.at).x * pos.x).toBeLessThan(0);
+  }
+  const textures = new Set<Uint8Array>();
+  let borders = 0;
   const lifts: number[] = [];
   let total = 0;
   for (const pad of profiles) {
@@ -133,6 +160,10 @@ it("sets houses on measured level terraces and routes both walks and grass over 
     expect(turf?.classId).toBe("grass");
     const s = turf?.meshes[0];
     if (!s) throw Error("Missing planting");
+    if (!s.surfaceMap?.alpha || !s.surfaceMap.alphaCutoff)
+      throw Error("Missing depth-tested blades");
+    textures.add(s.surfaceMap.rgba);
+    borders += Number(turf.params?.borders);
     expect(turf.meshes).toHaveLength(1);
     expect(s.indices.length / 3).toBeLessThan(4800);
     total += Number(turf.params?.clusters);
@@ -184,6 +215,8 @@ it("sets houses on measured level terraces and routes both walks and grass over 
   }
   expect(Math.max(...lifts) - Math.min(...lifts)).toBeGreaterThan(0.1);
   expect(total).toBeGreaterThan(450);
+  expect(textures.size).toBe(1);
+  expect(borders).toBeGreaterThan(2);
   const movement = near.instances.filter(
     (i) => i.classId === "road" && Number(i.params?.grade) > 0.001,
   );

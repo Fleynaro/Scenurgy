@@ -3,6 +3,7 @@ import type { Instance, Lod } from "../contracts";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
 import { level } from "./terrace";
+import { foliageMap } from "../core/foliage";
 import { gardenTiles } from "./yard";
 
 // Each page owns its bytes; a transferred packet must never detach this master.
@@ -76,6 +77,7 @@ export function gardenGrass(
   // local vertex domain, bounded below the 16-bit index ceiling.
   const xyz: number[] = [],
     normals: number[] = [],
+    tex: number[] = [],
     rgb: number[] = [],
     indices: number[] = [];
   const vertex = (
@@ -86,13 +88,23 @@ export function gardenGrass(
     nz: number,
     tint: Tint,
     v: number,
+    u = 0.5 + 0.4 * Math.sin(0.63 * x + 0.3 * z),
+    w = 0.125 + 0.076 * Math.sin(y * 6.35),
   ) => {
     const index = xyz.length / 3;
     xyz.push(x, y, z);
+    tex.push(u, w);
     const k = 1 / Math.hypot(nx, 1, nz);
     normals.push(nx * k, k, nz * k);
     rgb.push(tint[0] * v, tint[1] * v, tint[2] * v, 1);
     return index;
+  };
+  // A plant's light response belongs to the tuft, not the arbitrary
+  // facing of its cutout. With ordinary two-sided lighting, back-facing
+  // tufts invert an upward normal and turn black. Reuse the same four
+  // vertices and normals, and admit the opposite winding explicitly.
+  const leaf = (a: number) => {
+    indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3, a + 2, a + 1, a, a + 3, a + 1, a + 2);
   };
   const key = dice(seed, lot.id + ":garden") * 6.28;
   const hedge = dice(seed, lot.id + ":hedge") < 0.79 * detail;
@@ -101,7 +113,8 @@ export function gardenGrass(
   const edge: Tint = warm ? [0.053, 0.106, 0.015] : [0.031, 0.084, 0.018];
   const rear = depth / 2 - apron - garden - (lot.depth - 2 * garden + 1);
   const plots = gardenTiles(width, depth, apron, garden, drive);
-  let clusters = 0;
+  let clusters = 0,
+    borders = 0;
   for (const [index, strip] of plots.entries()) {
     if (strip.finish !== "lawn" && strip.finish !== "swale") continue;
     const wild = strip.finish === "swale";
@@ -139,36 +152,66 @@ export function gardenGrass(
         (wild ? 0.12 + 0.21 * length : back ? 0.08 + 0.15 * length : 0.052 + 0.094 * length) *
         (0.61 + 0.75 * patch);
       const tint = colour < 0.27 ? glint : grass;
-      const blades = lod === 0 ? 4 : 3;
-      // A ring at the root shares both edges between consecutive blades.
-      // Keep four distinct tips without paying three isolated vertices
-      // per face. In a dense near page 6,000 crowns save ~900 KiB.
-      const pivot = xyz.length / 3;
-      const angle = (2 * Math.PI) / blades;
-      const span = (wild ? 0.034 : 0.024) * (lod === 0 ? 1 : 1.28);
-      for (let j = 0; j < blades; j++) {
-        const a = direction * 6.28 + j * angle;
-        const c = Math.cos(a),
-          s = Math.sin(a);
-        const b = x + c * span,
-          d = z + s * span;
-        const base = pad(b, d) - 0.005;
-        vertex(b, base, d, c, s, tint, 0.52 + 0.052 * j);
-        const dx = Math.cos(a + angle / 2),
-          dz = Math.sin(a + angle / 2);
-        const tip = span * 0.7 + Math.min(0.094, 0.36 * h);
-        vertex(
-          x + dx * tip,
-          base + h * (0.61 + j * 0.128),
-          z + dz * tip,
-          dx,
-          dz,
-          tint,
-          1.1 + 0.25 * colour,
-        );
-        indices.push(pivot + 2 * j, pivot + 2 * ((j + 1) % blades), pivot + 2 * j + 1);
+      // One depth-tested fan with 20–28 tapered blades, rather than
+      // isolated triangular spikes. Keep stochastic directions so viewed
+      // side-on rows do not disappear. Both ends follow the actual grade.
+      const a = direction * Math.PI * 2;
+      const dx = Math.cos(a),
+        dz = Math.sin(a);
+      const span = Math.min(0.146, (wild ? 0.101 : 0.07) + h * 0.174);
+      const start = xyz.length / 3;
+      const tile = colour < 0.43 ? 0 : 0.25;
+      for (const side of [-1, 1]) {
+        const b = x + side * dx * span,
+          d = z + side * dz * span;
+        const base = pad(b, d) - 0.006;
+        const u = tile + (side < 0 ? 0.002 : 0.248);
+        vertex(b, base, d, 0, 0, tint, 0.75, u, 0.996);
+        vertex(b, base + h, d, dx * 0.09, dz * 0.09, tint, 1.39 + 0.18 * colour, u, 0.286);
       }
+      leaf(start);
       clusters++;
+    }
+    // Complement the formal evergreen boundary with short irregular
+    // planting drifts along the private side, never on the pedestrian
+    // through-route. Reserve the middle of a back yard for dining and
+    // the fruit tree and keep each card inside its actual planting strip.
+    if (
+      !wild &&
+      snow < 0.35 &&
+      x1 - x0 > 3 &&
+      z1 - z0 > 3 &&
+      random() < detail * (back ? 0.61 : 0.84)
+    ) {
+      const near = x0 + 0.46,
+        far = x1 - 0.46;
+      const length = Math.min(far - near, 2.8 + 3.8 * random());
+      const origin = near + random() * (far - near - length);
+      const center = back ? z0 + 0.92 : hedge ? z1 - 2.04 : z1 - 1.36;
+      const count = Math.ceil(length / (lod === 0 ? 0.28 : 0.5));
+      const stock = dice(seed, lot.id + ":bloom") < 0.48 ? 0.5 : 0.75;
+      for (let j = 0; j < count; j++) {
+        const x = origin + ((j + random()) * length) / count,
+          z = center + random() * 0.31 - 0.15;
+        const span = 0.225 + 0.16 * random(),
+          height = 0.35 + random() * 0.31;
+        const angle = random() * 3.14;
+        const tint: Tint = [0.84, 0.92, 0.8];
+        for (let card = 0; card < (lod === 0 ? 2 : 1); card++) {
+          const theta = angle + Math.PI * 0.5 * card;
+          const start = xyz.length / 3;
+          for (const s of [-1, 1]) {
+            const b = x + s * span * Math.cos(theta),
+              d = z + s * span * Math.sin(theta);
+            const base = pad(b, d) - 0.02;
+            const u = stock + (s < 0 ? 0.002 : 0.248);
+            vertex(b, base, d, 0, 0, tint, 0.38, u, 0.996);
+            vertex(b, base + height, d, 0, 0, tint, 0.95, u, 0.27);
+          }
+          leaf(start);
+        }
+      }
+      borders++;
     }
     // A continuous planted edge is a single shared triangle strip, not a
     // row of cloned nursery spheres. Its height, crowns and remaining gaps
@@ -218,10 +261,11 @@ export function gardenGrass(
     at: paving.at,
     yaw: paving.yaw,
     context: lot.context,
-    params: { clusters },
+    params: { clusters, borders },
     meshes: [
       {
         part: "border",
+        frontFacesOnly: true,
         material: "garden-foliage",
         color: [1, 1, 1],
         roughness: 0.94,
@@ -229,6 +273,7 @@ export function gardenGrass(
         indices: new Uint16Array(indices),
         normals: new Float32Array(normals),
         colors: new Float32Array(rgb),
+        surfaceMap: foliageMap(tex),
       },
     ],
   };

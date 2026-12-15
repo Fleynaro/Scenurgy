@@ -9,7 +9,8 @@ import { halfDrive, halfPath } from "./yard";
 // choose masonry, trim, gutter line and the degree of modernisation.
 const stucco = [0xe3d6b9, 0xe1bd93, 0xe2c7bb, 0xbdb4a2, 0xe6dfce, 0xcfb696];
 const siding = [0x9fafa4, 0xd9cbab, 0x97acbf, 0xa09d93, 0xae7d6a, 0xdbddd4];
-const tile = [0x984e3a, 0x9d6654, 0x92452e, 0xae6540, 0x714a3f];
+const tile = [0x974c36, 0x8d573b, 0x8b4733, 0xa7603a, 0x6d4736];
+const weathered = [0x6d645b, 0x70594c, 0x766951, 0x544e4a, 0x605246];
 const slate = [0x535a62, 0x605952, 0x485560, 0x684d44, 0x524f4a];
 
 /** @param span - Width remaining after both gate exclusions.
@@ -83,8 +84,17 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
     (context.scifi ?? (context.era === "scifi" ? 1 : 0)) > 0.44 ||
     pick("period") < (warm ? 0.24 : 0.095) * (1 - (context.gothic ?? 0));
   const wood = !modern && !warm && pick("siding") > 0.29;
-  const wall = warm ? stucco : siding,
-    roof = warm && !modern ? tile : slate;
+  // Roofers finish pairs of adjoining addresses before the next phase.
+  // Both phases belong to this street, but a whole row of red tiles should
+  // not follow solely from the district temperature. Use the complete
+  // station number (not local order after rejected parcels or a page cut).
+  const shift = Math.floor(6 * dice(seed, lot.corridor + ":roofs:" + String(lot.block)));
+  const phase = (((lot.station + shift) % 6) + 6) % 6;
+  const clay = warm && phase < 3;
+  const roof = modern ? slate : clay ? tile : phase < 5 ? weathered : slate;
+  const wall = warm ? stucco : siding;
+  const hip = phase === 2 || phase === 5 ? false : pick("ridge") < (warm ? 0.74 : 0.32);
+
   // The native builder pivots on the main volume, not the asymmetric
   // envelope. Reserve the full wing plus 55 cm on either side for eaves.
   const wing = width >= 21 && pick("bay") > 0.5 ? 4.1 : 3.65;
@@ -105,14 +115,15 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       floors,
       storeyHeight: 2.87 + 0.32 * pick("height"),
       cladding: wood ? "wood" : warm || modern ? "plaster" : "brick",
+      customColours: true,
       wallColour: wall[Math.floor(wall.length * pick("paint"))] ?? 0xd2c4bb,
       roofColour: roof[Math.floor(roof.length * pick("roof"))] ?? 0x784234,
       trimColour: modern ? 0x464344 : pick("trim") < 0.8 ? 0xf5eddb : 0x644538,
-      roof: modern ? "flat" : pick("ridge") < (warm ? 0.69 : 0.21) ? "hip" : "gable",
+      roof: modern ? "flat" : hip ? "hip" : "gable",
       modern: modern ? 0.92 : 0.15 + pick("new") * 0.28,
       mediterranean: warm && !modern ? 0.46 + 0.41 * pick("clay") : 0,
       overhang: 0.33 + 0.38 * pick("shade"),
-      pitch: modern ? 0 : (warm ? 0.1 : 0.43) + 0.29 * pick("pitch"),
+      pitch: modern ? 0 : (warm ? 0.18 : 0.43) + 0.31 * pick("pitch"),
       porch: 0.16 + 0.65 * pick("patio"),
       balcony: floors > 1 && pick("balcony") < 0.36 ? 0.54 : 0,
       chimney: modern ? 0 : pick("chimney"),
@@ -196,6 +207,28 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
         },
       ],
     );
+  }
+  // Share the calm, ungraded space behind the eaves between a fruit
+  // tree and a family table. The terrace must not block the front path,
+  // driveway, rear hedge, or the orchard on the opposite half.
+  if (back >= 5.95 && detail > 0 && pick("dining") < 0.52 * detail && (context.snow ?? 0) < 0.74) {
+    // A different cloth is cheaper than another model, but four adjacent
+    // sunshades in identical fabric still read as a cafe, not family yards.
+    const shade = warm && phase !== 2 && pick("parasol") < 0.67;
+    const cloth = [0x416c63, 0xaa6248, 0xc6b898, 0x626d84];
+    place("dining", hand * width * 0.23, -depth / 2 + 1.35 + back * 0.5, 3.85, 3.85, [
+      {
+        classId: "park-table",
+        params: {
+          radius: 0.54,
+          seats: pick("family") < 0.57 ? 4 : 3,
+          seatGap: 0.36,
+          spread: 1.35,
+          shade,
+          paint: cloth[Math.floor(4 * pick("canopy"))] ?? 0x416c63,
+        },
+      },
+    ]);
   }
   const fenced = pick("edge") < detail * (warm ? 0.73 : 0.48);
   for (const s of [-1, 1]) {
