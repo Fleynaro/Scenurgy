@@ -66,6 +66,7 @@ function signature(model: GalleryModel) {
 const all = [
   "fountain",
   "memorial",
+  "statue",
   "pergola",
   "street-clock",
   "swing",

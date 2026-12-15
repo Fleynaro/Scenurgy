@@ -80,6 +80,14 @@ describe("Occupied work pads and civic furniture", () => {
         right.width / 2 -
         (relative(lot.at, lot.yaw, left.at).x + left.width / 2);
       expect(gap).toBeCloseTo(4.4, 6);
+      // These are sealed sheet panels. A picket fence behind the sheet would
+      // waste thousands of vertices without adding anything to the silhouette.
+      for (const s of slots.filter((s) => s.id.includes(":hoarding:"))) {
+        const panel = s.options[0];
+        expect(panel?.classId).toBe("fence");
+        expect(panel?.params?.pickets).toBe(1);
+        expect(panel?.params?.fill).toBe(1);
+      }
       expect(
         siteUse({ ...lot, context: { urbanDetail: 0 } }, "apartment", seed, 0.23),
       ).toBeUndefined();

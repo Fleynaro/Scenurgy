@@ -35,14 +35,14 @@ function poster(w: Assembly, p: Values<typeof controls>, y: number) {
   const width = p.width * 0.91,
     h = p.height * 0.86,
     k = Math.min(width * 0.47, h);
-  const ink = new Lettering(w, "poster", [0, y, 0.11], 1);
-  const label = new Lettering(w, "title", [width * 0.25, y, 0.116], 1);
+  const ink = new Lettering(w, "poster", [0, y, 0.11], 1, 2);
+  const label = new Lettering(w, "title", [width * 0.25, y, 0.116], 1, 2);
   const x = -width * 0.245;
   if (p.artwork === "skyline") ink.block("window", "warning", [x, h * 0.043], k * 0.87, k * 0.82);
   else if (p.artwork === "festival") ink.disk("globe", "warning", [x, 0], k * 0.242);
   else ink.disk("sun", "warning", [x, h * 0.14], k * 0.31);
   // A second plane keeps strokes from flickering over the pigmented sun.
-  const motifs = new Lettering(w, "motif", [x, y, 0.114], k);
+  const motifs = new Lettering(w, "motif", [x, y, 0.114], k, 2);
   switch (p.artwork) {
     case "summit":
       motifs.line(

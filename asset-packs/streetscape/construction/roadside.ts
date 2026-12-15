@@ -124,6 +124,9 @@ export class Lettering {
     private readonly group: string,
     private readonly centre: V,
     private readonly scale: number,
+    // Display boards span an entire traffic lane and retain their artwork
+    // at Far. Smaller regulatory plates preserve their original cutoff.
+    private readonly last: 1 | 2 = 1,
   ) {}
   private at([x, y]: Point): V {
     return [this.centre[0] + x * this.scale, this.centre[1] + y * this.scale, this.centre[2]];
@@ -146,7 +149,7 @@ export class Lettering {
         this.at([a[0] - dx * extend, a[1] - dy * extend]),
         this.at([b[0] + dx * extend, b[1] + dy * extend]),
         [(width * this.scale) / 2, 0.001],
-        { last: 1 },
+        { last: this.last, solid: false },
         false,
       );
     }
@@ -162,7 +165,7 @@ export class Lettering {
       this.at(at),
       [width * this.scale, height * this.scale, 0.002],
       blank.rectangle,
-      { last: 1 },
+      { last: this.last, solid: false },
     );
   }
   /** @param id - Round mark. @param paint - Surface. @param at - Centre.
@@ -177,7 +180,7 @@ export class Lettering {
       [x, y, z - 0.001],
       [x, y, z + 0.001],
       radius * this.scale,
-      { last: 1 },
+      { last: this.last, solid: false },
     );
   }
 }

@@ -52,7 +52,20 @@ export const roles = [
   "sill",
   "hanger",
 ] as const;
-type Role = (typeof roles)[number];
+/** Sculpture is installed in edition 1.1; the original eight operations retain
+ * the same manifest and never claim to emit sculptural anatomy. */
+export const sculptureRoles = [
+  "shoe",
+  "leg",
+  "torso",
+  "cloak",
+  "sleeve",
+  "book",
+  "profile",
+  "hair",
+  "staff",
+] as const;
+type Role = (typeof roles)[number] | (typeof sculptureRoles)[number];
 interface Detail {
   /** Largest visible level, all if unspecified. */ last?: Level;
   /** Request a stable physics proxy independent of current render detail. */ solid?: boolean;

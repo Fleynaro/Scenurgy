@@ -31,6 +31,7 @@ function forecourt(r: ResolveRequest) {
   } = r.params ?? {};
   const style = plans.find((n) => n === layout);
   const home = layout === "garden-home";
+  const verge = layout === "verge";
   const pull = typeof apron === "number" ? apron : 0;
   if (
     Object.keys(r.params ?? {}).some(
@@ -55,7 +56,9 @@ function forecourt(r: ResolveRequest) {
         typeof skew !== "number" ||
         !Number.isFinite(skew) ||
         Math.abs(skew) > Math.min(depth, width - 0.8))) ||
-    ((layout !== undefined || apron !== undefined) &&
+    (verge && apron !== undefined) ||
+    (!verge &&
+      (layout !== undefined || apron !== undefined) &&
       ((!style && !home) ||
         (home &&
           (typeof setback !== "number" ||
@@ -127,7 +130,7 @@ function forecourt(r: ResolveRequest) {
       for (let i = 0; i < block.positions.length; i += 3)
         uv.push(Number(block.positions[i]) / 3.2, Number(block.positions[i + 2]) / 3.2);
       // One local copy per bed assembly. Never retain a transferred texture.
-      if (!soil) soil = home ? lawnMap(uv) : aggregate("soil", uv);
+      if (!soil) soil = home || verge ? lawnMap(uv) : aggregate("soil", uv);
       grass = { ...soil, uv: new Float32Array(uv) };
     }
     meshes.push({
@@ -156,6 +159,28 @@ function forecourt(r: ResolveRequest) {
       y: 0,
       z: 0,
     });
+  }
+  // A surveyed island is already bounded by the drive and sidewalk;
+  // it needs a grass face, not an extra front kerb and a row of pavers.
+  if (verge) {
+    const snow = Number(r.context?.snow ?? 0);
+    strip(
+      "lawn",
+      [width, rise, depth],
+      0,
+      0,
+      [0.28 + 0.55 * snow, 0.43 + 0.45 * snow, 0.18 + 0.73 * snow],
+      false,
+      true,
+    );
+    return assetResult(
+      r,
+      "base.public-paving",
+      { width, depth, rise, layout: "verge" },
+      meshes,
+      0,
+      { x: 0, y: 0, z: 0 },
+    );
   }
   if (home && typeof setback === "number" && typeof drive === "number") {
     const snow = Number(r.context?.snow ?? 0);

@@ -2,12 +2,13 @@
 
 [Asset packs](../README.md) · [Requirements](AGENTS.md) · [Workshop](workshop/README.md) · [Public API](index.ts) · [Models](gallery.ts) · [Fixture matrix](../../tests/integration/assets/public-space.test.ts)
 
-Eight independent civic landmarks, play structures and court fixtures. Each invocation returns one measured object. The [Models checks](../../tests/integration/assets/public-space-interactions.test.ts) exercise post-build clock hands, individual swing seats, a coupled fountain distributor and actual powered inlays. These local controls never alter the static Site editions. A swing with multiple seats shares one beam; a goal includes its own return and cords. There is no park, plaza, street or court layout, automatic scatter, character animation or internal placement solver here. Streetscape still owns shelters, seats and curb furniture; Routes owns connections and paths.
+Nine independent civic landmarks, play structures and court fixtures. Each invocation returns one measured object. The [Models checks](../../tests/integration/assets/public-space-interactions.test.ts) exercise post-build clock hands, individual swing seats, a coupled fountain distributor and actual powered inlays. These local controls never alter the static Site editions. A swing with multiple seats shares one beam; a goal includes its own return and cords. There is no park, plaza, street or court layout, automatic scatter, character animation or internal placement solver here. Streetscape still owns shelters, seats and curb furniture; Routes owns connections and paths.
 
 | Builder                                      | Controls excluding LOD | Editable presets | Default near / mid / far triangles |
 | -------------------------------------------- | ---------------------: | ---------------: | ---------------------------------: |
 | [Tiered fountain](fountain/README.md)        |                     27 |                4 |                11328 / 7408 / 4272 |
 | [Plinth and spire](memorial/README.md)       |                     27 |                4 |                    752 / 416 / 176 |
+| [Figurative monument](statue/README.md) | 20 | 4 | 4656 / 2832 / 880 |
 | [Open pergola](pergola/README.md)            |                     23 |                4 |                 5616 / 3744 / 1424 |
 | [Street clock](street-clock/README.md)       |                     25 |                4 |                 8000 / 2240 / 1080 |
 | [Suspended swing](swing/README.md)           |                     23 |                4 |                  1984 / 1320 / 712 |
@@ -17,9 +18,9 @@ Eight independent civic landmarks, play structures and court fixtures. Each invo
 
 ## Using and checking the pack
 
-Install `publicSpace.current` from `@scenurgy/public-space-pack` for schema 1, edition 1.0.0. The editor auto-discovers `gallery.ts`. Each card calls the same provider as the linked operation, not a preview-only approximation. Choose **Public Space** in Models. All examples in the linked leaf READMEs show native Models captures, not concept images.
+Install `publicSpace.current` from `@scenurgy/public-space-pack` for schema 1, edition 1.1.0 (retained 1.0.0 keeps its initial eight operations). The editor auto-discovers `gallery.ts`. Each card calls the same provider as the linked operation, not a preview-only approximation. Choose **Public Space** in Models. All examples in the linked leaf READMEs show native Models captures, not concept images.
 
-Run `npm exec vitest run tests/integration/assets/public-space.test.ts` from the root. The focused matrix covers all 32 presets at three requested levels, held-out combinations, opposite alternating limits, invalid controls, replay tampering, low leases, cancellation, deterministic geometry, aperture picks and structural seating. The default visual review uses near perspective, front, rear, both sides, and matching mid/far perspective. Captures used local Chromium software rendering. These checks do not establish device frame budgets, contact safety, live play, NPC perception, collision engine cooking or World publication.
+Run `npm exec vitest run tests/integration/assets/public-space.test.ts` from the root. The focused matrix covers all 36 presets at three requested levels, held-out combinations, opposite alternating limits, invalid controls, replay tampering, low leases, cancellation, deterministic geometry, aperture picks and structural seating. The default visual review uses near perspective, front, rear, both sides, and matching mid/far perspective. Captures used local Chromium software rendering. These checks do not establish device frame budgets, contact safety, live play, NPC perception, collision engine cooking or World publication.
 
 ## Use in a generated world
 
@@ -52,6 +53,7 @@ Counts exclude presentation scenery. Batches are geometry batches, not a GPU per
 | --- | ---: | ---: | ---: |
 | Tiered fountain | 8048 / 11328 / 16400 / 40368 | 252432 / 350832 / 342480 / 793104 | 5 |
 | Plinth and spire | 512 / 752 / 1920 / 4992 | 21168 / 30864 / 36912 / 92976 | 3 |
+| Figurative monument | 3008 / 4656 / 11664 / 30688 | 99072 / 151392 / 213600 / 556224 | 3 |
 | Open pergola | 3744 / 5616 / 14976 / 40128 | 162864 / 241488 / 275184 / 727920 | 3 |
 | Street clock | 5312 / 8000 / 13568 / 28208 | 213504 / 317952 / 342912 / 652512 | 7 |
 | Suspended swing | 1320 / 1984 / 4544 / 10912 | 47712 / 70704 / 92592 / 210288 | 6 |

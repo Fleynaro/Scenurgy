@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "public-space",
+      "model": "statue",
+      "file": "statue-0.jpg",
+      "preset": 0,
+      "camera": [
+        -4.3,
+        3.12,
+        7,
+        0,
+        2.26,
+        0,
+        0.69
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "public-space",
+      "model": "statue",
+      "file": "statue-1.jpg",
+      "preset": 1,
+      "camera": [
+        -3,
+        2.41,
+        5.7,
+        0,
+        1.69,
+        0,
+        0.69
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "public-space",
+      "model": "statue",
+      "file": "statue-2.jpg",
+      "preset": 2,
+      "camera": [
+        3.9,
+        3.3,
+        7,
+        0,
+        2.35,
+        0,
+        0.74
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "public-space",
+      "model": "statue",
+      "file": "statue-3.jpg",
+      "preset": 3,
+      "camera": [
+        -5,
+        4.3,
+        9,
+        0,
+        2.98,
+        0,
+        0.72
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    }
+  ]
+}

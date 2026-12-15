@@ -2,7 +2,7 @@
 
 [Pack](../../README.md) · [Capture plan](plan.json)
 
-Status: **8 of 8 Gallery cards captured and visually inspected**, one recipe per card. These are native Babylon.js WebGL stills in Chromium 134 on Linux / SwiftShader, not reference art or CPU thumbnails. Inspection checks framing, readable material separation and visible defects on these views; it does not certify every preset, camera or device.
+Status: **9 of 9 Gallery cards captured and visually inspected**, one recipe per card. These are native Babylon.js WebGL stills in Chromium 134 on Linux / SwiftShader, not reference art or CPU thumbnails. Inspection checks framing, readable material separation and visible defects on these views; it does not certify every preset, camera or device.
 
 The shared stage supplies context only. It contributes no collision, placement or semantic parts to the inspected object.
 
@@ -16,7 +16,7 @@ SCENURGY_REVIEW_WIDTH=1280 node tools/provider-fixtures/asset-review.mjs /tmp/re
 
 ## Captured frames
 
-1280 × 720, HD viewer, studio rig at intensity 1, context enabled, grid off. Seed and LOD/detail are the exposed controls; “preset” means the provider selects its own values. The **Calls** column includes the context contribution (**Stage**). **Buffers** are measured model bytes, including vertex colours, chart UVs and any source map storage. **Maps** is a separate RGBA8 GPU estimate including mip levels; do not add this to Buffers as a transfer count.
+1280 × 720 (the additional statue view is 640 × 360, High geometry), HD viewer, studio rig at intensity 1, context enabled, grid off. Seed and LOD/detail are the exposed controls; “preset” means the provider selects its own values. The **Calls** column includes the context contribution (**Stage**). **Buffers** are measured model bytes, including vertex colours, chart UVs and any source map storage. **Maps** is a separate RGBA8 GPU estimate including mip levels; do not add this to Buffers as a transfer count.
 
 | Image | Example | Seed | Detail | Profile | Triangles | Calls | Stage | Buffers (B) | Maps (B) |
 | --- | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -28,6 +28,7 @@ SCENURGY_REVIEW_WIDTH=1280 node tools/provider-fixtures/asset-review.mjs /tmp/re
 | [`climbing-frame`](climbing-frame.jpg) | Sun dome | preset | near | landscape | 12864 | 5 | 2 | 395568 | 0 |
 | [`sports-goal`](sports-goal.jpg) | Five-a-side | preset | near | landscape | 5280 | 6 | 2 | 165408 | 0 |
 | [`basketball-hoop`](basketball-hoop.jpg) | Glass court | preset | near | landscape | 5584 | 8 | 2 | 180960 | 0 |
+| [`statue`](statue.jpg) | Orator | preset | near | landscape | 11664 | 5 | 2 | 213600 | 0 |
 
 ## Camera and stage
 
@@ -43,3 +44,4 @@ Eye XYZ, target XYZ and vertical FOV in radians at capture. The viewer used a ma
 | `climbing-frame` | `5.95089, 3.21836, 5.32556, 0, 1.0082, 0, 0.58` | 32760 | 2048 | 0 |
 | `sports-goal` | `6.90163, 3.66527, 5.44731, 0, 1.102, -0.72908, 0.58` | 32760 | 2048 | 0 |
 | `basketball-hoop` | `6.42148, 4.34519, 6.58245, 0, 1.96025, 0.83575, 0.58` | 32760 | 2048 | 0 |
+| `statue` | `-4.3, 3.12, 7, 0, 2.26, 0, 0.69` | 32760 | 2048 | 0 |

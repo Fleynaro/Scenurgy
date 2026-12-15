@@ -31,10 +31,24 @@ export function fuelYard(lot: Parcel, step: number, islands: number, detail: num
   pave("paving", pavingWidth, drive, front);
   const border = (pavingWidth - width) / 2;
   const back = depth / 2 - 11;
+  const level = step - 0.035;
+  const borderBed = (label: string, x: number, z: number, w: number, d: number) => {
+    slots.push({
+      id: id + ":lawn:" + label,
+      at: offset(at, yaw, x, z),
+      width: w,
+      depth: d,
+      options: [
+        { classId: "public-paving", params: { layout: "verge", width: w, depth: d, rise: level } },
+      ],
+    });
+  };
+  if (back >= 1) borderBed("rear", 0, -11 - back / 2, pavingWidth, back);
   // Raised flower strips frame the two sides of the approach; everything
   // taller stays behind the price marker, out of the turning sight line.
   for (const s of [-1, 1]) {
     const x = (s * (width + border)) / 2;
+    if (border >= 1) borderBed(String(s), x, (drive - 11) / 2, border, drive + 11);
     if (border >= 1.5) {
       const planting = Math.min(3.9, Math.floor((border - 0.43) * 10) / 10);
       for (let j = 0; j < (detail > 0.52 ? 2 : 1); j++) {
@@ -43,7 +57,7 @@ export function fuelYard(lot: Parcel, step: number, islands: number, detail: num
           at: offset(at, yaw, x, drive - 1.99 - 3.87 * j),
           width: border,
           depth: 3.85,
-          step: 0,
+          step: level,
           turn: Math.PI / 2,
           streetside: "avenue",
           options: [
@@ -58,9 +72,9 @@ export function fuelYard(lot: Parcel, step: number, islands: number, detail: num
                 round: false,
                 ribs: 0,
                 bands: 1,
-                clumps: 19,
-                growth: 0.48,
-                spread: 0.16,
+                clumps: 12,
+                growth: 0.52,
+                spread: 0.19,
                 flowering: 0.72,
                 density: 0.84,
                 bloom: s < 0 ? 0xe69a45 : 0xf5d4a4,
@@ -76,7 +90,7 @@ export function fuelYard(lot: Parcel, step: number, islands: number, detail: num
             at: offset(at, yaw, x, drive - 9.41 - j * 3.75),
             width: border,
             depth: 3.5,
-            step: 0,
+            step: level,
             options: [
               {
                 classId: "shrub",
@@ -85,7 +99,19 @@ export function fuelYard(lot: Parcel, step: number, islands: number, detail: num
                   radius: 0.83,
                   depth: 0.93,
                   lean: 0,
+                  // A clipped, non-flowering verge hedge. Do not let a
+                  // flowering display preset replicate detailed corollas on
+                  // every twig just outside the filling-station entrance.
                   variation: 0.09,
+                  canes: 8,
+                  forks: 3,
+                  leaves: 8,
+                  density: 0.96,
+                  occupied: 0.94,
+                  bladeLength: 168,
+                  width: 0.63,
+                  flowers: 0,
+                  berries: 0,
                 },
               },
             ],
@@ -100,7 +126,7 @@ export function fuelYard(lot: Parcel, step: number, islands: number, detail: num
         at: offset(at, yaw, s * width * 0.371, -11 - back / 2),
         width: 5.2,
         depth: back,
-        step: 0,
+        step: level,
         options: [
           {
             classId: "tree",

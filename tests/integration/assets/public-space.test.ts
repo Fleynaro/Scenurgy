@@ -28,6 +28,15 @@ const cases: Record<string, GalleryValues> = {
     shell: "metal",
     centre: "stone",
   },
+  statue: {
+    round: false,
+    steps: 5,
+    gesture: 0.47,
+    reading: true,
+    stature: 2.27,
+    cloak: false,
+    dedication: false,
+  },
   memorial: { round: true, turned: false, width: 2.32, steps: 6, flutes: 7, bands: 4, tip: 0.13 },
   pergola: { bays: 4, laths: 9, arch: 0.44, rafters: 18, brace: 0.19, roofing: "metal", screen: 7 },
   "street-clock": {

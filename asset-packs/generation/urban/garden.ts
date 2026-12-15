@@ -251,6 +251,72 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
           }
         continue;
       }
+      // A formal crossing is a place for a landmark, never a spawned
+      // actor. The statue has its own native base; keep the whole group
+      // in the central island and leave the four through paths untouched.
+      if (plan === "square" && detail > 0 && pick("sculpture") < 0.52 * detail) {
+        const reading = pick("reading") < 0.36;
+        const dressed = pick("finish");
+        const borders = w >= 7 && d >= 6.2 && detail >= 0.64;
+        // Two formal flower boxes belong *inside* the reserved focus.
+        // Keep the pedestrian ring and the steps fully accessible.
+        if (borders) {
+          for (const sign of [-1, 1]) {
+            place(
+              "offering." + String(sign),
+              c.x + sign * 2.78,
+              c.z,
+              1.39,
+              3.56,
+              [
+                {
+                  classId: "planter",
+                  params: {
+                    wall: "stone",
+                    width: 3.08,
+                    depth: 1.02,
+                    taper: 0.95,
+                    height: 0.45,
+                    round: false,
+                    ribs: 0,
+                    bands: 1,
+                    clumps: 11,
+                    growth: 0.48,
+                    spread: 0.15,
+                    flowering: 0.94,
+                    density: 0.83,
+                    bloom,
+                  },
+                },
+              ],
+              Math.PI / 2,
+            );
+          }
+        }
+        place("statue", c.x, c.z, borders ? 3.86 : w, d, [
+          {
+            classId: "statue",
+            params: {
+              reading,
+              staff: !reading && pick("staff") < 0.48,
+              cloak: pick("drape") < 0.76,
+              folds: 5 + Math.floor(7 * pick("folds")),
+              figure: dressed < 0.28 ? "stone" : dressed < 0.53 ? "trim" : "metal",
+              stature: (232 + Math.floor(121 * pick("stature"))) / 100,
+              gesture: Math.floor(99 * pick("gesture")) / 100,
+              build: Math.floor(97 * pick("build")) / 100,
+              round: pick("plinth") < 0.5,
+              steps: 2 + Math.floor(3 * pick("steps")),
+              width: 3.16,
+              metal: 0x31544f,
+              trim: 0x946942,
+              stone: dressed < 0.28 ? 0xccbaa0 : 0xb8b0a3,
+            },
+          },
+          { classId: "memorial" },
+        ]);
+        continue;
+      }
       const civic =
         pick("amenity") < 0.48 ? "fountain" : pick("ceremonial") < 0.47 ? "memorial" : "pergola";
       const anchor = plan === "play" ? (pick("game") < 0.73 ? "swing" : "climbing-frame") : civic;

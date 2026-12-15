@@ -64,6 +64,27 @@
       "file": "basketball-hoop.jpg",
       "quality": "hd",
       "context": true
+    },
+    {
+      "pack": "public-space",
+      "model": "statue",
+      "file": "statue.jpg",
+      "preset": 0,
+      "camera": [
+        -4.3,
+        3.12,
+        7,
+        0,
+        2.26,
+        0,
+        0.69
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
     }
   ]
 }
