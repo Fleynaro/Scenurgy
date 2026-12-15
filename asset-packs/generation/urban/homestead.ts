@@ -164,11 +164,12 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
   };
   // A back orchard breaks up opposing blank gardens. Its whole growth
   // envelope stays behind the eaves; no shadow or collision proxy is used.
+  // Height, clearance and shades vary by bed. Blossom remains part of
+  // the common nursery stock: overriding it for every spot would reroll
+  // the alpha pattern and duplicate an entire texture for a few petals.
   const back = (depth - length) / 2 - 1.6;
   if (back >= 4.6 && detail > 0 && pick("orchard") < 0.86 * detail) {
-    const cold = (context.warmth ?? 0.5) < 0.38;
     const crown = back >= 6.3 ? 1.8 : 1.3;
-    const flower = !cold && pick("flower") > 0.7;
     place(
       "orchard",
       -hand * width * 0.23,
@@ -189,7 +190,6 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
             rootExposure: 0,
             rootCount: 0,
             bark: 0x685845,
-            blossom: flower ? 0.32 : 0,
             leafDensity: 0.96,
             foliage: warm ? 0x596f34 : 0x47632a,
           },
@@ -229,7 +229,6 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
             foliage: warm ? 0x617d35 : 0x45672e,
             leafDensity: 0.94,
             branchDensity: 0.92,
-            blossom: warm ? 0.03 : 0.09,
             rootExposure: 0,
             rootCount: 0,
           },
