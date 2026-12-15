@@ -1,0 +1,224 @@
+--- /dev/null
++++ b/apps/client/generation/flight-bench.ts
+@@ -0,0 +1,48 @@
++import type { FrameData } from "./gateway";
++import type { UploadStats } from "./residency";
++
++/** Optional diagnostics installed before boot by tools/urban-flight. These
++ * hooks are synchronous observers, not a second loader or presentation path.
++ * Never retain frames, materials or buffers beyond a callback. */
++export interface FlightBench {
++  readonly atomic: boolean;
++  interval(kind:"poll"|"pump"|"spare"|"draw"|"frame",start:number,state:boolean):void;
++  /** @param draws - Number of scene entries before assigning a new finish.
++   * @param ctor - Elapsed constructor time, ms. @param setup - Setter time, ms. */
++  finish(draws: number, ctor: number, setup: number): void;
++  /** @param event - Initial display, incoming complete packet, or publication.
++   * @param frame - Live view, never retained. @param stats - Committed stage
++   * statistics only. @param triangles - Display lease triangle count. */
++  window(
++    event: "initial" | "packet" | "commit",
++    frame: FrameData,
++    stats?: Readonly<UploadStats>,
++    triangles?: number,
++  ): void;
++  /** @param event - The drain, first shader poll or preparation barrier.
++   * @param epoch - Worker ticket used to pair these events with a draw. */
++  phase(event: "uploaded" | "warm" | "prepared", epoch: number): void;
++  /** @param at - Exact queue submission key, not the render completion time.
++   * @param epoch - Committed window. @param eye - World coordinates if flying. */
++  render(at: number, epoch: number, eye?: readonly number[]): void;
++  /** @param at - Submission key for which a nonblocking poll succeeded. */
++  readonly gpuReady: (at: number) => void;
++  /** Record one constrained movement; charge it once on this tick. */
++  clip(): void;
++  /** Record a real camera update, including non-rendering updates. */
++  tick(): void;
++  /** @param reason - Rejected ticket or render failure. */
++  fail(reason: string): void;
++}
++
++declare global {
++  interface Window {
++    scenurgyUrbanBench?: FlightBench;
++  }
++}
++
++// The URL alone cannot switch a normal viewer. Both opt-ins are needed.
++export const flightBench =
++  typeof window !== "undefined" && new URLSearchParams(window.location.search).has("urbanBench")
++    ? window.scenurgyUrbanBench
++    : undefined;
+--- a/apps/client/generation/follow.ts
++++ b/apps/client/generation/follow.ts
+@@ -0,0 +1 @@
++import { flightBench } from "./flight-bench";
+@@ -67,0 +69,5 @@
++    const safe = admitted(point);
++    if (safe[0] !== point[0] || safe[1] !== point[1]) flightBench?.clip();
++    return safe;
++  }
++  function admitted(point: Vec2): Vec2 {
+@@ -93,0 +100 @@
++    flightBench?.fail(reason);
+--- a/apps/client/generation/pacing.ts
++++ b/apps/client/generation/pacing.ts
+@@ -13,2 +13,7 @@
+-  /** @param gl - Public WebGL2 context of this canvas, absent on WebGL1. */
+-  constructor(private readonly gl: WebGL2RenderingContext | null) {}
++  /** @param gl - Public WebGL2 context of this canvas, absent on WebGL1.
++   * @param onReady - Optional observer of successful polls, keyed by the
++   * submitting frame's timestamp. Not a compositor-present notification. */
++  constructor(
++    private readonly gl: WebGL2RenderingContext | null,
++    private readonly onReady?: (at: number) => void,
++  ) {}
+@@ -38,0 +44 @@
++      this.onReady?.(frame.at);
+--- a/apps/client/generation/residency.ts
++++ b/apps/client/generation/residency.ts
+@@ -0,0 +1 @@
++import { flightBench } from "./flight-bench";
+@@ -364,0 +366 @@
++    flightBench?.window("packet", frame);
+@@ -443,0 +446 @@
++      flightBench?.phase("warm", this.pending.frame.stats.epoch);
+@@ -465,0 +469 @@
++              flightBench?.phase("prepared", pending.frame.stats.epoch);
+@@ -469,0 +474 @@
++              flightBench?.phase("uploaded", pending.frame.stats.epoch);
+--- a/apps/client/generation/viewer.ts
++++ b/apps/client/generation/viewer.ts
+@@ -0,0 +1 @@
++import { flightBench } from "./flight-bench";
+@@ -64,0 +66 @@
++      flightBench?.gpuReady,
+@@ -110,0 +113 @@
++    flightBench?.window("initial", frame, undefined, lease.triangles);
+@@ -194,0 +198 @@
++            flightBench?.window("commit", next, stream.stats, updated.triangles);
+@@ -285 +289,5 @@
+-        if (stream.canUseSpareTime) stream.pump(true, true);
++        if(stream.canUseSpareTime) {
++          const begin=performance.now();
++          stream.pump(true,true);
++          flightBench?.interval("spare",begin,true);
++        }
+@@ -291,0 +300 @@
++      const entered=performance.now();
+@@ -303,0 +313,2 @@
++        flightBench?.interval("poll",at,queue.clear);
++        const pumping=performance.now();
+@@ -304,0 +316 @@
++        flightBench?.interval("pump",pumping,queue.clear);
+@@ -308,0 +321 @@
++        if (session) flightBench?.tick();
+@@ -324,0 +338 @@
++        const drawing=performance.now();
+@@ -325,0 +340 @@
++        flightBench?.interval("draw",drawing,queue.clear);
+@@ -326,0 +342 @@
++        flightBench?.render(at, frame.stats.epoch, session?.position());
+@@ -366,0 +383,2 @@
++      } finally {
++        flightBench?.interval("frame",entered,queue.clear);
+--- a/tools/urban-flight/bundle.mjs
++++ b/tools/urban-flight/bundle.mjs
+@@ -40 +40,2 @@
+-for (const [name, src] of files) writeFileSync(process.argv[2] + name, src);
++const clock=readFileSync("tools/urban-flight/worker-clock.js","utf8");
++for(const [name,src] of files) writeFileSync(process.argv[2]+name,(name==="/generation.worker.js"?clock+"\n":"")+src);
+--- a/tools/urban-flight/observe.mjs
++++ b/tools/urban-flight/observe.mjs
+@@ -7 +7 @@
+-  const rows = [];
++  const rows = [], intervals=[];
+@@ -70,0 +71,4 @@
++    intervals,
++    interval(kind, start, state) {
++      if (flying && !done) intervals.push([kind, start, now(), state]);
++    },
+--- a/tools/urban-flight/probe.mjs
++++ b/tools/urban-flight/probe.mjs
+@@ -8 +8 @@
+-if (!["A", "B"].includes(variant)) throw Error("Choose A (stock) or B (atomic)");
++if (variant !== "A") throw Error("Stock attribution only");
+@@ -49 +49,36 @@
+-  await page.addInitScript(observe, { atomic: variant === "B", count: scenario.count });
++  // Listen for worker ownership and registry latency without changing
++  // the command, the transfer list, admission checks or the loader.
++  await page.addInitScript(() => {
++    const original = Worker.prototype.postMessage;
++    const pending = new WeakMap();
++    const samples = window.jobSamples = [];
++    let id = 0;
++    Worker.prototype.postMessage = function (...args) {
++      const cmd = args[0];
++      const stamp = cmd?.input?.stamp;
++      if (stamp?.page) {
++        let worker = pending.get(this);
++        if (!worker) {
++          const slot = ++id;
++          worker = { slot, tasks: new Map() };
++          pending.set(this, worker);
++          this.addEventListener("message", ({data}) => {
++            const t = worker.tasks.get(data.id);
++            if (!t) return;
++            t.at = performance.now();
++            t.workerMs = data.output?.elapsedMs;
++            t.instances = data.output?.result?.instances?.length;
++            t.kind = data.kind;
++            samples.push(t);
++            worker.tasks.delete(data.id);
++          }, true);
++        }
++        worker.tasks.set(cmd.id, {
++          id: cmd.id, slot: worker.slot, epoch: stamp.epoch, x: stamp.page.x, z: stamp.page.z,
++          crop: !!cmd.input.crop, sent: performance.now(),
++        });
++      }
++      return Reflect.apply(original, this, args);
++    };
++  });
++  await page.addInitScript(observe, { atomic: false, count: scenario.count });
+@@ -92 +127,7 @@
+-  await page.evaluate(() => window.scenurgyUrbanBench.start());
++  await page.evaluate(() => {
++    const bench=window.scenurgyUrbanBench;
++    const clip=bench.clip;
++    const clips=window.guardTimes=[];
++    bench.clip=()=>{clips.push(performance.now());clip()};
++    bench.start();
++  });
+@@ -134,0 +176,5 @@
++  // Read clocks only after the last GPU notification. Dedicated realms
++  // share a monotonic origin after correcting for their timeOrigin offsets.
++  const client = await page.evaluate(() => ({origin:performance.timeOrigin, intervals:window.scenurgyUrbanBench.intervals}));
++  const remotes = await Promise.all(page.workers().map(w=>w.evaluate(()=>({origin:performance.timeOrigin,jobs:self.__stageJobs}))));
++  writeFileSync(out+"/clocks.json",JSON.stringify({client,remotes}));
+@@ -144,0 +191,2 @@
++  writeFileSync(out + "/guards.json", JSON.stringify(await page.evaluate(() => window.guardTimes)));
++  writeFileSync(out + "/workers.json", JSON.stringify(await page.evaluate(() => window.jobSamples)));
+--- /dev/null
++++ b/tools/urban-flight/worker-clock.js
+@@ -0,0 +1,20 @@
++// Passive diagnostics only. Do not alter jobs, output envelopes or transfer
++// lists and do not send side-band messages to the application under test.
++(() => {
++  const jobs = self.__stageJobs = [];
++  const pending = new Map();
++  const post = self.postMessage;
++  self.addEventListener("message", ({ data }) => {
++    if (!data?.input?.stamp?.page) return;
++    const sample = { id:data.id, epoch:data.input.stamp.epoch, received:performance.now() };
++    pending.set(data.id,sample);
++    jobs.push(sample);
++  },true);
++  self.postMessage=function (...args) {
++    const sample = pending.get(args[0]?.id);
++    if (!sample) return Reflect.apply(post,this,args);
++    sample.startedPost = performance.now();
++    try { return Reflect.apply(post,this,args); }
++    finally { sample.posted = performance.now(); pending.delete(sample.id); }
++  };
++})();
