@@ -59,3 +59,11 @@ SCENURGY_REVIEW_WIDTH=896 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/
 Below, each row shows the rear at Near, then a Mid and a Far example. These keep the camera close for inspection. The Mid stop sign retains its lettering (1,312 triangles). The Far priority sign retains its three diamond fields (112 triangles). The amber signal at Mid has 1,728 triangles. The green signal at Far has 144 triangles and preserves its three circuit owners. These are different presets, not a time series.
 
 ![Back plates, middle distance and low-cost distant representations of both fixtures](traffic-review.jpg)
+
+## City stock
+
+The [review plan](city.json) uses HD materials, High geometry and a landscape context. Reproduce the four example sheets with this command, then centre-frame the four shots in preset order. Geometry tiers are checked independently by the [three-level integration tests](../../../../tests/integration/assets/streetscape.test.ts). These are native model captures, not proof of automatic city placement.
+
+```sh
+SCENURGY_REVIEW_WIDTH=640 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs /tmp/street-city asset-packs/streetscape/previews/hd/city.json
+```

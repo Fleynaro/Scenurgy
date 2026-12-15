@@ -3,6 +3,10 @@ import type { SymbolDefinition } from "@scenurgy/contracts";
 import { roles, street11Roles } from "./construction/assembly";
 import { key } from "./construction/frame";
 import { stock, street12Stock } from "./construction/surface";
+import fillingStation from "./filling-station";
+import advertisingBoard from "./advertising-board";
+import towerCrane from "./tower-crane";
+import parkTable from "./park-table";
 import fence from "./fence";
 import streetLight from "./street-light";
 import planter from "./planter";
@@ -20,7 +24,8 @@ export { curbMount, type StreetFrame } from "./construction/frame";
 /** Discovery is data only: no worker starts, materials or meshes until demand. */
 const street11 = [fence, streetLight, planter, bollard, shelter];
 const street12 = [...street11, waitingSeats, cycleRack, litterBin, directionPost];
-export const fixtures = [...street12, trafficSign, trafficSignal];
+const street13 = [...street12, trafficSign, trafficSignal];
+export const fixtures = [...street13, fillingStation, advertisingBoard, towerCrane, parkTable];
 /** @param version - SDK edition, not a branch or mutable lock.
  * @param members - Installed providers. @param vocabulary - Exact stable
  * part-role order for this edition. Keep v1.0.0 byte-for-byte replayable. */
@@ -61,7 +66,7 @@ function edition(
 /** Hosts control installation, residency and world placement. Each retained
  * edition links its original operations, never an alias to a newer catalog. */
 export const streetscape = {
-  current: edition("1.3.0", fixtures, roles, stock),
+  current: edition("1.4.0", fixtures, roles, stock),
   retained: [
     edition(
       "1.0.0",
@@ -89,6 +94,7 @@ export const streetscape = {
     ),
     edition("1.1.0", street11, street11Roles),
     edition("1.2.0", street12, roles),
+    edition("1.3.0", street13, roles, stock),
   ],
 } satisfies AssetProviderPack;
 export const streetscapeManifest = streetscape.current.manifest;

@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "streetscape",
+      "model": "filling-station",
+      "file": "filling-station-0.jpg",
+      "preset": 0,
+      "camera": [
+        -16,
+        9,
+        24,
+        0,
+        2.52,
+        1,
+        0.72
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "filling-station",
+      "file": "filling-station-1.jpg",
+      "preset": 1,
+      "camera": [
+        -18,
+        9,
+        23,
+        0,
+        2,
+        1,
+        0.8
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "filling-station",
+      "file": "filling-station-2.jpg",
+      "preset": 2,
+      "camera": [
+        21,
+        12,
+        32,
+        0,
+        2.1,
+        0,
+        0.74
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "filling-station",
+      "file": "filling-station-3.jpg",
+      "preset": 3,
+      "camera": [
+        -15,
+        9,
+        26,
+        0,
+        2.1,
+        0,
+        0.68
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "park-table",
+      "file": "park-table-0.jpg",
+      "preset": 0,
+      "camera": [
+        3.95,
+        2.15,
+        4.25,
+        0,
+        1.22,
+        0,
+        0.57
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "park-table",
+      "file": "park-table-1.jpg",
+      "preset": 1,
+      "camera": [
+        3.95,
+        2.15,
+        4.25,
+        0,
+        1.22,
+        0,
+        0.57
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "park-table",
+      "file": "park-table-2.jpg",
+      "preset": 2,
+      "camera": [
+        3.95,
+        2.15,
+        4.25,
+        0,
+        1.22,
+        0,
+        0.57
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "park-table",
+      "file": "park-table-3.jpg",
+      "preset": 3,
+      "camera": [
+        3.95,
+        2.15,
+        4.25,
+        0,
+        1.22,
+        0,
+        0.57
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tower-crane",
+      "file": "tower-crane-0.jpg",
+      "preset": 0,
+      "camera": [
+        14,
+        18,
+        45,
+        5,
+        14,
+        0,
+        0.8
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tower-crane",
+      "file": "tower-crane-1.jpg",
+      "preset": 1,
+      "camera": [
+        13,
+        13,
+        29,
+        3.5,
+        7.3,
+        0,
+        0.74
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tower-crane",
+      "file": "tower-crane-2.jpg",
+      "preset": 2,
+      "camera": [
+        25,
+        31,
+        58,
+        8,
+        21,
+        0,
+        0.84
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tower-crane",
+      "file": "tower-crane-3.jpg",
+      "preset": 3,
+      "camera": [
+        18,
+        15,
+        39,
+        5,
+        12,
+        0,
+        0.78
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "advertising-board",
+      "file": "advertising-board-0.jpg",
+      "preset": 0,
+      "camera": [
+        -3,
+        4,
+        10,
+        0,
+        3,
+        0,
+        0.76
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "advertising-board",
+      "file": "advertising-board-1.jpg",
+      "preset": 1,
+      "camera": [
+        -3,
+        4,
+        12,
+        0,
+        3,
+        0,
+        0.86
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "advertising-board",
+      "file": "advertising-board-2.jpg",
+      "preset": 2,
+      "camera": [
+        3,
+        4.3,
+        10,
+        0,
+        3.3,
+        0,
+        0.81
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "advertising-board",
+      "file": "advertising-board-3.jpg",
+      "preset": 3,
+      "camera": [
+        -2,
+        2.4,
+        6,
+        0,
+        1.65,
+        0,
+        0.71
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    }
+  ]
+}

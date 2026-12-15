@@ -13,9 +13,13 @@ function card(id: string) {
 }
 
 it("exports independent traffic fixtures without rewriting pinned street editions", () => {
-  expect(streetscape.current.manifest.version).toBe("1.3.0");
+  expect(streetscape.current.manifest.version).toBe("1.4.0");
+  const prior = streetscape.retained[3]?.manifest;
+  expect(prior?.version).toBe("1.3.0");
+  expect(prior?.symbols.some((s) => s.id === "streetscape:kind.traffic-sign")).toBe(true);
+  expect(prior?.symbols.some((s) => s.id === "streetscape:kind.filling-station")).toBe(false);
   expect(streetscape.retained[2]?.manifest.version).toBe("1.2.0");
-  for (const old of streetscape.retained)
+  for (const old of streetscape.retained.slice(0, 3))
     expect(
       old.manifest.symbols.some(
         (s) => s.id.includes("traffic-") || s.id === "streetscape:finish.amber",

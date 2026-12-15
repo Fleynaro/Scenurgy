@@ -6,6 +6,10 @@ Outdoor, surveyable fixtures; not a road planner, traffic simulator or substitut
 
 ## Inventory
 
+- [Tower cranes](tower-crane/README.md)
+- [Park café tables](park-table/README.md)
+- [Outdoor advertising](advertising-board/README.md)
+- [Filling stations](filling-station/README.md)
 - [Fences, walls and gates](fence/README.md) — posts shared by sloping bays, editable courses, rails, metalwork, gaps and an optional pivoting leaf.
 - [Street lights](street-light/README.md) — tapered masts, bowed arms, radial and pendant luminaires.
 - [Planters](planter/README.md) — low raised edging, lined troughs and seeded flowers.
