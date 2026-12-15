@@ -1,4 +1,5 @@
 import { hillFronts } from "./hill";
+import { ruralBearing } from "./medieval-rural-stock";
 import { guildFronts } from "./guild";
 import { openUse } from "./garden";
 import { connectWalk, type WalkLink } from "./club";
@@ -394,7 +395,17 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             let pavingWidth = width,
               kerbReach = 0,
               retained = bounds;
-            if (!village && context.era !== "medieval") {
+            const farm = context.era === "medieval" && context.tradition === "rural-croft";
+            if (farm) {
+              // The normal 40 cm clearance would strand a cart walk short of
+              // its lane. Re-test the entire straight frontage right up to
+              // the kerb, including the two outer corners. Never take a
+              // court, motorway or cross-street as an alternative entrance.
+              if (court) continue;
+              const apron = corners(offset(center, yaw, 0, 0.2), yaw, width, verge + depth + 0.4);
+              retained = boundsOf(apron);
+              if (!clear(d, q, apron, retained, roadWidth)) continue;
+            } else if (!village && context.era !== "medieval") {
               // First try the whole frontage: equal station pitch gives
               // adjacent flagstones an identical shared seam. At a skewed
               // or constrained corner settle for the narrower plot instead.
@@ -488,7 +499,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               urbanity,
               width,
               depth,
-              verge,
+              verge: farm ? verge + 0.4 : verge,
               roadWidth,
               station: k,
               count,
@@ -547,11 +558,17 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
     lots.length = 0;
     lots.push(...other, ...hill.filter((p) => !blocked.has(p.hillGroup ?? p.id)));
   }
-  if (!plan.fronts.size) return riverside(lots, plan, input, surface);
+  const admitted = lots.filter(
+    (p) =>
+      p.context.era !== "medieval" ||
+      p.context.tradition !== "rural-croft" ||
+      ruralBearing(p, surface, input.contextAt),
+  );
+  if (!plan.fronts.size) return riverside(admitted, plan, input, surface);
   const view = expand(input.bounds, 32);
-  const additions = waysides(lots, plan.fronts, input, surface, clear);
+  const additions = waysides(admitted, plan.fronts, input, surface, clear);
   return riverside(
-    lots.filter((p) => touches(view, p.bounds)).concat(additions),
+    admitted.filter((p) => touches(view, p.bounds)).concat(additions),
     plan,
     input,
     surface,

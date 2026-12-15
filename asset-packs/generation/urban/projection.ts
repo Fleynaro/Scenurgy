@@ -42,7 +42,10 @@ export function allocate(span: StreetLink, context?: Context): NonNullable<RoadL
     // space for two stone standing places. Cap them at the old walk
     // plus shoulder width, so no street loses any usable central span.
     // Keep their outside edges on the very same sockets and lot line.
-    const standing = w < 6.4 ? 0 : Math.min(2.25, Math.max(1, (w - 3.2) / 4));
+    const standing =
+      w < 6.4 || context?.tradition === "rural-croft"
+        ? 0
+        : Math.min(2.25, Math.max(1, (w - 3.2) / 4));
     const aisle = w - 2 * standing;
     const lanes = Math.ceil(aisle / 6);
     return {
@@ -122,7 +125,9 @@ function verifyTransfers(route: RouteSpec) {
 function marketTown(context?: Context) {
   return (
     context?.era === "medieval" &&
-    (context.tradition === "timber-merchant" || context.tradition === "warm-masonry")
+    (context.tradition === "timber-merchant" ||
+      context.tradition === "warm-masonry" ||
+      context.tradition === "rural-croft")
   );
 }
 
@@ -191,15 +196,26 @@ export function finish(context: Context): RoadEdits {
     ...(age && { jointPitch: 2, jointColumns: 3 }),
     // A 4 cm stone lip brings the market edge from +8 cm road grade to
     // the +12 cm public flags. Small courses, no bright concrete kerb.
-    ...(marketTown(context) && {
-      pavement: context.tradition === "warm-masonry" ? 0xa28665 : 0x847563,
-      walkColor: 0x998973,
-      curbColor: 0x786958,
-      curb: 0.04,
-      walkPitch: 1.2,
-      jointPitch: 0.82,
-      jointColumns: 7,
-    }),
+    ...(marketTown(context) &&
+      context.tradition !== "rural-croft" && {
+        pavement: context.tradition === "warm-masonry" ? 0xa28665 : 0x847563,
+        walkColor: 0x998973,
+        curbColor: 0x786958,
+        curb: 0.04,
+        walkPitch: 1.2,
+        jointPitch: 0.82,
+        jointColumns: 7,
+      }),
+    // Along livestock lanes the track and the road share one grade.
+    // A raised band would make a false threshold at a wide grant.
+    ...(age &&
+      context.tradition === "rural-croft" && {
+        course: "clay" as const,
+        pavement: 0xa58c68,
+        curb: 0,
+        jointColumns: 1,
+        jointPitch: 0,
+      }),
   };
 }
 

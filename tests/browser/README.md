@@ -131,3 +131,5 @@ for uncropped comparisons and the corresponding page budgets.
 JSON export and re-import, and a deliberately incompatible replacement
 for the well. Switching to global context before generating checks that
 the failure reselects the originating feature, not just the last edit.
+
+The opt-in `rural-town.spec.ts` checks a fresh editable croft-hamlet scene through the production worker, including signed start, HD, Horizon, an exported map and two seeds. It is a renderer check, not a walking simulation.

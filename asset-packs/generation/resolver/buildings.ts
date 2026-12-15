@@ -1,3 +1,4 @@
+import { ruralRecipe } from "./rural";
 import { snowCover, snowyRoof } from "../terrain/season";
 import cards from "@scenurgy/buildings-pack/gallery";
 import { decodeHouse } from "@scenurgy/buildings-pack/houses/parameters";
@@ -702,6 +703,7 @@ export function skylineRecipe(request: ResolveRequest): Values | undefined {
     request.classId === "masonry-loggia"
   )
     return masonryRecipe(request);
+  if (request.classId === "longhouse" || request.classId === "byre") return ruralRecipe(request);
   if (request.classId === "merchant-house" || request.classId === "coaching-inn")
     return timberRecipe(request);
   if (request.context?.era === "medieval")

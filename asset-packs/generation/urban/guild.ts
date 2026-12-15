@@ -63,12 +63,17 @@ export function guildFronts(
     const start = offset(road.at, road.yaw, a.x, a.z),
       finish = offset(road.at, road.yaw, b.x, b.z);
     const length = distance(start, finish) - 1.6;
+    const ribbon = input.contextAt(interpolate(start, finish, 0.5));
+    const crofts = ribbon.era === "medieval" && ribbon.tradition === "rural-croft";
     const count = Math.max(
       1,
-      Math.round(length / (9.4 + dice(input.map.seed, corridor + ":lease") * 2.6)),
+      Math.round(
+        length /
+          ((crofts ? 18 : 9.4) + dice(input.map.seed, corridor + ":lease") * (crofts ? 4 : 2.6)),
+      ),
     );
     const pitch = length / count;
-    if (pitch < 7.2) continue;
+    if (pitch < (crofts ? 12.3 : 7.2)) continue;
     for (let k = 0; k < count; k++)
       for (const face of [-1, 1]) {
         const station = interpolate(start, finish, (0.8 + (k + 0.5) * pitch) / (length + 1.6));
@@ -76,20 +81,28 @@ export function guildFronts(
           kerb = link.width / 2;
         const front = offset(station, yaw, 0, -kerb);
         const context = input.contextAt(front);
-        if (context.era !== "medieval" || context.tradition !== "timber-merchant") continue;
+        if (
+          context.era !== "medieval" ||
+          context.tradition !== (crofts ? "rural-croft" : "timber-merchant")
+        )
+          continue;
         const district = towns.find((t) => pointInPolygon(front, t.zone.points));
         if (!district) continue;
         const d = district,
           density = context.density ?? d.density;
         const urbanity = surface.urbanityAt?.(front) ?? 1;
         const id = address(d.zone.id, "guild-row", corridor, face, k);
-        if (!density || urbanity < 0.72 || dice(input.map.seed, id + ":use") > 1.23 * density)
+        if (
+          !density ||
+          (!crofts && urbanity < 0.72) ||
+          dice(input.map.seed, id + ":use") > (crofts ? 1.65 : 1.23) * density
+        )
           continue;
         // A shallow plot is preferable to moving a doorway away from its
         // own kerb. Test the entire plot, including the walkway, at each depth.
         const verge = 1.5 + 0.75 * dice(input.map.seed, id + ":walk");
-        const width = Math.min(12.4, pitch - 0.24);
-        for (const depth of [13.4, 10.1, 8.4]) {
+        const width = Math.min(crofts ? 22 : 12.4, pitch - 0.24);
+        for (const depth of crofts ? [24, 19, 15] : [13.4, 10.1, 8.4]) {
           const full = depth + verge;
           const mid = offset(front, yaw, 0, -full / 2),
             loop = corners(mid, yaw, width, full);
@@ -106,7 +119,7 @@ export function guildFronts(
               const c = input.contextAt(p);
               return (
                 c.era !== "medieval" ||
-                c.tradition !== "timber-merchant" ||
+                c.tradition !== context.tradition ||
                 c.density === 0 ||
                 Math.abs(surface.groundAt(p) - 5) > 0.04
               );
@@ -142,7 +155,7 @@ export function guildFronts(
             urbanity,
             density,
             bounds,
-            village: false,
+            village: crofts,
             court: false,
             exposed: false,
             ribbon: true,

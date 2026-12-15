@@ -250,6 +250,34 @@ export class Skyline {
     const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
       roof = pigment(Number(p.roofColour ?? 0x675b55));
 
+    // The farm grant is not a solid village block. Keep the cart passage
+    // open even on the horizon and give each surviving roof its own ridge.
+    if (p.rural === true) {
+      const c = at,
+        pitch = yaw,
+        span = width / 2 - 0.04,
+        run = depth / 2 - 0.03,
+        rise = Number(p.ridge);
+      this.shell(at, yaw, width - 0.98, depth - 0.72, height, [1, 1], wall, roof);
+      const e = (x: number, z: number, h = 0) => ({
+        ...offset(c, pitch, x, z),
+        y: at.y + height + h,
+      });
+      const a = e(-span, -run),
+        b = e(span, -run),
+        u = e(-span, run),
+        v = e(span, run),
+        l = e(0, -run, rise),
+        h = e(0, run, rise);
+      this.face(a, u, h, l, roof);
+      this.face(v, b, l, h, roof);
+      // Put the fourth vertex at the eave midpoint. Splitting the full
+      // triangle there seals the exact peak without a zero-area facet.
+      this.face(l, b, e(0, -run), a, wall);
+      this.face(h, u, e(0, run), v, wall);
+      this.record(id, start);
+      return;
+    }
     // A wall at the inn lease centre would fill the passage. Preserve its
     // offset, actual public wall and ridge direction before the detailed
     // roof arrives. Bake neither a lit window nor a contemporary glass grid.

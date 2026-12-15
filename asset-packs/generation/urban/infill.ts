@@ -1,3 +1,4 @@
+import { ruralRow } from "./medieval-rural-stock";
 import { tradingRow } from "./trade";
 import { ribbonUse } from "./lodging";
 import { riverStock } from "./riverside";
@@ -135,6 +136,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
     return [];
   if (lot.context.era === "medieval") {
     if (lot.context.tradition === "warm-masonry") return lot.hill ?? [];
+    if (lot.context.tradition === "rural-croft") return ruralRow(lot, input.map.seed);
     if (lot.context.tradition === "timber-merchant" && !lot.bench && !lot.green)
       return tradingRow(lot, input.map.seed);
     const options = zoning(lot, pick);
@@ -312,7 +314,8 @@ export function* massingOptions(lot: Parcel, input: PageInput) {
       slot.id !== lot.id &&
       first !== "tree" &&
       first !== "merchant-house" &&
-      first !== "coaching-inn"
+      first !== "coaching-inn" &&
+      first !== "byre"
     )
       continue;
     if (!inBounds(input.bounds, slot.at)) continue;

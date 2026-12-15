@@ -149,7 +149,7 @@ function context(value: unknown, source?: string): Context {
   if (o.tradition !== undefined)
     entries.push([
       "tradition",
-      select(o.tradition, ["timber-merchant", "warm-masonry"], "tradition", source),
+      select(o.tradition, ["timber-merchant", "warm-masonry", "rural-croft"], "tradition", source),
     ]);
   for (const axis of AXES)
     if (o[axis] !== undefined) entries.push([axis, num(o[axis], [0, 1], axis, source)]);

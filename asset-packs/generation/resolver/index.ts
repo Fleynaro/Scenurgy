@@ -1,7 +1,9 @@
+import { ruralProviders } from "./rural";
 import type { Provider, Resolve } from "../contracts";
 import { masonryProviders } from "./masonry";
 export { masonryAccess, masonryRecipe } from "./masonry";
 import { timberProviders } from "./timber";
+export { ruralAccess, ruralRecipe } from "./rural";
 export { timberRecipe, timberAccess } from "./timber";
 import { buildingProviders } from "./buildings";
 import { vegetationProviders } from "./vegetation";
@@ -15,6 +17,7 @@ export const exteriorProviders: readonly Provider[] = [
   ...buildingProviders,
   ...timberProviders,
   ...masonryProviders,
+  ...ruralProviders,
   ...vegetationProviders,
   ...furnishingProviders,
 ];
