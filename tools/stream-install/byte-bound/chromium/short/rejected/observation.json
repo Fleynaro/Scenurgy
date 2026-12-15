@@ -1,0 +1,313 @@
+{
+  "status": "rejected",
+  "pin": "52c3e2f89e6d8570aa42b0c9630760afb3dd0e04",
+  "crossings": 2,
+  "exactReplies": 20,
+  "endpointPng": "247f65f0e8717d199275e75228620259a1e58b729a4c8a13454c3deecb5b0ad9",
+  "refs": {
+    "probe": "391bc590abe304097839bb6565dc9899ae90ccdb"
+  },
+  "blockers": {
+    "preflight": {
+      "admit": true,
+      "intervals": [
+        {
+          "busyPct": 0.04437541601952518,
+          "ioWaitPct": 0.0,
+          "minAvailableMiB": 4438.7109375,
+          "seconds": 5.00462790399979,
+          "stealPct": 0.26625249611715107
+        },
+        {
+          "busyPct": 0.28628055494384497,
+          "ioWaitPct": 0.022021581149526535,
+          "minAvailableMiB": 4438.7109375,
+          "seconds": 5.0301579639999545,
+          "stealPct": 0.8808632459810615
+        },
+        {
+          "busyPct": 0.08867213478164487,
+          "ioWaitPct": 0.0,
+          "minAvailableMiB": 4442.00390625,
+          "seconds": 5.00074708199827,
+          "stealPct": 0.1330082021724673
+        }
+      ],
+      "mode": "before",
+      "reasons": []
+    },
+    "postflightStealPct": 11.15,
+    "stopThresholdPct": 5,
+    "trace": {
+      "available": false,
+      "reason": "buffer-lost"
+    },
+    "addedRoles": {
+      "tracing.mojom.tracingservice": 1
+    }
+  },
+  "observation": {
+    "count": 37,
+    "browserDrops": 0,
+    "overflow": 0,
+    "enableToReady": {
+      "wallMs": 5107.1,
+      "fromFlyStartMs": [
+        -8757.2,
+        -3650.1
+      ],
+      "longtasks": {
+        "count": 4,
+        "wallMs": 1634.7
+      },
+      "phases": [],
+      "clientMs": {
+        "outsideObserved": 5107.1
+      }
+    },
+    "processCpuWideWindow": {
+      "wallMs": 27607.836538,
+      "cdpBracketMs": [
+        1.758639,
+        2.016162
+      ],
+      "cpuMs": {
+        "renderer": 20030,
+        "gpu": 117920,
+        "browser": 190
+      }
+    },
+    "worstSteadyApproach": {
+      "wallMs": 763.8,
+      "fromFlyStartMs": [
+        7906.2,
+        8670.0
+      ],
+      "longtasks": {
+        "count": 2,
+        "wallMs": 763.0
+      },
+      "phases": [
+        {
+          "epoch": 3,
+          "name": "free",
+          "ms": 763.8
+        }
+      ],
+      "clientMs": {
+        "poll": 0.1,
+        "pump": 3.0,
+        "draw": 11.1,
+        "frame": 14.5,
+        "outsideObserved": 749.3
+      }
+    },
+    "pendingP95": {
+      "wallMs": 32.6,
+      "fromFlyStartMs": [
+        16028.1,
+        16060.7
+      ],
+      "longtasks": {
+        "count": 0,
+        "wallMs": 0
+      },
+      "phases": [
+        {
+          "epoch": 3,
+          "name": "stage",
+          "ms": 32.6
+        }
+      ],
+      "clientMs": {
+        "pump": 19.4,
+        "frame": 19.4,
+        "spare": 6.5,
+        "outsideObserved": 6.7
+      }
+    },
+    "nPending": 170,
+    "phases": [
+      {
+        "epoch": 2,
+        "phase": "free",
+        "wallMs": 1894.7,
+        "longtasks": {
+          "count": 8,
+          "wallMs": 1880.9
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "centre",
+        "wallMs": 1476.7,
+        "longtasks": {
+          "count": 2,
+          "wallMs": 532.1
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "owners",
+        "wallMs": 294.4,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "delivery",
+        "wallMs": 0.0,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "stage",
+        "wallMs": 278.3,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "drain",
+        "wallMs": 14.9,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "warm",
+        "wallMs": 173.0,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "publish",
+        "wallMs": 15.7,
+        "longtasks": {
+          "count": 1,
+          "wallMs": 5.9
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "project",
+        "wallMs": 30.0,
+        "longtasks": {
+          "count": 1,
+          "wallMs": 30.0
+        }
+      },
+      {
+        "epoch": 2,
+        "phase": "fence",
+        "wallMs": 432.5,
+        "longtasks": {
+          "count": 2,
+          "wallMs": 429.4
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "free",
+        "wallMs": 8310.1,
+        "longtasks": {
+          "count": 15,
+          "wallMs": 8290.2
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "centre",
+        "wallMs": 2557.3,
+        "longtasks": {
+          "count": 2,
+          "wallMs": 1114.5
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "owners",
+        "wallMs": 472.1,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "delivery",
+        "wallMs": 0.0,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "stage",
+        "wallMs": 498.2,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "drain",
+        "wallMs": 11.5,
+        "longtasks": {
+          "count": 0,
+          "wallMs": 0
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "warm",
+        "wallMs": 519.6,
+        "longtasks": {
+          "count": 1,
+          "wallMs": 69.0
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "publish",
+        "wallMs": 17.0,
+        "longtasks": {
+          "count": 1,
+          "wallMs": 4.6
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "project",
+        "wallMs": 27.4,
+        "longtasks": {
+          "count": 1,
+          "wallMs": 27.4
+        }
+      },
+      {
+        "epoch": 3,
+        "phase": "fence",
+        "wallMs": 909.9,
+        "longtasks": {
+          "count": 1,
+          "wallMs": 892.0
+        }
+      }
+    ]
+  }
+}
