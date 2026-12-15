@@ -20,13 +20,13 @@ facial controls without rebuilding it.
 The card has 53 presets and 143 fields, including 30 mixable profiles,
 28 trait controls and the geometry selector. The native body uses 61
 joints, plus four when a tail is present, and 52 facial channels. The
-clothes are fitted to this mesh. No loose cloth simulation or third-party
+clothes fit this mesh. The suit coat, zip jacket and bomber have independently shaped outer panels. No loose cloth simulation or third-party
 equipment adapter is implied. Hair, eye whites and some garment edges
 remain stylized, especially in close-up or on extreme blends.
 
 ## Image index
 
-All 59 original Babylon HD captures are linked below at **720 × 405**.
+The 59 Babylon captures below include original 720 × 405 studies and refreshed 1280 × 720 outerwear frames.
 These are images, not 59 different presets. They include detail views,
 different LODs and earlier review passes. In particular, the base and
 portrait studies predate the eye refinements. See the

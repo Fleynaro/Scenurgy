@@ -4,6 +4,7 @@ import { opening, tailoring } from "../body/tailoring";
 import type { Draft, Skin, V } from "../mesh";
 import { anchored, anchorSkin } from "./attachment";
 import type { Binding } from "./atlas";
+import { outerwear } from "./outerwear";
 import type { Sculpt } from "./sculpt";
 
 /** @param f - Current body and garment controls.
@@ -91,31 +92,37 @@ export function drape(f: Sculpt, v: Binding): V {
 
 /** @param d - Shared assembly. @param fit - Edited Studio body.
  * @param weights - Cached Scenurgy skin. No preliminary remesh.
- * Pull the production patterns over the live triangle chart. The pattern
- * cuts are in reference mm: locate each once by source ID, then blend
- * the draped corners and joint influences for every subsequent body. */
+ * Dress shirts use the registered Studio surface. The three structured
+ * cuts place the same trim patterns on the outside of their own panel,
+ * not on the figure underneath. No search runs during animation. */
 export function fashion(d: Draft, fit: Sculpt, weights: () => readonly Skin[]) {
   const { top } = fit.p,
     suit = top === "suit",
     zipped = top === "jacket" || top === "bomber";
   if (!suit && !zipped && top !== "dressShirt") return;
   const axis: V = [0, 0, 1];
-  const at = (side: Side, u: number, t: number, lift: number): readonly [V, Skin] => {
-    // 994–1435 mm on the canonical male base spans the trouser seam
-    // to the standing collar. At the top taper just inside the deltoid.
-    const hw = 140 + 25 * smooth(220, 455, t) - 63 * smooth(510, 661, t);
-    const origin: V = [side * Math.sin(Math.PI * u) * hw, 994 + 0.667 * t, 0];
-    const [x, y, z] = anchored(fit, origin, axis, undefined, drape);
-    return [[x, y, z + lift * fit.scale], anchorSkin(weights(), origin, axis)];
-  };
+  const cut = top === "dressShirt" ? undefined : outerwear(fit, drape);
+  const at =
+    cut?.front ??
+    ((side: Side, u: number, t: number, lift: number): readonly [V, Skin] => {
+      // 994–1435 mm on the canonical male base spans the trouser seam
+      // to the standing collar. At the top taper just inside the deltoid.
+      const hw = 140 + 25 * smooth(220, 455, t) - 63 * smooth(510, 661, t);
+      const origin: V = [side * Math.sin(Math.PI * u) * hw, 994 + 0.667 * t, 0];
+      const [x, y, z] = anchored(fit, origin, axis, undefined, drape);
+      return [[x, y, z + lift * fit.scale], anchorSkin(weights(), origin, axis)];
+    });
   d.group("top", top === "dressShirt" ? "Shirt" : "Jacket", "torso", at(1, 0, 356, 0)[0]);
+  cut?.emit(d);
   if (suit) {
     d.part("top.shirt", "Shirt", "top", at(1, 0, 493, 3)[0], "dressShirt", 2, (m, l) => {
       // Stop below the knot. Both lapel edges lap over this modest
       // allowance; each strip follows the same breathing weights as the coat.
-      m.grid(panel(l) * 2, 18, (u, v) => {
+      m.grid(panel(l) * 2, 32, (u, v) => {
         const t = 311 + 350 * v;
-        return m.vertex(...at(u < 0.5 ? -1 : 1, Math.abs(2 * u - 1) * (opening(t) + 0.009), t, 3));
+        return m.vertex(
+          ...at(u < 0.5 ? -1 : 1, Math.abs(2 * u - 1) * (opening(t) + 0.005), t, 3.8),
+        );
       });
     });
   }
@@ -127,7 +134,7 @@ export function fashion(d: Draft, fit: Sculpt, weights: () => readonly Skin[]) {
         ),
       );
     });
-    const [point, skin] = at(1, 0, 610, 9);
+    const [point, skin] = at(1, 0, 625, 10);
     d.part("top.zip.pull", "PullTab", "top.zip", point, "zip", 1, (m) => {
       m.ellipsoid(point, fit.metres(5, 14, 5), 8, 5, skin);
     });

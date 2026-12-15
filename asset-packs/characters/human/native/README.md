@@ -159,7 +159,7 @@ collision cloth or arbitrary third-party outfits are implied. The low
 trainer opening can show the ankle edge in close-up; the far cuffs
 are simplified.
 
-## Tailoring on the source skin
+## Fitted tops and structured outerwear
 
 | Slate | Tie and lapels | Pearl grey |
 | --- | --- | --- |
@@ -167,22 +167,32 @@ are simplified.
 | **Rider** | **Transit** | **High-tops** |
 | ![Zip jacket](rider.jpg) | ![Bomber](transit.jpg) | ![High-tops](high-tops.jpg) |
 
-Seven tops (tank, T-shirt, long sleeves, jacket, bomber, dress shirt,
-suit) and four bottoms (shorts, trousers, slacks, jeans) share the
-[source shell](fashion.ts). Clothing ease, fold relief and ankle taper
-change its vertex positions without scaling the skeleton. The
-[existing patterns](../body/tailoring.ts) contribute actual lapels,
-collar points, pockets, flaps, shirt placket, buttons and optional tie;
-two sports cuts have a zipper and pull. Front inserts use a canonical
-triangle and interpolated skin weights. A conservative 24 mm strip
-index reduces the candidate set for those registrations. No lookup is
-repeated per animation frame.
+Tank, T-shirt, long sleeves and dress shirt stay close to the
+[registered body](fashion.ts). A [separate pattern](outerwear.ts)
+measures chest, waist and seat **after** the body sliders have moved
+the figure. It bridges the chest and hangs over the waistband instead
+of reproducing the torso vertex for vertex. The **Clothing ease** control adds
+ease without moving shoulders or changing bone lengths.
 
-These are close cuts, not a free-hanging textile layer. A suit still
-reveals much of the underlying body shape. Extreme blends, reduced
-LODs and large bends can cause trim intersections. The point query
-below separates the undressed reference position from its fitted
-counterpart; neither one is the location of a separate shoe or lapel.
+- **Slate**: longer suit coat with a shaped hem, notched lapels,
+  inset shirt, optional tie, two buttons, breast welt and pocket flaps.
+  [Sleeves](sleeves.ts) have their own caps, turned cuffs, shirt edges
+  and small vent buttons.
+- **Rider**: shorter zipped jacket with a standing collar and angled
+  pockets. **Transit**: a padded blouson gathered above knit cuffs and
+  a deeper waistband. Both use the same arm and body measurements.
+- **Pearl grey**: a fitted dress shirt, not an extra jacket. The
+  [trim patterns](../body/tailoring.ts) use the registered body for
+  this cut and the outer panels for the three coats.
+
+The new coat, cuff and collar surfaces reuse the existing skinning
+palette and finish batches. The [seam tests](../../../../tests/unit/human-outerwear.test.ts)
+check matching positions **and** joint weights at all three LODs.
+The four refreshed outerwear images above are Chromium/Babylon HD
+at 1280×720. These are skinned layers, not a dynamic cloth simulation:
+a deep bend or an extreme body edit can still intersect a trim or
+the trouser seat. The point query below returns the fitted lining,
+not the surface of a separate coat, lapel or shoe.
 
 ## Original reference pass
 
@@ -273,4 +283,4 @@ Mid/Far use [precomputed edge collapses](../../../../tools/human-bases/retire.py
 with a surviving source ID at each corner. The test checks all oriented
 edges, all preset/LOD builds, facial channel presence and actual Babylon
 skin deformation at a walk pose, including duplicate vertices at seams.
-Use `npx vitest run tests/unit/human-native.test.ts` from repository root.
+Use `npx vitest run tests/unit/human-native.test.ts tests/unit/human-outerwear.test.ts` from repository root.
