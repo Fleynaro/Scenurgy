@@ -1,4 +1,5 @@
 import { serviceApron } from "./apron";
+import { pipeYard } from "./pipe-yard";
 import type { Draft } from "../houses/draft";
 import { bookGate } from "../houses/gallery-motion";
 import { pipe } from "../industrial/roundStock";
@@ -19,6 +20,7 @@ export function yard(d: Draft, plan: Plan, p: Thermal) {
     solid: true,
   });
   serviceApron(d, plan, p);
+  pipeYard(d, plan, p);
   if (p.racks) rack(d, plan, p);
   if (!p.fence) return;
   const inset = 0.9,

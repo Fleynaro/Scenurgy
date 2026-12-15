@@ -314,3 +314,98 @@ it.each(["american", "russia"] as const)(
   },
   20000,
 );
+
+/** Local stock bounds from the actual committed triangle buffers, not the
+ * planner's asserted footprint. Coordinates below use triples of axes. */
+function stockBounds(model: GalleryModel, qualifier: string) {
+  type Box = { lo: [number, number, number]; hi: [number, number, number] };
+  const found = new Map<string, Box>();
+  for (const b of model.meshes)
+    for (const s of b.surfaces ?? []) {
+      if (!s.part.includes(qualifier)) continue;
+      const part: Box = found.get(s.part) ?? {
+        lo: [Infinity, Infinity, Infinity],
+        hi: [-Infinity, -Infinity, -Infinity],
+      };
+      found.set(s.part, part);
+      for (let i = s.firstIndex; i < s.firstIndex + s.indexCount; i++) {
+        const at = Number(b.indices[i]) * 3;
+        for (const a of [0, 1, 2] as const) {
+          const u = Number(b.positions[at + a]);
+          part.lo[a] = Math.min(part.lo[a], u);
+          part.hi[a] = Math.max(part.hi[a], u);
+        }
+      }
+    }
+  return found;
+}
+
+it.each(["east", "west"] as const)(
+  "refinery keeps %s low pipe courts seated below racks and out of service lanes",
+  (storageSide) => {
+    const p = decodeRefinery({
+      width: 104,
+      depth: 101,
+      lane: 10,
+      storageSide,
+      rackHeight: 4,
+      processRows: 2,
+      yardRacks: 2,
+      rackWidth: 2,
+      surfaceLines: 5,
+      surfaceGauge: 1.25,
+    });
+    const bare = decodeRefinery({ ...p, surfaceLines: 0 });
+    const layoutA = refineryPlan(p);
+    expect(layoutA).toEqual(refineryPlan(bare));
+    layout(p);
+    let previous = Infinity;
+    for (const lod of [0, 1, 2] as const) {
+      const model = buildRefinery(p, lod);
+      const bypass = buildRefinery(bare, lod);
+      stock(p, model);
+      const mounts = stockBounds(model, ".bridge.surface.");
+      const tri = measure(model).triangles;
+      const delta = tri - measure(bypass).triangles;
+      expect(delta).toBeLessThan(previous);
+      expect(delta).toBeLessThan(6_500);
+      previous = delta;
+      if (lod === 2) {
+        expect(mounts.size).toBe(0);
+        expect(signature(model)).toBe(signature(bypass));
+        continue;
+      }
+      const lines = [...mounts].filter(([k]) => /\.line\d$/.test(k));
+      expect(lines).toHaveLength(20);
+      for (const cell of layoutA.children) {
+        if (cell.role !== "process-row" && cell.role !== "yard-rack") continue;
+        const tag = cell.id + ".bridge.surface.";
+        const low = lines.filter(([k]) => k.startsWith(tag));
+        const seats = [...mounts].filter(([k]) => k.startsWith(tag) && k.endsWith(".seat"));
+        expect(low).toHaveLength(5);
+        expect(seats.length).toBeGreaterThanOrEqual(2);
+        for (const [, line] of low) {
+          expect(line.hi[1] - line.lo[1]).toBeGreaterThan(0.54);
+          expect(line.hi[1]).toBeLessThan(p.rackHeight * 0.5 - 0.22);
+          for (const [address, seat] of seats) {
+            expect(line.lo[1]).toBeCloseTo(seat.hi[1], 4);
+            expect(line.lo[0]).toBeLessThan(seat.lo[0]);
+            expect(line.hi[0]).toBeGreaterThan(seat.hi[0]);
+            expect(line.lo[2]).toBeGreaterThan(seat.lo[2]);
+            expect(line.hi[2]).toBeLessThan(seat.hi[2]);
+            const stem = address.slice(0, -".seat".length);
+            for (const s of ["-1", "1"]) {
+              const foot = mounts.get(stem + ".base" + s);
+              const leg = mounts.get(stem + ".leg" + s);
+              if (!foot || !leg) throw Error("Missing pipe-stand stock");
+              expect(foot.lo[1]).toBeLessThanOrEqual(0.0101); // Apron surface.
+              expect(leg.lo[1]).toBeLessThanOrEqual(foot.hi[1]);
+              expect(leg.hi[1]).toBeGreaterThanOrEqual(seat.lo[1]);
+            }
+          }
+        }
+      }
+    }
+  },
+  20000,
+);

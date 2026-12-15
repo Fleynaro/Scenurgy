@@ -28,6 +28,8 @@ const process = {
   rackWidth: range("Preferred bridge width", 3.6, 2, 6, 0.1, "m"),
   pipeCount: range("Lines on bridge", 5, 2, 7, 1),
   secondaryLines: range("Lower rack lines", 3, 0, 4, 1),
+  surfaceLines: range("Ground-level lines per rack", 3, 0, 5, 1),
+  surfaceGauge: range("Ground-line gauge", 0.92, 0.55, 1.25),
   braces: toggle("Diagonal frame bracing", true),
 };
 const storage = {
@@ -93,6 +95,8 @@ export function refineryPins(seed: number, region: "american" | "russia", cost: 
     hallShare: (23 + Math.floor(12 * pick(14))) / 100,
     rowStagger: pick(21) < 0.25 ? 0 : (17 + Math.floor(38 * pick(22))) / 100,
     secondaryLines: 1 + Math.floor(4 * pick(23)),
+    surfaceLines: 2 + Math.floor(4 * pick(25)),
+    surfaceGauge: (67 + Math.floor(49 * pick(26))) / 100,
     hoodVariation: (38 + Math.floor(63 * pick(24))) / 100,
     yardRacks: Math.floor(3 * pick(20)),
     tankRadius: 10 + Math.floor(10 * pick(15)),

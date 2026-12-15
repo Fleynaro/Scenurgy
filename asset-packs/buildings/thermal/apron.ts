@@ -3,6 +3,11 @@ import type { Thermal, thermalPlan } from "./parameters";
 
 type Plan = ReturnType<typeof thermalPlan>;
 
+/** Shared architectural clearance and cabinet shell limit, in metres.
+ * Used by the adjacent pipe survey to fit beside this exact visual stock. */
+export const cabinetShoulder = 1.5;
+export const cabinetBack = (padDepth: number) => Math.min(5.2, padDepth - 1) / 2;
+
 /** @param d - One site drawing in game metres.
  * @param plan - Cold cells and public access lane.
  * @param p - Admitted station controls.
@@ -65,7 +70,7 @@ function cabinets(d: Draft, plan: Plan, p: Thermal) {
   const foot = Math.max(...row.map((c) => Math.abs(c.x) + c.width / 2));
   // Leave a 1.5 m shoulder on each side, use 7 m as the shortest bay and
   // never exceed three modules per side even on a very wide double lease.
-  const run = edge - foot - 3;
+  const run = edge - foot - 2 * cabinetShoulder;
   if (run < 7) return;
   const bays = Math.min(3, Math.max(1, Math.floor(run / 12)));
   for (const sign of [-1, 1]) {
@@ -74,8 +79,8 @@ function cabinets(d: Draft, plan: Plan, p: Thermal) {
     for (let i = 0; i < count; i++) {
       const id = prefix + String(i);
       const width = Math.min(11, run / bays - 0.7);
-      const depth = Math.min(5.2, first.depth - 1);
-      const x = sign * (foot + 1.5 + ((i + 0.5) * run) / bays),
+      const depth = 2 * cabinetBack(first.depth);
+      const x = sign * (foot + cabinetShoulder + ((i + 0.5) * run) / bays),
         z = first.z;
       // Alternate low louvred boxes and paired equipment bays. Their
       // silhouette, vent count and colour stem from address, not LOD.

@@ -16,6 +16,7 @@ const halls = {
   lane: range("Gate and lane width", 8, 6, 14, 0.5, "m"),
   fence: toggle("Perimeter panels", true),
   services: range("Equipment bay coverage", 0.84),
+  pipework: range("Ground pipework", 0.86),
   racks: range("Overhead runs", 3, 0, 5, 1),
 };
 const skyline = {
@@ -86,6 +87,7 @@ export function thermalPins(seed: number, region: "american" | "russia", cost: n
     smoke: pct(0.35 + sample(22) * 0.59),
     steam: pct(0.38 + sample(23) * 0.58),
     services: pct(0.23 + 0.32 * cost + 0.38 * sample(25)),
+    pipework: pct(0.45 + 0.5 * sample(26)),
     variation: pct(0.45 * sample(24)),
   });
 }

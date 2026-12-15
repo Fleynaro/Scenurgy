@@ -2,6 +2,7 @@ import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import type { Draft } from "../houses/draft";
 import { pipe } from "../industrial/roundStock";
 import { column } from "./drums";
+import { lowTerrace } from "./communications";
 import type { Refinery, RefineryChild } from "./parameters";
 
 /** @param d - Site draft. @param p - Decoded stock brief.
@@ -70,6 +71,7 @@ export function bridge(d: Draft, p: Refinery, lot: RefineryChild, span: number) 
       );
     d.box(key + ".header", "PipeShoe", "panel", [at, h - 0.16, z], [0.35, 0.32, span + 0.35], opts);
   }
+  lowTerrace(d, p, lot, id, span);
   if (d.level === 2) {
     // Preserve the principal silhouette in a single stock strip. It is
     // the same tray rail as Near; no new speculative batch owner at Far.

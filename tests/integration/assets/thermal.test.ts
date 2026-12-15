@@ -278,3 +278,108 @@ it("thermal roads meet the clear gate and skip reserved tower and stack pads", (
   }
   expect(thermalPlan({ ...raw, services: 0 })).toEqual(plan);
 });
+
+/** Asset-space bounds measured from the owned triangles, independent of cell fitting. */
+interface PipeBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+function compareFootprints(a: PipeBounds, b: PipeBounds) {
+  return Math.max(a.minX - b.maxX, b.minX - a.maxX, a.minZ - b.maxZ, b.minZ - a.maxZ);
+}
+
+function visibleStock(model: IndustrialView) {
+  const boxes = new Map<string, PipeBounds>();
+  const clouds = new Map<string, Set<string>>();
+  let triangles = 0;
+  for (const mesh of model.meshes) {
+    for (const s of mesh.surfaces ?? []) {
+      const id = s.sourcePart ?? s.part;
+      const pipes = id.startsWith("yard.servicePipe.");
+      if (!pipes && !/^yard\.(lane\.|(?:east|west)Bank)/.test(id)) continue;
+      let box = boxes.get(id);
+      if (!box) {
+        box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+        boxes.set(id, box);
+      }
+      if (pipes) triangles += s.indexCount / 3;
+      const join = pipes && /\.(?:run|elbow|rise)$/.test(id);
+      const set = join ? (clouds.get(id) ?? new Set<string>()) : undefined;
+      if (set) clouds.set(id, set);
+      for (let i = s.firstIndex; i < s.firstIndex + s.indexCount; i++) {
+        const k = 3 * Number(mesh.indices[i]);
+        const x = Number(mesh.positions[k]),
+          y = Number(mesh.positions[k + 1]),
+          z = Number(mesh.positions[k + 2]);
+        box.minX = Math.min(box.minX, x);
+        box.maxX = Math.max(box.maxX, x);
+        box.minZ = Math.min(box.minZ, z);
+        box.maxZ = Math.max(box.maxZ, z);
+        if (set) set.add([x, y, z].map((n) => Math.round(n * 1e4)).join(","));
+      }
+    }
+  }
+  return { boxes, clouds, triangles };
+}
+
+it.each([
+  { stacks: 1, towers: 0, racks: 0, wings: 0, lane: 7, stackRadius: 2.1 },
+  { stacks: 3, towers: 4, racks: 3, wings: 2, lane: 8, stackRadius: 4 },
+  { stacks: 5, towers: 8, racks: 5, wings: 2, lane: 6, doubleRow: true, stackRadius: 8 },
+  { stacks: 2, towers: 7, racks: 0, wings: 1, lane: 14, doubleRow: true, stackRadius: 1 },
+])("reserves ground pipework without obstructing cells, drive and cabinets (%j)", (pins) => {
+  const p = decodeThermal({ ...pins, pipework: 1, services: 1, seed: 167 });
+  const plan = thermalPlan(p);
+  const intervals = plan.children.map((c) => ({
+    minX: c.x - c.width / 2,
+    maxX: c.x + c.width / 2,
+    minZ: c.z - c.depth / 2,
+    maxZ: c.z + c.depth / 2,
+  }));
+  const empty = buildThermal({ ...p, pipework: 0 }, 2);
+  expect(plan).toEqual(thermalPlan({ ...p, pipework: 0 }));
+  expect(visibleStock(empty).triangles).toBe(0);
+  const hingePivots = (model: IndustrialView) => [
+    ...new Set(
+      model.mechanisms?.controls
+        .find((c) => c.path?.join(".") === "yard.gate")
+        ?.outputs.flatMap((o) => (o.kind === "hinge" ? [o.pivot[0]] : [])),
+    ),
+  ];
+  let last = Infinity;
+  let original: Set<string> | undefined;
+  for (const lod of [0, 1, 2] as const) {
+    const out = buildThermal(p, lod);
+    expect(out.outlets).toEqual(empty.outlets);
+    expect(hingePivots(out)).toEqual(hingePivots(empty));
+    expect(hingePivots(out)).toHaveLength(2);
+    const { boxes, clouds, triangles } = visibleStock(out);
+    expect(triangles).toBeGreaterThan(0);
+    expect(triangles).toBeLessThan(last);
+    expect(triangles).toBeLessThanOrEqual(lod === 2 ? 660 : 6720);
+    last = triangles;
+    const owners = new Set<string>();
+    const blocked = [...boxes.entries()]
+      .filter(([id]) => !id.startsWith("yard.servicePipe."))
+      .map(([, bounds]) => bounds);
+    for (const [id, bounds] of boxes) {
+      if (!id.startsWith("yard.servicePipe.")) continue;
+      owners.add(id);
+      if (Math.min(...[...blocked, ...intervals].map((o) => compareFootprints(o, bounds))) < -0.001)
+        throw Error("Ground stock encroaches beyond its reservation: " + id);
+    }
+    if (!original) original = owners;
+    for (const id of owners) expect(original.has(id)).toBe(true);
+    for (const [id, cloud] of clouds) {
+      if (!id.endsWith(".elbow")) continue;
+      for (const suffix of ["run", "rise"]) {
+        const join = clouds.get(id.replace(/elbow$/, suffix));
+        if (!join) throw Error("Missing pipe terminus");
+        expect([...join].filter((v) => cloud.has(v))).toHaveLength([12, 8, 4][lod] ?? 0);
+      }
+    }
+  }
+});

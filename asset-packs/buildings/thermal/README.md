@@ -18,6 +18,18 @@ A plan at (0,0) faces +Z in metres. +Y is up; positive yaw turns +Z towards +X. 
 | Appearance | `soviet`, `modern` and `victorian` mix details; `cladding`, `abandonment`, `glazing`, `glassOpacity` describe service buildings. `interior` enables actual rooms at Near, `cutaway` lifts hall roofs for inspection, `seed` selects deterministic variation.              |
 | Emission   | `smoke`, `shade` (white to grey) and `drift` are unit visual controls. A zero rate omits the outlet. Geometry, contact and the worker have no clock dependency.                                                                                                           |
 
+## Apron and pipework
+
+The apron joins the inner service loop to the entrance; separate `services`
+and `pipework` (0–1) controls govern louvred cabinet coverage and low pipe
+clusters. These do not resize the footprint, reroll halls or enable emissions.
+Clusters occupy gaps between stack pads, strips behind cabinets, or a short
+verge beside the lone stack. No ground stock crosses asphalt or tower pads.
+The lines have varying diameters, support shoes, rounded rises and separate
+couplings; metal finishes reuse the shared batches. Far retains the largest
+line per station but drops the couplings and the thin branch lines. These
+are exterior visual details, not engineered service routing.
+
 ## Ownership and projection
 
 `buildThermal` and `buildChimney` return transferable gallery models. Each positive-rate source carries `{part, origin, radius, seed, rate, shade, drift}`; the leaf places it inside its actual upper rim after taper, stagger and height variation. Transform the local origin with the same rigid placement as the geometry. Consumers must stop a source when its owner is no longer mounted. A descriptor is not a renderer. Simulation and authoring remain separate.

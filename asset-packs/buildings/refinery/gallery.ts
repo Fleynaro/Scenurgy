@@ -12,6 +12,8 @@ export const refineryPresets = [
   preset("East bank", "Two column rows, paired service halls and six banded tanks.", {}),
   preset("Compact lease", "Low towers, a short steel yard and flat tank covers.", {
     seed: 381,
+    surfaceLines: 2,
+    surfaceGauge: 0.75,
     rowStagger: 0,
     secondaryLines: 1,
     hoodVariation: 0.41,
@@ -57,6 +59,8 @@ export const refineryPresets = [
   }),
   preset("Outer port", "Deep lease with high open frames, a finer bridge and a broad tank court.", {
     seed: 1047,
+    surfaceLines: 5,
+    surfaceGauge: 1.18,
     rowStagger: 0.52,
     secondaryLines: 4,
     hoodVariation: 1,
@@ -86,6 +90,7 @@ export const refineryPresets = [
   }),
   preset("Steel ribbon", "Low narrow sheet-metal buildings, silver drums and dark blue framing.", {
     seed: 3938,
+    surfaceLines: 0,
     rowStagger: 0.13,
     secondaryLines: 0,
     walkways: false,
