@@ -98,6 +98,14 @@ seat, following the approach-and-shade logic of real district renewals
 such as [Naberezhnye Chelny](https://nabchelny.ru/news/59568), rather than
 a decorative mirrored avenue. A smaller or divided lease is left as is.
 
+The Russian panel courtyards keep the same certified grass-bed, kerb,
+path, stair and lamp geometry. At Near and Mid, installed grass courses
+receive at most one non-colliding layer of darker short and tall fans
+grouped irregularly along the foundation bank, leaving the rest mown
+and footways and fixture bases clear. The ordinary fine lawn material,
+paving, housing and yard grades are unchanged. Winter, private gardens
+and Far remain on their existing stock.
+
 ## Verification
 
 Run `tests/integration/vector/regional-stock.test.ts` and

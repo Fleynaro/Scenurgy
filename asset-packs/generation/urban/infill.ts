@@ -32,6 +32,7 @@ import { frontages, type Parcel } from "./frontage";
 import { gardenStock, groundUse, openUse, type Plan } from "./garden";
 import { streetAtlases } from "./atlas";
 import { gardenGrass } from "./sward";
+import { panelSward } from "./panel-sward";
 import { bed } from "./terrace";
 import { civicFrontage, isLandmark } from "./civic";
 import { siteUse } from "./worksites";
@@ -569,6 +570,8 @@ export async function infill(
     if (panel && panelPaving) {
       const lamp = await panelPathLight(input, lot, panel, panelPaving, slots);
       if (lamp) instances.push(lamp);
+      const lawn = panelSward(lot, panelPaving, slots, lamp, input.map.seed, input.lod);
+      if (lawn) instances.push({ ...lawn, meshes: pool(lawn.meshes) });
     }
   }
   return {
