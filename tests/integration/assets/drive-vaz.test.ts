@@ -101,84 +101,91 @@ it("assembles the applied Russia card rather than a generic car with a relabelle
   expect(inventory(vehicle.model.meshes)).toEqual(inventory(stock.meshes));
 }, 15000);
 
-it("seats the driver and three passengers, operates the installed rack, damages and repairs VAZ stock", async () => {
-  const sample = vaz.presets[0];
-  if (!sample) throw Error("Missing VAZ showroom configuration");
-  const requested = { ...sample.values, lod: "near" };
-  const car = structuredClone(await buildDriveVehicle(requested, "standard", 3, model));
-  const { rig, crew } = car;
-  expect(crew).toHaveLength(4);
-  expect(new Set(crew.map(({ seat }) => seat.part)).size).toBe(4);
-  const driver = crew.find(({ seat }) => seat.steering);
-  if (!driver || !car.model.mechanisms) throw Error("Missing driver or running gear");
-  const seated = compileSeatedContact(driver.actor.rig, driver.actor.crown, driver.seat);
-  const drive = compileVehicleDrive(car.model.mechanisms);
-  expect(drive.steerable).toBe(true);
-  expect(drive.stations.size).toBe(4);
-  expect(rig.wheels).toHaveLength(4);
-  for (const wheel of rig.wheels) expect(drive.stations.get(wheel.station)).toBe(wheel.stroke);
-  expect(rig.deformation?.closures).toHaveLength(6);
-  expect(calibrate(rig, {}).massKg).toBe(sample.values.massKg);
-  const front = rig.wheels.find((wheel) => wheel.z > 0);
-  const rear = rig.wheels.find((wheel) => wheel.z < 0);
-  if (!front || !rear) throw Error("Missing road axle");
-  expect(front.z - rear.z).toBeCloseTo(2.424, 3);
-  const engine = new NullEngine();
-  try {
-    const scene = new Scene(engine);
-    scene.useRightHandedSystem = true;
-    const vehicle = mountDriveVehicle(scene, new TransformNode("car", scene), car);
-    vehicle.cockpit(true);
-    const eye = new TargetCamera("driver", Vector3.Zero(), scene);
-    const camera = new DriveCamera(eye, rig, vehicle.eye);
-    camera.cycle();
-    camera.frame({ ...start, pitch: 0, speed: 0 }, [0, 0], street, 1 / 60);
-    // At the driver's eye the centreline is on screen right, the
-    // passenger sits farther right, and the wheel is in front of us.
-    const view = eye.getViewMatrix(true);
-    const centre = Vector3.TransformCoordinates(new Vector3(0, 1, 1), view);
-    const passenger = crew.find(
-      ({ seat }) => !seat.steering && seat.support[2] === driver.seat.support[2],
-    );
-    if (!driver.seat.steering || !passenger) throw Error("Missing front row");
-    const rim = Vector3.TransformCoordinates(Vector3.FromArray(driver.seat.steering.hub), view);
-    const other = Vector3.TransformCoordinates(Vector3.FromArray(passenger.seat.support), view);
-    expect(centre.x).toBeGreaterThan(0);
-    expect(other.x).toBeGreaterThan(centre.x);
-    expect(Math.abs(rim.x)).toBeLessThan(0.06);
-    expect(rim.z).toBeLessThan(0);
-    for (const steering of [-1, -0.25, 0.5, 1, 0]) {
-      expect(seated.sample(steering).residual).toBeLessThan(0.022);
-      vehicle.sample({
-        steering,
-        distanceMetres: 3 + steering,
-        compressionMetres: Object.fromEntries(rig.wheels.map((w) => [w.station, w.stroke / 2])),
-      });
+it.each([
+  { model: "russia/vaz-2105" as const, closures: 6, wheelbase: 2.424 },
+  { model: "russia/vaz-2108" as const, closures: 4, wheelbase: 2.46 },
+])(
+  "seats a full crew, operates the rack, damages and repairs $model",
+  async ({ model, closures, wheelbase }) => {
+    const sample = resolveRoadCard(model).presets[0];
+    if (!sample) throw Error("Missing VAZ showroom configuration");
+    const requested = { ...sample.values, lod: "near" };
+    const car = structuredClone(await buildDriveVehicle(requested, "standard", 3, model));
+    const { rig, crew } = car;
+    expect(crew).toHaveLength(4);
+    expect(new Set(crew.map(({ seat }) => seat.part)).size).toBe(4);
+    const driver = crew.find(({ seat }) => seat.steering);
+    if (!driver || !car.model.mechanisms) throw Error("Missing driver or running gear");
+    const seated = compileSeatedContact(driver.actor.rig, driver.actor.crown, driver.seat);
+    const drive = compileVehicleDrive(car.model.mechanisms);
+    expect(drive.steerable).toBe(true);
+    expect(drive.stations.size).toBe(4);
+    expect(rig.wheels).toHaveLength(4);
+    for (const wheel of rig.wheels) expect(drive.stations.get(wheel.station)).toBe(wheel.stroke);
+    expect(rig.deformation?.closures).toHaveLength(closures);
+    expect(calibrate(rig, {}).massKg).toBe(sample.values.massKg);
+    const front = rig.wheels.find((wheel) => wheel.z > 0);
+    const rear = rig.wheels.find((wheel) => wheel.z < 0);
+    if (!front || !rear) throw Error("Missing road axle");
+    expect(front.z - rear.z).toBeCloseTo(wheelbase, 3);
+    const engine = new NullEngine();
+    try {
+      const scene = new Scene(engine);
+      scene.useRightHandedSystem = true;
+      const vehicle = mountDriveVehicle(scene, new TransformNode("car", scene), car);
+      vehicle.cockpit(true);
+      const eye = new TargetCamera("driver", Vector3.Zero(), scene);
+      const camera = new DriveCamera(eye, rig, vehicle.eye);
+      camera.cycle();
+      camera.frame({ ...start, pitch: 0, speed: 0 }, [0, 0], street, 1 / 60);
+      // At the driver's eye the centreline is on screen right, the
+      // passenger sits farther right, and the wheel is in front of us.
+      const view = eye.getViewMatrix(true);
+      const centre = Vector3.TransformCoordinates(new Vector3(0, 1, 1), view);
+      const passenger = crew.find(
+        ({ seat }) => !seat.steering && seat.support[2] === driver.seat.support[2],
+      );
+      if (!driver.seat.steering || !passenger) throw Error("Missing front row");
+      const rim = Vector3.TransformCoordinates(Vector3.FromArray(driver.seat.steering.hub), view);
+      const other = Vector3.TransformCoordinates(Vector3.FromArray(passenger.seat.support), view);
+      expect(centre.x).toBeGreaterThan(0);
+      expect(other.x).toBeGreaterThan(centre.x);
+      expect(Math.abs(rim.x)).toBeLessThan(0.06);
+      expect(rim.z).toBeLessThan(0);
+      for (const steering of [-1, -0.25, 0.5, 1, 0]) {
+        expect(seated.sample(steering).residual).toBeLessThan(0.022);
+        vehicle.sample({
+          steering,
+          distanceMetres: 3 + steering,
+          compressionMetres: Object.fromEntries(rig.wheels.map((w) => [w.station, w.stroke / 2])),
+        });
+      }
+      const hit = damageHit(
+        rig,
+        { x: 0.67 * rig.halfWidth, y: 0.4 * rig.height, z: rig.halfLength },
+        { x: 0, y: 0, z: -1 },
+        23,
+        false,
+      );
+      if (!hit) throw Error("No bodywork hit");
+      const damage = accumulateDamage(rig, undefined, hit);
+      expect(damage.driveLoss).toBeGreaterThan(0);
+      expect(damage.steeringPull).toBeGreaterThan(0);
+      vehicle.dent(hit);
+      vehicle.sample({ steering: 0.5, distanceMetres: 5, damage });
+      expect(vehicle.parts.paint).toBeGreaterThan(0);
+      expect(vehicle.parts.lamps).toBeGreaterThan(0);
+      expect(vehicle.parts.bumpers).toBe(1);
+      vehicle.repair();
+      expect(vehicle.parts).toEqual({ lamps: 0, paint: 0, bumpers: 0 });
+      vehicle.dispose();
+      expect(scene.meshes).toHaveLength(0);
+    } finally {
+      engine.dispose();
     }
-    const hit = damageHit(
-      rig,
-      { x: 0.67 * rig.halfWidth, y: 0.4 * rig.height, z: rig.halfLength },
-      { x: 0, y: 0, z: -1 },
-      23,
-      false,
-    );
-    if (!hit) throw Error("No bodywork hit");
-    const damage = accumulateDamage(rig, undefined, hit);
-    expect(damage.driveLoss).toBeGreaterThan(0);
-    expect(damage.steeringPull).toBeGreaterThan(0);
-    vehicle.dent(hit);
-    vehicle.sample({ steering: 0.5, distanceMetres: 5, damage });
-    expect(vehicle.parts.paint).toBeGreaterThan(0);
-    expect(vehicle.parts.lamps).toBeGreaterThan(0);
-    expect(vehicle.parts.bumpers).toBe(1);
-    vehicle.repair();
-    expect(vehicle.parts).toEqual({ lamps: 0, paint: 0, bumpers: 0 });
-    vehicle.dispose();
-    expect(scene.meshes).toHaveLength(0);
-  } finally {
-    engine.dispose();
-  }
-}, 20000);
+  },
+  20000,
+);
 
 it("retains the original City sedan’s own entry when its driver sits on the opposite mesh side", async () => {
   const preset = resolveRoadCard(defaultRoadModel).presets[0];
@@ -193,47 +200,51 @@ it("retains the original City sedan’s own entry when its driver sits on the op
   );
 }, 15000);
 
-it("uses the builder’s driver door and drives the actual VAZ chassis into a Havok obstacle", async () => {
-  const preset = vaz.presets[0];
-  if (!preset) throw Error("Missing VAZ");
-  const car = await buildDriveVehicle(preset.values, "eco", 0, model, true);
-  const driver = car.crew.find(({ seat }) => seat.steering);
-  if (!driver?.seat.entryDoor) throw Error("No installed driver's door");
-  expect(car.boardingDoor).toBe(driver.seat.entryDoor);
-  const door = car.model.mechanisms?.controls.find((c) => c.id === car.boardingDoor);
-  expect(door?.outputs.some((o) => o.kind === "hinge" && o.pivot[0] > driver.seat.support[0])).toBe(
-    true,
-  );
-  const bytes = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
-  const events: DriveImpact[] = [];
-  const physics = await DrivePhysics.create(
-    car.rig,
-    start,
-    (e) => {
-      events.push(e);
-    },
-    {},
-    new Uint8Array(bytes).buffer,
-  );
-  try {
-    for (let step = 0; step < 300; step++)
-      physics.step(1 / 120, { throttle: 1, steering: 0.44 }, street);
-    const turn = physics.sample();
-    expect(Math.abs(turn.yaw)).toBeGreaterThan(0.08);
-    expect(Object.values(turn.compressionMetres).every((n) => n > 0)).toBe(true);
-    physics.reset(start);
-    for (let step = 0; step < 800 && !events.length; step++)
-      physics.step(1 / 120, { throttle: 1, steering: 0 }, street);
-    expect(events[0]?.id).toBe("wall");
-    expect(events[0]?.vehicle?.severity).toBeGreaterThan(0);
-    expect(physics.sample().damage?.total).toBeGreaterThan(0);
-    physics.reset(start);
-    expect(physics.sample().damage).toBeUndefined();
-    expect(physics.sample().speed).toBe(0);
-  } finally {
-    physics.dispose();
-  }
-}, 20000);
+it.each(["russia/vaz-2105" as const, "russia/vaz-2108" as const])(
+  "uses the builder’s driver door and drives %s into a Havok obstacle",
+  async (model) => {
+    const preset = resolveRoadCard(model).presets[0];
+    if (!preset) throw Error("Missing VAZ");
+    const car = await buildDriveVehicle(preset.values, "eco", 0, model, true);
+    const driver = car.crew.find(({ seat }) => seat.steering);
+    if (!driver?.seat.entryDoor) throw Error("No installed driver's door");
+    expect(car.boardingDoor).toBe(driver.seat.entryDoor);
+    const door = car.model.mechanisms?.controls.find((c) => c.id === car.boardingDoor);
+    expect(
+      door?.outputs.some((o) => o.kind === "hinge" && o.pivot[0] > driver.seat.support[0]),
+    ).toBe(true);
+    const bytes = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
+    const events: DriveImpact[] = [];
+    const physics = await DrivePhysics.create(
+      car.rig,
+      start,
+      (e) => {
+        events.push(e);
+      },
+      {},
+      new Uint8Array(bytes).buffer,
+    );
+    try {
+      for (let step = 0; step < 300; step++)
+        physics.step(1 / 120, { throttle: 1, steering: 0.44 }, street);
+      const turn = physics.sample();
+      expect(Math.abs(turn.yaw)).toBeGreaterThan(0.08);
+      expect(Object.values(turn.compressionMetres).every((n) => n > 0)).toBe(true);
+      physics.reset(start);
+      for (let step = 0; step < 800 && !events.length; step++)
+        physics.step(1 / 120, { throttle: 1, steering: 0 }, street);
+      expect(events[0]?.id).toBe("wall");
+      expect(events[0]?.vehicle?.severity).toBeGreaterThan(0);
+      expect(physics.sample().damage?.total).toBeGreaterThan(0);
+      physics.reset(start);
+      expect(physics.sample().damage).toBeUndefined();
+      expect(physics.sample().speed).toBe(0);
+    } finally {
+      physics.dispose();
+    }
+  },
+  20000,
+);
 
 it("passes the 2106, 2107 and estate geometry to the live rig and retains breakable hardware", async () => {
   if (!vaz.buildGeometry) throw Error("Missing VAZ builder");

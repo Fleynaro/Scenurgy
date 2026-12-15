@@ -63,7 +63,11 @@ export function glasshouse({ p, d }: Car) {
     const rake = h * (1 - 0.23 * rounded * (1 - h));
     const half = d.glassWidth - inset * rake + 0.013 * h * bulge - 0.022 * h ** 6;
     const drop = camber * (0.42 * u ** 2 + 0.58 * u ** 6) + fall * a * a;
-    return [u * half, d.belt + (rise - drop) * h, base + (top - base) * rake];
+    return [
+      u * half,
+      d.belt + (rise - drop) * h + (d.waist(base) - d.belt) * (1 - h),
+      base + (top - base) * rake,
+    ];
   };
 }
 

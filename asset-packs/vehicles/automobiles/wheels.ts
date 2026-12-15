@@ -336,9 +336,48 @@ function spokes(car: Car, id: string, w: Station): void {
       const at = point(w, mid[3], mid[0] * w.rim, angle + mid[1] * pitch);
       const index = i * forks.length + (fork > 0 ? 2 : 1);
       car.add(id + ".rim.spoke" + String(index), "WheelSpoke", at, ["rim", "gunmetal"], (m) => {
-        spoke(m, w, angle, pitch, shape, cover);
+        if (rimStyle === "steel" && car.d.survey?.pressedDish && m.level !== 2)
+          pressedWeb(m, w, angle, pitch, mid[2]);
+        else spoke(m, w, angle, pitch, shape, cover);
       });
     }
+  }
+}
+
+/** @param m - Batched spoke writer. @param w - Local hub coordinate frame.
+ * @param centre - Sector axis. @param pitch - Sector angle.
+ * @param half - Half-width of the solid web as a fraction of the pitch.
+ * @returns Nothing. Form a real aperture, not a black disc on the wheel.
+ * Map a ring outward to the four edges of a polar cell. The same radial
+ * stations on both sides keep all neighbouring stampings welded visually. */
+function pressedWeb(m: Pen, w: Station, centre: number, pitch: number, half: number) {
+  const steps = curveSamples(m, [8, 12, 16, 20], [8, 8, 8, 12], 8);
+  const normal: V = [w.side, 0, 0];
+  const section = (i: number) => {
+    const phase = (tau * i) / steps + Math.PI / 4;
+    const c = Math.cos(phase),
+      s = Math.sin(phase);
+    const k = 1 / Math.max(Math.abs(c), Math.abs(s));
+    const edgeR = 0.683 + c * k * (c < 0 ? 0.414 : 0.265);
+    const edgeA = centre + pitch * 0.5 * s * k;
+    const radius = 0.683 + c * 0.106,
+      angle = centre + pitch * s * (0.5 - half);
+    return {
+      edge: point(w, 0.743 + 0.17 * (edgeR - 0.27), edgeR * w.rim, edgeA),
+      bead: point(w, 0.904, (radius + c * 0.021) * w.rim, angle + pitch * s * 0.027),
+      lip: point(w, 0.856, radius * w.rim, angle),
+      root: point(w, 0.691, radius * w.rim, angle),
+    };
+  };
+  let left = section(0);
+  for (let i = 1; i <= steps; i++) {
+    const right = section(i);
+    m.face("rim", normal, left.edge, right.edge, right.bead, left.bead);
+    m.face("rim", normal, left.bead, right.bead, right.lip, left.lip);
+    const axis = point(w, 0.7, 0.683 * w.rim, centre);
+    const inward: V = [0, axis[1] - left.lip[1], axis[2] - left.lip[2]];
+    m.face("gunmetal", inward, left.lip, right.lip, right.root, left.root);
+    left = right;
   }
 }
 

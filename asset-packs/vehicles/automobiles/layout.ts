@@ -102,6 +102,10 @@ function movingWell(d: {
  * Unlike a styling percentage, the glass feet and axle positions on an
  * existing platform must not move when paint or hardware options change. */
 export interface CoachSurvey {
+  /** Surveyed axle tracks in metres (front and rear). */
+  readonly tracks?: readonly [number, number];
+  /** Vertical rise of the glass foot from scuttle to rear screen, in metres. */
+  readonly waistRise?: number;
   readonly front: number;
   readonly rear: number;
   readonly frontBase: number;
@@ -134,6 +138,8 @@ export interface CoachSurvey {
   readonly frontHinged?: boolean;
   readonly lugCount?: number;
   readonly stampedVent?: number;
+  /** Round punched vents on a continuous dished steel rim, rather than angular blades. */
+  readonly pressedDish?: boolean;
   readonly contrastBonnet?: boolean;
   readonly plateFractions?: readonly [front: number, rear: number];
 }
@@ -198,10 +204,13 @@ export function layout(p: CarParameters, articulated = false, survey?: CoachSurv
   const dropRear = survey?.rearDrop ?? 0.025 + 0.046 * (1 - q);
   /** @param z - Nominal body section. @returns Height at the outer shoulder.
    * Start the roll late so the bonnet slopes gently over the wheel arch. */
+  function waist(z: number): number {
+    return belt + (survey?.waistRise ?? 0) * clamp((frontBase - z) / (frontBase - rearBase), 0, 1);
+  }
   function shoulder(z: number): number {
     const u =
       z >= frontBase ? (z - frontBase) / (nose - frontBase) : (rearBase - z) / (rearBase - tail);
-    return belt - 0.032 - (z >= frontBase ? dropFront : dropRear) * Math.max(0, u) ** 2.4;
+    return waist(z) - 0.032 - (z >= frontBase ? dropFront : dropRear) * Math.max(0, u) ** 2.4;
   }
   const wheelLimit = Math.min(
     0.47,
@@ -213,7 +222,10 @@ export function layout(p: CarParameters, articulated = false, survey?: CoachSurv
   const rim = (r * p.rimSize) / 100;
   // The tread stays tucked beneath the widest fender. Tyre width therefore
   // changes the centre track, not the vehicle's declared body width.
-  const track = half - tyre / 2 - 0.018 - 0.092 * (1 - p.track / 100);
+  // A common well must clear the more inboard of the two axles.
+  const track = survey?.tracks
+    ? Math.min(...survey.tracks) / 2
+    : half - tyre / 2 - 0.018 - 0.092 * (1 - p.track / 100);
   /** @param z - Nominal section. @param v - Fraction of height between floor and shoulder.
    * @returns Half-width, from the rocker tuck to the shoulder highlight. The
    * fourth power concentrates the taper near the two bumpers. A local cosine
@@ -281,6 +293,7 @@ export function layout(p: CarParameters, articulated = false, survey?: CoachSurv
     // A larger liner must not feed back into a larger spring stroke.
     travel: gap * 0.35,
     mountX: articulated ? well.inner - 0.02 : half - 0.51,
+    waist,
     shoulder,
     flank,
     end,
@@ -295,8 +308,9 @@ export type Layout = ReturnType<typeof layout>;
  * The spindle extends to −1.12 half widths; the bearing is at −1.03, just
  * outside the casing. The pivots stay 20 mm inside the liner. */
 export function wishbone(d: Layout, side: number, z: number) {
-  const hub: Vec3 = [side * d.track, d.r, z];
-  const joint: Vec3 = [side * (d.track - (1.03 * d.tyre) / 2), d.r, z];
+  const track = d.survey?.tracks ? d.survey.tracks[z === d.front ? 0 : 1] / 2 : d.track;
+  const hub: Vec3 = [side * track, d.r, z];
+  const joint: Vec3 = [side * (track - (1.03 * d.tyre) / 2), d.r, z];
   const mount: Vec3 = [side * d.mountX, d.floor + 0.065, z];
   return { hub, joint, mount };
 }

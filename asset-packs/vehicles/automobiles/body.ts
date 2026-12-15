@@ -335,7 +335,7 @@ function panels(car: Car, sign: number, prefix: string, articulated: boolean) {
   const h = (z: number, v: number, x = 0) => side(car, sign, z, v, x);
   const ledge = (z: number, f: number): V => [
     sign * mix(d.glassWidth, d.flank(z, 1), f),
-    d.belt - 0.032 * f * f,
+    d.waist(z) - 0.032 * f * f,
     z,
   ];
   pairs(limits, (z0, z1) => {

@@ -26,6 +26,7 @@ interface Station {
   readonly radius: number;
   /** Signed ratio to the single driver rack. */
   readonly steer: number;
+  readonly driveScale: number;
   readonly stroke: number;
   readonly omega: number;
   point: GroundPoint | undefined;
@@ -98,6 +99,9 @@ export class Tyres {
     this.stations = rig.wheels.map((w) => ({
       id: w.station,
       steer: rackRatio(w),
+      // Convert the whole-car share to units of corner mass once. An
+      // airborne driven wheel cannot transfer its effort to an idle axle.
+      driveScale: w.driveShare === undefined ? 1 : w.driveShare * rig.wheels.length,
       hub: new Vector3(w.x, w.radius, w.z),
       radius: w.radius,
       stroke: w.stroke,
@@ -290,7 +294,7 @@ export class Tyres {
       // sidecar off course under acceleration. Bound landing spikes.
       const normalShare = this.rig.handling ? Math.min(2, load / gravity) : 1;
       const longitudinal =
-        (lock || rolled ? 0 : drive * normalShare) -
+        (lock || rolled ? 0 : drive * normalShare * w.driveScale) -
         limit(along * 32 - stop * gravity * tangent.y, drag + brake * tune.braking * normalShare);
       const lateral =
         -across * (lock ? 3 : rolled ? 6 : 17 * normalShare) +

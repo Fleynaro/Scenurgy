@@ -8,7 +8,7 @@ Sealed window panes use the [same aperture projection](../buildings/surface.ts) 
 
 ## Families
 
-- [Automobiles / Автомобили](automobiles/README.md): VAZ-2104 through VAZ-2107, one shared saloon and estate builder. Includes cockpit, engine compartment, boot, drive and damage fixtures.
+- [Automobiles / Автомобили](automobiles/README.md): [VAZ-2104 through VAZ-2107](automobiles/vaz-2105/README.md), one shared saloon and estate builder, and a separate front-drive [VAZ-2108 Samara](automobiles/vaz-2108/README.md) hatchback. Includes cockpit, engine compartment, boot, drive and damage fixtures.
 
 - [Khrushchyovka / Хрущёвка](khrushchyovka/README.md): walk-up sections, stair strips, projecting balconies, panel, plaster or masonry finishes, flat or pitched roofs.
 - [Brezhnevka / Брежневка](brezhnevka/README.md): taller lift blocks and towers with per-section offsets, projecting or recessed loggias, service roofs and shopfronts.

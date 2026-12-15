@@ -34,6 +34,8 @@ export * from "./skyscrapers";
 
 import { linkVaz2105, vazSymbols } from "./automobiles/vaz-2105";
 export * from "./automobiles/vaz-2105";
+import { linkVaz2108, samaraSymbols } from "./automobiles/vaz-2108";
+export * from "./automobiles/vaz-2108";
 
 const families = [
   khrushchyovka,
@@ -73,6 +75,7 @@ export const russiaManifest = {
   dependencies: [],
   symbols: [
     ...vazSymbols,
+    ...samaraSymbols,
     ...families.flatMap(({ type, id, label }): SymbolDefinition[] => [
       { id: key(type), kind: "type", label },
       { id: key(id), kind: "provider", label: label + " builder", outputs: [key(type)] },
@@ -105,6 +108,7 @@ export const russiaPack = {
       linkCivic(pin),
       linkSkyscrapers(pin),
       linkVaz2105(pin),
+      linkVaz2108(pin),
     ],
   },
 } satisfies AssetProviderPack;

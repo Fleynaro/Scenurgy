@@ -346,15 +346,26 @@ export function instruments(car: Car, p: VazParameters) {
       0,
     );
   }
+  // The original saloon fixtures used a 598 mm header station. Translate
+  // the complete set with the roof survey, not the instrument binnacle:
+  // a swept screen can otherwise put the visors and mirror outside the car.
+  const headerShift = car.d.roofFront - 0.598;
+  const mount = Math.min(belt + 0.49, car.d.cabinTop - 0.028 + Math.min(0, headerShift) * 0.022);
+  const visor = Math.min(belt + 0.442, car.d.cabinTop - 0.072);
   car.add(
     "cabin.insideMirror",
     "RearViewMirror",
-    [0, belt + 0.363, 0.612],
+    [0, belt + 0.363, 0.612 + headerShift],
     ["mirror", "black"],
     (m) => {
-      m.rod("black", [0, belt + 0.363, 0.627], [0, belt + 0.49, 0.569], 0.011);
-      m.box("black", [0, belt + 0.363, 0.612], [0.233, 0.067, 0.025]);
-      m.box("mirror", [0, belt + 0.363, 0.598], [0.218, 0.055, 0.008]);
+      m.rod(
+        "black",
+        [0, belt + 0.363, 0.627 + headerShift],
+        [0, mount, 0.569 + headerShift],
+        0.011,
+      );
+      m.box("black", [0, belt + 0.363, 0.612 + headerShift], [0.233, 0.067, 0.025]);
+      m.box("mirror", [0, belt + 0.363, 0.598 + headerShift], [0.218, 0.055, 0.008]);
     },
     1,
   );
@@ -362,10 +373,10 @@ export function instruments(car: Car, p: VazParameters) {
     car.add(
       base + (car.isLeft(s) ? ".leftVisor" : ".rightVisor"),
       "SunVisor",
-      [s * 0.334, belt + 0.442, 0.544],
+      [s * 0.334, visor, 0.544 + headerShift],
       ["plastic"],
       (m) => {
-        m.box("plastic", [s * 0.334, belt + 0.442, 0.544], [0.365, 0.016, 0.146]);
+        m.box("plastic", [s * 0.334, visor, 0.544 + headerShift], [0.365, 0.016, 0.146]);
       },
       0,
     );

@@ -37,7 +37,13 @@ interface Well {
 /** Register a full continuous bucket. Lining slopes from the actual curved
  * aperture to a rectangular floor; it cannot be seen outside the rocker.
  * At LOD2 the well still opens, with fewer strips and no small fittings. */
-export function well(car: Car, end: number, depth: number, liner?: Paint): Well {
+export function well(
+  car: Car,
+  end: number,
+  depth: number,
+  liner?: Paint,
+  wheelHousings = false,
+): Well {
   const front = end > 0;
   const root = front ? "engineBay" : "cargoWell";
   const trim: Paint = liner ?? (front ? "gunmetal" : "plastic");
@@ -58,6 +64,14 @@ export function well(car: Car, end: number, depth: number, liner?: Paint): Well 
   half *= front ? 0.75 : 0.84;
   const floor = Math.max(car.d.floor + 0.04, roof - Math.min(0.47, (roof - car.d.floor) * depth));
   const lower = (x: number, t: number): V => [x * half, floor, z + end * (t - 0.5) * length];
+  // On a low transverse front end the outer wings rise above the
+  // tyre. A straight line from their lip to the floor can cross the
+  // wheel; fold the walls in at the deck, then drop vertically.
+  const shelf = (x: number, t: number): V => {
+    const [, height] = lip(x * u, mix(a, b, t));
+    const [xx, , zz] = lower(x, t);
+    return [xx, height - 0.021, zz];
+  };
   car.add(root, front ? "EngineBay" : "CargoWell", [0, floor, z], ["plastic", trim], (m) => {
     const counts = m.level === 0 ? 10 : m.level === 1 ? 6 : 3;
     const bands = run(0, 1, counts);
@@ -65,23 +79,22 @@ export function well(car: Car, end: number, depth: number, liner?: Paint): Well 
       const r = bands[i + 1];
       if (r === undefined) break;
       for (const side of [-1, 1]) {
-        m.face(
-          trim,
-          [-side, 0, 0],
-          lip(side * u, mix(a, b, l)),
-          lip(side * u, mix(a, b, r)),
-          lower(side, r),
-          lower(side, l),
-        );
+        const wall = (n: V, x0: number, t0: number, x1: number, t1: number) => {
+          const l0 = lip(u * x0, mix(a, b, t0)),
+            l1 = lip(u * x1, mix(a, b, t1));
+          if (wheelHousings) m.face(trim, [0, 1, 0], l0, l1, shelf(x1, t1), shelf(x0, t0));
+          m.face(
+            trim,
+            n,
+            wheelHousings ? shelf(x0, t0) : l0,
+            wheelHousings ? shelf(x1, t1) : l1,
+            lower(x1, t1),
+            lower(x0, t0),
+          );
+        };
+        wall([-side, 0, 0], side, l, side, r);
         const stop = (side + 1) / 2;
-        m.face(
-          trim,
-          [0, 0, -side * end],
-          lip(mix(-u, u, l), mix(a, b, stop)),
-          lip(mix(-u, u, r), mix(a, b, stop)),
-          lower(mix(-1, 1, r), stop),
-          lower(mix(-1, 1, l), stop),
-        );
+        wall([0, 0, -side * end], mix(-1, 1, l), stop, mix(-1, 1, r), stop);
       }
     }
     m.face(liner ?? "plastic", [0, 1, 0], lower(-1, 0), lower(1, 0), lower(1, 1), lower(-1, 1));

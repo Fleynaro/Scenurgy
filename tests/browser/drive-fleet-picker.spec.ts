@@ -10,6 +10,7 @@ test("the driving garage selects each supported family and uses its own preset a
   await passengers.selectOption("3");
   for (const [id, label, maximum] of [
     ["russia/vaz-2105", "VAZ classics · 2104–2107", 3],
+    ["russia/vaz-2108", "VAZ-2108 · Самара", 3],
     ["vehicles/motorcycle", "Motorcycle", 2],
     ["vehicles/modular-truck", "Truck", 3],
     ["vehicles/passenger-bus", "Bus", 3],
@@ -46,6 +47,7 @@ test("the driving garage selects each supported family and uses its own preset a
 
 for (const [model, label] of [
   ["russia/vaz-2105", "VAZ classics · 2104–2107"],
+  ["russia/vaz-2108", "VAZ-2108 · Самара"],
   ["vehicles/motorcycle", "Motorcycle"],
   ["vehicles/modular-truck", "Truck"],
   ["vehicles/passenger-bus", "Bus"],

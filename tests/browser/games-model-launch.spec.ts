@@ -3,6 +3,7 @@ import { test, expect } from "./render-test";
 for (const [model, label, name] of [
   ["vehicles/modern-car", "Car", "Modern car"],
   ["russia/vaz-2105", "VAZ classics · 2104–2107", /2104.*2105.*2106.*2107/],
+  ["russia/vaz-2108", "VAZ-2108 · Самара", /2108/],
 ] as const) {
   test(`a built ${model} opens in Games, without losing its provider or geometry budget`, async ({
     page,

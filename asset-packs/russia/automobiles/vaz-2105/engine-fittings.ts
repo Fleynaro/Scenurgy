@@ -50,7 +50,7 @@ function normal(a: V, b: V): V {
  * @returns Nothing. Sweep a shared ring through each change of direction instead
  * of piling intersecting capped cylinders at the joints. Cut corners only at
  * close range. The two end rings are buried in their corresponding sockets. */
-function pipe(m: Pen, paint: Paint, radius: number, points: readonly V[], clips = false) {
+export function pipe(m: Pen, paint: Paint, radius: number, points: readonly V[], clips = false) {
   const line: V[] = [];
   const fine = close(m);
   for (const [i, p] of points.entries()) {

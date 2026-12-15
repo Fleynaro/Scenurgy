@@ -28,6 +28,9 @@ export interface DriveRig {
     /** Signed fraction of the mechanical rack angle. Omit only when the
      * nose half alone steers; explicit zero is a fixed axle, wherever fitted. */
     readonly steer?: number;
+    /** Propulsion allocation, independent of steering and braking. Set every
+     * share and sum to one, or omit all to preserve equal effort. */
+    readonly driveShare?: number;
   }[];
 }
 
@@ -209,6 +212,15 @@ export function calibrate(rig: DriveRig, options: Partial<DriveTuning>): DriveTu
           t.radius <= 2.5
         ),
     ) ||
+    (w.some((t) => t.driveShare !== undefined) &&
+      (w.some(
+        (t) =>
+          typeof t.driveShare !== "number" ||
+          !Number.isFinite(t.driveShare) ||
+          t.driveShare < 0 ||
+          t.driveShare > 1,
+      ) ||
+        Math.abs(w.reduce((sum, t) => sum + (t.driveShare ?? 0), 0) - 1) > 1e-6)) ||
     !supported(rig) ||
     !w.some(
       (front) =>

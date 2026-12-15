@@ -116,6 +116,9 @@ export interface VehicleChassis {
     readonly stroke: number;
     /** Signed fraction of steering rack angle; absent retains the normal front axle. */
     readonly steer?: number;
+    /** Propulsion allocation, independent of steering and braking. Set every
+     * share and sum to one, or omit all to preserve equal effort. */
+    readonly driveShare?: number;
     /** Parts on the hub side of a bent carrier. Signed radians around
      * chassis +Z at full station damage; no axle names inferred by a host. */
     readonly camber?: { readonly parts: readonly string[]; readonly radians: number };
