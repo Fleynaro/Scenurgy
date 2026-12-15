@@ -73,8 +73,15 @@ export function horizon(
         const values = skylineRecipe(option);
         if (!values) continue;
         const porch = option.classId === "house" || option.classId === "tavern";
-        const base = offset(lot.at, lot.yaw, 0, porch ? -0.5 : 0);
-        batch(lot.at).building(lot.id, { ...base, y: surface.groundAt(lot.at) }, lot.yaw, values);
+        // A work apron may move the home across a signed page boundary.
+        // Keep the same owner, bearing and setback as native placement.
+        const base = offset(slot.at, lot.yaw, 0, porch ? -0.5 : 0);
+        batch(slot.at).building(
+          slot.id,
+          { ...base, y: surface.groundAt(slot.at) + (slot.step ?? 0) },
+          lot.yaw,
+          values,
+        );
         break;
       }
     }

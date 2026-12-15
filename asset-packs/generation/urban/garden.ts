@@ -152,6 +152,12 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
   const slots: Slot[] = [];
   const features = garden(plan, lot.pavingWidth, lot.depth);
   const pick = (tag: string) => dice(seed, lot.id + ":" + tag);
+  const detail = lot.context.urbanDetail ?? 1;
+  const sunny = (lot.context.warmth ?? 0.53) > 0.44;
+  // Keep colour decisions common to an entire gathering place, while
+  // number of seats, opening and shade belong to individual tables.
+  const fabric = pick("awning") < 0.4 ? 0x287667 : pick("canvas") < 0.5 ? 0xbc5537 : 0xe9c06d;
+  const bloom = pick("florist") < 0.46 ? 0xe7b04b : 0xc65b58;
   const canopy = plan === "walk" ? 8.4 : plan === "pocket" ? 5.6 : 7.2;
   for (const [i, c] of features.entries()) {
     const key = "garden:" + String(i);
@@ -183,9 +189,68 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
       const n = w > 17 ? 3 : w > 9 ? 2 : 1;
       for (let j = 0; j < n; j++) {
         const centre = c.x + w * ((j + 0.5) / n - 0.5);
-        place("bench" + String(j), centre, c.z, Math.min(3, w / n), d, [{ classId: "bench" }]);
+        const pitch = w / n;
+        const span = Math.min(3, pitch);
+        place("bench" + String(j), centre, c.z, span, d, [{ classId: "bench" }]);
+        // A 3 m seat gets a distinct service bay on either side, not a bin
+        // in front of the knees. At both ends, a pedestal lamp overlooks
+        // the activity. Other gaps alternate litter baskets with bedding.
+        const gap = (pitch - span) / 2;
+        if (gap < 0.94) continue;
+        for (const side of [-1, 1]) {
+          const name = String(j) + (side > 0 ? ".east" : ".west");
+          if (pick(key + ":amenity:" + name) >= detail) continue;
+          const end = side < 0 ? j === 0 : j === n - 1;
+          const x = centre + (side * (span + gap)) / 2;
+          const plant = gap >= 1.47 && (side === 1 || pick("planter" + name) < 0.37);
+          if (end) place("lamp" + name, x, c.z, gap, d, [{ classId: "street-light" }]);
+          else if (plant)
+            place("border" + name, x, c.z, gap, d, [
+              {
+                classId: "planter",
+                params: {
+                  width: 1.04,
+                  depth: 0.87,
+                  growth: 0.38,
+                  spread: 0.13,
+                  flowering: 0.84,
+                  bloom,
+                },
+              },
+              { classId: "litter-bin" },
+            ]);
+          else if (side < 0) place("bin" + name, x, c.z, gap, d, [{ classId: "litter-bin" }]);
+        }
       }
     } else if (c.use === "focus") {
+      // Four related, independently addressable tables around a central
+      // cross. The uninterrupted promenade remains outside the focus.
+      if (
+        plan === "square" &&
+        detail > 0.25 &&
+        pick("terrace") < 0.32 * detail &&
+        w >= 7.2 &&
+        d >= 7.2
+      ) {
+        for (const i of [-1, 1])
+          for (const j of [-1, 1]) {
+            const name = (i > 0 ? "east" : "west") + (j > 0 ? "front" : "back");
+            place("terrace." + name, c.x + i * w * 0.284, c.z + j * d * 0.284, 3.02, 3.02, [
+              {
+                classId: "park-table",
+                params: {
+                  radius: 0.54,
+                  seats: 2 + Math.floor(3 * pick(name)),
+                  seatGap: 0.36,
+                  spread: 1.35,
+                  shade: sunny && (i === j || pick(name + ":shade") > 0.5),
+                  paint: fabric,
+                },
+              },
+            ]);
+          }
+        continue;
+      }
       const civic =
         pick("amenity") < 0.48 ? "fountain" : pick("ceremonial") < 0.47 ? "memorial" : "pergola";
       const anchor = plan === "play" ? (pick("game") < 0.73 ? "swing" : "climbing-frame") : civic;
@@ -231,13 +296,54 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
     } else if (c.use === "lawn" && w > 2 && d > 2) {
       const along = w > d;
       const run = along ? w : d;
-      const n = Math.min(3, Math.max(1, Math.floor(run / (plan === "walk" ? 6.7 : 8.6))));
+      const shaded = plan === "walk" || plan === "pocket";
+      const n = Math.min(
+        3 + Math.round(2 * detail),
+        Math.max(1, Math.floor(run / ((shaded ? 7 : 8.6) - detail * 2.32))),
+      );
       const target = Math.min(run / n, along ? d : w);
       // Nursery cohorts are shared across skew lots rather than baking
       // one tree or atlas for every centimetre of parcel width.
       const radius = target > 6.5 ? 1.9 : target > 4.4 ? 1.3 : 0.9;
       for (let j = 0; j < n; j++) {
         const at = run * ((j + 0.5) / n - 0.5);
+        const px = c.x + (along ? at : 0),
+          pz = c.z + (along ? 0 : at);
+        const cellWidth = along ? run / n : w,
+          cellDepth = along ? d : run / n;
+        // Reserve one adjacent-to-path chair group in flanking meadows.
+        // Do not replace the median canopy of an avenue with café tables.
+        if (
+          shaded &&
+          Math.abs(c.x) > 3 &&
+          target >= 4 &&
+          j === Math.floor(n / 2) &&
+          pick(key + ":rest") < 0.84 * detail &&
+          (plan === "pocket" || n >= 2)
+        ) {
+          const shift = Math.sign(c.x) * (cellWidth / 2 - 1.92);
+          place("table" + String(j), px - shift, pz, 3.64, 3.64, [
+            {
+              classId: "park-table",
+              params: {
+                seats: 3 + Math.floor(3 * pick(key + ":company")),
+                spread: 1.55,
+                shade: sunny,
+                paint: fabric,
+              },
+            },
+          ]);
+          if (cellWidth >= 6.7)
+            place(
+              "border" + String(j),
+              px + Math.sign(c.x) * (cellWidth / 2 - 1.41),
+              pz,
+              2.6,
+              cellDepth,
+              [{ classId: "shrub", params: { height: 0.93, radius: 0.82, depth: 0.76 } }],
+            );
+          continue;
+        }
         const plant: Kind[] = [];
         if (target >= 3.1 && (plan === "walk" || pick(key + ":" + String(j)) > 0.23))
           plant.push({

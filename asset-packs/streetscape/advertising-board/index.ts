@@ -38,7 +38,9 @@ function poster(w: Assembly, p: Values<typeof controls>, y: number) {
   const ink = new Lettering(w, "poster", [0, y, 0.11], 1);
   const label = new Lettering(w, "title", [width * 0.25, y, 0.116], 1);
   const x = -width * 0.245;
-  ink.disk("sun", "warning", [x, h * 0.14], k * 0.31);
+  if (p.artwork === "skyline") ink.block("window", "warning", [x, h * 0.043], k * 0.87, k * 0.82);
+  else if (p.artwork === "festival") ink.disk("globe", "warning", [x, 0], k * 0.242);
+  else ink.disk("sun", "warning", [x, h * 0.14], k * 0.31);
   // A second plane keeps strokes from flickering over the pigmented sun.
   const motifs = new Lettering(w, "motif", [x, y, 0.114], k);
   switch (p.artwork) {
@@ -93,29 +95,106 @@ function poster(w: Assembly, p: Values<typeof controls>, y: number) {
       }
       break;
   }
-  // A bespoke three-letter logotype, proportionally spaced. The title is
-  // always contained in the right column, including portrait placements.
+  // Letter proportions live in a unit em square, not a canvas font.
+  // Display content survives offline rendering and uses the same painted
+  // geometry budget for a typographic panel and a scenic travel board.
+  const word =
+    p.artwork === "summit"
+      ? "VIA"
+      : p.artwork === "coast"
+        ? "SEA"
+        : p.artwork === "skyline"
+          ? "LOFT"
+          : "LIVE";
   const l = width * 0.385,
     t = k * 0.285;
-  label.line(
-    "v",
-    "paint",
-    k * 0.043,
-    [-l * 0.5, t * 0.65],
-    [-l * 0.35, -t * 0.39],
-    [-l * 0.21, t * 0.65],
-  );
-  label.line("i", "paint", k * 0.043, [-l * 0.061, t * 0.65], [-l * 0.061, -t * 0.39]);
-  label.line(
-    "a",
-    "paint",
-    k * 0.043,
-    [l * 0.11, -t * 0.39],
-    [l * 0.29, t * 0.65],
-    [l * 0.47, -t * 0.39],
-  );
-  label.line("bar", "paint", k * 0.038, [l * 0.18, -t * 0.08], [l * 0.41, -t * 0.08]);
-  label.block("strap", "warning", [0, -t * 0.91], l, k * 0.055);
+  const step = l / word.length,
+    thin = Math.min(step * 0.166, k * 0.046);
+  for (let j = 0; j < word.length; j++) {
+    const glyph = word[j],
+      x = (j + 0.5) * step - l * 0.5;
+    const trace = (id: string, ...points: readonly [number, number][]) => {
+      label.line(
+        String(j) + "." + id,
+        "paint",
+        thin,
+        ...points.map(([u, v]): [number, number] => [
+          x + u * step * 0.335,
+          v * t * 0.55 + t * 0.084,
+        ]),
+      );
+    };
+    switch (glyph) {
+      case "E":
+        trace("outline", [1, 1], [-1, 1], [-1, -1], [1, -1]);
+        trace("mid", [-1, 0], [0.72, 0]);
+        break;
+      case "S":
+        trace(
+          "arch",
+          [0.86, 0.83],
+          [0.64, 1],
+          [-0.57, 1],
+          [-1, 0.67],
+          [-1, 0.33],
+          [-0.6, 0.1],
+          [0.55, -0.12],
+          [1, -0.4],
+          [1, -0.7],
+          [0.61, -1],
+          [-0.65, -1],
+          [-1, -0.77],
+        );
+        break;
+      case "F":
+        trace("cap", [-1, -1], [-1, 1], [1, 1]);
+        trace("mid", [-1, 0], [0.69, 0]);
+        break;
+      case "T":
+        trace("cap", [-1, 1], [1, 1]);
+        trace("stem", [0, 1], [0, -1]);
+        break;
+      case "O":
+        trace(
+          "ring",
+          [-0.52, -1],
+          [-1, -0.65],
+          [-1, 0.65],
+          [-0.52, 1],
+          [0.52, 1],
+          [1, 0.65],
+          [1, -0.65],
+          [0.52, -1],
+          [-0.52, -1],
+        );
+        break;
+      case "L":
+        trace("stem", [-1, 1], [-1, -1], [1, -1]);
+        break;
+      case "I":
+        trace("stem", [0, 1], [0, -1]);
+        break;
+      case "V":
+        trace("joint", [-1, 1], [0, -1], [1, 1]);
+        break;
+      case "A":
+        trace("joint", [-1, -1], [0, 1], [1, -1]);
+        trace("bar", [-0.63, -0.31], [0.63, -0.31]);
+        break;
+    }
+  }
+  if (p.artwork === "festival") {
+    for (let j = 0; j < 11; j++)
+      label.block(
+        "pulse." + String(j),
+        "warning",
+        [((j - 5) * l) / 11, -t * 0.92],
+        l * 0.036,
+        k * (0.026 + 0.093 * sample(p.seed, "pulse" + String(j))),
+      );
+  } else if (p.artwork === "coast") {
+    label.line("swell", "warning", k * 0.041, [-l * 0.49, -t], [0, -t * 0.78], [l * 0.49, -t]);
+  } else label.block("strap", "warning", [0, -t * 0.91], l, k * 0.055);
 }
 
 /** Independently placed boulevard sign or roof-mounted advertising frame. */

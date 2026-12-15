@@ -198,6 +198,47 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     return result;
   }
   const draw = pick("destination");
+  const detail = lot.context.urbanDetail ?? 1;
+  // Leave service and crossing addresses alone. A billboard uses one
+  // bounded kerb bay facing the road, never the clear pedestrian lane.
+  if (
+    use === "commercial" &&
+    !lot.exposed &&
+    !lot.court &&
+    lot.kerbReach > 0 &&
+    half >= 3.5 &&
+    band >= 1.15 &&
+    (lot.context.gothic ?? 0) < 0.6 &&
+    pick("poster") < (major ? 0.56 : 0.23) * detail
+  ) {
+    const tall = lot.centerScore > 0.58 && pick("vertical") < 0.47;
+    const summit = pick("travel") < 0.5;
+    const warm = (lot.context.warmth ?? 0.5) > 0.6;
+    const coast = pick("waterfront") < (warm ? 0.75 : 0.25);
+    const art = tall ? "skyline" : summit ? (coast ? "coast" : "summit") : "festival";
+    const width = tall ? 3.25 : Math.min(5, Math.floor((half - 0.1) * 4) / 4);
+    place("billboard", -side * inner, half, [
+      {
+        classId: "advertising-board",
+        params: {
+          width,
+          height: tall ? 4.25 : 2.25,
+          artwork: art,
+          pair: width >= 4.75 && major,
+          clearance: tall ? 2.2 : major ? 3.9 : 2.9,
+          blue: tall
+            ? 0x383958
+            : art === "festival"
+              ? 0x943b39
+              : art === "coast"
+                ? 0x17667d
+                : 0x164533,
+          warning: tall ? 0xf88a3f : art === "summit" ? 0xdf6b38 : 0xfaca50,
+        },
+      },
+    ]);
+    return result;
+  }
   // A shop needs cycle parking; a threshold on a factory does not need a
   // bench, a memorial or a shelter. Leave some frontages completely quiet.
   if (park || (use === "apartment" && draw < 0.63) || (use === "commercial" && draw < 0.35))

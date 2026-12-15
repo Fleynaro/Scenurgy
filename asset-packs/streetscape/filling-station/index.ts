@@ -180,6 +180,59 @@ function frontage(w: Assembly, p: Station, span: number) {
     w.box("market", "band", "transom", "paint", [0, 2.56, -5.69], [2.1, 0.072, 0.059], { last: 1 });
     legend(new Lettering(w, "market.sign", [0, 3.965, -5.329], 1), "STOP", "paint", 1.74, 0.3);
     w.datum("entry", [0, 0.12, -5.62]);
+    // A zebra across the clear 4.6 m between the pump kerbs and the
+    // shop. Extend to one verge opposite the price pylon; a single turn
+    // reaches the entrance without a footpath through a pump or column.
+    if (p.markings) {
+      const side = p.signRight ? -1 : 1;
+      const n = Math.floor((span / 2 - 0.42) / 0.84);
+      const engrave = (key: string, x: number, z: number, width: number, length: number) => {
+        w.box("crossing", "band", key, "paint", [x, 0.125, z], [width, 0.01, length], {
+          last: 1,
+          solid: false,
+        });
+      };
+      for (let j = 0; j < n; j++)
+        engrave("stripe." + String(j), side * (0.37 + j * 0.84), -3.4, 0.41, 1.45);
+      for (const sign of [-1, 1]) {
+        engrave(
+          "lane." + String(sign),
+          side * (span / 2 - (sign === 1 ? 0.22 : 1.49)),
+          3.895,
+          0.1,
+          14.13,
+        );
+        engrave("door." + String(sign), sign * 0.83, -4.71, 0.087, 1.66);
+      }
+      // A low kerbed landing and two warning posts define the door without
+      // raising the entire forecourt or narrowing the side vehicle lanes.
+      w.box("market", "base", "landing", "stone", [0, 0.17, -5.33], [width - 0.21, 0.1, 0.73], {
+        last: 1,
+      });
+      for (const sign of [-1, 1]) {
+        const x = sign * (width * 0.5 - 0.68);
+        w.rod(
+          "market",
+          "post",
+          "guard." + String(sign),
+          "warning",
+          [x, 0.12, -4.85],
+          [x, 1, -4.85],
+          0.086,
+          { last: 1 },
+        );
+        w.rod(
+          "market",
+          "collar",
+          "ring." + String(sign),
+          "trim",
+          [x, 0.73, -4.85],
+          [x, 0.82, -4.85],
+          0.089,
+          { last: 0 },
+        );
+      }
+    }
   }
   if (!p.pylon) return;
   const h = p.boardHeight,

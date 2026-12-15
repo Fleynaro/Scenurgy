@@ -4,6 +4,7 @@ import { expand, pointBounds, touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
 import { gardenStock, groundUse, openUse, type Plan } from "./garden";
 import { civicFrontage } from "./civic";
+import { siteUse } from "./worksites";
 import { homestead } from "./homestead";
 import { pavementRise } from "./forecourt";
 import { offset } from "./metric";
@@ -87,6 +88,8 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const landmark = civicFrontage(lot, input.map.seed);
   if (landmark && !park) options.unshift(landmark);
   const primary = options[0]?.classId ?? "house";
+  const site = !landmark && !park && siteUse(lot, primary, input.map.seed, step);
+  if (site) return site;
   if (!park && primary === "house" && step) {
     const home = homestead(lot, input.map.seed, step);
     if (home) return home;
