@@ -263,3 +263,16 @@ inside of that coarse apron. Shared endpoint rates join neighbouring cells.
 The ordinary 4 m perimeter always wins on contact with resident pages. See
 [actual yards](../../../tests/integration/vector/cultivation.test.ts) and
 [worst-case field apron](../../../tests/integration/vector/crop-apron.test.ts).
+
+
+### Natural plant cover
+
+`plantCover` in [0, 1] applies to natural, unpinned plant roots inside
+`forest` or `field`. Omit it to follow the effective density, including
+legacy density-zero clearings. Set it explicitly to zero to omit those
+plants, not their underlying soil or rock outcrops. A reserve can combine
+`density: 0` with `plantCover: 0.34` without admitting residential infill.
+No new role, town grade or hardscape follows from this setting. Existing
+terrain, water and reservation checks still apply. The same crown stream
+feeds nearby pages and distant silhouettes. Optional verge furniture and
+authored objects use their own controls.

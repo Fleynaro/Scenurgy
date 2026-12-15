@@ -44,6 +44,7 @@ const AXES = [
   "urbanSpread",
   "urbanRelief",
   "cultivation",
+  "plantCover",
 ];
 const LEGAL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/u;
 const LEGAL_CONTROL = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;

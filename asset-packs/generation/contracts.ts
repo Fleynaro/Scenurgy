@@ -25,6 +25,9 @@ export type Context = Readonly<{
   urbanRelief?: number;
   /** Arable coverage of field areas; zero leaves natural meadows. */
   cultivation?: number;
+  /** Forest and field plants only. Omit to inherit density; zero clears
+   * natural growth without changing mineral outcrops or development. */
+  plantCover?: number;
   [key: string]: number | string | undefined;
 }>;
 export type Need = Readonly<{

@@ -79,6 +79,7 @@ const axes = [
   "urbanSpread",
   "urbanRelief",
   "cultivation",
+  "plantCover",
   "cost",
   "warmth",
   "snow",
@@ -94,6 +95,7 @@ const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
   urbanSpread: "Urban spread",
   urbanRelief: "Urban relief",
   cultivation: "Field cultivation",
+  plantCover: "Natural plant cover",
 };
 /** Each local attribute inherits independently. Never normalize the axes into a style choice. */
 export function Mix({

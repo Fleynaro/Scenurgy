@@ -809,7 +809,7 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
           [-1200, -880],
           [-1580, -1510],
         ],
-        { density: 0, warmth: 0.35 },
+        { density: 0, warmth: 0.35, plantCover: 0.34 },
       ),
       area(
         "North-ferry",

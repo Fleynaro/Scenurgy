@@ -108,6 +108,13 @@ function choose(
     field.waterAt(p) !== undefined
   )
     return;
+  // A literal meadow or forest can be a no-build reserve. Use only an
+  // explicit override: a legacy map's density-zero clearing must remain
+  // a clearing. No spill over the contour or into an ordinary city block.
+  const woodland = mask.forest <= 0;
+  const cover = woodland || mask.field <= 0 ? context.plantCover : undefined;
+  const plants = cover ?? density;
+  if (!plants && (!density || canopy)) return;
   const y = field.groundAt(p),
     grove = fade(mask.forest, 19),
     fieldEdge = fade(mask.field, 10);
@@ -118,7 +125,7 @@ function choose(
   const soil = clamp(0.55 + 0.45 * noise(seed ^ 97, p.x, p.z, 19));
   const probability = canopy
     ? (0.012 + stand * (0.58 + 0.25 * soil) + 0.15 * moisture * fade(mask.wet, 21)) *
-      fade(y - 39, 17)
+      (woodland && cover !== undefined ? fade(y - 54, 37) : fade(y - 39, 17))
     : 0.12 + 0.22 * soil + 0.12 * grove + 0.27 * fieldEdge;
   // A cultivated field is not a random meadow: keep full-grown trees on
   // its hedgerows. Reuse normal canopy cohorts, reservations and distant
@@ -134,7 +141,11 @@ function choose(
     ? probability * (1 - farm.mix) +
       farm.mix * (canopy ? 0.77 * farm.foliage : 0.035 + 0.63 * farm.foliage)
     : probability + 0.35 * edge * (1 - grove) * fade(y - 27, 19);
-  if (dice(seed, key + ":occupied") >= (rate * density * (1 - mask.urbanity) ** 2) / 0.63) return;
+  // Defer the final gate only where flora and minerals use different
+  // rates. Keep the original site addresses, ancestry and LOD decisions.
+  const ticket = dice(seed, key + ":occupied");
+  const ceiling = canopy ? plants : Math.max(plants, density);
+  if (ticket >= (rate * ceiling * (1 - mask.urbanity) ** 2) / 0.63) return;
   const dx = field.groundAt({ x: p.x + 1, z: p.z }) - field.groundAt({ x: p.x - 1, z: p.z });
   const dz = field.groundAt({ x: p.x, z: p.z + 1 }) - field.groundAt({ x: p.x, z: p.z - 1 });
   const slope = Math.hypot(dx, dz) / 2;
@@ -156,6 +167,8 @@ function choose(
         : roll < rock + 0.16 + 0.22 * stand
           ? "shrub"
           : "grass";
+  const actual = classId === "rock" ? density : plants;
+  if (actual < ceiling && ticket >= (rate * actual * (1 - mask.urbanity) ** 2) / 0.63) return;
   if (
     mask.road < reserve[classId] + 2 ||
     mask.settlement < reserve[classId] ||
@@ -377,10 +390,10 @@ export function* planting(
           continue;
         const context = input.contextAt(p);
         const density = context.density ?? 0.63;
-        if (!density) continue;
+        if (!density && !context.plantCover) continue;
         const site = choose(p, map.seed, id, canopy, density, field, context);
         if (!site) {
-          if (urbanVerge && !canopy && (context.urbanDetail ?? 1) > 0)
+          if (density && urbanVerge && !canopy && (context.urbanDetail ?? 1) > 0)
             yield* volunteer(input, field, p, id, density, blockers);
           continue;
         }
