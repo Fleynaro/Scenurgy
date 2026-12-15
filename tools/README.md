@@ -9,6 +9,8 @@
 [Evidence replay checker](check-replay-evidence.mjs) requires both dev and production positive and negative oracle JSON files and rejects infrastructure failures instead of treating every nonzero exit as a valid negative control. Browser evidence can also be replayed via reproduce.mjs: it checks exact Git revision, lock SHA-256, clean checkout, Node/platform and named browser profile/version before running the real fixture with its recorded seed. It is an initial fixture-specific reproduction protocol; GPU/driver and later generation schedules still require richer evidence.
 
 [Provider fixture commands](provider-fixtures/README.md) select a real builder/case, check independent headless geometry and run isolated production Chromium capture for human review without accepting baselines.
+[Private Lambda mesh intake](lambda-remake/README.md) verifies one owner-supplied GLB offline.
+
 [Human-base extraction](human-bases/README.md) reproduces the attributed CC0 Studio source cages and optional anatomical data offline.
 
 [Gait calibration](../asset-packs/animations/kinematics/README.md#calibrating-level-walking-and-running) compares [live procedural markers](gait-probe.ts) to [offline CMU ASF/AMC measurements](gait-reference.py). Neither tool ships with the game.

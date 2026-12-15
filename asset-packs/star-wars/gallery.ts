@@ -27,6 +27,7 @@ import { arc170Gallery } from "./spacecraft/ships/arc-170";
 import { firesprayGallery } from "./spacecraft/ships/slave-i";
 import { torrentGallery } from "./spacecraft/ships/v19-torrent";
 import { xWingGallery } from "./spacecraft/ships/x-wing";
+import { remakeGallery } from "./spacecraft/ships/lambda-remake/gallery";
 import { lambdaGallery } from "./spacecraft/ships/lambda";
 import { yWingGallery } from "./spacecraft/ships/y-wing";
 import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
@@ -158,6 +159,9 @@ const cards: readonly GalleryBuilder[] = [
   airframe(tieFighterGallery, "fighter"),
   airframe(tieInterceptorGallery, "interceptor"),
   airframe(tieBomberGallery, "bomber"),
+  ...stagedGallery([airframe(remakeGallery, "lambda")], ({ gearTravel, fold }) => ({
+    profile: gearTravel === 100 && typeof fold === "number" && fold >= 60 ? "deck" : "orbit",
+  })),
   // Extended feet alone should not put the deck through deployed wings.
   ...stagedGallery([airframe(lambdaGallery, "lambda")], ({ gear, fold }) => ({
     profile: gear === true && typeof fold === "number" && fold >= 60 ? "deck" : "orbit",

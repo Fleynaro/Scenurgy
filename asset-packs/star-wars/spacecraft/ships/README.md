@@ -15,6 +15,8 @@ are independent Models cards and SDK builds. Both accept the [same flight deck](
 
 The [Lambda-class T-4a Shuttle](lambda/README.md) has a fixed fin, two folding wings and a forward boarding stair between the flight deck and passenger bay.
 
+The separate [Lambda mesh remake](lambda-remake/README.md) is an experiment with independently articulated reference geometry and procedural finishes. The adapted geometry carries a [separate noncommercial, share-alike license](lambda-remake/LICENSE.mesh.md).
+
 The [V-19 Torrent](v19-torrent/README.md) has a single furnished pilot station, three linked moving foils and an optional full-size service well in the fixed shoulder.
 
 The [T-65 X-wing](x-wing/README.md) has four adjustable S-foils, its own cockpit, and a well for an independent astromech.

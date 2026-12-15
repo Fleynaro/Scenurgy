@@ -10,6 +10,7 @@ import nimbus from "./ships/alpha3-vwing/flight";
 import delta from "./ships/delta-7/flight";
 import eta from "./ships/eta-2-jedi-starfighter/flight";
 import n1 from "./ships/naboo-n1-starfighter/flight";
+import remake from "./ships/lambda-remake/flight";
 import lambda from "./ships/lambda/flight";
 import firespray from "./ships/slave-i/flight";
 import laat from "./ships/laat/flight";
@@ -42,6 +43,7 @@ const drawings: readonly FlightDrawing[] = [
   eta,
   n1,
   lambda,
+  remake,
   firespray,
   laat,
   falcon,

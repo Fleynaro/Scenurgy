@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "lambda-remake",
+      "preset": 0,
+      "file": "flight.jpg",
+      "camera": [
+        -35,
+        10.6,
+        46,
+        0,
+        4.7,
+        0,
+        0.65
+      ],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda-remake",
+      "preset": 1,
+      "file": "arrival.jpg",
+      "camera": [
+        25,
+        6.6,
+        35,
+        0,
+        9.95,
+        0.5,
+        0.57
+      ],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda-remake",
+      "preset": 1,
+      "file": "ramp.jpg",
+      "camera": [
+        -9.6,
+        2.4,
+        19,
+        0,
+        3.8,
+        5.3,
+        0.56
+      ],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda-remake",
+      "preset": 2,
+      "file": "transition.jpg",
+      "camera": [
+        1,
+        7.2,
+        54,
+        0,
+        9.1,
+        -0.5,
+        0.56
+      ],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda-remake",
+      "preset": 0,
+      "file": "aft.jpg",
+      "camera": [
+        27,
+        8.4,
+        -45,
+        0,
+        4.9,
+        0,
+        0.69
+      ],
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}
