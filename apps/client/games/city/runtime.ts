@@ -13,7 +13,8 @@ import type { DrivePhysics } from "../drive/physics";
 import type { DrivePose, DriveSpawn } from "../drive/physics-contract";
 import { isDriverSeat, type DriveVehicle } from "../drive/vehicle";
 import { cityAvatar } from "./avatar";
-import { compileBoarding, compilePedestrian } from "./boarding";
+import { compileBoarding } from "./boarding";
+import { streetGait } from "./street-gait";
 import { distance, frontDoor, planApproach, type Approach } from "./door";
 import { footSpeed, parkedBlock, walkingDecks, standAt, stepWalk, type WalkPose } from "./walk";
 
@@ -101,17 +102,15 @@ export function streetPlay(
   });
   const pilot = seats[0]?.actor;
   if (!pilot) throw Error("No city driver");
-  const pedestrian = compilePedestrian(pilot.rig);
+  const pedestrian = streetGait(pilot.rig);
   const avatar = cityAvatar(scene, pilot);
   const walkEye = new DriveCamera(camera, footBody);
   for (const { car } of fleet) car.driverVisible(false);
   let walker = start;
   let facing = start.yaw;
   let speed = 0;
-  let stridePhase = 0;
   let sprint = 0;
   const jumping = new JumpTrack();
-  let seconds = 0;
   let active = 0;
   let mode: CityMode = "walking";
   let transition: Transition | undefined;
@@ -246,8 +245,9 @@ export function streetPlay(
       door.latch
         ? { pivot: door.hinge.pivot, latch: door.latch, radians: door.hinge.radians }
         : undefined,
-      pedestrian.atPhase(stridePhase, entering ? speed : 0, seconds),
+      pedestrian.pose,
     );
+    pedestrian.reset();
     chosen.physics.park();
     park(index, pose, chosen.vehicle.rig);
     chosen.eyes.chase();
@@ -330,14 +330,10 @@ export function streetPlay(
           yaw: walkEye.heading(facing),
         };
     const next = stepWalk(ground, walker, drive, dt, solids);
-    // Integrate only actual distance in this tick's gait. Retiming all past
-    // metres at sprint cadence would teleport the supporting foot on Shift.
-    const travel = Math.hypot(next.x - walker.x, next.z - walker.z);
-    stridePhase = (stridePhase + travel / pedestrian.stride(next.speed)) % 1;
-    seconds += dt;
     speed = next.speed;
+    jumping.landed(next.elevated?.vy !== undefined);
+    pedestrian.step(walker, next, dt, jumping.cue, !!target);
     walker = next;
-    jumping.landed(walker.elevated?.vy !== undefined);
     if (approach && target) {
       if (next.blocked || next.elevated) {
         approach = undefined;
@@ -373,7 +369,7 @@ export function streetPlay(
     avatar.root.position.set(walker.x - origin[0], walker.y, walker.z - origin[1]);
     avatar.root.rotation.y = walker.yaw;
     avatar.root.scaling.setAll(1);
-    avatar.solve(pedestrian.atPhase(stridePhase, speed, seconds, walker.elevated, jumping.cue));
+    avatar.solve(pedestrian.pose);
   }
 
   return {
@@ -438,7 +434,8 @@ export function streetPlay(
       active = 0;
       walker = start;
       facing = start.yaw;
-      speed = stridePhase = seconds = sprint = 0;
+      speed = sprint = 0;
+      pedestrian.reset();
       jumping.reset();
       walkEye.chase();
       pedals.clear();

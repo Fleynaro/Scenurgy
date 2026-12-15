@@ -80,3 +80,29 @@ The independent sweep samples both ends of each score at intervals of at most 1/
 [Worker preparation](../../apps/client/gallery/gallery.worker.ts) caches up to 181 samples at 30 Hz, further limited by a palette and track budget. The [preview adapter](../../apps/client/gallery/preview-motion.ts) compiles one interactive program on the host as well, to support immediate arbitrary seeks, live observations and cache misses. Superseding an edit releases its job. The solver reuses the bind hierarchy, compiled integrals and joint workspaces but returns independently retainable frame arrays. Each score has bounded work. Very dense simultaneous constraints still need profiling. Production hosts should reserve exact samples for interaction and use [adaptive sampling](../../packages/asset-runtime/motion.ts) for background actors. Babylon applies [GPU skinning and sparse face updates](../../apps/client/gallery/rendering/rig.ts) to the selected geometry tier. OpenTelemetry records the bake span, provider version, seed, frame and diagnostic counts with debug and trace messages.
 
 [Animal motions](animals/README.md) share the score contract and target non-human skeletons.
+
+### Moving between walking and running
+
+[City Sandbox](../../apps/client/games/city/street-gait.ts) applies a small
+[footwork pass](kinematics/footwork.ts) during **straight** speed changes.
+One shared phase consumes accepted travel at the current stride length.
+Left/right midstance are 0/0.5. Use `compileFootwork(joints)` per actor;
+`solve` observes absolute metres, radians and the speed increment this tick.
+Allow each stance to finish and fade its correction through swing. Reset
+on a teleport, turn, collision or when another solver takes control. No stance
+logic is applied to a jump, a stop or an independently planned door approach.
+
+The two-link solve holds the ankle in world XZ while feasible. It preserves
+sampled ankle height and foot pitch, not an independent per-shoe terrain
+estimate. Acceleration loads the stance leg, lowers the pelvis and pitches
+the trunk, without moving the collision root. The host owns the fixed-step
+clock; the shared base loops stay seekable, but a live transfer must replay
+from reset. No extra meshes, captured clips or material variants are involved.
+
+Run `npx vitest run tests/integration/assets/stride-transfer.test.ts tests/unit/city-walk.test.ts`.
+The browser smoke path is `tests/browser/city-sandbox.spec.ts`.
+`npx vite-node tools/motion-calibration/transfer.ts` runs the previous and new
+transfer policies with identical inputs, recording heading time, movement
+across the body axis, pelvic travel, shoulder–pelvis angle and centre-plant
+slip at 120 Hz. Compare mean and peak displacement and sample counts; these
+are per-tick ankle metrics, not total sole drift or a motion-capture match.

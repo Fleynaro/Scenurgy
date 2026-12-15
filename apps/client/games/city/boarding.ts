@@ -72,6 +72,8 @@ interface Stride {
   (distance: number, speed: number, seconds: number, air?: AirPose): Pose;
   /** Full left-to-left period in metres for distance integration. */
   stride(speed: number): number;
+  /** Share the exact walk/run blend with post-sample contact correction. */
+  runWeight(speed: number): number;
   /** Blend both cycles at one shared fraction, not two unrelated footfalls. */
   atPhase(phase: number, speed: number, seconds: number, air?: AirPose, cue?: JumpCue): Pose;
 }
@@ -218,7 +220,7 @@ export function compilePedestrian(rig: AssetRig): Stride {
   const sample = Object.assign(
     (distance: number, speed: number, seconds: number, air?: AirPose) =>
       atPhase(distance / stride(speed), speed, seconds, air),
-    { stride, atPhase },
+    { stride, atPhase, runWeight: fast },
   );
   pedestrians.set(rig, sample);
   return sample;

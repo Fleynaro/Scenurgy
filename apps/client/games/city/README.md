@@ -38,8 +38,20 @@ actual F interaction, handbraking and return to walking in one session.
 ## Walking, sprinting and jumping
 
 Holding or releasing Shift eases the commanded speed over 460 or 390 ms.
-The calibrated walk and run still share one phase, advanced only by actual
-distance moved. No fixed frame counter or reset at the change of speed.
+[On-foot movement](street-gait.ts) blends the calibrated walk and run on a
+single phase advanced by the distance accepted by [collision](walk.ts).
+The [contact pass](../../../../asset-packs/animations/kinematics/footwork.ts)
+corrects foot placement and body weight during **straight** pace changes.
+It uses absolute coordinates and changes only the applied palette. Idle
+starts, turning, boarding, large steps, unloaded chunks and jumps cancel
+this correction and use the ordinary sample. Steering, collision and the
+airborne solver remain independent.
+
+Reproduce with `npx vitest run tests/integration/assets/stride-transfer.test.ts`
+and `npx vite-node tools/motion-calibration/transfer.ts`. The latter compares
+both policies on the same actual pedestrian at 120 Hz; the motion is not
+warped to the reference. The test covers level ground, not foot adaptation on
+slopes; no new independent terrain query is made for a shoe.
 
 Jumping has a short preparation, a velocity- and clearance-driven tuck,
 then contact absorption and recovery. Crouch/arm swing are fitted to the
