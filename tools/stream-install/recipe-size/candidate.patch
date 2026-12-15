@@ -1,0 +1,320 @@
+--- a/asset-packs/streetscape/construction/provider.ts
++++ b/asset-packs/streetscape/construction/provider.ts
+@@ -7 +7 @@
+-  sealAssetRecipe,
++  sealAssetRecipeAndSize,
+@@ -163 +163 @@
+-      const value = await sealAssetRecipe({
++      const { value, bytes } = await sealAssetRecipeAndSize({
+@@ -173 +173 @@
+-      if (new TextEncoder().encode(canonicalAssetRecipe(value)).length > input.budget.bytes)
++      if (bytes > input.budget.bytes)
+--- a/packages/asset-sdk/index.ts
++++ b/packages/asset-sdk/index.ts
+@@ -47,0 +48 @@
++  sealAssetRecipeAndSize,
+--- a/packages/asset-sdk/recipe.ts
++++ b/packages/asset-sdk/recipe.ts
+@@ -2,0 +3 @@
++  canonicalHashAndSize,
+@@ -71,0 +73,8 @@
++const domain = "scenurgy.recipe.v1";
++
++/** @param value - Source data. @returns A private snapshot after the data-only check. */
++function snapshot<Prepared extends Omit<PreparedAsset, "digest">>(value: Prepared): Prepared {
++  canonicalAssetRecipe(value);
++  return structuredClone(value);
++}
++
+@@ -79 +88 @@
+-  return canonicalHash(["scenurgy.recipe.v1", recipe], assetRecipeLimits);
++  return canonicalHash([domain, recipe], assetRecipeLimits);
+@@ -91,2 +100 @@
+-  canonicalAssetRecipe(value); // Establish the data-only boundary before cloning.
+-  const recipe = structuredClone(value);
++  const recipe = snapshot(value);
+@@ -94,0 +103,50 @@
++
++// Wrapper and inserted field are pure ASCII. Compute the constants using the
++// actual domain and grammar: remove the null operand, replace the two object
++// braces around the new field by exactly one comma. Sorting moves that comma
++// but cannot change its cost; Unicode in the operand was counted by the hash.
++const envelopeBytes = JSON.stringify([domain, null]).length - 4;
++const digestBytes = JSON.stringify({ digest: "0".repeat(64) }).length - 1;
++const measuredFields = [
++  "provider",
++  "outputType",
++  "recipeVersion",
++  "packageDigest",
++  "catalog",
++  "dependencyFingerprint",
++  "construction",
++  "settings",
++];
++
++/**
++ * Measure the sealed byte charge on the same private snapshot the SDK hashes.
++ * The fast path is limited to the exact V1 settings envelope. No mutable data
++ * from a previous job, no cached string and no caller-provided size is trusted.
++ * @param value - Unsigned provider input; the usual data-only check precedes cloning.
++ * @returns Detached seal and its exact canonical UTF-8 cost, not the size of a hash.
++ */
++export async function sealAssetRecipeAndSize<Prepared extends Omit<PreparedAsset, "digest">>(
++  value: Prepared,
++): Promise<{ readonly value: Prepared & { readonly digest: string }; readonly bytes: number }> {
++  const recipe = snapshot(value);
++  const { digest, bytes } = await canonicalHashAndSize([domain, recipe], assetRecipeLimits);
++  const sealed = { ...recipe, digest };
++  const size = bytes - envelopeBytes + digestBytes;
++  // Admission of [domain, recipe] proved every nested descriptor and value.
++  // The new root adds one node, whereas the accepted array added two, and
++  // no subtree is deeper. Only root field count and total bytes may grow.
++  // Keep the old walk on overflow to preserve the exact JSON pointer and
++  // classification, and on any unfamiliar schema (including an old digest).
++  const measured =
++    recipe.recipeVersion === 1 &&
++    Object.getPrototypeOf(recipe) === Object.prototype &&
++    Object.keys(recipe).length === measuredFields.length &&
++    measuredFields.every((name) => Object.hasOwn(recipe, name)) &&
++    measuredFields.length + 1 <= assetRecipeLimits.maxObjectFields &&
++    /^[a-f0-9]{64}$/u.test(digest) &&
++    size <= assetRecipeLimits.maxBytes;
++  return {
++    value: sealed,
++    bytes: measured ? size : new TextEncoder().encode(canonicalAssetRecipe(sealed)).byteLength,
++  };
++}
+--- a/packages/contracts/index.ts
++++ b/packages/contracts/index.ts
+@@ -6,0 +7 @@
++  canonicalHashAndSize,
+--- a/packages/contracts/values/canonical.ts
++++ b/packages/contracts/values/canonical.ts
+@@ -225,0 +226,5 @@
++  return hex(digest);
++}
++
++/** @param digest - The exact Web Crypto result. @returns Lowercase hexadecimal SHA-256. */
++function hex(digest: ArrayBuffer): string {
+@@ -227,0 +233,18 @@
++
++/**
++ * Internal companion for callers that must also account for the canonical
++ * envelope. The length is observed on the very buffer handed to Web Crypto,
++ * not computed by a second traversal of a potentially changed input.
++ * @param input - A canonicalizable value, validated before any asynchronous work.
++ * @param limits - The same finite admission policy used by canonicalHash.
++ * @returns The normal hexadecimal digest and exact preimage byte count.
++ */
++export async function canonicalHashAndSize(
++  input: unknown,
++  limits: InputLimits = defaultInputLimits,
++): Promise<{ readonly digest: string; readonly bytes: number }> {
++  const bytes = encoder.encode(canonicalJson(input, limits));
++  const size = bytes.byteLength;
++  const digest = await crypto.subtle.digest("SHA-256", bytes);
++  return { digest: hex(digest), bytes: size };
++}
+--- /dev/null
++++ b/tests/unit/sealed-recipe-size.test.ts
+@@ -0,0 +1,200 @@
++import { createHash } from "node:crypto";
++import { expect, it } from "vitest";
++import {
++  assetRecipeLimits,
++  canonicalAssetRecipe,
++  sealAssetRecipe,
++  sealAssetRecipeAndSize,
++  type PreparedAsset,
++} from "@scenurgy/asset-sdk";
++import {
++  canonicalHash,
++  canonicalHashAndSize,
++  canonicalJson,
++  ContractFault,
++  parseDurableId,
++  parseLocalId,
++  parseWorldSeed,
++} from "@scenurgy/contracts";
++import { streetscape, streetscapeManifest } from "@scenurgy/streetscape-pack";
++
++/** @returns The installed V1 operation rather than a stand-in that trusts a size. */
++async function fixture() {
++  const digest = await canonicalHash(streetscapeManifest);
++  const provider = streetscape.current
++    .link({ namespace: "streetscape", version: streetscapeManifest.version, digest })
++    .find((p) => p.id === "streetscape:make.fence");
++  if (!provider) throw Error("Missing fence");
++  const op = provider.open();
++  const frame = parseDurableId("street:measure", "");
++  const job = parseLocalId("fence", "");
++  const token = {
++    world: frame,
++    timeline: frame,
++    session: frame,
++    revision: 0,
++    writerEpoch: 1,
++    branch: job,
++    job,
++  };
++  const prepare = (bytes: number) =>
++    op.prepare(
++      {
++        frame,
++        feature: "verge",
++        reads: [],
++        scope: { min: [-20, -20, -20], max: [20, 20, 20] },
++        catalog: digest,
++        dependencyFingerprint: digest,
++        seed: parseWorldSeed(99),
++        budget: { work: 100, bytes, triangles: 50000 },
++        token,
++        params: { bays: 1, pickets: 7, gate: true, pitch: 2 },
++      },
++      { signal: new AbortController().signal },
++    );
++  const result = await prepare(8 * 1024 * 1024);
++  if (result.kind !== "Witness") throw Error("Expected valid recipe");
++  const { digest: sha, ...source } = result.value;
++  expect(sha).toMatch(/^[0-9a-f]{64}$/u);
++  const build = (prepared: PreparedAsset) =>
++    op.build(
++      {
++        prepared,
++        token,
++        level: 1,
++        budget: { work: 100, bytes: 8 * 1024 * 1024, triangles: 50000 },
++      },
++      { signal: new AbortController().signal },
++    );
++  return { prepare, source, value: result.value, build };
++}
++type Recipe = Omit<PreparedAsset, "digest"> & { readonly settings?: unknown };
++/** @param source - Admitted data; test hash with independent Node SHA, not a mock. */
++async function equal(source: Recipe) {
++  const stock = await sealAssetRecipe(source);
++  const measured = await sealAssetRecipeAndSize(source);
++  expect(measured.value).toStrictEqual(stock);
++  expect(measured.bytes).toBe(Buffer.byteLength(canonicalAssetRecipe(stock)));
++  expect(measured.value.digest).toBe(
++    createHash("sha256")
++      .update(canonicalJson(["scenurgy.recipe.v1", source], assetRecipeLimits))
++      .digest("hex"),
++  );
++}
++/** @param f - Differential invocation. @returns Exact admission error, including location. */
++async function fault(f: () => Promise<unknown>) {
++  try {
++    await f();
++  } catch (error) {
++    if (error instanceof ContractFault) return [error.code, error.path, error.message];
++    throw error;
++  }
++  throw Error("Expected a contract failure");
++}
++/** @param source - Deliberately malformed descriptor or overflowing sealed envelope. */
++async function rejected(source: Recipe) {
++  const legacy = await fault(async () => canonicalAssetRecipe(await sealAssetRecipe(source)));
++  expect(await fault(() => sealAssetRecipeAndSize(source))).toEqual(legacy);
++}
++it("admits an exact street lease, rejects a byte less, and retains the original signature", async () => {
++  const { prepare, source, value, build } = await fixture();
++  const forged = await sealAssetRecipe({
++    ...source,
++    construction: { ...source.construction, extra: "legally signed but not regenerated" },
++  });
++  await expect(build(forged)).rejects.toThrow("Street recipe changed");
++  await expect(build({ ...value, digest: "0".repeat(64) })).rejects.toThrow(
++    "Street recipe changed",
++  );
++  await equal(source);
++  const bytes = Buffer.byteLength(canonicalAssetRecipe(value));
++  expect(await prepare(bytes - 1)).toEqual({ kind: "Unknown", reason: "BudgetExceeded" });
++  for (const limit of [bytes, bytes + 1])
++    expect(await prepare(limit)).toStrictEqual({ kind: "Witness", value });
++});
++it("prices UTF-8 bytes, escaped scalars, aliases, nested keys and non-BMP values", async () => {
++  const { source } = await fixture();
++  const value = {
++    value: 'q"\\\u0000\n🌳é水',
++    nested: { "0": ["\ud800", "\udc00", 0, -0, 1.1e-8, null, true] },
++  };
++  const settings = {
++    "\ud800": { "🚗": ["\udfff", "🏙️"] },
++    "a/b~": value,
++    "13": value,
++    toJSON: "data",
++  };
++  await equal({ ...source, settings });
++  const text = canonicalJson(settings);
++  expect(await canonicalHashAndSize(settings)).toEqual({
++    digest: await canonicalHash(settings),
++    bytes: Buffer.byteLength(text),
++  });
++  const pending = sealAssetRecipeAndSize({ ...source, settings });
++  value.value = "mutated after invocation";
++  const output = await pending;
++  expect(canonicalJson(output.value.settings)).toBe(text);
++  expect(output.bytes).toBe(Buffer.byteLength(canonicalAssetRecipe(output.value)));
++});
++it("keeps reordered fields, added and renamed keys, future versions and old digests on the ordinary contract", async () => {
++  const { source } = await fixture();
++  const sample = { ...source, settings: { nested: "\ud801" } };
++  for (const name of Object.keys(sample)) {
++    const copy = { ...sample };
++    const descriptor = Object.getOwnPropertyDescriptor(copy, name);
++    if (!descriptor) throw Error("Missing own field");
++    Reflect.deleteProperty(copy, name);
++    await equal(Object.defineProperty({ ...copy }, name, descriptor));
++    await equal(Object.defineProperty({ ...copy }, "future:" + name, descriptor));
++  }
++  for (const key of ["", "3", "zé", "__proto__", "digest", "/unknown~", "constructor", "a", "💠"]) {
++    const other = { ...sample, [key]: "kept" };
++    await equal(other);
++  }
++  await equal({ ...sample, recipeVersion: 2 });
++}, 20000);
++it("retains the original canonical error paths on malformed nested values and getters", async () => {
++  const { source } = await fixture();
++  let invocations = 0;
++  const getter = {
++    get value() {
++      invocations++;
++      return 1;
++    },
++  };
++  const cycle: Record<string, unknown> = {};
++  cycle.self = cycle;
++  for (const v of [
++    getter,
++    cycle,
++    NaN,
++    Infinity,
++    undefined,
++    new Array<unknown>(2),
++    { [Symbol()]: 1 },
++    new Date(0),
++  ]) {
++    await rejected({ ...source, settings: { "bad/key~": [v] } });
++  }
++  expect(invocations).toBe(0);
++  let nested: unknown = "ok";
++  for (let i = 0; i < assetRecipeLimits.maxDepth; i++) nested = [nested];
++  await rejected({ ...source, settings: nested });
++});
++it("preserves exact maxBytes, plus one at the sealed boundary and a too-large preimage", async () => {
++  const { source } = await fixture();
++  const baseline = { ...source, settings: { padding: "" } };
++  const delta =
++    assetRecipeLimits.maxBytes -
++    Buffer.byteLength(canonicalAssetRecipe(await sealAssetRecipe(baseline)));
++  const size = (extra: number) => ({ ...source, settings: { padding: "x".repeat(delta + extra) } });
++  for (const extra of [-1, 0]) {
++    const measured = await sealAssetRecipeAndSize(size(extra));
++    expect(measured.bytes).toBe(assetRecipeLimits.maxBytes + extra);
++    expect(measured.bytes).toBe(Buffer.byteLength(canonicalAssetRecipe(measured.value)));
++  }
++  await rejected(size(1));
++  await rejected(size(76));
++  await rejected(size(77));
++}, 30000);

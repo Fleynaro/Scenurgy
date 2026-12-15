@@ -1,0 +1,273 @@
+{
+  "base": "a3ac8af56739595dfd8b10547f0e4aec7260f53e",
+  "node": "v22.16.0",
+  "seed": 909,
+  "profile": [
+    {
+      "trial": "A-proof",
+      "hashes": [
+        "2d4c7b36c0f03f4d40c35a3d0248e92bc31397e66c0aa9e376dec48028a68d1d",
+        "5d068b22895e115640d2a68be7a00e09b9820429f3b56dc011caff70228306c2",
+        "2bc59c825d3d3cecdbdef912bd04f8d2d10bb448fb3488c34448804dcdf31edf",
+        "d319e600bb86e508968db5d13eba41be0d96c11d3c890711c555dd40d5c77e8c",
+        "a362487c4233466fcdae3aea0f90818e438de4fd356fc4594868dd5e985d9bcf"
+      ],
+      "cold": {
+        "threadUs": 1443613,
+        "canonicalUs": 245923,
+        "providersUs": 1083887,
+        "fenceUs": 338575,
+        "all": 161,
+        "providers": 60,
+        "shapes": {
+          "other": {
+            "n": 104,
+            "us": 13635,
+            "units": 111528
+          },
+          "unsigned": {
+            "n": 12,
+            "us": 35423,
+            "units": 311792
+          },
+          "digestInput": {
+            "n": 24,
+            "us": 92286,
+            "units": 624136
+          },
+          "sealed": {
+            "n": 12,
+            "us": 33413,
+            "units": 312704
+          },
+          "construction": {
+            "n": 24,
+            "us": 71166,
+            "units": 603682
+          }
+        },
+        "fenceShapes": {
+          "other": {
+            "n": 88,
+            "us": 8001,
+            "units": 74144
+          },
+          "unsigned": {
+            "n": 8,
+            "us": 31464,
+            "units": 253772
+          },
+          "digestInput": {
+            "n": 16,
+            "us": 68457,
+            "units": 507912
+          },
+          "sealed": {
+            "n": 8,
+            "us": 30536,
+            "units": 254380
+          },
+          "construction": {
+            "n": 16,
+            "us": 55200,
+            "units": 493306
+          }
+        }
+      },
+      "warm": {
+        "threadUs": 3301948,
+        "canonicalUs": 868568,
+        "providersUs": 2400864,
+        "fenceUs": 1197697,
+        "all": 494,
+        "providers": 182,
+        "shapes": {
+          "other": {
+            "n": 420,
+            "us": 60815,
+            "units": 410608
+          },
+          "unsigned": {
+            "n": 44,
+            "us": 117389,
+            "units": 1170711
+          },
+          "digestInput": {
+            "n": 88,
+            "us": 332602,
+            "units": 2343446
+          },
+          "sealed": {
+            "n": 44,
+            "us": 93558,
+            "units": 1174055
+          },
+          "construction": {
+            "n": 88,
+            "us": 264204,
+            "units": 2269646
+          }
+        },
+        "fenceShapes": {
+          "other": {
+            "n": 352,
+            "us": 42319,
+            "units": 296576
+          },
+          "unsigned": {
+            "n": 32,
+            "us": 99768,
+            "units": 955811
+          },
+          "digestInput": {
+            "n": 64,
+            "us": 283764,
+            "units": 1913094
+          },
+          "sealed": {
+            "n": 32,
+            "us": 87623,
+            "units": 958243
+          },
+          "construction": {
+            "n": 64,
+            "us": 221980,
+            "units": 1854672
+          }
+        }
+      },
+      "load": [
+        3.16,
+        3.14,
+        3.14,
+        3.14,
+        3.14
+      ],
+      "pssMiB": 336.54,
+      "rssMiB": 336.35
+    },
+    {
+      "trial": "B-proof",
+      "hashes": [
+        "2d4c7b36c0f03f4d40c35a3d0248e92bc31397e66c0aa9e376dec48028a68d1d",
+        "5d068b22895e115640d2a68be7a00e09b9820429f3b56dc011caff70228306c2",
+        "2bc59c825d3d3cecdbdef912bd04f8d2d10bb448fb3488c34448804dcdf31edf",
+        "d319e600bb86e508968db5d13eba41be0d96c11d3c890711c555dd40d5c77e8c",
+        "a362487c4233466fcdae3aea0f90818e438de4fd356fc4594868dd5e985d9bcf"
+      ],
+      "cold": {
+        "threadUs": 1706629,
+        "canonicalUs": 211744,
+        "providersUs": 1285667,
+        "fenceUs": 268408,
+        "all": 161,
+        "providers": 60,
+        "shapes": {
+          "other": {
+            "n": 104,
+            "us": 26385,
+            "units": 111528
+          },
+          "unsigned": {
+            "n": 12,
+            "us": 50047,
+            "units": 311792
+          },
+          "digestInput": {
+            "n": 24,
+            "us": 82308,
+            "units": 624136
+          },
+          "construction": {
+            "n": 24,
+            "us": 53004,
+            "units": 603682
+          }
+        },
+        "fenceShapes": {
+          "other": {
+            "n": 88,
+            "us": 14312,
+            "units": 74144
+          },
+          "unsigned": {
+            "n": 8,
+            "us": 40756,
+            "units": 253772
+          },
+          "digestInput": {
+            "n": 16,
+            "us": 66649,
+            "units": 507912
+          },
+          "construction": {
+            "n": 16,
+            "us": 36778,
+            "units": 493306
+          }
+        }
+      },
+      "warm": {
+        "threadUs": 3029441,
+        "canonicalUs": 744593,
+        "providersUs": 2195634,
+        "fenceUs": 1067640,
+        "all": 494,
+        "providers": 182,
+        "shapes": {
+          "other": {
+            "n": 420,
+            "us": 60214,
+            "units": 410608
+          },
+          "unsigned": {
+            "n": 44,
+            "us": 99736,
+            "units": 1170711
+          },
+          "digestInput": {
+            "n": 88,
+            "us": 297750,
+            "units": 2343446
+          },
+          "construction": {
+            "n": 88,
+            "us": 286893,
+            "units": 2269646
+          }
+        },
+        "fenceShapes": {
+          "other": {
+            "n": 352,
+            "us": 38165,
+            "units": 296576
+          },
+          "unsigned": {
+            "n": 32,
+            "us": 88780,
+            "units": 955811
+          },
+          "digestInput": {
+            "n": 64,
+            "us": 261031,
+            "units": 1913094
+          },
+          "construction": {
+            "n": 64,
+            "us": 253652,
+            "units": 1854672
+          }
+        }
+      },
+      "load": [
+        3.06,
+        3.06,
+        3.06,
+        3.06,
+        2.89
+      ],
+      "pssMiB": 328.88,
+      "rssMiB": 328.89
+    }
+  ]
+}

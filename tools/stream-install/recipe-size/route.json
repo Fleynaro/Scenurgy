@@ -1,0 +1,155 @@
+{
+  "base": "a3ac8af56739595dfd8b10547f0e4aec7260f53e",
+  "node": "v22.16.0",
+  "seed": 909,
+  "timings": [
+    {
+      "trial": "A1",
+      "bootWall": 3253.57,
+      "bootCentre": 1616.64,
+      "bootCpu": 6262.99,
+      "warmCentreMs": [
+        1043.67,
+        1373.62,
+        248,
+        748.94
+      ],
+      "centreSum": 3414.23,
+      "centreP50": 748.94,
+      "centreP95": 1373.62,
+      "warmWallMs": [
+        1396.2,
+        1832.04,
+        577.64,
+        1317.07
+      ],
+      "warmSum": 5122.95,
+      "warmP50": 1317.07,
+      "warmP95": 1832.04,
+      "processCpu": 10870.23,
+      "ownerTails": 1660.73,
+      "pssMiB": 332.89,
+      "rssMiB": 333.1,
+      "idleMiB": 332.85,
+      "samples": 65,
+      "load": [
+        4.07,
+        4.07,
+        3.98,
+        3.98,
+        3.98
+      ]
+    },
+    {
+      "trial": "B1",
+      "bootWall": 3141.58,
+      "bootCentre": 1177.22,
+      "bootCpu": 5884.55,
+      "warmCentreMs": [
+        972.46,
+        1278.87,
+        294.32,
+        966.77
+      ],
+      "centreSum": 3512.42,
+      "centreP50": 966.77,
+      "centreP95": 1278.87,
+      "warmWallMs": [
+        1415.34,
+        1729.6,
+        617.85,
+        1607.57
+      ],
+      "warmSum": 5370.36,
+      "warmP50": 1415.34,
+      "warmP95": 1729.6,
+      "processCpu": 11712.82,
+      "ownerTails": 1809.12,
+      "pssMiB": 331.52,
+      "rssMiB": 331.66,
+      "idleMiB": 331.52,
+      "samples": 66,
+      "load": [
+        3.82,
+        3.82,
+        3.6,
+        3.6,
+        3.6
+      ]
+    },
+    {
+      "trial": "B2",
+      "bootWall": 4353.03,
+      "bootCentre": 2281.2,
+      "bootCpu": 9685.5,
+      "warmCentreMs": [
+        956.37,
+        1135.7,
+        529.87,
+        695.45
+      ],
+      "centreSum": 3317.39,
+      "centreP50": 695.45,
+      "centreP95": 1135.7,
+      "warmWallMs": [
+        1745.67,
+        1690.56,
+        999.85,
+        1297.92
+      ],
+      "warmSum": 5734,
+      "warmP50": 1297.92,
+      "warmP95": 1745.67,
+      "processCpu": 13728.94,
+      "ownerTails": 2377.45,
+      "pssMiB": 323.86,
+      "rssMiB": 323.79,
+      "idleMiB": 323.86,
+      "samples": 76,
+      "load": [
+        3.6,
+        3.6,
+        3.6,
+        3.6,
+        3.39
+      ]
+    },
+    {
+      "trial": "A2",
+      "bootWall": 3824.09,
+      "bootCentre": 1527.61,
+      "bootCpu": 8230.05,
+      "warmCentreMs": [
+        1037.19,
+        1229.3,
+        269.25,
+        857.12
+      ],
+      "centreSum": 3392.86,
+      "centreP50": 857.12,
+      "centreP95": 1229.3,
+      "warmWallMs": [
+        1435.19,
+        1773.76,
+        658.86,
+        1441.24
+      ],
+      "warmSum": 5309.05,
+      "warmP50": 1435.19,
+      "warmP95": 1773.76,
+      "processCpu": 12119.88,
+      "ownerTails": 1871.09,
+      "pssMiB": 326.49,
+      "rssMiB": 326.44,
+      "idleMiB": 326.49,
+      "samples": 70,
+      "load": [
+        3.28,
+        3.28,
+        3.26,
+        3.26,
+        3.26
+      ]
+    }
+  ]
+}

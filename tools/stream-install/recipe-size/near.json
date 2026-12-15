@@ -1,0 +1,12 @@
+{
+  "base": "a3ac8af56739595dfd8b10547f0e4aec7260f53e",
+  "node": "v22.16.0",
+  "seed": 909,
+  "near": {
+    "matches": 18,
+    "bytes": 134778540,
+    "objects": 2340,
+    "fences": 122,
+    "maxBytes": 12797070
+  }
+}
