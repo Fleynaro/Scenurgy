@@ -1,5 +1,5 @@
 import { Face } from "../head/frame";
-import type { V } from "../mesh";
+import type { V, Skin } from "../mesh";
 import { atlas, read, type Triangle } from "./atlas";
 import type { Sculpt } from "./sculpt";
 
@@ -104,6 +104,11 @@ export class Scalp extends Face {
       [0, 1760 + (y - 230) * 1.05, 43],
       [Math.sin(angle), 0, Math.cos(angle)],
     );
+    return this.local(p);
+  }
+  /** @param p - Joint-space attachment position.
+   * @returns Inverse of pos() in the shared crown coordinate system. */
+  local(p: V): V {
     return [
       (p[0] - this.pole[0]) / this.k,
       230 + (p[1] - this.pole[1]) / this.k,
@@ -117,4 +122,27 @@ export class Scalp extends Face {
       this.pole[2] + (z + 6) * this.depth * this.k,
     ];
   }
+}
+
+/** @param weights - Resolved influences of each original source vertex.
+ * @param origin - Canonical station. @param axis - Outward sampling ray.
+ * @param region - Optional limb owner, avoiding accidental body hits.
+ * @returns Interpolated joint influences at an appendage, compressed to the
+ * same four-influence budget as the body. The chart is shared with anchored(). */
+export function anchorSkin(weights: readonly Skin[], origin: V, axis: V, region?: string): Skin {
+  const hit = register(origin, axis, region);
+  const influence = new Map<string, number>();
+  for (const [i, id] of hit.corners.entries()) {
+    const input = read(weights, id);
+    const joints = typeof input === "string" ? [[input, 1] as const] : input;
+    for (const [name, fraction] of joints)
+      influence.set(name, (influence.get(name) ?? 0) + fraction * read(hit.weights, i));
+  }
+  const best = [...influence]
+    .filter(([, w]) => w > 1e-7)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
+  const sum = best.reduce((s, [, w]) => s + w, 0);
+  if (!sum) throw Error("Unbound native attachment");
+  return best.map(([name, w]) => [name, w / sum] as const);
 }

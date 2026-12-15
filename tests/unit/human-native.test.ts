@@ -212,7 +212,9 @@ it.each(card.presets)(
       const { triangles } = measure(model);
       expect(model.rig?.channels).toHaveLength(52);
       expect(triangles).toBeLessThan(previous);
-      expect(model.rig?.joints).toHaveLength(61);
+      expect(model.rig?.joints).toHaveLength(
+        (sculpt(preset.values).traits?.tail ?? 0) >= 0.005 ? 65 : 61,
+      );
       previous = triangles;
     }
   },
@@ -352,3 +354,100 @@ it("keeps the individual crown surfaces editable, including when a hybrid is sim
   );
   expect(inspectNative({ orchid: 1 })(tip.id).sliders.map((s) => s.key)).toContain("finEars");
 }, 15000);
+
+it("retains the real tail chain and drives it with the shared walk clip", async () => {
+  const values = read(card.presets, 27).values;
+  const near = await card.build(checkedValues(card, { ...values, lod: "near" }));
+  const far = await card.build(checkedValues(card, { ...values, lod: "far" }));
+  const none = await card.build(
+    checkedValues(card, { ...values, lod: "far", tail: 0, tailFin: 1 }),
+  );
+  const rig = near.rig;
+  if (!rig) throw Error("Missing native tail rig");
+  expect(rig.joints).toEqual(far.rig?.joints);
+  expect(rig.joints.slice(-4).map((j) => j.id)).toEqual(["tail1", "tail2", "tail3", "tail4"]);
+  expect(rig.clips.find((c) => c.id === "walk")?.tracks.some((t) => t.joint === 64)).toBe(true);
+  expect(none.rig?.joints).toHaveLength(61);
+  const parts = (model: typeof near) =>
+    new Set(model.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? []));
+  for (const id of ["tail", "tail.fin.upper", "tail.fin.lower"]) {
+    expect(parts(near).has(id), id).toBe(true);
+    expect(parts(far).has(id), id).toBe(true);
+    expect(parts(none).has(id), id).toBe(false);
+  }
+  expect(parts(far).has("dorsalFin")).toBe(true);
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  try {
+    const draws = near.meshes.map((source) => {
+      const mesh = new Mesh(source.part, scene);
+      const data = new VertexData();
+      data.positions = source.positions;
+      data.normals = source.normals ?? null;
+      data.indices = source.indices;
+      data.applyToMesh(mesh, true);
+      return { mesh, source };
+    });
+    const player = new RigPlayer(scene, rig, draws, () => {});
+    player.set({ clip: "walk", phase: 0.25, playing: false });
+    const active = new Set<number>();
+    let travel = 0;
+    for (const { mesh, source } of draws) {
+      const { skin, positions } = source;
+      if (!skin) continue;
+      mesh.skeleton?.prepare(true);
+      const posed = mesh.getPositionData(true);
+      if (!posed) throw Error("Missing tail deformation");
+      for (let i = 0; i < skin.indices.length; i++) {
+        const joint = read(skin.indices, i);
+        if (joint < 61 || read(skin.weights, i) < 0.1) continue;
+        active.add(joint);
+        const k = Math.floor(i / 4) * 3;
+        travel = Math.max(
+          travel,
+          Math.hypot(...[0, 1, 2].map((j) => read(posed, k + j) - read(positions, k + j))),
+        );
+      }
+    }
+    expect([...active].sort()).toEqual([61, 62, 63, 64]);
+    expect(travel).toBeGreaterThan(0.005);
+    player.dispose();
+  } finally {
+    engine.dispose();
+  }
+}, 20000);
+
+it("fits claws, coat and barbels on both neutral references; covered limbs omit the fringe", async () => {
+  for (const femininity of [0, 1]) {
+    const base = read(card.presets, 0).values;
+    const parts = async (covered: boolean) => {
+      const model = await card.build(
+        checkedValues(card, {
+          ...base,
+          femininity,
+          claws: 1,
+          fur: 1,
+          scales: 1,
+          barbels: 1,
+          top: covered ? "longSleeve" : "tee",
+          bottom: covered ? "trousers" : "shorts",
+        }),
+      );
+      return new Set(model.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? []));
+    };
+    const bare = await parts(false),
+      dressed = await parts(true);
+    expect([...bare].filter((id) => id.endsWith(".claw"))).toHaveLength(20);
+    for (const side of ["left", "right"]) {
+      expect(bare.has(side + "Thumb.claw")).toBe(true);
+      expect(bare.has(side + "Foot.hallux.claw")).toBe(true);
+      expect(bare.has("barbel." + side + ".inner")).toBe(true);
+      expect(bare.has("barbel." + side + ".outer")).toBe(true);
+      for (const item of ["Forearm.tuft1", "Shin.scute1"]) {
+        expect(bare.has(side + item), item).toBe(true);
+        expect(dressed.has(side + item), item).toBe(false);
+      }
+    }
+  }
+}, 20000);

@@ -186,8 +186,18 @@ export function portrait(d: Draft, f: Portrait) {
     canine(d, f, side, f.fit.traits?.tusks ?? 0);
   }
   const t = f.fit.traits;
-  if (t && (t.horns || t.tendrils || t.antennae || t.crest || t.spikes))
-    crown(d, f.p, { ...t, tusks: 0, barbels: 0 }, new Scalp(f.fit));
+  if (t && (t.horns || t.tendrils || t.antennae || t.crest || t.spikes || t.barbels)) {
+    const chart = new Scalp(f.fit);
+    crown(d, f.p, { ...t, tusks: 0 }, chart, (side, outer) => {
+      // The shared sweep carries the actual expression displacement of
+      // the reference skin, not the one from the analytical portrait.
+      const v = read(
+        atlas().bindings,
+        outer ? (side === 1 ? 7598 : 2464) : side === 1 ? 6942 : 1809,
+      );
+      return { root: chart.local(f.fit.position(v)), offsets: f.actions(v) };
+    });
+  }
   hairstyle(d, f);
   const { fit } = f;
   const centre = fit.head([0, 1559, 118 + fit.w * 7 + 30 * (fit.traits?.muzzle ?? 0)]);

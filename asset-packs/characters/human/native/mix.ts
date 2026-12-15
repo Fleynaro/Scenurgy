@@ -2,7 +2,7 @@ import { ContractFault } from "@scenurgy/contracts";
 import { mixDefaults, mixFields, speciesParameters } from "../../species/parameters";
 
 // Only advertise complete profiles whose required features are registered to
-// this cage. A reptilian muzzle, fur or an articulated tail requires more than
+// this cage. A reptilian muzzle or paired feline pads requires more than
 // a new dye and should remain on the separate, fully featured Species card.
 export const nativeParents = [
   "highElf",
@@ -16,10 +16,28 @@ export const nativeParents = [
   "nightborne",
   "orchid",
   "pearl",
+  "ironCrown",
+  "mossling",
+  "emberkin",
+  "reef",
+  "abyssal",
+  "mantid",
+  "frostGiant",
+  "boar",
+  "cobalt",
+  "nightwing",
+  "kelp",
 ] as const;
 
 const supported = new Set<string>([
   ...nativeParents,
+  "tail",
+  "tailFin",
+  "dorsal",
+  "claws",
+  "fur",
+  "scales",
+  "barbels",
   "tendrils",
   "horns",
   "antennae",

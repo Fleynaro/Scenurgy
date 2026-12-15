@@ -1,6 +1,6 @@
 import { expressions } from "../human/head/expression";
 import { Face, bell, between, mix, ramp, type Side } from "../human/head/frame";
-import type { Draft } from "../human/mesh";
+import type { Draft, V } from "../human/mesh";
 import type { Human } from "../human/parameters";
 import { grow, station, sweep, type Arc } from "./crown-sweep";
 import type { Traits } from "./traits";
@@ -250,16 +250,32 @@ function tusk(d: Draft, f: Face, side: Side, name: string, size: number): void {
   });
 }
 
+/** @param side - Anatomical side. @param outer - Cheek instead of chin.
+ * @returns Actual facial landmark, including its sparse animation offsets. */
+type WhiskerRoot = (
+  side: Side,
+  outer: boolean,
+) => { root: V; offsets: Readonly<Record<string, V>> };
+
 /** @param d - Owning construction. @param f - Lip and cheek chart.
  * @param side - Signed lateral direction. @param name - Side suffix.
  * @param size - Growth of the paired oral feelers.
+ * @param bind - Optional fitted cheek and chin chart.
  * The two outer feelers are carried by the cheek, the two inner ones by
  * the chin. Evaluating the soft tissue field once at the cheek attachment
  * prevents the free tip inexplicably picking up a lower-lip coefficient. */
-function barbels(d: Draft, f: Face, side: Side, name: string, size: number): void {
+function barbels(
+  d: Draft,
+  f: Face,
+  side: Side,
+  name: string,
+  size: number,
+  bind?: WhiskerRoot,
+): void {
   for (const outer of [true, false]) {
     const u = side * (outer ? f.lips + 10 : f.lips * 0.41);
-    const root = f.skin(u, f.mouth + (outer ? 13 : -17));
+    const attached = bind?.(side, outer);
+    const root = attached?.root ?? f.skin(u, f.mouth + (outer ? 13 : -17));
     const cheek = expressions(f, root, u);
     // Flank the mouth rather than crossing it. At full growth the longer
     // lateral feelers hang 107 mm and curl back towards the cheek. Shorter
@@ -269,7 +285,7 @@ function barbels(d: Draft, f: Face, side: Side, name: string, size: number): voi
     sweep(d, f, {
       id: "barbel." + name + (outer ? ".outer" : ".inner"),
       type: "barbel",
-      parent: outer ? "head" : "mouth",
+      parent: outer ? "head" : attached ? "lowerLip" : "mouth",
       paint: "skin",
       arc: grow(root, size, [
         [-3 * side, 2, -8],
@@ -288,7 +304,11 @@ function barbels(d: Draft, f: Face, side: Side, name: string, size: number): voi
         const radius = (outer ? 12 : 8) * size * (1 - t) ** 0.65;
         return [radius * (1 + 0.085 * pad), 0.72 + 0.24 * pad + 0.24 * t];
       },
-      offsets: outer ? () => cheek : (at) => expressions(f, at, u, { jaw: 1 }),
+      offsets: attached
+        ? () => attached.offsets
+        : outer
+          ? () => cheek
+          : (at) => expressions(f, at, u, { jaw: 1 }),
     });
   }
 }
@@ -380,10 +400,17 @@ function crest(d: Draft, f: Face, size: number): void {
  * @param p - Admitted proportions with the same morphology as the face.
  * @param t - Final dimensionless channels after ancestry and local edits.
  * @param f - An optional registered chart for experiments; standard builds still use Face.
+ * @param bind - Optional oral attachment mapper in this chart.
  * All roots sample the anatomy even under hair and fitted headwear. Small
  * features can be occluded by cloth. Longer ones emerge through it like a
  * fitted opening. There is no extra cloth simulation or secondary rig. */
-export function crown(d: Draft, p: Human, t: Traits, f: Face = new Face(p)): void {
+export function crown(
+  d: Draft,
+  p: Human,
+  t: Traits,
+  f: Face = new Face(p),
+  bind?: WhiskerRoot,
+): void {
   if (t.crest >= minimum) crest(d, f, t.crest);
   for (const side of [-1, 1] as const) {
     const name = side === 1 ? "left" : "right";
@@ -392,6 +419,6 @@ export function crown(d: Draft, p: Human, t: Traits, f: Face = new Face(p)): voi
     if (t.tendrils >= minimum) tendril(d, f, side, name, t.tendrils, t.stripes);
     if (t.antennae >= minimum) antenna(d, f, side, name, t.antennae);
     if (t.tusks >= minimum) tusk(d, f, side, name, t.tusks);
-    if (t.barbels >= minimum) barbels(d, f, side, name, t.barbels);
+    if (t.barbels >= minimum) barbels(d, f, side, name, t.barbels, bind);
   }
 }

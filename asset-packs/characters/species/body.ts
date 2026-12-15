@@ -3,13 +3,26 @@ import { frame, mix, prefix, smooth, type Frame, type Side } from "../human/body
 import { legSection } from "../human/body/legs";
 import { bottomCut, sleeveCut } from "../human/body/parameters";
 import { axialSkin, topEase, trunkPoint } from "../human/body/trunk";
-import type { Draft, Pigment, V } from "../human/mesh";
+import type { Draft, Pigment, Skin, V } from "../human/mesh";
 import { headHeight, type Human } from "../human/parameters";
 import { blade, offset } from "./body-growth";
 import { tail } from "./body-tail";
 import type { Traits } from "./traits";
 
 export { speciesBodyTypes } from "./vocabulary";
+
+/** Existing Species sweeps can be reused on other anatomies. Pass exact
+ * anchors on the new surface, not a second procedural skeleton or torso.
+ * Back and sacrum use reference mm, exposed limbs world-space metres. */
+export interface BodyRegistration {
+  readonly sacrum?: V;
+  /** @param v - Spinal station. @returns Surface and joint ownership. */
+  back(v: number): readonly [V, Skin];
+  /** @param side - Anatomical side. @param arm - Forearm or shin.
+   * @param u - Azimuth in turns. @param v - Segment station.
+   * @returns Surface location in metres and its weights. */
+  limb(side: Side, arm: boolean, u: number, v: number): readonly [V, Skin];
+}
 
 /** @param p - Fitted body with stature in metres.
  * @param t - Admitted colour and relief responses, each in [0,1].
@@ -49,20 +62,24 @@ export function bodyPigment(p: Human, t: Traits): Pigment | undefined {
 
 /** @param d - Inventory containing the common torso.
  * @param r - Fitted frame. @param amount - Normalized sail height.
+ * @param registration - Optional attachment chart.
  * A narrow, closed median sail follows the actor's true back profile.
  * The web and the five spines have separate opaque slots. Shorter spines
  * at the lower back support the same envelope as its taller shoulder end. */
-function dorsal(d: Draft, r: Frame, amount: number) {
+function dorsal(d: Draft, r: Frame, amount: number, registration?: BodyRegistration) {
   // The sail spans trunk stations 245–635, above the tallest waistband
   // and below the neck turn. A cropped tank begins at station 333.
   const station = (v: number) => mix(245, 635, v);
   /** @param v - Fraction along the spine.
    * @returns Back surface in reference mm, with the current cloth allowance. */
   function back(v: number) {
+    if (registration) return registration.back(v)[0];
     const t = station(v);
     const ease = r.p.top === "tank" ? topEase(r) * smooth(333, 350, t) : topEase(r);
     return trunkPoint(r, 1, t, ease);
   }
+  const weights = (v: number) =>
+    registration?.back(v)[1] ?? axialSkin(station(v), 1, 1, r.legacyRig);
   // Five scallops span the web. Their peaks are at the same stations
   // as the individual rays. Reach in reference mm is greatest at v≈0.65.
   const depth = (v: number) =>
@@ -88,7 +105,7 @@ function dorsal(d: Draft, r: Frame, amount: number) {
         const h = f === 0 ? 0 : depth(v) * q;
         const at = r.point([x, y - 0.25 * h, z + 12 * (1 - q * f) - h]);
         const tint = 0.63 + 0.49 * q;
-        return m.weld(at, axialSkin(station(v), 1, 1, r.legacyRig), {}, [tint, tint, tint]);
+        return m.weld(at, weights(v), {}, [tint, tint, tint]);
       },
       true,
     );
@@ -101,16 +118,7 @@ function dorsal(d: Draft, r: Frame, amount: number) {
     const tip = r.point([0, y - 0.25 * height, z - height - 7 * amount]);
     const width = ((4 + 8 * amount) * r.p.height) / 1760;
     d.part("dorsalFin.ray" + String(i + 1), "FinRay", "dorsalFin", root, "marking", 1, (m, l) => {
-      blade(
-        m,
-        l,
-        root,
-        tip,
-        [1, 0, 0],
-        [width, width * 0.72],
-        [0, width * 0.54, 0],
-        axialSkin(station(v), 1, 1, r.legacyRig),
-      );
+      blade(m, l, root, tip, [1, 0, 0], [width, width * 0.72], [0, width * 0.54, 0], weights(v));
     });
   }
 }
@@ -118,10 +126,18 @@ function dorsal(d: Draft, r: Frame, amount: number) {
 /** @param d - Body inventory. @param r - Body dimensions.
  * @param t - Optional coat and scale weights. @param s - Anatomical side.
  * @param arm - Attach to the exposed forearm, otherwise the shin.
+ * @param registration - Optional attachment chart.
  * All anchors use the same chart and bone blend as the underlying skin.
  * Keep the stations between 1.19 and 1.61, beyond the joint bend and
  * above even the tallest boot or most generous glove cuff. */
-function fringe(d: Draft, r: Frame, t: Traits, s: Side, arm: boolean) {
+function fringe(
+  d: Draft,
+  r: Frame,
+  t: Traits,
+  s: Side,
+  arm: boolean,
+  registration?: BodyRegistration,
+) {
   const parent = prefix(s) + (arm ? "Forearm" : "Shin");
   const section = arm ? armSection : legSection;
   const unit = r.p.height / 1760;
@@ -134,7 +150,7 @@ function fringe(d: Draft, r: Frame, t: Traits, s: Side, arm: boolean) {
     for (let i = 0; i < (tuft ? 3 : 4); i++) {
       const u = (tuft ? 0.32 : 0.115) + 0.022 * Math.sin(i * 3.7);
       const v = 1.19 + i * 0.14;
-      const [at, skin] = section(r, s, u, v, 0);
+      const [at, skin] = registration?.limb(s, arm, u, v) ?? section(r, s, u, v, 0);
       const a = u * Math.PI * 2;
       const out: V = [s * Math.sin(a), 0, Math.cos(a)];
       const tangent: V = [s * Math.cos(a), 0, -Math.sin(a)];
@@ -158,15 +174,16 @@ function fringe(d: Draft, r: Frame, t: Traits, s: Side, arm: boolean) {
 /** @param d - Common body and head draft, with any visible claws declared
  * directly at the corresponding digit tips. @param p - Resolved anatomy
  * and dress. @param t - Independent normalized responses. Append additional
- * surfaces and any tail joints before the caller seals the inventory. */
-export function speciesBody(d: Draft, p: Human, t: Traits): void {
+ * surfaces and any tail joints before the caller seals the inventory.
+ * @param registration - Alternate skin registration. Default chart is unchanged. */
+export function speciesBody(d: Draft, p: Human, t: Traits, registration?: BodyRegistration): void {
   const r = frame(p, d.legacyRig);
   // Half an editor step prevents tiny residual blend weights declaring
   // unresolvable anatomy. A smaller tail cannot carry a separate fin.
-  if (t.tail >= 0.005) tail(d, r, t);
-  if (t.dorsal >= 0.005) dorsal(d, r, t.dorsal);
+  if (t.tail >= 0.005) tail(d, r, t, registration?.sacrum);
+  if (t.dorsal >= 0.005) dorsal(d, r, t.dorsal, registration);
   for (const s of [1, -1] as const) {
-    if (sleeveCut(p) !== "long") fringe(d, r, t, s, true);
-    if (bottomCut(p) !== "long") fringe(d, r, t, s, false);
+    if (sleeveCut(p) !== "long") fringe(d, r, t, s, true, registration);
+    if (bottomCut(p) !== "long") fringe(d, r, t, s, false, registration);
   }
 }

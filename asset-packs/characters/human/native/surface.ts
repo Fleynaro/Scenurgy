@@ -3,6 +3,7 @@ import { Draft, type Mesh, type Skin, type V } from "../mesh";
 import { smooth, type Level } from "../body/frame";
 import type { Human } from "../parameters";
 import { atlas, read, type Triangle } from "./atlas";
+import { growth } from "./growth";
 import { Sculpt } from "./sculpt";
 import { bind, skin } from "./rig";
 import { Portrait, portrait } from "./portrait";
@@ -159,5 +160,6 @@ export function nativeDraft(p: Human) {
     });
   }
   portrait(d, face);
+  if (f.traits) growth(d, f, f.traits, at, () => (weights ??= skin(f)));
   return d;
 }

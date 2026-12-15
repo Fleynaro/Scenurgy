@@ -23,11 +23,11 @@ their actual face positions at identical height, body blend and skin colour.
 ## Blend humanoid profiles
 
 The [supported controls](mix.ts) use the shared [Species resolver](../../species/parameters.ts).
-Mix eleven profiles continuously: unassigned weight stays human; totals over
+Mix twenty-two profiles continuously: unassigned weight stays human; totals over
 one are normalized. `bodyBlend` scales the inherited frame; `paletteBlend`
 scales the inherited pigments. Neither disables local face edits.
-Eighteen trims adjust pointed ears, muzzle, brow, eye enlargement, slit
-pupils, cranium, spots, tusks, frame breadth, arm length, neck length, ear fans, horns, crest, spikes, tendrils, antennae and stripes.
+Twenty-five trims adjust pointed ears, muzzle, brow, eye enlargement, slit
+pupils, cranium, spots, tusks, frame breadth, arm length, neck length, ear fans, horns, crest, spikes, tendrils, antennae, stripes, tail length, tail fin, dorsal sail, claws, fur, scales and barbels.
 
 | High elf | Ash elf | Wood elf |
 | --- | --- | --- |
@@ -63,12 +63,39 @@ selectable growths. The head carries them rigidly, without secondary sway.
 | --- | --- | --- |
 | ![Horns and tendrils](suncrest.jpg) | ![Mid](suncrest-mid.jpg) | ![Far](suncrest-far.jpg) |
 
-The [admission list](mix.ts) includes the six original profiles and these
-five. Other active profiles are rejected rather than imitated with pigment.
-No tails, fur, animal heads, extra limbs or other Species profiles yet.
-The 24 presets have three LODs each. Automated tests compare 507,840 Near
-face orientations against their corresponding unedited cages. This detects
-inverted patches, not all possible self-intersections.
+## Body registration and animation
+
+The [attachment adapter](growth.ts) locates the fitted sacrum, spine,
+forearms and shins on source triangles. Skin weights at each anchor are
+interpolated from its corners and normalized to four influences. The
+shared [Species sweeps](../../species/body.ts) then build the dorsal sail,
+fringe and tail without a second torso or an extra full-body skeleton.
+Only an active tail adds joints 62–65. The fin lobes require a tail.
+Claws follow nail and toe groups; the four mouth feelers follow cheek
+vertices 7598/2464 and lower lip vertices 6942/1809, including their
+facial action offsets. Long sleeves or trousers hide the covered fringe.
+
+| Reef walker | Back and tail root | Abyssal |
+| --- | --- | --- |
+| ![Articulated tail and caudal fin](reef.jpg) | ![Dorsal sail](reef-sail.jpg) | ![Facial barbels](abyssal.jpg) |
+| **Kelp glider** | **Frost giant** | **Mantid** |
+| ![Antennae and tendrils](kelp.jpg) | ![Coat accents and enlarged frame](frost.jpg) | ![Tall skull and compound crown](mantid.jpg) |
+
+| Registered [profiles](specializations.ts) | Additional anatomy |
+| --- | --- |
+| Ironcrown, Mossling | Ten finger and ten toe claws, planted on the actual digits |
+| Emberkin, Briar boar | Claws and tail, with the curl inherited from the profile |
+| Reef walker, Kelp glider | Finned tail and scale plates on exposed limbs |
+| Abyssal, Cobalt oracle, Mantid | Chin and cheek feelers |
+| Frost giant, Nightwing | Fur tufts on exposed limbs |
+
+Tufts and scutes are geometry plus pigment, not simulated hair or a
+complete coat. The [admission list](mix.ts) excludes eight profiles that
+still need feline or reptilian specialization. They remain available on
+the standard Species card. The 35 presets have three LODs each. Tests
+check 740,600 Near face orientations against the unedited source cages
+and exercise the tail links in Babylon with a walk pose. This detects
+inverted patches, not every possible self-intersection.
 
 ## Original reference pass
 
@@ -131,7 +158,7 @@ as a geometric displacement of the underlying point.
 
 ## Scope and tradeoffs
 
-- The [card](gallery.ts) exposes 96 fields including LOD. It retains the
+- The [card](gallery.ts) exposes 114 fields including LOD. It retains the
   [body proportions](../body/parameters.ts), stature, muscle and fat, source
   blend, skin, hair and headwear, plus the [face controls](../head/parameters.ts).
   Eye size, spacing, tilt, lid opening/fold, jaw, chin, cheeks, nose width,
