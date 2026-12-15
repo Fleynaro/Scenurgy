@@ -11,7 +11,7 @@ needed for ordinary generation.
 
 | Area | Document and responsibility |
 | --- | --- |
-| Generation | [Design and acceptance matrix](VECTOR_WORLD_GENERATION_PLAN.md), [urban world milestones](URBAN_WORLDS_PLAN.md), [spatial layout](SPATIAL_LAYOUT_PLAN.md), [adversarial test design](tests/README.md) |
+| Generation | [Design and acceptance matrix](VECTOR_WORLD_GENERATION_PLAN.md), [urban world milestones](URBAN_WORLDS_PLAN.md), [six editor checks](URBAN_WORLDS_EDITOR_QA.md), [spatial layout](SPATIAL_LAYOUT_PLAN.md), [adversarial test design](tests/README.md) |
 | Engine | [Architecture and roadmap](IMPLEMENTATION_PLAN.md), [World/ECS](WORLD_ENTITY_ECS_PLAN.md), [narrative and authority stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) |
 | Assets | [Builder contracts](BUILDER_ARCHITECTURE_PLAN.md), [material contracts](MATERIALS_PLAN.md), [indoor stock](INDOOR_OBJECTS_CATALOG.md), [visual targets](images/README.md) |
 | Runtime | [Physics](PHYSICS_PLAN.md), [visual recognition](SEMANTIC_VISION_PLAN.md), [destruction](DESTRUCTION_PLAN.md) |

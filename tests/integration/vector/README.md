@@ -23,3 +23,6 @@ test-created outlines or designer names.
 - [Freeway dependencies](freeway-owners.test.ts): requests the complete
   cropped owner ring at page (1, −1), including the district that would
   be missed by checking the centre or the vector schema alone.
+- [Modern page pairs](urban-packets.test.ts) compare transfer hashes in
+  reverse request order, protected land and actual winter pigment. See
+  [the opt-in editor matrix](../../../docs/URBAN_WORLDS_EDITOR_QA.md).

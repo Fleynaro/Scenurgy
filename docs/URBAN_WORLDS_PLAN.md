@@ -172,8 +172,10 @@ The reference lanes are intentionally not uniform:
 
 [Reference checks, input proposal and stock gaps](MEDIEVAL_SETTLEMENTS_HANDOFF.md)
 
-Start implementation **only after the modern acceptance checks above**.
-Keep this phase on the same branch and leave the modern scenes unaffected.
+Start after the [modern functional closeout](URBAN_WORLDS_EVIDENCE.md#modern-functional-closeout).
+The matched long-flight performance gate stays open in the streaming work;
+it is not implied by the short editor flight checks. Keep this phase on the
+same branch and leave the modern scenes unaffected.
 Historical photographs can show modern interventions; copy architectural
 relationships, not their present-day street lights, signs, cars or bikes.
 

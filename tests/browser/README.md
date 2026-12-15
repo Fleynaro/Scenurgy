@@ -120,3 +120,8 @@ The [shell checks](shell.spec.ts) additionally exercise the only world
 authoring action with scripting disabled. The dedicated
 [Asset Browser prompt](model-prompt.spec.ts) exercises model parameter
 patches without generating or saving a world.
+
+[Six modern worlds](urban-worlds.spec.ts) exercises the Example selector,
+native workers, a JSON round trip, camera controls and real keyboard
+movement. Run the [opt-in matrix](../../docs/URBAN_WORLDS_EDITOR_QA.md)
+for uncropped comparisons and the corresponding page budgets.
