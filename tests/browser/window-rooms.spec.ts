@@ -47,9 +47,13 @@ test("separates facade uses without new meshes or per-room render targets", asyn
     });
   }
   expect(result.meshes).toBe(1);
-  expect(result.indices).toBe(432);
+  expect(result.indices).toBe(10 * 9 * 6);
   expect(result.standard).toBe(0);
   expect(result.changed).toBeGreaterThan(0.1);
+  // Every changed opening lies in just one of the ten equal rows.
+  // Require at least 1% visible change within each affected row.
+  expect(result.dining).toBeGreaterThan(0.001);
+  expect(result.counters).toBeGreaterThan(0.001);
   expect(result.restored).toBe(0);
   expect(result.relit).toBeGreaterThan(0.1);
 });

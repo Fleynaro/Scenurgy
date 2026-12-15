@@ -87,8 +87,10 @@ HD intersects rays with a virtual room in the pane's tangent frame, clipping the
 furnishings to the first floor, ceiling, rear or side wall. Ultra adds a second
 detail layer. A provider can place a shared `windowRoom` use hint on the same
 surface range as `windowOpening`. Homes, offices, shops, service areas, hotels,
-civic buildings, temples and stair landings draw from different room choices;
-an unspecified use stays generic. The opening seed varies furniture, coverings
+civic buildings, temples, stair landings, dining rooms and shop counters draw
+from different room choices. Dining (9) and a street counter (10) are distinct
+from a guest room (5) and a department-store display (3); an unspecified use
+stays generic. The opening seed varies furniture, coverings
 and occupancy consistently across a divided sash. Blinds are common in offices
 and fabric is more common in homes. Curtains can be open, partly pulled across
 or closed; no per-window textures or separate geometry are loaded. The stage
@@ -97,7 +99,9 @@ screen-space image or traced reflection of surrounding buildings. This is a
 street-facing illusion, not a navigable room or a general glass treatment.
 Painted or emissive bands without glazing geometry cannot receive a window chart.
 Run `npx playwright test tests/browser/window-rooms.spec.ts` to check the
-shared Babylon material across room uses, seeds, angles and quality tiers.
+shared Babylon material across all ten room uses, seeds and quality tiers.
+The two isolated HD checks hold camera, lighting, seed and geometry fixed:
+change only dining to a guest room or only a counter to a clothing display.
 
 See [Interior Mapping, J. van Dongen (CGI 2008)](https://www.proun-game.com/Oogst3D/CODING/InteriorMapping/InteriorMapping.pdf)
 for the ray/plane construction. The procedural stock and silhouettes here are

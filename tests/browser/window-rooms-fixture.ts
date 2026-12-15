@@ -18,7 +18,7 @@ function facade(): GalleryMesh {
     normals: number[] = [],
     indices: number[] = [];
   const ranges = [];
-  const uses: WindowRoom[] = [1, 2, 3, 4, 5, 6, 7, 8];
+  const uses: WindowRoom[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   for (const [row, windowRoom] of uses.entries()) {
     for (let column = 0; column < 9; column++) {
       const first = positions.length / 3;
@@ -28,7 +28,7 @@ function facade(): GalleryMesh {
         [0.57, 0.38],
         [-0.57, 0.38],
       ] as const) {
-        positions.push(1.2 * (column - 4) + u, -0.88 * (row - 3.5) + v, 0);
+        positions.push(1.2 * (column - 4) + u, -0.88 * (row - (uses.length - 1) / 2) + v, 0);
         normals.push(0, 0, 1);
       }
       const firstIndex = indices.length;
@@ -64,7 +64,7 @@ function facade(): GalleryMesh {
 export async function inspectWindows() {
   const canvas = document.createElement("canvas");
   const width = (canvas.width = 864),
-    height = (canvas.height = 576);
+    height = (canvas.height = 720);
   document.body.append(canvas);
   const engine = new Engine(canvas, false, { preserveDrawingBuffer: true });
   try {
@@ -73,7 +73,9 @@ export async function inspectWindows() {
     const camera = new FreeCamera("front", new Vector3(0, 0, 40), scene);
     camera.minZ = 0.05;
     camera.maxZ = 100;
-    camera.fov = 2 * Math.atan(3.6 / 40);
+    // Each row occupies 72 px. Keep the original 80 px/m for the two
+    // additional rows; changing FOV without canvas height would crop them.
+    camera.fov = 2 * Math.atan(height / (2 * 80 * 40));
     camera.setTarget(Vector3.Zero());
     const sun = new HemisphericLight("sky", new Vector3(0.1, 0.6, 1), scene);
     const quality = (tier: ViewingQuality) => sampling(tier, engine.getCaps(), width, height, 1);
@@ -88,6 +90,18 @@ export async function inspectWindows() {
         windowRoom: s.windowRoom === 1 ? 2 : 1,
       })),
     });
+    // A full-grid comparison alone can pass even when a new room is
+    // silently mapped to its old bed or wardrobe. Vary only one use.
+    function switchUse(from: WindowRoom, to: WindowRoom) {
+      const chart = windowChart({
+        ...data,
+        surfaces: (data.surfaces ?? []).map((s) =>
+          s.windowRoom === from ? { ...s, windowRoom: to } : s,
+        ),
+      });
+      if (!chart) throw Error("Missing control room chart");
+      return chart;
+    }
     const original = windowChart(data);
     const material = mesh.material;
     if (!material || !original || !alternative) throw Error("Missing room chart or PBR material");
@@ -121,6 +135,8 @@ export async function inspectWindows() {
     const hd = await draw(original, "hd");
     const day = canvas.toDataURL("image/jpeg", 0.95);
     const changed = difference(hd, await draw(alternative, "hd"));
+    const dining = difference(hd, await draw(switchUse(9, 5), "hd"));
+    const counters = difference(hd, await draw(switchUse(10, 3), "hd"));
     const restored = difference(hd, await draw(original, "hd"));
     const ultra = await draw(original, "ultra");
     const relit = difference(ultra, await draw(original, "ultra", 1));
@@ -129,6 +145,8 @@ export async function inspectWindows() {
       day,
       evening,
       changed,
+      dining,
+      counters,
       restored,
       relit,
       standard,

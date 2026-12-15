@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createResolver, type ProjectedMesh, type ResolveRequest } from "@scenurgy/generation-pack";
 import { Skyline } from "@scenurgy/generation-pack/urban";
+// These are the wire IDs, not gallery names. A street counter is distinct
+// from a department-store rail (3), dining from a guest room (5), and a
+// public reception from a private stair landing (8). Keep upper uses intact.
+const counters = 10;
 const meters = (mesh: ProjectedMesh) => {
   const panes = [];
   for (const s of mesh.surfaces ?? []) {
@@ -92,10 +96,10 @@ describe("The public edge has its own address, not four stores around an empty s
             ).toBeLessThan(0.002);
           }
           const first = panes.filter((p) => p.sill < rise);
-          expect(first.some((p) => p.front && p.room === 3)).toBe(true);
-          expect(first.filter((p) => !p.front).every((p) => p.sill >= 1 && p.room !== 3)).toBe(
-            true,
-          );
+          expect(first.some((p) => p.front && p.room === counters)).toBe(true);
+          expect(
+            first.filter((p) => !p.front).every((p) => p.sill >= 1 && p.room !== counters),
+          ).toBe(true);
           for (const light of first.filter((p) => p.front)) {
             expect(Math.abs(light.sill / rise - ((front >> 8) & 255) / 255)).toBeLessThan(0.002);
             expect(Math.abs(light.head / rise - (front & 255) / 255)).toBeLessThan(0.002);
@@ -106,14 +110,14 @@ describe("The public edge has its own address, not four stores around an empty s
     );
 
     it(
-      kind + " separates privacy, hospitality and public access at all observer tiers",
+      kind + " distinguishes private, lobby, dining, service and shop windows at every tier",
       async () => {
         for (const [frontage, room] of [
           ["private", 1],
-          ["lobby", 8],
-          ["hospitality", 5],
+          ["lobby", 6],
+          ["hospitality", 9],
           ["service", 4],
-          ["retail", 3],
+          ["retail", counters],
         ] as const) {
           let recipe;
           for (const lod of [0, 1, 2] as const) {
@@ -164,7 +168,7 @@ describe("The public edge has its own address, not four stores around an empty s
     const fraction = (Number(mesh.courseProfile[24]) >> 16) / 255;
     expect(Math.abs((1 - Number(upper[0]?.width) / 23.8) * n - (1 - fraction))).toBeLessThan(0.002);
     const grade = panes.filter((p) => p.sill < rise);
-    expect(grade.some((p) => p.front && p.room === 3)).toBe(true);
+    expect(grade.some((p) => p.front && p.room === counters)).toBe(true);
     expect(grade.some((p) => !p.front && p.room === 4 && p.sill >= 1.37)).toBe(true);
   });
   it("preserves explicitly authored glass, program, size and ground override", async () => {
