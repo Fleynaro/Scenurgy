@@ -55,6 +55,122 @@ function envelope(p: Growth, reserved: boolean) {
   return { width: sample.width, depth: sample.depth, target };
 }
 
+/**
+ * One opaque survey canopy. Five lower, four middle and four upper
+ * branch tips share a continuous envelope. The changing azimuths and
+ * notched rims break the silhouette without holes between separate sprays.
+ */
+class Whorls extends TreeMesh {
+  /**
+   * @param p - Native crown and wind controls, dimensions in metres.
+   * @param tip - Highest native spray above the soil, in metres.
+   * @param phase - Seeded initial rotation about vertical, radians.
+   * @param tint - Seasonal mixture of intrinsic pigments, not lighting.
+   * @returns Outward, consistently wound hull indices. Unlike the open
+   * billows in the resident mesh, an inward crease must not be flipped
+   * against its smooth foliage normal: that can expose a see-through seam.
+   */
+  crown(p: Growth, tip: number, phase: number, tint: (t: number) => Vec3) {
+    const trunk = stemAxis(p);
+    const base = p.crownBase * p.height;
+    const height = tip - base;
+    // A low widest tier is a second signal for a pointed profile. Use
+    // the square root to retain that gesture in mixed nursery stock.
+    const spire = Math.sqrt(p.needle * (1 - p.peak));
+    const up: Vec3 = [0, 1, 0];
+    const stem = trunk(p.crownBase);
+    const root = this.vertex([stem[0], base, stem[2]], [0, -1, 0], tint(0.15), 1, 1, 0.5, 0);
+    const leader = trunk(1);
+    // Forking broadleaf shoots drift off the leader. Pointed conifers
+    // keep their tips almost on the central axis, even in a side wind.
+    const shift = p.radius * (0.25 - 0.21 * spire);
+    // Preserve the existing ±21% leeward allowance along local +X.
+    const swept = p.radius * p.windsweep * 0.21;
+    const peak = add([leader[0] + swept, tip, leader[2]], radial(phase), shift);
+    const head = this.vertex(peak, up, tint(0.31), 1, 1, 0.5, 1);
+    // Art envelope, not botanical units: retain 48–61% radius at the
+    // strongest notch. A thinner core looks like disjoint decorations.
+    const waist = 0.75 + 0.25 * noise(p.seed, 0, 1451);
+    for (let i = 0; i < 3; i++) {
+      // Narrow leaders allocate more of their radius to a low skirt.
+      // A spreading fork has a higher maximum and a broader shoulder.
+      const count = i === 0 ? 5 : 4;
+      // The belts sit at 24/52.5/81% of a dome, or 19.4/45.1/58%
+      // of a spire. The latter has a close notch beneath a longer tip.
+      const depth = 0.24 + 0.285 * i - spire * (i === 0 ? 0.046 : i === 1 ? 0.074 : 0.23);
+      // Give the needles a second, modest skirt over an indented belt.
+      // Keep a spread crown almost as wide at the shoulder as at its base.
+      const radius =
+        p.radius *
+        (i === 0 ? 0.84 + 0.31 * spire : i === 1 ? 1 - 0.52 * spire * waist : 1.06 - 0.32 * spire);
+      const y = base + height * depth;
+      const v = trunk(Math.min(1, y / p.height));
+      // Golden-angle offsets keep successive lobes from sharing a plane.
+      const centre = add(
+        [v[0] + swept * depth, y, v[2]],
+        radial(phase + i * tau * 0.382),
+        shift * 0.84,
+      );
+      for (let j = 0; j < count; j++) {
+        // The middle ring is turned by about a third of a branch interval;
+        // keep the jitter below one sixth so angular order is unchanged.
+        const a =
+          phase +
+          tau * ((j + 0.16 * (noise(p.seed, i, 1471 + j) - 0.5)) / count + (i === 1 ? 0.084 : 0));
+        const ray = radial(a);
+        // Alternate deep and short shoots and let their tips hang. Their
+        // ±11.4% dome and ±5.6% spire excursions each fit inside half the
+        // tightest belt interval (28.5% and 12.9%); affine interpolation
+        // then preserves cap and ring order for every crossbreed.
+        const long = (i + j) % 2;
+        const reach = radius * (0.7 + 0.32 * long + 0.3 * noise(p.seed, i, 1481 + j));
+        const sag =
+          (1 - 0.51 * spire) * (0.081 * (0.5 - long) + 0.147 * (noise(p.seed, i, 1491 + j) - 0.5));
+        const point = add(add(centre, ray, reach), up, sag * height);
+        // Gradually blend radial normals toward the top of each spray.
+        // Pigment varies independently from height and light direction.
+        const normal = unit(add(ray, up, 0.62 * (i - 0.8) + sag));
+        const color = tint(0.07 + 0.4 * noise(p.seed, i, 1501 + j));
+        this.vertex(
+          point,
+          normal,
+          color,
+          0.62 + 0.85 * noise(p.seed, i, 1511 + j),
+          1,
+          j / count,
+          depth + sag,
+        );
+      }
+    }
+    const bottom = head + 1,
+      middle = bottom + 5,
+      top = middle + 4;
+    const hull: number[] = [];
+    // Zip the staggered rings in order of their next unwrapped azimuth.
+    // Each step consumes one edge and contributes one triangle. Closing
+    // both pole fans costs 5+9+8+4=26 faces, exactly the old head budget.
+    for (let i = 0; i < 5; i++) hull.push(root, bottom + i, bottom + ((i + 1) % 5));
+    for (let i = 0, j = 0; i < 5 || j < 4; ) {
+      const a = bottom + (i % 5),
+        b = middle + (j % 4);
+      if (i < 5 && (j >= 4 || (i + 1) / 5 < (j + 1) / 4 + 0.084)) {
+        i++;
+        hull.push(a, b, bottom + (i % 5));
+      } else {
+        j++;
+        hull.push(a, b, middle + (j % 4));
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      hull.push(middle + i, top + i, top + j);
+      hull.push(middle + i, top + j, middle + j);
+      hull.push(head, top + j, top + i);
+    }
+    return hull;
+  }
+}
+
 /** @param p - Resolved growth controls, independent of distance and view.
  * @param reserved - Also measure the urban planting pocket for native fit.
  * @returns Worker-local atlas-free portrait. Reuse the ordinary trunk and
@@ -64,7 +180,7 @@ function envelope(p: Growth, reserved: boolean) {
 export function treePortrait(p: Growth, reserved: boolean) {
   const bounds = envelope(p, reserved);
   const trunk = stemAxis(p),
-    mesh = new TreeMesh();
+    mesh = new Whorls();
   const base = p.crownBase * p.height;
   const tip = bounds.target.y;
   const height = tip - base;
@@ -76,6 +192,7 @@ export function treePortrait(p: Growth, reserved: boolean) {
     young = linear(p.flush);
   const tint = (t: number) => mix([0, 0, 0], mix(mature, young, t), 0.62);
   const phase = tau * noise(p.seed, 0, 83);
+  let hull: number[] | undefined;
   if (p.pinnate > 0.5) {
     const hub = trunk(p.crownBase);
     for (let i = 0; i < 5; i++) {
@@ -91,29 +208,12 @@ export function treePortrait(p: Growth, reserved: boolean) {
       );
     }
   } else {
-    // A closed head preserves coverage at street scale. One lower, offset
-    // fold breaks the outline on a seeded side without repeating a second
-    // closed shell. A wide crown and a pointed leader share the same graph.
-    const spire = p.needle * (1 - p.peak);
-    const rise = 0.53 - 0.1 * spire;
-    const y = base + height * rise;
-    const centre = trunk(y / p.height);
-    const point: Vec3 = [centre[0] + p.radius * p.windsweep * 0.21, y, centre[2]];
-    mesh.cluster(point, p.radius * (0.98 - 0.11 * spire), tip - y, spire, tint(0.254), p.seed, 1);
-    const arm = add(
-      trunk(p.crownBase + (0.21 + 0.07 * p.peak) * (1 - p.crownBase)),
-      radial(phase),
-      p.radius * 0.49,
-    );
-    mesh.fold(
-      add(arm, radial(phase + 1.69), p.radius * 0.82),
-      add(arm, radial(phase - 1.69), p.radius * 0.87),
-      p.radius * 0.7,
-      Math.min(height * 0.32, arm[1]),
-      tint(0.165),
-    );
+    hull = mesh.crown(p, tip, phase, tint);
   }
-  const { positions, normals, colors, indices } = mesh.finish();
+  const { positions, normals, colors, indices: wood } = mesh.finish();
+  // At most 33 vertices. Append already oriented crown indices only
+  // for the survey mesh; native branching and frond winding stay intact.
+  const indices = hull ? Uint16Array.from([...wood, ...hull]) : wood;
   if (!colors) throw Error("Missing skyline tree pigment");
   // Match the far cohort, not the possibly wider admission envelope.
   // One transform about the soil socket keeps the stem joined and clamps

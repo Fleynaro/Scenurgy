@@ -106,6 +106,24 @@ not new World collision or root-clearance grants.
 
 ### Indexed woodland reductions
 
+Beyond the coarsest resident tree, a [survey portrait](skyline.ts) shares
+one opaque page draw with the other silhouettes. A single stem and the
+same seed, soil socket, leader, wind and pigments survive. Three offset whorls vary
+the silhouette and distinguish a spreading fork from a tapering leader.
+Their closed, staggered rims let the silhouette narrow between whorls
+without showing the sky through the centre of a bough. The entire tree
+is fitted to the resident footprint and height in metres. Reserved street
+sites also measure wider mid/near clearances. There is no billboard,
+borrowed atlas or fixed light.
+
+A leafy survey tree uses 23 vertices and 32 triangles (8/6 trunk, 15/26
+whorls); a palm keeps its 33/36 fan. These only
+approximate distant silhouettes and never own ray hits, shadows, collision
+or fracture. Native gallery and gameplay geometry do not use this reduction.
+Check the [survey contract](../../../../../tests/unit/vector-crown-profile.test.ts)
+and compare the two upper slopes from Sierra Coast, page (−6,−10),
+with a high observer facing northwest.
+
 ## HD inspection
 
 Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../../previews/hd/README.md).
