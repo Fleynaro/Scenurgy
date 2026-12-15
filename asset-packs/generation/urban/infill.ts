@@ -108,7 +108,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const park = openUse(lot, input.map.seed);
   const rural = lot.village || lot.context.era === "medieval";
   const step = rural ? 0 : pavementRise;
-  const landmark = civicFrontage(lot, input.map.seed);
+  const landmark = civicFrontage(lot, input.map.seed, input.map.features);
   if (landmark && !park) options.unshift(landmark);
   const primary = options[0]?.classId ?? "house";
   const site = !landmark && !park && siteUse(lot, primary, input.map.seed, step);

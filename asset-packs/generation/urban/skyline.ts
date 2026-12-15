@@ -1,3 +1,4 @@
+import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { StreetGrade } from "./street-lift";
 import { tramFrame } from "./transit";
 import { courses } from "./courses";
@@ -174,6 +175,44 @@ export class Skyline {
     const top = Math.max(0.48, 1 - Number(p.taper ?? 0));
     const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
       roof = pigment(Number(p.roofColour ?? 0x675b55));
+    // Preserve the covered street, both open axes and the actual folded
+    // silhouette even when one batched horizon page stands in for the kit.
+    const hall = marketPlan(p);
+    if (hall) {
+      const fabric = pigment(Number(p.accentColour ?? 0xa35324)),
+        frame = pigment(Number(p.panelColour ?? 0x244336));
+      for (const row of hall.rows) {
+        const centre = offset(at, yaw, row.x, row.z);
+        this.shell({ ...centre, y: at.y }, yaw, row.width, row.depth, 2.38, [1, 1], frame, fabric);
+        // Keep the outer bearing from each bank. Omitting all roof posts
+        // on the horizon leaves the canopy hovering over four boxes. The
+        // post ends exactly on the slope, not on a generic ridge datum.
+        const x = hall.aisle / 2 + row.width - 0.14;
+        const edge = hall.section.at(-1),
+          bend = hall.section.at(-2);
+        if (!edge || !bend || edge[0] === bend[0]) continue;
+        const y = bend[1] + ((x - bend[0]) / (edge[0] - bend[0])) * (edge[1] - bend[1]);
+        const axis = offset(at, yaw, row.side * x, row.end * (1.6 + row.depth - 0.15));
+        this.shell({ ...axis, y: at.y + 2.38 }, yaw, 0.24, 0.24, y - 2.38, [1, 1], frame, frame);
+      }
+      for (let i = 1; i < hall.section.length; i++) {
+        const a = hall.section[i - 1],
+          b = hall.section[i];
+        if (!a || !b) continue;
+        const edge = ([x, y]: readonly [number, number], end: number) => ({
+          ...offset(at, yaw, x, (end * hall.roofRun) / 2),
+          y: at.y + y,
+        });
+        const l = edge(a, -1),
+          r = edge(a, 1),
+          u = edge(b, 1),
+          v = edge(b, -1);
+        this.face(l, r, u, v, a[0] === b[0] ? wall : roof);
+        this.face(v, u, r, l, frame);
+      }
+      this.record(id, start);
+      return;
+    }
     // A site reads as a stack of open work decks, not an occupied tower.
     // Respect the native frame programme; cap distant work on authored supertalls.
     const missing = Number(p.unfinished ?? 0);

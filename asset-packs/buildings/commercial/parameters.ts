@@ -126,7 +126,19 @@ const colours = {
   glassColour: colour("Glass", 0x345670),
 };
 
+// A one-level sheltered trading street has no lift core or sealed envelope.
+// Keep regular multi-level bazaars and covered passages independently editable.
+const market = {
+  marketRoof: choice("Trading hall section", "enclosed", "monitor", "butterfly"),
+  marketRise: range("Canopy rise", 2.4, 0.9, 4.2, 0.05, "m"),
+  marketAisle: range("Clear market street", 4.8, 3.2, 6, 0.1, "m"),
+  marketBays: range("Stalls per bank (space permitting)", 3, 1, 5, 1),
+  marketGoods: choice("Vendor district", "mixed", "fresh", "craft"),
+  marketLoad: range("Stocked displays", 0.9),
+};
+
 const schema = {
+  ...market,
   ...program,
   ...campus,
   ...profile,
@@ -191,6 +203,7 @@ export const defaults = decodeCommercial({});
  * Visibility changes only presentation. Hidden colour pins remain in a saved design. */
 export const commercialFields: readonly GalleryField[] = Object.entries({
   "Use and dimensions": program,
+  "Covered market": market,
   "Wings and bridges": campus,
   "Storey profile": profile,
   "Style mix": styles,
@@ -207,6 +220,13 @@ export const commercialFields: readonly GalleryField[] = Object.entries({
       key,
       group,
       help: "Default " + String(initial),
+      ...(group === "Covered market"
+        ? {
+            visibleWhen: [
+              { purpose: ["market"], floors: [1], towers: [1], composition: ["linear"] },
+            ],
+          }
+        : {}),
       ...(group === "Colours" ? { visibleWhen: [{ customColours: [true] }] } : {}),
       ...(group === "Interior" && key !== "interior"
         ? { visibleWhen: [{ interior: [true] }] }

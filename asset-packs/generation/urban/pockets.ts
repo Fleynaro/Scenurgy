@@ -164,8 +164,10 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
       ]);
     return result;
   }
-  if (room >= 2.9) plant(-side * outer, room - 0.12);
-  else if (!lit && pick("shade") < 0.75) plant(side * inner, half);
+  const shade = () => {
+    if (room >= 2.9) plant(-side * outer, room - 0.12);
+    else if (!lit && pick("shade") < 0.75) plant(side * inner, half);
+  };
   // A collector's service cadence is shared by both sides, not by all
   // similarly named streets. The first served lot on a block is downstream
   // of the kerb return. Residential, mixed and park destinations retain a
@@ -185,6 +187,7 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
   ) {
     // The seats are nested under the canopy facing the arriving curb;
     // there is no lean rail. The sign is upstream, outside the eave.
+    shade();
     const x = -side * inner;
     place("platform", x + 0.47, 4.3, [{ classId: "shelter" }], 0, 0, true);
     place("waiting", x + 0.47, 2.8, [{ classId: "bench" }], 0, 0, true);
@@ -219,7 +222,14 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     const coast = pick("waterfront") < (warm ? 0.75 : 0.25);
     const art = tall ? "skyline" : summit ? (coast ? "coast" : "summit") : "festival";
     const width = tall ? 3.25 : Math.min(5, Math.floor((half - 0.1) * 4) / 4);
-    place("billboard", -side * inner, half, [
+    // Deal from the outside in. A broad poster next to the doorstep
+    // competes with the entrance sign even if the supports clear the
+    // pedestrian line. Leave the same corner/stop reserve and keep the
+    // whole tree socket in the remainder, not on the entry axis.
+    const span = width + 0.1;
+    const spare = capacity - span;
+    if (spare >= 2.9) plant(-side * (doorHalfWidth + spare - 1.45), 2.78);
+    place("billboard", -side * (doorHalfWidth + spare + span / 2), span, [
       {
         classId: "advertising-board",
         params: {
@@ -241,6 +251,7 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     ]);
     return result;
   }
+  shade();
   // A shop needs cycle parking; a threshold on a factory does not need a
   // bench, a memorial or a shelter. Leave some frontages completely quiet.
   if (park || (use === "apartment" && draw < 0.63) || (use === "commercial" && draw < 0.35))

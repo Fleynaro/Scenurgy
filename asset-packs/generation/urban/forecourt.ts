@@ -249,6 +249,29 @@ function forecourt(r: ResolveRequest) {
       );
     }
   }
+  if (!style && r.lod < 2) {
+    // The final 3.5 mm of each 12 mm bevel is steeper than the walk
+    // solver permits. Place real joint bedding below the dressed faces
+    // so a foot at the exact seam cannot fall through to the ground.
+    // Only continuous aprons get it: never bridge grass beds, a cut
+    // corner or a driveway. Far courses already mate without bevels.
+    const x = width / 2 - 0.012,
+      z = depth / 2 - 0.012,
+      y = rise - 0.009;
+    const id = parseLocalId("bedding", "/paving");
+    meshes.push({
+      part: id,
+      material: "paving",
+      stock: "paving",
+      color: [0.39, 0.4, 0.41],
+      roughness: 0.91,
+      metallic: 0,
+      positions: new Float32Array([-x, y, -z, -x, y, z, x, y, z, x, y, -z]),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+      surfaces: [{ part: id, slot: id, firstIndex: 0, indexCount: 6 }],
+    });
+  }
   const pitch = width / courses;
   const approach = style ? pull : depth;
   for (let i = 0; i < courses; i++) {

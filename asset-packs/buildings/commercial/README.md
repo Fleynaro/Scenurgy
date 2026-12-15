@@ -4,7 +4,7 @@
 
 ## Try a design
 
-Open **Models → Buildings → Commercial** in the [model library](../../../apps/client/gallery/README.md). Choose **Browse 36 presets** and select a [thumbnail](thumbnails.jpg). The inspector groups [114 editable construction controls](controls.md) by purpose, site, form, style, facade, roof, interior, surfaces and colours. A preset fills a draft. Every field remains editable. Apply the draft with **Regenerate**.
+Open **Models → Buildings → Commercial** in the [model library](../../../apps/client/gallery/README.md). Choose **Browse 38 presets** and select a [thumbnail](thumbnails.jpg). The inspector groups [120 editable construction controls](controls.md) by purpose, site, form, style, facade, roof, interior, surfaces and colours. A preset fills a draft. Every field remains editable. Apply the draft with **Regenerate**.
 
 - Start with **Lantern Arcade**. Set **Geometry detail** to Near and **Cutaway storey** to 2. Inspect the paired banks of six shops on each retained floor, then turn off the lift shaft. A value of 0 restores the exterior. The cut is one-based, including the street level.
 - Start with **Copper Crossing** to see distinct wing heights, a common podium and two elevated links. Raise the twist and mirror the second wing. Straight docking faces remain aligned with the bridge floor.
@@ -12,6 +12,8 @@ Open **Models → Buildings → Commercial** in the [model library](../../../app
 
 - Start with **Ivory rotunda** and keep its museum use. Switch the plan to a rectangle, use a flat roof and ribbon windows, set the gallery screen relief to 0.8 and turn off the columns. The upper panes now have a folded stone or metal surround. Leave the entrance clear at grade. Compare with the same volume under a vault, with relief 0 and columns 0.7.
 - For a restaurant under a hotel, set Ground floor use to **hospitality**, Street tenant to **bistro**, Entrance sign to 0.85, Street display glazing to 0.8, Shop awnings to 0.7, and Colonnade to 0. Keep the hotel as the host use. Switch to **retail** with **books** for a neighbourhood shop. The [city study](../../generation/resolver/civic.md) explains which plots can receive each use.
+
+- Start with **Orchard crossing** for a tall lantern passage with fruit and bread stalls. Compare **Makers’ exchange** for a compact inverted roof with book and ceramic traders. Adjust the covered street width and bay count, then inspect both street crossings in the cutaway. See [Covered market](controls.md#covered-market) for the six independent dials.
 
 The [gallery descriptor](gallery.ts) passes the same schema to the per-model prompt translator. For example, ask for a four-storey hotel with a glazed atrium, an open lobby, two rooms per bank above it, Gothic arches and a second-storey cut. One possible patch follows. The [relay test](../../../tests/unit/commercial-gallery.test.ts) verifies the contract and rejects invalid patches offline. A configured external provider remains responsible for the language interpretation.
 
@@ -61,13 +63,27 @@ External references inform proportion and structure only. The generator uses no 
 
 [Materials](materials.ts) assign substances separately from paint. Six swatches blend in artist sRGB space or take manual colours. Luxury changes polished stone and trim. Technology adjusts glass clearcoat and accent emission. Abandonment attenuates power quadratically and adds distinct glass, steel and mineral wear. The [material matrix](../../../tests/unit/commercial-materials.test.ts) checks every role and style at both ends of the wear scale. [Seed derivation](variation.ts) scopes per-occurrence noise to the installed provider version, world seed and feature identity.
 
-[The 36 design studies](examples.ts) are editable data. They cover all 13 uses, from a single shop to civic groups, occupied shopping galleries, hotels and skyline studies. The [admission test](../../../tests/unit/commercial-examples.test.ts) checks every preset against the exact slider intervals and the SDK decoder.
+[The 38 design studies](examples.ts) are editable data. They cover all 13 uses, from a single shop to civic groups, occupied shopping galleries, hotels and skyline studies. The [admission test](../../../tests/unit/commercial-examples.test.ts) checks every preset against the exact slider intervals and the SDK decoder.
 
 [Survey](survey.ts) operates in right-handed metres with Y up and +Z toward the street. A signed edge projection excludes partition ends from glazing. Floor plates cover the hull of the adjacent envelopes. A marked portal reserves an actual interval in the support wall. The common plan drives exterior window placement at every level. Only Near emits occupied interior geometry. An exterior roof light still has an aperture under its glass on all three levels. The workbench can remove upper floors without modifying the sealed recipe.
 
 [Construction](construction.ts) supplies the [shared compiler](../construction.ts) with the tower schedules. ID paths descend through a wing, storey, wall, window and pane or through an interior, lobby, stair and tread. Solid stock yields oriented boxes. Floor contact strips conservatively approximate the boundary after subtraction of holes. Only buildings with interiors advertise entry ports. Support is a level site charged at a nominal 5 kN per gross square metre. The physical assembly is static and has no fracture simulation.
 
 Run `npx vitest run tests/unit/commercial-survey.test.ts` to validate the reference hierarchy for every study, vary style geometry at fixed colour and inspect the differences between cutaway and external representations. Initial Babylon inspection of the office helix, mall, paired hotel, civic hall, rotunda and L-shaped customs building used perspective and five orthographic views at Near, Mid and Far.
+
+## A market you can cross
+
+The open hall has two streets rather than a sealed commercial envelope. [One section plan](passage.ts) drives the [roof](market.ts), [counters](vendors.ts), distant silhouette and the obstacle banks used in the driving and walking games. Four outer paths connect the two axes. Games collide with whole banks of counters, not individual books or produce. Ordinary enclosed markets still use the wall and stair survey. No vehicle or pedestrian actors come with the hall.
+
+The generator checks for a terminal retail plot with full paving, enough room for a three-metre apron, and an at-grade tram catchment or an established central collector. A nearby elevated track alone is not a reason to lease a hall. A zero detail setting suppresses this intervention. [Route probes](../../../tests/unit/vector-market.test.ts) check both streets and the perimeter at 25 cm intervals against generated ground and obstructions, including a junction split across four page owners.
+
+[![A street before and after adding an open hall, plus a second district](covered-market.jpg)](covered-market.jpg)
+
+Babylon WebGL2, HD, 14:00. The first three frames use the same 1.72 m eye and site (Tram boulevard, seed 273, near X 48.30 Z 33.78). Far → Far compares the former shopfront and its kerb poster with the open arcade and the offset poster. Near is the neighbourhood tier, not an isolated gallery render. The last frame is Mixed-use metro, seed 1807 (X −7.829 Z −125.121), where a shallower site produces the valley roof. The local lens kept buildings and trees within 66 m, plus ground and road spans in the same loaded pages. This is a street-use comparison, not a draw-distance or FPS measurement.
+
+Two design references informed the layout: the [Sunday book market at Sant Antoni](https://ajuntament.barcelona.cat/mercats/en/dominical-de-sant-antoni) and the [mix of fresh food traders at Borough Market](https://boroughmarket.org.uk/traders/). Neither plan is a reconstruction of those buildings.
+
+**Rollout check.** From the same post-transit map revision, inspect Market tram ring 418 at (−1,1), (−1,2), (−2,−1), Tram boulevard 273 at (0,0), (−1,0), (1,1), Mixed-use metro 1807 at (−1,0), (−1,−1), (0,1), Hillside homes 909 at (0,0), and a held-out Market tram ring variation 2927 at (−1,2), (1,1), (0,1). Across those 13 complete Near pages, 86 building occurrences remained 86, four of them open markets. The total packet charge changed from 101,844,420 to 101,247,666 bytes. Peak stayed 14,608,388 bytes under the 16 MiB ceiling. This sample targets hard cases and is not an estimate of the citywide share.
 
 ## Asset SDK
 
@@ -81,7 +97,7 @@ Near generates the complete selected layout eagerly when `interior` is true. The
 
 Mid drops the occupied geometry, fine fittings and secondary surface relief. Far keeps the massing, main apertures, primary glazing, bridge silhouettes and reduced roof sections. The static construction retains contacts and ports independently of visual detail. Use Near for entry and navigation. The public SDK prepares the semantic and physical description before a visual level is requested. The build operation emits only the selected buffers. A [gallery cut](preview.ts) hides transoms at the exposed level and gives floors a matte inspection finish. Neither change is serialized.
 
-The [36 studies](examples.ts) were prepared through the public registry using their gallery seeds and feature `buildings:commercial`. These are observed minima and maxima across 108 builds. The buffer column includes positions, normals and indices. Mesh batches are grouped by finish, with primitive ranges mapped back to the individual parts.
+The [original 36 studies](examples.ts) were prepared through the public registry using their gallery seeds and feature `buildings:commercial`. These are observed minima and maxima across 108 builds. The buffer column includes positions, normals and indices. Mesh batches are grouped by finish, with primitive ranges mapped back to the individual parts.
 
 | Level |    Triangles |    Geometry bytes | Mesh batches |
 | ----- | -----------: | ----------------: | -----------: |

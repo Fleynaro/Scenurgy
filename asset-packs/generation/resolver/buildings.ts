@@ -422,6 +422,25 @@ function controls(r: ResolveRequest, stock: Stock): Values {
               fins: 0,
             }
           : {}),
+        ...(purpose === "market" &&
+        (r.params?.marketRoof === "monitor" ||
+          r.params?.marketRoof === "butterfly")
+          ? {
+              interior: true,
+              doorWidth: 3.2,
+              marketAisle: 3.9 + 1.8 * sample("public-walk"),
+              marketBays: 2 + Math.floor(2 * sample("retail-unit")),
+              marketLoad: 0.7 + 0.3 * sample("occupancy"),
+              marketRise: 1.8 + 1.9 * sample("vent"),
+              glassOpacity: 0.28 + 0.1 * sample("daylight"),
+              trimColour: tint(0xd8c5a1, 0xfff7dd, sample("sign")),
+              panelColour: tint(0x143f37, 0x1e344d, sample("frame-paint")),
+              accentColour: tint(0xb63422, 0xd18520, sample("fabric")),
+              awnings: 0.5 + 0.5 * sample("shelter"),
+              signage: 0.89,
+              roof: r.params.marketRoof === "monitor" ? "vault" : "flat",
+            }
+          : {}),
         ...publicHall(purpose, sample, common.depth, historic, warmth),
       };
       break;

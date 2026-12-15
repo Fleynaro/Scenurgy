@@ -2,7 +2,7 @@
 
 [Building guide](README.md) · [Input contract](parameters.ts) · [Presets](examples.ts)
 
-The 114 design fields below apply to Asset SDK parameters and gallery drafts. The range limits are inclusive. Slider steps are for editing. Counts, packed colours and booleans are discrete. The model translator uses the same keys and validates the complete draft after each patch.
+The 120 design fields below apply to Asset SDK parameters and gallery drafts. The range limits are inclusive. Slider steps are for editing. Counts, packed colours and booleans are discrete. The model translator uses the same keys and validates the complete draft after each patch.
 
 The gallery adds three fields under Representation. `lod` selects near, mid or far. `cutaway` takes a one-based floor from 1 to 120, or 0 for the exterior. `seed` takes an integer from 1 to 99,999. SDK callers select a numeric level and supply the world seed and feature identity separately. Never include these three gallery controls in construction parameters.
 
@@ -20,6 +20,21 @@ The gallery adds three fields under Representation. `lod` selects near, mid or f
 | `luxury`        | Luxury                | 0…1                                                                                                       | 0.01        | `0.36`   |
 | `technology`    | Technology            | 0…1                                                                                                       | 0.01        | `0.4`    |
 | `abandonment`   | Abandonment           | 0…1                                                                                                       | 0.01        | `0`      |
+
+## Covered market
+
+The inspector exposes these fields when `purpose = market`, `floors = 1`, `towers = 1` and `composition = linear`. An enclosed market uses the ordinary wall and roof controls. Choose one of the two open sections for four trading banks and two crossing public walks. The transverse street is always 3.2 m clear.
+
+| Key | Label | Domain | Step | Default |
+| --- | --- | --- | --- | --- |
+| `marketRoof` | Trading hall section | enclosed, monitor, butterfly | — | `enclosed` |
+| `marketRise` | Canopy rise | 0.9…4.2 m | 0.05 | `2.4` |
+| `marketAisle` | Clear market street | 3.2…6 m | 0.1 | `4.8` |
+| `marketBays` | Stalls per bank (space permitting) | 1…5 | 1 | `3` |
+| `marketGoods` | Vendor district | mixed, fresh, craft | — | `mixed` |
+| `marketLoad` | Stocked displays | 0…1 | 0.01 | `0.9` |
+
+The [crossing plan](passage.ts) sets the number of bays from the available depth, allowing at least 2.25 m of frontage per bay. At Near with Interior enabled, set Cutaway storey to 1 to lift the canopy and inspect the circulation. Turning off Interior removes the entry ports but preserves the exposed street stock.
 
 ## Wings and bridges
 

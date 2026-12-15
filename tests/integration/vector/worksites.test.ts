@@ -142,9 +142,11 @@ describe("Occupied work pads and civic furniture", () => {
     if (!map) throw Error("Missing exterior survey");
     const g = openVectorGeneration({ ...map, context: { ...map.context, urbanDetail: 1 } });
     // Measure just the gate, crane and frame below the sector survey.
-    // The native survey deliberately excludes neighbouring, unrelated blocks.
+    // District bends now put eastern frontages on block (-3,3), not the
+    // former northern work pad. Probe the working eastern pad in the same
+    // native page and retain the original test's seed and sector anchor.
     const page = { x: -2, z: 2 },
-      crop = { min: { x: -238, z: 293 }, max: { x: -221, z: 315 } },
+      crop = { min: { x: -198, z: 363 }, max: { x: -172, z: 380 } },
       native = await g.page({ page, lod: 1, crop });
     expect(native.issues).toEqual([]);
     const tower = native.instances.find(
@@ -152,7 +154,15 @@ describe("Occupied work pads and civic furniture", () => {
         Number(i.params?.unfinished) > 0 && native.instances.some((j) => j.id === i.id + ":crane"),
     );
     if (!tower) throw Error("Expected at least one active pad");
+    expect(tower.id).toBe(JSON.stringify(["streets", "Core", "parcel", -2, 4, "e", 0]));
+    expect(tower.at.x).toBeCloseTo(-189.883, 2);
+    expect(tower.at.z).toBeCloseTo(369.404, 2);
+    const crane = native.instances.find((j) => j.id === tower.id + ":crane");
+    expect(crane?.at.x).toBeCloseTo(-176.165, 2);
+    expect(crane?.at.z).toBeCloseTo(373.28, 2);
+    expect(crane?.yaw).toBeCloseTo(tower.yaw, 6);
     const sector = await g.page({ page, lod: 2, horizon: true });
+    expect(sector.issues).toEqual([]);
     const batches = sector.instances.filter((i) =>
       i.meshes.some((m) => m.surfaces?.some((s) => s.part === tower.id)),
     );

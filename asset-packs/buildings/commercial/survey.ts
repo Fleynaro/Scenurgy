@@ -1,3 +1,5 @@
+import { marketPlan } from "./passage";
+import { tradingHall } from "./market";
 import { placeGalleryMotion } from "../houses/gallery-motion";
 import { ContractFault } from "@scenurgy/contracts";
 import { Draft, type V } from "../houses/draft";
@@ -103,6 +105,8 @@ export function survey(
   exterior?: "upper-surface/v1",
   interactive = false,
 ) {
+  const plan = marketPlan(p);
+  if (plan) return tradingHall(p, seed, level, cut, interactive, plan);
   const surface = exterior !== undefined && !p.interior && level === 1;
   const site = towers(p),
     d = new Draft(level, seed, interactive);
