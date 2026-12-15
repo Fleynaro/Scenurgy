@@ -91,3 +91,42 @@ complete RGBA streams before reusing a byte-identical map inside one
 owner packet; UV, finish, dimensions, and independent shape are retained.
 The signed-page and yard checks cover clearance, driveway alignment,
 bearing and the native Near packet budget. Verify frame pacing separately.
+
+## House-to-meadow transition
+
+At maintained edges a seed assigns short groups of roof finishes to
+station numbers, not array indices. A backyard with sufficient reserve
+can add an offset fruit tree, a seating group and a ribbon of flowers.
+A graded lot has one exposed lawn surface; its vertical cut is masonry
+rather than stretched grass. Fence feet follow the surveyed approach,
+but their posts retain native joinery normals instead of inheriting the
+driveway shading. Identical stock streams stay page-local and immutable.
+
+[Undergrowth](../terrain/copse.ts) follows the same cover mask as the
+[terrain tint](../terrain/meadow.ts). It uses a few reusable cutout
+clusters on actual ground, separate from collision-bearing paving. The
+[edge test](../../../tests/integration/vector/suburb-edge.test.ts)
+checks signed placement, contact, amount of cover and reuse. The
+[stock test](../../../tests/integration/vector/suburb-stock.test.ts)
+protects independent geometry, materials and part bindings.
+
+## Infill along drawn streets
+
+A drawn corridor can cut diagonally through a conventional block.
+[Ribbon leases](ribbon.ts) look only at actual straight road segments
+after curve and crossing trims. They do not depend on a line name or
+a particular preset. Existing grid parcels win. Opposing fronts keep
+the unobstructed sidewalk and admit ground-floor housing as well as
+local shops and cafés. A plot cannot colonise an elevated crossing,
+wet bank, no-build reserve, unoccupied field or low-density outskirts.
+
+This is deliberately conservative: tiny or curved gaps, grades
+without a supported shop foundation, and a disputed corner between
+two owners may remain free. [The mixed-frontage
+test](../../../tests/integration/vector/suburb-ribbon.test.ts) measures
+native mesh clearances to the kerb and compares Near/Far owner IDs in
+opposite loading orders. Run these tests with
+`npm exec vitest run tests/integration/vector/suburb`. For structured
+clone costs use `SCENURGY_URBAN_COST=1` with the
+[matched route test](../../../tests/integration/vector/urban-cost.test.ts).
+These are packet checks, not measurements of device frame rate.
