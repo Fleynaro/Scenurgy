@@ -1,0 +1,97 @@
+{
+  "base": "52c3e2f89e6d8570aa42b0c9630760afb3dd0e04",
+  "tree": "c40a69f40c013bfcc071a242bb155529d77604f2",
+  "node": "v22.16.0",
+  "seed": 909,
+  "slots": {
+    "A": [
+      "121111",
+      "12121",
+      "121121",
+      "12121",
+      "121212"
+    ],
+    "B": [
+      "121111",
+      "12212",
+      "121121",
+      "12121",
+      "121121"
+    ]
+  },
+  "nativeChanges": [
+    {
+      "epoch": 3,
+      "key": "buildings.houses/other",
+      "native": [
+        9,
+        12
+      ],
+      "canonical": [
+        9,
+        12
+      ],
+      "units": [
+        846,
+        1128
+      ]
+    }
+  ],
+  "matchedAffinity": false,
+  "profiles": [
+    {
+      "trial": "A-proof",
+      "start": "2026-12-15T06:46:22Z",
+      "finish": "2026-12-15T06:46:47Z",
+      "hostStealPct": 33.25,
+      "cold": {
+        "threadUs": 2189993,
+        "fenceUs": 601684,
+        "canonicalUs": 417106,
+        "canonicalCalls": 176,
+        "canonicalUnits": 1963842
+      },
+      "warm": {
+        "threadUs": 10078083,
+        "fenceUs": 2975143,
+        "canonicalUs": 2819170,
+        "canonicalCalls": 684,
+        "canonicalUnits": 7368466
+      },
+      "fingerprints": [
+        "ffb7ba1fc9c7bd04d4d52814acfd874831b75be3c9ef914d17dd1687de3ed552",
+        "1e78daa1c0b830912d1725a2a67ab304c33ead5ef59b1bdcbd3adba51c800dc1",
+        "1af4bf157bc9aaa14dfae30ae0ce162723963a9a6ab020b01907c5f379cfc848",
+        "6cfa44e042a19e2db41798a3ca37fc3c7e2c0543d147d596bf2cf2e8a44d108c",
+        "d5a6d716d7309199ab75eb33eec443e6c2737405bc132ccb2dada8a4587822df"
+      ]
+    },
+    {
+      "trial": "B-proof",
+      "start": "2026-12-15T06:46:47Z",
+      "finish": "2026-12-15T06:47:03Z",
+      "hostStealPct": 28.18,
+      "cold": {
+        "threadUs": 2705780,
+        "fenceUs": 322615,
+        "canonicalUs": 169135,
+        "canonicalCalls": 176,
+        "canonicalUnits": 1963842
+      },
+      "warm": {
+        "threadUs": 4473625,
+        "fenceUs": 1032576,
+        "canonicalUs": 634514,
+        "canonicalCalls": 687,
+        "canonicalUnits": 7368748
+      },
+      "fingerprints": [
+        "ffb7ba1fc9c7bd04d4d52814acfd874831b75be3c9ef914d17dd1687de3ed552",
+        "1e78daa1c0b830912d1725a2a67ab304c33ead5ef59b1bdcbd3adba51c800dc1",
+        "1af4bf157bc9aaa14dfae30ae0ce162723963a9a6ab020b01907c5f379cfc848",
+        "6cfa44e042a19e2db41798a3ca37fc3c7e2c0543d147d596bf2cf2e8a44d108c",
+        "d5a6d716d7309199ab75eb33eec443e6c2737405bc132ccb2dada8a4587822df"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "base": "52c3e2f89e6d8570aa42b0c9630760afb3dd0e04",
+  "tree": "c40a69f40c013bfcc071a242bb155529d77604f2",
+  "node": "v22.16.0",
+  "seed": 909,
+  "matches": [
+    {
+      "density": 0.2,
+      "x": -2,
+      "z": 0,
+      "objects": 119,
+      "fences": 7,
+      "inventory": "07076be9a4d9e88034ffbb979b72cf13c7e523363cd88206a419b38d93f022fb",
+      "bytes": 4998948,
+      "issues": []
+    },
+    {
+      "density": 0.2,
+      "x": -1,
+      "z": 0,
+      "objects": 137,
+      "fences": 7,
+      "inventory": "2d20bd4fb1bab5008038aa08a4048fd45c36785661493face01d2ef4e17a68c0",
+      "bytes": 4941404,
+      "issues": []
+    },
+    {
+      "density": 0.2,
+      "x": 0,
+      "z": 0,
+      "objects": 97,
+      "fences": 2,
+      "inventory": "4aa971cca84ca41bbb78da79b31bbaa9214e0de2e0625b3dff1b1ca284903e78",
+      "bytes": 4928536,
+      "issues": []
+    },
+    {
+      "density": 0.2,
+      "x": 0,
+      "z": -1,
+      "objects": 106,
+      "fences": 0,
+      "inventory": "9d80acc784403ce329a7f30e09610598614178157c3426fd79ceff9ac92ba4c5",
+      "bytes": 5106494,
+      "issues": []
+    },
+    {
+      "density": 0.2,
+      "x": 1,
+      "z": -1,
+      "objects": 87,
+      "fences": 2,
+      "inventory": "d09c8e9baeb6c0b8ba113a025747a26864edf1ee5057069a6702eb4417b95303",
+      "bytes": 5219964,
+      "issues": []
+    },
+    {
+      "density": 0.2,
+      "x": 0,
+      "z": 1,
+      "objects": 161,
+      "fences": 1,
+      "inventory": "50482d9c72f1701a8b47bb5aea3866da2a99332700cf7c127226708b3df689e4",
+      "bytes": 1451600,
+      "issues": []
+    },
+    {
+      "density": 0.48,
+      "x": -2,
+      "z": 0,
+      "objects": 343,
+      "fences": 9,
+      "inventory": "9b543ecfca33bb053ee7d98dfa0364271c5c4077f5f10e5abe295f4df7d3be47",
+      "bytes": 6037636,
+      "issues": []
+    },
+    {
+      "density": 0.48,
+      "x": -1,
+      "z": 0,
+      "objects": 297,
+      "fences": 19,
+      "inventory": "9bfebe7e253dbd933217533269deaedf23ff5b6280892279bed7e09bd4c51417",
+      "bytes": 10133698,
+      "issues": []
+    },
+    {
+      "density": 0.48,
+      "x": 0,
+      "z": 0,
+      "objects": 146,
+      "fences": 20,
+      "inventory": "65182ab4f7eee3fb4ac89260401372c01d3af88b288498b9df971b3bf5fc530e",
+      "bytes": 12410826,
+      "issues": []
+    },
+    {
+      "density": 0.48,
+      "x": 0,
+      "z": -1,
+      "objects": 184,
+      "fences": 5,
+      "inventory": "1efcf4ff42d079e86eee74674f79b364019fd30f525ae560e64d8d555344a25e",
+      "bytes": 8231740,
+      "issues": []
+    },
+    {
+      "density": 0.48,
+      "x": 1,
+      "z": -1,
+      "objects": 142,
+      "fences": 16,
+      "inventory": "7f5cde0c1113a7cf958b31b8850fde0bcec418303be369ca8ef0ea73d4e031ec",
+      "bytes": 10895244,
+      "issues": []
+    },
+    {
+      "density": 0.48,
+      "x": 0,
+      "z": 1,
+      "objects": 506,
+      "fences": 3,
+      "inventory": "783842d11b72b7dbb5e6f2311466e909ac43542f1abfbe141eb0e6c8a3868662",
+      "bytes": 5839588,
+      "issues": []
+    },
+    {
+      "density": 0.84,
+      "x": -2,
+      "z": 0,
+      "objects": 130,
+      "fences": 9,
+      "inventory": "8977a363a478072a85d95e34617521415882151366aa1e646b1f1cc3ed2c2a24",
+      "bytes": 8587202,
+      "issues": []
+    },
+    {
+      "density": 0.84,
+      "x": -1,
+      "z": 0,
+      "objects": 146,
+      "fences": 7,
+      "inventory": "17f2d99fdfb071239cbb9b097b8e2d3ea60f898b28d6efa24abd26089d053e76",
+      "bytes": 8728398,
+      "issues": []
+    },
+    {
+      "density": 0.84,
+      "x": 0,
+      "z": 0,
+      "objects": 111,
+      "fences": 7,
+      "inventory": "1c0477895a81edcffa47264ec1cfc24571d1ebbad94985302b27036818726803",
+      "bytes": 10092546,
+      "issues": []
+    },
+    {
+      "density": 0.84,
+      "x": 0,
+      "z": -1,
+      "objects": 88,
+      "fences": 0,
+      "inventory": "cfafb25e1368ae2998adda1fed8291941d329a0330b73cae8bd60ad1c50287e9",
+      "bytes": 7426634,
+      "issues": []
+    },
+    {
+      "density": 0.84,
+      "x": 1,
+      "z": -1,
+      "objects": 103,
+      "fences": 3,
+      "inventory": "f279a9310e685fa29e758b90d9b69475229de8e9c68657bbc1b48793963ce374",
+      "bytes": 7584412,
+      "issues": []
+    },
+    {
+      "density": 0.84,
+      "x": 0,
+      "z": 1,
+      "objects": 208,
+      "fences": 5,
+      "inventory": "ced0243535f258925b8248b2c32a4a048a22b07c0574658717547da1eea9a197",
+      "bytes": 8953550,
+      "issues": []
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "node": "v22.16.0",
+  "docs": 222,
+  "budgetCases": 14491,
+  "invalidCases": 255,
+  "hashes": 666,
+  "fragmentCases": 68,
+  "access": 0,
+  "source": {
+    "calls": 20,
+    "bytes": 62
+  },
+  "easy": {
+    "calls": 0,
+    "bytes": 62
+  },
+  "tight": {
+    "calls": 20,
+    "bytes": 62
+  }
+}
