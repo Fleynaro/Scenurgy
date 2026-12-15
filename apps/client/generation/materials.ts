@@ -126,6 +126,7 @@ export function surfaces(
   scene: Scene,
   quality: ReturnType<typeof sampling>,
   night: () => number = () => 0,
+  lightBudget = 4,
 ) {
   const textures = new Map<Uint8Array, RawTexture>();
   const finishes = new Map<string, PBRMaterial>();
@@ -210,6 +211,7 @@ export function surfaces(
     const cached = finishes.get(key);
     if (cached) return cached;
     const material = new PBRMaterial(p.material, scene);
+    material.maxSimultaneousLights = lightBudget;
     material.albedoColor = Color3.FromArray(p.color).toLinearSpace();
     material.metallic = p.metallic ?? 0;
     material.roughness = p.roughness ?? 0.7;

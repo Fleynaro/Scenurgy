@@ -14,6 +14,7 @@ import type { ViewingQuality } from "../gallery/rendering/quality";
 import { createFlightView } from "../rendering/flight";
 import type { FlightSession } from "../rendering/flight";
 import { viewpoints } from "./cameras";
+import { streetPracticalLights } from "./street-lighting";
 import { surfaces } from "./materials";
 import type { FrameData, VectorGateway } from "./gateway";
 import { PresentationQueue, spareSlice } from "./pacing";
@@ -53,7 +54,10 @@ export function present(
   notice: (status: string) => void,
 ): Controls {
   let start = performance.now();
-  const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: false });
+  const engine = new Engine(canvas, true, {
+    preserveDrawingBuffer: true,
+    stencil: false,
+  });
   try {
     const scene = new Scene(engine);
     const queue = new PresentationQueue(
@@ -81,7 +85,11 @@ export function present(
     const day = sky && sky.intensity > 0.45;
     stage.environment(
       false,
-      { profile: sky ? "landscape" : "interior", floor: "none", sky: day ? "day" : "none" },
+      {
+        profile: sky ? "landscape" : "interior",
+        floor: "none",
+        sky: day ? "day" : "none",
+      },
       q,
     );
     stage.light(
@@ -93,9 +101,12 @@ export function present(
       stage.key.intensity *= sky.intensity;
       scene.clearColor = new Color4(...sky.color, 1);
     }
-    const create = surfaces(scene, q, () =>
-      sky ? Math.max(0, Math.min(1, 1 - sky.intensity)) : stage.night(),
-    );
+    const darkness = sky ? Math.max(0, Math.min(1, 1 - sky.intensity)) : 0;
+    const practicals =
+      sky && darkness > 0.58 && frame.map.mode === "exterior"
+        ? streetPracticalLights(scene, (darkness - 0.58) / 0.42)
+        : undefined;
+    const create = surfaces(scene, q, () => (sky ? darkness : stage.night()), practicals ? 5 : 4);
     let lease = install(frame, create);
     const stream = new WindowStream(create, undefined, stage.shadows);
     const stars = (sky?.stars ?? []).map((part) => {
@@ -106,9 +117,14 @@ export function present(
     });
     function refresh() {
       const { center, size, span, casters } = lease;
+      practicals?.read(frame.instances, lease.origin);
       const map = stage.shadows.getShadowMap();
       if (map) map.renderList = casters;
-      stage.frame({ center: [center.x, center.y, center.z], size: [size.x, size.y, size.z], span });
+      stage.frame({
+        center: [center.x, center.y, center.z],
+        size: [size.x, size.y, size.z],
+        span,
+      });
       stage.shadows.frustumEdgeFalloff = 0.03;
       canvas.dataset.page = pageKey(frame.center);
       canvas.dataset.instances = String(frame.instances.length);
@@ -124,6 +140,7 @@ export function present(
     scene.onBeforeRenderObservable.add(() => {
       const view = scene.activeCamera ?? camera;
       stage.visibility(view.position, view.maxZ, true, false);
+      practicals?.follow(view.position);
       // Infinite distance follows both the orbit and flight observers. Do not
       // allow native background stars to expand the shadow/fit bounds.
       for (const mesh of stars) mesh.isVisible = !scene.clipPlane;

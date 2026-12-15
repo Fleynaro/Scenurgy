@@ -288,7 +288,9 @@ export function Editor() {
               disabled={locked || !!busy}
               apply={(draft) => {
                 apply(draft, true);
-                notify(`Prompt draft applied · ${String(draft.features.length)} features. Review the map, then Generate.`);
+                notify(
+                  `Prompt draft applied · ${String(draft.features.length)} features. Review the map, then Generate.`,
+                );
               }}
             />
             <button disabled={locked} onClick={() => check(map)}>
@@ -585,15 +587,35 @@ export function Editor() {
                 </select>
               </label>
               {map.mode === "exterior" && (
-                <Numeric
-                  name="Hour"
-                  min={0}
-                  max={24}
-                  value={hour}
-                  write={(n) => {
-                    sun(n ?? 15);
-                  }}
-                />
+                <>
+                  <Numeric
+                    name="Hour"
+                    min={0}
+                    max={24}
+                    value={hour}
+                    write={(n) => {
+                      sun(n ?? 15);
+                    }}
+                  />
+                  <div className="pair" role="group" aria-label="City lighting">
+                    {[
+                      ["Day", 14],
+                      ["Twilight", 19],
+                      ["Night", 23],
+                    ].map(([name, time]) => (
+                      <button
+                        key={name}
+                        type="button"
+                        aria-pressed={hour === time}
+                        onClick={() => {
+                          sun(Number(time));
+                        }}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
             <p>
