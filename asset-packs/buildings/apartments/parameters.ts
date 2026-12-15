@@ -127,6 +127,7 @@ const facade = {
   wallThickness: range("External wall", 0.26, 0.18, 0.48, 0.01, "m"),
   doorWidth: range("Entrance clear width", 1.4, 1.1, 1.85, 0.05, "m"),
   abandonment: range("Abandonment", 0),
+  unfinished: range("Unfinished structure", 0),
 };
 const balconies = {
   balconies: range("Balcony frequency", 0.34),

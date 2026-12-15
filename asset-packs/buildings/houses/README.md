@@ -110,3 +110,9 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Houses · Alpine lodge**
 
 ![Houses, Alpine lodge, rendered in the asset inspector](../previews/hd/houses.jpg)
+
+## Construction progress
+
+**Unfinished structure** (`unfinished`, 0–1, step 0.01 in Models; default 0) is independent of weathering and of the camera. At 0 the normal design, entrances and optional interior remain available. At 1 the surveyed foundation is present. Reduce the value to raise columns and floor decks, then add masonry from the bottom up. A value of 0.60 puts the frame halfway up; at 0.20 all decks have been poured. An open shell does not publish a finished entrance, cutaway, furnished rooms, side annex or roof decoration. The exterior working deck and the house under construction remain different objects from the site's fences and crane. This is a design parameter, not an animated construction crew.
+
+See the [sequence and contact tests](../../../tests/integration/assets/unfinished-structure.test.ts) and [shared frame survey](../houses/frame.ts).

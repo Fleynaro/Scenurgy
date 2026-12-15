@@ -1,3 +1,5 @@
+import { erected, frame } from "../houses/frame";
+import { deck } from "./interior/plan";
 import { placeGalleryMotion } from "../houses/gallery-motion";
 import { Draft, type V } from "../houses/draft";
 import type { Apartment } from "./parameters";
@@ -116,6 +118,7 @@ export function survey(
   if (infill) {
     const { x0, x1, z0, z1 } = infill.cut;
     if (
+      p.unfinished ||
       !p.interior ||
       sections.length !== 1 ||
       p.footprint !== "bar" ||
@@ -163,7 +166,7 @@ export function survey(
     p.wave ||
     (left.rings[0]?.length ?? 4) > 4
   );
-  const roofCut = !!cut && !!p.interior && level === 0;
+  const roofCut = !p.unfinished && !!cut && !!p.interior && level === 0;
   let area = 0;
   const entries: { id: string; position: V; yaw: number }[] = [];
   for (const w of sections) {
@@ -173,16 +176,37 @@ export function survey(
     const records: Bearing[] = [];
     const ground = w.rings[0]?.[0];
     if (!ground) throw Error("Missing entrance");
-    entries.push({
-      id: w.id + ".entry",
-      position: absolute(w, [0, 0, ground[1] + p.wallThickness]),
-      yaw: w.yaw,
-    });
+    if (!p.unfinished)
+      entries.push({
+        id: w.id + ".entry",
+        position: absolute(w, [0, 0, ground[1] + p.wallThickness]),
+        yaw: w.yaw,
+      });
+    const erectedFloors = erected(q.floors, q.unfinished);
     for (const [i, ring] of w.rings.entries()) {
       signal?.throwIfAborted();
-      if (roofCut && i >= cut) break;
+      if ((roofCut && i >= cut) || i > erectedFloors) break;
       const parent = w.id + ".f" + String(i);
       local.group(parent, "Storey", [0, i * p.storeyHeight, 0], w.id);
+      if (q.unfinished) {
+        // Use the designed contours, including varying setback/twist. At a
+        // transition one deck bridges both frames instead of clipping the posts.
+        const below = w.rings[i - 1];
+        const contour = offset(
+          below ? hull([...below, ...ring]) : ring,
+          Math.max(p.wallThickness, 0.27),
+        );
+        slab(local, { ...q, interior: false }, parent, i, contour, [], records);
+        for (const [a, b] of edges(ring)) area += (a[1] * b[0] - a[0] * b[1]) / 2;
+        frame(local, { ...q, parent, ring, y: i * q.storeyHeight, slabDepth: deck, floor: i });
+        if (local.shapes.length + d.shapes.length > 43000)
+          throw new ContractFault(
+            "BudgetExceeded",
+            "/apartments",
+            "Frame exceeds the worker allowance",
+          );
+        continue;
+      }
       const plan = infill ? undefined : floorPlan(q, i, ring);
       const stops = infill?.stops ?? plan?.stops ?? [];
       const holes = infill ? (i ? [infill.cut] : []) : level ? [] : (plan?.holes ?? []);
@@ -231,13 +255,21 @@ export function survey(
           "Detailed stock exceeds the worker allowance",
         );
     }
-    if (!roofCut || q.floors < cut) {
+    if (q.unfinished ? erectedFloors === q.floors : !roofCut || q.floors < cut) {
       const id = w.id + ".roof",
         top = w.rings.at(-1);
       if (!top) throw Error("Missing roof");
       local.group(id, "Roof", [q.driftX, q.storeyHeight * q.floors, q.driftZ], w.id);
-      slab(local, q, id, q.floors, offset(top, p.wallThickness), [], records);
-      crown(local, q, id, top);
+      slab(
+        local,
+        q,
+        id,
+        q.floors,
+        offset(top, q.unfinished ? Math.max(p.wallThickness, 0.27) : p.wallThickness),
+        [],
+        records,
+      );
+      if (!q.unfinished) crown(local, q, id, top);
     }
     attach(d, local, w);
     for (const r of records)
@@ -247,7 +279,7 @@ export function survey(
         size: Math.abs(Math.sin(w.yaw)) > 0.5 ? [r.size[2], r.size[1], r.size[0]] : r.size,
       });
   }
-  if (p.annex !== "none" && (!roofCut || cut >= additionFloors)) {
+  if (!p.unfinished && p.annex !== "none" && (!roofCut || cut >= additionFloors)) {
     const footprint = left.rings
       .slice(0, additionFloors)
       .flatMap((r) => r.map((point) => place(point, left.yaw, left.center)));

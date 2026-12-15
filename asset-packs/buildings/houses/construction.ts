@@ -1,3 +1,4 @@
+import { houseFrame } from "./frame";
 import { frontage } from "./frontage";
 import { rotateVector } from "@scenurgy/asset-sdk";
 import type {
@@ -25,8 +26,18 @@ import type { House } from "./parameters";
  * @param level - Requested representation.
  * @param interactive - Allocate the optional live Gallery leaf groups, not a site contribution.
  * @returns One transient measured draft. */
-export function survey(p: House, variation: number, level: number, extended = true, interactive = false) {
+export function survey(
+  p: House,
+  variation: number,
+  level: number,
+  extended = true,
+  interactive = false,
+) {
   const d = new Draft(level, variation, interactive);
+  if (p.unfinished) {
+    houseFrame(d, p);
+    return d;
+  }
   terraces(d, p);
   annex(d, p);
   facade(d, p);
@@ -68,7 +79,7 @@ function include(d: Draft, min: number[], max: number[]) {
  * @returns The same root-local port for SDK inventories and provider composition.
  * A folded leaf, not a bounding-box estimate, makes this port available. */
 export function houseEntry(p: House, symbols = houses): AttachmentPort {
-  if (!p.interior) throw RangeError("A closed façade has no walkable entry");
+  if (!p.interior || p.unfinished) throw RangeError("A closed façade has no walkable entry");
   return {
     id: local("entrance"),
     part: local("house"),
@@ -166,7 +177,7 @@ export function construction(
   // from the exterior to the interior plaster face at the finished floor elevation.
   const site = local("site"),
     door = local("entrance");
-  const ports = p.interior ? [site, door] : [site];
+  const ports = !p.unfinished && p.interior ? [site, door] : [site];
   const min: [number, number, number] = [Infinity, Infinity, Infinity],
     max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   const lods = [0, 1, 2].map((level) => {
@@ -214,6 +225,6 @@ export function construction(
         required: true,
       },
     ],
-    attachments: p.interior ? [houseEntry(p, symbols)] : [],
+    attachments: !p.unfinished && p.interior ? [houseEntry(p, symbols)] : [],
   };
 }

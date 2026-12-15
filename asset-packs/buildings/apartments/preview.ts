@@ -38,7 +38,7 @@ export async function preview(
     throw Error("Invalid apartment preview");
   const p = decodeApartment(pins),
     variation = await variationKey(parseWorldSeed(seed), "buildings:apartments");
-  const cut = p.interior && !level ? Math.min(p.floors, cutaway) : 0;
+  const cut = !p.unfinished && p.interior && !level ? Math.min(p.floors, cutaway) : 0;
   const { d, entries } = survey(p, variation, level, cut, undefined, undefined, true);
   const finishes = palette(p),
     owners = new Map(d.shapes.map((s) => [slot(s), s]));
@@ -87,12 +87,12 @@ export async function preview(
       Provider: "buildings:apartments",
       LOD: level,
       Storeys: p.floors,
-      Sections: entries.length,
+      Sections: p.unfinished ? count("ResidentialSection") : entries.length,
       Apartments: count("ApartmentUnit"),
       Rooms: count("Room"),
       "Stair treads": d.shapes.filter((s) => s.type === "StairTread").length,
       "Lift landings": count("ElevatorShaft"),
-      Section: cut || "Whole building",
+      Section: p.unfinished ? "Structural shell" : cut || "Whole building",
       "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
     },
   });

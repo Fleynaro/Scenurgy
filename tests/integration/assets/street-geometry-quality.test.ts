@@ -47,7 +47,10 @@ function contracts(m: GalleryModel) {
 }
 
 it("all streetscape cards refine visible stock without adding owners, draws or control paths", async () => {
-  expect(cards).toHaveLength(11);
+  expect(cards.map((card) => card.id)).toEqual(fixtures.map((fixture) => fixture.id));
+  expect(cards.map((card) => card.id)).toEqual(
+    expect.arrayContaining(["filling-station", "tower-crane", "park-table", "advertising-board"]),
+  );
   for (const c of cards) {
     const preset = c.presets[0];
     if (!preset) throw Error("Missing baseline");

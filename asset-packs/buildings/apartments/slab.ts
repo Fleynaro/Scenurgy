@@ -105,7 +105,9 @@ function bounds(ring: readonly Point[]) {
  * by strips at most 0.65 m deep, cut AFTER the openings so no proxy can bridge a well. */
 export function slab(
   d: Draft,
-  p: Pick<Apartment, "floors" | "storeyHeight" | "interior" | "fins" | "bands">,
+  p: Pick<Apartment, "floors" | "storeyHeight" | "interior" | "fins" | "bands"> & {
+    readonly unfinished?: number;
+  },
   parent: string,
   floor: number,
   ring: readonly Point[],
@@ -117,8 +119,9 @@ export function slab(
     base = top - deck;
   const id = parent + ".slab",
     type = "FloorSlab",
-    finish =
-      floor === p.floors
+    finish = p.unfinished
+      ? "stone"
+      : floor === p.floors
         ? "roof"
         : floor === 0
           ? "stone"

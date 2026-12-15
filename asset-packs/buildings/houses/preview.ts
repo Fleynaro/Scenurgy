@@ -105,7 +105,7 @@ export async function preview(
   // The original inspection seed path is part of all sixteen saved designs.
   const variation = await variationKey(parseWorldSeed(seed), legacyHouses.provider);
   const d = survey(p, variation, level, true, true);
-  const cut = p.interior && level === 0 ? Math.min(cutaway, p.floors) : 0;
+  const cut = !p.unfinished && p.interior && level === 0 ? Math.min(cutaway, p.floors) : 0;
   if (cut) {
     // Compact the local stock list in place. No partial physical construction is published.
     let end = 0;
@@ -127,7 +127,7 @@ export async function preview(
       LOD: level,
       Storeys: p.floors,
       Rooms: rooms,
-      Section: cut || "Whole exterior",
+      Section: p.unfinished ? "Structural shell" : cut || "Whole exterior",
       "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
       "Stair treads": d.shapes.filter((s) => s.type === "StairTread").length,
     },

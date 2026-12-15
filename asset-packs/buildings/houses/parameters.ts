@@ -51,6 +51,7 @@ const dimensions = {
   storeyHeight: range("Floor to floor", 3.2, 2.8, 4, 0.05, "m"),
   plinth: range("Foundation height", 0.36, 0, 0.72, 0.01, "m"),
   abandonment: range("Abandonment", 0),
+  unfinished: range("Unfinished structure", 0),
 };
 // Intensities are independent. A historical construction can have modern
 // glazing and a technical lighting circuit without losing all its joinery.
