@@ -10,6 +10,7 @@ import {
   type Page,
   type VectorMap,
 } from "@scenurgy/generation-pack";
+import { relative } from "@scenurgy/generation-pack/urban";
 import { timberAccess } from "@scenurgy/generation-pack/providers";
 import { skyFor } from "@scenurgy/generation-pack/sky";
 import { examples } from "../../../apps/client/generation/examples";
@@ -22,6 +23,54 @@ function town(): VectorMap {
   if (!map) throw Error("Missing editor preset");
   return map;
 }
+/** @param items - Owner page including the public approach, eaves and native planting.
+ * @returns Complete gardens at this observer. At a seam one component can be
+ * supplied by another owner. No address can have both an inn and a second
+ * faux yard. Check real mesh bounds, not just nominal trunk coordinates. */
+function gardenPassages(items: readonly Instance[]) {
+  const measured = new Set<string>();
+  for (const plant of items.filter((i) => i.id.includes(":croft:"))) {
+    const id = plant.id.slice(0, plant.id.lastIndexOf(":croft:"));
+    const home = items.find((i) => i.id === id);
+    const flags = items.find((i) => i.id === id + ":flags");
+    if (!home || !flags) continue;
+    expect(home.classId).toBe("merchant-house");
+    expect(["tree", "shrub", "kitchen-garden"]).toContain(plant.classId);
+    const house = relative(flags.at, flags.yaw, home.at);
+    const half = Number(flags.params?.width) / 2;
+    const side = Math.sign(house.x);
+    expect(Math.abs(house.x)).toBeCloseTo(0.9, 4);
+    const edge = -side * (half - 0.9);
+    expect(Number(flags.params?.rise)).toBeCloseTo(0.12, 5);
+    expect(Math.abs(edge - house.x) - Number(home.params?.width) * 0.5).toBeCloseTo(0.9, 4);
+    const garden = relative(flags.at, flags.yaw, plant.at);
+    const isFrame = plant.classId === "kitchen-garden";
+    if (isFrame) {
+      expect(plant.params?.side).toBe(side);
+      expect(plant.meshes.map((m) => m.part)).toEqual(["split-rails", "furrows", "kitchen-herbs"]);
+      expect(Number(plant.params?.beds)).toBeGreaterThanOrEqual(2);
+    }
+    expect(plant.at.y).toBeCloseTo(flags.at.y, 4);
+    const c = Math.cos(plant.yaw - flags.yaw),
+      s = Math.sin(plant.yaw - flags.yaw);
+    for (const m of plant.meshes)
+      for (let j = 0; j < m.positions.length; j += 3) {
+        const x = Number(m.positions[j]),
+          z = Number(m.positions[j + 2]);
+        const right = garden.x + x * c + z * s;
+        const forward = garden.z - x * s + z * c;
+        if (
+          Math.abs(right) > half + 0.0001 ||
+          Math.abs(right - edge) < 0.89 ||
+          forward > -0.5 * Number(flags.params?.depth) + 0.0001 - (isFrame ? 1.12 : 0)
+        )
+          throw Error("Garden covers entrance or neighbour: " + plant.id);
+      }
+    if (isFrame) measured.add(id);
+  }
+  return measured.size;
+}
+
 const period = (i: Instance) => i.classId === "merchant-house" || i.classId === "coaching-inn";
 const stock = (items: readonly Instance[]) =>
   items.filter((i) => period(i) || i.classId === "market-stall");
@@ -238,6 +287,7 @@ for (const seed of [1877, 4247])
             "grass",
             "tree",
             "shrub",
+            "kitchen-garden",
             "flower",
             "rock",
             "road",
@@ -254,6 +304,7 @@ for (const seed of [1877, 4247])
             result.instances.map((i) => i.classId).filter((id) => !legitimate.has(id)),
           ).toEqual([]);
           if (page === start) {
+            expect(gardenPassages(result.instances)).toBeGreaterThan(0);
             expect(checkGuildRoutes(result.instances)).toBeGreaterThanOrEqual(10);
             expect(leases.some((i) => i.classId === "market-stall")).toBe(true);
             expect(result.instances.find((i) => i.source === "Guild-well")?.providerId).toBe(
@@ -326,6 +377,10 @@ for (const seed of [1877, 4247])
           output.push({
             page,
             homes: leases.filter(period).length,
+            gardens: gardenPassages(result.instances),
+            fruitTrees: result.instances.filter(
+              (i) => i.id.endsWith(":croft:fruit") && i.classId === "tree",
+            ).length,
             stalls: leases.filter((i) => i.classId === "market-stall").length,
             record,
           });
@@ -362,6 +417,8 @@ it("keeps access and authored points when dressing or automatic development is d
     items.filter(period).map((i) => [i.id, i.at, i.yaw, i.params?.width, i.params?.depth]);
   const original = await inspect({});
   const bare = await inspect({ urbanDetail: 0 });
+  expect(gardenPassages(original)).toBeGreaterThan(0);
+  expect(bare.some((i) => i.id.includes(":croft:"))).toBe(false);
   expect(deeds(bare)).toEqual(deeds(original));
   expect(bare.some((i) => i.classId === "market-stall")).toBe(false);
   expect(checkGuildRoutes(bare)).toBeGreaterThanOrEqual(10);

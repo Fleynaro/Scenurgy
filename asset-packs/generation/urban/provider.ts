@@ -2,6 +2,7 @@ import type { Provider } from "../contracts";
 import { assetResult } from "../resolver/assets";
 import { projectStreet } from "./projection";
 import { projectTram } from "./transit-stock";
+import { croftProvider } from "./croft";
 import { pavingProvider } from "./forecourt";
 
 /** The Director cannot supply an opaque graph via arbitrary parameters.
@@ -9,6 +10,7 @@ import { pavingProvider } from "./forecourt";
  * A host can register another compatible role without changing that planner. */
 export const routeProviders: readonly Provider[] = [
   pavingProvider,
+  croftProvider,
   {
     id: "routes:network",
     eras: ["medieval"],

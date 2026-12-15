@@ -58,8 +58,16 @@ broad frontage. On mixed drawings the street conserves the general section
 across all owner sockets while the protected side retains stone and period
 eligibility. [Measured strips and widths](../tests/integration/vector/cartway.test.ts).
 
-Some backlands are bare, and in the 4247 overhead a secondary lane stops
-short of the market. Do not assume every side route connects. The current
+[Small gardens](../asset-packs/generation/urban/trade.ts) use the rear of
+an existing, verified street plot, never a detached square of scenery. A
+1.8 m side passage must fit beside the house. The [kitchen garden](../asset-packs/generation/urban/croft.ts)
+keeps a 1.12 m cross passage clear of the split rails and raised herb beds.
+A native fruit tree (shrub if the crown will not fit) stands on bare soil. Inns retain their own measured yard. Turning
+detail down to zero removes optional planting, not the passage or building.
+
+Some backlands are still bare, and in the 4247 overhead an inferred Guild-borough spur
+stops short of Cloth-market near (102, 32). It is not the three authored arms
+meeting at their shared hub (53, 58). Do not assume every side route connects. The current
 checks establish exterior door clearance, not a navigable interior or a
 complete street graph.
 
