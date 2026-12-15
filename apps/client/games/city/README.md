@@ -57,3 +57,23 @@ The database was created with funding from NSF EIA-0196217.
 The solver still provides the original arcade jump trajectory so the character
 can reach a car roof. The contact event can occur early on a car, not at a
 fixed fraction of an imported clip.
+
+## Imported Studio motion and arcade practice
+
+In City Sandbox, the current player's Studio mesh is animated by the
+[imported clip pack](../../../../asset-packs/animations-clips/README.md).
+Walking and running keep one measured, distance-driven phase as Shift enters
+or leaves the sprint. Grounded form is calibrated to the actual skin soles.
+The existing world contacts still decide locomotion, jump altitude, car roofs,
+approaches, doors and seats. One native rig is used for the on-foot projection
+and the original boarding transition. Auto Drive is unaffected.
+
+**Q** equips or stows a fictional Pulse toy. The center mark shows the camera's
+actual line, not an auto-selected target. Use the primary click while locked,
+**Enter**, or the on-screen **Pulse** button. **T** or **Recharge** restores
+the four game-only charge cells. The cosmetic flash and its finite cue follow
+the actor's hand. Two contacts overload a nearby virtual practice beacon.
+World walls and parked cars can stop a pulse. No NPC, ordinary city fixture or
+car receives damage from this toy. Pause, exit and boarding clear pending
+actions; resetting restores the practice session. The existing **F** door
+prompt and **R** reset still work when the tool is equipped.

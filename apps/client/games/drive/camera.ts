@@ -5,6 +5,24 @@ import type { DrivePose, DriveRig } from "./physics-contract";
 import type { Vec2 } from "@scenurgy/contracts";
 
 const modes = ["Chase", "Hood", "Overhead", "Cockpit"] as const;
+
+/** Read the camera already presented by the renderer. Derive the same
+ * right/left handed direction as Babylon's optional Ray extension without
+ * requiring that unrelated triangle-picking module in Games. */
+export function observedSight(camera: TargetCamera, worldOrigin: Vec2) {
+  const direction = Vector3.Zero();
+  camera.getDirectionToRef(Vector3.Forward(camera.getScene().useRightHandedSystem), direction);
+  direction.normalize();
+  const eye = camera.position;
+  return [
+    eye.x + worldOrigin[0],
+    eye.y,
+    eye.z + worldOrigin[1],
+    direction.x,
+    direction.y,
+    direction.z,
+  ] as const;
+}
 // Stay just off the world-up singularity: looking along a vertical ray
 // otherwise loses the yaw needed to walk or orbit without a 180° flip.
 const pitchLimit = (88 * Math.PI) / 180;
@@ -13,6 +31,7 @@ const pitchLimit = (88 * Math.PI) / 180;
  * wheels. No per-frame Babylon triangle picks across the whole city. */
 export class DriveCamera {
   private range = 1;
+  private arcade = false;
   private mode: 0 | 1 | 2 | 3 = 0;
   private readonly eye?: Vector3;
   private readonly chassis = Quaternion.Identity();
@@ -96,10 +115,15 @@ export class DriveCamera {
     this.outsideRotation = camera.rotationQuaternion;
     if (eye?.every(Number.isFinite)) this.eye = Vector3.FromArray(eye);
   }
+  arcadeSight(active: boolean) {
+    this.arcade = active;
+  }
+
   heading(base: number) {
     return base + this.bearing;
   }
   chase() {
+    this.arcade = false;
     this.mode = 0;
     this.camera.minZ = this.outsideNear;
     this.camera.rotationQuaternion = this.outsideRotation;
@@ -214,10 +238,14 @@ export class DriveCamera {
       // chest height on foot and in the upper body of a vehicle. Never
       // rotate an independent gaze after the arm has reached the street.
       this.x = p.x;
-      this.y = p.y + h * 0.72;
+      this.y = p.y + h * (this.arcade ? 0.84 : 0.72);
       this.z = p.z;
-      const base = high ? carSpan * 1.55 : carSpan * 3.12 + Math.min(2, Math.abs(p.speed) * 0.048),
-        lift = high ? carSpan * 6.4 : h * 0.8 + carSpan * 0.53,
+      const base = this.arcade
+          ? 3.3
+          : high
+            ? carSpan * 1.55
+            : carSpan * 3.12 + Math.min(2, Math.abs(p.speed) * 0.048),
+        lift = this.arcade ? 0.38 : high ? carSpan * 6.4 : h * 0.8 + carSpan * 0.53,
         distance = Math.hypot(base, lift) * this.magnification,
         bodyRadius = Math.hypot(l, w) + 0.18,
         // Below the pivot, keep the eye outside the swept silhouette.
@@ -233,8 +261,9 @@ export class DriveCamera {
         low = -Math.acos(Math.min(1, near / distance)),
         elevation = this.pitch(Math.atan2(lift, base), low),
         back = distance * Math.cos(elevation);
-      this.dx = -viewX * back;
-      this.dz = -viewZ * back;
+      const shoulder = this.arcade ? 0.36 : 0;
+      this.dx = -viewX * back + viewZ * shoulder;
+      this.dz = -viewZ * back - viewX * shoulder;
       this.dy = distance * Math.sin(elevation) + this.kick;
 
       // Project the arm onto the supporting deck *before* clipping it
@@ -271,7 +300,7 @@ export class DriveCamera {
       // it. The top-down view still has a well-defined yaw at zero reach.
       const liftOver = Math.max(0, Math.min(1, (bodyRadius + 0.28 - run) / 0.28));
       y += liftOver * Math.max(0, p.y + h + 0.45 - y);
-      camera.position.set(localX - viewX * run, y, localZ - viewZ * run);
+      camera.position.set(localX + this.dx * this.range, y, localZ + this.dz * this.range);
       this.look(angle, Math.min(pitchLimit, Math.atan2(y - this.y, run)));
     }
     // Input can run ahead of a saturated renderer. Publish the submitted

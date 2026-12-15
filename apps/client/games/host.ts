@@ -10,7 +10,10 @@ import type { DriveGraphicsControls } from "./drive/graphics";
 import type { DriveRequest } from "./launch";
 import { cityGarage } from "./city/garage";
 import { citySpawn } from "./city/walk";
-import type { CityMode } from "./city/runtime";
+import type { CityArcadeHud, CityMode } from "./city/runtime";
+import type { PulseAction } from "./city/pulse";
+import { prepareCityMotion } from "./city/imported";
+import { isDriverSeat } from "./drive/vehicle";
 
 export interface DriveOptions extends DriveRequest {
   readonly signal: AbortSignal;
@@ -22,6 +25,7 @@ export interface DriveOptions extends DriveRequest {
     paused: boolean;
     mode?: CityMode;
     prompt?: string;
+    arcade?: CityArcadeHud;
   }) => void;
 }
 export interface DriveHandle extends DriveGraphicsControls {
@@ -30,6 +34,7 @@ export interface DriveHandle extends DriveGraphicsControls {
   cycleCamera(): void;
   press(input: Action, held: boolean): void;
   interact?(): void;
+  arcade?(action: PulseAction): void;
   dispose(): void;
 }
 
@@ -70,6 +75,17 @@ export async function startDrive(
       "occupants",
       "cityMode",
       "cityFooting",
+      "cityMotion",
+      "cityPulse",
+      "cityPulseCells",
+      "cityPulseShots",
+      "cityPulseHits",
+      "cityPulseTargets",
+      "cityPulseAim",
+      "cityPulseSight",
+      "cityPulseFocus",
+      "cityPulseImpact",
+      "cityPulseLast",
       "parkedCars",
       "cityCar",
       "boardingDoor",
@@ -154,6 +170,10 @@ export async function startDrive(
       cleanup.push(() => physics.dispose());
       fleet.push({ vehicle: entry, physics, spawn: parked });
     }
+    const driver = street && stock[0]?.crew.find(({ seat }) => isDriverSeat(seat))?.actor;
+    if (street && !driver) throw Error("Missing City walking actor.");
+    if (driver) notify("Loading imported walking, running and jumping…");
+    const motion = driver ? await prepareCityMotion(driver, signal) : undefined;
     notify("Preparing the driving view…");
     const { runtime, initial } = await createDriveStage(
       canvas,
@@ -174,7 +194,7 @@ export async function startDrive(
         signal,
         ground,
         fleet,
-        ...(street && { walker: street.walker }),
+        ...(street && motion && { walker: { start: street.walker, motion } }),
         gateway,
         runtime,
         request,

@@ -597,3 +597,53 @@
   margin-top: 10px;
   color: var(--ink);
 }
+
+.city-arcade-reticle {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 50%;
+  inset-block-start: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  color: #b8f4ff;
+  text-shadow: 0 0 4px #102029;
+  font: 600 24px/1 system-ui;
+}
+
+.city-arcade-hud {
+  position: absolute;
+  z-index: 3;
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  top: 60px;
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  color: #dcf4f8;
+  background: rgb(12 22 29 / 88%);
+  border: 1px solid rgb(129 217 233 / 35%);
+  border-radius: 7px;
+  font-size: 0.83rem;
+}
+
+.city-arcade-state {
+  display: grid;
+  gap: 2px;
+}
+
+.city-arcade-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.city-arcade-buttons button {
+  background: #173440;
+  color: #defbff;
+  border: 1px solid #4c7f89;
+  border-radius: 4px;
+  min-height: 28px;
+}
+
+.city-arcade-buttons button:disabled {
+  opacity: 0.44;
+}

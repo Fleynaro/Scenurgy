@@ -5,7 +5,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { MotionVec } from "@scenurgy/asset-sdk";
 import type { Vec2 } from "@scenurgy/contracts";
-import { DriveCamera } from "../drive/camera";
+import { DriveCamera, observedSight } from "../drive/camera";
 import type { DriveGround, GroundBlock } from "../drive/contact";
 import type { Pedals } from "../drive/controls";
 import type { mountDriveVehicle } from "../drive/mount";
@@ -13,11 +13,31 @@ import type { DrivePhysics } from "../drive/physics";
 import type { DrivePose, DriveSpawn } from "../drive/physics-contract";
 import { isDriverSeat, type DriveVehicle } from "../drive/vehicle";
 import { cityAvatar } from "./avatar";
-import { compileBoarding, compilePedestrian } from "./boarding";
+import { compileBoarding } from "./boarding";
+import { importedTurn, type CityImportedMotion } from "./imported";
+import {
+  offset,
+  practiceSites,
+  pulseContact,
+  PulseTool,
+  type PulseAction,
+  type PulseSight,
+  type ToolPhase,
+} from "./pulse";
+import { pulseView } from "./pulse-view";
 import { distance, frontDoor, planApproach, type Approach } from "./door";
 import { footSpeed, parkedBlock, walkingDecks, standAt, stepWalk, type WalkPose } from "./walk";
 
 export type CityMode = "walking" | "entering" | "driving" | "exiting";
+export interface CityArcadeHud {
+  readonly phase: ToolPhase;
+  readonly cells: number;
+  readonly shots: number;
+  readonly hits: number;
+  readonly targets: number;
+  readonly beacon?: "left" | "right" | "ahead" | "behind";
+  readonly last: "ready" | "pulse" | "beacon" | "overloaded" | "blocked";
+}
 
 export interface FleetCar {
   readonly vehicle: DriveVehicle;
@@ -73,6 +93,7 @@ export function streetPlay(
   start: WalkPose,
   pedals: Pedals,
   notify: (text: string) => void,
+  imported: CityImportedMotion,
 ) {
   const seats = fleet.map(({ vehicle }) => {
     const entry = vehicle.crew.find(({ seat }) => isDriverSeat(seat));
@@ -101,12 +122,14 @@ export function streetPlay(
   });
   const pilot = seats[0]?.actor;
   if (!pilot) throw Error("No city driver");
-  const pedestrian = compilePedestrian(pilot.rig);
+
   const avatar = cityAvatar(scene, pilot);
   const walkEye = new DriveCamera(camera, footBody);
   for (const { car } of fleet) car.driverVisible(false);
   let walker = start;
   let facing = start.yaw;
+  let presented = start.yaw;
+  let turn: { left: boolean; at: number } | undefined;
   let speed = 0;
   let stridePhase = 0;
   let sprint = 0;
@@ -116,6 +139,16 @@ export function streetPlay(
   let mode: CityMode = "walking";
   let transition: Transition | undefined;
   let approach: Approach | undefined;
+  let motion = imported.sample({ phase: 0, speed: 0, time: 0 });
+  const motionFor = (pace: number) =>
+    imported.sample({
+      phase: stridePhase,
+      speed: pace,
+      time: seconds,
+      ...(walker.elevated && { air: walker.elevated }),
+      ...(jumping.cue && { jump: jumping.cue }),
+      ...(turn && { turn }),
+    });
   // Derive immutable walking contacts only when a parked pose changes.
   // The unchanged outer collision box is still what another car hits.
   const blocks: GroundBlock[] = [];
@@ -128,6 +161,85 @@ export function streetPlay(
     solids = steps.flat();
   }
   for (const [i, { physics, vehicle }] of fleet.entries()) park(i, physics.sample(), vehicle.rig);
+  const sites = practiceSites(ground, start, blocks);
+  const integrity = new Map(sites.map((site) => [site.id, 2]));
+  const effects = pulseView(scene, sites);
+  effects.reset();
+  const gadget = new PulseTool();
+  let visibleOrigin: Vec2 = [0, 0],
+    shots = 0,
+    hits = 0;
+  let last: CityArcadeHud["last"] = "ready";
+  let lastImpact:
+    | {
+        readonly sight: string;
+        readonly contact: string;
+        readonly intent: PulseSight;
+        readonly from: MotionVec;
+        readonly to: MotionVec;
+      }
+    | undefined;
+  const alive = () => sites.filter(({ id }) => (integrity.get(id) ?? 0) > 0);
+  const reframe = () => walkEye.arcadeSight(gadget.status().phase !== "away");
+
+  function arcadeInput(action: PulseAction) {
+    if (mode !== "walking" || approach || walker.elevated?.vy !== undefined || jumping.preparing)
+      return false;
+    const ok = gadget.input(
+      action,
+      action === "pulse" ? observedSight(camera, visibleOrigin) : undefined,
+    );
+    if (ok) reframe();
+    return ok;
+  }
+
+  function emit(intent: PulseSight) {
+    const cue = gadget.status();
+    const extension = imported.arcade(motion.pose, cue.phase, cue.time);
+    const tip = imported.tip(extension.pose);
+    if (!tip) return;
+    const sin = Math.sin(presented),
+      cos = Math.cos(presented);
+    const from: MotionVec = [
+      walker.x + tip[0] * cos + tip[2] * sin,
+      walker.y + tip[1],
+      walker.z - tip[0] * sin + tip[2] * cos,
+    ];
+    const [x, y, z, dx, dy, dz] = intent;
+    const eye: MotionVec = [x, y, z];
+    const direction: MotionVec = [dx, dy, dz];
+    const targets = alive();
+    const sight = pulseContact(cityGround, eye, offset(eye, direction, 24), targets);
+    const contact = pulseContact(cityGround, from, sight.at, targets);
+    // A neon surface selected by the camera lies exactly on the endpoint
+    // of the palm segment. A closer blocker still wins before that endpoint.
+    const id =
+      contact.id ??
+      (Math.hypot(
+        contact.at[0] - sight.at[0],
+        contact.at[1] - sight.at[1],
+        contact.at[2] - sight.at[2],
+      ) < 0.007
+        ? sight.id
+        : undefined);
+    const hp = id ? integrity.get(id) : undefined;
+    lastImpact = {
+      sight: sight.id ?? "",
+      contact: contact.id ?? "",
+      intent,
+      from,
+      to: contact.at,
+    };
+    shots++;
+    last = contact.id || (sight.id && !hp) ? "blocked" : "pulse";
+    if (id && hp && hp > 0) {
+      const remaining = hp - 1;
+      integrity.set(id, remaining);
+      hits++;
+      last = remaining ? "beacon" : "overloaded";
+    }
+    effects.emit(from, contact.at, seconds);
+  }
 
   // Share traffic solids with the camera. On foot the last selected car is
   // just another obstacle; only the moving chassis excludes its own body.
@@ -210,6 +322,8 @@ export function streetPlay(
       return false;
     }
     if (!points.length) return transfer(index, true);
+    gadget.stow();
+    reframe();
     approach = { index, points, at: 0 };
     pedals.clear();
     jumping.reset();
@@ -244,9 +358,13 @@ export function streetPlay(
       door.sillX,
       pose.steering,
       door.latch
-        ? { pivot: door.hinge.pivot, latch: door.latch, radians: door.hinge.radians }
+        ? {
+            pivot: door.hinge.pivot,
+            latch: door.latch,
+            radians: door.hinge.radians,
+          }
         : undefined,
-      pedestrian.atPhase(stridePhase, entering ? speed : 0, seconds),
+      entering ? motion.pose : motionFor(0).pose,
     );
     chosen.physics.park();
     park(index, pose, chosen.vehicle.rig);
@@ -255,6 +373,8 @@ export function streetPlay(
     chosen.car.driverVisible(false);
     transition = { index, entering, finish: place, clip, elapsed: 0 };
     mode = entering ? "entering" : "exiting";
+    gadget.stow();
+    reframe();
     if (!entering) {
       walker = place;
       facing = pose.yaw;
@@ -263,6 +383,7 @@ export function streetPlay(
     pedals.clear();
     jumping.reset();
     sprint = 0;
+    turn = undefined;
     notify("");
     return true;
   }
@@ -284,6 +405,8 @@ export function streetPlay(
     } else {
       walker = movement.finish;
       facing = walker.yaw;
+      presented = walker.yaw;
+      motion = motionFor(0);
       speed = 0;
       mode = "walking";
       walkEye.chase();
@@ -333,11 +456,29 @@ export function streetPlay(
     // Integrate only actual distance in this tick's gait. Retiming all past
     // metres at sprint cadence would teleport the supporting foot on Shift.
     const travel = Math.hypot(next.x - walker.x, next.z - walker.z);
-    stridePhase = (stridePhase + travel / pedestrian.stride(next.speed)) % 1;
+    stridePhase = (stridePhase + travel / imported.stride(next.speed)) % 1;
+    if (turn) {
+      turn.at += dt;
+      if (turn.at >= 0.56 || next.elevated?.vy !== undefined) turn = undefined;
+    }
+    const lookHeading =
+      gadget.status().phase !== "away" && !approach ? walkEye.heading(facing) : next.yaw;
+    const angle = lookHeading - presented;
+    const turnAngle = Math.atan2(Math.sin(angle), Math.cos(angle));
+    if (!turn && gadget.status().phase === "away" && next.elevated?.vy === undefined)
+      turn = importedTurn(drive, walker.yaw, travel);
+    presented += Math.max(-dt * 7, Math.min(dt * 7, turnAngle));
     seconds += dt;
     speed = next.speed;
     walker = next;
     jumping.landed(walker.elevated?.vy !== undefined);
+    motion = motionFor(speed);
+    if (walker.elevated?.vy !== undefined && gadget.status().phase === "pulse") gadget.cancel();
+    else if (gadget.step(dt)) {
+      const intent = gadget.takeSight();
+      if (intent) emit(intent);
+    }
+    reframe();
     if (approach && target) {
       if (next.blocked || next.elevated) {
         approach = undefined;
@@ -354,6 +495,8 @@ export function streetPlay(
   }
 
   function draw(origin: Vec2) {
+    visibleOrigin = origin;
+    effects.draw(origin, seconds, integrity);
     avatar.root.setEnabled(mode !== "driving");
     if (mode === "driving") return;
     if (transition) {
@@ -366,19 +509,70 @@ export function streetPlay(
       avatar.root.position.set(...frame.origin);
       avatar.root.rotation.y = frame.yaw;
       avatar.root.scaling.setAll(frame.size);
+      avatar.prop(false);
       avatar.solve(frame.pose);
       return;
     }
     avatar.root.parent = null;
     avatar.root.position.set(walker.x - origin[0], walker.y, walker.z - origin[1]);
-    avatar.root.rotation.y = walker.yaw;
+    avatar.root.rotation.y = presented;
     avatar.root.scaling.setAll(1);
-    avatar.solve(pedestrian.atPhase(stridePhase, speed, seconds, walker.elevated, jumping.cue));
+    const tool = gadget.status();
+    const extension = imported.arcade(motion.pose, tool.phase, tool.time);
+    avatar.prop(extension.visible, extension.glow);
+    avatar.solve(extension.pose);
   }
 
   return {
+    arcadeInput,
+    practiceSight() {
+      const sight = observedSight(camera, visibleOrigin);
+      const [x, y, z, dx, dy, dz] = sight,
+        to: MotionVec = [dx, dy, dz];
+      const from: MotionVec = [x, y, z];
+      const focus = pulseContact(cityGround, from, offset(from, to, 24), alive());
+      return { sight, focus: focus.id ?? "", lastImpact };
+    },
+    practiceTarget() {
+      const b = alive()[0];
+      return b ? ([b.x, b.yMin + 1.18, b.z] as const) : undefined;
+    },
+    cancelArcade() {
+      gadget.cancel();
+      reframe();
+    },
+    arcadeHud(sight?: ReturnType<typeof observedSight>): CityArcadeHud {
+      const { phase, cells } = gadget.status();
+      const target = alive()[0];
+      let beacon: CityArcadeHud["beacon"];
+      if (sight && target) {
+        const [x, , z, dx, , dz] = sight;
+        const bearing = Math.atan2(target.x - x, target.z - z) - Math.atan2(dx, dz);
+        const angle = Math.atan2(Math.sin(bearing), Math.cos(bearing));
+        beacon =
+          Math.abs(angle) > 2.1
+            ? "behind"
+            : Math.abs(angle) < 0.2
+              ? "ahead"
+              : angle > 0
+                ? "left"
+                : "right";
+      }
+      return {
+        phase,
+        cells,
+        shots,
+        hits,
+        targets: alive().length,
+        last,
+        ...(beacon && { beacon }),
+      };
+    },
     get active() {
       return active;
+    },
+    get motion() {
+      return mode === "walking" ? motion.id : mode;
     },
     get mode() {
       return mode;
@@ -438,11 +632,23 @@ export function streetPlay(
       active = 0;
       walker = start;
       facing = start.yaw;
+      presented = start.yaw;
+      turn = undefined;
       speed = stridePhase = seconds = sprint = 0;
       jumping.reset();
+      gadget.reset();
+      effects.reset();
+      shots = hits = 0;
+      last = "ready";
+      lastImpact = undefined;
+      for (const site of sites) integrity.set(site.id, 2);
+      motion = motionFor(0);
       walkEye.chase();
       pedals.clear();
     },
-    dispose: () => avatar.dispose(),
+    dispose() {
+      effects.dispose();
+      avatar.dispose();
+    },
   };
 }

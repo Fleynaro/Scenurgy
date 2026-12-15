@@ -16,6 +16,7 @@ import type { createDriveStage } from "./stage";
 import { rollingWindow } from "./stream";
 import { streetPlay, type FleetCar, type MountedDrive } from "../city/runtime";
 import type { WalkPose } from "../city/walk";
+import type { CityImportedMotion } from "../city/imported";
 
 interface Session {
   canvas: HTMLCanvasElement;
@@ -24,7 +25,7 @@ interface Session {
   request: WindowRequest;
   ground: ResidentGround;
   fleet: readonly FleetCar[];
-  walker?: WalkPose;
+  walker?: { readonly start: WalkPose; readonly motion: CityImportedMotion };
   events: { deliver(hit: DriveImpact): void };
   gateway: VectorGateway;
   notify: (message: string) => void;
@@ -76,7 +77,16 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   const clock = new FixedClock();
   const pedals = new Pedals();
   const city = session.walker
-    ? streetPlay(scene, camera, ground, fleet, session.walker, pedals, notify)
+    ? streetPlay(
+        scene,
+        camera,
+        ground,
+        fleet,
+        session.walker.start,
+        pedals,
+        notify,
+        session.walker.motion,
+      )
     : undefined;
   if (city) own(city.dispose);
   const current = () => fleet[city?.active ?? 0]!;
@@ -170,9 +180,34 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     data.impacts = String(impacts);
     data.fallen = String(props.count);
     const prompt = city?.prompt();
+    const arcadeState = city?.arcadeHud();
+    const observed =
+      city && city.mode === "walking" && arcadeState && arcadeState.phase !== "away"
+        ? city.practiceSight()
+        : undefined;
+    const arcade = observed && city ? city.arcadeHud(observed.sight) : arcadeState;
     if (city) {
       data.cityMode = city.mode;
       data.cityFooting = city.footing;
+      data.cityMotion = city.motion;
+      if (arcade) {
+        data.cityPulse = arcade.phase;
+        data.cityPulseCells = String(arcade.cells);
+        data.cityPulseShots = String(arcade.shots);
+        data.cityPulseHits = String(arcade.hits);
+        data.cityPulseTargets = String(arcade.targets);
+        data.cityPulseAim =
+          city
+            .practiceTarget()
+            ?.map((n) => n.toFixed(4))
+            .join(",") ?? "";
+        // Observed camera ray from the last rendered frame, not an input.
+        // Diagnostics consume it; gameplay resolves through the same camera.
+        data.cityPulseSight = observed?.sight.map((lane) => lane.toFixed(5)).join(",") ?? "";
+        data.cityPulseFocus = observed?.focus ?? "";
+        data.cityPulseImpact = observed?.lastImpact ? JSON.stringify(observed.lastImpact) : "";
+        data.cityPulseLast = arcade.last;
+      }
       data.cityCar = String(city.mode === "walking" ? (city.nearDoor ?? -1) : city.active);
       data.occupants = String(city.occupancy);
       data.boardingDoor = city.door.toFixed(4);
@@ -182,11 +217,13 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
       camera: data.camera,
       paused,
       ...(city && { mode: city.mode }),
+      ...(arcade && { arcade }),
       ...(prompt && { prompt }),
     });
   }
   function stopTime() {
     look.cancel();
+    city?.cancelArcade();
     pedals.clear();
     clock.reset();
     last = lastPresented = visualElapsed = frames = draws = triangles = skipped = 0;
@@ -256,6 +293,13 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
       hud(performance.now(), true);
     },
     ...(city && {
+      arcade(action) {
+        if (!started || paused || region.updating || signal.aborted) return;
+        if (city.arcadeInput(action)) {
+          dirty = true;
+          hud(performance.now(), true);
+        }
+      },
       interact() {
         if (!started || paused || region.updating || signal.aborted) return;
         if (city.interact()) {

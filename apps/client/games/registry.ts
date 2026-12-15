@@ -58,6 +58,8 @@ export const cityGame: GameDescriptor = {
     "Shift · Run",
     "Space · Jump on foot",
     "F · Enter at either front door or exit",
+    "Q · Equip or stow Pulse tool",
+    "Click / Enter · Pulse · T · Recharge",
     "W A S D / Space · Drive or handbrake",
     "Mouse / drag · Look around",
     "C · Change driving view",

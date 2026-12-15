@@ -30,11 +30,11 @@ function cross([a, b, c]: XYZ, [x, y, z]: XYZ): XYZ {
  * displayed actor's palm. No moving mechanism, real design or physical proxy.
  * Use actual target hand pivots, not the donor mannequin's coordinates.
  */
-export function stageProp(rig: AssetRig): readonly GalleryMesh[] {
+function mount(rig: AssetRig) {
   const j = rig.joints.findIndex(({ id }) => id === stagePalm);
   const wrist = rig.joints[j]?.at;
   const knuckle = rig.joints.find(({ id }) => id === "leftMiddle1")?.at;
-  if (!wrist || !knuckle) return [];
+  if (!wrist || !knuckle) return undefined;
   const forward = direction(minus(knuckle, wrist));
   const side = direction(cross(Math.abs(forward[2]) > 0.8 ? [0, 1, 0] : [0, 0, 1], forward));
   const up = cross(forward, side);
@@ -43,6 +43,23 @@ export function stageProp(rig: AssetRig): readonly GalleryMesh[] {
     wrist[1] + forward[1] * 0.075 + up[1] * 0.006,
     wrist[2] + forward[2] * 0.075 + up[2] * 0.006,
   ];
+  return { j, wrist, forward, side, up, centre };
+}
+
+/** Same local emitter datum for the harmless glowing tile and game-stage FX. */
+export function stageEmitter(rig: AssetRig): XYZ | undefined {
+  const m = mount(rig);
+  if (!m) return undefined;
+  return [
+    m.centre[0] + m.forward[0] * 0.197 - m.wrist[0],
+    m.centre[1] + m.forward[1] * 0.197 - m.wrist[1],
+    m.centre[2] + m.forward[2] * 0.197 - m.wrist[2],
+  ];
+}
+export function stageProp(rig: AssetRig): readonly GalleryMesh[] {
+  const m = mount(rig);
+  if (!m) return [];
+  const { j, forward, side, up, centre } = m;
   const box = (
     key: string,
     midpoint: number,

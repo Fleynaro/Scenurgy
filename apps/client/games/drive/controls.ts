@@ -1,4 +1,5 @@
 import type { DriveInput } from "./physics-contract";
+import type { PulseAction } from "../city/pulse";
 
 export type Action = "forward" | "reverse" | "left" | "right" | "brake" | "sprint" | "jump";
 
@@ -92,6 +93,7 @@ export function bindControls(
     reset(): void;
     cycleCamera(): void;
     interact?(): void;
+    arcade?(action: PulseAction): void;
   },
 ) {
   function keyboard(e: KeyboardEvent) {
@@ -115,9 +117,26 @@ export function bindControls(
     if (e.code === "KeyR") actions.reset();
     else if (e.code === "KeyC") actions.cycleCamera();
     else if ((e.code === "KeyF" || e.code === "KeyE") && actions.interact) actions.interact();
+    else if (actions.arcade && e.code === "KeyQ") actions.arcade("equip");
+    else if (actions.arcade && e.code === "KeyT") actions.arcade("recharge");
+    else if (actions.arcade && e.code === "Enter") actions.arcade("pulse");
     else return;
     e.preventDefault();
   }
+  const primary = (e: PointerEvent) => {
+    if (
+      actions.arcade &&
+      !actions.paused() &&
+      e.button === 0 &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.metaKey &&
+      document.pointerLockElement === canvas
+    ) {
+      actions.arcade("pulse");
+      e.preventDefault();
+    }
+  };
   const focus = () => {
     canvas.focus({ preventScroll: true });
   };
@@ -131,6 +150,7 @@ export function bindControls(
     if (document.hidden) blur();
   };
   canvas.addEventListener("pointerdown", focus);
+  if (actions.arcade) canvas.addEventListener("pointerdown", primary);
   canvas.addEventListener("keydown", keyboard);
   canvas.addEventListener("keyup", keyboard);
   canvas.addEventListener("blur", clear);
@@ -141,6 +161,7 @@ export function bindControls(
   return () => {
     pedals.clear();
     canvas.removeEventListener("pointerdown", focus);
+    canvas.removeEventListener("pointerdown", primary);
     canvas.removeEventListener("keydown", keyboard);
     canvas.removeEventListener("keyup", keyboard);
     canvas.removeEventListener("blur", clear);

@@ -13,6 +13,7 @@ import { mountDriveVehicle } from "../../apps/client/games/drive/mount";
 import { DrivePhysics } from "../../apps/client/games/drive/physics";
 import { buildDriveVehicle } from "../../apps/client/games/drive/vehicle";
 import { streetPlay } from "../../apps/client/games/city/runtime";
+import { importedTurn, prepareCityMotion } from "../../apps/client/games/city/imported";
 import { citySpawn, parkedBlock, stepWalk, walkingDecks } from "../../apps/client/games/city/walk";
 
 const road: DriveGround = {
@@ -42,6 +43,14 @@ it("latches a short tap, not repeats, and clears pending jumps on reset or lost 
   pedals.press("jump", true);
   pedals.clear();
   expect(pedals.consumeJump()).toBe(false);
+});
+
+it("detects admitted 45° W/A intent before the collision yaw smooths away that difference", () => {
+  const input = { yaw: 0.11, forward: 1, right: 1, running: true };
+  expect(importedTurn(input, 0.11, 0.045)).toEqual({ left: true, at: 0 });
+  expect(importedTurn(input, 0.11, 0)).toBeUndefined();
+  expect(importedTurn({ ...input, right: -1 }, 0.11, 0.045)).toEqual({ left: false, at: 0 });
+  expect(importedTurn({ ...input, right: 0 }, 0.11, 0.045)).toBeUndefined();
 });
 
 it("uses physical F on the installed sedan, jumps onto its real roof and hands off to Havok", async () => {
@@ -88,6 +97,25 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
   const car = mountDriveVehicle(scene, body, vehicle);
   const eyes = new DriveCamera(camera, rig, car.eye);
   const pedals = new Pedals();
+  const actor = vehicle.crew[0]?.actor;
+  if (!actor) throw Error("Missing real City walking actor");
+  const imported = await prepareCityMotion(actor, new AbortController().signal);
+  expect(imported.sample({ phase: 0, speed: 0, time: 0 }).id).toBe("relaxed-idle");
+  expect(imported.sample({ phase: 0.2, speed: 1.65, time: 1 }).id).toBe("walk");
+  expect(imported.sample({ phase: 0.55, speed: 3.3, time: 2 }).id).toBe("walk-run-blend");
+  expect(imported.sample({ phase: 0.76, speed: 5.4, time: 3 }).id).toBe("run");
+  expect(
+    imported.sample({ phase: 0.76, speed: 5.4, time: 3, turn: { left: true, at: 0.2 } }).id,
+  ).toBe("run-left");
+  const launch = imported.sample({
+    phase: 0.76,
+    speed: 5.4,
+    time: 3,
+    air: { vy: 3.9, clearance: 1.3 },
+    jump: { stage: "flight", time: 0, forward: 1 },
+  });
+  expect(launch.id).toBe("running-leap");
+  expect(launch.pose.translations.every((p) => p[0] === 0 && p[1] === 0 && p[2] === 0)).toBe(true);
   let city = streetPlay(
     scene,
     camera,
@@ -96,6 +124,7 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
     group.walker,
     pedals,
     () => {},
+    imported,
   );
   // Use the real focus boundary and listener, not a call straight into the
   // transition. KeyboardEvent.code stays KeyF on non-Latin layouts too.
@@ -151,6 +180,22 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
     key("Space", false);
     key("KeyR");
     expect(city.position()).toMatchObject(group.walker);
+    // Actual native solver drives the yaw and the short capture keeps playing
+    // after the initial permitted diagonal step. S+D here turns left in world
+    // space because the pedestrian already faces the reverse command.
+    key("KeyS");
+    key("ShiftLeft");
+    advance(112);
+    expect(city.motion).toBe("run");
+    key("KeyD");
+    advance(5);
+    expect(city.motion).toBe("run-left");
+    advance(32);
+    expect(city.motion).toBe("run-left");
+    key("KeyD", false);
+    key("ShiftLeft", false);
+    key("KeyS", false);
+    key("KeyR");
     // Walk into the actual door and board without any repositioning.
     key("KeyW");
     advance(75);
@@ -211,6 +256,7 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
       mirror,
       pedals,
       () => {},
+      imported,
     );
     const cameraObstacles = () => {
       const ids: string[] = [];

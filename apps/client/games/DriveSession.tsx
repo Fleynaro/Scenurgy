@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import type { DriveRequest } from "./launch";
 import type { GameDescriptor } from "./registry";
-import type { CityMode } from "./city/runtime";
+import type { CityArcadeHud, CityMode } from "./city/runtime";
+import type { PulseAction } from "./city/pulse";
 
 import { requestDriveLock, releaseDriveLock } from "./drive/lock";
 import type { startDrive } from "./host";
@@ -117,6 +118,12 @@ export function DriveSession({
   const [paused, setPaused] = useState(false);
   const [mode, setMode] = useState<CityMode>();
   const [prompt, setPrompt] = useState<string>();
+  const [arcade, setArcade] = useState<CityArcadeHud>();
+  const equipped = arcade && arcade.phase !== "away";
+  const pulse = (action: PulseAction) => {
+    handle?.arcade?.(action);
+    focus();
+  };
   const city = game.id === "city";
   const focus = () => canvas.current?.focus({ preventScroll: true });
   useEffect(() => {
@@ -144,6 +151,20 @@ export function DriveSession({
             setPaused(data.paused);
             setMode(data.mode);
             setPrompt(data.prompt);
+            setArcade((old) => {
+              const a = data.arcade;
+              return old &&
+                a &&
+                old.phase === a.phase &&
+                old.cells === a.cells &&
+                old.shots === a.shots &&
+                old.hits === a.hits &&
+                old.targets === a.targets &&
+                old.last === a.last &&
+                old.beacon === a.beacon
+                ? old
+                : a;
+            });
           },
         });
         if (signal.aborted) {
@@ -263,6 +284,62 @@ export function DriveSession({
           </span>
         )}
       </div>
+      {arcade && mode === "walking" && !paused && handle && (
+        <>
+          {equipped && (
+            <div className="city-arcade-reticle" aria-hidden="true">
+              +
+            </div>
+          )}
+          <section className="city-arcade-hud" aria-label="Pulse tool">
+            <div role="status" aria-live="polite" className="city-arcade-state">
+              <strong>{equipped ? "Pulse tool" : "Arcade practice"}</strong>
+              <span>
+                {equipped
+                  ? `Charge ${arcade.cells}/4 · ${arcade.targets} beacons`
+                  : `${arcade.targets} practice beacons · Q to equip`}
+              </span>
+              {equipped && arcade.beacon && <small>Practice beacon {arcade.beacon}</small>}
+              {equipped && (
+                <small>
+                  {arcade.phase === "charge"
+                    ? "Recharging"
+                    : arcade.last === "overloaded"
+                      ? "Beacon overloaded"
+                      : arcade.last === "beacon"
+                        ? "Beacon hit"
+                        : arcade.last === "blocked"
+                          ? "Path blocked"
+                          : "Click or Enter to pulse · T to recharge"}
+                </small>
+              )}
+            </div>
+            <div className="city-arcade-buttons">
+              <button type="button" onClick={() => pulse("equip")}>
+                {equipped ? "Stow tool" : "Equip pulse tool"}
+              </button>
+              {equipped && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => pulse("pulse")}
+                    disabled={arcade.phase !== "ready" || arcade.cells === 0}
+                  >
+                    Pulse
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => pulse("recharge")}
+                    disabled={arcade.phase !== "ready" || arcade.cells === 4}
+                  >
+                    Recharge
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+        </>
+      )}
       {error ? (
         <p className="drive-note" role="alert">
           {error}

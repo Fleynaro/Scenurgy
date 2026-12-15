@@ -15,3 +15,5 @@ export {
 } from "./sequence";
 
 export { captureSoles, type SoleProfile } from "./sole";
+
+export { pulseAt, stageEmitter, stagePalm, stageProp } from "./stage-prop";
