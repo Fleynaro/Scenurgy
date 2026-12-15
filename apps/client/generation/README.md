@@ -47,6 +47,11 @@ server-side; do not put API keys in client code.
   are optional. The inspector never hard-wires a builder for a selected
   class. See [the public schema](../../../asset-packs/generation/contracts.ts)
   and [admission limits](../../../asset-packs/generation/core/geometry.ts).
+- Keep a district fully inside its parent city. In **Freeway and construction
+  corridor**, for example, a district east of the immediate view still
+  affects a [neighbouring owner](../../../tests/integration/vector/freeway-owners.test.ts)
+  when you generate page X 1, Z −1. Validation covers the document;
+  Generate also checks the required neighbours.
 - The dashed square marks the current page request, not a world boundary.
   Use **Page X/Z** for remote signed addresses and **Extent** for a single
   128 m page or its 3 × 3 neighborhood. The view centre chooses the middle

@@ -474,7 +474,7 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
         "district",
         [
           [335, -485],
-          [742, -435],
+          [721, -435],
           [634, -179],
           [311, -156],
         ],

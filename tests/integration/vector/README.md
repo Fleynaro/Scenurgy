@@ -20,3 +20,6 @@ test-created outlines or designer names.
   measurable natural passages, seams, openings, stairs and furnished rooms.
 - [Browser workflow](../../browser/vector-editor.spec.ts): the real Home
   action, map editor and Babylon preview with automatic chunk demand.
+- [Freeway dependencies](freeway-owners.test.ts): requests the complete
+  cropped owner ring at page (1, −1), including the district that would
+  be missed by checking the centre or the vector schema alone.
