@@ -1,0 +1,592 @@
+{
+  "pin": "a3ac8af56739595dfd8b10547f0e4aec7260f53e",
+  "scenario": {
+    "scenario": {
+      "name": "Hillside homes",
+      "x": "-2",
+      "z": "0",
+      "lod": "1",
+      "horizon": "0",
+      "radius": "0",
+      "count": 4
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "chromium": "134.0.6998.35",
+    "processes": {
+      "browser": 1,
+      "zygote": 2,
+      "network.mojom.networkservice": 1,
+      "gpu": 1,
+      "renderer": 1
+    },
+    "start": [
+      "-2:0",
+      "-186.2400,73.8283,84.4800",
+      "-0.081015,-0.954181,-0.288055",
+      900,
+      409
+    ],
+    "windows": [
+      {
+        "page": [
+          -2,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 6211218,
+        "workers": 2,
+        "triangles": 79873,
+        "classes": {
+          "grass": 94,
+          "shrub": 10,
+          "street-light": 5,
+          "house": 5,
+          "fence": 10,
+          "tree": 18,
+          "public-paving": 10,
+          "park-table": 1,
+          "road": 9,
+          "traffic-sign": 5,
+          "junction": 5,
+          "terrain": 1
+        },
+        "yards": 9,
+        "hash": 644666779
+      },
+      {
+        "page": [
+          -1,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 8168526,
+        "workers": 2,
+        "triangles": 134581,
+        "classes": {
+          "grass": 63,
+          "shrub": 7,
+          "park-table": 7,
+          "tree": 31,
+          "house": 11,
+          "fence": 20,
+          "street-light": 6,
+          "public-paving": 14,
+          "road": 5,
+          "traffic-sign": 4,
+          "junction": 2,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 3391956634
+      },
+      {
+        "page": [
+          0,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 11089342,
+        "workers": 2,
+        "triangles": 165742,
+        "classes": {
+          "grass": 27,
+          "house": 15,
+          "park-table": 5,
+          "fence": 21,
+          "tree": 26,
+          "street-light": 9,
+          "public-paving": 19,
+          "shrub": 6,
+          "road": 9,
+          "traffic-sign": 3,
+          "traffic-signal": 2,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 19,
+        "hash": 3648515157
+      },
+      {
+        "page": [
+          0,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 8004900,
+        "workers": 2,
+        "triangles": 98191,
+        "classes": {
+          "grass": 37,
+          "shrub": 6,
+          "house": 11,
+          "tree": 20,
+          "street-light": 4,
+          "public-paving": 14,
+          "park-table": 2,
+          "fence": 5,
+          "road": 7,
+          "traffic-signal": 2,
+          "traffic-sign": 3,
+          "junction": 3,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 3892161673
+      },
+      {
+        "page": [
+          1,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 9778474,
+        "workers": 2,
+        "triangles": 140013,
+        "classes": {
+          "grass": 31,
+          "shrub": 14,
+          "house": 13,
+          "fence": 16,
+          "tree": 26,
+          "street-light": 10,
+          "public-paving": 18,
+          "park-table": 2,
+          "road": 7,
+          "traffic-sign": 3,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 15,
+        "hash": 2391700671
+      }
+    ],
+    "fenceViews": [
+      [
+        -128,
+        73.8283,
+        68.1
+      ],
+      [
+        0,
+        73.8283,
+        32.1
+      ],
+      [
+        114.1333,
+        73.8283,
+        0
+      ],
+      [
+        128,
+        73.8283,
+        -3.9
+      ]
+    ],
+    "fixedView": [
+      "1:-1",
+      900,
+      434,
+      "001e22be4ad1c06823cfc16eb84857c06797b6ce29c362c7438cd1424e92d4d0"
+    ]
+  },
+  "bundles": {
+    "A": [
+      "eb5a30a29c54c1b029bc61e1b24d900e7e6a66b2a778eaf47dddbe28e7eb9b8e",
+      "0161fde5323491953e7ce74fa6b7a7779d7d75e6fe4164dfa4183925e4ea5aaf"
+    ],
+    "B": [
+      "c61696aacf5c5705f5d076433f320c87268d8ae45c9e837b9907a1e5b5bff079",
+      "b930d512b2121daaf8454cb0b04637d14b7b1a40887e688cf2d38f34228a573b"
+    ]
+  },
+  "rows": [
+    {
+      "trial": "A1",
+      "lead": [],
+      "beforeTerminalPostMs": [],
+      "passiveSkewMs": [],
+      "withinOneMs": true,
+      "minimumNormalAfterPostMs": 13.6,
+      "cold": 8526,
+      "flight": 33599.4,
+      "hold": 12131,
+      "p50": 2734.1,
+      "p95": 4189.9,
+      "tick": {
+        "n": 554,
+        "p50": 16.7,
+        "p95": 422.5,
+        "max": 1142.1
+      },
+      "centre": 7657.1,
+      "ownerTail": 1864.3,
+      "stage": 2548.8,
+      "peakPssMiB": 768.3,
+      "peakRolesMiB": {
+        "browser": 40.8,
+        "zygote": 18.4,
+        "network.mojom.networkservice": 25.1,
+        "gpu": 203.2,
+        "renderer": 480.8
+      },
+      "loads": [
+        5.79,
+        6.42,
+        5.91
+      ],
+      "samples": 127,
+      "details": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 2865.3,
+          "ownerTail": 346.4,
+          "hold": 4050.3,
+          "guardToCommit": 4051.3,
+          "overlapBytes": 14533298
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 2733.0,
+          "ownerTail": 674.1,
+          "hold": 4189.9,
+          "guardToCommit": 4194.1,
+          "overlapBytes": 19310060
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 431.7,
+          "ownerTail": 352.3,
+          "hold": 1156.7,
+          "guardToCommit": 1157.3,
+          "overlapBytes": 18380290
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 1627.1,
+          "ownerTail": 491.5,
+          "hold": 2734.1,
+          "guardToCommit": 2735.3,
+          "overlapBytes": 16874272
+        }
+      ]
+    },
+    {
+      "trial": "B1",
+      "lead": [
+        1337.0,
+        2424.8,
+        466.7,
+        1486.3
+      ],
+      "beforeTerminalPostMs": [
+        1317.4,
+        2375.1,
+        452.3,
+        1443.3
+      ],
+      "passiveSkewMs": [
+        0.1,
+        0.0,
+        0.0,
+        0.1
+      ],
+      "withinOneMs": true,
+      "minimumNormalAfterPostMs": 14.1,
+      "cold": 10527,
+      "flight": 36727.7,
+      "hold": 13739.2,
+      "p50": 3273.5,
+      "p95": 5113,
+      "tick": {
+        "n": 600,
+        "p50": 16.7,
+        "p95": 388.1,
+        "max": 1019.6
+      },
+      "centre": 7758.7,
+      "ownerTail": 2700.1,
+      "stage": 3205.7,
+      "peakPssMiB": 821.4,
+      "peakRolesMiB": {
+        "browser": 40.5,
+        "zygote": 18.4,
+        "network.mojom.networkservice": 25.6,
+        "gpu": 193.4,
+        "renderer": 543.3
+      },
+      "loads": [
+        4.74,
+        5.48,
+        4.94
+      ],
+      "samples": 129,
+      "details": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 1799.4,
+          "ownerTail": 939.0,
+          "hold": 3273.5,
+          "guardToCommit": 3275.2,
+          "overlapBytes": 14533298
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 3209.4,
+          "ownerTail": 728.7,
+          "hold": 5113,
+          "guardToCommit": 5121.5,
+          "overlapBytes": 19310060
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 654.4,
+          "ownerTail": 266.5,
+          "hold": 1900.5,
+          "guardToCommit": 1901.6,
+          "overlapBytes": 18380290
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 2095.5,
+          "ownerTail": 765.9,
+          "hold": 3452.2,
+          "guardToCommit": 3452.9,
+          "overlapBytes": 16874272
+        }
+      ]
+    },
+    {
+      "trial": "B2",
+      "lead": [
+        2491.1,
+        1788.5,
+        407.7,
+        1558.9
+      ],
+      "beforeTerminalPostMs": [
+        2464.2,
+        1746.5,
+        316.4,
+        1539.2
+      ],
+      "passiveSkewMs": [
+        3.6,
+        0.6,
+        0.0,
+        0.2
+      ],
+      "withinOneMs": false,
+      "minimumNormalAfterPostMs": 19.4,
+      "cold": 10838,
+      "flight": 42402.3,
+      "hold": 12453,
+      "p50": 3091.9,
+      "p95": 4283.3,
+      "tick": {
+        "n": 550,
+        "p50": 16.7,
+        "p95": 467.7,
+        "max": 2338.5
+      },
+      "centre": 8179.3,
+      "ownerTail": 1726.0,
+      "stage": 2475.9,
+      "peakPssMiB": 833.9,
+      "peakRolesMiB": {
+        "browser": 40.9,
+        "zygote": 18.3,
+        "network.mojom.networkservice": 25.6,
+        "gpu": 195.3,
+        "renderer": 553.7
+      },
+      "loads": [
+        2.52,
+        4.5,
+        4.3
+      ],
+      "samples": 149,
+      "details": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 3227.3,
+          "ownerTail": 508.0,
+          "hold": 4283.3,
+          "guardToCommit": 4284.1,
+          "overlapBytes": 14533298
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 2513.0,
+          "ownerTail": 311.8,
+          "hold": 3649.7,
+          "guardToCommit": 3652.4,
+          "overlapBytes": 19310060
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 506.6,
+          "ownerTail": 435.1,
+          "hold": 1428.1,
+          "guardToCommit": 1428.6,
+          "overlapBytes": 18380290
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 1932.4,
+          "ownerTail": 471.1,
+          "hold": 3091.9,
+          "guardToCommit": 3092.5,
+          "overlapBytes": 16874272
+        }
+      ]
+    },
+    {
+      "trial": "A2",
+      "lead": [],
+      "beforeTerminalPostMs": [],
+      "passiveSkewMs": [],
+      "withinOneMs": true,
+      "minimumNormalAfterPostMs": 14.7,
+      "cold": 8649,
+      "flight": 32264.4,
+      "hold": 12122.9,
+      "p50": 3029.5,
+      "p95": 4348.8,
+      "tick": {
+        "n": 561,
+        "p50": 16.7,
+        "p95": 369,
+        "max": 1218.2
+      },
+      "centre": 6447.5,
+      "ownerTail": 2682.8,
+      "stage": 2918.2,
+      "peakPssMiB": 792.2,
+      "peakRolesMiB": {
+        "browser": 40.5,
+        "zygote": 18.3,
+        "network.mojom.networkservice": 25.5,
+        "gpu": 203.1,
+        "renderer": 504.8
+      },
+      "loads": [
+        3.72,
+        5.58,
+        5.22
+      ],
+      "samples": 119,
+      "details": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 2040.5,
+          "ownerTail": 440.7,
+          "hold": 3029.5,
+          "guardToCommit": 3030.4,
+          "overlapBytes": 14533298
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 2241.4,
+          "ownerTail": 1185.2,
+          "hold": 4348.8,
+          "guardToCommit": 4349.6,
+          "overlapBytes": 19310060
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 478.5,
+          "ownerTail": 447.1,
+          "hold": 1459,
+          "guardToCommit": 1459.5,
+          "overlapBytes": 18380290
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 1687.1,
+          "ownerTail": 609.8,
+          "hold": 3285.6,
+          "guardToCommit": 3286.2,
+          "overlapBytes": 16874272
+        }
+      ]
+    }
+  ]
+}

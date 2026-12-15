@@ -1,0 +1,443 @@
+--- a/apps/client/generation/gateway.ts
++++ b/apps/client/generation/gateway.ts
+@@ -0,0 +1 @@
++import { StreetOwners } from "./street-owner";
+@@ -81,0 +83,2 @@
++  private readonly streets = new StreetOwners();
++  private committedRevision = 0;
+@@ -91 +94 @@
+-    this.pool = new ComputePool(launch, {
++    this.pool = new ComputePool(() => this.streets.attach(launch()), {
+@@ -114 +117,5 @@
+-  async generate(request: WindowRequest, progress: (status: string) => void): Promise<FrameData> {
++  async generate(
++    request: WindowRequest,
++    progress: (status: string) => void,
++    inMotion?: () => boolean,
++  ): Promise<FrameData> {
+@@ -142,0 +150,50 @@
++    // No predictions on startup, edits, cached/lighting-only loads or
++    // multiple visible pages. An active controller can still become idle
++    // before the worker has laid out the street; sample again at dispatch.
++    const eligible =
++      workers === 2 &&
++      this.streets.ready &&
++      this.committedRevision === revision &&
++      map.mode === "exterior" &&
++      !!light &&
++      !radius &&
++      !request.horizon &&
++      !request.focusDetail &&
++      inMotion?.();
++    const cacheId = (pageLod: Lod, key: string, extra: boolean) =>
++      [revision, pageLod, key, extra ? [pageKey(center), radius].join(":") : ""].join("/");
++    const submit = (id: string, input: PageWork, priority: number) =>
++      this.pool.submit({
++        key: id,
++        priority,
++        portable: true,
++        reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
++        input,
++        signal,
++        decode: (value) => readPacket(value, input.stamp, "frame"),
++      });
++    // Private until the sorted authoritative dependency list includes it.
++    // Never account or publish the result while the centre is unresolved.
++    const pending: { owner?: { id: string; key: string; reply: Promise<Packet> } } = {};
++    const accept = (page: Page) => {
++      if (
++        pending.owner ||
++        signal.aborted ||
++        this.active !== controller ||
++        !this.streets.ready ||
++        !inMotion?.()
++      )
++        return;
++      const key = pageKey(page),
++        id = cacheId(lod, key, true);
++      if (this.cache.has(id)) return;
++      const reply = submit(
++        id,
++        { stamp: { epoch, revision, page, lod }, map, trace, crop: bounds },
++        1,
++      );
++      // The caller can still cancel or fail before this promise is joined.
++      void reply.catch(() => undefined);
++      pending.owner = { id, key, reply };
++    };
++    if (eligible) this.streets.accept = accept;
+@@ -153,6 +210 @@
+-          const id = [
+-            revision,
+-            pageLod,
+-            key,
+-            extra ? [pageKey(center), radius].join(":") : "",
+-          ].join("/");
++          const id = cacheId(pageLod, key, extra);
+@@ -167,0 +220 @@
++            ...(observer && !extra && eligible && !packet && { streetOwner: true as const }),
+@@ -171,9 +224,3 @@
+-            const reply = await this.pool.submit({
+-              key: id,
+-              priority: observer ? 3 : extra ? 1 : 2,
+-              portable: true,
+-              reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
+-              input,
+-              signal,
+-              decode: (value) => readPacket(value, stamp, "frame"),
+-            });
++            const reply = await (extra && pending.owner?.id === id
++              ? pending.owner.reply
++              : submit(id, input, observer ? 3 : extra ? 1 : 2));
+@@ -244,0 +292,15 @@
++      if (this.streets.accept === accept) this.streets.accept = undefined;
++      const early = pending.owner;
++      if (early) {
++        if (!owners.has(early.key)) {
++          // A stale or invalid hint must not occupy a third credit. Only
++          // the speculative borrower can still be in flight on this pool.
++          delete pending.owner;
++          this.pool.retireUnusedRealm();
++        } else if (external[0] && pageKey(external[0]) !== early.key) {
++          // The first normal lane joins the promise if the address is
++          // first. Otherwise drain it before starting both ordered lanes.
++          await early.reply;
++          signal.throwIfAborted();
++        }
++      }
+@@ -283,0 +346 @@
++      this.committedRevision = revision;
+@@ -309,0 +373 @@
++      if (this.streets.accept === accept) this.streets.accept = undefined;
+--- a/apps/client/generation/generation.worker.ts
++++ b/apps/client/generation/generation.worker.ts
+@@ -26,0 +27,2 @@
++  /** Emit at most one signed street dependency, never geometry or a crop. */
++  readonly streetOwner?: true;
+@@ -35 +37,3 @@
+-  const { stamp, crop, trace, sky } = value as Partial<PageWork>;
++  const { stamp, crop, trace, sky, streetOwner } = value as Partial<
++    Omit<PageWork, "streetOwner">
++  > & { streetOwner?: unknown };
+@@ -55,0 +60,2 @@
++    (streetOwner === undefined ||
++      (streetOwner === true && !crop && !sky && !stamp.apron && !stamp.horizon)) &&
+@@ -103,0 +110,6 @@
++          work.streetOwner
++            ? (owner) => {
++                if (!signal.aborted)
++                  self.postMessage({ kind: "vector.street", version: 1, id, stamp, owner });
++              }
++            : undefined,
+--- /dev/null
++++ b/apps/client/generation/street-owner.ts
+@@ -0,0 +1,95 @@
++import { LIMITS } from "@scenurgy/generation-pack/authoring";
++import type { Page } from "@scenurgy/generation-pack";
++import type { ComputeWorkerPort } from "../compute/compute-pool";
++import type { PageWork } from "./generation.worker";
++import type { Stamp } from "./packet";
++
++/** Experimental, non-terminal message. It never completes or reserves a
++ * ComputePool job. The original response still has to pass readPacket. */
++interface Claim {
++  kind: "vector.street";
++  version: 1;
++  id: number;
++  stamp: Stamp;
++  owner: Page;
++}
++
++/** Correlate a single address with the live job on this specific transport.
++ * Copy only its signed address. The gateway, not the worker, chooses crop,
++ * LOD, revision, cancellation scope and all byte charges. */
++function address(raw: Partial<Claim>, pending: { id: number; stamp: Stamp }): Page | undefined {
++  const { owner, stamp } = raw;
++  const origin = pending.stamp;
++  if (
++    raw.id !== pending.id ||
++    raw.version !== 1 ||
++    !stamp ||
++    !owner ||
++    stamp.revision !== origin.revision ||
++    stamp.epoch !== origin.epoch ||
++    stamp.lod !== origin.lod ||
++    (stamp as Partial<Stamp>).page?.x !== origin.page.x ||
++    stamp.page.z !== origin.page.z ||
++    stamp.apron ||
++    stamp.horizon ||
++    !Number.isSafeInteger(owner.x) ||
++    !Number.isSafeInteger(owner.z) ||
++    Math.max(Math.abs(owner.x), Math.abs(owner.z)) > LIMITS.pageIndex ||
++    Math.max(Math.abs(owner.x - origin.page.x), Math.abs(owner.z - origin.page.z)) !== 1
++  )
++    return;
++  return { x: owner.x, z: owner.z };
++}
++
++/** One optional side channel within a dedicated vector pool. Never extend
++ * the general-purpose compute protocol with non-terminal progress events. */
++export class StreetOwners {
++  private warm = 0;
++  accept: ((page: Page) => void) | undefined;
++  get ready() {
++    return this.warm === 2;
++  }
++
++  /** @param port - Existing per-worker endpoint. Retiring a realm removes
++   * its warm status even if the last job never sent a terminal reply. */
++  attach(port: ComputeWorkerPort): ComputeWorkerPort {
++    let pending: { id: number; stamp: Stamp } | undefined;
++    let warm = false,
++      closed = false;
++    return {
++      listen: (receive, fail) => {
++        port.listen((value) => {
++          if (closed) return;
++          if (value && typeof value === "object" && "kind" in value) {
++            if (value.kind === "vector.street") {
++              const page = pending && address(value as Partial<Claim>, pending);
++              if (page) {
++                pending = undefined;
++                this.accept?.(page);
++              }
++              return;
++            }
++            if (!warm && value.kind === "compute.completed") {
++              warm = true;
++              this.warm++;
++            }
++            if (pending && "id" in value && value.id === pending.id) pending = undefined;
++          }
++          receive(value);
++        }, fail);
++      },
++      send(command, transfer) {
++        const input = command.kind === "compute.run" ? (command.input as PageWork) : undefined;
++        pending = input?.streetOwner ? { id: command.id, stamp: input.stamp } : undefined;
++        port.send(command, transfer);
++      },
++      dispose: () => {
++        if (closed) return;
++        closed = true;
++        pending = undefined;
++        if (warm) this.warm--;
++        port.dispose();
++      },
++    };
++  }
++}
+--- a/apps/client/generation/viewer.ts
++++ b/apps/client/generation/viewer.ts
+@@ -171,0 +172 @@
++                (): boolean => !!session && !document.hidden && flight.hasInput,
+--- a/asset-packs/generation/core/page.ts
++++ b/asset-packs/generation/core/page.ts
+@@ -111 +111,5 @@
+-  page: (job: LocalJob, signal?: AbortSignal) => Promise<PageResult>;
++  page: (
++    job: LocalJob,
++    signal?: AbortSignal,
++    streetOwner?: (page: Page) => void,
++  ) => Promise<PageResult>;
+@@ -207 +211 @@
+-    async page(job, signal) {
++    async page(job, signal, streetOwner) {
+@@ -315 +319,5 @@
+-            ? await buildUrban({ ...input, surveyAt, transitAt }, surface)
++            ? await buildUrban(
++                { ...input, surveyAt, transitAt },
++                surface,
++                required.issues.length ? undefined : streetOwner,
++              )
+--- a/asset-packs/generation/urban/build.ts
++++ b/asset-packs/generation/urban/build.ts
+@@ -15,0 +16 @@
++ * @param streetOwner - Optional worker observer, before expensive native lot realization.
+@@ -20 +21,5 @@
+-export async function buildUrban(input: PageInput & SurveyInput, surface: Surface): Promise<Parts> {
++export async function buildUrban(
++  input: PageInput & SurveyInput,
++  surface: Surface,
++  streetOwner?: (page: ReturnType<typeof owner>) => void,
++): Promise<Parts> {
+@@ -114,0 +120,9 @@
++  // These exact one-hop owners will be kept in the final union. Do not
++  // predict later vegetation/lot reach or wait for a remote confirmation.
++  if (streetOwner && !input.crop && !issues.length && !input.signal?.aborted) {
++    let first: ReturnType<typeof owner> | undefined;
++    for (const page of dependencies.values()) {
++      if (!first || page.x < first.x || (page.x === first.x && page.z < first.z)) first = page;
++    }
++    if (first) streetOwner(first);
++  }
+--- a/tests/unit/vector-gateway.test.ts
++++ b/tests/unit/vector-gateway.test.ts
+@@ -434,0 +435,167 @@
++describe("single street-owner overlap", () => {
++  function step<T>(entries: readonly T[], index: number): T {
++    const result = entries[index];
++    if (result === undefined) throw Error("Expected worker command #" + index);
++    return result;
++  }
++  const single = { ...request, radius: 0 as const, lod: 1 as const };
++  const target = { ...single, center: { x: -1, z: 1 } };
++  const west = { x: -2, z: 1 },
++    east = { x: 0, z: 1 };
++  const motion = () => true;
++  async function flush() {
++    for (let i = 0; i < 10; i++) await Promise.resolve();
++  }
++  async function scene(workers: 1 | 2 = 2) {
++    const sent: {
++      work: PageWork;
++      hint: (page: Page, stamp?: Stamp, idOffset?: number) => void;
++      finish: (owners?: Page[]) => void;
++    }[] = [];
++    const cancelled: number[] = [];
++    let retired = 0;
++    const gateway = new VectorGateway(workers, () => {
++      let receive: (v: unknown) => void;
++      return {
++        listen(cb) {
++          receive = cb;
++        },
++        dispose() {
++          retired++;
++        },
++        send(command) {
++          const { id } = command;
++          if (command.kind === "compute.cancel") {
++            cancelled.push(id);
++            return;
++          }
++          const work = structuredClone(command.input) as PageWork;
++          sent.push({
++            work,
++            hint(page, stamp = work.stamp, idOffset = 0) {
++              receive({ kind: "vector.street", version: 1, id: id + idOffset, owner: page, stamp });
++            },
++            finish(owners = []) {
++              receive({ kind: "compute.completed", version: 1, id, output: reply(work, owners) });
++            },
++          });
++        },
++      };
++    });
++    gateways.push(gateway);
++    const boot = gateway.generate(single, quiet, motion);
++    expect(step(sent, 0).work.streetOwner).toBeUndefined();
++    step(sent, 0).finish([
++      { x: -3, z: 1 },
++      { x: -1, z: 1 },
++    ]);
++    await flush();
++    step(sent, 1).finish();
++    await flush();
++    step(sent, 2).finish();
++    await boot;
++    sent.length = 0;
++    return { gateway, sent, cancelled, retired: () => retired };
++  }
++
++  it("overlaps exactly one matching signed crop and admits it once after the centre", async () => {
++    const { gateway, sent } = await scene();
++    const progress: string[] = [];
++    const f = gateway.generate(
++      target,
++      (v) => {
++        progress.push(v);
++      },
++      motion,
++    );
++    const c = step(sent, 0);
++    expect(c.work.streetOwner).toBe(true);
++    c.hint(west, { ...c.work.stamp, revision: 99 });
++    c.hint(west, c.work.stamp, 1);
++    c.hint({ x: 0, z: 9000 });
++    c.hint(target.center);
++    expect(sent).toHaveLength(1);
++    c.hint(west);
++    c.hint(east);
++    expect(sent).toHaveLength(2);
++    expect(step(sent, 1).work.crop).toEqual(windowBounds(target.center, 0));
++    expect(step(sent, 1).work.stamp).toEqual({ ...c.work.stamp, page: west });
++    expect(step(sent, 1).work.streetOwner).toBeUndefined();
++    step(sent, 1).finish();
++    await flush();
++    expect(progress).toEqual([]);
++    c.finish([west, east]);
++    await flush();
++    expect(sent).toHaveLength(3);
++    step(sent, 2).finish();
++    const frame = await f;
++    expect(frame.instances.map((i) => i.id)).toEqual(["-1:1", "-2:1", "0:1"]);
++    expect(frame.stats).toMatchObject({ owners: 2, workers: 2, workerMs: 6, cacheHits: 0 });
++  });
++  it("does not charge a third job if the early owner is not the first in final order", async () => {
++    const { gateway, sent } = await scene();
++    const f = gateway.generate(target, quiet, motion);
++    step(sent, 0).hint(east);
++    step(sent, 0).finish([west, east]);
++    await flush();
++    expect(sent).toHaveLength(2);
++    step(sent, 1).finish();
++    await flush();
++    expect(step(sent, 2).work.stamp.page).toEqual(west);
++    step(sent, 2).finish();
++    expect((await f).instances.map((i) => i.id)).toEqual(["-1:1", "-2:1", "0:1"]);
++  });
++  it("ignores an unconfirmed slow result even after its transport fires late", async () => {
++    const g = await scene();
++    const task = g.gateway.generate(target, quiet, motion);
++    const c = step(g.sent, 0);
++    c.hint(west);
++    c.finish([east]);
++    await flush();
++    expect(g.retired()).toBe(2);
++    step(g.sent, 1).finish();
++    step(g.sent, 2).finish();
++    expect((await task).instances.map((i) => i.id)).toEqual(["-1:1", "0:1"]);
++    expect((await g.gateway.generate(target, quiet, motion)).stats.cacheHits).toBe(2);
++  });
++  it("cancels both borrowers and ignores an obsolete side channel", async () => {
++    const g = await scene();
++    const task = g.gateway.generate(target, quiet, motion);
++    step(g.sent, 0).hint(west);
++    g.gateway.cancel();
++    await expect(task).rejects.toMatchObject({ name: "AbortError" });
++    expect(g.cancelled).toHaveLength(2);
++    expect(g.retired()).toBe(2);
++    step(g.sent, 0).hint(east);
++    step(g.sent, 1).finish();
++    expect(g.sent).toHaveLength(2);
++  });
++  it("checks actual movement when the claim arrives", async () => {
++    const g = await scene();
++    let moving = true;
++    const task = g.gateway.generate(target, quiet, () => moving);
++    moving = false;
++    step(g.sent, 0).hint(west);
++    expect(g.sent).toHaveLength(1);
++    step(g.sent, 0).finish();
++    await task;
++  });
++  it("excludes idle, revision changes, horizon, 3x3, one worker and non-flight roots", async () => {
++    for (const [workers, focus, inMotion] of [
++      [2, target, undefined],
++      [2, target, () => false],
++      [1, target, motion],
++      [2, { ...target, horizon: 3 }, motion],
++      [2, { ...target, radius: 1 }, motion],
++      [2, { ...target, map: { ...target.map } }, motion],
++    ] as const) {
++      const g = await scene(workers);
++      const task = g.gateway.generate(focus, quiet, inMotion);
++      expect(g.sent.some((c) => c.work.streetOwner)).toBe(false);
++      step(g.sent, 0).hint(west);
++      expect(g.sent.every((c) => !c.work.crop)).toBe(true);
++      g.gateway.cancel();
++      await expect(task).rejects.toMatchObject({ name: "AbortError" });
++    }
++  });
++});
