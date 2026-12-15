@@ -6,6 +6,7 @@ import { parseLocalId } from "@scenurgy/contracts";
 import { gardenTiles, halfDrive, halfPath } from "./yard";
 import { garden, plans } from "./garden";
 import { aggregate } from "../terrain/aggregate";
+import { snowCover } from "../terrain/season";
 import type { GalleryMesh, GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import type { Provider, ResolveRequest } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
@@ -14,6 +15,23 @@ import { assetResult, rejection } from "../resolver/assets";
  * Keep both at a common grade along a street, even across different LODs. */
 // 8 cm finished roadway above soil + 15 cm native Roads sidewalk.
 export const pavementRise = 0.23;
+
+const summerLawn = [0.21, 0.34, 0.112] as const;
+
+/** After snowfall, only the soil courses of modern Russian play yards
+ * retain winter pigment. The swept walk and active surface use their own
+ * stock. No procedural masks, atlas bake, plane or provider dimension. */
+function playLawn(amount: number, edge: boolean): readonly [number, number, number] {
+  if (amount <= 0) return [...summerLawn];
+  // The narrow roadside border is relatively scoured. Keep some turf
+  // character even when the undisturbed course holds deep snow.
+  const cover = 0.89 * snowCover(amount, edge ? 0.56 : 0.51);
+  return [
+    summerLawn[0] + cover * (0.82 - summerLawn[0]),
+    summerLawn[1] + cover * (0.86 - summerLawn[1]),
+    summerLawn[2] + cover * (0.87 - summerLawn[2]),
+  ];
+}
 
 /** @param r - Public footprint and finish context.
  * @returns Native graded kerb and paving courses. They are disjoint strips
@@ -264,11 +282,14 @@ function forecourt(r: ResolveRequest) {
     );
   }
   if (style) {
+    const c = r.context;
+    const playSnow = style === "play" && c?.region === "russia" &&
+      (c.era === undefined || c.era === "modern") ? c.snow ?? 0 : 0;
     const plots = garden(style, width, depth - pull);
     for (const [i, p] of plots.entries()) {
       const planted = p.use === "lawn" || (p.use === "edge" && style !== "service");
       const colour = planted
-        ? ([0.21, 0.34, 0.112] as const)
+        ? playLawn(playSnow, p.use === "edge")
         : p.use === "focus" && style === "play"
           ? ([0.51, 0.33, 0.21] as const)
           : p.use === "rest"
