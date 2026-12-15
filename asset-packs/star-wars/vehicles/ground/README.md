@@ -7,3 +7,5 @@ The [MTT](mtt/README.md) is an independently editable vehicle with a hinged cove
 The [AT-AT](at-at/README.md) uses fitted mechanical axes, a skinned shell, a moving cockpit, a passenger section and editable quadruped motion. See its [separate artwork licence](at-at/LICENSE.mesh.md).
 
 The [AT-TE](at-te/README.md) has six articulated legs, its own imported walk cycle and adjustable procedural finishes in Models.
+
+The [HAVw A6 Juggernaut](juggernaut/README.md) carries ten rolling contacts and a traversable side platform in AutoSim. [Noncommercial artwork licence](juggernaut/LICENSE.mesh.md).

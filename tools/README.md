@@ -25,3 +25,5 @@
 The [AT-AT survey](at-at-remake/README.md) reconstructs a neutral bind pose from one posed polygon reference and verifies each original edge.
 
 [AT-TE rig survey](at-te-remake/README.md) isolates the six-leg model, skin and source animation for native Models playback.
+
+The [HAVw A6 converter](juggernaut/README.md) prepares the user-supplied noncommercial transport shell for the Star Wars pack without importing maps.

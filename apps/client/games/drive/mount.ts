@@ -216,7 +216,8 @@ export function mountDriveVehicle(scene: Scene, parent: TransformNode, vehicle: 
         previous.set(key, value);
       }
       if (!changed) return;
-      articulate(fractions);
+      // Include the independently controlled boarding leaf on all steering samples.
+      articulate(vehicle.rig.passage ? previous : fractions);
       if (steering !== lastSteering) {
         for (const solve of drivers) solve(steering);
         lastSteering = steering;

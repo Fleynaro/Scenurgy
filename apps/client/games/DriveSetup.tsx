@@ -49,7 +49,12 @@ function DriveSetup({
     staged.values ? -1 : firstPreset(staged.model ?? defaultRoadModel),
   );
   const [passengers, seatCount] = useState(staged.passengers ?? -1);
-  const [region, select] = useState(0);
+  // City lanes are much narrower than the transporter. Prefer an open
+  // site without ever replacing a supplied editor map.
+  const field = worlds.findIndex((w) => w.name === "Field");
+  const [region, select] = useState(
+    !staged.world && model === "star-wars/juggernaut" && field >= 0 ? field : 0,
+  );
   const [geometry, quality] = useState<GalleryGeometryQuality>(
     staged.geometryQuality ?? "standard",
   );
@@ -117,6 +122,7 @@ function DriveSetup({
                 const next = event.currentTarget.value;
                 if (!supportsDrive(next)) return;
                 selectModel(next);
+                if (next === "star-wars/juggernaut" && !staged.world && field >= 0) select(field);
                 choose(firstPreset(next));
                 if (passengers > roadModels[next].passengers) seatCount(-1);
                 report("");

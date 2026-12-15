@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
+import type { DeckPassage } from "./passage";
 import type { DriveGround, GroundBlock } from "./contact";
 import type { DrivePose, DriveRig } from "./physics-contract";
 import type { Vec2 } from "@scenurgy/contracts";
@@ -15,6 +16,15 @@ export class DriveCamera {
   private range = 1;
   private mode: 0 | 1 | 2 | 3 = 0;
   private readonly eye?: Vector3;
+  private readonly deckEye = Vector3.Zero();
+  private passage?: DeckPassage | undefined;
+  /** Parked deck mode borrows the cockpit camera constraints but not the
+   * seated eye. Return to chase to restore near clip, attitude and up. */
+  walkDeck(path: DeckPassage | undefined) {
+    this.chase();
+    this.passage = path;
+    if (path) this.cycle();
+  }
   private readonly chassis = Quaternion.Identity();
   private readonly gaze = Quaternion.Identity();
   private readonly orientation = Quaternion.Identity();
@@ -196,9 +206,15 @@ export class DriveCamera {
       // Both eye offset and gaze are local to the vehicle. Banking and
       // rebasing therefore cannot move the wheel relative to the viewer.
       Quaternion.RotationYawPitchRollToRef(p.yaw, p.pitch, p.roll ?? 0, this.chassis);
-      this.eye.rotateByQuaternionToRef(this.chassis, camera.position);
+      const localEye = this.passage ? this.deckEye.set(...this.passage.eye) : this.eye;
+      localEye.rotateByQuaternionToRef(this.chassis, camera.position);
       camera.position.addInPlaceFromFloats(localX, p.y, localZ);
-      Quaternion.RotationYawPitchRollToRef(this.bearing, this.pitch(0.34), 0, this.gaze);
+      Quaternion.RotationYawPitchRollToRef(
+        this.bearing + (this.passage?.yaw ?? 0),
+        this.pitch(this.passage ? 0.09 : 0.34),
+        0,
+        this.gaze,
+      );
       this.chassis.multiplyToRef(this.gaze, this.orientation);
       camera.fov = Math.min(1.86, Math.PI * 0.5 * this.magnification);
     } else if (hood) {

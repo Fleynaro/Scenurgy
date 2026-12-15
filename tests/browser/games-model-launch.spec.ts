@@ -1,6 +1,7 @@
 import { test, expect } from "./render-test";
 
 for (const [model, label, name] of [
+  ["star-wars/juggernaut", "HAVw A6 Juggernaut", /Juggernaut/u],
   ["vehicles/modern-car", "Car", "Modern car"],
   ["russia/vaz-2105", "VAZ classics · 2104–2107", /2104.*2105.*2106.*2107/],
   ["russia/vaz-2105-survey", "VAZ-2105 · Survey", /2105.*Survey/],

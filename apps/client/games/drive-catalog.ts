@@ -12,6 +12,7 @@ export const roadModels = {
   "russia/vaz-2110": { title: "VAZ-2110 / 2111 / 2112", passengers: 3 },
   "vehicles/motorcycle": { title: "Motorcycle", passengers: 2 },
   "vehicles/modular-truck": { title: "Truck", passengers: 3 },
+  "star-wars/juggernaut": { title: "HAVw A6 Juggernaut", passengers: 2 },
   "vehicles/passenger-bus": { title: "Bus", passengers: 3 },
 } as const;
 

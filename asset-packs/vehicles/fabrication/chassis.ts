@@ -46,6 +46,11 @@ export interface SeatPort {
 
 /** Portable physical datums. No world, renderer or game session state. */
 export interface VehicleChassis {
+  /** Explicit large rigid vehicle opt-in. Does not relax ordinary road limits. */
+  readonly profile?: "oversized";
+  /** Parked-only walkway. Eye stations run from the deployed boarding
+   * platform through a real aperture to the forward observation point. */
+  readonly passage?: { readonly door: string; readonly eyes: readonly MotionVec[] };
   /** Support dimensions relative to the ground-centred asset origin. */
   readonly halfWidth: number;
   readonly halfLength: number;

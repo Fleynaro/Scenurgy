@@ -214,7 +214,7 @@ export function DriveSession({
             >
               <Icon name="camera" size={17} /> Camera
             </button>
-            {city && (
+            {(city || handle.interact) && (
               <button
                 className="city-interact"
                 disabled={busy || paused || !prompt}
@@ -223,11 +223,13 @@ export function DriveSession({
                   focus();
                 }}
               >
-                {prompt === "F · Cancel approach"
-                  ? "Cancel approach"
-                  : mode === "driving"
-                    ? "Exit car"
-                    : "Enter car"}
+                {!city
+                  ? "Side platform"
+                  : prompt === "F · Cancel approach"
+                    ? "Cancel approach"
+                    : mode === "driving"
+                      ? "Exit car"
+                      : "Enter car"}
               </button>
             )}
             <button

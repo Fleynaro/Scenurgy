@@ -17,6 +17,7 @@ test("the driving garage selects each supported family and uses its own preset a
     ["russia/lada-niva", "Lada Niva · Нива 4×4", 3],
     ["vehicles/motorcycle", "Motorcycle", 2],
     ["vehicles/modular-truck", "Truck", 3],
+    ["star-wars/juggernaut", "HAVw A6 Juggernaut", 2],
     ["vehicles/passenger-bus", "Bus", 3],
   ] as const) {
     await type.selectOption(id);
@@ -58,6 +59,7 @@ for (const [model, label] of [
   ["russia/lada-niva", "Lada Niva · Нива 4×4"],
   ["vehicles/motorcycle", "Motorcycle"],
   ["vehicles/modular-truck", "Truck"],
+  ["star-wars/juggernaut", "HAVw A6 Juggernaut"],
   ["vehicles/passenger-bus", "Bus"],
 ] as const) {
   test(`drives and resets the selected ${label.toLowerCase()} on generated terrain`, async ({
@@ -78,6 +80,8 @@ for (const [model, label] of [
         .selectOption({ label: "VAZ-2115 · серебристая" });
     if (model === "vehicles/motorcycle")
       await page.getByLabel(label, { exact: true }).selectOption({ label: "Gorse · Scrambler" });
+    if (model === "star-wars/juggernaut")
+      await expect(page.getByRole("radio", { name: /^Field/u })).toBeChecked();
     await page.getByRole("radio", { name: /^Field/u }).check();
     await page.getByLabel(label + " geometry").selectOption("eco");
     await page.getByLabel("Passengers", { exact: true }).selectOption("1");
@@ -135,6 +139,25 @@ for (const [model, label] of [
       .poll(async () => Number(await canvas.getAttribute("data-speed-kmh")))
       .toBeLessThan(0.35);
     await expect(canvas).toHaveAttribute("data-vehicle-damage", "0.00000");
+    if (model === "star-wars/juggernaut") {
+      await canvas.focus();
+      await page.keyboard.press("KeyF");
+      await expect(canvas).toHaveAttribute("data-camera", "Deck");
+      await expect(canvas).toHaveAttribute("data-boarding-door", "1.0000", { timeout: 16000 });
+      await page.keyboard.down("KeyW");
+      try {
+        await expect
+          .poll(async () => Number(await canvas.getAttribute("data-deck-metres")), {
+            timeout: 18000,
+          })
+          .toBeGreaterThan(3);
+      } finally {
+        await page.keyboard.up("KeyW");
+      }
+      await page.keyboard.press("KeyF");
+      await expect(canvas).toHaveAttribute("data-camera", "Chase", { timeout: 16000 });
+      await expect(canvas).toHaveAttribute("data-boarding-door", "0.0000");
+    }
     expect(errors).toEqual([]);
   });
 }

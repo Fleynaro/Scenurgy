@@ -3,6 +3,8 @@ import type { DriveDamage, DriveDamageHit } from "./physics-damage";
 /** Data-only calibration in metres relative to the vehicle's unladen origin.
  * Axle station keys are passed through to the provider, never parsed for logic. */
 export interface DriveRig {
+  /** Giant five-axle rigid transports only. No inferred scaling. */
+  readonly profile?: "oversized";
   readonly halfWidth: number;
   readonly halfLength: number;
   readonly height: number;
@@ -181,14 +183,33 @@ export function contactReach(rig: Pick<DriveRig, "halfLength" | "halfWidth" | "h
 export function calibrate(rig: DriveRig, options: Partial<DriveTuning>): DriveTuning {
   const w = rig.wheels;
   const { halfLength, halfWidth, height, maxSteer } = rig;
+  const giant = rig.profile === "oversized";
+  // A valid opt-in still has to pass all ordinary station uniqueness,
+  // finite tuning, rack and mirrored mate checks below.
+  if (
+    giant &&
+    (w.length !== 10 ||
+      new Set(w.map((wheel) => wheel.z)).size !== 5 ||
+      w.some(
+        (wheel) =>
+          !w.some(
+            (mate) =>
+              mate.x === -wheel.x &&
+              mate.z === wheel.z &&
+              mate.radius === wheel.radius &&
+              mate.stroke === wheel.stroke,
+          ),
+      ))
+  )
+    throw Error("Invalid oversized five-axle support");
   if (
     !(
       halfLength >= 0.4 &&
       halfLength <= 25 &&
       halfWidth >= 0.1 &&
-      halfWidth <= 8 &&
+      halfWidth <= (giant ? 14 : 8) &&
       height >= 0.3 &&
-      height <= 25 &&
+      height <= (giant ? 32 : 25) &&
       maxSteer > 0 &&
       maxSteer <= 1
     ) ||
@@ -209,7 +230,7 @@ export function calibrate(rig: DriveRig, options: Partial<DriveTuning>): DriveTu
           t.stroke >= 0.002 &&
           t.stroke <= 0.6 &&
           t.radius >= 0.1 &&
-          t.radius <= 2.5
+          t.radius <= (giant ? 4.25 : 2.5)
         ),
     ) ||
     (w.some((t) => t.driveShare !== undefined) &&

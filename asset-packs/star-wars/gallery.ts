@@ -32,6 +32,7 @@ import { remakeGallery } from "./spacecraft/ships/lambda-remake/gallery";
 import { lambdaGallery } from "./spacecraft/ships/lambda";
 import { yWingGallery } from "./spacecraft/ships/y-wing";
 import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
+import { juggernautGallery } from "./vehicles/ground/juggernaut";
 import { mttGallery } from "./vehicles/ground/mtt";
 import { atAtGallery } from "./vehicles/ground/at-at";
 import { atTeGallery } from "./vehicles/ground/at-te";
@@ -184,6 +185,7 @@ const cards: readonly GalleryBuilder[] = [
   })),
   ...onDeck([airframe(vultureDroidGallery, "vulture"), mttGallery, atAtGallery]),
   ...onDeck([atTeGallery]),
+  juggernautGallery,
   ...transferCorridorCards,
   ...turboliftGallery,
   ...quartersComponentCards,

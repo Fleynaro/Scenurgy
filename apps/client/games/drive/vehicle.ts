@@ -85,7 +85,7 @@ export async function buildDriveVehicle(
   // Never remove controls from the provider or mutate the user's Models build.
   // The seat owns the entry port. Names such as “left” are not a
   // coordinate convention: imported meshes may use either handedness.
-  const boardingDoor = boarding ? seat.entryDoor : undefined;
+  const boardingDoor = boarding ? seat.entryDoor : rig.passage?.door;
   if (
     boarding &&
     !source.mechanisms.controls.some(

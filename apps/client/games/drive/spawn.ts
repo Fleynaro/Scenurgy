@@ -62,6 +62,44 @@ function clear(ground: DriveGround, at: Site, w: number, l: number, h: number, l
   return { x, z, y: p.y, yaw };
 }
 
+/** @param ground - Resident contacts, including trees in open fields.
+ * @param at - Supported, already clear starting chassis.
+ * @param w - Half width. @param l - Half length. @param h - Body clearance.
+ * @returns Whether the start allows one half-length of forward travel.
+ *
+ * A one-metre allowance works for a car but can strand a long vehicle
+ * against the first tree before its five axles have even turned it. Sweep
+ * a conservative, slightly wider approach at launch only. The actual
+ * obstacle set and physics contacts are untouched. */
+function departure(ground: DriveGround, at: Site & XYZ, w: number, l: number, h: number) {
+  const sx = Math.sin(at.yaw) * l;
+  const sz = Math.cos(at.yaw) * l;
+  const endX = at.x + sx,
+    endZ = at.z + sz;
+  if (
+    ground.covers &&
+    !ground.covers(endX, endZ, contactReach({ halfLength: l, halfWidth: w, height: h }))
+  )
+    return false;
+  const sweep = { x: at.x + sx * 0.5, z: at.z + sz * 0.5, yaw: at.yaw };
+  const width = w + 4,
+    length = l * 1.5;
+  const approach = { blocked: false };
+  ground.nearby(sweep.x, sweep.z, Math.hypot(width, length), (b) => {
+    if (b.yMax > at.y + 0.02 && b.yMin < at.y + h && overlap(sweep, b, width, length))
+      approach.blocked = true;
+  });
+  if (approach.blocked) return false;
+  // Reject shoreline dead ends; do not require the next terrain to be flat.
+  for (const step of [0.25, 0.5, 0.75, 1]) {
+    const x = endX + step * sx,
+      z = endZ + step * sz;
+    for (const k of [-w / l, 0, w / l])
+      if (!ground.sample(x + sz * k, z - sx * k, at.y)) return false;
+  }
+  return true;
+}
+
 /** @param ground - Committed native query. @param grid - Same lease's indexed travel arms.
  * @param w - Vehicle half width. @param l - Vehicle half length.
  * @param requested - Preferred absolute XZ, otherwise the middle of the active page.
@@ -94,16 +132,38 @@ export function pickSpawn(
   // stable owner order. Distances are absolute (not camera-relative).
   const dist = (v: XZ) => (v.x - origin.x) ** 2 + (v.z - origin.z) ** 2;
   const lanes = grid.lanes.slice().sort((a, b) => dist(a) - dist(b));
+  // Preserve the normal size envelope's ordering, work and strict fit.
+  // A dense custom map may have a safe bay but no long runway: retain its
+  // best supported bay rather than inventing a floor or deleting objects.
+  const giant = w > 8 || height > 25;
+  let fallback: (XYZ & { yaw: number }) | undefined;
+  const admit = (valid: XYZ & { yaw: number }) => {
+    if (!giant || departure(ground, valid, w, l, height)) return true;
+    fallback ??= valid;
+    return false;
+  };
   for (const candidate of lanes.slice(0, 256)) {
     const valid = clear(ground, candidate, w, l, height, true);
-    if (valid) return valid;
+    if (valid && admit(valid)) return valid;
   }
   // A forest or field doesn't need a road. Search expanding square shells,
   // then coarsen the pitch for a distant clearing. Bound even all-water maps.
+  const directions = giant
+    ? [
+        0,
+        Math.PI / 2,
+        Math.PI,
+        -Math.PI / 2,
+        Math.PI / 4,
+        -Math.PI / 4,
+        Math.PI * 0.75,
+        -Math.PI * 0.75,
+      ]
+    : [0, Math.PI / 2];
   const search = (x: number, z: number) => {
-    for (const yaw of [0, Math.PI / 2]) {
+    for (const yaw of directions) {
       const valid = clear(ground, { x, z, yaw }, w, l, height, false);
-      if (valid) return valid;
+      if (valid && admit(valid)) return valid;
     }
     return;
   };
@@ -122,5 +182,5 @@ export function pickSpawn(
       if (result) return result;
     }
   }
-  return;
+  return fallback;
 }

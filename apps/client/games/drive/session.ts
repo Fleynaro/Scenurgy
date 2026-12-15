@@ -6,6 +6,7 @@ import type { VectorGateway, WindowRequest } from "../../generation/gateway";
 import type { WindowLease } from "../../generation/residency";
 import { requestDriveLock, releaseDriveLock, pauseOnUnlock } from "./lock";
 import { bindLook } from "./look";
+import { DeckPassage } from "./passage";
 import { DriveCamera } from "./camera";
 import { bindControls, Pedals } from "./controls";
 import type { ResidentGround } from "./ground";
@@ -80,6 +81,8 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     : undefined;
   if (city) own(city.dispose);
   const current = () => fleet[city?.active ?? 0]!;
+  const port = !city && current().vehicle.rig.passage;
+  const passage = port ? new DeckPassage(port) : undefined;
   const view = () => city?.eye() ?? current().eyes;
   const position = () => city?.position() ?? current().physics.sample();
   if (city) canvas.dataset.parkedCars = String(fleet.length);
@@ -169,7 +172,12 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     data.droppedSeconds = clock.droppedSeconds.toFixed(3);
     data.impacts = String(impacts);
     data.fallen = String(props.count);
-    const prompt = city?.prompt();
+    if (passage) {
+      data.camera = passage.active ? "Deck" : data.camera;
+      data.boardingDoor = passage.fraction.toFixed(4);
+      data.deckMetres = passage.distance.toFixed(3);
+    }
+    const prompt = city?.prompt() ?? passage?.prompt(p.speed);
     if (city) {
       data.cityMode = city.mode;
       data.cityFooting = city.footing;
@@ -213,7 +221,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     },
     cycleCamera() {
       if (signal.aborted) return;
-      if (city && city.mode !== "driving") return;
+      if (passage?.active || (city && city.mode !== "driving")) return;
       look.cancel();
       const { eyes, car } = current();
       eyes.cycle();
@@ -245,6 +253,11 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
         notify("No clear reset point in the active pages.");
         return;
       }
+      if (passage?.active) {
+        passage.reset();
+        car.setDoor(0);
+        eyes.walkDeck(undefined);
+      }
       physics.reset(spawn);
       damageHits = 0;
       car.repair();
@@ -255,10 +268,17 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
       notify("");
       hud(performance.now(), true);
     },
-    ...(city && {
+    ...((city || passage) && {
       interact() {
         if (!started || paused || region.updating || signal.aborted) return;
-        if (city.interact()) {
+        if (passage?.interact(position().speed)) {
+          pedals.clear();
+          look.cancel();
+          current().car.cockpit(false);
+          current().eyes.walkDeck(passage);
+          dirty = true;
+          hud(performance.now(), true);
+        } else if (city?.interact()) {
           look.cancel();
           dirty = true;
           hud(performance.now(), true);
@@ -280,6 +300,18 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   own(bindControls(canvas, pedals, { ...handle, paused: () => paused }));
   const tick = { blocked: false };
   const step = (dt: number) => {
+    // The chassis stays parked while W/S belongs to the deck visitor.
+    // Opening and closing are timed physical strokes, not camera cuts.
+    if (passage?.active) {
+      const stillVisiting = passage.step(dt, pedals.read().throttle);
+      current().car.setDoor(passage.fraction);
+      if (!stillVisiting) {
+        current().eyes.walkDeck(undefined);
+        pedals.clear();
+      }
+      tick.blocked = false;
+      return true;
+    }
     tick.blocked = !(city ? city.step(dt) : current().physics.step(dt, pedals.read(), ground));
     return !tick.blocked;
   };
@@ -343,7 +375,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
         const [ox, oz] = origin;
         const selected = current();
         const riding = !city || city.mode === "driving";
-        const focus = riding ? selected.physics.sample(alpha) : position();
+        const focus = riding ? selected.physics.sample(passage?.active ? 1 : alpha) : position();
         for (const item of fleet) {
           const p = riding && item === selected ? focus : item.physics.sample();
           item.body.position.set(p.x - ox, p.y, p.z - oz);
