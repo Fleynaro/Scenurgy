@@ -39,6 +39,8 @@ export interface StreetLink {
     readonly baseY: number;
     /** Optional beam depth under heavy through lanes, metres. */
     readonly beam?: number;
+    /** Optional girder beyond either footway. Zero leaves the sight line open. */
+    readonly truss?: number;
   };
 }
 

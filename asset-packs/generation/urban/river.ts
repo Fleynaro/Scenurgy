@@ -1,7 +1,7 @@
 import type { Issue, Line, Surface, XZ } from "../contracts";
 import { inBounds, pointInPolygon, segmentDistance } from "../core";
 import { expand, featureWidth } from "../core/spatial";
-import type { Run, SurveyInput } from "./district";
+import { roadY, type Run, type SurveyInput } from "./district";
 import { trim } from "./junction";
 import type { Depot } from "./depot";
 import { depotFootprint } from "./depot";
@@ -13,12 +13,31 @@ import {
   heading,
   hits,
   interpolate,
+  offset,
   relative,
   sweep,
   within,
 } from "./metric";
 import { station, turn } from "./strokes";
 
+// Size classes apply only to inferred connections. An authored
+// centreline never acquires, loses or moves a socket because of them.
+const localLimit = 80;
+const districtSpan = {
+  riverLimit: 144,
+  spacing: 590,
+  maxChord: 320,
+  minNormal: 0.89,
+  width: 12.2,
+  shoulder: 42,
+  lateral: 170,
+  reach: 184,
+  // Include both shoulders at a maximum-reach station. Two wide
+  // crossings need room for all four cut hubs, even on a meander.
+  halo: 194,
+  separation: 408,
+  exclusion: 320,
+};
 interface Berth {
   id: string;
   center: XZ;
@@ -43,10 +62,17 @@ function berths(input: SurveyInput, interval = 365) {
   for (const line of input.map.features) {
     if (line.kind !== "line" || line.role !== "river" || line.id.startsWith("~auto:")) continue;
     const width = featureWidth(line);
-    if (width > 80 || line.context?.density === 0) continue;
+    if (width > districtSpan.riverLimit || line.context?.density === 0) continue;
     const total = line.points.reduce((s, b, i) => s + distance(line.points[i - 1] ?? b, b), 0);
     if (total < 90) continue;
-    const pitch = total / Math.max(1, Math.floor(total / interval));
+    const pitch =
+      total /
+      Math.max(
+        1,
+        Math.floor(
+          total / (width > localLimit ? Math.max(interval, districtSpan.spacing) : interval),
+        ),
+      );
     let start = 0;
     for (const [i, b] of line.points.entries()) {
       const a = line.points[i - 1];
@@ -80,6 +106,7 @@ interface Joint {
 // A protected bank, depot, established streetcar service or mandatory route
 // may occupy the most tempting approach. Do not shorten it to fit a crossing.
 function joints(site: Berth, survey: Survey, surface: Surface) {
+  const wide = site.width > localLimit;
   const nodes = new Map<string, Joint>();
   // Build only local addresses; a loose remnant of a shoreline spur is not
   // a destination. At least a block of retained dry street has to continue
@@ -117,9 +144,9 @@ function joints(site: Berth, survey: Survey, surface: Surface) {
         const v = relative(site.center, site.yaw, p);
         if (
           Math.abs(v.z) > 98 ||
-          Math.abs(v.x) > 135 ||
+          Math.abs(v.x) > (wide ? districtSpan.lateral : 135) ||
           Math.abs(v.x) < site.width / 2 + 26 ||
-          distance(p, site.center) > 145
+          distance(p, site.center) > (wide ? districtSpan.reach : 145)
         )
           continue;
         node = { p, edges: [], ...v };
@@ -142,7 +169,7 @@ function joints(site: Berth, survey: Survey, surface: Surface) {
           distance(edge.a, edge.b) > 38,
       ) &&
       connected(p) &&
-      surface.wetDistance(p) > 31 &&
+      surface.wetDistance(p) > (wide ? districtSpan.shoulder : 31) &&
       (surface.seaDistance?.(p) ?? Infinity) > 46,
   );
 }
@@ -162,6 +189,21 @@ function mouth(at: Joint, to: XZ) {
   return Math.PI - max + (at.edges.length === 1 ? 0.52 : 0);
 }
 
+function landings(a: XZ, b: XZ, inset: (p: XZ) => number, s: Surface, width: number) {
+  for (const [p, q] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    const axis = heading(p, q);
+    for (const side of [-width / 2, 0, width / 2]) {
+      for (const run of [0, inset(p), inset(p) + 5]) {
+        const at = offset(p, axis, side, run);
+        if (s.wetDistance(at) < 18 || Math.abs(roadY - s.groundAt(at) - 0.08) > 0.04) return false;
+      }
+    }
+  }
+  return true;
+}
 function choose(
   input: SurveyInput,
   surface: Surface,
@@ -169,7 +211,8 @@ function choose(
   scan: Scan,
   use?: { source: string; serves: (a: XZ, b: XZ) => boolean },
 ) {
-  const region = expand({ min: site.center, max: site.center }, 152);
+  const wide = site.width > localLimit;
+  const region = expand({ min: site.center, max: site.center }, wide ? districtSpan.halo : 152);
   const view = input.transitAt?.(region);
   const local: SurveyInput = view
     ? {
@@ -179,7 +222,12 @@ function choose(
       }
     : { ...input, bounds: region };
   const s = view?.surface ?? surface;
-  if (s.wetDistance(site.center) > 0 || (s.seaDistance?.(site.center) ?? Infinity) < 157) return;
+  if (
+    s.wetDistance(site.center) > 0 ||
+    (s.seaDistance?.(site.center) ?? Infinity) < (wide ? 206 : 157)
+  )
+    return;
+  const limit = wide ? districtSpan.exclusion : 278;
   // A river inside a lake or crossing another channel needs its own survey.
   // Keep the new bridge away from existing authored road or rail crossings.
   for (const f of local.map.features) {
@@ -188,7 +236,9 @@ function choose(
       f.role === "lake" &&
       (pointInPolygon(site.center, f.points) ||
         f.points.some(
-          (p, i) => segmentDistance(site.center, p, f.points[(i + 1) % f.points.length] ?? p) < 155,
+          (p, i) =>
+            segmentDistance(site.center, p, f.points[(i + 1) % f.points.length] ?? p) <
+            (wide ? districtSpan.halo + 4 : 155),
         ))
     )
       return;
@@ -198,19 +248,20 @@ function choose(
       f.points.some(
         (p, i) =>
           i > 0 &&
-          segmentDistance(site.center, f.points[i - 1] ?? p, p) < 154 + featureWidth(f) / 2,
+          segmentDistance(site.center, f.points[i - 1] ?? p, p) <
+            (wide ? districtSpan.halo + 4 : 154) + featureWidth(f) / 2,
       )
     )
       return;
     if (f.role !== "road" && f.role !== "tram") continue;
     for (const [i, p] of f.points.entries()) {
       const a = f.points[i - 1];
-      if (!a || segmentDistance(site.center, a, p) > 278) continue;
+      if (!a || segmentDistance(site.center, a, p) > limit) continue;
       for (const [j, b] of site.river.points.entries()) {
         const c = site.river.points[j - 1];
         if (!c) continue;
         const hit = cut(a, p, c, b);
-        if (hit && distance(site.center, interpolate(a, p, hit.t)) < 278) return;
+        if (hit && distance(site.center, interpolate(a, p, hit.t)) < limit) return;
       }
     }
   }
@@ -218,7 +269,10 @@ function choose(
   // A streetcar connection occupies a real corridor. Do not put a second
   // bridge beside it simply because the highway survey ran afterwards.
   if (
-    survey.edges.some((e) => e.overRiver && distance(site.center, interpolate(e.a, e.b, 0.5)) < 260)
+    survey.edges.some(
+      (e) =>
+        e.overRiver && distance(site.center, interpolate(e.a, e.b, 0.5)) < (wide ? limit : 260),
+    )
   )
     return;
   const banks = joints(site, survey, s);
@@ -233,21 +287,28 @@ function choose(
       const a = left.p,
         b = right.p,
         length = distance(a, b);
-      if (length > 238 || right.x - left.x < length * 0.8 || (use && !use.serves(a, b))) continue;
+      if (
+        length > (wide ? districtSpan.maxChord : 238) ||
+        right.x - left.x < length * (wide ? districtSpan.minNormal : 0.8) ||
+        (use && !use.serves(a, b))
+      )
+        continue;
       const l = mouth(left, b),
         r = mouth(right, a);
       if (l === undefined || r === undefined) continue;
       const cost =
         length + 0.6 * Math.abs(left.z + right.z) + 0.9 * Math.abs(left.z - right.z) + 32 * (l + r);
       if (cost >= best) continue;
-      const width = Math.min(
-        12,
-        Math.max(
-          use ? 12 : 9.6,
-          ...left.edges.map((e) => e.width),
-          ...right.edges.map((e) => e.width),
-        ),
-      );
+      const width = wide
+        ? districtSpan.width
+        : Math.min(
+            12,
+            Math.max(
+              use ? 12 : 9.6,
+              ...left.edges.map((e) => e.width),
+              ...right.edges.map((e) => e.width),
+            ),
+          );
       const band = sweep(a, b, width / 2 + 1.2);
       if (
         !within(town.zone.points, a, b, band.radius) ||
@@ -291,7 +352,17 @@ function choose(
         )
       )
         continue;
-      selected = { ...span, overRiver: [inset(a), inset(b)] };
+      if (wide) {
+        // A long crossing needs real dry support along *both edges* of
+        // both entrances, instead of relying on the axis between a pair
+        // of private cul-de-sacs. Reject sea, carve-outs and steep lips.
+        if (!landings(a, b, inset, s, width)) continue;
+      }
+      selected = {
+        ...span,
+        ...(wide && { throughTruss: true as const }),
+        overRiver: [inset(a), inset(b)],
+      };
       best = cost;
     }
   }
@@ -312,15 +383,26 @@ export function riverStreets(input: SurveyInput, surface: Surface, scan: Scan) {
     memory = new Map();
     cache.set(owner, memory);
   }
+  // A visible mouth may lie 184 m from its river station. The 740 m
+  // survey halo above sees every such candidate (315 m from demand)
+  // and its 408 m competitor even when the far bank is not on this page.
   const coverage = expand(input.bounds, 275);
+  const centre = interpolate(input.bounds.min, input.bounds.max, 0.5);
+  const reach = 315 + distance(input.bounds.min, input.bounds.max) * 0.5;
   for (const site of sites) {
-    if (!inBounds(coverage, site.center)) continue;
+    if (
+      site.width > localLimit
+        ? distance(site.center, centre) > reach
+        : !inBounds(coverage, site.center)
+    )
+      continue;
     if (
       sites.some(
         (other) =>
           site.river.id === other.river.id &&
           site.id > other.id &&
-          distance(site.center, other.center) < 318,
+          distance(site.center, other.center) <
+            (site.width > localLimit ? districtSpan.separation : 318),
       )
     )
       continue;

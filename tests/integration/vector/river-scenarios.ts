@@ -89,6 +89,7 @@ export function riverCases(seed = 1441) {
     river: preset(river),
     narrow: preset(narrow),
     broad: preset({ ...river, width: 128 }),
+    unsupported: preset({ ...river, width: 160 }),
     reserve: preset(river, barrier),
     lake: preset(harbour),
     deck: preset(river, drive, track),

@@ -98,11 +98,25 @@ neighbouring roads, fixed sites, protected districts, tram beds and depots.
 Each candidate needs at least five connected dry knots on **each** bank.
 The two dry approaches reuse the signed socket cuts; the intervening native
 deck has one continuous bearing rhythm rather than a new pier pattern at
-every 108 m street interval. The local class accepts channels up to 80 m;
-it is not a suspension bridge planner, a lake causeway or a guarantee that
+every 108 m street interval.
+
+* The local class accepts channels up to 80 m, with short open decks.
+* The district class in [the river survey](river.ts) covers widths above 80 m
+  through 144 m. Its coarser site pitch, two dry landings checked across their
+  width, near-normal approach and 320 m mouth-to-mouth limit apply **before**
+  choosing the 12.2 m street. At 128 m on the diagonal regression, three
+  168–173 m spans use 3.6 m side trusses, five longitudinal beams, and six
+  pairs of shafts, leaving the deck centre free. The terrain is not raised
+  to support a failed approach. No supports are added to the dry approaches.
+* 160 m is a valid river, but exceeds both inferred classes. 192 m is outside
+  the editor's accepted input range. Neither rule imposes the automatic
+  class limit on explicitly surveyed roads or trams.
+
+This is not a suspension bridge planner, a lake causeway or a guarantee that
 every channel gets a crossing. A nearby prescribed road or independent
 streetcar crossing takes precedence. The planner never rewrites those
-paths or assigns a tram to an inferred road bridge.
+paths or retrofits an independent road bridge with a tram. A [city service](transit.md)
+can propose its own mixed-running span first.
 [Integration witnesses](../../../tests/integration/vector/river-transport.test.ts)
 follow actual sockets on land, measure both shoulders, inspect the supports
 and rail heads in indexed geometry, and reverse the page requests.

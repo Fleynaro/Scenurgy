@@ -92,7 +92,19 @@ function section(run: Run, bridge: number) {
   return {
     width: run.width,
     ...(run.use && { use: run.use }),
-    ...(bridge > 0 && { deck: { piers: Math.min(5, Math.floor(bridge / 21)), baseY: -16 } }),
+    ...(bridge > 0 && {
+      // A district-scale truss uses paired bearings on both sides of
+      // the channel spine. Keep an even count of piers: no pile on
+      // the thalweg. Approach pads never acquire structural stock.
+      deck: run.throughTruss
+        ? {
+            piers: Math.min(10, Math.max(4, 2 * Math.ceil((bridge / 29 - 1) / 2))),
+            baseY: -16,
+            beam: 1.15,
+            truss: 3.6,
+          }
+        : { piers: Math.min(5, Math.floor(bridge / 21)), baseY: -16 },
+    }),
   };
 }
 

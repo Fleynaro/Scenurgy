@@ -1,4 +1,6 @@
 import { it, expect } from "vitest";
+import { roadSettings } from "@scenurgy/routes-pack/roadway";
+import { validateMap } from "@scenurgy/generation-pack/authoring";
 import {
   openVectorGeneration,
   owner,
@@ -23,11 +25,12 @@ function points(p: RoadPiece) {
 }
 const key = ({ x, y, z }: XZ & { y: number }) =>
   [x, y, z].map((n) => Math.round(n * 1e6)).join(":");
-function network(map: VectorMap, reverse = false) {
+function network(map: VectorMap, reverse = false, steep = false) {
   const grid = [];
   for (let z = -6; z <= 5; z++)
     for (let x = Math.floor(0.4 * z) - 2; x <= Math.floor(0.4 * z) + 2; x++) grid.push({ x, z });
   const surface = surfaceFor(map);
+  if (steep) Object.assign(surface, { groundAt: (p: XZ) => 5 + 0.14 * Math.abs(p.x - 0.41 * p.z) });
   const pieces = new Map<string, RoadPiece>();
   const bridges = new Map<string, RoadPiece>();
   let hits = 0;
@@ -150,7 +153,7 @@ it("bridges independent signed street networks, with clearance and bearings scal
 it("declines detached, protected, over-wide or lake crossings", () => {
   const maps = riverCases();
   for (const mode of [
-    maps.broad,
+    maps.unsupported,
     maps.lake,
     maps.reserve,
     { ...maps.river, context: { density: 0 } },
@@ -216,3 +219,128 @@ it("keeps distinct drawn bridges, carries actual rail heads and resolves both LO
       }
   }
 }, 90000);
+
+it("uses actual paired bearings and through trusses on a supported wide crossing, not two short decks", async () => {
+  const map = riverCases().broad;
+  expect(validateMap(map).issues).toEqual([]);
+  const check = network(map);
+  expect(check.decks).toHaveLength(3);
+  expect(network({ ...map }, true).decks).toEqual(check.decks);
+  verifyDryBanks(check.all, check.decks);
+  for (const [i, bridge] of check.decks.entries()) {
+    const prev = check.decks[i - 1];
+    if (prev)
+      expect(Math.hypot(prev.at.x - bridge.at.x, prev.at.z - bridge.at.z)).toBeGreaterThan(550);
+    const [a, b] = points(bridge);
+    if (!a || !b) throw Error("Missing deck socket");
+    const length = Math.hypot(a.x - b.x, a.z - b.z);
+    expect(length).toBeGreaterThan(160);
+    expect(length).toBeLessThan(185);
+    for (const lip of [a, b])
+      for (const dx of [-6.1, 0, 6.1]) {
+        const p = { x: lip.x + Math.cos(bridge.yaw) * dx, z: lip.z - Math.sin(bridge.yaw) * dx };
+        expect(check.surface.wetDistance(p)).toBeGreaterThan(12);
+        expect(Math.abs(lip.y - check.surface.groundAt(p) - 0.08)).toBeLessThan(0.04);
+      }
+    for (const lod of [0, 2] as const) {
+      const built = projectStreet(bridge.route, {}, lod);
+      expect(built.ports.filter((p) => p.surface === "road")).toHaveLength(2);
+      const shafts = new Map<string, number>();
+      const girders = new Set<string>();
+      const paving = roadSettings().thickness;
+      let diagonals = 0,
+        chords = 0;
+      for (const mesh of built.meshes)
+        for (const s of mesh.surfaces ?? []) {
+          if (/\.girder\.\d+$/.test(s.part)) girders.add(s.part);
+          const column = s.part.endsWith(".column"),
+            diagonal = s.part.endsWith(".diagonal"),
+            chord = s.part.endsWith(".chord");
+          if (!column && !diagonal && !chord) continue;
+          let low = Infinity,
+            high = -Infinity;
+          for (let k = s.firstIndex; k < s.firstIndex + s.indexCount; k++) {
+            const ix = 3 * (mesh.indices[k] ?? -1);
+            if (column)
+              shafts.set(
+                s.part,
+                Math.min(shafts.get(s.part) ?? Infinity, Math.abs(mesh.positions[ix + 2] ?? NaN)),
+              );
+            const y = mesh.positions[ix + 1] ?? NaN;
+            low = Math.min(low, y);
+            high = Math.max(high, y);
+          }
+          if (column) {
+            expect(low).toBeCloseTo(-16, 4);
+            expect(high).toBeGreaterThan(-3);
+          }
+          // Structure coordinates start at the underside of the paving.
+          // Average the actual opposite faces, not the top of a tilted beam.
+          if (chord) {
+            expect((low + high) / 2 + paving).toBeCloseTo(3.6, 4);
+            chords++;
+          }
+          if (diagonal) {
+            expect(low + paving).toBeLessThan(0);
+            expect(high + paving).toBeGreaterThan(3.6);
+            diagonals++;
+          }
+        }
+      expect(girders.size).toBe(5);
+      expect(shafts.size).toBe(12);
+      expect(Math.min(...shafts.values())).toBeGreaterThan(10);
+      expect(chords).toBeGreaterThan(20);
+      expect(diagonals).toBe(chords);
+    }
+  }
+  const central = check.decks[1];
+  if (!central) throw Error("Missing channel crossing");
+  const world = openVectorGeneration(map);
+  for (const lod of [0, 2] as const) {
+    const result = await world.page({ page: owner(central.at), lod });
+    expect(result.issues).toEqual([]);
+    const found = result.instances.find((i) => i.id === central.id);
+    expect(found?.at).toEqual(central.at);
+    expect(found?.meshes.some((m) => m.surfaces?.some((s) => s.part.endsWith(".diagonal")))).toBe(
+      true,
+    );
+  }
+}, 60000);
+
+it("declines wide water without two eligible landings and preserves the admitted feature envelope", () => {
+  const { broad, unsupported, reserve } = riverCases();
+  expect(validateMap(unsupported).issues).toEqual([]);
+  expect(
+    validateMap({
+      ...broad,
+      features: broad.features.map((f) => (f.role === "river" ? { ...f, width: 192 } : f)),
+    }).issues.length,
+  ).toBeGreaterThan(0);
+  const oneBank: VectorMap = {
+    ...broad,
+    features: broad.features.map((f) =>
+      f.role === "city"
+        ? {
+            ...f,
+            points: [
+              { x: -742, z: -653 },
+              { x: -320, z: -653 },
+              { x: 178, z: 705 },
+              { x: -640, z: 705 },
+            ],
+          }
+        : f,
+    ),
+  };
+  const protectedBanks = {
+    ...broad,
+    features: [...broad.features, ...reserve.features.filter((f) => f.role === "district")],
+  };
+  for (const map of [oneBank, protectedBanks]) {
+    expect(validateMap(map).issues).toEqual([]);
+    const rejected = network(map);
+    expect(rejected.all.some((p) => p.classId === "road")).toBe(true);
+    expect(rejected.decks).toEqual([]);
+  }
+  expect(network({ ...broad }, false, true).decks).toEqual([]);
+}, 45000);

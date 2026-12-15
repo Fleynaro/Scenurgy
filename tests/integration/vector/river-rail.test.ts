@@ -139,9 +139,9 @@ it("carries four rail heads from a dry collector across a channel and on to the 
   }
 }, 60000);
 
-it("refuses a width over the local envelope, lakes, and a protected strip; preserves authored road and tram crossings", () => {
+it("refuses a width over the district envelope, lakes, and a protected strip; preserves authored road and tram crossings", () => {
   const data = riverCases();
-  for (const map of [data.broad, data.lake, data.reserve])
+  for (const map of [data.unsupported, data.lake, data.reserve])
     expect(testWater(busy(map)).deck).toEqual([]);
   const hill = testWater(busy(data.river), false, true);
   expect(hill.deck.some((e) => e.route.tram?.length)).toBe(false);
