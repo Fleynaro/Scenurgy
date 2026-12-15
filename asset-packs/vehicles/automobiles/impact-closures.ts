@@ -34,10 +34,11 @@ export function impactClosures(manifest: MechanismManifest | undefined, car: Car
   }
   for (const end of [1, -1]) {
     const lift = end < 0 && liftgateBody(car);
+    const sweep = lift ? (d.survey?.rearRake ?? 0) : 0;
     add(end > 0 ? "hood" : "trunk", lift ? 0.23 : 0.3, {
       outward: [0, 0, end],
-      centre: [0, d.belt * 0.78, end * d.nose],
-      half: [0.84 * d.half, 0.43 * car.p.height, 0.12],
+      centre: [0, d.belt * 0.78, end * d.nose + sweep * 0.5],
+      half: [0.84 * d.half, 0.43 * car.p.height, 0.12 + sweep * 0.5],
       yield: 0.22,
       fold: lift ? 0 : 0.72,
       // A full-height hatch latches at the bumper, not at the glass sill.

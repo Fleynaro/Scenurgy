@@ -16,8 +16,12 @@ import type { VazParameters } from "./parameters";
 export const wagonSurvey = {
   quarter: true,
   quarterStart: 0.034,
-  rearBase: -1.891,
-  roofRear: -1.732,
+  // From the supplied side elevation: lamps and backlight lean separately.
+  // Keep the glass foot just forward of the steel knee and shorten the
+  // roof, not the wheelbase or the cargo deck.
+  rearBase: -1.711,
+  roofRear: -1.413,
+  rearRake: 0.22,
   rearDrop: 0.014,
   liftgate: { sill: 0.483, radians: 1.76 },
 } as const satisfies Partial<CoachSurvey>;
@@ -29,28 +33,42 @@ export const wagonSurvey = {
 export function verticalTail(car: Car, side: string, s: number, y: number) {
   const root = "rear." + side;
   const x = s * 0.673;
-  car.add(root, "TailLamp", [x, y, -1.987], ["red", "black", "trim"], (m) => {
-    m.box("black", [x, y, -1.98], [0.168, 0.335, 0.075]);
-    m.box("red", [x, y, -2.018], [0.15, 0.312, 0.012]);
+  const { d } = car;
+  const u = x / d.half;
+  const height = d.end(-1, u, 1)[1] - d.floor;
+  const rake = wagonSurvey.rearRake / height;
+  const anchor = (yy: number, z: number): number => z + (yy - d.floor) * rake;
+  const box = (m: Pen, paint: Paint, [x, y, z]: V, size: V) => {
+    m.box(paint, [x, y, anchor(y, z)], size, rake);
+  };
+  car.add(root, "TailLamp", [x, y, anchor(y, -1.987)], ["red", "black", "trim"], (m) => {
+    box(m, "black", [x, y, -1.98], [0.168, 0.335, 0.075]);
+    box(m, "red", [x, y, -2.018], [0.15, 0.312, 0.012]);
     if (m.level === 2) return;
     for (const offset of [-0.077, 0.077])
-      m.box("trim", [x + offset, y, -2.023], [0.006, 0.31, 0.006]);
+      box(m, "trim", [x + offset, y, -2.023], [0.006, 0.31, 0.006]);
     for (const offset of [-0.044, 0.081])
-      m.box("black", [x + s * 0.029, y + offset, -2.028], [0.092, 0.006, 0.011]);
+      box(m, "black", [x + s * 0.029, y + offset, -2.028], [0.092, 0.006, 0.011]);
     if (!m.level)
       for (const offset of [-0.118, -0.089, -0.053, -0.019, 0.018, 0.054, 0.09, 0.129])
-        m.box("red", [x - s * 0.046, y + offset, -2.024], [0.052, 0.004, 0.006]);
+        box(m, "red", [x - s * 0.046, y + offset, -2.024], [0.052, 0.004, 0.006]);
   });
-  car.add(root + ".indicator", "Indicator", [x + s * 0.029, y + 0.018, -2.027], ["amber"], (m) => {
-    m.box("amber", [x + s * 0.029, y + 0.018, -2.027], [0.09, 0.119, 0.01]);
-  });
+  car.add(
+    root + ".indicator",
+    "Indicator",
+    [x + s * 0.029, y + 0.018, anchor(y + 0.018, -2.027)],
+    ["amber"],
+    (m) => {
+      box(m, "amber", [x + s * 0.029, y + 0.018, -2.027], [0.09, 0.119, 0.01]);
+    },
+  );
   car.add(
     root + ".reverse",
     "ReverseLamp",
-    [x + s * 0.029, y - 0.096, -2.027],
+    [x + s * 0.029, y - 0.096, anchor(y - 0.096, -2.027)],
     ["reflector"],
     (m) => {
-      m.box("reflector", [x + s * 0.029, y - 0.096, -2.027], [0.09, 0.099, 0.01]);
+      box(m, "reflector", [x + s * 0.029, y - 0.096, -2.027], [0.09, 0.099, 0.01]);
     },
   );
 }
@@ -68,8 +86,10 @@ export function wagonCargo(car: Car, p: VazParameters) {
   const floor = lip[1] - 0.017;
   const row = seatStation(car, pane, true, true);
   const stop = pane(0.48, row, 0.48)[2] - 0.076;
-  const rear = d.rearBase;
+  // The sill shares the new rake, but the floor still runs to the latch.
+  const rear = lip[2] + 0.025;
   const paint: Paint = p.bootLining === "carpet" ? "dash" : "body";
+  const rake = wagonSurvey.rearRake / (d.end(-1, 0, 1)[1] - d.floor);
   const cap = (u: number, v: number): V => d.end(-1, u, v);
   const band = (m: Pen, lo: number, hi: number, draw: (a: number, b: number) => void) => {
     const count = m.level === 0 ? 12 : m.level === 1 ? 8 : 4;
@@ -103,7 +123,10 @@ export function wagonCargo(car: Car, p: VazParameters) {
       m.face("body", [0, 1, 0], cap(a, sill), cap(b, sill), edge(b), edge(a));
     });
     for (const s of [-1, 1]) {
-      const step = (v: number): V => [s * 0.565, cap(s * span, v)[1], rear];
+      const step = (v: number): V => {
+        const y = cap(s * span, v)[1];
+        return [s * 0.565, y, rear + (y - floor) * rake];
+      };
       for (const [a, b] of [
         [sill, 0.61],
         [0.61, 0.82],
@@ -167,6 +190,8 @@ export function wagonCargo(car: Car, p: VazParameters) {
 function doorHardware(car: Car, paint: Paint) {
   const pane = glasshouse(car);
   const [, y, z] = car.d.end(-1, 0, 0.837);
+  const slope = wagonSurvey.rearRake / (car.d.end(-1, 0, 1)[1] - car.d.floor);
+  const inside = (dy: number, depth: number): V => [0, y + dy, z + dy * slope + depth];
   car.add("boot.pull", "DoorHandle", [0, y, z - 0.029], ["black", "trim"], (m) => {
     m.box("black", [0, y, z - 0.019], [0.271, 0.048, 0.047]);
     if (m.level) return;
@@ -176,13 +201,14 @@ function doorHardware(car: Car, paint: Paint) {
   car.add(
     paint === "seat" ? "boot.carpet" : "boot.card",
     "DoorCard",
-    [0, y - 0.074, z + 0.047],
+    inside(-0.074, 0.047),
     [paint, "rubber"],
     (m) => {
-      m.box(paint, [0, y - 0.074, z + 0.048], [1.024, 0.275, 0.025]);
-      m.box("rubber", [0, y - 0.168, z + 0.068], [0.196, 0.032, 0.027]);
+      m.box(paint, inside(-0.074, 0.048), [1.024, 0.275, 0.025], slope);
+      m.box("rubber", inside(-0.168, 0.068), [0.196, 0.032, 0.027], slope);
       if (!m.level)
-        for (const v of [-0.104, -0.005]) m.box(paint, [0, y + v, z + 0.06], [0.88, 0.012, 0.012]);
+        for (const v of [-0.104, -0.005])
+          m.box(paint, inside(v, 0.06), [0.88, 0.012, 0.012], slope);
     },
     1,
   );
@@ -237,6 +263,50 @@ function loadFloor(
   const { floor, rear, stop, paint } = bay;
   const { d } = car;
   const length = stop - rear;
+  const rake = wagonSurvey.rearRake / (d.end(-1, 0, 1)[1] - d.floor);
+  // Keep the luggage deck level and the back of the side liners inside
+  // the fixed raked jamb. The front edges still terminate at the seat.
+  const liner = (
+    m: Pen,
+    finish: Paint,
+    x: number,
+    width: number,
+    lo: number,
+    hi: number,
+    depth = 0,
+  ) => {
+    const at = (side: number, top: boolean, front: boolean): V => {
+      const y = top ? hi : lo;
+      return [x + side * width * 0.5, y, front ? stop : rear + depth + (y - floor) * rake];
+    };
+    for (const s of [-1, 1])
+      m.face(
+        finish,
+        [s, 0, 0],
+        at(s, false, false),
+        at(s, false, true),
+        at(s, true, true),
+        at(s, true, false),
+      );
+    for (const t of [false, true])
+      m.face(
+        finish,
+        [0, t ? 1 : -1, 0],
+        at(-1, t, false),
+        at(1, t, false),
+        at(1, t, true),
+        at(-1, t, true),
+      );
+    for (const f of [false, true])
+      m.face(
+        finish,
+        [0, 0, f ? 1 : -1],
+        at(-1, false, f),
+        at(1, false, f),
+        at(1, true, f),
+        at(-1, true, f),
+      );
+  };
   const mid = (rear + stop) / 2;
   const end = d.rear - (d.r + d.gap) - 0.02;
   car.add("cargoWell", "CargoWell", [0, floor, mid], [paint, "plastic", "trim"], (m) => {
@@ -246,9 +316,8 @@ function loadFloor(
     for (const s of [-1, 1]) {
       const height = d.belt - floor - 0.035;
       const w = 0.67;
-      m.box(paint, [s * w, floor + height / 2, mid], [0.085, height, length]);
-      m.box(paint, [s * 0.606, floor + height / 2, rear + 0.028], [0.089, height, 0.057]);
-      m.box("plastic", [s * w, d.belt - 0.034, mid], [0.094, 0.019, length]);
+      liner(m, paint, s * w, 0.085, floor, floor + height);
+      liner(m, "plastic", s * w, 0.094, d.belt - 0.044, d.belt - 0.025, 0.01);
       // The sheet-metal housings cover only the suspension arc; adding a
       // box along the full well would turn a flat cargo deck into a trench.
       const arch = (z: number) =>
