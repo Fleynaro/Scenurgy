@@ -31,9 +31,8 @@ interior street cut by an authored reserve.
 and tapers occupancy towards the last street. The original graded urbanity
 field controls vertical mass. A wet-bank or marine margin, surface bearings,
 street clearance, hard reservations and four inner half-planes are still
-checked before any geometry request. Fixed road and house benchmarks require
-a level graded terrace; sloping, independently graded driveways are not
-supported. Neither parked vehicles nor pedestrians are supplied.
+checked before any geometry request. A measured residential terrace can now grade
+its own approach; this is not arbitrary cliff-side construction. Neither parked vehicles nor pedestrians are supplied.
 
 ## Visual targets and tests
 
@@ -69,3 +68,26 @@ placed on grass. Optional planting and boundary runs are governed by
 measure actual mesh extents, negative and positive drive offset, invalid
 layouts, access to both garage hands, materialized tree sockets and the
 same surveyed homes after thinning the decorative layer.
+
+## Measured hillsides and ornamental blades
+
+With `urbanRelief` enabled, [terrace](terrace.ts) surveys the clipped
+terrain triangles under a home, wing, porch and rear garden. The finished
+deck is 74 mm above the high bearing, with a blind skirt below the surveyed
+low point. A 2.65 m landing keeps the porch level. The approach descends
+or rises to the two surveyed ends of the street. Maximum bench
+differential is 1.42 m; reject the site above 16% drive grade, 8.2%
+across the plot, too short an approach, or terrain entering the ramp.
+This leaves the terrain itself unchanged and never hides a second deck.
+This pass does not flatten irregular footings beneath shops or parks:
+those still require their ordinary clearance and bearing tests.
+
+[Ground cover](sward.ts) grows on the admitted surface. One non-blocking
+grass batch per planted yard, not one instance per leaf, combines short
+front turf, taller verge tufts, rear meadow and uneven hedge crowns.
+`urbanDetail` thins them without moving access routes. Full snow and Far
+keep no decorative blade geometry. [Atlas sharing](atlas.ts) compares
+complete RGBA streams before reusing a byte-identical map inside one
+owner packet; UV, finish, dimensions, and independent shape are retained.
+The signed-page and yard checks cover clearance, driveway alignment,
+bearing and the native Near packet budget. Verify frame pacing separately.

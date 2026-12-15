@@ -1,3 +1,4 @@
+import { surfaceFor } from "@scenurgy/generation-pack/terrain";
 import { describe, expect, it } from "vitest";
 import { createResolver, openVectorGeneration } from "@scenurgy/generation-pack";
 import { routeProviders, relative } from "@scenurgy/generation-pack/urban";
@@ -107,3 +108,91 @@ describe("Garden streets", () => {
     expect(await sample(1)).toEqual(await sample(0));
   }, 30000);
 });
+
+it("sets houses on measured level terraces and routes both walks and grass over actual grades", async () => {
+  const map = urbanExamples.find((i) => i.name === "Hillside homes")?.map;
+  if (!map) throw Error("Missing residential exterior");
+  const surface = surfaceFor(map);
+  const page = { x: 0, z: 0 };
+  const worlds = openVectorGeneration(map);
+  const near = await worlds.page({ page, lod: 0 });
+  expect(near.issues).toEqual([]);
+  const profiles = near.instances.filter(
+    (i) => i.classId === "public-paving" && i.params?.layout === "garden-home",
+  );
+  expect(profiles.length).toBeGreaterThanOrEqual(4);
+  const lifts: number[] = [];
+  let total = 0;
+  for (const pad of profiles) {
+    const stem = pad.id.slice(0, -7),
+      house = near.instances.find((i) => i.id === stem);
+    if (!house) continue;
+    const p = pad.params;
+    if (!p) throw Error("Missing pad recipe");
+    const turf = near.instances.find((i) => i.id === stem + ":sward");
+    expect(turf?.classId).toBe("grass");
+    const s = turf?.meshes[0];
+    if (!s) throw Error("Missing planting");
+    expect(turf.meshes).toHaveLength(1);
+    expect(s.indices.length / 3).toBeLessThan(4800);
+    total += Number(turf.params?.clusters);
+    const edge = Number(p.depth) / 2,
+      front = edge - Number(p.apron),
+      landing = front - Number(p.garden) + Number(p.landing);
+    const dx = Math.cos(pad.yaw),
+      dz = Math.sin(pad.yaw);
+    let sill = 0,
+      kerb = 0;
+    for (const m of pad.meshes) {
+      const nodes = m.positions,
+        norm = m.normals;
+      if (!norm) throw Error("Missing survey normals");
+      for (let k = 0; k < nodes.length; k += 3) {
+        if (Number(norm[k + 1]) < 0.9) continue;
+        const x = Number(nodes[k]),
+          z = Number(nodes[k + 2]),
+          y = Number(nodes[k + 1]) + pad.at.y;
+        if (z < landing + 0.001) {
+          expect(y).toBeCloseTo(house.at.y, 4);
+          sill++;
+        }
+        const ground = surface.groundAt({
+          x: pad.at.x + x * dx + z * dz,
+          z: pad.at.z - x * dz + z * dx,
+        });
+        expect(y).toBeGreaterThanOrEqual(ground - 0.001);
+        if (z > edge - 0.001) {
+          expect(Math.abs(ground + 0.23 - y)).toBeLessThan(0.07);
+          kerb++;
+        }
+      }
+    }
+    expect(sill).toBeGreaterThan(0);
+    expect(kerb).toBeGreaterThan(0);
+    lifts.push(house.at.y);
+    // There can be no ornamental blade or hedge occupying an access strip.
+    let clear = true;
+    for (let k = 0; k < s.positions.length; k += 3) {
+      const x = Number(s.positions[k]),
+        z = Number(s.positions[k + 2]);
+      if (z > front && z < front + 1.9) clear = false;
+      if (z > front - Number(p.garden) && z < front && Math.abs(x) < 1.13) clear = false;
+      if (p.drive && z > front - Number(p.garden) && Math.abs(x - Number(p.drive)) < 1.63)
+        clear = false;
+    }
+    expect(clear).toBe(true);
+  }
+  expect(Math.max(...lifts) - Math.min(...lifts)).toBeGreaterThan(0.1);
+  expect(total).toBeGreaterThan(450);
+  const movement = near.instances.filter(
+    (i) => i.classId === "road" && Number(i.params?.grade) > 0.001,
+  );
+  expect(movement.length).toBeGreaterThan(0);
+  const far = await worlds.page({ page, lod: 2 });
+  expect(far.instances.some((i) => i.id.endsWith(":sward"))).toBe(false);
+  const snowy = await openVectorGeneration({ ...map, context: { ...map.context, snow: 1 } }).page({
+    page,
+    lod: 1,
+  });
+  expect(snowy.instances.some((i) => i.id.endsWith(":sward"))).toBe(false);
+}, 45000);

@@ -1,3 +1,4 @@
+import type { StreetGrade } from "./street-lift";
 import type { Context, Instance, Issue, PageInput, Values, XYZ, XZ } from "../contracts";
 import { inBounds, owner } from "../core";
 import { expand, pointBounds, touches } from "../core/spatial";
@@ -17,11 +18,16 @@ type Traffic = { route: RouteSpec; posts: Post[] };
 /**
  * @param piece - Physical, trimmed intersection, not a pair of intersecting map lines.
  * @param context - Shared environment at the centre, independent of page/arm owner.
+ * @param grade - Optional terrain displacement sampled at each post, not at the hub.
  * @returns A coherent set of crossings and driver-facing indications, or no
  * treatment. Opposite approaches share one phase. This is an initial state,
  * not a traffic simulation. Ramps and vertical separations are never nodes.
  */
-export function directTraffic(piece: RoadPiece, context: Context): Traffic | undefined {
+export function directTraffic(
+  piece: RoadPiece,
+  context: Context,
+  grade?: StreetGrade,
+): Traffic | undefined {
   const { route, at, yaw } = piece;
   const { links, nodes } = route;
   if (
@@ -74,7 +80,7 @@ export function directTraffic(piece: RoadPiece, context: Context): Traffic | und
         : "crosswalk";
     posts.push({
       id: address(piece.id, "indication", link.to),
-      at: { ...pin, y: at.y + 0.15 },
+      at: { ...pin, y: at.y + 0.15 + (grade?.at(pin) ?? 0) },
       yaw: angle,
       classId: signal ? "traffic-signal" : "traffic-sign",
       params: signal ? { phase: priority ? "green" : "red", direction: "all" } : { symbol },

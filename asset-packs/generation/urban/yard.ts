@@ -28,12 +28,19 @@ export function gardenTiles(
   apron: number,
   garden: number,
   drive: number,
+  landing = 0,
 ) {
   const strips: Strip[] = [];
   const end = depth / 2,
     front = end - apron,
     half = width / 2;
   const tile = (x0: number, x1: number, z0: number, z1: number, finish: Finish) => {
+    const cap = front - garden + landing;
+    if (landing > 0 && z0 < cap - 1e-5 && z1 > cap + 1e-5) {
+      tile(x0, x1, z0, cap, finish);
+      tile(x0, x1, cap, z1, finish);
+      return;
+    }
     if (x1 > x0 + 1e-5 && z1 > z0 + 1e-5)
       strips.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, width: x1 - x0, depth: z1 - z0, finish });
   };

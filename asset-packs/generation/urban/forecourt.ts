@@ -1,3 +1,4 @@
+import { lawnMap } from "./sward";
 import { makeBeveledBox } from "@scenurgy/base-pack";
 import { parseLocalId } from "@scenurgy/contracts";
 import { gardenTiles, halfDrive, halfPath } from "./yard";
@@ -16,16 +17,28 @@ export const pavementRise = 0.23;
  * @returns Native graded kerb and paving courses. They are disjoint strips
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
-  const { width, depth, rise, layout, apron, skew, side, garden: setback, drive } = r.params ?? {};
+  const {
+    width,
+    depth,
+    rise,
+    layout,
+    apron,
+    skew,
+    side,
+    garden: setback,
+    drive,
+    landing,
+  } = r.params ?? {};
   const style = plans.find((n) => n === layout);
   const home = layout === "garden-home";
   const pull = typeof apron === "number" ? apron : 0;
   if (
     Object.keys(r.params ?? {}).some(
       (k) =>
-        !(home && (k === "garden" || k === "drive")) &&
+        !(home && (k === "garden" || k === "drive" || k === "landing")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     ) ||
+    (landing !== undefined && landing !== 2.65) ||
     typeof width !== "number" ||
     typeof depth !== "number" ||
     typeof rise !== "number" ||
@@ -89,7 +102,7 @@ function forecourt(r: ResolveRequest) {
       materialScale: 1,
       // Internal courses meet on a shared plane. At neighbourhood LOD,
       // cutting a bevel along each hidden edge wastes most of a pad's faces.
-      radius: side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
+      radius: landing || side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
       steps: 1,
       pose: { position: [x, size[1] * 0.5, z], rotation: [0, 0, 0, 1] },
     });
@@ -114,7 +127,7 @@ function forecourt(r: ResolveRequest) {
       for (let i = 0; i < block.positions.length; i += 3)
         uv.push(Number(block.positions[i]) / 3.2, Number(block.positions[i + 2]) / 3.2);
       // One local copy per bed assembly. Never retain a transferred texture.
-      if (!soil) soil = aggregate("soil", uv);
+      if (!soil) soil = home ? lawnMap(uv) : aggregate("soil", uv);
       grass = { ...soil, uv: new Float32Array(uv) };
     }
     meshes.push({
@@ -145,13 +158,15 @@ function forecourt(r: ResolveRequest) {
     });
   }
   if (home && typeof setback === "number" && typeof drive === "number") {
-    const tiles = gardenTiles(width, depth, pull, setback, drive);
+    const snow = Number(r.context?.snow ?? 0);
+    const warm = Number(r.context?.warmth ?? 0.5) > 0.6;
+    const tiles = gardenTiles(width, depth, pull, setback, drive, landing);
     for (const [i, p] of tiles.entries()) {
       const grass = p.finish === "lawn" || p.finish === "swale";
       const color: readonly [number, number, number] = grass
         ? p.finish === "lawn"
-          ? [0.2, 0.32, 0.102]
-          : [0.24, 0.38, 0.138]
+          ? [0.31 + 0.55 * snow, 0.45 + 0.45 * snow, (warm ? 0.16 : 0.21) + 0.73 * snow]
+          : [0.38 + 0.48 * snow, 0.5 + 0.4 * snow, 0.17 + 0.75 * snow]
         : p.finish === "kerb"
           ? [0.36, 0.39, 0.4]
           : p.finish === "drive"
@@ -172,7 +187,16 @@ function forecourt(r: ResolveRequest) {
     return assetResult(
       r,
       "base.public-paving",
-      { width, depth, rise, layout: "garden-home", apron: pull, garden: setback, drive },
+      {
+        width,
+        depth,
+        rise,
+        layout: "garden-home",
+        apron: pull,
+        garden: setback,
+        drive,
+        ...(landing === 2.65 && { landing }),
+      },
       meshes,
       0,
       { x: 0, y: 0, z: 0 },

@@ -3,11 +3,14 @@ import { dice, inBounds, owner } from "../core";
 import { expand, pointBounds, touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
 import { gardenStock, groundUse, openUse, type Plan } from "./garden";
-import { civicFrontage } from "./civic";
+import { streetAtlases } from "./atlas";
+import { gardenGrass } from "./sward";
+import { bed } from "./terrace";
+import { civicFrontage, isLandmark } from "./civic";
 import { siteUse } from "./worksites";
 import { homestead } from "./homestead";
 import { pavementRise } from "./forecourt";
-import { offset } from "./metric";
+import { offset, relative } from "./metric";
 import type { streets } from "./network";
 
 import { pockets, type Kind, type Slot } from "./pockets";
@@ -80,6 +83,9 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
 function divide(lot: Parcel, input: PageInput): Slot[] {
   const { id, at, yaw, width, depth, verge } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
+  // On a graded residential frontage only the measured house, attached
+  // wing and their graded garden may occupy this reservation.
+  if (lot.bench) return homestead(lot, input.map.seed, pavementRise) ?? [];
   const options = zoning(lot, pick);
   const slots: Slot[] = [];
   const park = openUse(lot, input.map.seed);
@@ -94,7 +100,8 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
     const home = homestead(lot, input.map.seed, step);
     if (home) return home;
   }
-  const purpose = groundUse(lot, primary, input.map.seed);
+  const purpose =
+    landmark?.params?.groundUse === "lobby" ? "lobby" : groundUse(lot, primary, input.map.seed);
   const boundary: Plan | undefined =
     step &&
     !park &&
@@ -174,7 +181,10 @@ function stockRequest(
     (slot.streetside === "square" && (kind === "shrub" || kind === "tree")) ||
     (slot.streetside && kind !== "tree" && kind !== "shrub" && kind !== "planter")
       ? 0
-      : Math.floor(dice(input.map.seed, id + ":supplier") * (id === lot.id ? 9 : 3));
+      : Math.floor(
+          dice(input.map.seed, id + ":supplier") *
+            (id === lot.id ? (isLandmark(option) ? 64 : 9) : 3),
+        );
   const seed = Math.floor(
     dice(input.map.seed, lot.source + ":" + kind + ":" + String(cohort)) * 0x7fffffff,
   );
@@ -232,6 +242,7 @@ export async function infill(
   const issues: Issue[] = [],
     instances: Instance[] = [];
   const required = new Map<string, XZ>();
+  const pool = streetAtlases();
   for (const lot of lots) {
     if (!touches(lot.bounds, input.bounds)) continue;
     // Soil and trunk use the same anchor, bounds, crop and page owner.
@@ -272,7 +283,7 @@ export async function infill(
         const local = anchor ?? { x: 0, y: 0, z: 0 };
         const base = offset(at, lot.yaw, 0, porch ? -0.5 : 0);
         const pivot = offset(base, yaw, -local.x, -local.z);
-        const y = surface.groundAt(at) - local.y + (slot.step ?? 0);
+        const y = (slot.y ?? surface.groundAt(at) + (slot.step ?? 0)) - local.y;
         // Test the displaced, rotated corners rather than assuming that
         // centring a nominal rectangle also centres an asymmetric eave.
         const clearance = offset({ x: 0, z: porch ? -0.5 : 0 }, turn, -local.x, -local.z);
@@ -288,18 +299,37 @@ export async function infill(
         )
           continue;
         const target = slot.planting ? planting : instances;
-        target.push({
+        const settle = lot.bench && (kind === "public-paving" || kind === "fence");
+        const metric = relative(lot.at, lot.yaw, pivot);
+        const instance: Instance = {
           id,
           source: lot.source,
           at: { ...pivot, y },
           yaw,
           providerId,
           classId: kind,
-          meshes,
+          meshes: pool(
+            settle
+              ? bed(
+                  meshes,
+                  lot.bench,
+                  metric.x,
+                  metric.z,
+                  y,
+                  kind === "public-paving",
+                  pavementRise,
+                )
+              : meshes,
+          ),
           params,
           context,
           ...(contact ? { contact } : {}),
-        });
+        };
+        target.push(instance);
+        if (kind === "public-paving" && providerId === "base.public-paving") {
+          const turf = gardenGrass(lot, instance, input.map.seed, input.lod);
+          if (turf) target.push(turf);
+        }
         break;
       }
     }

@@ -15,6 +15,8 @@ export interface Slot {
   depth: number;
   options: readonly Kind[];
   step?: number;
+  /** Absolute bearing for a measured terrace, shared by actual and distant geometry. */
+  y?: number;
   /** Coupled planter and trunk share an address. Never commit only half. */
   planting?: true;
   /** Relative to local +Z, which points out to the street. */

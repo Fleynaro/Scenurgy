@@ -1,6 +1,9 @@
 import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
 import { boundsOf, dice } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
+import { surveyBench, type Bench } from "./terrace";
+import { houseDepth } from "./homestead";
+import { pavementRise } from "./forecourt";
 import { cells, type District } from "./district";
 import { collectorWidth } from "./interchange";
 import { address, corners, distance, interpolate, occupies, offset } from "./metric";
@@ -29,6 +32,8 @@ export interface Parcel {
   readonly block: number;
   /** Surveyed street apron. The building itself keeps its narrower plot. */
   readonly pavingWidth: number;
+  /** Surveyed physical courses only on opted-in residential grades. */
+  readonly bench?: Bench;
   readonly kerbReach: number;
   /** At-grade connections to a side street, paid for by terminal plots only. */
   readonly returns: readonly Slot[];
@@ -78,7 +83,14 @@ function clearance(plan: Plan, input: PageInput, surface: Surface) {
       return false;
     if (surface.bearing) {
       const support = surface.bearing(loop);
-      if (!support || support.min < 4.95 || support.max > 5.05) return false;
+      if (!support) return false;
+      if (support.min < 4.95 || support.max > 5.05) {
+        if (
+          !loop.some((p) => (surface.urbanReliefAt?.(p) ?? 0) > 0) ||
+          support.max - support.min > 1.95
+        )
+          return false;
+      }
     }
     for (const town of plan.towns) {
       if (town === d) break;
@@ -90,7 +102,7 @@ function clearance(plan: Plan, input: PageInput, surface: Surface) {
     return loop.every((p) => {
       return (
         q.every((a, k) => side(a, q[(k + 1) % 4] ?? a, p) >= 0.22) &&
-        Math.abs(surface.groundAt(p) - 5) < 0.07
+        Math.abs(surface.groundAt(p) - 5 - (surface.urbanLiftAt?.(p) ?? 0)) < 0.095
       );
     });
   };
@@ -303,7 +315,38 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
                 });
               }
             }
+            const relief =
+              (surface.urbanReliefAt?.(at) ?? 0) > 0 ||
+              loop.some((p) => (surface.urbanReliefAt?.(p) ?? 0) > 0);
+            let bench: Bench | undefined;
+            if (relief) {
+              // A road verge is not an access link to a raised deck. In a
+              // sloping district, require a genuine entrance and enough room
+              // to return to its grade before trying the next smaller plot.
+              if (
+                !kerbReach ||
+                village ||
+                court ||
+                context.era === "medieval" ||
+                width < 14 ||
+                depth < 20 ||
+                (axial && Math.abs(j + 0.5) < 1)
+              )
+                continue;
+              bench = surveyBench(
+                surface,
+                at,
+                yaw,
+                pavingWidth,
+                depth,
+                verge + kerbReach,
+                houseDepth(input.map.seed, id, depth),
+                pavementRise,
+              );
+              if (!bench) continue;
+            }
             lots.push({
+              ...(bench && { bench }),
               id,
               source,
               context,

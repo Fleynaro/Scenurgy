@@ -1,5 +1,6 @@
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
+import { level } from "./terrace";
 import { offset } from "./metric";
 import { clearWalk, type Kind, type Slot } from "./pockets";
 import { halfDrive, halfPath } from "./yard";
@@ -48,6 +49,13 @@ function gardenWall(span: number, wood: boolean, low: boolean): Kind {
   };
 }
 
+/** @param seed - World drawing seed. @param id - Uncut site key.
+ * @param depth - Private plot depth. @returns Shared front wall for
+ * pre-construction bearing survey and the native building controls. */
+export function houseDepth(seed: number, id: string, depth: number) {
+  return Math.floor(90 + 10 * Math.min(6.8, depth - 20) * dice(seed, id + ":home:length")) / 10;
+}
+
 /** @param lot - Approved, freely accessible frontage.
  * @param seed - Global drawing seed.
  * @param step - Common finished grade.
@@ -64,7 +72,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
     context.era === "medieval" ||
     width < 14 ||
     depth < 20 ||
-    (lot.urbanity >= 0.75 && lot.density >= 0.6 && lot.centerScore >= 0.23)
+    (!lot.bench && lot.urbanity >= 0.75 && lot.density >= 0.6 && lot.centerScore >= 0.23)
   )
     return;
   const detail = context.urbanDetail ?? 1;
@@ -84,7 +92,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
   const hand = pick("hand") < 0.5 ? -1 : 1;
   const maxWidth = Math.min(15.2, width - 2 * (garage ? wing + 0.55 : 1.35));
   const main = Math.floor(90 + 10 * (maxWidth - 9) * (0.28 + 0.72 * pick("span"))) / 10;
-  const length = Math.floor(90 + 10 * Math.min(6.8, depth - 20) * pick("length")) / 10;
+  const length = houseDepth(seed, id, depth);
   const drive = garage ? (hand * (main + wing)) / 2 : 0;
   const apron = verge + kerbReach;
   const garden = (depth - length) / 2 + 0.5;
@@ -119,7 +127,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
     },
   };
   const slots: Slot[] = [
-    { id, at, width, depth, options: [house], step },
+    { id, at, width, depth, options: [house], step, ...(lot.bench && { y: lot.bench.deck }) },
     {
       id: id + ":paving",
       at: offset(at, yaw, 0, apron / 2),
@@ -136,6 +144,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
             apron,
             drive,
             garden,
+            ...(lot.bench && { landing: 2.65 }),
           },
         },
       ],
@@ -149,9 +158,45 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       depth: run,
       options,
       step,
+      ...(lot.bench && { y: level(lot.bench, x, z) }),
       streetside: "local",
     });
   };
+  // A back orchard breaks up opposing blank gardens. Its whole growth
+  // envelope stays behind the eaves; no shadow or collision proxy is used.
+  const back = (depth - length) / 2 - 1.6;
+  if (back >= 4.6 && detail > 0 && pick("orchard") < 0.86 * detail) {
+    const cold = (context.warmth ?? 0.5) < 0.38;
+    const crown = back >= 6.3 ? 1.8 : 1.3;
+    const flower = !cold && pick("flower") > 0.7;
+    place(
+      "orchard",
+      -hand * width * 0.23,
+      -depth / 2 + 1.06 + back * 0.5,
+      width * 0.46,
+      back - 0.32,
+      [
+        {
+          classId: "tree",
+          params: {
+            height: warm ? 6.8 : 7.3,
+            radius: crown,
+            depth: 0.87,
+            lean: 0,
+            windsweep: 0,
+            trunkRadius: 0.2,
+            crownBase: 0.29,
+            rootExposure: 0,
+            rootCount: 0,
+            bark: 0x685845,
+            blossom: flower ? 0.32 : 0,
+            leafDensity: 0.96,
+            foliage: warm ? 0x596f34 : 0x47632a,
+          },
+        },
+      ],
+    );
+  }
   const fenced = pick("edge") < detail * (warm ? 0.73 : 0.48);
   for (const s of [-1, 1]) {
     const tag = s < 0 ? "west" : "east";
@@ -180,6 +225,11 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
             windsweep: 0,
             trunkRadius: 0.16,
             crownBase: 0.36,
+            bark: warm ? 0x80654a : 0x716253,
+            foliage: warm ? 0x617d35 : 0x45672e,
+            leafDensity: 0.94,
+            branchDensity: 0.92,
+            blossom: warm ? 0.03 : 0.09,
             rootExposure: 0,
             rootCount: 0,
           },

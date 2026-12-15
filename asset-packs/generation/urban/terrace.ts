@@ -1,0 +1,118 @@
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { Surface, XZ } from "../contracts";
+import { corners, offset } from "./metric";
+
+/** Physical levels in absolute metres, keyed by a single permanent survey.
+ * Local positive Z points from the unshifted centre towards the public road. */
+export interface Bench {
+  deck: number;
+  toe: number;
+  landing: number;
+  edge: number;
+  street: number;
+  width: number;
+  left: number;
+  right: number;
+}
+
+/** @param b - Measured level control lines.
+ * @param x - Lot-local right. @param z - Lot-local forward.
+ * @returns Top of the single exposed bearing course, not a second
+ * walkable plane laid beneath it. The porch, sill and garage are on the
+ * same level, then the path and vehicle apron ease into the kerb grade.
+ */
+export function level(b: Bench, x: number, z: number) {
+  const ratio = Math.max(0, Math.min(1, (z - b.landing) / (b.edge - b.landing)));
+  return b.deck + ratio * (b.left + (b.right - b.left) * (0.5 + x / b.width) - b.deck);
+}
+
+/** @param surface - Terrain used by the renderer and the road itself.
+ * @param at - Survey centre. @param yaw - Local street orientation.
+ * @param width - Actual exposed plot width, including any edge return.
+ * @param depth - Garden plus house, excluding through walk.
+ * @param apron - Kerb strip depth. @param length - Native house depth.
+ * @param step - Finished footway offset.
+ * @returns A dry, close-fit retaining plinth or no admissible terrace.
+ * Sample the interior, not just a point under the door. Refuse abrupt
+ * relief, cut-ins or a driveway too steep for its measured clear length. */
+export function surveyBench(
+  surface: Surface,
+  at: XZ,
+  yaw: number,
+  width: number,
+  depth: number,
+  apron: number,
+  length: number,
+  step: number,
+): Bench | undefined {
+  const edge = depth / 2,
+    street = edge + apron,
+    landing = length / 2 - 0.5 + 2.65;
+  if (edge - landing < 2.5) return;
+  const read = (x: number, z: number) => surface.groundAt(offset(at, yaw, x, z));
+  const left = read(-width / 2, street) + step,
+    right = read(width / 2, street) + step;
+  if (Math.abs(left - right) > width * 0.082) return;
+  const nx = Math.ceil(width / 3);
+  // Clip all underlying field triangles. A ridge between four apparently
+  // safe corner samples must never pierce the finished slab.
+  const support = surface.bearing?.(
+    corners(offset(at, yaw, 0, (landing - edge) / 2), yaw, width, edge + landing),
+  );
+  if (!support) return;
+  const { max: high, min: low } = support;
+  const deck = high + 0.074;
+  if (
+    !Number.isFinite(deck + left + right + low) ||
+    high - low > 1.42 ||
+    Math.max(Math.abs(left - deck), Math.abs(right - deck)) > (edge - landing) * 0.16
+  )
+    return;
+  const bench = { deck, landing, edge, street, width, left, right, toe: low - 0.16 };
+  for (let i = 0; i <= nx; i++)
+    for (let j = 0; j <= 4; j++) {
+      const x = width * (i / nx - 0.5),
+        z = landing + ((street - landing) * j) / 4;
+      const y = read(x, z);
+      if (y > level(bench, x, z) - 0.02) return;
+      bench.toe = Math.min(bench.toe, y - 0.12);
+    }
+  return bench;
+}
+
+/** @param meshes - Immutable local stock. @param b - Approved terrace.
+ * @param x - Anchor X. @param z - Anchor Z. @param y - Actual occurrence Y.
+ * @param slab - Paving has a blind retaining side down to undisturbed soil.
+ * @param rise - Height of the standard course.
+ * @returns A copy of only the displaced streams. Do not mutate a cached
+ * supplier template shared with another address or tilt the house itself. */
+export function bed(
+  meshes: readonly GalleryMesh[],
+  b: Bench,
+  x: number,
+  z: number,
+  y: number,
+  slab: boolean,
+  rise: number,
+) {
+  return meshes.map((m) => {
+    const p = m.positions.slice(),
+      n = m.normals?.slice();
+    for (let i = 0; i < p.length; i += 3) {
+      const u = x + Number(p[i]),
+        v = z + Number(p[i + 2]),
+        h = level(b, u, v);
+      const original = Number(p[i + 1]);
+      p[i + 1] = slab ? b.toe - y + (original / rise) * (h - b.toe) : original + h - y;
+      if (n && Math.abs(Number(n[i + 1])) > 0.95) {
+        const dx = (level(b, u + 0.1, v) - level(b, u - 0.1, v)) * 5;
+        const dz = (level(b, u, v + 0.1) - level(b, u, v - 0.1)) * 5;
+        const sign = Math.sign(Number(n[i + 1])) / Math.hypot(1, dx, dz);
+        n[i] = -sign * dx;
+        n[i + 1] = sign;
+        n[i + 2] = -sign * dz;
+      }
+    }
+    return { ...m, positions: p, ...(n && { normals: n }) };
+  });
+}

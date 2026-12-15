@@ -3,6 +3,7 @@ import { inBounds, owner } from "../core";
 import { expand, touches } from "../core/spatial";
 import { hits } from "./metric";
 import type { SurveyInput } from "./district";
+import { streetGrade } from "./street-lift";
 import { streets } from "./network";
 import { infill } from "./infill";
 import { directTraffic, realizeTraffic } from "./traffic";
@@ -17,6 +18,7 @@ import { directTraffic, realizeTraffic } from "./traffic";
 export async function buildUrban(input: PageInput & SurveyInput, surface: Surface): Promise<Parts> {
   input.signal?.throwIfAborted();
   const plan = streets(input, surface);
+  const grade = streetGrade(input.map, surface);
   const { pieces, paved, issues } = plan;
   const instances: Instance[] = [],
     reservations: Reservation[] = [];
@@ -28,7 +30,8 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
   }
   for (const piece of pieces) {
     const { at, yaw, id, classId, source } = piece;
-    const directed = classId === "junction" ? directTraffic(piece, input.contextAt(at)) : undefined;
+    const directed =
+      classId === "junction" ? directTraffic(piece, input.contextAt(at), grade) : undefined;
     const route = directed?.route ?? piece.route;
     if (directed) await realizeTraffic(input, piece, directed, instances, issues, dependencies);
     if (!inBounds(input.bounds, at)) {
@@ -82,15 +85,18 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
       continue;
     }
     const { providerId, meshes, params, contact } = result.asset;
+    const fit = grade?.fit(piece, meshes);
     instances.push({
       id,
       source,
       classId,
       providerId,
-      meshes,
-      at,
+      meshes: fit?.meshes ?? meshes,
+      at: fit?.at ?? at,
       yaw,
-      params,
+      params: fit?.grade
+        ? { ...params, grade: Math.max(Number(params.grade ?? 0), fit.grade) }
+        : params,
       context,
       ...(contact ? { contact } : {}),
     });

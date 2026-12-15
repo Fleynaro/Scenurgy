@@ -1,3 +1,4 @@
+import { streetGrade } from "../urban/street-lift";
 import type { PageInput, Parts, XZ } from "../contracts";
 import { type surfaceFor, surfaceMeshes } from "../terrain";
 import { shoreSites } from "../terrain/beach";
@@ -51,28 +52,22 @@ export function horizon(
     }
     return b;
   };
+  const grade = streetGrade(input.map, surface);
   for (const piece of network.pieces)
     if (inBounds(bounds, piece.at)) {
       signal?.throwIfAborted();
-      batch(piece.at).road(piece, contextAt(piece.at));
+      batch(piece.at).road(piece, contextAt(piece.at), grade);
     }
   for (const lot of lots)
     for (const { slot, options } of massingOptions(lot, input)) {
       signal?.throwIfAborted();
       for (const option of options) {
         if (option.classId === "tree") {
-          const tree = crowns(
-            option.seed,
-            option.context?.warmth,
-            option.params,
-          );
-          if (
-            tree.width <= slot.width * 0.5 + 0.0001 &&
-            tree.depth <= slot.depth * 0.5 + 0.0001
-          )
+          const tree = crowns(option.seed, option.context?.warmth, option.params);
+          if (tree.width <= slot.width * 0.5 + 0.0001 && tree.depth <= slot.depth * 0.5 + 0.0001)
             batch(slot.at).tree(
               slot.id,
-              { ...slot.at, y: surface.groundAt(slot.at) + (slot.step ?? 0) },
+              { ...slot.at, y: slot.y ?? (surface.groundAt(slot.at) + (slot.step ?? 0)) },
               lot.yaw,
               tree,
             );
@@ -86,7 +81,7 @@ export function horizon(
         const base = offset(slot.at, lot.yaw, 0, porch ? -0.5 : 0);
         batch(slot.at).building(
           slot.id,
-          { ...base, y: surface.groundAt(slot.at) + (slot.step ?? 0) },
+          { ...base, y: slot.y ?? (surface.groundAt(slot.at) + (slot.step ?? 0)) },
           lot.yaw,
           values,
         );
@@ -96,14 +91,9 @@ export function horizon(
   for (const p of required.placements)
     if (inBounds(bounds, p.pivot)) {
       const values = skylineRecipe(p.request);
-      if (values)
-        batch(p.pivot).building(p.reservation.id, p.at, p.yaw, values);
+      if (values) batch(p.pivot).building(p.reservation.id, p.at, p.yaw, values);
     }
-  for (const { id, p, site, context } of planting(
-    { ...input, reservations },
-    surface,
-    true,
-  )) {
+  for (const { id, p, site, context } of planting({ ...input, reservations }, surface, true)) {
     batch(p).tree(
       id,
       { ...p, y: surface.groundAt(p) },
@@ -129,14 +119,7 @@ export function horizon(
     for (let z = bounds.min.z; z < bounds.max.z; z += PAGE_SIZE) {
       const at = { x, y: 0, z };
       const b = pageBounds(owner(at));
-      const relief = surfaceMeshes(
-        b,
-        surface,
-        () => false,
-        signal,
-        contextAt,
-        true,
-      );
+      const relief = surfaceMeshes(b, surface, () => false, signal, contextAt, true);
       const mass = batch(at).finish();
       const meshes = relief.flatMap((i) => i.meshes);
       if (mass) meshes.push(mass);

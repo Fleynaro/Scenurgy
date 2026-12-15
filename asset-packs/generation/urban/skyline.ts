@@ -1,3 +1,4 @@
+import type { StreetGrade } from "./street-lift";
 import { tramFrame } from "./transit";
 import { courses } from "./courses";
 import type { treePortrait } from "@scenurgy/nature-pack/trees";
@@ -282,11 +283,13 @@ export class Skyline {
 
   /** @param piece - Already trimmed native sockets and signed links.
    * @param context - Same era and technology axes as the street projection.
+   * @param grade - Shared absolute terrain field for this survey.
    * Follow curved stations, raised crossings and grade, not a straight chord.
    * Keep the section's entire width at the detail seam. */
-  road(piece: RoadPiece, context: Context) {
+  road(piece: RoadPiece, context: Context, grade?: StreetGrade) {
     const start = this.indices.length;
     const recipe = finish(context);
+    const lifted = (p: XZ, y: number) => ({ ...p, y: y + (grade?.at(p) ?? 0) });
     const asphalt = pigment(Number(recipe.pavement));
     const pavement = pigment(Number(recipe.walkColor));
     for (const [k, edge] of piece.route.links.entries()) {
@@ -302,8 +305,8 @@ export class Skyline {
         const yaw = Math.atan2(span.b.x - span.a.x, span.b.z - span.a.z);
         const y0 = slope(i / spans.length),
           y1 = slope((i + 1) / spans.length);
-        const left = (x: number) => ({ ...offset(span.a, yaw - split, x, 0), y: y0 });
-        const right = (x: number) => ({ ...offset(span.b, yaw + split, x, 0), y: y1 });
+        const left = (x: number) => lifted(offset(span.a, yaw - split, x, 0), y0);
+        const right = (x: number) => lifted(offset(span.b, yaw + split, x, 0), y1);
         const strip = (x0: number, x1: number, color: Color) => {
           this.face(left(x0), right(x0), right(x1), left(x1), color);
         };
@@ -327,10 +330,11 @@ export class Skyline {
       const n = tram.bend ? 5 : Math.max(1, Math.ceil(Math.abs(tram.end - tram.start) / 15));
       const edge = (t: number) => {
         const f = tramFrame(tram, t);
-        return (x: number) => ({
-          ...offset(piece.at, piece.yaw, f.x + f.rx * x, f.z + f.rz * x),
-          y: piece.at.y + f.y + 0.04,
-        });
+        return (x: number) =>
+          lifted(
+            offset(piece.at, piece.yaw, f.x + f.rx * x, f.z + f.rz * x),
+            piece.at.y + f.y + 0.04,
+          );
       };
       for (let i = 0; i < n; i++) {
         const a = edge(i / n),
