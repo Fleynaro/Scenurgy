@@ -1,7 +1,7 @@
-import type { Bounds, Issue, VectorMap, XZ } from "../contracts";
-import { dice } from "../core";
-import type { Run } from "./district";
-import { distance, hits, interpolate, relative } from "./metric";
+import type { Bounds, Issue, XZ } from "../contracts";
+import { pointInPolygon } from "../core";
+import type { District, Run, SurveyInput } from "./district";
+import { distance, hits, interpolate, relative, within } from "./metric";
 import { station } from "./strokes";
 import type { TramCourse } from "./types";
 
@@ -13,22 +13,26 @@ interface Approach {
   readonly length: number;
   readonly width: number;
   readonly height: number;
+  readonly automatic?: true;
+  readonly first?: boolean;
+  readonly last?: boolean;
 }
 
-/** @param map - Fully admitted sources with original polylines.
+/** @param input - Fully admitted sources and a stable centre survey.
  * @param drawing - Only original strokes, not optional last-mile connectors.
  * @param runs - Edges split by incident streets, before physical setback.
  * @param area - Visibility window. @param issues - Explicit refusals.
  * @returns Transit associated with the same roads that reserve urban ground.
- * Automatic streetcars serve one collector family on either side of a
- * large core. No service follows a slip, an isolated block or a wet bank. */
+ * Survey collector circuits around dense cores. No service follows a slip,
+ * isolated block or a wet bank. An authored service replaces the defaults. */
 export function tramPlan(
-  map: VectorMap,
+  input: SurveyInput,
   drawing: readonly Run[],
   runs: readonly Run[],
   area: Bounds,
   issues: Issue[],
 ) {
+  const { map } = input;
   const plan = new Map<Run, Approach>();
   const authored = new Map<string, Map<string, Approach>>();
   for (const line of map.features) {
@@ -39,6 +43,9 @@ export function tramPlan(
     let start = 0;
     for (const [i, p] of line.points.entries()) {
       start += distance(p, line.points[i - 1] ?? p);
+      // A closing point belongs to the end of the previous span and to
+      // the beginning of the very first. Do not overwrite station zero.
+      if (anchors.has(station(p))) continue;
       anchors.set(station(p), {
         id: line.id,
         start,
@@ -61,6 +68,9 @@ export function tramPlan(
   const originals = new Set(drawing.map((r) => r.id));
   const candidates = new Map<Run, Approach>();
   const count = new Map<string, number>();
+  const fits = new Map<string, boolean>();
+  const designed = new Map<District, boolean>();
+  const keyOf = (p: XZ, service: string) => service + "@" + station(p);
   for (const run of runs) {
     const d = run.district,
       base = run.baseline;
@@ -79,21 +89,52 @@ export function tramPlan(
       (d.zone.context?.era ?? map.context?.era) === "medieval"
     )
       continue;
-    const alongNorth = dice(map.seed, d.zone.id + ":tram-axis") < 0.5;
-    const axis = (p: XZ) => {
-      const local = relative(d.center, d.yaw, p);
-      return (alongNorth ? local.x : local.z) / d.pitch;
-    };
-    // The exchange expands north/south station spacing by up to half a
-    // block. Exact rounding by pitch could silently drop the outer section.
-    const near = axis(run.a),
-      far = axis(run.b);
-    const row = 4 * Math.sign(near);
-    if (Math.abs(near - row) > 0.75 || Math.abs(far - near) > 0.44 || row === 0) continue;
-    const local = relative(d.center, d.yaw, run.a);
-    const id = d.zone.id + ":tram:" + String(row);
+    // Query the same central neighbourhood on both sides of the city.
+    // Merely testing this page's visible sources would resurrect a partial
+    // second belt whenever the authored one falls beyond a page's halo.
+    if (!designed.has(d)) {
+      const local = input.surveyAt?.(d.center).map ?? map;
+      designed.set(
+        d,
+        local.features.some(
+          (f) =>
+            f.kind === "line" &&
+            f.role === "tram" &&
+            f.points.some((p) => pointInPolygon(p, d.zone.points)),
+        ),
+      );
+    }
+    if (designed.get(d)) continue;
+    const local = relative(d.center, d.yaw, run.a),
+      end = relative(d.center, d.yaw, run.b);
+    const alongNorth = Math.abs(end.z - local.z) > Math.abs(end.x - local.x);
+    const across = alongNorth ? local.x : local.z;
+    const midpoint = alongNorth ? (local.z + end.z) / 2 : (local.x + end.x) / 2;
+    // Corridors are selected in signed district space. A collector every
+    // fourth block gives concentric, not crossing, closed circuits. Allow
+    // the extra north-south half block taken up by a central interchange.
+    const belt = 4 * Math.round(Math.abs(across) / (d.pitch * 4));
+    if (
+      !belt ||
+      belt * d.pitch + 48 > d.radius ||
+      Math.abs(midpoint) > (belt + (alongNorth ? 0.27 : 0)) * d.pitch
+    )
+      continue;
+    const id = d.zone.id + ":tram-belt:" + String(belt);
+    // Bounding-box radius alone is insufficient for long, rotated and
+    // concave cities. Survey both sides of each tangent before selecting
+    // that belt. The query stays bounded even for continental-scale maps.
+    if (!fits.has(id)) {
+      const corners = [d.at(-belt, -belt), d.at(belt, -belt), d.at(belt, belt), d.at(-belt, belt)];
+      fits.set(
+        id,
+        corners.every((p, i) => within(d.zone.points, p, corners[(i + 1) % 4] ?? p, 12)),
+      );
+    }
+    if (!fits.get(id)) continue;
     candidates.set(run, {
       id,
+      automatic: true,
       // Preserve the block's longitudinal address. A zero phase on each
       // clipped arm would install another stop at every intersection.
       start: alongNorth ? local.z : local.x,
@@ -102,23 +143,50 @@ export function tramPlan(
       height: 0,
     });
     for (const p of [run.a, run.b]) {
-      const key = station(p);
+      const key = keyOf(p, id);
       count.set(key, 1 + (count.get(key) ?? 0));
     }
   }
   for (const [run, trip] of candidates) {
     if (!hits(area, run)) continue;
-    if ([run.a, run.b].some((p) => (count.get(station(p)) ?? 0) > 1)) plan.set(run, trip);
+    if ([run.a, run.b].some((p) => (count.get(keyOf(p, trip.id)) ?? 0) > 1)) plan.set(run, trip);
   }
+  // Count uncut approaches, not clipped mesh chunks. If a lake or
+  // mandatory road interrupts a belt, terminate the affected service
+  // before the intersection instead of leaving rails in its centre.
+  count.clear();
+  for (const [r, t] of plan)
+    for (const p of [r.a, r.b]) {
+      const key = keyOf(p, t.id);
+      count.set(key, (count.get(key) ?? 0) + 1);
+    }
+  for (const [r, t] of plan)
+    plan.set(r, {
+      ...t,
+      first: count.get(keyOf(r.a, t.id)) === 1,
+      last: count.get(keyOf(r.b, t.id)) === 1,
+    });
   return plan;
 }
 
 /** @param track - Line station and metre controls. @param first - Start
  * chainage measured along the whole authored chord. @param last - End.
+ * @param lower - First trimmed station of this edge. @param upper - Final station.
  * @returns A straight, local-metre segment before provider projection. */
-export function spanCourse(track: Approach, first: number, last: number): TramCourse {
+export function spanCourse(
+  track: Approach,
+  first: number,
+  last: number,
+  lower: number,
+  upper: number,
+): TramCourse {
   return {
-    ...track,
+    id: track.id,
+    width: track.width,
+    height: track.height,
+    length: track.length,
+    ...(track.first && Math.abs(first - lower) < 1e-5 && { terminalA: true as const }),
+    ...(track.last && Math.abs(last - upper) < 1e-5 && { terminalB: true as const }),
     start: track.start + first,
     end: track.start + last,
     a: { x: 0, z: (first - last) / 2 },
@@ -171,14 +239,14 @@ export function hubCourses(
     const a = group.find((arm) => arm.incoming) ?? group[0];
     if (!a) continue;
     const b = group.find((arm) => arm !== a);
+    if (!b) continue;
     const track = a.track;
     const start = a.chain;
-    const end = b?.chain ?? start + (a.incoming ? 1 : -1) * Math.hypot(a.mouth.x, a.mouth.z);
-    const tip = b?.mouth ?? { x: 0, z: 0 };
+    const end = !track.automatic && b.chain < start ? track.length + b.chain : b.chain;
+    const tip = b.mouth;
     if (
-      b &&
       a.mouth.x * tip.x + a.mouth.z * tip.z >
-        -0.73 * Math.hypot(a.mouth.x, a.mouth.z) * Math.hypot(tip.x, tip.z)
+      (track.automatic ? 0.56 : -0.73) * Math.hypot(a.mouth.x, a.mouth.z) * Math.hypot(tip.x, tip.z)
     ) {
       issues.push({
         code: "unsupported",
@@ -203,7 +271,18 @@ export function hubCourses(
         continue;
       }
     }
-    result.push({ ...track, a: a.mouth, b: tip, start, end, hub: true, ...(b && { bend: true }) });
+    result.push({
+      id: track.id,
+      width: track.width,
+      height: track.height,
+      length: track.length,
+      a: a.mouth,
+      b: tip,
+      start,
+      end,
+      hub: true,
+      bend: true,
+    });
   }
   if (result.filter((track) => track.height > 0).length > 1)
     issues.push({

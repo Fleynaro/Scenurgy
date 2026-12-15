@@ -78,6 +78,10 @@ export interface TramCourse {
   readonly end: number;
   /** Avoid placing poles and piers within cross streets. */
   readonly hub?: true;
+  /** Only true service ends get reversing crossovers. A page cut or
+   * through junction is never a terminal. */
+  readonly terminalA?: true;
+  readonly terminalB?: true;
   /** Both trimmed sockets use the hub origin as quadratic tangent control. */
   readonly bend?: true;
 }

@@ -45,6 +45,11 @@ export const routeProviders: readonly Provider[] = [
               tramCorridor: route.tram.map((t) => t.id).join(" / "),
               tramStops: transit.stops,
               tramPiers: transit.piers,
+              tramTurnbacks: transit.turnbacks,
+              tramTerminals: route.tram.reduce(
+                (n, t) => n + Number(!!t.terminalA) + Number(!!t.terminalB),
+                0,
+              ),
             }),
             joins,
             exits: ports.filter((e) => e.surface === "road").length,

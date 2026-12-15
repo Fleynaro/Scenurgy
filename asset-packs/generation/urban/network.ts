@@ -192,7 +192,7 @@ function runsFor(
         b = at(span.end);
       const track = tram.get(run);
       const route: RouteSpec = {
-        ...(track && { tram: [spanCourse(track, span.start, span.end)] }),
+        ...(track && { tram: [spanCourse(track, span.start, span.end, lower, upper)] }),
         nodes: [
           { x: 0, y: 0, z: -metres / 2 },
           { x: 0, y: 0, z: metres / 2 },
@@ -293,7 +293,7 @@ export function streets(input: SurveyInput, surface: Surface) {
   const edges = [...subdivide(input, linked, issues), ...kept];
   const nodes = trim(edges);
   const area = expand(input.bounds, 80);
-  const tram = tramPlan(input.map, drawing, edges, expand(area, 110), issues);
+  const tram = tramPlan(input, drawing, edges, expand(area, 110), issues);
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {
     if (n.radius > 0 && n.radius < 110 && inBounds(expand(area, n.radius + 15), n.p))

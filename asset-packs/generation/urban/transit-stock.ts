@@ -123,7 +123,8 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
     stone = new Stock("concrete");
   let rise = 0,
     stops = 0,
-    piers = 0;
+    piers = 0,
+    turnbacks = 0;
   const fine = lod === 0 && detail > 0.35;
   for (const [k, track] of courses.entries()) {
     const name = "tram." + String(k) + ".";
@@ -191,6 +192,93 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
       }
     }
     if (track.hub) continue;
+    // Turnback at a *real* service end, never at the edge of a streamed
+    // interval. Bidirectional streetcars reverse across a trailing switch;
+    // no giant bumper is placed in a lane shared with road traffic.
+    for (const entry of [true, false]) {
+      if (!(entry ? track.terminalA : track.terminalB)) continue;
+      const terminal = name + (entry ? "origin." : "terminus.");
+      const station = (d: number) => frame(entry ? d / length : 1 - d / length);
+      const run = Math.min(19.5, length * (track.terminalA && track.terminalB ? 0.48 : 0.96));
+      const inset = Math.min(2.4, run * 0.14);
+      const rail = raised ? 0.13 : 0.033;
+      for (const dir of [-1, 1]) {
+        const x = dir * 1.54,
+          key = terminal + String(dir) + ".";
+        steel.bar(
+          key + "end",
+          0x343b42,
+          ...cuts(station(0.17), 0.23),
+          x,
+          1.74,
+          rail - 0.01,
+          rail + 0.012,
+        );
+        if (lod < 2) {
+          const post = cuts(station(Math.min(1, 0.2 * length)), 0.1),
+            lateral = raised ? 3.24 : track.width / 2 - 1.52;
+          steel.bar(
+            key + "pole",
+            0x525b61,
+            ...post,
+            dir * lateral,
+            0.1,
+            raised ? 0.42 : 0.14,
+            3.18,
+          );
+          steel.bar(key + "board", 0x313842, ...post, dir * lateral, 0.49, 2.38, 3.06);
+          for (const mark of [-1, 1])
+            steel.bar(
+              key + "bar." + String(mark),
+              0xffb02d,
+              ...cuts(station(Math.min(1, 0.2 * length)), 0.11),
+              dir * lateral,
+              0.39,
+              2.64 + 0.12 * mark,
+              2.74 + 0.12 * mark,
+            );
+        }
+      }
+      if (run < 10) continue;
+      // Ease the bypass laterally and meet the two running pairs at
+      // matching tangents, independent of near/detail simplification.
+      const step = (t: number) => {
+        const f = station(inset + (run - inset) * t);
+        const x = (entry ? 1 : -1) * 1.54 * (1 - 2 * t * t * (3 - 2 * t));
+        return { ...f, x: f.x + x * f.rx, z: f.z + x * f.rz };
+      };
+      for (let k = 0; k < 8; k++) {
+        const a = step(entry ? k / 8 : (k + 1) / 8),
+          b = step(entry ? (k + 1) / 8 : k / 8);
+        for (const dir of [-1, 1]) {
+          const key = terminal + "switch." + String(k) + "." + String(dir);
+          if (lod < 2)
+            steel.bar(
+              key + ".check",
+              0x25272b,
+              a,
+              b,
+              dir * 0.7175,
+              0.165,
+              rail - 0.014,
+              rail + 0.001,
+              false,
+            );
+          steel.bar(
+            key + ".running",
+            0xcdd1cf,
+            a,
+            b,
+            dir * 0.7175,
+            lod === 2 ? 0.12 : 0.078,
+            rail - 0.008,
+            rail + 0.004,
+            false,
+          );
+        }
+      }
+      turnbacks++;
+    }
     // A curb or bollard on the first few horizontal metres would poke up
     // through the trackbed. Both end ramps have symmetric cubic easing;
     // after one third of the climb even the lowest allowed deck clears it.
@@ -438,5 +526,5 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
       stops++;
     }
   }
-  return { rise, stops, piers, meshes: [...stone.finish(), ...steel.finish()] };
+  return { rise, stops, piers, turnbacks, meshes: [...stone.finish(), ...steel.finish()] };
 }

@@ -326,7 +326,32 @@ export class Skyline {
     // Rail heads and wire are subpixel here, but a viaduct silhouette is
     // not. Emit its load-bearing section in this very road's ownership run.
     for (const tram of piece.route.tram ?? []) {
-      if (!tram.height) continue;
+      // At aerial distances resolve the pair of track beds rather than
+      // dropping the network until the next foreground owner arrives.
+      if (!tram.height) {
+        const n = tram.bend ? 6 : Math.max(1, Math.ceil(Math.abs(tram.end - tram.start) / 15));
+        const point = (t: number, x: number) => {
+          const f = tramFrame(tram, t);
+          return lifted(
+            offset(piece.at, piece.yaw, f.x + x * f.rx, f.z + x * f.rz),
+            piece.at.y + 0.035,
+          );
+        };
+        const trace = pigment(0x858585);
+        for (let i = 0; i < n; i++)
+          for (const x of [-1.54, 1.54]) {
+            const l = x - 0.85,
+              r = x + 0.85;
+            this.face(
+              point(i / n, l),
+              point((i + 1) / n, l),
+              point((i + 1) / n, r),
+              point(i / n, r),
+              trace,
+            );
+          }
+        continue;
+      }
       const n = tram.bend ? 5 : Math.max(1, Math.ceil(Math.abs(tram.end - tram.start) / 15));
       const edge = (t: number) => {
         const f = tramFrame(tram, t);
