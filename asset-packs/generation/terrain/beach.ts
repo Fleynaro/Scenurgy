@@ -49,7 +49,10 @@ function palm(h: number): Values {
     lean: 0.07,
     bend: 0.26,
     fluting: 0.1,
-    barkBands: 0.89,
+    // The middle stem tier shares few vertical UV stations over 7–10 m.
+    // Keep small lenticels readable without enlarging them into black scars.
+    // Vary only by nursery height so every stand keeps the same atlas count.
+    barkBands: (28 + 2 * h) / 100,
     barkGrain: 0.25,
     tiers: 6,
     whorl: 3,
