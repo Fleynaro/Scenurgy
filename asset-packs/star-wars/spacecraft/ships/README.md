@@ -27,6 +27,8 @@ The [Droid Tri-Fighter](droid-tri-fighter/README.md) is an autonomous rotating-c
 
 The [ARC-170 Starfighter](arc-170/README.md) has two separate tandem cockpits, adjustable radiator foils and a removable astromech behind the second seat.
 
+The [A-wing Fighter](a-wing/README.md) carries a glazed pilot well between red shoulder panels, two ringed nacelles and four white fins. Its undercarriage folds into the fuselage.
+
 The [Alpha-3 Nimbus-class V-wing](alpha3-vwing/README.md) folds four blades aft before settling on three shoes; the canopy opens over a furnished pilot station.
 
 The [Delta-7 Jedi Starfighter](delta-7/README.md) has a single cockpit, a configurable astromech mount and a retractable landing stance.

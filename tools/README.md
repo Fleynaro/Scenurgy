@@ -9,6 +9,8 @@
 [Evidence replay checker](check-replay-evidence.mjs) requires both dev and production positive and negative oracle JSON files and rejects infrastructure failures instead of treating every nonzero exit as a valid negative control. Browser evidence can also be replayed via reproduce.mjs: it checks exact Git revision, lock SHA-256, clean checkout, Node/platform and named browser profile/version before running the real fixture with its recorded seed. It is an initial fixture-specific reproduction protocol; GPU/driver and later generation schedules still require richer evidence.
 
 [Provider fixture commands](provider-fixtures/README.md) select a real builder/case, check independent headless geometry and run isolated production Chromium capture for human review without accepting baselines.
+[A-wing panel intake](a-wing/README.md) compiles an attributed set of geometric panels and surface cuts, with no third-party textures.
+
 [Private Lambda mesh intake](lambda-remake/README.md) verifies one owner-supplied GLB offline.
 [MTT source compiler](mtt-remake/README.md) recovers the articulated deck transport from two private OBJ members.
 

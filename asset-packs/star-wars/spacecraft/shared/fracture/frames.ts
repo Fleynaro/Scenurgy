@@ -15,6 +15,7 @@ import * as acclamator from "../../ships/acclamator/identity";
 import { triStock } from "../../ships/droid-tri-fighter/stock";
 import * as arc from "../../ships/arc-170/identity";
 import { nimbusStock } from "../../ships/alpha3-vwing/stock";
+import { arrowStock } from "../../ships/a-wing/stock";
 import * as delta from "../../ships/delta-7/identity";
 import * as eta from "../../ships/eta-2-jedi-starfighter/identity";
 import * as lambda from "../../ships/lambda/identity";
@@ -490,6 +491,7 @@ export const frames = {
     ...finishes(eta.substances, eta.paint, "glaze"),
   },
   nimbus: nimbusStock,
+  arrow: arrowStock,
   delta: {
     roots: ["keel", "trunk"],
     solid: ["nose", "tail", ...wings, ...pair(".engine")],

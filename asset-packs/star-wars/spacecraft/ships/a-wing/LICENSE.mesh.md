@@ -1,0 +1,5 @@
+# Mesh attribution · A-wing Fighter
+
+The model-derived surface stock and contours used by this builder adapt [Star Wars: A- Wing](https://sketchfab.com/3d-models/star-wars-a-wing-eea1fe7e7cf54cb9b1b508a1841c09b9) by Daniel ([DanielAndersson](https://sketchfab.com/DanielAndersson)), [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) ([legal code](https://creativecommons.org/licenses/by/4.0/legalcode)). The adapted mesh data retain the same CC BY 4.0 notice. This attribution is for the mesh and does not grant any rights to the Star Wars franchise, names or trademarks, or relicense the rest of Scenurgy.
+
+Changes: reoriented the mesh to the pack’s local flight frame and normalised its length, separated selected exterior surfaces by structural meaning, made the shape editable and reduced the input for lower-resolution views. The seat, landing motion, glazing and material recipes are new. No original textures, UVs, external media or GLB are distributed.

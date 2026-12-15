@@ -88,6 +88,7 @@
     "./spacecraft/v19-torrent": "./spacecraft/ships/v19-torrent/index.ts",
     "./spacecraft/x-wing": "./spacecraft/ships/x-wing/index.ts",
     "./spacecraft/alpha3-vwing": "./spacecraft/ships/alpha3-vwing/index.ts",
+    "./spacecraft/a-wing": "./spacecraft/ships/a-wing/index.ts",
     "./spacecraft/delta-7": "./spacecraft/ships/delta-7/index.ts",
     "./spacecraft/lambda": "./spacecraft/ships/lambda/index.ts",
     "./spacecraft/y-wing": "./spacecraft/ships/y-wing/index.ts",

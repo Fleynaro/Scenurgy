@@ -1097,6 +1097,11 @@
       "sha256": "bfd5026008de5c359266f09bf132da6c1b211201d600402e5ab2362905bfe7da"
     },
     {
+      "key": "star-wars/a-wing",
+      "image": "asset-packs/star-wars/spacecraft/ships/a-wing/hd.jpg",
+      "sha256": "68f3903cc327ccb50b8261c363f746669fff12024ad30115b3e0c6cc01d4823b"
+    },
+    {
       "key": "star-wars/acclamator",
       "image": "asset-packs/star-wars/spacecraft/ships/acclamator/hd.jpg",
       "sha256": "a40f46ed868dcf4e6d4990d18515d27792baa44f4b7f6f1c433071e0336527dc"

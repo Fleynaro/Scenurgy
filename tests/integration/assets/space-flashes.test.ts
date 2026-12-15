@@ -17,6 +17,7 @@ const fixtures = new Map([
   ["cr90", 8],
   ["venator", 16],
   ["alpha3-vwing", 4],
+  ["a-wing", 2],
   ["delta-7", 2],
   ["eta-2-jedi-starfighter", 2],
   ["laat-gunship", 2],

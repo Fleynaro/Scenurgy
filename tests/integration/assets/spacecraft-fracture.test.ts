@@ -27,6 +27,7 @@ const ships = [
   "lucrehulk",
   "eta-2-jedi-starfighter",
   "alpha3-vwing",
+  "a-wing",
   "delta-7",
   "tie-fighter",
   "tie-interceptor",

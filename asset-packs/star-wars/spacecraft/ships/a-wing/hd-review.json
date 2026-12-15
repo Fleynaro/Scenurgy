@@ -1,0 +1,191 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 0,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -6.22,
+        6.81,
+        7.05,
+        0,
+        1.76,
+        0.017,
+        0.566
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 1,
+      "file": "parked.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        6.96,
+        2.69,
+        5.45,
+        0,
+        1.64,
+        0.044,
+        0.552
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 0,
+      "file": "pilot.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        0,
+        2.585,
+        -0.079,
+        0,
+        2.158,
+        0.921,
+        1.06
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 1,
+      "file": "boarding.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -1.39,
+        3.293,
+        0.202,
+        0,
+        1.665,
+        0.044,
+        0.832
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 0,
+      "file": "stern.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        1.68,
+        3.09,
+        -9.42,
+        0,
+        1.94,
+        -0.76,
+        0.53
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 2,
+      "file": "arctic.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        7.4,
+        6.37,
+        -5.86,
+        0,
+        1.81,
+        -0.446,
+        0.645
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 0,
+      "file": "top.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        0,
+        13.83,
+        0.01,
+        0,
+        1.92,
+        0,
+        0.631
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 0,
+      "file": "side.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        14.33,
+        2.112,
+        0.02,
+        0,
+        1.9,
+        0,
+        0.315
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -6.22,
+        6.81,
+        7.05,
+        0,
+        1.76,
+        0.017,
+        0.566
+      ],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "a-wing",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -6.22,
+        6.81,
+        7.05,
+        0,
+        1.76,
+        0.017,
+        0.566
+      ],
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}

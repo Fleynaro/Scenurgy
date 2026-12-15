@@ -7,6 +7,7 @@ import fighter from "./ships/tie-fighter/flight";
 import interceptor from "./ships/tie-interceptor/flight";
 import bomber from "./ships/tie-bomber/flight";
 import nimbus from "./ships/alpha3-vwing/flight";
+import arrow from "./ships/a-wing/flight";
 import delta from "./ships/delta-7/flight";
 import eta from "./ships/eta-2-jedi-starfighter/flight";
 import n1 from "./ships/naboo-n1-starfighter/flight";
@@ -39,6 +40,7 @@ const drawings: readonly FlightDrawing[] = [
   interceptor,
   bomber,
   nimbus,
+  arrow,
   delta,
   eta,
   n1,

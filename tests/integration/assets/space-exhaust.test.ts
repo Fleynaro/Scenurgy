@@ -7,6 +7,7 @@ import { buildFleet } from "../../../apps/client/games/space/fleet";
 const coverage = new Map([
   ["droid-tri-fighter", 3],
   ["x-wing", 4],
+  ["a-wing", 6],
   ["lambda", 20],
   ["lambda-remake", 20], // Four wide shallow apertures, sampled in five patches each.
   ["slave-i", 7],

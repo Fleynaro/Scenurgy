@@ -15,6 +15,7 @@ const cockpits = [
   "x-wing",
   "y-wing",
   "alpha3-vwing",
+  "a-wing",
   "delta-7",
   "eta-2-jedi-starfighter",
   "naboo-n1-starfighter",
