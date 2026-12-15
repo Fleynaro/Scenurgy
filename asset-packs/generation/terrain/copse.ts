@@ -1,0 +1,234 @@
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { Bounds, Instance, PageInput, XZ } from "../contracts";
+import { boundsOf, dice, PAGE_SIZE } from "../core/index";
+import { foliageMap } from "../core/foliage";
+import { expand, pointBounds, touches } from "../core/spatial";
+import type { Approach } from "./access";
+import { outside, type LandSurface } from "./fields";
+import { edgeCover, exposed } from "./meadow";
+
+// 24/128 cells per metre on the signed world lattice. The largest bush
+// always stays inside the owner: border jitter + reach < half-pitch.
+// Inside, drift can exceed a metre; avoid a telltale grid of identical shrubs.
+// Neither neighbouring page nor load order determines a plant's silhouette.
+const stride = PAGE_SIZE / 24,
+  reach = 2.04;
+type Shade = readonly [number, number, number];
+
+/** @param input - Owner projection. @returns At most 3 habitats × 5
+ * slopes per owner. The same mesh object (not just identical arrays) is
+ * required by the Babylon resident's thin-instance grouping. Slopes are
+ * local +Z, so a yaw into the fall line also rotates the whole bed. */
+function nursery(input: PageInput) {
+  const stock = new Map<number, readonly GalleryMesh[]>();
+  let swatch: ReturnType<typeof foliageMap> | undefined;
+  const near = input.lod === 0;
+  return (kind: number, slope: number) => {
+    const key = kind * 100 + Math.round(100 * slope);
+    const saved = stock.get(key);
+    if (saved) return saved;
+    let state = 9237 + kind * 1117;
+    const roll = () => {
+      state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    const pos: number[] = [],
+      normals: number[] = [],
+      tint: number[] = [],
+      uv: number[] = [],
+      ix: number[] = [];
+    const paint = (x: number, z: number, y: number, c: Shade, k: number, u: number, v: number) => {
+      pos.push(x, y + z * slope, z);
+      const n = 1 / Math.hypot(1, slope);
+      normals.push(0, n, -slope * n);
+      tint.push(c[0] * k, c[1] * k, c[2] * k, 1);
+      uv.push(u, v);
+    };
+    // A physical clump, not a camera-facing billboard. Independent lateral
+    // fans are aligned along the contour around the woody core. Opposite
+    // triangles share an upward normal, so a cutout never shades black.
+    const fan = (
+      x: number,
+      z: number,
+      angle: number,
+      radius: number,
+      h: number,
+      colour: Shade,
+      tile: number,
+    ) => {
+      const start = pos.length / 3;
+      for (const sign of [-1, 1]) {
+        const u = tile * 0.25 + (sign < 0 ? 0.002 : 0.248);
+        const a = x + Math.cos(angle) * sign * radius,
+          b = z + Math.sin(angle) * sign * radius;
+        paint(a, b, -0.066, colour, 0.54, u, 0.996);
+        paint(a, b, h, colour, 1.15, u, 0.284);
+      }
+      ix.push(
+        start,
+        start + 1,
+        start + 2,
+        start + 2,
+        start + 1,
+        start + 3,
+        start + 2,
+        start + 1,
+        start,
+        start + 3,
+        start + 1,
+        start + 2,
+      );
+    };
+    const bush = kind === 2;
+    const grass: Shade = kind === 0 ? [0.23, 0.31, 0.062] : [0.17, 0.28, 0.069];
+    const brush: Shade = [0.39, 0.54, 0.24];
+    const n = bush ? 39 : kind === 1 ? 32 : 24;
+    for (let i = 0; i < n; i++) {
+      const a = roll() * Math.PI * 2,
+        r = Math.sqrt(roll());
+      const x = 1.48 * r * Math.cos(a),
+        z = 1.13 * r * Math.sin(a);
+      const height = (kind === 0 ? 0.19 : 0.29) + roll() * 0.34;
+      const size = 0.18 + roll() * 0.14;
+      const bearing = roll() * Math.PI,
+        tile = roll() < 0.45 ? 0 : 1;
+      if (!near && i % 3 !== 0) continue;
+      fan(x, z, bearing, size * (near ? 1 : 1.46), height, grass, tile);
+    }
+    if (bush) {
+      for (let j = 0; j < 11; j++) {
+        const angle = j * 2.4;
+        const x = Math.cos(angle) * 0.61,
+          z = Math.sin(angle) * 0.36;
+        const height = 0.75 + roll() * 0.66;
+        if (!near && j % 2) continue;
+        fan(x, z, angle + Math.PI / 2, 0.57, height, brush, 3);
+        fan(x * 0.64, z * 0.64, angle, 0.42, height * 0.8, [0.095, 0.18, 0.038], 0);
+      }
+    }
+    if (kind === 1) {
+      for (let j = 0; j < 4; j++) {
+        const x = roll() - 0.5,
+          z = roll() - 0.5;
+        fan(x, z, j * 2.24, 0.45, 0.62, [0.64, 0.72, 0.52], 2);
+      }
+    }
+    swatch ??= foliageMap([]);
+    const meshes: GalleryMesh[] = [
+      {
+        part: bush ? "scrub" : "grasses",
+        material: "verge",
+        color: [1, 1, 1],
+        roughness: 0.95,
+        positions: new Float32Array(pos),
+        normals: new Float32Array(normals),
+        colors: new Float32Array(tint),
+        indices: new Uint16Array(ix),
+        frontFacesOnly: true,
+        surfaceMap: { ...swatch, uv: new Float32Array(uv) },
+      },
+    ];
+    stock.set(key, meshes);
+    return meshes;
+  };
+}
+
+/** @param p - World root. @param field - Actual terrain.
+ * @param phase - Direction on flat ground. @returns A reusable grade band.
+ * Keep short growth on slopes, not extending across ledges or cliffs. */
+function orient(p: XZ, field: LandSurface, phase: number) {
+  const y = field.groundAt(p);
+  const at = (x: number, z: number) => field.groundAt({ x: p.x + x, z: p.z + z }) - y;
+  const east = at(1.5, 0),
+    west = at(-1.5, 0),
+    north = at(0, 1.5),
+    south = at(0, -1.5);
+  const a = (east - west) / 3,
+    b = (north - south) / 3,
+    k = Math.hypot(a, b);
+  if (
+    !Number.isFinite(k) ||
+    k > 0.31 ||
+    Math.max(Math.abs(east + west), Math.abs(north + south)) > 0.118
+  )
+    return;
+  const slope = Math.round(k / 0.075) * 0.075;
+  const yaw = slope ? Math.atan2(a, b) : phase;
+  return { yaw, slope, y };
+}
+
+/** @param input - Same signed reservations as the native plants.
+ * @param field - Rendered elevation survey. @param blockers - All protected
+ * parcels and pavements (including neighbours). @param access - Farm roads.
+ * @returns Decorative ground cover, not collision-bearing objects. Skip
+ * Far entirely: the continuous pigment and native vegetation still remain. */
+export function undergrowth(
+  input: PageInput,
+  field: LandSurface,
+  blockers: (bounds: Bounds) => readonly string[],
+  access?: Approach,
+): Instance[] {
+  if (input.lod === 2) return [];
+  const { map, bounds } = input;
+  const margin = expand(bounds, 90);
+  if (
+    !map.features.some(
+      (f) =>
+        (f.role === "city" || f.role === "settlement" || f.role === "district") &&
+        touches(boundsOf(f.points), margin),
+    )
+  )
+    return [];
+  // A signed distance changes at most one metre per metre. Deep city
+  // parcels can reject the whole lattice from just the central probe.
+  const center = field.landscape.survey({
+    x: bounds.min.x + PAGE_SIZE / 2,
+    z: bounds.min.z + PAGE_SIZE / 2,
+  });
+  if (Math.min(center.urban, center.settlement) <= -13 - PAGE_SIZE / Math.SQRT2) return [];
+  const wander = (i: number) => (i === 0 || i === 23 ? 1.08 : 3.76);
+  const stock = nursery(input);
+  const out: Instance[] = [];
+  for (let iz = 0; iz < 24; iz++) {
+    input.signal?.throwIfAborted();
+    for (let ix = 0; ix < 24; ix++) {
+      const id = JSON.stringify(["margin", input.page.x * 24 + ix, input.page.z * 24 + iz]);
+      const roll = (k: string) => dice(map.seed, id + k);
+      const p = {
+        x: bounds.min.x + (ix + 0.5) * stride + (roll("x") - 0.5) * wander(ix),
+        z: bounds.min.z + (iz + 0.5) * stride + (roll("z") - 0.5) * wander(iz),
+      };
+      const footprint = expand(pointBounds(p), reach);
+      if (
+        (input.crop && !touches(footprint, input.crop)) ||
+        blockers(footprint).length ||
+        access?.used(p, reach)
+      )
+        continue;
+      const survey = field.landscape.survey(p);
+      const d = Math.min(survey.urban, survey.settlement);
+      if (d <= -13 || d >= 90) continue;
+      const context = input.contextAt(p);
+      const weight = edgeCover(map.seed, { ...p, ...survey }, context);
+      if (!weight || roll("meadow") >= Math.sqrt(weight) * exposed(map.seed, p, context.snow))
+        continue;
+      if (field.waterAt(p) !== undefined || field.works.some((w) => outside(p, w.bounds) < reach))
+        continue;
+      const grade = orient(p, field, roll("wind") * Math.PI * 2);
+      if (!grade) continue;
+      const brush = roll("bush") < Math.min(0.68, weight * 1.5);
+      const kind = brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
+      const meshes = stock(kind, grade.slope);
+      out.push({
+        id,
+        at: { ...p, y: grade.y },
+        yaw: grade.yaw,
+        classId: "grass",
+        providerId: "generation:edge-flora",
+        meshes,
+        params: { brush },
+      });
+    }
+  }
+  return out;
+}

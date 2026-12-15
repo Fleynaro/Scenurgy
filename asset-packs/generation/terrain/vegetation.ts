@@ -1,9 +1,20 @@
-import type { Asset, Bounds, Instance, Issue, Page, PageInput, Values, XZ } from "../contracts";
+import type {
+  Asset,
+  Context,
+  Bounds,
+  Instance,
+  Issue,
+  Page,
+  PageInput,
+  Values,
+  XZ,
+} from "../contracts";
 import { boundsOf, dice, inBounds, owner } from "../core/index";
 import { expand, pointBounds, spatialIndex, touches } from "../core/spatial";
 import type { Approach } from "./access";
 import { cultivation } from "./cultivation";
-import { verges, exposed } from "./meadow";
+import { undergrowth } from "./copse";
+import { edgeCover, verges, exposed } from "./meadow";
 import { cuts, fade, noise, outside, type LandSurface } from "./fields";
 
 type Cover = "tree" | "shrub" | "grass" | "rock" | "flower";
@@ -25,7 +36,7 @@ function choose(
   canopy: boolean,
   density: number,
   field: LandSurface,
-  coverage = 0,
+  context: Context,
 ): Site | undefined {
   const mask = field.landscape.survey(p);
   if (
@@ -52,11 +63,17 @@ function choose(
   // A cultivated field is not a random meadow: keep full-grown trees on
   // its hedgerows. Reuse normal canopy cohorts, reservations and distant
   // projection instead of adding one entitlement per parcel or furrow.
-  const farm = cultivation(seed, p, mask, coverage);
+  const farm = cultivation(seed, p, mask, context.cultivation);
+  // The distant skyline and detailed foliage share this same candidate
+  // stream: windbreaks do not pop into existence at a change of LOD.
+  const edge =
+    canopy && Math.min(mask.urban, mask.settlement) < 90
+      ? edgeCover(seed, { ...p, ...mask }, context)
+      : 0;
   const rate = farm
     ? probability * (1 - farm.mix) +
       farm.mix * (canopy ? 0.77 * farm.foliage : 0.035 + 0.63 * farm.foliage)
-    : probability;
+    : probability + 0.35 * edge * (1 - grove) * fade(y - 27, 19);
   if (dice(seed, key + ":occupied") >= (rate * density * (1 - mask.urbanity) ** 2) / 0.63) return;
   const dx = field.groundAt({ x: p.x + 1, z: p.z }) - field.groundAt({ x: p.x - 1, z: p.z });
   const dz = field.groundAt({ x: p.x, z: p.z + 1 }) - field.groundAt({ x: p.x, z: p.z - 1 });
@@ -283,7 +300,7 @@ export function* planting(
         const context = input.contextAt(p);
         const density = context.density ?? 0.63;
         if (!density) continue;
-        const site = choose(p, map.seed, id, canopy, density, field, context.cultivation);
+        const site = choose(p, map.seed, id, canopy, density, field, context);
         if (!site) {
           if (urbanVerge && !canopy && (context.urbanDetail ?? 1) > 0)
             yield* volunteer(input, field, p, id, density, blockers);
@@ -364,5 +381,6 @@ export async function populate(input: PageInput, field: LandSurface, access?: Ap
       context,
     });
   }
+  instances.push(...undergrowth(input, field, blockers, access));
   return { instances, issues, dependencies: [...dependencies.values()] };
 }

@@ -42,3 +42,51 @@ export function exposed(seed: number, p: XZ, snow = 0) {
     0.45 * noise(seed ^ 1589, p.x, p.z, 5);
   return fade(snow - 0.36 - drift * 0.32, 0.42);
 }
+
+/** @param seed - Global landscape address seed.
+ * @param p - Signed, world-space survey (metres).
+ * @param context - Local climate, density and detail.
+ * @returns Wet meadow and scrub potential between the last built frontages
+ * and the unmodified biome. Roots, distant canopy and road-level soil read
+ * this one field. No dependency on camera, page ownership, or draw order. */
+export function edgeCover(
+  seed: number,
+  p: XZ &
+    Pick<
+      Knot,
+      "road" | "sea" | "wet" | "urban" | "urbanity" | "settlement" | "field"
+    >,
+  context?: Context,
+): number {
+  const d = Math.min(p.urban, p.settlement);
+  if (
+    d <= -13 ||
+    d >= 90 ||
+    p.road <= 2.6 ||
+    p.sea <= 31 ||
+    p.wet <= 2.5 ||
+    p.field <= 0 ||
+    context?.density === 0 ||
+    context?.urbanDetail === 0
+  )
+    return 0;
+  const verge = (1 - fade(d + 13, 21)) * fade(d - 38, 52);
+  const dry =
+    (1 - fade(p.wet - 2.5, 6)) *
+    (1 - fade(p.sea - 31, 8)) *
+    (1 - fade(p.field, 6));
+  const opening = (1 - fade(p.road - 2.6, 4.8)) * (1 - 0.78 * p.urbanity);
+  // One broad habitat, broken by narrower swales. The gate prevents
+  // a circular hedge around every city in otherwise open pasture.
+  const moisture =
+    noise(seed ^ 899, p.x, p.z, 48) + 0.45 * noise(seed ^ 989, p.x, p.z, 14);
+  const habitat = 0.18 + 0.82 * fade(0.56 - moisture, 1.1);
+  return (
+    verge *
+    dry *
+    opening *
+    habitat *
+    (context?.urbanDetail ?? 1) *
+    Math.min(1, 0.36 + (context?.density ?? 0.63))
+  );
+}

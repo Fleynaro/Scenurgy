@@ -1,6 +1,6 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { cultivation, tilled } from "./cultivation";
-import { verges } from "./meadow";
+import { edgeCover, verges } from "./meadow";
 import { aggregate } from "./aggregate";
 import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
@@ -35,8 +35,12 @@ export function pigment(
   // uninterrupted lawn. Earthier settlement yards and old streets blend
   // independently of the water, frost and vegetation masks.
   const town = Math.max(p.urbanity, fade(p.settlement, 12));
+  const edge = Math.min(p.urban, p.settlement);
+  const margin = edge > -13 && edge < 90;
   const context =
-    town || hasSeasonalSnow || p.field < 0 ? contextAt?.(p) : undefined;
+    town || hasSeasonalSnow || p.field < 0 || margin
+      ? contextAt?.(p)
+      : undefined;
   // Material only. Never flatten terrain, replace a water surface or
   // allocate a separate tile mesh for a crop or for each planting row.
   const farm = cultivation(seed, p, p, context?.cultivation);
@@ -52,6 +56,7 @@ export function pigment(
   const modern = context?.era === "medieval" ? 0 : 1;
   const urban = p.urbanity * modern;
   const verge = town ? verges(seed, p, context) : 0;
+  const hedge = margin ? edgeCover(seed, p, context) * 0.75 : 0;
   const aggregate = [
     0.27 + 0.036 * zone,
     0.258 + 0.033 * zone,
@@ -83,7 +88,12 @@ export function pigment(
     const sod = [0.116, 0.212, 0.078];
     const planted =
       topsoil * (1 - verge) + Number(sod[i]) * verge * (1 + 0.18 * zone);
-    const loam = planted * (1 - bed) + Number(sediment[i]) * bed;
+    // Connect the threshold of a tended lawn to the coarser scrub in
+    // the outskirts, even beyond the last page with individual grasses.
+    const marginSoil =
+      planted * (1 - hedge) +
+      Number([0.085, 0.174, 0.052][i]) * hedge * (1 + 0.24 * zone);
+    const loam = marginSoil * (1 - bed) + Number(sediment[i]) * bed;
     const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
     const snow = Math.max(alpineSnow, dryCover);
     const land = (1 - snow) * stone + snow * Number(ice[i]);
