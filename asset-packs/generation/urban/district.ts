@@ -20,7 +20,7 @@ import type { RoadPiece, StreetLink, Sweep } from "./types";
 import { suburb } from "./suburb";
 import { strokes } from "./strokes";
 
-type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations">;
+type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand">;
 export type SurveyInput = SurveyWindow & {
   /** Look up ground and source vectors at the owner's page. Never a generated
    * page: reading one observer must not enqueue or depend on another worker. */
@@ -167,6 +167,7 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     civic < 0.54 &&
     density >= 0.58 &&
     size >= 480 &&
+    !input.protectedLand?.(boundary) &&
     boundary.every((p, i) => within(zone.points, p, boundary[(i + 1) % 4] ?? p, 1));
   let crossing: Crossing | undefined;
   // Include the furthest socket (~252 m), a 128 m page half-diagonal,

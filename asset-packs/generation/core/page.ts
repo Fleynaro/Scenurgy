@@ -27,7 +27,7 @@ import { horizon } from "./horizon";
 import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
 import { authoredSource, ContextConflict, prepareMap } from "./prepare";
-import { compareId } from "./spatial";
+import { compareId, touches } from "./spatial";
 
 type PageOptions = Readonly<{ providers?: readonly Provider[]; includeDefaults?: boolean }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
@@ -123,8 +123,12 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   const crowns = portraits();
   const resolve = createResolver(
     [...(defaults ? [...routeProviders, ...interiorProviders] : []), ...(options.providers ?? [])],
-    { includeDefaults: defaults },
+    {
+      includeDefaults: defaults,
+      ...(prepared?.map.mode === "exterior" && { domain: "exterior" as const }),
+    },
   );
+  const protection = prepared?.protectedLand ? { protectedLand: prepared.protectedLand } : {};
   // An observer at one end of a long interchange cannot see an obstruction
   // beyond the opposite end of its own feature halo. Read the same bounded
   // source window at the central owner on every observer. This never calls
@@ -134,7 +138,13 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     const page = owner(p);
     const map = prepared.forPage(page);
     const surface = surfaceFor(map, survey);
-    return { map, bounds: pageBounds(page), surface, reservations: caveReservations(map, surface) };
+    return {
+      ...protection,
+      map,
+      bounds: pageBounds(page),
+      surface,
+      reservations: caveReservations(map, surface),
+    };
   }
   // One bounded vector query for the complete transit catchment. This
   // is not page() recursion and never resolves a model or waits on plan().
@@ -143,7 +153,13 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     if (!prepared) throw new Error("Cannot survey an invalid drawing");
     const map = prepared.featuresFor(bounds);
     const surface = surfaceFor(map, survey);
-    return { map, bounds, surface, reservations: [...caveReservations(map, surface), ...sites] };
+    return {
+      ...protection,
+      map,
+      bounds,
+      surface,
+      reservations: [...caveReservations(map, surface), ...sites],
+    };
   }
   let prepass: ReturnType<typeof placeRequired> | undefined;
   async function plan(signal?: AbortSignal): ReturnType<typeof placeRequired> {
@@ -174,7 +190,13 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         const map = sampler.forPage(page);
         const surface = surfaceFor(map, survey);
         const caves = caveReservations(map, surface);
-        const footprint = { map, bounds: pageBounds(page), reservations: caves, surveyAt };
+        const footprint = {
+          ...protection,
+          map,
+          bounds: pageBounds(page),
+          reservations: caves,
+          surveyAt,
+        };
         const authored = [
           ...caves,
           ...streetReservations(footprint, surface, { authoredOnly: true }),
@@ -241,6 +263,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           map,
           bounds,
           lod: job.lod,
+          ...protection,
           contextAt: prepared.contextAt,
           resolve,
           ...(signal ? { signal } : {}),
@@ -279,6 +302,21 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           ]);
         }
         const committedPlan = await plan(signal);
+        // Do not publish an apparently valid survey over a rejected pin.
+        if (
+          committedPlan.failures.length &&
+          (prepared.protectedLand ||
+            prepared.map.features.some(
+              (f) =>
+                f.context?.era === "medieval" ||
+                (f.kind === "point" && f.need?.context?.era === "medieval"),
+            ))
+        ) {
+          const local = committedPlan.failures
+            .map((f) => f.issue)
+            .filter((i) => !i.bounds || touches(i.bounds, bounds));
+          if (local.length) return bad(address, bounds, local);
+        }
         sites = committedPlan.placements.map((p) => p.reservation);
         const reservations = [...caveReservations(map, surface), ...sites];
         if (job.horizon) {

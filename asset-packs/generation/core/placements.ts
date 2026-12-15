@@ -190,6 +190,8 @@ export async function placeRequired(
       failures.push({ obligation: o, issue: params.issue });
       continue;
     }
+    const fixed = o.area ? undefined : compiled.map.features.find((f) => f.id === o.source);
+    const wantsTechnology = (o.need.context?.scifi ?? 0) > 0 || (fixed?.context?.scifi ?? 0) > 0;
     const occurrenceSeed =
       1 + Math.floor(dice(compiled.map.seed, JSON.stringify(["required", o.id])) * 2147483646);
     let done = false;
@@ -202,7 +204,25 @@ export async function placeRequired(
       if (signal?.aborted) break;
       const { surface, blocked } = siteFor(point, !o.area);
       if (surface.waterAt(point) !== undefined) continue;
-      const context = areaContext(compiled.contextAt(point, o.floor), o.need.context);
+      const ambient = compiled.contextAt(point, o.floor);
+      const context = areaContext(ambient, o.need.context);
+      const protectedBy =
+        compiled.protectedLand?.([point]) ?? (ambient.era === "medieval" ? o.source : undefined);
+      if (
+        (protectedBy && context.era !== "medieval") ||
+        (context.era === "medieval" && wantsTechnology)
+      ) {
+        declined = {
+          code: "conflict",
+          message:
+            "Requested " +
+            o.need.classId +
+            " override conflicts with medieval land from " +
+            (protectedBy ?? o.source) +
+            ".",
+        };
+        continue;
+      }
       const request: ResolveRequest = {
         ...o.need,
         id: o.id,
@@ -240,7 +260,12 @@ export async function placeRequired(
         perAsset.set(key, result);
       }
       if (!result.asset) {
-        declined = result.issue;
+        declined = protectedBy
+          ? {
+              ...result.issue,
+              message: result.issue.message + " (medieval land from " + protectedBy + ").",
+            }
+          : result.issue;
         // An unregistered class, explicit provider or unsupported control can't
         // become legal by moving the same request somewhere else.
         if (declined.code === "unsupported") break;
@@ -253,6 +278,16 @@ export async function placeRequired(
       const where = { x: point.x - offset.x, y: 0, z: point.z - offset.z };
       const { bounds, corners } = measure(asset, where, yaw);
       if (o.area && !contained(corners, o.area.points)) continue;
+      // Measure the rotated native envelope, not an authored radius. A
+      // permitted pin just outside a quarter can still overhang the lane.
+      const strict = context.era !== "medieval" && compiled.protectedLand?.(corners);
+      if (strict) {
+        declined = {
+          code: "conflict",
+          message: asset.providerId + " footprint enters medieval land from " + strict + ".",
+        };
+        continue;
+      }
       if (
         blocked.some((r) => overlaps(r.bounds, bounds)) ||
         placements.some((p) => overlaps(p.reservation.bounds, bounds))

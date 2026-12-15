@@ -1,3 +1,4 @@
+import { laneEnvelope } from "../core/era";
 import { riverStreets } from "./river";
 import { depotFootprint } from "./depot";
 import { streetAccess } from "./access";
@@ -327,13 +328,19 @@ export function streets(input: SurveyInput, surface: Surface) {
       for (const piece of spans) fronts.set(piece, edge.district);
   }
   if (pieces.length > 640) throw new RangeError("Active street work exceeds the page budget");
-  const paved = pieces.flatMap((piece) =>
-    intervals(piece)
-      .filter((run) => touches(run.bounds, area))
-      .map((run) => ({ id: piece.id, run })),
-  );
+  // Elect one physical finish for a whole socket assembly in Near and
+  // Horizon. Clip only after the query: a street pivot may be modern while
+  // one end of that same section crosses a thin historical district.
+  const heritage = new Set<string>();
+  const paved = pieces.flatMap((piece) => {
+    const runs = intervals(piece);
+    const land = input.protectedLand;
+    if (land && runs.some(({ a, b, radius }) => land(laneEnvelope(a, b, radius, 0.5))))
+      heritage.add(piece.id);
+    return runs.filter((run) => touches(run.bounds, area)).map((run) => ({ id: piece.id, run }));
+  });
   for (const site of depots) paved.push(depotFootprint(site));
-  return { towns, kept, pieces, issues, paved, depots, fronts };
+  return { towns, kept, pieces, issues, paved, depots, fronts, heritage };
 }
 
 /** @param input - Bounded page atmosphere and obstacles. @param surface - Wet query.

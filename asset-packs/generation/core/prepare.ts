@@ -1,3 +1,4 @@
+import { ContextConflict, historicalLand, corridorIssues, type HistoricLand } from "./era";
 import type {
   Area,
   Bounds,
@@ -314,11 +315,7 @@ function layer(feature: Feature): number {
   return feature.role === "district" || feature.role === "context" ? 1 : 0;
 }
 
-export class ContextConflict extends Error {
-  constructor(readonly issue: Issue) {
-    super(issue.message);
-  }
-}
+export { ContextConflict };
 function contains(feature: Feature, point: XZ): boolean {
   switch (feature.kind) {
     case "area":
@@ -339,6 +336,7 @@ export type Prepared = Readonly<{
   contextAt: (p: XZ, floor?: number, inherited?: Context) => Context;
   featuresFor: (bounds: Bounds) => VectorMap;
   forPage: (page: Page) => VectorMap;
+  protectedLand?: HistoricLand;
   obligations: readonly Obligation[];
   zoningIssues: (bounds: Bounds) => readonly Issue[];
 }>;
@@ -393,6 +391,48 @@ export function prepareMap(input: unknown): {
     if (containCache.size < 4096) containCache.set(key, contained);
     return contained;
   }
+  // Reuse one source precedence rule for single point context and the
+  // separate occupied-land query. A nested district can override a town;
+  // a single fixture must never turn the land underneath it into a district.
+  function choose<T extends Feature>(candidates: readonly T[], key: string, p: XZ): T | undefined {
+    const eligible = candidates
+      .filter((f) => !candidates.some((other) => other !== f && moreSpecific(other, f)))
+      .sort(compareId);
+    const first = eligible[0];
+    if (!first) return;
+    const other = eligible.find((f) => f.context?.[key] !== first.context?.[key]);
+    if (other)
+      throw new ContextConflict({
+        code: "conflict",
+        source: first.id,
+        bounds: pointBounds(p),
+        message:
+          "Incompatible " + key + " in equal-rank contexts " + first.id + " and " + other.id + ".",
+      });
+    return first;
+  }
+  const protectedLand = historicalLand(canonical, (areas, p) => {
+    if (areas.length < 2) return areas[0];
+    const rank = Math.max(...areas.map(layer));
+    const local = areas.filter((a) => layer(a) === rank);
+    const priority = Math.max(...local.map((a) => a.priority ?? 0));
+    return choose(
+      local.filter((a) => (a.priority ?? 0) === priority),
+      "era",
+      p,
+    );
+  });
+  // A hard transit demand is one source, including the parts on distant
+  // owners. Reject it before any observer publishes an orphan section.
+  if (canonical.mode === "exterior") {
+    try {
+      const blocked = corridorIssues(canonical.features, protectedLand);
+      if (blocked.length) return { issues: blocked };
+    } catch (error) {
+      if (error instanceof ContextConflict) return { issues: [error.issue] };
+      throw error;
+    }
+  }
   const contextAt = (p: XZ, floor?: number, inherited?: Context): Context => {
     const scopes = contextual(pointBounds(p)).filter(
       (f) => contains(f, p) && (canonical.mode !== "interior" || (f.floor ?? 0) === (floor ?? 0)),
@@ -419,27 +459,9 @@ export function prepareMap(input: unknown): {
     }
     const effective = { ...canonical.context, ...inherited };
     for (const [key, axis] of axes) {
-      const eligible = axis.candidates
-        .filter((f) => !axis.candidates.some((other) => other !== f && moreSpecific(other, f)))
-        .sort(compareId);
-      const first = eligible[0];
+      const first = choose(axis.candidates, key, p);
       const value = first?.context?.[key];
-      if (!first || value === undefined) continue;
-      const other = eligible.find((f) => f.context?.[key] !== value);
-      if (other)
-        throw new ContextConflict({
-          code: "conflict",
-          source: first.id,
-          bounds: pointBounds(p),
-          message:
-            "Incompatible " +
-            key +
-            " in equal-rank contexts " +
-            first.id +
-            " and " +
-            other.id +
-            ".",
-        });
+      if (value === undefined) continue;
       Object.assign(effective, { [key]: value });
     }
     return effective;
@@ -457,6 +479,7 @@ export function prepareMap(input: unknown): {
       contextAt,
       featuresFor,
       forPage: (page) => featuresFor(pageBounds(page)),
+      ...(protectedLand && { protectedLand }),
       obligations: requirements(canonical),
       zoningIssues: (bounds) => zoning.issues.filter((i) => !i.bounds || touches(i.bounds, bounds)),
     },

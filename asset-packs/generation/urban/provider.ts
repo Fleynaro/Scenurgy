@@ -11,6 +11,7 @@ export const routeProviders: readonly Provider[] = [
   pavingProvider,
   {
     id: "routes:network",
+    eras: ["medieval"],
     classes: ["road", "bridge", "junction", "interchange"],
     build(request) {
       const { route } = request;

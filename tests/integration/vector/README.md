@@ -26,3 +26,7 @@ test-created outlines or designer names.
 - [Modern page pairs](urban-packets.test.ts) compare transfer hashes in
   reverse request order, protected land and actual winter pigment. See
   [the opt-in editor matrix](../../../docs/URBAN_WORLDS_EDITOR_QA.md).
+
+[Era scope](era.test.ts) contrasts a mixed inspection catalog with a protected
+exterior, exact pin and street provenance, narrow intersections and legitimate
+modern neighbours. Run it with `npx vitest run tests/integration/vector/era.test.ts`.

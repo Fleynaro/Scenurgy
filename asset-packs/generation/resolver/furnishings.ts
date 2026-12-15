@@ -63,13 +63,35 @@ function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
 function register(namespace: string, cards: readonly GalleryBuilder[]): Provider[] {
   return cards.map((card) => {
     const id = namespace + "." + card.id;
+    const period: Values | undefined =
+      id === "rural-stock.draw-well"
+        ? { stock: "wood", cover: "tile" }
+        : id === "rural-stock.stock-trough"
+          ? { basin: "stone", base: "stone", plumbing: false, plug: false, lip: false }
+          : undefined;
     return {
       id,
+      ...(period && { eras: ["medieval"] }),
       classes: card.id === "waiting-seats" ? ["bench", card.id] : [card.id],
       async build(r) {
         let values: Values;
         try {
-          values = fixtureValues(card, r);
+          if (period && r.strictEra === "medieval") {
+            // Keep a hard conflict visible instead of snapping the Director's
+            // metal tank or inlet to the period-friendly baseline.
+            const p: Values = { ...period, ...r.params };
+            if (
+              p.stock === "metal" ||
+              p.cover === "metal" ||
+              p.basin === "metal" ||
+              p.base === "metal" ||
+              p.plumbing ||
+              p.plug ||
+              p.lip
+            )
+              return rejection(r, "conflict", id + ": incompatible medieval fittings.");
+            values = fixtureValues(card, { ...r, params: p });
+          } else values = fixtureValues(card, r);
         } catch (error) {
           return rejection(
             r,

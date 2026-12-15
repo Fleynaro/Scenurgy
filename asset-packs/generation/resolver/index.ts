@@ -15,17 +15,22 @@ export const exteriorProviders: readonly Provider[] = [
 
 /**
  * @param providers - Additional trusted offers; identity collisions are errors.
- * @param options - An isolated catalog can replace, rather than augment, built-in stock.
+ * @param options - An isolated catalog may replace stock. Only exterior planning
+ * enforces period declarations; inspection of an arbitrary object is not a
+ * request to build it on protected land.
  * @returns A per-job resolver. Never reuse it after transferring the page's buffers.
  * Native foliage is cohort-based: equal physical inputs share one template despite
  * different occurrence IDs. Never cache third-party, route or level payloads this way.
  */
 export function createResolver(
   providers: readonly Provider[] = [],
-  options: { includeDefaults?: boolean } = {},
+  options: { includeDefaults?: boolean; domain?: "exterior" } = {},
 ): Resolve {
   const defaults = options.includeDefaults !== false;
-  const resolve = registry(defaults ? [...exteriorProviders, ...providers] : providers);
+  const resolve = registry(
+    defaults ? [...exteriorProviders, ...providers] : providers,
+    options.domain,
+  );
   const foreign = new Set(providers.flatMap((provider) => provider.classes));
   const cache = templateCache();
   return async (r) => {

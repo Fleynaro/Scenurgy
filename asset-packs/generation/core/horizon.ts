@@ -58,7 +58,12 @@ export function horizon(
   for (const piece of network.pieces)
     if (inBounds(bounds, piece.at)) {
       signal?.throwIfAborted();
-      batch(piece.at).road(piece, contextAt(piece.at), grade);
+      const context = contextAt(piece.at);
+      batch(piece.at).road(
+        piece,
+        network.heritage.has(piece.id) ? { ...context, era: "medieval" } : context,
+        grade,
+      );
     }
   for (const site of network.depots)
     if (inBounds(bounds, site.at))
@@ -78,7 +83,7 @@ export function horizon(
           if (tree.width <= slot.width * 0.5 + 0.0001 && tree.depth <= slot.depth * 0.5 + 0.0001)
             batch(slot.at).tree(
               slot.id,
-              { ...slot.at, y: slot.y ?? (surface.groundAt(slot.at) + (slot.step ?? 0)) },
+              { ...slot.at, y: slot.y ?? surface.groundAt(slot.at) + (slot.step ?? 0) },
               lot.yaw,
               tree,
             );
@@ -92,7 +97,7 @@ export function horizon(
         const base = offset(slot.at, lot.yaw, 0, porch ? -0.5 : 0);
         batch(slot.at).building(
           slot.id,
-          { ...base, y: slot.y ?? (surface.groundAt(slot.at) + (slot.step ?? 0)) },
+          { ...base, y: slot.y ?? surface.groundAt(slot.at) + (slot.step ?? 0) },
           lot.yaw,
           values,
         );

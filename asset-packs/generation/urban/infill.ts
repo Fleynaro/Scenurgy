@@ -24,7 +24,7 @@ import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
 import { pavementRise } from "./forecourt";
-import { offset, relative } from "./metric";
+import { corners, offset, relative } from "./metric";
 import type { streets } from "./network";
 
 import { pockets, type Kind, type Slot } from "./pockets";
@@ -41,7 +41,7 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
   // Live-work fronts use the ordinary apartment builder with fully resolved
   // pedestrian floors. Avoid parking ramps and anonymous office towers in
   // these narrow addresses on a transit corridor.
-  if (lot.ribbon) {
+  if (lot.ribbon && context.era !== "medieval") {
     const floors = 2 + Math.floor(h * (2 + 3 * centerScore));
     return [
       {
@@ -116,6 +116,29 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
 function divide(lot: Parcel, input: PageInput): Slot[] {
   const { id, at, yaw, width, depth, verge } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
+  // Optional lots do not own the adjoining land. Skip a straddling
+  // modern programme before offering any provider or proxy, including its
+  // forecourt and accessories, not just the building's centre.
+  if (
+    input.protectedLand &&
+    lot.context.era !== "medieval" &&
+    input.protectedLand(
+      corners(
+        offset(at, yaw, 0, (verge + lot.kerbReach) / 2),
+        yaw,
+        Math.max(width, lot.pavingWidth),
+        depth + verge + lot.kerbReach,
+      ),
+    )
+  )
+    return [];
+  if (lot.context.era === "medieval") {
+    const options = zoning(lot, pick);
+    return [
+      { id, at, width, depth, options, step: 0 },
+      ...pockets(lot, input.map.seed, options[0]?.classId ?? "house", 0),
+    ];
+  }
   // On a graded residential frontage only the measured house, attached
   // wing and their graded garden may occupy this reservation.
   if (lot.bank) return riverStock(lot, lot.bank, input.map.seed, pavementRise);
@@ -124,7 +147,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const options = zoning(lot, pick);
   const slots: Slot[] = [];
   const park = openUse(lot, input.map.seed);
-  const rural = lot.village || lot.context.era === "medieval";
+  const rural = lot.village;
   const step = rural ? 0 : pavementRise;
   const landmark = civicFrontage(lot, input.map.seed, input.map.features);
   if (landmark && !park) options.unshift(landmark);
@@ -226,6 +249,10 @@ function stockRequest(
   const { id, width, depth } = slot;
   // Shared street stock comes from a few local suppliers. Its cohort
   // and template key do not change when an adjacent page is evicted.
+  // An unrelated authored point under the eave must not turn a
+  // protected lot into a modern recipe during projection.
+  if (lot.context.era === "medieval" && context.era !== "medieval")
+    context = { ...context, era: "medieval" };
   const kind = option.classId;
   const cohort =
     kind === "public-paving" ||

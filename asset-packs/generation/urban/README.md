@@ -269,3 +269,12 @@ a continuous path along the entire river.
 [Verification](../../../tests/integration/vector/river-bank.test.ts)
 uses actual terrain support, both sides of the water, public curb stations,
 opposite page orders, physical stock vertices and native Near/Far positions.
+
+### Streets across eras
+
+[The route survey](network.ts) checks the swept street intervals before owner
+clipping. A crossing piece receives one continuous unmarked stone finish in
+both native and skyline projection. A modern parcel whose apron would enter
+protected land is omitted; adjacent legal stock stays modern. Residential
+historical stock uses native houses and inns, with optional non-powered
+water points. This does not turn an opt-in district into an indoor layout.

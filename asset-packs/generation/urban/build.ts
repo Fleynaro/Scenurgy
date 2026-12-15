@@ -32,7 +32,9 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
   for (const piece of pieces) {
     const { at, yaw, id, classId, source } = piece;
     const directed =
-      classId === "junction" ? directTraffic(piece, input.contextAt(at), grade) : undefined;
+      classId === "junction" && !plan.heritage.has(id)
+        ? directTraffic(piece, input.contextAt(at), grade)
+        : undefined;
     const route = directed?.route ?? piece.route;
     if (directed) await realizeTraffic(input, piece, directed, instances, issues, dependencies);
     if (!inBounds(input.bounds, at)) {
@@ -70,7 +72,8 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
         continue;
     }
     input.signal?.throwIfAborted();
-    const context = input.contextAt(at);
+    const ambient = input.contextAt(at);
+    const context = plan.heritage.has(id) ? { ...ambient, era: "medieval" } : ambient;
     const result = await input.resolve({
       id,
       classId,

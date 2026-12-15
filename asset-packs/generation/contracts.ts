@@ -1,4 +1,5 @@
 import type { GalleryContactResponse, GalleryMesh } from "@scenurgy/asset-sdk";
+import type { HistoricLand } from "./core/era";
 import type { RouteSpec } from "./urban/types";
 
 export type XZ = Readonly<{ x: number; z: number }>;
@@ -136,6 +137,8 @@ export type ResolveRequest = Need &
     maxWidth?: number;
     maxDepth?: number;
     route?: RouteSpec;
+    /** Resolver-owned construction limit. Never read from a vector Need. */
+    strictEra?: "medieval";
     reserveLods?: true;
     /** Ground-level use from the land-use plan. Never a native facade preset. */
     frontage?: "retail" | "hospitality" | "lobby" | "private" | "service";
@@ -163,6 +166,9 @@ export type Resolve = (request: ResolveRequest) => Promise<Resolved>;
 export type Provider = Readonly<{
   id: string;
   classes: readonly string[];
+  /** Positive opt-ins to restricted exterior eras. An omitted list is not
+   * permission to service restricted sites. Ordinary catalog previews are free. */
+  eras?: readonly string[];
   variableFootprint?: true;
   build: (request: ResolveRequest) => Promise<Resolved>;
 }>;
@@ -206,6 +212,8 @@ export type PageInput = Readonly<{
   bounds: Bounds;
   lod: Lod;
   signal?: AbortSignal;
+  /** Spatial hard limit, tested over the whole occupied shape. */
+  protectedLand?: HistoricLand;
   contextAt: ContextAt;
   resolve: Resolve;
   /** Conservative physical demand for offscreen owners, never for reservation decisions. */

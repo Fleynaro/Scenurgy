@@ -31,3 +31,14 @@ continuous planked benches instead of waiting-room buckets. The role participate
 in template identity. Explicit stock parameters win; direct catalog requests
 without a street role retain their ordinary preset selection. The urban planner
 owns siting and clearance; this adapter only knows how to configure builders.
+
+### Period restrictions
+
+An isolated catalog is for inspection. A generated exterior instead requests
+`createResolver(providers, { domain: "exterior" })`: medieval offers must
+explicitly advertise that capability **before** ranking, fallback or pinning.
+A technology style bias cannot enable powered fittings. A conflicting exact
+component is rejected, not repaired silently. House and rural providers check
+their own low-level controls, while the [land survey](../core/era.ts) protects
+the entire placement. This is a trusted-provider capability contract, not
+geometry recognition for arbitrary third-party assets.

@@ -149,6 +149,15 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     const x = room >= 2.9 ? outer : inner;
     place("light", side * x, 1.2, [{ classId: "street-light" }]);
   }
+  if (rural && lot.context.era === "medieval") {
+    const detail = lot.context.urbanDetail ?? 1;
+    if (detail > 0 && pick("hedge") < 0.65 * detail) plant(side * inner, half);
+    if (band >= 1.65 && half >= 3 && pick("water") < detail * (use === "tavern" ? 0.75 : 0.12))
+      place("water", -side * inner, half, [
+        { classId: band >= 3 && pick("shaft") < 0.28 ? "draw-well" : "stock-trough" },
+      ]);
+    return result;
+  }
   if (rural) {
     if (pick("hedge") < 0.75) plant(side * inner, half);
     if (use === "tavern" || pick("rest") < 0.23) rest(-side * inner, half);

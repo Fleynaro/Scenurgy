@@ -568,6 +568,10 @@ function controls(r: ResolveRequest, stock: Stock): Values {
       };
   }
   const native = stock.decode({ ...common, ...shape, ...r.params });
+  if (r.strictEra === "medieval" && stock.key === "houses") {
+    const fault = incompatibleHouse(native);
+    if (fault) throw new RangeError("Incompatible medieval house controls: " + fault);
+  }
   const season = r.context?.snow ?? 0;
   if (
     season <= 0 ||
@@ -589,6 +593,19 @@ function controls(r: ResolveRequest, stock: Stock): Values {
     : native;
 }
 
+/** @param p - Fully decoded house, including implicit builder defaults.
+ * @returns The first conflicting component. A positive architectural
+ * declaration does not legalise a garage attached by a hard override. */
+function incompatibleHouse(p: Values) {
+  for (const key of ["modern", "scifi", "industrial", "unfinished"] as const)
+    if (Number(p[key]) > 0) return key;
+  if (p.cladding === "metal") return "cladding";
+  if (p.roof === "flat") return "roof";
+  if (p.annex === "garage" || p.annex === "carport") return "annex";
+  if (p.interior) return "interior";
+  return;
+}
+
 /** @param stock - One public building builder and its scalar constraints.
  * @returns A local producer, never a cached preset mesh. */
 function building(stock: Stock): Provider {
@@ -596,6 +613,7 @@ function building(stock: Stock): Provider {
   return {
     id,
     classes: stock.classes,
+    ...(stock.key === "houses" && { eras: ["medieval"] }),
     async build(r) {
       const card = cards.find((c) => c.id === stock.key);
       if (!card)
@@ -676,6 +694,8 @@ export function skylineRecipe(request: ResolveRequest): Values | undefined {
     )
   )
     return;
+  if (request.context?.era === "medieval")
+    request = { ...request, strictEra: "medieval", context: { ...request.context, scifi: 0 } };
   const rank = (stock: Stock) =>
     dice(
       request.seed,
@@ -684,6 +704,7 @@ export function skylineRecipe(request: ResolveRequest): Values | undefined {
   const candidates = stockFamilies
     .filter(
       (stock: Stock) =>
+        (request.context?.era !== "medieval" || stock.key === "houses") &&
         stock.classes.includes(request.classId) &&
         (request.providerId === undefined ||
           request.providerId === "buildings." + stock.key),

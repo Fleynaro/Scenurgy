@@ -5,6 +5,8 @@ import { rejection, assetResult } from "./assets";
 
 /**
  * @param providers - Installed catalog, immutable for one request.
+ * @param domain - Exterior planning enforces period safety. An isolated
+ * gallery is deliberately allowed to inspect otherwise ineligible recipes.
  * @returns A resolver that only attempts compatible producers. Providers
  * neither see other offers nor mutate a shared provisional placement.
  *
@@ -12,7 +14,7 @@ import { rejection, assetResult } from "./assets";
  * array index. Reordering imports or registering an unrelated class must not
  * reshuffle existing residents. An exact provider pin disables substitution.
  */
-export function registry(providers: readonly Provider[]): Resolve {
+export function registry(providers: readonly Provider[], domain?: "exterior"): Resolve {
   const installed = new Set<string>(),
     byClass = new Map<string, Provider[]>();
   for (const provider of providers) {
@@ -29,9 +31,38 @@ export function registry(providers: readonly Provider[]): Resolve {
     if (request.signal?.aborted)
       return rejection(request, "cancelled", "Cancelled before selection");
     const rank = (p: Provider) => dice(request.seed, JSON.stringify([request.classId, p.id]));
-    const candidates = (byClass.get(request.classId) ?? [])
-      .filter((p) => request.providerId === undefined || p.id === request.providerId)
+    const offers = (byClass.get(request.classId) ?? []).filter(
+      (p) => request.providerId === undefined || p.id === request.providerId,
+    );
+    const restricted = domain === "exterior" && request.context?.era === "medieval";
+    // Require positive capability *before* ranking or fallback. Unknown
+    // offers remain unsupported, not falsely presented as conflicting stock.
+    const candidates = offers
+      .filter((p) => !restricted || p.eras?.includes("medieval"))
       .sort((a, b) => rank(b) - rank(a) || (a.id < b.id ? -1 : 1));
+    if (restricted) {
+      if (offers.length && !candidates.length)
+        return rejection(
+          request,
+          "conflict",
+          (request.providerId ?? request.classId) +
+            " has no eligible medieval provider for " +
+            request.classId +
+            ".",
+        );
+      if (
+        request.route?.tram?.length ||
+        request.route?.links.some((s) => s.crossing || s.use || s.transitOnly)
+      )
+        return rejection(
+          request,
+          "conflict",
+          "A motor interchange, marked crossing or tram cannot occupy a medieval street.",
+        );
+      // A style bias can neither admit a modern producer nor force an
+      // electric component. Hard controls remain untouched for validation.
+      request = { ...request, strictEra: "medieval", context: { ...request.context, scifi: 0 } };
+    }
     let failure: Resolved | undefined;
     for (const provider of candidates) {
       const result =

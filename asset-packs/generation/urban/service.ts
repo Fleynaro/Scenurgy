@@ -1,3 +1,4 @@
+import { laneEnvelope } from "../core/era";
 import { hasAlternate } from "./alternate";
 import { crossTown } from "./river-line";
 import { streetAccess } from "./access";
@@ -6,7 +7,7 @@ import type { Surface, XZ } from "../contracts";
 import { boundsOf, dice, inBounds, pointInPolygon } from "../core";
 import { expand, touches } from "../core/spatial";
 import { districts, type District, type Run, type SurveyInput } from "./district";
-import { address, distance, heading, within } from "./metric";
+import { address, corners, distance, heading, within } from "./metric";
 import { station, stitch, strokes, turn } from "./strokes";
 import { depotSite, type Depot } from "./depot";
 
@@ -301,6 +302,19 @@ export function services(input: SurveyInput, surface: Surface, towns: readonly D
             ? { ...window, ...(input.surveyAt && { surveyAt: input.surveyAt }) }
             : { ...input, bounds: region };
           job = design(full, window?.surface ?? surface, town, id);
+          // Do not clip a loop per page. Approve the complete service,
+          // including its dry approaches, turnout and terminal at once.
+          const land = input.protectedLand;
+          if (job && land) {
+            const blocked = (r: Run) => land(laneEnvelope(r.a, r.b, r.width / 2 + 1));
+            if (
+              job.path.some(({ edge }) => blocked(edge)) ||
+              (job.bridge && blocked(job.bridge)) ||
+              (job.depot &&
+                (blocked(job.depot.siding) || land(corners(job.depot.at, job.depot.yaw, 27, 35))))
+            )
+              job = null;
+          }
           if (plans.size >= 48) {
             const oldest = plans.keys().next();
             if (!oldest.done) plans.delete(oldest.value);

@@ -142,7 +142,7 @@ function graph(route: RouteSpec): RoadNetwork {
 /**
  * @param context - Local material axes, independent of the path topology.
  * @returns A common surface for the whole junction. Historical paving loses
- * contemporary line paint; sci-fi accents and wear remain independent axes.
+ * contemporary line paint and electricity even if technical styling is inherited.
  */
 export function finish(context: Context): RoadEdits {
   const age = context.era === "medieval";
@@ -156,7 +156,8 @@ export function finish(context: Context): RoadEdits {
     roughness: 0.93 - 0.18 * value,
     wear: 0.42 * (1 - value),
     stripe: age ? 0 : 0.13,
-    emission: tech * 0.64,
+    emission: age ? 0 : tech * 0.64,
+    ...(age && { edgeLine: 0 }),
     reflectorPitch: 0,
     crackDensity: 0,
     walkPitch: 2.4,
