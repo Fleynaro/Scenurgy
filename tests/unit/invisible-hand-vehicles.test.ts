@@ -1,4 +1,10 @@
 import { createHash } from "node:crypto";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { Scene } from "@babylonjs/core/scene";
+import { bindMechanisms } from "../../apps/client/gallery/interactions/partition";
+import { createInteractionPlayer } from "../../apps/client/gallery/interactions/player";
 import { expect, it } from "vitest";
 import { rotateVector, validateBuiltAsset } from "@scenurgy/asset-sdk";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
@@ -16,6 +22,7 @@ import {
   mttSymbols,
   mttGallery,
   decodeMtt,
+  inspectMttSurvey,
 } from "@scenurgy/star-wars-pack/vehicles/mtt";
 
 type Bank = Awaited<ReturnType<typeof buildMtt>>;
@@ -27,7 +34,7 @@ function probe(
   bank: Bank,
   mode: "contact" | "optics",
   floor = false,
-  view: "front" | "stern" | "port" = "front",
+  view: "front" | "stern" | "port" | "starboard" = "front",
 ) {
   const batches =
     mode === "optics" ? bank.meshes : [{ positions: bank.contact, indices: undefined }];
@@ -53,6 +60,7 @@ function probe(
         y = P[t + 1] ?? NaN,
         d = -(P[t + 2] ?? NaN);
       if (view === "stern") return { x, y, d: -d };
+      if (view === "starboard") return { x: -d, y, d: -x };
       if (view === "port") return { x: -d, y, d: x };
       return floor ? { x, y: d, d: -y } : { x, y, d };
     };
@@ -294,7 +302,20 @@ it("separates all four lobes and leaves the slot in front of each centre hub emp
   }
 });
 
-it("keeps the sloping inlay, cheek caps, stern grille and eight pads spatially distinct", async () => {
+it("preserves the measured source strip inventory and replaces only the sealed front fan", async () => {
+  const report = await inspectMttSurvey();
+  expect(report.digest).toBe(report.stockDigest);
+  expect(report.stockDigest).toBe(
+    "031637a0b4ac6999202e0ea78d7bfdfb55e042dcb0ebd6bd4394ec2d57aee528",
+  );
+  expect(report.vertexCount).toBe(4820);
+  expect(report.triangles).toBe(4353 - 21);
+  expect(report.hatchCorners).toBe(20);
+  expect(report.apertureCorners).toBe(23);
+  expect(report.bytes).toBe(141672);
+});
+
+it("keeps the moving relief, the measured cheek caps, actual recess and eight pads distinct", async () => {
   for (const lod of [0, 1, 2] as const) {
     const ship = await buildMtt(lod);
     expect(ship.extent[2]).toBe(35.94);
@@ -302,35 +323,123 @@ it("keeps the sloping inlay, cheek caps, stern grille and eight pads spatially d
     const front = probe(ship, "optics"),
       hit = probe(ship, "contact");
     let owner = "";
-    expect(
-      front(0.31, 4.1, -50, (p) => {
-        owner = p;
-      }),
-    ).toBeLessThan(-14);
-    expect(owner).toBe("mtt.nose.crest");
+    const pick = (name: string) => {
+      owner = name;
+    };
+    expect(front(0.04, 5.37, -50, pick)).toBeCloseTo(-12.605, 1);
+    expect(owner).toBe("mtt.nose.lid.crest");
+    // Enter from behind the cover. Neither a duplicate cap nor an invisible
+    // contact blocker may obscure the three metre deep service recess.
+    expect(front(0.02, 4.54, -12, pick)).toBeCloseTo(-9.6, 4);
+    expect(owner).toBe("mtt.nose.bay");
+    expect(hit(0.02, 4.54, -12)).toBeCloseTo(-9.6, 4);
     for (const k of [-1, 1]) {
-      expect(
-        front(k * 3.14, 1.26, -50, (p) => {
-          owner = p;
-        }),
-      ).toBeCloseTo(-17.97, 2);
+      expect(front(k * 3.9, 1.23, -50, pick)).toBeCloseTo(-14.12, 1);
       expect(owner).toBe("mtt." + (k < 0 ? "port" : "starboard") + ".cheek.cap");
-      expect(hit(k * 3.14, 1.26)).toBeLessThan(-16);
-      for (const x of [1.92, 5.42]) {
-        expect(front(k * x, 0.045)).toBeCloseTo(hit(k * x, 0.045), 5);
-      }
+      expect(hit(k * 3.9, 1.23)).toBeCloseTo(front(k * 3.9, 1.23), 5);
+      for (const x of [1.92, 5.42]) expect(front(k * x, 0.045)).toBeCloseTo(hit(k * x, 0.045), 5);
     }
     const support = ship.construction.parts.filter((p) => p.type === "star-wars:mtt.part.landing");
     expect(support).toHaveLength(8);
-    // The lower rim is now the aft extremum. The previous witness at
-    // height 2.58 is on the intentionally raked and recessed grate itself.
-    expect(
-      front(0.04, 0.19, 17.96, (p) => {
-        owner = p;
-      }),
-    ).toBeCloseTo(17.97, 5);
-    expect(owner).toBe("mtt.hull.stern");
   }
+});
+
+it("opens the bow before either telescopic stage, leaving its cradle stationary at every LOD", async () => {
+  const p = { scale: 0.58, standHeight: 1.1, length: 29.4, riseRatio: 1.197, rackTravel: 3.32 };
+  for (const lod of [0, 1, 2] as const) {
+    const model = await mttGallery.build({ ...p, lod });
+    const motion = model.mechanisms?.controls.find((c) => c.id === "cargo-bay");
+    if (!motion) throw Error("Missing cargo mechanism");
+    const rows = motion.outputs;
+    const get = (part: string) => rows.find((o) => o.part === "mtt.nose." + part);
+    const cover = get("lid"),
+      carrier = get("rack"),
+      guide = get("glide.port");
+    if (cover?.kind !== "hinge" || guide?.kind !== "translate" || carrier?.kind !== "translate")
+      throw Error("Missing ordered strokes");
+    expect(get("lid.crest")).toEqual({ ...cover, part: "mtt.nose.lid.crest" });
+    expect(cover.pivot[1]).toBeCloseTo((6.68 + p.standHeight) * p.riseRatio * p.scale, 7);
+    expect(cover.radians).toBeLessThan(-1);
+    expect(cover.phase?.[1]).toBe(carrier.phase?.[0]);
+    expect(carrier.phase).toEqual(guide.phase);
+    expect(carrier.delta[2]).toBeCloseTo(((p.rackTravel * p.length) / 35.94) * p.scale, 6);
+    expect(guide.delta[2]).toBeCloseTo(carrier.delta[2] * 0.5, 6);
+    expect(rows.every((x) => !x.part.includes(".bay") && !x.part.includes(".hinge"))).toBe(true);
+  }
+});
+
+it("moves the painted cover as one complete piece and clears the loading path in Models", async () => {
+  const engine = new NullEngine();
+  try {
+    const scene = new Scene(engine);
+    for (const [lod, patch] of [
+      [0, { standHeight: 1.2, rackTravel: 4.1 }],
+      [1, { length: 24, riseRatio: 1.36, lidWidth: 3.1 }],
+      [2, { length: 42, riseRatio: 0.86, lidWidth: 4.81 }],
+    ] as const) {
+      const model = bindMechanisms(await mttGallery.build({ ...patch, lod }));
+      const draws = model.meshes.map((source) => ({ source, mesh: new Mesh(source.part, scene) }));
+      const player = createInteractionPlayer(model.mechanisms, draws, () => {});
+      const control = player.controlForPart("mtt.nose.lid");
+      if (!control) throw Error("No visible cover control");
+      const find = (name: string) => {
+        const row = draws.find(({ source }) =>
+          source.surfaces?.some((r) => r.part === "mtt.nose." + name),
+        );
+        if (!row) throw Error("Missing displayed surface: " + name);
+        return row.mesh;
+      };
+      const rack = find("rack"),
+        slide = find("glide.port"),
+        cover = find("lid");
+      const p = decodeMtt({ ...patch, lod });
+      const tip = new Vector3(0, (4.815 + p.standHeight) * p.riseRatio, (12.7 * p.length) / 35.94);
+      const projected = () => Vector3.TransformCoordinates(tip, cover.computeWorldMatrix(true));
+      player.target(control, 1);
+      player.advance(1.35); // 81 of 150 ticks: fully open before translation.
+      expect(projected().y).toBeGreaterThan(tip.y + 1.4);
+      expect(rack.position.z).toBe(0);
+      const rotation = cover.rotationQuaternion?.asArray();
+      expect(rotation).toBeDefined();
+      for (const name of ["lid.back", "lid.crest"]) {
+        expect(find(name).rotationQuaternion?.asArray()).toEqual(rotation);
+        expect(find(name).position.asArray()).toEqual(cover.position.asArray());
+      }
+      player.advance(2);
+      expect(rack.position.z).toBeCloseTo((p.length * p.rackTravel) / 35.94, 5);
+      expect(slide.position.z).toBeCloseTo(rack.position.z * 0.5, 5);
+      expect(find("bay").position.lengthSquared()).toBe(0);
+      expect(find("hinge").position.lengthSquared()).toBe(0);
+      player.target(control, 0);
+      player.advance(3);
+      expect(player.atRest()).toBe(true);
+      expect(Vector3.Distance(projected(), tip)).toBeLessThan(1e-5);
+      expect(rack.position.lengthSquared()).toBe(0);
+      player.dispose();
+      for (const { mesh } of draws) mesh.dispose();
+    }
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("gives the same archive independent near geometry budgets, without sharing transferable buffers", async () => {
+  const entry = mttGallery.presets[0];
+  if (!entry || !mttGallery.buildGeometry) throw Error("Missing inspection budgets");
+  expect(entry.values.beam).toBe(15.17);
+  expect(entry.values.riseRatio).toBe(1.293);
+  let count = 0;
+  for (const geometryQuality of ["eco", "standard", "high", "ultra"] as const) {
+    const out = await mttGallery.buildGeometry(entry.values, { geometryQuality });
+    const n = out.meshes.reduce((sum, m) => sum + m.indices.length / 3, 0);
+    expect(n).toBeGreaterThan(count);
+    expect(n).toBeLessThan(36000);
+    expect(out.meshes.every((m) => !m.skin && !m.surfaceMap)).toBe(true);
+    count = n;
+  }
+  const a = await buildMtt(),
+    b = await buildMtt();
+  expect(a.meshes[0]?.positions.buffer).not.toBe(b.meshes[0]?.positions.buffer);
 });
 
 it("rejects malformed controls and impossible placements before drawing", async () => {
@@ -406,8 +515,7 @@ it("measures the MTT's raked bezel, recessed grate, slat valleys and four neighb
       const body = await buildMtt(lod, patch);
       const rear = probe(body, "optics", false, "stern"),
         solid = probe(body, "contact", false, "stern");
-      const foot = p.standHeight + 0.19,
-        h = p.skirtRise - 0.19;
+      const centre = p.standHeight + 3.74 + 0.55 * (p.skirtRise - 4.17);
       const count = lod === 0 ? p.grateBars : Math.min(p.grateBars, lod === 1 ? 14 : 8);
       const pitch = p.grateWidth / count;
       let who = "",
@@ -416,37 +524,30 @@ it("measures the MTT's raked bezel, recessed grate, slat valleys and four neighb
         who = id;
         plate = slot;
       };
-      for (const dy of [0.41, h * 0.46, h - 0.64]) {
-        const z = -17.97 + p.sternRake * dy,
-          y = foot + dy;
+      for (const dy of [-0.35, 0, 0.52]) {
+        const z = -16.22 + 0.94 * (p.sternRake - 0.29) + (0.48 + p.sternRake) * dy;
+        const y = centre + dy;
         for (const sign of [-1, 1]) {
           const rim = (x + 0.11) * sign;
-          expect(rear(rim, y, -50, label)).toBeCloseTo(z, 5);
-          expect(who).toBe("mtt.hull.stern");
-          expect(plate).toBe("mtt.hull.stern.gloss");
-          expect(solid(rim, y)).toBeCloseTo(z, 5);
+          expect(rear(rim, y, -50, label)).toBeCloseTo(z - p.grateInset, 4);
+          expect(who).toBe("mtt.hull.stern.surround");
+          expect(plate).toBe("mtt.hull.stern.surround.gloss");
+          expect(solid(rim, y)).toBeCloseTo(z - p.grateInset, 4);
           const rib = sign * (x - pitch * 0.5);
-          expect(rear(rib, y, -50, label)).toBeCloseTo(z + p.grateInset, 5);
+          expect(rear(rib, y, -50, label)).toBeCloseTo(z - 0.068, 4);
           expect(who).toBe("mtt.hull.stern.grate");
-          expect(solid(rib, y)).toBeCloseTo(z + p.grateInset, 5);
-          // Narrow crevices are optical only. The proxy stops at the
-          // grate itself, not at the bezel or the backing plate.
-          expect(rear(sign * (x - pitch), y)).toBeCloseTo(z + p.grateInset + 0.07, 5);
+          expect(solid(rib, y)).toBeCloseTo(z, 4);
+          expect(rear(sign * (x - pitch), y)).toBeCloseTo(z, 4);
         }
-      }
-      if (p.standHeight === 0) {
-        expect(rear(0.04, 2.58, -50, label)).toBeGreaterThan(-17.1);
-        expect(who).toBe("mtt.hull.stern.grate");
       }
       for (const sign of [-1, 1]) {
         for (const i of [0, 1]) {
-          const width = (7.15 - x - 0.253) * 0.415;
-          const panel = sign * (x + 0.253 + 0.198 + width * (i + 0.43));
-          rear(panel, foot + h * 0.5, -50, label);
+          const panel = sign * (3.44 + 1.45 * i);
+          rear(panel, centre - 0.33, -50, label);
           expect(who).toBe(
             "mtt." + (sign < 0 ? "port" : "starboard") + ".skirt.stern." + String(i),
           );
-          expect(plate).toBe(who + ".dark");
+          expect(plate).toBe(who + ".detail");
         }
       }
     }
@@ -465,16 +566,24 @@ it("keeps paired roof openings, two side light panes and both slotted banks on t
       slot = s;
     };
     for (const k of [-1, 1]) {
-      fromTop(k * 1.291, 7.48, -50, hit);
+      fromTop(k * 1.26, 9.515, -50, hit);
       expect(part).toBe("mtt.hull.spine." + (k === 1 ? "starboard" : "port") + ".1.upper");
-      fromTop(k * 3.068, 6.96, -50, hit);
+      fromTop(k * 3.42, 9.515, -50, hit);
       expect(part).toBe("mtt.hull.spine." + (k === 1 ? "starboard" : "port") + ".1.lower");
     }
-    for (const i of [0, 1]) {
-      fromPort(-13.99 + 2.12 * i, 4.59, -50, hit);
-      expect(slot).toBe("mtt.port.skirt.light." + String(i) + ".light");
-      fromPort(i === 0 ? -12.83 : -7.1, 5.22, -50, hit);
-      expect(slot).toBe("mtt.port.skirt.vent." + String(i) + ".2.joint");
+    const fromStarboard = probe(body, "optics", false, "starboard");
+    for (const [id, pick] of [
+      ["port", fromPort],
+      ["starboard", fromStarboard],
+    ] as const) {
+      for (const i of [0, 1]) {
+        pick(-13.12 + 1.36 * i, 3.43, -50, hit);
+        expect(slot).toBe("mtt." + id + ".signal." + String(i) + ".light");
+        pick((i === 0 ? -12.36 : -7.4) + (lod === 2 ? 0.74 : 0), 4.25, -50, hit);
+        expect(slot).toBe(
+          "mtt." + id + ".skirt.vent." + String(i) + (lod === 2 ? ".1.joint" : ".2.joint"),
+        );
+      }
     }
   }
   const closed = await buildMtt(0, { spineVents: 0 });

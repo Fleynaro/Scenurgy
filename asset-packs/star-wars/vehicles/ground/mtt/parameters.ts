@@ -13,6 +13,12 @@ export const sternFields = {
   grateBars: [6, 31, 1, 23, "Vertical grate ribs", "Stern"],
   crestTail: [0, 4.8, 0.01, 4.4, "Rear cap overhang (m)", "Bridge"],
 } as const;
+/** Additional shape controls have explicit migration defaults for both historical recipes. */
+export const drawingFields = {
+  riseRatio: [0.86, 1.36, 0.001, 1, "Vertical drawing scale ×", "Size"],
+  rackTravel: [1.8, 4.1, 0.01, 3.72, "Loading platform stroke (m)", "Front"],
+  panelCount: [3, 9, 1, 6, "Longitudinal armour courses", "Flanks"],
+} as const;
 const ranges = {
   ...common,
   shellTint: color("Transport plating", 0x593a2c),
@@ -49,6 +55,7 @@ const ranges = {
   recessHeight: [0.32, 0.71, 0.01, 0.48, "Rear grille height (m)", "Flanks"],
   grilleCount: [2, 13, 1, 8, "Rear grille cells", "Flanks"],
   ...sternFields,
+  ...drawingFields,
 } as const;
 export type MttControls = Numeric<typeof ranges>;
 export const mttControls = controls(ranges);

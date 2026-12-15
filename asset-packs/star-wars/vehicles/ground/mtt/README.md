@@ -1,113 +1,109 @@
 # MTT · Multi Troop Transport
 
-![MTT · Multi Troop Transport · Trade Federation · Babylon HD, deck](hd.jpg)
+![Trade Federation, parked on the Models inspection deck](hd.jpg)
 
-The deck stripes show the low clearance along the side skirts. Inspect the large curved brow separately from the smaller maintenance recesses.
-
-[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
-
-[Star Wars](../../../README.md) · [Controls](parameters.ts) · [Gallery and placement](index.ts) · [Deck contract](../../../shared/deck-vehicle/README.md) · [Checks](../../../../../tests/unit/invisible-hand-vehicles.test.ts)
+[Star Wars](../../../README.md) · [Controls](parameters.ts) · [Builder and Models card](index.ts) · [Survey compiler](../../../../../tools/mtt-remake/README.md) · [Deck contract](../../../shared/deck-vehicle/README.md) · [Checks](../../../../../tests/unit/invisible-hand-vehicles.test.ts)
 
 Open **Models → Star Wars → MTT** at `/models.html?model=star-wars%2Fmtt`.
-The default is the brown **Trade Federation** exterior, with a high rounded
-brow, sloping inset front, skirted rear body and paired red side indicators.
+This replaces the old loft in the existing `star-wars/mtt` card. The owner's
+two OBJ drawings supply the shape. An offline pass retains the connected
+surfaces and split normals, not the source images, material files or a
+loadable scene. The live builder deforms those surfaces, fits new parts and
+applies procedural materials. No asset server or OBJ loader is needed.
+For a build audit, `await inspectMttSurvey()` reports the vertex and triangle
+counts, both boundary sizes, byte count and recomputed SHA-256 without
+exporting mesh buffers. The [Databank entry](https://www.starwars.com/databank/mtt)
+is the original naming reference; the geometry here comes from the supplied
+archive, not an image reconstruction.
 
-![Squared stern, paired roof vents, side indicators and recessed grille](service-end.jpg)
+![Warm painted plating, three-quarter view](trade-federation.jpg)
 
-![Trade Federation MTT, front plate and raised crest](trade-federation.jpg)
+## The loading bay
 
-The [Star Wars Databank](https://www.starwars.com/databank/mtt) identifies
-the transporter and supplies the nominal 35.94 m length and 10.54 m height.
-Compare the [official side view](https://lumiere-a.akamaihd.net/v1/images/databank_mtt_01_169_efb8a98a.jpeg)
-and the [environment artist's context](https://macemadunusus.artstation.com/projects/OoD8Ry).
-The owner's close-up guided the framing, high brow, flared rear skirts and
-panel colours; the 14.4 m width, clearances and smaller dimensions are artistic
-estimates. The cheeks are closed decorative fairings. There is no working
-mechanism, interior, unloading animation or passage through the front panel.
+Pick the round cover or select **Open loading bay** in the live controls. The cover,
+its reverse, insignia and trim lift together. At 54% the telescopic carrier
+starts to move. The intermediate guide travels half as far as the tray.
+Reversing the slider parks both stages before closing the hatch.
+
+![Transport with the cover raised and loading tray extended](open.jpg)
+![Looking past the loading tray into the lined service opening](inspection.jpg)
+
+The [bow](front.ts) joins the 23-corner cut in the hull to an opaque
+bulkhead and caps the separate 20-corner lid. This is a loading recess,
+not a traversable interior. There are no crew, payload or driving controls.
+The static deck placement and its contact mesh stay in the **parked** pose;
+only Models has this preview motion. A moving cover is not a dynamic door
+collider. Keep the normal Models `bindMechanisms` partition when rendering
+articulation; the raw paint batches intentionally cross the hinge.
 
 ## Two scale choices
 
 ```ts
-import { buildMtt, placeMtt } from "@scenurgy/star-wars-pack/vehicles/mtt";
+import { buildMtt, mttGallery, placeMtt } from "@scenurgy/star-wars-pack/vehicles/mtt";
 
-const fullSize = await buildMtt(0); // 35.94 m, nose toward +Z
+const parked = await buildMtt(0); // Existing hangar envelope, 35.94 m long
+const first = mttGallery.presets[0];
+if (first) {
+  const measured = await mttGallery.build(first.values); // Models proportions, with controls
+}
 const display = await placeMtt("deck.7", [-3, 0, -9], Math.PI / 2, 1, {
-  scale: 0.5, // 17.97 m for a compressed exhibition layout
+  scale: 0.5,
   sideRows: 5,
 });
 ```
 
-`MttBuilder.build` uses the placement signature. `decodeMtt` supplies
-`mttDefaults` for missing values. The browser uses `mttGallery`.
-Use `scale` for a proportional change, not `length` alone. All authored
-stations use a nominal 14.4 × 35.94 m plan. `beam` and `length` stretch
-X and Z about the centre **after** nominal part edits; they also affect
-the footprints. +Y up, +Z forward, yaw about +Y toward +X. The required
-`star-wars:hand.deckMount` v1 sits at the centre of the receiving plane.
-Eight pad faces lie on the deck. At x = ±1.92 m, the three pairs at z =
-−11.08, 4.6 and 12.3 m are 1.24 × 2.78 m. The wider stance at x = ±5.42 m,
-z = −12.1 m has 1.24 × 3.66 m pads. Apply the pad multipliers and both
-scale ratios before checking a receiving floor. The display posts do not
-assert dynamic support capacity.
+The **Trade Federation** Models preset uses `beam=15.17` and
+`riseRatio=1.293`, restoring the source aspect ratio at a length of 35.94 m.
+The default unspecialised deck recipe remains 14.4 × 10.54 × 35.94 m
+(X × Y × Z) for existing hangars. `riseRatio` and `beam` do not alter the length.
+Use `scale` to resize all three axes together.
+
+The first preset spans 15.17 × 13.59 × 35.94 m in Babylon. Its conservative
+13.63 m bounding height includes clearance above the brow.
+
+The origin is the `star-wars:hand.deckMount` v1 socket on the receiving
+plane. +Y is up, +Z points forward and positive yaw turns +Z toward +X.
+Eight rubber shoes sit on the plane. Before stretching, the three pairs
+at X = ±1.92 run along Z = −11.08, 4.6 and 12.3. A wider pair is at
+X = ±5.42, Z = −12.1. The first aft pair measures 1.24 × 3.66 m; the
+others measure 1.24 × 2.78 m before applying the pad multipliers.
 
 ## How the shell is divided
 
-[Sections](sections.ts) loft stations of the form
-`[Z, halfWidth, bottom, top, optionalCenterX]`. A signed power on the unit
-circle changes a rolled rectangle into a softer oval. The [body](body.ts)
-uses the same parameterization for the centre body, raised bridge and
-undercroft. The dark belt crosses a straight segment of the rounded crest,
-so shortening the crest does not detach its trim. The longitudinal rear
-end of the cap is at `crestAft − crestTail`. The Gallery file reader
-accepts the original 41-control schema, retaining the old cap datum
-with zero extra overhang. Current controls add eight independent edits.
+[Sections](sections.ts) deforms 4,820 split corners and 4,332 source
+triangles. The editor scales the crest, shoulders and flared skirts with
+continuous positional influences. It rotates each split normal by the
+change in its face direction before applying the inverse transpose of the
+global stretch. Nominal stations are control points, not a new bounding box
+for each flap. The drawing keeps its original slight asymmetries.
 
-The [stern](stern.ts) uses a continuous squared wrap with a step under each
-flank. Its folded bevels converge towards the shoulders. The aft extremum
-is the lower frame edge at Z = −17.97 m. The edge rises forward at
-`sternRake` metres per metre of height. Its two pairs of dark inspection
-inserts, silver-grey rim, reveal walls, set-back vertical ribs and dark
-backing are separate surfaces. The solid contact slopes with the rim and
-stops at the recessed rib plane, not on top of the bezel. Spaces between
-individual bars add 7 cm optical depth and are not physical openings.
-Polished rim stock includes matching raised shoe collars; narrow scuffed
-edges and uneven colours follow the actual plate boundaries. The rim
-responds to `rimTint`, `wear` and `gloss` without recolouring the front.
+[Plating](spine.ts) clips the service doors, seals, side panes and double
+banks of roof vents to their supporting triangles. Their addresses belong
+to the vehicle, not the paint. For example, `mtt.port.signal.0`,
+`mtt.nose.lid.crest` and `mtt.hull.stern.grate` are distinct pick owners.
+[The stern](stern.ts) has a solid sloped frame and a recessed bed behind the
+individual slats. A contact query sees the bed rather than the gaps between
+the slats. The body has enamel over alloy, exposed rim metal, dark joints
+and separately controlled lenses. Tint, clear coat, scuffing and grain do
+not move the contact surfaces.
 
-The [raised spine](spine.ts) uses a flat top and two inclined bevels.
-Each side carries an upper and lower row of circular reliefs, two banks
-of individual square cells and two red markers above the rear skirt.
-`spineVents=0` removes all circular roof reliefs. `grilleCount` changes
-each side bank; `grateBars` instead controls the aft vertical grille.
-The rear markers and front shoulder lenses have separate optical IDs.
-The sloped strips use the measured local tangent and normal, so changing
-the rise does not leave floating circles or a buried edge.
+![Aft view: recessed slats, ribbed roof and side lights](service-end.jpg)
 
-[Front](front.ts) works in a tilted local frame. Nested rings make the raised
-lip, a closed panel fills the centre and two ribbons define the T-shaped
-relief. The side cover grilles share the slope between adjacent stations.
-The upper portholes, illuminated panels and grid of recesses are distinct
-occurrences with deterministic row-major addresses. A ray can distinguish
-`nose.crest`, `tower.slit`, the two `cheek.cap` parts, each side's signals,
-rear `hull.stern` and each shoe. Paint does not alter the contact triangles.
+**Separatist blue** uses cool paint, a broader hull and denser roof vents.
+**Dusty landing bay** shortens the body and increases wear. **Service
+display** raises the stands and adjusts the crest and side recesses.
 
-**Separatist blue** combines a broad hull, denser roof vents and a wider grille.
-**Dusty landing bay** shortens the transport, changes metal wear and removes
-one side indicator. **Service display** adds taller supports and changes the
-crest and side recesses. The lower-right frame below is a new combination of
-boundary values, not a named style.
-
-![Opposite view, raised service display, blue finish and an extra-wide short body](variants.jpg)
+![Separatist blue in profile](variants.jpg)
 
 ## Editable parameters
 
-Local lengths are in nominal metres before X/Z stretch and display scale.
-The nominal top is 8.3 + `crestHeight` above the hull datum; add
-`standHeight` to obtain deck height before scaling. `cheekGap` is the
-distance from the centreline to **one** cheek. `skirtEnd` is the forward
-tip's Z coordinate. `lidRound` and `crestRound` are exponents: values
-closer to 1 are more rounded. `lightCount=0` omits the upper red panes;
-`cheekGrille=0` omits the two cheek grilles. Colours are packed sRGB.
+The table lists the **deck recipe**, not the overrides of a named preset.
+Gallery imports of older 41- and 49-field recipes receive explicit defaults
+for the newer fields. All distances are nominal metres before stretch and
+display scale. The envelope height is
+`(8.3 + crestHeight + standHeight) × riseRatio × scale`. A side count of
+zero removes that feature. Individual panels and slats simplify at distance.
+Colours are packed sRGB.
 
 | Control        | What changes                       |      Range | Step |   Default |
 | -------------- | ---------------------------------- | ---------: | ---: | --------: |
@@ -155,46 +151,46 @@ closer to 1 are more rounded. `lightCount=0` omits the upper red panes;
 | `rimTint`      | Rear rim and post caps             | RGB 24-bit |    1 | `#69777E` |
 | `spineRise`    | Spine roof bevel rise (m)          |  0.66–1.36 | 0.01 |    `1.04` |
 | `spineVents`   | Roof vents per row                 |        0–7 |    1 |       `4` |
-| `sternRake`    | Rear rake (forward m / vertical m) |  0.12–0.38 | 0.01 |    `0.29` |
+| `sternRake`    | Rake control (relative to source)  |  0.12–0.38 | 0.01 |    `0.29` |
 | `grateWidth`   | Clear grille width (m)             |  3.34–5.12 | 0.01 |    `4.38` |
 | `grateInset`   | Grille recess along Z (m)          |  0.14–0.49 | 0.01 |    `0.27` |
 | `grateBars`    | Vertical grate ribs                |       6–31 |    1 |      `23` |
 | `crestTail`    | Rear cap overhang (m)              |      0–4.8 | 0.01 |     `4.4` |
+| `riseRatio`    | Vertical drawing scale ×           |  0.86–1.36 |0.001 |       `1` |
+| `rackTravel`   | Loading platform stroke (m)        |    1.8–4.1 | 0.01 |    `3.72` |
+| `panelCount`   | Longitudinal armour courses        |        3–9 |    1 |       `6` |
 
 ## LOD and verification
 
-Principal casings use 32 / 20 / 12 angular samples; the inclined front
-uses 40 / 24 / 16. Near-only rim highlights, washers and grille seams
-disappear first; side access latches and roof stamps simplify at distance.
-The rear ribs are capped at 14 and 8 at medium and far levels. Their
-recess, frame, side lights, main cell rows and contact planes remain. The table measures the default standalone instance.
+Near retains the full survey. Mid drops small hardware and Far keeps the
+silhouette, hatch, service indicators, vent banks and display shoes. Stern
+slats are capped at 14 and 8 at Mid and Far. At Near, **Eco**, **Standard**,
+**High** and **Ultra** control treads, clips, slat edges and fasteners
+independently of the texture setting. Contact uses the same full,
+closed survey at all three distances.
 
-| LOD | Vertices | Triangles | Geometry bytes | Draws | Parts | Pick ranges | Range JSON bytes | Contact bytes |
-| --- | -------: | --------: | -------------: | ----: | ----: | ----------: | ---------------: | ------------: |
-| 0   |   17,494 |     7,984 |        467,760 |    11 |   146 |         357 |           37,698 |        14,688 |
-| 1   |   10,030 |     4,584 |        268,224 |    11 |   146 |         271 |           28,234 |        14,688 |
-| 2   |    6,390 |     2,896 |        170,736 |    11 |   142 |         217 |           22,261 |        14,688 |
+The following counts are from the **Trade Federation** recipe, Standard
+geometry. They count raw builder batches before the Models worker separates
+moving and stationary owners, not draw calls for the entire lit scene.
 
-![Matched near, medium and far views, then rear, front and top checks](inspection.jpg)
+| LOD | Triangles | Geometry bytes | Batches | Parts | Pick ranges | Contact bytes |
+| --- | --------: | -------------: | ------: | ----: | ----------: | ------------: |
+| 0 | 7,508 | 547,512 | 11 | 263 | 407 | 169,164 |
+| 1 | 6,606 | 493,284 | 11 | 247 | 332 | 169,164 |
+| 2 | 4,927 | 369,234 | 11 | 124 | 157 | 169,164 |
 
-Geometry bytes count typed positions, normals and indices only. Range JSON
-is the compact serialization of the flat pick ranges; parent prefixes cost
-extra. Independent static contact is the same across the three levels.
+Run `npx vitest run tests/unit/invisible-hand-vehicles.test.ts tests/unit/invisible-hand-hangar-placement.test.ts`
+to check stock integrity, the SDK assembly, surface rays, deck placement,
+mixed slider limits and the opening sequence. For the gallery overview see
+[Native Gallery review](../../README.md#native-gallery-review). All images
+use native Babylon in Chromium with HD materials, the studio deck and no
+grid, at 1536 × 864. The first image uses Standard geometry; the remaining
+views use Ultra. They show Near geometry, not a frame-time benchmark.
 
-Run `npx vitest run tests/unit/invisible-hand-vehicles.test.ts` at the repository
-root for direct SDK validation, optical and physical triangle probes, rotated
-placement, parameter extremes and other unlisted mixtures. Use `npm run dev`
-and the model URL above for visual review. These are actual 1344 × 854
-Babylon.js Gallery viewer draws under Chromium WebGL2 / SwiftShader, studio
-light at 1 and grid disabled. Contact sheets only tile and resize those
-frames. This is local browser evidence, not a mobile performance test or a
-versioned worker deployment. Exact perspective camera settings:
-
-- Rear: eye [−23, 13.7, −24.5] toward [0, 2.48, −2.96], vertical FOV 0.82 rad.
-- Front: [−22, 10.98, 42] toward [0, 4.97, 1.21], FOV 0.462.
-- Rear LOD comparison: [−25, 15.2, −23] toward [0, 4.44, −3.45], FOV 0.835.
-- Opposite: [28, 11.6, 47.9] toward [0, 4.99, 1.28], FOV 0.426.
-- Raised display: [38, 13, −35] toward [0, 6.02, 0], FOV 0.58.
-- Blue: [35, 14, 35] toward [0, 5, 0], FOV 0.564.
-- Extra-wide stress case: [28, 12, 37] toward [0, 5.3, 0], FOV 0.53.
-  Set `beam=19, length=24, sideColumns=5, sideRows=5, visorHeight=0.49, lidRound=0.92, cheekRadius=1.41, lightCount=3, skirtRise=4.95, crestHeight=1.25` over the defaults.
+| Image | Preset | Eye → target | Vertical FOV (rad) | Bay |
+| --- | --- | --- | ---: | --- |
+| trade-federation.jpg | Trade Federation | [-29, 10.4, 36] → [0, 5, 2.1] | 0.6 | Closed |
+| service-end.jpg | Trade Federation | [24, 14, -35] → [0, 4, -5] | 0.62 | Closed |
+| variants.jpg | Separatist blue | [42, 7.1, 3.5] → [0, 4.5, 0] | 0.57 | Closed |
+| inspection.jpg | Service display | [-3.9, 6.05, 23.4] → [0, 6.45, 12.4] | 0.57 | Open |
+| open.jpg | Trade Federation | [-17.4, 9.55, 29.2] → [0, 6.42, 5.9] | 0.64 | Open |

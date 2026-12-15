@@ -10,6 +10,7 @@
 
 [Provider fixture commands](provider-fixtures/README.md) select a real builder/case, check independent headless geometry and run isolated production Chromium capture for human review without accepting baselines.
 [Private Lambda mesh intake](lambda-remake/README.md) verifies one owner-supplied GLB offline.
+[MTT source compiler](mtt-remake/README.md) recovers the articulated deck transport from two private OBJ members.
 
 [Human-base extraction](human-bases/README.md) reproduces the attributed CC0 Studio source cages and optional anatomical data offline.
 
