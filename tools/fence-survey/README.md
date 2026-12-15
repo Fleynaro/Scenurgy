@@ -38,3 +38,28 @@ No-digest timing, in execution order. Startup is separate from the next four cha
 | B3 | 2885 | 3992 | 7602 | 4605 | 367 | 363 |
 
 First two pairs had concurrent jobs: pooled RTT p50/p95/p99 A→B 190/1576/3043→199/1090/1710 ms. Final A/B repeat after the other heavy suite ended: 150/1882/2275→99/770/817 ms. Host load still declined 10.26→9.16, so this was not an isolated benchmark. Total wall and CPU for changes fell in all pairs. Startup and peak RSS were inconsistent. **Do not infer a browser speedup or change production defaults based on this result.**
+
+## Browser check: keep the candidate experimental
+
+[Matched flight data](browser-summary.json) for a separate four-run Chromium check. Same five Mid windows as above, Single page, horizon disabled, HD, Aerial → Fly, Shift+D, 900 × 620 viewport. Each arm used a clean Playwright browser process on the same SwiftShader renderer. The stock material setup ran throughout. A uses the original source, B changes **only** the canonical writer. Unlike the earlier PBR experiment, the two arms have different compiled JS; repeated builds of each arm matched byte-for-byte.
+
+From a full checkout with `npm ci`, Playwright Chromium, Node 22, Python 3, GNU patch and Linux procfs, use a new output directory. The diagnostic observer must be present in Git history: fetch `experiment/stream-current-urban` if necessary. No Git branch is changed by the [runner](browser.sh).
+
+```sh
+out=$(mktemp -d)
+bash tools/fence-survey/browser.sh "$out" A1 B1 B2 A2
+node tools/fence-survey/compare-browser.mjs "$out" A1 B1 B2 A2
+```
+
+The runner pins world source `57a06b14cd5a78187db58f99d17c2fdfbbbc011a`, writer B `7adea597e2b9fb241f53c33a21a4cbba26cfd870` and observer `f31d13fc4779b282b864c80ce9c86bc0015896b5`. The [probe patch](observe-workers.patch) forces ordinary PBR setup and measures job round trips without changing requests. [Comparison](compare-browser.mjs) rejects differences in browser, renderer, starting and first-submitted poses, page bytes, classes, instance/part signatures, owner inventory, process counts or fixed-view PNG. Browser inventory is a structural check, not a digest of every vertex; the Node route checks typed-array bytes separately.
+
+| Run in order | Click to ready, ms | To last GPU signal, ms | Four holds, ms | Hold p50 / max, ms | Camera tick p95, ms | Browser peak PSS, MiB | Host load range |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A1 | 10182 | 46765 | 17681 | 3247 / 5842 | 550 | 773 | 9.19–10.66 |
+| B1 | 12148 | 43746 | 12166 | 2915 / 3349 | 756 | 728 | 9.01–11.28 |
+| B2 | 10802 | 57110 | 16920 | 4517 / 4915 | 610 | 691 | 9.12–12.56 |
+| A2 | 18384 | 57337 | 19653 | 3583 / 9538 | 449 | 816 | 11.03–15.35 |
+
+The last signal is a nonblocking GPU work-ready poll after input, **not** compositor display. A hold starts at the first constrained update and stops at release or lease commit; p95 is the maximum for four observations. PSS samples cover the Chromium tree from first ready through that final poll, not VRAM. Host load is the observed initial and highest one-minute load, not CPU utilization.
+
+All 16 handoffs and fixed-camera PNGs matched. B reduced total holds and peak PSS in both pairs, but camera tick p95 grew, B1 startup regressed, and a busy host affected A2. The second pair had almost identical full flight duration. The more robust finding is that dispatch preceded the first constrained update by only **0–3.5 ms** in all 16 handoffs. A Single page without horizon has no current prefetch lead. Test earlier dispatch separately from this writer; do not extrapolate to neighbourhood or horizon modes.

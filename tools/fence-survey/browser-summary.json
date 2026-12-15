@@ -1,0 +1,690 @@
+{
+  "bundles": {
+    "A": [
+      "71e504f8ef50f353dea6fe4b643929a29d4758ec37e05ba28197bbf4d69963e7",
+      "a6ef0e18736ce5f0b1768e0a760b893d0f3115453e7bed968a634837990c7783"
+    ],
+    "B": [
+      "fefd7fd6ba90c90519e940deac144465020e183906ce2f2ddfe8ecd093e6bb40",
+      "38401dc1b29fd30beeb8c300f301ebf6dac34c110a12f84d87a595a143014b25"
+    ]
+  },
+  "fixture": {
+    "scenario": {
+      "name": "Hillside homes",
+      "x": "-2",
+      "z": "0",
+      "lod": "1",
+      "horizon": "0",
+      "radius": "0",
+      "count": 4
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "chromium": "134.0.6998.35",
+    "processes": {
+      "browser": 1,
+      "zygote": 2,
+      "network.mojom.networkservice": 1,
+      "gpu": 1,
+      "renderer": 1
+    },
+    "start": [
+      "-2:0",
+      "-186.2400,73.8087,84.4800",
+      "-0.081015,-0.954181,-0.288055",
+      900,
+      409
+    ],
+    "windows": [
+      {
+        "page": [
+          -2,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 6890302,
+        "workers": 2,
+        "triangles": 90619,
+        "classes": {
+          "grass": 93,
+          "shrub": 10,
+          "street-light": 6,
+          "house": 6,
+          "fence": 12,
+          "tree": 13,
+          "public-paving": 12,
+          "park-table": 2,
+          "road": 10,
+          "traffic-sign": 6,
+          "junction": 5,
+          "terrain": 1
+        },
+        "yards": 12,
+        "hash": 186687253
+      },
+      {
+        "page": [
+          -1,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 8347174,
+        "workers": 2,
+        "triangles": 132519,
+        "classes": {
+          "grass": 64,
+          "shrub": 5,
+          "park-table": 8,
+          "tree": 28,
+          "house": 11,
+          "fence": 20,
+          "street-light": 6,
+          "public-paving": 13,
+          "road": 5,
+          "traffic-sign": 4,
+          "junction": 2,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 1014983182
+      },
+      {
+        "page": [
+          0,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 12028098,
+        "workers": 2,
+        "triangles": 175611,
+        "classes": {
+          "grass": 23,
+          "house": 16,
+          "park-table": 5,
+          "fence": 21,
+          "tree": 28,
+          "street-light": 10,
+          "public-paving": 19,
+          "shrub": 7,
+          "road": 10,
+          "traffic-sign": 4,
+          "traffic-signal": 2,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 19,
+        "hash": 94967737
+      },
+      {
+        "page": [
+          0,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 10351614,
+        "workers": 2,
+        "triangles": 137667,
+        "classes": {
+          "grass": 36,
+          "shrub": 5,
+          "house": 16,
+          "tree": 20,
+          "street-light": 4,
+          "public-paving": 18,
+          "park-table": 4,
+          "fence": 9,
+          "road": 8,
+          "traffic-signal": 2,
+          "traffic-sign": 4,
+          "junction": 3,
+          "terrain": 1
+        },
+        "yards": 18,
+        "hash": 2527329662
+      },
+      {
+        "page": [
+          1,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 10835322,
+        "workers": 2,
+        "triangles": 155800,
+        "classes": {
+          "house": 15,
+          "fence": 20,
+          "tree": 30,
+          "street-light": 9,
+          "public-paving": 21,
+          "grass": 21,
+          "park-table": 3,
+          "shrub": 6,
+          "road": 8,
+          "traffic-sign": 2,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 21,
+        "hash": 63937657
+      }
+    ],
+    "fenceViews": [
+      [
+        -128,
+        73.8087,
+        68.1
+      ],
+      [
+        0,
+        73.8087,
+        32.1
+      ],
+      [
+        114.1333,
+        73.8087,
+        0
+      ],
+      [
+        128,
+        73.8087,
+        -3.9
+      ]
+    ],
+    "fixedView": [
+      "1:-1",
+      900,
+      434,
+      "c0c1adba9a838a775c6d7e30e9ef219611cefac1b59b475f15e3b5709d51a1d8"
+    ]
+  },
+  "ownerDigest": "087bcef48a3e52933a061704585f08c80f693c9a7243aa01be797e25717e07fc",
+  "records": [
+    {
+      "id": "A1",
+      "startup": 10182,
+      "flight": 46764.9,
+      "totalHold": 17680.9,
+      "clipped": {
+        "n": 4,
+        "p50": 3247.1,
+        "p95": 5842.4,
+        "max": 5842.4
+      },
+      "wall": {
+        "n": 4,
+        "p50": 2721,
+        "p95": 3645.9,
+        "max": 3645.9
+      },
+      "packetToGpu": {
+        "n": 4,
+        "p50": 2294,
+        "p95": 3276.4,
+        "max": 3276.4
+      },
+      "pssMiB": 773.1,
+      "rolesAtPeakMiB": {
+        "browser": 39.6,
+        "zygote": 18.1,
+        "network.mojom.networkservice": 24.9,
+        "gpu": 212.5,
+        "renderer": 478
+      },
+      "heapMiB": 83,
+      "hostLoad1m": [
+        9.19,
+        10.66,
+        10.21
+      ],
+      "tick": {
+        "n": 619,
+        "p50": 16.8,
+        "p95": 549.6,
+        "max": 1759.3
+      },
+      "phases": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 2233.3,
+          "centreRtt": 2329.1,
+          "ownerTail": 392.2,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 2721,
+          "packetToCommit": 526.2,
+          "hold": 3247.1,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.3,
+          "firstHoldToPacket": 2720.9
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 2922.4,
+          "centreRtt": 3051,
+          "ownerTail": 466,
+          "ownerCount": 6,
+          "empty": 0,
+          "gateway": 3516.5,
+          "packetToCommit": 2329.2,
+          "hold": 5842.4,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 3.5,
+          "firstHoldToPacket": 3513.2
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 768.9,
+          "centreRtt": 973.7,
+          "ownerTail": 481,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 1454.9,
+          "packetToCommit": 1589.7,
+          "hold": 3044.1,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.2,
+          "firstHoldToPacket": 1454.4
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 2887.5,
+          "centreRtt": 2973.8,
+          "ownerTail": 672.2,
+          "ownerCount": 6,
+          "empty": 1,
+          "gateway": 3645.9,
+          "packetToCommit": 1901.5,
+          "hold": 5547.3,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 3645.8
+        }
+      ]
+    },
+    {
+      "id": "B1",
+      "startup": 12148,
+      "flight": 43746.4,
+      "totalHold": 12165.8,
+      "clipped": {
+        "n": 4,
+        "p50": 2915,
+        "p95": 3349.1,
+        "max": 3349.1
+      },
+      "wall": {
+        "n": 4,
+        "p50": 1918.2,
+        "p95": 2118,
+        "max": 2118
+      },
+      "packetToGpu": {
+        "n": 4,
+        "p50": 2160.2,
+        "p95": 2911.4,
+        "max": 2911.4
+      },
+      "pssMiB": 728,
+      "rolesAtPeakMiB": {
+        "browser": 38.2,
+        "zygote": 18.1,
+        "network.mojom.networkservice": 25.2,
+        "gpu": 211.7,
+        "renderer": 434.8
+      },
+      "heapMiB": 106.1,
+      "hostLoad1m": [
+        9.01,
+        11.28,
+        11.24
+      ],
+      "tick": {
+        "n": 455,
+        "p50": 16.8,
+        "p95": 755.7,
+        "max": 1645.7
+      },
+      "phases": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 1016,
+          "centreRtt": 1105.6,
+          "ownerTail": 813.5,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 1918.2,
+          "packetToCommit": 904.7,
+          "hold": 2823.4,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.2,
+          "firstHoldToPacket": 1918.7
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 1267.9,
+          "centreRtt": 1480.8,
+          "ownerTail": 574.4,
+          "ownerCount": 6,
+          "empty": 0,
+          "gateway": 2055.2,
+          "packetToCommit": 1294.2,
+          "hold": 3349.1,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 2054.9
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 518.2,
+          "centreRtt": 794,
+          "ownerTail": 808.7,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 1596.7,
+          "packetToCommit": 1475.7,
+          "hold": 3078.3,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0,
+          "firstHoldToPacket": 1602.6
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 1253.8,
+          "centreRtt": 1723,
+          "ownerTail": 394.9,
+          "ownerCount": 6,
+          "empty": 1,
+          "gateway": 2118,
+          "packetToCommit": 797.3,
+          "hold": 2915,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 2117.7
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "startup": 10802,
+      "flight": 57110,
+      "totalHold": 16919.9,
+      "clipped": {
+        "n": 4,
+        "p50": 4517.3,
+        "p95": 4914.9,
+        "max": 4914.9
+      },
+      "wall": {
+        "n": 4,
+        "p50": 2321.1,
+        "p95": 3405.2,
+        "max": 3405.2
+      },
+      "packetToGpu": {
+        "n": 4,
+        "p50": 2509.4,
+        "p95": 3924.8,
+        "max": 3924.8
+      },
+      "pssMiB": 690.9,
+      "rolesAtPeakMiB": {
+        "browser": 40.3,
+        "zygote": 18.3,
+        "network.mojom.networkservice": 25.2,
+        "gpu": 211.6,
+        "renderer": 395.4
+      },
+      "heapMiB": 86.3,
+      "hostLoad1m": [
+        9.12,
+        12.56,
+        11.86
+      ],
+      "tick": {
+        "n": 608,
+        "p50": 16.7,
+        "p95": 609.7,
+        "max": 2376.1
+      },
+      "phases": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 1212.8,
+          "centreRtt": 1326.6,
+          "ownerTail": 1001.4,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 2321.1,
+          "packetToCommit": 2193.7,
+          "hold": 4517.3,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.8,
+          "firstHoldToPacket": 2323.6
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 1548.8,
+          "centreRtt": 1752.1,
+          "ownerTail": 1657.4,
+          "ownerCount": 6,
+          "empty": 0,
+          "gateway": 3405.2,
+          "packetToCommit": 1168.8,
+          "hold": 4577.9,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.2,
+          "firstHoldToPacket": 3409.1
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 403.4,
+          "centreRtt": 774.4,
+          "ownerTail": 804,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 1526.6,
+          "packetToCommit": 1344.2,
+          "hold": 2909.8,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0,
+          "firstHoldToPacket": 1565.6
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 1047.1,
+          "centreRtt": 1793.5,
+          "ownerTail": 936.6,
+          "ownerCount": 6,
+          "empty": 1,
+          "gateway": 2721.7,
+          "packetToCommit": 2193.3,
+          "hold": 4914.9,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 2721.6
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "startup": 18384,
+      "flight": 57336.7,
+      "totalHold": 19652.6,
+      "clipped": {
+        "n": 4,
+        "p50": 3583.4,
+        "p95": 9538.3,
+        "max": 9538.3
+      },
+      "wall": {
+        "n": 4,
+        "p50": 2687.4,
+        "p95": 8149.7,
+        "max": 8149.7
+      },
+      "packetToGpu": {
+        "n": 4,
+        "p50": 2089.4,
+        "p95": 3408.3,
+        "max": 3408.3
+      },
+      "pssMiB": 816.4,
+      "rolesAtPeakMiB": {
+        "browser": 39.9,
+        "zygote": 18.2,
+        "network.mojom.networkservice": 25.4,
+        "gpu": 209.6,
+        "renderer": 523.3
+      },
+      "heapMiB": 86.1,
+      "hostLoad1m": [
+        11.03,
+        15.35,
+        15.08
+      ],
+      "tick": {
+        "n": 754,
+        "p50": 16.7,
+        "p95": 449.1,
+        "max": 2599.6
+      },
+      "phases": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 4982.8,
+          "centreRtt": 5796,
+          "ownerTail": 2354.4,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 8149.7,
+          "packetToCommit": 1388.8,
+          "hold": 9538.3,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.6,
+          "firstHoldToPacket": 8149.5
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 2274.5,
+          "centreRtt": 2459,
+          "ownerTail": 689,
+          "ownerCount": 6,
+          "empty": 0,
+          "gateway": 3147.1,
+          "packetToCommit": 1064.4,
+          "hold": 4212.1,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 3147.7
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 719.7,
+          "centreRtt": 900.7,
+          "ownerTail": 641.7,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 1542.4,
+          "packetToCommit": 776.5,
+          "hold": 2318.8,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 1542.3
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 2195.3,
+          "centreRtt": 2284.3,
+          "ownerTail": 403.2,
+          "ownerCount": 6,
+          "empty": 1,
+          "gateway": 2687.4,
+          "packetToCommit": 896.1,
+          "hold": 3583.4,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 2687.3
+        }
+      ]
+    }
+  ]
+}

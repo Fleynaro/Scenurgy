@@ -1,0 +1,62 @@
+--- a/tools/urban-flight/probe.mjs
++++ b/tools/urban-flight/probe.mjs
+@@ -6,6 +6,6 @@
+ const variant = process.argv[2],
+   out = process.env.OUTPUT_DIR ?? ".";
+-if (!["A", "B"].includes(variant)) throw Error("Choose A (stock) or B (atomic)");
++if (!["A", "B"].includes(variant)) throw Error("Choose A (stock) or B (ASCII)");
+ const scenario = {
+   name: process.env.EXAMPLE ?? "Hillside homes",
+   x: process.env.PAGE_X ?? "-2",
+@@ -46,7 +46,42 @@
+     }
+   });
+   await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+-  await page.addInitScript(observe, { atomic: variant === "B", count: scenario.count });
++  // Listen for worker ownership and registry latency without changing
++  // the command, the transfer list, admission checks or the loader.
++  await page.addInitScript(() => {
++    const original = Worker.prototype.postMessage;
++    const pending = new WeakMap();
++    const samples = window.jobSamples = [];
++    let id = 0;
++    Worker.prototype.postMessage = function (...args) {
++      const cmd = args[0];
++      const stamp = cmd?.input?.stamp;
++      if (stamp?.page) {
++        let worker = pending.get(this);
++        if (!worker) {
++          const slot = ++id;
++          worker = { slot, tasks: new Map() };
++          pending.set(this, worker);
++          this.addEventListener("message", ({data}) => {
++            const t = worker.tasks.get(data.id);
++            if (!t) return;
++            t.at = performance.now();
++            t.workerMs = data.output?.elapsedMs;
++            t.instances = data.output?.result?.instances?.length;
++            t.kind = data.kind;
++            samples.push(t);
++            worker.tasks.delete(data.id);
++          }, true);
++        }
++        worker.tasks.set(cmd.id, {
++          slot: worker.slot, epoch: stamp.epoch, x: stamp.page.x, z: stamp.page.z,
++          crop: !!cmd.input.crop, sent: performance.now(),
++        });
++      }
++      return Reflect.apply(original, this, args);
++    };
++  });
++  await page.addInitScript(observe, { atomic: false, count: scenario.count });
+   const origin = process.env.ORIGIN ?? "http://127.0.0.1:5173";
+   await page.goto(origin + "/generation.html?urbanBench=1");
+   const cb = (name, value) => page.getByRole("combobox", { name }).selectOption(value);
+@@ -142,6 +177,7 @@
+     height: c.height,
+     image: c.toDataURL("image/png"),
+   }));
++  writeFileSync(out + "/workers.json", JSON.stringify(await page.evaluate(() => window.jobSamples)));
+   const image = Buffer.from(final.image.split(",")[1], "base64");
+   const { page: last, width, height } = final;
+   const png = createHash("sha256").update(image).digest("hex");
