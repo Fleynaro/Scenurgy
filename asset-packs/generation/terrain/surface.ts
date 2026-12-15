@@ -1,7 +1,7 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { cultivation, tilled } from "./cultivation";
 import { edgeCover, verges } from "./meadow";
-import { aggregate } from "./aggregate";
+import { aggregate, aggregateTint } from "./aggregate";
 import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
 import { fade, noise, outside, PITCH, STAGE } from "./fields";
@@ -476,7 +476,9 @@ export function surfaceMeshes(
         part: "terrain",
         material: "soil",
         ...(!distant && { surfaceMap: aggregate("soil", uv) }),
-        color: [1, 1, 1],
+        // Dropping the stock entirely would brighten the entire survey
+        // by a visible square at the native page boundary, even on flat land.
+        color: distant ? aggregateTint("soil") : [1, 1, 1],
         roughness: 0.94,
         positions: new Float32Array(positions),
         normals: new Float32Array(normals),

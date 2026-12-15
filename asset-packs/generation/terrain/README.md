@@ -123,6 +123,35 @@ plane or flattening a wet channel. Tests check the actual physical cover,
 the queried crest, pigment variance, native material bytes after a real
 transfer and the unchanged apron across era controls.
 
+### Native surface to distant survey
+
+Survey sectors and the coarse apron omit the UV payload and 128² soil
+bitmap. They now use the mean RGB of **only the omitted aggregate** as
+their material tint, not white. This is a per-worker, per-stock constant,
+computed on first use from the immutable byte source in [aggregate](aggregate.ts).
+The [viewer](../../../apps/client/generation/materials.ts) samples a
+gamma-tagged texture in ordinary RGBA8 storage: filtering precedes the
+shader's linear conversion. The fallback material colour goes through an
+equivalent conversion once before multiplying the unmodified linear vertex
+colours. Alpine ice, warm river sediment, grass and hardscape therefore
+retain their distinct local pigments. This approximates the coarsest mip;
+it does not replace detailed texture, grain or dynamic shadowing at distance.
+
+Run `npm exec -- vitest run tests/integration/vector-terrain.test.ts tests/integration/vector/horizon.test.ts`
+for the albedo and shared-lattice gates. Water is a separate material.
+This correction does not change tree proxies or remove geometric LOD jumps.
+
+In a Chromium 134 / SwiftShader check on Metropolis 321 (HD, extent 1,
+geometry 2, horizon 5, Aerial from page −1:0, fourth buffered Shift+D
+handoff), both 900 × 409 copies were at (1280, 243.9462, −247.7), page
+9:−2, 631,057 triangles. On this frame the seam crosses rows 206…345
+at x = round(800 − 0.094 y), measured from the top left. Averaging RGB
+at offsets 2, 3 and 4 pixels on each side, then taking the absolute
+difference per row, median channel steps in 8-bit display values fell
+from (20.67, 22, 14) to (2, 1.67, 1); p95 fell from (25.33, 26.33, 17.33)
+to (6, 5, 3). This measures one grass seam; the integration test also
+checks the colour-space contract on generated snow and riverbank samples.
+
 ## CLI check: can this lake be represented?
 
 Run `npm exec -- vitest run tests/integration/vector-terrain.test.ts -t 'accountable small water bodies'`.
