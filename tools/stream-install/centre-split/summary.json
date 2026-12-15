@@ -1,0 +1,1298 @@
+{
+  "base": "52c3e2f89e6d8570aa42b0c9630760afb3dd0e04",
+  "tree": "c40a69f40c013bfcc071a242bb155529d77604f2",
+  "claims": [
+    [
+      {
+        "key": "-3:-1",
+        "bytes": 127346,
+        "instances": 1
+      },
+      {
+        "key": "-3:0",
+        "bytes": 439820,
+        "instances": 4
+      },
+      {
+        "key": "-3:1",
+        "bytes": 104040,
+        "instances": 1
+      },
+      {
+        "key": "-2:-1",
+        "bytes": 831308,
+        "instances": 6
+      },
+      {
+        "key": "-1:-1",
+        "bytes": 139074,
+        "instances": 1
+      },
+      {
+        "key": "-1:0",
+        "bytes": 660488,
+        "instances": 5
+      }
+    ],
+    [
+      {
+        "key": "-2:0",
+        "bytes": 529926,
+        "instances": 4
+      },
+      {
+        "key": "-1:-1",
+        "bytes": 139074,
+        "instances": 1
+      },
+      {
+        "key": "-1:1",
+        "bytes": 56082,
+        "instances": 1
+      },
+      {
+        "key": "0:-1",
+        "bytes": 600,
+        "instances": 0
+      },
+      {
+        "key": "0:0",
+        "bytes": 1129486,
+        "instances": 8
+      }
+    ],
+    [
+      {
+        "key": "-1:0",
+        "bytes": 817328,
+        "instances": 5
+      },
+      {
+        "key": "0:-1",
+        "bytes": 463748,
+        "instances": 3
+      },
+      {
+        "key": "0:1",
+        "bytes": 528900,
+        "instances": 4
+      },
+      {
+        "key": "1:-1",
+        "bytes": 600,
+        "instances": 0
+      },
+      {
+        "key": "1:0",
+        "bytes": 1052214,
+        "instances": 8
+      },
+      {
+        "key": "1:1",
+        "bytes": 285568,
+        "instances": 2
+      }
+    ],
+    [
+      {
+        "key": "-1:-1",
+        "bytes": 739704,
+        "instances": 6
+      },
+      {
+        "key": "0:-2",
+        "bytes": 1146348,
+        "instances": 7
+      },
+      {
+        "key": "0:0",
+        "bytes": 643354,
+        "instances": 5
+      },
+      {
+        "key": "1:-1",
+        "bytes": 257204,
+        "instances": 2
+      },
+      {
+        "key": "1:0",
+        "bytes": 600,
+        "instances": 0
+      }
+    ],
+    [
+      {
+        "key": "0:-1",
+        "bytes": 158636,
+        "instances": 1
+      },
+      {
+        "key": "1:-2",
+        "bytes": 963536,
+        "instances": 6
+      },
+      {
+        "key": "1:0",
+        "bytes": 1147768,
+        "instances": 6
+      },
+      {
+        "key": "2:-2",
+        "bytes": 600,
+        "instances": 0
+      },
+      {
+        "key": "2:-1",
+        "bytes": 714596,
+        "instances": 8
+      },
+      {
+        "key": "2:0",
+        "bytes": 165916,
+        "instances": 1
+      }
+    ]
+  ],
+  "node": "v22.16.0",
+  "seed": 909,
+  "units": "worker thread microseconds; exclusive leaf timers, inclusive family timers",
+  "pages": [
+    {
+      "page": {
+        "x": -2,
+        "z": 0
+      },
+      "instances": 361,
+      "bytes": 6307384,
+      "owners": 6,
+      "fingerprint": "ffb7ba1fc9c7bd04d4d52814acfd874831b75be3c9ef914d17dd1687de3ed552",
+      "centralInstances": 343,
+      "centralBytes": 4005308,
+      "slot": 1,
+      "workerCPU": {
+        "plan": 15236,
+        "required": 0,
+        "streets": 207771,
+        "urban": 1046195,
+        "terrain": 527020,
+        "result": 7870,
+        "sky": 0,
+        "admitted": 36023,
+        "cloned": 16053,
+        "channels": 3989,
+        "post": 14519
+      },
+      "threadUs": 1874676,
+      "providerUs": 1023871,
+      "canonicalUs": 230530
+    },
+    {
+      "page": {
+        "x": -1,
+        "z": 0
+      },
+      "instances": 311,
+      "bytes": 8160486,
+      "owners": 5,
+      "fingerprint": "1e78daa1c0b830912d1725a2a67ab304c33ead5ef59b1bdcbd3adba51c800dc1",
+      "centralInstances": 297,
+      "centralBytes": 6305122,
+      "slot": 1,
+      "workerCPU": {
+        "plan": 0,
+        "required": 0,
+        "streets": 75360,
+        "urban": 1229151,
+        "terrain": 31800,
+        "result": 7995,
+        "sky": 0,
+        "admitted": 26565,
+        "cloned": 15992,
+        "channels": 0,
+        "post": 3994
+      },
+      "threadUs": 1390857,
+      "providerUs": 1105304,
+      "canonicalUs": 380281
+    },
+    {
+      "page": {
+        "x": 0,
+        "z": 0
+      },
+      "instances": 168,
+      "bytes": 10916344,
+      "owners": 6,
+      "fingerprint": "1af4bf157bc9aaa14dfae30ae0ce162723963a9a6ab020b01907c5f379cfc848",
+      "centralInstances": 146,
+      "centralBytes": 7767790,
+      "slot": 1,
+      "workerCPU": {
+        "plan": 0,
+        "required": 0,
+        "streets": 157216,
+        "urban": 1010155,
+        "terrain": 43674,
+        "result": 4000,
+        "sky": 0,
+        "admitted": 51587,
+        "cloned": 23993,
+        "channels": 4000,
+        "post": 4004
+      },
+      "threadUs": 1298629,
+      "providerUs": 993997,
+      "canonicalUs": 371011
+    },
+    {
+      "page": {
+        "x": 0,
+        "z": -1
+      },
+      "instances": 204,
+      "bytes": 7981722,
+      "owners": 5,
+      "fingerprint": "6cfa44e042a19e2db41798a3ca37fc3c7e2c0543d147d596bf2cf2e8a44d108c",
+      "centralInstances": 184,
+      "centralBytes": 5194316,
+      "slot": 1,
+      "workerCPU": {
+        "plan": 8748,
+        "required": 0,
+        "streets": 93975,
+        "urban": 306174,
+        "terrain": 35764,
+        "result": 6699,
+        "sky": 0,
+        "admitted": 27913,
+        "cloned": 31994,
+        "channels": 0,
+        "post": 3999
+      },
+      "threadUs": 515266,
+      "providerUs": 197347,
+      "canonicalUs": 48269
+    },
+    {
+      "page": {
+        "x": 1,
+        "z": -1
+      },
+      "instances": 164,
+      "bytes": 9583568,
+      "owners": 6,
+      "fingerprint": "d5a6d716d7309199ab75eb33eec443e6c2737405bc132ccb2dada8a4587822df",
+      "centralInstances": 142,
+      "centralBytes": 6432320,
+      "slot": 1,
+      "workerCPU": {
+        "plan": 0,
+        "required": 0,
+        "streets": 49734,
+        "urban": 698049,
+        "terrain": 30784,
+        "result": 4221,
+        "sky": 0,
+        "admitted": 43464,
+        "cloned": 15989,
+        "channels": 0,
+        "post": 8005
+      },
+      "threadUs": 850246,
+      "providerUs": 622411,
+      "canonicalUs": 239534
+    }
+  ],
+  "cold": {
+    "jobs": 1,
+    "threadUs": 1874676,
+    "phaseUs": {
+      "plan": 15236,
+      "required": 0,
+      "streets": 207771,
+      "urban": 1046195,
+      "terrain": 527020,
+      "result": 7870,
+      "sky": 0,
+      "admitted": 36023,
+      "cloned": 16053,
+      "channels": 3989,
+      "post": 14519
+    },
+    "resolved": {
+      "traffic-sign": {
+        "n": 5,
+        "us": 65475
+      },
+      "junction": {
+        "n": 5,
+        "us": 43805
+      },
+      "road": {
+        "n": 3,
+        "us": 35314
+      },
+      "house": {
+        "n": 4,
+        "us": 61170
+      },
+      "public-paving": {
+        "n": 5,
+        "us": 17037
+      },
+      "tree": {
+        "n": 17,
+        "us": 424675
+      },
+      "fence": {
+        "n": 9,
+        "us": 322281
+      },
+      "shrub": {
+        "n": 11,
+        "us": 33997
+      },
+      "street-light": {
+        "n": 5,
+        "us": 15730
+      },
+      "park-table": {
+        "n": 1,
+        "us": 23720
+      },
+      "grass": {
+        "n": 96,
+        "us": 3638
+      }
+    },
+    "providers": {
+      "streetscape.traffic-sign": {
+        "n": 2,
+        "us": 65475
+      },
+      "routes:network": {
+        "n": 8,
+        "us": 79119
+      },
+      "buildings.houses": {
+        "n": 4,
+        "us": 51248
+      },
+      "base.public-paving": {
+        "n": 5,
+        "us": 13037
+      },
+      "nature.branching-tree": {
+        "n": 21,
+        "us": 424675
+      },
+      "streetscape.fence": {
+        "n": 8,
+        "us": 317018
+      },
+      "nature.shrub": {
+        "n": 8,
+        "us": 33997
+      },
+      "streetscape.street-light": {
+        "n": 1,
+        "us": 11944
+      },
+      "streetscape.park-table": {
+        "n": 1,
+        "us": 23720
+      },
+      "nature.grass": {
+        "n": 2,
+        "us": 3638
+      }
+    },
+    "leaf": {
+      "palette": {
+        "n": 16,
+        "us": 7936
+      },
+      "canonical": {
+        "n": 176,
+        "us": 230530
+      },
+      "plan": {
+        "n": 24,
+        "us": 1331
+      },
+      "describe": {
+        "n": 24,
+        "us": 20536
+      },
+      "prepare": {
+        "n": 12,
+        "us": 43625
+      },
+      "validatePrepared": {
+        "n": 12,
+        "us": 0
+      },
+      "emit": {
+        "n": 12,
+        "us": 16515
+      },
+      "build": {
+        "n": 12,
+        "us": 40665
+      },
+      "validateBuilt": {
+        "n": 12,
+        "us": 12002
+      },
+      "project": {
+        "n": 12,
+        "us": 4005
+      },
+      "houseDraft": {
+        "n": 4,
+        "us": 5822
+      },
+      "buildingMesh": {
+        "n": 4,
+        "us": 19580
+      },
+      "treeMesh": {
+        "n": 21,
+        "us": 62286
+      },
+      "atlas": {
+        "n": 21,
+        "us": 338485
+      }
+    },
+    "perProviderLeaf": {
+      "streetscape.traffic-sign": {
+        "palette": {
+          "n": 2,
+          "us": 3928
+        },
+        "canonical": {
+          "n": 18,
+          "us": 24769
+        },
+        "plan": {
+          "n": 4,
+          "us": 1035
+        },
+        "describe": {
+          "n": 4,
+          "us": 6784
+        },
+        "prepare": {
+          "n": 2,
+          "us": 4707
+        },
+        "validatePrepared": {
+          "n": 2,
+          "us": 0
+        },
+        "emit": {
+          "n": 2,
+          "us": 0
+        },
+        "build": {
+          "n": 2,
+          "us": 3739
+        },
+        "validateBuilt": {
+          "n": 2,
+          "us": 7999
+        },
+        "project": {
+          "n": 2,
+          "us": 4005
+        }
+      },
+      "buildings.houses": {
+        "canonical": {
+          "n": 4,
+          "us": 0
+        },
+        "houseDraft": {
+          "n": 4,
+          "us": 5822
+        },
+        "buildingMesh": {
+          "n": 4,
+          "us": 19580
+        },
+        "palette": {
+          "n": 4,
+          "us": 4008
+        }
+      },
+      "nature.branching-tree": {
+        "treeMesh": {
+          "n": 21,
+          "us": 62286
+        },
+        "atlas": {
+          "n": 21,
+          "us": 338485
+        }
+      },
+      "streetscape.fence": {
+        "canonical": {
+          "n": 136,
+          "us": 183512
+        },
+        "palette": {
+          "n": 8,
+          "us": 0
+        },
+        "plan": {
+          "n": 16,
+          "us": 0
+        },
+        "describe": {
+          "n": 16,
+          "us": 13752
+        },
+        "prepare": {
+          "n": 8,
+          "us": 32593
+        },
+        "validatePrepared": {
+          "n": 8,
+          "us": 0
+        },
+        "emit": {
+          "n": 8,
+          "us": 16515
+        },
+        "build": {
+          "n": 8,
+          "us": 34331
+        },
+        "validateBuilt": {
+          "n": 8,
+          "us": 4003
+        },
+        "project": {
+          "n": 8,
+          "us": 0
+        }
+      },
+      "streetscape.street-light": {
+        "palette": {
+          "n": 1,
+          "us": 0
+        },
+        "canonical": {
+          "n": 9,
+          "us": 8931
+        },
+        "plan": {
+          "n": 2,
+          "us": 0
+        },
+        "describe": {
+          "n": 2,
+          "us": 0
+        },
+        "prepare": {
+          "n": 1,
+          "us": 1803
+        },
+        "validatePrepared": {
+          "n": 1,
+          "us": 0
+        },
+        "emit": {
+          "n": 1,
+          "us": 0
+        },
+        "build": {
+          "n": 1,
+          "us": 173
+        },
+        "validateBuilt": {
+          "n": 1,
+          "us": 0
+        },
+        "project": {
+          "n": 1,
+          "us": 0
+        }
+      },
+      "streetscape.park-table": {
+        "palette": {
+          "n": 1,
+          "us": 0
+        },
+        "canonical": {
+          "n": 9,
+          "us": 13318
+        },
+        "plan": {
+          "n": 2,
+          "us": 296
+        },
+        "describe": {
+          "n": 2,
+          "us": 0
+        },
+        "prepare": {
+          "n": 1,
+          "us": 4522
+        },
+        "validatePrepared": {
+          "n": 1,
+          "us": 0
+        },
+        "emit": {
+          "n": 1,
+          "us": 0
+        },
+        "build": {
+          "n": 1,
+          "us": 2422
+        },
+        "validateBuilt": {
+          "n": 1,
+          "us": 0
+        },
+        "project": {
+          "n": 1,
+          "us": 0
+        }
+      }
+    },
+    "residualUs": 1071358,
+    "canonicalByKind": {
+      "streetscape.traffic-sign/other": {
+        "n": 6,
+        "us": 0,
+        "charUnits": 18504
+      },
+      "streetscape.traffic-sign/unsigned": {
+        "n": 2,
+        "us": 0,
+        "charUnits": 26708
+      },
+      "streetscape.traffic-sign/digestInput": {
+        "n": 4,
+        "us": 15103,
+        "charUnits": 53508
+      },
+      "streetscape.traffic-sign/sealed": {
+        "n": 2,
+        "us": 1866,
+        "charUnits": 26860
+      },
+      "streetscape.traffic-sign/construction": {
+        "n": 4,
+        "us": 7800,
+        "charUnits": 50504
+      },
+      "buildings.houses/other": {
+        "n": 4,
+        "us": 0,
+        "charUnits": 376
+      },
+      "streetscape.fence/other": {
+        "n": 88,
+        "us": 8436,
+        "charUnits": 74144
+      },
+      "streetscape.fence/unsigned": {
+        "n": 8,
+        "us": 28518,
+        "charUnits": 253772
+      },
+      "streetscape.fence/digestInput": {
+        "n": 16,
+        "us": 80137,
+        "charUnits": 507912
+      },
+      "streetscape.fence/sealed": {
+        "n": 8,
+        "us": 14704,
+        "charUnits": 254380
+      },
+      "streetscape.fence/construction": {
+        "n": 16,
+        "us": 51717,
+        "charUnits": 493306
+      },
+      "streetscape.street-light/other": {
+        "n": 3,
+        "us": 4000,
+        "charUnits": 9252
+      },
+      "streetscape.street-light/unsigned": {
+        "n": 1,
+        "us": 2459,
+        "charUnits": 11818
+      },
+      "streetscape.street-light/digestInput": {
+        "n": 2,
+        "us": 2472,
+        "charUnits": 23682
+      },
+      "streetscape.street-light/sealed": {
+        "n": 1,
+        "us": 0,
+        "charUnits": 11894
+      },
+      "streetscape.street-light/construction": {
+        "n": 2,
+        "us": 0,
+        "charUnits": 22038
+      },
+      "streetscape.park-table/other": {
+        "n": 3,
+        "us": 0,
+        "charUnits": 9252
+      },
+      "streetscape.park-table/unsigned": {
+        "n": 1,
+        "us": 3963,
+        "charUnits": 19494
+      },
+      "streetscape.park-table/digestInput": {
+        "n": 2,
+        "us": 3875,
+        "charUnits": 39034
+      },
+      "streetscape.park-table/sealed": {
+        "n": 1,
+        "us": 0,
+        "charUnits": 19570
+      },
+      "streetscape.park-table/construction": {
+        "n": 2,
+        "us": 5480,
+        "charUnits": 37834
+      }
+    }
+  },
+  "warm": {
+    "jobs": 4,
+    "threadUs": 4054998,
+    "phaseUs": {
+      "plan": 8748,
+      "required": 0,
+      "streets": 376285,
+      "urban": 3243529,
+      "terrain": 142022,
+      "result": 22915,
+      "sky": 0,
+      "admitted": 149529,
+      "cloned": 87968,
+      "channels": 4000,
+      "post": 20002
+    },
+    "resolved": {
+      "traffic-sign": {
+        "n": 13,
+        "us": 17943
+      },
+      "junction": {
+        "n": 8,
+        "us": 39981
+      },
+      "road": {
+        "n": 18,
+        "us": 117038
+      },
+      "house": {
+        "n": 37,
+        "us": 311466
+      },
+      "public-paving": {
+        "n": 41,
+        "us": 32122
+      },
+      "tree": {
+        "n": 101,
+        "us": 660739
+      },
+      "park-table": {
+        "n": 16,
+        "us": 273998
+      },
+      "fence": {
+        "n": 60,
+        "us": 1399430
+      },
+      "street-light": {
+        "n": 29,
+        "us": 0
+      },
+      "shrub": {
+        "n": 37,
+        "us": 53860
+      },
+      "grass": {
+        "n": 130,
+        "us": 0
+      },
+      "traffic-signal": {
+        "n": 4,
+        "us": 79164
+      }
+    },
+    "providers": {
+      "routes:network": {
+        "n": 26,
+        "us": 153374
+      },
+      "buildings.houses": {
+        "n": 32,
+        "us": 285016
+      },
+      "base.public-paving": {
+        "n": 41,
+        "us": 28034
+      },
+      "streetscape.park-table": {
+        "n": 9,
+        "us": 269919
+      },
+      "streetscape.fence": {
+        "n": 32,
+        "us": 1388594
+      },
+      "nature.branching-tree": {
+        "n": 30,
+        "us": 643155
+      },
+      "nature.shrub": {
+        "n": 9,
+        "us": 53860
+      },
+      "streetscape.traffic-signal": {
+        "n": 2,
+        "us": 79164
+      },
+      "streetscape.traffic-sign": {
+        "n": 1,
+        "us": 17943
+      }
+    },
+    "leaf": {
+      "canonical": {
+        "n": 684,
+        "us": 1039095
+      },
+      "houseDraft": {
+        "n": 32,
+        "us": 13853
+      },
+      "buildingMesh": {
+        "n": 32,
+        "us": 112520
+      },
+      "palette": {
+        "n": 76,
+        "us": 19323
+      },
+      "plan": {
+        "n": 88,
+        "us": 18745
+      },
+      "describe": {
+        "n": 88,
+        "us": 20986
+      },
+      "prepare": {
+        "n": 44,
+        "us": 282303
+      },
+      "validatePrepared": {
+        "n": 44,
+        "us": 27151
+      },
+      "emit": {
+        "n": 44,
+        "us": 61422
+      },
+      "build": {
+        "n": 44,
+        "us": 114682
+      },
+      "validateBuilt": {
+        "n": 44,
+        "us": 33724
+      },
+      "project": {
+        "n": 44,
+        "us": 19275
+      },
+      "treeMesh": {
+        "n": 30,
+        "us": 95433
+      },
+      "atlas": {
+        "n": 30,
+        "us": 522807
+      }
+    },
+    "perProviderLeaf": {
+      "buildings.houses": {
+        "canonical": {
+          "n": 32,
+          "us": 5497
+        },
+        "houseDraft": {
+          "n": 32,
+          "us": 13853
+        },
+        "buildingMesh": {
+          "n": 32,
+          "us": 112520
+        },
+        "palette": {
+          "n": 32,
+          "us": 12020
+        }
+      },
+      "streetscape.park-table": {
+        "palette": {
+          "n": 9,
+          "us": 3835
+        },
+        "canonical": {
+          "n": 81,
+          "us": 147285
+        },
+        "plan": {
+          "n": 18,
+          "us": 860
+        },
+        "describe": {
+          "n": 18,
+          "us": 3269
+        },
+        "prepare": {
+          "n": 9,
+          "us": 55451
+        },
+        "validatePrepared": {
+          "n": 9,
+          "us": 0
+        },
+        "emit": {
+          "n": 9,
+          "us": 7751
+        },
+        "build": {
+          "n": 9,
+          "us": 15387
+        },
+        "validateBuilt": {
+          "n": 9,
+          "us": 7836
+        },
+        "project": {
+          "n": 9,
+          "us": 0
+        }
+      },
+      "streetscape.fence": {
+        "canonical": {
+          "n": 544,
+          "us": 851818
+        },
+        "palette": {
+          "n": 32,
+          "us": 0
+        },
+        "plan": {
+          "n": 64,
+          "us": 15802
+        },
+        "describe": {
+          "n": 64,
+          "us": 16439
+        },
+        "prepare": {
+          "n": 32,
+          "us": 205976
+        },
+        "validatePrepared": {
+          "n": 32,
+          "us": 23147
+        },
+        "emit": {
+          "n": 32,
+          "us": 45756
+        },
+        "build": {
+          "n": 32,
+          "us": 88388
+        },
+        "validateBuilt": {
+          "n": 32,
+          "us": 21890
+        },
+        "project": {
+          "n": 32,
+          "us": 15271
+        }
+      },
+      "nature.branching-tree": {
+        "treeMesh": {
+          "n": 30,
+          "us": 95433
+        },
+        "atlas": {
+          "n": 30,
+          "us": 522807
+        }
+      },
+      "streetscape.traffic-signal": {
+        "palette": {
+          "n": 2,
+          "us": 3468
+        },
+        "canonical": {
+          "n": 18,
+          "us": 31372
+        },
+        "plan": {
+          "n": 4,
+          "us": 1008
+        },
+        "describe": {
+          "n": 4,
+          "us": 1278
+        },
+        "prepare": {
+          "n": 2,
+          "us": 13988
+        },
+        "validatePrepared": {
+          "n": 2,
+          "us": 4004
+        },
+        "emit": {
+          "n": 2,
+          "us": 7915
+        },
+        "build": {
+          "n": 2,
+          "us": 8054
+        },
+        "validateBuilt": {
+          "n": 2,
+          "us": 3998
+        },
+        "project": {
+          "n": 2,
+          "us": 0
+        }
+      },
+      "streetscape.traffic-sign": {
+        "palette": {
+          "n": 1,
+          "us": 0
+        },
+        "canonical": {
+          "n": 9,
+          "us": 3123
+        },
+        "plan": {
+          "n": 2,
+          "us": 1075
+        },
+        "describe": {
+          "n": 2,
+          "us": 0
+        },
+        "prepare": {
+          "n": 1,
+          "us": 6888
+        },
+        "validatePrepared": {
+          "n": 1,
+          "us": 0
+        },
+        "emit": {
+          "n": 1,
+          "us": 0
+        },
+        "build": {
+          "n": 1,
+          "us": 2853
+        },
+        "validateBuilt": {
+          "n": 1,
+          "us": 0
+        },
+        "project": {
+          "n": 1,
+          "us": 4004
+        }
+      }
+    },
+    "residualUs": 1673679,
+    "canonicalByKind": {
+      "buildings.houses/other": {
+        "n": 32,
+        "us": 5497,
+        "charUnits": 3008
+      },
+      "streetscape.park-table/other": {
+        "n": 27,
+        "us": 20347,
+        "charUnits": 83268
+      },
+      "streetscape.park-table/unsigned": {
+        "n": 9,
+        "us": 21996,
+        "charUnits": 148748
+      },
+      "streetscape.park-table/digestInput": {
+        "n": 18,
+        "us": 55519,
+        "charUnits": 297910
+      },
+      "streetscape.park-table/sealed": {
+        "n": 9,
+        "us": 6894,
+        "charUnits": 149432
+      },
+      "streetscape.park-table/construction": {
+        "n": 18,
+        "us": 42529,
+        "charUnits": 287092
+      },
+      "streetscape.fence/other": {
+        "n": 352,
+        "us": 51093,
+        "charUnits": 296576
+      },
+      "streetscape.fence/unsigned": {
+        "n": 32,
+        "us": 145770,
+        "charUnits": 955811
+      },
+      "streetscape.fence/digestInput": {
+        "n": 64,
+        "us": 310300,
+        "charUnits": 1913094
+      },
+      "streetscape.fence/sealed": {
+        "n": 32,
+        "us": 97494,
+        "charUnits": 958243
+      },
+      "streetscape.fence/construction": {
+        "n": 64,
+        "us": 247161,
+        "charUnits": 1854672
+      },
+      "streetscape.traffic-signal/other": {
+        "n": 6,
+        "us": 0,
+        "charUnits": 18504
+      },
+      "streetscape.traffic-signal/unsigned": {
+        "n": 2,
+        "us": 7670,
+        "charUnits": 55312
+      },
+      "streetscape.traffic-signal/digestInput": {
+        "n": 4,
+        "us": 11488,
+        "charUnits": 110716
+      },
+      "streetscape.traffic-signal/sealed": {
+        "n": 2,
+        "us": 4396,
+        "charUnits": 55464
+      },
+      "streetscape.traffic-signal/construction": {
+        "n": 4,
+        "us": 7818,
+        "charUnits": 107660
+      },
+      "streetscape.traffic-sign/other": {
+        "n": 3,
+        "us": 2603,
+        "charUnits": 9252
+      },
+      "streetscape.traffic-sign/unsigned": {
+        "n": 1,
+        "us": 0,
+        "charUnits": 10840
+      },
+      "streetscape.traffic-sign/digestInput": {
+        "n": 2,
+        "us": 0,
+        "charUnits": 21726
+      },
+      "streetscape.traffic-sign/sealed": {
+        "n": 1,
+        "us": 0,
+        "charUnits": 10916
+      },
+      "streetscape.traffic-sign/construction": {
+        "n": 2,
+        "us": 520,
+        "charUnits": 20222
+      }
+    }
+  },
+  "context": [
+    {
+      "peakPss": 360342528,
+      "warmPss": 360342528,
+      "peakRss": 360476672,
+      "load": [
+        2.33,
+        2.33,
+        2.22,
+        2.13,
+        2.13
+      ],
+      "processCpuMs": [
+        17344.71,
+        5803.3,
+        11333.04,
+        2659,
+        6681.79
+      ],
+      "gatewayElapsedMs": [
+        7461.09,
+        3035.07,
+        4761.68,
+        1022.93,
+        3010.71
+      ]
+    },
+    {
+      "peakPss": 354751488,
+      "warmPss": 354751488,
+      "peakRss": 354852864,
+      "load": [
+        2.03,
+        2.03,
+        2.18,
+        2.18,
+        2.18
+      ],
+      "processCpuMs": [
+        9015.71,
+        4529.59,
+        5516.62,
+        3077.69,
+        4323.89
+      ],
+      "gatewayElapsedMs": [
+        4122.72,
+        2183.93,
+        2235.14,
+        1114.9,
+        1719.42
+      ]
+    }
+  ]
+}
