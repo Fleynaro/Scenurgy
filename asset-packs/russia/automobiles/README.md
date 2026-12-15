@@ -7,3 +7,5 @@ survey and equipment to the [common coachbuilder](../../vehicles/automobiles/coa
 Use the same narrow gallery in the garage worker and in Models: seats, handling,
 lighting, closure pivots and fracture ownership come from the actual build.
 An editable preset is just a complete parameter assignment, not a separate vehicle.
+
+- [Lada Niva · Нива 4×4](lada-niva/README.md): classic and low-threshold three-door editions, full-time four-wheel drive, six editable presets.

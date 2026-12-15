@@ -104,6 +104,45 @@ export class Pen {
     }
     return Array.from(this.streams.values(), (s) => s.close());
   }
+  /** Submit an indexed panel without flattening it into three new corners per
+   * triangle. Ranges are still local to a single owner: never weld hinges,
+   * neighbouring stampings, hard edges or separate material slots together.
+   * @param paint - Registered surface finish.
+   * @param points - Asset-space positions for this patch only.
+   * @param normals - One outward direction per corner; length is arbitrary.
+   * @param faces - Wound triples indexing the two parallel input arrays. */
+  indexed(paint: Paint, points: readonly V[], normals: readonly V[], faces: readonly number[]) {
+    if (points.length !== normals.length || faces.length % 3 !== 0)
+      throw RangeError("Invalid indexed panel");
+    if (!faces.length) return;
+    let stream = this.streams.get(paint);
+    if (!stream) {
+      stream = new Stream(paint);
+      this.streams.set(paint, stream);
+    }
+    const base = stream.vertices;
+    const start = stream.indices;
+    if (stream.batch) stream.select(this.owner);
+    stream.vertices += points.length;
+    stream.indices += faces.length;
+    if (!stream.batch) return;
+    const out = stream.batch;
+    for (let j = 0; j < points.length; j++) {
+      const k = (base + j) * 3;
+      const point = points[j],
+        normal = normals[j];
+      if (!point || !normal || (normal[0] === 0 && normal[1] === 0 && normal[2] === 0))
+        throw RangeError("Invalid indexed panel corner");
+      out.positions.set(point, k);
+      out.normals.set(unit(normal), k);
+    }
+    for (let j = 0; j < faces.length; j++) {
+      const i = faces[j];
+      if (i === undefined || !Number.isInteger(i) || i < 0 || i >= points.length)
+        throw RangeError("Invalid panel triangle");
+      out.indices[start + j] = base + i;
+    }
+  }
   /** @param paint - Surface role. @param outward - Any vector in the exterior half space.
    * @param a - First corner. @param b - Next corner. @param c - Third corner.
    * @param d - Fourth corner when the facet is a quad. @param smooth - Optional

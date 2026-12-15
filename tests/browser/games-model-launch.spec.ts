@@ -7,6 +7,7 @@ for (const [model, label, name] of [
   ["russia/vaz-2108", "VAZ-2108 · Самара", /2108/],
   ["russia/vaz-2110", "VAZ-2110 / 2111 / 2112", /2110.*2111.*2112/],
   ["russia/vaz-2114", "VAZ-2114 / 2115 · Самара II", /2114.*2115/],
+  ["russia/lada-niva", "Lada Niva · Нива 4×4", /Niva/],
 ] as const) {
   test(`a built ${model} opens in Games, without losing its provider or geometry budget`, async ({
     page,
