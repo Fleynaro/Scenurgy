@@ -90,6 +90,23 @@ active window. Native decks continue through both dry approaches. The
 signed distance of the hydraulic centreline, not the expanded shoulder box,
 distinguishes crossings from roads near a bank.
 
+[Local river bridges](river.ts) tie two **existing** dry street networks in
+one city together. A station on the full authored river surveys both banks
+once, without requesting another generated page. It ranks short, nearly
+perpendicular alignments by detour and continuity, checks host junction trims,
+neighbouring roads, fixed sites, protected districts, tram beds and depots.
+Each candidate needs at least five connected dry knots on **each** bank.
+The two dry approaches reuse the signed socket cuts; the intervening native
+deck has one continuous bearing rhythm rather than a new pier pattern at
+every 108 m street interval. The local class accepts channels up to 80 m;
+it is not a suspension bridge planner, a lake causeway or a guarantee that
+every channel gets a crossing. A nearby prescribed road or independent
+streetcar crossing takes precedence. The planner never rewrites those
+paths or assigns a tram to an inferred road bridge.
+[Integration witnesses](../../../tests/integration/vector/river-transport.test.ts)
+follow actual sockets on land, measure both shoulders, inspect the supports
+and rail heads in indexed geometry, and reverse the page requests.
+
 [buildUrban](build.ts) returns native instances through the
 [registered adapter](provider.ts), short ground reservations and non-recursive
 owner demand. The service is not a traffic simulator. It declines crowding

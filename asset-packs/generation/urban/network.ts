@@ -1,3 +1,4 @@
+import { riverStreets } from "./river";
 import { depotFootprint } from "./depot";
 import { streetAccess } from "./access";
 import type { Bounds, Issue, Reservation, Surface, XZ } from "../contracts";
@@ -61,7 +62,7 @@ function trim(runs: readonly Run[]) {
 
 /** @param first - Lower survey station. @param last - Upper survey station.
  * @param length - Length of the uncut source chord. @param at - World station evaluator.
- * @param surface - Signed shoreline in metres.
+ * @param surface - Signed shoreline in metres. @param toe - Bearing reach beyond freshwater.
  * @returns Consecutive structural intervals. Detect a crossing at the centre
  * line, then carry the deck over each sloping bank. A wet coarse boundary
  * cannot convert two complete 108 m intervals into an oversized bridge.
@@ -72,11 +73,12 @@ function shore(
   length: number,
   at: (s: number) => XZ,
   surface: Surface,
+  toe = 15.5,
 ) {
   // Marine profiles have a longer, gentler sand shelf than inland water.
   // Only pay for the additional shore survey near a marine crossing.
   const middle = at((first + last) / 2);
-  const bank = (surface.seaDistance?.(middle) ?? Infinity) <= (last - first) / 2 + 35 ? 32 : 15.5,
+  const bank = (surface.seaDistance?.(middle) ?? Infinity) <= (last - first) / 2 + 35 ? 32 : toe,
     minLength = 3;
   const dry = { start: first, end: last, wet: false };
   if (surface.wetDistance(at((first + last) / 2)) > (last - first) / 2 + bank + minLength)
@@ -159,8 +161,8 @@ function runsFor(
 ) {
   const out: RoadPiece[] = [];
   const len = distance(run.a, run.b);
-  const start = nodes.get(station(run.a))?.radius ?? 0,
-    end = nodes.get(station(run.b))?.radius ?? 0;
+  const start = run.overRiver?.[0] ?? nodes.get(station(run.a))?.radius ?? 0,
+    end = run.overRiver?.[1] ?? nodes.get(station(run.b))?.radius ?? 0;
   if (len - start - end < 2) {
     if (hits(area, run))
       issues.push({
@@ -180,7 +182,9 @@ function runsFor(
     upper = distance(base.a, run.b) - end;
   // Only stations within this page halo are enumerated. Both the phase
   // and identifier survive a remote crossing being culled from the map.
-  const unit = upper - lower < 6 ? length + 1 : 108;
+  // Keep the bearing rhythm of a bounded single river span independent of
+  // arbitrary course cuts. Each dry ramp and the deck remain separate assets.
+  const unit = run.overRiver || upper - lower < 6 ? length + 1 : 108;
   const pos = relative(base.a, yaw, interpolate(area.min, area.max, 0.5)).z;
   const reach = distance(area.min, area.max) / 2 + run.radius + 5;
   const lo = Math.max(Math.floor(lower / unit), Math.floor((pos - reach) / unit));
@@ -192,13 +196,15 @@ function runsFor(
     if (left - lower < 3) left = lower;
     if (upper - right < 3) right = upper;
     if (right <= left || !hits(area, sweep(at(left), at(right), run.radius + 0.5))) continue;
-    const intervals = run.hard
-      ? shore(left, right, length, at, surface)
-      : [{ start: left, end: right, wet: false }];
+    const intervals =
+      run.hard || run.overRiver
+        ? shore(left, right, length, at, surface, run.overRiver ? 20 : 15.5)
+        : [{ start: left, end: right, wet: false }];
     for (const span of intervals) {
       const metres = span.end - span.start;
       const a = at(span.start),
         b = at(span.end);
+      if (run.overRiver && !hits(area, sweep(a, b, run.radius + 0.5))) continue;
       const track = tram.get(run);
       const route: RouteSpec = {
         ...(track && { tram: [spanCourse(track, span.start, span.end, lower, upper)] }),
@@ -290,12 +296,9 @@ export function intervals(piece: RoadPiece): Sweep[] {
   return result;
 }
 
-/** @param input - Page-local map and exact obstacle set. @param surface - Shared bed.
- * @returns Local land partition, retained street frontages, and complete
- * native route requests. Owners and their immediate neighbours use precisely
- * the same topology. No mesh buffers are allocated during this stage. */
-export function streets(input: SurveyInput, surface: Surface) {
-  const issues: Issue[] = [];
+/** This survey has no water links of its own. A bridge decision can inspect the
+ * two receiving neighbourhoods without recursing into another bridge or page. */
+function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
   const drawing = strokes(input);
   const { towns, runs, exchanges } = districts(input, surface, drawing);
   const { linked, kept } = stitch(drawing, towns, runs, input, surface);
@@ -327,6 +330,17 @@ export function streets(input: SurveyInput, surface: Surface) {
     issues,
   );
   for (const d of depots) edges.push(d.siding);
+  return { edges, towns, kept, exchanges, area, tram, depots };
+}
+
+/** @param input - Page-local map and exact obstacle set. @param surface - Shared bed.
+ * @returns Local land partition, retained street frontages, and complete
+ * native route requests. Owners and their immediate neighbours use precisely
+ * the same topology. No mesh buffers are allocated during this stage. */
+export function streets(input: SurveyInput, surface: Surface) {
+  const issues: Issue[] = [];
+  const { edges, towns, kept, exchanges, area, tram, depots } = bed(input, surface, issues);
+  if (towns.length) edges.push(...riverStreets(input, surface, bed, trim));
   const nodes = trim(edges);
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {

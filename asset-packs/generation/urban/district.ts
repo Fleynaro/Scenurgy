@@ -36,6 +36,8 @@ export interface Run extends Sweep {
   readonly width: number;
   readonly use?: StreetLink["use"];
   readonly hard?: boolean;
+  /** Owner-surveyed junction setbacks at the two ends of a local river crossing. */
+  readonly overRiver?: readonly [number, number];
   /** Original, uncut address: remote junctions cannot reset a local span. */
   readonly baseline?: { readonly id: string; readonly a: XZ; readonly b: XZ };
   /** Optional T-junction on a through street, not a new route stop. */
