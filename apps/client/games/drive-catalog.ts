@@ -5,6 +5,7 @@ import type { GalleryValues } from "@scenurgy/asset-sdk";
 export const roadModels = {
   "vehicles/modern-car": { title: "Car", passengers: 3 },
   "russia/vaz-2105": { title: "VAZ classics · 2104–2107", passengers: 3 },
+  "russia/vaz-2105-survey": { title: "VAZ-2105 · Survey", passengers: 3 },
   "russia/vaz-2114": { title: "VAZ-2114 / 2115 · Самара II", passengers: 3 },
   "russia/vaz-2108": { title: "VAZ-2108 · Самара", passengers: 3 },
   "russia/vaz-2110": { title: "VAZ-2110 / 2111 / 2112", passengers: 3 },

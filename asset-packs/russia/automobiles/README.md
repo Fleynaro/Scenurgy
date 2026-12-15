@@ -1,6 +1,6 @@
 # Automobiles / Автомобили
 
-[Russia pack](../README.md) · [Models entry point](gallery.ts) · [VAZ-2104 • 2105 • 2106 • 2107](vaz-2105/README.md) · [VAZ-2108 • Samara](vaz-2108/README.md)
+[Russia pack](../README.md) · [VAZ-2105 Survey (non-commercial)](vaz-2105-survey/README.md) · [Models entry point](gallery.ts) · [VAZ-2104 • 2105 • 2106 • 2107](vaz-2105/README.md) · [VAZ-2108 • Samara](vaz-2108/README.md)
 
 This subcategory imports no buildings. Each design supplies its own body
 survey and equipment to the [common coachbuilder](../../vehicles/automobiles/coachbuilder.ts).

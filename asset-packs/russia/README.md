@@ -6,6 +6,15 @@ Open **Models → Russia** and select a builder category. Each builder represent
 
 Sealed window panes use the [same aperture projection](../buildings/surface.ts) as Buildings. Shops and stair landings can override residential glazing on the same elevation; mixed-use Historic and Civic-commercial facades expose separate ground and upper occupancies. Broken lights, transparent hall glass and damage inspections do not receive fictional rooms.
 
+## Third-party asset data
+
+The separate **[VAZ-2105 · Survey](automobiles/vaz-2105-survey/README.md)** uses
+[matthew0451’s adapted model](https://sketchfab.com/3d-models/vaz-2105-bce15209fa0449deb88950c5965540eb),
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). **Non-commercial only.**
+See the [geometry license and list of changes](automobiles/vaz-2105-survey/LICENSE.md)
+before sharing a build or exporting the car. This notice applies to that model,
+not the independent automotive code or the original VAZ family.
+
 ## Families
 
 - [Automobiles / Автомобили](automobiles/README.md): [VAZ-2104 through VAZ-2107](automobiles/vaz-2105/README.md), one shared saloon and estate builder, and a separate front-drive [VAZ-2108 Samara](automobiles/vaz-2108/README.md) hatchback. Includes cockpit, engine compartment, boot, drive and damage fixtures.
