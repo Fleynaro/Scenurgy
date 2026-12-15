@@ -89,3 +89,28 @@ test("measures the sampled peak only inside a completed flight, without assuming
   assert.deepEqual(measured.heap, { samples: 2, peakObserved: 250, increase: 150 });
   assert.deepEqual(summarize(rows).heap, { samples: 0, peakObserved: null, increase: null });
 });
+
+test("counts only decoded successor pages before retirement and the first copy", () => {
+  const arrivals = [
+    sample("page", 15, 5, { bytes: 2 }),
+    sample("page", 17, 5, { bytes: 4 }),
+    sample("page", 19, 4, { bytes: 8 }),
+    sample("page", 20, 5, { bytes: 16 }),
+    sample("page", 22, 6, { bytes: 32 }),
+    sample("page", 28, 6, { bytes: 64 }),
+    sample("page", 29, 6, { bytes: 128 }),
+  ];
+  const [first, pending] = summarize([...rows, ...arrivals].sort((a, b) => a.at - b.at)).handoffs;
+  assert.deepEqual(first.nextDuringRetire, { pages: 4, bytes: 116 });
+  assert.deepEqual(first.nextDuringPresent, { pages: 2, bytes: 48 });
+  assert.equal(pending.nextDuringPresent, null);
+  assert.equal(pending.nextDuringRetire, null);
+});
+test("distinguishes zero page traffic from missing bytes and incomplete intervals", () => {
+  const [first] = summarize(rows).handoffs;
+  assert.deepEqual(first.nextDuringPresent, { pages: 0, bytes: 0 });
+  const incomplete = rows.filter((r) => r.event !== "retired");
+  const [next] = summarize([...incomplete, sample("page", 21, 5)]).handoffs;
+  assert.deepEqual(next.nextDuringPresent, { pages: 1, bytes: null });
+  assert.equal(next.nextDuringRetire, null);
+});

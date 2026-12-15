@@ -64,12 +64,29 @@ export function summarize(rows) {
       blit = byEpoch("blit");
     const interval = (a, b) => (a && b ? trim(b.at - a.at) : null);
     const own = pages.filter((row) => row.epoch === r.epoch);
+    // Only count successor responses actually decoded in the interval. Worker
+    // start/send use a different clock and do not prove main-thread residency.
+    // This is traffic, not distinct live memory, and the windows can overlap.
+    const receipts = (from, through) => {
+      if (!from || !through || through.at < from.at || through.at > stop.at) return null;
+      const completed = pages.filter(
+        (p) => p.epoch > r.epoch && p.at >= from.at && p.at <= through.at,
+      );
+      return {
+        pages: completed.length,
+        bytes: completed.every((p) => Number.isFinite(p.bytes) && p.bytes >= 0)
+          ? completed.reduce((total, p) => total + p.bytes, 0)
+          : null,
+      };
+    };
     const sum = (f) => trim(own.reduce((v, row) => v + f(row), 0));
     return {
       page: [r.x, r.z],
       epoch: r.epoch,
       wall: interval(r, packet),
       jobs: own.length,
+      nextDuringRetire: receipts(commit, byEpoch("retired")),
+      nextDuringPresent: receipts(render, blit),
       retire: interval(commit, byEpoch("retired")),
       build: sum((p) => p.build),
       pack: sum((p) => p.check + p.clone + p.channels),

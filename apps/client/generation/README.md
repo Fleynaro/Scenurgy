@@ -670,3 +670,50 @@ In one further matched A/B pair with this sampler, the second copy took
 The same figure was copied, but this is a **0.726 s gain with 102.9 MiB more
 observed resident memory** on this software renderer, not a low-cost
 general win. Keep normal generation unchanged.
+
+#### Does draining the previous window before using both workers help?
+
+Run `node tools/vector-flight/report.mjs ./warm/flight-*.json` on a
+two-handoff trace. Each handoff reports `nextDuringRetire` (commit through
+completion of the outgoing mesh sweep) and `nextDuringPresent` (first
+render through first visible copy). These count later epochs’ completed
+page decodes and sum their packet bytes, not live memory or peak worker
+occupancy. Their intervals can overlap: do **not** add them. A missing
+end marker gives `null`, not zero. Forecast and cache hits are not new
+demand-page decodes.
+
+A discarded experiment kept the first native worker running, releasing the
+second only after the outgoing mesh and material sweep. Both variants used
+the one-page forecast, Buffered HD, Metropolis 321, two workers and Linux
+Chromium/SwiftShader. Fresh browsers ran gated first in A and last in B.
+Both handoff poses and workloads matched (883,518 then 734,584 triangles);
+all four second copies had identical 900 × 409 PNG bytes.
+
+| Pair | Config   | Second copy (s) | Second request → copy (s) | Clipped (s) | Peak browser PSS (MiB) | Next pages during second presentation |
+| ---- | -------- | --------------: | ------------------------: | ----------: | ---------------------: | ------------------------------------: |
+| A    | Forecast |           8.508 |                     4.695 |       2.789 |                 1325.5 |                          5 / 15.0 MiB |
+| A    | Gated    |           9.598 |                     5.469 |       3.984 |                 1291.5 |                           2 / 8.5 MiB |
+| B    | Forecast |           9.930 |                     5.702 |       3.724 |                 1274.6 |                         20 / 21.8 MiB |
+| B    | Gated    |           9.801 |                     5.798 |       3.912 |                 1301.8 |                           2 / 8.5 MiB |
+
+The gate reduced successor receipts during each retirement from one to
+zero. But second request → copy **and** clipped time worsened in both
+pairs. PSS moved in opposite directions (−34.0 / +27.2 MiB). Reject
+the gate. Do not infer savings from fewer overlapping replies. Two startup
+timeouts and one renderer crash before readiness were excluded; the four
+complete trials used a prebuilt bundle, releasing the build process before
+launching Chromium 134.0.6998.35.
+
+On these two forecast controls the second request spent 1.684 / 1.934 s
+admitting the window, 1.273 / 1.509 s staging, and 1.669 / 2.179 s from
+submission to the copy. The last interval is a wait for presentation on
+software WebGL, **not** a GPU timer. Decoder time summed to just 29 / 23 ms.
+Urban work accounted for 2.148 / 2.336 s of 2.330 / 2.580 s of aggregate
+worker build time on demand pages reporting the urban stage; worker times
+overlap and are not additive with wall time. The forecast was the same
+4,769,524-byte page in all runs. Neither PSS nor packet traffic establishes
+that retained forecast buffers caused the peaks.
+
+Next test: separate street and lot planning from provider mesh construction
+inside the urban stage. Measure them before caching plans without meshes;
+keep the same handoffs, image check, clipping metric and memory sampler.
