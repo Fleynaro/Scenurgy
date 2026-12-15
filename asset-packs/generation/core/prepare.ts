@@ -32,6 +32,8 @@ export type Obligation = Readonly<{
   points: readonly XZ[];
   area?: Area;
   optional?: true;
+  /** A site on a surveyed authored road must be set before local neighbourhood infill. */
+  streetPriority?: "before-local-layout";
   /** One short surveyed apron between the compound gate and the outer kerb. */
   approach?: Readonly<{ at: XZ; width: number; depth: number; yaw: number }>;
 }>;

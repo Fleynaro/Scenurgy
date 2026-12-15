@@ -1,3 +1,4 @@
+import { venueProviders } from "./venues";
 import { industrialSiteProviders } from "./industry";
 import { regionalProviders } from "./regional";
 export { panelDoors, regionalSkyline } from "./regional";
@@ -21,6 +22,7 @@ export const exteriorProviders: readonly Provider[] = [
   ...buildingProviders,
   ...regionalProviders,
   ...industrialSiteProviders,
+  ...venueProviders,
   ...timberProviders,
   ...masonryProviders,
   ...ruralProviders,

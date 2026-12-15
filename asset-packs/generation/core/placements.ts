@@ -1,5 +1,6 @@
 import { corners as streetCorners } from "../urban/metric";
 import { industrialObligations } from "../urban/industry-siting";
+import { stadiumObligations } from "../urban/venue-siting";
 import type {
   Asset,
   Bounds,
@@ -178,7 +179,7 @@ export async function placeRequired(
   signal?: AbortSignal,
   inferIndustry = true,
 ): Promise<RequiredPlan> {
-  const inferred = inferIndustry ? industrialObligations(compiled) : [];
+  const inferred = inferIndustry ? [...industrialObligations(compiled), ...stadiumObligations(compiled)] : [];
   if (!compiled.obligations.length && !inferred.length) return emptyPlan;
   const placements: RequiredPlacement[] = [];
   const failures: Failed[] = [];
@@ -219,7 +220,7 @@ export async function placeRequired(
     >();
     for (const point of o.points) {
       if (signal?.aborted) break;
-      const { surface, blocked } = siteFor(point, !o.area);
+      const { surface, blocked } = siteFor(point, !o.area || o.streetPriority === "before-local-layout");
       if (surface.waterAt(point) !== undefined) continue;
       const ambient = compiled.contextAt(point, o.floor);
       const context = areaContext(ambient, o.need.context);

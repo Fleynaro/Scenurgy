@@ -26,3 +26,5 @@ export { planUtilities, wireGeometry } from "./utilities";
 export { chooseIndustry, type IndustryLease } from "./industry";
 
 export { industrialObligations } from "./industry-siting";
+
+export { stadiumObligations } from "./venue-siting";

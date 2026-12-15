@@ -1,3 +1,5 @@
+import stadium from "./stadium/gallery";
+import circus from "./circus/gallery";
 import refinery from "./refinery/gallery";
 import thermal from "./thermal/gallery";
 import industrial from "./industrial/gallery";
@@ -20,6 +22,8 @@ const cards = [
   ...industrial,
   ...refinery,
   ...thermal,
+  ...circus,
+  ...stadium,
 ] satisfies readonly GalleryBuilder[];
 
 // Bind the tier *before* entering withGalleryFracture. These private

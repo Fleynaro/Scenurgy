@@ -368,7 +368,14 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             .filter((i) => !i.bounds || touches(i.bounds, bounds));
           if (local.length) return bad(address, bounds, local);
         }
-        sites = committedPlan.placements.map((p) => p.reservation);
+        // Site-first leases protect the short pedestrian connection from newly
+        // generated lanes as well as the building itself. Authored routes
+        // retain their original corridor; only optional local infill adapts.
+        sites = committedPlan.placements.flatMap((p) =>
+          p.obligation.streetPriority === "before-local-layout" && p.service
+            ? [p.reservation, p.service.reserve]
+            : [p.reservation],
+        );
         const reservations = [...caveReservations(map, surface), ...sites, ...claims(bounds)];
         if (job.horizon) {
           if (signal?.aborted) return stop();

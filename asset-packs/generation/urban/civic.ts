@@ -111,6 +111,17 @@ export function civicFrontage(
   )
     return;
   const programme = pick("programme");
+  // A dedicated civic circus can only take a wide, deep, walkable collector
+  // frontage already elected for a rare public programme. Keep the foyer
+  // and rings well inside the measured property; native fit is final.
+  const permanentCircus =
+    (lot.context.era === undefined || lot.context.era === "modern") &&
+    (lot.context.urbanDetail ?? 1) > 0.25 &&
+    !lot.bench && lot.width >= 29 && lot.depth >= 29 &&
+    lot.pavingWidth >= lot.width && lot.centerScore > 0.48 && lot.density >= 0.65;
+  if (permanentCircus && pick("circus") < 0.075) {
+    return { classId: "circus", providerId: "buildings.circus" };
+  }
   const purpose =
     programme < 0.35
       ? "museum"
@@ -133,7 +144,7 @@ export function civicFrontage(
  * @returns True for infrequent public halls. The stock cache can afford a
  * wider supplier pool for these without multiplying ordinary tower variants. */
 export function isLandmark(candidate: Kind): boolean {
-  return (
+  return candidate.classId === "circus" || (
     candidate.classId === "commercial" &&
     ["museum", "exhibition", "library", "theatre"].includes(String(candidate.params?.purpose))
   );
