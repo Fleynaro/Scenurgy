@@ -27,9 +27,14 @@ function tiles(positions: Float32Array) {
 describe("Garden streets", () => {
   it("reserves a complete pedestrian through zone and a second gap exactly at the garage", async () => {
     const resolve = createResolver(routeProviders);
-    for (const drive of [-7.25, 0, 7.25]) {
+    const entrances = [-7.25, 0, 7.25].flatMap((drive) => [
+      { drive, isolatedWalk: false },
+      { drive, isolatedWalk: true },
+    ]);
+    for (const { drive, isolatedWalk } of entrances) {
       const params = {
         layout: "garden-home",
+        ...(isolatedWalk && { isolatedWalk: true }),
         apron: 4.5,
         rise: 0.23,
         width: 22.4,
@@ -37,7 +42,13 @@ describe("Garden streets", () => {
         garden: 9.8,
         drive,
       };
-      const request = { id: "garden", classId: "public-paving", params, seed: 3, lod: 0 as const };
+      const request = {
+        id: "garden",
+        classId: "public-paving",
+        params,
+        seed: 3,
+        lod: 0 as const,
+      };
       const actual = await resolve(request);
       if (!actual.asset) throw Error(actual.issue.message);
       const rects = actual.asset.meshes.map((m) => ({ ...tiles(m.positions), name: m.part }));
@@ -55,7 +66,10 @@ describe("Garden streets", () => {
         expect((t.x0 + t.x1) / 2).toBeCloseTo(drive);
       const walk = rects.find((r) => r.name.startsWith("walk"));
       if (!walk) throw Error("Missing through walk");
-      expect(walk.x1 - walk.x0).toBeCloseTo(params.width);
+      if (isolatedWalk) {
+        expect(walk.x0).toBeCloseTo(drive < 0 ? drive - 1.63 : -1.13);
+        expect(walk.x1).toBeCloseTo(drive > 0 ? drive + 1.63 : 1.13);
+      } else expect(walk.x1 - walk.x0).toBeCloseTo(params.width);
       expect(walk.z1 - walk.z0).toBeCloseTo(1.9);
       const kerbLink = rects.find(
         (r) =>
@@ -225,7 +239,11 @@ it("sets houses on measured level terraces and routes both walks and grass over 
     for (let k = 0; k < s.positions.length; k += 3) {
       const x = Number(s.positions[k]),
         z = Number(s.positions[k + 2]);
-      if (z > front && z < front + 1.9) clear = false;
+      if (z > front && z < front + 1.9) {
+        const d = Number(p.drive);
+        if (!p.isolatedWalk || (x > (d < 0 ? d - 1.63 : -1.13) && x < (d > 0 ? d + 1.63 : 1.13)))
+          clear = false;
+      }
       if (z > front + 1.9) {
         if (z > edge - 0.28 || (!p.drive && Math.abs(x) < 0.83)) clear = false;
         // Every swale fan stores a root/tip pair at each end. Check

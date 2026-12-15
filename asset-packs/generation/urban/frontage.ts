@@ -43,6 +43,8 @@ export interface Parcel {
   readonly ribbon?: true;
   /** Protected unbuilt land between low-density homes, not another house. */
   readonly green?: true;
+  /** A private gate on its own plot; no adjoining through-walk dedication. */
+  readonly isolatedWalk?: true;
   readonly kerbReach: number;
   /** At-grade connections to a side street, paid for by terminal plots only. */
   readonly returns: readonly Slot[];

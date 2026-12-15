@@ -19,6 +19,8 @@ export const halfPath = 1.13;
  * @param apron - Distance from private edge to outer sidewalk.
  * @param garden - Distance from front wall to private edge.
  * @param drive - Signed centre of the garage opening, zero for pedestrian access only.
+ * @param landing - Optional depth of the level landing in front of a terraced home.
+ * @param isolatedWalk - No legal continuation into adjacent private land.
  * @returns Disjoint tiles in pad-local metres. The passing walk stays unbroken;
  * vehicular access recurs at the kerb in the same alignment as its actual wing.
  * The lowered drive or the front-gate path continues across the planted verge. */
@@ -29,6 +31,7 @@ export function gardenTiles(
   garden: number,
   drive: number,
   landing = 0,
+  isolatedWalk = false,
 ) {
   const strips: Strip[] = [];
   const end = depth / 2,
@@ -47,7 +50,12 @@ export function gardenTiles(
   const kerb = end - 0.28;
   tile(-half, half, -end, front - garden, "lawn");
   tile(-halfPath, halfPath, front - garden, front, "path");
-  tile(-half, half, front, front + clearWalk, "walk");
+  // Keep a continuous gate-to-drive strip under the same surveyed
+  // bearing plane. With no garage, the gate's own crossing continues
+  // straight to the public sidewalk. Keep entire rows unchanged.
+  const start = isolatedWalk ? (drive < 0 ? drive - halfDrive : -halfPath) : -half;
+  const stop = isolatedWalk ? (drive > 0 ? drive + halfDrive : halfPath) : half;
+  tile(start, stop, front, front + clearWalk, "walk");
   // A lone plot on a cut-through might have no neighbouring forecourt at
   // either end. Without a driveway the gate still needs a paved route to
   // the actual street sidewalk. Cut the swale; never cover it with a decal.
@@ -70,6 +78,12 @@ export function gardenTiles(
     band(outer, half, front + clearWalk, kerb, "swale");
     band(crossing, inner, kerb, end, "kerb");
     band(outer, half, kerb, end, "kerb");
+  }
+  // Append instead of inserting: existing planting-stream indices
+  // remain stable, and neither piece projects beyond its own apron.
+  if (isolatedWalk) {
+    tile(-half, start, front, front + clearWalk, "swale");
+    tile(stop, half, front, front + clearWalk, "swale");
   }
   return strips;
 }

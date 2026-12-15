@@ -170,6 +170,10 @@ export function waysides(
             verge,
             kerbReach,
             roadWidth: section.width,
+            // These are individual, separated rights on a diagonal.
+            // Their through route is the actual road sidewalk, never
+            // a second strip guessing the position of another owner.
+            isolatedWalk: true,
             pavingWidth: width,
             station: k,
             count,

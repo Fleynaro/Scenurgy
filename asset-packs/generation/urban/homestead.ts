@@ -153,6 +153,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
             depth: depth + apron,
             rise: step,
             layout: "garden-home",
+            ...(lot.isolatedWalk && { isolatedWalk: true }),
             apron,
             drive,
             garden,

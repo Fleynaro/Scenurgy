@@ -27,6 +27,7 @@ function forecourt(r: ResolveRequest) {
     side,
     garden: setback,
     drive,
+    isolatedWalk,
     landing,
   } = r.params ?? {};
   const style = plans.find((n) => n === layout);
@@ -36,10 +37,11 @@ function forecourt(r: ResolveRequest) {
   if (
     Object.keys(r.params ?? {}).some(
       (k) =>
-        !(home && (k === "garden" || k === "drive" || k === "landing")) &&
+        !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     ) ||
     (landing !== undefined && landing !== 2.65) ||
+    (isolatedWalk !== undefined && isolatedWalk !== true) ||
     typeof width !== "number" ||
     typeof depth !== "number" ||
     typeof rise !== "number" ||
@@ -185,7 +187,7 @@ function forecourt(r: ResolveRequest) {
   if (home && typeof setback === "number" && typeof drive === "number") {
     const snow = Number(r.context?.snow ?? 0);
     const warm = Number(r.context?.warmth ?? 0.5) > 0.6;
-    const tiles = gardenTiles(width, depth, pull, setback, drive, landing);
+    const tiles = gardenTiles(width, depth, pull, setback, drive, landing, isolatedWalk === true);
     for (const [i, p] of tiles.entries()) {
       const grass = p.finish === "lawn" || p.finish === "swale";
       const color: readonly [number, number, number] = grass
@@ -221,6 +223,7 @@ function forecourt(r: ResolveRequest) {
         garden: setback,
         drive,
         ...(landing === 2.65 && { landing }),
+        ...(isolatedWalk === true && { isolatedWalk }),
       },
       meshes,
       0,
