@@ -8,6 +8,8 @@
     "./manifest": "./manifest.ts",
     "./architecture": "./architecture.ts",
     "./merchant": "./merchant/index.ts",
+    "./masonry-town": "./masonry-town/index.ts",
+    "./masonry-town/profile": "./masonry-town/profile.ts",
     "./merchant/profile": "./merchant/profile.ts",
     "./gallery": "./gallery.ts",
     "./houses": "./houses/index.ts",

@@ -10,6 +10,7 @@ For the four gallery families each intact sealed facade opening carries its [occ
 
 - [Houses](houses/README.md) builds private homes with optional wings and empty interiors. Open **Buildings → Houses** in the model library to try the [16 presets](houses/thumbnails.jpg).
 - [Merchant frontage](merchant/README.md) supplies period shop houses, coaching inns and independent stalls for the world generator. These are exterior assets, not additional house presets or gallery cards.
+- [Masonry hilltown](masonry-town/README.md) builds tiled compact dwellings, raised public loggias and graded shaded courts for medieval exterior scenes.
 - [Apartment buildings](apartments/README.md) builds multi-unit housing from street blocks to twisting towers. Open **Buildings → Apartments** to edit the [36 presets](apartments/thumbnails.jpg) and inspect [empty floor plans](apartments/sections.jpg).
 - [Commercial buildings](commercial/README.md) builds offices, museums and public buildings, including open trading passages and neighbourhood sports halls. Open **Buildings → Commercial** for [40 presets](commercial/thumbnails.jpg), [125 controls](commercial/controls.md) and [floor sections](commercial/sections.jpg).
 - [Industrial buildings](industrial/README.md) builds mills, depots, hangars, factories and multi-hall plants. Open **Buildings → Industrial** for [36 presets](industrial/thumbnails.jpg), [127 controls](industrial/controls.md) and [floor sections](industrial/sections.jpg).
