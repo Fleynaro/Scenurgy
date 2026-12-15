@@ -2,6 +2,78 @@
 
 [Characters](../README.md) · [Body and garments](body/README.md) · [Head and hair](head/README.md) · [SDK](../../../packages/asset-sdk/README.md)
 
+## Default Human
+
+Select **Models → Characters → Human** (`characters/human`). The
+[Studio mesh builder](native/README.md) uses the actual paired vertex
+positions and triangle indices. Select **Studio · male** or **Studio · female**
+to compare the reference shapes, then adjust proportions or mix profiles.
+**Regenerate** builds the edited mesh. **Animate** plays the same rig and
+facial controls without rebuilding it.
+
+| Pearl grey · buttons and collar | Frostline · beard and jaw |
+| --- | --- |
+| ![Fitted dress shirt](native/pearl-grey.jpg) | ![Pointed beard](native/frostline.jpg) |
+| **Rider · zipper and pockets** | **Street runner · glove detail** |
+| ![Jacket and jeans](native/rider.jpg) | ![Articulated fingers](native/fingerless.jpg) |
+
+The card has 53 presets and 143 fields, including 30 mixable profiles,
+28 trait controls and the geometry selector. The native body uses 61
+joints, plus four when a tail is present, and 52 facial channels. The
+clothes are fitted to this mesh. No loose cloth simulation or third-party
+equipment adapter is implied. Hair, eye whites and some garment edges
+remain stylized, especially in close-up or on extreme blends.
+
+## Image index
+
+All 59 original Babylon HD captures are linked below at **720 × 405**.
+These are images, not 59 different presets. They include detail views,
+different LODs and earlier review passes. In particular, the base and
+portrait studies predate the eye refinements. See the
+[annotated gallery](native/README.md) for the stages and measurements.
+
+**Base meshes and a walk pose**
+
+[Studio male · Near](native/male.jpg) · [Studio female · Near](native/female.jpg) · [Male face](native/male-face.jpg) · [Female face](native/female-face.jpg) · [Runner walking](native/runner-walk.jpg)
+
+**Portraits**
+
+[Mira](native/mira.jpg) · [Leon](native/leon.jpg) · [Iris](native/iris.jpg) · [Pavel](native/pavel.jpg) · [Asha](native/asha.jpg) · [Emil](native/emil.jpg)
+
+**Tailoring, footwear and gloves**
+
+[Slate](native/slate.jpg) · [Tie and lapels](native/lapels.jpg) · [Pearl grey](native/pearl-grey.jpg) · [Rider](native/rider.jpg) · [Transit](native/transit.jpg) · [High tops](native/high-tops.jpg) · [Field kit](native/field-kit.jpg) · [Boots](native/boots.jpg) · [Gloves](native/gloves.jpg) · [Street runner](native/street-runner.jpg) · [Trainers](native/trainers.jpg) · [Fingerless gloves](native/fingerless.jpg)
+
+**Grooming and paint**
+
+[Walnut](native/walnut.jpg) · [Frostline](native/frostline.jpg) · [Procession](native/procession.jpg) · [Marsh courier](native/courier.jpg)
+
+**Profiles and blends**
+
+[High elf](native/high-elf.jpg) · [Ash elf](native/ash-elf.jpg) · [Wood elf](native/wood-elf.jpg) · [Orc](native/orc.jpg) · [Stonekin](native/stonekin.jpg) · [Glass grey](native/grey.jpg) · [Ash × orc](native/ash-orc.jpg) · [Half-elf](native/half-elf.jpg) · [Ash × orc walking](native/hybrid-walk.jpg)
+
+**Crowns and ears**
+
+[Tideborn](native/tideborn.jpg) · [Nightborne](native/nightborne.jpg) · [Orchid](native/orchid.jpg) · [Pearl seer](native/pearl.jpg) · [Suncrest · Near](native/suncrest.jpg) · [Suncrest · Mid](native/suncrest-mid.jpg) · [Suncrest · Far](native/suncrest-far.jpg)
+
+**Tails, fins and growths**
+
+[Reef walker](native/reef.jpg) · [Back and tail root](native/reef-sail.jpg) · [Abyssal](native/abyssal.jpg) · [Kelp glider](native/kelp.jpg) · [Frost giant](native/frost.jpg) · [Mantid](native/mantid.jpg)
+
+**Humanoid head variants**
+
+[Saurian](native/saurian.jpg) · [Basalt drake](native/drake.jpg) · [Viper](native/viper.jpg) · [Copperfin](native/copperfin.jpg) · [Lynxkin](native/lynx.jpg) · [Tundra pelt](native/tundra.jpg) · [Dune hound](native/hound.jpg) · [Snowcat](native/snowcat.jpg)
+
+**Additional geometry levels**
+
+[Studio male · Mid](native/mid.jpg) · [Studio male · Far](native/far.jpg)
+
+## Human · Procedural
+
+Select **Human · Procedural** (`characters/human-procedural`) for the
+previous fitted builder. The sections below describe that implementation
+and the installed worker, not a change to World recipes.
+
 The [parameter decoder](parameters.ts) admits a sparse set of appearance controls. The exported `fields` and `defaults` are the complete schema, shared by direct callers and the model library. The [body controls](body/parameters.ts) and [head controls](head/parameters.ts) specify stable option IDs, group names and display ranges.
 
 Stature is 1.45–2.10 m from ground to crown. Head height ranges from 12.3 to 14.5 percent of stature. The `femininity` blend changes adult morphology. All shape factors are independent continuous values from zero to one, with a 0.01 editor step. The body can carry substantial muscle and fat together. Pigmentation, clothing, hair and eyes use packed sRGB integers from 0 through 16777215. The builder never guesses a style or skin colour from a body shape. Each garment, glove and head covering has an independent omission choice. The [cosmetic controls](head/paint-options.ts) select placement, height, size and two packed pigments.
@@ -12,9 +84,9 @@ The local frame uses metres, Y up, Z forward, positive X on the figure's left. P
 
 ## Local geometry
 
-The active edition uses the [Blender Studio body and face fitting pipeline](base/README.md).
+The procedural edition uses the [Blender Studio body and face fitting pipeline](base/README.md).
 Two independent source forms anchor the ends of the original morphology blend.
-See the [15 current full-body presets](../figures.jpg) and [their HD portraits](../portraits.jpg).
+See the [15 procedural full-body presets](../figures.jpg) and [their HD portraits](../portraits.jpg).
 The same semantic charts, motion fields and clothing controls remain editable.
 
 The [mesh writer](mesh.ts) declares a semantic tree and a parent-first bind skeleton in metres. Hierarchy-only groups have no triangles. Each physical part registers a draw function, a palette role and the last visible level. Materialization executes only the requested level and emits one hardware draw per occupied finish. Adjacent surfaces retain separate stable index intervals. Shared anatomical joins can reuse a vertex with identical weights. Poles omit collapsed triangles. Thin sharp folds use isolated facet normals where a smoothed normal would face inward.
@@ -54,10 +126,10 @@ The rig has 61 deforming joints. The lumbar and cervical pivots split long trunk
 
 [Inspect the revised rig](../rig-1.2.jpg) at the middle of the embedded wave, front, right, back, left and perspective for near, mid and far detail. The three rows show the default clothed figure in the Asset Browser at 37,708, 17,731 and 6,900 triangles. The [geometry test](../../../tests/integration/assets/human.test.ts) checks that all ten new joints influence indexed vertices even at the coarsest level.
 
-## Native Models review
+## Procedural Models review
 
-![Human · Rowan · native Babylon HD](context.jpg)
+[Rowan · original procedural capture](context.jpg)
 
-**Human · Rowan** · 37,692 triangles.
+**Human · Procedural · Rowan** · 37,692 triangles.
 
-[HD settings and reproduction](../README.md#native-models-review)
+[HD settings and reproduction](../README.md#historical-native-models-review)

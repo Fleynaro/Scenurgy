@@ -130,7 +130,7 @@ test("a complete patrol outfit renders independently inspectable helmet and ches
   page,
 }, info) => {
   const { button, field, viewer, ready } = workbench(page);
-  await page.goto("/models.html?model=characters%2Fhuman");
+  await page.goto("/models.html?model=characters%2Fhuman-procedural");
   await ready();
   await button("Outfit").click();
   const picker = field("Wearable or outfit");
@@ -148,7 +148,7 @@ test("a complete patrol outfit renders independently inspectable helmet and ches
       { timeout: 30000 },
     );
   await ready();
-  await expect(viewer).toHaveAttribute("data-character", "characters/human");
+  await expect(viewer).toHaveAttribute("data-character", "characters/human-procedural");
   await page.screenshot({ path: info.outputPath("patrol-outfit.png") });
   // Verify actual draw owners in the installed model, not just the submitted recipe.
   await button("Inspect").click();

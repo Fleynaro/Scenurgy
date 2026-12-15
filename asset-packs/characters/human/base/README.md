@@ -16,7 +16,7 @@ The two packed files are data, not separately selectable avatar builders.
   metres, oriented indices, native per-corner UVs and sculpt labels per
   triangle. Level 0 refers to the unsubdivided source, not the final rig LOD.
   [stock.ts](stock.ts) reads the two position fields on demand and rejects
-  an unexpected length or level. Do not import this entry from runtime code.
+  an unexpected length or level. Keep it out of production World and Human code. The lazy [Studio mesh comparison](../native/README.md) is the exception: it explicitly renders the source cage.
 - [projection.ts](projection.ts) measures the reference surfaces;
   [registration.ts](registration.ts) interpolates their precomputed
   [sections](sections.ts) in the worker. The actor is still one articulated,

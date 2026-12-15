@@ -17,16 +17,17 @@ function tailSkin(t: number): Skin {
 
 /** @param d - Inventory after the common skeleton, including the head.
  * @param r - Fitted body frame. @param traits - Resolved response channels.
+ * @param base - Optional registered point on the sacrum in reference mm.
  * A tail is a continuous four-joint sweep. Its last quarter can carry a
  * caudal fin, which has no attachment on a body without a tail. The chain
  * is appended only here to keep existing joint indices and clips stable. */
-export function tail(d: Draft, r: Frame, traits: Traits) {
+export function tail(d: Draft, r: Frame, traits: Traits, base?: V) {
   const { feline, reptile, stripes, spots, fur, scales, tailFin } = traits;
   // All design distances are reference millimetres. Root the sweep 18 mm
   // inside the actual sacral profile at the waist seam. A 13% stub still
   // clears a quilted jacket. Blending the full displacement preserves its
   // lateral sweep, even when the articulated length is much shorter.
-  const [x, y, z] = trunkPoint(r, 1, 128);
+  const [x, y, z] = base ?? trunkPoint(r, 1, 128);
   const reach = 0.13 + 0.87 * traits.tail;
   const curl = Math.max(feline, 0.82 * fur);
   /** @param t - Travel fraction. @returns Centre in reference millimetres.

@@ -81,7 +81,7 @@ function checkBody(body: EquipmentBody) {
 }
 
 it("regenerates covered anatomy without editing the old outfit or suppressing face and grooming", async () => {
-  const card = gallery.find((entry) => entry.id === "human");
+  const card = gallery.find((entry) => entry.id === "human-procedural");
   if (!card?.equipmentBody) throw Error("Missing neutral human adapter");
   const appearance = Object.freeze({
     lod: "far",
@@ -178,7 +178,7 @@ it("keeps hybrid anchors stable across LODs while tracking only present appendag
 });
 
 it("preserves settings domains for hidden fields and rejects malformed inputs before projection", async () => {
-  for (const card of gallery) {
+  for (const card of gallery.filter((entry) => entry.equipmentBody)) {
     expect(card.equipmentOmitFields).toEqual(equipmentOmitFields);
     expect(new Set(equipmentOmitFields)).toEqual(
       new Set(

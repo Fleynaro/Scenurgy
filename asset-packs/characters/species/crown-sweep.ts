@@ -102,7 +102,7 @@ function frame(arc: Arc, t: number): readonly [V, V, V] {
  * Register a lazy, closed periodic surface. The two fans share their
  * respective poles. With A angular and L longitudinal intervals this
  * costs exactly 2AL triangles (two fans plus L−1 strips). */
-export function sweep(d: Draft, f: Face, g: Growth): void {
+export function sweep(d: Draft, f: Pick<Face, "pos">, g: Growth): void {
   d.part(g.id, g.type, g.parent, f.pos(g.arc[0]), g.paint, 2, (m, lod) => {
     const [around, along] = g.cuts[lod];
     /** @param pos - Position in sculpt mm. @param light - Linear dye gain.

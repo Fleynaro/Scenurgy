@@ -3,6 +3,12 @@
   "frames": [
     {
       "pack": "characters",
+      "model": "human-procedural",
+      "file": "human-procedural.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "characters",
       "model": "human",
       "file": "human.jpg",
       "quality": "hd"

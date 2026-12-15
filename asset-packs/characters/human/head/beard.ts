@@ -2,6 +2,16 @@ import type { Draft, Mesh, V } from "../mesh";
 import { point } from "./expression";
 import { type Face, type Level, bell, mix, ramp } from "./frame";
 
+/** Reuse the same haircuts over an independently rigged chin.
+ * @param u - Signed face coordinate. @param y - Height in the cut chart.
+ * @param lod - Requested skin representation.
+ * @returns Native follicle in local mm plus actual expression travel, metres. */
+export type HairRoot = (
+  u: number,
+  y: number,
+  lod: Level,
+) => { at: V; motion: Readonly<Record<string, V>> };
+
 /**
  * @param f - Hair pigment and the underlying skin swatch.
  * @param close - True for the premixed short stubble finish.
@@ -47,12 +57,13 @@ function pigment(f: Face, close: boolean) {
  * @param m - Keratin stream.
  * @param f - Shared jaw and lip landmarks.
  * @param lod - Requested representation.
+ * @param bind - Optional native skin registration.
  * A circular sweep on the face chart gives more samples at the turn of
  * the jaw than a uniform X grid. Rows run from the free tips up to the
  * cheek. The outer row follows the sideburn instead of stopping abruptly
  * at the cheekbone. All distances below use the 230 mm sculpt.
  */
-function chin(m: Mesh, f: Face, lod: Level): void {
+function chin(m: Mesh, f: Face, lod: Level, bind?: HairRoot): void {
   const p = f.p,
     cut = p.beard;
   const close = cut === "stubble",
@@ -76,7 +87,7 @@ function chin(m: Mesh, f: Face, lod: Level): void {
   /** @param t - Signed jaw fraction. @param v - Free tip to cheek.
    * @returns Outer surface position. A second patch reuses its lower
    * boundary and closes the gap under the chin. */
-  function sample(t: number, v: number): V {
+  function sample(t: number, v: number) {
     const u = chart(t),
       a = Math.abs(u),
       x = Math.abs(t);
@@ -93,7 +104,8 @@ function chin(m: Mesh, f: Face, lod: Level): void {
     // Reduce the surface tilt of very short clipped hairs. A long
     // beard can stand proud at the jaw, stubble follows its skin.
     const y = mix(start, rim + (close ? 0.32 : 0.98) * noise, v);
-    const [sx, , sz] = f.skin(u, y);
+    const follicle = bind?.(u, y, lod);
+    const [sx, , sz] = follicle?.at ?? f.skin(u, y);
     const rise = ramp((1 - v) * 4) * ramp((1 - x) * 10);
     const tip = pointed ? bell(x, 0.39) : 1 - 0.66 * x * x;
     const growth = length * tip * (1 - v) ** 1.62 * rise * (1 + 0.065 * noise);
@@ -103,19 +115,21 @@ function chin(m: Mesh, f: Face, lod: Level): void {
     const pile =
       0.68 + ([0, 0.34, 1.2] as const)[lod] + rise * (close ? 0.77 : 3.4 + 0.22 * growth);
     const span = 1 - (pointed ? 0.42 : close ? 0 : 0.11) * (1 - v) ** 2 * tip;
-    return [span * sx + t * pile, y - fall, sz + pile * (1 - 0.65 * x * x)];
+    const at: V = [
+      span * sx + t * pile,
+      (follicle?.at[1] ?? y) - fall,
+      sz + pile * (1 - 0.65 * x * x),
+    ];
+    return { at, motion: follicle?.motion };
   }
   m.grid(count, ([10, 7, 5] as const)[lod], (s, v) => {
     const t = 2 * s - 1;
     const density = ramp((1 - v) * (close ? 2.2 : 3.0)) * ramp((1 - Math.abs(t)) * 9);
-    return point(
-      m,
-      f,
-      sample(t, v),
-      chart(t),
-      {},
-      dye(67 * t + 4 * v * t + Math.sin(13 * v), density),
-    );
+    const { at, motion } = sample(t, v);
+    const colour = dye(67 * t + 4 * v * t + Math.sin(13 * v), density);
+    return motion
+      ? m.vertex(f.pos(at), "head", motion, colour)
+      : point(m, f, at, chart(t), {}, colour);
   });
   // Sweep backward and upward to an interior jaw station. Scaling
   // the entire return toward the centre prevents stray exposed
@@ -126,11 +140,16 @@ function chin(m: Mesh, f: Face, lod: Level): void {
     ([3, 2, 1] as const)[lod],
     (s, v) => {
       const t = 2 * s - 1,
-        [x, y, z] = sample(t, 0);
+        {
+          at: [x, y, z],
+          motion,
+        } = sample(t, 0);
       const depth = goatee ? 59 : 43 - 45 * t * t;
       const sink = 12 + (goatee ? 4 : 39) * t * t;
       const at: V = [x * (1 - 0.25 * v), mix(y, sink, v * v), mix(z, depth, v)];
-      return point(m, f, at, chart(t), {}, dye(67 * t, 1 - v));
+      return motion
+        ? m.vertex(f.pos(at), "head", motion, dye(67 * t, 1 - v))
+        : point(m, f, at, chart(t), {}, dye(67 * t, 1 - v));
     },
     false,
     true,
@@ -142,10 +161,11 @@ function chin(m: Mesh, f: Face, lod: Level): void {
  * @param f - Portrait frame.
  * @param lod - Requested sampling density.
  * @param style - Resolved upper-lip style, independent of the jaw.
+ * @param bind - Optional native skin registration.
  * Both halves slope out from the philtrum and taper at the corners.
  * The shared lip field carries the hair along in smiles and puckers.
  */
-function moustache(m: Mesh, f: Face, lod: Level, style: string): void {
+function moustache(m: Mesh, f: Face, lod: Level, style: string, bind?: HairRoot): void {
   const close = style === "stubble",
     thin = style === "pencil",
     broad = style === "walrus";
@@ -178,11 +198,19 @@ function moustache(m: Mesh, f: Face, lod: Level, style: string): void {
       ? mix(4.6 * (1 - v), 11 * (v - 0.5), ramp((a - 0.46) / 0.24))
       : 4.6 * (1 - v) * (1 - end);
     const u = t * (reach + comb);
-    const [x, , z] = f.skin(u, y);
+    const follicle = bind?.(u, y, lod);
+    const [x, , z] = follicle?.at ?? f.skin(u, y);
     const density = (1 - v * v) * notch * taper;
     const pile = 0.81 + (close ? 0.68 : thin ? 1.5 : 3.2 + 3.6 * length) * density;
     // Tangent extension keeps waxed ends free of the cheeks.
     const tuft = curl ? 13 * end : 0;
+    if (follicle)
+      return m.vertex(
+        f.pos([x, follicle.at[1], z + pile + tuft]),
+        "head",
+        follicle.motion,
+        dye(phase, density * (close ? ramp(v / 0.38) : 1)),
+      );
     return point(
       m,
       f,
@@ -199,17 +227,26 @@ function moustache(m: Mesh, f: Face, lod: Level, style: string): void {
 /**
  * @param d - Current construction.
  * @param f - Face landmarks and independent grooming choices.
+ * @param bind - Optional native skin registration.
  * Preserve the common legacy pairings under auto. Explicitly selecting
  * a style or its omission takes precedence, even on a bare jaw. A lone
  * moustache from the original beard selector is still a valid recipe.
  */
-export function facialHair(d: Draft, f: Face): void {
+export function facialHair(d: Draft, f: Face, bind?: HairRoot): void {
   const { beard, moustache: choice } = f.p;
   if (beard !== "none" && beard !== "moustache") {
     const paint = beard === "stubble" ? "stubble" : "hair";
-    d.part("beard", "facialHair", "head", f.pos(f.skin(0, 15)), paint, 2, (m, lod) => {
-      chin(m, f, lod);
-    });
+    d.part(
+      "beard",
+      "facialHair",
+      "head",
+      f.pos(bind?.(0, 15, 0).at ?? f.skin(0, 15)),
+      paint,
+      2,
+      (m, lod) => {
+        chin(m, f, lod, bind);
+      },
+    );
   }
   const paired =
     beard === "none" || beard === "chinstrap"
@@ -220,7 +257,15 @@ export function facialHair(d: Draft, f: Face): void {
   const style = choice === "auto" ? paired : choice;
   if (style === "none") return;
   const paint = style === "stubble" ? "stubble" : "hair";
-  d.part("moustache", "facialHair", "head", f.pos(f.skin(0, f.mouth + 11)), paint, 2, (m, lod) => {
-    moustache(m, f, lod, style);
-  });
+  d.part(
+    "moustache",
+    "facialHair",
+    "head",
+    f.pos(bind?.(0, f.mouth + 11, 0).at ?? f.skin(0, f.mouth + 11)),
+    paint,
+    2,
+    (m, lod) => {
+      moustache(m, f, lod, style, bind);
+    },
+  );
 }

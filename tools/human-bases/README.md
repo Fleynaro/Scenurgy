@@ -50,3 +50,13 @@ vertex. A new source release needs a new versioned registration, refreshed
 landmarks, fitting checks, wardrobe tests and review of previously installed
 editions. Regenerating cage files alone does not rebake the measured
 [projection tables](../../asset-packs/characters/human/base/projection.ts).
+
+## Optional direct-topology comparison
+
+From repository root, run `python3 tools/human-bases/retire.py` with NumPy to
+rebuild the [Studio mesh card's](../../asset-packs/characters/human/native/README.md)
+Mid and Far index stream. [The compiler](retire.py) verifies the packed reference
+hash before editing the generated file. It collapses only linked edges, checks
+the orientation of the affected fan on **both** endpoints and their midpoint,
+and never samples a procedural substitute or reorders the original vertex IDs.
+No Blender or Python dependency enters the application.

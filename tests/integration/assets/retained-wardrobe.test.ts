@@ -70,7 +70,7 @@ function triangles(model: GalleryModel, provider: string) {
   );
 }
 
-const matrices = ["characters/human", "characters/species"].flatMap((key) =>
+const matrices = ["characters/human-procedural", "characters/species"].flatMap((key) =>
   ["near", "mid", "far"].map((lod) => ({ key, lod })),
 );
 it.each(matrices)(
@@ -128,7 +128,7 @@ it.each(matrices)(
 );
 
 it("retains complete checked body settings, invalidates body edits and never reuses an empty outfit", async () => {
-  const key = "characters/human";
+  const key = "characters/human-procedural";
   const { card, cards, show, count } = await open(key);
   const glasses = cards.get("wardrobe.glasses");
   if (!glasses) throw Error("Missing eyewear");
@@ -152,7 +152,7 @@ it("retains complete checked body settings, invalidates body edits and never reu
 }, 20000);
 
 it("matches every future rig, HD, seed and actor control and the installed provider by identity", async () => {
-  const { builder, cache } = await open("characters/human");
+  const { builder, cache } = await open("characters/human-procedural");
   const actor = await buildEquipmentBody("human", { lod: "far" });
   const settings = { seed: 8, hd: "eco", skeleton: "biped", lod: "far" };
   let calls = 0;
@@ -185,7 +185,7 @@ it("matches every future rig, HD, seed and actor control and the installed provi
 });
 
 it("charges aliasing by backing store and refuses a tiny slice of an over-budget buffer", async () => {
-  const { builder, cache } = await open("characters/human");
+  const { builder, cache } = await open("characters/human-procedural");
   const source = await buildEquipmentBody("human", { lod: "far" });
   const data = new ArrayBuffer(1024);
   const withAlias = (allocation: ArrayBuffer): EquipmentBody => ({
@@ -220,7 +220,7 @@ it("charges aliasing by backing store and refuses a tiny slice of an over-budget
 });
 
 it("rejects stale admission and detached arrays without poisoning the next fit", async () => {
-  const { builder, cache } = await open("characters/human");
+  const { builder, cache } = await open("characters/human-procedural");
   const source = await buildEquipmentBody("human", { lod: "far" });
   let resume: ((b: EquipmentBody) => void) | undefined;
   const delayed = new Promise<EquipmentBody>((done) => {

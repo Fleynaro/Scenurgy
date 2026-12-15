@@ -19,7 +19,7 @@ test("classic armor removes only the helmet and reveals the original face", asyn
     exact: true,
   });
 
-  await page.goto("/models.html?model=characters%2Fhuman");
+  await page.goto("/models.html?model=characters%2Fhuman-procedural");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
   await page.getByLabel("Rendering quality", { exact: true }).selectOption("hd");
   await expect(canvas).toHaveAttribute("data-quality", "hd");
@@ -61,7 +61,7 @@ test("classic armor removes only the helmet and reveals the original face", asyn
     },
   );
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
-  await expect(viewer).toHaveAttribute("data-character", "characters/human");
+  await expect(viewer).toHaveAttribute("data-character", "characters/human-procedural");
   await expect(viewer).toHaveAttribute("data-fitting-actor", actor);
   await expect(viewer).toHaveAttribute("data-fitting-body", "reused");
   expect(await retainedCanvas?.evaluate((el) => el.isConnected)).toBe(true);

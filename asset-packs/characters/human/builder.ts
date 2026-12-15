@@ -53,6 +53,19 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
     private readonly studio = !legacyRig,
   ) {}
 
+  /** @param p - Verified appearance inputs. @returns The same deferred
+   * drawing for preparation and build. A gallery research edition may
+   * override this only behind a separate manifest digest. */
+  protected layout(p: Human) {
+    return draft(this.poseParameters(p), this.legacyRig);
+  }
+
+  /** @param p - Admitted shape controls. @returns The parameters used by the
+   * animation library for this geometry, including any body proportion mapping. */
+  protected poseParameters(p: Human): Human {
+    return proportions(p, this.studio);
+  }
+
   /** @param input - Prevalidated sparse or complete assignments and lease.
    * @param control - Cancellation and host telemetry.
    * @returns A sealed inventory without a mesh. The two construction passes
@@ -79,7 +92,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
       catalog: input.catalog,
       dependencyFingerprint: input.dependencyFingerprint,
       parameters: p,
-      construction: construction(draft(proportions(p, this.studio), this.legacyRig), p),
+      construction: construction(this.layout(p), p),
     });
     control.signal.throwIfAborted();
     return { kind: "Witness", value };
@@ -104,8 +117,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeHuman(validatePreparedAsset(request.prepared));
-    const p = proportions(record.parameters, this.studio);
-    const d = draft(p, this.legacyRig);
+    const d = this.layout(record.parameters);
     if (
       record.packageDigest !== this.packageDigest ||
       (await hashAssetRecipe(record)) !== digest ||
@@ -117,7 +129,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
         "Human construction does not match pinned recipe",
       );
     const geometry = d.render(level, control.signal);
-    const rig = motion(p, d.joints, this.legacyRig);
+    const rig = motion(this.poseParameters(record.parameters), d.joints, this.legacyRig);
     control.signal.throwIfAborted();
     return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry, rig } };
   }

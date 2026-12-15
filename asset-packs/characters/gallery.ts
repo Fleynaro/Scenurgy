@@ -1,5 +1,6 @@
 import { stagedGallery } from "@scenurgy/asset-sdk";
 import { equipmentDefaults, equipmentOmitFields, withHeadControl } from "./equipment/controls";
+import { nativeCard } from "./human/native/gallery";
 import { speciesCard } from "./species/gallery";
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import { finish } from "./human/materials";
@@ -89,8 +90,9 @@ const editorFields: readonly GalleryField[] = [
 /** Every example exercises the same worker provider. No geometry code is
  * needed for catalog discovery, filtering, settings or model prompts. */
 const cards = [
+  nativeCard(editorFields),
   {
-    id: "human",
+    id: "human-procedural",
     equipmentOmitFields,
     equipmentDefaults,
     retainEquipmentBody: true,
@@ -118,10 +120,10 @@ const cards = [
         ),
       },
     ],
-    name: "Human",
+    name: "Human · Procedural",
     category: "Characters",
     heavy: true,
-    featured: true,
+    featured: false,
     presetSheet: {
       url: new URL("./portraits.jpg", import.meta.url).href,
       columns: 5,

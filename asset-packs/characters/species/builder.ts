@@ -78,17 +78,25 @@ export function decodeSpecies(record: PreparedAsset): SpeciesRecipe {
 /** @param raw - Complete serialized appearance.
  * @param legacyRig - Retained pre-motion skeleton.
  * @param studio - Use the CC0 chart only with the current provider.
+ * @param renderer - Alternate deferred drawing with identical inventory and recipe validation.
  * @returns One anatomical
  * frame and deferred mesh callbacks plus their exact construction inventory.
  * No near-LOD positions need to be allocated for preparation or a far build. */
-function assemble(raw: Species, legacyRig: boolean, studio: boolean) {
+function assemble(
+  raw: Species,
+  legacyRig: boolean,
+  studio: boolean,
+  renderer?: (p: ReturnType<typeof resolveSpecies>) => Draft,
+) {
   const p = proportions(resolveSpecies(raw), studio);
   const t = p[morphology];
-  const draft = new Draft(["hair", "brows"], bodyPigment(p, t), legacyRig);
-  body(draft, p);
-  head(draft, p);
-  crown(draft, p, t);
-  speciesBody(draft, p, t);
+  const draft = renderer?.(p) ?? new Draft(["hair", "brows"], bodyPigment(p, t), legacyRig);
+  if (!renderer) {
+    body(draft, p);
+    head(draft, p);
+    crown(draft, p, t);
+    speciesBody(draft, p, t);
+  }
   const base = construction(draft, p, speciesStock);
   // The right-handed, +Z forward frame keeps the original foot contacts
   // and locomotion capsule. Reserve 56% stature aft for the longest tail
@@ -107,11 +115,13 @@ function assemble(raw: Species, legacyRig: boolean, studio: boolean) {
 export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAsset> {
   /** @param packageDigest - Verified catalog edition.
    * @param studio - Choose the registered rest shape without changing the rig palette.
-   * @param legacyRig - Older palette bound to the original species catalog digest. */
+   * @param legacyRig - Older palette bound to the original species catalog digest.
+   * @param drawing - Optional separate Gallery installation. Never chosen by user input. */
   constructor(
     private readonly packageDigest: string,
     private readonly legacyRig = false,
     private readonly studio = !legacyRig,
+    private readonly drawing?: (p: ReturnType<typeof resolveSpecies>) => Draft,
   ) {}
 
   /** @param input - Appearance plus pinned job context.
@@ -131,7 +141,7 @@ export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAss
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const parameters = speciesParameters(input.params);
-    const { inventory } = assemble(parameters, this.legacyRig, this.studio);
+    const { inventory } = assemble(parameters, this.legacyRig, this.studio, this.drawing);
     const value = await sealAssetRecipe({
       provider: speciesOperation,
       outputType: speciesOutput,
@@ -162,7 +172,12 @@ export class SpeciesBuilder implements Provider<Species, SpeciesRecipe, BuiltAss
     if (budget.work < 4 || budget.bytes < limit.maxBytes || budget.triangles < limit.maxTriangles)
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeSpecies(validatePreparedAsset(request.prepared));
-    const { draft, inventory, p, t } = assemble(record.parameters, this.legacyRig, this.studio);
+    const { draft, inventory, p, t } = assemble(
+      record.parameters,
+      this.legacyRig,
+      this.studio,
+      this.drawing,
+    );
     if (
       record.packageDigest !== this.packageDigest ||
       (await hashAssetRecipe(record)) !== digest ||

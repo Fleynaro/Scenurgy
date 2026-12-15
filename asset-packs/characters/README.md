@@ -2,7 +2,32 @@
 
 [Asset packs](../README.md) · [SDK](../../packages/asset-sdk/README.md) · [Animation plan](../../docs/IMPLEMENTATION_PLAN.md#104-characters-animation-and-cameras)
 
-The [human provider](human/README.md) owns an editable adult figure. In the active Studio-based edition, two independently authored base forms are [registered into the existing anatomy charts](human/base/REGISTRATION.md). The same controls still describe anatomy, hair and wardrobe. Consumers can keep one appearance while playing many poses. The pack owns local construction and bind data. The [animations pack](../animations/README.md) supplies procedural scores and the in-place clip adapter. Presentation owns the live Babylon instance. Durable World actions, navigation and NPC decisions remain outside this package. The [humanoid species provider](species/README.md) adds thirty independently mixable appearance profiles to that geometry and rig.
+## Human in Models
+
+Open **Models → Characters → Human** (`/models.html?model=characters%2Fhuman`).
+The default [Human](human/README.md) uses the paired Blender Studio meshes:
+it keeps the source triangles, edits individual vertices and animates
+them on Scenurgy’s skeleton. The [gallery](gallery.ts) offers **53 presets**
+and **143 fields**, including geometry detail and the species mixer.
+
+| Pearl grey | Walnut | Rider |
+| --- | --- | --- |
+| ![Dress shirt and fitted collar](human/native/pearl-grey.jpg) | ![Beard on the native face](human/native/walnut.jpg) | ![Zip jacket with articulated gloves](human/native/rider.jpg) |
+
+[All 59 Babylon captures](human/README.md#image-index) ·
+[Mesh, rig and measured LODs](human/native/README.md) ·
+[Source and CC0 credits](../../tools/human-bases/README.md)
+
+Choose **Human · Procedural** (`/models.html?model=characters%2Fhuman-procedural`)
+to use the previous 15-preset builder. It fits the same source forms to
+[procedural anatomy charts](human/base/REGISTRATION.md) rather than drawing
+the original mesh. The [separate Species card](species/README.md) uses
+that fitted body. The Models choice does not replace an installed World
+provider or migrate saved recipes.
+
+The [animations pack](../animations/README.md) owns procedural motion
+and in-place playback. The character pack owns construction and binding;
+the viewer owns the live Babylon instance.
 
 An installed pack uses the same typed parameter domains for its gallery and worker. Example input for the parameter decoder is `{ height: 1.68, fat: 0.76, muscle: 0.88, hair: "bob", top: "jacket", shoes: "boots" }`. Every omitted property has a declared default. Invalid names and out-of-domain values fail at admission. Run `npm run test:unit -- human` from the repository root to exercise admission.
 
@@ -18,29 +43,29 @@ See the [host sampler](../../packages/asset-runtime/README.md) for signed input.
 
 The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md), the 1.1.0 edition, both 1.2.0 manifests and the original 1.3.0 edition by digest, and supplies [characters 1.4.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human`, `characters:species` for `characters:Humanoid`, or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
 
-Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. The Studio source data ships with the pack; there is no external model, texture download or service at runtime.
+Open `/models.html?model=characters%2Fhuman`. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. The Studio source data ships with the pack; there is no external model, texture download or service at runtime.
 
 ## Independent equipment
 
-The optional [fitting-body adapter](equipment/README.md) builds neutral anatomy for either live card, with measured coverage, original skin and facial morphs, species appendages and stable rig sockets. The standard standalone builders continue to honor their existing baked clothing. Third-party equipment consumes the SDK body contract, not this pack’s private anatomy code.
+The optional [fitting-body adapter](equipment/README.md) builds neutral anatomy for **Human · Procedural** and **Alien & fantasy species**, with measured coverage, original skin and facial morphs, species appendages and stable rig sockets. The standard standalone builders continue to honor their existing baked clothing. Third-party equipment consumes the SDK body contract, not this pack’s private anatomy code.
 
 ## Mix a character
 
-Open [Alien & fantasy species](species/README.md) at `/models.html?model=characters%2Fspecies`. **Browse 36 presets** shows [30 profiles, five hybrids and the human starting point](species/portraits.jpg). The fifteen original human examples remain on their own card.
+Open [Alien & fantasy species](species/README.md) at `/models.html?model=characters%2Fspecies`. **Browse 36 presets** shows [30 profiles, five hybrids and the human starting point](species/portraits.jpg). The original fifteen human examples remain on **Human · Procedural**.
 
 1. Select **Human base** to clear all 30 weights. In **Species mix**, set Saurian to 0.39 and Lynxkin to 0.61. With less than one total, the remaining share stays human. With more than one, the weights are normalized.
 2. Use **Trait tuning** to shorten the muzzle, grow a fin or remove horns. Each control inherits at 0.5. **Inheritance** adjusts body proportions and pigments separately.
 3. Change **Wardrobe**, then select **Regenerate**. Use **Animate** to try a walk with a smile. Changing geometry detail retains the selected pose and expression.
 
-![Historical lineup: seven procedural characters sharing a floor and camera](species/lineup.jpg)
+[Historical lineup of seven procedural characters](species/lineup.jpg)
 
 [Historical quarter-step blends](species/blends.jpg) · [Current full-body presets](species/figures.jpg) · [Historical species LODs](species/levels.jpg) · [Reproduction and measured costs](species/README.md#visual-review)
 
-## Using the newer motion rig
+## Motion and the procedural comparison
 
-Open the [Asset Browser motion workspace](../../apps/client/gallery/motion/README.md). The current human has 61 weighted joints, including two extra trunk and neck pivots and eight limb twist helpers. The [camera comparison](rig-1.2.jpg) shows each geometry tier. Version 1.2 replaces the active 1.1 rig with no palette migration. Historical 1.0 recipes use their existing retained provider.
+Open the [Asset Browser motion workspace](../../apps/client/gallery/motion/README.md). Both Human cards have 61 base joints. On the default mesh an active tail adds four more. The [camera comparison](rig-1.2.jpg) shows each geometry tier. Version 1.2 replaces the active 1.1 rig with no palette migration. Historical 1.0 recipes use their existing retained provider.
 
-There are 82 appearance controls plus the preview detail selector. Start with **Iris** to inspect a narrow arm and hip clearance in a cropped tank, **Viktor** for the opposite end of the build range and **Study figure** for a close-fitting baseline. Muscle defaults to 0.36. Fat, arm size, shoulder span, wrist placement and sleeve ease contribute separately to the [arm profile](human/body/README.md). The four supplied adult references guided the neutral silhouette, relaxed hands, eye contours, cheek volume and hairline. The pictures below come from the builder.
+On **Human · Procedural**, there are 82 appearance controls plus the preview detail selector. Start with **Iris** to inspect a narrow arm and hip clearance in a cropped tank, **Viktor** for the opposite end of the build range and **Study figure** for a close-fitting baseline. Muscle defaults to 0.36. Fat, arm size, shoulder span, wrist placement and sleeve ease contribute separately to the [arm profile](human/body/README.md). The four supplied adult references guided the neutral silhouette, relaxed hands, eye contours, cheek volume and hairline. The pictures below come from the builder.
 
 | Start with    | Change                                                                                            | Look for                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -50,28 +75,28 @@ There are 82 appearance controls plus the preview detail selector. Start with **
 | Rowan         | Combine a boxed or pointed beard with a pencil, chevron, walrus, handlebar or horseshoe moustache | The jaw and lip have separate hit ranges. Auto preserves the original pairing.                             |
 | Ari or Kit    | Move a two-colour pattern to one cheek and play Smile or Laugh                                    | [Clipped strokes](human/head/paint.ts) follow the local expression. Left and right refer to the character. |
 
-The gallery accepts complete 1.0 settings files. It checks the earlier domains, keeps all 62 existing values including detail and fills 21 new controls from defaults. The edited preview uses the current fitted sculpt. A saved World that pins a historical manifest still uses its exact retained geometry, which differs from this preview.
+The procedural card accepts complete 1.0 settings files. It checks the earlier domains, keeps all 62 existing values including detail and fills 21 new controls from defaults. The edited preview uses the current fitted sculpt. A saved World that pins a historical manifest still uses its exact retained geometry, which differs from this preview.
 
 ## Visual review
 
-**Studio 1.4.0: Babylon HD review.** These are real output frames of the
-existing builder with two Studio endpoints, not clay renders of the donors.
+These **Human** examples were captured in Babylon, not taken from the
+Blender source files. Use the [complete image index](human/README.md#image-index)
+to compare portraits, grooming, movement, clothing and geometry detail.
 
-| Male rest shape                                           | Female rest shape                                             |
-| --------------------------------------------------------- | ------------------------------------------------------------- |
-| ![Studio-fit male rest face](human/base/quarter-male.jpg) | ![Studio-fit female rest face](human/base/quarter-female.jpg) |
+| Portrait · Asha | Blend · Ash × orc | Movement · hybrid walk |
+| --- | --- | --- |
+| ![Asha, face study](human/native/asha.jpg) | ![Profile blend at rest](human/native/ash-orc.jpg) | ![Same hybrid walking](human/native/hybrid-walk.jpg) |
 
-[Independent muscle variation](human/base/athletic.jpg) ·
-[Independent body-fat variation](human/base/heavy.jpg) ·
-[Clothed mixed-species example](human/base/hybrid.jpg)
+### Human · Procedural and Species
 
-[Studio-source fitting notes and checkpoints](human/base/REGISTRATION.md) explain the new body and face.
-
-![All fifteen Human presets in full-body Babylon HD captures](figures.jpg)
-
-[All 15 Human portraits](portraits.jpg) · [All 36 Species portraits](species/portraits.jpg) · [All 36 Species figures](species/figures.jpg)
-
-The portrait and full-body sheets use the fitted 1.4.0 builds, in gallery order. Both pickers use the updated portraits. To reproduce the Human sheets, use Near geometry, HD materials, studio light, a neutral pose, and no context, grid or automatic rotation. Capture the live Babylon viewer on a 720 × 720 canvas: use **Animate → Face close-up** for portraits and **Front** for the full figure. Centre-crop portraits to 604 × 604 and resize to 368 × 368; centre-crop front views to 338 × 630 and resize to 254 × 474. Tile row by row, five columns by three rows. These images are not model textures.
+The earlier 1.4.0 fitted-body captures belong to the procedural cards:
+[15 figures](figures.jpg), [15 portraits](portraits.jpg),
+[36 Species figures](species/figures.jpg) and
+[36 Species portraits](species/portraits.jpg). For the source-fit
+comparison see the [registration checkpoints](human/base/REGISTRATION.md),
+[male](human/base/quarter-male.jpg), [female](human/base/quarter-female.jpg),
+[muscle](human/base/athletic.jpg), [body fat](human/base/heavy.jpg)
+and [hybrid](human/base/hybrid.jpg) studies.
 
 ### Historical comparisons
 
@@ -91,9 +116,9 @@ The [motion sheet](motion.jpg) uses Rowan with playback paused at normalized tim
 
 ## Scope and checks
 
-The figure uses an adult proportion study, sculpted hair sections and opaque PBR surfaces. A [near-only material pass](../../apps/client/gallery/rendering/microstructure.ts) adds skin grain, textile weave and directional fibres. The skin has no subsurface scattering. Sculpted locks and the opaque corneal cap still look stylized at portrait distance. A garment replaces covered skin during construction. Choose **None** for Top and Bottom and **Bare feet** for Footwear to remove all clothing. There is no secondary cloth or hair simulation. Extreme combinations of pose and build can intersect at shoulders, fingers or hair. The attachment and contact data describes the bind shape. Playback does not move a World entity.
+The figure uses an adult proportion study, sculpted hair sections and opaque PBR surfaces. A [near-only material pass](../../apps/client/gallery/rendering/microstructure.ts) adds skin grain, textile weave and directional fibres. The skin has no subsurface scattering. Sculpted locks and the opaque corneal cap still look stylized at portrait distance. A garment replaces covered skin during construction. The default Human offers clothed combinations only. The procedural card retains its original option lists. There is no secondary cloth or hair simulation. Extreme combinations of pose and build can intersect at shoulders, fingers or hair. The attachment and contact data describes the bind shape. Playback does not move a World entity.
 
-A separate development sweep exercised 104 clothed combinations at three levels, including eight dense outfits, 32 endpoint cases and 64 mixed cases with seed 6287719. The observed maxima were 42,698 / 20,419 / 8,348 triangles. The sweep included all six paint designs, eight clips and eight expression mixes, checking finite animated positions, winding and buffer limits. This is a sample in Babylon NullEngine. The visual sheets were captured separately in Chromium with software WebGL. Mobile timing and crowds remain open under [P02](../../docs/PROJECT_ISSUES.md#p02).
+A separate development sweep on the procedural body exercised 104 clothed combinations at three levels, including eight dense outfits, 32 endpoint cases and 64 mixed cases with seed 6287719. The observed maxima were 42,698 / 20,419 / 8,348 triangles. The sweep included all six paint designs, eight clips and eight expression mixes, checking finite animated positions, winding and buffer limits. This is a sample in Babylon NullEngine. The visual sheets were captured separately in Chromium with software WebGL. Mobile timing and crowds remain open under [P02](../../docs/PROJECT_ISSUES.md#p02).
 
 ### What if a setting combines unrelated choices?
 
@@ -111,7 +136,7 @@ historical visual stream; its baked cues are not used for new portraits.
 
 The character and the wardrobe projector share one matte studio. The rig stays intact: no separate dummy, pasted-on garment or frozen light is added to the body. These are stills, not evidence for the motion library.
 
-![Alien & fantasy species · Saurian in the shared studio](species/context.jpg)
+[Historic Species preview: Saurian in the shared studio](species/context.jpg)
 
 [5 capture recipes](context-review.json) · 5 cards. The frames use Chromium and Babylon at 1536 × 864, HD, live lighting and the selected geometry LOD. The largest subject in this set has 46,068 triangles. The maximum observed scene draw count was 22. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
 
