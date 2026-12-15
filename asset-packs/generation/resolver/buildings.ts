@@ -2,6 +2,7 @@ import { snowCover, snowyRoof } from "../terrain/season";
 import cards from "@scenurgy/buildings-pack/gallery";
 import { decodeHouse } from "@scenurgy/buildings-pack/houses/parameters";
 import { decodeApartment } from "@scenurgy/buildings-pack/apartments/parameters";
+import { masonryRecipe } from "./masonry";
 import { timberRecipe } from "./timber";
 import { decodeCommercial } from "@scenurgy/buildings-pack/commercial/parameters";
 import { decodeIndustrial } from "@scenurgy/buildings-pack/industrial/parameters";
@@ -695,6 +696,12 @@ export function skylineRecipe(request: ResolveRequest): Values | undefined {
     )
   )
     return;
+  if (
+    request.classId === "masonry-house" ||
+    request.classId === "masonry-court" ||
+    request.classId === "masonry-loggia"
+  )
+    return masonryRecipe(request);
   if (request.classId === "merchant-house" || request.classId === "coaching-inn")
     return timberRecipe(request);
   if (request.context?.era === "medieval")

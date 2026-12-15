@@ -37,9 +37,9 @@ function survey(r: ResolveRequest) {
 }
 
 /** @param r - Candidate slot. @returns The same valid placement recipe as
- * the build. A court has walkable structure, but never a distant house proxy. */
+ * the build. A court projects as a stepped terrace, never as a closed house. */
 export function masonryRecipe(r: ResolveRequest): Values | undefined {
-  if (r.signal?.aborted || r.classId === "masonry-court") return;
+  if (r.signal?.aborted) return;
   try {
     return survey(r);
   } catch (error) {

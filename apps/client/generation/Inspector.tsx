@@ -131,6 +131,7 @@ export function Mix({
         >
           <option value="">Auto / inherit</option>
           <option value="timber-merchant">Timber merchant (medieval)</option>
+          <option value="warm-masonry">Warm masonry (medieval)</option>
         </select>
       </label>
       {axes.map((key) => {

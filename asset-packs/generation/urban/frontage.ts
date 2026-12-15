@@ -1,3 +1,4 @@
+import { hillFronts } from "./hill";
 import { guildFronts } from "./guild";
 import { openUse } from "./garden";
 import { connectWalk, type WalkLink } from "./club";
@@ -22,6 +23,9 @@ type Plan = ReturnType<typeof streets>;
 export interface Parcel {
   /** An existing café on the same public walk as an approved beach link. */
   readonly guestAccess?: boolean;
+  /** Surveyed joint between lower and upper shelves or a graded row lease. */
+  readonly hill?: Slot[];
+  readonly hillGroup?: string;
   /** Shared kerb approach to an adjacent public walk. */
   readonly recreation?: WalkLink;
   /** A surveyed public path from an actual dry bridge approach. */
@@ -83,12 +87,21 @@ function side(a: XZ, b: XZ, p: XZ) {
  * not the diagonal street's whole AABB or the flyover's bounding rectangle. */
 function clearance(plan: Plan, input: PageInput, surface: Surface) {
   const roadIndex = spatialIndex(plan.paved.map(({ run }) => ({ bounds: run.bounds, value: run })));
-  return (d: District, q: Quad, loop: readonly XZ[], bounds: Bounds, kerb = 0) => {
+  return (d: District, q: Quad, loop: readonly XZ[], bounds: Bounds, kerb = 0, across = 0) => {
     if (!d.fringe.plot(loop, bounds)) return false;
     if (input.reservations.some((r) => touches(r.bounds, bounds))) return false;
     if (
       roadIndex(bounds).some((run) => {
         if (!occupies(loop, run)) return false;
+        // A surveyed stair may meet a second, parallel road. Restrict
+        // the extra exemption to its exact opposite collinear socket.
+        if (
+          across &&
+          Math.abs(run.radius - across / 2 - 0.12) <= 1e-6 &&
+          Math.abs(side(q[2], q[3], run.a)) <= 1e-6 &&
+          Math.abs(side(q[2], q[3], run.b)) <= 1e-6
+        )
+          return false;
         // Only a flush kerb may touch the outer sidewalk. The ordinary frontage
         // already passed full clearance with a 40 cm buffer. Keep the margin
         // at bends, ramps, wet decks and every non-collinear crossing street.
@@ -523,6 +536,17 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   // justification to displace even one legal door or access route.
   for (const plot of greens)
     if (!leases.some((l) => touches(l.bounds, plot.bounds))) lots.push(plot);
+  const hill = hillFronts(input, plan.towns, plan.pieces, surface, clear);
+  if (hill.length) {
+    const other = lots.filter(
+      (p) => p.context.era !== "medieval" || p.context.tradition !== "warm-masonry",
+    );
+    const occupied = spatialIndex(other.map((p) => ({ bounds: p.bounds, value: p })));
+    const free = (p: Parcel) => !occupied(p.bounds).some((o) => touches(p.bounds, o.bounds));
+    const blocked = new Set(hill.filter((p) => !free(p)).map((p) => p.hillGroup ?? p.id));
+    lots.length = 0;
+    lots.push(...other, ...hill.filter((p) => !blocked.has(p.hillGroup ?? p.id)));
+  }
   if (!plan.fronts.size) return riverside(lots, plan, input, surface);
   const view = expand(input.bounds, 32);
   const additions = waysides(lots, plan.fronts, input, surface, clear);

@@ -3,14 +3,14 @@
 [Urban Worlds, phase two](URBAN_WORLDS_PLAN.md#phase-two-medieval-settlements-and-era-boundaries) ·
 [Vector World](VECTOR_WORLD_GENERATION_PLAN.md)
 
-**First implemented exterior: Timber Merchant Town.** Select it under
+**Implemented exteriors: Timber Merchant Town and Warm Masonry Hilltown.** Select either under
 [Example](../apps/client/generation/examples.ts) in the vector editor.
-The fork and market route are ordinary editable lines, with a **single
+In the timber town, the fork and market route are editable lines, with a **single
 pinned inn** and a well at the fork. The adjoining frontages, leases,
 counters, awnings and other inns come from the seed and site. The inn
 has a side passage into the yard, not a simulated interior. The original
-stock audit below is dated `a6277e48`; the other two urban traditions and
-the rural comparison remain design targets. References demonstrate spatial
+stock audit below is dated `a6277e48`; fortification and rural stock are
+not yet integrated town presets in this snapshot. References demonstrate spatial
 relationships, not a prescription to copy later restorations.
 
 ## What the author controls
@@ -18,7 +18,7 @@ relationships, not a prescription to copy later restorations.
 | Input | Current behaviour and scope |
 | --- | --- |
 | Existing `era`, Auto / inherit | Resolve each axis by scope and priority; equal-rank disagreements report their sources. An effective `medieval` sets eligibility before layout, provider scoring and fallback. Preserve unrelated modern maps. |
-| `tradition`: Auto / inherit, `timber-merchant` | Independent of era. The trade layout applies in effective medieval context only. Omission inherits; an unstyled medieval world retains ordinary period houses and inns. Other traditions are not admitted yet. |
+| `tradition`: Auto / inherit, `timber-merchant`, `warm-masonry` | Independent of era. These two street and frontage layouts apply in effective medieval context only. Omission inherits; an unstyled medieval world retains ordinary period houses and inns. |
 | Existing `city`, `district`, `settlement`, `road`, `field` and water features | Place town, neighbourhood, village, approach and working land separately. Reserve streets, gates, courts and water before parcel infill. A village is a settlement scale, not a fourth tradition. |
 | Existing 0–1 axes | `density:0` prevents automatic development. `urbanDetail:0` removes optional dressing, not access. `cost`, `royal` and `gothic` bias eligible details only. `warmth`/`snow` affect cover, `cultivation` field use, `plantCover` growth. Zero is not Auto. |
 
@@ -82,6 +82,33 @@ organise the slope, not to put a palace tower on each house.
    court. Check tread support and level door landings against the terrain.
 2. Read one raised gallery or civic anchor above compact stone and plaster
    fronts with tiled eaves. No compulsory second enclosure or repeated keeps.
+
+[Olite’s municipal description](https://www.olite.es/recinto-medieval-cerquo-de-dentro-y-cerco-de-fuera/)
+distinguishes an irregular eastern quarter and longer, nearly parallel western
+streets. In **Warm Masonry Hilltown** the author supplies the ridge and both
+street patterns: one city and sixteen editable lines, **no building pins**.
+The seed changes leases, houses and terrain, not the drawing. A straight
+through-street can receive a side road at a T even after simplification.
+A bounded check suppresses detached one- and two-link inferred fragments,
+not authored strokes, connected dead ends or arbitrary larger components.
+
+Choose page 0:1, Near, HD, 3×3 with a three-page horizon. Try Aerial and
+Street with seed 342, then 425. The [editor smoke](../tests/browser/masonry-town.spec.ts)
+starts both from an ungenerated page, round-trips the second drawing and
+checks worker output. The [frontage survey](../asset-packs/generation/urban/hill.ts)
+measures a dry run between the two actual kerbs and reserves both the stair
+court and the receiving arcade before homes. No suitable rise or no clear
+exit means no pair. The two witnesses have only **0.34 / 0.35 m** total
+rise over 14.6 m; this is a shallow public stair, not a hillside flight.
+
+The [signed-owner test](../tests/integration/vector/masonry-slice.test.ts)
+samples triangle support and at least 1.92 m of clear height along three
+tracks from the low lane to the far side of the upper arcade. It checks
+both owner orders, cropping, skyline and packet budgets. A **separate test
+surface** accepts 1.20 m and rejects 0.07 and 2.12 m; it does not change
+the editor terrain. This is exterior geometry evidence, not a player or
+pathfinding test. Some backlands remain open brown ground and the shutter
+pattern repeats. No palace or church is implied by the street reference.
 
 ### Fortified town
 

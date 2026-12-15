@@ -147,7 +147,10 @@ function context(value: unknown, source?: string): Context {
   if (o.era !== undefined)
     entries.push(["era", select(o.era, ["medieval", "modern", "scifi"], "era", source)]);
   if (o.tradition !== undefined)
-    entries.push(["tradition", select(o.tradition, ["timber-merchant"], "tradition", source)]);
+    entries.push([
+      "tradition",
+      select(o.tradition, ["timber-merchant", "warm-masonry"], "tradition", source),
+    ]);
   for (const axis of AXES)
     if (o[axis] !== undefined) entries.push([axis, num(o[axis], [0, 1], axis, source)]);
   return Object.freeze(Object.fromEntries(entries));

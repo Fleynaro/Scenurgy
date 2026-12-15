@@ -120,7 +120,10 @@ function verifyTransfers(route: RouteSpec) {
 }
 
 function marketTown(context?: Context) {
-  return context?.era === "medieval" && context.tradition === "timber-merchant";
+  return (
+    context?.era === "medieval" &&
+    (context.tradition === "timber-merchant" || context.tradition === "warm-masonry")
+  );
 }
 
 /** @param route - Typed local station graph. @param context - Era and local section.
@@ -189,7 +192,7 @@ export function finish(context: Context): RoadEdits {
     // A 4 cm stone lip brings the market edge from +8 cm road grade to
     // the +12 cm public flags. Small courses, no bright concrete kerb.
     ...(marketTown(context) && {
-      pavement: 0x847563,
+      pavement: context.tradition === "warm-masonry" ? 0xa28665 : 0x847563,
       walkColor: 0x998973,
       curbColor: 0x786958,
       curb: 0.04,

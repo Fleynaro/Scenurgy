@@ -134,6 +134,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   )
     return [];
   if (lot.context.era === "medieval") {
+    if (lot.context.tradition === "warm-masonry") return lot.hill ?? [];
     if (lot.context.tradition === "timber-merchant" && !lot.bench && !lot.green)
       return tradingRow(lot, input.map.seed);
     const options = zoning(lot, pick);
@@ -258,7 +259,13 @@ function stockRequest(
     context = { ...context, era: "medieval" };
   const kind = option.classId;
   // The frame and roof belong to the lease, never a shared street kit.
-  const trade = kind === "merchant-house" || kind === "coaching-inn" || kind === "market-stall";
+  const trade =
+    kind === "masonry-house" ||
+    kind === "masonry-loggia" ||
+    kind === "masonry-court" ||
+    kind === "merchant-house" ||
+    kind === "coaching-inn" ||
+    kind === "market-stall";
   const cohort = trade
     ? id
     : kind === "public-paving" ||

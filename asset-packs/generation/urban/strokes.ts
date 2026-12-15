@@ -155,13 +155,62 @@ export function stitch(
       if (ends.get(station(a)) !== 1 || !inBounds(area, a)) continue;
       const town = towns.find((t) => pointInPolygon(a, t.zone.points));
       if (!town) continue;
+      // The simplifier legitimately removes straight-through knots. A lane
+      // ending on that same hard chord already has a receiving street: let
+      // subdivide cut the T instead of extending a spur through the opposite
+      // frontage. Keep the established circulation of older maps unchanged.
+      if (
+        input.protectedLand?.([a]) &&
+        (town.zone.context?.tradition ?? input.map.context?.tradition) === "warm-masonry" &&
+        base.some((r) => r !== run && segmentDistance(a, r.a, r.b) < 1e-7)
+      )
+        continue;
       const fit = approach(a, b, town, streets, input, run, surface);
       if (fit) linked.push(fit);
     }
   }
   // The generated arms are snapped only at the chosen hub. A competing
   // nearly parallel arm would fold its inner sidewalk through the junction.
-  const kept = streets.filter((s) => linked.every((r) => clears(s, r)));
+  let kept = streets.filter((s) => linked.every((r) => clears(s, r)));
+  // At a drawn historic quarter a terminal with no connection to the
+  // street graph cannot support a row of doors. Some are two-link elbows:
+  // a shared blind end alone does not connect them to a receiving street.
+  // Bound the search to TWO pitches so that it remains inside the common
+  // neighbour halo. Do not infer global connectivity from a clipped survey.
+  const laidOut = new Set(
+    towns.filter(
+      (town) =>
+        (town.zone.context?.tradition ?? input.map.context?.tradition) === "warm-masonry" &&
+        (town.zone.context?.era ?? input.map.context?.era) === "medieval" &&
+        base.some(
+          (line) =>
+            pointInPolygon(line.a, town.zone.points) || pointInPolygon(line.b, town.zone.points),
+        ),
+    ),
+  );
+  if (laidOut.size) {
+    const peers = new Map<string, Run[]>();
+    // Linked includes the authored roads, even without an added connector.
+    for (const row of [...linked, ...kept])
+      for (const v of [row.a, row.b]) {
+        const key = station(v);
+        const links = peers.get(key);
+        if (links) links.push(row);
+        else peers.set(key, [row]);
+      }
+    kept = kept.filter((root) => {
+      if (!root.district || !laidOut.has(root.district)) return true;
+      const short = new Set([root]);
+      for (const row of short)
+        for (const v of [row.a, row.b])
+          for (const peer of peers.get(station(v)) ?? []) {
+            if (peer.district !== root.district) return true;
+            short.add(peer);
+            if (short.size > 2) return true;
+          }
+      return false;
+    });
+  }
   // Only one lateral/continuation span may follow a direct outlet from a
   // core. A reserve, sea inlet or a hard stroke can sever an entire outer
   // street. Drop that street rather than surrounding it with orphan yards.

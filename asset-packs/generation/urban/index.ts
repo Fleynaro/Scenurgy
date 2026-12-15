@@ -17,3 +17,4 @@ export type { RoadPiece } from "./types";
 
 export { garden, openUse, groundUse, gardenStock, plans } from "./garden";
 export { siteUse } from "./worksites";
+export { stairRise } from "./hill";

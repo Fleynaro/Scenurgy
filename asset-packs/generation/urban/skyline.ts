@@ -1,3 +1,4 @@
+import { masonryAccess } from "../resolver/masonry";
 import { gymPlan } from "@scenurgy/buildings-pack/commercial/gym";
 import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { StreetGrade } from "./street-lift";
@@ -7,7 +8,7 @@ import type { treePortrait } from "@scenurgy/nature-pack/trees";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { ProjectedMesh, Context, XYZ, XZ, Values } from "../contracts";
-import { corners, offset } from "./metric";
+import { corners, offset, interpolate } from "./metric";
 import { allocate, finish } from "./projection";
 import { intervals } from "./network";
 import type { RoadPiece } from "./types";
@@ -170,6 +171,78 @@ export class Skyline {
     const start = this.indices.length;
     const width = Number(p.width),
       depth = Number(p.depth);
+    if (p.masonry === true) {
+      const entry = masonryAccess(p);
+      if (!entry) return;
+      const stone = pigment(Number(p.stoneColour)),
+        clay = pigment(Number(p.roofColour)),
+        plaster = pigment(Number(p.wallColour));
+      const bearing = (b: {
+        x: number;
+        z: number;
+        width: number;
+        depth: number;
+        bottom: number;
+        top: number;
+      }) => {
+        const c = offset(at, yaw, b.x, b.z);
+        this.shell(
+          { ...c, y: at.y + b.bottom },
+          yaw,
+          b.width,
+          b.depth,
+          b.top - b.bottom,
+          [1, 1],
+          stone,
+          stone,
+        );
+      };
+      const court = p.kind === "masonry-court";
+      const gallery = p.kind === "masonry-loggia";
+      if (gallery || court) {
+        for (const block of entry.blocks) bearing(block);
+        for (const block of entry.treads ?? []) bearing(block);
+        if (entry.deck) bearing(entry.deck);
+      }
+      if (!court) {
+        const w = Number(p.bodyWidth),
+          d = Number(p.bodyDepth);
+        const base = gallery ? Number(p.galleryRise) : 0,
+          top = Number(p.eaveHeight);
+        const c = offset(
+          at,
+          yaw,
+          Number(p.bodyX),
+          (Number(p.bodyFront) + Number(p.bodyBack)) * 0.5,
+        );
+        // Retain the open gallery bay at a distance, not a closed cube over
+        // the steps. Thin window detail belongs to the native material only.
+        this.shell({ ...at, y: at.y - 0.25 }, yaw, width, depth, 0.25, [1, 1], stone, stone);
+        this.shell({ ...c, y: at.y + base }, yaw, w, d, top - base, [1, 1], plaster, clay);
+        const axis = p.ridgeAlongZ ? yaw : yaw + Math.PI / 2;
+        const span = (p.ridgeAlongZ ? w : d) / 2 + 0.18,
+          run = (p.ridgeAlongZ ? d : w) / 2 + 0.18;
+        const ridge = run * (1 - Number(p.hip)),
+          lift = Number(p.ridge);
+        const e = (x: number, z: number, y = 0) => ({
+          ...offset(c, axis, x, z),
+          y: at.y + top + y,
+        });
+        const a = e(-span, -run),
+          b = e(span, -run),
+          u = e(-span, run),
+          v = e(span, run),
+          h = e(0, ridge, lift),
+          l = e(0, -ridge, lift);
+        this.face(a, u, h, l, clay);
+        this.face(v, b, l, h, clay);
+        const end = ridge < run ? clay : plaster;
+        this.face(l, b, e(0, -run), a, end);
+        this.face(h, u, e(0, run), v, end);
+      }
+      this.record(id, start);
+      return;
+    }
     const floors = Number(p.floors ?? 1);
     const height = floors * Number(p.storeyHeight ?? p.wallHeight ?? 3.15);
     if (![width, depth, floors, height].every((n) => Number.isFinite(n) && n > 0)) return;
@@ -449,6 +522,29 @@ export class Skyline {
         const left = (x: number) => lifted(offset(span.a, yaw - split, x, 0), y0);
         const right = (x: number) => lifted(offset(span.b, yaw + split, x, 0), y1);
         const strip = (x0: number, x1: number, color: Color) => {
+          // A long straight contour may have a convex crown. Retain the
+          // surveyed grade along stair-bearing kerbs before the native mesh
+          // arrives. Unrelated wards still pay the ordinary survey price.
+          if (
+            grade &&
+            context.era === "medieval" &&
+            context.tradition === "warm-masonry" &&
+            !edge.bend &&
+            !edge.deck
+          ) {
+            const course = (t: number, x: number) =>
+              lifted(offset(interpolate(span.a, span.b, t), yaw, x, 0), y0 + (y1 - y0) * t);
+            let a = left(x0),
+              b = left(x1);
+            for (let j = 1; j <= 4; j++) {
+              const p = course(j / 4, x0),
+                q = course(j / 4, x1);
+              this.face(a, p, q, b, color);
+              a = p;
+              b = q;
+            }
+            return;
+          }
           this.face(left(x0), right(x0), right(x1), left(x1), color);
         };
         strip(-w + path, w - path, edge.transitOnly ? pigment(0x665e55) : asphalt);
