@@ -59,16 +59,35 @@ function verifyTransfers(route: RouteSpec) {
   if (!route.links.some((span) => span.use === "ramp")) return;
   const through = new Set<number>();
   const outgoing = route.nodes.map(() => new Set<number>());
+  const incoming = route.nodes.map(() => new Set<number>());
   for (const { from, to, use } of route.links) {
     outgoing[from]?.add(to);
-    if (use === "ramp") continue;
+    if (use === "ramp") {
+      incoming[to]?.add(from);
+      continue;
+    }
     outgoing[to]?.add(from);
     through.add(from);
     through.add(to);
   }
+  // A biarc can pass through a degree-two inflection. Follow the
+  // one-in/one-out chain to a real receiving road, not a closed slip loop.
+  // A fork or stub still needs actual merging stock at that station.
+  function receives(n: number) {
+    const passed = new Set<number>();
+    while (!through.has(n)) {
+      const next = outgoing[n];
+      if (passed.has(n) || incoming[n]?.size !== 1 || next?.size !== 1) return false;
+      passed.add(n);
+      const [step] = next;
+      if (step === undefined) return false;
+      n = step;
+    }
+    return true;
+  }
   for (const { from, to, use } of route.links) {
     if (use !== "ramp") continue;
-    if (!through.has(from) || !through.has(to))
+    if (!receives(from) || !receives(to))
       throw new RangeError("Motor ramp needs a receiving street at each end");
     // At most 128 links in a native graph; no world or neighbour lookup.
     const reached = new Set([to]);

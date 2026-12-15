@@ -14,6 +14,7 @@ import {
   within,
 } from "./metric";
 import type { RoadPiece, StreetLink, Sweep } from "./types";
+import { suburb } from "./suburb";
 import { strokes } from "./strokes";
 
 type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations">;
@@ -38,6 +39,7 @@ export interface Run extends Sweep {
 /** The frame is intrinsic to the whole polygon; no page-local random state. */
 export interface District {
   readonly zone: Area;
+  readonly fringe: ReturnType<typeof suburb>;
   readonly center: XZ;
   readonly yaw: number;
   readonly radius: number;
@@ -80,6 +82,7 @@ function pole(zone: Area): XZ {
  * local jitter. Warp is bounded so the inverse query needs only two extra
  * index steps, whether the city measures 200 m or two thousand kilometres. */
 function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly Run[]): District {
+  const fringe = suburb(input.map, zone);
   const rand = (tag: string) => dice(input.map.seed, address(zone.id, tag));
   const center = pole(zone),
     box = boundsOf(zone.points);
@@ -95,6 +98,8 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     : Math.max(30, Math.min(size * 0.3, 47 + rand("pitch") * 6));
   const candidate: Crossing = {
     across: pitch,
+    ...(density >= 0.76 &&
+      size >= 660 && { feeders: density >= 0.9 ? (4 as const) : (2 as const) }),
     along: 111 + rand("depth") * 4,
     rise: 6.4 + rand("height") * 0.08,
     turn: 8 + rand("deflection") * 7,
@@ -120,6 +125,7 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     const local = input.surveyAt?.(center);
     const drawings = local ? strokes(local) : roads;
     if (
+      fringe.plot(boundary, reserve) &&
       !input.reservations.some((r) => touches(r.bounds, reserve)) &&
       !local?.reservations.some((r) => touches(r.bounds, reserve)) &&
       !drawings.some((run) => hits(reserve, run)) &&
@@ -138,20 +144,25 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
         ? 0
         : Math.min(1, Math.hypot(i, j)) * pitch;
     const phase = rand("wave") * 6.28;
+    // Preserve all interchange tangents and inner-city addresses. Outside,
+    // turn the local residential fabric on a longer, coherent wave without
+    // moving a node far enough to reorder the four corners of a block.
+    const relaxed =
+      fringe.reach && amp ? Math.min(1, fringe.gap(offset(center, yaw, x, z)) / pitch) : 0;
     return offset(
       center,
       yaw,
       x +
         amp *
-          (0.127 * Math.sin(j * 0.71 + phase) +
+          ((0.127 + 0.074 * relaxed) * Math.sin(j * 0.71 + phase) +
             0.084 * (rand("x:" + String(i) + ":" + String(j)) - 0.5)),
       z +
         amp *
-          (0.105 * Math.cos(i * 0.91 + phase) +
+          ((0.105 + 0.062 * relaxed) * Math.cos(i * 0.91 + phase) +
             0.083 * (rand("z:" + String(i) + ":" + String(j)) - 0.5)),
     );
   }
-  return { zone, center, yaw, radius, density, pitch, at, ...(crossing && { crossing }) };
+  return { zone, fringe, center, yaw, radius, density, pitch, at, ...(crossing && { crossing }) };
 }
 
 /** @param d - Signed grid. @param bounds - Requested area. @param margin - Local padding.
@@ -194,6 +205,16 @@ function internal(d: District, i: number, j: number) {
 function dry(surface: Surface, run: Run) {
   const length = distance(run.a, run.b),
     margin = run.radius + 14.8;
+  if (surface.seaDistance) {
+    const mid = interpolate(run.a, run.b, 0.5);
+    // The pedestrian shore and dry sand belong to the coast, not to a
+    // street passing a naive dry-land test. Signed distance is 1-Lipschitz.
+    if (surface.seaDistance(mid) <= run.radius + 32 + length / 2) {
+      const n = Math.ceil(length / 8);
+      for (let i = 0; i <= n; i++)
+        if (surface.seaDistance(interpolate(run.a, run.b, i / n)) < run.radius + 36) return false;
+    }
+  }
   if (surface.wetDistance(interpolate(run.a, run.b, 0.5)) > margin + length / 2) return true;
   const n = Math.ceil(length / 8);
   for (let i = 0; i <= n; i++)
@@ -211,12 +232,13 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
     runs: Run[] = [],
     exchanges: RoadPiece[] = [];
   const demand = expand(input.bounds, 265);
+  const sources = expand(demand, 115);
   const zones = input.map.features
     .filter(
       (f): f is Area =>
         f.kind === "area" &&
         (f.role === "city" || f.role === "settlement") &&
-        touches(boundsOf(f.points), demand),
+        touches(boundsOf(f.points), sources),
     )
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.id < b.id ? -1 : 1));
   if (zones.length > 16) throw new RangeError("Too many active settlement envelopes");
@@ -272,7 +294,7 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
           width,
           district: d,
         };
-        if (!touches(run.bounds, demand) || !within(zone.points, a, b, width / 2 + 0.6)) continue;
+        if (!touches(run.bounds, demand) || !d.fringe.street(run)) continue;
         if (
           towns.some(
             (t) =>

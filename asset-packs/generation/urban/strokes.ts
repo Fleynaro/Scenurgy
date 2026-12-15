@@ -41,9 +41,9 @@ export function strokes(input: SurveyInput) {
   const demand = expand(input.bounds, 384);
   const runs: Run[] = [];
   for (const line of input.map.features) {
-    if (line.kind !== "line" || line.role !== "road") continue;
+    if (line.kind !== "line" || (line.role !== "road" && line.role !== "tram")) continue;
     const points = knots(line),
-      width = line.width ?? 7;
+      width = line.width ?? (line.role === "tram" ? (line.height ? 20 : 12) : 7);
     for (const [i, a] of points.entries()) {
       const b = points[i + 1];
       if (!b) continue;
@@ -151,7 +151,27 @@ export function stitch(
       return !crosses(s, sweep(r.a, r.b, r.radius + 2.5));
     }),
   );
-  return { linked, kept };
+  // Only one lateral/continuation span may follow a direct outlet from a
+  // core. A reserve, sea inlet or a hard stroke can sever an entire outer
+  // street. Drop that street rather than surrounding it with orphan yards.
+  // One-neighbour dependence stays inside the signed survey window.
+  if (!towns.some((town) => town.fringe.reach)) return { linked, kept };
+  const outlets = new Set<string>();
+  const remote = new Set<Run>();
+  for (const run of kept) {
+    const district = run.district;
+    if (!district?.fringe.reach) continue;
+    const a = district.fringe.gap(run.a) > 0;
+    const b = district.fringe.gap(run.b) > 0;
+    if (a && b) remote.add(run);
+    else if (a || b) outlets.add(station(a ? run.a : run.b));
+  }
+  return {
+    linked,
+    kept: kept.filter(
+      (run) => !remote.has(run) || outlets.has(station(run.a)) || outlets.has(station(run.b)),
+    ),
+  };
 }
 
 /** @param input - Visible page. @param paths - Precise, full-length corridors.

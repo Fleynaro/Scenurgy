@@ -5,6 +5,11 @@ frontage geometry. It is not a World installer, a semantic solver or a source
 of vehicle content. The author draws points, paths and regions, never provider
 recipes or references from one asset to another.
 
+[Suburban fringe and detached frontage](suburbs.md) documents how reach,
+site admission and the authored no-development veto preserve graded edges.
+See the [Urban Worlds review gates](../../../docs/URBAN_WORLDS_PLAN.md)
+for the parallel transport, water, landmark and visual review tracks.
+
 [Station contract](types.ts): an occurrence is a local road graph, one XZ
 origin, one reference elevation and a yaw in radians from +Z towards +X.
 Links use **full** physical corridor widths (public strokes 2–30 m including

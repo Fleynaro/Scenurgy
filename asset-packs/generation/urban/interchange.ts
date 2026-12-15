@@ -10,6 +10,8 @@ export interface Crossing {
   readonly rise: number;
   /** Arc sweep of the four slip lanes (8–15 degrees). */
   readonly turn: number;
+  /** Number of ground transfers around busy diamond hubs. Omit in a compact district. */
+  readonly feeders?: 2 | 4;
 }
 
 /** Widths include the same kerbs and shoulders at the receiving street. */
@@ -20,7 +22,7 @@ const slipWidth = 5.6;
 
 /**
  * @param layout - Block dimensions, free span height and ramp curvature.
- * @returns Four internal hubs with eight open approaches. There is no graph
+ * @returns Four central hubs, optional distributor lanes and eight open approaches. There is no graph
  * vertex at the crossing: changing roads requires traversing a real ramp.
  * Each upper hub has its own pier. The even pier pair under the expressway
  * straddles the lower road, instead of blocking a lane on the centre line.
@@ -39,11 +41,26 @@ export function raisedCrossing(layout: Crossing): RouteSpec {
   function add(x: number, z: number, y = 0) {
     return nodes.push({ x, y, z, ...(y > 0 && { supportY: pier.baseY }) }) - 1;
   }
+  // An outer distributor relieves the central hubs: through traffic can
+  // leave before the climb, and opposing traffic can join after the descent.
+  // Keep the identical grid-facing axes and enough flat road for each mouth.
+  const { feeders } = layout;
   const elevated = [-1, 1].map((side) => {
     const hub = add(side * 0.88 * across, 0, rise);
-    const end = add(side * (1.9 * across + 39), 0);
-    links.push({ from: hub, to: end, width: trunkWidth, use: "trunk", deck: pier });
-    return { hub, side };
+    const abscissa = feeders ? 2.48 * across : 1.9 * across + 39;
+    const end = add(side * abscissa, 0);
+    // Only an outward terminal is a grid socket. Orient the symmetric
+    // approach inwards when its outer anchor becomes a receiving hub.
+    const direction = feeders ? { from: end, to: hub } : { from: hub, to: end };
+    links.push({ ...direction, width: trunkWidth, use: "trunk", deck: pier });
+    if (feeders)
+      links.push({
+        from: end,
+        to: add(side * (abscissa + 17), 0),
+        width: trunkWidth,
+        use: "trunk",
+      });
+    return { hub, side, end, abscissa };
   });
   const ground = [-1, 1].map((side) => {
     const hub = add(0, side * along);
@@ -52,11 +69,36 @@ export function raisedCrossing(layout: Crossing): RouteSpec {
     for (const high of elevated) {
       // The collector has two lateral exits as well as its through lane.
       // Connect those to the actual local street lattice, not to scenery.
-      links.push({
-        from: hub,
-        to: add(high.side * 0.5 * across, side * along),
-        width: collectorWidth,
-      });
+      // The lighter treatment serves only one frontage, but still has a
+      // feeder each way. Phase that decision by a physical design input.
+      const served = feeders === 4 || (feeders === 2 && side === (turn < 11.5 ? -1 : 1));
+      if (served) {
+        const x = across * 0.46;
+        const service = add(high.side * x, side * along);
+        const outer = add(high.side * (x + 16), side * along);
+        links.push(
+          { from: service, to: hub, width: collectorWidth },
+          { from: service, to: outer, width: collectorWidth },
+        );
+        // Opposite arcs of equal chord have a common tangent at the
+        // inflection. The midpoint is not a new exit or a direction change.
+        // Turning back towards each street leaves space for its lane fan
+        // without an extremely acute merge through the adjacent sidewalk.
+        const inflection = add((high.side * (x + high.abscissa)) / 2, (side * along) / 2);
+        const [from, to] =
+          side === high.side ? ([service, high.end] as const) : ([high.end, service] as const);
+        const bend = high.side * side * (36 + turn);
+        links.push(
+          { from, to: inflection, width: slipWidth, use: "ramp", bend: -bend },
+          { from: inflection, to, width: slipWidth, use: "ramp", bend },
+        );
+      } else {
+        links.push({
+          from: hub,
+          to: add(high.side * 0.5 * across, side * along),
+          width: collectorWidth,
+        });
+      }
       // Alternate climbing and descending links about the crossing. At
       // either end of either through road a driver has one on-ramp and
       // one off-ramp, not four ascents and no way down. Reversing both

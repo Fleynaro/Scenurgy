@@ -3,7 +3,7 @@ import { boundsOf, dice } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import { cells, type District } from "./district";
 import { collectorWidth } from "./interchange";
-import { address, corners, distance, interpolate, occupies, offset, within } from "./metric";
+import { address, corners, distance, interpolate, occupies, offset } from "./metric";
 import { clearWalk, type Slot } from "./pockets";
 import type { streets } from "./network";
 
@@ -59,6 +59,7 @@ function side(a: XZ, b: XZ, p: XZ) {
 function clearance(plan: Plan, input: PageInput, surface: Surface) {
   const roadIndex = spatialIndex(plan.paved.map(({ run }) => ({ bounds: run.bounds, value: run })));
   return (d: District, q: Quad, loop: readonly XZ[], bounds: Bounds, kerb = 0) => {
+    if (!d.fringe.plot(loop, bounds)) return false;
     if (input.reservations.some((r) => touches(r.bounds, bounds))) return false;
     if (
       roadIndex(bounds).some((run) => {
@@ -86,11 +87,9 @@ function clearance(plan: Plan, input: PageInput, surface: Surface) {
     // Bisecting the opposing edges partitions even a skewed block. Requiring
     // every footprint corner to satisfy all four half-planes is sufficient
     // for disjoint neighbours; no page-order collision resolution is needed.
-    return loop.every((p, i) => {
-      const next = loop[(i + 1) % 4] ?? p;
+    return loop.every((p) => {
       return (
         q.every((a, k) => side(a, q[(k + 1) % 4] ?? a, p) >= 0.22) &&
-        within(d.zone.points, p, next, 0.05) &&
         Math.abs(surface.groundAt(p) - 5) < 0.07
       );
     });
@@ -180,9 +179,15 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
         const yaw = Math.atan2(v.z - u.z, u.x - v.x);
         const endClearance = village ? 5.2 : 7.3;
         const useful = len - 2 * endClearance;
+        // A smaller frontage supports real detached plots instead of leaving
+        // room for two office-size slabs on every suburban block.
+        const residential =
+          !village && !court && (surface.urbanityAt?.(interpolate(u, v, 0.5)) ?? 1) < 0.6;
         const count = Math.max(
           1,
-          compact ? Math.floor(useful / 18) : Math.round(useful / (village ? 21 : 32)),
+          compact
+            ? Math.floor(useful / 18)
+            : Math.round(useful / (village ? 21 : residential ? 23 : 32)),
         );
         const spacing = useful / count;
         const verge = village ? 3.5 : court ? 5.2 : 4.1;
@@ -197,10 +202,15 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
           const context = input.contextAt(front),
             density = context.density ?? d.density;
           const urbanity = village ? 1 : (surface.urbanityAt?.(front) ?? 1);
+          const outside = d.fringe.reach ? d.fringe.gap(front) / d.fringe.reach : 0;
+          // Prefer occupied blocks along the last through street. Beyond it
+          // the occupation rate eases down towards individual gardens.
+          const occupied = d.fringe.reach
+            ? (0.82 + 0.18 * urbanity) * (1 - 0.71 * outside * outside)
+            : 0.41 + 0.59 * urbanity;
           if (
             density <= 0 ||
-            dice(input.map.seed, id + ":occupation") >
-              Math.min(1, density * 1.19) * (0.41 + 0.59 * urbanity)
+            dice(input.map.seed, id + ":occupation") > Math.min(1, density * 1.19) * occupied
           )
             continue;
           const centerScore = Math.max(0, 1 - distance(front, d.center) / d.radius);
@@ -227,6 +237,11 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               bounds = boundsOf(loop);
             if (!touches(bounds, demand)) continue;
             if (surface.wetDistance(center) < Math.hypot(width, depth + verge) * 0.5 + 11) continue;
+            if (
+              surface.seaDistance &&
+              surface.seaDistance(center) < Math.hypot(width, depth + verge) * 0.5 + 32
+            )
+              continue;
             if (!clear(d, q, loop, bounds)) continue;
             let pavingWidth = width,
               kerbReach = 0,
