@@ -55,7 +55,9 @@ export type WindowUse =
   | "hotel"
   | "civic"
   | "sacred"
-  | "landing";
+  | "landing"
+  | "dining"
+  | "counter";
 
 /** Parent centres are absolute until serialisation, so a child can be dimensioned
  * directly against a storey datum even when nested under a window and a sash. */

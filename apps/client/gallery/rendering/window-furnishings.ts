@@ -35,6 +35,54 @@ vec3 roomFurnish(vec3 wall,vec2 p,float k,float useId,float style,float aa){
   p.x*=mix(-1.,1.,step(.5,roomDice(k+11.)));
   float x=p.x;
   vec2 q=vec2(abs(x),p.y);
+  if(useId==9.){
+    // Restaurant, in floor-height units. Chairs turn into an upholstered
+    // booth on wider frontages; their legs meet the seat, not the tabletop.
+    float radius=.226+.063*style;
+    float bench=step(.65,style);
+    float plank=roomBox(q,radius+.036,.165,.116,.017,aa);
+    float back=roomBox(q,radius+.139,.288,.018+.027*bench,.131,aa);
+    float feet=roomBox(vec2(abs(q.x-radius-.036),p.y),.087,.075,.012,.076,aa);
+    float base=roomBox(q,radius+.036,.075,.103,.076,aa);
+    wall=mix(wall,wood,mix(feet,base,bench));
+    wall=mix(wall,fabric,max(back,plank));
+    float centre=roomBox(p,0.,.127,.017,.128,aa);
+    float floorPlate=roomBox(p,0.,.012,.132,.012,aa);
+    float table=roomBox(p,0.,.267,radius,.017,aa);
+    wall=mix(wall,steel,max(centre,floorPlate));
+    wall=mix(wall,mix(pale,wood,step(.42,style)),table);
+    // Two settings and either a bud vase or a short tabletop menu.
+    float plate=roomBox(q,radius*.68,.289,.052,.006,aa);
+    float glass=roomBox(q,radius*.405,.309,.013,.026,aa);
+    wall=mix(wall,pale,max(plate,glass));
+    if(style<.49){
+      float vessel=roomBox(p,0.,.324,.023,.042,aa);
+      float stem=roomBox(p,0.,.387,.005,.026,aa);
+      float bud=1.-smoothstep(.018-aa,.018+aa,length(p-vec2(0.,.416)));
+      wall=mix(wall,pale,vessel);
+      wall=mix(wall,vec3(.08,.181,.052),stem);
+      return mix(wall,vec3(.64,.117,.042),bud);
+    }
+    return mix(wall,wood,roomBox(p,0.,.328,.042,.046,aa));
+  }
+  if(useId==10.){
+    // Neighbourhood stores use a shared counter kit, never a clothing
+    // rail below a bakery sign. Stagger a stock shelf and a small till.
+    float shelf=roomBox(p,-.26,.359,.226,.359,aa);
+    vec3 goods=roomStock(vec2((x+.486)/.452,p.y/.718),
+                         vec2(5.+floor(4.*style),4.),k,aa,wood);
+    wall=mix(wall,goods,shelf);
+    float counter=roomBox(p,.157,.153,.327,.153,aa);
+    float edge=roomBox(p,.157,.316,.34,.014,aa);
+    wall=mix(wall,wood,counter);
+    wall=mix(wall,pale,edge);
+    float stand=roomBox(p,.344,.365,.015,.042,aa);
+    float display=roomBox(p,.344,.429,.093,.061,aa);
+    wall=mix(wall,steel,max(stand,display));
+    float tray=roomBox(p,.066,.393,.161,.063,aa);
+    vec3 wares=roomStock(vec2((x+.095)/.322,(p.y-.33)/.126),vec2(6.,1.),k+17.,aa,wood);
+    return mix(wall,wares,tray);
+  }
   if(useId==8.){
     // Landing + descending flight, staggered balusters and a handrail.
     float ramp=.36-.53*x;

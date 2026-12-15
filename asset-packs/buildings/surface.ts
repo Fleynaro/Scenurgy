@@ -46,6 +46,8 @@ const roomCodes = {
   civic: 6,
   sacred: 7,
   landing: 8,
+  dining: 9,
+  counter: 10,
 } as const satisfies Record<WindowUse, WindowRoom>;
 
 /** A single occupancy or a zoning rule in the builder's local coordinates. */

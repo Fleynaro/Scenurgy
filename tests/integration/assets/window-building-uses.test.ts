@@ -77,6 +77,29 @@ it.each(cases)(
   15000,
 );
 
+it("puts restaurants and service counters below private rooms, even when upper glass is compact", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    for (const [groundUse, role] of [
+      ["hospitality", 9],
+      ["retail", 10],
+    ] as const) {
+      const model = await build("commercial", {
+        purpose: "hotel",
+        groundUse,
+        storefront: 0.84,
+        glassOpacity: 1,
+        lod,
+        abandonment: 0,
+        floors: 4,
+      });
+      const { uses } = inspect(model);
+      expect(uses).toContain(role);
+      expect(uses).toContain(5);
+      expect(uses).not.toContain(3);
+    }
+  }
+}, 15000);
+
 it("takes commercial rooms from purpose, independently of displayed labels", async () => {
   for (const [purpose, room] of Object.entries({
     office: 2,

@@ -85,7 +85,7 @@ it("keeps a restaurant distinct from the guest rooms above it and legible in the
       const d = new Draft(level, 417);
       facade(d, p, edge);
       facade(d, p, { ...shell, id: "wing.f1.front", floor: 1 });
-      expect(d.groups.get(edge.id)?.windowUse).toBe("retail");
+      expect(d.groups.get(edge.id)?.windowUse).toBe(groundUse === "retail" ? "counter" : "dining");
       expect(d.groups.get("wing.f1.front")?.windowUse).toBeUndefined();
       const text = d.shapes.filter((s) => s.type === "SignLetter");
       expect(new Set(text.map((s) => s.id)).size).toBe(tenant.length);

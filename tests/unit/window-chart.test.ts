@@ -85,7 +85,13 @@ it("rejects malformed window markers and keeps unsupported materials plain", () 
     Object.assign(m.surfaces?.[0] ?? {}, { windowOpening: bad });
     expect(() => measure({ meshes: [m] })).toThrow();
   }
-  for (const invalid of [0, 9, 1.1, "2", NaN]) {
+  for (const use of [9, 10]) {
+    const mesh = panes();
+    for (const s of mesh.surfaces?.slice(0, 2) ?? []) Object.assign(s, { windowRoom: use });
+    expect(() => measure({ meshes: [mesh] })).not.toThrow();
+    expect(Math.floor((windowChart(mesh)?.[3] ?? 0) / 2)).toBe(use);
+  }
+  for (const invalid of [0, 11, 1.1, "2", NaN]) {
     const mesh = panes();
     Object.assign(mesh.surfaces?.[0] ?? {}, { windowRoom: invalid });
     expect(() => measure({ meshes: [mesh] })).toThrow();

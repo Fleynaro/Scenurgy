@@ -218,14 +218,14 @@ interface GallerySurfaceSemantics {
 }
 
 /** Presentation use of a virtual room behind an unmodeled facade.
- * Codes 1–8: residential, office, retail, industrial/service, hospitality,
- * civic/cultural, sacred and stair landing. Omit for an unspecified room. */
-export type WindowRoom = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+ * Codes 1–10: residential, office, retail, industrial/service, hotel,
+ * civic/cultural, sacred, stair landing, dining, and counter service. Omit for an unspecified room. */
+export type WindowRoom = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 /** @param value - Untrusted gallery or streamed surface metadata.
  * @returns Whether the value denotes one supported presentation use. */
 export function isWindowRoom(value: unknown): value is WindowRoom {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 8;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10;
 }
 
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
