@@ -36,6 +36,7 @@
     "./trucks": "./trucks/index.ts",
     "./trucks/parameters": "./trucks/parameters.ts",
     "./trucks/layout": "./trucks/layout.ts",
+    "./trucks/coachbuilder": "./trucks/coachbuilder.ts",
     "./automobiles/coachbuilder": "./automobiles/coachbuilder.ts",
     "./editable": "./fabrication/editable.ts",
     "./automobiles": "./automobiles/index.ts",

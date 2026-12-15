@@ -121,6 +121,31 @@ export function roadProvider<P extends object>(
   decode: (value: unknown) => P,
   assemble: (p: P, seed: number) => Car,
 ) {
+  return roadFabricator(id, output, count, decode, assemble, survey, (car, input, signal) =>
+    new Pen(input.level, input.geometryQuality).render(car.parts, signal),
+  );
+}
+
+/** Keep the regional digest, scope, validation and replay gates common to
+ * all road frames. The drawing and tessellator remain family-specific.
+ * @param id - Provider name. @param output - Registered root symbol.
+ * @param count - Number of expected fields. @param decode - Strict parser.
+ * @param assemble - Worker-only plan. @param inspect - Physical inventory.
+ * @param draw - One selected LOD; absent output means lease exhausted.
+ * @returns The same installed provider contract as the passenger cars. */
+export function roadFabricator<P extends object, T>(
+  id: string,
+  output: string,
+  count: number,
+  decode: (value: unknown) => P,
+  assemble: (p: P, seed: number) => T,
+  inspect: (frame: T) => AssetConstruction,
+  draw: (
+    frame: T,
+    input: BuildRequest<Recipe<P>>,
+    signal: AbortSignal,
+  ) => BuiltAsset["geometry"] | undefined,
+) {
   const operation = vehicleKey(id),
     type = vehicleKey(output);
   const badge = output.replace(/^Vaz/u, "VAZ-");
@@ -133,7 +158,7 @@ export function roadProvider<P extends object>(
   class Builder implements Provider<P, Recipe<P>, BuiltAsset> {
     constructor(private readonly digest: string) {}
     /** @param input - Checked saloon equipment. @param control - Worker cancellation.
-     * @returns Semantics, four contact ports and optical stock before tessellation. */
+     * @returns Semantics, wheel contact ports and optical stock before tessellation. */
     async prepare(
       input: ProviderInput<P>,
       control: ProviderControl,
@@ -150,7 +175,7 @@ export function roadProvider<P extends object>(
         candidate: "serial",
       });
       const variation = Number.parseInt(digest.slice(0, 8), 16);
-      const construction = survey(assemble(parameters, variation));
+      const construction = inspect(assemble(parameters, variation));
       const { min, max } = construction.bounds;
       if (
         min.some((v, i) => v < (input.scope.min[i] ?? 0)) ||
@@ -185,16 +210,17 @@ export function roadProvider<P extends object>(
       control.signal.throwIfAborted();
       const { prepared, level, budget } = input;
       const { digest, ...record } = prepared;
-      if (record.packageDigest !== this.digest) throw RangeError("Wrong VAZ provider edition");
+      if (record.packageDigest !== this.digest) throw RangeError("Wrong vehicle provider edition");
       const car = assemble(record.parameters, record.variation);
-      const stock = survey(car);
+      const stock = inspect(car);
       const cap = stock.lods[level];
       if (!Number.isInteger(level) || !cap) return { kind: "Unknown", reason: "Unsupported" };
       if (budget.work < 8 || budget.bytes < cap.maxBytes || budget.triangles < cap.maxTriangles)
         return busy;
       if ((await hashAssetRecipe({ ...record, construction: stock })) !== digest)
-        throw RangeError("Inconsistent VAZ construction");
-      const geometry = new Pen(level, input.geometryQuality).render(car.parts, control.signal);
+        throw RangeError("Inconsistent vehicle construction");
+      const geometry = draw(car, input, control.signal);
+      if (!geometry) return busy;
       return { kind: "Witness", value: { schemaVersion: 1, level, recipe: digest, geometry } };
     }
   }

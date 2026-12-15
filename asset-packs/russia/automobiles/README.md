@@ -9,3 +9,4 @@ lighting, closure pivots and fracture ownership come from the actual build.
 An editable preset is just a complete parameter assignment, not a separate vehicle.
 
 - [Lada Niva · Нива 4×4](lada-niva/README.md): classic and low-threshold three-door editions, full-time four-wheel drive, six editable presets.
+- [ЗИЛ · ЗИС и ЗИЛ](zil/README.md): one regional rigid-truck builder, sixteen chassis and service examples, shared freight running gear and independent cab, axle and equipment settings.

@@ -1,0 +1,188 @@
+import { expect, it } from "vitest";
+import { checkedGalleryValues } from "@scenurgy/asset-sdk";
+import { compileSeatedContact } from "@scenurgy/animations-pack/kinematics";
+import { createGalleryDamageSession } from "@scenurgy/asset-runtime";
+import { compileDirectMechanismRig } from "@scenurgy/asset-runtime/mechanisms";
+import { decodeZil, russiaPack } from "@scenurgy/russia-pack";
+import { compileVehicleDrive, vehicleChassis } from "@scenurgy/vehicles-pack/motion";
+import { measure } from "../../../apps/client/gallery/catalog";
+import { resolveRoadCard } from "../../../apps/client/games/drive/providers";
+import { calibrate } from "../../../apps/client/games/drive/physics-contract";
+import { buildDriveVehicle } from "../../../apps/client/games/drive/vehicle";
+import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
+
+const card = resolveRoadCard("russia/zil");
+if (!card.buildGeometry) throw Error("Missing ZIL builder");
+const build = card.buildGeometry.bind(card);
+const basic = checkedGalleryValues(card, card.presets[0]?.values);
+
+it("admits independent ZIL controls, not a recipe switch for locked fleets", () => {
+  expect(card.presets).toHaveLength(16);
+  expect(
+    decodeZil({ grille: "ladder", axles: 3, bodyKind: "fire", cluster: "binnacle" }),
+  ).toMatchObject({ grille: "ladder", axles: 3, bodyKind: "fire" });
+  expect(() => decodeZil({ axles: 5 })).toThrow();
+  expect(() => decodeZil({ grille: "ZIL-130" })).toThrow();
+  expect(() => decodeZil({ radius: 1 })).toThrow();
+});
+
+it.each(card.presets)(
+  "ZIL: $name, working axle ports, live latches and three native LOD",
+  async ({ values }) => {
+    let before = Infinity;
+    for (const lod of ["near", "mid", "far"]) {
+      const model = await build(checkedGalleryValues(card, { ...values, lod }), {
+        geometryQuality: "ultra",
+      });
+      const { triangles } = measure(model);
+      expect(triangles).toBeLessThan(before);
+      before = triangles;
+      expect(triangles).toBeLessThan(lod === "near" ? 100000 : lod === "mid" ? 40000 : 16000);
+      const rig = vehicleChassis(model),
+        manifest = model.mechanisms;
+      if (!rig || !manifest) throw Error("Missing chassis");
+      expect(calibrate(rig, {}).massKg).toBe(values.massKg);
+      expect(rig.wheels).toHaveLength(Number(values.axles) * 2);
+      expect(rig.wheels.reduce((x, w) => x + Number(w.driveShare), 0)).toBeCloseTo(1);
+      expect(rig.wheels.filter((w) => w.driveShare)).toHaveLength(
+        values.drive === "all" ? Number(values.axles) * 2 : (Number(values.axles) - 1) * 2,
+      );
+      expect(rig.seats).toHaveLength(values.crew ? 4 : 2);
+      expect(rig.deformation?.closures).toHaveLength(values.crew ? 5 : 3);
+      expect(rig.finishDamage?.assemblies.filter((v) => v.kind === "lamp")).toHaveLength(4);
+      expect(model.emissionControls?.map((l) => l.path?.[1])).toEqual(
+        expect.arrayContaining(["left", "right", "headlights", "rear", "reverse"]),
+      );
+      const ids = manifest.controls.map((v) => v.id);
+      expect(ids).toEqual(
+        expect.arrayContaining([
+          "bonnet",
+          "leftFrontDoor",
+          "rightFrontDoor",
+          "roll",
+          "steer",
+          "compress",
+        ]),
+      );
+      if (values.bodyKind === "dump") expect(ids).toContain("tip");
+      if (values.bodyKind === "fire") expect(ids).toContain("leftLocker0");
+      if (values.bodyKind === "dropside") expect(ids).toContain("gate");
+      if (values.bodyKind === "van") expect(ids).toContain("leftBarn");
+      const drive = compileVehicleDrive(manifest);
+      expect(drive.stations.size).toBe(rig.wheels.length);
+      const wheel = rig.wheels[0];
+      if (!wheel) throw Error("Missing steering axle");
+      const motion = compileDirectMechanismRig(manifest, model.motionParents);
+      const sampled = motion.sample(
+        drive.sample({
+          distanceMetres: 1,
+          steering: 0.72,
+          compressionMetres: { [wheel.station]: wheel.stroke },
+        }),
+      );
+      expect(sampled.length).toBeGreaterThan(4);
+    }
+  },
+);
+it("fits a real driver, passengers and the crew cab using their steering and boarding mounts", async () => {
+  const v = await buildDriveVehicle(
+    { ...basic, axles: 3, drive: "all", dual: false, crew: true, bodyKind: "fire", lod: "far" },
+    "high",
+    3,
+    "russia/zil",
+    true,
+  );
+  expect(v.crew).toHaveLength(4);
+  expect(v.boardingDoor).toBe("leftFrontDoor");
+  const driver = v.crew[0];
+  if (!driver) throw Error("No driver");
+  const contact = compileSeatedContact(driver.actor.rig, driver.actor.crown, driver.seat);
+  for (let i = -10; i <= 10; i++) expect(contact.sample(i / 10).residual).toBeLessThan(0.022);
+}, 15000);
+it("combines non-preset stock and geometry tiers and projects its damage stock", async () => {
+  const counts = [];
+  for (const geometryQuality of ["eco", "standard", "high", "ultra"] as const) {
+    const v = await build(
+      checkedGalleryValues(card, {
+        ...basic,
+        axles: 3,
+        shell: "early",
+        bodyKind: "tarp",
+        crew: true,
+        guards: true,
+        beacons: 2,
+        grille: "wide",
+        lampMount: "bumper",
+        dirt: 84,
+        destructible: geometryQuality === "high",
+      }),
+      { geometryQuality },
+    );
+    counts.push(measure(v).triangles);
+    if (geometryQuality === "high") {
+      expect(v.fracture).toBeDefined();
+      expect(createGalleryDamageSession(v).scale).toBe(v.fracture?.scale);
+    }
+  }
+  expect([...new Set(counts)].sort((a, b) => a - b)).toEqual(counts);
+}, 15000);
+it("Zil: validates the installed recipe, cancellation, geometry lease and source identity", async () => {
+  const { manifest, link } = russiaPack.current;
+  const digest = await canonicalHash(manifest);
+  const installed = link({ namespace: manifest.namespace, version: manifest.version, digest }).find(
+    (entry) => entry.id === "russia:zil",
+  );
+  if (!installed) throw Error("The Russia pack does not register its Zil");
+  const operation = installed.open();
+  const frame = parseDurableId("zil:workshop", "");
+  const token = {
+    world: frame,
+    timeline: frame,
+    session: frame,
+    branch: parseLocalId("test", ""),
+    job: parseLocalId("zil", ""),
+    revision: 0,
+    writerEpoch: 1,
+  };
+  const budget = { work: 128, bytes: 16 * 1024 * 1024, triangles: 100000 };
+  const control = { signal: new AbortController().signal };
+  const prepared = await operation.prepare(
+    {
+      params: decodeZil({ shell: "early", axles: 3, crew: true, bodyKind: "fire", radio: true }),
+      frame,
+      seed: parseWorldSeed(2121),
+      scope: { min: [-10, -3, -16], max: [10, 10, 3] },
+      reads: [],
+      dependencyFingerprint: await canonicalHash([]),
+      catalog: await canonicalHash(["test", digest]),
+      feature: installed.id,
+      token,
+      budget,
+    },
+    control,
+  );
+  if (prepared.kind !== "Witness") throw Error("No sealed Zil");
+  const request = { prepared: prepared.value, level: 0, token, budget };
+  const refused = await operation.build(
+    { ...request, budget: { ...budget, triangles: 8 } },
+    control,
+  );
+  expect(refused.kind).toBe("Unknown");
+  const aborted = new AbortController();
+  aborted.abort(new Error("cancelled Zil"));
+  await expect(operation.build(request, { signal: aborted.signal })).rejects.toThrow(
+    "cancelled Zil",
+  );
+  const bad = { ...prepared.value, digest: await canonicalHash(["different recipe"]) };
+  await expect(operation.build({ ...request, prepared: bad }, control)).rejects.toThrow();
+  const result = await operation.build(request, control);
+  if (result.kind !== "Witness") throw Error("No Zil geometry");
+  expect(result.value.recipe).toEqual(prepared.value.digest);
+  const tris = result.value.geometry.reduce((sum, g) => sum + g.indices.length / 3, 0);
+  const bytes = result.value.geometry.reduce(
+    (sum, g) => sum + g.indices.byteLength + g.normals.byteLength + g.positions.byteLength,
+    0,
+  );
+  expect(bytes).toBeLessThan(8_400_000);
+  expect(tris).toBeLessThan(100_000);
+});

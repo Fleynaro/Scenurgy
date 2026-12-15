@@ -17,6 +17,8 @@ not the independent automotive code or the original VAZ family.
 
 ## Families
 
+- [ЗИЛ · ЗИС и ЗИЛ](automobiles/zil/README.md): regional trucks from split-screen cabs to late 6×4 haulage, tippers and fire appliances.
+
 - [Automobiles / Автомобили](automobiles/README.md): [VAZ-2104 through VAZ-2107](automobiles/vaz-2105/README.md), one shared saloon and estate builder, and a separate front-drive [VAZ-2108 Samara](automobiles/vaz-2108/README.md) hatchback. Includes cockpit, engine compartment, boot, drive and damage fixtures.
 
 - [Khrushchyovka / Хрущёвка](khrushchyovka/README.md): walk-up sections, stair strips, projecting balconies, panel, plaster or masonry finishes, flat or pitched roofs.
