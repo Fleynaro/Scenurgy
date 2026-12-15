@@ -5,10 +5,12 @@ import { buildFleet } from "../../../apps/client/games/space/fleet";
 // Number of sampled patches, not an engine inventory. Slits and the curved
 // ribbon need several points to keep their light attached across their span.
 const coverage = new Map([
+  ["droid-tri-fighter", 3],
   ["x-wing", 4],
   ["lambda", 20],
   ["slave-i", 7],
   ["millennium-falcon", 20],
+  ["hmp-droid-gunship", 16],
   ["cr90", 11],
   ["venator", 8],
   ["star-destroyer", 3],

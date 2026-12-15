@@ -1102,6 +1102,11 @@
       "sha256": "a40f46ed868dcf4e6d4990d18515d27792baa44f4b7f6f1c433071e0336527dc"
     },
     {
+      "key": "star-wars/alpha3-vwing",
+      "image": "asset-packs/star-wars/spacecraft/ships/alpha3-vwing/hd.jpg",
+      "sha256": "14510155a5c05c20547ae02c781316010e1cd07b3af21a48c670d99a076e6fde"
+    },
+    {
       "key": "star-wars/arc-170",
       "image": "asset-packs/star-wars/spacecraft/ships/arc-170/hd.jpg",
       "sha256": "cf79f91bc14a7e55bcf4f79136cbbd574b7815d8f6b385def15f3777c33d0833"
@@ -1227,6 +1232,11 @@
       "sha256": "388f51a504f6f484c4c546e3f941b8364cb7850e2ca485856311076028abe834"
     },
     {
+      "key": "star-wars/droid-tri-fighter",
+      "image": "asset-packs/star-wars/spacecraft/ships/droid-tri-fighter/hd.jpg",
+      "sha256": "b135d400acc1cbbc9a91f3763ac9b286dcfe356d2c077e2c6db76b3757f8540f"
+    },
+    {
       "key": "star-wars/eta-2-jedi-starfighter",
       "image": "asset-packs/star-wars/spacecraft/ships/eta-2-jedi-starfighter/hd.jpg",
       "sha256": "29868e72e7194d29ef30a51ed15f42155c9d1e92649cb3096e5a81515c8da2a2"
@@ -1255,6 +1265,11 @@
       "key": "star-wars/hand-wing-console",
       "image": "asset-packs/star-wars/props/invisible-hand/wing-console/hd.jpg",
       "sha256": "dced7ae1dd9fd8d897960d005317d2794212a478e951e7d5e711fca53c7e47f9"
+    },
+    {
+      "key": "star-wars/hmp-droid-gunship",
+      "image": "asset-packs/star-wars/spacecraft/ships/hmp-droid-gunship/hd.jpg",
+      "sha256": "ebc0f94e23e2a6e2a309baef4f68708beed6ca9bbad448d9d296a7800dbd5a81"
     },
     {
       "key": "star-wars/invisible-hand",
@@ -1790,6 +1805,11 @@
       "key": "star-wars/tie-interceptor",
       "image": "asset-packs/star-wars/spacecraft/ships/tie-interceptor/tie-in.jpg",
       "sha256": "a0e39f91c935c5c57fe78854e156225c51809e1b05e0deb8f448aca54b1af485"
+    },
+    {
+      "key": "star-wars/v19-torrent",
+      "image": "asset-packs/star-wars/spacecraft/ships/v19-torrent/parked.jpg",
+      "sha256": "24e01d3e81eab2961c0b2629e7023e485a978baa3deec57d403795cdc4f25def"
     },
     {
       "key": "star-wars/venator",

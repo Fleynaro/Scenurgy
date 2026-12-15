@@ -2,6 +2,8 @@
 
 [Spacecraft index](../README.md)
 
+The [HMP droid gunship](hmp-droid-gunship/README.md) is a crewless saucer with recessed vent, folding outriggers, sensor eyes and ventral racks.
+
 The [CR90 corvette](cr90/README.md) builds the Tantive IV, with eleven individual drive bells, articulated communications reflector and a solid fracture survey.
 
 The [Acclamator-class assault ship](acclamator/README.md) is one configurable transport with removable livery, single capsule bridge and recessed drives.
@@ -13,11 +15,17 @@ are independent Models cards and SDK builds. Both accept the [same flight deck](
 
 The [Lambda-class T-4a Shuttle](lambda/README.md) has a fixed fin, two folding wings and a forward boarding stair between the flight deck and passenger bay.
 
+The [V-19 Torrent](v19-torrent/README.md) has a single furnished pilot station, three linked moving foils and an optional full-size service well in the fixed shoulder.
+
 The [T-65 X-wing](x-wing/README.md) has four adjustable S-foils, its own cockpit, and a well for an independent astromech.
 
 The [Slave I · Firespray-31](slave-i/README.md) lands on its skirt and has an optional fitted hold, transfer well and counter-rotating pilot station.
 
+The [Droid Tri-Fighter](droid-tri-fighter/README.md) is an autonomous rotating-core starfighter with three swept split arches, separate eye and drive lights, and no human station.
+
 The [ARC-170 Starfighter](arc-170/README.md) has two separate tandem cockpits, adjustable radiator foils and a removable astromech behind the second seat.
+
+The [Alpha-3 Nimbus-class V-wing](alpha3-vwing/README.md) folds four blades aft before settling on three shoes; the canopy opens over a furnished pilot station.
 
 The [Delta-7 Jedi Starfighter](delta-7/README.md) has a single cockpit, a configurable astromech mount and a retractable landing stance.
 

@@ -1,9 +1,12 @@
 import xwing from "./ships/x-wing/flight";
+import torrent from "./ships/v19-torrent/flight";
 import ywing from "./ships/y-wing/flight";
+import tri from "./ships/droid-tri-fighter/flight";
 import arc from "./ships/arc-170/flight";
 import fighter from "./ships/tie-fighter/flight";
 import interceptor from "./ships/tie-interceptor/flight";
 import bomber from "./ships/tie-bomber/flight";
+import nimbus from "./ships/alpha3-vwing/flight";
 import delta from "./ships/delta-7/flight";
 import eta from "./ships/eta-2-jedi-starfighter/flight";
 import n1 from "./ships/naboo-n1-starfighter/flight";
@@ -13,6 +16,7 @@ import laat from "./ships/laat/flight";
 import falcon from "./ships/millennium-falcon/flight";
 import vulture from "./ships/vulture-droid/flight";
 import royal from "./ships/naboo-royal-starship/flight";
+import hmp from "./ships/hmp-droid-gunship/flight";
 import cr90 from "./ships/cr90/flight";
 import venator from "./ships/venator/flight";
 import imperial from "./ships/star-destroyer/flight";
@@ -26,11 +30,14 @@ export type { FlightProfile, FlightEmission, PilotStation } from "./shared/fligh
 /** Only standalone craft. No scenery, stations or workshop mounts. */
 const drawings: readonly FlightDrawing[] = [
   xwing,
+  torrent,
   ywing,
+  tri,
   arc,
   fighter,
   interceptor,
   bomber,
+  nimbus,
   delta,
   eta,
   n1,
@@ -40,6 +47,7 @@ const drawings: readonly FlightDrawing[] = [
   falcon,
   vulture,
   royal,
+  hmp,
   cr90,
   venator,
   imperial,

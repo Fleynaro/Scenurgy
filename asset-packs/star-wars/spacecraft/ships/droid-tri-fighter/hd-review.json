@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 0,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-6.6, 2.7, 8.4, 0, 0.16, 0, 0.415]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 0,
+      "file": "rear.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-5.7, 2.8, -8.7, 0, 0.16, -0.24, 0.426]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 0,
+      "file": "side.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [22, 0.21, 0.1, 0, 0.285, 0, 0.176]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 0,
+      "file": "bow.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [0, 0.1, 19, 0, 0.14, 0, 0.241]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 0,
+      "file": "stern.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [0, 0.12, -19, 0, 0.14, 0, 0.241]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 0,
+      "file": "top.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [0.18, 21, 0.15, 0, 0.02, 0, 0.299]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 1,
+      "file": "indigo.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-6.5, -1.8, 9.7, 0, 0.21, 0, 0.412]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 2,
+      "file": "cold.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [6, 2, -8, 0, 0.14, -0.15, 0.44]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 3,
+      "file": "salvage.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [7.8, 2.3, 7, 0, 0.14, 0, 0.375]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-6.6, 2.7, 8.4, 0, 0.16, 0, 0.415],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-tri-fighter",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-6.6, 2.7, 8.4, 0, 0.16, 0, 0.415],
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}

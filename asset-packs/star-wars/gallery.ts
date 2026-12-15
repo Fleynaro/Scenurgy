@@ -16,13 +16,16 @@ import hangarDeck, { hangarDeckCards } from "./levels/invisible-hand/main-hangar
 import { mainHangarSceneGallery } from "./levels/invisible-hand/main-hangar-scene";
 import { hangarEquipmentCards } from "./props/invisible-hand/hangar-equipment";
 import { droidGallery } from "./props/droids";
+import { nimbusGallery } from "./spacecraft/ships/alpha3-vwing";
 import { delta7Gallery } from "./spacecraft/ships/delta-7";
 import { eta2Gallery } from "./spacecraft/ships/eta-2-jedi-starfighter";
 import { tieFighterGallery } from "./spacecraft/ships/tie-fighter";
 import { tieInterceptorGallery } from "./spacecraft/ships/tie-interceptor";
 import { tieBomberGallery } from "./spacecraft/ships/tie-bomber";
+import { triGallery } from "./spacecraft/ships/droid-tri-fighter";
 import { arc170Gallery } from "./spacecraft/ships/arc-170";
 import { firesprayGallery } from "./spacecraft/ships/slave-i";
+import { torrentGallery } from "./spacecraft/ships/v19-torrent";
 import { xWingGallery } from "./spacecraft/ships/x-wing";
 import { lambdaGallery } from "./spacecraft/ships/lambda";
 import { yWingGallery } from "./spacecraft/ships/y-wing";
@@ -55,6 +58,7 @@ import laat from "./spacecraft/ships/laat/gallery";
 import millenniumFalcon from "./spacecraft/ships/millennium-falcon/gallery";
 import munificent from "./spacecraft/ships/munificent/gallery";
 import { lucrehulkGallery } from "./spacecraft/ships/lucrehulk";
+import { hmpGallery } from "./spacecraft/ships/hmp-droid-gunship";
 import { cr90Gallery } from "./spacecraft/ships/cr90";
 import { acclamatorGallery } from "./spacecraft/ships/acclamator";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
@@ -102,6 +106,7 @@ const cards: readonly GalleryBuilder[] = [
       airframe(laat, "laat"),
       airframe(munificent, "munificent"),
       airframe(imperial, "imperial"),
+      airframe(hmpGallery, "hmp"),
       airframe(cr90Gallery, "cr90"),
       airframe(acclamatorGallery, "acclamator"),
     ],
@@ -146,6 +151,9 @@ const cards: readonly GalleryBuilder[] = [
   ...hangarDeckCards,
   ...onDeck(hangarEquipmentCards(starWarsManifest)),
   ...onDeck(droidGallery(starWarsManifest)),
+  ...stagedGallery([airframe(nimbusGallery, "nimbus")], ({ park }) => ({
+    profile: park === 100 ? "deck" : "orbit",
+  })),
   ...retractable([airframe(eta2Gallery, "eta"), airframe(delta7Gallery, "delta")]),
   airframe(tieFighterGallery, "fighter"),
   airframe(tieInterceptorGallery, "interceptor"),
@@ -154,12 +162,16 @@ const cards: readonly GalleryBuilder[] = [
   ...stagedGallery([airframe(lambdaGallery, "lambda")], ({ gear, fold }) => ({
     profile: gear === true && typeof fold === "number" && fold >= 60 ? "deck" : "orbit",
   })),
+  ...stagedGallery([airframe(triGallery, "tri")], { profile: "orbit" }),
   ...retractable([
     airframe(arc170Gallery, "arc"),
     airframe(firesprayGallery, "firespray"),
     airframe(xWingGallery, "xwing"),
     airframe(yWingGallery, "ywing"),
   ]),
+  ...stagedGallery([airframe(torrentGallery, "torrent")], ({ park }) => ({
+    profile: park === 100 ? "deck" : "orbit",
+  })),
   ...onDeck([airframe(vultureDroidGallery, "vulture"), mttGallery]),
   ...transferCorridorCards,
   ...turboliftGallery,

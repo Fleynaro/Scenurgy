@@ -4,15 +4,19 @@ import { buildFleet } from "../../../apps/client/games/space/fleet";
 
 // Values count authored cosmetic endpoints, not lore or an inventory.
 const fixtures = new Map([
+  ["v19-torrent", 2],
   ["x-wing", 4],
   ["y-wing", 4],
+  ["droid-tri-fighter", 4],
   ["arc-170", 2],
   ["tie-fighter", 2],
   ["tie-interceptor", 4],
   ["tie-bomber", 2],
   ["slave-i", 4],
+  ["hmp-droid-gunship", 7],
   ["cr90", 8],
   ["venator", 16],
+  ["alpha3-vwing", 4],
   ["delta-7", 2],
   ["eta-2-jedi-starfighter", 2],
   ["laat-gunship", 2],

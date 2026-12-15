@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 0,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        -11.9,
+        8.2,
+        14.3,
+        0,
+        -0.42,
+        0.84,
+        0.435
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 0,
+      "file": "top.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        -1.35,
+        22,
+        1.15,
+        0,
+        0,
+        1.15,
+        0.545
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 0,
+      "file": "bow.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        0.05,
+        0.475,
+        21,
+        0,
+        -0.368,
+        0.665,
+        0.366
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 0,
+      "file": "keel.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        11.2,
+        -8.6,
+        13.2,
+        0,
+        -0.34,
+        0.78,
+        0.454
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 0,
+      "file": "side.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        20,
+        0.65,
+        1.2,
+        0,
+        -0.51,
+        1.2,
+        0.405
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 2,
+      "file": "rear.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        9.25,
+        4.96,
+        -17,
+        0,
+        -0.01,
+        -0.28,
+        0.386
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 1,
+      "file": "offline.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [
+        -11.9,
+        8.2,
+        14.3,
+        0,
+        -0.42,
+        0.84,
+        0.435
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 3,
+      "file": "refit.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [
+        -11.9,
+        8.2,
+        14.3,
+        0,
+        -0.42,
+        0.84,
+        0.435
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        -11.9,
+        8.2,
+        14.3,
+        0,
+        -0.42,
+        0.84,
+        0.435
+      ],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "hmp-droid-gunship",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "camera": [
+        -11.9,
+        8.2,
+        14.3,
+        0,
+        -0.42,
+        0.84,
+        0.435
+      ],
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}

@@ -11,8 +11,10 @@ import { createGalleryDamageSession } from "@scenurgy/asset-runtime";
 /** Opt-in must be deliberate. A new registry hull warrants a separate
  * pilot and engine audit; stations and grounded vehicles stay out. */
 const cockpits = [
+  "v19-torrent",
   "x-wing",
   "y-wing",
+  "alpha3-vwing",
   "delta-7",
   "eta-2-jedi-starfighter",
   "naboo-n1-starfighter",
@@ -25,9 +27,11 @@ const cockpits = [
   "laat-gunship",
 ];
 const exteriors = [
+  "droid-tri-fighter",
   "venator",
   "arclight-cruiser",
   "star-destroyer",
+  "hmp-droid-gunship",
   "cr90",
   "acclamator",
   "lucrehulk",

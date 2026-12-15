@@ -8,10 +8,13 @@ import { surveyTower } from "../../ships/cruiser/inspection";
 import { hangar, shuttle, skin } from "../../ships/star-destroyer/layout";
 import { defaults as imperialDefaults } from "../../ships/star-destroyer/parameters";
 import { starKey } from "../../ships/cruiser/identity";
+import * as hmp from "../../ships/hmp-droid-gunship/identity";
 import * as cr90 from "../../ships/cr90/identity";
 import { cells as corvetteCells } from "../../ships/cr90/bank";
 import * as acclamator from "../../ships/acclamator/identity";
+import { triStock } from "../../ships/droid-tri-fighter/stock";
 import * as arc from "../../ships/arc-170/identity";
+import { nimbusStock } from "../../ships/alpha3-vwing/stock";
 import * as delta from "../../ships/delta-7/identity";
 import * as eta from "../../ships/eta-2-jedi-starfighter/identity";
 import * as lambda from "../../ships/lambda/identity";
@@ -20,6 +23,7 @@ import { coreLaminates } from "../../ships/lucrehulk/docking";
 import { surfaceKey } from "../../ships/naboo-n1-starfighter/refit-controls";
 import * as royal from "../../ships/naboo-royal-starship/identity";
 import * as firespray from "../../ships/slave-i/identity";
+import { torrentStock } from "../../ships/v19-torrent/stock";
 import * as xwing from "../../ships/x-wing/identity";
 import * as ywing from "../../ships/y-wing/identity";
 import * as tie from "../tie/identity";
@@ -345,6 +349,23 @@ export const frames = {
     glass: keys("imperial-window"),
     optics: keys("imperial-core", "imperial-ion"),
   },
+  hmp: {
+    roots: ["hull"],
+    composite: true,
+    // Preserve the front slot, both side cutaways and space under the
+    // disc. Only closed members contribute bulk to the machinery cut.
+    solid: ["hull", "neck", "mask", "belly", ...pair(".deck", ".step", ".cheek", ".boss")],
+    members: ["ridge", "shield", ...pair(".bearing", ".leaf", ".saddle", ".keel")],
+    drives: pair(".drive"),
+    optics: [hmp.paint("eye"), hmp.paint("glow")],
+    machinery: { kind: "machinery", pitch: 0.17 / 12.46 },
+    laminates: new Map([
+      ["port.eye", "port.socket"],
+      ["starboard.eye", "starboard.socket"],
+      ["port.drive.light", "port.drive"],
+      ["starboard.drive.light", "starboard.drive"],
+    ]),
+  },
   cr90: {
     // Closed drums and yokes, not the void between the three rows.
     // The visor and the equipment stripes are thin secondary layers.
@@ -468,6 +489,7 @@ export const frames = {
     solid: ["left.pod", "right.pod", ...pair(".tine")],
     ...finishes(eta.substances, eta.paint, "glaze"),
   },
+  nimbus: nimbusStock,
   delta: {
     roots: ["keel", "trunk"],
     solid: ["nose", "tail", ...wings, ...pair(".engine")],
@@ -512,6 +534,7 @@ export const frames = {
     drives: ["jets"],
     ...finishes(lambda.substances, lambda.paint, "glass"),
   },
+  tri: triStock,
   arc: {
     roots: ["keel", "aft"],
     solid: [
@@ -544,6 +567,7 @@ export const frames = {
     drives: ["distributor", ...pair(".jet")],
     ...finishes(firespray.substances, firespray.paint, "glass"),
   },
+  torrent: torrentStock,
   xwing: {
     roots: ["body", "rear"],
     solid: ["nose", ...twinSide, ...pair(".lower.pod", ".upper.pod")],

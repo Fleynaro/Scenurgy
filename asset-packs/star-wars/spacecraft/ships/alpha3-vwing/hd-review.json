@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 0,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -8.9,
+        7.65,
+        9.68,
+        0,
+        3.83,
+        -0.88,
+        0.56
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 1,
+      "file": "parked.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        9.05,
+        3.15,
+        5.5,
+        0,
+        1.64,
+        -0.53,
+        0.525
+      ],
+      "values": {
+        "canopy": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 0,
+      "file": "pilot.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        0,
+        4.693,
+        -1.295,
+        0,
+        4.267,
+        -0.295,
+        0.96
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 1,
+      "file": "boarding.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -1.36,
+        3.62,
+        -0.7,
+        0,
+        1.91,
+        -0.93,
+        0.904
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 0,
+      "file": "side.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        18,
+        3.96,
+        0,
+        0,
+        3.9,
+        0,
+        0.433
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 0,
+      "file": "rear.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        0.12,
+        4.15,
+        -14.38,
+        0,
+        3.9,
+        -1.83,
+        0.632
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 0,
+      "file": "fold.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        8.25,
+        6.14,
+        7.51,
+        0,
+        3.87,
+        -0.57,
+        0.566
+      ],
+      "values": {
+        "park": 42
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 2,
+      "file": "imperial.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -8.52,
+        7.7,
+        -9.82,
+        0,
+        3.88,
+        -0.84,
+        0.65
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 3,
+      "file": "depot.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -5.54,
+        4.9,
+        7.57,
+        0,
+        1.6,
+        -0.57,
+        0.604
+      ]
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -8.9,
+        7.65,
+        9.68,
+        0,
+        3.83,
+        -0.88,
+        0.56
+      ],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "alpha3-vwing",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        -8.9,
+        7.65,
+        9.68,
+        0,
+        3.83,
+        -0.88,
+        0.56
+      ],
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}

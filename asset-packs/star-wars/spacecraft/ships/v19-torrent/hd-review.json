@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [9.7, 3, 13, 0, -2, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "front.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [0, -1.9, 20, 0, -2.1, 0, 0.433]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "rear.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-10, 4, -13, 0, -1.87, 0, 0.58]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "plan.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [0.11, 22, 0.17, 0, -1, 0, 0.47]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 1,
+      "file": "parked.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [9.5, 4.3, 15, 0, 2.31, -0.62, 0.55]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 1,
+      "file": "parked-port.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-15, 2.3, -6, 0, 2, -1.6, 0.596]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "transition.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [0, -0.1, 21, 0, -0.32, 0, 0.571],
+      "values": {
+        "park": 32
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 2,
+      "file": "boarding.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [1.47, 2.37, 1.89, 0, 0.51, -0.21, 0.88]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 2,
+      "file": "well.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-1.04, 2.57, 0.685, -0.87, 0.444, -0.684, 0.793]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "cockpit.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [0, 0.623, 0.062, 0, 0.271, 0.861, 1.07]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "cockpit-standard.jpg",
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true,
+      "camera": [0, 0.623, 0.062, 0, 0.271, 0.861, 1.07]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 3,
+      "file": "patrol.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [-11, 2, 13, 0, -1.83, 0, 0.574]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 4,
+      "file": "primer.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [5, 9, 18, 0, 0.53, -0.42, 0.58]
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [9.7, 3, 13, 0, -2, 0, 0.59],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "v19-torrent",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [9.7, 3, 13, 0, -2, 0, 0.59],
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}

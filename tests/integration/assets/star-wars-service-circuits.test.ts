@@ -32,6 +32,7 @@ const checked = [
   "death-star",
   "munificent",
   "star-destroyer",
+  "hmp-droid-gunship",
   "cr90",
   "acclamator",
   "lucrehulk",
