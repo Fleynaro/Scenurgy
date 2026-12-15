@@ -101,15 +101,14 @@ export function crown(
         [0.176, p.parapetHeight, span * 2 - 0.352],
         opt,
       );
-      if (d.level < 2)
-        d.box(
-          name + ".cap",
-          "Coping",
-          "metal",
-          [x, cy + p.parapetHeight / 2, z + side * (span - 0.088)],
-          [width, 0.064, 0.242],
-          opt,
-        );
+      // Do not run across the adjoining section or enlarge its plan;
+      // every staggered roof is weather-sealed independently.
+      const edge = cy + p.parapetHeight / 2;
+      const finish = d.random(id + ".coating") < 0.23 ? "rail" : "metal";
+      d.box(name + ".cap", "Coping", finish,
+        [x, edge, z + side * (span - 0.088)], [width, 0.064, 0.176], opt);
+      d.box(id + ".return" + String(side) + ".cap", "Coping", finish,
+        [x + side * (width / 2 - 0.088), edge, z], [0.176, 0.064, 2 * span - 0.352], opt);
     }
   }
   // The lift tower sits astride the ridge: its lower edge always starts at
@@ -133,7 +132,7 @@ export function crown(
       [p.liftWidth + 0.31, 0.13, p.liftDepth + 0.34],
       opt,
     );
-    if (!d.level && p.liftRise > 0.45)
+    if (p.liftRise > 0.45)
       for (const side of [-1, 1]) {
         const at = z + side * (p.liftDepth / 2 + 0.018),
           cy = head - p.liftRise * 0.46,
@@ -146,7 +145,9 @@ export function crown(
           [p.liftWidth * 0.55, p.liftRise * 0.52, 0.051],
           { parent: lift },
         );
-        for (let k = -3; k <= 3; k++)
+        // A ventilation opening remains readable at distance. Its
+        // close-up blades do not need to survive on every city block.
+        for (let k = -3; d.level < 2 && k <= 3; k += d.level === 0 ? 1 : 3)
           d.box(
             name + ".slats",
             "Louvre",
@@ -165,11 +166,16 @@ export function crown(
     for (let i = 0; i < p.ventilation; i++) {
       const name = id + ".stack" + String(side) + "." + String(i);
       const u = x + side * (p.liftWidth / 2 + step * (i + 0.5)),
-        v = z + (i % 2 === 0 ? -0.22 : 0.2) * p.depth;
-      const h = ridge - Math.abs(v - z) * Math.tan(angle) + p.ventRise + 0.13;
+        bank = d.random(id + ".wing" + String(side)),
+        v = z + (bank < 0.46 || i % 2 === 0 ? -1 : 1) *
+          (0.15 + 0.087 * d.random(name + ".position")) * p.depth;
+      const h = ridge - Math.abs(v - z) * Math.tan(angle) +
+        p.ventRise * (0.80 + 0.34 * d.random(name + ".height")) + 0.13;
+      const skin = d.random(name + ".reskin") < p.repairs * 0.66 ? "metal" :
+        p.finish === "brick" ? "wall" : "stone";
       const breadth = Math.min(0.95, step * 0.62);
       const body = h + (d.level === 2 ? 0.134 : 0);
-      d.box(name, "Chimney", "brick", [u, (body + datum) / 2, v], [breadth, body - datum, 0.61], opt);
+      d.box(name, "Chimney", skin, [u, (body + datum) / 2, v], [breadth, body - datum, 0.61], opt);
       if (d.level < 2)
         d.box(
           name + ".throat",

@@ -439,7 +439,6 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
     0.075,
   );
   e.box(id, id + ".landing", "StairLanding", "stone", u, base / 2, t / 2, cw, base, t, true);
-  if (d.level === 2) return;
   if (!d.level)
     for (const s of [-1, 1]) {
       const x = u + s * (cw / 2 - 0.09);
@@ -471,6 +470,9 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
       true,
     );
   }
+  // The physical approach uses these same treads at every LOD.
+  // Only subordinate joinery can be omitted from the native Far model.
+  if (d.level === 2) return;
   for (const s of [-1, 1])
     e.box(
       id,

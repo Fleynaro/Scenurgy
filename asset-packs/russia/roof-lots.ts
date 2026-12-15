@@ -9,6 +9,7 @@ export interface RoofLots {
   readonly wear: number;
   readonly repairs: number;
   readonly ribPitch?: number;
+  readonly localizedRepairs?: boolean;
 }
 
 interface Patch {
@@ -100,6 +101,11 @@ export function roofLots(d: Draft, p: RoofLots, felt: boolean) {
     const pitch = length / pieces;
     const bands = Math.min(22, pieces, Math.max(1,
       Math.round(length / (1.06 + 1.45*d.random(s.id+".batch")))));
+    const localized = felt && p.localizedRepairs === true;
+    // A felt patch is normally local work around a failed lap, not a
+    // contrast band running uninterrupted to the parapet.
+    const across = points.map((v) => v[cross]);
+    const crossLo = Math.min(...across), crossSpan = Math.max(...across) - crossLo;
     const detail = d.level === 2 ? 1 : d.level === 1 ? 2 : 4;
     let cursor = 0;
     for (let k = 0; k < bands; k++) {
@@ -112,7 +118,11 @@ export function roofLots(d: Draft, p: RoofLots, felt: boolean) {
           Math.round((k+0.58+0.84*d.random(id+".width"))*pieces/bands)));
       const finish = 1 + (d.random(id)-0.5)*(0.054+0.24*patina);
       const repair = d.random(id+".repair") < p.repairs;
-      const mended = felt ? 0.72-0.12*d.random(id+".mix") : 1.07+0.16*d.random(id+".mix");
+      const mended = localized
+        ? finish * (0.78 + 0.14 * d.random(id + ".mix"))
+        : felt ? 0.72-0.12*d.random(id+".mix") : 1.07+0.16*d.random(id+".mix");
+      const repairStart = crossLo + crossSpan * (0.08 + 0.62 * d.random(id + ".from"));
+      const repairEnd = repairStart + crossSpan * (0.12 + 0.16 * d.random(id + ".run"));
       const stride = Math.ceil((cursor-begin) / detail);
       const left = lo+pitch*begin, right = lo+pitch*cursor;
       const group = clip(clip(points,axis,left,1),axis,right,-1);
@@ -127,7 +137,18 @@ export function roofLots(d: Draft, p: RoofLots, felt: boolean) {
         const lot = detail === 1 ? finish :
           finish * (0.966 + 0.068*d.random(id+".sheet"+String(i)));
         if (!repair) patches.push({points:strip,normal,lot});
-        else {
+        else if (localized) {
+          // These convex clips partition the top plane; there is no
+          // textured decal or coplanar overlay. Work zones stay fixed
+          // across geometric LODs and respect the original weather seal.
+          const spans = [
+            { points: clip(strip,cross,repairStart,-1), lot },
+            { points: clip(clip(strip,cross,repairStart,1),cross,repairEnd,-1), lot: mended },
+            { points: clip(strip,cross,repairEnd,1), lot },
+          ];
+          for (const patch of spans)
+            if (patch.points.length >= 3) patches.push({...patch,normal});
+        } else {
           const patch = clip(strip,cross,cut,side);
           const original = clip(strip,cross,cut,side === 1 ? -1 : 1);
           if (patch.length >= 3) patches.push({points:patch,normal,lot:mended});

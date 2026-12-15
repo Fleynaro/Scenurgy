@@ -114,15 +114,14 @@ function crown(d: Draft, p: Block, width: number, top: number) {
         [0.17, p.parapetHeight, p.depth - 0.34],
         opt,
       );
-      if (d.level < 2)
-        d.box(
-          "roof.coping" + String(s),
-          "Coping",
-          "metal",
-          [0, datum + p.parapetHeight, s * (p.depth / 2 - 0.085)],
-          [width + 0.12, 0.055, 0.255],
-          opt,
-        );
+      // A continuous folded metal perimeter is legible over the tan
+      // masonry, including at city distance. It stays inside the deck.
+      const edge = datum + p.parapetHeight;
+      const finish = d.random("roof.edge.order") < 0.24 ? "rail" : "metal";
+      d.box("roof.coping" + String(s), "Coping", finish,
+        [0, edge, s * (p.depth / 2 - 0.085)], [width + 0.036, 0.055, 0.206], opt);
+      d.box("roof.returnCoping" + String(s), "Coping", finish,
+        [s * (width / 2 - 0.085), edge, 0], [0.206, 0.055, p.depth - 0.376], opt);
     }
   }
   // Service risers follow each section separately. The stack originates inside
@@ -130,26 +129,36 @@ function crown(d: Draft, p: Block, width: number, top: number) {
   const pitch = width / p.sections;
   for (let i = 0; i < p.sections; i++) {
     const u = (i + 0.5 - p.sections / 2) * pitch;
+    // Keep the plumbing runs within their own stair section, but allow
+    // some maintenance layouts to collect the exhausts on one side.
+    const section = "roof.services." + String(i),
+      bank = d.random(section + ".bank"),
+      spread = bank < 0.43 ? 0.62 : 0.78,
+      handed = d.random(section + ".hand") < 0.5 ? -1 : 1;
     for (let k = 0; k < p.vents; k++) {
       const id = "roof.stack" + String(i) + "." + String(k),
-        x = u + ((k + 0.5) / p.vents - 0.5) * pitch * 0.79;
-      const z = (k % 2 === 0 ? -1 : 1) * p.depth * 0.128;
-      const h = p.ventRise * (0.85 + 0.3 * d.random(id)),
+        x = u + ((k + 0.5) / p.vents - 0.5) * pitch * spread;
+      const z = handed * (bank < 0.43 || k % 2 === 0 ? 1 : -1) *
+        p.depth * (0.092 + 0.085 * d.random(id + ".position"));
+      const h = p.ventRise * (0.78 + 0.34 * d.random(id)),
         y = ridge - Math.abs(z) * Math.tan(a);
       // At distance collapse the narrow throat into the stack, retaining
       // the projecting zinc cap and the same overall height.
-      const body = h + (d.level === 2 ? 0.113 : 0);
-      d.box(id, "Chimney", "brick", [x, y + (body - 0.29) / 2, z], [1.04, body + 0.29, 0.58], opt);
+      const body = h + (d.level === 2 ? 0.113 : 0),
+        stackWidth = 0.84 + 0.14 * d.random(id + ".width"),
+        skin = d.random(id + ".reskin") < p.repairs * 0.66 ? "metal" : p.finish === "brick" ? "beam" : "stone";
+      d.box(id, "Chimney", skin, [x, y + (body - 0.29) / 2, z], [stackWidth, body + 0.29, 0.58], opt);
       if (d.level < 2)
         d.box(
           id + ".throat",
           "VentilationSlot",
           "rail",
           [x, y + h + 0.06, z],
-          [0.92, 0.12, 0.49],
+          [stackWidth - 0.08, 0.12, 0.49],
           opt,
         );
-      d.box(id + ".cap", "ChimneyCap", "metal", [x, y + h + 0.15, z], [1.26, 0.075, 0.74], opt);
+      d.box(id + ".cap", "ChimneyCap", "metal",
+        [x, y + h + 0.15, z], [stackWidth + 0.19, 0.075, 0.74], opt);
     }
     if (!d.level && d.random("aerial" + String(i)) < p.aerials) {
       const id = "roof.aerial" + String(i),

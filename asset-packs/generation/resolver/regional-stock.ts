@@ -8,6 +8,8 @@ const accents = [0x836a57, 0x8c4940, 0x77a0a3, 0xadb37c, 0xa98d6f, 0x6a8594];
 const stockBrick = [0xb96648, 0xc78065, 0xcdad83, 0x8f5744, 0xad7159];
 const limeBrick = [...stockBrick, 0xd2c8ac, 0xc1b9a3];
 const plaster = [0xe4cba1, 0xd8aa8b, 0xe7d4b7, 0xb8c9bd, 0x9fbbca, 0xe4ba79];
+const plantMembrane = [0x464c50, 0x535453, 0x575c5a, 0x62615c, 0x52545a];
+const walkupMetal = [0x545b5b, 0x5d6262, 0x64615b, 0x55646b, 0x646c68];
 const roofs = [0x626365, 0x51575c, 0x5f6a6d, 0x655c59];
 
 // A few refurbished roofs retain painted standing-seam metal. Sample the
@@ -106,6 +108,13 @@ export function design(r: ResolveRequest, form: Form): Values {
       if (lift)
         return {
           ...rhythm,
+          ...(dense && {
+            roofColour: snowyRoof(pick("membrane", plantMembrane), wet),
+            liftRise: 1.62 + 0.02 * Math.floor(sample("overrun") * 45),
+            ventilation: sample("air-orders") < 0.52 ? 1 : sample("air-orders") < 0.90 ? 2 : 3,
+            ventRise: 0.68 + 0.02 * Math.floor(sample("air-gauge") * 31),
+            parapetHeight: 0.24 + 0.02 * Math.floor(sample("upstand") * 12),
+          }),
           floors: height < 0.12 ? 5 : height < 0.82 ? 9 : 12,
           depth: Math.min(13, Math.max(10, Math.floor(d - 7))),
           endFinish: finish, stagger: sections > 1 && d >= 21 ? 0.64 : 0,
@@ -123,6 +132,14 @@ export function design(r: ResolveRequest, form: Form): Values {
       const roof = sample("ridge") < 0.29 ? "gable" : "flat";
       return {
         ...rhythm, roof, roofing: roof === "gable" ? "metal" : "membrane",
+        ...(dense && {
+          roofColour: snowyRoof(pick(roof === "gable" ? "zinc" : "membrane",
+            roof === "gable" ? walkupMetal : plantMembrane), wet),
+          ...(roof === "gable" ? { pitch: 11 + Math.floor(sample("rise") * 8) } :
+            { parapetHeight: 0.19 + 0.01 * Math.floor(sample("upstand") * 23) }),
+          vents: sample("air-orders") < 0.29 ? 1 : sample("air-orders") < 0.83 ? 2 : 3,
+          ventRise: 0.60 + 0.02 * Math.floor(sample("air-gauge") * 24),
+        }),
         depth: Math.max(9, Math.min(11.4, Math.floor(d - 6))),
         floors: height < 0.12 ? 4 : 5, plinth: 0.6,
         entryColour: pick("door", [0x426b80, 0x25516e, 0x457271, 0x505a66]), endFinish: finish, seam: brick || restored ? 0 : 0.043,
