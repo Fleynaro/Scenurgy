@@ -43,33 +43,31 @@ export function contour(land: Surface, p: XZ, pitch: number, relief: boolean) {
   return p;
 }
 
-/** @param seed - Deterministic survey addressing. @param x - Local metres.
- * @param z - Local metres. @param pitch - Metres per block.
+/** @param seed - Deterministic survey addressing.
+ * @param pitch - Metres per block.
  * @param yaw - Axis of the town. @param pivot - Address origin.
  * @returns A broad, reversible shear on each side of the protected civic
  * core. Two consecutive neighbourhoods can be oblique or parallel with a
  * short transition. Bounded amplitude keeps inverse cell lookup local. */
-export function precinct(
-  seed: (s: string) => number,
-  x: number,
-  z: number,
-  pitch: number,
-  yaw: number,
-  pivot: XZ,
-) {
-  function fold(v: number, tag: string) {
+export function precinct(seed: (s: string) => number, pitch: number, yaw: number, pivot: XZ) {
+  const north = seed("N+"),
+    south = seed("N-"),
+    east = seed("E+"),
+    west = seed("E-");
+  function fold(v: number, positive: number, negative: number) {
     const k = Math.abs(v) / pitch;
     if (k <= 2.95) return 0;
-    const phase = seed(tag + (v < 0 ? "-" : "+"));
+    const phase = v < 0 ? negative : positive;
     // Long straight blocks turn as a group, not as independent jitters.
     const u = k - 2.95;
     return Math.min(1, u * 0.48) * Math.cos(0.48 * u + phase * 6.28) * pitch * 0.6;
   }
-  const east = seed("priority") > 0.5;
-  return offset(
-    pivot,
-    yaw,
-    x + fold(z, "N") * (east ? 0.42 : 1),
-    z + fold(x, "E") * (east ? 1 : 0.42),
-  );
+  const lateral = seed("priority") > 0.5;
+  return (x: number, z: number) =>
+    offset(
+      pivot,
+      yaw,
+      x + fold(z, north, south) * (lateral ? 0.42 : 1),
+      z + fold(x, east, west) * (lateral ? 1 : 0.42),
+    );
 }

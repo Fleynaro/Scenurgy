@@ -133,3 +133,13 @@ reported issues or rejections. The largest Near packet was Hillside homes
 (0,0): **16,056,670 bytes** (15.31 MiB), 294,644 triangles; only 720,546
 bytes remained. This is a sampled limit check, not an all-seeds guarantee.
 Do not increase the cap or remove dwellings to satisfy this measurement.
+
+The bounded coordinate cache was checked in a separate paired run over
+the four-city scope above. After two warm-up passes, nine paired passes
+gave a median of 3.43 → 2.47 ms CPU per street-plan query, producing
+4,787 road pieces per 100 calls on **both** sides. A reverse-order
+comparison of 1,859 page results (13×13 pages each across 11 seeds)
+found identical SHA-256 signatures for roads, depot and issues. Only
+unwarped site positions and the district's constant coefficients are
+reused; samples of relief, water and context are still read in the local
+survey. As above, this measures neither scene rendering nor frame rate.

@@ -81,6 +81,33 @@ function pole(zone: Area): XZ {
   return anchor;
 }
 
+// The sampler or terrain identity belongs to one immutable map revision.
+// Cache only the *pre-contour* coordinates. Local shore / relief samples
+// are deliberately evaluated against the receiving page's own terrain.
+// A bounded FIFO retains a few neighbourhoods without keeping old worlds.
+interface Coordinates {
+  rows: Map<number, Map<number, XZ>>;
+  count: number;
+}
+const districtsBySession = new WeakMap<object, Map<string, Coordinates>>();
+function coordinates(owner: object, id: string) {
+  let plans = districtsBySession.get(owner);
+  if (!plans) {
+    plans = new Map();
+    districtsBySession.set(owner, plans);
+  }
+  let store = plans.get(id);
+  if (!store || store.count > 1536) {
+    if (plans.size >= 20) {
+      const oldest = plans.keys().next();
+      if (!oldest.done) plans.delete(oldest.value);
+    }
+    store = { rows: new Map(), count: 0 };
+    plans.set(id, store);
+  }
+  return store;
+}
+
 /** @param input - Page interest and exact obstacles. @param surface - Global land profile.
  * @param zone - One city or small settlement. @param roads - Existing corridors.
  * @returns One signed block lattice with smooth collector bends, axial and
@@ -140,33 +167,59 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
   }
   const graded = (zone.context?.urbanRelief ?? input.map.context?.urbanRelief ?? 0) > 0;
   const shaped = large && size >= 580 && density > 0;
-  const vertices = new Map<string, XZ>();
+  const phase = rand("wave") * 6.28;
+  const bend = shaped ? precinct(rand, pitch, yaw, center) : undefined;
+  const memo = coordinates(
+    input.surveyAt ?? surface,
+    address(zone.id, input.map.seed, pitch, center.x, center.z, planned ? 1 : 0, fringe.reach),
+  );
+  const vertices = new Map<number, Map<number, XZ>>();
   function at(i: number, j: number) {
-    const k = String(i) + ":" + String(j);
-    let p = vertices.get(k);
-    if (!p) {
-      p = station(i, j);
-      vertices.set(k, p);
+    let row = vertices.get(j);
+    if (!row) {
+      row = new Map();
+      vertices.set(j, row);
     }
-    return p;
+    const cached = row.get(i);
+    if (cached) return cached;
+    let template = memo.rows.get(j);
+    if (!template) {
+      template = new Map();
+      memo.rows.set(j, template);
+    }
+    const fixed =
+      planned && ((Math.abs(i) <= 3 && Math.abs(j) <= 1) || (Math.abs(i) <= 1 && Math.abs(j) <= 2));
+    let p = template.get(i);
+    if (!p) {
+      p = station(i, j, fixed);
+      template.set(i, p);
+      memo.count++;
+    }
+    // Grade can deform the pavement vertically, but moving a feeder in
+    // plan moves its intersection with a drawn road, splitting the authored
+    // line into new spans. Preserve the full 135 m attachment search and
+    // its candidate mouths, not only the strip of pavement at the kerb.
+    const movable =
+      graded &&
+      !roads.some((r) => r.hard && segmentDistance(p, r.a, r.b) <= 135 + r.radius + pitch * 0.25);
+    const result =
+      shaped && !fixed && (i !== 0 || j !== 0) ? contour(surface, p, pitch, movable) : p;
+    row.set(i, result);
+    return result;
   }
-  function station(i: number, j: number) {
+  function station(i: number, j: number, fixed: boolean) {
     // At the interchange the last station before each socket is tangent to
     // its axis. Beyond that transition, locally perturbed block corners
     // share the same address in all four incident cells.
     const x = i * pitch;
     const z = j * pitch + (planned ? Math.sign(j) * (candidate.along - pitch) : 0);
-    const amp =
-      planned && ((Math.abs(i) <= 3 && Math.abs(j) <= 1) || (Math.abs(i) <= 1 && Math.abs(j) <= 2))
-        ? 0
-        : Math.min(1, Math.hypot(i, j)) * pitch;
-    const phase = rand("wave") * 6.28;
+    const amp = fixed ? 0 : Math.min(1, Math.hypot(i, j)) * pitch;
     // Preserve all interchange tangents and inner-city addresses. Outside,
     // turn the local residential fabric on a longer, coherent wave without
     // moving a node far enough to reorder the four corners of a block.
     const relaxed =
       fringe.reach && amp ? Math.min(1, fringe.gap(offset(center, yaw, x, z)) / pitch) : 0;
-    const s = shaped && amp ? precinct(rand, x, z, pitch, yaw, center) : offset(center, yaw, x, z);
+    const s = bend && amp ? bend(x, z) : offset(center, yaw, x, z);
     const p = offset(
       s,
       yaw,
@@ -177,14 +230,7 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
         ((0.105 + 0.062 * relaxed) * Math.cos(i * 0.91 + phase) +
           0.083 * (rand("z:" + String(i) + ":" + String(j)) - 0.5)),
     );
-    // Grade can deform the pavement vertically, but moving a feeder in
-    // plan moves its intersection with a drawn road, splitting the authored
-    // line into new spans. Preserve the full 135 m attachment search and
-    // its candidate mouths, not only the strip of pavement at the kerb.
-    const movable =
-      graded &&
-      !roads.some((r) => r.hard && segmentDistance(p, r.a, r.b) <= 135 + r.radius + pitch * 0.25);
-    return shaped && amp ? contour(surface, p, pitch, movable) : p;
+    return p;
   }
   return {
     zone,
