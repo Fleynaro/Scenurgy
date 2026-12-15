@@ -1,11 +1,16 @@
 import type { Area, Bounds, Instance, PageInput } from "../contracts";
-import { developed, lateral, type Approach } from "./access";
+import { developed, gapToWalk, lateral, type Approach } from "./access";
 import { outside, PITCH, type Knot, type LandSurface } from "./fields";
 import { expand, pointBounds } from "../core/spatial";
 
 /** The signed coordinate is interpolated over the *actual* terrain faces. A
  * local-space ring of independent blocks would gap on bends or page edges. */
-export type Station = Readonly<{ x: number; z: number; y: number; sea: number }>;
+export type Station = Readonly<{
+  x: number;
+  z: number;
+  y: number;
+  sea: number;
+}>;
 /** @param input - Convex source. @param level - Constant-distance bank.
  * @param keepUpper - Inside is the dry-facing half-plane.
  * @returns Clipped, winding-preserving triangle or convex fan. Always
@@ -98,9 +103,31 @@ export function promenade(
           return v - w;
         };
         const outer = clip(clip(segment, 0, true, left), 0, false, right);
-        push(clip(outer, 0.17, false, left), 0.29, 0.21, 0.13);
-        push(clip(outer, -0.17, true, right), 0.29, 0.21, 0.13);
-        push(clip(clip(outer, 0.17, true, left), -0.17, false, right), 0.67, 0.54, 0.39);
+        const emit = (part: Station[], r: number, g: number, blue: number) => {
+          if (!run.kerb) {
+            push(part, r, g, blue);
+            return;
+          }
+          const edge = run.kerb;
+          const gap = (p: Station) => gapToWalk(p, edge);
+          const clipped = clip(part, 0, true, gap);
+          // A shallow 5.5 m grade finishes exactly on the 150 mm kerb.
+          // Clip before raising, so a skew landing touches both outer
+          // corners without a floating ledge or ink across the road.
+          push(clip(clipped, 5.5, true, gap), r, g, blue);
+          push(
+            clip(clipped, 5.5, false, gap).map((p) => ({
+              ...p,
+              y: p.y + (edge.top - 0.025 - p.y) * (1 - Math.max(0, gap(p)) / 5.5),
+            })),
+            r,
+            g,
+            blue,
+          );
+        };
+        emit(clip(outer, 0.17, false, left), 0.29, 0.21, 0.13);
+        emit(clip(outer, -0.17, true, right), 0.29, 0.21, 0.13);
+        emit(clip(clip(outer, 0.17, true, left), -0.17, false, right), 0.67, 0.54, 0.39);
       }
     }
     if (

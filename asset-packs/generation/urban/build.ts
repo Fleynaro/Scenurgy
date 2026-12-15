@@ -1,5 +1,6 @@
+import { publicWay } from "./sidewalk";
 import { depotAsset } from "./depot";
-import type { Instance, Issue, PageInput, Parts, Reservation, Surface } from "../contracts";
+import type { Instance, Issue, PageInput, Parts, Surface } from "../contracts";
 import { inBounds, owner } from "../core";
 import { expand, touches } from "../core/spatial";
 import { hits } from "./metric";
@@ -21,12 +22,11 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
   const plan = streets(input, surface);
   const grade = streetGrade(input.map, surface);
   const { pieces, paved, issues } = plan;
-  const instances: Instance[] = [],
-    reservations: Reservation[] = [];
+  const instances: Instance[] = [];
+  const { pavement: reservations, layout } = publicWay(plan, input, surface);
   const dependencies = new Map<string, ReturnType<typeof owner>>();
   const visible = new Set<string>();
   for (const { id, run } of paved) {
-    reservations.push({ id, bounds: run.bounds });
     if (hits(input.bounds, run)) visible.add(id);
   }
   for (const piece of pieces) {
@@ -112,7 +112,7 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
       dependencies.set(JSON.stringify(page), page);
     }
   }
-  const district = await infill(input, surface, plan);
+  const district = await infill(layout, surface, plan);
   instances.push(...district.instances);
   reservations.push(...district.reservations);
   issues.push(...district.issues);

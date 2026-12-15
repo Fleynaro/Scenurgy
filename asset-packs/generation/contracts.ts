@@ -184,6 +184,16 @@ export type Surface = Readonly<{
 }>;
 export type ContextAt = (p: XZ, floor?: number, inherited?: Context) => Context;
 export type Reservation = Readonly<{
+  /** Native public footway only. The axis is trimmed at both junctions;
+   * radius reaches the outer edge, width extends inward, top y in metres.
+   * An ordinary bounding box never grants pedestrian access. */
+  sidewalk?: Readonly<{
+    a: XZ;
+    b: XZ;
+    radius: number;
+    width: number;
+    y: number;
+  }>;
   id: string;
   bounds: Bounds;
   floor?: number;

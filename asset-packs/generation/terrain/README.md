@@ -218,6 +218,19 @@ or an estuary takes precedence. Path shoulders and beach palms share this
 survey; the bands are clipped on actual terrain faces in the same paving
 batch. This is a walking surface, not an added motor road or a route solver.
 
+Only a [trimmed public sidewalk](../urban/sidewalk.ts), never an
+anonymous reservation or road centreline, can receive the upper end of a
+dune crossing. Both corners must reach a straight and level strip, away
+from a junction, tram track, ramp, deck, private lease or blocked bank.
+The complete public path has priority over *optional* subdivisions, not
+over authored sites. Horizon and native parcels use the same easement
+before splitting the street frontage. The horizon suppresses palms at
+its address but does not issue a second copy of the full paving.
+The native [paving pass](promenade.ts) cuts the approach on the exact
+skew outside edge, blending the last 5.5 m up to the sidewalk surface
+without painting the carriageway. The geometry and clearance checks are
+in [shore-stitch](../../../tests/integration/vector/shore-stitch.test.ts).
+
 A small island needs an interior sample of the common 4 m grid. The same
 bounded witness check as for ponds reports missing islands instead of silently
 making tiny polygons disappear. Run

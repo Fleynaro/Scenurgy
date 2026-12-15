@@ -1,3 +1,4 @@
+import { publicWay } from "../urban/sidewalk";
 import { streetGrade } from "../urban/street-lift";
 import type { PageInput, Parts, XZ } from "../contracts";
 import { type surfaceFor, surfaceMeshes } from "../terrain";
@@ -34,10 +35,11 @@ export function horizon(
   const { bounds, signal, contextAt } = input;
   signal?.throwIfAborted();
   const network = streets(input, surface);
-  const lots = frontages(network, input, surface);
+  const { pavement, layout } = publicWay(network, input, surface);
+  const lots = frontages(network, layout, surface);
   const reservations = [
     ...input.reservations,
-    ...network.paved.map(({ id, run }) => ({ id, bounds: run.bounds })),
+    ...pavement,
     ...lots.map(({ id, bounds }) => ({ id, bounds })),
   ];
   const batches = new Map<number, Skyline>();

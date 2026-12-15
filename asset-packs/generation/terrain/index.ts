@@ -11,6 +11,9 @@ import { unresolvedBasins } from "./basins";
 import { surveyBearing } from "./bearing";
 
 export { prepareExcavations, surfaceMeshes };
+/** Shared signed survey and clipper for street/shore contact probes. */
+export { approaches, shoreTowns } from "./access";
+export { promenade } from "./promenade";
 
 /** @returns One job's functional terrain/water sampler and fixed excavation
  * grants. It is not durable state or a renderer object. */

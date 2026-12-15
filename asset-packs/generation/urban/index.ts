@@ -8,6 +8,7 @@ export { buildUrban } from "./build";
 export { Skyline } from "./skyline";
 
 /** Frontage and junction plans for checking clearances before building packets. */
+export { publicWay, sidewalkEdges } from "./sidewalk";
 export { frontages } from "./frontage";
 export { clearWalk, doorHalfWidth, pockets } from "./pockets";
 export { directTraffic } from "./traffic";

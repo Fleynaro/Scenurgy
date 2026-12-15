@@ -1,13 +1,96 @@
-import type { Area, Bounds, PageInput, XZ } from "../contracts";
+import type { Area, Bounds, PageInput, Reservation, XZ } from "../contracts";
 import { dice } from "../core/index";
 import { expand, pointBounds, spatialIndex } from "../core/spatial";
 import { distance, type LandSurface } from "./fields";
 import { bays, offset, type Bay } from "./shore";
 
 type Landing = { depth: number; side: number; width: number };
-export type Run = { frame: Bay; a: Landing; b: Landing; bounds: Bounds };
+export type Kerb = {
+  point: XZ;
+  nx: number;
+  nz: number;
+  top: number;
+  source: string;
+};
+export type Run = {
+  kerb?: Kerb;
+  frame: Bay;
+  a: Landing;
+  b: Landing;
+  bounds: Bounds;
+};
 export type Approach = { runs: Run[]; used: (p: XZ, r: number) => boolean };
 const blank: Approach = { runs: [], used: () => false };
+
+/** @param p - World point; @param edge - Outside half-plane of the pavement.
+ * @returns Positive distance on the public, seaward side. */
+export function gapToWalk(p: XZ, edge: Kerb) {
+  return (p.x - edge.point.x) * edge.nx + (p.z - edge.point.z) * edge.nz;
+}
+
+/** Follow an existing shore entrance to a genuine public walk. Never infer a
+ * destination from an anonymous blocker (it may be a private garden). Whole
+ * widths, not centre points, must end on the same sidewalk between mouths. */
+function landing(
+  frame: Bay,
+  start: Landing,
+  target: Reservation,
+  input: PageInput,
+  field: LandSurface,
+  towns: readonly Area[],
+  occupied: (b: Bounds) => Reservation[],
+) {
+  const side = target.sidewalk;
+  if (!side || !(side.width >= 0.8 && side.radius > side.width && Number.isFinite(side.y))) return;
+  const dx = side.b.x - side.a.x,
+    dz = side.b.z - side.a.z;
+  const len = Math.hypot(dx, dz);
+  if (!(len >= 10)) return;
+  const u = dx / len,
+    v = dz / len;
+  const at = offset(frame, start.side, start.depth);
+  const sign = Math.sign((at.x - side.a.x) * v - (at.z - side.a.z) * u);
+  const nx = v * sign,
+    nz = -u * sign;
+  const rate = -(frame.nx * nx + frame.nz * nz);
+  if (rate < 0.78) return;
+  const edge = {
+    nx,
+    nz,
+    top: side.y,
+    source: target.id,
+    point: { x: side.a.x + nx * side.radius, z: side.a.z + nz * side.radius },
+  };
+  const gap = gapToWalk(at, edge);
+  if (gap < 7) return;
+  const depth = start.depth + gap / rate;
+  const point = offset(frame, start.side, depth);
+  const along = (point.x - side.a.x) * u + (point.z - side.a.z) * v;
+  const space = start.width / rate + 3;
+  if (Math.min(along, len - along) < space || !Number.isFinite(depth) || depth > 82) return;
+  // All stations use the same shoreline face. Overlapping adjacent bays,
+  // private claims and estuaries are not pedestrian easements.
+  const last = depth + start.width / rate;
+  for (let t = start.depth; t <= Math.ceil(last); t++) {
+    const p = offset(frame, start.side, t);
+    if (occupied(expand(pointBounds(p), start.width + 0.6)).some((r) => r.id !== target.id)) return;
+    for (const shift of [-start.width, 0, start.width]) {
+      const station = offset(frame, start.side + shift, t);
+      const s = field.landscape.survey(station);
+      if (
+        Math.abs(s.sea - t) > 0.08 ||
+        s.fresh < 10 ||
+        s.forest <= 1 ||
+        !developed(station, input.contextAt(station), towns)
+      )
+        return;
+      if (t > depth - 7 && Math.abs(side.y - field.groundAt(station) - 0.025) > 0.32) return;
+    }
+  }
+  // Clip to the exact skew line when emitting triangles. This station is
+  // merely a conservative broad bound, not the painted end of the path.
+  return { edge, end: { ...start, depth: last + 0.25 } };
+}
 
 /** @param input - A native owner or a larger skyline window.
  * @param field - Signed survey. @returns True when any access can reach
@@ -64,15 +147,15 @@ export function lateral(p: XZ & { sea: number }, run: Run) {
 
 /** @param input - Survey. @param field - Canonical unmodified landscape.
  * @returns A bounded set of diagonal climbs, flared lookout landings and
- * (only where the whole course fits) links to a nearby authored street.
+ * (only where the whole course fits) links to a trimmed public sidewalk.
  * These are surface finishes, never claims for roads, grading or car traffic. */
 export function approaches(input: PageInput, field: LandSurface): Approach {
   if (!nearby(input, field)) return blank;
   const towns = shoreTowns(input);
   if (!towns.length) return blank;
-  const blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
+  const blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r })));
   const runs: Run[] = [];
-  const ramp = (frame: Bay, a: Landing, b: Landing) => {
+  const ramp = (frame: Bay, a: Landing, b: Landing, kerb?: Kerb) => {
     const p = offset(frame, a.side, a.depth),
       q = offset(frame, b.side, b.depth);
     const bounds = expand(
@@ -82,7 +165,7 @@ export function approaches(input: PageInput, field: LandSurface): Approach {
       },
       Math.max(a.width, b.width) + 0.8,
     );
-    runs.push({ frame, a, b, bounds });
+    runs.push({ frame, a, b, bounds, ...(kerb && { kerb }) });
   };
   for (const frame of bays(input, field, towns)) {
     // Leave one headland natural between clusters. A long ribbon of
@@ -126,7 +209,7 @@ export function approaches(input: PageInput, field: LandSurface): Approach {
     ramp(frame, d, e);
     // Stop at the public apron: a property, a forest, an estuary or a
     // lateral turn is not an invitation to draw a path through a façade.
-    for (let m = 40; m <= 94; m++) {
+    for (let m = 40; m <= 82; m++) {
       const p = offset(frame, bend, m),
         s = field.landscape.survey(p);
       if (
@@ -136,12 +219,14 @@ export function approaches(input: PageInput, field: LandSurface): Approach {
         !developed(p, input.contextAt(p), towns)
       )
         break;
-      const blocked = blockers(expand(pointBounds(p), 1.24)).length > 0;
-      if (blocked || s.road < 2.4) {
-        if (s.road < 8 && m > 42)
-          ramp(frame, e, { depth: m - (blocked ? 0.5 : 0), side: bend, width: 1.22 });
-        break;
+      const demands = blockers(expand(pointBounds(p), 1.24));
+      if (!demands.length) continue;
+      const claimed = demands[0];
+      if (claimed?.sidewalk && demands.every((v) => v.id === claimed.id)) {
+        const next = landing(frame, e, claimed, input, field, towns, blockers);
+        if (next) ramp(frame, e, next.end, next.edge);
       }
+      break;
     }
   }
   if (!runs.length) return blank;
