@@ -12,7 +12,13 @@ function measure(body: Sculpt) {
   const points = atlas().bindings.map((v) => {
     const [x, y] = body.reference(v);
     const [side, , z] = body.position(v);
-    return { x: Math.abs(x), y, side: side / body.scale, z: z / body.scale, region: v.region };
+    return {
+      x: Math.abs(x),
+      y,
+      side: side / body.scale,
+      z: z / body.scale,
+      region: v.region,
+    };
   });
   const ring = (y: number, radius: number) => points.filter((p) => Math.abs(p.y - y) < radius);
   const trunk = (y: number) => ring(y, 24).filter((p) => p.x < 205);
@@ -61,7 +67,13 @@ it.each([0, 0.5, 1])("separates fat, muscle and upper-arm size at frame %s", (fe
   const base = { ...defaults, femininity };
   const lean = measure(new Sculpt({ ...base, muscle: 0.08, fat: 0.02 }));
   const full = measure(
-    new Sculpt({ ...base, muscle: 0.08, fat: 0.98, waistWidth: 0.9, hipWidth: 0.76 }),
+    new Sculpt({
+      ...base,
+      muscle: 0.08,
+      fat: 0.98,
+      waistWidth: 0.9,
+      hipWidth: 0.76,
+    }),
   );
   const trained = measure(new Sculpt({ ...base, muscle: 0.95, fat: 0.02 }));
   const arms = measure(new Sculpt({ ...base, muscle: 0.08, fat: 0.02, armSize: 1 }));
@@ -218,3 +230,63 @@ it("softens the chest on a full, strong build without taking away arm volume", (
   expect(sturdy.arm).toBeGreaterThan(soft.arm + 16);
   expect(sturdy.abdomen).toBeGreaterThan(trained.abdomen + 70);
 });
+
+/** Use permanent atlas IDs at the cap, rear arm, back plate, ribs and
+ * trapezius rather than extrema that may jump between triangles.
+ * @param f - Current continuous authored recipe.
+ * @returns Edited points in canonical millimetres. */
+function reliefLandmarks(f: Sculpt): readonly Point[] {
+  return [8355, 9238, 8560, 8405, 7428].map((id) => {
+    const v = atlas().bindings[id];
+    if (!v || v.id !== id) throw Error("Missing torso landmark " + id);
+    const [x, y, z] = f.position(v);
+    return [x / f.scale, y / f.scale, z / f.scale];
+  });
+}
+
+it.each([0, 0.5, 1])(
+  "eases independently along low-tone and padding mixes on frame %s",
+  (femininity) => {
+    const base = { ...defaults, femininity };
+    const sample = (fat: number, muscle: number) =>
+      reliefLandmarks(new Sculpt({ ...base, muscle, fat }));
+    for (const get of [
+      (t: number) => sample(t, 0.12),
+      (t: number) => sample(0.08, t),
+      (t: number) => sample(0.85, t),
+      (t: number) => sample(t, t),
+    ]) {
+      let prior = get(0),
+        delta: number[] | undefined;
+      for (let i = 1; i <= 256; i++) {
+        const next = get(i / 256);
+        const step = next.flatMap(([x, y, z], j) => {
+          const from = prior[j];
+          if (!from) throw Error("Missing previous torso landmark " + j);
+          return [x - from[0], y - from[1], z - from[2]];
+        });
+        // At a 1/256 slider step the worst landmark cannot move a full mm.
+        // Check the *change* in velocity too; the inherited body thickness
+        // curve has a neutral tangent kink, not a switch between meshes.
+        expect(Math.max(...step.map(Math.abs))).toBeLessThan(0.75);
+        if (delta) {
+          const changes = delta.map((d, j) => {
+            const v = step[j];
+            if (v === undefined) throw Error("Missing torso step " + j);
+            return Math.abs(v - d);
+          });
+          expect(Math.max(...changes)).toBeLessThan(0.24);
+        }
+        prior = next;
+        delta = step;
+      }
+    }
+    const slim = measure(new Sculpt({ ...base, muscle: 0.12, fat: 0.08 }));
+    const full = measure(new Sculpt({ ...base, muscle: 0.12, fat: 0.9 }));
+    const trained = measure(new Sculpt({ ...base, muscle: 0.92, fat: 0.08 }));
+    expect(full.waist).toBeGreaterThan(slim.waist + 58);
+    expect(full.abdomen).toBeGreaterThan(slim.abdomen + 58);
+    expect(trained.arm).toBeGreaterThan(slim.arm + 18);
+    expect(Math.abs(trained.waist - slim.waist)).toBeLessThan(4);
+  },
+);

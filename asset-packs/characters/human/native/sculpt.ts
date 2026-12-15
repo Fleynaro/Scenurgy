@@ -20,6 +20,8 @@ export class Sculpt {
   private readonly padding: number;
   /** [0, 1] trained volume above the stock muscle setting. */
   private readonly trained: number;
+  /** Blends small relief only, not body girth or frame proportions. */
+  private readonly softened: number;
   /** Fractional neck expansion; zero on both unedited Studio bases. */
   private readonly collar: number;
   // Paired centres of the Studio rings, NOT endpoints of an analytical
@@ -52,6 +54,11 @@ export class Sculpt {
       -0.186 * this.slender +
       0.182 * this.padding +
       0.084 * this.trained * (1 - 0.64 * this.padding);
+    // A weakly trained shoulder reads softer without extra fat; a padded
+    // shoulder can still sit over a strongly developed arm. Neutral and
+    // lean trained stock have zero additional softening.
+    this.softened =
+      1 - (1 - 0.9 * this.relaxed) * (1 - 0.74 * this.padding * (1 - 0.42 * this.trained));
     this.shoulder = along([190, 1380, -6], [165, 1390, -10], this.w);
     this.elbow = along([306, 1141, 0], [255, 1140, -30], this.w);
     this.wrist = along([392, 924, 66], [368, 927, 27], this.w);
@@ -120,8 +127,24 @@ export class Sculpt {
     // out at the acromion and across the nape. The female reference is
     // already flatter and needs less vertical travel. A trained shoulder
     // lifts its cap, while padding simply rounds the neckline.
+    // Local rounding of the transition on the padded shoulder, behind
+    // the neckline as well as in front. The previous collar warp owns
+    // the neck circumference; this is a shallow (at most 5 mm) relief
+    // adjustment, ending below the neck/jaw junction at y=1498.
+    const upperCrest =
+      this.padding > 0 && y > 1370 && y < 1498 && u < 170
+        ? -5 *
+          this.softened *
+          this.padding *
+          smooth(1370, 1467, y) *
+          smooth(1498, 1467, y) *
+          smooth(42, 84, u) *
+          smooth(170, 99, u) *
+          smooth(104, 64, Math.abs(z - 7))
+        : 0;
     const crest =
-      y > 1350 && y < 1515 && u < 245
+      upperCrest +
+      (y > 1350 && y < 1515 && u < 245
         ? smooth(1350, 1460, y) *
           smooth(1515, 1498, y) *
           smooth(17, 70, u) *
@@ -129,7 +152,7 @@ export class Sculpt {
           (smooth(178, 92, u) *
             (2 * this.trained + this.padding - (20 - 10 * this.w) * this.slender) +
             smooth(125, 176, u) * smooth(245, 191, u) * (5 * this.trained + 4 * this.slender))
-        : 0;
+        : 0);
     if (y > 1455 && mask("head") > 0) {
       const mouth = mask("mouth"),
         chin = mask("chin"),
@@ -284,8 +307,21 @@ export class Sculpt {
           (0.066 * smooth(817, 909, y) * smooth(1010, 919, y) -
             0.05 * smooth(612, 767, y) * smooth(893, 792, y))
         : 0;
+    // Transfer a little of the lateral ridge directly below the armpit
+    // down the rib arc. Use a narrower path on the smaller frame, not
+    // a lower bust. No widening at the belt, armhole, or across the back.
+    const lateralRibs =
+      this.softened > 0 && y > 1108 && y < 1362
+        ? this.softened *
+          smooth(108 - 17 * this.w, 152 - 21 * this.w, u) *
+          smooth(215 - 25 * this.w, 178 - 24 * this.w, u) *
+          smooth(94, 61, z) *
+          (2.7 * smooth(1108, 1165, y) * smooth(1235, 1165, y) -
+            4 * smooth(1162, 1255, y) * smooth(1362, 1255, y))
+        : 0;
     const dx =
       lateralNeck +
+      s * lateralRibs +
       x *
         (flank +
           pelvis * (0.24 * soft + 0.18 * (p.hipWidth - 0.5)) +
@@ -308,8 +344,24 @@ export class Sculpt {
           (10 * smooth(744, 990, y) * smooth(1140, 972, y) -
             7 * smooth(1050, 1160, y) * smooth(1265, 1180, y))
         : 0;
+    // Flatten small scapular peaks towards a broad curved dorsal plate.
+    // Its depth and width interpolate the two Studio reference frames.
+    // Near the spine and shoulder joint fade to zero, leaving the normal
+    // shoulder-blade silhouette and spine valley, not a flat slab.
+    const backPlate =
+      this.softened > 0 && z < -40 && y > 1160 && y < 1478 && u < 209
+        ? 0.21 *
+          this.softened *
+          smooth(1160, 1290, y) *
+          smooth(1478, 1372, y) *
+          smooth(-40, -76, z) *
+          smooth(24, 65, u) *
+          smooth(209, 158, u) *
+          (mix(-102, -80, this.w) + (u * u) / mix(2960, 2640, this.w) - z)
+        : 0;
     const dz =
       depthNeck +
+      backPlate +
       shell -
       z +
       (shell - 18) *
@@ -327,6 +379,33 @@ export class Sculpt {
       // upper-arm triangle after decimation. Keep a soft, monotone limit.
       const radius = arm >= -0.285 ? arm : -0.285 + 0.013 * Math.expm1((arm + 0.285) / 0.013);
       const thickness = radius * (mask("biceps") * smooth(161, 225, u) + 0.73 * mask("forearm"));
+      // A padded or slender arm does not show an abrupt shelf below
+      // the deltoid. Shift only the radial profile above the elbow.
+      // The outside of the cap is lowered; a little depth bridges its
+      // lower groove, front AND back. At most 5 mm at the cap, 3 mm at
+      // the groove. The inner fold receives neither lateral displacement
+      // nor an arm/torso welding tolerance. Keep the original joint axis.
+      const side = u - centre[0];
+      const depth = z - centre[2];
+      // The Studio ownership crosses the armhole along a shared edge.
+      // Fade with its existing continuous weight before reaching it.
+      const armAllowance = this.softened * smooth(0, 0.14, mask("arm"));
+      const cap =
+        armAllowance > 0 && y > 1270 && y < 1470
+          ? armAllowance *
+            smooth(1270, 1383 - 8 * this.w, y) *
+            smooth(1470, 1393, y) *
+            smooth(9, 45, side)
+          : 0;
+      const sleeve =
+        armAllowance > 0 && y > 1180 && y < 1470
+          ? armAllowance *
+            smooth(155 - 20 * this.w, 207 - 24 * this.w, u) *
+            smooth(8, 61 - 12 * this.w, Math.abs(depth)) *
+            Math.sign(depth) *
+            (2.9 * smooth(1180, 1305, y) * smooth(1378, 1305, y) -
+              5 * smooth(1270, 1394, y) * smooth(1470, 1394, y))
+          : 0;
       const stretch = this.reach * mask("arm");
       const size = 0.26 * (p.handSize - 0.5) * mask("hand");
       const delta = (i: 0 | 1 | 2, value: number) =>
@@ -337,9 +416,9 @@ export class Sculpt {
           stretch +
         (value - this.wrist[i]) * size;
       return this.metres(
-        x + dx + s * delta(0, u),
+        x + dx + s * (delta(0, u) - 3.5 * cap),
         y + mix(dy, this.length(this.shoulder[1]), mask("arm")) + delta(1, y) + crest,
-        z + dz + delta(2, z),
+        z + dz + delta(2, z) + sleeve,
       );
     }
     if (mask("thigh") || mask("calf") || mask("foot")) {

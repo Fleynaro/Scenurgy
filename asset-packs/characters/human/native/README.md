@@ -242,6 +242,18 @@ a deep bend or an extreme body edit can still intersect a trim or
 the trouser seat. The point query below returns the fitted lining,
 not the surface of a separate coat, lapel or shoe.
 
+### Local contour refinement
+
+Below the neutral **Muscle** setting and as **Body fat** rises, the
+rest mesh gently redistributes the deltoid cap and its lower transition,
+the ribs under the arm, and the scapular ridge. Padding can also soften
+the slope of the upper trapezius without shrinking the neck. The
+correction is a shoulder/rib relief edit on both source frames, not a
+change to whole-body breadth, joint placement, animation, fabric or
+lighting. Lean trained and neutral surfaces keep their previous profile.
+Fixed-size landmark sweeps check intermediate values and their local
+velocity; the two sliders still independently control body mass and tone.
+
 ## Original reference pass
 
 These initial comparisons precede the eye, iris and upper lid refinements.
