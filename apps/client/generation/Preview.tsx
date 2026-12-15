@@ -62,6 +62,7 @@ export function Preview({
             publish.current(next);
           },
           notice,
+          latest.current.horizonEntries === true,
         );
         controls.current = ui;
         go(ui.shots[0] ?? "");

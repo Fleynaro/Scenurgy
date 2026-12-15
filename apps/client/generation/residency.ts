@@ -156,8 +156,11 @@ function* build(
     const draw = payload(part, instances.length);
     const map = part.surfaceMap;
     const image = map && !images.has(map.rgba) ? mipBytes(map) : 0;
-    bytes += draw + image;
+    const entry = part.entryCourses;
+    const atlas = entry && !images.has(entry) ? entry.byteLength : 0;
+    bytes += draw + image + atlas;
     if (map) images.add(map.rgba);
+    if (entry) images.add(entry);
     const candidate = old?.templates.get(part);
     const prior = candidate && old?.binding.get(candidate)?.instances;
     let mesh: Mesh;
@@ -170,7 +173,10 @@ function* build(
       mesh = candidate;
       retained.push(mesh);
     } else {
-      const incoming = draw + (map && old?.images.has(map.rgba) ? 0 : image);
+      const incoming =
+        draw +
+        (map && old?.images.has(map.rgba) ? 0 : image) +
+        (entry && old?.images.has(entry) ? 0 : atlas);
       overlapBytes += incoming;
       if (overlapBytes > OVERLAP_LIMIT)
         throw RangeError(

@@ -31,7 +31,12 @@ import { placeRequired, projectRequired } from "./placements";
 import { authoredSource, ContextConflict, prepareMap } from "./prepare";
 import { compareId, touches } from "./spatial";
 
-type PageOptions = Readonly<{ providers?: readonly Provider[]; includeDefaults?: boolean }>;
+type PageOptions = Readonly<{
+  providers?: readonly Provider[];
+  includeDefaults?: boolean;
+  /** Opt-in visual experiment on signed horizon owners only; no authored-map change. */
+  horizonEntries?: true;
+}>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
 type LocalJob = Readonly<{ page: Page; lod: Lod; horizon?: true; apron?: 3 | 5; crop?: Bounds }>;
@@ -373,6 +378,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             committedPlan,
             crowns,
             circuits,
+            options.horizonEntries === true,
           );
           return packet(address, bounds, [level]);
         }

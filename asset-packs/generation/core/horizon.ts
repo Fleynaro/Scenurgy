@@ -20,6 +20,8 @@ import { inBounds, owner, PAGE_SIZE, pageBounds } from "./geometry";
  * @param surface - The foreground land kernel. @param required - Once-per-map
  * required sites, not a second allocation of the director's quota.
  * @param crowns - Shared nursery portraits for this drawing.
+ * @param circuits - Active historical enclosure bearings, if any.
+ * @param entries - Enables the optional native doorway table on supported front faces.
  * @returns Non-interactive preview batches separated by owner page. Never
  * submit these as native instances, physics, picking or semantic evidence.
  *
@@ -33,6 +35,7 @@ export function horizon(
   required: RequiredPlan,
   crowns: ReturnType<typeof portraits>,
   circuits?: Circuits,
+  entries = false,
 ): Parts {
   const { bounds, signal, contextAt } = input;
   signal?.throwIfAborted();
@@ -51,7 +54,7 @@ export function horizon(
     const key = (p.x - input.page.x) * 2 + (p.z - input.page.z);
     let b = batches.get(key);
     if (!b) {
-      b = new Skyline(pageBounds(p).min);
+      b = new Skyline(pageBounds(p).min, entries);
       batches.set(key, b);
     }
     return b;

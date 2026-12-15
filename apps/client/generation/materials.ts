@@ -4,6 +4,17 @@ import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { periodLightPower } from "@scenurgy/indoor-props-pack/period-lights/profile";
 import { periodEmitter, periodLamp, practicalDarkness } from "./street-lighting";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
+import {
+  ENTRY_BYTES,
+  ENTRY_OWNER_LIMIT,
+  ENTRY_SCENE_LIMIT,
+  ENTRY_TEXELS,
+  entryAtlasRows,
+} from "@scenurgy/generation-pack/preview/entry-courses";
+import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
+import type { SubMesh } from "@babylonjs/core/Meshes/subMesh";
+import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
+import { entryDefinitions, entryFilter } from "./entry-course-shader";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import { Material } from "@babylonjs/core/Materials/material";
@@ -22,6 +33,8 @@ import { WindowSurface } from "../gallery/rendering/window-surface";
 import { PhysicalSurface, effectiveStock } from "../gallery/rendering/physical-surface";
 import { highDetail, type sampling } from "../gallery/rendering/quality";
 
+type EntryAtlas = Readonly<{ image: RawTexture; rows: number }>;
+
 /** Interpolate width and U times width in wall space. Their quotient
  * reconstructs the fraction along *this* floor, independent of the diagonal
  * or the observer. Never divide V: the floors have equal physical height.
@@ -30,10 +43,50 @@ import { highDetail, type sampling } from "../gallery/rendering/quality";
  * the ordinary map. No additional material pass, lighting or depth changes. */
 class WindowCourses extends MaterialPluginBase {
   constructor(
-    material: PBRMaterial,
+    private readonly courseMaterial: PBRMaterial,
     private readonly profiled: boolean,
+    private readonly entries?: (mesh: Mesh) => EntryAtlas | undefined,
   ) {
-    super(material, "WindowCourses", 194, { SCENURGY_COURSES: profiled }, true, true);
+    super(
+      courseMaterial,
+      "WindowCourses",
+      194,
+      {
+        SCENURGY_COURSES: profiled,
+        SCENURGY_ENTRIES: !!entries,
+      },
+      true,
+      false,
+    );
+    this.registerForExtraEvents = !!entries;
+    this._enable(true);
+  }
+  /** @param names - Samplers advertised by this single shared material effect. */
+  override getSamplers(names: string[]) {
+    if (this.entries) names.push("scEntryRuns");
+  }
+  /** @returns The number of available owner rows, zero for the no-atlas path. */
+  override getUniforms() {
+    return this.entries
+      ? {
+          ubo: [{ name: "scEntryRows", size: 1, type: "float" }],
+          fragment: "uniform float scEntryRows;",
+        }
+      : { ubo: [] };
+  }
+  /** @param b - Shared Babylon PBR uniform buffer.
+   * @param _scene - Resource-owning scene. @param _engine - Active drawing engine.
+   * @param draw - Binding happens per draw even when Babylon reuses the material.
+   * The regular diffuse sampler is valid fallback storage but never read as an atlas. */
+  override hardBindForSubMesh(
+    b: UniformBuffer,
+    _scene: Scene,
+    _engine: AbstractEngine,
+    draw: SubMesh,
+  ) {
+    const atlas = this.entries?.(draw.getRenderingMesh());
+    b.updateFloat("scEntryRows", atlas?.rows ?? 0);
+    b.setTexture("scEntryRuns", atlas?.image ?? this.courseMaterial.albedoTexture);
   }
   override getClassName() {
     return "WindowCourses";
@@ -45,6 +98,9 @@ class WindowCourses extends MaterialPluginBase {
   override getCustomCode(stage: string): Record<string, string> | null {
     const varying = `
       varying float vCourseWidth;
+      #ifdef SCENURGY_ENTRIES
+      varying float vEntrySlot;
+      #endif
       #ifdef SCENURGY_COURSES
       varying vec3 vUpperBay;
       varying vec3 vGroundBay;
@@ -65,14 +121,19 @@ class WindowCourses extends MaterialPluginBase {
           #endif
         `,
         CUSTOM_VERTEX_UPDATE_POSITION: `
-          vCourseWidth = courseWidth;
+          // A negative slot substitutes only for the identity span. Restore
+          // it even when this GPU cannot bind the opt-in table.
+          vCourseWidth = courseWidth < 0. ? 1. : courseWidth;
+          #ifdef SCENURGY_ENTRIES
+          vEntrySlot = max(0.,-courseWidth);
+          #endif
           #ifdef SCENURGY_COURSES
           vUpperBay = unpackBay(courseProfile.x);
           vGroundBay = unpackBay(courseProfile.y);
           vGlass = pow(unpackBay(courseProfile.z), vec3(2.2));
           #endif
           #ifdef UV1
-          uvUpdated.x *= courseWidth;
+          uvUpdated.x *= vCourseWidth;
           #endif
         `,
       };
@@ -89,6 +150,7 @@ class WindowCourses extends MaterialPluginBase {
           return floor(t)*extent+clamp(fract(t)-start,vec2(0.),extent);
         }
         #endif
+        ${entryDefinitions}
       `,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
         #ifdef ALBEDO
@@ -120,7 +182,9 @@ class WindowCourses extends MaterialPluginBase {
         // Retain some of the metal frames' contrast when a graphite wall
         // and the chosen smoke glass have almost identical pigments.
         vec3 glass = mix(vGlass, vec3(.03,.042,.054), .35);
-        surfaceAlbedo = mix(surfaceAlbedo, glass, clamp(filledBay.x*filledBay.y,0.,1.));
+        float glassArea = filledBay.x*filledBay.y;
+        ${entryFilter}
+        surfaceAlbedo = mix(surfaceAlbedo, glass, clamp(glassArea,0.,1.));
         #endif
       `,
     };
@@ -135,9 +199,13 @@ export function surfaces(
   quality: ReturnType<typeof sampling>,
   night: () => number = () => 0,
   lightBudget = 4,
+  entryExperiment = false,
 ) {
   const textures = new Map<Uint8Array, RawTexture>();
   const finishes = new Map<string, PBRMaterial>();
+  const entryTextures = new Map<Uint8Array, EntryAtlas>();
+  const entryMesh = new WeakMap<Mesh, EntryAtlas>();
+  let entryBytes = 0;
   let hd = highDetail(quality.tier);
   // Keep only the plugins owned by each live cache entry. Dropping a page
   // must release its shaders, even during a later graphics change.
@@ -163,7 +231,63 @@ export function surfaces(
     }
     for (const image of textures.values()) image.anisotropicFilteringLevel = next.anisotropy;
   }
-  const derivatives = scene.getEngine().getCaps().standardDerivatives;
+  const engine = scene.getEngine();
+  const caps = engine.getCaps();
+  const derivatives = caps.standardDerivatives;
+  const canReadEntries =
+    entryExperiment &&
+    !engine.isWebGPU &&
+    "webGLVersion" in engine &&
+    Number(engine.webGLVersion) >= 2 &&
+    derivatives &&
+    caps.maxTextureSize >= ENTRY_OWNER_LIMIT &&
+    caps.maxTexturesImageUnits >= 16;
+
+  /** @param raw - Validated transfer bytes. @returns A scene lease or conservative old grid.
+   * Both incoming staging and outgoing meshes are included without evicting active storage. */
+  function entryTexture(raw: Uint8Array) {
+    const prior = entryTextures.get(raw);
+    if (prior) return prior;
+    if (
+      entryTextures.size >= ENTRY_SCENE_LIMIT ||
+      entryBytes + raw.byteLength > ENTRY_SCENE_LIMIT * ENTRY_OWNER_LIMIT * ENTRY_BYTES
+    )
+      return;
+    const rows = entryAtlasRows(raw);
+    if (!rows) return;
+    let image: RawTexture | undefined;
+    try {
+      image = RawTexture.CreateRGBATexture(
+        raw,
+        ENTRY_TEXELS,
+        rows,
+        scene,
+        false,
+        false,
+        Texture.NEAREST_SAMPLINGMODE,
+      );
+      image.name = "Horizon entry courses";
+      image.gammaSpace = false;
+      image.wrapU = image.wrapV = Texture.CLAMP_ADDRESSMODE;
+      if (!image.isReady()) {
+        image.dispose();
+        return;
+      }
+      const atlas = { image, rows };
+      entryTextures.set(raw, atlas);
+      entryBytes += raw.byteLength;
+      return atlas;
+    } catch {
+      image?.dispose();
+      // Do not retry every frame when a browser driver refuses an optional map.
+      return;
+    }
+  }
+  /** @param p - Projected material and its homogeneous owner batch role. */
+  function supportsEntries(p: ProjectedMesh) {
+    return canReadEntries && p.part === "horizon" && p.material === "survey" && !!p.courseProfile;
+  }
+
   function texture(map: GallerySurfaceMap) {
     let image = textures.get(map.rgba);
     if (!image) {
@@ -203,6 +327,7 @@ export function surfaces(
       p.unlit,
       !!p.courseWidth,
       !!p.courseProfile,
+      supportsEntries(p),
       p.frontFacesOnly,
       p.background,
       p.clearFinish,
@@ -232,7 +357,12 @@ export function surfaces(
     material.enableSpecularAntiAliasing = hd && derivatives;
     if (image) {
       material.albedoTexture = image;
-      if (p.courseWidth) new WindowCourses(material, !!p.courseProfile && derivatives);
+      if (p.courseWidth)
+        new WindowCourses(
+          material,
+          !!p.courseProfile && derivatives,
+          supportsEntries(p) ? (mesh) => entryMesh.get(mesh) : undefined,
+        );
       if (map.emissionMask && p.emission) new ApertureEmission(material);
       if (map.alpha) {
         material.useAlphaFromAlbedoTexture = true;
@@ -298,6 +428,10 @@ export function surfaces(
         );
       mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
       mesh.material = finish(p);
+      if (p.entryCourses && supportsEntries(p)) {
+        const atlas = entryTexture(p.entryCourses);
+        if (atlas) entryMesh.set(mesh, atlas);
+      }
       return mesh;
     } catch (error) {
       // Mesh attaches to the scene in its constructor. If material or
@@ -312,6 +446,20 @@ export function surfaces(
   function* sweep() {
     const active = new Set(scene.meshes.map((m) => m.material));
     const used = new Set<RawTexture>();
+    const usedEntries = new Set<EntryAtlas>();
+    if (entryTextures.size)
+      for (const mesh of scene.meshes) {
+        if (!(mesh instanceof Mesh)) continue;
+        const lease = entryMesh.get(mesh);
+        if (lease) usedEntries.add(lease);
+      }
+    for (const [raw, lease] of entryTextures) {
+      if (usedEntries.has(lease)) continue;
+      entryTextures.delete(raw);
+      entryBytes -= raw.byteLength;
+      lease.image.dispose();
+      yield;
+    }
     for (const [key, mat] of finishes) {
       if (!active.has(mat)) {
         finishes.delete(key);
@@ -348,5 +496,11 @@ export function surfaces(
     cache.set(emission, part);
     return part;
   }
-  return Object.assign(make, { sweep, setQuality, periodFlame });
+  return Object.assign(make, {
+    sweep,
+    setQuality,
+    periodFlame,
+    // Only used by opt-in diagnostics at an admitted frame, not per draw.
+    entryAtlasCount: () => entryTextures.size,
+  });
 }

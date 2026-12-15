@@ -18,6 +18,7 @@
     "./houses/draft": "./houses/draft.ts",
     "./houses/interior": "./houses/interior/index.ts",
     "./houses/facade": "./houses/facade/index.ts",
+    "./houses/facade/entry-chart": "./houses/facade/entry-chart.ts",
     "./houses/roof": "./houses/roof/index.ts",
     "./houses/parameters": "./houses/parameters.ts",
     "./apartments": "./apartments/index.ts",

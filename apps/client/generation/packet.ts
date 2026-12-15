@@ -14,6 +14,7 @@ import {
   PAGE_SIZE,
 } from "@scenurgy/generation-pack/authoring";
 import type { ProjectedMesh, Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
+import { entryAtlasRows } from "@scenurgy/generation-pack/preview/entry-courses";
 
 export interface Stamp {
   readonly revision: number;
@@ -21,6 +22,8 @@ export interface Stamp {
   readonly page: Page;
   readonly lod: Lod;
   readonly horizon?: true;
+  /** Immutable generation-session preference, echoed even on a native-only job. */
+  readonly horizonEntries?: true;
   readonly apron?: 3 | 5;
 }
 export interface PacketSky {
@@ -117,7 +120,12 @@ function floats(array: Float32Array, size: number, full: boolean): void {
   if (full) for (const n of array) if (!Number.isFinite(n)) invalid("non-finite vertex");
 }
 
-function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boolean): void {
+function checkMesh(
+  mesh: ProjectedMesh,
+  maps: GallerySurfaceMapBudget,
+  full: boolean,
+  horizon = false,
+): void {
   const { positions, indices, colors, normals, flow, surfaceMap, surfaces } = mesh;
   if (!validGalleryStock(mesh)) invalid("material stock");
   if (!label(mesh.part) || !label(mesh.material) || !tint(mesh.color)) invalid("material or part");
@@ -133,9 +141,26 @@ function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boo
   floats(positions, positions.length, full);
   if (normals !== undefined) floats(normals, positions.length, full);
   if (colors !== undefined) floats(colors, 4 * vertices, full);
+  const rows = mesh.entryCourses === undefined ? 0 : entryAtlasRows(mesh.entryCourses);
+  if (
+    mesh.entryCourses !== undefined &&
+    (!horizon ||
+      mesh.part !== "horizon" ||
+      mesh.material !== "survey" ||
+      !mesh.courseWidth ||
+      !mesh.courseProfile ||
+      !rows)
+  )
+    invalid("entry course atlas");
   if (mesh.courseWidth !== undefined) {
     floats(mesh.courseWidth, vertices, false);
-    if (!surfaceMap?.repeatV || (full && mesh.courseWidth.some((w) => !(w >= 0.25 && w <= 2))))
+    if (
+      !surfaceMap?.repeatV ||
+      (full &&
+        mesh.courseWidth.some(
+          (w) => !(w >= 0.25 && w <= 2) && !(Number.isInteger(w) && w <= -1 && w >= -rows),
+        ))
+    )
       invalid("facade course widths");
   }
   if (mesh.courseProfile !== undefined) {
@@ -149,7 +174,21 @@ function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boo
       invalid("facade course profile");
   }
   if (flow !== undefined) floats(flow, galleryFlowStride(mesh.detail) * vertices, full);
-  if (full) for (const i of indices) if (i >= vertices) invalid("index outside positions");
+  if (full) {
+    if (rows && mesh.courseWidth) {
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = Number(indices[i]),
+          b = Number(indices[i + 1]),
+          c = Number(indices[i + 2]);
+        if (a >= vertices || b >= vertices || c >= vertices) invalid("index outside positions");
+        const x = Number(mesh.courseWidth[a]),
+          y = Number(mesh.courseWidth[b]),
+          z = Number(mesh.courseWidth[c]);
+        // A varying between two addresses would read somebody else's wall.
+        if (Math.min(x, y, z) < 0 && (x !== y || y !== z)) invalid("mixed entry course ownership");
+      }
+    } else for (const i of indices) if (i >= vertices) invalid("index outside positions");
+  }
   if (surfaceMap !== undefined) {
     if (
       !(surfaceMap.rgba instanceof Uint8Array) ||
@@ -208,6 +247,7 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
     stamp.revision !== expected.revision ||
     !same(stamp.page, expected.page) ||
     stamp.horizon !== expected.horizon ||
+    stamp.horizonEntries !== expected.horizonEntries ||
     stamp.apron !== expected.apron ||
     stamp.lod !== expected.lod
   )
@@ -253,10 +293,11 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
   }
   const maps = new GallerySurfaceMapBudget();
   const visited = new Set<GalleryMesh>();
-  function meshes(parts: readonly GalleryMesh[]): void {
+  function meshes(parts: readonly ProjectedMesh[], horizon = false): void {
     for (const m of parts) {
+      if (m.entryCourses !== undefined && !horizon) invalid("non-horizon entry courses");
       if (visited.has(m)) continue;
-      checkMesh(m, maps, scan === "full");
+      checkMesh(m, maps, scan === "full", horizon);
       visited.add(m);
     }
   }
@@ -275,7 +316,12 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
     )
       invalid("invalid or duplicate instance");
     ids.add(item.id);
-    meshes(item.meshes);
+    meshes(
+      item.meshes,
+      expected.horizon === true &&
+        expected.horizonEntries === true &&
+        item.providerId === "generation:horizon",
+    );
   }
   if (sky) {
     if (

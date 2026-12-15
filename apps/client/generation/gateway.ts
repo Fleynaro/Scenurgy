@@ -20,6 +20,8 @@ export interface WindowRequest extends Focus {
   readonly focusDetail?: boolean;
 }
 export interface FrameData extends WindowRequest {
+  /** One fixed preview choice on the owning gateway, never part of the authored map. */
+  readonly horizonEntries?: true;
   readonly instances: readonly Instance[];
   readonly sky?: PacketSky;
   /** Purely visual: no collisions, interactions or picking. */
@@ -79,6 +81,7 @@ export class VectorGateway {
   // centre page invalidated two otherwise identical pages at every handoff.
   private light: { key: string; sky: PacketSky; bytes: number } | undefined;
   private readonly pool: ComputePool;
+  private readonly horizonEntries: boolean;
   private readonly telemetry = new Telemetry(
     "scenurgy.vector",
     import.meta.env.DEV,
@@ -87,7 +90,9 @@ export class VectorGateway {
   constructor(
     workers: 1 | 2 = navigator.hardwareConcurrency >= 4 ? 2 : 1,
     launch: () => ComputeWorkerPort = connect,
+    options: Readonly<{ horizonEntries?: true }> = {},
   ) {
+    this.horizonEntries = options.horizonEntries === true;
     this.pool = new ComputePool(launch, {
       workers,
       jobs: workers,
@@ -114,6 +119,7 @@ export class VectorGateway {
   async generate(request: WindowRequest, progress: (status: string) => void): Promise<FrameData> {
     this.cancel();
     const { map, center, lod, radius, hour } = request;
+    const entries = this.horizonEntries ? { horizonEntries: true as const } : {};
     const started = performance.now();
     const visible = visiblePages(center, radius);
     const bounds = windowBounds(center, radius);
@@ -155,11 +161,12 @@ export class VectorGateway {
             pageLod,
             key,
             extra ? [pageKey(center), radius].join(":") : "",
+            ...(this.horizonEntries ? ["entries-v1"] : []),
           ].join("/");
           let packet = this.cache.get(id);
           const sample = observer && !light;
           if (packet) cacheHits++;
-          const stamp: Stamp = { epoch, revision, page, lod: pageLod };
+          const stamp: Stamp = { epoch, revision, page, lod: pageLod, ...entries };
           const input: PageWork = {
             stamp,
             map,
@@ -253,6 +260,7 @@ export class VectorGateway {
           ? await survey({
               epoch,
               revision,
+              ...entries,
               center,
               detail: keys,
               native: ids,
@@ -296,6 +304,7 @@ export class VectorGateway {
       };
       return {
         ...request,
+        ...entries,
         instances,
         stats,
         ...(sky && { sky }),

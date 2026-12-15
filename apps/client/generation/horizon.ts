@@ -64,6 +64,7 @@ export function displace(
 }
 
 interface SurveyDemand {
+  horizonEntries?: true;
   epoch: number;
   revision: number;
   center: Page;
@@ -86,16 +87,20 @@ export async function survey(demand: SurveyDemand): Promise<SurveyState> {
   const start = performance.now();
   const addresses = sectors(center, radius);
   const packets = new Map<string, Packet>();
-  const key = (p: Page) => [revision, "survey", pageKey(p)].join("/");
+  // Keep the old sector namespace untouched; an opted-in response is never
+  // served a legacy atlas-less cache entry at the same map revision.
+  const edition = demand.horizonEntries ? ["entries-v1"] : [];
+  const entries = demand.horizonEntries ? { horizonEntries: true as const } : {};
+  const key = (p: Page) => [revision, "survey", pageKey(p), ...edition].join("/");
   // The coarse terrain is camera-centred, not a sector. Dispatch it in
   // the same lanes so it can overlap the nearest sector but never consume
   // a third Worker. It survives time/LOD edits, not a change of origin.
-  const outer = [revision, "apron", radius, pageKey(center)].join("/");
+  const outer = [revision, "apron", radius, pageKey(center), ...edition].join("/");
   const jobs = addresses.map((page): [string, Stamp] => [
     key(page),
-    { epoch, revision, page, lod: 2, horizon: true },
+    { epoch, revision, page, lod: 2, horizon: true, ...entries },
   ]);
-  jobs.unshift([outer, { epoch, revision, page: center, lod: 2, apron: radius }]);
+  jobs.unshift([outer, { epoch, revision, page: center, lod: 2, apron: radius, ...entries }]);
   let work = 0,
     hits = 0,
     bytes = 0,

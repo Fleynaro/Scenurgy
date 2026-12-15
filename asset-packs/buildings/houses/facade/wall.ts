@@ -1,7 +1,9 @@
-import { houseCourse } from "../../courses";
 import type { Draft, Finish, V } from "../draft";
 import type { House } from "../parameters";
-import { partitionStops } from "../interior";
+import { wallSpan, wallThickness, type Side } from "./schedule";
+
+export { openings } from "./schedule";
+export type { Opening, Side } from "./schedule";
 
 /** Local vocabulary of the residential provider. Each key describes construction, independent of colour. */
 export const facadeTypes = [
@@ -35,26 +37,6 @@ export const facadeTypes = [
   "DoorHinge",
   "DoorHandle",
 ] as const;
-
-/** Signed wall-local u increases to a viewer's right, y rises and n points out of the house. */
-export type Side = "front" | "right" | "back" | "left";
-
-/** A rough opening, in metres relative to the middle of the storey at its finished floor. */
-export interface Opening {
-  /** A door has no under-window spandrel. */
-  readonly door: boolean;
-  /** Lower horizontal station, exclusive of adjacent solid wall. */
-  readonly lo: number;
-  /** Upper horizontal station, exclusive of adjacent solid wall. */
-  readonly hi: number;
-  /** Height above the walking surface, exactly zero for a door. */
-  readonly sill: number;
-  /** Upper edge measured from the same datum. */
-  readonly head: number;
-}
-
-/** Physical thickness from outside face to inside finish, common to walls and interior plan. */
-const thickness = 0.24;
 
 /** Wall-local reference frame of one storey. All output positions are asset-local metres. */
 export class Wall {
@@ -97,19 +79,13 @@ export class Wall {
     this.nz = side === "front" ? 1 : side === "back" ? -1 : 0;
     this.yaw = Math.atan2(this.nx, this.nz);
     this.offset = (this.nx ? p.width : p.depth) / 2;
-    this.half = this.nx ? p.depth / 2 - thickness : p.width / 2;
-    // A wing abuts the front end of one flank. Keep the backing wall intact and withhold
-    // openings, siding and planted details where the other volume would engulf them.
-    const wing = floor === 0 && side === p.annexSide && p.annex !== "none";
-    const rear = p.depth * (0.5 - p.annexDepth);
-    this.start = wing && this.nx > 0 ? Math.max(-this.half, -rear) : -this.half;
-    this.end = wing && this.nx < 0 ? Math.min(this.half, rear) : this.half;
-    // A facade budget is shared between elevations. 140 m corresponds to ~45 ordinary bays.
-    this.compact = 2 * (p.width + p.depth) * p.floors > 140;
-    // Above 240 m of cumulative facade the cost of a repeated trim set would crowd out
-    // the physical openings in the host recipe. Keep the street storey fully legible.
-    this.highRise = floor > 0 && (p.floors >= 6 || 2 * (p.width + p.depth) * p.floors > 240);
-    d.group(this.id, "ExteriorWall", this.at(0, p.storeyHeight / 2, -thickness / 2));
+    const { half, start, end, compact, highRise } = wallSpan(p, side, floor);
+    this.half = half;
+    this.start = start;
+    this.end = end;
+    this.compact = compact;
+    this.highRise = highRise;
+    d.group(this.id, "ExteriorWall", this.at(0, p.storeyHeight / 2, -wallThickness / 2));
   }
 
   /**
@@ -173,50 +149,4 @@ export class Wall {
       parent,
     });
   }
-}
-
-/**
- * @param wall - Exposed span and adjacent interior constraints for one elevation.
- * @returns Non-overlapping rough openings, sorted left to right. No candidate can straddle a
- * partition, an occupied stair return, a wing abutment or the deployed entrance leaf.
- */
-export function openings(wall: Wall): Opening[] {
-  const { p, side, floor, start, end, compact } = wall;
-  const entry = side === "front" && (floor === 0 || (floor === 1 && p.balcony > 0));
-  const out: Opening[] = [];
-  // Interior stops are in world X or Z. u points toward decreasing X at the rear, -Z at right.
-  const flip = side === "back" || side === "right";
-  const stops = partitionStops(p, side).map(([a, b]) =>
-    flip ? ([-b, -a] as const) : ([a, b] as const),
-  );
-  if (entry) {
-    const radius = p.doorWidth / 2,
-      centre = 0;
-    out.push({ lo: centre - radius, hi: centre + radius, sill: 0, head: 2.25, door: true });
-    // Fold the leaf flat onto the positive pier. The setback also clears the casing and handle.
-    stops.push([centre - radius - 0.12, centre + radius + (p.interior ? p.doorWidth : 0) + 0.12]);
-  }
-  const { sill, head, pitch, fraction } = houseCourse(p, compact);
-  /** @param lo - Start of a free run. @param hi - End of the same run, both in local metres. */
-  function fill(lo: number, hi: number): void {
-    const span = hi - lo;
-    // A 0.70 m casement with two 0.26 m outer reveals is the smallest supported bay.
-    if (span < 1.22) return;
-    const count = wall.highRise ? Math.ceil(span / 8) : Math.max(1, Math.round(span / pitch));
-    const step = span / count;
-    const width = Math.min(step - 0.52, Math.max(0.7, step * fraction));
-    for (let i = 0; i < count; i++) {
-      const u = lo + (i + 0.5) * step;
-      out.push({ lo: u - width / 2, hi: u + width / 2, sill, head, door: false });
-    }
-  }
-  // Left-to-right complement of the union of blocked intervals. Advancing by max also
-  // handles nested restrictions without inventing short disconnected piers between them.
-  let cursor = start + 0.2;
-  for (const [a, b] of stops.sort(([a], [b]) => a - b)) {
-    fill(cursor, Math.min(end - 0.2, a));
-    cursor = Math.max(cursor, b);
-  }
-  fill(cursor, end - 0.2);
-  return out.sort((a, b) => a.lo - b.lo);
 }

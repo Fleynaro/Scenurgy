@@ -108,7 +108,10 @@ export type Lod = 0 | 1 | 2;
  * Native stock keeps its ordinary SDK layout and never needs this stream. */
 export type ProjectedMesh = GalleryMesh &
   Readonly<{
+    /** Positive trapezoid ratio; a negative owner-local entry slot replaces the identity ratio. */
     courseWidth?: Float32Array;
+    /** Linear optional entry-run table; never a Gallery pigment/coverage map. */
+    entryCourses?: Uint8Array;
     /** Three packed 24-bit scalars per vertex: upper and street-level openings, then glass RGB. */
     courseProfile?: Float32Array;
   }>;

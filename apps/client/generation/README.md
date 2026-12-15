@@ -455,3 +455,41 @@ tradition → Timber merchant (medieval)** enables the trade frontage rules.
 The inn and well are editable requirements; the remaining rows are planned,
 not copied from a scene. Changing the well's class to `bench` demonstrates
 the period conflict and selects its source. [Reference and current limits](../../../docs/MEDIEVAL_SETTLEMENTS_HANDOFF.md).
+
+
+### Experimental Horizon entrance charts
+
+The optional House entry table uses the existing Horizon owner mesh,
+material and vertex layout. WebGL2 with derivatives and enough sampler
+capacity binds one raw nearest, non-mipmapped linear texture per active
+owner via Babylon's per-submesh hard bind, not per House. The same scene
+material can draw different owners. Reused meshes retain their atlas;
+retired and cancelled staging textures are collected by the surface
+sweep or scene disposal. No repeated driver retries are made.
+
+To inspect the experiment, open **generation.html?horizonEntries=1**,
+select an exterior map (for example *Snowbound neighbourhood*), and keep
+Horizon on *Compact* or *Wide* before generating. It affects supported
+distant house fronts only. Omit the query and reload to return to the old
+grid; export an unsaved draft before reloading. Only one exact value
+of 1 opts in. Unknown or repeated values stay off, and the setting is
+not saved in the map or browser preferences.
+
+The editor owns the mode for its lifetime. The worker session validates
+and echoes it in each stamp, and the opt-in horizon sector/apron cache
+namespace is separate even for the same document revision. The diagnostic
+canvas attribute data-horizon-entry-atlases reports real scene atlas
+leases only in opted-in previews. Zero is possible for a window without
+eligible houses or supported hardware.
+
+This bounds live plus staging atlases to 128 textures / 294,912 texel bytes
+in one scene; the window and overlap ledgers also charge the actual sidecar
+once by identity. Counts do not estimate browser/driver overhead. A cap,
+unavailable texture or unsupported GPU leaves the ordinary repeating
+grid with the original width and UV. Only exact or locally known guard
+records prevent false doorway glazing, so legacy mode has no such claim.
+The existing viewer uses WebGL; no WGSL renderer is implemented for this
+experiment. The optional branch integrates both the horizontal span and
+the per-row footprint before changing glass coverage; it does not change
+daylight, trim shading, row heights or the ordinary non-House optical
+profile.

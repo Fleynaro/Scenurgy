@@ -4,8 +4,9 @@ import type { Instance, Page } from "@scenurgy/generation-pack";
 import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { PageWork } from "../../apps/client/generation/generation.worker";
 import { VectorGateway, type WindowRequest } from "../../apps/client/generation/gateway";
-import type { Packet, Stamp } from "../../apps/client/generation/packet";
+import { readPacket, type Packet, type Stamp } from "../../apps/client/generation/packet";
 import { survey } from "../../apps/client/generation/horizon";
+import { horizonEntryPreview } from "../../apps/client/generation/entry-preview";
 import {
   intersects,
   pageKey,
@@ -106,7 +107,12 @@ afterEach(() => {
 
 /** Keep the real ComputePool, decoder, clock, request stamps and cache. Only
  * replace the Worker endpoint so test ordering never depends on sleeps. */
-function transport(workers: 1 | 2, produce: (work: PageWork) => Packet = reply, invert = false) {
+function transport(
+  workers: 1 | 2,
+  produce: (work: PageWork) => Packet = reply,
+  invert = false,
+  horizonEntries = false,
+) {
   const sent: PageWork[] = [],
     delivered: number[] = [],
     cancelled: number[] = [];
@@ -144,10 +150,107 @@ function transport(workers: 1 | 2, produce: (work: PageWork) => Packet = reply, 
       },
     };
   };
-  const gateway = new VectorGateway(workers, launch);
+  const gateway = new VectorGateway(
+    workers,
+    launch,
+    horizonEntries ? { horizonEntries: true } : {},
+  );
   gateways.push(gateway);
   return { gateway, sent, delivered, cancelled, retired: () => retired };
 }
+
+describe("Immutable Horizon entry preview preference", () => {
+  it("only accepts a single explicit value of 1", () => {
+    expect(horizonEntryPreview("?horizonEntries=1&view=survey")).toBe(true);
+    for (const query of [
+      "",
+      "?horizonEntries",
+      "?horizonEntries=0",
+      "?horizonEntries=true",
+      "?horizonEntries=2",
+      "?horizonEntries=%201",
+      "?horizonEntries=1&horizonEntries=1",
+      "?horizonEntries=1&horizonEntries=0",
+      "?HorizonEntries=1",
+    ])
+      expect(horizonEntryPreview(query)).toBe(false);
+  });
+
+  it("echoes the session choice on serializable work and never admits an opposite stamp", async () => {
+    const enabled = transport(1, reply, false, true);
+    const disabled = transport(1);
+    const q = { ...request, horizon: 3 as const, radius: 0 as const };
+    const on = await enabled.gateway.generate(q, quiet);
+    const off = await disabled.gateway.generate(q, quiet);
+    expect(on.stats.revision).toBe(off.stats.revision);
+    expect(on.horizonEntries).toBe(true);
+    expect(off.horizonEntries).toBeUndefined();
+    expect(enabled.sent.every(({ stamp }) => stamp.horizonEntries === true)).toBe(true);
+    expect(enabled.sent.some(({ stamp }) => stamp.horizon)).toBe(true);
+    expect(disabled.sent.every(({ stamp }) => stamp.horizonEntries === undefined)).toBe(true);
+    const opposite = transport(
+      1,
+      (work) => {
+        const packet = reply(work);
+        if (!work.stamp.horizon) return packet;
+        const { horizonEntries, ...stamp } = work.stamp;
+        expect(horizonEntries).toBe(true);
+        return { ...packet, stamp };
+      },
+      false,
+      true,
+    );
+    await expect(opposite.gateway.generate(q, quiet)).rejects.toThrow(/invalid compute result/iu);
+  });
+
+  it("rejects malformed wire values for both scheduled preview modes", () => {
+    // Horizon replies own even-addressed 2×2 sectors, not individual page centres.
+    const base: Stamp = { epoch: 1, revision: 4, page: { x: -2, z: 0 }, lod: 2, horizon: true };
+    const optedIn: Stamp = { ...base, horizonEntries: true };
+    for (const expected of [base, optedIn]) {
+      const packet = reply({ stamp: expected, map: request.map, trace: {} });
+      expect(readPacket(packet, expected, "frame")).toBe(packet);
+      const wrongMode = { ...packet, stamp: expected === base ? optedIn : base };
+      expect(() => readPacket(wrongMode, expected, "frame")).toThrow(/stale or mismatched job/iu);
+      for (const malformed of [false, "true", 1, null]) {
+        const wire = { ...packet, stamp: { ...packet.stamp, horizonEntries: malformed } };
+        expect(() => readPacket(wire, expected, "frame")).toThrow(/stale or mismatched job/iu);
+      }
+    }
+  });
+
+  it("partitions old and opted-in sector/apron caches on the same revision", async () => {
+    const addresses: Stamp[] = [];
+    const common = {
+      epoch: 1,
+      revision: 4,
+      center: { x: 0, z: 1 },
+      detail: new Set(["0:1"]),
+      native: new Set<string>(),
+      radius: 3 as const,
+      workers: 1,
+      available: LIMITS.residentBytes,
+      signal: new AbortController().signal,
+      progress: quiet,
+      load(stamp: Stamp) {
+        addresses.push(stamp);
+        return Promise.resolve(reply({ stamp, map: request.map, trace: {} }));
+      },
+    };
+    const legacy = await survey({ ...common, cache: new Map<string, Packet>() });
+    expect(addresses.length).toBe(legacy.stats.sectors + 1);
+    addresses.length = 0;
+    const optIn = await survey({ ...common, cache: legacy.packets, horizonEntries: true });
+    expect(optIn.stats.hits).toBe(0);
+    expect(addresses.length).toBe(legacy.stats.sectors + 1);
+    expect(addresses.every((s) => s.horizonEntries === true)).toBe(true);
+    expect([...optIn.packets.keys()].every((k) => !legacy.packets.has(k))).toBe(true);
+    addresses.length = 0;
+    const warm = await survey({ ...common, cache: optIn.packets, horizonEntries: true });
+    expect(addresses).toHaveLength(0);
+    expect(warm.stats.hits).toBe(optIn.stats.sectors);
+  });
+});
 
 describe("Vector generation window with a scheduled transport", () => {
   it("reuses signed sectors without masking distinct foreground or leaking survey ownership", async () => {

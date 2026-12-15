@@ -7,6 +7,7 @@ import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { StreetGrade } from "./street-lift";
 import { tramFrame } from "./transit";
 import { courses } from "./courses";
+import { EntryCourses } from "./entry-courses";
 import type { treePortrait } from "@scenurgy/nature-pack/trees";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
@@ -51,7 +52,14 @@ export class Skyline {
   private readonly indices: number[] = [];
   private readonly surfaces: Range[] = [];
   private shades = 0;
-  constructor(private readonly origin: XZ) {}
+  private readonly entries?: EntryCourses;
+  /** @param origin - Signed owner page origin. @param entryCharts - Optional front-row survey. */
+  constructor(
+    private readonly origin: XZ,
+    entryCharts = false,
+  ) {
+    if (entryCharts) this.entries = new EntryCourses();
+  }
 
   /** @param piece - Same signed owner and complete ID as the native passage. */
   enclosure(piece: FortifiedPiece) {
@@ -76,6 +84,7 @@ export class Skyline {
   /** @param a - First corner. @param b - Second corner. @param c - Third
    * corner. @param d - Fourth corner. @param color - Linear pigment.
    * @param u - Repetitions along AB. @param v - Repetitions along AD.
+   * @param entry - Optional one-based table address on an untapered public face.
    * @param span - Top width divided by base width. Only the window grid
    * needs this projective coordinate; opaque stock gets the identity.
    * A flat face owns its vertices; the UI never recalculates normals. */
@@ -90,6 +99,7 @@ export class Skyline {
     span = 1,
     profile?: ReturnType<typeof courses>,
     front = false,
+    entry = 0,
   ) {
     const ax = b.x - a.x,
       ay = b.y - a.y,
@@ -113,7 +123,10 @@ export class Skyline {
     // on a trapezoid. Supply the ratio at their corners, not more triangles
     // per floor. Defer allocation entirely for pages without such a face.
     if (span !== 1 || profile) this.widths ??= Array<number>(n).fill(1);
-    this.widths?.push(1, 1, span, span);
+    // Only a straight front receives an address; all four of its vertices
+    // restore the identity scale, with the legacy UV and glass untouched.
+    if (entry) this.widths?.push(-entry, -entry, -entry, -entry);
+    else this.widths?.push(1, 1, span, span);
     if (profile) this.profiles ??= Array<number>(n * 3).fill(0);
     if (this.profiles) {
       const ground = front ? profile?.ground : profile?.back;
@@ -143,6 +156,7 @@ export class Skyline {
     roof: Color,
     floors = 0,
     profile?: ReturnType<typeof courses>,
+    entry = 0,
   ) {
     const base = corners(at, yaw, width, depth).map((p) => ({ ...p, y: at.y }));
     const cap = corners(at, yaw, width * top[0], depth * top[1]).map((p) => ({
@@ -173,6 +187,7 @@ export class Skyline {
           floors ? top[i % 2 ? 1 : 0] : 1,
           profile,
           i === 2, // +Z is the public face before occurrence yaw.
+          i === 2 ? entry : 0,
         );
     }
     const [a, b, c, d] = cap;
@@ -469,7 +484,8 @@ export class Skyline {
     // The wall starts at grade, but the roof and nth window course must
     // include the same plinth as native construction. Reuse the same faces.
     const eave = height + (profile?.plinth ?? 0);
-    this.shell(at, yaw, width, depth, eave, [top, top], wall, roof, floors, profile);
+    const entry = profile?.house && top === 1 ? this.entries?.add(profile.house, profile.width) : 0;
+    this.shell(at, yaw, width, depth, eave, [top, top], wall, roof, floors, profile, entry);
     // A side driveway must end at the same garage in every view. Reuse
     // the house's anchor and native wing setback; never grow a second home.
     if (p.annex === "garage" || p.annex === "carport") {
@@ -687,6 +703,7 @@ export class Skyline {
   /** @returns One immutable opaque batch, or no GPU work for an empty page. */
   finish(): ProjectedMesh | undefined {
     if (!this.indices.length) return;
+    const entryCourses = this.entries?.finish();
     return {
       part: "horizon",
       material: "survey",
@@ -705,6 +722,7 @@ export class Skyline {
       },
       ...(this.profiles && { courseProfile: new Float32Array(this.profiles) }),
       ...(this.widths && { courseWidth: new Float32Array(this.widths) }),
+      ...(entryCourses && { entryCourses }),
       surfaces: this.surfaces,
     };
   }

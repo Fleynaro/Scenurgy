@@ -40,7 +40,8 @@ export interface Controls {
 }
 
 /** Observer only: one scene leases the canvas. A model, its materials and
- * GPU buffers go away together. No changes are committed to a World. */
+ * GPU buffers go away together. No changes are committed to a World.
+ * @param entryExperiment - Allows the trusted optional entry table in this scene; not a change in observation range. */
 export function present(
   canvas: HTMLCanvasElement,
   frame: FrameData,
@@ -52,6 +53,7 @@ export function present(
   gateway: VectorGateway,
   publish: (frame: FrameData) => void,
   notice: (status: string) => void,
+  entryExperiment = false,
 ): Controls {
   let start = performance.now();
   const engine = new Engine(canvas, true, {
@@ -113,7 +115,13 @@ export function present(
       sky && frame.map.mode === "exterior" && (darkness > 0.58 || authoredFire)
         ? streetPracticalLights(scene, practicalDarkness(darkness))
         : undefined;
-    const create = surfaces(scene, q, () => (sky ? darkness : stage.night()), practicals ? 5 : 4);
+    const create = surfaces(
+      scene,
+      q,
+      () => (sky ? darkness : stage.night()),
+      practicals ? 5 : 4,
+      entryExperiment,
+    );
     let lease = install(frame, create);
     const stream = new WindowStream(create, undefined, stage.shadows);
     const stars = (sky?.stars ?? []).map((part) => {
@@ -237,6 +245,7 @@ export function present(
     let dirty = 2;
 
     const stats = () => {
+      if (entryExperiment) canvas.dataset.horizonEntryAtlases = String(create.entryAtlasCount());
       onReady({
         draws: instrumentation.drawCallsCounter.current,
         triangles: lease.triangles,
@@ -415,6 +424,7 @@ export function present(
         engine.dispose();
         delete canvas.dataset.ready;
         delete canvas.dataset.follow;
+        if (entryExperiment) delete canvas.dataset.horizonEntryAtlases;
       },
     };
   } catch (e) {

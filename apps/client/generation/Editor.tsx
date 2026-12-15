@@ -48,7 +48,7 @@ function problem(issue: Issue) {
 
 /** A bounded history of immutable documents. Pan, zoom and vertex focus
  * are view state; undo never changes geometry merely to recenter a camera. */
-export function Editor() {
+export function Editor({ horizonEntries = false }: { readonly horizonEntries?: boolean } = {}) {
   const [map, setMap] = useState(starter);
   const [frame, setFrame] = useState(() => frameFor(starter.features, starter.mode));
   const [floor, setFloor] = useState(0);
@@ -118,7 +118,11 @@ export function Editor() {
     try {
       const runtime = await import("./gateway");
       if (!current()) return;
-      const service = (gateway.current ??= new runtime.VectorGateway());
+      const service = (gateway.current ??= new runtime.VectorGateway(
+        undefined,
+        undefined,
+        horizonEntries ? { horizonEntries: true } : {},
+      ));
       try {
         const result = await service.generate(
           { map, lod, hour, center: page, radius, horizon },

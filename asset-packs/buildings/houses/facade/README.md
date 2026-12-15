@@ -1,6 +1,6 @@
 # Residential walls and openings
 
-[Residential construction](../README.md) · [Facade pass](index.ts) · [Wall frame and aperture planner](wall.ts) · [Joinery](joinery.ts) · [Interior plan](../interior/plan.ts) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
+[Residential construction](../README.md) · [Facade pass](index.ts) · [Wall frame](wall.ts) · [Pure aperture planner](schedule.ts) · [Joinery](joinery.ts) · [Interior plan](../interior/plan.ts) · [Vector World design](../../../../docs/VECTOR_WORLD_GENERATION_PLAN.md)
 
 The residential provider calls `facade(d,p)` once for a requested representation. The helper appends geometry to the caller's [Draft](../draft.ts) and retains no state. It never parses scene requirements, mutates the World, batches GPU objects or chooses a lot. [Parameters](../parameters.ts) owns the public schema and all inclusive limits. The straight walls belong to one rectangular main block. The optional wing owns its own outer envelope.
 
@@ -12,6 +12,10 @@ Use the same disjoint interval partition for the structural shell, glazing and s
 2. Merge blocked intervals in sorted order. Divide each free span of at least 1.22 m into bays and reserve at least 0.26 m either side of each window. Emit full-height piers, spandrels below windows and lintels above openings. The door's jambs lie outside its full requested width and 2.25 m height.
 3. Place actual sash pieces in the cut and independently bind each pane. For clear span L, bar width b and n lights, the cell pitch is (L + b) / n. Subtract b from each cell to leave exactly n − 1 bars. A hashed pane key selects abandonment damage consistently at all levels. Broken lights contribute neither triangles nor pane colliders.
 4. Clip cladding courses at both vertical and horizontal edges of each cut. Stagger masonry joints by half a unit between rows. The darker substrate is exposed at joints. Relief on shutters, mouldings, corner quoins and braces follows the same projected aperture coordinates.
+
+## Clear-run survey prototype
+
+The native façade emits each bay from the pure [interval schedule](schedule.ts), without making the measurements depend on a Draft or a geometry tier. The private [entry chart](entry-chart.ts) can reuse the two regular runs around a real front threshold on floor zero and the next floor's optional balcony threshold. It does not presently feed the vector world shader or transferred packets. A missing chart or an unsupported run count uses the old grid only where no supplied true doorway guard would be violated. If the guard is unknown, the legacy grid cannot certify the doorway. Other storeys and families, pane fracture, trim relief and GPU budgeting are outside this proof.
 
 ## Controls and variation
 

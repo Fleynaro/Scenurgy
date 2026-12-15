@@ -77,6 +77,26 @@ keep their old grade-relative charts. At extreme minification the common
 filter can also discard an old contribution from below floor zero on
 those profiles; there is no physical storey there.
 
+### Experimental distant entrance rows (opt-in)
+
+The native House façade exposes a shared clear-run survey before geometry.
+A caller may pass `{ horizonEntries: true }` to `openVectorGeneration` to
+include two optional doorway/balcony rows on straight House fronts only.
+Normal editor jobs keep their legacy packet and shaders. This does not
+change distance selection, map serialization, native asset poses or the
+draw topology. The renderer separately opts in for the current WebGL scene.
+
+A signed Horizon owner keeps up to 64 frontages, one linear RGBA8 record
+of nine texels each. The header stores the version, two row modes and old
+page-local repeat count; each row stores doorway span, two free runs, and
+two pairs of count/width bytes. Modes are missing, exact, or guard-only.
+A negative index in the existing course-width stream is legal only on
+its untapered front. Legacy restores the old width of one and unchanged
+UVs; malformed records are rejected at packet admission, not sampled.
+Top-level scene caps include retained plus staging atlases. See the
+[renderer documentation](../../apps/client/generation/README.md) and
+[CPU contract tests](../../tests/unit/horizon-entry-atlas.test.ts).
+
 ### Medieval trade fronts
 
 Use `context: { era: "medieval", tradition: "timber-merchant" }` with

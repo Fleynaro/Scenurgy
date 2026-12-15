@@ -17,7 +17,7 @@ import { intersects } from "./window";
 
 declare const self: DedicatedWorkerGlobalScope;
 const telemetry = new Telemetry("scenurgy.vector.worker", import.meta.env.DEV, telemetryOptions());
-let runner: { revision: number; session: PageGeneration } | undefined;
+let runner: { revision: number; horizonEntries: boolean; session: PageGeneration } | undefined;
 let active: { id: number; controller: AbortController } | undefined;
 
 export interface PageWork {
@@ -44,6 +44,7 @@ function request(value: unknown): value is PageWork {
       (n) => Number.isSafeInteger(n) && Math.abs(n) <= LIMITS.pageIndex,
     ) &&
     [0, 1, 2].includes(stamp.lod) &&
+    (stamp.horizonEntries === undefined || Object.is(stamp.horizonEntries, true)) &&
     (stamp.apron === undefined ||
       ([3, 5].includes(stamp.apron) && stamp.lod === 2 && !stamp.horizon && !crop && !sky)) &&
     (stamp.horizon === undefined ||
@@ -88,8 +89,13 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
   );
   let ok = false;
   try {
-    if (runner?.revision !== revision)
-      runner = { revision, session: openVectorGeneration(work.map) };
+    const horizonEntries = stamp.horizonEntries === true;
+    if (runner?.revision !== revision || runner.horizonEntries !== horizonEntries)
+      runner = {
+        revision,
+        horizonEntries,
+        session: openVectorGeneration(work.map, horizonEntries ? { horizonEntries: true } : {}),
+      };
     const raw: PageResult = sky?.only
       ? { version: 1, page, bounds: pageBounds(page), instances: [], dependencies: [], issues: [] }
       : await runner.session.page(
