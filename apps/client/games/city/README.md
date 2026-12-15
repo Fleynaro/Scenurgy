@@ -34,3 +34,26 @@ Reproduce with `npx vitest run tests/unit/city-*.test.ts` and
 `npx playwright test tests/browser/city-sandbox.spec.ts`. The latter checks
 sky look, a jump to the roof, the on-foot reset, walking and running, the
 actual F interaction, handbraking and return to walking in one session.
+
+## Walking, sprinting and jumping
+
+Holding or releasing Shift eases the commanded speed over 460 or 390 ms.
+The calibrated walk and run still share one phase, advanced only by actual
+distance moved. No fixed frame counter or reset at the change of speed.
+
+Jumping has a short preparation, a velocity- and clearance-driven tuck,
+then contact absorption and recovery. Crouch/arm swing are fitted to the
+[CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/) via a
+[pinned kinematic analysis](https://github.com/htlin222/walk-cycle-animation/blob/905d9f5acc7dc7c29f9e77995a2dba1039feb92e/analysis/data/jump_cmu.json)
+of seven vertical and thirteen standing broad jumps. Those averages showed
+about 83–93° of preparatory knee flexion, 72–77° during landing absorption,
+and roughly 150 ms to absorb landing. These are inferred timing and joint angles,
+not measured forces or a running-jump reference. The 110 ms preparation
+is deliberately shortened for responsive keyboard play; the 150 ms absorption
+and 255 ms recovery retain the timing cues. No capture frames are included.
+
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+The solver still provides the original arcade jump trajectory so the character
+can reach a car roof. The contact event can occur early on a car, not at a
+fixed fraction of an imported clip.

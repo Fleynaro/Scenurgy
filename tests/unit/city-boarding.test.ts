@@ -1,3 +1,4 @@
+import { jumpTiming } from "../../apps/client/games/city/locomotion";
 import { beforeAll, expect, it } from "vitest";
 import { compileSeatedContact, euler } from "@scenurgy/animations-pack/kinematics";
 import {
@@ -22,7 +23,11 @@ async function fixture(body: string) {
   const driver = car.crew.find((c) => c.seat.steering);
   if (!door || !driver) throw Error("Missing car boarding data");
   const { seat, actor } = driver;
-  return { actor, seat, leaf: { pivot: door.pivot, latch: door.latch, radians: 1.1 } };
+  return {
+    actor,
+    seat,
+    leaf: { pivot: door.pivot, latch: door.latch, radians: 1.1 },
+  };
 }
 
 type Sample = ReturnType<ReturnType<typeof compileBoarding>["sample"]>;
@@ -39,7 +44,10 @@ function markers(rig: AssetRig, frame: Sample) {
       rotation = frame.pose.rotations[i];
     if (!move || !rotation) throw Error("Incomplete frame");
     const v = (k: 0 | 1 | 2) => (at[k] - p[k] + move[k]) * frame.size;
-    const world = composePoses(poses[parent] ?? root, { rotation, position: [v(0), v(1), v(2)] });
+    const world = composePoses(poses[parent] ?? root, {
+      rotation,
+      position: [v(0), v(1), v(2)],
+    });
     poses.push(world);
     positions.set(id, world.position);
   }
@@ -142,7 +150,12 @@ it("approaches from a running pose and mirrors the leading leg for a right-hand 
   const { rig, crown } = actor;
   const step = compilePedestrian(rig)(0.61, 5.4, 4);
   const support: V = [-seat.support[0], seat.support[1], seat.support[2]];
-  const guest = { support, floor: seat.floor, ceiling: seat.ceiling, toeStop: seat.toeStop };
+  const guest = {
+    support,
+    floor: seat.floor,
+    ceiling: seat.ceiling,
+    toeStop: seat.toeStop,
+  };
   const clip = compileBoarding(rig, crown, guest, [1.65, 0, 1.13], -1, 0.94, 0, undefined, step);
   expect(clip.sample(0).pose).toEqual(step);
   const start = markers(rig, clip.sample(0)),
@@ -160,7 +173,13 @@ it("folds the knees in flight and blends back to the same gait on a high landing
   const { rig } = sedan.actor;
   const animate = compilePedestrian(rig);
   const air = animate(0.3, 2.35, 0.4, { vy: 0, clearance: 1.9 });
-  const hover = markers(rig, { origin: [0, 0, 0], yaw: 0, size: 1, door: 0, pose: air });
+  const hover = markers(rig, {
+    origin: [0, 0, 0],
+    yaw: 0,
+    size: 1,
+    door: 0,
+    pose: air,
+  });
   const stand = markers(rig, {
     origin: [0, 0, 0],
     yaw: 0,
@@ -170,5 +189,26 @@ it("folds the knees in flight and blends back to the same gait on a high landing
   });
   expect(hover("leftFoot")[1]).toBeGreaterThan(stand("leftFoot")[1] + 0.1);
   expect(hover("rightFoot")[1]).toBeGreaterThan(stand("rightFoot")[1] + 0.07);
-  expect(animate(1.4, 2.35, 0.72, { vy: -3.5, clearance: 0 })).toEqual(animate(1.4, 2.35, 0.72));
+  const phase = 1.4 / animate.stride(2.35);
+  const contact = animate.atPhase(
+    phase,
+    2.35,
+    0.72,
+    { vy: -3.5, clearance: 0 },
+    { stage: "flight", forward: 1, time: 0 },
+  );
+  expect(contact).toEqual(
+    animate.atPhase(phase, 2.35, 0.72, undefined, {
+      stage: "recover",
+      forward: 1,
+      time: 0,
+    }),
+  );
+  expect(
+    animate.atPhase(phase, 2.35, 0.72, undefined, {
+      stage: "recover",
+      forward: 1,
+      time: jumpTiming.absorb + jumpTiming.recover,
+    }),
+  ).toEqual(animate(1.4, 2.35, 0.72));
 });

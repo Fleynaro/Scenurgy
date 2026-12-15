@@ -1,3 +1,4 @@
+import { easeUnit, JumpTrack, sprintBlend } from "./locomotion";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import type { Scene } from "@babylonjs/core/scene";
@@ -108,6 +109,8 @@ export function streetPlay(
   let facing = start.yaw;
   let speed = 0;
   let stridePhase = 0;
+  let sprint = 0;
+  const jumping = new JumpTrack();
   let seconds = 0;
   let active = 0;
   let mode: CityMode = "walking";
@@ -181,7 +184,7 @@ export function streetPlay(
   }
 
   function interact(): boolean {
-    if (transition || (mode === "walking" && walker.elevated)) return false;
+    if (transition || (mode === "walking" && (walker.elevated || jumping.preparing))) return false;
     if (approach) {
       approach = undefined;
       notify("");
@@ -209,6 +212,8 @@ export function streetPlay(
     if (!points.length) return transfer(index, true);
     approach = { index, points, at: 0 };
     pedals.clear();
+    jumping.reset();
+    sprint = 0;
     notify("");
     return true;
   }
@@ -256,6 +261,8 @@ export function streetPlay(
       walkEye.chase();
     }
     pedals.clear();
+    jumping.reset();
+    sprint = 0;
     notify("");
     return true;
   }
@@ -293,23 +300,33 @@ export function streetPlay(
       return car.physics.step(dt, pedals.read(), cityGround);
     }
     const input = pedals.read();
-    const jump = pedals.consumeJump();
+    const jumpButton = pedals.consumeJump();
     // Remain a normal pedestrian throughout the detour. Movement, a jump or
     // another F cancels it; the door animation begins only at the actual seat.
-    if (input.throttle || input.steering || jump || input.brake) approach = undefined;
+    if (input.throttle || input.steering || jumpButton || input.brake) approach = undefined;
     const target = approach?.points[approach.at];
+    sprint = sprintBlend(sprint, !!target || pedals.sprinting, dt);
+    const pace = footSpeed.walk + (footSpeed.run - footSpeed.walk) * easeUnit(sprint);
+    const launch = jumping.step(
+      jumpButton,
+      walker.elevated?.vy !== undefined,
+      Math.hypot(input.steering, input.throttle),
+      dt,
+    );
     const drive = target
       ? {
           yaw: Math.atan2(target.x - walker.x, target.z - walker.z),
-          forward: Math.min(1, distance(walker, target) / (footSpeed.run * dt)),
+          forward: Math.min(1, distance(walker, target) / (pace * dt)),
           right: 0,
           running: true,
+          pace,
         }
       : {
           right: input.steering,
           forward: input.throttle,
           running: pedals.sprinting,
-          jump,
+          jump: launch,
+          pace,
           yaw: walkEye.heading(facing),
         };
     const next = stepWalk(ground, walker, drive, dt, solids);
@@ -320,6 +337,7 @@ export function streetPlay(
     seconds += dt;
     speed = next.speed;
     walker = next;
+    jumping.landed(walker.elevated?.vy !== undefined);
     if (approach && target) {
       if (next.blocked || next.elevated) {
         approach = undefined;
@@ -355,7 +373,7 @@ export function streetPlay(
     avatar.root.position.set(walker.x - origin[0], walker.y, walker.z - origin[1]);
     avatar.root.rotation.y = walker.yaw;
     avatar.root.scaling.setAll(1);
-    avatar.solve(pedestrian.atPhase(stridePhase, speed, seconds, walker.elevated));
+    avatar.solve(pedestrian.atPhase(stridePhase, speed, seconds, walker.elevated, jumping.cue));
   }
 
   return {
@@ -420,7 +438,8 @@ export function streetPlay(
       active = 0;
       walker = start;
       facing = start.yaw;
-      speed = stridePhase = seconds = 0;
+      speed = stridePhase = seconds = sprint = 0;
+      jumping.reset();
       walkEye.chase();
       pedals.clear();
     },
