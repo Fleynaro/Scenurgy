@@ -191,7 +191,7 @@ export class Skeleton {
   /** Translation pivot. */
   readonly root: Joint;
   /** @param rig - Validated SDK rig with already resolved joint names. */
-  constructor(readonly rig: AssetRig) {
+  constructor(readonly rig: Pick<AssetRig, "joints" | "stature" | "channels">) {
     // Older rigs have no crown measurement. Using the highest pivot for
     // those preserves scale covariance and avoids coupling to camera framing.
     this.height = rig.stature ?? Math.max(...rig.joints.map((j) => j.at[1]), 0.01);

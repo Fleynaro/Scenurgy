@@ -1,3 +1,4 @@
+import { compileLevelStride } from "./kinematics/cycle";
 import type { JointTrack, MotionClip, RigJoint, MotionVec as V } from "@scenurgy/asset-sdk";
 
 const tau = 2 * Math.PI;
@@ -89,9 +90,10 @@ function leg(c: ReturnType<typeof choreography>, side: string) {
 }
 
 /** @param joints - Current body landmarks.
+ * @param retained - Restore pre-Studio clip bytes for an old provider.
  * @returns In-place cycles for the generated skeleton. The player controls
  * time. Displacement across the World and terrain IK are separate concerns. */
-export function previewClips(joints: readonly RigJoint[]): readonly MotionClip[] {
+export function previewClips(joints: readonly RigJoint[], retained = false): readonly MotionClip[] {
   const c = choreography(joints),
     { track } = c;
   const sides = ["left", "right"] as const;
@@ -131,9 +133,9 @@ export function previewClips(joints: readonly RigJoint[]): readonly MotionClip[]
       ...tail(0.12),
     ],
   };
-  /** @param run - Shorter stance, longer stride and a flight phase.
+  /** @param run - Frozen pre-Studio recipe. Keep signed historical clips byte-identical.
    * @returns Alternating steps rescaled to this figure's leg length. */
-  function gait(run: boolean): MotionClip {
+  function retainedGait(run: boolean): MotionClip {
     const contact = run ? 0.38 : 0.58,
       stride = run ? 0.32 : 0.235;
     // Lowest at stance centre. Walking vaults over a relatively straight
@@ -189,6 +191,43 @@ export function previewClips(joints: readonly RigJoint[]): readonly MotionClip[]
       id: run ? "run" : "walk",
       label: run ? "Run" : "Walk",
       duration: run ? 0.74 : 1.14,
+      tracks: [...tracks, ...tail(run ? 0.075 : 0.1, run ? 0.09 : 0.035)],
+    };
+  }
+  /** @param run - Shorter stance, longer stride and a flight phase.
+   * @returns Alternating steps rescaled to this figure's leg length. */
+  function gait(run: boolean): MotionClip {
+    if (retained) return retainedGait(run);
+    const { frames, duration } = compileLevelStride(joints, run);
+    const tracks: JointTrack[] = [];
+    for (const [joint, bone] of joints.entries()) {
+      // Keep the sparse transfer format. Zero-weight support roles and the
+      // composable tail have no authored transforms in this gait.
+      if (
+        bone.parent !== -1 &&
+        !frames.some(({ rotations }) => {
+          const q = rotations[joint];
+          return q && (q[0] || q[1] || q[2]);
+        })
+      )
+        continue;
+      const rotations = new Float32Array(4 * (frames.length + 1)),
+        translations = bone.parent === -1 ? new Float32Array(3 * (frames.length + 1)) : undefined;
+      for (const [i, frame] of frames.entries()) {
+        const q = frame.rotations[joint],
+          v = frame.translations[joint];
+        if (!q || !v) throw Error("Incomplete gait palette");
+        rotations.set(q, 4 * i);
+        translations?.set(v, 3 * i);
+      }
+      rotations.copyWithin(4 * frames.length, 0, 4);
+      translations?.copyWithin(3 * frames.length, 0, 3);
+      tracks.push({ joint, rotations, ...(translations ? { translations } : {}) });
+    }
+    return {
+      id: run ? "run" : "walk",
+      label: run ? "Run" : "Walk",
+      duration,
       tracks: [...tracks, ...tail(run ? 0.075 : 0.1, run ? 0.09 : 0.035)],
     };
   }

@@ -104,7 +104,8 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeHuman(validatePreparedAsset(request.prepared));
-    const d = draft(proportions(record.parameters, this.studio), this.legacyRig);
+    const p = proportions(record.parameters, this.studio);
+    const d = draft(p, this.legacyRig);
     if (
       record.packageDigest !== this.packageDigest ||
       (await hashAssetRecipe(record)) !== digest ||
@@ -116,7 +117,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
         "Human construction does not match pinned recipe",
       );
     const geometry = d.render(level, control.signal);
-    const rig = motion(record.parameters, d.joints, this.legacyRig);
+    const rig = motion(p, d.joints, this.legacyRig);
     control.signal.throwIfAborted();
     return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry, rig } };
   }

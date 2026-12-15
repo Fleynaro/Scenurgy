@@ -25,6 +25,9 @@ export interface WalkInput {
   readonly jump?: boolean;
 }
 
+/** Nominal horizontal metres per second, shared by integration and gait retiming. */
+export const footSpeed = { walk: 1.65, run: 5.4 } as const;
+
 const radius = 0.31,
   height = 1.85,
   stepHeight = 0.27,
@@ -68,7 +71,7 @@ export function walkingDecks(
     const centre = (rear + front) / 2;
     return {
       ...car,
-      id: `${car.id}:${index}`,
+      id: `${car.id}:${String(index)}`,
       x: car.x + centre * Math.sin(car.yaw),
       z: car.z + centre * Math.cos(car.yaw),
       yMax: car.yMin + top,
@@ -265,7 +268,7 @@ export function stepWalk(
   if (!magnitude && !input.jump && !pose.elevated)
     return { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, speed: 0, blocked: false };
   const heading = magnitude ? yaw + Math.atan2(right, forward) : pose.yaw;
-  const stride = input.running ? 5.4 : 1.65;
+  const stride = input.running ? footSpeed.run : footSpeed.walk;
   // Preserve the fixed 120 Hz solver's ordering for coarser callers in
   // flight. Grounded horizontal sweeps only subdivide to distinguish kerbs.
   const count =

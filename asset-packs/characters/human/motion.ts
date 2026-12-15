@@ -1,5 +1,6 @@
 import type { AssetRig, RigJoint } from "@scenurgy/asset-sdk";
 import { previewClips } from "@scenurgy/animations-pack/clips";
+import { usesStudio } from "./base/edition";
 import { headHeight, type Human } from "./parameters";
 
 /** Coefficients follow ARFaceAnchor.BlendShapeLocation. Laterality always
@@ -145,6 +146,6 @@ export function motion(p: Human, joints: readonly RigJoint[], legacy = false): A
     channelSet: "ARKit",
     expressions,
     focus: { joint, at: [0, p.height - headHeight(p) * 0.52, 0], radius: headHeight(p) * 0.58 },
-    clips: previewClips(joints),
+    clips: previewClips(joints, !usesStudio(p)),
   };
 }

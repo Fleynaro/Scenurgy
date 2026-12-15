@@ -11,6 +11,8 @@
 [Provider fixture commands](provider-fixtures/README.md) select a real builder/case, check independent headless geometry and run isolated production Chromium capture for human review without accepting baselines.
 [Human-base extraction](human-bases/README.md) reproduces the attributed CC0 Studio source cages and optional anatomical data offline.
 
+[Gait calibration](../asset-packs/animations/kinematics/README.md#calibrating-level-walking-and-running) compares [live procedural markers](gait-probe.ts) to [offline CMU ASF/AMC measurements](gait-reference.py). Neither tool ships with the game.
+
 [World prompt authoring](world-prompt/README.md): server-only composition of the optional relay and the installed VectorMap catalog.
 
 [Models geometry audit](gallery-geometry-audit.ts) lists which installed cards expose geometry quality. Run `node node_modules/vite-node/vite-node.mjs tools/gallery-geometry-audit.ts`. This is an inventory, not visual acceptance.

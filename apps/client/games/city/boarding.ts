@@ -1,9 +1,9 @@
+import { footSpeed } from "./walk";
 import {
-  compileGait,
+  compileLevelStride,
   compileSeatedContact,
   euler,
   inverse,
-  Kinematics,
   multiply,
   slerp,
   solveLinks,
@@ -66,7 +66,14 @@ interface AirPose {
   /** Metres to the closest support beneath the soles. */
   readonly clearance?: number;
 }
-type Stride = (distance: number, speed: number, seconds: number, air?: AirPose) => Pose;
+interface Stride {
+  /** Uniform pace, e.g. the short approach to a door. */
+  (distance: number, speed: number, seconds: number, air?: AirPose): Pose;
+  /** Full left-to-left period in metres for distance integration. */
+  stride(speed: number): number;
+  /** Blend both cycles at one shared fraction, not two unrelated footfalls. */
+  atPhase(phase: number, speed: number, seconds: number, air?: AirPose): Pose;
+}
 
 /** @param rig - Real performer. @param landing - Open the legs for contact.
  * @returns A weightless FK palette. The walker owns global Y: unlike a
@@ -101,69 +108,47 @@ const pedestrians = new WeakMap<AssetRig, Stride>();
 export function compilePedestrian(rig: AssetRig): Stride {
   const cached = pedestrians.get(rig);
   if (cached) return cached;
-  const idle = stance(rig),
-    solver = new Kinematics(rig);
-  // Compile contact-correct cycles once. The middle stride has both a full
-  // lead-in and follow-through, so the IK solver never clamps a foot plant
-  // at the loop join. Only the local sway survives, not a second root motion.
-  function cycle(step: number, run: boolean) {
-    const path = compileGait(3, () => ({
-      speed: 2 * step,
-      cadence: 2,
-      swing: run ? 0.64 : 0.38,
-      lift: run ? 0.265 : 0.095,
-      stance: run ? 0.32 : 0.57,
-    }));
-    const frames = Array.from({ length: 32 }, (_, i): Pose => {
-      const time = 1 + i / 32,
-        gait = path(time);
-      const frame = solver.solve({ time, tracks: [{ kind: "gait", id: "stride", gait }] });
-      return {
-        rotations: frame.rotations,
-        translations: frame.translations.map((v, index) =>
-          rig.joints[index]?.parent === -1 ? sub(v, gait.root.position) : v,
-        ),
-        face: {},
-      };
-    });
-    return (distance: number) => {
-      const f = ((Math.abs(distance) / (2 * step)) % 1) * frames.length;
-      const a = Math.floor(f),
-        first = frames[a],
+  const idle = stance(rig);
+  const walk = compileLevelStride(rig.joints, false, footSpeed.walk),
+    run = compileLevelStride(rig.joints, true, footSpeed.run);
+  const fast = (speed: number) => ease(speed, 1.8, 4.4);
+  const stride = (speed: number) => 2 * (walk.step + fast(speed) * (run.step - walk.step));
+  function grounded(phase: number, speed: number, seconds: number): Pose {
+    if (![phase, speed, seconds].every(Number.isFinite))
+      throw RangeError("Invalid pedestrian clock");
+    const move = ease(speed, 0, 1.35);
+    if (!move) return idle(seconds);
+    const f = (Math.abs(phase) % 1) * walk.frames.length;
+    const a = Math.floor(f);
+    const read = ({ frames }: typeof walk) => {
+      const first = frames[a],
         next = frames[(a + 1) % frames.length];
       if (!first || !next) throw RangeError("Invalid walking distance");
       return blend(first, next, f - a);
     };
+    const weight = fast(speed);
+    if (weight === 1) return read(run);
+    const walking = read(walk);
+    if (weight) return blend(walking, read(run), weight);
+    return move === 1 ? walking : blend(idle(seconds), walking, move);
   }
-  const stature = rig.stature ?? 1.74;
-  const walk = cycle(0.43 * stature, false),
-    run = cycle(0.79 * stature, true);
-  const sample: Stride = (distance, speed, seconds) => {
-    if (![distance, speed, seconds].every(Number.isFinite))
-      throw RangeError("Invalid pedestrian clock");
-    const move = ease(speed, 0, 1.35),
-      fast = ease(speed, 1.8, 4.4);
-    if (!move) return idle(seconds);
-    if (fast === 1) return run(distance);
-    const walking = walk(distance);
-    return fast
-      ? blend(walking, run(distance), fast)
-      : move === 1
-        ? walking
-        : blend(idle(seconds), walking, move);
-  };
   const takeoff = airborne(rig, false),
     landing = airborne(rig, true);
-  const animate: Stride = (distance, speed, seconds, air) => {
-    if (air?.vy === undefined) return sample(distance, speed, seconds);
-    // Use measured clearance rather than a fixed-duration timer; a roof
-    // can interrupt the descent much sooner than a street-level landing.
+  function atPhase(phase: number, speed: number, seconds: number, air?: AirPose): Pose {
+    if (air?.vy === undefined) return grounded(phase, speed, seconds);
+    // Blend against this same stride on touchdown, even if a car roof
+    // interrupts the descent or the player switched pace in the air.
     const weight = ease(air.clearance ?? 0, 0, 0.44);
     const pose = blend(takeoff, landing, ease(-air.vy, 0, 3.3));
-    return weight === 1 ? pose : blend(sample(distance, speed, seconds), pose, weight);
-  };
-  pedestrians.set(rig, animate);
-  return animate;
+    return weight === 1 ? pose : blend(grounded(phase, speed, seconds), pose, weight);
+  }
+  const sample = Object.assign(
+    (distance: number, speed: number, seconds: number, air?: AirPose) =>
+      atPhase(distance / stride(speed), speed, seconds, air),
+    { stride, atPhase },
+  );
+  pedestrians.set(rig, sample);
+  return sample;
 }
 
 /** Door metadata uses the live hinge's full excursion, not damage's partial stroke. */
@@ -308,7 +293,7 @@ export function compileBoarding(
       const travel = approaching ? distance : aisle;
       const progressOnFoot = approaching ? approach : forward;
       const stepping = travel > 0.2 && progressOnFoot > 0 && progressOnFoot < 1;
-      const stepPose = stepping ? gait(travel * progressOnFoot, 1.65, seconds) : idle;
+      const stepPose = stepping ? gait(travel * progressOnFoot, footSpeed.walk, seconds) : idle;
       const walking = blend(
         idle,
         stepPose,
