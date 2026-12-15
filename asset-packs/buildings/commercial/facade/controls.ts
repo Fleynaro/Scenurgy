@@ -4,6 +4,15 @@ import { choice, range } from "../fields";
  * controls describe a narrow shopfront and an upper office floor. No slider is a
  * request to populate a shop, animate an entrance or install a runtime light. */
 export const facadeControls = {
+  groundUse: choice(
+    "Ground floor use",
+    "auto",
+    "private",
+    "retail",
+    "hospitality",
+    "lobby",
+    "service",
+  ),
   glazing: range("Window area", 0.65),
   rhythm: range("Bay frequency", 0.5),
   curtainWall: range("Continuous glazing", 0.25),

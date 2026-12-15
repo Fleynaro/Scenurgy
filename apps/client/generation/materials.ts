@@ -22,25 +22,52 @@ import { highDetail, type sampling } from "../gallery/rendering/quality";
 /** Interpolate width and U times width in wall space. Their quotient
  * reconstructs the fraction along *this* floor, independent of the diagonal
  * or the observer. Never divide V: the floors have equal physical height.
- * Babylon still picks the mip from the corrected coordinates in its single
- * albedo fetch. No additional material pass, lighting or depth changes. */
+ * Native schedules use a filtered analytic window instead of uniformly
+ * shrinking the same checker tile. Older unprofiled stock still samples
+ * the ordinary map. No additional material pass, lighting or depth changes. */
 class WindowCourses extends MaterialPluginBase {
-  constructor(material: PBRMaterial) {
-    super(material, "WindowCourses", 194, {}, true, true);
+  constructor(
+    material: PBRMaterial,
+    private readonly profiled: boolean,
+  ) {
+    super(material, "WindowCourses", 194, { SCENURGY_COURSES: profiled }, true, true);
   }
   override getClassName() {
     return "WindowCourses";
   }
   override getAttributes(attributes: string[]) {
     attributes.push("courseWidth");
+    if (this.profiled) attributes.push("courseProfile");
   }
   override getCustomCode(stage: string): Record<string, string> | null {
-    const varying = "varying float vCourseWidth;";
+    const varying = `
+      varying float vCourseWidth;
+      #ifdef SCENURGY_COURSES
+      varying vec3 vUpperBay;
+      varying vec3 vGroundBay;
+      varying vec3 vGlass;
+      #endif
+    `;
     if (stage === "vertex")
       return {
-        CUSTOM_VERTEX_DEFINITIONS: varying + "\nattribute float courseWidth;",
+        CUSTOM_VERTEX_DEFINITIONS:
+          varying +
+          `
+          attribute float courseWidth;
+          #ifdef SCENURGY_COURSES
+          attribute vec3 courseProfile;
+          vec3 unpackBay(float packedBay) {
+            return mod(floor(packedBay / vec3(65536.0, 256.0, 1.0)), 256.0) / 255.0;
+          }
+          #endif
+        `,
         CUSTOM_VERTEX_UPDATE_POSITION: `
           vCourseWidth = courseWidth;
+          #ifdef SCENURGY_COURSES
+          vUpperBay = unpackBay(courseProfile.x);
+          vGroundBay = unpackBay(courseProfile.y);
+          vGlass = pow(unpackBay(courseProfile.z), vec3(2.2));
+          #endif
           #ifdef UV1
           uvUpdated.x *= courseWidth;
           #endif
@@ -48,12 +75,43 @@ class WindowCourses extends MaterialPluginBase {
       };
     if (stage !== "fragment") return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: varying,
+      CUSTOM_FRAGMENT_DEFINITIONS:
+        varying +
+        `
+        #ifdef SCENURGY_COURSES
+        // Exact one-dimensional integral from zero to t of a periodic
+        // interval [start, start+width]. Works for negative coordinates and
+        // subpixel windows as well: whole cells reduce to their glass area.
+        vec2 bayIntegral(vec2 t,vec2 start,vec2 extent) {
+          return floor(t)*extent+clamp(fract(t)-start,vec2(0.),extent);
+        }
+        #endif
+      `,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
         #ifdef ALBEDO
         vec2 courseUV = vec2(vAlbedoUV.x / vCourseWidth, vAlbedoUV.y);
         #undef vAlbedoUV
+        #ifdef SCENURGY_COURSES
+        // Sample the neutral gutter for profiled massing. Keep roads, trees,
+        // parapets and other zero-UV faces free from glass at any distance.
+        #define vAlbedoUV vec2(0.)
+        #else
         #define vAlbedoUV courseUV
+        #endif
+        #endif
+      `,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+        #if defined(SCENURGY_COURSES) && defined(ALBEDO)
+        vec3 bay = courseUV.y<1. ? vGroundBay : vUpperBay;
+        vec2 sizeBay = vec2(bay.x, max(0.,bay.z-bay.y));
+        vec2 startBay = vec2((1.-bay.x)*.5, bay.y);
+        vec2 pixelBay = max(fwidth(courseUV),vec2(.0001));
+        vec2 filledBay = (bayIntegral(courseUV+pixelBay*.5,startBay,sizeBay)
+                       -bayIntegral(courseUV-pixelBay*.5,startBay,sizeBay))/pixelBay;
+        // Retain some of the metal frames' contrast when a graphite wall
+        // and the chosen smoke glass have almost identical pigments.
+        vec3 glass = mix(vGlass, vec3(.03,.042,.054), .35);
+        surfaceAlbedo = mix(surfaceAlbedo, glass, clamp(filledBay.x*filledBay.y,0.,1.));
         #endif
       `,
     };
@@ -133,6 +191,7 @@ export function surfaces(
       p.emission,
       p.unlit,
       !!p.courseWidth,
+      !!p.courseProfile,
       p.frontFacesOnly,
       p.background,
       p.clearFinish,
@@ -161,7 +220,7 @@ export function surfaces(
     material.enableSpecularAntiAliasing = hd && derivatives;
     if (image) {
       material.albedoTexture = image;
-      if (p.courseWidth) new WindowCourses(material);
+      if (p.courseWidth) new WindowCourses(material, !!p.courseProfile && derivatives);
       if (map.emissionMask && p.emission) new ApertureEmission(material);
       if (map.alpha) {
         material.useAlphaFromAlbedoTexture = true;
@@ -212,6 +271,8 @@ export function surfaces(
       if (p.surfaceMap) data.uvs = p.surfaceMap.uv;
       data.applyToMesh(mesh);
       if (p.courseWidth) mesh.setVerticesData("courseWidth", p.courseWidth, false, 1);
+      if (p.courseProfile && derivatives)
+        mesh.setVerticesData("courseProfile", p.courseProfile, false, 3);
       const aperture = derivatives && windowChart(p);
       if (aperture) mesh.setVerticesData("paneFrame", aperture, false, 4);
       if (p.detail?.strength)

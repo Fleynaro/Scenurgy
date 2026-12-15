@@ -1,3 +1,4 @@
+import { commercialCourse, groundUse, room } from "../../courses";
 import type { Point } from "../../apartments/massing";
 import type { Draft, Finish, V } from "../../houses/draft";
 import { deck } from "../interior/plan";
@@ -129,6 +130,9 @@ export class Elevation {
       "ExteriorWall",
       this.at(this.length / 2, this.height / 2, -p.wallThickness / 2),
       edge.parent,
+      edge.floor === 0
+        ? room(groundUse(p.groundUse, edge.entrance !== undefined, "service"))
+        : undefined,
     );
   }
 
@@ -197,6 +201,16 @@ export class Elevation {
       // The 12 mm shoulder in the arch sits between the bars and the trim.
       const n = type === "WindowPane" ? 0 : type === "WindowFrame" ? 0.006 : 0.018 + size[2] * 0.05;
       this.sheet(parent, id, type, finish, [center[0], center[1], n], size);
+      return;
+    }
+    // The display floor keeps its rebate and one outward quad per profile.
+    if (
+      this.d.level === 2 &&
+      this.edge.floor === 0 &&
+      !solid &&
+      (type === "Mullion" || type === "Transom" || type === "WindowFrame")
+    ) {
+      this.sheet(parent, id, type, finish, [center[0], center[1], center[2] + size[2] / 2], size);
       return;
     }
     if (this.compact && this.d.level === 1 && this.edge.floor > 0 && type === "WindowFrame") {
@@ -295,24 +309,14 @@ export function openings(wall: Elevation): Opening[] {
     });
   }
 
-  // Display glazing and continuous curtain panels lower their sills independently.
-  // Their union leaves 70 mm above the pavement at full strength. A fully opaque
-  // panel is useful for exhibition rooms even under a transparent retail podium.
-  const display = edge.floor === 0 ? p.storefront : 0;
-  const ribbon =
-    p.windowStyle === "ribbon" ||
-    (p.windowStyle === "auto" && Math.max(p.streamline, p.constructivism) > 0.6);
-  const continuity = p.windowStyle === "punched" ? 0 : p.curtainWall;
-  const open = 1 - (1 - continuity) * (1 - display);
-  if (p.glazing === 0 && open === 0) return result;
-  const opaque = 1 - open;
-  const sill = 0.07 + opaque * (1.06 - 0.57 * p.glazing);
-  const head = wall.height - 0.1 - opaque * (0.62 - 0.43 * p.glazing);
-  const fraction = 1 - opaque * (0.84 - 0.65 * p.glazing);
-  // Typical pitches vary from 2.4 m to 4.8 m. Wider precast panels leave room
-  // in the metadata budget for return walls, links and independently labelled doors.
-  const pitch = 4.8 - 2.4 * p.rhythm;
-  const grouped = compact || ribbon || continuity > 0.72;
+  const { sill, head, fraction, pitch, opaque, grouped } = commercialCourse(
+    p,
+    compact,
+    modular,
+    edge.floor === 0,
+    edge.entrance !== undefined,
+  );
+  if (!fraction) return result;
   /** @param lo - First free station.
    * @param hi - Last free station. A 900 mm minimum admits a 540 mm light with
    * two 180 mm reveals. Shorter slivers stay as masonry, including at corners. */

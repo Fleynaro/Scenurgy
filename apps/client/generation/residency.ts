@@ -53,6 +53,7 @@ function payload(part: ProjectedMesh, copies: number): number {
     (part.normals?.byteLength ?? part.positions.byteLength) +
     (part.colors?.byteLength ?? 0) +
     (part.courseWidth?.byteLength ?? 0) +
+    (part.courseProfile?.byteLength ?? 0) +
     (part.surfaceMap?.uv.byteLength ?? 0) +
     (part.detail?.strength ? (part.flow ?? part.positions).byteLength : 0) +
     (copies > 1 ? 64 * copies : 0)

@@ -2,6 +2,7 @@ import type { Instance, Issue, PageInput, Parts, ResolveRequest, Surface, XZ } f
 import { dice, inBounds, owner } from "../core";
 import { expand, pointBounds, touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
+import { gardenStock, groundUse, openUse, type Plan } from "./garden";
 import { pavementRise } from "./forecourt";
 import { offset } from "./metric";
 import type { streets } from "./network";
@@ -17,7 +18,8 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
   const { width, depth, centerScore, density, village, context } = lot;
   const use = pick("use"),
     h = pick("vertical");
-  const weight = density * (0.24 + 0.76 * centerScore);
+  const weight = density * (0.24 + 0.76 * centerScore) * lot.urbanity;
+  const mass = (floors: number) => Math.max(2, Math.round(2 + (floors - 2) * lot.urbanity));
   const house = {
     classId: "house",
     params: { floors: 1 + Math.floor(h * 2.4) },
@@ -27,12 +29,13 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
     return use < 0.06 + 0.25 * centerScore ? [inn, house] : [house];
   const tower = {
     classId: "commercial",
-    params: { floors: 3 + Math.floor((8 + 40 * weight) * (0.26 + 0.74 * h)) },
+    params: { floors: mass(3 + Math.floor((8 + 40 * weight) * (0.26 + 0.74 * h))) },
   };
   const apartment = {
     classId: "apartment",
-    params: { floors: 2 + Math.floor((6 + 21 * weight) * (0.28 + 0.72 * h)) },
+    params: { floors: mass(2 + Math.floor((6 + 21 * weight) * (0.28 + 0.72 * h))) },
   };
+  if (lot.urbanity < 0.58 && pick("garden-homes") > lot.urbanity) return [house];
   if (lot.court || lot.exposed) {
     // Medium-height corners leave space and daylight at the large crossing.
     // The innermost wedges are public courtyards, not more curtain walls.
@@ -40,7 +43,7 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
     return [
       {
         classId: frontage,
-        params: { floors: 2 + Math.floor(h * (lot.court ? 5 : 7)) },
+        params: { floors: mass(2 + Math.floor(h * (lot.court ? 5 : 7))) },
       },
       house,
     ];
@@ -48,7 +51,8 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
   const choices: Kind[] = [];
   if (width >= 20 && depth >= 21 && use < 0.11 * (1 - centerScore) ** 2)
     choices.push({ classId: "industrial" });
-  if (width >= 25 && depth >= 21 && use > 0.98 - 0.8 * centerScore * density) choices.push(tower);
+  if (width >= 25 && depth >= 21 && use > 0.98 - 0.8 * centerScore * density * lot.urbanity)
+    choices.push(tower);
   if (width >= 20 && depth >= 16 && (weight > 0.46 || use > 0.48 - 0.6 * centerScore))
     choices.push(apartment);
   choices.push(house);
@@ -64,65 +68,33 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
   const options = zoning(lot, pick);
   const slots: Slot[] = [];
-  const park = (lot.court && pick("green-space") < 0.56) || (lot.exposed && width < 25);
+  const park = openUse(lot, input.map.seed);
   const rural = lot.village || lot.context.era === "medieval";
   const step = rural ? 0 : pavementRise;
-  if (park) {
-    const amenity = pick("amenity");
-    const civic =
-      amenity < 0.32
-        ? "memorial"
-        : amenity < 0.55
-          ? "fountain"
-          : amenity < 0.8
-            ? "pergola"
-            : "swing";
-    const garden = (tag: string, x: number, z: number, w: number, d: number, stock: Kind[]) => {
-      slots.push({
-        id: id + ":" + tag,
-        at: offset(at, yaw, x, z),
-        width: w,
-        depth: d,
-        options: stock,
-        step,
-      });
-    };
-    const grove = width >= 19 && depth >= 19;
-    const axis = (name: string) => (name === "x" ? width : depth);
-    const central = (name: string) => Math.min(10, axis(name) - (grove ? 12 : 1));
-    garden("square", 0, 0, central("x"), central("z"), [
-      { classId: civic },
-      { classId: "street-clock" },
-    ]);
-    if (grove)
-      for (const x of [-1, 1])
-        for (const z of [-1, 1]) {
-          garden(
-            "canopy" + String(x) + ":" + String(z),
-            x * (width * 0.5 - 3),
-            z * (depth * 0.5 - 3),
-            5.8,
-            5.8,
-            [
-              {
-                classId: "tree",
-                params: {
-                  height: 8.2,
-                  radius: 1.8,
-                  depth: 0.85,
-                  lean: 0,
-                  windsweep: 0,
-                  trunkRadius: 0.21,
-                },
-              },
-              { classId: "shrub" },
-            ],
-          );
-        }
-  } else slots.push({ id, at, width, depth, options, step });
+  const primary = options[0]?.classId ?? "house";
+  const purpose = groundUse(lot, primary, input.map.seed);
+  const boundary: Plan | undefined =
+    step &&
+    !park &&
+    depth >= 22 &&
+    width >= 17 &&
+    (purpose === "service" ||
+      (purpose === "private" && pick("privacy") < 0.31 + 0.5 * (1 - lot.urbanity)))
+      ? purpose
+      : undefined;
+  // Pull a private facade back by reserving a symmetric 1.7 m garden
+  // margin on both sides. Native and horizon projections keep one pivot.
+  if (!park) slots.push({ id, at, width, depth: boundary ? depth - 3.4 : depth, options, step });
+  const layout = park ?? boundary;
+  if (layout) slots.push(...gardenStock(lot, layout, input.map.seed, step));
   // A single pad connects the actual door to the sidewalk regardless of
   // setbacks in the native facade. Public plazas share this level approach.
   if (step) {
+    for (const link of lot.returns)
+      slots.push({
+        ...link,
+        options: link.options.map((k) => ({ ...k, params: { ...k.params, rise: step } })),
+      });
     const w = lot.pavingWidth;
     const length = verge + lot.kerbReach + depth;
     slots.push({
@@ -133,13 +105,29 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
       options: [
         {
           classId: "public-paving",
-          params: { width: w, depth: length, rise: step },
+          params: {
+            width: w,
+            depth: length,
+            rise: step,
+            ...(layout && { layout, apron: verge + lot.kerbReach }),
+          },
         },
       ],
     });
   }
   slots.push(
-    ...pockets(lot, input.map.seed, park ? "park" : (options[0]?.classId ?? "house"), step),
+    ...pockets(
+      lot,
+      input.map.seed,
+      park
+        ? "park"
+        : purpose === "service"
+          ? "industrial"
+          : purpose === "hospitality" || purpose === "retail"
+            ? "commercial"
+            : primary,
+      step,
+    ),
   );
   return slots;
 }
@@ -161,6 +149,7 @@ function stockRequest(
   const kind = option.classId;
   const cohort =
     kind === "public-paving" ||
+    (slot.streetside === "square" && (kind === "shrub" || kind === "tree")) ||
     (slot.streetside && kind !== "tree" && kind !== "shrub" && kind !== "planter")
       ? 0
       : Math.floor(dice(input.map.seed, id + ":supplier") * (id === lot.id ? 9 : 3));
@@ -182,6 +171,7 @@ function stockRequest(
     // the same kit request on wider kerbs shares e.g. a tree atlas.
     // The measured, rotated envelope test below still applies to all.
     ...(id === lot.id && {
+      frontage: groundUse(lot, kind, input.map.seed),
       maxWidth: width,
       maxDepth: porch ? depth - 1 : depth,
     }),

@@ -106,6 +106,15 @@ const style = {
   scifi: range("Science fiction", 0),
 };
 const facade = {
+  groundUse: choice(
+    "Ground floor use",
+    "auto",
+    "private",
+    "retail",
+    "hospitality",
+    "lobby",
+    "service",
+  ),
   glazing: range("Glazing ratio", 0.53),
   rhythm: range("Window frequency", 0.45),
   curtainWall: range("Curtain wall", 0),

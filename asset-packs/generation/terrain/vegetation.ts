@@ -24,7 +24,14 @@ function choose(
   field: LandSurface,
 ): Site | undefined {
   const mask = field.landscape.survey(p);
-  if (mask.city <= 0 || mask.road <= 2 || mask.wet <= 0 || field.waterAt(p) !== undefined) return;
+  if (
+    mask.urbanity >= 1 ||
+    mask.settlement <= 0 ||
+    mask.road <= 2 ||
+    mask.wet <= 0 ||
+    field.waterAt(p) !== undefined
+  )
+    return;
   const y = field.groundAt(p),
     grove = fade(mask.forest, 19),
     fieldEdge = fade(mask.field, 10);
@@ -37,7 +44,8 @@ function choose(
     ? (0.012 + stand * (0.58 + 0.25 * soil) + 0.15 * moisture * fade(mask.wet, 21)) *
       fade(y - 39, 17)
     : 0.12 + 0.22 * soil + 0.12 * grove + 0.27 * fieldEdge;
-  if (dice(seed, key + ":occupied") >= (probability * density) / 0.63) return;
+  if (dice(seed, key + ":occupied") >= (probability * density * (1 - mask.urbanity) ** 2) / 0.63)
+    return;
   const dx = field.groundAt({ x: p.x + 1, z: p.z }) - field.groundAt({ x: p.x - 1, z: p.z });
   const dz = field.groundAt({ x: p.x, z: p.z + 1 }) - field.groundAt({ x: p.x, z: p.z - 1 });
   const slope = Math.hypot(dx, dz) / 2;
@@ -55,7 +63,7 @@ function choose(
           : "grass";
   if (
     mask.road < reserve[classId] + 2 ||
-    mask.city < reserve[classId] ||
+    mask.settlement < reserve[classId] ||
     mask.wet < (canopy ? 2.5 : 1)
   )
     return;

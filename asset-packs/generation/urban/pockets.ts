@@ -166,19 +166,20 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
   else if (!lit && pick("shade") < 0.75) plant(side * inner, half);
   // A collector's service cadence is shared by both sides, not by all
   // similarly named streets. The first served lot on a block is downstream
-  // of the kerb return. Disable stops on service courts and elevated ramps.
+  // of the kerb return. Residential, mixed and park destinations retain a
+  // promoted stop. Never install it on service courts and elevated ramps.
   const cadence = lot.density >= 0.7 ? 3 : 4;
   const phase = Math.floor(dice(seed, corridor + ":service") * cadence);
   if (
     major &&
-    !court &&
+    !lot.court &&
     !lot.exposed &&
     station === 0 &&
     (block + phase) % cadence === 0 &&
     lot.kerbReach > 0 &&
     band >= 1.8 &&
     half >= 5.6 &&
-    (use === "commercial" || use === "apartment")
+    (use === "commercial" || use === "apartment" || park)
   ) {
     // The seats are nested under the canopy facing the arriving curb;
     // there is no lean rail. The sign is upstream, outside the eave.

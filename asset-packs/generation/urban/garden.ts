@@ -1,0 +1,286 @@
+import type { ResolveRequest } from "../contracts";
+import { dice } from "../core";
+import type { Parcel } from "./frontage";
+import { collectorWidth } from "./interchange";
+import { offset } from "./metric";
+import { doorHalfWidth, type Kind, type Slot } from "./pockets";
+
+type Ground = NonNullable<ResolveRequest["frontage"]>;
+export const plans = ["pocket", "walk", "square", "play", "private", "service"] as const;
+export type Plan = (typeof plans)[number];
+export type Plot = {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  use: "lawn" | "path" | "rest" | "focus" | "gate" | "edge" | "rear";
+};
+
+/** @param lot - The access point, pedestrian context and surveyed street, not a building preset.
+ * @param use - Candidate class; each fallback receives its own applicable use.
+ * @param seed - Drawing seed. @returns The ground-level programme.
+ * A local shopping street is a corridor with infrequent gaps, not a new shop
+ * and a new architectural style rolled independently for every window. */
+export function groundUse(lot: Parcel, use: string, seed: number): Ground {
+  if (use === "industrial") return "service";
+  if (use === "house") return "private";
+  if (use === "tavern") return "hospitality";
+  const frontage = dice(seed, lot.id + ":threshold");
+  const trade =
+    (lot.roadWidth >= collectorWidth ? 0.23 : 0) +
+    0.45 * lot.centerScore * lot.density +
+    0.2 * lot.urbanity +
+    0.13 * dice(seed, lot.corridor + ":trade");
+  const publicDoor = !!lot.kerbReach && !lot.court && !lot.exposed;
+  if (
+    publicDoor &&
+    (use === "commercial" || trade > 0.48) &&
+    frontage < trade * (use === "commercial" ? 0.74 : 0.55)
+  )
+    return dice(seed, lot.id + ":cafe") < 0.24 ? "hospitality" : "retail";
+  if (use === "apartment") return "private";
+  return !publicDoor && frontage < 0.46 ? "service" : "lobby";
+}
+
+/** @param lot - Confirmed constructible, setback-checked parcel.
+ * @param seed - Immutable site addressing. @returns An actual land-use
+ * reservation. This happens BEFORE stock: a park replaces the building.
+ * Secondary courts and residual ramp plots have the strongest prior.
+ * On unbroken commercial blocks, reserve small gaps at low frequency. */
+export function openUse(lot: Parcel, seed: number): Plan | undefined {
+  if (lot.village || lot.context.era === "medieval") return;
+  const pick = (tag: string) => dice(seed, lot.id + ":" + tag);
+  const slack = 1 - lot.urbanity;
+  const inner = lot.court || lot.exposed;
+  const eligible = inner || lot.kerbReach > 0;
+  const score = lot.court
+    ? 0.48
+    : lot.exposed
+      ? lot.width < 25
+        ? 0.84
+        : 0.32
+      : 0.037 + 0.19 * slack;
+  if (!eligible || pick("green-space") >= score) return;
+  if (lot.width < 21 || lot.depth < 19) return "pocket";
+  const destinations = lot.centerScore * lot.density + (lot.roadWidth >= collectorWidth ? 0.24 : 0);
+  if (
+    (lot.court || lot.roadWidth < collectorWidth) &&
+    !lot.exposed &&
+    destinations < 0.65 &&
+    pick("active") < 0.5
+  )
+    return "play";
+  if (destinations > 0.47 && pick("plaza") < 0.67) return "square";
+  return lot.depth >= 22 || lot.width >= 26 ? "walk" : "pocket";
+}
+
+/** @param plan - Land use. @param width - Inner width, metres.
+ * @param depth - Inner depth excluding the continuous sidewalk.
+ * @returns A partition shared by the pavement mesh, reservations and
+ * fitting anchors. The positive z edge is the clear pedestrian approach.
+ * All cells are interior disjoint: there is no decal over a paved square. */
+export function garden(plan: Plan, width: number, depth: number): Plot[] {
+  const x = width / 2,
+    z = depth / 2;
+  const out: Plot[] = [];
+  function add(use: Plot["use"], left: number, right: number, back: number, front: number) {
+    out.push({
+      use,
+      x: (left + right) / 2,
+      z: (back + front) / 2,
+      width: right - left,
+      depth: front - back,
+    });
+  }
+  function pair(use: Plot["use"], inner: number, outer: number, back: number, front: number) {
+    add(use, -outer, -inner, back, front);
+    add(use, inner, outer, back, front);
+  }
+  function access(back: number, front: number, half = doorHalfWidth) {
+    add("gate", -half, half, back, front);
+    pair("lawn", half, x, back, front);
+  }
+  if (plan === "private" || plan === "service") {
+    // Opposing gates never cross the pavement or the building envelope.
+    const opening = plan === "service" ? 3.5 : doorHalfWidth;
+    add("rear", -x, x, -z, z - 1.7);
+    add("gate", -opening, opening, z - 1.7, z);
+    pair("edge", opening, x, z - 1.7, z);
+  } else if (plan === "pocket") {
+    const seat = -z + 2.3;
+    add("rest", -x, x, -z, seat);
+    add("path", -x, x, seat, seat + 2.5);
+    access(seat + 2.5, z, 1.45);
+  } else if (plan === "walk") {
+    // A shaded U promenade with two separate entrances, one on each side
+    // of the central bed. Both connect to the same clear through walk.
+    const bed = Math.max(1.55, x * 0.28),
+      outer = bed + 2.45;
+    add("rest", -x, x, -z, -z + 2.35);
+    add("path", -x, x, -z + 2.35, -z + 5.05);
+    pair("path", bed, outer, -z + 5.05, z);
+    add("lawn", -bed, bed, -z + 5.05, z);
+    pair("lawn", outer, x, -z + 5.05, z);
+  } else {
+    // The focus is its own reserved island surrounded by >2 m of paved
+    // clearance. The court has a wider gate for play and service access.
+    const band = Math.min(z - 2.55, 6.4),
+      focus = band - 2.55;
+    const square = Math.min(x - 2.6, band + 0.25);
+    const side = Math.min(focus, square - 2.25);
+    add("focus", -side, side, -focus, focus);
+    pair("path", side, square, -focus, focus);
+    add("path", -square, square, -band, -focus);
+    add("path", -square, square, focus, band);
+    pair("lawn", square, x, -band, band);
+    add("rest", -square, square, -band - 2.2, -band);
+    pair("lawn", square, x, -z, -band);
+    add("lawn", -square, square, -z, -band - 2.2);
+    if (plan === "play") {
+      add("gate", -2.65, 2.65, band, z);
+      pair("edge", 2.65, x, band, z);
+    } else access(band, z);
+  }
+  return out;
+}
+
+/** @param lot - Metric lot; every occurrence is later owned by its pivot.
+ * @param plan - Site partition. @param seed - Drawing seed. @param step - Grade.
+ * @returns Tree sockets, benches, boundary segments and a single optional
+ * focus. No objects go on path/gate cells; the empty areas do actual work. */
+export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number): Slot[] {
+  const slots: Slot[] = [];
+  const features = garden(plan, lot.pavingWidth, lot.depth);
+  const pick = (tag: string) => dice(seed, lot.id + ":" + tag);
+  const canopy = plan === "walk" ? 8.4 : plan === "pocket" ? 5.6 : 7.2;
+  for (const [i, c] of features.entries()) {
+    const key = "garden:" + String(i);
+    const place = (
+      tag: string,
+      x: number,
+      z: number,
+      w: number,
+      d: number,
+      options: Kind[],
+      turn = 0,
+    ) => {
+      slots.push({
+        id: lot.id + ":" + key + ":" + tag,
+        at: offset(lot.at, lot.yaw, x, z),
+        width: w,
+        depth: d,
+        options,
+        step,
+        turn,
+        streetside: "square",
+      });
+    };
+    const w = c.width - 0.35,
+      d = c.depth - 0.35;
+    if (c.use === "rest") {
+      // Short benches at the rear face the activity, with an unobstructed
+      // 2.5 m walk between the benches and the nearest focus.
+      const n = w > 17 ? 3 : w > 9 ? 2 : 1;
+      for (let j = 0; j < n; j++) {
+        const centre = c.x + w * ((j + 0.5) / n - 0.5);
+        place("bench" + String(j), centre, c.z, Math.min(3, w / n), d, [{ classId: "bench" }]);
+      }
+    } else if (c.use === "focus") {
+      const civic =
+        pick("amenity") < 0.48 ? "fountain" : pick("ceremonial") < 0.47 ? "memorial" : "pergola";
+      const anchor = plan === "play" ? (pick("game") < 0.73 ? "swing" : "climbing-frame") : civic;
+      place("destination", c.x, c.z, w, d, [
+        { classId: anchor },
+        { classId: plan === "play" ? "swing" : "street-clock" },
+      ]);
+    } else if (c.use === "edge") {
+      if (w < 2.2) continue;
+      const count = Math.max(1, Math.min(5, Math.floor((w - 0.28) / 2.5 + 0.5)));
+      const pitch = Math.min(3.8, Math.floor((100 * (w - 0.28)) / count) / 100);
+      const closed = plan === "service";
+      const warm = plan === "private" && (lot.context.gothic ?? 0) < 0.5 && lot.urbanity < 0.67;
+      place("boundary", c.x, c.z, w, d, [
+        {
+          classId: "fence",
+          params: {
+            survey: "[]",
+            corner: 0,
+            rise: 0,
+            gate: false,
+            opening: 0,
+            bays: count,
+            pitch,
+            height: closed ? 1.78 : plan === "play" ? 0.9 : 1.02,
+            postStock: closed ? "metal" : warm ? "wood" : "stone",
+            picketStock: warm ? "wood" : "metal",
+            railStock: warm ? "wood" : "metal",
+            plinth: closed ? 0.36 : 0.12,
+            courses: closed ? 2 : 1,
+            blocks: closed ? 3 : 2,
+            pointed: 0,
+            arch: 0,
+            pickets: closed ? 9 : 7,
+            fill: closed ? 0.79 : 0.24,
+            trimRings: false,
+            medallions: 0,
+            damage: 0,
+            braces: false,
+          },
+        },
+      ]);
+    } else if (c.use === "lawn" && w > 2 && d > 2) {
+      const along = w > d;
+      const run = along ? w : d;
+      const n = Math.min(3, Math.max(1, Math.floor(run / (plan === "walk" ? 6.7 : 8.6))));
+      const target = Math.min(run / n, along ? d : w);
+      // Nursery cohorts are shared across skew lots rather than baking
+      // one tree or atlas for every centimetre of parcel width.
+      const radius = target > 6.5 ? 1.9 : target > 4.4 ? 1.3 : 0.9;
+      for (let j = 0; j < n; j++) {
+        const at = run * ((j + 0.5) / n - 0.5);
+        const plant: Kind[] = [];
+        if (target >= 3.1 && (plan === "walk" || pick(key + ":" + String(j)) > 0.23))
+          plant.push({
+            classId: "tree",
+            params: {
+              height: canopy,
+              radius,
+              depth: 0.85,
+              lean: 0,
+              windsweep: 0,
+              trunkRadius: 0.19,
+              crownBase: 0.39,
+              rootExposure: 0,
+              rootCount: 0,
+            },
+          });
+        plant.push({
+          classId: "shrub",
+          params: {
+            height: 0.82,
+            radius: 0.85,
+            depth: 0.79,
+            canes: 7,
+            forks: 3,
+            leaves: 8,
+            density: 0.95,
+            bladeLength: 156,
+            flowers: 0.05,
+            berries: 0,
+            lean: 0.04,
+            variation: 0.17,
+          },
+        });
+        place(
+          "shade" + String(j),
+          c.x + (along ? at : 0),
+          c.z + (along ? 0 : at),
+          along ? run / n : w,
+          along ? d : run / n,
+          plant,
+        );
+      }
+    }
+  }
+  return slots;
+}

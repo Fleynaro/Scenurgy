@@ -12,7 +12,8 @@ type Kind = "flat" | "bay" | "balcony" | "loggia";
  * opening, while a projecting oriel preserves the original sill and lintel elevations. */
 export function aperture(wall: Wall, rough: Cut, i: number): { cut: Cut; kind: Kind } {
   const { d, p, edge } = wall;
-  if (rough.door) return { cut: rough, kind: "flat" };
+  if (rough.door || (p.groundUse !== "auto" && edge.floor === 0))
+    return { cut: rough, kind: "flat" };
   // A 0.85 m passage plus at least 300 mm of sidelight must fit. A floor at grade
   // needs no suspended deck. Oriel windows are possible even on the ground floor.
   const access = edge.floor > 0 && rough.width >= 1.15;

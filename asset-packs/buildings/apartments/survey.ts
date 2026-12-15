@@ -21,7 +21,8 @@ function absolute(wing: Wing, [x, y, z]: V): V {
  * @param wing - Single upright frame. Move both visual and physical stock. A yaw
  * about site Y composes by addition because Draft applies its yaw last. */
 function attach(site: Draft, local: Draft, wing: Wing) {
-  for (const [id, g] of local.groups) site.group(id, g.type, absolute(wing, g.position), g.parent);
+  for (const [id, g] of local.groups)
+    site.group(id, g.type, absolute(wing, g.position), g.parent, g.windowUse);
   placeGalleryMotion(site, local, [wing.center[0], 0, wing.center[1]], wing.yaw);
   const rotate = { ...wing, center: [0, 0] as Point };
   for (const s of local.shapes) {

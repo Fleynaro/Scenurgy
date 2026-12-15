@@ -83,7 +83,9 @@ export async function preview(
     // Compact shells omit individual ShopWindow groups. Retain their authored
     // street-display use instead of changing occupancy when a tower gets taller.
     ({ center }) =>
-      p.storefront > 0 && center[1] < p.storeyHeight ? "retail" : programs[p.purpose],
+      p.groundUse === "auto" && p.storefront > 0 && center[1] < p.storeyHeight
+        ? "retail"
+        : programs[p.purpose],
   );
   const detail = inspectJoinery(d, quality);
   const meshes = detail.batches.map((batch): GalleryMesh => {

@@ -52,6 +52,8 @@ export function streetFinish(r: ResolveRequest): Values {
         light: cast ? 0xffdfad : future > 0.6 ? 0xbfeaff : 0xfff3df,
         emission: future > 0.6 ? 0.45 : 0.15,
       };
+    case "fence":
+      return { ...coating, wood, stone: cast ? 0x8c8279 : 0x888b89 };
     case "bench":
       return {
         ...coating,
@@ -75,8 +77,10 @@ export function streetFinish(r: ResolveRequest): Values {
         hood: false,
         paint: metal,
         wallStock: cast ? "wood" : "metal",
-        walls: 12,
-        rings: 1,
+        walls: cast ? 12 : 10,
+        rings: cast ? 1 : 0,
+        liner: cast,
+        seams: cast ? 0.13 : 0,
         radius: 0.21,
         height: 0.76,
       };

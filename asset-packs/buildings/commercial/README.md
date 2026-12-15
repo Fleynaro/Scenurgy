@@ -114,3 +114,20 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Commercial · Helix Exchange**
 
 ![Commercial, Helix Exchange, rendered in the asset inspector](../previews/hd/commercial.jpg)
+
+
+### Street-level use and distant elevations
+
+`groundUse` affects only the ground storey. `auto` retains the original gallery design.
+`private` raises the sill above one metre; `service` reduces exposed glass further.
+`lobby`, `hospitality` and `retail` change the public elevation's glazing and
+room assignment. Returns and rear walls do not inherit a shopfront. This
+distinguishes a mixed-use address from a fully commercial building; it
+does not create an accessible shop or replace modeled floor plans.
+
+The [course calculator](../courses.ts) supplies the native openings and
+the horizon with one pitch, pane width fraction and sill/header pair per
+storey type. The distant representation repeats that regular module on
+one trapezoid per face. It omits the door, balcony projections, individual
+partition stops and the shape of corner returns. No extra triangle per
+window or texture per building is needed.

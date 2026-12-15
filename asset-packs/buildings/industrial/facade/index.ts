@@ -1,3 +1,4 @@
+import { tieDepth } from "../../courses";
 import type { Draft, Finish } from "../../houses/draft";
 import { cladding } from "../materials";
 import type { Hall } from "../plan";
@@ -96,7 +97,7 @@ function tie(e: Elevation, floor: number): number {
     id,
   } = e;
   const key = "tie" + String(floor);
-  const height = 0.22 + 0.14 * p.brutalist + 0.055 * p.soviet;
+  const height = tieDepth(p);
   const top = (floor + 1) * p.storeyHeight;
   const width = e.start + e.length + e.end,
     u = width / 2 - e.start;

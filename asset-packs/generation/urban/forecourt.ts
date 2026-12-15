@@ -1,6 +1,8 @@
 import { makeBeveledBox } from "@scenurgy/base-pack";
 import { parseLocalId } from "@scenurgy/contracts";
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { garden, plans } from "./garden";
+import { aggregate } from "../terrain/aggregate";
+import type { GalleryMesh, GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import type { Provider, ResolveRequest } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
 
@@ -13,9 +15,13 @@ export const pavementRise = 0.23;
  * @returns Native graded kerb and paving courses. They are disjoint strips
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
-  const { width, depth, rise } = r.params ?? {};
+  const { width, depth, rise, layout, apron, skew, side } = r.params ?? {};
+  const style = plans.find((n) => n === layout);
+  const pull = typeof apron === "number" ? apron : 0;
   if (
-    Object.keys(r.params ?? {}).some((k) => !["width", "depth", "rise"].includes(k)) ||
+    Object.keys(r.params ?? {}).some(
+      (k) => !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
+    ) ||
     typeof width !== "number" ||
     typeof depth !== "number" ||
     typeof rise !== "number" ||
@@ -25,7 +31,22 @@ function forecourt(r: ResolveRequest) {
     depth < 1 ||
     depth > 45 ||
     rise < 0.05 ||
-    rise > 0.25
+    rise > 0.25 ||
+    ((side !== undefined || skew !== undefined) &&
+      (layout !== undefined ||
+        (side !== 1 && side !== -1) ||
+        typeof skew !== "number" ||
+        !Number.isFinite(skew) ||
+        Math.abs(skew) > Math.min(depth, width - 0.8))) ||
+    ((layout !== undefined || apron !== undefined) &&
+      (!style ||
+        !Number.isFinite(pull) ||
+        pull < 2 ||
+        pull > 7 ||
+        width < 12 ||
+        depth - pull < 12 ||
+        ((style === "play" || style === "square" || style === "walk") &&
+          (depth - pull < 19 || width < 21))))
   )
     return rejection(
       r,
@@ -35,6 +56,7 @@ function forecourt(r: ResolveRequest) {
   const historic = r.context?.era === "medieval";
   const widthOfKerb = historic ? 0.22 : 0.28;
   const meshes: GalleryMesh[] = [];
+  let soil: GallerySurfaceMap | undefined;
   const courses = r.lod === 2 ? 1 : Math.min(8, Math.max(1, Math.round(width / 3.5)));
   function strip(
     name: string,
@@ -43,6 +65,7 @@ function forecourt(r: ResolveRequest) {
     z: number,
     colour: readonly [number, number, number],
     kerb: boolean,
+    turf = false,
   ) {
     const id = parseLocalId(name, "/paving");
     const block = makeBeveledBox({
@@ -50,14 +73,46 @@ function forecourt(r: ResolveRequest) {
       slot: id,
       size,
       materialScale: 1,
-      radius: r.lod === 2 ? 0 : 0.012,
+      // Internal courses meet on a shared plane. At neighbourhood LOD,
+      // cutting a bevel along each hidden edge wastes most of a pad's faces.
+      radius: side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
       steps: 1,
       pose: { position: [x, size[1] * 0.5, z], rotation: [0, 0, 0, 1] },
     });
+    if (typeof side === "number" && typeof skew === "number") {
+      // The two vertices of the outer end sit on the measured street
+      // line. The four cap normals follow the shear, not the source box.
+      const slope = skew / size[2],
+        len = Math.hypot(1, slope);
+      for (let i = 0; i < block.positions.length; i += 3) {
+        if (Number(block.positions[i]) * side <= 0) continue;
+        if (Number(block.positions[i + 2]) * skew < 0)
+          block.positions[i] = Number(block.positions[i]) - side * Math.abs(skew);
+        if (Number(block.normals[i]) * side > 0.99) {
+          block.normals[i] = side / len;
+          block.normals[i + 2] = -slope / len;
+        }
+      }
+    }
+    let grass: GallerySurfaceMap | undefined;
+    if (turf && r.lod < 2) {
+      const uv: number[] = [];
+      for (let i = 0; i < block.positions.length; i += 3)
+        uv.push(Number(block.positions[i]) / 3.2, Number(block.positions[i + 2]) / 3.2);
+      // One local copy per bed assembly. Never retain a transferred texture.
+      if (!soil) soil = aggregate("soil", uv);
+      grass = { ...soil, uv: new Float32Array(uv) };
+    }
     meshes.push({
       part: id,
-      material: kerb ? "paving-edge" : "paving",
-      stock: kerb ? "stone" : historic ? "ashlar" : "paving",
+      material: turf ? "garden-soil" : kerb ? "paving-edge" : "paving",
+      ...(turf
+        ? grass
+          ? { surfaceMap: grass }
+          : {}
+        : {
+            stock: kerb ? ("stone" as const) : historic ? ("ashlar" as const) : ("paving" as const),
+          }),
       color: colour,
       metallic: 0.01,
       roughness: kerb ? 0.75 : 0.88,
@@ -67,13 +122,44 @@ function forecourt(r: ResolveRequest) {
       surfaces: block.surfaces.map((s) => ({ ...s, part: id })),
     });
   }
+  if (typeof side === "number" && typeof skew === "number") {
+    strip("return", [width, rise, depth], 0, 0, [0.59, 0.605, 0.606], false);
+    return assetResult(r, "base.public-paving", { width, depth, rise, skew, side }, meshes, 0, {
+      x: 0,
+      y: 0,
+      z: 0,
+    });
+  }
+  if (style) {
+    const plots = garden(style, width, depth - pull);
+    for (const [i, p] of plots.entries()) {
+      const planted = p.use === "lawn" || (p.use === "edge" && style !== "service");
+      const colour = planted
+        ? ([0.21, 0.34, 0.112] as const)
+        : p.use === "focus" && style === "play"
+          ? ([0.51, 0.33, 0.21] as const)
+          : p.use === "rest"
+            ? ([0.42, 0.43, 0.4] as const)
+            : ([0.59, 0.57, 0.52] as const);
+      strip(
+        p.use + String(i),
+        [p.width, rise, p.depth],
+        p.x,
+        p.z - pull / 2,
+        colour,
+        false,
+        planted,
+      );
+    }
+  }
   const pitch = width / courses;
+  const approach = style ? pull : depth;
   for (let i = 0; i < courses; i++) {
     strip(
       "flag" + String(i),
-      [pitch, rise, depth - widthOfKerb],
+      [pitch, rise, approach - widthOfKerb],
       (i + 0.5) * pitch - width * 0.5,
-      -widthOfKerb * 0.5,
+      (depth - approach - widthOfKerb) * 0.5,
       historic ? [0.65, 0.57, 0.44] : [0.59, 0.605, 0.606],
       false,
     );
@@ -86,11 +172,18 @@ function forecourt(r: ResolveRequest) {
     historic ? [0.42, 0.39, 0.33] : [0.36, 0.39, 0.4],
     true,
   );
-  return assetResult(r, "base.public-paving", { width, depth, rise }, meshes, 0, {
-    x: 0,
-    y: 0,
-    z: 0,
-  });
+  return assetResult(
+    r,
+    "base.public-paving",
+    { width, depth, rise, ...(style && { layout: style, apron: pull }) },
+    meshes,
+    0,
+    {
+      x: 0,
+      y: 0,
+      z: 0,
+    },
+  );
 }
 export const pavingProvider: Provider = {
   id: "base.public-paving",

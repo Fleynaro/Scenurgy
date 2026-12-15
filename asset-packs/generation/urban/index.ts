@@ -13,3 +13,5 @@ export { clearWalk, doorHalfWidth, pockets } from "./pockets";
 export { directTraffic } from "./traffic";
 export { relative } from "./metric";
 export type { RoadPiece } from "./types";
+
+export { garden, openUse, groundUse, gardenStock, plans } from "./garden";

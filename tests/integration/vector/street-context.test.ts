@@ -69,7 +69,12 @@ describe("Function, not loose props on the walking line", () => {
     const a = await demand(false),
       b = await demand(true);
     let trees = 0;
-    const platform = [...a.values()].find((i) => i.classId === "shelter");
+    const platform = [...a.values()].find(
+      (i) =>
+        i.classId === "shelter" &&
+        i.at.z < 256 &&
+        (a.get(i.id.slice(0, -":platform".length) + ":stop")?.at.z ?? 0) > 256,
+    );
     if (!platform) throw Error("No collector platform");
     const group = platform.id.slice(0, -":platform".length);
     const marker = a.get(group + ":stop"),

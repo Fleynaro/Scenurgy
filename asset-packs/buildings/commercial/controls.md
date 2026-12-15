@@ -87,6 +87,7 @@ The gallery adds three fields under Representation. `lod` selects near, mid or f
 
 | Key           | Meaning                | Domain                                         | Editor step | Default |
 | ------------- | ---------------------- | ---------------------------------------------- | ----------- | ------- |
+| `groundUse` | Ground floor use | auto, private, retail, hospitality, lobby, service | | `auto` |
 | `glazing`     | Window area            | 0…1                                            | 0.01        | `0.65`  |
 | `rhythm`      | Bay frequency          | 0…1                                            | 0.01        | `0.5`   |
 | `curtainWall` | Continuous glazing     | 0…1                                            | 0.01        | `0.25`  |

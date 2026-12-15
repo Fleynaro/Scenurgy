@@ -1,3 +1,4 @@
+import { apartmentCourse, housingTier } from "../../courses";
 import type { Draft, Finish, V } from "../../houses/draft";
 import { deck } from "../interior/plan";
 import type { Apartment } from "../parameters";
@@ -116,7 +117,7 @@ export class Wall {
     // Reserve space for decks, internal routes and the roof, then progressively share
     // connected wall and frame stock. Extremely tall wings use continuous ribbon windows.
     const count = edge.count ?? 0;
-    this.tier = count > 650 ? 3 : count > 265 ? 2 : count > 135 ? 1 : 0;
+    this.tier = housingTier(count);
     this.skin = this.tier >= 2 && edge.floor > 0 && d.level === 2;
     d.group(
       edge.id,
@@ -226,6 +227,26 @@ export class Wall {
       );
       return;
     }
+    // Large city blocks can use far stock even at walking distance. Keep
+    // the shopfront legible with sheet profiles rather than solid extrusions.
+    if (
+      this.d.level === 2 &&
+      this.edge.floor === 0 &&
+      !solid &&
+      (type === "Mullion" || type === "Transom" || type === "WindowFrame")
+    ) {
+      this.sheet(
+        parent,
+        parent + "." + key,
+        type,
+        finish,
+        [center[0], center[1], center[2] + size[2] / 2],
+        size[0],
+        size[1],
+        0,
+      );
+      return;
+    }
     this.d.box(parent + "." + key, type, finish, this.at(...center), size, {
       parent,
       rotateY: this.yaw,
@@ -304,40 +325,23 @@ export function cuts(wall: Wall): Cut[] {
       repeats: 1,
     });
   }
-  // Blend punched apertures into curtain modules, down to a 60 mm shoe and 240 mm
-  // head rail (220 mm slab plus a 20 mm joint). Smaller apertures leave an opaque
-  // spandrel. Vertical and horizontal proportions vary independently of module density.
-  const glass = p.curtainWall;
-  const tall = Math.max(p.modern, p.scifi, p.gothic, p.haussmann);
-  const sill = (0.99 - 0.36 * p.glazing - 0.21 * tall) * (1 - glass) + 0.06 * glass;
-  // Reserve extra depth in the lintel for a hood mould when arch influence is high.
-  const arch = p.ornament * Math.max(p.roman, p.gothic, p.artNouveau, p.russian);
-  const head =
-    wall.height - 0.02 - (0.56 - 0.25 * p.glazing - 0.2 * tall + 0.2 * arch) * (1 - glass);
-  const ratio =
-    (0.33 + 0.43 * p.glazing + 0.12 * Math.max(p.modern, p.constructivism)) * (1 - glass) + glass;
-  // Increase clear span by combining modules in larger blocks. One curtain unit can still
-  // contain many lights, independent of the number of separate holes in its supporting wall.
-  // Pronounced ribs support closer, narrower vertical modules in the wall.
-  // Soften the density reduction instead of broadening a whole room to office scale.
-  const residential = 4.65 - 2.3 * p.rhythm;
-  // The ordinary 300 mm pier allowance tapers away under a continuous screen.
-  const dense = Math.max(0, (p.fins - 0.2) / 0.8);
-  const pitch =
-    (residential + 0.3 * (1 - dense)) *
-    (1 + (0.3 * tier + 0.08 * tier * tier) * (1 - 0.92 * dense));
+  const { glass, sill, head, fraction, pitch, grouped } = apartmentCourse(
+    p,
+    tier,
+    edge.floor === 0,
+    edge.entrance !== undefined,
+  );
   /** @param lo - Start of free span.
    * @param hi - End of span. 0.90 m accommodates a 600 mm light and two 150 mm reveals. */
   function fill(lo: number, hi: number): void {
     const span = hi - lo;
     if (span < 0.9) return;
-    const count = tier === 3 ? 1 : Math.max(1, Math.round(span / pitch)),
+    const count = grouped ? 1 : Math.max(1, Math.round(span / pitch)),
       step = span / count;
     const reveal = 0.15 - 0.117 * glass + 0.1 * p.fins;
     // A ribbon spanning N rooms has N−1 full room pitches plus the glazed part
     // of one pitch. The remaining opaque width is distributed among the main ribs.
-    const repeats = tier === 3 ? Math.max(1, Math.round(step / residential)) : 1;
-    const fraction = ratio * (1 - 0.22 * p.fins * (1 - glass));
+    const repeats = grouped ? Math.max(1, Math.round(step / pitch)) : 1;
     const width = Math.min(step - 2 * reveal, Math.max(0.6, step * (1 - (1 - fraction) / repeats)));
     for (let i = 0; i < count; i++) {
       result.push({

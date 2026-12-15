@@ -1,3 +1,4 @@
+import { houseCourse } from "../../courses";
 import type { Draft, Finish, V } from "../draft";
 import type { House } from "../parameters";
 import { partitionStops } from "../interior";
@@ -195,17 +196,7 @@ export function openings(wall: Wall): Opening[] {
     // Fold the leaf flat onto the positive pier. The setback also clears the casing and handle.
     stops.push([centre - radius - 0.12, centre + radius + (p.interior ? p.doorWidth : 0) + 0.12]);
   }
-  // Modern glazing reaches lower toward the floor. Gothic windows gain height at the head.
-  // Leave at least 0.3 m above for framing plus a floor edge and 0.24 m below for a sill.
-  const contemporary = Math.max(p.modern, p.scifi);
-  const sill = 0.98 - 0.32 * p.glazing - 0.42 * contemporary;
-  const head = p.storeyHeight - (0.75 - 0.25 * p.glazing - 0.2 * Math.max(p.gothic, contemporary));
-  // Pitch varies independently from the glass fraction. A 0.26 m edge reveal keeps two
-  // neighbours' extended sills separate even at the maximum requested glazing ratio.
-  // On larger blocks increase the nominal pitch with frontage, up to 5.85 m.
-  // The room boundaries still override pitch and keep narrow rooms independently glazed.
-  const pitch = (compact ? 5.85 : 4.9) - (compact ? 0.4 : 2.55) * p.rhythm;
-  const fraction = Math.min(0.9, 0.32 + 0.43 * p.glazing + 0.19 * contemporary);
+  const { sill, head, pitch, fraction } = houseCourse(p, compact);
   /** @param lo - Start of a free run. @param hi - End of the same run, both in local metres. */
   function fill(lo: number, hi: number): void {
     const span = hi - lo;

@@ -209,6 +209,11 @@ export function frontage(wall: Elevation, door: Opening): void {
 export function awning(wall: Elevation, cut: Opening, index: number): void {
   const { edge, p, d } = wall;
   if (edge.floor !== 0 || !p.awnings || edge.passage !== undefined) return;
+  if (
+    p.groundUse !== "auto" &&
+    (edge.entrance === undefined || (p.groundUse !== "retail" && p.groundUse !== "hospitality"))
+  )
+    return;
   // A shared porch already shelters the glass. Do not intersect the shafts
   // or double up horizontal stock by adding a second awning in that space.
   if (edge.entrance !== undefined && p.columns > 0) return;

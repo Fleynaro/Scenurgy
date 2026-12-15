@@ -168,8 +168,25 @@ function controls(r: ResolveRequest, stock: Stock): Values {
   const steps = sample("steps");
   const glazed = unit(0.09 + 0.81 * sample("skin") + 0.14 * future - 0.28 * historic);
   const stockFinish = envelope(sample, cost, historic, royal, future);
+  // Shell glass must not reveal an empty floor plate when the observer
+  // disables room shaders. A pinned transparency or modeled room still wins.
+  const shell = r.params?.interior !== true;
+  const shop =
+    r.params?.purpose === "shop" ||
+    r.params?.purpose === "mall" ||
+    r.params?.purpose === "market" ||
+    Number(r.params?.storefront) > 0;
+  const streetUse = r.params?.groundUse ?? (shop ? "retail" : r.frontage);
+  // A courtyard of flats and a bank can share masonry, but not window
+  // proportions. One seeded exposure per property keeps the building legible
+  // when demand order, observer tier or the number of visible floors changes.
+  const street = unit(
+    0.12 + 0.67 * sample("exposure") + 0.1 * cost + 0.13 * future - 0.19 * historic,
+  );
+  const picture = Math.max(0, street - 0.6) / 0.4;
   const vertical = {
     ...stockFinish,
+    ...(shell && { glassOpacity: 1 }),
     taper: shoulder * (0.42 + 0.58 * high),
     setbacks: steps < 0.34 ? 0 : 2 + Math.floor(sample("tiers") * 4),
     roundness: 0.18 + 0.72 * sample("bevel"),
@@ -208,6 +225,7 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         accentColour: stockFinish.accentColour,
         trimColour: stockFinish.trimColour,
         rhythm: 0.2 + 0.58 * sample("fenestration"),
+        glazing: unit(0.12 + 0.49 * street + 0.12 * future),
         classical: royal,
         shutters: 0.77 * historic,
         chimney: 0.75 * historic,
@@ -223,21 +241,49 @@ function controls(r: ResolveRequest, stock: Stock): Values {
       shape = {
         ...vertical,
         classical: royal,
+        groundUse: streetUse ?? "private",
+        // Most homes have operable, punched lights. Reserve broader glass
+        // and low sills for the high-exposure tail, not every modern lot.
+        glazing: unit(0.06 + 0.55 * street + 0.09 * future),
+        curtainWall: 0.45 * picture * picture,
+        rhythm: 0.36 + 0.6 * sample("bays"),
         facets: 2,
         footprint: sample("corner") < 0.29 ? "soft" : sample("curve") < 0.13 ? "oval" : "bar",
         roof: retainStyle ? "auto" : crown < 0.13 ? "hip" : crown < 0.29 ? "mansard" : "flat",
         storeyHeight: 2.88 + 0.3 * sample("ceiling") + 0.25 * cost,
         floors: 3 + Math.floor(8 * sample("height")),
-        balconies: 0.04 + 0.45 * sample("projection"),
+        balconies: 0.03 + 0.26 * sample("projection"),
         balconyDepth: 0.76,
         towerCap: 0.41 * royal,
-        loggias: 0.43 * sample("loggia"),
+        loggias: 0.21 * sample("loggia"),
       };
       break;
     case "commercial": {
       const corner = sample("corner");
+      const groundUse = streetUse ?? "lobby";
+      const display = groundUse === "retail" || groundUse === "hospitality";
+      const purpose =
+        r.params?.purpose ??
+        (groundUse === "hospitality"
+          ? "hotel"
+          : groundUse === "service" && sample("laboratory") > 0.6
+            ? "laboratory"
+            : sample("public") < 0.17
+              ? "civic"
+              : "office");
+      // The public hall of a civic block reads as masonry; an office tower
+      // can still choose either a ribbon screen or individually framed bays.
+      const fullHeight = purpose === "office" || purpose === "bank";
+      const transparent = unit((fullHeight ? 0.84 : 0.42) * glazed + 0.12 * future + 0.09 * cost);
       shape = {
         ...vertical,
+        purpose,
+        groundUse,
+        storefront: display ? 0.68 + 0.28 * sample("shopfront") : 0,
+        awnings: display && historic < 0.7 ? 0.18 + 0.41 * sample("awning") : 0,
+        signage: display ? 0.52 + 0.4 * sample("nameplate") : groundUse === "lobby" ? 0.21 : 0,
+        glazing: unit(0.19 + 0.74 * transparent),
+        curtainWall: fullHeight ? 0.91 * transparent * transparent : 0.15 * transparent,
         baroque: royal,
         columns: royal * 0.65,
         luxury: cost,
@@ -260,7 +306,7 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         crownSpan: 0.57 + 0.42 * sample("pavilion"),
         storeyHeight: 3.33 + 0.68 * sample("ceiling") + 0.3 * cost,
         belly: -0.52 * sample("pinch") * high,
-        windowStyle: glazed < 0.32 ? "punched" : glazed > 0.65 ? "ribbon" : "auto",
+        windowStyle: transparent < 0.36 ? "punched" : transparent > 0.7 ? "ribbon" : "auto",
         floors: 4 + Math.floor(23 * sample("height")),
         canopy: 0.27,
         technology: 0.2 + 0.56 * future + 0.15 * cost,
