@@ -65,3 +65,11 @@ divided by the width at ground level. Interpolate `u * courseWidth` and
 window columns, or the upper floors shrink vertically. Solid stock uses
 unit widths; pages with no taper omit the channel entirely. See the
 [measured course tests](../../tests/unit/vector-window-courses.test.ts).
+
+### Medieval trade fronts
+
+Use `context: { era: "medieval", tradition: "timber-merchant" }` with
+an inhabited area and ordinary roads. [Trade frontages](urban/README.md#timber-streets)
+occupy dry, level approaches; they do not start a historical town from an
+isolated appearance setting. [Stock eligibility](resolver/README.md#period-restrictions)
+is independent of architectural style. [Examples and limits](../../docs/MEDIEVAL_SETTLEMENTS_HANDOFF.md).

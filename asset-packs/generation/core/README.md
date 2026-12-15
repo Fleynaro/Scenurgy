@@ -24,3 +24,8 @@ are tested before clipping; edge contact alone consumes no land. Exact
 requirements retain the authored source, and indivisible incompatible rail
 lines are refused before page publication. The extra boundary index is absent
 in worlds without medieval regions.
+
+The optional context key `tradition` follows ordinary scope and priority rules.
+Only `timber-merchant` is currently admitted; it has no power to change era.
+An omitted value inherits. An unknown name is an input error, not a silent
+fallback to another architectural style.

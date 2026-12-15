@@ -30,3 +30,9 @@ test-created outlines or designer names.
 [Era scope](era.test.ts) contrasts a mixed inspection catalog with a protected
 exterior, exact pin and street provenance, narrow intersections and legitimate
 modern neighbours. Run it with `npx vitest run tests/integration/vector/era.test.ts`.
+
+- [Timber Merchant Town](timber-town.test.ts): verify two seeds, signed
+  neighbour order, cropped ownership, actual door and yard lanes, overhead
+  ridge heights, incompatible stock and the 16 MiB prepared packet limit.
+  Run the separate browser check with
+  `SCENURGY_URBAN_QA=1 npx playwright test tests/browser/timber-town.spec.ts --workers=1`.

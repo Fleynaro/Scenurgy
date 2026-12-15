@@ -142,10 +142,12 @@ function values(value: unknown, source: string): Values {
 
 function context(value: unknown, source?: string): Context {
   const o = plain(value, "context", source);
-  keys(o, ["era", ...AXES], source);
+  keys(o, ["era", "tradition", ...AXES], source);
   const entries: [string, string | number][] = [];
   if (o.era !== undefined)
     entries.push(["era", select(o.era, ["medieval", "modern", "scifi"], "era", source)]);
+  if (o.tradition !== undefined)
+    entries.push(["tradition", select(o.tradition, ["timber-merchant"], "tradition", source)]);
   for (const axis of AXES)
     if (o[axis] !== undefined) entries.push([axis, num(o[axis], [0, 1], axis, source)]);
   return Object.freeze(Object.fromEntries(entries));

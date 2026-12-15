@@ -42,3 +42,9 @@ component is rejected, not repaired silently. House and rural providers check
 their own low-level controls, while the [land survey](../core/era.ts) protects
 the entire placement. This is a trusted-provider capability contract, not
 geometry recognition for arbitrary third-party assets.
+
+[Timber stock](timber.ts) supplies `merchant-house`, `coaching-inn` and
+`market-stall` in a medieval exterior. Its profile is shared by full stock
+and horizon massing. Use `timberAccess(params)` for local door, obstruction,
+passage and court coordinates. Transform those by the occurrence yaw and
+position; the centre of an asymmetric yard is not the front door.

@@ -125,3 +125,9 @@ patches without generating or saving a world.
 native workers, a JSON round trip, camera controls and real keyboard
 movement. Run the [opt-in matrix](../../docs/URBAN_WORLDS_EDITOR_QA.md)
 for uncropped comparisons and the corresponding page budgets.
+
+[Timber Merchant Town](timber-town.spec.ts) is also opt-in via
+`SCENURGY_URBAN_QA=1`. It verifies two real editor starts, one through
+JSON export and re-import, and a deliberately incompatible replacement
+for the well. Switching to global context before generating checks that
+the failure reselects the originating feature, not just the last edit.

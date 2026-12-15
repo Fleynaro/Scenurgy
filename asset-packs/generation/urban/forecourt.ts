@@ -30,6 +30,10 @@ function forecourt(r: ResolveRequest) {
     isolatedWalk,
     landing,
   } = r.params ?? {};
+  // Medieval access uses full ashlar courses only. A contemporary
+  // driveway, garden or play layout is not a compatible paving profile.
+  if (r.strictEra === "medieval" && layout !== undefined)
+    return rejection(r, "conflict", "Medieval public paving requires bare stone courses.");
   const style = plans.find((n) => n === layout);
   const home = layout === "garden-home";
   const verge = layout === "verge";
@@ -310,6 +314,7 @@ function forecourt(r: ResolveRequest) {
 }
 export const pavingProvider: Provider = {
   id: "base.public-paving",
+  eras:["medieval"],
   classes: ["public-paving"],
   build: (r) => Promise.resolve(forecourt(r)),
 };

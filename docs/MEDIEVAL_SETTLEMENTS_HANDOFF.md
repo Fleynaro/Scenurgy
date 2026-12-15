@@ -3,27 +3,36 @@
 [Urban Worlds, phase two](URBAN_WORLDS_PLAN.md#phase-two-medieval-settlements-and-era-boundaries) ·
 [Vector World](VECTOR_WORLD_GENERATION_PLAN.md)
 
-**Design only.** Start after modern acceptance on the same branch. The stock
-audit is at `a6277e48`; the checks below are proposed, not passed. The aim is
-three editable town profiles and a rural control, not four replicas. References
-show spatial relationships. Later restorations are not a period specification.
+**First implemented exterior: Timber Merchant Town.** Select it under
+[Example](../apps/client/generation/examples.ts) in the vector editor.
+The fork and market route are ordinary editable lines, with a **single
+pinned inn** and a well at the fork. The adjoining frontages, leases,
+counters, awnings and other inns come from the seed and site. The inn
+has a side passage into the yard, not a simulated interior. The original
+stock audit below is dated `a6277e48`; the other two urban traditions and
+the rural comparison remain design targets. References demonstrate spatial
+relationships, not a prescription to copy later restorations.
 
 ## What the author controls
 
-| Input | Reading in the proposed planner |
+| Input | Current behaviour and scope |
 | --- | --- |
 | Existing `era`, Auto / inherit | Resolve each axis by scope and priority; equal-rank disagreements report their sources. An effective `medieval` sets eligibility before layout, provider scoring and fallback. Preserve unrelated modern maps. |
-| **Proposed** `tradition`: Auto, `timber-merchant`, `warm-masonry`, `fortified` | Independent of era. Expand to editable biases for plots, routes, fronts and landmarks, not a single builder switch. Auto chooses once per town from seed, stable identity and site, never per page or lot. |
+| `tradition`: Auto / inherit, `timber-merchant` | Independent of era. The trade layout applies in effective medieval context only. Omission inherits; an unstyled medieval world retains ordinary period houses and inns. Other traditions are not admitted yet. |
 | Existing `city`, `district`, `settlement`, `road`, `field` and water features | Place town, neighbourhood, village, approach and working land separately. Reserve streets, gates, courts and water before parcel infill. A village is a settlement scale, not a fourth tradition. |
 | Existing 0–1 axes | `density:0` prevents automatic development. `urbanDetail:0` removes optional dressing, not access. `cost`, `royal` and `gothic` bias eligible details only. `warmth`/`snow` affect cover, `cultivation` field use, `plantCover` growth. Zero is not Auto. |
 
-The [context type](../asset-packs/generation/contracts.ts) is more permissive
-than [map validation](../asset-packs/generation/core/admission.ts): the proposed
-key is **not** accepted today. Add it together with
-[inheritance](../asset-packs/generation/core/prepare.ts),
-[Inspector](../apps/client/generation/Inspector.tsx) and
-[prompt instructions](../tools/world-prompt/instructions.ts). Round-trip
-omission and explicit overrides. Never infer the era from a style slider.
+[Map validation](../asset-packs/generation/core/admission.ts) and the
+[Inspector](../apps/client/generation/Inspector.tsx) accept the same setting;
+[context inheritance](../asset-packs/generation/core/prepare.ts) resolves
+it independently from era. Never infer era from an architectural slider.
+To reproduce the first contrast, choose seed 1877, then 4247 on the same
+drawing (page 0:0, single page, Near, HD; camera Street or Aerial).
+The [editor smoke](../tests/browser/timber-town.spec.ts) exercises both
+starts and the incompatible `Guild-well` edit. The [signed page test](../tests/integration/vector/timber-town.test.ts)
+checks a crop across west and east owners, reversed request order,
+the street and inn approaches, native packet bytes and matching ridge heights.
+These are geometry and worker checks, not NPC navigation or a long flight.
 
 ## Evidence and checks for the starting worlds
 
@@ -39,6 +48,15 @@ civic frontage. Its Renaissance town hall front and later arcade are not default
 2. Measure unequal frontages. Check a masonry base, braced upper storey and
    gable silhouette from the lane; braces must frame rather than cover windows.
    Reject an uninterrupted row of identical chalet fronts.
+
+**What still looks wrong in the first two starts:** the light stone kerb
+keeps the same broad, straight section from a narrow lane to the market.
+Some backlands are bare, and in the 4247 overhead a secondary lane stops
+short of the market. Do not assume every side route connects. Next, vary
+the section by use, separate pedestrian market surfacing from cart tracks,
+and reserve *accessible* service yards and gardens instead of placing
+ornaments in every empty triangle. The current checks establish exterior
+door clearance, not a navigable interior or a complete street graph.
 
 ### Warm masonry hilltown
 
@@ -77,20 +95,20 @@ buildings, a church and a millpond. The standing cottages are later additions.
    water edge and dry approach; remove the water in a paired case and reject
    a required watermill rather than substituting a windpump.
 
-## Reuse versus gaps in the exterior pipeline
+## Original stock audit and outstanding composition work
 
 | Existing evidence | Missing composition or capability to verify before reuse |
 | --- | --- |
-| [Old market house](../asset-packs/buildings/houses/examples.ts), [facade relief](../asset-packs/buildings/commercial/facade/relief.ts), [building resolver](../asset-packs/generation/resolver/buildings.ts) | `tavern` adapts a house. Add a working inn yard and shop-facing frontage, independent stall/awning with wares and pictorial hanging sign. A commercial hall or numbered direction blade is not that streetside kit. |
+| [Old market house](../asset-packs/buildings/houses/examples.ts), [facade relief](../asset-packs/buildings/commercial/facade/relief.ts), [building resolver](../asset-packs/generation/resolver/buildings.ts) | `tavern` adapts a house. The [merchant kit](../asset-packs/buildings/merchant/README.md) now has a separate usable yard, shop frontage, independent stall, awning, goods and pictorial signs. A commercial hall or numbered direction blade is not that streetside kit. |
 | [Stone, clay and gravel sections](../asset-packs/routes/roadway/section.ts), [pedestrian tracks](../asset-packs/routes/pedestrian/README.md), [fences](../asset-packs/streetscape/fence/README.md) | Join graded lanes, thresholds and sheltered courts. A plot gate does not supply a passable gatehouse, tower joins, parapet stair or continuous walkable wall. Reserve these before houses, not as decorations. |
 | [Draw well](../asset-packs/rural-stock/draw-well/README.md), [trough](../asset-packs/rural-stock/stock-trough/README.md), [mill and forge shells](../asset-packs/buildings/industrial/examples.ts) | [Modern farm placement](../asset-packs/generation/urban/homestead.ts) excludes medieval use. Plan row plots, longhouse/byre and workyard access separately. A mill shell alone establishes neither a waterwheel nor a hydraulic site. |
 | [Indoor oil lamp](../asset-packs/indoor-props/lighting/oil-lamp/README.md), [exterior gallery registration](../asset-packs/generation/resolver/furnishings.ts) | A catalogue entry does not certify outdoor eligibility. Provide period-safe bracket lamps and hearths, supported and attached to real surfaces. Check night emission without baked light. |
 
-Current [infill](../asset-packs/generation/urban/infill.ts) favours houses and
-taverns here. That is not a universal eligibility check: the registry ranks by
-class and optional pin, `bench` can match `waiting-seats`, and `finish` zeros
-medieval stripes but still derives emission from `scifi`. Test the selected
-provider **and** its resolved parameters, including inherited defaults.
+In the original audit, a bench could resolve to waiting seats and a technology
+bias could leave electrical emission on period routes. The [era tests](../tests/integration/vector/era.test.ts)
+now exercise the exterior restrictions, not the unrestricted object catalogue.
+Continue checking the selected provider and resolved style, not just labels,
+when extending [infill](../asset-packs/generation/urban/infill.ts).
 
 ## Negative tests and proof required
 

@@ -2,6 +2,7 @@ import { snowCover, snowyRoof } from "../terrain/season";
 import cards from "@scenurgy/buildings-pack/gallery";
 import { decodeHouse } from "@scenurgy/buildings-pack/houses/parameters";
 import { decodeApartment } from "@scenurgy/buildings-pack/apartments/parameters";
+import { timberRecipe } from "./timber";
 import { decodeCommercial } from "@scenurgy/buildings-pack/commercial/parameters";
 import { decodeIndustrial } from "@scenurgy/buildings-pack/industrial/parameters";
 import { ContractFault } from "@scenurgy/contracts";
@@ -694,6 +695,8 @@ export function skylineRecipe(request: ResolveRequest): Values | undefined {
     )
   )
     return;
+  if (request.classId === "merchant-house" || request.classId === "coaching-inn")
+    return timberRecipe(request);
   if (request.context?.era === "medieval")
     request = { ...request, strictEra: "medieval", context: { ...request.context, scifi: 0 } };
   const rank = (stock: Stock) =>

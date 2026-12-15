@@ -176,6 +176,55 @@ export class Skyline {
     const top = Math.max(0.48, 1 - Number(p.taper ?? 0));
     const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
       roof = pigment(Number(p.roofColour ?? 0x675b55));
+
+    // A wall at the inn lease centre would fill the passage. Preserve its
+    // offset, actual public wall and ridge direction before the detailed
+    // roof arrives. Bake neither a lit window nor a contemporary glass grid.
+    if (p.timber === true) {
+      const w = Number(p.houseWidth),
+        d = Number(p.houseDepth),
+        rise = Number(p.ridge);
+      const c = offset(at, yaw, Number(p.houseX), Number(p.houseZ));
+      const stone = pigment(Number(p.stoneColour)),
+        oak = pigment(Number(p.beamColour));
+      const foot = Number(p.storeyHeight),
+        jetty = Number(p.jetty);
+      this.shell({ ...c, y: at.y }, yaw, w, d, foot, [1, 1], stone, oak, 1);
+      this.shell(
+        { ...c, y: at.y + foot },
+        yaw,
+        w + 2 * jetty,
+        d + 2 * jetty,
+        height - foot,
+        [1, 1],
+        wall,
+        oak,
+        floors - 1,
+      );
+      const r = (w + 2 * jetty) / 2 + 0.15,
+        s = (d + 2 * jetty) / 2 + 0.15;
+      const pitch = p.ridgeAlongZ ? yaw : yaw + Math.PI / 2;
+      const span = p.ridgeAlongZ ? r : s,
+        run = p.ridgeAlongZ ? s : r;
+      const e = (x: number, z: number, h = 0) => ({
+        ...offset(c, pitch, x, z),
+        y: at.y + height + h,
+      });
+      const a = e(-span, -run),
+        b = e(span, -run),
+        u = e(-span, run),
+        v = e(span, run),
+        l = e(0, -run, rise),
+        h = e(0, run, rise);
+      this.face(a, u, h, l, roof);
+      this.face(v, b, l, h, roof);
+      // Put the fourth vertex at the eave midpoint. Splitting the full
+      // triangle there seals the exact peak without a zero-area facet.
+      this.face(l, b, e(0, -run), a, wall);
+      this.face(h, u, e(0, run), v, wall);
+      this.record(id, start);
+      return;
+    }
     // Preserve the actual lower wing, entrance setback, high daylight
     // strip and exact court profile without tessellating distant fixtures.
     const gym = gymPlan(p);

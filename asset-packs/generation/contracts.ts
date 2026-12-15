@@ -9,6 +9,8 @@ export type Page = XZ;
 export type Values = Readonly<Record<string, string | number | boolean>>;
 export type Context = Readonly<{
   era?: string;
+  /** Optional settlement profile, independent of chronological eligibility. */
+  tradition?: string;
   gothic?: number;
   royal?: number;
   scifi?: number;

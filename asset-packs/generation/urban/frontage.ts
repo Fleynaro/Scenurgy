@@ -1,3 +1,4 @@
+import { guildFronts } from "./guild";
 import { openUse } from "./garden";
 import { connectWalk, type WalkLink } from "./club";
 import { riverside, type Embankment } from "./riverside";
@@ -517,6 +518,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   }
   const leases = ribbon(lots, plan.pieces, plan.towns, input, surface, clear);
   lots.push(...leases);
+  lots.push(...guildFronts(lots, plan.pieces, plan.towns, input, surface, clear));
   // Drawn corridors have first refusal; a planted interstice is never
   // justification to displace even one legal door or access route.
   for (const plot of greens)

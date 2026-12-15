@@ -1,4 +1,6 @@
 import type { Provider, Resolve } from "../contracts";
+import { timberProviders } from "./timber";
+export { timberRecipe, timberAccess } from "./timber";
 import { buildingProviders } from "./buildings";
 import { vegetationProviders } from "./vegetation";
 import { furnishingProviders } from "./furnishings";
@@ -9,6 +11,7 @@ import { rejection } from "./assets";
 /** Registrations only. Importing this module does not build a single mesh. */
 export const exteriorProviders: readonly Provider[] = [
   ...buildingProviders,
+  ...timberProviders,
   ...vegetationProviders,
   ...furnishingProviders,
 ];

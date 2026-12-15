@@ -121,6 +121,18 @@ export function Mix({
           <option value="scifi">Sci-fi</option>
         </select>
       </label>
+      <label>
+        Building tradition
+        <select
+          value={value.tradition ?? ""}
+          onChange={(e) => {
+            onChange(change(value, "tradition", e.target.value || undefined));
+          }}
+        >
+          <option value="">Auto / inherit</option>
+          <option value="timber-merchant">Timber merchant (medieval)</option>
+        </select>
+      </label>
       {axes.map((key) => {
         const level = value[key];
         const title = axisLabels[key] ?? label(key);
@@ -169,6 +181,11 @@ const classes: Record<Mode, readonly string[]> = {
     "commercial",
     "industrial",
     "tavern",
+    "coaching-inn",
+    "merchant-house",
+    "market-stall",
+    "draw-well",
+    "stock-trough",
     "tree",
     "shrub",
     "grass",

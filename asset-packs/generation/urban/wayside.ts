@@ -46,7 +46,7 @@ function apart(a: Lot, b: Lot) {
 
 /** @param p - Proposed full frontage. @param other - A nearby occupied or
  * planted lot. @returns True if the two deeds conflict. */
-function conflict(p: Parcel, other: Parcel) {
+export function conflict(p: Parcel, other: Parcel) {
   if (other.returns.length) return true;
   const a = boundary(p),
     b = boundary(other);

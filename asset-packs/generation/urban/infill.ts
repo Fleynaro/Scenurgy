@@ -1,3 +1,4 @@
+import { tradingRow } from "./trade";
 import { ribbonUse } from "./lodging";
 import { riverStock } from "./riverside";
 import { shareCourses } from "./courses-share";
@@ -133,6 +134,8 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   )
     return [];
   if (lot.context.era === "medieval") {
+    if (lot.context.tradition === "timber-merchant" && !lot.bench && !lot.green)
+      return tradingRow(lot, input.map.seed);
     const options = zoning(lot, pick);
     return [
       { id, at, width, depth, options, step: 0 },
@@ -254,10 +257,13 @@ function stockRequest(
   if (lot.context.era === "medieval" && context.era !== "medieval")
     context = { ...context, era: "medieval" };
   const kind = option.classId;
-  const cohort =
-    kind === "public-paving" ||
-    (slot.streetside === "square" && (kind === "shrub" || kind === "tree")) ||
-    (slot.streetside && kind !== "tree" && kind !== "shrub" && kind !== "planter")
+  // The frame and roof belong to the lease, never a shared street kit.
+  const trade = kind === "merchant-house" || kind === "coaching-inn" || kind === "market-stall";
+  const cohort = trade
+    ? id
+    : kind === "public-paving" ||
+        (slot.streetside === "square" && (kind === "shrub" || kind === "tree")) ||
+        (slot.streetside && kind !== "tree" && kind !== "shrub" && kind !== "planter")
       ? 0
       : Math.floor(
           dice(input.map.seed, id + ":supplier") *
@@ -294,7 +300,14 @@ function stockRequest(
  * the page line belongs to its root, not to the centre of the parcel. */
 export function* massingOptions(lot: Parcel, input: PageInput) {
   for (const slot of divide(lot, input)) {
-    if (slot.id !== lot.id && slot.options[0]?.classId !== "tree") continue;
+    const first = slot.options[0]?.classId;
+    if (
+      slot.id !== lot.id &&
+      first !== "tree" &&
+      first !== "merchant-house" &&
+      first !== "coaching-inn"
+    )
+      continue;
     if (!inBounds(input.bounds, slot.at)) continue;
     const context = input.contextAt(slot.at);
     yield {

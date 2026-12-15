@@ -445,3 +445,13 @@ survey cells per view and used at most 25,021,616 bytes for the survey
 (limit 25,165,824). SHA-256 fingerprints of the native, survey and apron
 metadata and typed-array contents matched all five untrimmed reference
 outputs. This is an admission check, not another frame-rate measurement.
+
+### Timber Merchant Town
+
+In **Example**, choose **Timber Merchant Town** and click **Generate**.
+Compare **Street** and **Aerial** at seed 1877, then **Edit map**, set seed
+4247 and regenerate. **Era → Medieval** governs eligibility; **Building
+tradition → Timber merchant (medieval)** enables the trade frontage rules.
+The inn and well are editable requirements; the remaining rows are planned,
+not copied from a scene. Changing the well's class to `bench` demonstrates
+the period conflict and selects its source. [Reference and current limits](../../../docs/MEDIEVAL_SETTLEMENTS_HANDOFF.md).

@@ -278,3 +278,16 @@ both native and skyline projection. A modern parcel whose apron would enter
 protected land is omitted; adjacent legal stock stays modern. Residential
 historical stock uses native houses and inns, with optional non-powered
 water points. This does not turn an opt-in district into an indoor layout.
+
+### Timber streets
+
+[Guild fronts](guild.ts) extend legal plots along the solved straight portions
+of user-drawn lanes, including those too narrow for modern mixed-use ribbons.
+They consume neither a junction mouth nor an elevated approach. Existing
+reservations win. Competing angled lots resolve by address, not request order.
+[Property division](trade.ts) works in local metres with +Z towards the street.
+It pays for a wider forecourt before offering a stall opposite the door side.
+The inn reserves its side passage and rear yard. Detail zero removes optional
+booths, not the approach. The [distant projection](skyline.ts) follows each
+lease's measured frame, direction and ridge rather than filling the yard with
+one giant block. It omits low trading furniture.
