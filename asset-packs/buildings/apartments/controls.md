@@ -2,7 +2,7 @@
 
 [Building guide](README.md) · [Source of truth](parameters.ts) · [Examples](examples.ts)
 
-The 96 design fields apply identically to a gallery draft and an Asset SDK assignment. Unspecified values use the defaults below. Real-valued inputs can lie between slider stops. The viewer adds three controls in Representation. `seed` is an integer from 1 to 99,999, `lod` selects near, mid or far, and `cutaway` selects 0 for a closed building or 1–100 for the highest visible floor. The SDK derives its variation from the World seed and the feature address. A build request chooses its own numeric level. Camera cuts only affect the gallery.
+The 99 design fields apply identically to a gallery draft and an Asset SDK assignment. Unspecified values use the defaults below. Real-valued inputs can lie between slider stops. The viewer adds three controls in Representation. `seed` is an integer from 1 to 99,999, `lod` selects near, mid or far, and `cutaway` selects 0 for a closed building or 1–100 for the highest visible floor. The SDK derives its variation from the World seed and the feature address. A build request chooses its own numeric level. Camera cuts only affect the gallery.
 
 ## Mass and section
 
@@ -67,6 +67,7 @@ The 96 design fields apply identically to a gallery draft and an Asset SDK assig
 | Key             | Meaning              | Domain      | Default |
 | --------------- | -------------------- | ----------- | ------- |
 | `groundUse` | Ground floor use | auto, private, retail, hospitality, lobby, service | `auto` |
+| `guestFloors` | Guest floors immediately above the street | 0…99, integer (limited by actual floor count) | `0` |
 | `glazing`       | Glazing ratio        | 0…1         | `0.53`  |
 | `rhythm`        | Window frequency     | 0…1         | `0.45`  |
 | `curtainWall`   | Curtain wall         | 0…1         | `0`     |
@@ -78,6 +79,7 @@ The 96 design fields apply identically to a gallery draft and an Asset SDK assig
 | `shutters`      | Shutters             | 0…1         | `0`     |
 | `wallThickness` | External wall        | 0.18…0.48 m | `0.26`  |
 | `doorWidth`     | Entrance clear width | 1.1…1.85 m  | `1.4`   |
+| `unfinished` | Fraction of work left (0: finished, 1: foundation only) | 0…1 | `0` |
 | `abandonment`   | Abandonment          | 0…1         | `0`     |
 
 ## Balconies and bays

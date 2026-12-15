@@ -45,7 +45,12 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
   const court = park || lot.court;
   const major = roadWidth >= collectorWidth;
   const setting = rural ? "rural" : court ? "square" : major ? "avenue" : "local";
-  const capacity = width / 2 - doorHalfWidth - 0.45;
+  // The exterior café has its own door up to 4.5 m off the centreline.
+  // Protect both entry axes and a clear jamb. Keep through services and
+  // the spare tree socket by using the opposite unleased frontage.
+  const twin = lot.guestAccess && use === "commercial";
+  const lobby = twin ? 6.1 : doorHalfWidth;
+  const capacity = width / 2 - lobby - 0.45;
   const band = verge - clearWalk - 0.18;
   if (capacity < 1.5 || band < 1) return [];
   const result: Slot[] = [];
@@ -137,9 +142,9 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
   const side = dice(seed, corridor + ":foot") < 0.5 ? -1 : 1;
   const lit = !rural && (!lot.court || (block + station) % 2 === 0 || park);
   const half = Math.min(capacity, 5.6);
-  const inner = doorHalfWidth + half / 2;
+  const inner = lobby + half / 2;
   const room = capacity - half;
-  const outer = doorHalfWidth + half + room / 2;
+  const outer = lobby + half + room / 2;
   if (lit) {
     const x = room >= 2.9 ? outer : inner;
     place("light", side * x, 1.2, [{ classId: "street-light" }]);
@@ -148,7 +153,7 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     if (pick("hedge") < 0.75) plant(side * inner, half);
     if (use === "tavern" || pick("rest") < 0.23) rest(-side * inner, half);
     else if (capacity >= 6.3 && pick("boundary") < 0.64)
-      place("boundary", -side * (doorHalfWidth + capacity / 2), capacity, [
+      place("boundary", -side * (lobby + capacity / 2), capacity, [
         {
           classId: "fence",
           params: {
@@ -228,8 +233,9 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     // whole tree socket in the remainder, not on the entry axis.
     const span = width + 0.1;
     const spare = capacity - span;
-    if (spare >= 2.9) plant(-side * (doorHalfWidth + spare - 1.45), 2.78);
-    place("billboard", -side * (doorHalfWidth + spare + span / 2), span, [
+    if (spare >= 2.9) plant(-side * (lobby + spare - 1.45), 2.78);
+    else if (twin) plant((doorHalfWidth + lobby) / 2, 2.78);
+    place("billboard", -side * (lobby + spare + span / 2), span, [
       {
         classId: "advertising-board",
         params: {

@@ -104,6 +104,61 @@ function envelope(
   };
 }
 
+/**
+ * @param pick - Independent, immutable stock channels.
+ * @param warmth - Controls shade projection and balcony screens.
+ * @param historic - Bias toward masonry and pitched caps.
+ * @param cost - Refinement of the painted frame and rail.
+ * @returns A serviceable room bay, not a copy of one seafront building.
+ * Less than one metre of balcony depth leaves the existing margin for
+ * an outer rail on either side, even on a narrow commercial ribbon.
+ */
+function lodgingProfile(
+  pick: (key: string) => number,
+  warmth: number,
+  historic: number,
+  cost: number,
+) {
+  const terrace = pick("resort") < 0.32 + 0.51 * historic;
+  const plaster = pick("washed");
+  const deep = terrace ? 0x284456 : 0x166873;
+  return {
+    // Leave a sufficiently broad straight bay on a chamfered street face.
+    roundness: 0.31,
+    doorWidth: 1.35,
+    cladding: "plaster",
+    customColours: true,
+    wallColour: tint(0xf8e9cc, terrace ? 0xebb995 : 0xaed9d0, plaster),
+    panelColour: tint(deep, 0x512e42, pick("brass")),
+    trimColour: terrace ? 0x355056 : 0xf7f3e5,
+    accentColour: tint(0xe09c51, 0xed7054, pick("valance")),
+    glassColour: tint(0x2d495f, 0x658894, pick("sea")),
+    roofColour: terrace ? 0x505562 : 0x65837e,
+    roof: terrace ? "mansard" : "flat",
+    taper: 0,
+    setbacks: 0,
+    towerCap: 0,
+    plant: 0,
+    antenna: 0,
+    artDeco: terrace ? 0.18 : 0.76,
+    streamline: terrace ? 0 : 0.62,
+    haussmann: terrace ? 0.63 : 0,
+    tropical: warmth * 0.42,
+    glazing: 0.45 + 0.2 * pick("room-glass"),
+    curtainWall: 0,
+    balconies: 0.65 + 0.27 * pick("balcony"),
+    balconyDepth: 0.72 + 0.2 * warmth,
+    loggias: terrace ? 0.04 : 0.32,
+    balconyGlass: terrace ? 0 : 0.1 + cost * 0.48,
+    bayWindows: 0,
+    shutters: terrace ? 0.34 : 0.06,
+    ledge: terrace ? 0.18 : 0.24 + 0.18 * warmth,
+    bands: terrace ? 0.31 : 0.86,
+    rhythm: 0.42 + 0.11 * pick("guest-bays"),
+    railDensity: 0.37 + 0.38 * cost,
+  };
+}
+
 /** @param params - Canonical physical recipe. @param key - Native family.
  * @param tier - Requested neighbourhood representation.
  * @returns A native tier bounded by facade work, not by triangles already allocated.
@@ -311,6 +366,12 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         balconyDepth: 0.76,
         towerCap: 0.41 * royal,
         loggias: 0.21 * sample("loggia"),
+        // Compare the restrained bands and eyebrow canopies of marine
+        // guest houses with the deeper iron balcony stacks in cooler ports.
+        // A narrow mixed-use lease retains its local envelope and floor count.
+        ...(Number(r.params?.guestFloors) > 0
+          ? lodgingProfile(sample, unit(c.warmth ?? 0.5), historic, cost)
+          : {}),
       };
       break;
     case "commercial": {

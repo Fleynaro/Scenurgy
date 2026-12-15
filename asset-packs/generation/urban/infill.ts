@@ -1,3 +1,4 @@
+import { ribbonUse } from "./lodging";
 import { spinney, rough } from "./grove";
 import type {
   Instance,
@@ -38,20 +39,22 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
   // Live-work fronts use the ordinary apartment builder with fully resolved
   // pedestrian floors. Avoid parking ramps and anonymous office towers in
   // these narrow addresses on a transit corridor.
-  if (lot.ribbon)
+  if (lot.ribbon) {
+    const floors = 2 + Math.floor(h * (2 + 3 * centerScore));
     return [
       {
         classId: "apartment",
         params: {
           width: 17 + Math.floor(11 * pick("bay")) / 10,
           depth: 13,
-          floors: 2 + Math.floor(h * (2 + 3 * centerScore)),
+          floors,
           footprint: use < 0.19 ? "soft" : "bar",
-          groundUse: use < 0.22 ? "hospitality" : use < 0.7 ? "retail" : "private",
-          balconies: 0.15 * pick("ledge"),
+          groundUse: ribbonUse(use),
+          ...(lot.guestAccess ? { guestFloors: floors - 1 } : { balconies: 0.15 * pick("ledge") }),
         },
       },
     ];
+  }
   const weight = density * (0.24 + 0.76 * centerScore) * lot.urbanity;
   const mass = (floors: number) => Math.max(2, Math.round(2 + (floors - 2) * lot.urbanity));
   const house = {

@@ -295,6 +295,8 @@ export interface Cut {
   readonly head: number;
   /** True only for the ground-level entrance. */
   readonly door: boolean;
+  /** Distinct mixed-use thresholds, only where both fit. */
+  readonly lease?: "guest" | "street";
   /** Repeated room-scale lights sharing this continuous supporting aperture. */
   readonly repeats: number;
 }
@@ -316,16 +318,31 @@ export function cuts(wall: Wall): Cut[] {
     const u = edge.entrance;
     // The two open leaves park on the outside piers, each consuming half the clear width.
     const radius = p.doorWidth * (p.interior ? 1 : 0.5) + 0.18;
+    const cut = { width: p.doorWidth, margin: 0.18, sill: 0, head: 2.25, door: true, repeats: 1 };
     blocked.push({ lo: u - radius, hi: u + radius });
-    result.push({
-      u,
-      width: p.doorWidth,
-      margin: 0.18,
-      sill: 0,
-      head: 2.25,
-      door: true,
-      repeats: 1,
-    });
+    // The central guest lobby keeps the original address. Cut a second
+    // street threshold one quarter along the facade only in a free span
+    // of an exterior lease. Never open a private apartment, shaft or
+    // attached wing to the street in a furnished residential plan.
+    const mixed = p.groundUse === "hospitality" || p.groundUse === "retail";
+    const pier = p.doorWidth + 0.18;
+    const shop = Math.min(u * 0.5, u - 2 * pier - 0.05);
+    if (
+      p.guestFloors > 0 &&
+      p.floors > 1 &&
+      mixed &&
+      !p.interior &&
+      shop > pier + 0.09 &&
+      blocked.every(({ lo, hi }) => shop + pier <= lo || shop - pier >= hi)
+    ) {
+      blocked.push({ lo: shop - pier, hi: shop + pier });
+      // Let each door swing independently without its parked leaf hitting
+      // the other opening, glass reveals, or a tenant's projected sign.
+      blocked.push({ lo: u - pier, hi: u + pier });
+      result.push({ ...cut, u, lease: "guest" }, { ...cut, u: shop, lease: "street" });
+    } else {
+      result.push({ ...cut, u });
+    }
   }
   const { glass, sill, head, fraction, pitch, grouped } = apartmentCourse(
     p,

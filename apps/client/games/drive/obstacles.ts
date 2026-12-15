@@ -15,6 +15,8 @@ class Envelope {
   high = -Infinity;
   south = Infinity;
   north = -Infinity;
+  /** Measured only for mixed-use street shells. Undefined means unsurveyed. */
+  streetFace?: number;
   /** @param x - Local right. @param y - Local up. @param z - Local forward. */
   include(x: number, y: number, z: number) {
     this.west = Math.min(this.west, x);
@@ -77,6 +79,33 @@ function* bridge(item: Instance, mesh: ProjectedMesh): Generator<GroundBlock | u
     }
     yield extent.at(item, JSON.stringify([item.id, part, firstIndex]), yaw);
   }
+}
+
+// First continuous walking clearance in asset metres. The lowest entry
+// canopy sits above this line even at minimum floor height.
+const headroom = 2.15;
+
+/** @param item - One exterior block with a pair of street thresholds.
+ * @returns The most projecting ground-level member in front of the shell.
+ * Include whole triangles straddling head height, not just low vertices:
+ * a raked wall, exterior pier or an inclined brace must stay solid. */
+function* streetFace(item: Placed): Generator<undefined, number> {
+  let face = -Infinity,
+    left = 1024;
+  for (const { positions: p, indices: t } of item.meshes) {
+    for (let k = 0; k < t.length; k += 3) {
+      const a = 3 * Number(t[k]),
+        b = 3 * Number(t[k + 1]),
+        c = 3 * Number(t[k + 2]);
+      if (Math.min(Number(p[a + 1]), Number(p[b + 1]), Number(p[c + 1])) <= headroom)
+        face = Math.max(face, Number(p[a + 2]), Number(p[b + 2]), Number(p[c + 2]));
+      if (--left === 0) {
+        left = 1024;
+        yield undefined;
+      }
+    }
+  }
+  return face;
 }
 
 /** @param item - Single installed occurrence. @param cache - Template measurements.
@@ -167,6 +196,33 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
     )
       throw RangeError("Invalid drive proxy.");
     cache.set(item.meshes, extent);
+  }
+  const p = item.params;
+  if (
+    item.classId === "apartment" &&
+    item.providerId === "buildings.apartments" &&
+    p?.interior === false &&
+    Number(p.guestFloors) > 0 &&
+    p.sections === 1 &&
+    p.annex === "none" &&
+    (p.footprint === "bar" || p.footprint === "soft") &&
+    extent.low <= 0 &&
+    extent.high > headroom
+  ) {
+    // The public address faces +Z. Do not relax the side or back walls,
+    // nor let a tall vehicle drive through the balcony or canopy above it.
+    const face = extent.streetFace ?? (extent.streetFace = yield* streetFace(item));
+    if (face > extent.south && face < extent.north - 0.05) {
+      const base = new Envelope();
+      base.include(extent.west, extent.low, extent.south);
+      base.include(extent.east, headroom, face);
+      yield base.at(item);
+      yield {
+        ...extent.at(item, JSON.stringify([item.id, "overhang"])),
+        yMin: item.at.y + headroom,
+      };
+      return;
+    }
   }
   yield extent.at(item);
 }

@@ -1,3 +1,4 @@
+import { shoreDoors } from "./lodging";
 import type { PageInput, Reservation, Surface } from "../contracts";
 import { approaches, nearby } from "../terrain/access";
 import { LandSurface } from "../terrain/fields";
@@ -86,5 +87,5 @@ export function publicWay(plan: ReturnType<typeof streets>, input: PageInput, su
         bounds: strip,
       });
   }
-  return { pavement, layout: { ...input, reservations } };
+  return { pavement, layout: { ...input, reservations, landings: shoreDoors(runs) } };
 }

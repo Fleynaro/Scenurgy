@@ -115,6 +115,7 @@ const facade = {
     "lobby",
     "service",
   ),
+  guestFloors: range("Guest storeys above the street", 0, 0, 99, 1),
   glazing: range("Glazing ratio", 0.53),
   rhythm: range("Window frequency", 0.45),
   curtainWall: range("Curtain wall", 0),

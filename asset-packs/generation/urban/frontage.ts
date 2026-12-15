@@ -17,6 +17,8 @@ type Plan = ReturnType<typeof streets>;
 /** A parcel on a specific street, in metres. Reserve the whole verge as well
  * as the building. This keeps the entrance and furniture independent of LOD. */
 export interface Parcel {
+  /** An existing café on the same public walk as an approved beach link. */
+  readonly guestAccess?: boolean;
   /** Shared kerb approach to an adjacent public walk. */
   readonly recreation?: WalkLink;
   readonly id: string;

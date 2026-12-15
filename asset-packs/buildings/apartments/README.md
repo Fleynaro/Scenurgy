@@ -50,7 +50,7 @@ Set the cut to 2 and select Green balconies, Zinc and limestone and Paper lanter
 
 ## Choosing a plan
 
-[Controls and defaults](controls.md) lists the 96 construction pins. The browser exposes them in nine groups alongside its three representation controls. A section is a separate ground entrance with a vertical stair stack. `sections` counts the first row. An L adds a return, a U adds two, a court mirrors the main row as well, and a cross adds four satellites. `gap` reserves space between detached towers or inside the court. Returns use relative heights. The courtyard may need a longer frontage to fit both end wings. Positive taper narrows the top, negative taper flares it. Setbacks quantise taper, while twist and displacement vary continuously with storey index. Curved fronts reserve a complete entrance even at the finest facet setting. See the [120-case core test and street checks](../../../tests/unit/apartment-massing.test.ts).
+[Controls and defaults](controls.md) lists the 99 construction pins. The browser exposes them in nine groups alongside its three representation controls. A section is a separate ground entrance with a vertical stair stack. `sections` counts the first row. An L adds a return, a U adds two, a court mirrors the main row as well, and a cross adds four satellites. `gap` reserves space between detached towers or inside the court. Returns use relative heights. The courtyard may need a longer frontage to fit both end wings. Positive taper narrows the top, negative taper flares it. Setbacks quantise taper, while twist and displacement vary continuously with storey index. Curved fronts reserve a complete entrance even at the finest facet setting. See the [120-case core test and street checks](../../../tests/unit/apartment-massing.test.ts).
 
 In local coordinates +X follows the street, +Y points up and +Z faces the street. The origin is the main section centre at grade for a single bar. The site frame for a composition is shared across all sections. Edge order is clockwise in XZ. Floor indices start at zero. Every occupied section retains an upright 17 × 13 m rectangle for its common plan. This can broaden curved, heavily tapered and shifted outlines. Exterior-only floors can pinch further. Section spacing reserves the swept envelope, so a moving wing may leave an open gap beside another wing. Each secondary section has independent access. A closed courtyard does not imply an internal passage between neighbours.
 
@@ -100,6 +100,21 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 
 
 ### Street-level use and distant elevations
+
+`guestFloors` assigns rooms above the street to short stays, leaving the remaining upper floors residential. With four floors, try `interior: false`, `groundUse: "hospitality"` and `guestFloors: 2`: a café under two storeys of guest windows, a private top floor and, on a broad exterior frontage, two independently operable entries. The main central door serves guests, the second door serves the tenant. Narrow sections and plans with full private interiors retain the original shared lobby; no door is cut into an apartment. Guest rooms change the window programme and the entry fascia; they do not add occupants or a hotel simulation.
+
+The [shore connection](../../generation/urban/lodging.ts) uses an existing mixed-use café, on
+the same side of the same trimmed sidewalk as an approved beach path. Only the
+nearest eligible station within two shopfronts may take a short-stay lease. A
+lost reservation does not reroll a street or force a replacement. Existing
+frontage, upper floor count and café identity are retained. The two treatments
+take cues from [Miami Beach's painted bands and sunshades](https://www.miamiandbeaches.com/hotels/art-deco-architecture-boutique-hotels)
+and [Brighton's terraced conversions with stacked balconies](https://historicengland.org.uk/images-books/photos/item/DP054357).
+The [street-level regression](../../../tests/integration/vector/seaside-inn.test.ts)
+checks both approaches against the native pavement and collision proxies. At
+ground level the closed door remains solid. Upper overhangs still obstruct
+tall vehicles. Entrances are independently controllable in the asset inspector,
+not entrances to a navigable hotel interior.
 
 `groundUse` affects only the ground storey. `auto` retains the original gallery design.
 `private` raises the sill above one metre; `service` reduces exposed glass further.

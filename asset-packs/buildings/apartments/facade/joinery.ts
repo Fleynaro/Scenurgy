@@ -10,7 +10,9 @@ import type { Cut, Wall } from "./wall";
 export function entrance(wall: Wall, cut: Cut): void {
   const { d, p, edge } = wall;
   const { u, width, head } = cut;
-  const id = edge.id + ".entry";
+  const lobby = edge.id + ".entry";
+  const id = cut.lease === "street" ? edge.id + ".shop" : lobby;
+  const guest = p.guestFloors > 0 && p.floors > 1 && cut.lease !== "street";
   const tech = Math.max(p.modern, p.scifi, p.industrial, p.constructivism);
   const frame: Finish = tech > 0.4 ? "metal" : "beam";
   d.group(id, "ExteriorDoor", wall.at(u, head / 2, 0), edge.id);
@@ -106,9 +108,11 @@ export function entrance(wall: Wall, cut: Cut): void {
   bookGate(
     d,
     [id],
-    p.groundUse === "hospitality" || p.groundUse === "retail"
-      ? "Street tenant entrance"
-      : "Residential lobby entrance",
+    guest
+      ? "Guest entrance"
+      : p.groundUse === "hospitality" || p.groundUse === "retail"
+        ? "Street tenant entrance"
+        : "Residential lobby entrance",
     Number(p.interior),
     moving,
   );
@@ -124,7 +128,10 @@ export function entrance(wall: Wall, cut: Cut): void {
     [u, head + 0.2, depth / 2],
     [width + 0.95, 0.16, depth],
   );
-  const tenant = tenantName(p.groundUse, d.random(id + ".occupant"));
+  const business = tenantName(p.groundUse, d.random(lobby + ".occupant"));
+  // The street tenant keeps its original identity even when its entrance
+  // shifts to a dedicated bay. A narrow undivided lobby uses one fascia.
+  const tenant = guest ? (cut.lease || !business ? "SUITES" : business) : business;
   if (tenant && p.abandonment < 0.8) {
     // Use the hood's own fascia rather than a post on the public path. Keep
     // the sign above the open door and below the next deck, even at 2.8 m.
@@ -192,7 +199,10 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
     historical > 0.5 ? "beam" : Math.max(p.modern, p.industrial, p.scifi) > 0.4 ? "dark" : "trim";
   const use =
     edge.floor === 0 ? groundUse(p.groundUse, edge.entrance !== undefined, "private") : "auto";
-  d.group(id, "Window", wall.at(u, y, n), owner ?? edge.id, room(use));
+  // Guest rooms begin one full floor above the public threshold. Do not
+  // turn a dining window or an unassigned upper floor into a bedroom.
+  const guest = edge.floor > 0 && edge.floor <= p.guestFloors;
+  d.group(id, "Window", wall.at(u, y, n), owner ?? edge.id, guest ? "hotel" : room(use));
   // The shallow fascia and its lower rail stay inside the existing canopy
   // envelope. No decks, door swing or extra occupancy on the sidewalk.
   const display = use === "retail" || use === "hospitality";

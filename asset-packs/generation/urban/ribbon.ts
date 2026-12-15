@@ -1,4 +1,6 @@
-import type { Bounds, PageInput, Surface, XZ } from "../contracts";
+import { collectorWidth } from "./interchange";
+import { coastalInn, type Waterfront } from "./lodging";
+import type { Bounds, Surface, XZ } from "../contracts";
 import { boundsOf, dice, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import type { Parcel } from "./frontage";
@@ -27,7 +29,7 @@ export function ribbon(
   plots: readonly Parcel[],
   roads: readonly RoadPiece[],
   towns: readonly District[],
-  input: PageInput,
+  input: Waterfront,
   surface: Surface,
   clear: Clearance,
 ): Parcel[] {
@@ -136,6 +138,24 @@ export function ribbon(
           court: false,
           exposed: false,
           ribbon: true,
+          ...(input.landings &&
+            context.urbanDetail !== 0 &&
+            // First collector bays may host a transit platform; keep
+            // their original full-width public boarding reserve.
+            (k !== 0 || section.width < collectorWidth) &&
+            coastalInn(input, {
+              town: d.zone.id,
+              street: piece.id,
+              face,
+              station,
+              start,
+              end: finish,
+              yaw,
+              spacing,
+              width,
+              count,
+              k,
+            }) && { guestAccess: true }),
         });
       }
   }
