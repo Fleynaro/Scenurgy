@@ -168,6 +168,8 @@ The reference lanes are intentionally not uniform:
 
 ## Phase two: medieval settlements and era boundaries
 
+[Reference checks, input proposal and stock gaps](MEDIEVAL_SETTLEMENTS_HANDOFF.md)
+
 Start implementation **only after the modern acceptance checks above**.
 Keep this phase on the same branch and leave the modern scenes unaffected.
 Historical photographs can show modern interventions; copy architectural
