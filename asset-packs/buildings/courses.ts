@@ -24,9 +24,12 @@ export function room(use: Use): WindowUse | undefined {
     case "service":
       return "service";
     case "lobby":
-      return "landing";
+      // Reception glazing fronts a public room. Repeating a stair landing
+      // in every light turns even a gallery into a row of stairwells.
+      return "civic";
+    // A restaurant below a hotel displays dining/service space. Only
+    // unassigned upper windows inherit the host's bedroom programme.
     case "hospitality":
-      return "hotel";
     case "retail":
       return "retail";
     default:

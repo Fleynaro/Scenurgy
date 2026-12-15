@@ -173,7 +173,62 @@ export class Skyline {
     const top = Math.max(0.48, 1 - Number(p.taper ?? 0));
     const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
       roof = pigment(Number(p.roofColour ?? 0x675b55));
+    // A site reads as a stack of open work decks, not an occupied tower.
+    // Respect the native frame programme; cap distant work on authored supertalls.
+    const missing = Number(p.unfinished ?? 0);
+    if (missing > 0) {
+      const progress = Math.min(1, (1 - missing) / 0.8);
+      const concrete = pigment(0xa49685),
+        base = at.y + Number(p.plinth ?? 0);
+      if (progress > 0)
+        this.shell(
+          { ...at, y: base },
+          yaw,
+          width * 0.43,
+          depth * 0.4,
+          height * progress,
+          [1, 1],
+          concrete,
+          concrete,
+        );
+      const stride = Math.ceil(floors / 10);
+      for (let i = 0; i <= Math.floor(floors * progress + 1e-8); i += stride)
+        this.shell(
+          { ...at, y: base + (height * i) / floors - 0.22 },
+          yaw,
+          width,
+          depth,
+          0.24,
+          [1, 1],
+          concrete,
+          concrete,
+        );
+      this.record(id, start);
+      return;
+    }
     this.shell(at, yaw, width, depth, height, [top, top], wall, roof, floors, courses(p));
+    // A side driveway must end at the same garage in every view. Reuse
+    // the house's anchor and native wing setback; never grow a second home.
+    if (p.annex === "garage" || p.annex === "carport") {
+      const span = Number(p.annexWidth),
+        run = depth * Number(p.annexDepth);
+      if (Number.isFinite(span + run) && span > 0 && run > 0) {
+        const side = p.annexSide === "left" ? -1 : 1;
+        const centre = offset(at, yaw, (side * (width + span)) / 2, (depth - run) / 2);
+        const cap = Math.min(3.65, Number(p.plinth ?? 0.36) + Number(p.storeyHeight ?? 3.2) - 0.43);
+        const open = p.annex === "carport";
+        this.shell(
+          { ...centre, y: at.y + (open ? cap - 0.23 : 0) },
+          yaw,
+          span,
+          run,
+          open ? 0.23 : cap,
+          [1, 1],
+          open ? roof : wall,
+          roof,
+        );
+      }
+    }
     if (p.roof !== "flat" && p.roof !== "none") {
       const ridge = p.roof === "gable" || p.roof === "hip" || p.roof === "auto";
       const h = Math.min(0.45 * depth, Math.max(1, (Number(p.pitch ?? 0.38) * depth) / 2));

@@ -12,8 +12,12 @@ export function entrance(wall: Elevation, door: Opening): void {
   const id = edge.id + ".entry";
   const modern = Math.max(p.modern, p.technology, p.highTech, p.scifi);
   const frame: Finish = modern > 0.48 ? "metal" : "beam";
+  const publicEntry =
+    p.groundUse === "hospitality" || p.groundUse === "retail" || p.groundUse === "lobby";
+  // Doors are independent of the area of display glazing. A public hall
+  // may have no shopfront at all but still has a well-marked glazed lobby.
   const leaf: Finish =
-    p.abandonment > 0.8 ? "worn" : modern * p.storefront > 0.27 ? "glass" : "wood";
+    p.abandonment > 0.8 ? "worn" : publicEntry || modern * p.storefront > 0.27 ? "glass" : "wood";
   const half = width / 2;
   const opened = p.interior && !d.interactive;
   const moving: Parameters<typeof bookGate>[4][number][] = [];
@@ -67,20 +71,40 @@ export function entrance(wall: Elevation, door: Opening): void {
       return opened ? [thickness, height, span] : [span, height, thickness];
     }
     wall.box(id, key, "DoorLeaf", leaf, point(half / 2, head / 2), extent(half, head, 0.06), true);
-    if (d.level === 2) {
+    if (d.level === 2 && !publicEntry) {
       record();
       continue;
     }
     // Glazed doors take a perimeter extrusion. For solid timber the same rails
     // form raised panels. Keep a long pull on the meeting side in either pose.
     const grip = 0.23 + modern * 0.68;
+    if (publicEntry && leaf === "glass") {
+      // Brass kick plate below the lower light and a safety rail at eye
+      // level. Both are part of the moving leaf, not a wall across the door.
+      wall.box(
+        child,
+        "kick",
+        "DoorPanel",
+        frame,
+        point(half / 2, 0.21, 0.038),
+        extent(half - 0.13, 0.24, 0.016),
+      );
+      wall.box(
+        child,
+        "band",
+        "DoorPanel",
+        "accent",
+        point(half / 2, 1.51, 0.033),
+        extent(half - 0.13, 0.056, 0.006),
+      );
+    }
     wall.box(
       child,
       "pull",
       "DoorHandle",
-      "metal",
+      publicEntry ? "accent" : "metal",
       point(half - 0.11, 1.08, 0.075),
-      extent(0.04, grip, 0.09),
+      extent(publicEntry ? 0.056 : 0.04, grip, 0.09),
     );
     for (const side of [-1, 1]) {
       const y = head / 2 + (side * (head - 0.09)) / 2;

@@ -208,7 +208,10 @@ export class Elevation {
       this.d.level === 2 &&
       this.edge.floor === 0 &&
       !solid &&
-      (type === "Mullion" || type === "Transom" || type === "WindowFrame")
+      (type === "Mullion" ||
+        type === "Transom" ||
+        type === "WindowFrame" ||
+        (type === "DoorPanel" && !this.p.interior && !this.d.interactive))
     ) {
       this.sheet(parent, id, type, finish, [center[0], center[1], center[2] + size[2] / 2], size);
       return;

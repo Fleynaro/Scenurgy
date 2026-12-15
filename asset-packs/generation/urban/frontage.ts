@@ -182,7 +182,9 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
         // A smaller frontage supports real detached plots instead of leaving
         // room for two office-size slabs on every suburban block.
         const residential =
-          !village && !court && (surface.urbanityAt?.(interpolate(u, v, 0.5)) ?? 1) < 0.6;
+          !village &&
+          !court &&
+          (d.density <= 0.53 || (surface.urbanityAt?.(interpolate(u, v, 0.5)) ?? 1) < 0.6);
         const count = Math.max(
           1,
           compact
@@ -208,9 +210,14 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
           const occupied = d.fringe.reach
             ? (0.82 + 0.18 * urbanity) * (1 - 0.71 * outside * outside)
             : 0.41 + 0.59 * urbanity;
+          // Low density here buys a garden, not an empty parcel between
+          // every two buildings. Below neighbourhood densities the number
+          // of occupied addresses still falls smoothly all the way to zero.
+          const fill = residential ? Math.min(0.94, density * 1.84) : density * 1.19;
           if (
             density <= 0 ||
-            dice(input.map.seed, id + ":occupation") > Math.min(1, density * 1.19) * occupied
+            dice(input.map.seed, id + ":occupation") >
+              Math.min(1, Math.max(fill, density * 1.19)) * occupied
           )
             continue;
           const centerScore = Math.max(0, 1 - distance(front, d.center) / d.radius);

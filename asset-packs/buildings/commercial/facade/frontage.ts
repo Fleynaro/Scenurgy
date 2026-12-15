@@ -142,7 +142,7 @@ export function frontage(wall: Elevation, door: Opening): void {
     wall.box(edge.id, key, type, top, [center, y, projection / 2], [span, 0.2, projection]);
     for (const [i, x] of stations.entries()) column(wall, i, x, projection - 0.39, y - 0.1);
     // A deep external lip makes even the thin glass canopy legible at Medium.
-    if (d.level < 2) {
+    if (d.level < 2 || (arcade && p.groundUse === "lobby")) {
       wall.box(
         edge.id,
         key,
@@ -239,8 +239,57 @@ export function awning(wall: Elevation, cut: Opening, index: number): void {
   // Rotate local +Z downwards. With pitch atan2(drop,depth), the sloping
   // stock has exact run "depth" and has no gap at the front vertical return.
   const pitch = Math.atan2(drop, depth);
-  const folds = d.level === 0 ? Math.min(19, Math.max(1, Math.round(span / 0.66) * 2 + 1)) : 1;
+  // Keep a common stripe count on each dining frontage in all tiers.
+  // At distance each alternate stripe is a painted quad over one canvas
+  // sheet, rather than one box per fold and another for every return.
+  const dining = p.groundUse === "hospitality";
+  const striped = dining && span >= 1.25 && d.random(edge.id + ".striped") > 0.27;
+  const folds =
+    (d.level === 0 && !dining) || striped
+      ? Math.min(19, Math.max(1, Math.round(span / 0.66) * 2 + 1))
+      : 1;
   const stripe = span / folds;
+  if (d.level > 0 && dining) {
+    // The front drop reads well from walking height even when the camera
+    // cannot see the pitched face. Retain the same visible folded edge.
+    d.box(
+      id,
+      "Awning",
+      "accent",
+      wall.at((hi + lo) / 2, top - drop / 2, depth / 2),
+      [span, 0.036, Math.hypot(depth, drop)],
+      { parent: edge.id, rotateY: wall.yaw, rotateX: pitch },
+    );
+    for (let j = 0; j < folds; j++) {
+      const x = lo + (j + 0.5) * stripe;
+      wall.sheet(
+        id,
+        id + ".hem",
+        "Valance",
+        j % 2 === 0 ? "accent" : "trim",
+        [x, front - 0.064, depth + 0.02],
+        [stripe, 0.13, 0.04],
+      );
+      if (j % 2 === 0) continue;
+      const left = lo + j * stripe,
+        right = left + stripe,
+        dy = 0.022 / Math.cos(pitch);
+      d.face(
+        id,
+        "Awning",
+        "trim",
+        [0, 1, 0],
+        [
+          wall.at(left, top + dy, 0),
+          wall.at(right, top + dy, 0),
+          wall.at(right, front + dy, depth),
+          wall.at(left, front + dy, depth),
+        ],
+        { parent: edge.id },
+      );
+    }
+    return;
+  }
   for (let j = 0; j < folds; j++) {
     const x = lo + (j + 0.5) * stripe;
     const colour = j % 2 === 0 ? "accent" : "trim";

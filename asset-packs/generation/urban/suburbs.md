@@ -48,3 +48,24 @@ supported. Neither parked vehicles nor pedestrians are supplied.
   run `npm exec vitest run tests/integration/vector/suburb.test.ts` for
   zero spread, overlapping no-build and marine areas, neighbour replay,
   native materialization and cross-LOD identity.
+
+## Detached streets and garage access
+
+Low-density residential contexts spend land on individual front and rear
+gardens rather than an isolated slab in every other block. The same street
+can host a corner shop and a mixture of one- and two-storey homes. A seeded
+local tradition, temperature and site aspect affect tiled hips, plaster
+courts, light timber gables, contemporary flat roofs and trim. The native
+house builder receives actual dimensions and a connected side wing. Both
+the detailed and silhouette adapters share that wing's anchor.
+
+[Homestead](homestead.ts) reserves a centred pedestrian entrance, a 3.26 m
+lateral vehicle opening only when there is an annex, a continuous through
+walk, low walls, a separate planted swale and a drive threshold. The
+[garden tessellation](yard.ts) uses non-overlapping pieces, not road paint
+placed on grass. Optional planting and boundary runs are governed by
+`urbanDetail`; the building, opening and access dimensions do not move.
+[Integration checks](../../../tests/integration/vector/suburb-yards.test.ts)
+measure actual mesh extents, negative and positive drive offset, invalid
+layouts, access to both garage hands, materialized tree sockets and the
+same surveyed homes after thinning the decorative layer.

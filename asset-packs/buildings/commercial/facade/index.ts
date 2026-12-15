@@ -2,6 +2,7 @@ import type { Draft, V } from "../../houses/draft";
 import type { Commercial } from "../parameters";
 import { arch } from "./arch";
 import { course, shade, truss, uprights } from "./relief";
+import { veil } from "./veil";
 import { entrance } from "./entrance";
 import { awning, frontage } from "./frontage";
 import { glazing } from "./glazing";
@@ -69,7 +70,7 @@ export function facade(d: Draft, p: Commercial, edge: Wall): void {
       if (edge.passage === undefined) {
         arch(wall, cut, i, owner);
         uprights(wall, cut, i, owner);
-        shade(wall, cut, i, owner);
+        if (!veil(wall, cut, i, owner)) shade(wall, cut, i, owner);
         truss(wall, cut, i, owner);
         awning(wall, cut, i);
       }

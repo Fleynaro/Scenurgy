@@ -94,7 +94,10 @@ export function glazing(wall: Elevation, cut: Opening, index: number): string {
   // A 3D perimeter at close range separates glass and the reveals. The lower
   // profiles remain visible under a display window, where the stall board is low.
   const publicDisplay = display && use !== "auto";
-  if (d.level < 2 || publicDisplay)
+  // Keep even the reduced version of each public entry framed: native
+  // Far is used for full neighbourhoods including street-level observers.
+  const vestibule = use === "lobby" && edge.entrance !== undefined;
+  if (d.level < 2 || publicDisplay || vestibule)
     for (const side of [-1, 1]) {
       wall.box(
         owner,

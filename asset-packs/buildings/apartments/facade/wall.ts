@@ -25,6 +25,8 @@ export const facadeTypes = [
   "DoorHandle",
   "EntranceCanopy",
   "EntranceLamp",
+  "Sign",
+  "SignLetter",
   "Balcony",
   "Loggia",
   "BalconyDoor",

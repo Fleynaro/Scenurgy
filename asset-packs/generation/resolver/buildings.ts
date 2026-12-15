@@ -6,6 +6,7 @@ import { decodeIndustrial } from "@scenurgy/buildings-pack/industrial/parameters
 import { ContractFault } from "@scenurgy/contracts";
 import { dice } from "../core/geometry";
 import type { Provider, ResolveRequest, Values } from "../contracts";
+import { publicHall, workplace, works } from "./civic";
 import { assetResult, rejection } from "./assets";
 
 interface Stock {
@@ -264,13 +265,8 @@ function controls(r: ResolveRequest, stock: Stock): Values {
       const display = groundUse === "retail" || groundUse === "hospitality";
       const purpose =
         r.params?.purpose ??
-        (groundUse === "hospitality"
-          ? "hotel"
-          : groundUse === "service" && sample("laboratory") > 0.6
-            ? "laboratory"
-            : sample("public") < 0.17
-              ? "civic"
-              : "office");
+        workplace(groundUse, Number(r.params?.floors ?? 12), common.width, sample);
+      const warmth = unit(c.warmth ?? 0.5);
       // The public hall of a civic block reads as masonry; an office tower
       // can still choose either a ribbon screen or individually framed bays.
       const fullHeight = purpose === "office" || purpose === "bank";
@@ -280,12 +276,28 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         purpose,
         groundUse,
         storefront: display ? 0.68 + 0.28 * sample("shopfront") : 0,
-        awnings: display && historic < 0.7 ? 0.18 + 0.41 * sample("awning") : 0,
-        signage: display ? 0.52 + 0.4 * sample("nameplate") : groundUse === "lobby" ? 0.21 : 0,
+        // Sheltered eating fronts take a deeper valance; retain a shade-free
+        // tail for colder shopfronts. Never dress the service wall.
+        awnings:
+          display && (groundUse === "hospitality" || sample("shelter") < 0.38 + 0.46 * warmth)
+            ? 0.19 + 0.25 * warmth + 0.28 * sample("awning")
+            : 0,
+        ...(display && {
+          panelColour:
+            groundUse === "hospitality"
+              ? tint(0x5e2229, 0x173e40, sample("restaurant"))
+              : tint(0x253449, 0x594128, sample("retail")),
+          accentColour: tint(0xbb6543, 0xdcb460, sample("canvas")),
+        }),
+        signage: display
+          ? 0.68 + 0.29 * sample("nameplate")
+          : groundUse === "lobby" && purpose !== "office"
+            ? 0.46
+            : 0,
         glazing: unit(0.19 + 0.74 * transparent),
         curtainWall: fullHeight ? 0.91 * transparent * transparent : 0.15 * transparent,
         baroque: royal,
-        columns: royal * 0.65,
+        columns: 0,
         luxury: cost,
         facets: 2,
         footprint:
@@ -308,9 +320,28 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         belly: -0.52 * sample("pinch") * high,
         windowStyle: transparent < 0.36 ? "punched" : transparent > 0.7 ? "ribbon" : "auto",
         floors: 4 + Math.floor(23 * sample("height")),
-        canopy: 0.27,
+        // Admit a 260 mm wall and the 120 mm fascia inside the 1.5 m
+        // half-lot margin; deeper porticoes reserve a separate setback.
+        canopy: display ? 0.26 : 0.09 + 0.18 * sample("foredoor"),
+        doorWidth: 1.84 + 0.85 * sample("public-door"),
         technology: 0.2 + 0.56 * future + 0.15 * cost,
         antenna: sample("mast") > 0.62 ? 0.24 + 0.72 * sample("antenna") : 0,
+        // A small independent store needs neither a mast nor setbacks.
+        ...(purpose === "shop" || purpose === "market"
+          ? {
+              footprint: "rectangle",
+              roof: purpose === "market" ? "vault" : historic > 0.5 ? "pediment" : "flat",
+              antenna: 0,
+              taper: 0,
+              setbacks: 0,
+              plant: 0,
+              storeyHeight: 4 + 0.51 * sample("ceiling"),
+              glazing: 0.49,
+              rhythm: 0.48,
+              fins: 0,
+            }
+          : {}),
+        ...publicHall(purpose, sample, common.depth, historic, warmth),
       };
       break;
     }
@@ -320,7 +351,15 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         stacks: 0,
         pipes: 0,
         escape: false,
-        canopy: 0.17,
+        ...(shell && { glassOpacity: 1 }),
+        ...works(
+          common.width,
+          common.depth,
+          sample,
+          historic,
+          unit(c.warmth ?? 0.5),
+          r.params?.purpose,
+        ),
         technology: 0.2 + 0.5 * future + 0.2 * cost,
       };
   }

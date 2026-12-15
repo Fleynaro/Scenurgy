@@ -3,6 +3,8 @@ import { dice, inBounds, owner } from "../core";
 import { expand, pointBounds, touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
 import { gardenStock, groundUse, openUse, type Plan } from "./garden";
+import { civicFrontage } from "./civic";
+import { homestead } from "./homestead";
 import { pavementRise } from "./forecourt";
 import { offset } from "./metric";
 import type { streets } from "./network";
@@ -27,6 +29,17 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
   const inn: Kind = { classId: "tavern" };
   if (village || context.era === "medieval")
     return use < 0.06 + 0.25 * centerScore ? [inn, house] : [house];
+  // Prefer an actual run of houses on local streets. Keep occasional
+  // neighbourhood services at corners; an urbanity of one only means
+  // "inside" and must not convert a low-density suburb into a CBD.
+  if (!lot.court && !lot.exposed && (density <= 0.53 || lot.urbanity < 0.58)) {
+    const corner = lot.station === 0 || lot.station + 1 === lot.count;
+    if (!corner || lot.urbanity < 0.4 || pick("corner-store") > 0.19) return [house];
+    return [
+      { classId: "commercial", params: { floors: 1, purpose: "shop", groundUse: "retail" } },
+      house,
+    ];
+  }
   const tower = {
     classId: "commercial",
     params: { floors: mass(3 + Math.floor((8 + 40 * weight) * (0.26 + 0.74 * h))) },
@@ -71,7 +84,13 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const park = openUse(lot, input.map.seed);
   const rural = lot.village || lot.context.era === "medieval";
   const step = rural ? 0 : pavementRise;
+  const landmark = civicFrontage(lot, input.map.seed);
+  if (landmark && !park) options.unshift(landmark);
   const primary = options[0]?.classId ?? "house";
+  if (!park && primary === "house" && step) {
+    const home = homestead(lot, input.map.seed, step);
+    if (home) return home;
+  }
   const purpose = groundUse(lot, primary, input.map.seed);
   const boundary: Plan | undefined =
     step &&

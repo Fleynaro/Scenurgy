@@ -1,5 +1,6 @@
 import { makeBeveledBox } from "@scenurgy/base-pack";
 import { parseLocalId } from "@scenurgy/contracts";
+import { gardenTiles, halfDrive, halfPath } from "./yard";
 import { garden, plans } from "./garden";
 import { aggregate } from "../terrain/aggregate";
 import type { GalleryMesh, GallerySurfaceMap } from "@scenurgy/asset-sdk";
@@ -15,12 +16,15 @@ export const pavementRise = 0.23;
  * @returns Native graded kerb and paving courses. They are disjoint strips
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
-  const { width, depth, rise, layout, apron, skew, side } = r.params ?? {};
+  const { width, depth, rise, layout, apron, skew, side, garden: setback, drive } = r.params ?? {};
   const style = plans.find((n) => n === layout);
+  const home = layout === "garden-home";
   const pull = typeof apron === "number" ? apron : 0;
   if (
     Object.keys(r.params ?? {}).some(
-      (k) => !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
+      (k) =>
+        !(home && (k === "garden" || k === "drive")) &&
+        !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     ) ||
     typeof width !== "number" ||
     typeof depth !== "number" ||
@@ -39,7 +43,17 @@ function forecourt(r: ResolveRequest) {
         !Number.isFinite(skew) ||
         Math.abs(skew) > Math.min(depth, width - 0.8))) ||
     ((layout !== undefined || apron !== undefined) &&
-      (!style ||
+      ((!style && !home) ||
+        (home &&
+          (typeof setback !== "number" ||
+            typeof drive !== "number" ||
+            !Number.isFinite(setback + drive) ||
+            setback < 4 ||
+            setback > depth - pull - 5 ||
+            pull < 2.55 ||
+            (drive !== 0 &&
+              (Math.abs(drive) < halfPath + halfDrive + 0.05 ||
+                Math.abs(drive) + halfDrive > width / 2 - 0.05)))) ||
         !Number.isFinite(pull) ||
         pull < 2 ||
         pull > 7 ||
@@ -129,6 +143,40 @@ function forecourt(r: ResolveRequest) {
       y: 0,
       z: 0,
     });
+  }
+  if (home && typeof setback === "number" && typeof drive === "number") {
+    const tiles = gardenTiles(width, depth, pull, setback, drive);
+    for (const [i, p] of tiles.entries()) {
+      const grass = p.finish === "lawn" || p.finish === "swale";
+      const color: readonly [number, number, number] = grass
+        ? p.finish === "lawn"
+          ? [0.2, 0.32, 0.102]
+          : [0.24, 0.38, 0.138]
+        : p.finish === "kerb"
+          ? [0.36, 0.39, 0.4]
+          : p.finish === "drive"
+            ? [0.455, 0.454, 0.436]
+            : p.finish === "path"
+              ? [0.65, 0.59, 0.5]
+              : [0.59, 0.605, 0.606];
+      strip(
+        p.finish + String(i),
+        [p.width, rise, p.depth],
+        p.x,
+        p.z,
+        color,
+        p.finish === "kerb",
+        grass,
+      );
+    }
+    return assetResult(
+      r,
+      "base.public-paving",
+      { width, depth, rise, layout: "garden-home", apron: pull, garden: setback, drive },
+      meshes,
+      0,
+      { x: 0, y: 0, z: 0 },
+    );
   }
   if (style) {
     const plots = garden(style, width, depth - pull);

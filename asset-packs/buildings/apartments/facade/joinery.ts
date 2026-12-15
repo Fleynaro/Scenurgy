@@ -1,3 +1,4 @@
+import { legend, tenantName } from "../../commercial/facade/lettering";
 import { groundUse, room } from "../../courses";
 import { bookGate } from "../../houses/gallery-motion";
 import type { Finish } from "../../houses/draft";
@@ -52,7 +53,19 @@ export function entrance(wall: Wall, cut: Cut): void {
       [half, head, 0.06],
       true,
     );
-    if (d.level === 2) {
+    if (p.groundUse !== "auto") {
+      // A private apartment entry needs to read as a pair of doors too.
+      // Attach the centre stile to the leaf so a released door never leaves
+      // floating trim. The seam faces the observer in the closed pose.
+      wall.box(
+        leaf,
+        "stile",
+        "DoorPanel",
+        "trim",
+        [x + sign * (opened ? 1 : -1) * (half / 2 - 0.022), head / 2, n + 0.038],
+        [0.042, head, 0.016],
+      );
+    } else if (d.level === 2) {
       record();
       continue;
     }
@@ -90,7 +103,15 @@ export function entrance(wall: Wall, cut: Cut): void {
     }
     record();
   }
-  bookGate(d, [id], "Residential lobby entrance", Number(p.interior), moving);
+  bookGate(
+    d,
+    [id],
+    p.groundUse === "hospitality" || p.groundUse === "retail"
+      ? "Street tenant entrance"
+      : "Residential lobby entrance",
+    Number(p.interior),
+    moving,
+  );
   wall.box(id, "frame", "DoorFrame", frame, [u, head + 0.06, 0.05], [width + 0.24, 0.12, 0.1]);
   // Under a 2.8 m storey, the projecting hood clears the lintel, leaving 50 mm
   // below the next 220 mm deck. Make its reveal visible even from a long street view.
@@ -103,15 +124,40 @@ export function entrance(wall: Wall, cut: Cut): void {
     [u, head + 0.2, depth / 2],
     [width + 0.95, 0.16, depth],
   );
-  if (d.level < 2) {
-    wall.box(
-      id,
-      "lip",
-      "EntranceCanopy",
-      "accent",
-      [u, head + 0.2, depth + 0.025],
-      [width + 0.98, 0.075, 0.05],
+  const tenant = tenantName(p.groundUse, d.random(id + ".occupant"));
+  if (tenant && p.abandonment < 0.8) {
+    // Use the hood's own fascia rather than a post on the public path. Keep
+    // the sign above the open door and below the next deck, even at 2.8 m.
+    const y = head + 0.225;
+    const h = Math.min(0.46, 2 * (wall.height - y - 0.02), 2 * (y - head - 0.04));
+    const plate = id + ".sign";
+    const span = width + 0.92;
+    d.box(plate, "Sign", "panel", wall.at(u, y, depth + 0.033), [span, h, 0.066], {
+      parent: id,
+      rotateY: wall.yaw,
+    });
+    legend(
+      wall,
+      plate,
+      tenant,
+      u,
+      y,
+      depth + 0.066,
+      span,
+      h,
+      p.lighting > 0 && d.random(id + ".lamp") >= p.abandonment,
     );
+  }
+  if (d.level < 2) {
+    if (!tenant || p.abandonment >= 0.8)
+      wall.box(
+        id,
+        "lip",
+        "EntranceCanopy",
+        "accent",
+        [u, head + 0.2, depth + 0.025],
+        [width + 0.98, 0.075, 0.05],
+      );
     if (p.lighting > 0 && d.random(id + ".lamp") >= p.abandonment) {
       wall.box(
         id,
