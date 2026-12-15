@@ -1,13 +1,23 @@
 import { useState } from "react";
 import { LIMITS } from "@scenurgy/generation-pack/authoring";
-import type { Area, Context, Feature, Need, Values } from "@scenurgy/generation-pack";
+import type {
+  Area,
+  Context,
+  Feature,
+  Need,
+  Values,
+} from "@scenurgy/generation-pack";
 import type { Mode } from "./vectors";
 import { label, mm, moveVertex, vertices } from "./vectors";
 
 type Scalar = number | boolean | string;
 
 /** Omit an inherited control. A zero is explicit, never the reset sentinel. */
-function change<T extends object>(value: T, key: string, next: Scalar | undefined): T {
+function change<T extends object>(
+  value: T,
+  key: string,
+  next: Scalar | undefined,
+): T {
   const result = { ...value, [key]: next };
   if (next === undefined) Reflect.deleteProperty(result, key);
   return result;
@@ -67,16 +77,21 @@ const axes = [
   "density",
   "urbanDetail",
   "urbanSpread",
+  "urbanRelief",
   "cost",
   "warmth",
+  "snow",
   "gothic",
   "royal",
   "scifi",
 ] as const;
 const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
   scifi: "Sci-fi",
+  warmth: "Climate warmth",
+  snow: "Snow cover",
   urbanDetail: "Urban detail",
   urbanSpread: "Urban spread",
+  urbanRelief: "Urban relief",
 };
 /** Each local attribute inherits independently. Never normalize the axes into a style choice. */
 export function Mix({
@@ -129,7 +144,9 @@ export function Mix({
               title={level === undefined ? "Pin at 0.5" : "Remove override"}
               aria-label={(level === undefined ? "Set " : "Reset ") + title}
               onClick={() => {
-                onChange(change(value, key, level === undefined ? 0.5 : undefined));
+                onChange(
+                  change(value, key, level === undefined ? 0.5 : undefined),
+                );
               }}
             >
               {level === undefined ? "Auto" : `${String(level.toFixed(2))} ×`}
@@ -249,13 +266,20 @@ function Overrides({
   );
 }
 
-function yawInput(value: number | undefined, write: (yaw: number | undefined) => void) {
+function yawInput(
+  value: number | undefined,
+  write: (yaw: number | undefined) => void,
+) {
   return (
     <Numeric
       name="Heading (°)"
       min={-360}
       max={360}
-      value={value === undefined ? undefined : Number(((value * 180) / Math.PI).toFixed(5))}
+      value={
+        value === undefined
+          ? undefined
+          : Number(((value * 180) / Math.PI).toFixed(5))
+      }
       write={(v) => {
         write(v === undefined ? undefined : (v * Math.PI) / 180);
       }}
@@ -346,7 +370,10 @@ function Quotas({
       <h3>Required within area</h3>
       {needs.map((need, i) => {
         const replace = (value: typeof need) => {
-          set({ ...feature, required: needs.map((old, j) => (i === j ? value : old)) });
+          set({
+            ...feature,
+            required: needs.map((old, j) => (i === j ? value : old)),
+          });
         };
         return (
           <details open key={need.id}>
@@ -417,8 +444,11 @@ export function Inspector({
   const put = (value: Feature) => {
     onChange(value, index);
   };
-  const raisedTram = feature.kind === "line" && feature.role === "tram" && !!feature.height;
-  const isRoom = feature.kind === "point" && ["room", "entry", "exit"].includes(feature.role);
+  const raisedTram =
+    feature.kind === "line" && feature.role === "tram" && !!feature.height;
+  const isRoom =
+    feature.kind === "point" &&
+    ["room", "entry", "exit"].includes(feature.role);
   return (
     <>
       <h2>
@@ -456,7 +486,8 @@ export function Inspector({
               min={-LIMITS.coordinate}
               max={LIMITS.coordinate}
               write={(v) => {
-                if (v !== undefined) put(moveVertex(feature, index, { ...p, [key]: v }));
+                if (v !== undefined)
+                  put(moveVertex(feature, index, { ...p, [key]: v }));
               }}
             />
           ))}
@@ -467,13 +498,21 @@ export function Inspector({
           <button
             disabled={ps.length >= LIMITS.verticesPerFeature}
             onClick={() => {
-              const next = ps[index + 1] ?? (feature.kind === "area" ? ps[0] : undefined);
+              const next =
+                ps[index + 1] ?? (feature.kind === "area" ? ps[0] : undefined);
               const before = ps[index - 1] ?? p;
               const q = next
                 ? mm({ x: (p.x + next.x) / 2, z: (p.z + next.z) / 2 })
                 : mm({ x: 2 * p.x - before.x, z: 2 * p.z - before.z });
               onChange(
-                { ...feature, points: [...ps.slice(0, index + 1), q, ...ps.slice(index + 1)] },
+                {
+                  ...feature,
+                  points: [
+                    ...ps.slice(0, index + 1),
+                    q,
+                    ...ps.slice(index + 1),
+                  ],
+                },
                 index + 1,
               );
             }}
@@ -530,7 +569,9 @@ export function Inspector({
                     : 10.6
                   : 0.8
           }
-          max={feature.role === "river" ? 160 : feature.role === "road" ? 30 : 24}
+          max={
+            feature.role === "river" ? 160 : feature.role === "road" ? 30 : 24
+          }
           write={(v) => {
             put(change(feature, "width", v));
           }}
@@ -548,7 +589,11 @@ export function Inspector({
                 // columns and stop access. Never submit an invalid transient value.
                 put(
                   elevated
-                    ? { ...feature, width: Math.max(18, feature.width ?? 20), height: 7 }
+                    ? {
+                        ...feature,
+                        width: Math.max(18, feature.width ?? 20),
+                        height: 7,
+                      }
                     : { ...feature, height: 0 },
                 );
               }}
@@ -623,7 +668,9 @@ export function Inspector({
           }}
         />
       </details>
-      {feature.kind === "area" && <Quotas feature={feature} mode={mode} set={put} />}
+      {feature.kind === "area" && (
+        <Quotas feature={feature} mode={mode} set={put} />
+      )}
       <button onClick={remove} className="remove">
         Delete feature
       </button>

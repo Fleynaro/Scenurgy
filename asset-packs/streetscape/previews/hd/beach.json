@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "streetscape",
+      "model": "beach",
+      "file": "beach-0.jpg",
+      "preset": 0,
+      "camera": [
+        -2.85,
+        2.25,
+        4.7,
+        0,
+        1.22,
+        0,
+        0.71
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "beach",
+      "file": "beach-1.jpg",
+      "preset": 1,
+      "camera": [
+        -5.0,
+        4.7,
+        8.6,
+        0,
+        2.86,
+        0,
+        0.74
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "beach",
+      "file": "beach-2.jpg",
+      "preset": 2,
+      "camera": [
+        2.5,
+        2.45,
+        4.3,
+        0,
+        1.15,
+        0,
+        0.72
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "beach",
+      "file": "beach-3.jpg",
+      "preset": 3,
+      "camera": [
+        -5.1,
+        2.4,
+        8.5,
+        0,
+        1.28,
+        0,
+        0.73
+      ],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    }
+  ]
+}

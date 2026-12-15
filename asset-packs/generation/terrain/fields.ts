@@ -28,7 +28,12 @@ function corner(seed: number, x: number, z: number): number {
 
 /** @param scale - Distance between value-noise stations, in metres.
  * @returns Signed smooth interpolation at an absolute metre address. */
-export function noise(seed: number, x: number, z: number, scale: number): number {
+export function noise(
+  seed: number,
+  x: number,
+  z: number,
+  scale: number,
+): number {
   const u = x / scale,
     v = z / scale,
     a = Math.floor(u),
@@ -97,6 +102,10 @@ interface Survey {
   urban: number;
   /** Signed distance tapered to the scale of each polygon before union. */
   urbanity: number;
+  /** Gentle relief strength for explicitly opted-in low-rise planning. */
+  relief: number;
+  /** Preserve existing structure/socket datum at major explicit routes. */
+  major: number;
   settlement: number;
   mountain: number;
   forest: number;
@@ -110,13 +119,22 @@ export class Landscape {
   private readonly forms;
   /** Broad phase for beach planning; never infer beaches at a river or pond. */
   readonly marine: boolean;
+  readonly hasSeasonalSnow: boolean;
   readonly seed: number;
+  private readonly relief: number;
+  private readonly density: number;
   constructor(map: VectorMap) {
     this.seed = map.seed;
+    this.relief = map.context?.urbanRelief ?? 0;
+    this.density = map.context?.density ?? 0.5;
     this.marine = map.features.some((f) => f.role === "sea");
+    this.hasSeasonalSnow =
+      (map.context?.snow ?? 0) > 0 ||
+      map.features.some((f) => (f.context?.snow ?? 0) > 0);
     this.forms = map.features
       .filter(
-        (f): f is Area | Line => f.kind !== "point" && f.role !== "context" && f.role !== "cave",
+        (f): f is Area | Line =>
+          f.kind !== "point" && f.role !== "context" && f.role !== "cave",
       )
       .map((f) => {
         const bounds = boundsOf(f.points);
@@ -124,7 +142,11 @@ export class Landscape {
         // sites so a compact centre is not all fringe. Never use page size.
         const band = min(
           146,
-          max(32, 0.23 * min(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)),
+          max(
+            32,
+            0.23 *
+              min(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z),
+          ),
         );
         return {
           f,
@@ -146,6 +168,8 @@ export class Landscape {
       urban = Infinity,
       settlement = Infinity,
       urbanity = 0,
+      relief = 0,
+      major = Infinity,
       mountain = Infinity,
       forest = Infinity,
       field = Infinity;
@@ -154,9 +178,24 @@ export class Landscape {
       const lower = outside(p, bounds) - margin;
       // Interior polygons still require a winding test: zero distance to the
       // box is NOT a lower bound on signed distance to an enclosing polygon.
-      if (lower > 0 && lower > (wetFeature ? fresh : f.role === "sea" ? sea : max(96, reach + 54)))
+      if (
+        lower > 0 &&
+        lower >
+          (wetFeature ? fresh : f.role === "sea" ? sea : max(96, reach + 54))
+      )
         continue;
       const d = distance(p, f);
+      if (
+        (f.role === "city" || f.role === "settlement") &&
+        !f.id.startsWith("~auto:")
+      ) {
+        const requested = f.context?.urbanRelief ?? this.relief;
+        const density = f.context?.density ?? this.density;
+        // Never send a highly dense city to a low-rise foundation solver.
+        // Blend the outer margin rather than jumping at the authored outline.
+        const eligible = fade(density - 0.47, 0.11) * fade(d, 96);
+        relief = max(relief, requested * eligible);
+      }
       // Grade to the fringe but reclaim only the literal authored ring.
       // Inferred towns, districts, bridges and visual influence are not fill.
       if (
@@ -198,6 +237,7 @@ export class Landscape {
         case "tram":
         case "road":
           road = min(road, d);
+          if (f.role === "tram" || featureWidth(f) >= 17) major = min(major, d);
           break;
       }
     }
@@ -212,11 +252,35 @@ export class Landscape {
       city,
       urban,
       urbanity,
+      relief,
+      major,
       settlement,
       mountain,
       forest,
       field,
     };
+  }
+
+  /** @param s - Survey at the same address as the ground sample.
+   * @returns Authorized low-rise hill influence, excluding banks and all
+   * major corridor envelopes. No effect on ordinary legacy worlds. */
+  urbanRelief(s: Survey): number {
+    return s.relief * (1 - fade(s.major - 16, 52)) * (1 - fade(s.wet - 84, 70));
+  }
+
+  /** @param p - Absolute planar metres shared by terrain and road vertices.
+   * @param s - Hydrology and eligibility sampled at p.
+   * @returns Signed additive lift, independent of ungraded natural land. */
+  urbanLift(p: XZ, s: Survey): number {
+    const roll = this.urbanRelief(s);
+    if (roll === 0) return 0;
+    // Two low bands create variation across lots without steepening a
+    // straight road at terrain-sample frequency or tracing polygon edges.
+    return (
+      roll *
+      (2.2 * noise(this.seed ^ 101, p.x, p.z, 280) +
+        0.45 * noise(this.seed ^ 173, p.x, p.z, 115))
+    );
   }
 
   /** @returns Metres above datum. Dry columns remain positive unless a wet
@@ -246,6 +310,7 @@ export class Landscape {
         paved,
       );
     }
+    height += this.urbanLift(p, s);
     // 6 m > sqrt(2)*PITCH. Every triangle crossing the shoreline therefore
     // interpolates exactly the same affine sign for bed, bank and wetDistance.
     const bank = mix(APRON, height, 1 - fade(s.wet - 9, 36));
@@ -262,12 +327,21 @@ export class Landscape {
     // metres on either side of an ordinary marine shoreline.
     if (s.sea < 52) {
       const marine = fade(max(0, s.sea - s.wet), 14);
+      // The intertidal grade stays anchored at the exact zero so authored
+      // islands neither grow nor shrink. Warp only the foredune: leave the
+      // amenity bench, shore crossings and building grade untouched.
+      const crest =
+        s.wet > 20 && s.wet < 28
+          ? noise(this.seed ^ 911, p.x, p.z, 12) *
+            0.58 *
+            Math.sin((Math.PI * (s.wet - 20)) / 8) ** 2
+          : 0;
       const surf =
         s.wet <= 6
           ? max(-8, s.wet * 0.125)
-          : s.wet < 12
-            ? 1.125 - (12 - s.wet) ** 2 / 96
-            : mix(1.125, APRON, 1 - fade(s.wet - 18, 10));
+          : s.wet < 10
+            ? 1 - (10 - s.wet) ** 2 / 64
+            : mix(1, APRON, 1 - fade(s.wet - 20, 8)) + crest;
       return mix(inland, surf, marine * fade(s.sea - 28, 24));
     }
     return inland;
@@ -299,6 +373,10 @@ export class LandSurface implements Surface {
    * freshwater outlets remain independent obstacles. */
   readonly seaDistance = (p: XZ) => this.landscape.survey(p).sea;
   readonly urbanityAt = (p: XZ) => this.landscape.survey(p).urbanity;
+  readonly urbanReliefAt = (p: XZ) =>
+    this.landscape.urbanRelief(this.landscape.survey(p));
+  readonly urbanLiftAt = (p: XZ) =>
+    this.landscape.urbanLift(p, this.landscape.survey(p));
 
   /** @param x - Global X on the four-metre lattice. @param z - Lattice Z.
    * @returns Float32-exact elevation reused by queries and native geometry. */
@@ -318,7 +396,10 @@ export class LandSurface implements Surface {
           const altered = work.grade(p, y);
           // A shoulder near (but not inside) an excavation remains graded
           // for traffic. The verified interior of the collar is never blended.
-          y = gap === 0 ? altered : mix(altered, y, max(fade(s.road - 8, 12), fade(s.wet - 6, 8)));
+          y =
+            gap === 0
+              ? altered
+              : mix(altered, y, max(fade(s.road - 8, 12), fade(s.wet - 6, 8)));
         }
       }
     const sample = { ...p, ...s, y: Math.fround(y) };
@@ -351,7 +432,8 @@ export class LandSurface implements Surface {
     }
     return this.interpolate(p, "y");
   };
-  readonly waterAt = (p: XZ) => (this.interpolate(p, "y") < STAGE ? STAGE : undefined);
+  readonly waterAt = (p: XZ) =>
+    this.interpolate(p, "y") < STAGE ? STAGE : undefined;
   readonly wetDistance = (p: XZ) => {
     const d = this.interpolate(p, "wet");
     // Where a saltwater and freshwater triangle meet, different slopes

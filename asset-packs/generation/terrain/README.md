@@ -150,8 +150,7 @@ Districts, inferred towns, road corridors and the [graded fringe](../core/fringe
 never create land. Optional context density controls activity, not whether the
 surveyed land exists. A road between islands is a bridge demand, not fill.
 
-The inner strand rises 1:8 from the water and eases onto a dry terrace (1.125 m)
-at 12–18 m inland. The beach meets the normal +5 m datum at 28 m, inside the
+The inner strand eases onto a dry terrace (+1 m) at 10–20 m inland. The beach meets the normal +5 m datum at 28 m, inside the
 32 m placement allowance. [Terrain sampling](surface.ts) blends wet sediment into
 warm quartz, rejects ordinary forest cover in the wash zone and tints marine
 vertices by absolute shelf depth and local suspended sediment. The
@@ -167,3 +166,33 @@ surface itself has no detachable props or damage behavior. Run
 `npm exec -- vitest run tests/integration/vector-terrain.test.ts -t 'Marine contours'`
 for wet/dry probes, literal and inferred polygons, crossing rivers, submerged
 cave rejection, and actual colour/height seams at the signed origin.
+
+### Inhabited coastline
+
+[Shore stations](beach.ts) use the local signed-distance gradient, not a preset
+name or a fixed map orientation. The swash stays clear. On the dry band, 8–17 m inland,
+[editable shade, sports, lookout and rental bays](../../streetscape/beach/README.md)
+follow the length of real shoreline edges. Each stretch alternates a
+families’ arc at a watch post, a rental pavilion with boards, a cross-shore
+volleyball net with spectators' shade at either end, staggered shade gardens,
+and a quiet bay. The plan may be mirrored or thinned; the waterline is
+always walkable. Lookouts compete across a longer radius. The 3.11 m
+[walk and cycle route](promenade.ts) clips the **same terrain triangles** at
+17.95–21.06 m so a diagonal shore meets the next signed page exactly. It stops
+at prior claims and unsafe approaches; it does not route around obstacles.
+Warm coasts add a wind-bent canopy farther up the bank. Horizon and native
+surveys share its addresses and tree controls.
+
+Density zero, medieval context, reserved land, freshwater and wild shores
+do not get a modern beach installation. Urban detail zero keeps a developed
+walk but removes optional equipment. Raising detail progressively admits
+more candidates before local clearance tests. Palm nursery stock requires
+warmth ≥ 0.65. A shoreline is not a continuous wall of rentable equipment.
+
+
+The [verge field](meadow.ts) varies both sod colour and the probability
+of small clumps rooted between reservations. The dry landward shoulder
+can grow straw, broad grasses and shrubs but the clear surf and walk cannot.
+Snow reduces exposed grass and flowers monotonically. A fully covered
+site has no terrain-generated grass geometry. This never replaces authored
+planting inside a building plot.

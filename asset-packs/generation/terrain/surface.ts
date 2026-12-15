@@ -1,8 +1,10 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { verges } from "./meadow";
 import { aggregate } from "./aggregate";
 import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
 import { fade, noise, PITCH, STAGE } from "./fields";
+import { snowCover } from "./season";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
  * variegated soil, flood sediment and the high snow line depend on the same
@@ -12,6 +14,7 @@ export function pigment(
   p: Knot,
   slope: number,
   contextAt?: ContextAt,
+  hasSeasonalSnow = false,
 ): readonly number[] {
   const grain = noise(seed ^ 313, p.x, p.z, 10);
   const zone = noise(seed ^ 91, p.x, p.z, 42);
@@ -19,7 +22,7 @@ export function pigment(
     woodland = fade(p.forest, 14);
   const bed = fade(p.wet - 1, 5);
   const cliff = 1 - fade(slope - 0.38, 0.67);
-  const snow = fade(61 - p.y + 4 * zone, 13) * (1 - 0.75 * cliff);
+  const alpineSnow = fade(61 - p.y + 4 * zone, 13) * (1 - 0.75 * cliff);
   const lawn = 1 - 0.46 * woodland;
   const soil = [
     0.143 + 0.067 * field + 0.039 * zone,
@@ -30,28 +33,53 @@ export function pigment(
   // uninterrupted lawn. Earthier settlement yards and old streets blend
   // independently of the water, frost and vegetation masks.
   const town = Math.max(p.urbanity, fade(p.settlement, 12));
-  const context = town ? contextAt?.(p) : undefined;
+  const context = town || hasSeasonalSnow ? contextAt?.(p) : undefined;
+  // Seasonal coverage applies just as much to unoccupied borders as to a
+  // town. Use a stable absolute footprint, with grass showing through a
+  // lighter dusting; damp or exposed banks keep less snow than dry land.
+  const seasonal = snowCover(
+    context?.snow ?? 0,
+    0.43 + 0.15 * zone + 0.18 * cliff,
+  );
+  const dryCover = seasonal * (1 - fade(p.wet, 4)) * (1 - 0.33 * cliff);
   const modern = context?.era === "medieval" ? 0 : 1;
   const urban = p.urbanity * modern;
-  const aggregate = [0.27 + 0.036 * zone, 0.258 + 0.033 * zone, 0.235 + 0.031 * zone];
-  const clay = [0.235 + 0.036 * grain, 0.171 + 0.028 * grain, 0.101 + 0.017 * grain];
+  const verge = town ? verges(seed, p, context) : 0;
+  const aggregate = [
+    0.27 + 0.036 * zone,
+    0.258 + 0.033 * zone,
+    0.235 + 0.031 * zone,
+  ];
+  const clay = [
+    0.235 + 0.036 * grain,
+    0.171 + 0.028 * grain,
+    0.101 + 0.017 * grain,
+  ];
   const sediment = [0.32, 0.257, 0.165],
     granite = [0.24, 0.226, 0.209],
     ice = [0.76, 0.82, 0.84];
   // Absolute coordinates keep both sides of a page on the same tide mark.
   // Dry quartz is warmer and brighter than saturated strand; both still
   // borrow the terrain's mipmapped sediment grain instead of a decal.
-  const sand = p.sea < 36 ? fade(p.sea - 23 + 3 * zone, 9) * fade(p.sea - p.wet, 11) : 0;
+  const sand =
+    p.sea < 36 ? fade(p.sea - 23 + 3 * zone, 9) * fade(p.sea - p.wet, 11) : 0;
   const dry = 1 - fade(p.wet - 0.8 + grain, 5.2);
   const quartz = [0.42 + dry * 0.44, 0.31 + dry * 0.42, 0.155 + dry * 0.33];
   return soil.map((base, i) => {
     const topsoil =
-      base * lawn * (1 - town) + Number(clay[i]) * (town - urban) + Number(aggregate[i]) * urban;
-    const loam = topsoil * (1 - bed) + Number(sediment[i]) * bed;
+      base * lawn * (1 - town) +
+      Number(clay[i]) * (town - urban) +
+      Number(aggregate[i]) * urban;
+    const sod = [0.116, 0.212, 0.078];
+    const planted =
+      topsoil * (1 - verge) + Number(sod[i]) * verge * (1 + 0.18 * zone);
+    const loam = planted * (1 - bed) + Number(sediment[i]) * bed;
     const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
+    const snow = Math.max(alpineSnow, dryCover);
     const land = (1 - snow) * stone + snow * Number(ice[i]);
     return (
-      (land * (1 - sand) + sand * Number(quartz[i]) * (1 + 0.04 * zone)) *
+      (land * (1 - sand * (1 - dryCover)) +
+        sand * (1 - dryCover) * Number(quartz[i]) * (1 + 0.04 * zone)) *
       (1 + (0.15 - 0.03 * sand) * grain)
     );
   });
@@ -60,12 +88,27 @@ export function pigment(
 /** Share the complete soil sample at the physical zipper: normals, pigments,
  * and UV phase have to meet, not just heights. The halo is analytic across
  * page borders, so the answer is independent of terrain streaming order. */
-export function soilSample(surface: LandSurface, s: Knot, contextAt?: ContextAt, pitch = PITCH) {
-  const dx = (surface.knot(s.x + pitch, s.z).y - surface.knot(s.x - pitch, s.z).y) / (2 * pitch);
-  const dz = (surface.knot(s.x, s.z + pitch).y - surface.knot(s.x, s.z - pitch).y) / (2 * pitch);
+export function soilSample(
+  surface: LandSurface,
+  s: Knot,
+  contextAt?: ContextAt,
+  pitch = PITCH,
+) {
+  const dx =
+    (surface.knot(s.x + pitch, s.z).y - surface.knot(s.x - pitch, s.z).y) /
+    (2 * pitch);
+  const dz =
+    (surface.knot(s.x, s.z + pitch).y - surface.knot(s.x, s.z - pitch).y) /
+    (2 * pitch);
   const slope = Math.hypot(dx, dz),
     len = Math.sqrt(1 + slope * slope);
-  const rgb = pigment(surface.landscape.seed, s, slope, contextAt);
+  const rgb = pigment(
+    surface.landscape.seed,
+    s,
+    slope,
+    contextAt,
+    surface.landscape.hasSeasonalSnow,
+  );
   return {
     nx: -dx / len,
     ny: 1 / len,
@@ -110,11 +153,22 @@ class Water {
     const estuary = fade(sea, 15);
     // The inland baseline matches the ordinary basin's sRGB material.
     this.colors.push(
-      0.0044 * (1 - estuary) + estuary * (0.005 + 0.042 * shallow + 0.18 * swash),
+      0.0044 * (1 - estuary) +
+        estuary * (0.005 + 0.042 * shallow + 0.18 * swash),
       0.128 * (1 - estuary) +
-        estuary * (0.088 + 0.011 * silt + 0.255 * shallow + 0.099 * swash + 0.022 * shelf),
+        estuary *
+          (0.088 +
+            0.011 * silt +
+            0.255 * shallow +
+            0.099 * swash +
+            0.022 * shelf),
       0.199 * (1 - estuary) +
-        estuary * (0.169 + 0.025 * silt + 0.186 * shallow + 0.083 * swash + 0.017 * shelf),
+        estuary *
+          (0.169 +
+            0.025 * silt +
+            0.186 * shallow +
+            0.083 * swash +
+            0.017 * shelf),
       1,
     );
   }
@@ -222,7 +276,10 @@ export function surfaceMeshes(
     // four unused high-resolution neighbours at every unshared point.
     const outer =
       opening &&
-      (s.x < opening.min.x || s.x > opening.max.x || s.z < opening.min.z || s.z > opening.max.z);
+      (s.x < opening.min.x ||
+        s.x > opening.max.x ||
+        s.z < opening.min.z ||
+        s.z > opening.max.z);
     const v = soilSample(surface, s, contextAt, outer ? stride : PITCH);
     positions.push(s.x - min.x, s.y, s.z - min.z);
     normals.push(v.nx, v.ny, v.nz);
@@ -288,10 +345,16 @@ export function surfaceMeshes(
       }
     }
   } else if (compact) {
-    const center = vertex(surface.knot((min.x + max.x) / 2, (min.z + max.z) / 2));
+    const center = vertex(
+      surface.knot((min.x + max.x) / 2, (min.z + max.z) / 2),
+    );
     for (let i = 0; i < max.x - min.x; i += PITCH) {
       const fan = (x: number, z: number, dx: number, dz: number) => {
-        indices.push(center, vertex(surface.knot(x, z)), vertex(surface.knot(x + dx, z + dz)));
+        indices.push(
+          center,
+          vertex(surface.knot(x, z)),
+          vertex(surface.knot(x + dx, z + dz)),
+        );
       };
       fan(min.x, min.z + i, 0, PITCH);
       fan(min.x + i, max.z, PITCH, 0);
@@ -307,7 +370,14 @@ export function surfaceMeshes(
           b = surface.knot(x, z + PITCH);
         const c = surface.knot(x + PITCH, z),
           d = surface.knot(x + PITCH, z + PITCH);
-        indices.push(vertex(a), vertex(b), vertex(c), vertex(c), vertex(b), vertex(d));
+        indices.push(
+          vertex(a),
+          vertex(b),
+          vertex(c),
+          vertex(c),
+          vertex(b),
+          vertex(d),
+        );
         water.face(a, b, c);
         water.face(c, b, d);
       }

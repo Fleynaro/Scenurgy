@@ -1,3 +1,4 @@
+import { snowCover, snowyRoof } from "../terrain/season";
 import cards from "@scenurgy/buildings-pack/gallery";
 import { decodeHouse } from "@scenurgy/buildings-pack/houses/parameters";
 import { decodeApartment } from "@scenurgy/buildings-pack/apartments/parameters";
@@ -53,7 +54,9 @@ function envelope(
   royal: number,
   future: number,
 ) {
-  const mineral = unit(sample("aggregate") + 0.18 * historic + 0.14 * royal - 0.19 * future);
+  const mineral = unit(
+    sample("aggregate") + 0.18 * historic + 0.14 * royal - 0.19 * future,
+  );
   const finish = unit(0.65 * sample("polish") + 0.35 * cost);
   const metal = sample("alloy") + 0.48 * future - 0.4 * historic > 0.73;
   const clay = !metal && sample("clay") + 0.28 * historic - 0.26 * future > 0.8;
@@ -88,10 +91,15 @@ function envelope(
       tint(oxide, 0xb6c1c7, 0.41 * sample("silver")),
       0.33 + 0.67 * sample("tint"),
     ),
-    roofColour: tint(0x323841, tint(0x909b9c, 0x92796b, mineral), sample("flashing")),
+    roofColour: tint(
+      0x323841,
+      tint(0x909b9c, 0x92796b, mineral),
+      sample("flashing"),
+    ),
     accentColour: tint(tint(0x966341, 0xd4ac69, royal), 0x6dadaf, future),
     glassOpacity: 0.76 + 0.2 * sample("glass"),
-    wallRoughness: (metal ? 0.58 : clay ? 0.94 : 0.86) - (clay ? 0.12 : 0.26) * finish,
+    wallRoughness:
+      (metal ? 0.58 : clay ? 0.94 : 0.86) - (clay ? 0.12 : 0.26) * finish,
     metalness: 0.51 + 0.34 * finish,
   };
 }
@@ -113,7 +121,13 @@ function projection(params: Values, key: string, tier: number) {
     if (effort > allowance || tier === 1) return "far";
     return "mid";
   }
-  return tier === 1 ? (floors > 3 ? "far" : "mid") : floors > 6 ? "mid" : "near";
+  return tier === 1
+    ? floors > 3
+      ? "far"
+      : "mid"
+    : floors > 6
+      ? "mid"
+      : "near";
 }
 
 /** @param r - Hard pins and local context. @param stock - Native operation.
@@ -132,11 +146,20 @@ function controls(r: ResolveRequest, stock: Stock): Values {
   const [w0, w1, d0, d1] = stock.range;
   // Leave a real offset for the facade relief, eaves and entrance canopy.
   // A candidate is still rejected if the built geometry exceeds either axis.
-  const span = (lo: number, hi: number, room: number | undefined, key: string) =>
+  const span = (
+    lo: number,
+    hi: number,
+    room: number | undefined,
+    key: string,
+  ) =>
     Math.max(
       lo,
       Math.floor(
-        10 * Math.min(hi, (room ?? lo + (hi - lo) * (0.12 + 0.23 * sample(key)) + 3) - 3),
+        10 *
+          Math.min(
+            hi,
+            (room ?? lo + (hi - lo) * (0.12 + 0.23 * sample(key)) + 3) - 3,
+          ),
       ) / 10,
     );
   const common = {
@@ -144,7 +167,9 @@ function controls(r: ResolveRequest, stock: Stock): Values {
     depth: span(
       d0,
       d1,
-      r.maxDepth === undefined ? undefined : r.maxDepth - (r.classId === "tavern" ? 1 : 0),
+      r.maxDepth === undefined
+        ? undefined
+        : r.maxDepth - (r.classId === "tavern" ? 1 : 0),
       "depth",
     ),
     interior: false,
@@ -155,7 +180,10 @@ function controls(r: ResolveRequest, stock: Stock): Values {
     ornament: Math.min(1, 0.06 + 0.38 * cost + 0.51 * royal + 0.18 * gothic),
     glazing: Math.max(
       0.12,
-      Math.min(0.98, 0.37 + modern * 0.32 + 0.33 * future + 0.21 * cost - 0.24 * historic),
+      Math.min(
+        0.98,
+        0.37 + modern * 0.32 + 0.33 * future + 0.21 * cost - 0.24 * historic,
+      ),
     ),
     pitch: 0.18 + 0.38 * historic + 0.27 * sample("roof"),
     overhang: 0.21 + 0.25 * sample("eaves"),
@@ -167,7 +195,9 @@ function controls(r: ResolveRequest, stock: Stock): Values {
   const weight = sample("shoulder");
   const shoulder = weight < 0.36 ? 0 : 0.18 + 0.23 * sample("taper");
   const steps = sample("steps");
-  const glazed = unit(0.09 + 0.81 * sample("skin") + 0.14 * future - 0.28 * historic);
+  const glazed = unit(
+    0.09 + 0.81 * sample("skin") + 0.14 * future - 0.28 * historic,
+  );
   const stockFinish = envelope(sample, cost, historic, royal, future);
   // Shell glass must not reveal an empty floor plate when the observer
   // disables room shaders. A pinned transparency or modeled room still wins.
@@ -182,7 +212,11 @@ function controls(r: ResolveRequest, stock: Stock): Values {
   // proportions. One seeded exposure per property keeps the building legible
   // when demand order, observer tier or the number of visible floors changes.
   const street = unit(
-    0.12 + 0.67 * sample("exposure") + 0.1 * cost + 0.13 * future - 0.19 * historic,
+    0.12 +
+      0.67 * sample("exposure") +
+      0.1 * cost +
+      0.13 * future -
+      0.19 * historic,
   );
   const picture = Math.max(0, street - 0.6) / 0.4;
   const vertical = {
@@ -220,8 +254,16 @@ function controls(r: ResolveRequest, stock: Stock): Values {
             : stockFinish.cladding === "concrete"
               ? "plaster"
               : stockFinish.cladding,
-        wallColour: tint(stockFinish.wallColour, 0xe4d5ba, 0.31 + 0.28 * historic),
-        roofColour: tint(stockFinish.roofColour, 0x984d38, sample("clay-tile") * (1 - future)),
+        wallColour: tint(
+          stockFinish.wallColour,
+          0xe4d5ba,
+          0.31 + 0.28 * historic,
+        ),
+        roofColour: tint(
+          stockFinish.roofColour,
+          0x984d38,
+          sample("clay-tile") * (1 - future),
+        ),
         beamColour: tint(0x443229, 0x89603c, sample("grain")),
         accentColour: stockFinish.accentColour,
         trimColour: stockFinish.trimColour,
@@ -234,7 +276,8 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         doorWidth: inn ? 1.6 : 1.2,
         balcony: inn ? 0.64 : 0.08,
         floors: inn ? 2 : 1 + Math.floor(3 * sample("height")),
-        roof: historic > 0.35 ? (sample("ridge") < 0.5 ? "hip" : "gable") : "auto",
+        roof:
+          historic > 0.35 ? (sample("ridge") < 0.5 ? "hip" : "gable") : "auto",
       };
       break;
     }
@@ -249,8 +292,19 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         curtainWall: 0.45 * picture * picture,
         rhythm: 0.36 + 0.6 * sample("bays"),
         facets: 2,
-        footprint: sample("corner") < 0.29 ? "soft" : sample("curve") < 0.13 ? "oval" : "bar",
-        roof: retainStyle ? "auto" : crown < 0.13 ? "hip" : crown < 0.29 ? "mansard" : "flat",
+        footprint:
+          sample("corner") < 0.29
+            ? "soft"
+            : sample("curve") < 0.13
+              ? "oval"
+              : "bar",
+        roof: retainStyle
+          ? "auto"
+          : crown < 0.13
+            ? "hip"
+            : crown < 0.29
+              ? "mansard"
+              : "flat",
         storeyHeight: 2.88 + 0.3 * sample("ceiling") + 0.25 * cost,
         floors: 3 + Math.floor(8 * sample("height")),
         balconies: 0.03 + 0.26 * sample("projection"),
@@ -265,12 +319,19 @@ function controls(r: ResolveRequest, stock: Stock): Values {
       const display = groundUse === "retail" || groundUse === "hospitality";
       const purpose =
         r.params?.purpose ??
-        workplace(groundUse, Number(r.params?.floors ?? 12), common.width, sample);
+        workplace(
+          groundUse,
+          Number(r.params?.floors ?? 12),
+          common.width,
+          sample,
+        );
       const warmth = unit(c.warmth ?? 0.5);
       // The public hall of a civic block reads as masonry; an office tower
       // can still choose either a ribbon screen or individually framed bays.
       const fullHeight = purpose === "office" || purpose === "bank";
-      const transparent = unit((fullHeight ? 0.84 : 0.42) * glazed + 0.12 * future + 0.09 * cost);
+      const transparent = unit(
+        (fullHeight ? 0.84 : 0.42) * glazed + 0.12 * future + 0.09 * cost,
+      );
       shape = {
         ...vertical,
         purpose,
@@ -279,7 +340,9 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         // Sheltered eating fronts take a deeper valance; retain a shade-free
         // tail for colder shopfronts. Never dress the service wall.
         awnings:
-          display && (groundUse === "hospitality" || sample("shelter") < 0.38 + 0.46 * warmth)
+          display &&
+          (groundUse === "hospitality" ||
+            sample("shelter") < 0.38 + 0.46 * warmth)
             ? 0.19 + 0.25 * warmth + 0.28 * sample("awning")
             : 0,
         ...(display && {
@@ -295,13 +358,21 @@ function controls(r: ResolveRequest, stock: Stock): Values {
             ? 0.46
             : 0,
         glazing: unit(0.19 + 0.74 * transparent),
-        curtainWall: fullHeight ? 0.91 * transparent * transparent : 0.15 * transparent,
+        curtainWall: fullHeight
+          ? 0.91 * transparent * transparent
+          : 0.15 * transparent,
         baroque: royal,
         columns: 0,
         luxury: cost,
         facets: 2,
         footprint:
-          corner < 0.24 ? "chamfer" : corner < 0.36 ? "oval" : corner < 0.46 ? "soft" : "rectangle",
+          corner < 0.24
+            ? "chamfer"
+            : corner < 0.36
+              ? "oval"
+              : corner < 0.46
+                ? "soft"
+                : "rectangle",
         roof: retainStyle
           ? "auto"
           : crown < 0.16
@@ -318,7 +389,12 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         crownSpan: 0.57 + 0.42 * sample("pavilion"),
         storeyHeight: 3.33 + 0.68 * sample("ceiling") + 0.3 * cost,
         belly: -0.52 * sample("pinch") * high,
-        windowStyle: transparent < 0.36 ? "punched" : transparent > 0.7 ? "ribbon" : "auto",
+        windowStyle:
+          transparent < 0.36
+            ? "punched"
+            : transparent > 0.7
+              ? "ribbon"
+              : "auto",
         floors: 4 + Math.floor(23 * sample("height")),
         // Admit a 260 mm wall and the 120 mm fascia inside the 1.5 m
         // half-lot margin; deeper porticoes reserve a separate setback.
@@ -330,7 +406,12 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         ...(purpose === "shop" || purpose === "market"
           ? {
               footprint: "rectangle",
-              roof: purpose === "market" ? "vault" : historic > 0.5 ? "pediment" : "flat",
+              roof:
+                purpose === "market"
+                  ? "vault"
+                  : historic > 0.5
+                    ? "pediment"
+                    : "flat",
               antenna: 0,
               taper: 0,
               setbacks: 0,
@@ -363,7 +444,26 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         technology: 0.2 + 0.5 * future + 0.2 * cost,
       };
   }
-  return stock.decode({ ...common, ...shape, ...r.params });
+  const native = stock.decode({ ...common, ...shape, ...r.params });
+  const season = r.context?.snow ?? 0;
+  if (
+    season <= 0 ||
+    typeof native.roofColour !== "number" ||
+    native.roof === "none"
+  )
+    return native;
+  // The same owner seed and native roof pitch colour the skyline and
+  // inspectable asset. Steep roofs and exposed groups shed a partial coat
+  // faster than broad terraces. No extra surface or baked light is allocated.
+  const slope =
+    native.roof === "flat" ? 0 : Math.min(1, Number(native.pitch ?? 0.46));
+  const cover = snowCover(
+    season,
+    0.18 + 0.31 * slope + 0.33 * dice(r.seed, "roof-snow"),
+  );
+  return cover > 0
+    ? { ...native, roofColour: snowyRoof(native.roofColour, cover) }
+    : native;
 }
 
 /** @param stock - One public building builder and its scalar constraints.
@@ -375,7 +475,8 @@ function building(stock: Stock): Provider {
     classes: stock.classes,
     async build(r) {
       const card = cards.find((c) => c.id === stock.key);
-      if (!card) return rejection(r, "failed", "Missing registered stock " + id);
+      if (!card)
+        return rejection(r, "failed", "Missing registered stock " + id);
       let params: Values;
       try {
         params = controls(r, stock);
@@ -383,7 +484,9 @@ function building(stock: Stock): Provider {
         return rejection(
           r,
           "unsupported",
-          id + ": " + (error instanceof Error ? error.message : "invalid dimensions"),
+          id +
+            ": " +
+            (error instanceof Error ? error.message : "invalid dimensions"),
         );
       }
       // Urban LOD describes *a neighbourhood*. Do not realize every tower as
@@ -391,7 +494,12 @@ function building(stock: Stock): Provider {
       const lod = projection(params, stock.key, r.lod);
       const seed = 1 + Math.floor(dice(r.seed, "building-variation") * 99999);
       try {
-        const { meshes } = await card.build({ ...params, seed, lod, cutaway: 0 });
+        const { meshes } = await card.build({
+          ...params,
+          seed,
+          lod,
+          cutaway: 0,
+        });
         return assetResult(r, id, params, meshes, 0, { x: 0, y: 0, z: 0 });
       } catch (error) {
         if (error instanceof ContractFault && error.code === "BudgetExceeded")
@@ -446,18 +554,26 @@ export function skylineRecipe(request: ResolveRequest): Values | undefined {
   )
     return;
   const rank = (stock: Stock) =>
-    dice(request.seed, JSON.stringify([request.classId, "buildings." + stock.key]));
+    dice(
+      request.seed,
+      JSON.stringify([request.classId, "buildings." + stock.key]),
+    );
   const candidates = stockFamilies
     .filter(
       (stock: Stock) =>
         stock.classes.includes(request.classId) &&
-        (request.providerId === undefined || request.providerId === "buildings." + stock.key),
+        (request.providerId === undefined ||
+          request.providerId === "buildings." + stock.key),
     )
     .sort((a, b) => rank(b) - rank(a) || (a.key < b.key ? -1 : 1));
   for (const stock of candidates) {
     try {
       const params = controls(request, stock);
-      if (Object.entries(request.params ?? {}).every(([key, value]) => params[key] === value))
+      if (
+        Object.entries(request.params ?? {}).every(
+          ([key, value]) => params[key] === value,
+        )
+      )
         return params;
     } catch {
       // A bounded renderer may omit the silhouette; the real resolver reports
@@ -467,4 +583,5 @@ export function skylineRecipe(request: ResolveRequest): Values | undefined {
   return undefined;
 }
 
-export const buildingProviders: readonly Provider[] = stockFamilies.map(building);
+export const buildingProviders: readonly Provider[] =
+  stockFamilies.map(building);

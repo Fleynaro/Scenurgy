@@ -13,11 +13,16 @@ export type Context = Readonly<{
   scifi?: number;
   cost?: number;
   density?: number;
+  /** Climate warmth: cold 0, temperate 0.5, hot 1. */
   warmth?: number;
+  /** Seasonal snow cover from absent to continuous, independent of warmth. */
+  snow?: number;
   /** Optional streetscape and park dressing, from no optional fixtures to full detail. */
   urbanDetail?: number;
   /** How far automatic land use may extend beyond suitable city cores. */
   urbanSpread?: number;
+  /** Optional rolling terrain strength in suitable low-rise urban areas. */
+  urbanRelief?: number;
   [key: string]: number | string | undefined;
 }>;
 export type Need = Readonly<{
@@ -80,7 +85,13 @@ export type VectorMap = Readonly<{
   features: readonly Feature[];
 }>;
 export type Issue = Readonly<{
-  code: "invalid" | "conflict" | "unsupported" | "budget" | "cancelled" | "failed";
+  code:
+    | "invalid"
+    | "conflict"
+    | "unsupported"
+    | "budget"
+    | "cancelled"
+    | "failed";
   message: string;
   source?: string;
   bounds?: Bounds;
@@ -130,7 +141,13 @@ export type ResolveRequest = Need &
     frontage?: "retail" | "hospitality" | "lobby" | "private" | "service";
     /** Functional setting of an inferred fixture. Exact authored stock
      * requests omit this and retain all gallery controls and alternatives. */
-    streetside?: "avenue" | "local" | "square" | "rural" | "platform" | "junction";
+    streetside?:
+      | "avenue"
+      | "local"
+      | "square"
+      | "rural"
+      | "platform"
+      | "junction";
   }>;
 export type Asset = Readonly<{
   classId: string;
@@ -163,6 +180,10 @@ export type Surface = Readonly<{
   seaDistance?: (p: XZ) => number;
   /** Continuous urban mass under this address, before lot sampling. */
   urbanityAt?: (p: XZ) => number;
+  /** Normalized influence of opt-in settlement relief at this land address. */
+  urbanReliefAt?: (p: XZ) => number;
+  /** Additive urban elevation, in metres, applied equally to ground and fixtures. */
+  urbanLiftAt?: (p: XZ) => number;
   groundAt: (p: XZ) => number;
   waterAt: (p: XZ) => number | undefined;
   bearing?: (footprint: readonly XZ[]) => GroundBearing | undefined;

@@ -24,7 +24,10 @@ export class MarineFinish extends MaterialPluginBase {
   }
   /** @returns Shared phase, sky exposure and detail level, sampled once per draw. */
   override getUniforms() {
-    return { ubo: [{ name: "scSea", size: 3, type: "vec3" }], fragment: "uniform vec3 scSea;" };
+    return {
+      ubo: [{ name: "scSea", size: 3, type: "vec3" }],
+      fragment: "uniform vec3 scSea;",
+    };
   }
   /** @param buffer - Shared material; a frame must not change phase mid-sheet.
    * Wrap only after an integer number of cycles for every wave direction. */
@@ -34,7 +37,12 @@ export class MarineFinish extends MaterialPluginBase {
       this.clock = frame;
       this.time = 2 * Math.PI * ((performance.now() % 64000) / 64000);
     }
-    buffer.updateFloat3("scSea", this.time, 1 - 0.94 * this.night(), Number(this.hd));
+    buffer.updateFloat3(
+      "scSea",
+      this.time,
+      1 - 0.94 * this.night(),
+      Number(this.hd),
+    );
   }
   /** @param stage - Babylon shader phase.
    * @returns Filtered optical normals in the same 128 m lattice as origin
@@ -58,7 +66,12 @@ export class MarineFinish extends MaterialPluginBase {
         normalW = normalize(normalW + vec3(seaSlopes.x,0.,seaSlopes.y));
         // Shallow-water pigment carries the breaker zone independently of
         // view distance. Let the wash fall apart into irregular short crests.
-        float seaSurf = smoothstep(.058,.21,surfaceAlbedo.r);
+        float seaSurf = smoothstep(.058,.22,surfaceAlbedo.r);
+        float seaRibbon = surfaceAlbedo.r + .008 * seaChop.x + .013 * seaSwell.y;
+        // Optical wash recedes over the true submerged bed. Do not move
+        // the survey's zero contour or render above dry land.
+        float seaFoam = 1.-smoothstep(.002,.024,abs(seaRibbon-.185));
+        alpha *= 1.-smoothstep(.189,.221,seaRibbon);
         float seaWash = .16 + .68*smoothstep(.3,1.42,seaSwell.x + .53*seaChop.y + seaSlopes.x*3.);
         surfaceAlbedo = mix(surfaceAlbedo,vec3(.78,.85,.84),seaSurf*seaWash);
       `,
@@ -68,6 +81,8 @@ export class MarineFinish extends MaterialPluginBase {
         float seaReturn = .0204 + .9796*pow(1.-seaMu,5.);
         vec3 seaSky = mix(vec3(.64,.8,.89),vec3(.155,.367,.591),smoothstep(0.,.75,seaReflect.y));
         finalColor.rgb = mix(finalColor.rgb,scSea.y*seaSky,seaReturn*smoothstep(0.,.04,viewDirectionW.y));
+        finalColor.rgb=mix(finalColor.rgb,scSea.y*vec3(.9,.95,.91),
+                           seaFoam*(.61+.21*seaChop.y)*(1.-smoothstep(.25,1.,tidePixel)));
       `,
     };
   }

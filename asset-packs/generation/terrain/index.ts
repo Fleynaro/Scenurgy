@@ -1,8 +1,15 @@
-import type { PageInput, Parts, Reservation, VectorMap, XZ } from "../contracts";
+import type {
+  PageInput,
+  Parts,
+  Reservation,
+  VectorMap,
+  XZ,
+} from "../contracts";
 import { Landscape, LandSurface } from "./fields";
 import { prepareExcavations, reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
 import { surfaceMeshes } from "./surface";
+import { furnishBeach } from "./beach";
 import { populate } from "./vegetation";
 import { unresolvedBasins } from "./basins";
 import { surveyBearing } from "./bearing";
@@ -59,7 +66,10 @@ export async function buildTerrain(
           (x, z) =>
             portals.some(
               ({ collar }) =>
-                x > collar.min.x && x < collar.max.x && z > collar.min.z && z < collar.max.z,
+                x > collar.min.x &&
+                x < collar.max.x &&
+                z > collar.min.z &&
+                z < collar.max.z,
             ),
           signal,
           input.contextAt,
@@ -70,11 +80,12 @@ export async function buildTerrain(
     if (cut) instances.push(cut);
   }
   const cover = await populate(input, surface);
-  instances.push(...cover.instances);
+  const shore = await furnishBeach(input, surface);
+  instances.push(...cover.instances, ...shore.instances);
   return {
     instances,
-    issues: [...surface.issues, ...basins, ...cover.issues],
-    dependencies: cover.dependencies,
+    issues: [...surface.issues, ...basins, ...cover.issues, ...shore.issues],
+    dependencies: [...cover.dependencies, ...shore.dependencies],
     reservations: reservations(portals),
   };
 }

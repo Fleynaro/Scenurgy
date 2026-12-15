@@ -21,6 +21,34 @@ This pass does not spawn any cars, trams or people.
 | Open coast | Wide beach strip behind surf, clear parallel walking and cycling space, pier and service access; recreation sits on the dry portion. [Santa Monica State Beach](https://parks.ca.gov/?page_id=624). | Distance-based shallow/deep water, wet/dry sand band, promenade, beach access, lifeguard structures, volleyball courts, service kiosks, shade and rinsing points. Shorefront buildings occupy dry frontage, never the beach travel strip. |
 | Parks and courtyards | Sports/quiet seating/shade/lawn behave as distinct, connected rooms. A busy perimeter can coexist with a clear lawn and accessible paths. [Bryant Park site map](https://www.nyc.gov/assets/lpc/downloads/pdf/presentation-materials/20250617/Bryant-Park.pdf#page=43). | Pocket park, planted courtyard, neighbourhood recreation and civic plaza: compose optional play/sport, shade, seating clusters, paths, planting, lighting, signage and amenities by size and public purpose. |
 
+### Composition checks added during review
+
+The reference lanes are intentionally not uniform:
+
+- **Residential slopes.** The supplied Los Santos hillside frames and
+  [Rockstar's GTA V travelogue](https://www.rockstargames.com/newswire/article/ak14o88385k1a2/grand-theft-auto-v-official-website-update-visit-los-santos-blai.html)
+  reinforce the difference between a dense balanced frontage and an
+  irregular green fringe. Preserve lower housing density. Fill otherwise
+  bare setbacks with cultivated gardens and hedges where occupied, then
+  mixed-length real grass, shrubs and groves towards unmanaged slopes.
+  Give terraces, footpaths and driveways a purpose instead of paving
+  full parcels. Keep a visible drainage or planted strip where appropriate.
+  Model enough real grass geometry to read at eye level; coarsen groups
+  across distance without cloning tall individual blades all over Far LOD.
+- **Land and thresholds.** Allow locally rolling land, not one flat city slab.
+  Bound slope on the street and at its entry, measure the actual support under
+  the footprint, extend a closed foundation into the terrain or terrace it,
+  make the door and approach meet, and reject sites that need unsupported
+  spans. Include both cross-slope and uphill views.
+- **Coast and foreground.** In [Rockstar's GTA VI location gallery](https://www.rockstargames.com/VI/media/screenshots)
+  compare Vice City 03 (blocks and civic green), 05 (lifeguard anchor),
+  09 (under-viaduct street furniture and mixed retail), and Leonida Keys
+  02–03 (verandas, shelters and low planting). Compare the physical
+  path/park/beach stripes at [Miami Beach's Lummus Park](https://www.miamibeachfl.gov/city-hall/parks-and-recreation/parks-facilities-directory/lummus-park/).
+  Interpret these as circulation and clustering, not copies: active
+  dry-sand clusters around accesses, quiet gaps with dune grass, sheltered
+  seating on the land side, and a continuous unobstructed strip by surf.
+
 ## Checkpoints to complete in order
 
 - [x] Compare references and assign domain modules. Keep source links near
@@ -68,6 +96,18 @@ This pass does not spawn any cars, trams or people.
   storefront signs at genuine entrances, not on arbitrary facades. Use
   sculptural figures/memorials from public-space as static focal points on
   selected alleys, plazas and forecourts; never Buildings or NPCs.
+- [ ] **City river, after current modern lanes.** Add an editable river through
+  a city and verify meaningful street connections across it. Test narrow
+  and broad channels, a skew span, foothold clearance on each bank and
+  valid grade approaches. Select a bridge scheme from measured unsupported
+  span, channel width, bank height and road role. A wide channel needs
+  proportionate superstructure and approaches, not just a stretched small
+  slab. A rail corridor can cross on its own dedicated bridge, with
+  continuous gauge and railway grades, walkways/structure independent of
+  motor vehicle lanes, and unbroken approach/portal links. Test combined
+  road and rail crossings with real spatial separation. Keep foundations
+  and lots out of the channel; retain access and
+  true topology across signed page cuts. Add a regression for each fault.
 - [ ] **Whole-city revision.** Judge at least three materially different
   worlds and unedited viewpoints, not just the new assets. Log flaws and
   rerender after changes. Repeat at new seeds and in more than one climate
@@ -89,12 +129,20 @@ This pass does not spawn any cars, trams or people.
    high `urbanDetail`, contrasting climate/density and unsupported
    placements. No dwellings in water, floating ramps, facade decals in
    roadways or unconnected public entrances.
-4. Keep budgets measurable: publish scene objects, triangles, batch and
+4. Run an adverse scene matrix, not just a list of features: a tram loop
+   crossed near a curve; an isolated rail end that needs a terminal; an
+   uphill junction and a cross-slope dwelling entry; a driveway meeting a
+   pedestrian verge without cutting the whole lawn; a marketed beach inlet
+   beside an intentionally empty dune; a sheltered winter yard beside deep
+   snow; a narrow river bend and wide rail/road crossing after the modern
+   core. Record the issue, fix or rejection, repeat under reversed and
+   neighbouring demand, and keep a matched eye-level or aerial diagnostic.
+5. Keep budgets measurable: publish scene objects, triangles, batch and
    transfer sizes for near/distant samples; measure a matched whole-city
    flight against main, reporting P50/P95 delays and memory, not hardware
    FPS from software Chromium. Use bounded geometry budgets and no baked
    lighting. Record the baseline and every intentional budget trade-off.
-5. For each checkpoint retain real Babylon HD comparisons with stable
+6. For each checkpoint retain real Babylon HD comparisons with stable
    camera/seed: eye-height, block approach, skyline and aerial network
    view, night/lighting where relevant. Include before/after on at least
    one held-out location and an explicit critique of repetition, scale and
