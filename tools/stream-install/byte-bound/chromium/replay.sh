@@ -12,7 +12,7 @@ cd "$root"
 export ORIGIN=http://127.0.0.1:5464 NODE_DISABLE_COMPILE_CACHE=1 GOMAXPROCS=2
 unset EXAMPLE PAGE_X PAGE_Z GEOMETRY HORIZON EXTENT
 out=$(realpath -m "${1:?pass a browser results directory}")
-mode=${2:?choose build, AB or BA}
+mode=${2:?choose build, build-stock, AB, BA or AA}
 test "$(git rev-parse "$source_rev^{tree}")" = "$treeid"
 node -e 'if(process.version!=="v22.16.0")throw Error("Node 22.16.0 required")'
 tmp=$(mktemp -d)
@@ -26,9 +26,11 @@ stop_server(){
 }
 trap 'stop_server; rm -rf -- "$tmp"' EXIT
 case $mode in
- build)
+ build|build-stock)
   mkdir "$out"
-  for variant in A B; do
+  variants=(A B)
+  if [[ $mode == build-stock ]]; then variants=(A); fi
+  for variant in "${variants[@]}"; do
     tree="$tmp/$variant"
     mkdir "$tree" "$out/$variant"
     git archive "$source_rev" -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.css' '*.html' '*.woff2' '*.json' '*.py' | tar -xf - -C "$tree"
@@ -58,8 +60,17 @@ case $mode in
     fi
     rm -rf -- "$tree"
   done
-  (cd "$out";sha256sum {A,B}/browser/* urban-flight/* > build.sha256)
+  if [[ $mode == build-stock ]]; then
+    (cd "$out";sha256sum A/browser/* urban-flight/* > build.sha256)
+  else
+    (cd "$out";sha256sum {A,B}/browser/* urban-flight/* > build.sha256)
+  fi
   exit 0;;
+ AA)
+  # Stock controls have an isolated results directory. Never replace a paired run.
+  [[ ! -e $out/B && ! -e $out/all.json && ! -e $out/AA.json ]]
+  grep -E "  (A/browser|urban-flight)/" "$toolsdir/build.sha256" | cmp - "$out/build.sha256"
+  trials=(A3 A4);;
  AB) trials=(A1 B1);;
  BA) test -s "$out/AB.json";trials=(B2 A2);;
  *) exit 2;;
@@ -105,6 +116,8 @@ for trial in "${trials[@]}";do
   python3 stages.py "$OUTPUT_DIR" > "$OUTPUT_DIR/breakdown.json"
 done
 python3 "$toolsdir/review.py" "$out" "${trials[@]}" > "$out/$mode.json"
-if [[ $mode == BA ]];then
+if [[ $mode == AA ]];then
+  cp "$out/AA.json" "$out/all.json"
+elif [[ $mode == BA ]];then
   python3 "$toolsdir/review.py" "$out" A1 B1 B2 A2 > "$out/all.json"
 fi

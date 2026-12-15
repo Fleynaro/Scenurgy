@@ -9,7 +9,7 @@ if not __debug__:
     raise SystemExit("Keep assertions enabled")
 root = Path(sys.argv[1])
 trials = sys.argv[2:]
-assert trials in (["A1", "B1"], ["B2", "A2"], ["A1", "B1", "B2", "A2"])
+assert trials in (["A3", "A4"], ["A1", "B1"], ["B2", "A2"], ["A1", "B1", "B2", "A2"])
 tools = Path(__file__).resolve().parents[2]
 
 

@@ -1,0 +1,506 @@
+{
+  "policySha256": "02f65a782a18203e16238bf2ce9c9a2eac93cf6f504cd3342e67072907219199",
+  "hostStealPct": [
+    29.72,
+    40.34
+  ],
+  "spreadPP": 10.62,
+  "pressure": "mismatched",
+  "referenceDifferenceMs": {
+    "steadyMax": 219.7,
+    "steadySum": 1.7,
+    "pendingP95": 12.8,
+    "startup": 1171
+  },
+  "readingsMs": [
+    {
+      "steadyMax": 3992,
+      "steadySum": 21749.7,
+      "pendingP95": 26.5,
+      "startup": 11934
+    },
+    {
+      "steadyMax": 3437,
+      "steadySum": 22430.7,
+      "pendingP95": 30.8,
+      "startup": 15760
+    }
+  ],
+  "measuredDifferenceMs": {
+    "steadyMax": 555,
+    "steadySum": 681.0,
+    "pendingP95": 4.3,
+    "startup": 3826
+  },
+  "meetsOrExceeds": {
+    "steadyMax": true,
+    "steadySum": true,
+    "pendingP95": false,
+    "startup": true
+  },
+  "trials": [
+    {
+      "name": "A3",
+      "bundle": [
+        "0ac426c33a2ffed9b3d51bcd0b6428cdcebdaa458f3154fc9ef75ce366951251",
+        "ad26c92721e15ba054eaf6a67819a937dfd2cba92794ce335577269019af2deb"
+      ],
+      "start": "2026-12-15T07:24:30Z",
+      "end": "2026-12-15T07:25:44Z",
+      "hostStealPct": 29.72,
+      "slots": [
+        "121111",
+        "12211",
+        "121112",
+        "12211",
+        "121221"
+      ],
+      "jobs": 33,
+      "startupMs": 11934,
+      "bootCentre": {
+        "id": 1,
+        "roundTrip": 3339.3,
+        "service": 3089.6,
+        "compute": 2985.7,
+        "inbound": 208.6,
+        "outbound": 41.1
+      },
+      "bootGateway": 4542.1,
+      "flightToLastGpuReady": 45689.3,
+      "holdMs": [
+        4239,
+        4590.1,
+        1023,
+        3684.6
+      ],
+      "hold": {
+        "n": 4,
+        "p50": 3684.6,
+        "p95": 4590.1,
+        "p99": 4590.1,
+        "max": 4590.1
+      },
+      "totalHold": 13536.7,
+      "ticks": {
+        "n": 651,
+        "p50": 16.8,
+        "p95": 347.2,
+        "p99": 1638.6,
+        "max": 3992
+      },
+      "callbacks": {
+        "n": 650,
+        "p50": 16.7,
+        "p95": 346.6,
+        "p99": 1633.9,
+        "max": 3989.4
+      },
+      "submissions": {
+        "n": 46,
+        "p50": 446.5,
+        "p95": 3857.4,
+        "p99": 4098.0,
+        "max": 4098.0
+      },
+      "warmCentres": [
+        {
+          "id": 8,
+          "roundTrip": 2678.9,
+          "service": 2617.3,
+          "compute": 2431.1,
+          "inbound": 9.5,
+          "outbound": 52.1
+        },
+        {
+          "id": 14,
+          "roundTrip": 2784.3,
+          "service": 2729.2,
+          "compute": 2625.2,
+          "inbound": 0.3,
+          "outbound": 54.8
+        },
+        {
+          "id": 21,
+          "roundTrip": 386.3,
+          "service": 373.8,
+          "compute": 324.3,
+          "inbound": 0.4,
+          "outbound": 12.1
+        },
+        {
+          "id": 27,
+          "roundTrip": 1981.0,
+          "service": 1939.7,
+          "compute": 1825.3,
+          "inbound": 2.4,
+          "outbound": 38.9
+        }
+      ],
+      "warmCentreService": 7660.0,
+      "guardToCommit": [
+        4240.0,
+        4590.7,
+        1023.5,
+        3685.5
+      ],
+      "stages": {
+        "centre": 7830.5,
+        "owners": 2477.1,
+        "delivery": 0.0,
+        "staging": 1868.2,
+        "drain": 48.3,
+        "warm": 1233.1,
+        "publish": 80.5
+      },
+      "maxOverlapBytes": 19874752,
+      "pssMiB": 799.1,
+      "roleMiB": {
+        "browser": 40.1,
+        "zygote": 18.2,
+        "network.mojom.networkservice": 25.2,
+        "gpu": 203.1,
+        "renderer": 512.5
+      },
+      "pssSamples": 170,
+      "heapMiB": 81.5
+    },
+    {
+      "name": "A4",
+      "bundle": [
+        "0ac426c33a2ffed9b3d51bcd0b6428cdcebdaa458f3154fc9ef75ce366951251",
+        "ad26c92721e15ba054eaf6a67819a937dfd2cba92794ce335577269019af2deb"
+      ],
+      "start": "2026-12-15T07:25:44Z",
+      "end": "2026-12-15T07:27:36Z",
+      "hostStealPct": 40.34,
+      "slots": [
+        "121111",
+        "12111",
+        "121121",
+        "12121",
+        "121212"
+      ],
+      "jobs": 33,
+      "startupMs": 15760,
+      "bootCentre": {
+        "id": 1,
+        "roundTrip": 4993.1,
+        "service": 4736.5,
+        "compute": 4635.9,
+        "inbound": 213.4,
+        "outbound": 43.2
+      },
+      "bootGateway": 7528.3,
+      "flightToLastGpuReady": 80053.9,
+      "holdMs": [
+        9685.3,
+        9156,
+        2997.9,
+        5416.2
+      ],
+      "hold": {
+        "n": 4,
+        "p50": 5416.2,
+        "p95": 9685.3,
+        "p99": 9685.3,
+        "max": 9685.3
+      },
+      "totalHold": 27255.4,
+      "ticks": {
+        "n": 905,
+        "p50": 16.8,
+        "p95": 418.7,
+        "p99": 1709.8,
+        "max": 3686.4
+      },
+      "callbacks": {
+        "n": 904,
+        "p50": 16.7,
+        "p95": 421.1,
+        "p99": 1710.6,
+        "max": 3689.2
+      },
+      "submissions": {
+        "n": 46,
+        "p50": 1241.3,
+        "p95": 4317.0,
+        "p99": 8255.8,
+        "max": 8255.8
+      },
+      "warmCentres": [
+        {
+          "id": 8,
+          "roundTrip": 7289.0,
+          "service": 7149.7,
+          "compute": 6707.4,
+          "inbound": 1.2,
+          "outbound": 138.1
+        },
+        {
+          "id": 14,
+          "roundTrip": 5570.5,
+          "service": 5514.3,
+          "compute": 5351.4,
+          "inbound": 4.1,
+          "outbound": 52.1
+        },
+        {
+          "id": 21,
+          "roundTrip": 1153.1,
+          "service": 1124.6,
+          "compute": 1070.2,
+          "inbound": 3.9,
+          "outbound": 24.6
+        },
+        {
+          "id": 27,
+          "roundTrip": 3260.8,
+          "service": 3163.0,
+          "compute": 3031.5,
+          "inbound": 2.5,
+          "outbound": 95.3
+        }
+      ],
+      "warmCentreService": 16951.6,
+      "guardToCommit": [
+        9729.9,
+        9158.0,
+        3000.2,
+        5417.1
+      ],
+      "stages": {
+        "centre": 17273.4,
+        "owners": 4578.1,
+        "delivery": 0.0,
+        "staging": 2764.6,
+        "drain": 45.8,
+        "warm": 2468.4,
+        "publish": 149.0
+      },
+      "maxOverlapBytes": 19874752,
+      "pssMiB": 765.3,
+      "roleMiB": {
+        "browser": 40.1,
+        "zygote": 18.4,
+        "network.mojom.networkservice": 25.4,
+        "gpu": 202.3,
+        "renderer": 479.2
+      },
+      "pssSamples": 236,
+      "heapMiB": 100.6
+    }
+  ],
+  "slices": [
+    {
+      "name": "A3",
+      "all": {
+        "n": 651,
+        "p50": 16.8,
+        "p95": 347.2,
+        "p99": 1638.6,
+        "max": 3992
+      },
+      "inside": {
+        "n": 608,
+        "p50": 16.7,
+        "p95": 24.2,
+        "p99": 107.6,
+        "max": 877.3
+      },
+      "centreLeg": {
+        "inside": {
+          "n": 184,
+          "p50": 16.7,
+          "p95": 26.5,
+          "p99": 525.5,
+          "max": 877.3
+        },
+        "steady": {
+          "n": 13,
+          "p50": 1638.6,
+          "p95": 3992,
+          "p99": 3992,
+          "max": 3992
+        },
+        "transition": {
+          "n": 3,
+          "p50": 432.3,
+          "p95": 940.6,
+          "p99": 940.6,
+          "max": 940.6
+        },
+        "steadyOrdinals": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "insideWithDraw": {
+          "n": 2,
+          "p50": 525.5,
+          "p95": 877.3,
+          "p99": 877.3,
+          "max": 877.3
+        },
+        "insideNoDraw": {
+          "n": 182,
+          "p50": 16.7,
+          "p95": 25,
+          "p99": 85.2,
+          "max": 107.6
+        },
+        "steadyWithDraw": {
+          "n": 13,
+          "p50": 1638.6,
+          "p95": 3992,
+          "p99": 3992,
+          "max": 3992
+        },
+        "steadyNoDraw": null
+      },
+      "matched": {
+        "n": 13,
+        "p50": 1638.6,
+        "p95": 3992,
+        "p99": 3992,
+        "max": 3992
+      },
+      "maxGap": {
+        "target": [
+          0,
+          0
+        ],
+        "state": "approach",
+        "ordinal": 5,
+        "gap": 3992,
+        "begin": 13167.4,
+        "end": 17159.4,
+        "requests": [],
+        "phases": {
+          "free": 3992.0
+        },
+        "client": {
+          "poll": 0.2,
+          "pump": 4.7,
+          "draw": 10.2,
+          "otherFrame": 1.4,
+          "outside": 3975.5
+        }
+      }
+    },
+    {
+      "name": "A4",
+      "all": {
+        "n": 905,
+        "p50": 16.8,
+        "p95": 418.7,
+        "p99": 1709.8,
+        "max": 3686.4
+      },
+      "inside": {
+        "n": 862,
+        "p50": 16.6,
+        "p95": 32.4,
+        "p99": 241.9,
+        "max": 3617.4
+      },
+      "centreLeg": {
+        "inside": {
+          "n": 325,
+          "p50": 16.6,
+          "p95": 30.8,
+          "p99": 149.7,
+          "max": 2443.5
+        },
+        "steady": {
+          "n": 13,
+          "p50": 1537.7,
+          "p95": 3437,
+          "p99": 3437,
+          "max": 3437
+        },
+        "transition": {
+          "n": 3,
+          "p50": 810.4,
+          "p95": 2366,
+          "p99": 2366,
+          "max": 2366
+        },
+        "steadyOrdinals": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "insideWithDraw": {
+          "n": 2,
+          "p50": 916.9,
+          "p95": 2443.5,
+          "p99": 2443.5,
+          "max": 2443.5
+        },
+        "insideNoDraw": {
+          "n": 323,
+          "p50": 16.6,
+          "p95": 30.4,
+          "p99": 47.9,
+          "max": 158.9
+        },
+        "steadyWithDraw": {
+          "n": 13,
+          "p50": 1537.7,
+          "p95": 3437,
+          "p99": 3437,
+          "max": 3437
+        },
+        "steadyNoDraw": null
+      },
+      "matched": {
+        "n": 13,
+        "p50": 1537.7,
+        "p95": 3437,
+        "p99": 3437,
+        "max": 3437
+      },
+      "maxGap": {
+        "target": [
+          -1,
+          0
+        ],
+        "state": "approach",
+        "ordinal": 6,
+        "gap": 3686.4,
+        "begin": 6565.1,
+        "end": 10251.5,
+        "requests": [],
+        "phases": {
+          "free": 3686.4
+        },
+        "client": {
+          "poll": 0.4,
+          "draw": 32.3,
+          "otherFrame": 6.9,
+          "outside": 3646.8
+        }
+      }
+    }
+  ]
+}

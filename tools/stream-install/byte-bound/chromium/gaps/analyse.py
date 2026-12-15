@@ -185,7 +185,9 @@ def analyse(trial,seg):
                         for k,v in states.items()}) for p in seg["legs"]])
 
 
-assert [t["name"] for t in summary["trials"]] == [t["name"] for t in segments["trials"]] == ["A1","B1","B2","A2"]
+names = [t["name"] for t in summary["trials"]]
+assert names == [t["name"] for t in segments["trials"]]
+assert names in (["A1","B1","B2","A2"], ["A3","A4"])
 answers = [analyse(t,s) for t,s in zip(summary["trials"],segments["trials"])]
 # The detailed view stays in local replay output. The committed view keeps
 # witnesses and conditional quantiles without duplicating all leg tables.
