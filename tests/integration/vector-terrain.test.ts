@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import type {
-  Feature,
-  VectorMap,
-  XZ,
-} from "@scenurgy/generation-pack/authoring";
-import {
-  openVectorGeneration,
-  owner,
-  pageBounds,
-} from "@scenurgy/generation-pack";
+import type { Feature, VectorMap, XZ } from "@scenurgy/generation-pack/authoring";
+import { openVectorGeneration, owner, pageBounds } from "@scenurgy/generation-pack";
 import {
   buildTerrain,
   caveReservations,
@@ -51,11 +43,7 @@ function hits(g: GalleryMesh, p: XZ) {
     const u = ((p.x - x) * vz - (p.z - z) * vx) / d,
       w = ((p.z - z) * ux - (p.x - x) * uz) / d;
     if (u >= -1e-7 && w >= -1e-7 && u + w <= 1 + 1e-7)
-      out.push(
-        (1 - u - w) * Number(v[a + 1]) +
-          u * Number(v[b + 1]) +
-          w * Number(v[c + 1]),
-      );
+      out.push((1 - u - w) * Number(v[a + 1]) + u * Number(v[b + 1]) + w * Number(v[c + 1]));
   }
   return out;
 }
@@ -107,9 +95,7 @@ describe("Vector terrain | actual surface packets", () => {
       expect(left.length).toBeGreaterThan(2);
       expect(left).toEqual(right);
     }
-    expect(mesh(sample(map(region, river), -1, 0), "water")).toEqual(
-      mesh(a, "water"),
-    );
+    expect(mesh(sample(map(region, river), -1, 0), "water")).toEqual(mesh(a, "water"));
   });
   it("cuts only wetted triangles with matching queried heights on both diagonals", () => {
     const input = map(river, region, {
@@ -171,12 +157,7 @@ describe("Vector terrain | actual surface packets", () => {
   });
 });
 
-async function excavated(
-  input: VectorMap,
-  x: number,
-  z: number,
-  lod: 0 | 1 | 2 = 1,
-) {
+async function excavated(input: VectorMap, x: number, z: number, lod: 0 | 1 | 2 = 1) {
   const field = surfaceFor(input);
   return buildTerrain(
     {
@@ -184,8 +165,7 @@ async function excavated(
       page: { x, z },
       bounds: pageBounds({ x, z }),
       lod,
-      resolve: () =>
-        Promise.reject(Error("Inactive vegetation should not be resolved")),
+      resolve: () => Promise.reject(Error("Inactive vegetation should not be resolved")),
       contextAt: () => ({ density: 0 }),
       reservations: caveReservations(input, field),
     },
@@ -229,9 +209,7 @@ function closedInterior(pieces: Pieces) {
 function trace(pieces: Pieces, p: XZ) {
   return pieces
     .flatMap((i) =>
-      i.meshes.flatMap((g) =>
-        hits(g, { x: p.x - i.at.x, z: p.z - i.at.z }).map((y) => y + i.at.y),
-      ),
+      i.meshes.flatMap((g) => hits(g, { x: p.x - i.at.x, z: p.z - i.at.z }).map((y) => y + i.at.y)),
     )
     .sort((a, b) => a - b)
     .filter((height, i, all) => i === 0 || height - Number(all[i - 1]) > 1e-4);
@@ -241,13 +219,7 @@ describe("Vector terrain | galleries spanning signed owners", () => {
   it("walks the actual dry cut through a skew cross-page vault under intact soil", async () => {
     const at = { x: 15.37, z: 48.683 },
       yaw = -1.18;
-    const input = map(region, {
-      kind: "point",
-      role: "cave",
-      id: "decline",
-      at,
-      yaw,
-    });
+    const input = map(region, { kind: "point", role: "cave", id: "decline", at, yaw });
     const field = surfaceFor(input);
     const west = await excavated(input, -1, 0, 2),
       east = await excavated(input, 0, 0, 0);
@@ -312,8 +284,7 @@ describe("Vector terrain | galleries spanning signed owners", () => {
           expect(Number(levels[2]) - Number(levels[1])).toBeGreaterThan(0.7);
           expect(lip - floor).toBeGreaterThan(4.6);
         }
-        if (levels.length > 1)
-          expect(Number(levels[1]) - floor).toBeGreaterThan(2.2);
+        if (levels.length > 1) expect(Number(levels[1]) - floor).toBeGreaterThan(2.2);
         last = floor;
       }
     }
@@ -323,17 +294,9 @@ describe("Vector terrain | galleries spanning signed owners", () => {
     const at = { x: 5, z: 63 },
       yaw = -Math.PI / 2;
     for (const blocker of [river, { ...river, role: "road" as const }]) {
-      const input = map(blocker, {
-        kind: "point",
-        role: "cave",
-        id: "portal",
-        at,
-        yaw,
-      });
+      const input = map(blocker, { kind: "point", role: "cave", id: "portal", at, yaw });
       const result = await excavated(input, 0, 0);
-      expect(result.issues).toMatchObject([
-        { code: "conflict", source: "portal" },
-      ]);
+      expect(result.issues).toMatchObject([{ code: "conflict", source: "portal" }]);
       expect(result.issues[0]?.message).toContain(blocker.id);
       expect(caveReservations(input)).toHaveLength(0);
       expect(result.instances.some((i) => i.classId === "cave")).toBe(false);
@@ -368,13 +331,7 @@ describe("Vector terrain | bounded authored searches", () => {
       ...map(
         { kind: "area", role: "cave", id: "karst", points: box(320000) },
         { kind: "area", role: "lake", id: "basin", points: box(220) },
-        {
-          kind: "point",
-          role: "cave",
-          id: "submerged",
-          at: { x: cx, z: cz },
-          yaw: 0.82,
-        },
+        { kind: "point", role: "cave", id: "submerged", at: { x: cx, z: cz }, yaw: 0.82 },
       ),
       context: { density: 0 },
     };
@@ -387,9 +344,7 @@ describe("Vector terrain | bounded authored searches", () => {
     const east = { page: { x: 0, z: 0 }, lod: 2 } as const;
     const center = { page: owner({ x: cx, z: cz }), lod: 1 } as const;
     const denied = await first.page(center);
-    expect(denied.issues).toMatchObject([
-      { source: "submerged", code: "conflict" },
-    ]);
+    expect(denied.issues).toMatchObject([{ source: "submerged", code: "conflict" }]);
     expect(denied.instances.some((i) => i.classId === "water")).toBe(true);
     expect(denied.instances.some((i) => i.classId === "cave")).toBe(false);
     const a = await first.page(west),
@@ -401,12 +356,12 @@ describe("Vector terrain | bounded authored searches", () => {
     expect(cuts[0]?.source).toBe("karst");
     expect(cuts[0]?.params).toEqual(cuts[1]?.params);
     closedInterior(join);
-    expect(
-      (await second.page(east)).instances.filter((i) => i.classId === "cave"),
-    ).toEqual([cuts[1]]);
-    expect(
-      (await second.page(west)).instances.filter((i) => i.classId === "cave"),
-    ).toEqual([cuts[0]]);
+    expect((await second.page(east)).instances.filter((i) => i.classId === "cave")).toEqual([
+      cuts[1],
+    ]);
+    expect((await second.page(west)).instances.filter((i) => i.classId === "cave")).toEqual([
+      cuts[0],
+    ]);
   });
 });
 
@@ -436,15 +391,10 @@ describe("Vector terrain | native pigment and the physical outcrop", () => {
       expect(stock.grain).toBeGreaterThan(0);
       expect(stock.uv).toHaveLength((g.positions.length / 3) * 2);
       expect(new Set(stock.rgba.slice(0, 8192)).size).toBeGreaterThan(40);
-      expect(
-        stock.uv.every((x) => Number.isFinite(x) && Math.abs(x) < 4096),
-      ).toBe(true);
-      const copy = structuredClone(stock.rgba, {
-        transfer: [stock.rgba.buffer],
-      });
-      const follow = (await excavated(input, 0, 0)).instances.find(
-        (q) => q.id === i.id,
-      )?.meshes[0]?.surfaceMap;
+      expect(stock.uv.every((x) => Number.isFinite(x) && Math.abs(x) < 4096)).toBe(true);
+      const copy = structuredClone(stock.rgba, { transfer: [stock.rgba.buffer] });
+      const follow = (await excavated(input, 0, 0)).instances.find((q) => q.id === i.id)?.meshes[0]
+        ?.surfaceMap;
       expect(follow?.rgba.length).toBe(copy.length);
       expect(follow?.rgba.every((v, j) => copy[j] === v)).toBe(true);
     }
@@ -480,26 +430,18 @@ describe("Vector terrain | native pigment and the physical outcrop", () => {
     )
       throw Error("Portal lacks an exterior earth layer");
     expect(cave?.meshes.some((m) => m.material === "cut-stone")).toBe(true);
-    expect(
-      bank.surfaceMap.rgba.every((v, i) => v === ground.surfaceMap?.rgba[i]),
-    ).toBe(true);
+    expect(bank.surfaceMap.rgba.every((v, i) => v === ground.surfaceMap?.rgba[i])).toBe(true);
     expect(bank.surfaceMap.grain).toBe(ground.surfaceMap.grain);
     const counter = new Map<string, number>();
-    const key = (g: GalleryMesh, i: number) =>
-      g.positions.slice(i * 3, i * 3 + 3).join(",");
-    for (let i = 0; i < ground.positions.length / 3; i++)
-      counter.set(key(ground, i), i);
+    const key = (g: GalleryMesh, i: number) => g.positions.slice(i * 3, i * 3 + 3).join(",");
+    for (let i = 0; i < ground.positions.length / 3; i++) counter.set(key(ground, i), i);
     const levels = new Set<number>();
     let joined = 0;
     for (let j = 0; j < bank.positions.length / 3; j++) {
       const i = counter.get(key(bank, j));
       if (i === undefined) continue;
-      expect(bank.normals.slice(j * 3, j * 3 + 3)).toEqual(
-        ground.normals.slice(i * 3, i * 3 + 3),
-      );
-      expect(bank.colors.slice(j * 4, j * 4 + 4)).toEqual(
-        ground.colors.slice(i * 4, i * 4 + 4),
-      );
+      expect(bank.normals.slice(j * 3, j * 3 + 3)).toEqual(ground.normals.slice(i * 3, i * 3 + 3));
+      expect(bank.colors.slice(j * 4, j * 4 + 4)).toEqual(ground.colors.slice(i * 4, i * 4 + 4));
       expect(bank.surfaceMap.uv.slice(j * 2, j * 2 + 2)).toEqual(
         ground.surfaceMap.uv.slice(i * 2, i * 2 + 2),
       );
@@ -527,8 +469,7 @@ describe("Vector terrain | native pigment and the physical outcrop", () => {
     const modern = block("modern"),
       early = block("medieval");
     expect(modern.positions).toEqual(early.positions);
-    const material = (g: GalleryMesh) =>
-      Number(g.colors?.[0]) - Number(g.colors?.[2]);
+    const material = (g: GalleryMesh) => Number(g.colors?.[0]) - Number(g.colors?.[2]);
     expect(material(modern)).toBeLessThan(0.06);
     expect(material(early)).toBeGreaterThan(0.1);
   });
@@ -553,21 +494,13 @@ describe("Vector terrain | accountable small water bodies", () => {
       openVectorGeneration({ ...map(...features), seed: 48325 });
     const job = { page: { x: 0, z: 0 }, lod: 2 } as const;
     const omitted = await request(small).page(job);
-    expect(omitted.issues).toMatchObject([
-      { source: "basin", code: "unsupported" },
-    ]);
+    expect(omitted.issues).toMatchObject([{ source: "basin", code: "unsupported" }]);
     const actual = await request(shifted).page(job);
     expect(actual.issues).toEqual([]);
-    expect(
-      hits(mesh([...actual.instances], "water"), { x: 68, z: 68 }),
-    ).toContain(0);
+    expect(hits(mesh([...actual.instances], "water"), { x: 68, z: 68 })).toContain(0);
     const both = request(small, shifted);
-    expect((await both.page(job)).issues).toMatchObject([
-      { source: "basin", code: "unsupported" },
-    ]);
-    expect((await both.page({ page: { x: -1, z: 0 }, lod: 1 })).issues).toEqual(
-      [],
-    );
+    expect((await both.page(job)).issues).toMatchObject([{ source: "basin", code: "unsupported" }]);
+    expect((await both.page({ page: { x: -1, z: 0 }, lod: 1 })).issues).toEqual([]);
   });
   it("rejects boundary-only contact even where a concave shoreline runs along an interior row", async () => {
     const noWater: Feature = {
@@ -586,9 +519,7 @@ describe("Vector terrain | accountable small water bodies", () => {
       ],
     };
     const result = await excavated(map(noWater), 0, 0);
-    expect(result.issues).toMatchObject([
-      { source: "notch", code: "unsupported" },
-    ]);
+    expect(result.issues).toMatchObject([{ source: "notch", code: "unsupported" }]);
     expect(result.instances.some((i) => i.classId === "water")).toBe(false);
 
     const sameBounds: Feature = {
@@ -597,9 +528,7 @@ describe("Vector terrain | accountable small water bodies", () => {
     };
     const supported = await excavated(map(sameBounds), 0, 0);
     expect(supported.issues).toEqual([]);
-    expect(
-      hits(mesh([...supported.instances], "water"), { x: 72, z: 68 }),
-    ).toContain(0);
+    expect(hits(mesh([...supported.instances], "water"), { x: 72, z: 68 })).toContain(0);
   });
   it("retains a narrow oblique lake and reports only pages meeting an unverified sliver", async () => {
     const channel = (offset: number): Feature => ({
@@ -615,9 +544,7 @@ describe("Vector terrain | accountable small water bodies", () => {
     });
     const supported = await excavated(map(channel(0)), 0, 0);
     expect(supported.issues).toEqual([]);
-    expect(
-      hits(mesh([...supported.instances], "water"), { x: 64, z: 64 }),
-    ).toContain(0);
+    expect(hits(mesh([...supported.instances], "water"), { x: 64, z: 64 })).toContain(0);
     const unverified = map(channel(2));
     expect((await excavated(unverified, 0, 0)).issues).toMatchObject([
       { code: "budget", source: "diagonal" },
@@ -684,26 +611,15 @@ describe("Marine contours | actual relief, submerged ground and datum", () => {
       { ...city, role: "district" as const },
     ])
       expect(surfaceFor(map(sea, shape)).waterAt({ x: 0, z: 96 })).toBe(0);
-    expect(
-      surfaceFor(map(sea, { ...city, role: "settlement" })).groundAt({
-        x: 0,
-        z: 96,
-      }),
-    ).toBe(5);
+    expect(surfaceFor(map(sea, { ...city, role: "settlement" })).groundAt({ x: 0, z: 96 })).toBe(5);
   });
 
   it("matches real water, pigmentation and normal seams across signed pages and LODs", async () => {
-    const left = await openVectorGeneration({
-      ...map(city, sea),
-      context: { density: 0 },
-    }).page({
+    const left = await openVectorGeneration({ ...map(city, sea), context: { density: 0 } }).page({
       page: { x: -1, z: 0 },
       lod: 2,
     });
-    const right = await openVectorGeneration({
-      ...map(sea, city),
-      context: { density: 0 },
-    }).page({
+    const right = await openVectorGeneration({ ...map(sea, city), context: { density: 0 } }).page({
       page: { x: 0, z: 0 },
       lod: 0,
     });
@@ -737,13 +653,9 @@ describe("Marine contours | actual relief, submerged ground and datum", () => {
   });
 
   it("opens the same seaward amenities at all LODs, with a clear swash and uninterrupted signed walk", async () => {
-    const world = {
-      ...map(city, sea),
-      context: { warmth: 0.79, density: 0.8, urbanDetail: 1 },
-    };
+    const world = { ...map(city, sea), context: { warmth: 0.79, density: 0.8, urbanDetail: 1 } };
     const survey = openVectorGeneration(world);
-    const at = (x: number, lod: 0 | 1 | 2) =>
-      survey.page({ page: { x, z: 0 }, lod });
+    const at = (x: number, lod: 0 | 1 | 2) => survey.page({ page: { x, z: 0 }, lod });
     const field = surfaceFor(world);
     const west = await at(-1, 2),
       near = await at(0, 0),
@@ -755,31 +667,21 @@ describe("Marine contours | actual relief, submerged ground and datum", () => {
         .map(({ id, at, yaw, classId }) => ({ id, at, yaw, classId }));
     const first = points(near);
     expect(first).toEqual(points(far));
-    expect(first.filter((i) => i.classId === "beach").length).toBeGreaterThan(
-      3,
-    );
+    expect(first.filter((i) => i.classId === "beach").length).toBeGreaterThan(3);
     expect(first.filter((i) => i.classId === "tree").length).toBeGreaterThan(2);
-    const stock = [...west.instances, ...far.instances].filter(
-      (i) => i.classId === "beach",
-    );
+    const stock = [...west.instances, ...far.instances].filter((i) => i.classId === "beach");
     const chairs = stock.filter((i) => Number(i.params?.shades) > 0);
     const bands = chairs.map((i) => field.seaDistance(i.at));
     // Multiple bays with a front group, second row and intervening landings:
     // a jittered row parallel to the water does not meet any of these probes.
     expect(Math.max(...bands) - Math.min(...bands)).toBeGreaterThan(5);
-    expect(new Set(chairs.map((i) => i.yaw.toFixed(1))).size).toBeGreaterThan(
-      5,
-    );
+    expect(new Set(chairs.map((i) => i.yaw.toFixed(1))).size).toBeGreaterThan(5);
     expect(
       chairs.some((i) =>
-        chairs.some(
-          (j) => Math.abs(i.at.x - j.at.x) < 3 && Math.abs(i.at.z - j.at.z) > 4,
-        ),
+        chairs.some((j) => Math.abs(i.at.x - j.at.x) < 3 && Math.abs(i.at.z - j.at.z) > 4),
       ),
     ).toBe(true);
-    const desks = stock.filter(
-      (i) => i.params?.hire === true || Number(i.params?.boards) > 0,
-    );
+    const desks = stock.filter((i) => i.params?.hire === true || Number(i.params?.boards) > 0);
     expect(desks.length).toBeGreaterThan(0);
     for (const i of desks) expect(field.seaDistance(i.at)).toBeGreaterThan(14);
     const courts = stock.filter((i) => i.params?.net === true);
@@ -790,21 +692,27 @@ describe("Marine contours | actual relief, submerged ground and datum", () => {
         (i) => i.id.includes(":tuft:") && i.classId === "grass",
       ),
     ).toBe(true);
+    const trees = [...west.instances, ...near.instances].filter(
+      (i) => i.id.startsWith('["shore",') && i.classId === "tree",
+    );
+    const fan = trees.filter((i) => i.params?.pinnate === 1);
+    const grove = trees.filter((i) => i.params?.pinnate === 0);
+    expect(fan.length).toBeGreaterThan(0);
+    expect(grove.length).toBeGreaterThan(0);
+    expect(fan.length + grove.length).toBe(trees.length);
+    for (const i of fan) expect(field.seaDistance(i.at)).toBeLessThan(39.01);
+    for (const i of grove) expect(field.seaDistance(i.at)).toBeGreaterThan(38.99);
     for (const { at, yaw, classId } of [...points(west), ...first]) {
       expect(field.waterAt(at)).toBeUndefined();
       const d = field.seaDistance(at);
       expect(d).toBeGreaterThan(classId === "beach" ? 8 : 21);
-      expect(d).toBeLessThan(classId === "beach" ? 17 : 40);
+      expect(d).toBeLessThan(classId === "beach" ? 17 : 66.01);
       expect(
-        field.seaDistance({
-          x: at.x + 4 * Math.sin(yaw),
-          z: at.z + 4 * Math.cos(yaw),
-        }),
+        field.seaDistance({ x: at.x + 4 * Math.sin(yaw), z: at.z + 4 * Math.cos(yaw) }),
       ).toBeLessThan(d + 0.01);
     }
     const edge = (p: typeof near, x: number) => {
-      const m = p.instances.find((i) => i.id.startsWith('["shore-walk",'))
-        ?.meshes[0];
+      const m = p.instances.find((i) => i.id.startsWith('["shore-walk",'))?.meshes[0];
       if (!m) throw Error("No shore walk");
       const a = new Set<number>();
       for (let k = 0; k < m.positions.length; k += 3)
@@ -816,33 +724,92 @@ describe("Marine contours | actual relief, submerged ground and datum", () => {
     expect(east).toEqual(edge(west, 128));
   });
   it("keeps undeveloped or cool shorelines honest and detail zero free of beach stock", async () => {
-    for (const context of [
-      { density: 0 },
-      { urbanDetail: 0 },
-      { warmth: 0.2 },
-      { snow: 1 },
-    ]) {
-      const { instances } = await openVectorGeneration({
-        ...map(city, sea),
-        context,
-      }).page({
+    for (const context of [{ density: 0 }, { urbanDetail: 0 }, { warmth: 0.2 }, { snow: 1 }]) {
+      const { instances } = await openVectorGeneration({ ...map(city, sea), context }).page({
         page: { x: 0, z: 0 },
         lod: 2,
       });
       if ("snow" in context)
-        expect(
-          instances.some(
-            (i) => i.classId === "grass" && i.id.startsWith('["plant"'),
-          ),
-        ).toBe(false);
+        expect(instances.some((i) => i.classId === "grass" && i.id.startsWith('["plant"'))).toBe(
+          false,
+        );
       const shore = instances.filter((i) => i.id.startsWith('["shore",'));
       expect(shore.some((i) => i.classId === "tree")).toBe(false);
-      expect(shore.some((i) => i.classId === "beach")).toBe(
-        "warmth" in context,
-      );
+      expect(shore.some((i) => i.classId === "beach")).toBe("warmth" in context);
       expect(instances.some((i) => i.id.startsWith('["shore-walk",'))).toBe(
         !("density" in context),
       );
     }
+  });
+
+  it("treats the same shore traced in 5 m strokes as one continuous beach", async () => {
+    const first = city.points[0],
+      last = city.points[1];
+    if (!first || !last) throw Error("Bad coast");
+    const points = Array.from({ length: 88 }, (_, i) => ({
+      x: first.x + ((last.x - first.x) * i) / 88,
+      z: first.z + ((last.z - first.z) * i) / 88,
+    }));
+    const draw = async (coast: Feature) => {
+      const w = { ...map(sea, coast), context: { density: 0.85, warmth: 0.85 } };
+      const field = surfaceFor(w);
+      // Probe the real signed clipping and station survey independently of
+      // building generation. The test above exercises native asset geometry.
+      const origin = { x: 0, y: 0, z: 0 },
+        page = { x: 0, z: 0 };
+      const p = await buildTerrain(
+        {
+          map: w,
+          page,
+          bounds: pageBounds(page),
+          lod: 2,
+          reservations: [],
+          contextAt: () => w.context,
+          resolve: ({ classId, params }) =>
+            Promise.resolve({
+              asset: {
+                classId,
+                providerId: "probe",
+                params: params ?? {},
+                min: origin,
+                max: origin,
+                meshes: [],
+              },
+            }),
+        },
+        field,
+      );
+      expect(p.issues).toEqual([]);
+      const sites = p.instances
+        .filter((i) => i.classId === "beach")
+        .map((i) => [i.id, i.at.x, i.at.z, i.at.y.toFixed(3), i.yaw]);
+      const access = p.instances.find((i) => i.id.startsWith('["shore-walk",'))?.meshes[0];
+      if (!access) throw Error("No dry walk");
+      const deep = [];
+      for (let k = 0; k < access.positions.length; k += 3) {
+        const point = { x: Number(access.positions[k]), z: Number(access.positions[k + 2]) };
+        if (field.seaDistance(point) > 31) {
+          deep.push(point);
+          expect(
+            Math.abs(Number(access.positions[k + 1]) - field.groundAt(point) - 0.025),
+          ).toBeLessThan(0.003);
+        }
+      }
+      expect(deep.length).toBeGreaterThan(10);
+      return sites;
+    };
+    const canonical = await draw(city);
+    expect(canonical.length).toBeGreaterThan(3);
+    expect(await draw({ ...city, points: [...points, ...city.points.slice(1)] })).toEqual(
+      canonical,
+    );
+    const hand = await draw({
+      ...city,
+      points: [
+        ...points.map((p, i) => ({ ...p, z: p.z + 0.055 * Math.sin(i * 0.45) })),
+        ...city.points.slice(1),
+      ],
+    });
+    expect(hand.length).toBeGreaterThan(3);
   });
 });

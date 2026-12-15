@@ -1,12 +1,6 @@
-import type {
-  Area,
-  Bounds,
-  Context,
-  Instance,
-  PageInput,
-  XZ,
-} from "../contracts";
-import { distance, PITCH, type Knot, type LandSurface } from "./fields";
+import type { Area, Bounds, Instance, PageInput } from "../contracts";
+import { developed, lateral, type Approach } from "./access";
+import { outside, PITCH, type Knot, type LandSurface } from "./fields";
 import { expand, pointBounds } from "../core/spatial";
 
 /** The signed coordinate is interpolated over the *actual* terrain faces. A
@@ -20,37 +14,28 @@ function clip(
   input: readonly Station[],
   level: number,
   keepUpper: boolean,
+  measure?: (p: Station) => number,
 ): Station[] {
   const ring: Station[] = [];
   let prev = input.at(-1);
   if (!prev) return ring;
   for (const next of input) {
-    if (prev.sea < level !== next.sea < level) {
-      const [a, b] = prev.sea < next.sea ? [prev, next] : [next, prev];
-      const t = (level - a.sea) / (b.sea - a.sea);
+    const v = measure ? measure(prev) : prev.sea,
+      w = measure ? measure(next) : next.sea;
+    if (v < level !== w < level) {
+      const [a, b] = v < w ? [prev, next] : [next, prev];
+      const t = (level - Math.min(v, w)) / Math.abs(w - v);
       ring.push({
         x: a.x + t * (b.x - a.x),
         z: a.z + t * (b.z - a.z),
         y: a.y + t * (b.y - a.y),
-        sea: level,
+        sea: measure ? a.sea + t * (b.sea - a.sea) : level,
       });
     }
-    if (next.sea >= level === keepUpper) ring.push(next);
+    if (w >= level === keepUpper) ring.push(next);
     prev = next;
   }
   return ring;
-}
-
-/** @param p - World location. @param context - Effective local override.
- * @param towns - Explicit urban/settlement rings in this page's halo.
- * @returns True for a developed coast. An inferred district, climate, or
- * uninhabited tract cannot by itself introduce seaside infrastructure. */
-export function developed(p: XZ, context: Context, towns: readonly Area[]) {
-  return (
-    context.era !== "medieval" &&
-    context.density !== 0 &&
-    towns.some((f) => distance(p, f) < 48)
-  );
 }
 
 /** Seaward footpath, narrow concrete joint and muted cycle course. Their
@@ -72,14 +57,52 @@ export function promenade(
   field: LandSurface,
   towns: readonly Area[],
   blockers: (bounds: Bounds) => readonly string[],
+  access: Approach,
 ): Instance | undefined {
   const { min, max } = input.bounds,
     positions: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
+  const push = (ring: Station[], r: number, g: number, blue: number) => {
+    if (ring.length < 3) return;
+    const base = positions.length / 3;
+    for (const p of ring) {
+      positions.push(p.x - min.x, p.y + 0.025, p.z - min.z);
+      colors.push(r, g, blue, 1);
+    }
+    for (let k = 2; k < ring.length; k++) {
+      const p = ring[0],
+        q = ring[k - 1],
+        v = ring[k];
+      if (!p || !q || !v) continue;
+      if (Math.abs((p.x - q.x) * (v.z - q.z) - (p.z - q.z) * (v.x - q.x)) > 1e-6)
+        indices.push(base, base + k - 1, base + k);
+    }
+  };
   const visit = (a: Knot, b: Knot, c: Knot) => {
     const lo = Math.min(a.sea, b.sea, c.sea),
       hi = Math.max(a.sea, b.sea, c.sea);
+    if (hi > 21.06 && access.runs.length) {
+      const cen = { x: (a.x + b.x + c.x) / 3, z: (a.z + b.z + c.z) / 3 };
+      for (const run of access.runs) {
+        if (hi <= run.a.depth || lo >= run.b.depth || outside(cen, run.bounds) > 5.7) continue;
+        const segment = clip(clip([a, b, c], run.a.depth, true), run.b.depth, false);
+        // Divide one strip into left edging, core and right edging. Both
+        // sides interpolate the *same* edge addresses, even at a turn.
+        const left = (p: Station) => {
+          const { v, w } = lateral(p, run);
+          return v + w;
+        };
+        const right = (p: Station) => {
+          const { v, w } = lateral(p, run);
+          return v - w;
+        };
+        const outer = clip(clip(segment, 0, true, left), 0, false, right);
+        push(clip(outer, 0.17, false, left), 0.29, 0.21, 0.13);
+        push(clip(outer, -0.17, true, right), 0.29, 0.21, 0.13);
+        push(clip(clip(outer, 0.17, true, left), -0.17, false, right), 0.67, 0.54, 0.39);
+      }
+    }
     if (
       hi < 17.95 ||
       lo > 21.06 ||
@@ -96,29 +119,14 @@ export function promenade(
       return;
     for (const [low, high, r, g, blue] of courses) {
       if (hi <= low || lo >= high) continue;
-      const ring = clip(clip([a, b, c], low, true), high, false),
-        base = positions.length / 3;
-      for (const p of ring) {
-        positions.push(p.x - min.x, p.y + 0.025, p.z - min.z);
-        colors.push(r, g, blue, 1);
-      }
-      for (let k = 2; k < ring.length; k++) {
-        const p = ring[0],
-          q = ring[k - 1],
-          v = ring[k];
-        if (!p || !q || !v) continue;
-        if (
-          Math.abs((p.x - q.x) * (v.z - q.z) - (p.z - q.z) * (v.x - q.x)) > 1e-6
-        )
-          indices.push(base, base + k - 1, base + k);
-      }
+      push(clip(clip([a, b, c], low, true), high, false), r, g, blue);
     }
   };
   for (let z = min.z; z < max.z; z += PITCH) {
     input.signal?.throwIfAborted();
     for (let x = min.x; x < max.x; x += PITCH) {
       const a = field.knot(x, z);
-      if (a.sea < 12 || a.sea > 27) continue;
+      if (a.sea < 12 || a.sea > (access.runs.length ? 100 : 27)) continue;
       const b = field.knot(x, z + PITCH),
         c = field.knot(x + PITCH, z),
         d = field.knot(x + PITCH, z + PITCH);

@@ -11,7 +11,9 @@ import type {
 } from "../contracts";
 import { dice, inBounds, owner } from "../core/index";
 import { expand, pointBounds, spatialIndex, touches } from "../core/spatial";
-import { developed, promenade } from "./promenade";
+import { bays } from "./shore";
+import { promenade } from "./promenade";
+import { approaches, developed, shoreTowns, nearby } from "./access";
 import { noise, outside, type LandSurface } from "./fields";
 import { placement, reaches } from "./vegetation";
 
@@ -92,36 +94,31 @@ function grove(
 ): Site | undefined {
   const id = JSON.stringify(["shore", "grove", i, j]),
     roll = (suffix: string) => dice(input.map.seed, id + suffix);
-  const p = {
-    x: 7 * (i + 0.15 + 0.7 * roll(":x")),
-    z: 7 * (j + 0.15 + 0.7 * roll(":z")),
-  };
+  const p = { x: 7 * (i + 0.15 + 0.7 * roll(":x")), z: 7 * (j + 0.15 + 0.7 * roll(":z")) };
   const d = field.seaDistance(p);
-  if (d < 25.8 || d > 39) return;
+  if (d < 25.8 || d > 66) return;
+  const thicket = d > 39;
+  if (thicket && noise(input.map.seed ^ 987, p.x, p.z, 16) < (d > 54 ? 0.29 : 0.14)) return;
   const climate = input.contextAt(p);
   if ((climate.warmth ?? 0.5) < 0.65 || !developed(p, climate, towns)) return;
   const jetty = noise(input.map.seed ^ 672, p.x, p.z, 27);
-  const belt = d < 32 ? 0.76 + 0.35 * jetty : 0.36 - 0.39 * jetty;
+  const belt = thicket ? 0.72 : d < 32 ? 0.76 + 0.35 * jetty : 0.36 - 0.39 * jetty;
   const density = climate.density ?? 0.63,
     detail = climate.urbanDetail ?? 1;
   if (
     roll(":offer") >=
-    detail *
-      Math.max(0, 1 - 2 * (climate.snow ?? 0)) *
-      belt *
-      (0.66 + 0.67 * density)
+    detail * Math.max(0, 1 - 2 * (climate.snow ?? 0)) * belt * (0.66 + 0.67 * density)
   )
     return;
   const mask = field.landscape.survey(p);
   if (mask.forest <= 0 || mask.fresh < d + 12 || mask.road < 8) return;
-  const dx =
-    field.seaDistance({ ...p, x: p.x + 1 }) -
-    field.seaDistance({ ...p, x: p.x - 1 });
-  const dz =
-    field.seaDistance({ ...p, z: p.z + 1 }) -
-    field.seaDistance({ ...p, z: p.z - 1 });
+  const dx = field.seaDistance({ ...p, x: p.x + 1 }) - field.seaDistance({ ...p, x: p.x - 1 });
+  const dz = field.seaDistance({ ...p, z: p.z + 1 }) - field.seaDistance({ ...p, z: p.z - 1 });
   if (Math.hypot(dx, dz) < 1.8) return;
-  const h = Math.floor(roll(":form") * 5);
+  // Every distinct tree template also leases a leaf atlas. Three silhouettes
+  // for the tall layer and two for the understory bound the packet's nursery;
+  // changing yaw and belt density does not duplicate a 256² atlas per site.
+  const h = thicket ? Math.floor(roll(":form") * 2) : 2 * Math.floor(roll(":form") * 3);
   return {
     id,
     p,
@@ -131,7 +128,21 @@ function grove(
     radius: 3.12,
     yaw: Math.atan2(-dx, -dz) + 1.25 * (roll(":lean") - 0.5),
     classId: "tree",
-    params: palm(h),
+    params: thicket
+      ? {
+          height: 5.2 + 0.9 * h,
+          radius: 2.9 + 0.3 * h,
+          crownBase: 0.32,
+          upper: 0.79,
+          lower: 0.41,
+          peak: 0.53,
+          pinnate: 0,
+          needle: 0,
+          leafDensity: 0.96,
+          foliage: 0x325726,
+          flush: 0x85aa45,
+        }
+      : palm(h),
   };
 }
 
@@ -211,150 +222,74 @@ const reserve: Record<Activity, number> = {
  * Schedule by polygon arclength, not chunk or cardinal direction. Skip whole
  * remote reaches in O(1), then reject segments buried by an overlapping city,
  * freshwater, or explicit reservation. Only real wet/dry edges qualify. */
-function strand(
-  input: PageInput,
-  field: LandSurface,
-  towns: readonly Area[],
-  into: Site[],
-) {
-  const { bounds, map } = input,
-    c = {
-      x: (bounds.min.x + bounds.max.x) / 2,
-      z: (bounds.min.z + bounds.max.z) / 2,
-    };
-  const reach = Math.hypot(bounds.max.x - c.x, bounds.max.z - c.z) + 82;
-  for (const source of map.features) {
-    if (
-      source.kind !== "area" ||
-      (source.role !== "sea" && !towns.includes(source))
-    )
-      continue;
-    let station = 0;
-    const offset = Math.floor(
-      dice(map.seed, source.id + ":beach") * plans.length,
-    );
-    for (const [index, a] of source.points.entries()) {
-      const b = source.points[(index + 1) % source.points.length];
-      if (!b) continue;
-      const dx = b.x - a.x,
-        dz = b.z - a.z,
-        length = Math.hypot(dx, dz);
-      if (length < 28) continue;
-      const count = Math.max(1, Math.round(length / 47)),
-        pitch = length / count;
-      const u = dx / length,
-        v = dz / length;
-      const nearU = (c.x - a.x) * u + (c.z - a.z) * v;
-      const first = Math.max(0, Math.floor((nearU - reach) / pitch)),
-        last = Math.min(count, Math.ceil((nearU + reach) / pitch));
-      station += count;
-      if (Math.abs((c.x - a.x) * v - (c.z - a.z) * u) > reach) continue;
-      for (let k = first; k < last; k++) {
-        input.signal?.throwIfAborted();
-        const hub = JSON.stringify(["strand", source.id, index, k]);
-        const roll = (s: string) => dice(map.seed, hub + s);
-        const t = (k + 0.46 + 0.08 * roll(":along")) * pitch;
-        const x = a.x + t * u,
-          z = a.z + t * v;
-        if (Math.abs(field.seaDistance({ x, z })) > 0.07) continue;
-        const factor =
-          field.seaDistance({ x: x - v * 3, z: z + u * 3 }) > 0 ? 1 : -1;
-        const nx = -v * factor,
-          nz = u * factor;
-        const plan = (station - count + k + offset) % plans.length;
-        const wing = roll(":mirror") < 0.5 ? -1 : 1;
-        const breadth = Math.min(1.15, pitch / 43);
-        const course = plans[plan] ?? [];
-        for (const [number, [activity, s, depth, turn]] of course.entries()) {
-          const id = JSON.stringify([
-            "shore",
-            source.id,
-            index,
-            k,
-            plan,
-            number,
-          ]);
-          const side = wing * s * breadth;
-          const d = depth + 0.68 * (roll(":bank" + String(number)) - 0.5);
-          const p = { x: x + u * side + nx * d, z: z + v * side + nz * d };
-          if (
-            outside(p, bounds) > 54 ||
-            Math.abs(field.seaDistance(p) - d) > 0.38
-          )
-            continue;
-          const context = input.contextAt(p),
-            detail = context.urbanDetail ?? 1,
-            density = context.density ?? 0.63;
-          const landmark =
-            activity === "play" || activity === "hire" || activity === "watch";
-          const season = Math.max(
-            0,
-            1 - (context.snow ?? 0) * (activity === "watch" ? 1 : 2.25),
-          );
-          if (
-            !developed(p, context, towns) ||
-            dice(map.seed, id + ":offer") >=
-              season * detail * (landmark ? 1 : 0.6 + 0.63 * density)
-          )
-            continue;
-          const mask = field.landscape.survey(p);
-          if (mask.road < 8 || mask.fresh < d + 12 || mask.forest <= 0)
-            continue;
-          const yaw = Math.atan2(-nx, -nz) + turn * wing;
-          const court = activity === "play";
-          const h = Math.floor(
-            (roll(":palette") * 4 + 2 * dice(map.seed, id + ":tint")) % 6,
-          );
-          const seed =
-            1 + Math.floor(dice(map.seed, "beach:" + String(h)) * 999999);
-          const pair = activity === "pair",
-            sun = pair || activity === "sun";
-          const params: Values = {
-            watch: activity === "watch",
-            net: court,
-            hire: activity === "hire",
-            boards: activity === "boards" ? 3 + (h % 3) : 0,
-            shades: sun ? (pair ? 2 : 1) : 0,
-            radius: 1.25 + 0.05 * h,
-            clearance: 1.9 + 0.05 * (h % 3),
-            pitch: 0.46 + 0.02 * h,
-            pairs: 4 + (h % 3),
-            striped: h !== 3,
-            chairs: h === 4 ? 1 : 2,
-            paint: fabrics[h] ?? 0xcc463a,
-            span: 7.2,
-            deck: 1.68 + h * 0.12,
-            gap: 0.8,
-            flag: true,
-          };
-          into.push({
-            id,
-            p,
-            yaw,
-            radius: reserve[activity],
-            rank:
-              (landmark ? 4 : activity === "boards" ? 3 : pair ? 2 : 1) +
-              dice(map.seed, id + ":rank"),
-            context,
-            seed,
-            classId: "beach",
-            params,
-          });
-        }
-      }
+function strand(input: PageInput, field: LandSurface, towns: readonly Area[], into: Site[]) {
+  const { bounds, map } = input;
+  for (const { x, z, u, v, nx, nz, pitch, sourceId, station, index, k, hub, wing } of bays(
+    input,
+    field,
+    towns,
+  )) {
+    const roll = (s: string) => dice(map.seed, hub + s);
+    const plan =
+      (station + Math.floor(dice(map.seed, sourceId + ":beach") * plans.length)) % plans.length;
+    const breadth = Math.min(1.15, pitch / 43);
+    const course = plans[plan] ?? [];
+    for (const [number, [activity, s, depth, turn]] of course.entries()) {
+      const id = JSON.stringify(["shore", sourceId, index, k, plan, number]);
+      const side = wing * s * breadth;
+      const d = depth + 0.68 * (roll(":bank" + String(number)) - 0.5);
+      const p = { x: x + u * side + nx * d, z: z + v * side + nz * d };
+      if (outside(p, bounds) > 54 || Math.abs(field.seaDistance(p) - d) > 0.38) continue;
+      const context = input.contextAt(p),
+        detail = context.urbanDetail ?? 1,
+        density = context.density ?? 0.63;
+      const landmark = activity === "play" || activity === "hire" || activity === "watch";
+      const season = Math.max(0, 1 - (context.snow ?? 0) * (activity === "watch" ? 1 : 2.25));
+      if (
+        !developed(p, context, towns) ||
+        dice(map.seed, id + ":offer") >= season * detail * (landmark ? 1 : 0.6 + 0.63 * density)
+      )
+        continue;
+      const mask = field.landscape.survey(p);
+      if (mask.road < 8 || mask.fresh < d + 12 || mask.forest <= 0) continue;
+      const yaw = Math.atan2(-nx, -nz) + turn * wing;
+      const court = activity === "play";
+      const h = Math.floor((roll(":palette") * 4 + 2 * dice(map.seed, id + ":tint")) % 6);
+      const seed = 1 + Math.floor(dice(map.seed, "beach:" + String(h)) * 999999);
+      const pair = activity === "pair",
+        sun = pair || activity === "sun";
+      const params: Values = {
+        watch: activity === "watch",
+        net: court,
+        hire: activity === "hire",
+        boards: activity === "boards" ? 3 + (h % 3) : 0,
+        shades: sun ? (pair ? 2 : 1) : 0,
+        radius: 1.25 + 0.05 * h,
+        clearance: 1.9 + 0.05 * (h % 3),
+        pitch: 0.46 + 0.02 * h,
+        pairs: 4 + (h % 3),
+        striped: h !== 3,
+        chairs: h === 4 ? 1 : 2,
+        paint: fabrics[h] ?? 0xcc463a,
+        span: 7.2,
+        deck: 1.68 + h * 0.12,
+        gap: 0.8,
+        flag: true,
+      };
+      into.push({
+        id,
+        p,
+        yaw,
+        radius: reserve[activity],
+        rank:
+          (landmark ? 4 : activity === "boards" ? 3 : pair ? 2 : 1) + dice(map.seed, id + ":rank"),
+        context,
+        seed,
+        classId: "beach",
+        params,
+      });
     }
   }
-}
-
-/** @param map - Authored land only. @returns The civic coast's source domains. */
-function sourceTowns(map: PageInput["map"]) {
-  return map.features.filter(
-    (f): f is Area =>
-      f.kind === "area" &&
-      (f.role === "city" || f.role === "settlement") &&
-      !f.id.startsWith("~auto:") &&
-      (f.context?.density ?? map.context?.density) !== 0,
-  );
 }
 
 /** @param input - Absolute page plus blockers. @param field - Shared landscape.
@@ -366,12 +301,13 @@ export function* shoreSites(
   input: PageInput,
   field: LandSurface,
   palmsOnly = true,
-  towns = sourceTowns(input.map),
+  towns = shoreTowns(input),
   blockers: (b: Bounds) => readonly string[] = spatialIndex(
     input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })),
   ),
+  access = approaches(input, field),
 ) {
-  if (!field.landscape.marine || !towns.length) return;
+  if (!nearby(input, field) || !towns.length) return;
   const { bounds, signal, crop } = input;
   const sites: Site[] = [];
   const halo = expand(bounds, 24);
@@ -380,15 +316,12 @@ export function* shoreSites(
     signal?.throwIfAborted();
     for (let i = Math.floor(halo.min.x / step); i * step < halo.max.x; i++) {
       const site = grove(input, field, towns, i, j);
-      if (site) sites.push(site);
+      if (site && !access.used(site.p, 0.84)) sites.push(site);
     }
   }
   if (!palmsOnly) strand(input, field, towns, sites);
   const neighbourhood = spatialIndex(
-    sites.map((s) => ({
-      bounds: expand(pointBounds(s.p), s.radius),
-      value: s,
-    })),
+    sites.map((s) => ({ bounds: expand(pointBounds(s.p), s.radius), value: s })),
   );
 
   for (const s of sites) {
@@ -400,11 +333,7 @@ export function* shoreSites(
     )
       continue;
     const lot = expand(pointBounds(p), radius);
-    if (
-      blockers(lot).length ||
-      field.works.some((w) => outside(p, w.bounds) < radius)
-    )
-      continue;
+    if (blockers(lot).length || field.works.some((w) => outside(p, w.bounds) < radius)) continue;
     if (
       neighbourhood(params.watch ? expand(pointBounds(p), 43) : lot).some(
         (o) =>
@@ -447,24 +376,22 @@ export function* shoreSites(
  * @returns Optional beach-side structures with their true overhangs. The
  * bounded neighbour rank is independent of resolution, page order and
  * rejected provider attempts. Never issue stock on a freshwater bank. */
-export async function furnishBeach(input: PageInput, field: LandSurface) {
+export async function furnishBeach(
+  input: PageInput,
+  field: LandSurface,
+  access = approaches(input, field),
+) {
   const instances: Instance[] = [],
     issues: Issue[] = [],
     dependencies = new Map<string, Page>();
-  const result = () => ({
-    instances,
-    issues,
-    dependencies: [...dependencies.values()],
-  });
-  if (!field.landscape.marine) return result();
-  const { bounds, map, signal, crop } = input;
-  const towns = sourceTowns(map);
+  const result = () => ({ instances, issues, dependencies: [...dependencies.values()] });
+  if (!nearby(input, field)) return result();
+  const { bounds, signal, crop } = input;
+  const towns = shoreTowns(input);
   if (!towns.length) return result();
-  const blockers = spatialIndex(
-    input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })),
-  );
+  const blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
   if (!crop) {
-    const path = promenade(input, field, towns, blockers);
+    const path = promenade(input, field, towns, blockers, access);
     if (path) instances.push(path);
   }
 
@@ -475,6 +402,7 @@ export async function furnishBeach(input: PageInput, field: LandSurface) {
     false,
     towns,
     blockers,
+    access,
   )) {
     if (broken.has(classId)) continue;
     const elevation = field.groundAt(p);
@@ -488,29 +416,21 @@ export async function furnishBeach(input: PageInput, field: LandSurface) {
       ...(signal ? { signal } : {}),
     });
     if (built.issue) {
-      if (
-        built.issue.code !== "unsupported" ||
-        !built.issue.message.startsWith("No provider for ")
-      )
+      if (built.issue.code !== "unsupported" || !built.issue.message.startsWith("No provider for "))
         issues.push(built.issue);
       broken.add(classId);
       continue;
     }
     const asset = built.asset,
       pose = placement(
-        classId === "beach" && !asset.anchor
-          ? { ...asset, anchor: { x: 0, y: 0, z: 0 } }
-          : asset,
+        classId === "beach" && !asset.anchor ? { ...asset, anchor: { x: 0, y: 0, z: 0 } } : asset,
         p,
         elevation,
         yaw,
       );
     if (blockers(pose.bounds).length) continue;
     if (!inBounds(bounds, p)) {
-      if (
-        touches(bounds, pose.bounds) &&
-        reaches(asset, pose.at, yaw, bounds)
-      ) {
+      if (touches(bounds, pose.bounds) && reaches(asset, pose.at, yaw, bounds)) {
         const home = owner(p);
         dependencies.set(JSON.stringify([home.x, home.z]), home);
       }

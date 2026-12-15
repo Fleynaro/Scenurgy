@@ -180,8 +180,10 @@ always walkable. Lookouts compete across a longer radius. The 3.11 m
 [walk and cycle route](promenade.ts) clips the **same terrain triangles** at
 17.95–21.06 m so a diagonal shore meets the next signed page exactly. It stops
 at prior claims and unsafe approaches; it does not route around obstacles.
-Warm coasts add a wind-bent canopy farther up the bank. Horizon and native
-surveys share its addresses and tree controls.
+Warm coasts add a wind-bent canopy farther up the bank: palm crowns at
+25.8–39 m and open broadleaf windbreaks at 39–66 m. The five nursery forms
+are reused across individual sites to limit the number of leaf atlases.
+Horizon and native surveys share their addresses and tree controls.
 
 Density zero, medieval context, reserved land, freshwater and wild shores
 do not get a modern beach installation. Urban detail zero keeps a developed
@@ -196,3 +198,15 @@ can grow straw, broad grasses and shrubs but the clear surf and walk cannot.
 Snow reduces exposed grass and flowers monotonically. A fully covered
 site has no terrain-generated grass geometry. This never replaces authored
 planting inside a building plot.
+
+### Dune crossings and short strokes
+
+The [station pass](shore.ts) simplifies collinear drawing samples at admission
+precision **for siting only**. On short curved reaches the spacing clock
+carries across consecutive edges. The signed field, water, sand and contour
+still use the unmodified polygon. Each legal [access spur](access.ts) runs
+diagonally up the crest, flares into a viewing area, and can continue to
+a nearby street apron if the whole intervening strip stays clear. A reservation
+or an estuary takes precedence. Path shoulders and beach palms share this
+survey; the bands are clipped on actual terrain faces in the same paving
+batch. This is a walking surface, not an added motor road or a route solver.

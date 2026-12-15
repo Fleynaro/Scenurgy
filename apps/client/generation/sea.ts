@@ -24,10 +24,7 @@ export class MarineFinish extends MaterialPluginBase {
   }
   /** @returns Shared phase, sky exposure and detail level, sampled once per draw. */
   override getUniforms() {
-    return {
-      ubo: [{ name: "scSea", size: 3, type: "vec3" }],
-      fragment: "uniform vec3 scSea;",
-    };
+    return { ubo: [{ name: "scSea", size: 3, type: "vec3" }], fragment: "uniform vec3 scSea;" };
   }
   /** @param buffer - Shared material; a frame must not change phase mid-sheet.
    * Wrap only after an integer number of cycles for every wave direction. */
@@ -37,12 +34,7 @@ export class MarineFinish extends MaterialPluginBase {
       this.clock = frame;
       this.time = 2 * Math.PI * ((performance.now() % 64000) / 64000);
     }
-    buffer.updateFloat3(
-      "scSea",
-      this.time,
-      1 - 0.94 * this.night(),
-      Number(this.hd),
-    );
+    buffer.updateFloat3("scSea", this.time, 1 - 0.94 * this.night(), Number(this.hd));
   }
   /** @param stage - Babylon shader phase.
    * @returns Filtered optical normals in the same 128 m lattice as origin
@@ -54,9 +46,14 @@ export class MarineFinish extends MaterialPluginBase {
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         vec2 tidePhase = vPositionW.xz * 0.0490873852;
         float tidePixel = max(length(dFdx(vPositionW.xz)),length(dFdy(vPositionW.xz)));
-        vec2 seaSwell = sin(mat2(11.,-7.,4.,21.)*tidePhase + scSea.x * vec2(-6.,11.));
+        // Bend the long swells around two slower, oblique wave trains.
+        // Otherwise a high view exposes continuous straight, regular stripes.
+        // All phase terms are integral: origin shifts and time wrap stay exact.
+        vec2 seaPulse = sin(mat2(3.,4.,-5.,2.)*tidePhase + scSea.x * vec2(-3.,2.));
+        vec2 seaSwell = sin(mat2(11.,-7.,4.,21.)*tidePhase
+                           + 1.28*seaPulse.yx + .47*seaPulse + scSea.x * vec2(-6.,11.));
         vec2 seaChop = sin(mat2(56.,39.,-23.,66.)*tidePhase + 1.45*seaSwell + scSea.x*vec2(20.,-22.));
-        vec2 seaSlopes = seaSwell * .043*(1.-smoothstep(.8,3.,tidePixel))
+        vec2 seaSlopes = (.008*seaPulse + seaSwell*(.025+.011*seaPulse.yx))*(1.-smoothstep(.8,3.,tidePixel))
           + .062*seaChop*(1.-smoothstep(.26,.94,tidePixel));
         if (scSea.z > .5 && tidePixel < .29) {
           vec2 seaFine = sin(mat2(193.,-110.,57.,378.)*tidePhase + 1.29*seaChop.yx
