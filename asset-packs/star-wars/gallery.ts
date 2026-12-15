@@ -36,6 +36,7 @@ import { juggernautGallery } from "./vehicles/ground/juggernaut";
 import { mttGallery } from "./vehicles/ground/mtt";
 import { atAtGallery } from "./vehicles/ground/at-at";
 import { atTeGallery } from "./vehicles/ground/at-te";
+import { atStGallery } from "./vehicles/ground/at-st";
 import {
   generalsQuartersGallery,
   quartersComponentCards,
@@ -184,7 +185,7 @@ const cards: readonly GalleryBuilder[] = [
     profile: park === 100 ? "deck" : "orbit",
   })),
   ...onDeck([airframe(vultureDroidGallery, "vulture"), mttGallery, atAtGallery]),
-  ...onDeck([atTeGallery]),
+  ...onDeck([atTeGallery, atStGallery]),
   juggernautGallery,
   ...transferCorridorCards,
   ...turboliftGallery,

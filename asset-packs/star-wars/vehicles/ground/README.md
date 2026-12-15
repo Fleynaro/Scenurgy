@@ -9,3 +9,5 @@ The [AT-AT](at-at/README.md) uses fitted mechanical axes, a skinned shell, a mov
 The [AT-TE](at-te/README.md) has six articulated legs, its own imported walk cycle and adjustable procedural finishes in Models.
 
 The [HAVw A6 Juggernaut](juggernaut/README.md) carries ten rolling contacts and a traversable side platform in AutoSim. [Noncommercial artwork licence](juggernaut/LICENSE.mesh.md).
+
+The [AT-ST](at-st/README.md) has an opening circular hatch, a centered ladder into its cabin, and the original biped walk. [Noncommercial ShareAlike artwork notice](at-st/NOTICE.md).
