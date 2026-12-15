@@ -98,3 +98,4 @@ export {
 } from "./interchange";
 export type { RoadNetwork, RoadNode, RoadLink } from "./interchange";
 export { diamond, market, orbital } from "./interchange/examples";
+export { turningRings, type TurnEnd } from "./turn-head";

@@ -18,6 +18,7 @@ import { wetAsphalt } from "@scenurgy/routes-pack/roadway";
 import { regionalAsphalt } from "./street-finish";
 import { intervals } from "./network";
 import type { RoadPiece } from "./types";
+import { turnHeadContours } from "./turn-head";
 
 type Color = readonly [number, number, number];
 type Range = NonNullable<GalleryMesh["surfaces"]>[number];
@@ -139,7 +140,10 @@ export class Skyline {
     // to the solid foundation before the first floor; never repeat it there.
     const baseV = profile?.baseV ?? 0;
     this.uv.push(0, baseV, u, baseV, u, v, 0, v);
-    this.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    this.indices.push(n, n + 1, n + 2);
+    // The convex terminal fan shares its third corner. Do not send a
+    // second degenerate triangle through the opaque batch in that case.
+    if (c !== d) this.indices.push(n, n + 2, n + 3);
   }
 
   /** @param at - Signed footprint centre at base height. @param yaw - Front radians.
@@ -692,6 +696,21 @@ export class Skyline {
               d = right(x);
             this.face(c, d, { ...d, y: d.y - 0.6 }, { ...c, y: c.y - 0.6 }, pavement);
           }
+      }
+    }
+    for (const end of piece.route.turnHeads ?? []) {
+      const t = turnHeadContours(piece, end);
+      if (!t) continue;
+      const floor = piece.at.y;
+      const curb = floor + 0.15;
+      const centre = lifted(t.centre, floor);
+      const left = t.inner[0], right = t.inner.at(-1);
+      if (left && right) this.face(lifted(right, floor), lifted(left, floor), centre, centre, asphalt);
+      for (let i = 1; i < t.inner.length; i++) {
+        const a = t.inner[i - 1], b = t.inner[i], c = t.outer[i], d = t.outer[i - 1];
+        if (!a || !b || !c || !d) continue;
+        this.face(lifted(a, floor), lifted(b, floor), centre, centre, asphalt);
+        this.face(lifted(d, curb), lifted(c, curb), lifted(b, curb), lifted(a, curb), pavement);
       }
     }
     // Rail heads and wire are subpixel here, but a viaduct silhouette is

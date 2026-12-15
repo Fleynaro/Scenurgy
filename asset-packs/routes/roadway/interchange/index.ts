@@ -1,4 +1,5 @@
 import type { DriveCut } from "../dropped-crossings";
+import { addTurnHead, type TurnEnd } from "../turn-head";
 import { RouteSkin } from "../../core/skin";
 import { offset } from "../../core/index";
 import type { RoutePort } from "../../core/index";
@@ -34,12 +35,17 @@ function assemble(
   signal?: AbortSignal,
   look?: RoadSurfaceLook,
   cuts?: readonly DriveCut[],
+  heads?: readonly TurnEnd[],
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
   const plan = planNetwork(graph, common);
   if (cuts?.length && (plan.spans.length !== 1 || graph.edges.length !== 1))
     throw new RangeError("Drive openings require an isolated surveyed street course");
+  if (heads?.length && (plan.spans.length !== 1 || graph.edges.length !== 1 ||
+      plan.spans.some(({ from, to, edge }) => from.radius || to.radius || edge.bridge || edge.bend ||
+        from.at[0] !== to.at[0] || from.at[1] !== to.at[1] || from.at[2] >= to.at[2])))
+    throw new RangeError("Turn head needs a true straight level terminal");
   const exposure = roadExposure(look);
   const eligible = exposure
     ? plan.spans.filter(({ edge }) => !edge.bridge && !edge.oneWay).length
@@ -75,7 +81,7 @@ function assemble(
       cuts,
     );
     const first = skin.contact.length;
-    row.build(!from.radius, !to.radius);
+    row.build(!from.radius && !heads?.includes("start"), !to.radius && !heads?.includes("end"));
     const last = skin.contact.length;
     for (const end of ["start", "end"] as const) {
       const node = end === "start" ? from : to;
@@ -100,6 +106,8 @@ function assemble(
       list.push({ edge: edge.id, strips, ...(through && { through: p }) });
       openings.set(node.id, list);
     }
+    if (heads?.includes("start")) addTurnHead(skin, id, from.at, "start", p);
+    if (heads?.includes("end")) addTurnHead(skin, id, to.at, "end", p);
     markings(row, edge.oneWay);
     const structure = edge.bridge ? bridgeSettings(edge.bridge) : undefined;
     // Reserve the full wearing section plus the actual lateral stock. A
@@ -187,8 +195,9 @@ export function projectInterchange(
   signal?: AbortSignal,
   look?: RoadSurfaceLook,
   cuts?: readonly DriveCut[],
+  heads?: readonly TurnEnd[],
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts);
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads);
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

@@ -23,6 +23,7 @@ import { strokes } from "./strokes";
 
 type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand">;
 export type SurveyInput = SurveyWindow & {
+  readonly contextAt?: PageInput["contextAt"];
   /** Look up ground and source vectors at the owner's page. Never a generated
    * page: reading one observer must not enqueue or depend on another worker. */
   /** Shared map revision for a bounded, lazy, non-recursive district survey. */

@@ -6,6 +6,8 @@ import type { Bounds, Context, XYZ, XZ } from "../contracts";
  * Director never has to name internal links, sockets or a graph provider.
  */
 export interface RouteSpec {
+  /** Degree-one sockets with measured local bearing for a passenger-car turnaround. */
+  readonly turnHeads?: readonly ("start" | "end")[];
   /** Raised walk openings measured from the beginning of this single
    * native span. Solver-owned; never passed through loose demand params. */
   readonly drives?: readonly { station: number; side: -1 | 1 }[];

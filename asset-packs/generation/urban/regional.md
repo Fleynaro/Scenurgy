@@ -194,3 +194,12 @@ pair reached from a road owned by the western page. The native audit measured
 the eight transverse stair approaches. Both may still be absent when the retained
 residential parcels are unsuitable (for example 101). This is a geometric
 verification of exterior walkways, not a claim about vehicle AI or interior access.
+
+### Residential road ends
+
+Degree-one mouths can take a compact passenger-car turning apron only on
+modern Russian ground. Survey the entire dry footprint and its receiving
+walks before drawing an end; a cut, bridge, streetcar or through-junction
+does not get a second surface. Both side walks continue around the raised
+kerb. It is an extension of the finished street, not a new edge in the
+street graph or a through route. Stay square where turning space is unsafe.

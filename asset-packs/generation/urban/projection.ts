@@ -327,6 +327,7 @@ export function projectStreet(
     signal,
     surfaceLook(route, context, address),
     route.drives,
+    route.turnHeads,
   );
   return {
     ...native,

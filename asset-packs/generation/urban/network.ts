@@ -12,6 +12,7 @@ import type { RoadPiece, RouteSpec, StreetLink, Sweep } from "./types";
 
 import { tramPlan, spanCourse, hubCourses } from "./transit";
 import { trim, type Junction } from "./junction";
+import { turnHeadClaims } from "./turn-head";
 
 /** @param first - Lower survey station. @param last - Upper survey station.
  * @param length - Length of the uncut source chord. @param at - World station evaluator.
@@ -344,6 +345,12 @@ export function streets(input: SurveyInput, surface: Surface) {
     return runs.filter((run) => touches(run.bounds, area)).map((run) => ({ id: piece.id, run }));
   });
   for (const site of depots) paved.push(depotFootprint(site));
+  for (const { piece, end, run } of turnHeadClaims(pieces, nodes, paved, input, surface)) {
+    const route = { ...piece.route, turnHeads: [...(piece.route.turnHeads ?? []), end] };
+    // Keep existing piece identity for its frontage and estate-feeder maps.
+    Object.assign(piece, { route });
+    paved.push({ id: piece.id, run });
+  }
   return { towns, kept, pieces, issues, paved, depots, fronts, estateFeeders, heritage };
 }
 

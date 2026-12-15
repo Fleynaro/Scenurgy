@@ -231,6 +231,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           ...protection,
           map,
           bounds: pageBounds(page),
+          contextAt: sampler.contextAt,
           reservations: caves,
           surveyAt,
         };

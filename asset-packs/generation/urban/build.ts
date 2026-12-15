@@ -72,7 +72,8 @@ export async function buildUrban(
       route.links.length === 1 &&
       link &&
       !link.bend &&
-      !link.deck
+      !link.deck &&
+      !route.turnHeads?.length
     ) {
       const a = route.nodes[link.from],
         b = route.nodes[link.to];
