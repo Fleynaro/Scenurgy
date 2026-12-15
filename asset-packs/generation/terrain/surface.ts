@@ -1,4 +1,5 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { cultivation, tilled } from "./cultivation";
 import { verges } from "./meadow";
 import { aggregate } from "./aggregate";
 import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
@@ -15,6 +16,7 @@ export function pigment(
   slope: number,
   contextAt?: ContextAt,
   hasSeasonalSnow = false,
+  pitch = PITCH,
 ): readonly number[] {
   const grain = noise(seed ^ 313, p.x, p.z, 10);
   const zone = noise(seed ^ 91, p.x, p.z, 42);
@@ -33,7 +35,12 @@ export function pigment(
   // uninterrupted lawn. Earthier settlement yards and old streets blend
   // independently of the water, frost and vegetation masks.
   const town = Math.max(p.urbanity, fade(p.settlement, 12));
-  const context = town || hasSeasonalSnow ? contextAt?.(p) : undefined;
+  const context =
+    town || hasSeasonalSnow || p.field < 0 ? contextAt?.(p) : undefined;
+  // Material only. Never flatten terrain, replace a water surface or
+  // allocate a separate tile mesh for a crop or for each planting row.
+  const farm = cultivation(seed, p, p, context?.cultivation);
+  const harvest = farm ? farm.mix * fade(slope - 0.115, 0.15) : 0;
   // Seasonal coverage applies just as much to unoccupied borders as to a
   // town. Use a stable absolute footprint, with grass showing through a
   // lighter dusting; damp or exposed banks keep less snow than dry land.
@@ -67,7 +74,10 @@ export function pigment(
   const quartz = [0.42 + dry * 0.44, 0.31 + dry * 0.42, 0.155 + dry * 0.33];
   return soil.map((base, i) => {
     const topsoil =
-      base * lawn * (1 - town) +
+      (farm && harvest
+        ? base * lawn * (1 - harvest) + tilled(farm, i, pitch) * harvest
+        : base * lawn) *
+        (1 - town) +
       Number(clay[i]) * (town - urban) +
       Number(aggregate[i]) * urban;
     const sod = [0.116, 0.212, 0.078];
@@ -108,6 +118,7 @@ export function soilSample(
     slope,
     contextAt,
     surface.landscape.hasSeasonalSnow,
+    pitch,
   );
   return {
     nx: -dx / len,

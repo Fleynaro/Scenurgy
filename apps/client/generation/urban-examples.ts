@@ -43,6 +43,92 @@ const map = (seed: number, context: Context, features: VectorMap["features"]): V
   features,
 });
 
+/** @param name - Stable estate prefix. @param store - Surveyed shed centre.
+ * @param house - Separate family cottage on the same side of the lane.
+ * @param yaw - Normal towards the service road. @param grain - Choose
+ * enclosed grain storage or an open-sided hay and equipment shed.
+ * @returns Plain editable pins; neither the renderer nor terrain knows
+ * which specific settlement calls these generic stock operations. */
+function farmstead(
+  name: string,
+  store: XZ,
+  house: XZ,
+  yaw: number,
+  grain: boolean,
+): VectorMap["features"] {
+  return [
+    {
+      kind: "point",
+      role: "object",
+      id: name + "-store",
+      at: store,
+      yaw,
+      need: {
+        classId: "industrial",
+        params: {
+          purpose: grain ? "warehouse" : "workshop",
+          width: grain ? 21 : 17,
+          depth: 18,
+          floors: 1,
+          profile: "rect",
+          storeyHeight: grain ? 6 : 4.8,
+          cladding: grain ? "metal" : "wood",
+          roof: "gable",
+          roofStock: "metal",
+          pitch: grain ? 0.59 : 0.87,
+          enclosure: grain ? "closed" : "open",
+          gates: grain ? 2 : 1,
+          silos: grain ? 3 : 0,
+          siloRadius: 1.85,
+          siloHeight: 13,
+          siloRoof: "cone",
+          headhouse: 0.35,
+          customColours: true,
+          wallColour: grain ? 0xe0d7b2 : 0x983f31,
+          panelColour: grain ? 0x9ea695 : 0x6a3426,
+          trimColour: 0xece4d6,
+          roofColour: grain ? 0x687878 : 0x4c504f,
+          bracing: grain ? 0 : 0.58,
+          skylights: 0.08,
+          roofVents: 0.11,
+          canopy: 0,
+          glazing: 0.15,
+          hazardStripes: 0,
+          bollards: false,
+          stacks: 0,
+          pipes: 0,
+          technology: 0.04,
+        },
+      },
+    },
+    {
+      kind: "point",
+      role: "object",
+      id: name + "-home",
+      at: house,
+      yaw,
+      need: {
+        classId: "house",
+        params: {
+          width: grain ? 12 : 10,
+          depth: 10,
+          floors: grain ? 2 : 1,
+          roof: grain ? "hip" : "gable",
+          cladding: grain ? "plaster" : "wood",
+          porch: 0.74,
+          chimney: 0.81,
+          shutters: 0.83,
+          customColours: true,
+          wallColour: grain ? 0xe1ce9a : 0xf0e5cc,
+          roofColour: grain ? 0x923f27 : 0x355d54,
+          glazing: 0.29,
+          balcony: 0,
+        },
+      },
+    },
+  ];
+}
+
 /** Distinct survey sketches and profiles, never special-cased by the generator. */
 export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
   {
@@ -767,8 +853,16 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
           [-452, 897],
           [-906, 952],
         ],
-        { density: 0, urbanSpread: 0 },
+        { density: 0.23, urbanSpread: 0, cultivation: 1 },
       ),
+      ...farmstead(
+        "Orchard",
+        { x: -266.37, z: 658.74 },
+        { x: -236.78, z: 647.71 },
+        -2.97583,
+        false,
+      ),
+      ...farmstead("Granary", { x: 638.12, z: 682.14 }, { x: 668.78, z: 689.72 }, -0.05107, true),
       area(
         "West-valley-village",
         "settlement",

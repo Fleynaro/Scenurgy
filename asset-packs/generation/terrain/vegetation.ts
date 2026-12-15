@@ -2,6 +2,7 @@ import type { Asset, Bounds, Instance, Issue, Page, PageInput, Values, XZ } from
 import { boundsOf, dice, inBounds, owner } from "../core/index";
 import { expand, pointBounds, spatialIndex, touches } from "../core/spatial";
 import type { Approach } from "./access";
+import { cultivation } from "./cultivation";
 import { verges, exposed } from "./meadow";
 import { cuts, fade, noise, outside, type LandSurface } from "./fields";
 
@@ -24,6 +25,7 @@ function choose(
   canopy: boolean,
   density: number,
   field: LandSurface,
+  coverage = 0,
 ): Site | undefined {
   const mask = field.landscape.survey(p);
   if (
@@ -47,8 +49,15 @@ function choose(
     ? (0.012 + stand * (0.58 + 0.25 * soil) + 0.15 * moisture * fade(mask.wet, 21)) *
       fade(y - 39, 17)
     : 0.12 + 0.22 * soil + 0.12 * grove + 0.27 * fieldEdge;
-  if (dice(seed, key + ":occupied") >= (probability * density * (1 - mask.urbanity) ** 2) / 0.63)
-    return;
+  // A cultivated field is not a random meadow: keep full-grown trees on
+  // its hedgerows. Reuse normal canopy cohorts, reservations and distant
+  // projection instead of adding one entitlement per parcel or furrow.
+  const farm = cultivation(seed, p, mask, coverage);
+  const rate = farm
+    ? probability * (1 - farm.mix) +
+      farm.mix * (canopy ? 0.77 * farm.foliage : 0.035 + 0.63 * farm.foliage)
+    : probability;
+  if (dice(seed, key + ":occupied") >= (rate * density * (1 - mask.urbanity) ** 2) / 0.63) return;
   const dx = field.groundAt({ x: p.x + 1, z: p.z }) - field.groundAt({ x: p.x - 1, z: p.z });
   const dz = field.groundAt({ x: p.x, z: p.z + 1 }) - field.groundAt({ x: p.x, z: p.z - 1 });
   const slope = Math.hypot(dx, dz) / 2;
@@ -274,7 +283,7 @@ export function* planting(
         const context = input.contextAt(p);
         const density = context.density ?? 0.63;
         if (!density) continue;
-        const site = choose(p, map.seed, id, canopy, density, field);
+        const site = choose(p, map.seed, id, canopy, density, field, context.cultivation);
         if (!site) {
           if (urbanVerge && !canopy && (context.urbanDetail ?? 1) > 0)
             yield* volunteer(input, field, p, id, density, blockers);

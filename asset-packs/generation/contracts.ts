@@ -23,6 +23,8 @@ export type Context = Readonly<{
   urbanSpread?: number;
   /** Optional rolling terrain strength in suitable low-rise urban areas. */
   urbanRelief?: number;
+  /** Arable coverage of field areas; zero leaves natural meadows. */
+  cultivation?: number;
   [key: string]: number | string | undefined;
 }>;
 export type Need = Readonly<{
