@@ -1,7 +1,8 @@
 # Medieval settlements: reference and test handoff
 
 [Urban Worlds, phase two](URBAN_WORLDS_PLAN.md#phase-two-medieval-settlements-and-era-boundaries) ·
-[Vector World](VECTOR_WORLD_GENERATION_PLAN.md)
+[Vector World](VECTOR_WORLD_GENERATION_PLAN.md) ·
+[Functional verification index](URBAN_WORLDS_VERIFICATION.md)
 
 **Implemented exteriors:** Timber Merchant Town, Warm Masonry Hilltown,
 Medieval Croft Hamlet and Double-wall Borough. Select one under

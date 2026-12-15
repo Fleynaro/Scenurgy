@@ -128,7 +128,8 @@ The reference lanes are intentionally not uniform:
   or density. Keep documented limits and blockers open instead of calling
   the visual work done after a close-up.
 
-[Verified checkpoints and open limits](URBAN_WORLDS_EVIDENCE.md)
+[Functional verification index](URBAN_WORLDS_VERIFICATION.md) ·
+[Modern checkpoints and open limits](URBAN_WORLDS_EVIDENCE.md)
 
 ## Release checks
 
