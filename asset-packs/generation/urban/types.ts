@@ -6,6 +6,8 @@ import type { Bounds, Context, XYZ, XZ } from "../contracts";
  * Director never has to name internal links, sockets or a graph provider.
  */
 export interface RouteSpec {
+  /** Tram corridors use their street's reservations, clipping and provider identity. */
+  readonly tram?: readonly TramCourse[];
   /** Degree-one nodes are exposed sockets. Others own a trimmed junction. */
   readonly nodes: readonly (XYZ & { readonly supportY?: number })[];
   /** Direction fixes driving orientation, signed curvature and paint station. */
@@ -57,4 +59,25 @@ export interface Sweep {
   readonly b: XZ;
   readonly radius: number;
   readonly bounds: Bounds;
+}
+
+/** One physical run on a reserved street or a corner inside its junction. */
+export interface TramCourse {
+  /** Authored rail or generated service identity. */
+  readonly id: string;
+  /** Trimmed centreline from a to b in the street's occurrence frame. */
+  readonly a: XZ;
+  readonly b: XZ;
+  /** Full corridor width including both footways, in metres. */
+  readonly width: number;
+  /** Maximum elevation in metres. Zero is an embedded street railway. */
+  readonly height: number;
+  /** Full line length and station addresses in metres, before network cuts. */
+  readonly length: number;
+  readonly start: number;
+  readonly end: number;
+  /** Avoid placing poles and piers within cross streets. */
+  readonly hub?: true;
+  /** Both trimmed sockets use the hub origin as quadratic tangent control. */
+  readonly bend?: true;
 }

@@ -1,3 +1,4 @@
+import { tramFrame } from "./transit";
 import { courses } from "./courses";
 import type { treePortrait } from "@scenurgy/nature-pack/trees";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
@@ -262,6 +263,29 @@ export class Skyline {
               d = right(x);
             this.face(c, d, { ...d, y: d.y - 0.6 }, { ...c, y: c.y - 0.6 }, pavement);
           }
+      }
+    }
+    // Rail heads and wire are subpixel here, but a viaduct silhouette is
+    // not. Emit its load-bearing section in this very road's ownership run.
+    for (const tram of piece.route.tram ?? []) {
+      if (!tram.height) continue;
+      const n = tram.bend ? 5 : Math.max(1, Math.ceil(Math.abs(tram.end - tram.start) / 15));
+      const edge = (t: number) => {
+        const f = tramFrame(tram, t);
+        return (x: number) => ({
+          ...offset(piece.at, piece.yaw, f.x + f.rx * x, f.z + f.rz * x),
+          y: piece.at.y + f.y + 0.04,
+        });
+      };
+      for (let i = 0; i < n; i++) {
+        const a = edge(i / n),
+          b = edge((i + 1) / n);
+        this.face(a(-3.35), b(-3.35), b(3.35), a(3.35), pavement);
+        for (const x of [-3.35, 3.35]) {
+          const u = a(x),
+            v = b(x);
+          this.face(u, v, { ...v, y: v.y - 0.72 }, { ...u, y: u.y - 0.72 }, pavement);
+        }
       }
     }
     this.record(piece.id, start);

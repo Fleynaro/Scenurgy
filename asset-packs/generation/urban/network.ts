@@ -6,6 +6,7 @@ import { address, distance, heading, hits, interpolate, offset, relative, sweep 
 import { station, stitch, strokes, subdivide, turn } from "./strokes";
 import type { RoadPiece, RouteSpec, StreetLink, Sweep } from "./types";
 
+import { tramPlan, spanCourse, hubCourses } from "./transit";
 interface Arm {
   run: Run;
   toward: XZ;
@@ -63,7 +64,10 @@ function shore(
   at: (s: number) => XZ,
   surface: Surface,
 ) {
-  const bank = 15.5,
+  // Marine profiles have a longer, gentler sand shelf than inland water.
+  // Only pay for the additional shore survey near a marine crossing.
+  const middle = at((first + last) / 2);
+  const bank = (surface.seaDistance?.(middle) ?? Infinity) <= (last - first) / 2 + 35 ? 32 : 15.5,
     minLength = 3;
   const dry = { start: first, end: last, wet: false };
   if (surface.wetDistance(at((first + last) / 2)) > (last - first) / 2 + bank + minLength)
@@ -132,6 +136,7 @@ function section(run: Run, bridge: number) {
 /** @param run - Active straight edge. @param nodes - Incident junction trims.
  * @param surface - Hydrology query. @param area - Visibility extent.
  * @param issues - Disconnected mandatory stroke diagnostics.
+ * @param tram - Authored and automatic service membership.
  * @returns Localized intervals. The count derives from the full, uncut
  * segment. Dot-project only this page into its interval series: no march
  * from the world origin, nor one iteration per kilometre of distant line. */
@@ -141,6 +146,7 @@ function runsFor(
   surface: Surface,
   area: Bounds,
   issues: Issue[],
+  tram: ReturnType<typeof tramPlan>,
 ) {
   const out: RoadPiece[] = [];
   const len = distance(run.a, run.b);
@@ -184,7 +190,9 @@ function runsFor(
       const metres = span.end - span.start;
       const a = at(span.start),
         b = at(span.end);
+      const track = tram.get(run);
       const route: RouteSpec = {
+        ...(track && { tram: [spanCourse(track, span.start, span.end)] }),
         nodes: [
           { x: 0, y: 0, z: -metres / 2 },
           { x: 0, y: 0, z: metres / 2 },
@@ -205,8 +213,14 @@ function runsFor(
 }
 
 /** @param point - Local hub. @param surface - Hydrology profile.
+ * @param plan - Transit membership. @param issues - Insufficient clearance.
  * @returns The actual native road mouth geometry between the cut intervals. */
-function hub(point: Junction, surface: Surface): RoadPiece {
+function hub(
+  point: Junction,
+  surface: Surface,
+  plan: ReturnType<typeof tramPlan>,
+  issues: Issue[],
+): RoadPiece {
   const { p, radius, arms } = point;
   const first = arms[0];
   if (!first) throw new Error("No incident street");
@@ -221,13 +235,14 @@ function hub(point: Junction, surface: Surface): RoadPiece {
     links.push({ from: 0, to: nodes.length, ...section(run, water ? radius : 0) });
     nodes.push({ ...v, y: 0 });
   }
+  const tram = hubCourses(plan, arms, nodes.slice(1), p, issues);
   return {
     source: first.run.source,
     id: address("hub", station(p)),
     classId: "junction",
     at: { ...p, y: roadY },
     yaw,
-    route: { nodes, links },
+    route: { nodes, links, ...(tram.length && { tram }) },
   };
 }
 
@@ -278,13 +293,14 @@ export function streets(input: SurveyInput, surface: Surface) {
   const edges = [...subdivide(input, linked, issues), ...kept];
   const nodes = trim(edges);
   const area = expand(input.bounds, 80);
+  const tram = tramPlan(input.map, drawing, edges, expand(area, 110), issues);
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {
     if (n.radius > 0 && n.radius < 110 && inBounds(expand(area, n.radius + 15), n.p))
-      pieces.push(hub(n, surface));
+      pieces.push(hub(n, surface, tram, issues));
   }
   for (const edge of edges)
-    if (hits(area, edge)) pieces.push(...runsFor(edge, nodes, surface, area, issues));
+    if (hits(area, edge)) pieces.push(...runsFor(edge, nodes, surface, area, issues, tram));
   if (pieces.length > 640) throw new RangeError("Active street work exceeds the page budget");
   const paved = pieces.flatMap((piece) =>
     intervals(piece)

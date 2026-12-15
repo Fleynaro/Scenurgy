@@ -1,7 +1,5 @@
 import { expect, it, describe } from "vitest";
-import { raisedCrossing } from "../../asset-packs/generation/urban/interchange";
-import { projectStreet } from "../../asset-packs/generation/urban/projection";
-import type { RouteSpec } from "../../asset-packs/generation/urban/types";
+import { projectStreet, raisedCrossing, type RouteSpec } from "@scenurgy/generation-pack/urban";
 
 /** @param route - Finished station graph. @param start - Any station,
  * including the middle of a slip. @returns Stations legally reachable

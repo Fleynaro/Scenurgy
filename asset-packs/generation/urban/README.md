@@ -26,6 +26,9 @@ under-deck space, legal approach grade and independently checked crossings.
 Density likewise refers to occupied native ground area in a gross land window,
 not the number of proposed buildings, floors or parcels.
 
+[Tram corridors and measured review](transit.md) describe in-street and
+elevated rails, platforms and overhead supply.
+
 ## Native transport projection
 
 [Crossings](interchange.ts) take two physical block pitches (79–84 m

@@ -230,7 +230,7 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
         "tram",
         [
           [-559, 88],
-          [-244, 80],
+          [-183, 80],
           [24, 80],
           [310, 110],
           [585, 126],

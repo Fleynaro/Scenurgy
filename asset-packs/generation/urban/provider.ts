@@ -1,6 +1,7 @@
 import type { Provider } from "../contracts";
 import { assetResult } from "../resolver/assets";
 import { projectStreet } from "./projection";
+import { projectTram } from "./transit-stock";
 import { pavingProvider } from "./forecourt";
 
 /** The Director cannot supply an opaque graph via arbitrary parameters.
@@ -27,6 +28,8 @@ export const routeProviders: readonly Provider[] = [
         request.lod,
         request.signal,
       );
+      const transit =
+        route.tram && projectTram(route.tram, request.lod, request.context?.urbanDetail ?? 1);
       const bounds = route.nodes.map((n) => n.y);
       return Promise.resolve(
         assetResult(
@@ -36,12 +39,19 @@ export const routeProviders: readonly Provider[] = [
             width: Math.max(...route.links.map((e) => e.width)),
             rise: Math.max(...bounds) - Math.min(...bounds),
             grade,
+            ...(transit && {
+              tram: true,
+              tramHeight: transit.rise,
+              tramCorridor: route.tram.map((t) => t.id).join(" / "),
+              tramStops: transit.stops,
+              tramPiers: transit.piers,
+            }),
             joins,
             exits: ports.filter((e) => e.surface === "road").length,
             ramps: route.links.filter((e) => e.use === "ramp").length,
             ...(gaps.length && { clearance: Math.min(...gaps.map((g) => g.metres)) }),
           },
-          meshes,
+          transit ? [...meshes, ...transit.meshes] : meshes,
         ),
       );
     },
