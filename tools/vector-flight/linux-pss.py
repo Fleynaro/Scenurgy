@@ -85,7 +85,7 @@ def measure(command):
         "peakBrowserTreePssBytes": peak,
         "processCountAtPeak": count,
         "samples": len(observed),
-        "window": "first ready to second frame copied",
+        "window": "first ready to last requested frame copied",
         "note": "Proportional Linux resident bytes; excludes Node and does not measure GPU VRAM.",
     }
     (out / "process-pss.json").write_text(json.dumps(report, indent=2) + "\n")

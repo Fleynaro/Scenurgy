@@ -125,46 +125,58 @@ export function surfaces(
     const cached = finishes.get(key);
     if (cached) return cached;
     const material = new PBRMaterial(p.material, scene);
-    material.albedoColor = Color3.FromArray(p.color).toLinearSpace();
-    material.metallic = p.metallic ?? 0;
-    material.roughness = p.roughness ?? 0.7;
-    material.alpha = p.opacity ?? 1;
-    material.unlit = !!p.unlit || !!p.background;
-    material.disableDepthWrite = !!p.background;
-    material.emissiveColor = material.albedoColor.scale(p.emission ?? 0);
-    material.backFaceCulling = !!p.frontFacesOnly;
-    material.twoSidedLighting = !p.frontFacesOnly;
-    material.enableSpecularAntiAliasing = hd && derivatives;
-    if (image) {
-      material.albedoTexture = image;
-      if (p.courseWidth) new WindowCourses(material);
-      if (map.emissionMask && p.emission) new ApertureEmission(material);
-      if (map.alpha) {
-        material.useAlphaFromAlbedoTexture = true;
-        material.transparencyMode =
-          map.alphaCutoff === undefined
-            ? Material.MATERIAL_ALPHABLEND
-            : Material.MATERIAL_ALPHATEST;
-        if (map.alphaCutoff !== undefined) material.alphaCutOff = map.alphaCutoff;
-      }
-      if (
-        map.grain &&
-        map.repeatV &&
-        !map.alpha &&
-        !p.detail &&
-        !p.unlit &&
-        !p.emission &&
-        material.alpha === 1 &&
-        derivatives
-      )
-        new StockGrain(material, map.grain, hd);
+    // Every dirty PBR setter can traverse *both* windows' submeshes.
+    // This finish has no users yet. Batch its setup before binding it, not
+    // scene-wide: the old camera and shadow pass must stay live throughout.
+    try {
+      material.atomicMaterialsUpdate(() => {
+        material.albedoColor = Color3.FromArray(p.color).toLinearSpace();
+        material.metallic = p.metallic ?? 0;
+        material.roughness = p.roughness ?? 0.7;
+        material.alpha = p.opacity ?? 1;
+        material.unlit = !!p.unlit || !!p.background;
+        material.disableDepthWrite = !!p.background;
+        material.emissiveColor = material.albedoColor.scale(p.emission ?? 0);
+        material.backFaceCulling = !!p.frontFacesOnly;
+        material.twoSidedLighting = !p.frontFacesOnly;
+        material.enableSpecularAntiAliasing = hd && derivatives;
+        if (image) {
+          material.albedoTexture = image;
+          if (p.courseWidth) new WindowCourses(material);
+          if (map.emissionMask && p.emission) new ApertureEmission(material);
+          if (map.alpha) {
+            material.useAlphaFromAlbedoTexture = true;
+            material.transparencyMode =
+              map.alphaCutoff === undefined
+                ? Material.MATERIAL_ALPHABLEND
+                : Material.MATERIAL_ALPHATEST;
+            if (map.alphaCutoff !== undefined) material.alphaCutOff = map.alphaCutoff;
+          }
+          if (
+            map.grain &&
+            map.repeatV &&
+            !map.alpha &&
+            !p.detail &&
+            !p.unlit &&
+            !p.emission &&
+            material.alpha === 1 &&
+            derivatives
+          )
+            new StockGrain(material, map.grain, hd);
+        }
+        if (p.detail?.strength) new Microstructure(material, p.detail, hd);
+        if (p.clearFinish) new ClearFinish(material, p.clearFinish);
+        const wear = bindWeathering(material, p, stock);
+        if (stock && derivatives)
+          new PhysicalSurface(material, stock, wear, quality.tier, p.stockStrength);
+        if (windows) new WindowSurface(material, quality.tier, night);
+      });
+    } catch (error) {
+      // Construction registered this finish with the scene, but no mesh
+      // holds it yet. Keep the shared albedo lease for its other users.
+      material.dispose();
+      throw error;
     }
-    if (p.detail?.strength) new Microstructure(material, p.detail, hd);
-    if (p.clearFinish) new ClearFinish(material, p.clearFinish);
-    const wear = bindWeathering(material, p, stock);
-    if (stock && derivatives)
-      new PhysicalSurface(material, stock, wear, quality.tier, p.stockStrength);
-    if (windows) new WindowSurface(material, quality.tier, night);
     finishes.set(key, material);
     return material;
   }

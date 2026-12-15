@@ -799,3 +799,92 @@ The second copy and clipped time improved in every pair, **but the first
 replacement packet was slower in every pair**. These are route timings,
 not FPS or proof that boundary waits are gone. Keep this experimental:
 check first-handoff reuse and longer flights before adopting the policy.
+
+#### PBR setup in the overlapping scene
+
+A camera can be looking at the previous window while the replacement's
+disabled draws are being attached. In Babylon 8, changing many PBR
+properties on each new material can repeatedly visit every submesh
+in that scene. Use Babylon's **per-material** atomic update during
+[finish construction](materials.ts), before any user has bound that
+material. Existing finishes, the active camera and the shadow list stay
+live. A failed setter disposes only the fresh material; the normal lease
+sweep still owns any shared texture. The upload budget and readiness
+barrier are unchanged. The [regression test](../../../tests/unit/vector-streaming.test.ts)
+also checks retry and texture sharing. In a small NullEngine diagnostic
+with 1,000 existing draws and 96 distinct concrete finishes, the number
+of submesh material lookups fell from 939,424 to 402,624. That is not a
+measurement of real frame time.
+
+Reproduce the route with a fresh `OUTPUT_DIR` per run:
+
+```sh
+SNAPSHOT=1 python3 tools/vector-flight/linux-pss.py node tools/vector-flight/probe.mjs --buffered --handoffs=4 --peak-heap --warm
+```
+
+The original `--handoffs` still stops after two copies. The four-copy
+run loads Metropolis 321 (HD, geometry 2, extent 1, horizon 5) and holds
+Shift+D from Aerial at page (−1, 0). The renderer was Chromium 134
+SwiftShader on Linux. The control used `005ac67` with the same probe.
+Compare only within each pair: both arms of the second pair additionally
+timed PBR construction and setup on cache misses. The clocks include
+scheduling and garbage collection. Nine logical CPUs were shared with
+other work; these runs were under contention, not a hardware benchmark.
+Both bundles in a pair had byte-identical generation Workers.
+
+**Archive only.** A = stock setup; B = per-finish batching. This patch
+is enabled only on its own experiment branch. Do not enable it in the
+default viewer on these results. Run order A1, B1, B2, A2 with fresh
+processes. [Paired raw samples](../../../tools/vector-flight/atomic-pbr.json)
+include the window inventories, poses, transfer bytes, per-window times,
+GL counters and peak-memory sample counts. The four windows used 630,
+1,104, 1,272, 1,475 native objects; the final 900 × 409 PNG and all four
+inventory signatures matched between arms. The signature covers IDs,
+class, provider, pose and part names in native, surrounding and apron
+instances; it is a workload check, not a byte hash of every vertex.
+
+| Elapsed seconds unless marked | A1 | B1 | A2 | B2 |
+| --- | ---: | ---: | ---: | ---: |
+| Generate → ready | 44.866 | 48.345 | 27.113 | 48.577 |
+| Start → fourth visible copy | 36.849 | 35.317 | 46.012 | 30.678 |
+| Packet → copy p50 / p95 | 6.687 / 11.451 | 4.791 / 11.389 | 7.835 / 11.092 | 4.590 / 8.664 |
+| Clipped per swap p50 / worst | 4.345 / 11.084 | 4.787 / 8.529 | 7.931 / 12.203 | 4.988 / 5.944 |
+| Clipped total through four swaps | 24.534 | 23.998 | 33.831 | 19.364 |
+| Four packet → prepared intervals, summed | 17.194 | 15.487 | 21.706 | 11.838 |
+| Active upload pump time, summed | 8.347 | 7.379 | 11.662 | 5.664 |
+| Input tick gap p50 / p95 (ms) | 16.6 / 41.4 | 16.6 / 37.5 | 16.7 / 60.9 | 16.6 / 44.2 |
+| Sampled browser tree PSS (MiB) | 1137.6 | 1138.9 | 1135.3 | 1295.5 |
+| Sampled JS heap (MiB) | 273.6 | 284.8 | 279.1 | 263.7 |
+
+Nearest-rank percentiles, four windows per run (p95 = max). A clipped
+tick contributes the interval since the previous tick through publication;
+the successor after the fourth commit is not charged. PSS is proportional
+resident memory of Chromium descendants, sampled every ~250 ms from
+ready until the probe reports the last copy, six processes at all peaks.
+No Node, dedicated VRAM, or per-process breakdown. Heap is main-page
+sampling during the flight, not total memory. The 1-minute system loads
+rose from 9.85 to 16.41 across the first pair and 8.88 to 17.82 across the
+second. A lower warm-route time is not evidence of a better cold start.
+
+For attribution, only in pair 2, sum the intervals around
+`new PBRMaterial` and from its return to cache insertion, on misses only,
+between `packet` and `uploaded`. For 584 new finishes per arm, the setup
+part was 2.798 → 0.544 s. It accounts for 2.253 s of a 9.868 s stage
+difference, **not** the whole gap. Even the unchanged constructor varied
+from 3.787 → 1.863 s. It also traverses existing submeshes; scheduling,
+collection and concurrent scene population were not isolated. None of
+these timers ran in pair 1, so do not backfill that pair's attribution.
+
+Additional diagnostic counters wrapped WebGL2 calls in both arms during
+measurement, not in normal rendering. All four reports agree on call
+counts. Program links per window were 3, 3, 0, 1 during prewarm. No
+`compileShader`, `linkProgram`, `texImage2D` or `bufferData` appeared
+from prepared through first render submission. This does not time
+previously enqueued GPU work: several more seconds elapsed between
+submission and visible copy on the software renderer. The ordinary probe
+replays the route without these extra GL, identity and setup hooks.
+
+Before adopting, repeat on a quiet host in both orders with identical
+instrumentation. Compare PSS by renderer/GPU/utility role, work and
+submeshes per constructor, start latency, and the actual first visible
+copy. Keep builder quality, preload, cache and page barriers fixed.

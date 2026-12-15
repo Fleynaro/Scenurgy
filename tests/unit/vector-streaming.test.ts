@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Instance } from "@scenurgy/generation-pack";
@@ -196,6 +197,66 @@ describe("staged flight projection", () => {
     expect(scene.meshes.every((m) => m.isEnabled())).toBe(true);
     for (let n = 0; n < 8; n++) stream.pump();
     expect(stream.commit(await retried).binding.size).toBe(1);
+  });
+
+  it("batches only a new finish and rolls a failed setter back without invalidating its neighbours", async () => {
+    const { scene, create, stream, old, drain, lookup } = sceneForTest();
+    const part = item("wall", 0).meshes[0];
+    if (!part) throw Error("Missing fixture");
+    const surfaceMap = {
+      rgba: new Uint8Array([8, 27, 33, 255]),
+      width: 1,
+      height: 1,
+      uv: new Float32Array(6),
+    };
+    const atlasOwner = create({ ...part, surfaceMap }).material;
+    const visible = lookup("old");
+    const active = visible?.material;
+    if (!(atlasOwner instanceof PBRMaterial) || !(active instanceof PBRMaterial))
+      throw Error("Missing live finishes");
+    const baseline = scene.materials.slice();
+    const image = atlasOwner.albedoTexture;
+    expect(image).not.toBeNull();
+    const failed = { ...part, part: "failed-wall", metallic: 0.23, surfaceMap };
+    const next = frame(0, [item("candidate", 160, [failed])]);
+    const descriptor = Object.getOwnPropertyDescriptor(PBRMaterial.prototype, "metallic");
+    if (!descriptor?.set) throw Error("Missing Babylon metallic setter");
+    const rejected: PBRMaterial[] = [];
+    const fault = vi.spyOn(PBRMaterial.prototype, "metallic", "set").mockImplementation(function (
+      this: PBRMaterial,
+      value,
+    ) {
+      if (value !== 0.23) {
+        descriptor.set?.call(this, value);
+        return;
+      }
+      rejected.push(this);
+      expect(this.blockDirtyMechanism).toBe(true);
+      expect(scene.blockMaterialDirtyMechanism).toBe(false);
+      expect(active.blockDirtyMechanism).toBe(false);
+      throw Error("synthetic setter failure");
+    });
+    const request = stream.prepare(Promise.resolve(next), old);
+    await Promise.resolve();
+    drain();
+    await expect(request).rejects.toThrow("synthetic setter failure");
+    fault.mockRestore();
+    expect(rejected).toHaveLength(1);
+    const [culprit] = rejected;
+    expect(culprit?.blockDirtyMechanism).toBe(false);
+    expect(lookup("failed-wall")).toBeUndefined();
+    expect(scene.materials).toEqual(baseline);
+    expect(visible?.material).toBe(active);
+    expect(visible?.isEnabled()).toBe(true);
+    expect(atlasOwner.albedoTexture).toBe(image);
+    const good = create(failed).material;
+    if (!(good instanceof PBRMaterial)) throw Error("Retry missing");
+    expect(good).not.toBe(culprit);
+    expect(good.metallic).toBe(0.23);
+    expect(good.albedoTexture).toBe(image);
+    expect(good.blockDirtyMechanism).toBe(false);
+    expect(create({ ...failed, part: "cache-hit" }).material).toBe(good);
+    expect(scene.materials).toHaveLength(baseline.length + 1);
   });
 
   it("does not move the real flight guard or expose a partial candidate while shaders are pending", async () => {
