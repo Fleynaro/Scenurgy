@@ -1,0 +1,97 @@
+{
+  "pin": "32b801df28fbd08f29b1a19fa1215463cb140627",
+  "tree": "513a0818c110e50699aa0ea98fe71090d4029a5d",
+  "completedCrossings": 4,
+  "replies": 33,
+  "bundle": [
+    "fc8bf2ce03ad3e67b8f58ed8c144cd25dbc9c7c37cb051d7fed9a4e30070e7d8",
+    "ee7259cc1c2653a25e8667f6c14d432809016dc98ab4977e8d6879521f88bbfa"
+  ],
+  "fixedView": [
+    "1:-1",
+    900,
+    434,
+    "2f6025a4abb33ed3d2b154ed3f9738eac6959d31976a28806aaac17119fb8199"
+  ],
+  "roleCounts": {
+    "browser": 1,
+    "zygote": 2,
+    "network.mojom.networkservice": 1,
+    "gpu": 1,
+    "renderer": 1
+  },
+  "previousRejectedHostSteal": 22.03,
+  "status": "stock-rejected-no-pair",
+  "hostGate": {
+    "admit": true,
+    "intervals": [
+      {
+        "busyPct": 0.42072630646589904,
+        "ioWaitPct": 0.0,
+        "minAvailableMiB": 4216.421875,
+        "seconds": 5.009691147999547,
+        "stealPct": 0.4650132860938884
+      },
+      {
+        "busyPct": 0.35445281346920693,
+        "ioWaitPct": 0.0,
+        "minAvailableMiB": 4216.421875,
+        "seconds": 5.0087388530009775,
+        "stealPct": 0.24368630926007975
+      },
+      {
+        "busyPct": 0.13297872340425532,
+        "ioWaitPct": 0.0,
+        "minAvailableMiB": 4225.62890625,
+        "seconds": 5.013263131004351,
+        "stealPct": 0.06648936170212766
+      }
+    ],
+    "mode": "before",
+    "reasons": []
+  },
+  "browserPreflight": {
+    "admit": true,
+    "intervals": [
+      {
+        "busyPct": 0.04443457009553432,
+        "ioWaitPct": 0.0,
+        "minAvailableMiB": 4218.11328125,
+        "seconds": 5.0013583800027845,
+        "stealPct": 0.06665185514330149
+      },
+      {
+        "busyPct": 0.04443457009553432,
+        "ioWaitPct": 0.0,
+        "minAvailableMiB": 4218.11328125,
+        "seconds": 5.000464318996819,
+        "stealPct": 0.04443457009553432
+      },
+      {
+        "busyPct": 0.06660746003552398,
+        "ioWaitPct": 0.0,
+        "minAvailableMiB": 4218.125,
+        "seconds": 5.002655928998138,
+        "stealPct": 0.13321492007104796
+      }
+    ],
+    "mode": "before",
+    "reasons": []
+  },
+  "browserPostflight": {
+    "admit": false,
+    "hostStealPct": [
+      20.55
+    ],
+    "mode": "after",
+    "reasons": [
+      "steal"
+    ]
+  },
+  "observability": {
+    "hostProcStat": "available",
+    "cpuPsi": "unavailable",
+    "cgroupV2Controllers": "unavailable",
+    "cgroupCpuStat": "unavailable"
+  }
+}
