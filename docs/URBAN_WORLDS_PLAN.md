@@ -71,6 +71,20 @@ The reference lanes are intentionally not uniform:
   with stops where a pedestrian route actually reaches them. Apply road
   signs/wayfinding to graph decisions; put advertising on suitable
   frontages, not in travel lanes.
+  **A loop is a topology, not a silhouette.** Preserve viable authored
+  shapes. Infer routes on connected streets and choose corridor, loop,
+  or linked services by real destinations and available space; no fixed
+  roundabouts stretched to fit a district. Open routes have real terminal
+  turnback; attach a selectable service depot by a short spur only where
+  there is room and rail access. No depot or route may claim water,
+  excluded areas or private parcels just to close a network.
+  From overhead the main network must read differently across districts:
+  where appropriate join existing squares, extend collectors along coasts
+  and contours, change the grid axis at natural and authored boundaries,
+  and use deliberate diagonals, bends and junctions. Do not scatter noise
+  across minor streets to simulate variety. Compare at least two contrasting
+  seeds and settings at a matched map scale, judging continuity, dead ends,
+  local access and repetitive blocks before showing street-level crops.
 - [ ] **Water and coast.** Support sea/bay and explicit dry city land within
   it. Water must still occupy the gaps; a diffuse urban fringe cannot
   create land out of water. Test island bridge ends and dry foundations at
@@ -129,8 +143,9 @@ The reference lanes are intentionally not uniform:
    high `urbanDetail`, contrasting climate/density and unsupported
    placements. No dwellings in water, floating ramps, facade decals in
    roadways or unconnected public entrances.
-4. Run an adverse scene matrix, not just a list of features: a tram loop
-   crossed near a curve; an isolated rail end that needs a terminal; an
+4. Run an adverse scene matrix, not just a list of features: an asymmetric multi-district loop
+   crossed near a curve; an open route with terminal turnback and an accessible
+   depot as an option; an
    uphill junction and a cross-slope dwelling entry; a driveway meeting a
    pedestrian verge without cutting the whole lawn; a marketed beach inlet
    beside an intentionally empty dune; a sheltered winter yard beside deep

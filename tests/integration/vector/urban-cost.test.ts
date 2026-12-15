@@ -58,27 +58,33 @@ it.runIf(process.env.SCENURGY_URBAN_COST === "1")(
             : await run.page({ page, lod: 0 });
           const pageMs = performance.now() - started;
           const meshes = result.instances.flatMap((i) => i.meshes);
-          const bytes = packetBytes({
-            stamp: {
-              epoch: 1,
-              revision: 1,
-              page,
-              lod: horizon ? 2 : 0,
-              ...(horizon && { horizon: true }),
-            },
-            result,
-            elapsedMs: pageMs,
-          });
+          let bytes: number | undefined;
+          let rejection: string | undefined;
+          try {
+            bytes = packetBytes({
+              stamp: {
+                epoch: 1,
+                revision: 1,
+                page,
+                lod: horizon ? 2 : 0,
+                ...(horizon && { horizon: true }),
+              },
+              result,
+              elapsedMs: pageMs,
+            });
+          } catch (error) {
+            if (!(error instanceof RangeError) || !error.message.includes("page byte budget"))
+              throw error;
+            rejection = error.message;
+          }
           rows.push({
             scene: route.name,
             mode: horizon ? "horizon" : "near",
             page: `${page.x},${page.z}`,
             pageMs: Math.round(pageMs),
             bytes,
-            triangles: meshes.reduce(
-              (n, mesh) => n + mesh.indices.length / 3,
-              0,
-            ),
+            rejection,
+            triangles: meshes.reduce((n, mesh) => n + mesh.indices.length / 3, 0),
             issues: result.issues.map((issue) => issue.code),
           });
         }
@@ -86,6 +92,7 @@ it.runIf(process.env.SCENURGY_URBAN_COST === "1")(
     }
     console.log("URBAN_COST " + JSON.stringify(rows));
     expect(rows).toHaveLength(18);
+    expect(rows.filter((row) => row.rejection || row.issues.includes("budget"))).toEqual([]);
   },
   180_000,
 );

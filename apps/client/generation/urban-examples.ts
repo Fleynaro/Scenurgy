@@ -301,7 +301,7 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
         [
           [-938, -58],
           [-415, -38],
-          [173, -16],
+          [130, -16],
           [589, -51],
           [1005, -59],
         ],
@@ -313,7 +313,8 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
         [
           [26, -827],
           [48, -402],
-          [130, -12],
+          [130, -16],
+          [164, 171],
           [209, 418],
           [272, 858],
         ],
@@ -325,7 +326,7 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
         [
           [-640, 148],
           [-217, 142],
-          [189, 172],
+          [164, 171],
           [670, 87],
         ],
         12,
