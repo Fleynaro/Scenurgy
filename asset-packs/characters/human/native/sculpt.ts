@@ -12,6 +12,16 @@ export class Sculpt {
   readonly scale: number;
   readonly headScale: number;
   readonly w: number;
+  /** [0, 1] tone lost below the Studio stock. */
+  private readonly relaxed: number;
+  /** [0, 1] slim tissue envelope, reduced by either padding or training. */
+  private readonly slender: number;
+  /** [0, 1] extra soft tissue, independent of underlying muscle. */
+  private readonly padding: number;
+  /** [0, 1] trained volume above the stock muscle setting. */
+  private readonly trained: number;
+  /** Fractional neck expansion; zero on both unedited Studio bases. */
+  private readonly collar: number;
   // Paired centres of the Studio rings, NOT endpoints of an analytical
   // cylinder. The native bones follow the two different A stances.
   readonly shoulder: V;
@@ -28,6 +38,20 @@ export class Sculpt {
     this.scale = p.height / 1760;
     this.headScale = 1 + 0.164 * (p.headSize - 0.5);
     this.w = p.femininity;
+    // Art direction, not a sex or build classifier. Cache the nonlinear
+    // responses once per recipe; the controls still mix continuously.
+    this.relaxed = smooth(defaults.muscle, 0.045, p.muscle);
+    this.padding = smooth(defaults.fat, 1, p.fat);
+    this.trained = smooth(defaults.muscle, 1, p.muscle);
+    this.slender =
+      this.relaxed * (1 - this.padding) * (0.52 + 0.48 * smooth(defaults.fat, 0, p.fat));
+    // A low-tone collar loses up to a fifth of its width. Padding fills
+    // more than training but both can coexist; taper their combined gain
+    // to keep clearance within the structured collar's outer ring.
+    this.collar =
+      -0.186 * this.slender +
+      0.182 * this.padding +
+      0.084 * this.trained * (1 - 0.64 * this.padding);
     this.shoulder = along([190, 1380, -6], [165, 1390, -10], this.w);
     this.elbow = along([306, 1141, 0], [255, 1140, -30], this.w);
     this.wrist = along([392, 924, 66], [368, 927, 27], this.w);
@@ -74,6 +98,38 @@ export class Sculpt {
       u = Math.abs(x),
       s = v.side;
     const mask = (id: string) => v.zones[id] ?? 0;
+    // The collar straddles two registration paths: cervical vertices
+    // follow the head, the clavicles follow the thorax. Sample ONE field
+    // on the original cage, not a head-only scale or a change of pose.
+    // Its footprint narrows below the jaw; the throat sits about 24 mm
+    // forward of the origin. Leave the chin, mouth and hairline untouched.
+    // The lower jaw overlaps the neck in height. Its nearest edge is
+    // at z = 48 mm: move the forward cutoff back as we approach it.
+    const neck =
+      this.collar !== 0 && y > 1400 && y < 1548
+        ? this.collar *
+          smooth(1400, 1495, y) *
+          smooth(1548, 1514, y) *
+          smooth(151, 65, u) *
+          smooth(66 - 18 * smooth(1482, 1514, y), 23, z)
+        : 0;
+    const lateralNeck = x * neck;
+    const depthNeck = (z - 24) * 0.68 * neck;
+    // Hollow the inner shoulder slope on slight builds, not the joint.
+    // The first 65–100 mm from the midline carry the trapezius; taper
+    // out at the acromion and across the nape. The female reference is
+    // already flatter and needs less vertical travel. A trained shoulder
+    // lifts its cap, while padding simply rounds the neckline.
+    const crest =
+      y > 1350 && y < 1515 && u < 245
+        ? smooth(1350, 1460, y) *
+          smooth(1515, 1498, y) *
+          smooth(17, 70, u) *
+          smooth(73, 38, Math.abs(z)) *
+          (smooth(178, 92, u) *
+            (2 * this.trained + this.padding - (20 - 10 * this.w) * this.slender) +
+            smooth(125, 176, u) * smooth(245, 191, u) * (5 * this.trained + 4 * this.slender))
+        : 0;
     if (y > 1455 && mask("head") > 0) {
       const mouth = mask("mouth"),
         chin = mask("chin"),
@@ -151,7 +207,14 @@ export class Sculpt {
         mouth * (p.lipVolume - 0.5) * 6 +
         ear * ((z - 42) * 0.28 * (p.earSize - 0.5) - 7 * (p.earAngle - 0.5)) +
         orbit * smooth(1644, 1654, y) * (p.lidFold - defaults.lidFold) * 2;
-      return this.head([x + dx + s * mask("shoulder") * this.span(), y + dy, z + dz], mask("head"));
+      return this.head(
+        [
+          x + dx + s * mask("shoulder") * this.span() + lateralNeck,
+          y + dy + crest,
+          z + dz + depthNeck,
+        ],
+        mask("head"),
+      );
     }
     const fat = p.fat - defaults.fat,
       muscle = p.muscle - defaults.muscle;
@@ -173,39 +236,87 @@ export class Sculpt {
     // alone retains the groove and the highlight even at zero muscle. Blend
     // the front plate towards a continuous convex rib cage, stopping before
     // the axilla and clavicle. Do this in rest space *before* sizing the chest.
-    const relaxed = smooth(defaults.muscle, 0.045, p.muscle);
+    // A padded upper body can still have strong arms and a developed
+    // chest without showing a hard groove. Blend only relief, not volume.
+    const { relaxed, padding, slender, trained } = this;
     const relief =
-      0.78 *
+      mix(0.78 * relaxed + 0.17 * trained, 0.69 + 0.14 * relaxed, padding) *
       (1 - this.w) *
-      relaxed *
       smooth(1140, 1220, y) *
       smooth(1420, 1310, y) *
       smooth(25, 105, z) *
       smooth(178, 139, u);
     const sternum = 137 - 0.00175 * x * x - 0.0014 * (y - 1215) ** 2;
-    const shell = mix(z, sternum, relief);
+    // Cover soft chests rather than shrinking them into the ribs.
+    // Leave the underlying female bust intact. On lean trained figures
+    // increase projection over each muscle, not across the sternum.
+    // Keep the raised volume broad (centre x=73, y=1270) and at most
+    // 3 mm high to avoid a hard lower ledge. Skip inactive patches:
+    // most of the vertices are nowhere near a chest, nape or hip.
+    const volume =
+      trained > 0 && y > 1135 && z > 78
+        ? 3 *
+          trained *
+          (1 - padding) *
+          (1 - this.w) *
+          smooth(78, 125, z) *
+          smooth(113, 34, Math.abs(u - 73)) *
+          smooth(135, 32, Math.abs(y - 1270)) *
+          smooth(0, 48, u)
+        : 0;
+    const shell = mix(z, sternum + 12 * padding, relief) + volume;
     // Feather the outer deltoid into the upper arm as tone recedes. The
     // shoulder pivot and bone length remain independent of tissue thickness.
     const deltoid = relaxed * smooth(126, 244, u) * smooth(1185, 1340, y) * smooth(1485, 1400, y);
+    // The original male seat narrows at 905 mm then flares again at
+    // the upper thigh. The pelvis scale amplified this into a visible
+    // notch below a large abdomen. Redistribute that volume vertically,
+    // tapering towards the softer, already continuous female curve.
+    // Fade out behind the flank before reaching the gluteal fold: the
+    // narrow Mid triangles immediately under the seat cannot take
+    // opposite lateral edits on their upper and lower corners.
+    const flank =
+      padding > 0 && pelvis > 0
+        ? padding *
+          (1 - this.w) *
+          pelvis *
+          smooth(-48, 0, z) *
+          (0.066 * smooth(817, 909, y) * smooth(1010, 919, y) -
+            0.05 * smooth(612, 767, y) * smooth(893, 792, y))
+        : 0;
     const dx =
+      lateralNeck +
       x *
-        (pelvis * (0.24 * soft + 0.18 * (p.hipWidth - 0.5)) +
+        (flank +
+          pelvis * (0.24 * soft + 0.18 * (p.hipWidth - 0.5)) +
           waist * (0.43 * soft + 0.2 * (p.waistWidth - 0.5)) +
           chest *
             smooth(187, 126, u) *
-            (0.15 * soft + 0.145 * tone + 0.075 * (p.chestSize - 0.5))) +
+            (0.15 * soft +
+              0.145 * tone +
+              0.075 * (p.chestSize - 0.5) -
+              0.046 * slender * (1 - this.w) * smooth(1160, 1260, y))) +
       s * (shoulder * this.span() - 9 * deltoid * (1 - 0.75 * this.w));
     // Fat is not a second muscle slider. Give the abdomen more projection
     // towards the front than the back; keep the thorax and pelvis shallower.
     const front = smooth(-22, 135, shell);
+    // Give extra soft tissue a lower centre, keeping its projection
+    // broad and rounded across the belt rather than adding a hard shelf.
+    const belly =
+      padding > 0 && trunk > 0
+        ? padding *
+          (10 * smooth(744, 990, y) * smooth(1140, 972, y) -
+            7 * smooth(1050, 1160, y) * smooth(1265, 1180, y))
+        : 0;
     const dz =
+      depthNeck +
       shell -
       z +
       (shell - 18) *
         (pelvis * soft * 0.28 +
           waist * soft * 0.39 +
           chest * (0.21 * soft + 0.13 * tone + 0.23 * (p.chestSize - 0.5) * front)) +
-      80 * front * Math.max(0, fat) * aboveHip * smooth(1290, 1035, y) * trunk;
+      front * trunk * (80 * Math.max(0, fat) * aboveHip * smooth(1290, 1035, y) + belly);
     const dy = this.length(y);
     if (mask("arm") || mask("hand")) {
       const centre = this.axis(y, this.shoulder, this.elbow, this.wrist);
@@ -227,7 +338,7 @@ export class Sculpt {
         (value - this.wrist[i]) * size;
       return this.metres(
         x + dx + s * delta(0, u),
-        y + mix(dy, this.length(this.shoulder[1]), mask("arm")) + delta(1, y),
+        y + mix(dy, this.length(this.shoulder[1]), mask("arm")) + delta(1, y) + crest,
         z + dz + delta(2, z),
       );
     }
@@ -246,7 +357,7 @@ export class Sculpt {
         z + dz + (z - centre[2]) * girth + (z - this.ankle[2]) * size,
       );
     }
-    return this.metres(x + dx, y + dy, z + dz);
+    return this.metres(x + dx, y + dy + crest, z + dz);
   }
 
   /** @returns Half-span adjustment for the shoulder, elbow, wrist and digits. */

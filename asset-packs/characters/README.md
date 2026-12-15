@@ -13,10 +13,11 @@ and **143 fields**, including geometry detail and the species mixer.
 ![Studio Human: lean, full and athletic builds on both frames, then five species examples](human/native/figures.jpg)
 
 [Figure sheet render settings](human/native/figures-plan.json) fix the camera and
-keep the body edits explicit for repeat comparisons. **Fat**, **Muscle** and
-**Arm size** are independent. Low muscle softens the chest and upper arm
-profile; higher fat adds abdominal volume instead of shoulder definition.
-Both examples retain the installed rig and the same animation controls.
+keep the body edits explicit for repeat comparisons. **Body fat**, **Muscle** and
+**Arm thickness** are independent. On a [lean build](human/native/README.md#body-silhouette),
+the neck narrows and the shoulders slope less. Fat adds volume to the lower
+abdomen and softens muscle definition without removing the underlying mass.
+All figures retain the installed rig and the same animation controls.
 
 | Pearl grey | Walnut | Rider |
 | --- | --- | --- |

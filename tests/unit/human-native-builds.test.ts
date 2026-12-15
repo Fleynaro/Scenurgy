@@ -33,6 +33,8 @@ function measure(body: Sculpt) {
     waist: width(trunk(1080)),
     belt: width(trunk(954)),
     hip: width(trunk(845)),
+    flank: width(trunk(905)),
+    thigh: width(trunk(775)),
   };
 }
 
@@ -121,4 +123,98 @@ it("preserves triangle orientation through the narrowest and fullest body contro
       }
     }
   }
+});
+
+/** Sample a transverse ring below the jaw, and the top edge of the
+ * clavicle between two sagittal planes, on the *edited triangles*.
+ * @param body - Unposed control mix; height is divided out.
+ * @returns Perimeter and vertical drop (mm); missing sections fail.
+ */
+function neckline(body: Sculpt) {
+  const { bindings, faces } = atlas();
+  const points = bindings.map((v): Point => {
+    const [x, y, z] = body.position(v);
+    return [x / body.scale, y / body.scale, z / body.scale];
+  });
+  // Half-open intervals count vertices on a cutting plane only once.
+  const crosses = (a: number, b: number, plane: number) =>
+    Math.min(a, b) < plane && plane <= Math.max(a, b);
+  let perimeter = 0;
+  const crest = (u: number) => ({ x: u, y: -Infinity });
+  const inner = crest(90),
+    outer = crest(165);
+  for (const { corners, centre } of faces(0)) {
+    if (centre[1] < 1280 || centre[1] > 1590) continue;
+    const cut: (readonly [number, number])[] = [];
+    for (const [i, index] of corners.entries()) {
+      const next = corners[(i + 1) % 3];
+      const a = points[index],
+        b = next === undefined ? undefined : points[next];
+      if (!a || !b) throw Error("Missing neckline corner");
+      const [x, y, z] = a,
+        [u, v, w] = b;
+      if (crosses(y, v, 1510)) {
+        const t = (1510 - y) / (v - y);
+        cut.push([x + t * (u - x), z + t * (w - z)]);
+      }
+      for (const probe of [inner, outer]) {
+        if (!crosses(x, u, probe.x)) continue;
+        const height = y + ((v - y) * (probe.x - x)) / (u - x);
+        if (height < 1510) probe.y = Math.max(probe.y, height);
+      }
+    }
+    const [a, b] = cut;
+    if (a && b) perimeter += Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+  return { perimeter, drop: inner.y - outer.y };
+}
+
+it.each([0, 0.5, 1])(
+  "changes the neck and shoulder slope without changing the skull on frame %s",
+  (femininity) => {
+    const base = { ...defaults, femininity };
+    const slim = new Sculpt({ ...base, fat: 0.02, muscle: 0.08 });
+    const stock = new Sculpt(base);
+    const trained = new Sculpt({ ...base, muscle: 0.95, fat: 0.14 });
+    const full = new Sculpt({ ...base, muscle: 0.19, fat: 0.98 });
+    const small = neckline(slim),
+      neutral = neckline(stock),
+      strong = neckline(trained),
+      padded = neckline(full);
+    expect(neutral.perimeter).toBeGreaterThan(310);
+    expect(small.perimeter).toBeGreaterThan(neutral.perimeter * 0.76);
+    expect(small.perimeter).toBeLessThan(neutral.perimeter * 0.93);
+    expect(strong.perimeter).toBeGreaterThan(neutral.perimeter * 1.03);
+    expect(padded.perimeter).toBeGreaterThan(strong.perimeter);
+    expect(padded.perimeter).toBeLessThan(neutral.perimeter * 1.26);
+    expect(small.drop).toBeGreaterThan(1);
+    expect(small.drop).toBeLessThan(neutral.drop * 0.74);
+    const changed = atlas().bindings.filter((v) => {
+      const [, y] = stock.reference(v);
+      if (y < 1554 && !["oralCavity", "skull", "jaw", "chin"].includes(v.region)) return false;
+      const ref = stock.position(v);
+      // The stock shoulder binding has a faint lateral tail under the
+      // jaw. Preserve that exact registration, not a frozen head in
+      // world space. No additional neck or crest edits may reach it.
+      return [slim, trained, full].some((f) => {
+        const [x, y, z] = f.position(v);
+        const shift = v.side * (v.zones.shoulder ?? 0) * (f.span() - stock.span()) * f.scale;
+        return Math.abs(x - ref[0] - shift) > 1e-12 || y !== ref[1] || z !== ref[2];
+      });
+    });
+    expect(changed.map((v) => v.id)).toEqual([]);
+  },
+);
+
+it("softens the chest on a full, strong build without taking away arm volume", () => {
+  const body = { ...defaults, femininity: 0, muscle: 0.92 };
+  const trained = measure(new Sculpt({ ...body, fat: 0.1 }));
+  const sturdy = measure(new Sculpt({ ...body, fat: 0.98 }));
+  const soft = measure(new Sculpt({ ...body, fat: 0.98, muscle: 0.12 }));
+  expect(sturdy.relief).toBeLessThan(0.65 * trained.relief);
+  // No second waist between the belly and the upper thigh on the
+  // male frame. Probe the original rings above and below the seat.
+  expect(Math.abs(soft.thigh - soft.flank)).toBeLessThan(30);
+  expect(sturdy.arm).toBeGreaterThan(soft.arm + 16);
+  expect(sturdy.abdomen).toBeGreaterThan(trained.abdomen + 70);
 });
