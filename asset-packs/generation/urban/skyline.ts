@@ -1,3 +1,4 @@
+import { shadePortrait, SHADES_PER_OWNER } from "../terrain/shore-silhouette";
 import { outline } from "./fortified/outline";
 import type { FortifiedPiece } from "./fortified/types";
 import { masonryAccess } from "../resolver/masonry";
@@ -49,6 +50,7 @@ export class Skyline {
   private profiles?: number[];
   private readonly indices: number[] = [];
   private readonly surfaces: Range[] = [];
+  private shades = 0;
   constructor(private readonly origin: XZ) {}
 
   /** @param piece - Same signed owner and complete ID as the native passage. */
@@ -505,15 +507,39 @@ export class Skyline {
    * Keep planting and streets in a single opaque page draw. The white map
    * margin gives native pigments without window UVs on the canopy. */
   tree(id: string, at: XYZ, yaw: number, tree: ReturnType<typeof treePortrait>) {
+    this.silhouette(id, at, yaw, tree);
+  }
+
+  /** @param id - Native shade group, even for a pair: the window removes
+   * all its indices together when the actual owning instance arrives. */
+  shoreShade(id: string, at: XYZ, yaw: number, p: Values) {
+    const count = Number(p.shades);
+    if (
+      !this.indices.length ||
+      (count !== 1 && count !== 2) ||
+      this.shades + count > SHADES_PER_OWNER ||
+      this.xyz.length / 3 + count * 13 > 65535
+    )
+      return;
+    this.silhouette(id, at, yaw, shadePortrait(p));
+    this.shades += count;
+  }
+
+  private silhouette(
+    id: string,
+    at: XYZ,
+    yaw: number,
+    mesh: Pick<ReturnType<typeof treePortrait>, "positions" | "normals" | "colors" | "indices">,
+  ) {
     const start = this.indices.length;
     const n = this.xyz.length / 3;
-    if (n + tree.positions.length / 3 > 65535)
+    if (n + mesh.positions.length / 3 > 65535)
       throw RangeError("Distant geometry exceeds the page budget");
     const c = Math.cos(yaw),
       s = Math.sin(yaw),
-      p = tree.positions,
-      normal = tree.normals,
-      color = tree.colors;
+      p = mesh.positions,
+      normal = mesh.normals,
+      color = mesh.colors;
     for (let i = 0, j = 0; i < p.length; i += 3, j += 4) {
       const x = Number(p[i]),
         z = Number(p[i + 2]),
@@ -530,7 +556,7 @@ export class Skyline {
       this.profiles?.push(0, 0, 0);
       this.uv.push(0, 0);
     }
-    for (const i of tree.indices) this.indices.push(n + i);
+    for (const i of mesh.indices) this.indices.push(n + i);
     this.record(id, start);
   }
 

@@ -123,19 +123,44 @@ export function horizon(
       crowns(site.seed, context.warmth),
     );
   }
-  // Coastal palms share the native signed contour, nursery and exclusion
-  // survey. Do not evaluate seaward furniture or launch builders here.
-  if (surface.landscape.marine)
-    for (const { id, p, yaw, seed, context, params } of shoreSites(
-      { ...input, reservations },
-      surface,
-    ))
-      batch(p).tree(
-        id,
-        { ...p, y: surface.groundAt(p) },
-        yaw,
-        crowns(seed, context.warmth, params),
-      );
+  // Both representations use the same strand invitations and exclusions.
+  // Emit only supported shade silhouettes; booths, nets and terraces
+  // remain native. Sort the optional queue before applying each owner's
+  // cap; one address always carries both canopies of a paired shade.
+  if (surface.landscape.marine) {
+    const shades = [];
+    for (const site of shoreSites({ ...input, reservations }, surface, false)) {
+      const { id, p, yaw, seed, classId, context, params } = site;
+      if (!inBounds(bounds, p)) continue;
+      if (classId === "tree")
+        batch(p).tree(
+          id,
+          { ...p, y: surface.groundAt(p) },
+          yaw,
+          crowns(seed, context.warmth, params),
+        );
+      else if (Number(params.shades) > 0) shades.push(site);
+    }
+    // On very busy shores, keep colour and coverage along the whole
+    // shore instead of exhausting the cap in one high-ranked group.
+    const cellWidth = PAGE_SIZE / 4;
+    const pockets = new Map<string, number>();
+    const ranked = shades
+      .sort((a, b) => b.rank - a.rank || (a.id < b.id ? -1 : Number(a.id > b.id)))
+      .map((site) => {
+        // 32 m divides every signed 128 m owner. Each cell gets its best
+        // site before any gets a second, independent of observer order.
+        const key =
+          String(Math.floor(site.p.x / cellWidth)) + ":" + String(Math.floor(site.p.z / cellWidth));
+        const pass = pockets.get(key) ?? 0;
+        pockets.set(key, pass + 1);
+        return { site, pass };
+      });
+    for (const {
+      site: { id, p, yaw, params },
+    } of ranked.sort((a, b) => a.pass - b.pass))
+      batch(p).shoreShade(id, { ...p, y: surface.groundAt(p) }, yaw, params);
+  }
   const instances = [];
   for (let x = bounds.min.x; x < bounds.max.x; x += PAGE_SIZE)
     for (let z = bounds.min.z; z < bounds.max.z; z += PAGE_SIZE) {

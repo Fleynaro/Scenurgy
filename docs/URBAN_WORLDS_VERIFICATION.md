@@ -35,7 +35,7 @@ dependencies and Playwright Chromium installed, in Bash:
 ```sh
 export SCENURGY_URBAN_QA=1
 npx vitest run \
-  tests/integration/vector/{urban-packets,river-transport,river-rail,era,cartway,timber-town,masonry-slice,rural-approach,enclosure,period-sites}.test.ts \
+  tests/integration/vector/{urban-packets,river-transport,river-rail,shore-horizon,era,cartway,timber-town,masonry-slice,rural-approach,enclosure,period-sites}.test.ts \
   tests/unit/{vector-period-lights,vector-street-lighting,vector-streaming}.test.ts \
   --minWorkers=1 --maxWorkers=1 --testTimeout=120000
 npm run test:browser -- \
@@ -64,8 +64,11 @@ The environment flag enables the opt-in tests; the
   interiors or simulation. No generated watermill, fitted stair from
   borough street to wall walk, or keep-to-market route is demonstrated.
   The live night visual A/B still lacks a tracked browser regression.
-- **Visual distance and weather:** some distant façades repeat and shoreline
-  props and tree silhouettes can drop abruptly at detail changes. The
+- **Visual distance and weather:** bounded parasol silhouettes now persist
+  across the native window edge ([proof and limits](../asset-packs/generation/terrain/README.md#shoreline-shade-at-the-native-window-edge)).
+  Other shoreline props and tree silhouettes can still drop abruptly;
+  neither the shade geometry nor its shadow is faded. Some distant
+  façades repeat. The
   Snowbound shelter changes sampled terrain pigment; it does not prove
   convincing snow clearance on every street or smooth winter LOD changes.
   Byte counts refer to transferred pages or whole editor windows as

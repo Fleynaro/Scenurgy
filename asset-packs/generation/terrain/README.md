@@ -93,6 +93,26 @@ buffers. They compare signed neighbours, clipped wet channels, multiple tiers
 and a dense forest packet after transferring its buffers. This bounds the
 tested fixture, not renderer throughput or a phone memory budget.
 
+## Shoreline shade at the native window edge
+
+A detailed coastal owner may supply parasols, seats, rental booths and a
+promenade. The distant survey keeps only the accepted parasol groups in
+the existing Skyline draw, on the same strand positions, terrain datum
+and native IDs. It keeps the hood and post, not the chair or cloth gores.
+The window removes the entire group once a native owner or a clipped
+neighbour supplies the object. This avoids disappearance at the handoff;
+it does not cross-fade geometry, lighting or shadows.
+
+At most 24 canopies (not 24 groups) fit each signed page. At saturation
+the survey visits 32 m cells in rounds so one cluster cannot take every
+slot. An otherwise empty Skyline gains no separate draw. The
+[coastal transition test](../../../tests/integration/vector/shore-horizon.test.ts)
+checks the Beachfront preset and an irregular held-out cove, including a
+native overhang across X=0, reversed requests and a quiet district. The
+individual measured additions are under 24 KiB; the packet limits are
+unchanged. The survey does not add far loungers, terraces, lifeguard
+towers or street fittings.
+
 ## Long-range and edge cases
 
 The public entry creates one lazy `prepareExcavations(map, featuresFor)`
