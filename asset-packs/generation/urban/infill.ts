@@ -532,7 +532,9 @@ export async function infill(
     if (planting.length === 2) instances.push(...planting);
   }
   return {
-    instances: input.lod === 2 ? instances : shareCourses(instances),
+    // Exact worker crop can discard the longer stream a surviving prefix
+    // would borrow. Never carry that discarded allocation into this packet.
+    instances: input.lod === 2 || input.crop ? instances : shareCourses(instances),
     issues,
     reservations,
     dependencies: [...required.values()],
