@@ -208,7 +208,8 @@ export function fascia(car: Car, p: VazParameters) {
             // pan as well as the tip so no pipe hangs below the rear apron.
             if (car.d.survey?.rearPress) {
               const axis = lift + 0.226;
-              m.rod("gunmetal", [x, lift + 0.25, -1.44], [x, axis, -1.529], 0.023, n);
+              const pan = car.d.floor + car.d.survey.rearPress.rise;
+              m.rod("gunmetal", [x, pan, -1.44], [x, axis, -1.529], 0.023, n);
               m.rod(
                 "gunmetal",
                 [x, axis, -1.503],

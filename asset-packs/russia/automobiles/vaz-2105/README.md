@@ -27,9 +27,10 @@ inherits its own hub's steer, roll and suspension motion.
 
 ### VAZ-2105
 
-The front chin and rear apron roll inward below the bumpers. The outer
-wings meet those hems at both ends; the central floor rises with the wings
-outside the wheel openings. The [rectangular rear lamps](pressed-trim.ts)
+The front chin and rear apron roll inward below the bumpers. Behind
+each rear wheel, the quarter panel runs level to the curved return. The
+boot pan steps up at the arch, with the mud flaps and exhaust attached
+to that higher shelf. The [rectangular rear lamps](pressed-trim.ts)
 and registration plate sit in a common recess. This treatment follows
 the selected shell and lamp stock, not a preset ID. The optional splitter
 retains its low mounting sheet, and the estate keeps its own tailgate.
@@ -266,8 +267,8 @@ retain their previous capture settings. Camera poses and overrides:
 | Универсал | Cargo | `.651 1.108 -3.012; 0 .874 -1.70; .805` | Trunk 100% |
 | All three | Rear | `4.514 1.86 -5.28; 0 .72 -.18; .424` | closed |
 
-Rendered triangle counts at these settings: 64,164 (stock Ruby),
-63,188 (Ochre), 71,092 (Шампань), 64,750 (Белая). Motion domains
+Rendered triangle counts at these settings: 64,168 (stock Ruby),
+63,192 (Ochre), 71,096 (Шампань), 64,754 (Белая). Motion domains
 can share vertex buffers. Do not sum per-domain vertex counts as if
 each domain was a separate allocation. Texture residency, full GPU frame
 cost and mobile throughput were not measured.

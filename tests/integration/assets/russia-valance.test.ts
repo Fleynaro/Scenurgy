@@ -70,6 +70,30 @@ it.each(["near", "mid", "far"])(
         expect(axisHit(base, x, tipZ, 1, -1)?.height).toBeCloseTo(clearance, 4);
       }
     }
+    // Check the whole lower edge from the wheel to the bumper, not
+    // just the transverse seam. A sloping quarter with matching corners
+    // used to pass the end probes while leaving a red wedge at the flap.
+    for (const side of ["left", "right"]) {
+      const sign = side === "left" ? 1 : -1;
+      const quarter = draws.filter((d) => d.part === side + "Quarter");
+      for (const z of [-1.405, -1.51, -1.64, -1.78]) {
+        expect(axisHit(quarter, 0.314, z, 0, sign)).toBeUndefined();
+        expect(axisHit(quarter, 0.316, z, 0, sign)?.part).toBe(side + "Quarter");
+        for (const x of [0, 0.71])
+          expect(axisHit(base, sign * x, z, 1, -1)?.height).toBeCloseTo(0.315, 6);
+      }
+      // The old mounting tab ended ten millimetres below the new shelf.
+      if (lod !== "far")
+        expect(
+          axisHit(
+            draws.filter((d) => d.part === side + "Flap"),
+            sign * 0.66,
+            -1.391,
+            1,
+            1,
+          )?.height,
+        ).toBeGreaterThan(0.315);
+    }
     for (const s of [-1, 1]) {
       const name = s > 0 ? "rear.left" : "rear.right";
       const hit = (x: number, y: number) => axisHit(draws, s * x, y, 2, -1);

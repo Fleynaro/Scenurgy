@@ -302,7 +302,9 @@ function well(car: Car, sign: number, prefix: string, axle: number, articulated:
   // width under a low shoulder to keep it on the fender instead of the lid.
   const point = (z: number, f: number): V => {
     const a = at(z),
-      k = Math.max(0, a[1] - d.r);
+      // Apply the radial offset only to the circular part of the lip.
+      // A raised trailing foot need not end below the hub.
+      k = Math.max(0, (d.survey?.rearPress && z < d.rear ? opening(car, axle, z) : a[1]) - d.r);
     const extra = Math.min(rough ? 0.051 : 0.023, Math.max(0.007, (d.shoulder(z) - a[1]) * 0.71));
     const y = a[1] + (f * k * extra) / r;
     const depth = rough ? 0.034 : 0.014;
@@ -584,7 +586,13 @@ export function body(car: Car, service?: ServiceSettings) {
       // Close each well directly at the variable arch height. A high
       // continuous backplate would poke through the falling bonnet or the
       // recessed pickup bed on a car with very little room above the tread.
-      const wall = (z: number): V => at(z, opening(car, z < 0 ? d.rear : d.front, z));
+      const wall = (z: number): V =>
+        at(
+          z,
+          d.survey?.rearPress && z < d.rear
+            ? side(car, s, z, bottom(car, z))[1]
+            : opening(car, z < 0 ? d.rear : d.front, z),
+        );
       pairs(zs, (a, b) => {
         if (bottom(car, (a + b) / 2) > 0.0001) {
           const l = wall(a),
@@ -619,7 +627,21 @@ export function body(car: Car, service?: ServiceSettings) {
       front = side(car, 1, d.nose, 0);
     const aft: V = d.survey?.rearPress ? [0, d.floor, d.rear - d.r - d.gap - 0.005] : rear;
     const fore: V = d.survey?.frontPress ? [0, d.floor, d.front + d.r + d.gap + 0.005] : front;
-    if (d.survey?.rearPress) plate(rear, aft);
+    if (d.survey?.rearPress) {
+      // The wheelhouse sides already close the raised shelf at ±inner.
+      // Across the centre close its vertical riser down to the cabin pan.
+      const step: V = [0, rear[1], aft[2]];
+      plate(rear, step);
+      if (step[1] !== aft[1])
+        m.face(
+          "plastic",
+          [0, 0, -1],
+          [-inner, aft[1], aft[2]],
+          [inner, aft[1], aft[2]],
+          [inner, step[1], step[2]],
+          [-inner, step[1], step[2]],
+        );
+    }
     plate(aft, fore);
     if (d.survey?.frontPress) plate(fore, front);
     // Fan the two curved end strips down to the straight belly. At the
