@@ -1,5 +1,6 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import automobiles from "@scenurgy/russia-pack/automobiles/gallery";
+// Use the checked-out gallery, like Models discovery, even before npm refreshes workspace links.
+import automobiles from "../../../../asset-packs/russia/automobiles/gallery";
 import vehicles from "@scenurgy/vehicles-pack/gallery";
 import { supportsDrive, type RoadModel } from "../drive-catalog";
 
