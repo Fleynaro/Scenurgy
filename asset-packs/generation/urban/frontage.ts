@@ -1,5 +1,6 @@
 import { openUse } from "./garden";
 import { connectWalk, type WalkLink } from "./club";
+import { riverside, type Embankment } from "./riverside";
 import { waysides } from "./wayside";
 import { ribbon } from "./ribbon";
 import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
@@ -22,6 +23,8 @@ export interface Parcel {
   readonly guestAccess?: boolean;
   /** Shared kerb approach to an adjacent public walk. */
   readonly recreation?: WalkLink;
+  /** A surveyed public path from an actual dry bridge approach. */
+  readonly bank?: Embankment;
   readonly id: string;
   readonly source: string;
   readonly context: Context;
@@ -518,8 +521,13 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   // justification to displace even one legal door or access route.
   for (const plot of greens)
     if (!leases.some((l) => touches(l.bounds, plot.bounds))) lots.push(plot);
-  if (!plan.fronts.size) return lots;
+  if (!plan.fronts.size) return riverside(lots, plan, input, surface);
   const view = expand(input.bounds, 32);
   const additions = waysides(lots, plan.fronts, input, surface, clear);
-  return lots.filter((p) => touches(view, p.bounds)).concat(additions);
+  return riverside(
+    lots.filter((p) => touches(view, p.bounds)).concat(additions),
+    plan,
+    input,
+    surface,
+  );
 }

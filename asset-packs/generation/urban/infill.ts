@@ -1,4 +1,5 @@
 import { ribbonUse } from "./lodging";
+import { riverStock } from "./riverside";
 import { spinney, rough } from "./grove";
 import type {
   Instance,
@@ -116,6 +117,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
   // On a graded residential frontage only the measured house, attached
   // wing and their graded garden may occupy this reservation.
+  if (lot.bank) return riverStock(lot, lot.bank, input.map.seed, pavementRise);
   if (lot.green) return spinney(lot, input.map.seed, pavementRise);
   if (lot.bench) return homestead(lot, input.map.seed, pavementRise) ?? [];
   const options = zoning(lot, pick);

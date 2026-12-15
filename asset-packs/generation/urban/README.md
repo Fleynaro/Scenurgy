@@ -229,3 +229,27 @@ reservation, unsupported patch, second corridor, flyover or wet edge.
 The bare walking surface has no end kerb or bevel. At neighbourhood LOD
 the internal paving courses also omit hidden bevels, while the exposed
 kerb keeps its rounded edge. This is a geometry budget, not fewer plots.
+
+### Bridgehead walks
+
+A [high-bank landing](riverside.ts) requires two connected native street
+pieces: an inferred public bridge with a sidewalk and an uninterrupted
+at-grade continuation large enough to serve the whole entrance. The walk
+starts 2.1 m past the parapet. A 3.2 m clear route runs on the **water**
+side, never on the car lane. Its perimeter, the adjacent lookout pads and
+their planted bays must share the 5.00 m bearing plane of the street and
+city fill, with the same 0.23 m finished height as the sidewalk. This is
+not a retaining wall, a floating quay or a stair down to low water.
+
+The [infill pass](infill.ts) allocates existing public paving, lawns,
+street trees and seating after ordinary leases, planting and civic plots.
+Shade, direction of seats, group tables, bay lengths and service fittings
+vary with the street address and climate. A restrictive bank or a previously
+allocated plot can shorten the run or remove the landing outright. No stock
+is promised around a highway, tram deck, undeveloped bank, protected parcel,
+medieval settlement or a city with urbanDetail=0. This does not establish
+a continuous path along the entire river.
+
+[Verification](../../../tests/integration/vector/river-bank.test.ts)
+uses actual terrain support, both sides of the water, public curb stations,
+opposite page orders, physical stock vertices and native Near/Far positions.
