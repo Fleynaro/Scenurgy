@@ -452,6 +452,50 @@ describe("Vector terrain | native pigment and the physical outcrop", () => {
     expect(levels.size).toBeGreaterThan(12);
   });
 
+  it("matches native soil albedo across land, sediment and ice without distant maps", () => {
+    const range = pageBounds({ x: 0, z: 0 });
+    const colours = new Set<string>();
+    for (const terrain of [map(), map(river), map(region)]) {
+      const ground = surfaceFor(terrain);
+      const project = (far: boolean) =>
+        mesh(
+          surfaceMeshes(range, ground, () => false, undefined, undefined, far),
+          "terrain",
+        );
+      const near = project(false),
+        far = project(true);
+      const rgb = near.surfaceMap;
+      if (!rgb || !near.colors || !far.colors) throw Error("Missing ground albedo");
+      // Sediment and alpine pigment come from the actual generated fields,
+      // never a still screenshot or a test-only substitute mesh.
+      expect(far.surfaceMap).toBeUndefined();
+      expect(far.positions).toEqual(near.positions);
+      expect(far.colors).toEqual(near.colors);
+      for (let i = 0; i < near.colors.length; i += 4) {
+        const r = Number(near.colors[i]),
+          g = Number(near.colors[i + 1]),
+          b = Number(near.colors[i + 2]);
+        if (g > r && g > b) colours.add("land");
+        const y = Number(near.positions[(i / 4) * 3 + 1]);
+        if (0 < y && y < 3.5 && r > g && g > b && r > 0.26) colours.add("bank");
+        if (Math.min(r, g, b) > 0.56) colours.add("snow");
+      }
+      // Raw RGBA8 mip reduction occurs before GAMMAALBEDO. Convert the
+      // far base tint to linear once, as the viewer does, then multiply by
+      // the same per-location linear colour. Never double-apply gamma.
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let i = c; i < rgb.rgba.length; i += 4) sum += Number(rgb.rgba[i]);
+        const average = sum / (rgb.width * rgb.height * 255);
+        expect(Number(far.color[c]) ** 2.2).toBeCloseTo(
+          (Number(near.color[c]) * average) ** 2.2,
+          6,
+        );
+      }
+    }
+    expect(colours).toEqual(new Set(["land", "bank", "snow"]));
+  });
+
   it("uses mineral modern hardscape or earthy yards without changing the rated apron", () => {
     const zone = { ...region, kind: "area" as const, role: "city" as const };
     const ground = surfaceFor(map(zone));

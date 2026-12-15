@@ -84,3 +84,34 @@ export function aggregate(stock: Stock, uv: number[]): GallerySurfaceMap {
     grain: stock === "rock" ? 0.94 : 0.62,
   };
 }
+
+type Pigment = readonly [number, number, number];
+const farTints = new Map<Stock, Pigment>();
+
+/**
+ * Average the *encoded* aggregate, not the linear vertex pigments. The
+ * viewer uploads RGBA8 into a non-sRGB texture; mip filtering precedes the
+ * shader's gamma decode. Its plain base tint gets that same decode exactly
+ * once. Keep local snow, sand, pavement and slope variation on the vertices.
+ * @param stock - The omitted albedo layer, independent of land coverage.
+ * @returns One RGB factor in the same colour space as the native texture.
+ */
+export function aggregateTint(stock: Stock): Pigment {
+  const known = farTints.get(stock);
+  if (known) return known;
+  const texels = cache.get(stock) ?? materialPigment(stock);
+  let r = 0,
+    g = 0,
+    b = 0;
+  for (let i = 0; i < texels.length; i += 4) {
+    r += Number(texels[i]);
+    g += Number(texels[i + 1]);
+    b += Number(texels[i + 2]);
+  }
+  const divisor = (texels.length / 4) * 255;
+  // The packet may be inspected or cloned. Do not expose mutable cache
+  // state or transfer an atlas to every far page.
+  const result: Pigment = Object.freeze([r / divisor, g / divisor, b / divisor] as const);
+  farTints.set(stock, result);
+  return result;
+}
