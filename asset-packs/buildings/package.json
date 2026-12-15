@@ -7,6 +7,8 @@
     ".": "./index.ts",
     "./manifest": "./manifest.ts",
     "./architecture": "./architecture.ts",
+    "./fortification": "./fortification/index.ts",
+    "./fortification/profile": "./fortification/profile.ts",
     "./merchant": "./merchant/index.ts",
     "./masonry-town": "./masonry-town/index.ts",
     "./masonry-town/profile": "./masonry-town/profile.ts",
