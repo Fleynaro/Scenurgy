@@ -7,6 +7,8 @@
     ".": "./index.ts",
     "./manifest": "./manifest.ts",
     "./architecture": "./architecture.ts",
+    "./merchant": "./merchant/index.ts",
+    "./merchant/profile": "./merchant/profile.ts",
     "./gallery": "./gallery.ts",
     "./houses": "./houses/index.ts",
     "./houses/draft": "./houses/draft.ts",
