@@ -1,12 +1,13 @@
 import type { Area, Bounds, Feature, Line, VectorMap, XZ } from "../contracts";
-import { boundsOf, dice, pointInPolygon, segmentDistance } from "./geometry";
+import { dice, pointInPolygon, segmentDistance } from "./geometry";
 import { compareId, expand, featureBounds, touches } from "./spatial";
+import { townGrain } from "./town-grain";
 
 const SPAN = 1024;
 const LOOK = 384;
 const ROUTE_REACH = 256;
 type Land = Readonly<{ area: Area; center: XZ; size: number }>;
-const derived = (x: number, z: number, key: string) => "~auto:" + x + ":" + z + ":" + key;
+const derived = (x: number, z: number, key: string) => `~auto:${String(x)}:${String(z)}:${key}`;
 const distance = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);
 const q = (n: number) => Math.round(n * 1000) / 1000 || 0;
 const quantized = (p: XZ): XZ => ({ x: q(p.x), z: q(p.z) });
@@ -22,7 +23,7 @@ function polygon(
   const sides = 6 + Math.floor(dice(seed, id + ":sides") * 3);
   return Array.from({ length: sides }, (_, i) => {
     const angle = (i / sides) * Math.PI * 2;
-    const r = radius * (0.8 + dice(seed, id + ":corner:" + i) * 0.2);
+    const r = radius * (0.8 + dice(seed, `${id}:corner:${String(i)}`) * 0.2);
     const along = Math.cos(angle) * r;
     const across = Math.sin(angle) * r * elongation;
     return quantized({
@@ -32,7 +33,8 @@ function polygon(
   });
 }
 
-function land(seed: number, x: number, z: number): Land {
+function land(map: VectorMap, x: number, z: number): Land {
+  const { seed } = map;
   const key = derived(x, z, "region");
   const jitter = (axis: string) => (dice(seed, key + ":" + axis) - 0.5) * 180;
   const center = quantized({ x: x * SPAN + jitter("x"), z: z * SPAN + jitter("z") });
@@ -49,14 +51,22 @@ function land(seed: number, x: number, z: number): Land {
             : sample < 0.91
               ? "lake"
               : "field";
-  const size =
+  const base =
     role === "city" ? 320 + dice(seed, key + ":size") * 100 : role === "settlement" ? 170 : 290;
+  const form = role === "city" ? townGrain(seed, key, map.context) : undefined;
+  const shape = dice(seed, key + ":shape");
+  // Never exceed the old 420 m enclosing circle. Signed macro cells may
+  // already be 180 m closer than their nominal 1,024 m station spacing.
+  const size = form === "market" ? base * 0.91 : base;
+  const elongation = form === "market" ? 0.88 + shape * 0.1
+    : form === "estate" ? 0.76 + shape * 0.13
+    : form === "linear" ? 0.47 + shape * 0.1 : 0.72 + shape * 0.27;
   return {
     area: {
       id: key,
       kind: "area",
       role,
-      points: polygon(seed, key, center, size, 0.72 + dice(seed, key + ":shape") * 0.27),
+      points: polygon(seed, key, center, size, elongation),
     },
     center,
     size,
@@ -107,7 +117,10 @@ function blocksRoad(path: Line, authored: readonly Feature[]): boolean {
       f.kind === "line" &&
       f.role === "road" &&
       path.points.every((p) =>
-        f.points.slice(1).some((b, i) => segmentDistance(p, f.points[i]!, b) < (f.width ?? 7)),
+        f.points.slice(1).some((b, i) => {
+          const a = f.points[i];
+          return a !== undefined && segmentDistance(p, a, b) < (f.width ?? 7);
+        }),
       ),
   );
 }
@@ -126,10 +139,10 @@ export function macroFeatures(
   const result: Feature[] = [];
   const selected = new Map<string, Land>();
   const get = (x: number, z: number): Land => {
-    const key = x + ":" + z;
+    const key = `${String(x)}:${String(z)}`;
     let v = selected.get(key);
     if (!v) {
-      v = land(map.seed, x, z);
+      v = land(map, x, z);
       selected.set(key, v);
     }
     return v;
@@ -161,9 +174,9 @@ export function macroFeatures(
       }
       // A lowland sleeve follows fixed row coordinates; station samples hash grid
       // intersections so both adjacent macro cells emit the same seam vertex.
-      if (dice(map.seed, "watershed:" + z) < 0.48) {
+      if (dice(map.seed, `watershed:${String(z)}`) < 0.48) {
         const turn = (station: number): number =>
-          (dice(map.seed, "watershed:" + z + ":" + station) - 0.5) * 176;
+          (dice(map.seed, `watershed:${String(z)}:${String(station)}`) - 0.5) * 176;
         const from = x * SPAN - SPAN / 2;
         const centre = z * SPAN + SPAN * 0.38;
         const path: Line = {
@@ -219,8 +232,11 @@ export function extendRoad(line: Line, nearby: readonly Area[]): Line {
     }
     return undefined;
   }
-  const start = candidate(line.points[0]!, line.points[1]!);
-  const end = candidate(line.points.at(-1)!, line.points.at(-2)!);
+  const startA = line.points[0], startB = line.points[1];
+  const endA = line.points.at(-1), endB = line.points.at(-2);
+  if (!startA || !startB || !endA || !endB) return line;
+  const start = candidate(startA, startB);
+  const end = candidate(endA, endB);
   if (!start && !end) return line;
   return { ...line, points: [...(start ? [start] : []), ...line.points, ...(end ? [end] : [])] };
 }

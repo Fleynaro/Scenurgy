@@ -18,6 +18,7 @@ import {
 } from "./metric";
 import type { RoadPiece, StreetLink, Sweep } from "./types";
 import { suburb } from "./suburb";
+import { townGrain, type TownGrain } from "../core/town-grain";
 import { strokes } from "./strokes";
 
 type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand">;
@@ -60,6 +61,7 @@ export interface District {
   readonly radius: number;
   readonly density: number;
   readonly pitch: number;
+  readonly townGrain?: TownGrain;
   readonly preserveCore?: boolean;
   readonly crossing?: Crossing;
   readonly at: (i: number, j: number) => XZ;
@@ -131,13 +133,21 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     box = boundsOf(zone.points);
   const size = Math.min(box.max.x - box.min.x, box.max.z - box.min.z);
   const radius = Math.max(1, size * 0.5);
-  const yaw = (rand("bearing") - 0.5) * 1.32;
+  const form = zone.role === "city" ? townGrain(input.map.seed, zone.id, input.map.context) : undefined;
+  // The macro polygon rotates +X toward +Z, opposite to the street
+  // frame's yaw convention. A linear town aligns its retained collectors
+  // with the same long axis, not more parallel roads clipped out of its sides.
+  const macroAxis = form === "linear" ? dice(input.map.seed, zone.id + ":yaw") * Math.PI * 2 : 0;
+  const yaw = form === "linear"
+    ? ((-macroAxis % Math.PI + 1.5 * Math.PI) % Math.PI) - 0.5 * Math.PI
+    : (rand("bearing") - 0.5) * 1.32;
   const density =
     zone.context?.density ?? input.map.context?.density ?? (zone.role === "city" ? 0.9 : 0.55);
   const historical = (zone.context?.era ?? input.map.context?.era) === "medieval";
   const large = zone.role === "city" && !historical && size >= 230;
+  const largePitch = form === "market" ? 68 : form === "estate" ? 87 : 79;
   const pitch = large
-    ? 79 + rand("pitch") * 5
+    ? largePitch + rand("pitch") * 5
     : Math.max(30, Math.min(size * 0.3, 47 + rand("pitch") * 6));
   const candidate: Crossing = {
     across: pitch,
@@ -164,6 +174,7 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
   );
   const planned =
     large &&
+    form !== "market" &&
     civic < 0.54 &&
     density >= 0.58 &&
     size >= 480 &&
@@ -271,6 +282,7 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     pitch,
     at,
     preserveCore: planned,
+    ...(form && { townGrain: form }),
     ...(crossing && { crossing }),
   };
 }

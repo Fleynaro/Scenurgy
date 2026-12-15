@@ -275,4 +275,16 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
         mixed,
       ),
     },
+    {
+      name: "Russian city · Seeded market town",
+      map: plan(101, { cost: 0.42, density: 0.71, warmth: 0.46 }, []),
+    },
+    {
+      name: "Russian city · Seeded panel estates",
+      map: plan(176, { cost: 0.42, density: 0.71, warmth: 0.46 }, []),
+    },
+    {
+      name: "Russian city · Seeded long avenue",
+      map: plan(138, { cost: 0.42, density: 0.71, warmth: 0.46 }, []),
+    },
   ];

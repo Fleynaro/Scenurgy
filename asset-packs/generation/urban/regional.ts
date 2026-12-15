@@ -48,6 +48,12 @@ function microdistrict(lot: Parcel, seed: number): Kind | undefined {
   if (width < 15 || depth < 16) return;
 
   const frontage = !lot.court && !!lot.kerbReach;
+  // A smaller inherited centre can retain older regular street houses.
+  // Explicit 0 centrality, private sectors and service lots cannot be
+  // promoted to a civic programme by the town inventory.
+  const market = lot.townGrain === "market";
+  const masonry = market ? 0.11 * core : 0;
+  const estate = lot.townGrain === "estate" && core < 0.78;
   const inflection = 0.67 * core + 0.33 * cost;
   const sale = draw("programme");
   const renovated = 0.08 + cost * (0.25 + 0.19 * core);
@@ -56,13 +62,13 @@ function microdistrict(lot: Parcel, seed: number): Kind | undefined {
     // cathedral per block. Drawn landmarks have priority over this lease.
     if (main && corner && depth >= 24 && sale < 0.055 * core)
       return regionalOffer("parish");
-    if (sale < 0.07 + 0.32 * core ** 2 + 0.12 * (lot.context.gothic ?? 0))
+    if (sale < 0.07 + 0.32 * core ** 2 + masonry + 0.12 * (lot.context.gothic ?? 0))
       return regionalOffer("historic-row");
     if (sale < (main ? 0.85 : 0.64) * inflection)
       return regionalOffer("civic");
   }
   const updated = draw("renewal");
-  if (frontage && updated < 0.07 + 0.39 * inflection ** 2 + 0.16 * cost && width >= 19)
+  if (frontage && updated < 0.07 + 0.39 * inflection ** 2 + 0.16 * cost + masonry && width >= 19)
     return regionalOffer("masonry-block");
   // Keep new mixed-use residences and workplaces in the common pack.
   // Off-centre inexpensive wards keep a strong majority of older housing
@@ -81,7 +87,7 @@ function microdistrict(lot: Parcel, seed: number): Kind | undefined {
     };
 
   const series = draw("independent") < 0.22 ? draw("series") : sector("series");
-  const elevator = 0.16 + 0.23 * density + 0.19 * cost + (main ? 0.09 : 0);
+  const elevator = 0.16 + 0.23 * density + 0.19 * cost + (main ? 0.09 : 0) + (estate ? 0.09 : 0);
   return regionalOffer(series < elevator && depth >= 17 ? "lift-slab" : "walk-up");
 }
 

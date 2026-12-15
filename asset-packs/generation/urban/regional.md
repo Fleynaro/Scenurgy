@@ -29,6 +29,27 @@ page owner or the road across the street.
   fronts. New apartments and other urban functions continue to use the
   common Buildings pack. No car, pedestrian or animal is required.
 
+## Seeded municipal grain
+
+A fully inferred modern Russian city can use a compact **market town**
+(68–73 m typical block pitch), a wider **panel estate** (87–92 m), or a
+**linear avenue** (79–84 m with the streets aligned to the longer land axis).
+A city picks one profile from its signed macro address, not one for each
+facade or chunk. The compact town protects its central blocks from the
+optional new interchange and more often retains older masonry street fronts.
+A panel estate mildly favours lift blocks in the eligible housing belt.
+These are biases on surviving lots: cost, density, slope, water, protected
+land and actual programme clearance can reject any use.
+
+All three still use the existing American/general street solver and
+walkways. The full legacy 420 m macro-cell radius cap remains. Named cities,
+authored street networks, global climates and explicit local policies are
+not replaced. An American context inside a Russian world still excludes
+Russian stock; seed-only road grain does not override a district's
+architecture, era or zero-density veto. The three new editor examples use
+seeds 101, 176 and 138 with matching climate and cost controls and no drawn
+features. They are not replicas of named real towns.
+
 ## Measured geometry
 
 [Programme dimensions](../resolver/regional-stock.ts) use whole stair

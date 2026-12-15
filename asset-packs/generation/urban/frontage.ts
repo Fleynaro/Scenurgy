@@ -1,4 +1,5 @@
 import { hillFronts } from "./hill";
+import type { TownGrain } from "../core/town-grain";
 import { ruralBearing } from "./medieval-rural-stock";
 import { guildFronts } from "./guild";
 import { openUse } from "./garden";
@@ -22,6 +23,8 @@ type Plan = ReturnType<typeof streets>;
 /** A parcel on a specific street, in metres. Reserve the whole verge as well
  * as the building. This keeps the entrance and furniture independent of LOD. */
 export interface Parcel {
+  /** Weak prior from the same signed town graph, never an authored axis. */
+  readonly townGrain?: TownGrain;
   /** An existing café on the same public walk as an approved beach link. */
   readonly guestAccess?: boolean;
   /** Surveyed joint between lower and upper shelves or a graded row lease. */
@@ -496,6 +499,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               yaw,
               density,
               centerScore,
+              ...(d.townGrain && { townGrain: d.townGrain }),
               urbanity,
               width,
               depth,
