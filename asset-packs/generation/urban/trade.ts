@@ -16,7 +16,13 @@ export function tradingRow(lot: Parcel, seed: number): Slot[] {
   const district = dice(seed, lot.corridor + ":fair:" + String(lot.block));
   const detail = lot.context.urbanDetail ?? 1;
   const end = station === 0 || station + 1 === count;
-  const fair = centerScore > 0.33 && depth >= 13 && district < 0.15 + 0.72 * centerScore;
+  // A booth needs the public standing strip too: the narrow lanes keep
+  // their shop counters on the facade, never in the cart path.
+  const fair =
+    lot.roadWidth >= 6.4 &&
+    centerScore > 0.33 &&
+    depth >= 13 &&
+    district < 0.15 + 0.72 * centerScore;
   const inn =
     end &&
     depth >= 13 &&

@@ -72,7 +72,7 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
         continue;
     }
     input.signal?.throwIfAborted();
-    const ambient = input.contextAt(at);
+    const ambient = (input.streetContextAt ?? input.contextAt)(at);
     const context = plan.heritage.has(id) ? { ...ambient, era: "medieval" } : ambient;
     const result = await input.resolve({
       id,

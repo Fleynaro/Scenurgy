@@ -128,7 +128,27 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       ...(prepared?.map.mode === "exterior" && { domain: "exterior" as const }),
     },
   );
-  const protection = prepared?.protectedLand ? { protectedLand: prepared.protectedLand } : {};
+  // A cropped page cannot know what section is required across a socket
+  // on a distant owner. Mixed drawings therefore keep one geometric section
+  // while each era still chooses its own legal recipe, street colour and lots.
+  // Inspect the source once per revision, never the changing page window.
+  const mixed =
+    prepared?.protectedLand &&
+    prepared.map.features.some(
+      ({ context: c }) =>
+        (c?.era !== undefined && c.era !== prepared.map.context?.era) ||
+        (c?.tradition !== undefined && c.tradition !== prepared.map.context?.tradition),
+    );
+  const protection = {
+    ...(prepared?.protectedLand && { protectedLand: prepared.protectedLand }),
+    ...(mixed && {
+      streetContextAt(p: XZ) {
+        const local = { ...prepared.contextAt(p) };
+        delete local.tradition;
+        return local;
+      },
+    }),
+  };
   // An observer at one end of a long interchange cannot see an obstruction
   // beyond the opposite end of its own feature halo. Read the same bounded
   // source window at the central owner on every observer. This never calls

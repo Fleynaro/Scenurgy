@@ -58,7 +58,7 @@ export function horizon(
   for (const piece of network.pieces)
     if (inBounds(bounds, piece.at)) {
       signal?.throwIfAborted();
-      const context = contextAt(piece.at);
+      const context = (input.streetContextAt ?? contextAt)(piece.at);
       batch(piece.at).road(
         piece,
         network.heritage.has(piece.id) ? { ...context, era: "medieval" } : context,

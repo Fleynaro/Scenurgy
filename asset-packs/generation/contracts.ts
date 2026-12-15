@@ -216,6 +216,9 @@ export type PageInput = Readonly<{
   signal?: AbortSignal;
   /** Spatial hard limit, tested over the whole occupied shape. */
   protectedLand?: HistoricLand;
+  /** Only supplied on drawings where a street must keep the same socket
+   * layout across different historical and contemporary surface finishes. */
+  streetContextAt?: ContextAt;
   contextAt: ContextAt;
   resolve: Resolve;
   /** Conservative physical demand for offscreen owners, never for reservation decisions. */

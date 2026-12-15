@@ -287,7 +287,11 @@ function forecourt(r: ResolveRequest) {
       [pitch, rise, approach - widthOfKerb],
       (i + 0.5) * pitch - width * 0.5,
       (depth - approach - widthOfKerb) * 0.5,
-      historic ? [0.65, 0.57, 0.44] : [0.59, 0.605, 0.606],
+      historic
+        ? r.context.tradition === "timber-merchant"
+          ? [0.58, 0.5, 0.4]
+          : [0.65, 0.57, 0.44]
+        : [0.59, 0.605, 0.606],
       false,
     );
   }

@@ -12,11 +12,12 @@ import type { RouteSpec, StreetLink } from "./types";
 
 /**
  * @param span - Directed road use and the Director's full corridor width.
+ * @param context - Local occupation. A blank scope preserves the general street.
  * @returns A physical cross-section whose total is exactly that width.
  * Allocate sidewalks only when two usable strips fit. Narrow service roads
  * still have a real 1.8 m minimum driving surface, not two fictitious lanes.
  */
-export function allocate(span: StreetLink): NonNullable<RoadLink["section"]> {
+export function allocate(span: StreetLink, context?: Context): NonNullable<RoadLink["section"]> {
   const w = span.width;
   if (!Number.isFinite(w) || w < 2 || w > 30) throw new RangeError("Road corridor outside 2–30 m");
   if (span.use === "ramp") {
@@ -32,6 +33,24 @@ export function allocate(span: StreetLink): NonNullable<RoadLink["section"]> {
       shoulder: (w - lanes * laneWidth) / 2,
       walkLeft: 0,
       walkRight: 0,
+      opposing: 0,
+    };
+  }
+  if (marketTown(context) && !span.use && !span.transitOnly) {
+    // The cart shares a lane with foot traffic. Two token strips on a
+    // 5 m way would read as a miniature arterial. A wider fairway has
+    // space for two stone standing places. Cap them at the old walk
+    // plus shoulder width, so no street loses any usable central span.
+    // Keep their outside edges on the very same sockets and lot line.
+    const standing = w < 6.4 ? 0 : Math.min(2.25, Math.max(1, (w - 3.2) / 4));
+    const aisle = w - 2 * standing;
+    const lanes = Math.ceil(aisle / 6);
+    return {
+      lanes,
+      laneWidth: aisle / lanes,
+      shoulder: 0,
+      walkLeft: standing,
+      walkRight: standing,
       opposing: 0,
     };
   }
@@ -100,8 +119,13 @@ function verifyTransfers(route: RouteSpec) {
   }
 }
 
-/** @param route - Typed local station graph. @returns A native, local-metre graph. */
-function graph(route: RouteSpec): RoadNetwork {
+function marketTown(context?: Context) {
+  return context?.era === "medieval" && context.tradition === "timber-merchant";
+}
+
+/** @param route - Typed local station graph. @param context - Era and local section.
+ * @returns A native, local-metre graph. */
+function graph(route: RouteSpec, context: Context): RoadNetwork {
   return {
     nodes: route.nodes.map(({ x, y, z, supportY }, i) => ({
       id: "n" + String(i),
@@ -114,7 +138,7 @@ function graph(route: RouteSpec): RoadNetwork {
       to: "n" + String(span.to),
       ...(span.bend && { bend: span.bend }),
       section: {
-        ...allocate(span),
+        ...allocate(span, context),
         ...(span.transitOnly && { stripe: 0, edgeLine: 0 }),
         ...(span.crossing && { crossing: 1 }),
       },
@@ -162,6 +186,17 @@ export function finish(context: Context): RoadEdits {
     crackDensity: 0,
     walkPitch: 2.4,
     ...(age && { jointPitch: 2, jointColumns: 3 }),
+    // A 4 cm stone lip brings the market edge from +8 cm road grade to
+    // the +12 cm public flags. Small courses, no bright concrete kerb.
+    ...(marketTown(context) && {
+      pavement: 0x847563,
+      walkColor: 0x998973,
+      curbColor: 0x786958,
+      curb: 0.04,
+      walkPitch: 1.2,
+      jointPitch: 0.82,
+      jointColumns: 7,
+    }),
   };
 }
 
@@ -176,7 +211,7 @@ export function finish(context: Context): RoadEdits {
 export function projectStreet(route: RouteSpec, context: Context, lod: Lod, signal?: AbortSignal) {
   signal?.throwIfAborted();
   if (route.links.length === 1 && route.links[0]?.transitOnly) return railDeck(route, lod, signal);
-  const network = graph(route);
+  const network = graph(route, context);
   const edits = {
     ...finish(context),
     ...(route.links.some((link) => link.crossing) && { crossDepth: 1.5 }),
@@ -195,6 +230,17 @@ export function projectStreet(route: RouteSpec, context: Context, lod: Lod, sign
   const native = projectInterchange(network, edits, lod, signal);
   return {
     ...native,
+    // The native observer assumes a concrete footway even for a stone
+    // carriageway. These raised strips are ashlar; retain all face ranges.
+    ...(marketTown(context) && {
+      meshes: native.meshes.map((m) =>
+        m.material === "routes:walk"
+          ? { ...m, stock: "ashlar" as const }
+          : m.material === "routes:joint"
+            ? { ...m, stock: "stone" as const }
+            : m,
+      ),
+    }),
     ports: route.links.some((l) => l.transitOnly) ? hubOutlets(route, native.ports) : native.ports,
     grade,
   };

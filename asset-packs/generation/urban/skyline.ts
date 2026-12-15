@@ -440,7 +440,7 @@ export class Skyline {
       const spans = intervals({ ...piece, route: { nodes: piece.route.nodes, links: [edge] } });
       const slope = (t: number) => piece.at.y + a.y + (b.y - a.y) * t * t * (3 - 2 * t) + k * 0.001;
       const w = edge.width / 2;
-      const path = piece.classId === "junction" ? 0 : (allocate(edge).walkLeft ?? 0);
+      const path = piece.classId === "junction" ? 0 : (allocate(edge, context).walkLeft ?? 0);
       const split = edge.bend ? (edge.bend * Math.PI) / 180 / spans.length / 2 : 0;
       for (const [i, span] of spans.entries()) {
         const yaw = Math.atan2(span.b.x - span.a.x, span.b.z - span.a.z);

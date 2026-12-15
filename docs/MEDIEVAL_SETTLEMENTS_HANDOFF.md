@@ -49,14 +49,19 @@ civic frontage. Its Renaissance town hall front and later arcade are not default
    gable silhouette from the lane; braces must frame rather than cover windows.
    Reject an uninterrupted row of identical chalet fronts.
 
-**What still looks wrong in the first two starts:** the light stone kerb
-keeps the same broad, straight section from a narrow lane to the market.
+The first pass applied the same bright kerb to both branches. In a
+uniform timber town [cart lanes](../asset-packs/generation/urban/projection.ts)
+now share the road grade. At 6.4 m a 4.4 m cart aisle leaves the first usable
+pair of 1 m wide standing strips. The 8 m market has a 5.6 m clear aisle
+with 1.2 m standing room per side. Their low lip meets the flags; stalls need a
+broad frontage. On mixed drawings the street conserves the general section
+across all owner sockets while the protected side retains stone and period
+eligibility. [Measured strips and widths](../tests/integration/vector/cartway.test.ts).
+
 Some backlands are bare, and in the 4247 overhead a secondary lane stops
-short of the market. Do not assume every side route connects. Next, vary
-the section by use, separate pedestrian market surfacing from cart tracks,
-and reserve *accessible* service yards and gardens instead of placing
-ornaments in every empty triangle. The current checks establish exterior
-door clearance, not a navigable interior or a complete street graph.
+short of the market. Do not assume every side route connects. The current
+checks establish exterior door clearance, not a navigable interior or a
+complete street graph.
 
 ### Warm masonry hilltown
 
