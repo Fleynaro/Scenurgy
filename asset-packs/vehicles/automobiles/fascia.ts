@@ -34,11 +34,17 @@ export function plateMount(car: Car, end: number) {
  * Front and rear use the same decorative serial, with no jurisdiction claim. */
 export function numberPlate(car: Car, end: number, name: string): void {
   const { x, y, z, w, h, normal } = plateMount(car, end);
+  const sweep = end < 0 ? (car.d.survey?.rearRake ?? 0) : 0;
+  const rake = sweep / (car.d.end(end, 0, 1)[1] - car.d.floor);
   // Mirror the local reading direction for a viewer at the tail. Relief is
   // measured from the face of the rectangular plate, not the curved bumper.
   const panel: Panel = {
-    normal,
-    at: (u, v, mm) => [x + end * (u - 0.5) * w, y + (v - 0.5) * h, z + (end * mm) / 1000],
+    normal: rake ? [0, -end * rake, end] : normal,
+    at: (u, v, mm) => [
+      x + end * (u - 0.5) * w,
+      y + (v - 0.5) * h,
+      z + (end * mm) / 1000 + rake * (v - 0.5) * h,
+    ],
   };
   car.add(
     name + ".plate",
@@ -51,7 +57,7 @@ export function numberPlate(car: Car, end: number, name: string): void {
         return;
       }
       // The wide plinth covers the shell's sagitta under the straight plate.
-      m.box("black", [x, y, z - end * 0.037], [w * 1.05, h * 1.19, 0.071]);
+      m.box("black", [x, y, z - end * 0.037], [w * 1.05, h * 1.19, 0.071], rake);
       fill(m, panel, "white", 0);
       fill(m, crop(panel, 0, 0.081, 0, 1), "accent", 0.8);
       if (m.level) return;

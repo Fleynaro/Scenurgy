@@ -113,6 +113,8 @@ export interface CoachSurvey {
   readonly radius: number;
   readonly frontDrop: number;
   readonly rearDrop: number;
+  /** Forward sweep of the upper edge of the rear apron, in metres. */
+  readonly rearRake?: number;
   readonly glassWidth: number;
   readonly quarter: boolean;
   /** Start of an optional fixed quarter light along the greenhouse, 0..0.23. */
@@ -239,12 +241,15 @@ export function layout(p: CarParameters, articulated = false, survey?: CoachSurv
    * section. Both ends share the cap equations with their optical trim. */
   function end(side: number, u: number, v: number, offset = 0): Vec3 {
     const z = side * nose;
-    const round = rounding * (0.38 * u * u + 0.62 * u ** 6);
+    const sweep = side < 0 ? (survey?.rearRake ?? 0) : 0;
+    // A raked estate tail has a square shoulder below its D-pillar. Do
+    // not round its upper return past the window foot, which folds the side.
+    const round = rounding * (0.38 * u * u + 0.62 * u ** 6) * (sweep ? 1 - 0.72 * v * v : 1);
     const chin = (0.035 + 0.02 * attack) * (1 - v) ** 3 + 0.013 * v ** 6;
     return [
       flank(z, v) * u,
       mix(floor, shoulder(z), v) + (0.047 - 0.021 * q) * (1 - u ** 4) * v ** 3,
-      side * (nose - round - chin + offset),
+      side * (nose - round - chin + offset) + sweep * v,
     ];
   }
   const well = articulated

@@ -69,6 +69,20 @@ it.each(["near", "mid", "far"])(
     expect(rig?.seats).toHaveLength(4);
     const closed = posed(model, 0),
       opened = posed(model, 1);
+    // Both the lower steel and the glass lean forward with height. Use
+    // the actual meshes and sample outside the registration plate.
+    for (const [part, down, up, minimum, maximum] of [
+      ["boot", 0.595, 0.84, 0.25, 0.45],
+      ["cabin.backlight", 1.025, 1.31, 0.55, 0.80],
+    ] as const) {
+      const low = axisHit(closed, 0.277, down, 2, -1);
+      const high = axisHit(closed, 0.277, up, 2, -1);
+      expect(low?.part).toBe(part);
+      expect(high?.part).toBe(part);
+      const rake = ((high?.height ?? NaN) - (low?.height ?? NaN)) / (up - down);
+      expect(rake).toBeGreaterThan(minimum);
+      expect(rake).toBeLessThan(maximum);
+    }
     const parts = new Set(closed.map((d) => d.part));
     for (const side of ["left", "right"]) {
       expect(parts.has("cabin." + side + ".quarter")).toBe(true);

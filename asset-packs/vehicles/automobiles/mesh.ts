@@ -141,8 +141,9 @@ export class Pen {
     }
   }
   /** @param paint - Uniform finish. @param center - Centre of a small insert.
-   * @param size - Full extents. Enumerate the three opposite pairs cyclically. */
-  box(paint: Paint, center: V, size: V) {
+   * @param size - Full extents. Enumerate the three opposite pairs cyclically.
+   * @param zPerY - Optional longitudinal shear for trim seated on a raked panel. */
+  box(paint: Paint, center: V, size: V, zPerY = 0) {
     for (const axis of [0, 1, 2] as const)
       for (const sign of [-1, 1]) {
         const point = (u: number, v: number): V => {
@@ -152,10 +153,12 @@ export class Pen {
           p[axis] += (sign * size[axis]) / 2;
           p[i] += (u * size[i]) / 2;
           p[j] += (v * size[j]) / 2;
+          if (zPerY) p[2] += zPerY * (p[1] - center[1]);
           return p;
         };
         const n: [number, number, number] = [0, 0, 0];
         n[axis] = sign;
+        if (axis === 2 && zPerY) n[1] = -sign * zPerY;
         this.face(paint, n, point(-1, -1), point(1, -1), point(1, 1), point(-1, 1));
       }
   }

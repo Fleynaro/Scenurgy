@@ -46,6 +46,10 @@ inherits its own hub's steer, roll and suspension motion.
 
 ### VAZ-2104
 
+The rear apron and backlight have distinct rakes. The lamp towers follow the apron, while the glass and plate move with the hatch.
+
+![Side elevation showing the two rear rake angles](2104-profile.jpg)
+
 ![Closed estate with upright lamps](2104-rear.jpg)
 ![Raised liftgate with the same lamp jambs and bumper](2104-hatch.jpg)
 ![Load floor behind the rear seats](2104-cargo.jpg)
