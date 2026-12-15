@@ -1,3 +1,4 @@
+import { hasAlternate } from "./alternate";
 import { crossTown } from "./river-line";
 import { streetAccess } from "./access";
 import { hasService } from "./fabric";
@@ -203,13 +204,18 @@ function design(
     stops.size >= 10 &&
     map.features.some((f) => f.kind === "line" && f.role === "river" && !f.id.startsWith("~auto:"))
   ) {
-    const { legs } = streetAccess(input, linked, runs, kept, surface);
+    const { legs, taps } = streetAccess(input, linked, runs, kept, surface);
     const crossing = crossTown(input, surface, district.zone.id, stops, [
       ...kept,
       ...linked,
       ...legs,
     ]);
-    if (crossing) return { id, path: crossing.path, bridge: crossing.bridge, closed: false };
+    if (crossing) {
+      const bridge = hasAlternate(input, surface, crossing.bridge, [...kept, ...legs], linked, taps)
+        ? { ...crossing.bridge, transitOnly: true as const }
+        : crossing.bridge;
+      return { id, path: crossing.path, bridge, closed: false };
+    }
   }
   // Split by connectivity before scoring. A high-value but disconnected
   // pair of banks is not an excuse to invent an unplanned crossing.

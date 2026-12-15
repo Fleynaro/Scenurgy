@@ -116,7 +116,9 @@ This is not a suspension bridge planner, a lake causeway or a guarantee that
 every channel gets a crossing. A nearby prescribed road or independent
 streetcar crossing takes precedence. The planner never rewrites those
 paths or retrofits an independent road bridge with a tram. A [city service](transit.md)
-can propose its own mixed-running span first.
+can propose its own crossing first. Shared running is the default. A
+[separate tram deck](rail-deck.ts) requires a surveyed, independent two-way
+road connection reachable from both bridgeheads.
 [Integration witnesses](../../../tests/integration/vector/river-transport.test.ts)
 follow actual sockets on land, measure both shoulders, inspect the supports
 and rail heads in indexed geometry, and reverse the page requests.

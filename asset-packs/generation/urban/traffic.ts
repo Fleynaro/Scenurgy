@@ -35,7 +35,7 @@ export function directTraffic(
     context.era === "medieval" ||
     links.length < 3 ||
     links.length > 4 ||
-    links.some((l) => l.use || l.deck || l.bend || l.from !== 0 || l.width < 8.8)
+    links.some((l) => l.transitOnly || l.use || l.deck || l.bend || l.from !== 0 || l.width < 8.8)
   )
     return;
   const hub = nodes[0];

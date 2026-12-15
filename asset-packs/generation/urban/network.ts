@@ -91,6 +91,7 @@ function shore(
 function section(run: Run, bridge: number) {
   return {
     width: run.width,
+    ...(run.transitOnly && { transitOnly: true as const }),
     ...(run.use && { use: run.use }),
     ...(bridge > 0 && {
       // A district-scale truss uses paired bearings on both sides of
@@ -171,7 +172,14 @@ function runsFor(
       if (run.overRiver && !hits(area, sweep(a, b, run.radius + 0.5))) continue;
       const track = tram.get(run);
       const route: RouteSpec = {
-        ...(track && { tram: [spanCourse(track, span.start, span.end, lower, upper)] }),
+        ...(track && {
+          tram: [
+            {
+              ...spanCourse(track, span.start, span.end, lower, upper),
+              ...(run.transitOnly && { reserved: true as const }),
+            },
+          ],
+        }),
         nodes: [
           { x: 0, y: 0, z: -metres / 2 },
           { x: 0, y: 0, z: metres / 2 },

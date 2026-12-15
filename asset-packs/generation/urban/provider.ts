@@ -41,6 +41,10 @@ export const routeProviders: readonly Provider[] = [
             grade,
             ...(transit && {
               tram: true,
+              ...(route.links.some((l) => l.transitOnly) && {
+                tramOnly: route.links.length === 1,
+                tramPorts: ports.filter((p) => p.surface === "tram").length,
+              }),
               tramHeight: transit.rise,
               tramCorridor: route.tram.map((t) => t.id).join(" / "),
               tramStops: transit.stops,

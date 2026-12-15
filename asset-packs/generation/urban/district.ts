@@ -40,6 +40,8 @@ export interface Run extends Sweep {
   readonly overRiver?: readonly [number, number];
   /** District-scale through truss; never inferred from the length of a drawn road. */
   readonly throughTruss?: true;
+  /** Passengers have a separate crossing only when both banks retain a road detour. */
+  readonly transitOnly?: true;
   /** Original, uncut address: remote junctions cannot reset a local span. */
   readonly baseline?: { readonly id: string; readonly a: XZ; readonly b: XZ };
   /** Optional T-junction on a through street, not a new route stop. */

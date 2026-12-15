@@ -151,7 +151,7 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
         if (raised) {
           stone.bar(line + "parapet", 0xd3d1c5, a, b, 3.24 * dir, 0.22, 0, 0.45, false);
           if (lod < 2) steel.bar(line + "top", 0x656b70, a, b, 3.24 * dir, 0.13, 0.45, 0.54, false);
-        } else if (lod < 2)
+        } else if (lod < 2 && !track.reserved)
           stone.bar(line + "slab", 0x706f6c, a, b, lane, 2.72, 0.003, 0.011, false);
         for (const side of [-1, 1]) {
           const trackId = line + (side === 1 ? "right." : "left.");
@@ -305,13 +305,28 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
             }
         }
     }
-    if (fine && raised) {
+    if (track.reserved) {
+      const a = frame(0),
+        b = frame(1);
+      // Walkway lip and a cable guide leave clearance beyond the
+      // effective car envelope and keep the service path clear of street traffic.
+      for (const dir of [-1, 1]) {
+        const key = name + (dir < 0 ? "left." : "right.");
+        stone.bar(key + "duct", 0x88847c, a, b, dir * 3.65, 0.7, 0, 0.22, false);
+        if (lod < 2) {
+          stone.bar(key + "warning", 0xeac05a, a, b, dir * 3.43, 0.095, 0.22, 0.232, false);
+          steel.bar(key + "cableTray", 0x40474c, a, b, dir * 3.81, 0.18, 0.22, 0.245, false);
+        }
+      }
+    }
+    if ((fine && raised) || (track.reserved && lod < 2)) {
       // Fix tie phase to the entire route rather than restarting at each page.
       for (
         let s = 0.39 + Math.ceil((track.start - 0.39) / 0.78) * 0.78 - track.start;
         s < length;
         s += 0.78
       ) {
+        if (track.reserved && (s < 0.115 || s > length - 0.115)) continue;
         const cut = cuts(frame(s / length), 0.23);
         for (const dir of [-1, 1])
           stone.bar(
@@ -320,8 +335,8 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
             ...cut,
             dir * 1.54,
             2.38,
-            0.04,
-            0.075,
+            track.reserved ? 0 : 0.04,
+            track.reserved ? 0.015 : 0.075,
           );
       }
     }
@@ -387,7 +402,8 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
       steel.bar(part + "span", 0x50575c, ...cuts(f, 0.1), 0, 2 * x + 0.15, 5.6, 5.71);
     }
     const bay = Math.floor((track.start + track.end) / 2 / 108);
-    if (raised || lod === 2 || length < 30 || bay % 3 !== 0 || detail < 0.2) continue;
+    if (track.reserved || raised || lod === 2 || length < 30 || bay % 3 !== 0 || detail < 0.2)
+      continue;
     for (const dir of [-1, 1]) {
       const id = name + (dir === 1 ? "outbound." : "inbound.");
       const center = frame(0.5 + dir * 0.19),

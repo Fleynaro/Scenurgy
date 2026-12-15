@@ -1,3 +1,4 @@
+import { hubOutlets, railDeck } from "./rail-deck";
 import {
   planNetwork,
   projectInterchange,
@@ -112,7 +113,11 @@ function graph(route: RouteSpec): RoadNetwork {
       from: "n" + String(span.from),
       to: "n" + String(span.to),
       ...(span.bend && { bend: span.bend }),
-      section: { ...allocate(span), ...(span.crossing && { crossing: 1 }) },
+      section: {
+        ...allocate(span),
+        ...(span.transitOnly && { stripe: 0, edgeLine: 0 }),
+        ...(span.crossing && { crossing: 1 }),
+      },
       ...(span.use === "ramp" && { oneWay: true }),
       ...(span.deck && {
         bridge: {
@@ -169,6 +174,7 @@ export function finish(context: Context): RoadEdits {
  */
 export function projectStreet(route: RouteSpec, context: Context, lod: Lod, signal?: AbortSignal) {
   signal?.throwIfAborted();
+  if (route.links.length === 1 && route.links[0]?.transitOnly) return railDeck(route, lod, signal);
   const network = graph(route);
   const edits = {
     ...finish(context),
@@ -185,5 +191,10 @@ export function projectStreet(route: RouteSpec, context: Context, lod: Lod, sign
     const run = path.length - ((Math.abs(path.bend ?? 0) * Math.PI) / 180) * half;
     grade = Math.max(grade, (Math.abs(path.rise ?? 0) * 1.5) / run);
   }
-  return { ...projectInterchange(network, edits, lod, signal), grade };
+  const native = projectInterchange(network, edits, lod, signal);
+  return {
+    ...native,
+    ports: route.links.some((l) => l.transitOnly) ? hubOutlets(route, native.ports) : native.ports,
+    grade,
+  };
 }

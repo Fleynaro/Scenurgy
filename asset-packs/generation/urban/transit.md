@@ -211,10 +211,25 @@ across a drawn river. It does not attach tracks to every generated bridge.
   Sample all track approaches at no more than 2 m intervals and reject
   slopes over 4.5%. The rail support is the surveyed structural deck;
   no second line of tram viaduct piers is projected through the road.
-* This is **mixed-running light rail** on a public crossing with sidewalks,
-  not a separate heavy railway or a moving-vehicle simulation. Its alignment
-  is committed before additional road sites are chosen. The local road
-  planner must yield instead of adding a duplicate parallel bridge.
+* The normal result is **mixed-running light rail** on a public crossing.
+  The local road planner yields instead of adding a duplicate parallel
+  bridge. Neither mode is a heavy railway or a moving-vehicle simulation.
+* For local channels up to 80 m, [prove an alternate](alternate.ts) before
+  reserving any alignment. Split actual road feeders at admitted junctions,
+  apply both radial trims, then trace dry reach from each tram mouth inside
+  the fixed service window. Both walks must reach opposite approaches of
+  the same independent road bridge (a drawn avenue at least 9.6 m wide,
+  crossing the same channel 260–620 m away). Both tram mouths must keep
+  at least two other streets. If the proof fails, including an isolated
+  road over the water, **keep the mixed crossing**. No line is moved.
+* The [tram-only variant](rail-deck.ts) has four stringers, paired supports,
+  a separate track bed, sleepers, cable ducts and two 2 m footways at the
+  existing +15 cm curb. The hub still carries cross traffic. Its outlet into
+  the reservation and both approaches exchange the two pairs of streetcar
+  head centres at +33 mm; they offer no vehicle socket along that alignment.
+  The provider reports `tramOnly`, `tramPorts` and motor `exits`.
+  Sidewalk contact remains, but there is no asphalt, vehicle spawn lane,
+  midriver boarding platform or motor surface over the water.
 * [Integration checks](../../../tests/integration/vector/river-rail.test.ts)
   follow a service from one inland terminal to the other, on both a
   diagonal channel and a curved reach, checking station distances, opposing

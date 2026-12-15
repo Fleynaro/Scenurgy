@@ -18,6 +18,8 @@ export interface RouteSpec {
 
 /** One arc (possibly straight) with a smooth, level-ended change of grade. */
 export interface StreetLink {
+  /** An exclusive tram outlet on a shared hub, or an entire segregated section. */
+  readonly transitOnly?: true;
   /** Index of the departure socket in the native-scale local array. */
   readonly from: number;
   /** Index of the arrival socket. */
@@ -65,6 +67,8 @@ export interface Sweep {
 
 /** One physical run on a reserved street or a corner inside its junction. */
 export interface TramCourse {
+  /** Ballasted track rather than embedding in a motor surface. */
+  readonly reserved?: true;
   /** Authored rail or generated service identity. */
   readonly id: string;
   /** Trimmed centreline from a to b in the street's occurrence frame. */

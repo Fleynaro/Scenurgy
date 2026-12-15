@@ -402,7 +402,7 @@ export class Skyline {
         const strip = (x0: number, x1: number, color: Color) => {
           this.face(left(x0), right(x0), right(x1), left(x1), color);
         };
-        strip(-w + path, w - path, asphalt);
+        strip(-w + path, w - path, edge.transitOnly ? pigment(0x665e55) : asphalt);
         if (path) {
           strip(-w, -w + path, pavement);
           strip(w - path, w, pavement);

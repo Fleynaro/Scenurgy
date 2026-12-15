@@ -1,3 +1,4 @@
+import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { expect, it } from "vitest";
 import {
   openVectorGeneration,
@@ -201,4 +202,123 @@ it("finds its own smooth alignment on a non-uniform river without paralleling th
   // Keep a negative service: poor turning room cannot earn a bridge.
   const refused = testWater(busy(riverCases(1446).river));
   expect(refused.deck.some((e) => e.route.tram?.length)).toBe(false);
+}, 60000);
+
+function parallel(seed = 1441, z = 356): VectorMap {
+  const m = busy(riverCases(seed).river);
+  return {
+    ...m,
+    features: [
+      ...m.features,
+      {
+        id: "Quays",
+        kind: "line",
+        role: "road",
+        width: 12,
+        points: [
+          { x: -603, z },
+          { x: 563, z: z + 17 },
+        ],
+      },
+    ],
+  };
+}
+it("gives both banks a joined streetcar reserve only behind an independently usable motor crossing", async () => {
+  const map = parallel();
+  const { deck, seen } = testWater(map);
+  expect(testWater({ ...map }, true).seen).toEqual(seen);
+  const bridge = one(deck);
+  const chain = checkChain(seen, bridge);
+  const alternate = deck.filter((d) => d.source === "Quays");
+  expect(alternate).toHaveLength(2);
+  for (const road of alternate) {
+    expect(Math.hypot(road.at.x - bridge.at.x, road.at.z - bridge.at.z)).toBeGreaterThan(300);
+    expect(projectStreet(road.route, {}, 2).ports.filter((p) => p.surface === "road")).toHaveLength(
+      2,
+    );
+  }
+  const affected = chain.map((k) => k.edge).filter((e) => e.route.links.some((l) => l.transitOnly));
+  expect(affected.map((e) => e.classId)).toEqual([
+    "junction",
+    "road",
+    "bridge",
+    "road",
+    "junction",
+  ]);
+  const world = openVectorGeneration(map);
+  for (const lod of [0, 1, 2] as const) {
+    const sockets: { x: number; y: number; z: number; dx: number; dz: number }[] = [];
+    for (const piece of affected) {
+      const result = projectStreet(piece.route, {}, lod);
+      const tracks = result.ports.filter((p) => p.surface === "tram");
+      const road = result.ports.filter((p) => p.surface === "road");
+      const hub = piece.classId === "junction";
+      expect(road.length).toBe(hub ? piece.route.links.length - 1 : 0);
+      expect(tracks).toHaveLength(hub ? 2 : 4);
+      const c = Math.cos(piece.yaw),
+        s = Math.sin(piece.yaw);
+      for (const {
+        center: [x, y, z],
+        forward: [u, , v],
+        profile,
+      } of tracks) {
+        expect(profile?.headPitch).toBe(1.435);
+        sockets.push({
+          x: piece.at.x + x * c + z * s,
+          y: piece.at.y + y,
+          z: piece.at.z - x * s + z * c,
+          dx: u * c + v * s,
+          dz: -u * s + v * c,
+        });
+      }
+      if (!hub) {
+        const materials = result.meshes.map((m) => m.material);
+        expect(materials).toContain("routes:walk");
+        for (const key of ["routes:road", "routes:verge", "routes:paint"])
+          expect(materials).not.toContain(key);
+      }
+    }
+    for (const p of sockets) {
+      const mates = sockets.filter(
+        (q) =>
+          q !== p &&
+          Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1e-4 &&
+          Math.hypot(p.dx + q.dx, p.dz + q.dz) < 1e-4,
+      );
+      expect(mates).toHaveLength(1);
+    }
+    const cell = owner(bridge.at);
+    const page = await world.page({ page: cell, lod });
+    expect(page.issues).toEqual([]);
+    const record = page.instances.find((i) => i.id === bridge.id);
+    if (!record) throw Error("Unowned tram span");
+    expect(record.params).toMatchObject({
+      tram: true,
+      tramOnly: true,
+      tramPorts: 4,
+      exits: 0,
+      tramStops: 0,
+    });
+    const parts = record.meshes.flatMap((m) => m.surfaces?.map((v) => v.part) ?? []);
+    expect(parts.filter((t) => t.endsWith(".column"))).toHaveLength(8);
+    expect(parts.filter((t) => t.endsWith(".head"))).toHaveLength(4);
+    const grid = new SurfaceGrid(pageBounds(cell));
+    for (const mesh of record.meshes) Array.from(grid.add(record, mesh));
+    expect(grid.lanes).toEqual([]);
+    expect(grid.sample(bridge.at.x, bridge.at.z)).toBeUndefined();
+    expect(
+      grid.sample(bridge.at.x + 5 * Math.cos(bridge.yaw), bridge.at.z - 5 * Math.sin(bridge.yaw))
+        ?.kind,
+    ).toBe("walk");
+  }
+}, 60000);
+it("retains street running on the only crossing or when a second crossing cannot connect both approaches", () => {
+  for (const map of [busy(riverCases().river), parallel(1443, -373)]) {
+    const data = testWater(map);
+    const bridge = one(data.deck);
+    expect(bridge.route.links[0]?.transitOnly).toBeUndefined();
+    const section = projectStreet(bridge.route, {}, 0);
+    expect(section.ports.filter((p) => p.surface === "road")).toHaveLength(2);
+    expect(section.meshes.some((m) => m.material === "routes:road")).toBe(true);
+  }
 }, 60000);
