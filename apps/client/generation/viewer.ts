@@ -128,6 +128,7 @@ export function present(
       // allow native background stars to expand the shadow/fit bounds.
       for (const mesh of stars) mesh.isVisible = !scene.clipPlane;
     });
+    const singleLead = !frame.radius && !frame.horizon && frame.map.mode === "exterior";
     const flight = createFlightView<string>({
       manual: true,
       canvas,
@@ -137,7 +138,7 @@ export function present(
       span: frame.map.mode === "exterior" ? PAGE_SIZE : Math.min(32, lease.span),
       expand: (eye) =>
         follow(eye, frame.center, frame.radius, {
-          anticipate: !!frame.horizon,
+          anticipate: frame.radius ? !!frame.horizon : singleLead,
           canPublish: () => presentable,
           runway: (candidate) => (candidate ? stream.preparedRunway(candidate) : lease.runway),
           load: (center) =>
@@ -157,7 +158,7 @@ export function present(
             ),
           cancel: () => {
             stream.cancel();
-            gateway.cancel();
+            gateway.cancel(singleLead);
           },
           notice(message) {
             dirty = 2;

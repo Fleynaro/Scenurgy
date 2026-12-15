@@ -432,3 +432,20 @@ it("evicts optional sector storage before refusing a real ring, with identical v
   await expect(build(next, 1, 2, budget.packets)).rejects.toThrow(/resident budget/iu);
   expect([...budget.packets.keys()]).toEqual(keys);
 });
+
+it("drops the hidden single window on speculative retirement without losing the sky", async () => {
+  const { gateway, sent } = transport(2);
+  const single = { ...request, radius: 0 as const };
+  const live = await gateway.generate(single, quiet);
+  const next = { ...single, center: { x: -1, z: 1 } };
+  const hidden = await gateway.generate(next, quiet);
+  expect(hidden.stats.cacheHits).toBe(0);
+  gateway.cancel(true);
+  const again = await gateway.generate(next, quiet);
+  expect(again.stats.cacheHits).toBe(0);
+  expect(sent).toHaveLength(3);
+  expect(again.sky).toBe(live.sky);
+  expect(live.instances[0]?.id).toBe("-2:1");
+  gateway.cancel();
+  expect((await gateway.generate(next, quiet)).stats.cacheHits).toBe(1);
+});

@@ -95,8 +95,14 @@ export class VectorGateway {
       watchdogMs: 45000,
     });
   }
-  cancel() {
-    if (!this.active) return;
+  /** @param discardPrepared - A speculative single window may already have
+   * replaced the packet cache before the GPU lease became publishable. Its
+   * visible predecessor is still owned by the viewer, not this cache. */
+  cancel(discardPrepared = false) {
+    if (!this.active) {
+      if (discardPrepared) this.cache.clear();
+      return;
+    }
     this.active.abort();
     this.active = undefined;
     // Dedicated pool: no other client or root job can lose a lease here.

@@ -58,6 +58,9 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     upperZ = Math.max(box.max.z, resume.position[2]);
   let prior = resume.position;
   let airborne = false;
+  const singleLead = !radius && demand.anticipate;
+  let forecast: string | undefined;
+  let seamHeading: Vec2 | undefined;
   const inside = (x: number, z: number) =>
     x >= box.min.x && x <= box.max.x && z >= box.min.z && z <= box.max.z;
   const guard = ([x, z]: Vec2): Vec2 => [
@@ -141,6 +144,11 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
   function project(position: Vec3, travel: Vec2) {
     if (!alive) return { position, origin };
     const [x, y, z] = position;
+    // The first project() carries the orbit gaze, not a movement request.
+    if (singleLead && prior === resume.position && x === prior[0] && z === prior[2]) {
+      prior = position;
+      return { position, origin };
+    }
     const strip = radius && demand.runway?.();
     airborne =
       !!strip &&
@@ -181,7 +189,52 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     const key = pageKey(next);
     const vx = x - prior[0],
       vz = z - prior[2];
+    const last = prior;
     prior = position;
+    if (singleLead) {
+      // Predict only the first edge along actual in-page motion. A coarse
+      // step cap excludes teleports; input integration never exceeds 7%
+      // of a page. A pause, reversal or reset immediately revokes the lead.
+      const distance = Math.hypot(vx, vz);
+      const previous = forecast;
+      const heading = seamHeading;
+      seamHeading = undefined;
+      forecast = undefined;
+      if (
+        !dx &&
+        !dz &&
+        inside(x, z) &&
+        inside(last[0], last[2]) &&
+        distance > 1e-6 &&
+        distance <= PAGE_SIZE / 8 &&
+        Math.hypot(vx - travel[0], vz - travel[1]) < 1e-6
+      ) {
+        const tx = vx ? ((vx < 0 ? box.min.x : box.max.x) - x) / vx : Infinity;
+        const tz = vz ? ((vz < 0 ? box.min.z : box.max.z) - z) / vz : Infinity;
+        const ticks = Math.min(tx, tz);
+        const target = {
+          x: center.x + (tx <= tz ? Math.sign(vx) : 0),
+          z: center.z + (tz <= tx ? Math.sign(vz) : 0),
+        };
+        forecast = pageKey(target);
+        if (forecast === blocked || (speculative && pending && forecast === pageKey(pending)))
+          return { position, origin };
+        // Two agreeing steps, up to 24 input samples ahead, capped to
+        // three quarters of the current page. Never queue a second ticket.
+        // A near-corner traverse can have only one unconstrained step
+        // between seams. Accept the crossing as the first sample only
+        // when this next real step agrees to within about 2.5 degrees.
+        const straight = heading && vx * heading[0] + vz * heading[1] >= 0.999 * distance;
+        if (
+          (previous === forecast || straight) &&
+          ticks <= 24 &&
+          ticks * distance <= PAGE_SIZE * 0.75
+        ) {
+          request(target, true);
+          return { position, origin };
+        }
+      }
+    }
     if (!dx && !dz) {
       // One runway, never an unbounded queue. Start 48 metres sooner on
       // sustained outward travel; no movement means no new speculative
@@ -226,6 +279,14 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
         center = accepted.center;
         origin = offset(center);
         box = windowBounds(center, radius);
+        if (singleLead) {
+          // Preserve a direction, not a ticket. Do not issue any work on
+          // publication, while idle, or on a teleport or backward step.
+          const speed = Math.hypot(...travel);
+          if (speed > 1e-6 && speed <= PAGE_SIZE / 8 && travel[0] * dx + travel[1] * dz > 0) {
+            seamHeading = [travel[0] / speed, travel[1] / speed];
+          }
+        }
         if (airborne) {
           airborne = !inside(x, z);
           lowerX = box.min.x;

@@ -84,7 +84,16 @@ the most recent successful window is reused, within this tab.
   a neighbourhood can start preparing one leading neighbour up to 48 m
   before its normal handoff. A reversal towards the centre cancels the
   speculative ticket. Handoff is still 8 m beyond a page edge; a single
-  page transfers at the edge. There is no unloaded terrain under the moving observer:
+  page transfers at the edge. In this single-page experiment, outdoor
+  flight without a horizon can prepare one adjacent window before the
+  crossing. Two consecutive in-page steps must predict the same first
+  edge along the input ray. Right after a committed crossing, a single
+  continuing step in the same direction is enough to predict a nearby
+  second edge. The lead is capped at 24 recent step lengths
+  and 75% of one page. It opens no extra travel or picking area. A stop,
+  change of target edge or reset discards the uncommitted projection;
+  stale worker replies cannot publish it later. Neighbourhood and indoor
+  policies are unchanged. There is no unloaded terrain under the moving observer:
   ground-level travel waits at the loaded limit on a slow or refused job.
   High above a complete neighbourhood, Fly has additional camera-only
   runway above the real survey. To descend there, wait for the native
