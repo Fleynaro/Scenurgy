@@ -67,9 +67,10 @@ const dressSole: readonly Row[] = [
 ];
 
 /** @param d - Inventory. @param r - Rest frame. @param s - Side.
+ * @param opening - Optional registered ankle seam for another bind pose.
  * Both footwear and bare foot share the ankle pivot, toe hinge and floor.
  * The leg stops at the appropriate shaft height for the selected cut. */
-export function feet(d: Draft, r: Frame, s: Side) {
+export function feet(d: Draft, r: Frame, s: Side, opening?: (u: number) => readonly [V, Skin]) {
   const id = prefix(s) + "Foot",
     toes = prefix(s) + "Toes";
   const { point, ankle, foot: scale, p } = r;
@@ -91,7 +92,7 @@ export function feet(d: Draft, r: Frame, s: Side) {
    * @returns A position and foot/ball blend. Broader anterior sections give
    * the toe box space while keeping the back of the heel narrow. */
   const sample = (u: number, row: Row | null, lift = 0): readonly [V, Skin] => {
-    if (!row) return legSection(r, s, u, start, 0);
+    if (!row) return opening?.(u) ?? legSection(r, s, u, start, 0);
     const [y, width, front, rear] = row;
     const a = u * 2 * Math.PI,
       cs = Math.cos(a),

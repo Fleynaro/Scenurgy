@@ -112,9 +112,10 @@ and whisker](../head/coat.ts) roots inherit the local facial actions.
 These remain humanoids, not a swap to animal skulls, paws or digitigrade
 skeletons. Coverage means 30 profile sliders and 28 additional trait
 controls, not exact visual parity with the separate procedural Species
-generator. The 47 presets have three LODs each. Tests check 994,520 Near
-face orientations against the unedited source cages and exercise the tail
-links in Babylon with a walk pose. This detects inverted patches, not every
+generator. The 53 presets have three LODs each. Tests check 1,121,480 Near
+face orientations across the 53 preset cages, plus 338,560 more for
+the four structured tops on both source bodies at both fit extremes.
+They also exercise the tail links in Babylon with a walk pose. This detects inverted patches, not every
 possible self-intersection.
 
 ## Native grooming and makeup
@@ -136,6 +137,51 @@ retinted, shifted, scaled and limited to either cheek. Paint stays on the
 skin; a large moustache, fur or a face appendage can cover it. The beard
 is a swept surface, not individual simulated hairs. Extreme custom
 combinations may intersect, particularly around large tusks and whiskers.
+
+## Extremities
+
+| Field kit | Work boots | Full gloves |
+| --- | --- | --- |
+| ![Field kit](field-kit.jpg) | ![Work boots](boots.jpg) | ![Full gloves](gloves.jpg) |
+| **Street runner** | **Trainers** | **Fingerless gloves** |
+| ![Street runner](street-runner.jpg) | ![Trainers](trainers.jpg) | ![Exposed digits](fingerless.jpg) |
+
+[Footwear registration](wear.ts) uses each ankle's actual direction to
+the toe pivot, not the old mannequin stance. Trainers, high-tops, boots
+and Oxfords retain the [existing soles and uppers](../body/feet.ts).
+Selecting a shoe suppresses the native foot and toe faces below the
+ankle ring as well as the hidden toe claws. Bare feet still draw the
+original complete mesh. Gloves are close-fitting, with an extra wrist
+band. Their openings follow real phalanx loops. Full gloves hide hand
+claws, not the joint animation. These are registered visual layers; no
+collision cloth or arbitrary third-party outfits are implied. The low
+trainer opening can show the ankle edge in close-up; the far cuffs
+are simplified.
+
+## Tailoring on the source skin
+
+| Slate | Tie and lapels | Pearl grey |
+| --- | --- | --- |
+| ![Slate](slate.jpg) | ![Tie and lapels](lapels.jpg) | ![Dress shirt](pearl-grey.jpg) |
+| **Rider** | **Transit** | **High-tops** |
+| ![Zip jacket](rider.jpg) | ![Bomber](transit.jpg) | ![High-tops](high-tops.jpg) |
+
+Seven tops (tank, T-shirt, long sleeves, jacket, bomber, dress shirt,
+suit) and four bottoms (shorts, trousers, slacks, jeans) share the
+[source shell](fashion.ts). Clothing ease, fold relief and ankle taper
+change its vertex positions without scaling the skeleton. The
+[existing patterns](../body/tailoring.ts) contribute actual lapels,
+collar points, pockets, flaps, shirt placket, buttons and optional tie;
+two sports cuts have a zipper and pull. Front inserts use a canonical
+triangle and interpolated skin weights. A conservative 24 mm strip
+index reduces the candidate set for those registrations. No lookup is
+repeated per animation frame.
+
+These are close cuts, not a free-hanging textile layer. A suit still
+reveals much of the underlying body shape. Extreme blends, reduced
+LODs and large bends can cause trim intersections. The point query
+below separates the undressed reference position from its fitted
+counterpart; neither one is the location of a separate shoe or lapel.
 
 ## Original reference pass
 
@@ -185,9 +231,9 @@ For an exact explanation of an individual point, query the source index,
 import { inspectNative } from "@scenurgy/characters-pack/studio-native";
 
 const inspect = inspectNative({ femininity: 0, asymmetry: 0 });
-const { vertex, position, sliders, weights, expressions } = inspect(8014);
+const { vertex, position, dressed, sliders, weights, expressions } = inspect(8014);
 // Nose: vertex.groups, vertex.region and overlapping vertex.zones.
-// position in metres; sliders = nonzero XYZ travel from min to max,
+// position and dressed (fitted shell) in metres; sliders = nonzero XYZ travel from min to max,
 // other parameters fixed; weights = normalized bone contributions.
 // inspect(7956) is on the left eye rim and has an eyeBlinkLeft offset.
 ```
@@ -198,17 +244,16 @@ as a geometric displacement of the underlying point.
 
 ## Scope and tradeoffs
 
-- The [card](gallery.ts) exposes 134 fields including LOD. It retains the
+- The [card](gallery.ts) exposes 143 fields including LOD. It retains the
   [body proportions](../body/parameters.ts), stature, muscle and fat, source
   blend, skin, hair and headwear, plus the [face controls](../head/parameters.ts).
   Eye size, spacing, tilt, lid opening/fold, jaw, chin, cheeks, nose width,
   length, tip and bridge, mouth size/position and lip volume move the source
   itself. Iris size and brow thickness affect the fitted inserts.
-- Apparel is a close-fitting surface finish, not a simulated garment:
-  tank/tee/long sleeves and shorts/trousers with independent colours. No
-  outerwear, gloves, footwear, tie, garment fit,
-  or third-party wardrobe in this experiment. Use the ordinary Human
-  or Species for those. The neckline is simplified. Buzz cuts and bobs may
+- The native card retains the standard Human field keys with **clothed**
+  top/bottom choices. It does **not** install the production equipment-layer
+  compositor. Use the ordinary Human or Species for third-party wearables.
+  The neckline is simplified. Buzz cuts and bobs may
   cross the scalp or ears, especially with extreme skull and ear shapes.
 - Chromium/Babylon HD, 720×405. The second visual pass replaced a stepped
   collar with the actual collar loop and a hard lip paint cut with a feathered

@@ -20,42 +20,29 @@ function optics(base: ReturnType<typeof palette>) {
   return { ...base, [finish("sclera")]: { rgb: 0xcbbdb0, roughness: 0.36 } };
 }
 
-// Unsupported cuts stay on the production card. Avoid displaying dead
-// sliders or silently rendering the old procedural body as a substitute.
-const omitted = new Set([
-  "gloves",
-  "gloveColor",
-  "neckwear",
-  "shirtColor",
-  "tieColor",
-  "shoes",
-  "shoeColor",
-  "trimColor",
-  "fit",
-]);
-
 /** @param fields - Shared controls from the Human editor.
- * @returns An independent, lazy native topology experiment. */
+ * @returns A separate, clothed native topology experiment. All field
+ * keys stay editable, but do not offer a bare torso or underwear study. */
 export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
-  const controls = [...fields, ...nativeFields]
-    .filter((field) => !omitted.has(field.key))
-    .map((field) => {
-      if (field.kind === "select" && (field.key === "top" || field.key === "bottom")) {
-        const cuts = field.key === "top" ? ["tank", "tee", "longSleeve"] : ["shorts", "trousers"];
-        return { ...field, options: field.options.filter((o) => cuts.includes(o.value)) };
-      }
-      if (field.key === "topColor" || field.key === "bottomColor") {
-        const { visibleWhen, ...control } = field;
-        if (visibleWhen) return control;
-      }
-      return field;
-    });
+  const controls = [...fields, ...nativeFields].map((field) => {
+    if (field.kind === "select" && (field.key === "top" || field.key === "bottom"))
+      return {
+        ...field,
+        options: field.options.filter((o) => o.value !== "none" && o.value !== "briefs"),
+      };
+    if (field.key === "topColor" || field.key === "bottomColor" || field.key === "fit") {
+      const { visibleWhen, ...control } = field;
+      if (visibleWhen) return control;
+    }
+    return field;
+  });
   const example = (name: string, description: string, patch: Partial<Species>): GalleryPreset => {
     const input: GalleryValues = {
       lod: "near",
       ...speciesDefaults,
       asymmetry: 0,
       bottom: "shorts",
+      shoes: "none",
       ...patch,
     };
     return {
@@ -75,7 +62,7 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
     name: "Human · Studio mesh",
     category: "Characters",
     description:
-      "Experimental native Studio topology. Edit faces, blend humanoid profiles, and test Scenurgy motion. Fitted sportswear only.",
+      "Experimental native Studio topology. Edit faces, blend humanoid profiles, and test Scenurgy motion. Fitted layers, no loose cloth.",
     tags: ["Human", "Studio", "Anatomy", "Native", "Rig", "Человек", "Персонаж"],
     fields: controls,
     rigged: true,
@@ -196,12 +183,92 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
         accentColor: 0x492c25,
         topColor: 0x354951,
       }),
+      example("Field kit", "Work boots and full gloves; hand animation remains live.", {
+        femininity: 0.16,
+        hair: "crop",
+        top: "longSleeve",
+        bottom: "trousers",
+        topColor: 0x454d3d,
+        bottomColor: 0x3d4650,
+        gloves: "full",
+        gloveColor: 0x6a4833,
+        shoes: "boots",
+        shoeColor: 0x613e27,
+        trimColor: 0x282222,
+      }),
+      example("Street runner", "Contrast laces, trainers and fingerless gloves.", {
+        femininity: 0.81,
+        hair: "bun",
+        top: "tank",
+        bottom: "shorts",
+        topColor: 0x85424b,
+        bottomColor: 0x384354,
+        gloves: "fingerless",
+        gloveColor: 0x293243,
+        shoes: "sneakers",
+        shoeColor: 0x863b3e,
+        trimColor: 0xdddacf,
+      }),
+      example("Slate", "Contrast shirt, lapels, tie, slacks and Oxfords.", {
+        femininity: 0.07,
+        hair: "swept",
+        hairColor: 0x453028,
+        browColor: 0x573c31,
+        top: "suit",
+        bottom: "slacks",
+        topColor: 0x354053,
+        shirtColor: 0xe4eaed,
+        tieColor: 0x842f37,
+        neckwear: "tie",
+        bottomColor: 0x333b48,
+        shoes: "oxfords",
+        shoeColor: 0x36231c,
+        fit: 0.53,
+      }),
+      example("Pearl grey", "Open dress collar and pressed trousers.", {
+        femininity: 0.98,
+        hair: "bun",
+        hairColor: 0x342821,
+        browColor: 0x523931,
+        top: "dressShirt",
+        bottom: "slacks",
+        topColor: 0xb9cfde,
+        bottomColor: 0x353746,
+        shoes: "oxfords",
+        shoeColor: 0x342720,
+        fit: 0.57,
+      }),
+      example("Rider", "A fitted zip jacket with denim and a short glove.", {
+        femininity: 0.54,
+        hair: "crop",
+        hairColor: 0x6a402d,
+        top: "jacket",
+        bottom: "jeans",
+        topColor: 0x683a2d,
+        bottomColor: 0x365176,
+        gloves: "fingerless",
+        shoes: "boots",
+        shoeColor: 0x432e29,
+        fit: 0.43,
+      }),
+      example("Transit", "Padded bomber, high-tops and denim.", {
+        femininity: 0.23,
+        hair: "fade",
+        hairColor: 0x1b181d,
+        top: "bomber",
+        bottom: "jeans",
+        topColor: 0x465c44,
+        bottomColor: 0x343a49,
+        shoes: "highTops",
+        shoeColor: 0x61324a,
+        fit: 0.72,
+      }),
     ],
     async build(values) {
       const { lod, ...input } = values,
         level = ["near", "mid", "far"].indexOf(String(lod));
       if (level < 0) throw Error("Invalid native detail");
-      const raw = nativeInput({ ...input, shoes: "none" });
+      const raw = nativeInput(input);
       const mixed = nativeFields.some(
         ({ key }) =>
           raw[key as keyof typeof mixDefaults] !== mixDefaults[key as keyof typeof mixDefaults],

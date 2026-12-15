@@ -6,6 +6,7 @@ import { decodeSpecies, SpeciesBuilder } from "../../species/builder";
 import { resolveSpecies, speciesOperation, type Species } from "../../species/parameters";
 import { nativeFields, nativeInput } from "./mix";
 import { nativeDraft } from "./surface";
+import { drape } from "./fashion";
 
 import { atlas, read } from "./atlas";
 import { Sculpt } from "./sculpt";
@@ -13,6 +14,7 @@ import { Portrait } from "./portrait";
 import { skin } from "./rig";
 
 export { atlas, Sculpt };
+export { drape };
 
 /** @param pin - Independent comparison digest. @returns A Species worker
  * that uses the identical ancestry resolver, with a direct cage as its draw. */
@@ -79,6 +81,7 @@ export function inspectNative(input: Partial<Species> = {}) {
     return {
       vertex,
       position: shape.position(vertex),
+      dressed: drape(shape, vertex),
       sliders,
       weights: read(weights, id),
       expressions: face.actions(vertex),

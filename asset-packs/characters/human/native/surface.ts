@@ -2,8 +2,11 @@ import { bodyPigment } from "../../species/body";
 import { Draft, type Mesh, type Skin, type V } from "../mesh";
 import { smooth, type Level } from "../body/frame";
 import type { Human } from "../parameters";
-import { atlas, read, type Triangle } from "./atlas";
+import { atlas, finger, read, type Triangle } from "./atlas";
 import { growth } from "./growth";
+import { bottomCut, sleeveCut } from "../body/parameters";
+import { drape, fashion } from "./fashion";
+import { glove, wardrobe } from "./wear";
 import { Sculpt } from "./sculpt";
 import { bind, skin } from "./rig";
 import { Portrait, portrait } from "./portrait";
@@ -17,10 +20,10 @@ function paint(id: string, p: Human) {
     id === "chest" ||
     id === "waist" ||
     (id.endsWith("UpperArm") && p.top !== "tank") ||
-    (id.endsWith("Forearm") && p.top === "longSleeve")
+    (id.endsWith("Forearm") && sleeveCut(p) === "long")
   )
     return "shirt";
-  if (id === "pelvis" || id.endsWith("Thigh") || (id.endsWith("Shin") && p.bottom === "trousers"))
+  if (id === "pelvis" || id.endsWith("Thigh") || (id.endsWith("Shin") && bottomCut(p) === "long"))
     return "pants";
 
   if (id === "oralCavity") return "recess";
@@ -102,7 +105,7 @@ export function nativeDraft(p: Human) {
     const v = read(bindings, id);
     let record = mapped.get(id);
     if (!record) {
-      record = { pos: f.position(v), offsets: face.actions(v) };
+      record = { pos: drape(f, v), offsets: face.actions(v) };
       mapped.set(id, record);
     }
     const blush = p.complexion * ((v.zones.cheek ?? 0) + 0.55 * (v.zones.nose ?? 0));
@@ -155,18 +158,44 @@ export function nativeDraft(p: Human) {
     return index;
   }
   for (const [id, faces] of regions(0)) {
+    // The real shaft takes over below the source ankle loop. Never
+    // leave a second foot or pickable toe inside a closed shoe.
+    if (p.shoes !== "none" && id.includes("Foot")) continue;
+    const leather = glove(id, p);
     const [type, parent] = owner(id);
     const last = regions(2).has(id) ? 2 : regions(1).has(id) ? 1 : 0;
     const datum = joints.get(id) ?? f.position(read(bindings, read(faces, 0).corners[0]));
-    d.part(id, type, parent, datum, paint(id, p), last, (m, l) => {
-      const triangles = regions(l).get(id);
+    // Cut the short glove along the actual first phalanx edge loops.
+    // Both sides keep the same joint array and source position. The
+    // covered band is separately selectable without a hidden finger.
+    const short = p.gloves === "fingerless" && finger(read(faces, 0).group) !== undefined;
+    const draw = (m: Mesh, level: Level, band = false) => {
+      const triangles = regions(level).get(id);
       if (!triangles) throw Error("Incomplete native surface " + id);
       for (const {
         corners: [a, b, c],
-      } of triangles)
+        group,
+      } of triangles) {
+        if (short && (finger(group)?.link === 1) !== band) continue;
         m.tri(vertex(m, a), vertex(m, b), vertex(m, c));
-    });
+      }
+    };
+    d.part(id, leather ?? type, parent, datum, leather ? "glove" : paint(id, p), last, draw);
+    if (short)
+      d.part(
+        id + ".wrap",
+        type === "Thumb" ? "GloveThumb" : "GloveFinger",
+        id,
+        datum,
+        "glove",
+        last,
+        (m, l) => {
+          draw(m, l, true);
+        },
+      );
   }
+  wardrobe(d, f, at);
+  fashion(d, f, () => (weights ??= skin(f)));
   portrait(d, face);
   if (f.traits) growth(d, f, f.traits, at, () => (weights ??= skin(f)));
   return d;

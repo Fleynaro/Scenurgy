@@ -34,7 +34,7 @@ function claws(d: Draft, fit: Sculpt, gain: number, at: (id: string) => V) {
   for (const [part, refs] of (pads ??= tips())) {
     const side = part.startsWith("left") ? 1 : -1;
     const toe = part.includes("Foot.");
-    if (toe && fit.p.shoes !== "none") continue;
+    if (toe ? fit.p.shoes !== "none" : fit.p.gloves === "full") continue;
     const bone = toe ? prefix(side) + "Toes" : part + "3";
     const points = refs.map((v) => fit.position(v));
     let end: V = [0, 0, 0];

@@ -1,6 +1,6 @@
 import { Face } from "../head/frame";
 import type { V, Skin } from "../mesh";
-import { atlas, read, type Triangle } from "./atlas";
+import { atlas, read, type Binding, type Triangle } from "./atlas";
 import type { Sculpt } from "./sculpt";
 
 /** A rest-space registration, not a per-frame ray cast. Preserve the
@@ -29,6 +29,28 @@ const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // All probes here have a finite, authored set of directions and stations,
 // independent of an instance's dimensions, so the worker cache is bounded.
 const anchors = new Map<string, Anchor>();
+// Front cloth panels often require hundreds of rays, yet each can
+// only intersect the triangles crossing its horizontal strip. Index
+// bands lazily once; preserve triangle order at coplanar ties.
+let strips: Map<number, Triangle[]> | undefined;
+/** @param y - Canonical height (mm). @returns Conservative candidate list. */
+function band(y: number) {
+  const cell = (h: number) => Math.floor(h / 24);
+  if (!strips) {
+    strips = new Map();
+    const { bindings, faces } = atlas();
+    for (const face of faces(0)) {
+      const yy = face.corners.map((index) => read(bindings, index).male[1]);
+      const end = cell(Math.max(...yy));
+      for (let k = cell(Math.min(...yy)); k <= end; k++) {
+        const list = strips.get(k) ?? [];
+        list.push(face);
+        strips.set(k, list);
+      }
+    }
+  }
+  return strips.get(cell(y)) ?? [];
+}
 /** @param origin - Inside the canonical neutral surface in millimetres.
  * @param axis - Fixed outward ray. @param region - Optional part filter.
  * @returns Outermost intersected triangle with durable coordinates. */
@@ -40,7 +62,7 @@ function register(origin: V, axis: V, region?: string): Anchor {
   const at = (id: number) => read(bindings, id).male;
   let best = 0,
     hit: Anchor | undefined;
-  for (const { corners, region: part } of faces(0)) {
+  for (const { corners, region: part } of axis[1] ? faces(0) : band(origin[1])) {
     if (region && part !== region) continue;
     const a = at(corners[0]),
       b = at(corners[1]),
@@ -76,10 +98,20 @@ function register(origin: V, axis: V, region?: string): Anchor {
 /** @param fit - Current posed-shape mapping, before animation.
  * @param origin - Canonical fixed anchor origin in mm. @param axis - Ray.
  * @param region - Restrict to one anatomical owner if neighboring parts overlap.
+ * @param finish - Optional drape over the same source vertices.
  * @returns A point on the deformed cage in metres, not on a proxy head. */
-export function anchored(fit: Sculpt, origin: V, axis: V, region?: string): V {
+export function anchored(
+  fit: Sculpt,
+  origin: V,
+  axis: V,
+  region?: string,
+  finish?: (f: Sculpt, v: Binding) => V,
+): V {
   const { corners, weights } = register(origin, axis, region);
-  const point = (i: number) => fit.position(read(atlas().bindings, i));
+  const point = (i: number) => {
+    const v = read(atlas().bindings, i);
+    return finish ? finish(fit, v) : fit.position(v);
+  };
   const a = point(corners[0]),
     b = point(corners[1]),
     c = point(corners[2]);

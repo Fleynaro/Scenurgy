@@ -5,7 +5,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { faceChannels, defaults } from "@scenurgy/characters-pack";
 import gallery from "@scenurgy/characters-pack/gallery";
 import { studioStock } from "@scenurgy/characters-pack/studio-authoring";
-import { atlas, Sculpt, inspectNative } from "@scenurgy/characters-pack/studio-native";
+import { atlas, Sculpt, drape, inspectNative } from "@scenurgy/characters-pack/studio-native";
 import {
   resolveSpecies,
   speciesParameters,
@@ -317,10 +317,20 @@ it("keeps all edited Near cages facing their own source normals", () => {
       k = read(c, 2) - read(a, 2);
     return [y * k - z * j, z * i - x * k, x * j - y * i] as const;
   };
-  for (const { name, values } of card.presets) {
+  const dressTests = card.presets
+    .filter(({ values }) => ["bomber", "suit", "dressShirt", "jacket"].includes(String(values.top)))
+    .flatMap(({ name, values }) =>
+      [0, 1].flatMap((femininity) =>
+        [0, 1].map((fit) => ({
+          name: name + "/" + String(femininity) + "/" + String(fit),
+          values: { ...values, femininity, fit },
+        })),
+      ),
+    );
+  for (const { name, values } of [...card.presets, ...dressTests]) {
     const fit = sculpt(values);
     const rest = bindings.map((v) => fit.reference(v)),
-      edited = bindings.map((v) => fit.position(v));
+      edited = bindings.map((v) => drape(fit, v));
     for (const {
       corners: [a, b, c],
       region,
@@ -466,6 +476,10 @@ it("fits claws, coat and barbels on both neutral references; covered limbs omit 
 
 it("shares the entire Species control schema and wires every source profile as an editable preset", () => {
   const fields = new Set(card.fields.map((f) => f.key));
+  expect(card.fields).toHaveLength(143);
+  const standard = gallery.find((c) => c.id === "human");
+  if (!standard) throw Error("No primary Human reference");
+  for (const { key } of standard.fields) expect(fields.has(key), key).toBe(true);
   for (const { key } of mixFields) expect(fields.has(key), key).toBe(true);
   for (const id of speciesIds) {
     const profile = card.presets.find(({ values }) => values[id] === 1);
@@ -550,3 +564,98 @@ it("binds grooming to the live Studio head on all LODs without replacing the mou
     }
   }
 }, 60000);
+
+it("plants each shoe on both native ankle supports without an extra foot, and keeps finger articulation", async () => {
+  for (const [i, shoes] of ["sneakers", "highTops", "boots", "oxfords"].entries()) {
+    const full = i >= 2;
+    const recipe = {
+      ...read(card.presets, i % 2).values,
+      shoes,
+      footSize: i % 2,
+      legLength: 1 - (i % 2),
+      gloves: full ? "full" : "fingerless",
+      claws: 1,
+    };
+    for (const lod of ["near", "mid", "far"]) {
+      const model = await card.build(checkedValues(card, { ...recipe, lod }));
+      const names = new Set(
+        model.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]),
+      );
+      const sole = model.meshes.find((m) => m.material.endsWith(".sole"));
+      const glove = model.meshes.find((m) => m.material.endsWith(".glove"));
+      if (!sole?.skin || !glove?.skin || !model.rig) throw Error("Missing bound shoes or gloves");
+      const used = new Set<string>();
+      for (const [idx, weight] of glove.skin.weights.entries()) {
+        if (weight > 0) used.add(read(model.rig.joints, read(glove.skin.indices, idx)).id);
+      }
+      for (const side of ["left", "right"]) {
+        const id = side + "Foot";
+        expect(names.has(id + ".shoe.binding")).toBe(true);
+        expect(names.has(id + ".hallux")).toBe(false);
+        expect(names.has(id + ".shoe.collar")).toBe(shoes === "highTops" || shoes === "boots");
+        expect(names.has(id + ".shoe.welt")).toBe(shoes === "oxfords");
+        expect(names.has(side + "Index.wrap")).toBe(!full);
+        expect(used.has(side + "Hand")).toBe(true);
+        expect(used.has(side + "Index3")).toBe(full);
+        const anchor = model.rig.joints.find((j) => j.id === id)?.at;
+        if (!anchor) throw Error("Native foot support lost");
+        let gap = Infinity,
+          low = Infinity;
+        for (let k = 0; k < sole.positions.length; k += 3) {
+          const y = read(sole.positions, k + 1);
+          low = Math.min(low, y);
+          gap = Math.min(
+            gap,
+            Math.hypot(
+              read(sole.positions, k) - anchor[0],
+              y,
+              read(sole.positions, k + 2) - anchor[2],
+            ),
+          );
+        }
+        expect(low).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThan(1e-6);
+      }
+    }
+  }
+}, 40000);
+
+it("fits working front patterns to the edited chart, not only new dyes", async () => {
+  const sample = async (id: number, patch: Record<string, string | number> = {}) => {
+    const model = await card.build(
+      checkedValues(card, { ...read(card.presets, id).values, ...patch }),
+    );
+    const names = new Set(model.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]));
+    return { model, names };
+  };
+  const { model, names } = await sample(49);
+  for (const part of [
+    "top.shirt",
+    "top.tie",
+    "top.tie.knot",
+    "top.leftLapel",
+    "top.breastPocket",
+    "top.leftPocket.flap",
+  ])
+    expect(names.has(part), part).toBe(true);
+  const other = await sample(49, { neckwear: "none", fit: 0.96 });
+  expect(other.names.has("top.tie")).toBe(false);
+  const cloth = (m: typeof model) => m.meshes.find((s) => s.material.endsWith(".shirt"))?.positions;
+  expect(cloth(model)?.length).toBeGreaterThan(800);
+  expect(cloth(other.model)).not.toEqual(cloth(model));
+  expect(other.model.rig?.joints).toEqual(model.rig?.joints);
+  const { names: shirt } = await sample(50, { neckwear: "tie" });
+  expect(shirt.has("top.tie")).toBe(true);
+  expect(shirt.has("top.leftLapel")).toBe(false);
+  const jacket = await sample(51),
+    bomber = await sample(51, { top: "bomber" });
+  for (const part of ["top.leftPocket", "top.zip.pull", "top.zip"])
+    expect(jacket.names.has(part), part).toBe(true);
+  expect(cloth(jacket.model)).not.toEqual(cloth(bomber.model));
+  const { bindings } = atlas(),
+    chest = bindings.find((v) => v.region === "chest" && v.male[2] > 40 && v.male[1] < 1350);
+  if (!chest) throw Error("No chest sample");
+  const query = inspectNative({ top: "suit", fit: 0.72 })(chest.id);
+  expect(query.position).not.toEqual(query.dressed);
+  expect(query.sliders.some(({ key }) => key === "fit")).toBe(false);
+}, 30000);
