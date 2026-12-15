@@ -16,6 +16,7 @@ import { riverStock } from "./riverside";
 import { shareCourses } from "./courses-share";
 import { spinney, rough } from "./grove";
 import { estateGardenStock } from "./estate-garden";
+import { ribbonPocketStock } from "./ribbon-pocket";
 import type {
   Instance,
   Issue,
@@ -165,6 +166,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   // wing and their graded garden may occupy this reservation.
   if (lot.bank) return riverStock(lot, lot.bank, input.map.seed, pavementRise);
   if (lot.estateGarden) return estateGardenStock(lot, input.map.seed, pavementRise);
+  if (lot.ribbonPocket) return ribbonPocketStock(lot, input.map.seed, pavementRise);
   if (lot.green) return spinney(lot, input.map.seed, pavementRise);
   if (lot.bench) return homestead(lot, input.map.seed, pavementRise) ?? [];
   const options = zoning(lot, pick);

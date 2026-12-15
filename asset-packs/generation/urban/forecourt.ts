@@ -1,4 +1,5 @@
 import { panelTiles } from "./panel";
+import { recessLayout, ribbonRecess } from "./ribbon-recess";
 import { lawnMap } from "./sward";
 import { makeBeveledBox } from "@scenurgy/base-pack";
 import { parseLocalId } from "@scenurgy/contracts";
@@ -18,6 +19,7 @@ export const pavementRise = 0.23;
  * @returns Native graded kerb and paving courses. They are disjoint strips
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
+  if (r.params?.layout === recessLayout) return ribbonRecess(r);
   const {
     width,
     depth,

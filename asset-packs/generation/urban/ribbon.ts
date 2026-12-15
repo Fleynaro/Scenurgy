@@ -4,9 +4,11 @@ import type { Bounds, Surface, XZ } from "../contracts";
 import { boundsOf, dice, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import type { Parcel } from "./frontage";
-import type { District } from "./district";
+import { roadY, type District } from "./district";
 import { address, corners, distance, offset, interpolate, heading } from "./metric";
 import type { RoadPiece } from "./types";
+import { allocate } from "./projection";
+import { ribbonPocketUse } from "./ribbon-pocket";
 
 type Quad = readonly [XZ, XZ, XZ, XZ];
 type Clearance = (
@@ -32,7 +34,7 @@ export function ribbon(
   input: Waterfront,
   surface: Surface,
   clear: Clearance,
-): Parcel[] {
+): { leases: Parcel[]; vacant: Parcel[] } {
   const lines = new Set(
     input.map.features
       .filter(
@@ -43,10 +45,11 @@ export function ribbon(
       )
       .map((f) => f.id),
   );
-  if (!towns.length || !lines.size) return [];
+  if (!towns.length || !lines.size) return { leases: [], vacant: [] };
   const reserved = spatialIndex(plots.map((p) => ({ bounds: p.bounds, value: p.id })));
-  const options: Parcel[] = [];
+  const options: Parcel[] = [], vacant: Parcel[] = [];
   const demand = expand(input.bounds, 32);
+  const pocketSurvey = expand(input.bounds, 64);
   for (const piece of roads) {
     if (piece.classId !== "road" || !lines.has(piece.source)) continue;
     const { links, nodes } = piece.route;
@@ -85,7 +88,17 @@ export function ribbon(
         const urbanity = surface.urbanityAt?.(front) ?? 1;
         if (context.era === "medieval" || density < 0.52 || urbanity < 0.73) continue;
         const id = address(d.zone.id, "ribbon", piece.id, face, k);
-        if (dice(input.map.seed, id + ":occupied") > density * 1.18) continue;
+        const occupied = dice(input.map.seed, id + ":occupied");
+        const skipped = occupied > density * 1.18;
+        if (skipped) {
+          if (!ribbonPocketUse(context) ||
+            occupied > density * 1.18 + 0.11 * (context.urbanDetail ?? 1) ||
+            piece.route.tram?.length || piece.at.y + a.y !== roadY || piece.at.y + b.y !== roadY ||
+            Math.min(distance(start, station), distance(finish, station)) < 10.4 ||
+            k !== Math.floor(count * dice(input.map.seed, address(piece.id, face, "ribbon-pocket")))) continue;
+          const native = allocate(section, context);
+          if (Math.min(native.walkLeft ?? 0, native.walkRight ?? 0) < 1.6) continue;
+        }
         // The entire lease fits inside the existing 32 m survey halo.
         // A second owner can therefore see every grid plot that conflicts
         // even when only the tip of the new footpath crosses its boundary.
@@ -98,7 +111,11 @@ export function ribbon(
         const center = offset(front, yaw, 0, -full / 2);
         const loop = corners(center, yaw, width, full);
         const bounds = boundsOf(loop);
-        if (!touches(bounds, demand)) continue;
+        if (!touches(bounds, skipped ? pocketSurvey : demand)) continue;
+        if (skipped && (width < 19 || input.protectedLand?.(loop) ||
+          [...loop, center, ...[-5.7, -2.2, 2.2, 5.7].map((x) => offset(front, yaw, x, 0))].some(p =>
+            !pointInPolygon(p, d.zone.points) || !ribbonPocketUse(input.contextAt(p))
+          ))) continue;
         if (surface.wetDistance(center) < 27 || (surface.seaDistance?.(center) ?? Infinity) < 48)
           continue;
         if (
@@ -113,8 +130,8 @@ export function ribbon(
           offset(station, yaw, 14, -kerb - full - 1),
         ];
         if (!clear(d, q, loop, bounds, section.width)) continue;
-        options.push({
-          id,
+        (skipped ? vacant : options).push({
+          id: skipped ? address(d.zone.id, "ribbon-pocket", piece.id, face, k) : id,
           source: d.zone.id,
           context,
           at,
@@ -138,7 +155,8 @@ export function ribbon(
           court: false,
           exposed: false,
           ribbon: true,
-          ...(input.landings &&
+          ...(skipped && { ribbonPocket: true }),
+          ...(!skipped && input.landings &&
             context.urbanDetail !== 0 &&
             // First collector bays may host a transit platform; keep
             // their original full-width public boarding reserve.
@@ -163,9 +181,9 @@ export function ribbon(
   // Compare direct neighbours, not an order-dependent greedy chain whose
   // first accepted plot might be beyond this observer's source window.
   const nearby = spatialIndex(options.map((p) => ({ bounds: p.bounds, value: p })));
-  return options.filter(
+  return { leases: options.filter(
     (p) =>
       !reserved(p.bounds).length &&
       !nearby(p.bounds).some((o) => o.corridor !== p.corridor && o.id < p.id),
-  );
+  ), vacant };
 }

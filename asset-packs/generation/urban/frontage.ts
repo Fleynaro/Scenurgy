@@ -8,6 +8,7 @@ import { riverside, type Embankment } from "./riverside";
 import { waysides } from "./wayside";
 import { estateGardens } from "./estate-garden";
 import { ribbon } from "./ribbon";
+import { vacantRibbonPockets } from "./ribbon-pocket";
 import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
 import { boundsOf, dice } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
@@ -61,6 +62,8 @@ export interface Parcel {
   readonly bench?: Bench;
   /** Infill opening onto an existing drawn street, never onto an upper deck. */
   readonly ribbon?: true;
+  /** A skipped ribbon vacancy with two certified public sidewalk mouths. */
+  readonly ribbonPocket?: true;
   /** Protected unbuilt land between low-density homes, not another house. */
   readonly green?: true;
   /** A private gate on its own plot; no adjoining through-walk dedication. */
@@ -549,7 +552,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       }
     });
   }
-  const leases = ribbon(lots, plan.pieces, plan.towns, input, surface, clear);
+  const { leases, vacant } = ribbon(lots, plan.pieces, plan.towns, input, surface, clear);
   lots.push(...leases);
   lots.push(...guildFronts(lots, plan.pieces, plan.towns, input, surface, clear));
   // Drawn corridors have first refusal; a planted interstice is never
@@ -573,7 +576,10 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       p.context.tradition !== "rural-croft" ||
       ruralBearing(p, surface, input.contextAt),
   );
-  if (!plan.fronts.size) return riverside(admitted, plan, input, surface);
+  if (!plan.fronts.size) {
+    const placed = riverside(admitted, plan, input, surface);
+    return placed.concat(vacantRibbonPockets(vacant,placed,input));
+  }
   const view = expand(input.bounds, 32);
   const additions = waysides(admitted, plan.fronts, input, surface, clear, plan.estateFeeders);
   const placed = riverside(
@@ -585,5 +591,6 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   // Retain the full clearance survey but return only current-page land.
   // Including river stock as a blocker preserves its prior priority.
   const survey = admitted.concat(additions, placed.filter((p) => p.bank !== undefined));
-  return placed.concat(estateGardens(survey, plan.fronts, plan.estateFeeders, input, surface, clear));
+  const estate = estateGardens(survey, plan.fronts, plan.estateFeeders, input, surface, clear);
+  return placed.concat(estate, vacantRibbonPockets(vacant,survey.concat(estate),input));
 }
