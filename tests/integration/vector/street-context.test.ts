@@ -57,9 +57,18 @@ describe("Function, not loose props on the walking line", () => {
   });
   it("keeps seating, shelters, planted sockets and controls in context across an actual page seam", async () => {
     async function demand(reverse: boolean) {
-      // The curved district no longer leases a stop on this seam at seed
-      // 99. At 946 the same eastern parcel splits across z=256 again.
-      const g = openVectorGeneration({ ...district, seed: 946 });
+      // The retained -1,2 east collector now passes z=225.05 at
+      // seed 946. Move the whole town, not one prop or the page seam:
+      // the shelter and sign must still split across z=256 by design.
+      const g = openVectorGeneration({
+        ...district,
+        seed: 946,
+        features: district.features.map((f) =>
+          f.kind === "area"
+            ? { ...f, points: f.points.map(({ x, z }) => ({ x, z: z + 30 })) }
+            : f,
+        ),
+      });
       const all: Instance[] = [];
       for (const z of reverse ? [2, 1] : [1, 2]) {
         const result = await g.page({ page: { x: 1, z }, lod: reverse ? 2 : 1 });
@@ -82,8 +91,8 @@ describe("Function, not loose props on the walking line", () => {
     const marker = a.get(group + ":stop"),
       waiting = a.get(group + ":waiting");
     expect(group).toBe(JSON.stringify(["streets", "Core", "parcel", -1, 2, "e", 0]));
-    expect(platform.at.z).toBeCloseTo(253.829, 2);
-    expect(marker?.at.z).toBeCloseTo(256.23, 2);
+    expect(platform.at.z).toBeCloseTo(255.052, 2);
+    expect(marker?.at.z).toBeCloseTo(257.551, 2);
     expect(marker?.params?.symbol).toBe("bus-stop");
     expect(marker?.at.z).toBeGreaterThan(256);
     expect(platform.at.z).toBeLessThan(256);
