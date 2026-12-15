@@ -714,6 +714,38 @@ overlap and are not additive with wall time. The forecast was the same
 4,769,524-byte page in all runs. Neither PSS nor packet traffic establishes
 that retained forecast buffers caused the peaks.
 
-Next test: separate street and lot planning from provider mesh construction
-inside the urban stage. Measure them before caching plans without meshes;
-keep the same handoffs, image check, clipping metric and memory sampler.
+#### Native planning vs. lot stock
+
+Run this opt-in diagnostic from the repository root (no browser needed):
+
+```sh
+npx vitest run --config tools/vector-flight/native.config.mjs
+```
+
+[The probe](../../../tools/vector-flight/native.perf.mjs) calls the public
+generator on the second destination above: Metropolis 321, LOD 2, all nine
+native pages around (4, −1), centre first. It bypasses the browser page
+cache, forecast, external owners, horizon and GPU. The same session runs
+three serial passes. A fresh session with timers bypassed checks the count
+and SHA-256 over ordered pages, IDs, transforms, mesh parts, positions and
+indices. This covers geometry, **not** materials or displayed pixels.
+
+One Linux Node 22.16.0 run (milliseconds summed over the window):
+
+| Pass | Urban | Streets | Frontages | Lot resolver | Resolver / urban |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 5341.0 | 61.6 | 249.4 | 4790.8 | 89.7% |
+| Repeat 1 | 1653.7 | 34.3 | 59.8 | 1417.3 | 85.7% |
+| Repeat 2 | 1744.4 | 30.5 | 55.8 | 1514.5 | 86.8% |
+
+Every measured pass made 321 lot resolver calls and matched the reference
+(1,077 occurrences, geometry hash prefix `9d7f77fe6a57`). All columns are
+within **Urban**, not additional costs. The remainder includes road meshes,
+slot subdivision and placement checks. The `NATIVE` rows give counts and
+inclusive time by class: resolution includes template lookup, provider
+construction, validation and failed attempts. It is not a count of cache
+misses. First use can include lazy imports and compilation. These serial
+times are not browser handoff latencies.
+
+Before caching street plans, measure template hit rate, retained bytes and
+evictions for both buildings and street fixtures. No runtime policy changed.
