@@ -762,7 +762,10 @@ resolver. No change to keys, parameters, generation, detail or draw distance.
 | First | 1,252 / 97 / 16 | 1,253 / 96 / 8 |
 | Each of two repeats | 1,281 / 68 / 68 | 1,320 / 29 / 29 |
 
-At both repeats, the 29 remaining misses were buildings. All passes matched
+On both repeats, the 29 remaining misses were buildings. Peak template
+charge was 16,769,908 → 16,768,210 bytes. The two serial repeats spent
+977 / 894 → 188 / 183 ms inside cache misses, not browser frame times.
+All passes matched
 the 1,077-occurrence native checksum above. A separate payload check also
 matched 90 page results (nine pages, direct and reverse; Metropolis 735
 and 9355, Opposite banks 167, Highland grotto 817 and Seed only 372),
@@ -774,6 +777,8 @@ Use `python3 tools/vector-flight/linux-pss.py node tools/vector-flight/probe.mjs
 with a fresh output directory per run. Local minified esbuild bundles,
 Chromium 134 / SwiftShader, Buffered HD, Metropolis 321, geometry 2,
 extent 1, horizon 5. Four fresh-browser pairs, order AB BA BA AB (A = LRU).
+The first two pairs preceded the optional residency observer and defensive
+empty-map checks; all four used the same ranking, with no browser observer.
 Same poses, 883,518 then 734,584 triangles, second 900 × 409 PNG SHA-256
 `226acab2087a87f884bf774feed84ce11af9944b58b627c903f0426c3534f613`.
 The separate saved-image verification is excluded.
