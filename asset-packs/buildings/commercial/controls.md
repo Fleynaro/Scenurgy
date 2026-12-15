@@ -2,7 +2,7 @@
 
 [Building guide](README.md) · [Input contract](parameters.ts) · [Presets](examples.ts)
 
-The 111 design fields below apply to Asset SDK parameters and gallery drafts. The range limits are inclusive. Slider steps are for editing. Counts, packed colours and booleans are discrete. The model translator uses the same keys and validates the complete draft after each patch.
+The 114 design fields below apply to Asset SDK parameters and gallery drafts. The range limits are inclusive. Slider steps are for editing. Counts, packed colours and booleans are discrete. The model translator uses the same keys and validates the complete draft after each patch.
 
 The gallery adds three fields under Representation. `lod` selects near, mid or far. `cutaway` takes a one-based floor from 1 to 120, or 0 for the exterior. `seed` takes an integer from 1 to 99,999. SDK callers select a numeric level and supply the world seed and feature identity separately. Never include these three gallery controls in construction parameters.
 
@@ -87,7 +87,9 @@ The gallery adds three fields under Representation. `lod` selects near, mid or f
 
 | Key           | Meaning                | Domain                                         | Editor step | Default |
 | ------------- | ---------------------- | ---------------------------------------------- | ----------- | ------- |
-| `groundUse` | Ground floor use | auto, private, retail, hospitality, lobby, service | | `auto` |
+| `groundUse` | Ground floor use | auto, private, retail, hospitality, lobby, service | — | `auto` |
+| `tenant` | Street tenant | auto, bakery, books, market, deli, cafe, bistro, diner, grill | — | `auto` |
+| `galleryVeil` | Gallery screen relief | 0…1 | 0.01 | `0` |
 | `glazing`     | Window area            | 0…1                                            | 0.01        | `0.65`  |
 | `rhythm`      | Bay frequency          | 0…1                                            | 0.01        | `0.5`   |
 | `curtainWall` | Continuous glazing     | 0…1                                            | 0.01        | `0.25`  |
@@ -104,6 +106,8 @@ The gallery adds three fields under Representation. `lod` selects near, mid or f
 | `fins`        | Sun fins               | 0…1                                            | 0.01        | `0.12`  |
 | `bracing`     | Exposed diagonal truss | 0…1                                            | 0.01        | `0`     |
 | `screens`     | Sun screens            | 0…1                                            | 0.01        | `0`     |
+
+The tenant belongs to an occupied ground-floor entrance. A bakery, bookshop, market or deli requires retail; a cafe, bistro, diner or grill requires hospitality. Auto or an incompatible name selects a compatible tenant by entrance seed. The enterprise is a visual programme, not an operating or enterable shop. The host purpose continues to supply the room use on upper storeys. Zero signage means no lettering. Gallery relief instead follows upper-level apertures: zero restores the normal shading system and higher values narrow the openings and raise the lips. The screen never occupies a bridge abutment.
 
 ## Roof and terraces
 

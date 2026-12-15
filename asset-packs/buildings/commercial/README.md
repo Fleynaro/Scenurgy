@@ -4,11 +4,14 @@
 
 ## Try a design
 
-Open **Models → Buildings → Commercial** in the [model library](../../../apps/client/gallery/README.md). Choose **Browse 36 presets** and select a [thumbnail](thumbnails.jpg). The inspector groups [111 editable construction controls](controls.md) by purpose, site, form, style, facade, roof, interior, surfaces and colours. A preset fills a draft. Every field remains editable. Apply the draft with **Regenerate**.
+Open **Models → Buildings → Commercial** in the [model library](../../../apps/client/gallery/README.md). Choose **Browse 36 presets** and select a [thumbnail](thumbnails.jpg). The inspector groups [114 editable construction controls](controls.md) by purpose, site, form, style, facade, roof, interior, surfaces and colours. A preset fills a draft. Every field remains editable. Apply the draft with **Regenerate**.
 
 - Start with **Lantern Arcade**. Set **Geometry detail** to Near and **Cutaway storey** to 2. Inspect the paired banks of six shops on each retained floor, then turn off the lift shaft. A value of 0 restores the exterior. The cut is one-based, including the street level.
 - Start with **Copper Crossing** to see distinct wing heights, a common podium and two elevated links. Raise the twist and mirror the second wing. Straight docking faces remain aligned with the bridge floor.
 - Start with **Helix Exchange**. Hold its seed and colours fixed. Increase the mid-height bulge, reverse the twist, then compare the silhouette with a lens section. The high-rise presets start with empty interiors disabled to keep the recipe compact.
+
+- Start with **Ivory rotunda** and keep its museum use. Switch the plan to a rectangle, use a flat roof and ribbon windows, set the gallery screen relief to 0.8 and turn off the columns. The upper panes now have a folded stone or metal surround. Leave the entrance clear at grade. Compare with the same volume under a vault, with relief 0 and columns 0.7.
+- For a restaurant under a hotel, set Ground floor use to **hospitality**, Street tenant to **bistro**, Entrance sign to 0.85, Street display glazing to 0.8, Shop awnings to 0.7, and Colonnade to 0. Keep the hotel as the host use. Switch to **retail** with **books** for a neighbourhood shop. The [city study](../../generation/resolver/civic.md) explains which plots can receive each use.
 
 The [gallery descriptor](gallery.ts) passes the same schema to the per-model prompt translator. For example, ask for a four-storey hotel with a glazed atrium, an open lobby, two rooms per bank above it, Gothic arches and a second-storey cut. One possible patch follows. The [relay test](../../../tests/unit/commercial-gallery.test.ts) verifies the contract and rejects invalid patches offline. A configured external provider remains responsible for the language interpretation.
 
@@ -131,3 +134,9 @@ storey type. The distant representation repeats that regular module on
 one trapezoid per face. It omits the door, balcony projections, individual
 partition stops and the shape of corner returns. No extra triangle per
 window or texture per building is needed.
+
+## Entrance review in Metropolis
+
+![Street-level comparison: the previous blank entrance and bedroom windows, a signed grill with dining tables, a folded museum facade and the grill at night](civic-street.jpg)
+
+Babylon WebGL2, HD materials and native Far geometry (LOD 2), four uncropped 960 × 540 views. The top row compares the same street, camera and hour before and after the change. The bottom row shows a museum on another block and the same grill at 23:00. Restaurant tables, displays and mixed lighting behind these windows are optical rooms, not accessible interiors. See the [plot and address audit](../../generation/resolver/civic.md) for the sampling method.
