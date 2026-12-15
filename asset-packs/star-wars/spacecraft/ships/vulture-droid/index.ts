@@ -1,3 +1,6 @@
+import type { GalleryBuilder, GalleryGeometryQuality as Quality } from "@scenurgy/asset-sdk";
+import { withStance } from "./stance";
+import { neck } from "./hardware";
 import type { Vec3 } from "@scenurgy/contracts";
 import { card, type Level } from "../../../shared/deck-vehicle/controls";
 import { fabricate } from "../../../shared/deck-vehicle/fabricate";
@@ -14,8 +17,17 @@ export { vultureDroidDefaults, decodeVultureDroid, type VultureDroidControls } f
 export class VultureDroidBuilder {
   /** @param id - Stable occurrence prefix. @param at - Deck datum in metres.
    * @param yaw - +Y radians. @param lod - Requested geometry detail.
-   * @param patch - Independent geometry and finish controls. */
-  build(id: string, at: Vec3, yaw = 0, lod: Level = 0, patch: Partial<VultureDroidControls> = {}) {
+   * @param patch - Independent geometry and finish controls.
+   * @param quality - Render-only geometry budget. The fixed deck contact
+   * and every articulation datum are independent of this choice. */
+  build(
+    id: string,
+    at: Vec3,
+    yaw = 0,
+    lod: Level = 0,
+    patch: Partial<VultureDroidControls> = {},
+    quality: Quality = "standard",
+  ) {
     const p = decodeVultureDroid({ ...patch, lod });
     return fabricate(
       id,
@@ -25,9 +37,10 @@ export class VultureDroidBuilder {
       droid,
       { size: [p.span, p.height + p.standHeight, p.length], nominal: [5.75, 1.86, 6.96] },
       (m) => {
-        lobes(m);
-        airfoil(m);
-        head(m);
+        lobes(m, quality);
+        airfoil(m, quality);
+        neck(m);
+        head(m, quality);
       },
     );
   }
@@ -37,12 +50,25 @@ export const placeVultureDroid = vehicle.build.bind(vehicle);
 export const buildVultureDroid = (lod: Level = 0, overrides: Partial<VultureDroidControls> = {}) =>
   placeVultureDroid("vulture", [0, 0, 0], 0, lod, overrides);
 
-export const vultureDroidGallery = card<VultureDroidControls>(
+/** @param lod - Distance representation. @param patch - Editor recipe.
+ * @param quality - Optional close inspection budget.
+ * @returns Mounted actuator only on the standalone card. This keeps the
+ * decorative Invisible Hand occurrence a static, namespaced deck build. */
+async function inspect(
+  lod: Level,
+  patch: Partial<VultureDroidControls>,
+  quality: Quality = "standard",
+) {
+  const p = decodeVultureDroid({ ...patch, lod });
+  return withStance(await placeVultureDroid("vulture", [0, 0, 0], 0, lod, p, quality), p);
+}
+
+const gallery = card<VultureDroidControls>(
   {
     id: "vulture-droid",
     name: "Vulture Droid · Droid Starfighter",
     description:
-      "A stationary bronze airframe with four independent split wing shells and a tapered, enamelled ovoid.",
+      "Transform the four split wings into planted legs and raise the sensor head on a nested mast.",
     tags: [
       "Star Wars",
       "Vulture Droid",
@@ -50,13 +76,42 @@ export const vultureDroidGallery = card<VultureDroidControls>(
       "Invisible Hand",
       "Separatist",
       "Spacecraft",
+      "Walker",
     ],
   },
   droidControls,
   [
-    ["Invisible Hand", "Parked low on a bronze pair of split wings.", {}],
     [
       "Separatist blue",
+      "Indigo split shells, silver pennants and a chequered transverse foil.",
+      {
+        shellTint: 0x395489,
+        trimTint: 0xb4c4da,
+        jointTint: 0x495062,
+        strutTint: 0x727d92,
+        lightTint: 0xff244c,
+        markings: 3,
+      },
+    ],
+    [
+      "Trade Federation",
+      "Sand lacquer with dark copper bands and a warm, plain crown.",
+      {
+        shellTint: 0xb18c5e,
+        trimTint: 0x45352b,
+        jointTint: 0x94836d,
+        strutTint: 0x857561,
+        lightTint: 0xff3042,
+        markings: 0,
+        gloss: 0.55,
+        wear: 0.38,
+        lip: 0.16,
+        bodyStripe: 0.34,
+      },
+    ],
+    ["Invisible Hand", "Burnished bronze with a low, unmarked split wing.", {}],
+    [
+      "Slate patrol",
       "Deep blue split shells with silver panel breaks, narrower gap.",
       {
         shellTint: 0x546e88,
@@ -73,6 +128,9 @@ export const vultureDroidGallery = card<VultureDroidControls>(
       "Cool nacre wing and wide chocolate midline on low supports.",
       {
         shellTint: 0xd4b66a,
+        jointTint: 0x7d7164,
+        strutTint: 0x9e917b,
+        markings: 2,
         trimTint: 0x534439,
         bodyStripe: 0.43,
         span: 6.3,
@@ -94,5 +152,14 @@ export const vultureDroidGallery = card<VultureDroidControls>(
       },
     ],
   ],
-  buildVultureDroid,
+  inspect,
 );
+
+export const vultureDroidGallery: GalleryBuilder = {
+  ...gallery,
+  geometryQuality: true,
+  buildGeometry(values, { geometryQuality }) {
+    const p = decodeVultureDroid(values as Partial<VultureDroidControls>);
+    return inspect(p.lod as Level, p, geometryQuality);
+  },
+};

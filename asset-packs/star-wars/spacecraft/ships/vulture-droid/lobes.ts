@@ -1,3 +1,6 @@
+import type { GalleryGeometryQuality as Quality } from "@scenurgy/asset-sdk";
+import { sleeve, tine } from "./hardware";
+import { bearings } from "./stance";
 import type { Vec3 } from "@scenurgy/contracts";
 import { curve, side, fore, type Skin, type Frame, shift } from "../../../shared/deck-vehicle/skin";
 import { stand } from "../../../shared/deck-vehicle/stand";
@@ -8,9 +11,10 @@ type Kit = Skin<Params>;
 /** @param m - Checked model writer. @param sign - Port (−1) or starboard.
  * @param k - Upper (+1) or lower (−1) shell. Each shell is a real half
  * superellipse, not one thick capsule: the dark through-gap at either end
- * is part of the silhouette. Narrow panel boundaries are longitudinal
+ * is part of the silhouette.
+ * @param quality - Near tessellation budget. Axial cuts are also panel
  * stations so a worn paint break cannot float off its curved surface. */
-function vane(m: Kit, sign: number, k: number) {
+function vane(m: Kit, sign: number, k: number, quality: Quality) {
   const p = m.p,
     d = p.length / 2,
     h = p.height / 2,
@@ -19,8 +23,9 @@ function vane(m: Kit, sign: number, k: number) {
     y = p.standHeight + h,
     gap = p.cleft * h;
   const name = (sign < 0 ? "port" : "starboard") + (k < 0 ? ".lower" : ".upper");
-  const sides = m.lod === 0 ? 14 : m.lod === 1 ? 8 : 4;
-  const grid = m.lod === 0 ? 16 : m.lod === 1 ? 10 : 6;
+  const arc = { eco: 10, standard: 16, high: 22, ultra: 32 }[quality];
+  const sides = m.lod === 0 ? arc : m.lod === 1 ? 10 : 6;
+  const grid = m.lod === 0 ? arc + 2 : m.lod === 1 ? 12 : 8;
   const cuts = new Set<number>([-1, 0, 1]);
   for (let i = 1; i < grid; i++) cuts.add((2 * i) / grid - 1);
   // Close break lines are merged at coarser levels to avoid needle strips.
@@ -35,11 +40,34 @@ function vane(m: Kit, sign: number, k: number) {
     for (const f of [-0.97, -0.93, -0.906, 0.907, 0.942, 0.975]) {
       if (Array.from(cuts).every((a) => Math.abs(a - f) > 0.014)) cuts.add(f);
     }
+  // A continuous stripe cut moves along the surface, never above it. Each
+  // pennant is a tapered enamel wedge between a skew seam and a straight
+  // one, repeated at a measured pitch. Keep the reserved band clear of the
+  // nearest extreme aft stripe (0.29 - 0.047). Identical in all three LODs.
+  const left = -0.21,
+    right = 0.25;
+  const pitch = (right - left) / Math.max(1, p.markings);
+  if (p.markings) {
+    for (const t of cuts) if (t > left - 0.01 && t < right + 0.01) cuts.delete(t);
+    for (let i = 0; i < p.markings; i++) {
+      cuts.add(left + i * pitch);
+      cuts.add(left + (i + 0.5) * pitch);
+    }
+    cuts.add(right);
+  }
   const z = Array.from(cuts).sort((u, v) => u - v);
-  const radius = (t: number) => 0.115 + 0.885 * Math.pow(Math.max(0, 1 - t * t), p.fullness * 0.82);
+  const radius = (t: number) => 0.066 + 0.934 * Math.pow(Math.max(0, 1 - t * t), p.fullness * 1.1);
   const level = (t: number) => y + k * gap * (1 - (1 - p.taper) * Math.abs(t));
   const cap = h - gap - 0.027;
-  const at = (t: number, i: number): Vec3 => {
+  const at = (station: number, i: number): Vec3 => {
+    const band = (station - left) / pitch;
+    const v = sign > 0 ? i / sides : 1 - i / sides;
+    const diagonal =
+      p.markings && station > left && station < right && Math.abs((band % 1) - 0.5) < 0.001;
+    // The 8% margin prevents collapse at the tip of each wedge.
+    const t = diagonal
+      ? station + pitch * 0.42 * Math.max(-1, Math.min(1, (v - 0.31) * 5))
+      : station;
     const a = (Math.PI * i) / sides;
     return [
       x + w * curve(Math.cos(a), p.crown) * radius(t),
@@ -74,7 +102,8 @@ function vane(m: Kit, sign: number, k: number) {
     const t = (a + b) * 0.5,
       tip = Math.abs(t) > 0.882;
     const band = Math.abs(t - (t < 0 ? -p.aftStripe : p.stripe)) < 0.046;
-    const plate = t < -0.19 ? "shell" : t > 0.24 ? "detail" : "faded";
+    const plate = t < -0.42 ? "detail" : t > 0.26 ? "faded" : "shell";
+    const cell = (t - left) / pitch;
     m.partId(name + ".well", "well");
     m.face(
       tip ? "inset" : band ? "strut" : "dark",
@@ -86,12 +115,33 @@ function vane(m: Kit, sign: number, k: number) {
     );
     for (let j = 0; j < sides; j++) {
       const chord = (j + 0.5) / sides;
-      const edge = chord < p.lip || chord > 1 - p.lip,
-        stripe = chord > 0.44 && chord < 0.61;
-      const dark = tip || edge || stripe;
-      const paint: Paint = band ? (edge ? "joint" : "trim") : dark ? "inset" : plate;
-      const part = band ? (t > 0 ? ".fore" : ".aft") : edge ? ".lip" : tip ? ".cap" : "";
-      m.partId(name + part, band ? "rib" : edge ? "edge" : tip ? "case" : "vane");
+      const outside = sign > 0 ? chord : 1 - chord;
+      const edge = outside < p.lip || outside > 1 - p.lip;
+      const wedge =
+        cell > 0 && cell < p.markings && cell % 1 > 0.5 && outside >= p.lip && outside < 0.54;
+      const paint: Paint = wedge
+        ? "trim"
+        : band
+          ? edge
+            ? "joint"
+            : "strut"
+          : edge
+            ? "dark"
+            : tip
+              ? "strut"
+              : plate;
+      const part = wedge
+        ? ".pennant" + String(Math.floor(cell))
+        : band
+          ? t > 0
+            ? ".fore"
+            : ".aft"
+          : edge
+            ? ".lip"
+            : tip
+              ? ".cap"
+              : "";
+      m.partId(name + part, wedge ? "mark" : band ? "rib" : edge ? "edge" : tip ? "case" : "vane");
       m.face(
         paint,
         [Math.cos(chord * Math.PI), k * Math.sin(chord * Math.PI), 0],
@@ -116,6 +166,9 @@ function vane(m: Kit, sign: number, k: number) {
     m.ring("dark", lens, [r * 1.35, r * 0.84, 0], [0, 0, 0], n);
     m.partId(name, "vane");
   }
+  tine(m, name, x, k);
+  sleeve(m, name, sign, k);
+  m.partId(name, "vane");
   // Preserve the negative space between the lobes in the physical outline
   // too. Four fixed samples per half capture taper independently of LOD.
   for (let j = 0; j < 8; j++) {
@@ -153,44 +206,36 @@ function flange(m: Kit, frame: Frame, name: string) {
     }
   }
 }
-/** @param m - Occurrence. Each connector touches both lobes and the
- * cross-body fairing. Support dimensions and spacing follow the actual
- * lobe roots rather than the camera or a nominal triangular footprint. */
-export function lobes(m: Kit) {
+/** @param m - Current occurrence. @param quality - Near contour budget.
+ * The tucked side of the transverse fairing leaves the swing paths clear.
+ * The solid boss sits inboard; only the concentric shaft projects through
+ * the moving parts. Display posts are separate, optional ground fixtures. */
+export function lobes(m: Kit, quality: Quality) {
   const { p } = m;
+  const { y, z } = bearings(p);
   for (const sign of [-1, 1]) {
     const name = sign < 0 ? "port" : "starboard";
-    const x = (sign * (p.span - p.lobeWidth)) / 2,
-      y = p.height / 2 + p.standHeight;
+    const w = p.lobeWidth,
+      x = (sign * (p.span - w)) / 2;
     m.partId(name, "pod");
     m.box(
-      [x, y, 0],
-      [p.lobeWidth * 0.694, p.height * p.cleft + 0.185, p.length * 0.143],
-      "inset",
+      [x - sign * w * 0.565, y, z],
+      [w * 0.28, p.height * 0.205, p.length * 0.087],
+      "joint",
       true,
     );
-    for (const k of [-1, 1]) vane(m, sign, k);
     m.partId(name + ".bridge", "root");
     m.box(
-      [x - sign * p.lobeWidth * 0.227, y, 0.046],
-      [p.lobeWidth * 0.59, p.height * 0.209, p.length * 0.207],
-      "trim",
+      [x - sign * w * 0.37, y, z],
+      [w * 0.65, p.height * 0.117, p.length * 0.05],
+      "strut",
       true,
     );
-    flange(m, side([x + sign * p.lobeWidth * 0.35, y, 0], sign), name);
-    const count = m.lod === 2 ? 0 : m.lod === 1 ? Math.min(4, p.ventCount) : p.ventCount;
-    if (count > 0) {
-      m.partId(name + ".vent", "grille");
-      for (const j of [-1, 1])
-        for (let i = 0; i < count; i++)
-          m.box(
-            [x, y + p.cleft * p.height * 0.84 * ((i + 0.5) / count - 0.5), j * p.length * 0.083],
-            [p.lobeWidth * 0.527, (p.cleft * p.height * 0.32) / count, p.length * 0.033],
-            "strut",
-          );
-    }
-    // A nine-centimetre shoe overlaps even the tapered, sampled
-    // physical root at the tallest and narrowest design settings.
-    stand(m, name + ".pad", x, 0, 0.312, 0.73, 0.09);
+    flange(m, side([x - sign * w * 0.46, y, z], sign), name);
+    for (const k of [-1, 1]) vane(m, sign, k, quality);
+    // Low flight skids swing with the lower shell, never hovering behind
+    // after unfolding. The optional tall inspection jig stays on the deck.
+    const pad = name + (p.standHeight > 0 ? ".pad" : ".lower.pad");
+    stand(m, pad, x, 0, 0.312, 0.73, 0.09);
   }
 }
