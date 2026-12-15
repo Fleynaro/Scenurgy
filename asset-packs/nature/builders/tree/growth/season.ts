@@ -19,6 +19,7 @@ export function treeSeason(season?: TreeSeason): TreeSeasonSample | undefined {
   const winter = read(season.winter),
     snow = read(season.snow);
   if (winter || snow) return { winter, snow };
+  return undefined;
 }
 
 /** The stock has no evergreen taxonomy. For the temperate-world policy,
