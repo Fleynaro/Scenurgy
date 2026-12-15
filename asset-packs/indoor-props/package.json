@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./period-lights": "./lighting/period-lights/index.ts",
+    "./period-lights/profile": "./lighting/period-lights/profile.ts",
     "./wall-sconce-mount": "./lighting/wall-sconce/mount.ts",
     "./gallery": "./gallery.ts",
     "./home": "./home/gallery.ts",

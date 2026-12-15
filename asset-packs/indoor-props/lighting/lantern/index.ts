@@ -1,5 +1,5 @@
 import { article } from "../../technical/builder";
-import { turn } from "../../technical/mesh";
+import { lanternCase } from "./housing";
 
 /** Indoor carry lantern with enclosed glazing, separate burner, cast frame, vented roof and bail. The recipe uses right-handed millimetres, +Y up.
  * Presets below are complete, editable combinations after common defaults are applied. */
@@ -65,62 +65,8 @@ export default article({
     ],
   ],
   make(g, p) {
-    const { width: w, depth: d, height: h, post: t, roof, bail, crossbars, ventCount } = p;
-    g.box("frame.plinth", "shell", [0, 12, 0], [w + 9, 24, d + 9], 4);
-    g.box("frame.top", "shell", [0, h + 32, 0], [w + 12, 19, d + 12], 4);
-    for (const side of [-1, 1]) {
-      for (const s of [-1, 1])
-        g.box(
-          "frame.post" + String(side) + "s" + String(s),
-          "shell",
-          [(side * (w - t)) / 2, h / 2 + 23, (s * (d - t)) / 2],
-          [t, h + 3, t],
-          2,
-        );
-      g.box(
-        "pane.front" + String(side),
-        "glass",
-        [0, h / 2 + 23, (side * (d - t)) / 2],
-        [w - 2 * t, h, 2],
-      );
-      g.box(
-        "pane.side" + String(side),
-        "glass",
-        [(side * (w - t)) / 2, h / 2 + 23, 0],
-        [2, h, d - 2 * t],
-      );
-      for (let i = 0; i < crossbars; i++) {
-        const y = 23 + (h * (i + 1)) / (crossbars + 1);
-        g.box(
-          "guard.side" + String(side) + "rail" + String(i),
-          "shell",
-          [0, y, (side * d) / 2],
-          [w, 5, 4],
-          0.8,
-          1,
-        );
-      }
-    }
-    // Physical height includes the frame and independently controlled vent stack.
-    const top = h + 39 + roof,
-      r = Math.min(w, d);
-    g.rod("hood.cap", "shell", [0, h + 39, 0], [0, top, 0], r * 0.61, r * 0.26);
-    g.rod("hood.band", "accent", [0, top - 15, 0], [0, top + 5, 0], r * 0.29);
-    for (let i = 0; i < ventCount; i++)
-      g.rod(
-        "hood.slot" + String(i),
-        "ink",
-        [0, top - 5, 0],
-        [
-          r * 0.308 * Math.cos((turn * i) / ventCount),
-          top - 5,
-          r * 0.308 * Math.sin((turn * i) / ventCount),
-        ],
-        3,
-        3,
-        0,
-        true,
-      );
+    const { width: w, height: h, roof, bail } = p;
+    const { r } = lanternCase(g, p);
     g.rod("burner.stand", "accent", [0, 24, 0], [0, 24 + 0.22 * h, 0], r * 0.32, r * 0.21);
     g.oval("burner.core", "glow", [0, 23 + 0.44 * h, 0], [r * 0.17, h * 0.24, r * 0.17]);
     // The same fixed burner head supports warm and cool replacement stock.

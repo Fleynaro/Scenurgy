@@ -101,3 +101,5 @@ node tools/provider-fixtures/asset-review.mjs review-indoor-props asset-packs/in
 ```
 
 Inspect each resulting image before replacing the corresponding documentation image. The generated report records the actual camera, geometry and renderer settings. HD controls sampling and material detail independently from geometry. Only the HD captures in this section and the corresponding builder reviews use this setup. Documentation images are never model textures.
+
+- [Period exterior light stock](lighting/period-lights/README.md) reuses the lantern case in a mounted oil fixture and supplies low ember bowls for protected courts.
