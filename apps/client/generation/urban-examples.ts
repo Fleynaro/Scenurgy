@@ -702,7 +702,7 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
           [-1590, -2460],
           [-625, -2980],
           [985, -2850],
-          [1570, -1800],
+          [1000, -1775],
           [968, -810],
           [285, -548],
           [-1000, -605],
@@ -757,7 +757,7 @@ export const urbanExamples: readonly { name: string; map: VectorMap }[] = [
         "Valley-fields",
         "field",
         [
-          [-975, 475],
+          [-915, 475],
           [-446, 428],
           [192, 530],
           [775, 352],
