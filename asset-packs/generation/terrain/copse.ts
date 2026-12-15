@@ -1,10 +1,10 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import type { Bounds, Instance, PageInput, XZ } from "../contracts";
+import type { Bounds, Context, Instance, PageInput, Reservation, XZ } from "../contracts";
 import { boundsOf, dice, PAGE_SIZE } from "../core/index";
 import { foliageMap } from "../core/foliage";
 import { expand, featureWidth, pointBounds, touches } from "../core/spatial";
 import type { Approach } from "./access";
-import { outside, type LandSurface } from "./fields";
+import { fade, noise, outside, type LandSurface } from "./fields";
 import { edgeCover, exposed, island } from "./meadow";
 
 // 28/128 cells per metre on the signed world lattice. The largest bush
@@ -161,6 +161,46 @@ function orient(p: XZ, field: LandSurface, phase: number) {
   return { yaw, slope, y };
 }
 
+// Above this occupancy, an unsealed-looking space may be a service court
+// or station apron. Below it the native rural strata remain in charge.
+const gardenDensity = (d?: number) => d !== undefined && d >= 0.32 && d <= 0.53;
+
+/** @param seed - Sketch seed. @param p - Root on the globally signed lattice.
+ * @param context - Local occupancy and planting permissions.
+ * @param cover - Use plantCover only on overlapping, authored woodland.
+ * @returns Bands of taller growth in the residual parts of a suburban
+ * block. Leave a continuous, sinuous mown strip through every stand. */
+function meadow(seed: number, p: XZ, context: Context, cover: number) {
+  if (!gardenDensity(context.density) || context.era === "medieval" || !cover) return 0;
+  const bend = Math.abs(noise(seed ^ 167, p.x, p.z, 31) + 0.22 * noise(seed ^ 239, p.x, p.z, 13));
+  const path = 1 - fade(bend - 0.085, 0.115);
+  const blade = 0.42 + 0.56 * fade(0.58 - noise(seed ^ 3153, p.x, p.z, 19), 1.26);
+  return path * blade * (context.urbanDetail ?? 1) * cover;
+}
+
+/** @param claims - Immutable page-planner reservations.
+ * @returns A conservative narrow phase for decorative meadow plants only.
+ * Correlated sweeps can share IDs; duplicates, public land and oversized
+ * yards always retain their full broad envelope. */
+function besideGardens(claims: readonly Reservation[]) {
+  const plots = new Map<string, Reservation["garden"]>();
+  for (const { id, garden } of claims) plots.set(id, plots.has(id) ? undefined : garden);
+  return (ids: readonly string[], p: XZ, radius: number) =>
+    ids.every((id) => {
+      const box = plots.get(id);
+      if (!box) return false;
+      const x = p.x - box.at.x,
+        z = p.z - box.at.z;
+      const c = Math.cos(box.yaw),
+        s = Math.sin(box.yaw);
+      const dx = Math.max(0, Math.abs(c * x - s * z) - box.width / 2);
+      const dz = Math.max(0, Math.abs(s * x + c * z) - box.depth / 2);
+      // Radial, not just one-axis separation: an oblique footprint may
+      // point its corner at a clump. Include the sub-mm native fit tolerance.
+      return dx * dx + dz * dz > (radius + 0.001) ** 2;
+    });
+}
+
 /** @param input - Same signed reservations as the native plants.
  * @param field - Rendered elevation survey. @param blockers - All protected
  * parcels and pavements (including neighbours). @param access - Farm roads.
@@ -183,6 +223,11 @@ export function undergrowth(
     )
   )
     return [];
+  // Avoid probing a dense city page unless an authored district can
+  // actually select a suburban cover. Final permission remains per root.
+  const gardens =
+    gardenDensity(map.context?.density) ||
+    map.features.some((f) => gardenDensity(f.context?.density));
   // A signed distance changes at most one metre per metre. Deep city
   // parcels can reject the whole lattice from just the central probe.
   const center = field.landscape.survey({
@@ -190,6 +235,7 @@ export function undergrowth(
     z: bounds.min.z + PAGE_SIZE / 2,
   });
   if (
+    !gardens &&
     Math.min(center.urban, center.settlement) <= -13 - PAGE_SIZE / Math.SQRT2 &&
     // Soil probes intentionally truncate their road halo at 96 m.
     // A diagonal page can still see a principal street at its far tip.
@@ -201,6 +247,7 @@ export function undergrowth(
     )
   )
     return [];
+  const beside = gardens ? besideGardens(input.reservations) : undefined;
   const wander = (i: number) => (i === 0 || i === cells - 1 ? 0.44 : 3.18);
   const stock = nursery(input);
   const out: Instance[] = [];
@@ -214,22 +261,38 @@ export function undergrowth(
         z: bounds.min.z + (iz + 0.5) * stride + (roll("z") - 0.5) * wander(iz),
       };
       const footprint = expand(pointBounds(p), reach);
+      const refs = blockers(footprint);
       if (
         (input.crop && !touches(footprint, input.crop)) ||
-        blockers(footprint).length ||
+        (refs.length && !beside?.(refs, p, reach)) ||
         access?.used(p, reach)
       )
         continue;
       const survey = field.landscape.survey(p);
       const d = Math.min(survey.urban, survey.settlement);
       const interior = d <= -13;
-      if (d >= 90 || (interior && (survey.major >= 35 || survey.road <= 6.5))) continue;
+      if (d >= 90 || (interior && survey.road <= 6.5)) continue;
+      const lawn =
+        interior &&
+        gardens &&
+        survey.urban <= -13 &&
+        survey.major >= 35 &&
+        survey.wet > 4 &&
+        survey.sea > 35 &&
+        survey.field > 6;
+      if (!lawn && (refs.length || (interior && survey.major >= 35))) continue;
       const context = input.contextAt(p);
-      const weight = (interior ? island : edgeCover)(map.seed, { ...p, ...survey }, context);
+      const weight = lawn
+        ? meadow(map.seed, p, context, survey.forest <= 0 ? (context.plantCover ?? 0.77) : 0.77)
+        : (interior ? island : edgeCover)(map.seed, { ...p, ...survey }, context);
       // Nothing on kerbs, approaches, tram stops, existing courtyards or
       // civic lots: their full signed reservations were tested above.
       // Keep another 1.8 m clear around those uses before any understory.
-      if (interior && (!weight || blockers(expand(footprint, 1.8)).length)) continue;
+      const crowded = (distance: number) => {
+        const hits = blockers(expand(footprint, distance));
+        return hits.length > 0 && !(lawn && beside?.(hits, p, reach + distance));
+      };
+      if (interior && (!weight || crowded(1.8))) continue;
       if (
         !weight ||
         roll("meadow") >=
@@ -240,7 +303,7 @@ export function undergrowth(
         continue;
       const grade = orient(p, field, roll("wind") * Math.PI * 2);
       if (!grade) continue;
-      // Interior beds get a separate low stock, not 1.6 m thorn
+      // Interior median beds get a separate low stock, not 1.6 m thorn
       // bushes on the sight line. Their outermost grass tips remain
       // below 60 cm. An open inspection route remains beside each plot.
       // The inner swale carries only short grasses. Low shrubs sit
@@ -248,7 +311,10 @@ export function undergrowth(
       // same planted parcel and the same inspection gaps on Mid.
       const swale = interior && survey.major < 13;
       const brush = !swale && roll("bush") < Math.min(0.68, weight * 1.5);
-      const kind = interior ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
+      // Taller volunteer shrubs need a full six metres to the nearest
+      // corner, porch or path; small gaps receive only low cut foliage.
+      const open = lawn && !crowded(4);
+      const kind = interior && !open ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
       const meshes = stock(kind, grade.slope);
       out.push({
         id,
@@ -257,7 +323,10 @@ export function undergrowth(
         classId: "grass",
         providerId: "generation:edge-flora",
         meshes,
-        params: { brush, ...(interior && { habitat: swale ? "swale" : "island" }) },
+        params: {
+          brush,
+          ...(interior && { habitat: lawn ? "meadow" : swale ? "swale" : "island" }),
+        },
       });
     }
   }

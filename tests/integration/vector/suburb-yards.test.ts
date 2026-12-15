@@ -164,7 +164,9 @@ it("sets houses on measured level terraces and routes both walks and grass over 
     if (orchard) expect(relative(house.at, house.yaw, orchard.at).x * pos.x).toBeLessThan(0);
   }
   const textures = new Set<Uint8Array>();
-  let borders = 0;
+  let borders = 0,
+    tallFans = 0,
+    highest = 0;
   const lifts: number[] = [];
   let total = 0;
   for (const pad of profiles) {
@@ -224,6 +226,19 @@ it("sets houses on measured level terraces and routes both walks and grass over 
       const x = Number(s.positions[k]),
         z = Number(s.positions[k + 2]);
       if (z > front && z < front + 1.9) clear = false;
+      if (z > front + 1.9) {
+        if (z > edge - 0.28 || (!p.drive && Math.abs(x) < 0.83)) clear = false;
+        // Every swale fan stores a root/tip pair at each end. Check
+        // local heights instead of comparing two points on a steep road.
+        if (k % 6 === 0) {
+          const height = Number(s.positions[k + 4]) - Number(s.positions[k + 1]);
+          highest = Math.max(height, highest);
+          if (height > 0.45) {
+            expect(Math.abs(x - Number(p.drive))).toBeGreaterThan(p.drive ? 2.63 : 1.83);
+            tallFans++;
+          }
+        }
+      }
       if (z > front - Number(p.garden) && z < front && Math.abs(x) < 1.13) clear = false;
       if (p.drive && z > front - Number(p.garden) && Math.abs(x - Number(p.drive)) < 1.63)
         clear = false;
@@ -234,6 +249,8 @@ it("sets houses on measured level terraces and routes both walks and grass over 
   expect(total).toBeGreaterThan(450);
   expect(textures.size).toBe(1);
   expect(borders).toBeGreaterThan(2);
+  expect(tallFans).toBeGreaterThan(0);
+  expect(highest).toBeLessThan(0.501);
   const movement = near.instances.filter(
     (i) => i.classId === "road" && Number(i.params?.grade) > 0.001,
   );

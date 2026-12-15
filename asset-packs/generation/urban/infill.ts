@@ -1,5 +1,14 @@
 import { spinney, rough } from "./grove";
-import type { Instance, Issue, PageInput, Parts, ResolveRequest, Surface, XZ } from "../contracts";
+import type {
+  Instance,
+  Issue,
+  PageInput,
+  Parts,
+  Reservation,
+  ResolveRequest,
+  Surface,
+  XZ,
+} from "../contracts";
 import { dice, inBounds, owner } from "../core";
 import { expand, pointBounds, touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
@@ -262,6 +271,54 @@ export function* massingOptions(lot: Parcel, input: PageInput) {
   }
 }
 
+/** @param lot - Complete claim, including both the pavement and the yard.
+ * @param slots - Uncut allotments before crop, detail or stock acceptance.
+ * @returns A narrower test for ornamental roots at oblique, private
+ * addresses only. Infill enforces physical bounds against each allotment
+ * below, so the actual retained eaves and wings cannot leave this rectangle.
+ * Any skew return, irregular pad or unaccounted extension keeps the AABB. */
+function claim(lot: Parcel, slots: readonly Slot[]): Reservation {
+  const { id, bounds, yaw } = lot;
+  const broad = { id, bounds };
+  if (
+    !lot.kerbReach ||
+    lot.court ||
+    lot.returns.length ||
+    lot.ribbon ||
+    lot.green ||
+    lot.village ||
+    lot.exposed
+  )
+    return broad;
+  const pad = slots.find((s) => s.options[0]?.params?.layout === "garden-home");
+  if (!pad || !slots.some((s) => s.id === id && s.options[0]?.classId === "house")) return broad;
+  const { at, width, depth } = pad;
+  for (const s of slots) {
+    const p = relative(at, yaw, s.at);
+    if (
+      Math.abs(p.x) + s.width / 2 > width / 2 + 0.0001 ||
+      Math.abs(p.z) + s.depth / 2 > depth / 2 + 0.0001
+    )
+      return broad;
+  }
+  // A distinct wider reservation (e.g. an extra path) must not silently
+  // disappear just because the native stock happened to fit a tighter pad.
+  const c = Math.abs(Math.cos(yaw)),
+    sn = Math.abs(Math.sin(yaw));
+  const dx = (c * width + sn * depth) / 2,
+    dz = (c * depth + sn * width) / 2;
+  if (
+    Math.max(
+      Math.abs(at.x - dx - bounds.min.x),
+      Math.abs(at.z - dz - bounds.min.z),
+      Math.abs(at.x + dx - bounds.max.x),
+      Math.abs(at.z + dz - bounds.max.z),
+    ) > 0.0001
+  )
+    return broad;
+  return { ...broad, garden: { at, width, depth, yaw } };
+}
+
 /**
  * @param input - Current page and class resolver.
  * @param surface - Bank cuts and graded land.
@@ -279,8 +336,17 @@ export async function infill(
     instances: Instance[] = [];
   const required = new Map<string, XZ>();
   const pool = streetAtlases();
+  const reservations: Reservation[] = [];
+  // Adjacent owners see the same planting outline, even when the lot
+  // itself is just across the seam. Do no extra work for skyline pages.
+  const halo = expand(input.bounds, 7);
   for (const lot of lots) {
-    if (!touches(lot.bounds, input.bounds)) continue;
+    const local = touches(lot.bounds, input.bounds);
+    const garden =
+      input.lod !== 2 && lot.density >= 0.32 && lot.density <= 0.53 && touches(lot.bounds, halo);
+    const slots = local || garden ? divide(lot, input) : [];
+    reservations.push(garden ? claim(lot, slots) : { id: lot.id, bounds: lot.bounds });
+    if (!local) continue;
     // Natural ground remains the only terrain inside a spinney. The
     // planted layer shares the oriented plot, not the road's broad AABB.
     if (lot.green && input.lod < 2 && !inBounds(input.bounds, lot.at)) {
@@ -293,7 +359,7 @@ export async function infill(
     // Soil and trunk use the same anchor, bounds, crop and page owner.
     // Resolve the soil first and commit it only if its tree fits too.
     const planting: Instance[] = [];
-    for (const slot of divide(lot, input)) {
+    for (const slot of slots) {
       const { at, id, width, depth, options } = slot;
       if (!inBounds(input.bounds, at)) {
         const page = owner(at);
@@ -383,7 +449,7 @@ export async function infill(
   return {
     instances,
     issues,
-    reservations: lots.map(({ id, bounds }) => ({ id, bounds })),
+    reservations,
     dependencies: [...required.values()],
   };
 }

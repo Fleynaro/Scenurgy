@@ -138,27 +138,61 @@ export function gardenGrass(
       wild ? 195 : back ? 135 : 113,
       Math.ceil((x1 - x0) * (z1 - z0) * (wild ? 6.5 : 1.46)),
     );
+    // A Portland-style narrow rain garden is an occasional drift of
+    // sedges within the surveyed green strip, not another roadside prop.
+    // Reallocate existing fans so the packet and draw budgets stay fixed.
+    // Never use the narrow return between a driveway and the side boundary.
+    const plantedBand =
+      wild &&
+      snow < 0.55 &&
+      x1 - x0 > 4.2 &&
+      z1 - z0 > 0.76 &&
+      dice(seed, lot.corridor + ":rain") * 0.43 +
+        dice(seed, lot.id + ":drain:" + String(index)) * 0.57 <
+        0.62;
+    const drift = plantedBand ? Math.min(2.8, 0.32 * (x1 - x0 - 2.3)) : 0;
+    const focus = plantedBand
+      ? x0 +
+        1.15 +
+        drift +
+        (x1 - x0 - 2.3 - 2 * drift) * dice(seed, lot.id + ":sedge:" + String(index))
+      : 0;
+    const sedge: Tint = warm ? [0.32, 0.28, 0.072] : [0.106, 0.22, 0.115];
     for (let k = 0; k < count; k++) {
-      const x = x0 + (x1 - x0) * random(),
-        z = z0 + (z1 - z0) * random();
+      const a0 = random(),
+        zeta = random();
       const bushel = random(),
         length = random(),
         direction = random(),
         colour = random();
+      // Preserve the original LOD/budget roll even when a fan joins a drift.
+      const u0 = x0 + (x1 - x0) * a0,
+        v0 = z0 + (z1 - z0) * zeta;
       const patch =
-        0.5 + 0.25 * Math.sin(x * 1.63 + z * 0.67 + key) + 0.25 * Math.sin(z * 3.4 + x * 0.7 - key);
+        0.5 +
+        0.25 * Math.sin(u0 * 1.63 + v0 * 0.67 + key) +
+        0.25 * Math.sin(v0 * 3.4 + u0 * 0.7 - key);
       if (bushel > detail * (1 - snow) * layer * (0.45 + 0.85 * patch)) continue;
-      const h =
-        (wild ? 0.12 + 0.21 * length : back ? 0.08 + 0.15 * length : 0.052 + 0.094 * length) *
-        (0.61 + 0.75 * patch);
-      const tint = colour < 0.27 ? glint : grass;
+      const bank = plantedBand && k % 2 === 0;
+      const band = bank ? 1 - Math.abs(a0 * 2 - 1) : 0;
+      const x = bank ? focus + drift * (2 * a0 - 1) : u0;
+      const z = bank
+        ? z0 + (z1 - z0) * (0.5 + 0.3 * (zeta - 0.5) + 0.18 * Math.sin(x * 2.3 + key))
+        : v0;
+      const h = bank
+        ? (0.19 + 0.16 * length + 0.15 * band) * (1 - 0.53 * snow)
+        : (wild ? 0.12 + 0.21 * length : back ? 0.08 + 0.15 * length : 0.052 + 0.094 * length) *
+          (0.61 + 0.75 * patch);
+      const tint = bank && colour < 0.5 ? sedge : colour < 0.27 ? glint : grass;
       // One depth-tested fan with 20–28 tapered blades, rather than
       // isolated triangular spikes. Keep stochastic directions so viewed
       // side-on rows do not disappear. Both ends follow the actual grade.
       const a = direction * Math.PI * 2;
       const dx = Math.cos(a),
         dz = Math.sin(a);
-      const span = Math.min(0.146, (wild ? 0.101 : 0.07) + h * 0.174);
+      const span = bank
+        ? Math.min(0.25, (z1 - z0) * 0.16 + 0.12)
+        : Math.min(0.146, (wild ? 0.101 : 0.07) + h * 0.174);
       const start = xyz.length / 3;
       const tile = colour < 0.43 ? 0 : 0.25;
       for (const side of [-1, 1]) {
