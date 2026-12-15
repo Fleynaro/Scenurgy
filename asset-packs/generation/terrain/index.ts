@@ -3,6 +3,7 @@ import { Landscape, LandSurface } from "./fields";
 import { prepareExcavations, reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
 import { surfaceMeshes } from "./surface";
+import { farmAccess } from "./driveway";
 import { approaches } from "./access";
 import { furnishBeach } from "./beach";
 import { populate } from "./vegetation";
@@ -71,7 +72,15 @@ export async function buildTerrain(
     const cut = excavate(p, surface, bounds, input.contextAt);
     if (cut) instances.push(cut);
   }
-  const access = approaches(input, surface);
+  const shoreAccess = approaches(input, surface);
+  const farm = farmAccess(input, surface);
+  if (farm) instances.push(farm.paving);
+  const access = farm
+    ? {
+        runs: shoreAccess.runs,
+        used: (p: XZ, r: number) => farm.used(p, r) || shoreAccess.used(p, r),
+      }
+    : shoreAccess;
   const cover = await populate(input, surface, access);
   const shore = await furnishBeach(input, surface, access);
   instances.push(...cover.instances, ...shore.instances);

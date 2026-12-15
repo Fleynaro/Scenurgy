@@ -5,12 +5,12 @@ import { expand, pointBounds } from "../core/spatial";
 
 /** The signed coordinate is interpolated over the *actual* terrain faces. A
  * local-space ring of independent blocks would gap on bends or page edges. */
-type Station = Readonly<{ x: number; z: number; y: number; sea: number }>;
+export type Station = Readonly<{ x: number; z: number; y: number; sea: number }>;
 /** @param input - Convex source. @param level - Constant-distance bank.
  * @param keepUpper - Inside is the dry-facing half-plane.
  * @returns Clipped, winding-preserving triangle or convex fan. Always
  * interpolate from the low end to meet reversed neighbour edges exactly. */
-function clip(
+export function clip(
   input: readonly Station[],
   level: number,
   keepUpper: boolean,
