@@ -186,4 +186,51 @@ describe("The public edge has its own address, not four stores around an empty s
     expect(asset?.params).toMatchObject(params);
     expect(asset?.meshes.flatMap(meters)).toHaveLength(0);
   });
+  it("keeps adjacent office slabs legible at either distance without reassigning their supplier", async () => {
+    const pitches = new Set<number>();
+    for (const floors of [17, 20]) {
+      const q: ResolveRequest = {
+        ...lot("commercial", "lobby", 158966506, 0),
+        context: { era: "modern", cost: 0.55 },
+        maxWidth: 34,
+        maxDepth: 29,
+        params: { floors },
+      };
+      const { asset, issue } = await resolve(q);
+      if (!asset) throw Error(issue.message);
+      const { asset: far } = await resolve({ ...q, lod: 2 });
+      expect(far?.params).toEqual(asset.params);
+      // Pinning a purpose opts out of the inference pass. It is otherwise the
+      // same stock, which gives us a control for every non-window parameter.
+      const { asset: pinned } = await resolve({ ...q, params: { floors, purpose: "office" } });
+      const { rhythm, glazing } = asset.params;
+      expect({ ...pinned?.params, rhythm, glazing }).toEqual(asset.params);
+      expect(Number(rhythm)).toBeLessThanOrEqual(Number(pinned?.params.rhythm));
+      const stock = new Skyline({ x: 0, z: 0 });
+      stock.building("lot", { x: 0, y: 0, z: 0 }, 0, asset.params);
+      const mesh = stock.finish();
+      if (!mesh?.surfaceMap || !mesh.courseProfile) throw Error("Unprofiled plate");
+      // A second shell caps this supplier; neither depends on bay count.
+      expect(mesh.indices).toHaveLength(60);
+      const bays = Number(mesh.surfaceMap.uv[18]);
+      pitches.add(bays);
+      const code = Number(mesh.courseProfile[24]);
+      const rise = Number(asset.params.storeyHeight);
+      const panes = asset.meshes.flatMap(meters);
+      const upper = panes.filter((p) => p.front && p.sill >= rise && p.sill < 2 * rise);
+      expect(upper).toHaveLength(1);
+      for (const pane of upper) {
+        expect(pane.room).toBe(2);
+        expect(pane.width).toBeGreaterThan(Number(asset.params.width) * (1 - 1 / bays));
+        expect(pane.width).toBeLessThanOrEqual(Number(asset.params.width));
+        expect(Math.abs(pane.sill / rise - 1 - ((code >> 8) & 255) / 255)).toBeLessThan(0.002);
+        expect(Math.abs(pane.head / rise - 1 - (code & 255) / 255)).toBeLessThan(0.002);
+      }
+      expect(panes.some((p) => p.front && p.sill < rise && p.room === 6)).toBe(true);
+      expect(panes.some((p) => !p.front && p.room === 4 && p.sill < rise && p.sill >= 1.37)).toBe(
+        true,
+      );
+    }
+    expect(pitches.size).toBe(2);
+  });
 });

@@ -44,3 +44,39 @@ The [street sheet](../../buildings/commercial/civic-street.jpg) was rendered wit
 
 - Restaurant: near (−98, −153) m. Use pages (−1, −2) and (−1, −1). With positive z towards the street and local yaw −1.88 radians, look from (−7, 1.86, 23) to (1, 2.72, 13) m above the terrain datum with 0.84 rad vertical field of view. At 14:00 compare the previously blank plate, flat door and bed display with the new diner. Repeat at 23:00. The neighbouring panes can be dark even in the same tenancy; the renderer varies occupancy by window rather than simulating opening hours.
 - Museum: near (359.363, 133.282) m. Load pages x = 2, 3 and z = 0, 1. At 14:00 use local yaw 1.319103 radians and look from (−5, 2.5, 32) to (0, 6.25, 13) m with 0.95 rad field of view. Check that the creases surround clear apertures and leave the lower lobby free.
+
+## Adjacent office plates
+
+A block can share one wall supplier without sharing one window schedule. On an
+inferred modern office with a measured street frontage, [officeGrid](office.ts)
+uses the height-to-frontage ratio to space the piers, and working depth relative
+to floor height to bias the glazed area. The supplier still caps the number of
+bays. There is no address noise. A pinned builder or extra authored parameter
+keeps the original controls. Shops and reception remain on the street floor.
+The [course check](../../../tests/integration/vector/facade-courses.test.ts)
+compares real upper glass with the quantised horizon profile, including the case
+where one ribbon spans several pitches.
+
+In a controlled comparison, use the [city examples](../../../apps/client/generation/urban-examples.ts)
+with just the seed replaced. Request pages at native Near (0) and Far (2).
+Read the width in [courses](../urban/courses.ts), not the number of glass meshes:
+
+| City / seed | Pages (x, z) | Office centres in metres (x, z) | Upper bays before → after |
+|---|---|---|---|
+| Mixed-use metro 8731 | (−1, 1) | (−48, 182), (−16, 182) | 8/8 → 7/8 |
+| Freeway and construction corridor 26483 | (−1, −2) | (−61, −185), (−50, −152) | 9/9 → 7/8 |
+| Market tram ring 92057 | (1, 0), (1, 1) | (178, 110), (196, 140) | 11/11 → 8/8 |
+| Mixed-use metro 14507 | (−1, −2) | (−64, −198), (−21, −219) | 5/5 → 5/5 |
+
+The last two seeds were held out. The 30 × 29 m neighbours at the tram ring
+still share a regular upper course, but have different street uses; the last
+pair retains five bays with different proportions. In a separate planning
+check on those two seeds (x and z from −2 to 2), the first host option on
+each owned frontage yielded 85 offices among 333 candidate buildings. Of 79
+office pairs less than 75 m apart, six previously shared the same bay count,
+packed upper course and floor height; one still did. This counts options,
+not admissions. On the five complete pages above, all 43 building addresses
+were retained; only office rhythm and glazing controls changed. Maximum
+packet sizes were 11,031,658 bytes Near and 6,421,926 Far, with no increase
+in any sampled packet. The skyline keeps its original triangles. These are
+sample measurements, not a frame-rate or citywide uniqueness guarantee.

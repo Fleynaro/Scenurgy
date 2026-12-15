@@ -7,6 +7,7 @@ import { decodeIndustrial } from "@scenurgy/buildings-pack/industrial/parameters
 import { ContractFault } from "@scenurgy/contracts";
 import { dice } from "../core/geometry";
 import type { Provider, ResolveRequest, Values } from "../contracts";
+import { officeGrid } from "./office";
 import { publicHall, workplace, works } from "./civic";
 import { assetResult, rejection } from "./assets";
 
@@ -393,6 +394,21 @@ function controls(r: ResolveRequest, stock: Stock): Values {
       const transparent = unit(
         (fullHeight ? 0.84 : 0.42) * glazed + 0.12 * future + 0.09 * cost,
       );
+      const storeyHeight = 3.33 + 0.68 * sample("ceiling") + 0.3 * cost;
+      // The planner supplies a height on a measured street. A named
+      // purpose, custom facade or gallery request keeps its exact recipe.
+      const office =
+        purpose === "office" &&
+        r.frontage !== undefined &&
+        r.providerId === undefined &&
+        r.maxWidth !== undefined &&
+        r.maxDepth !== undefined &&
+        !retainStyle &&
+        (c.era === undefined || c.era === "modern") &&
+        typeof r.params?.floors === "number" &&
+        Object.keys(r.params).length === 1
+          ? officeGrid(common, r.params.floors, storeyHeight, vertical.rhythm, transparent)
+          : {};
       shape = {
         ...vertical,
         purpose,
@@ -448,7 +464,8 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         roofTiers: 2 + Math.floor(sample("roof-steps") * 3),
         roofGlazing: 0.2 + 0.67 * glazed,
         crownSpan: 0.57 + 0.42 * sample("pavilion"),
-        storeyHeight: 3.33 + 0.68 * sample("ceiling") + 0.3 * cost,
+        storeyHeight,
+        ...office,
         belly: -0.52 * sample("pinch") * high,
         windowStyle:
           transparent < 0.36
