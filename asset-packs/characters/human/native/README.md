@@ -9,6 +9,54 @@ This is the default Human in Models. **Human · Procedural** remains explicitly
 selectable for external wardrobe fitting. Species, World installation and saved
 World recipes do not switch to this mesh.
 
+## Body silhouette
+
+[The comparison sheet](figures.jpg) is rendered from [15 fixed
+recipes](figures-plan.json), not 15 baked bodies. Keep the same camera,
+HD materials, lighting, wardrobe and poses when comparing a revision. The first three
+columns show changes on both Studio frames. The final row checks that the
+same shaping field still composes with creature controls.
+
+- **Low fat, low muscle**: a narrower neck and shallower transition from
+  the nape to the shoulder cap. No new joint offsets: the existing
+  span adjustment still drives the arm. The female frame starts with a
+  shallower crest and needs less vertical travel. The male chest
+  loses its pronounced groove without turning into a flat board.
+- **Athletic to muscular**: training lifts the shoulder cap, fills the
+  chest and rounds the upper arm without thickening the waist. Arm thickness,
+  Chest volume and Shoulder span still edit those features separately.
+- **More fat**: the softer envelope fills the base of the neck, covers
+  chest relief and favours the lower abdomen. On the male frame the
+  extra width is spread through the flank into the upper thigh instead
+  of tracing a second notch under the belt. Raising Muscle too keeps
+  the limb volume without exposing the same relief as a lean athlete.
+
+For in-between shapes, start from **Studio · male** or **Studio · female**.
+Keep the same frame and pose. Try Body fat/Muscle pairs of 0.10/0.19 for a
+slender build, 0.12/0.58 for a runner, 0.40/0.18 for a relaxed torso,
+0.76/0.82 for a heavy trained build, and 0.90/0.15 for a softer build.
+Edit Waist width, Hip width and Thigh volume to change where girth sits.
+
+These are continuous art controls, not classifications or anthropometric
+predictions. [Sculpt](sculpt.ts) computes weights once per recipe. The
+falloffs run on each original position in millimetres, including the collar
+vertices on both sides of head registration. No extra geometry, draw,
+per-frame operation or second skin is involved. At the stock Body fat/Muscle
+settings (0.25/0.36), the new offsets vanish.
+
+[Shape probes](../../../../tests/unit/human-native-builds.test.ts) slice the
+actual triangles, with stature normalized to the 1760 mm rest frame.
+At the same shoulder span, moving Body fat/Muscle from 0.25/0.36 to
+0.02/0.08 reduces the neck perimeter at y=1510 by 8.9% on the male frame
+and 7.5% on the female frame. The crest drops 17 and 10 mm respectively
+between x=90 and x=165, down from 39 and 26 mm. These are regression
+checks on the two meshes, not targets for every body.
+
+Run `npx vitest run tests/unit/human-native-builds.test.ts`. Render with
+`SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=960 node tools/provider-fixtures/asset-review.mjs output-figures asset-packs/characters/human/native/figures-plan.json`
+from repository root into a new folder. The sheet uses the central
+330×540 pixels of each frame in plan order, five across.
+
 ## Edit the same head, not just its colour
 
 The six [portrait recipes](examples.ts) combine jaw, chin, cheek, eye, lid,
@@ -193,6 +241,25 @@ at 1280×720. These are skinned layers, not a dynamic cloth simulation:
 a deep bend or an extreme body edit can still intersect a trim or
 the trouser seat. The point query below returns the fitted lining,
 not the surface of a separate coat, lapel or shoe.
+
+### Local contour refinement
+
+Below the neutral **Muscle** setting and as **Body fat** rises, the
+rest mesh gently redistributes the deltoid cap and its lower transition,
+the ribs under the arm, and the scapular ridge. Padding can also soften
+the slope of the upper trapezius without shrinking the neck. The
+correction is a shoulder/rib relief edit on both source frames, not a
+change to whole-body breadth, joint placement, animation, fabric or
+lighting. Lean trained and neutral surfaces keep their previous profile.
+
+A lighter frame keeps its lower rib width but recesses the side below each
+armpit and brings the outside of the deltoid in by a few millimetres.
+A fuller frame keeps its arm volume: a small outward correction at the
+deltoid transition removes its shallow notch. The trapezius correction
+lowers the inner slope and lifts the outer transition a little, without
+moving either the neck centre or the shoulder pivot.
+Fixed-size landmark sweeps check intermediate values and their local
+velocity; the two sliders still independently control body mass and tone.
 
 ## Original reference pass
 
