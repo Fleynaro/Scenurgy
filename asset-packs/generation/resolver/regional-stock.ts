@@ -1,6 +1,7 @@
 import type { ResolveRequest, Values } from "../contracts";
 import { dice } from "../core/geometry";
 import { snowCover, snowyRoof } from "../terrain/season";
+import { housingFinish } from "./regional-housing-finish";
 
 const panel = [0xc7c2b5, 0xc1bec1, 0xcab99f, 0xbfb8a3, 0xd2cbba, 0xb6b2a8];
 const refaced = [0xeddcb8, 0xc3d1ce, 0xe3c4a8, 0xe5d8bf, 0xd7c9aa];
@@ -128,6 +129,7 @@ export function design(r: ResolveRequest, form: Form): Values {
           // stair treads and the offset section's independent landing.
           annexDepth: retail && d >= 24 ? 1.3 : 0,
           colourBands: brick ? 0 : 1 + Math.floor(sample("belt") * 4),
+          ...(dense && housingFinish("lift-slab", finish, cost, sample)),
         };
       const roof = sample("ridge") < 0.29 ? "gable" : "flat";
       return {
@@ -148,6 +150,7 @@ export function design(r: ResolveRequest, form: Form): Values {
         interval: sample("stacks") < 0.34 ? 3 : 2,
         endWindows: Math.floor(sample("gable-light") * 3),
         enclosure: Math.round(100 * (0.22 + 0.61 * sample("glazing"))) / 100,
+        ...(dense && housingFinish("walk-up", finish, cost, sample)),
       };
     }
     case "masonry-block": {

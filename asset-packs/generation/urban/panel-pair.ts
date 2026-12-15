@@ -62,7 +62,7 @@ export function panelPair(
   }
   function paving(tag: string, x: number, z: number, w: number, d: number) {
     const p = piece(tag, x, z, w, d, [{ classId: "public-paving", params: { width: w, depth: d, rise } }]);
-    if (p) slots.push(p);
+    if (p) slots.push(tag.startsWith("spur") ? { ...p, entrySpur: true } : p);
     return !!p;
   }
   // Preserve the adjoining continuous street footway; the narrow T arm

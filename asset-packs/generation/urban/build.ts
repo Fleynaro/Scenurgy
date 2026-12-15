@@ -1,3 +1,4 @@
+import { regionalAsphalt } from "./street-finish";
 import type { CourtGate } from "./court-access";
 import { publicWay } from "./sidewalk";
 import { depotAsset } from "./depot";
@@ -100,7 +101,7 @@ export async function buildUrban(
       classId,
       seed: input.map.seed,
       route,
-      ...(context.roadWear || context.wetness
+      ...(context.roadWear || context.wetness || (grade && regionalAsphalt(context))
         ? {
             routeTransform: {
               x: at.x,

@@ -1,3 +1,4 @@
+import { pavedTop, type Footway } from "./footway";
 import { droppedCrossings, type DriveCut } from "./dropped-crossings";
 import { cross, dot, offset, routeFrame, shift, sub } from "../core/index";
 import type { Point, RouteFrame, RoutePath } from "../core/index";
@@ -55,6 +56,7 @@ export class Pavement {
     readonly verticalDepth?: true,
     readonly exposure?: ReturnType<typeof roadExposure>,
     readonly cuts?: readonly DriveCut[],
+    readonly footway?: Footway,
   ) {
     admitRoad(path, p);
     if (
@@ -264,6 +266,13 @@ export class Pavement {
       r = leftSide ? -running : half;
     const name = this.id + "." + tag;
     const lowered = droppedCrossings(this, leftSide ? -1 : 1, start, end);
+    const stock = this.footway;
+    // Straight, level pavement is a single plane even across many bays.
+    // Keep the measured support per bay. Merge at most four consecutive
+    // bays in the visible layer to keep the drive sampler's grid compact.
+    // Bends, changes of grade and subsequent height-field fits require
+    // every original chord on both the pavement and the kerb.
+    const flat = !this.path.bend && !this.path.rise && !this.path.bank && !stock?.postfit;
     for (let i = 0; i < this.bays; i++) {
       const a = this.frame(i),
         b = this.frame(i + 1);
@@ -294,6 +303,22 @@ export class Pavement {
         if (!i && start) skin.quad(name + ".endcap.start", "kerb", a0, A, D, a1, true);
         if (i === this.bays - 1 && end) skin.quad(name + ".endcap.end", "kerb", b0, b1, C, B, true);
       }
+      if (stock) {
+        skin.contactQuad(
+          offset(a, x0, p.curb), offset(b, x0, p.curb),
+          offset(b, x1, p.curb), offset(a, x1, p.curb),
+        );
+        if (flat && i % 4) continue;
+        const next = flat ? this.frame(Math.min(this.bays, i + 4)) : b;
+        const from = leftSide ? a : next, to = leftSide ? next : a;
+        const edge = leftSide ? x1 : x0, outside = leftSide ? x0 : x1;
+        pavedTop(
+          skin, name + ".sidewalk", stock,
+          offset(from, edge, p.curb), offset(from, outside, p.curb),
+          offset(to, outside, p.curb), offset(to, edge, p.curb),
+        );
+        continue;
+      }
       skin.quad(
         name + ".sidewalk",
         "walk",
@@ -304,7 +329,7 @@ export class Pavement {
         true,
       );
     }
-    if (!w || lowered) return;
+    if (!w || lowered || stock) return;
     if (skin.lod < 2) {
       const a = leftSide ? x1 - 0.12 : x0;
       this.ribbon(tag + ".edging", "kerb", 0, this.path.length, a, a + 0.12, p.curb + 0.002);

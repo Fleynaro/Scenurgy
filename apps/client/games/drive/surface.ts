@@ -39,6 +39,11 @@ function layer(item: Instance, mesh: ProjectedMesh): Kind | undefined {
   if (item.classId === "public-paving" || item.classId === "entry-apron") return "walk";
   if (mesh.material === "routes:road" || mesh.material === "routes:verge") return "road";
   if (mesh.material === "routes:walk") return "walk";
+  // An inlaid top has three adjacent strips; the two stone rims are
+  // physical walking stock too. Legacy optical stripes must never become
+  // a 2 mm step. The face filter below excludes the vertical kerb walls.
+  if (mesh.material === "routes:kerb" &&
+    mesh.surfaces?.some((s) => s.part.endsWith(".street-lip"))) return "walk";
   return;
 }
 

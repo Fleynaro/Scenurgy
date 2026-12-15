@@ -93,7 +93,13 @@ describe("regional asphalt, measured on native route buffers", () => {
     expect(parts(now, ".crossing.").length).toBeGreaterThan(12);
     expect(parts(now, ".edge")).toEqual([]);
     expect(now.joins).toBe(old.joins);
-    expect(now.contact).toEqual(old.contact);
+    // The obstacle at each zebra is deliberately removed. Only the
+    // walk tapers: lane support and all receiving sockets still coincide.
+    expect(parts(now, ".zebra-ramp")).toHaveLength(8);
+    expect(now.ports).toEqual(old.ports);
+    expect(layer(now, "road")?.positions).toEqual(layer(old, "road")?.positions);
+    expect(layer(now, "verge")?.positions).toEqual(layer(old, "verge")?.positions);
+    expect(projectStreet(cross, { ...city, urbanDetail: 0 }, 1).contact).toEqual(old.contact);
     const ramp = raisedCrossing({ across: 83, along: 112, rise: 6.45, turn: 14 });
     const through = projectStreet(ramp, city, 2);
     expect(parts(through, ".forward.").length).toBeGreaterThan(0);

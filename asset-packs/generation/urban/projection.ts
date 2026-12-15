@@ -320,6 +320,17 @@ export function projectStreet(
     const run = path.length - ((Math.abs(path.bend ?? 0) * Math.PI) / 180) * half;
     grade = Math.max(grade, (Math.abs(path.rise ?? 0) * 1.5) / run);
   }
+  // The clear walking surface and each rim must fit the actual
+  // cross-section. A collector and a residential lane do not share one
+  // nominal sidewalk width. Keep dimensions constant along each socket
+  // pair and retain the total width, including narrow authored alleys.
+  const footway = regionalAsphalt(context) && context.urbanDetail !== 0
+    ? {
+        road: 0.135 + 0.045 * (context.density ?? 0.7),
+        garden: 0.065 + 0.025 * (context.cost ?? 0.5),
+        ...(address?.routeTransform?.verticalPostfit && { postfit: true as const }),
+      }
+    : undefined;
   const native = projectInterchange(
     network,
     edits,
@@ -328,6 +339,7 @@ export function projectStreet(
     surfaceLook(route, context, address),
     route.drives,
     route.turnHeads,
+    footway,
   );
   return {
     ...native,
@@ -346,7 +358,8 @@ export function projectStreet(
     // change the viewing recipe for the asphalt and its resurfaced islands.
     ...(regionalAsphalt(context) && {
       meshes: native.meshes.map((m) =>
-        m.material === "routes:road" || m.material === "routes:repair"
+        m.material === "routes:road" || m.material === "routes:repair" ||
+        (footway && m.material === "routes:walk")
           ? { ...m, stock: "rolled-asphalt" as const }
           : m,
       ),

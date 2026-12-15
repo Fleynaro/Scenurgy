@@ -39,6 +39,7 @@ import { gardenStock, groundUse, openUse, type Plan } from "./garden";
 import { streetAtlases } from "./atlas";
 import { gardenGrass } from "./sward";
 import { panelSward } from "./panel-sward";
+import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./quarter-entrances";
 import { bed } from "./terrace";
 import { civicFrontage, isLandmark } from "./civic";
 import { siteUse } from "./worksites";
@@ -596,13 +597,19 @@ export async function infill(
                   kind === "public-paving",
                   pavementRise,
                 )
-              : meshes,
+              : slot.entrySpur && clearQuarterEntry(context) && providerId === "base.public-paving"
+                ? meshes.map(m => ({ ...m, color: quarterEntryColour(context, request.seed, lot.id) }))
+                : meshes,
           ),
           params,
           context,
           ...(contact ? { contact } : {}),
         };
         target.push(instance);
+        if (providerId === "russia.khrushchyovka" || providerId === "russia.brezhnevka") {
+          const signs = quarterEntryPlates(instance, request, input.lod);
+          if (signs) target.push(signs);
+        }
         if (id === lot.id) dwelling = result.asset;
         if (input.lod !== 2 && context.region === "russia") {
           if (id === lot.id && (providerId === "russia.khrushchyovka" || providerId === "russia.brezhnevka"))

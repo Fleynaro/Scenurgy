@@ -216,3 +216,23 @@ its own park. Existing access and private lots keep priority. Seat bays
 are optional, separated from the accessible band and preferred only where
 the same ground and clearance checks can admit the complete widened course.
 Only its individual courses reserve planting space, not its full AABB.
+
+### Contemporary asphalt walks
+
+The street keeps the director's full corridor, not a separately expanded
+sidewalk rectangle. For example, a 7 m side street, an 8.8 m local street,
+a 10.6 m collector and a 15 m boulevard retain 0.95, 1.40, 1.85 and 2.00 m
+of raised walk on either side. Changing the stone size never moves a house in an
+already resolved plan. Inside each walk the larger roadward kerb responds
+to local density and the narrow garden edging to local finish cost. Both
+adjust to the measured width. The centre is rolled asphalt rather than a
+line of bright concrete tiles. Untreated vegetation starts outside the
+corridor; no turf or gravel overlays cover the raised landing.
+
+The same stone courses follow the [actual junction and turning stock](../../routes/roadway/README.md#stone-edged-footways-on-a-projected-network)
+through the three native LODs. The distant skyline retains the course tint
+and broad strip only. Both sides of a traffic-planned zebra taper down,
+whereas a courtyard entrance cuts only its signed side. Explicit zero
+`urbanDetail`, other eras, high-tech concrete and non-Russian streets keep
+their former pavement. A literal zero for density or cost is not a request
+for the default stone width.

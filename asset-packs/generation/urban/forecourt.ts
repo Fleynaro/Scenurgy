@@ -1,4 +1,5 @@
 import { quayAccessPaving } from "./quay-access-paving";
+import { clearQuarterEntry, quarterEntryColour } from "./quarter-entrances";
 import { parkLayout, parkPaving } from "./park-walk-paving";
 import { promenadePaving } from "./promenade-paving";
 import { footingCourses, footingLayout } from "./parcel-ground";
@@ -254,7 +255,9 @@ function forecourt(r: ResolveRequest) {
       (r.context.era === undefined || r.context.era === "modern");
     for (const tile of tiles) {
       const colour: readonly [number, number, number] =
-        tile.use === "grass"
+        tile.entrySpur && r.context && clearQuarterEntry(r.context)
+          ? quarterEntryColour(r.context, r.seed, r.id)
+          : tile.use === "grass"
           ? local ? courtTurf(snow, false)
           : [0.28 + 0.09 * wear + 0.48 * snow, 0.44 - 0.04 * wear + 0.45 * snow, 0.22 + 0.68 * snow]
           : tile.use === "kerb" ? [0.48, 0.49, 0.49]

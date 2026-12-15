@@ -134,8 +134,15 @@ export function streetFinish(
   return {
     pavement,
     shoulderColor: pavement + (quiet ? 0x030302 : 0x070605),
-    walkColor: warm ? 0xa5a095 : 0x9e9d99,
-    curbColor: warm ? 0xaaa699 : 0xa8a8a4,
+    // Local rolled footways and exposed concrete aggregate should read as
+    // separate materials even in diffuse light, not a continuous pale pad.
+    // Keep the earlier palette on an explicit low-detail street.
+    walkColor: context.urbanDetail === 0
+      ? warm ? 0xa5a095 : 0x9e9d99
+      : quiet ? warm ? 0xa29e98 : 0x999b97 : warm ? 0x938f87 : 0x8b9092,
+    curbColor: context.urbanDetail === 0
+      ? warm ? 0xaaa699 : 0xa8a8a4
+      : warm ? 0xc6c1b6 : 0xbfc0bc,
     // Lighter kerb faces, duller pavement. The original 15 cm mechanical
     // step, sidewalk depth and garage access clearances do not change.
     roughness: (quiet ? 0.93 : 0.88) - 0.08 * (context.cost ?? 0.5),

@@ -1,3 +1,4 @@
+import type { Footway } from "../footway";
 import type { DriveCut } from "../dropped-crossings";
 import { addTurnHead, type TurnEnd } from "../turn-head";
 import { RouteSkin } from "../../core/skin";
@@ -36,9 +37,14 @@ function assemble(
   look?: RoadSurfaceLook,
   cuts?: readonly DriveCut[],
   heads?: readonly TurnEnd[],
+  footway?: Footway,
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
+  if (footway && (
+    !Number.isFinite(footway.road) || !Number.isFinite(footway.garden) ||
+    footway.road <= 0 || footway.road > 0.25 || footway.garden <= 0 || footway.garden > 0.15
+  )) throw new RangeError("Footway edge widths outside the section envelope");
   const plan = planNetwork(graph, common);
   if (cuts?.length && (plan.spans.length !== 1 || graph.edges.length !== 1))
     throw new RangeError("Drive openings require an isolated surveyed street course");
@@ -79,6 +85,7 @@ function assemble(
       undefined,
       edge.bridge || edge.oneWay ? undefined : style,
       cuts,
+      footway,
     );
     const first = skin.contact.length;
     row.build(!from.radius && !heads?.includes("start"), !to.radius && !heads?.includes("end"));
@@ -106,8 +113,8 @@ function assemble(
       list.push({ edge: edge.id, strips, ...(through && { through: p }) });
       openings.set(node.id, list);
     }
-    if (heads?.includes("start")) addTurnHead(skin, id, from.at, "start", p);
-    if (heads?.includes("end")) addTurnHead(skin, id, to.at, "end", p);
+    if (heads?.includes("start")) addTurnHead(skin, id, from.at, "start", p, footway);
+    if (heads?.includes("end")) addTurnHead(skin, id, to.at, "end", p, footway);
     markings(row, edge.oneWay);
     const structure = edge.bridge ? bridgeSettings(edge.bridge) : undefined;
     // Reserve the full wearing section plus the actual lateral stock. A
@@ -178,7 +185,7 @@ function assemble(
     if (!hub.radius) continue;
     const mouths = openings.get(hub.id);
     if (!mouths || mouths.length < 2) throw new RangeError("Unserved hub " + hub.id);
-    joins += addHub(skin, hub, mouths, common, cells);
+    joins += addHub(skin, hub, mouths, common, cells, footway);
   }
   const gaps = verifyOverpasses(cells, plan.clearance);
   return { skin, ports, joins, gaps, plan, common };
@@ -186,6 +193,10 @@ function assemble(
 
 /** @param graph - Actual network in one frame. @param edits - Shared defaults.
  * @param lod - Resident detail. @param signal - Cooperative cancel.
+ * @param look - Optional optical and wear survey.
+ * @param cuts - Signed driveway crossings on a retained single span.
+ * @param heads - Checked terminal turning aprons.
+ * @param footway - Optional paired stone edges and recessed crossing landings.
  * @returns The same clearance and opening checks, measured physical cuts,
  * and packed geometry as the sealed pathway. No authority to bind or write. */
 export function projectInterchange(
@@ -196,8 +207,9 @@ export function projectInterchange(
   look?: RoadSurfaceLook,
   cuts?: readonly DriveCut[],
   heads?: readonly TurnEnd[],
+  footway?: Footway,
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads);
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway);
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

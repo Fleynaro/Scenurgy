@@ -76,6 +76,7 @@ export function panelCourt(lot: Parcel, r: ResolveRequest, seed: number, step: n
 type Course = {
   id: string; width: number; depth: number; x: number; z: number;
   use: "pad" | "walk" | "grass" | "kerb" | "asphalt";
+  entrySpur?: true;
 };
 
 /** @param width - Width of pad. @param depth - Full length including apron.
@@ -98,13 +99,13 @@ export function panelTiles(
   const row: Course[] = [];
   const front = depth / 2 - apron;
   const toe = front - garden, lane = front - shoulder, walk = front + clearWalk;
-  function add(use: Course["use"], left: number, right: number, lo: number, hi: number) {
+  function add(use: Course["use"], left: number, right: number, lo: number, hi: number, entrySpur?: true) {
     row.push({ id: use + String(row.length), use, x: (left + right) / 2,
-      z: (lo + hi) / 2, width: right - left, depth: hi - lo });
+      z: (lo + hi) / 2, width: right - left, depth: hi - lo, ...(entrySpur && { entrySpur }) });
   }
   add("pad", -span / 2, span / 2, -depth / 2 + rear, toe);
   for (const { left, right, entrance } of plan) {
-    if (entrance) add("walk", left, right, toe, lane);
+    if (entrance) add("walk", left, right, toe, lane, true);
     else {
       add("grass", left, right, toe, lane - kerb);
       add("kerb", left, right, lane - kerb, lane);

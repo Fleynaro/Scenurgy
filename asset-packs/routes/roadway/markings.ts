@@ -1,5 +1,6 @@
 import { beam } from "../core/sweep";
 import type { Pavement } from "./paving";
+import { zebraInset } from "./dropped-crossings";
 
 /**
  * @param row - A single directed arc; increasing station means forward.
@@ -139,7 +140,7 @@ export function markings(row: Pavement, oneWay = false) {
       }
     for (const choice of [1, 2])
       if (p.crossing & choice) {
-        const s = choice === 1 ? 0.55 : length - 0.55 - p.crossDepth;
+        const s = choice === 1 ? zebraInset : length - zebraInset - p.crossDepth;
         // Keep symmetrical margins after rounding to a whole number of bars.
         const count = Math.max(2, Math.floor((2 * running) / 0.8)),
           w = (2 * running) / count;

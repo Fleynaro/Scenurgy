@@ -97,3 +97,23 @@ protected bays, dry/wet and bounded output with:
 ```sh
 npx vitest run tests/integration/vector/road-exposure.test.ts
 ```
+
+### Stone-edged footways on a projected network
+
+`projectInterchange` accepts a final optional footway specification for the
+urban planner. The two nominal widths in metres (`road` > 0 and ≤ 0.25,
+`garden` > 0 and ≤ 0.15) fit **inside** each existing sidewalk. Narrow
+walks scale both rims down. The stone surfaces and asphalt divide the top
+into three disjoint strips. They meet at identical positions, with no
+second slab or painted line over the supporting surface. The 3D rise,
+full-width socket measurements and outer landing remain unchanged.
+Use `postfit: true` if the terrain provider will displace the road:
+that preserves every sampled section rather than combining straight
+level tops across up to four adjacent bays.
+
+Signed accesses keep a level landing at the plot line. Each regular
+1.5 m zebra on a surveyed level arm with a 15 cm rise and at least 1.25 m
+walk width lowers both roadward rims over the painted span. A rising
+or curved approach still follows its 3D frames but does not infer
+an unsurveyed ramp. Old roads and standalone Models recipes need no
+new setting. Check the [indexed geometry and drive sampler](../../../tests/integration/vector/regional-footways.test.ts).

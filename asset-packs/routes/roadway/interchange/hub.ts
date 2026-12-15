@@ -2,6 +2,7 @@ import { checkJoin, cross, offset, scale, shift, sub } from "../../core/index";
 import type { Point, RoutePort } from "../../core/index";
 import type { RouteSkin } from "../../core/skin";
 import { beam } from "../../core/sweep";
+import { pavedTop, type Footway } from "../footway";
 import type { RoadSettings } from "../section";
 import type { PlannedNode } from "./plan";
 import { measuredWidth, shaftCell } from "./verify";
@@ -80,6 +81,7 @@ function continuous(mouths: ReturnType<typeof outlet>[]) {
 }
 /** @param skin - Local assembly. @param node - Hub ownership and elevation.
  * @param mouths - Trimmed approaches. @param p - Shared wearing course.
+ * @param footway - Optional edge profile shared by every approach.
  * @param cells - Broad-phase envelopes. @returns Number of verified strip mates.
  *
  * Sorted mouths contribute one transverse opening each. The gaps form a fan
@@ -93,6 +95,7 @@ export function addHub(
   mouths: readonly Mouth[],
   p: RoadSettings,
   cells: Cell[],
+  footway?: Footway,
 ) {
   const arms = mouths.map((a) => outlet(node, a)).sort((a, b) => a.heading - b.heading);
   const bend = continuous(arms);
@@ -125,13 +128,16 @@ export function addHub(
     const corner = id + ".corner." + tag;
     // Zero-width tapers contain exactly one triangle; avoid a degenerate
     // second face in the physical stream, or a fake through-walk in the graph.
+    const split = footway && a.width && b.width;
     const triangle = (x: Point, y: Point, z: Point) => {
       if (cross(sub(y, x), sub(z, x))[1] <= 1e-7)
         throw new RangeError("Overlapping sidewalk corner " + tag);
-      skin.tri(corner + ".walk", "walk", x, y, z, true);
+      if (split) skin.contactTri(x, y, z);
+      else skin.tri(corner + ".walk", "walk", x, y, z, true);
     };
     if (a.width) triangle(A, B, C);
     if (b.width) triangle(A, C, D);
+    if (footway && split) pavedTop(skin, corner + ".walk", footway, A, B, C, D);
     if (hasWalk && p.curb) skin.quad(corner + ".kerb", "kerb", a.inner, A, D, b.inner, true);
     const rimA = hasWalk ? B : a.outer,
       rimB = hasWalk ? C : b.outer;

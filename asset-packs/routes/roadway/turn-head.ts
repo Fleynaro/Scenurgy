@@ -1,3 +1,4 @@
+import { pavedTop, type Footway } from "./footway";
 import type { Point } from "../core/index";
 import type { RouteSkin } from "../core/skin";
 import { roadSection, type RoadSettings } from "./section";
@@ -30,11 +31,12 @@ export function turningRings(half: number, walk: number) {
  * @param id - Street section key. @param origin - Actual terminal port centre.
  * @param end - Determines native travel direction from the local straight socket.
  * @param paving - Unchanged two-way approach cross-section.
+ * @param footway - Optional flush edging following the full turn fan.
  * @returns A local passenger-car turning apron, never a new network arm.
  * Road contact stays level; the existing two footways continue around
  * an uninterrupted raised kerb. No markings, lamp sockets or spawn lanes. */
 export function addTurnHead(
-  skin: RouteSkin, id: string, origin: Point, end: TurnEnd, paving: RoadSettings,
+  skin: RouteSkin, id: string, origin: Point, end: TurnEnd, paving: RoadSettings, footway?: Footway,
 ) {
   const { half } = roadSection(paving);
   const w = paving.walkLeft;
@@ -57,7 +59,10 @@ export function addTurnHead(
     const lo = xyz(a, 0), hi = xyz(b, 0), step = xyz(a, paving.curb), next = xyz(b, paving.curb);
     const A = xyz(d, paving.curb), B = xyz(c, paving.curb);
     skin.tri(point + ".carriageway", "road", lo, hi, mid, true);
-    skin.quad(point + ".footway", "walk", A, B, next, step, true);
+    if (footway) {
+      skin.contactQuad(A, B, next, step);
+      pavedTop(skin, point + ".footway", footway, step, A, B, next);
+    } else skin.quad(point + ".footway", "walk", A, B, next, step, true);
     skin.quad(point + ".kerb", "kerb", lo, hi, next, step, true);
     skin.quad(point + ".fascia", "base", xyz(d, -paving.thickness), A, B, xyz(c, -paving.thickness), true);
   }
