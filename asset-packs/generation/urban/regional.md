@@ -127,8 +127,38 @@ courts and non-residential uses keep their own programmes.
 Run `tests/integration/vector/russian-parcel-ground.test.ts` for the
 owner seam, actual indexed support under the long avenue return and
 mirrored service reservations at three levels of detail.
+## Occupied edges
+
+On a populated modern Russian main street, adjacent 4–7 floor masonry
+wings can turn away from the street at a block end. Their width is a
+whole number of entrance modules. Each return consumes the same depth
+allowance as the principal building, not a second unreserved parcel.
+A street with no feasible return keeps its ordinary regional stock.
+
+A dense bank can recover a skipped address only through the normal
+street clearance, slope and dry-land checks. Try reducing depth before
+slicing a full frontage into a narrower one. Detached streets, estates,
+villages, relief strips and streets with detail disabled keep their
+original parcel policy. This does not bulldoze a green lease for housing.
 
 ## Verification
+
+[Street-wall probes](../../../tests/integration/vector/russian-street-wall.test.ts)
+exercise signed page ownership, entrance positions, native return
+geometry and explicit density and detail overrides.
+
+
+Short houses can also front surveyed seven metre local links. Verify
+that reopened frontage is a real address with a public approach, not
+just a wider pad. At a returned masonry bar, the parcel can exchange
+whole bays for a separate 5.6 m access strip on the open side. This
+needs a straight level urban walk and an unobstructed approach clear
+of street ends and poles. Preserve the turn or omit the whole offer.
+The dropped kerb rises from the real road deck to a raised pedestrian
+crossing. Only the asphalt lane and 6.4 m deep stopping bay get road
+grip. Neither is a vehicle spawn lane or a through street. Use
+`tests/integration/vector/russian-street-wall.test.ts` for signed
+ownership, actual ramp contact, stair positions and packet budgets.
 
 Run `tests/integration/vector/regional-stock.test.ts` and
 `tests/unit/vector-catalog.test.ts`. Test a second drawing, a signed

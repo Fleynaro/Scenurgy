@@ -5,7 +5,8 @@ import { snowCover, snowyRoof } from "../terrain/season";
 const panel = [0xc7c2b5, 0xc1bec1, 0xcab99f, 0xbfb8a3, 0xd2cbba, 0xb6b2a8];
 const refaced = [0xeddcb8, 0xc3d1ce, 0xe3c4a8, 0xe5d8bf, 0xd7c9aa];
 const accents = [0x836a57, 0x8c4940, 0x77a0a3, 0xadb37c, 0xa98d6f, 0x6a8594];
-const masonry = [0xb96648, 0xc78065, 0xcdad83, 0x8f5744, 0xad7159, 0xd2c8ac, 0xc1b9a3];
+const stockBrick = [0xb96648, 0xc78065, 0xcdad83, 0x8f5744, 0xad7159];
+const limeBrick = [...stockBrick, 0xd2c8ac, 0xc1b9a3];
 const plaster = [0xe4cba1, 0xd8aa8b, 0xe7d4b7, 0xb8c9bd, 0x9fbbca, 0xe4ba79];
 const roofs = [0x626365, 0x51575c, 0x5f6a6d, 0x655c59];
 
@@ -48,6 +49,7 @@ export function design(r: ResolveRequest, form: Form): Values {
     (r.context.era === undefined || r.context.era === "modern") &&
     (r.context.density ?? 0.9) > 0.53 && (r.context.urbanDetail ?? 1) > 0 &&
     (r.context.industry ?? 0) < 0.45;
+  const masonry = dense ? limeBrick : stockBrick;
   const painted = dense && (form === "historic-row" || form === "masonry-block") &&
     sample("sheet-metal") < 0.45;
   const roofColour = snowyRoof(pick("roofing", painted ? metal : roofs), wet);
@@ -147,6 +149,10 @@ export function design(r: ResolveRequest, form: Form): Values {
         floors: 4 + Math.floor(4 * height), plinth: 0.35,
         corner: turn ? (sample("side") < 0.5 ? "left" : "right") : "none",
         wingBays, pavilionBays: 2, extraFloors: 1,
+        ...(dense && {
+          stackOffset: 1, stackSpacing: sample("stacks") < 0.4 ? 3 : 2,
+          streetRate: 0.96, yardRate: 0.58, startFloor: 2, endFloor: 7,
+        }),
         wallColour: wall, upperColour: wall, baseColour: pick("socle", plaster),
         finish: brick ? "brick" : "plaster", shopRate: retail ? 0.8 : 0.08,
         roof: sample("ridge") < 0.33 ? "flat" : "hip",

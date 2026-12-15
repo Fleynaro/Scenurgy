@@ -14,6 +14,12 @@ export interface RoadSurfaceLook {
   /** A host that will warp the completed mesh can keep abrasion and
    * depressions, but must not turn a horizontal pool into a sliding plane. */
   readonly pooling?: false;
+  /** Minimum exclusion on each side of a lane boundary in metres.
+   * Keep existing tyre depressions stable across optical restriping. */
+  readonly paintReserve?: number;
+  /** Optical value of newer patches relative to the damp course, [0,1].
+   * Omit for the original patch pigment. Does not add any repair faces. */
+  readonly repairTone?: number;
 }
 type Authored = RoadSurfaceLook & {
   readonly cos: number;
@@ -32,6 +38,10 @@ export function roadExposure(edit?: RoadSurfaceLook): Authored | undefined {
   if (
     ![roadWear, wetness].every((n) => Number.isFinite(n) && n >= 0 && n <= 1) ||
     !Number.isInteger(seed) ||
+    (edit.paintReserve !== undefined &&
+      !(Number.isFinite(edit.paintReserve) && edit.paintReserve >= 0 && edit.paintReserve <= 0.49)) ||
+    (edit.repairTone !== undefined &&
+      !(Number.isFinite(edit.repairTone) && edit.repairTone >= 0 && edit.repairTone <= 1)) ||
     !Number.isFinite(x + z + yaw) ||
     Math.abs(x) > 1_048_576 ||
     Math.abs(z) > 1_048_576
@@ -51,6 +61,11 @@ function pigment(rgb: number, factor: number) {
     Math.max(0, Math.min(255, Math.round(((rgb >>> k) & 255) * factor)));
   return (channel(16) << 16) + (channel(8) << 8) + channel(0);
 }
+/** @param rgb - Packed dry asphalt pigment. @param wetness - Admitted
+ * unit wetness. @returns Same unlit pigment for native and distant roads. */
+export function wetAsphalt(rgb: number, wetness: number) {
+  return pigment(rgb, 1 - 0.24 * wetness);
+}
 /** Never change a retained recipe or a non-asphalt paving material.
  * Damp asphalt keeps the original support owner and draw identifier. */
 export function exposurePalette(
@@ -60,12 +75,14 @@ export function exposurePalette(
   const road = base.road;
   if (!exposure || !road || road.substance !== "asphalt") return base;
   const w = exposure.wetness,
-    dark = 0.91 - 0.15 * w;
+    dark = exposure.repairTone === undefined
+      ? 0.91 - 0.15 * w
+      : (1 - 0.24 * w) * exposure.repairTone;
   return {
     ...base,
     road: {
       ...road,
-      color: pigment(road.color, 1 - 0.24 * w),
+      color: wetAsphalt(road.color, w),
       ...(w && { roughness: (road.roughness ?? 0.83) * (1 - 0.52 * w) }),
       ...(exposure.roadWear > 0 && {
         weathering:
@@ -107,8 +124,8 @@ function baySample(look: Authored, p: Point) {
  * lane paint. The paired divider is +0.9 widths off the lane boundary and
  * its edge another +0.5; a single line can use the edge-line rule of 0.65
  * widths plus its half-width. Add 8 cm clear bed even when paint is off. */
-export const wearInset = (p: RoadSettings) =>
-  0.08 + p.stripe * (p.doubleLine ? 1.4 : 1.15);
+export const wearInset = (p: RoadSettings, look?: RoadSurfaceLook) =>
+  0.08 + Math.max(look?.paintReserve ?? 0, p.stripe * (p.doubleLine ? 1.4 : 1.15));
 
 export interface RutTreatment {
   readonly random: (purpose: number) => number;
@@ -133,7 +150,7 @@ export function treatment(
     road.p.jointPitch ||
     road.verticalDepth ||
     road.step < 0.75 ||
-    road.p.laneWidth * 0.5 - wearInset(road.p) < 0.26
+    road.p.laneWidth * 0.5 - wearInset(road.p, look) < 0.26
   )
     return;
   const { p, path, step } = road,
@@ -196,7 +213,7 @@ export function repair(
   // from wider fill islands. Both stay within one real triangulated bay.
   const elongated = random(19) < 0.43;
   const edgeDistance =
-    Math.min(mid - left, left + p.laneWidth - mid) - wearInset(p);
+    Math.min(mid - left, left + p.laneWidth - mid) - wearInset(p, road.exposure);
   const width = Math.min(
       p.laneWidth * (0.15 + 0.16 * random(13)) * (elongated ? 0.63 : 1),
       edgeDistance * 0.92,

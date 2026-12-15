@@ -74,6 +74,7 @@ export function horizon(
         piece,
         network.heritage.has(piece.id) ? { ...context, era: "medieval" } : context,
         grade,
+        input.map.seed,
       );
     }
   for (const site of network.depots)

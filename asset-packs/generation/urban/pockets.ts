@@ -1,3 +1,4 @@
+import type { CourtGate } from "./court-access";
 import type { ResolveRequest, Values, XZ } from "../contracts";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
@@ -11,6 +12,8 @@ export interface Kind {
   params?: Values;
 }
 export interface Slot {
+  /** Sidewalk cut reserved by this complete service bay. */
+  gate?: CourtGate;
   id: string;
   at: XZ;
   width: number;

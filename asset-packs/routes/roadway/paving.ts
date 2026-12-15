@@ -1,3 +1,4 @@
+import { droppedCrossings, type DriveCut } from "./dropped-crossings";
 import { cross, dot, offset, routeFrame, shift, sub } from "../core/index";
 import type { Point, RouteFrame, RoutePath } from "../core/index";
 import type { RouteSkin } from "../core/skin";
@@ -53,6 +54,7 @@ export class Pavement {
     readonly p: RoadSettings,
     readonly verticalDepth?: true,
     readonly exposure?: ReturnType<typeof roadExposure>,
+    readonly cuts?: readonly DriveCut[],
   ) {
     admitRoad(path, p);
     if (
@@ -126,7 +128,7 @@ export class Pavement {
     const s0 = i * this.step,
       sw = this.step;
     const w = p.laneWidth,
-      inset = look ? wearInset(p) : 0,
+      inset = look ? wearInset(p, this.exposure) : 0,
       cx = look
         ? x + inset + (w - 2 * inset) * (0.36 + 0.28 * rand(7))
         : x + w * (0.36 + 0.28 * rand(7)),
@@ -205,7 +207,7 @@ export class Pavement {
         treatment(this, exposure, i, l, skin.lod < 2 && this.repairFits < exposure.repairLimit);
       // Only the structural rut counter can exhaust the physical budget.
       // Far omits aggregate caps/repair islands; its tyre plane cannot change.
-      if (style && style.kind === "rut" && exposure && this.rutFits < exposure.rutLimit) {
+      if (style && style.kind === "rut" && this.rutFits < exposure.rutLimit) {
         this.crater(lane, i, l, name, style.rut);
         this.rutFits++;
         continue;
@@ -261,6 +263,7 @@ export class Pavement {
     const l = leftSide ? -half : running,
       r = leftSide ? -running : half;
     const name = this.id + "." + tag;
+    const lowered = droppedCrossings(this, leftSide ? -1 : 1, start, end);
     for (let i = 0; i < this.bays; i++) {
       const a = this.frame(i),
         b = this.frame(i + 1);
@@ -274,7 +277,7 @@ export class Pavement {
           offset(a, r),
           true,
         );
-      if (!w) continue;
+      if (!w || lowered) continue;
       if (p.curb) {
         // The exposed inner face carries a kerb identity. The continuous
         // under-slab owns the underside, so avoid buried duplicate quads.
@@ -301,7 +304,7 @@ export class Pavement {
         true,
       );
     }
-    if (!w) return;
+    if (!w || lowered) return;
     if (skin.lod < 2) {
       const a = leftSide ? x1 - 0.12 : x0;
       this.ribbon(tag + ".edging", "kerb", 0, this.path.length, a, a + 0.12, p.curb + 0.002);

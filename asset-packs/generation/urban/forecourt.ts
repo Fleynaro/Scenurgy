@@ -1,5 +1,6 @@
 import { promenadePaving } from "./promenade-paving";
 import { footingCourses, footingLayout } from "./parcel-ground";
+import { serviceDrive } from "./court-drive";
 import { panelTiles } from "./panel";
 import { recessLayout, ribbonRecess } from "./ribbon-recess";
 import { lawnMap } from "./sward";
@@ -40,6 +41,7 @@ function playLawn(amount: number, edge: boolean): readonly [number, number, numb
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
   if (r.params?.layout === "promenade") return promenadePaving(r);
+  if (r.params?.layout === "service-drive") return serviceDrive(r);
   if (r.params?.layout === recessLayout) return ribbonRecess(r);
   const {
     width,

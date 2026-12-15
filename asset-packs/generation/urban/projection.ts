@@ -1,3 +1,4 @@
+import { regionalAsphalt, streetFinish, streetPaint } from "./street-finish";
 import { hubOutlets, railDeck } from "./rail-deck";
 import {
   planNetwork,
@@ -135,6 +136,11 @@ function marketTown(context?: Context) {
 /** @param route - Typed local station graph. @param context - Era and local section.
  * @returns A native, local-metre graph. */
 function graph(route: RouteSpec, context: Context): RoadNetwork {
+  const regional = regionalAsphalt(context);
+  const section = (span: StreetLink) => {
+    const shape = allocate(span, context);
+    return regional ? { ...shape, ...streetPaint(context, span, shape) } : shape;
+  };
   return {
     nodes: route.nodes.map(({ x, y, z, supportY }, i) => ({
       id: "n" + String(i),
@@ -147,7 +153,7 @@ function graph(route: RouteSpec, context: Context): RoadNetwork {
       to: "n" + String(span.to),
       ...(span.bend && { bend: span.bend }),
       section: {
-        ...allocate(span, context),
+        ...section(span),
         ...(span.transitOnly && { stripe: 0, edgeLine: 0 }),
         ...(span.crossing && { crossing: 1 }),
       },
@@ -174,10 +180,12 @@ function graph(route: RouteSpec, context: Context): RoadNetwork {
 
 /**
  * @param context - Local material axes, independent of the path topology.
+ * @param route - Optional assembly for role selection in modern regional streets.
+ * @param seed - World seed, shared with the distant survey.
  * @returns A common surface for the whole junction. Historical paving loses
  * contemporary line paint and electricity even if technical styling is inherited.
  */
-export function finish(context: Context): RoadEdits {
+export function finish(context: Context, route?: RouteSpec, seed = 0): RoadEdits {
   const age = context.era === "medieval";
   const tech = context.scifi ?? (context.era === "scifi" ? 0.8 : 0);
   const value = context.cost ?? 0.5;
@@ -196,6 +204,8 @@ export function finish(context: Context): RoadEdits {
       (context.era ?? "modern") === "modern" && {
         medianColor: 0xf2f2e5,
       }),
+    ...(route && regionalAsphalt(context) &&
+      streetFinish(context, seed, route.links.map((span) => ({ span, section: allocate(span, context) })))),
     emission: age ? 0 : tech * 0.64,
     ...(age && { edgeLine: 0 }),
     reflectorPitch: 0,
@@ -257,6 +267,14 @@ function surfaceLook(
     roadWear,
     wetness,
     seed: address.seed,
+    // Retain the original paired 13 cm line exclusion even when the
+    // visible local road has thinner paint or none. Paint is not physics.
+    ...(regionalAsphalt(context) && {
+      paintReserve: 0.13 * 1.4,
+      // A recent patch stays a little darker than the aged binder even
+      // after rain. The native wear survey remains the sole patch owner.
+      repairTone: 0.87 - 0.08 * roadWear,
+    }),
     world,
     ...(world.verticalPostfit && { pooling: false as const }),
   };
@@ -282,7 +300,7 @@ export function projectStreet(
   if (route.links.length === 1 && route.links[0]?.transitOnly) return railDeck(route, lod, signal);
   const network = graph(route, context);
   const edits = {
-    ...finish(context),
+    ...finish(context, route, address?.seed),
     ...(route.links.some((link) => link.crossing) && { crossDepth: 1.5 }),
   };
   const { spans } = planNetwork(network, roadSettings(edits));
@@ -302,6 +320,7 @@ export function projectStreet(
     lod,
     signal,
     surfaceLook(route, context, address),
+    route.drives,
   );
   return {
     ...native,

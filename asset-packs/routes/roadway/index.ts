@@ -2,7 +2,7 @@ import { RouteSkin } from "../core/skin";
 import type { RoutePath } from "../core/index";
 import { Pavement } from "./paving";
 import { exposurePalette, roadExposure, type RoadSurfaceLook } from "./exposure";
-export type { RoadSurfaceLook } from "./exposure";
+export { wetAsphalt, type RoadSurfaceLook } from "./exposure";
 import { markings } from "./markings";
 import { roadPalette, roadPorts, roadSettings } from "./section";
 import type { RoadEdits } from "./section";

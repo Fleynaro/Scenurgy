@@ -56,6 +56,13 @@ function microdistrict(lot: Parcel, seed: number): Kind | undefined {
   const estate = lot.townGrain === "estate" && core < 0.78;
   const inflection = 0.67 * core + 0.33 * cost;
   const sale = draw("programme");
+  // An old through route has narrow individual properties. Do not admit
+  // a second high-rise campaign or a large single-storey retail box there.
+  if (lot.linkHouse) {
+    if (depth < 18 || cost < 0.32 || sale < 0.26) return regionalOffer("walk-up");
+    if (market || sale < 0.76) return regionalOffer("historic-row");
+    return { ...regionalOffer("civic"), params: { floors: 3 + Math.floor(draw("storeys") * 3) } };
+  }
   const renovated = 0.08 + cost * (0.25 + 0.19 * core);
   if (frontage && core >= 0.46 && width >= 22 && depth >= 20) {
     // An occasional small parish compound on the public edge, not a

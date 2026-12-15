@@ -6,6 +6,9 @@ import type { Bounds, Context, XYZ, XZ } from "../contracts";
  * Director never has to name internal links, sockets or a graph provider.
  */
 export interface RouteSpec {
+  /** Raised walk openings measured from the beginning of this single
+   * native span. Solver-owned; never passed through loose demand params. */
+  readonly drives?: readonly { station: number; side: -1 | 1 }[];
   /** Tram corridors use their street's reservations, clipping and provider identity. */
   readonly tram?: readonly TramCourse[];
   /** Degree-one nodes are exposed sockets. Others own a trimmed junction. */

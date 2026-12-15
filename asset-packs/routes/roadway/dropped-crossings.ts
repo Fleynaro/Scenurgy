@@ -1,0 +1,74 @@
+import type { Pavement } from "./paving";
+
+/** A single lowered kerb on a straight retained urban course, not a new
+ * network junction. The outside landing remains level full length. */
+export type DriveCut = { readonly station: number; readonly side: -1 | 1 };
+
+/** @param road - Existing contact and material source.
+ * @param side - Signed bank in the native section, not the owner's frame.
+ * @param start - Close the start of the retained walk.
+ * @param end - Close the opposite exposed face.
+ * @returns True iff this replaces the full sidewalk course on this side.
+ * Shoulder, road lanes and visual wear continue to use their own geometry. */
+export function droppedCrossings(road: Pavement, side: DriveCut["side"], start: boolean, end: boolean) {
+  const { cuts, skin, p, path, section } = road;
+  if (!cuts?.length) return false;
+  const centres = cuts.filter((c) => c.side === side).map((c) => c.station).sort((a, b) => a - b);
+  if (!centres.length) return false;
+  const w = side < 0 ? p.walkLeft : p.walkRight;
+  if (path.rise || path.bend || path.bank || w < 1.25 || p.curb !== 0.15)
+    throw new RangeError("Drive crossing needs a straight level urban footway");
+  const tag = side < 0 ? "left" : "right";
+  const name = road.id + "." + tag;
+  // 3.8 m clear carriageway. Two splayed cheeks fall to road level;
+  // the perimeter edge stays 15 cm high and meets the entire driveway.
+  const half = 1.9, feather = 1.25;
+  const edge = section.half * side;
+  const outside = edge + side * w;
+  const points: [number, number][] = [[0, p.curb]];
+  let last = 0;
+  for (const s of centres) {
+    const a = s - half - feather, b = s + half + feather;
+    if (!Number.isFinite(s) || a <= last || b >= path.length)
+      throw new RangeError("Drive crossing would sever a neighbouring street socket");
+    points.push([a, p.curb], [s - half, 0], [s + half, 0], [b, p.curb]);
+    last = b;
+  }
+  points.push([path.length, p.curb]);
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1], next = points[i];
+    if (!prev || !next) continue;
+    const [a, low] = prev, [b, high] = next;
+    const x0 = Math.min(edge, outside), x1 = Math.max(edge, outside);
+    const A = road.point(a, x0, side < 0 ? p.curb : low);
+    const B = road.point(b, x0, side < 0 ? p.curb : high);
+    const C = road.point(b, x1, side < 0 ? high : p.curb);
+    const D = road.point(a, x1, side < 0 ? low : p.curb);
+    const a0 = road.point(a, x0), a1 = road.point(a, x1);
+    const b0 = road.point(b, x0), b1 = road.point(b, x1);
+    // At a splayed cheek exactly one triangle remains. Suppress a
+    // collapsed triangle before submitting the collision shell.
+    const left = name + (side < 0 ? ".fascia" : ".kerb");
+    const right = name + (side < 0 ? ".kerb" : ".fascia");
+    if (side < 0 || high) skin.tri(left, "kerb", a0, b0, B, true);
+    if (side < 0 || low) skin.tri(left, "kerb", a0, B, A, true);
+    if (side > 0 || low) skin.tri(right, "kerb", a1, D, C, true);
+    if (side > 0 || high) skin.tri(right, "kerb", a1, C, b1, true);
+    if (start && i === 1) skin.quad(name + ".endcap.start", "kerb", a0, A, D, a1, true);
+    if (end && i === points.length - 1) skin.quad(name + ".endcap.end", "kerb", b0, b1, C, B, true);
+    const level = low === p.curb && high === p.curb;
+    skin.quad(name + (level ? ".sidewalk" : ".drive-ramp"), "walk", A, B, C, D, true);
+    if (skin.lod < 2 && level) {
+      const margin = side < 0 ? x1 - 0.12 : x0;
+      road.ribbon(tag + ".edging", "kerb", a, b, margin, margin + 0.12, p.curb + 0.002);
+      if (!skin.lod)
+        for (let k = Math.ceil(a / p.walkPitch); k * p.walkPitch < b; k++) {
+          const pos = k * p.walkPitch;
+          if (pos > a + 0.009 && pos < b - 0.009)
+            road.ribbon(tag + ".joint." + String(k), "joint", pos - 0.009, pos + 0.009, x0, x1,
+              p.curb + 0.004);
+        }
+    }
+  }
+  return true;
+}

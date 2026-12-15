@@ -65,6 +65,20 @@ without continuous support, aliased crossing geometry, peak inner-edge grade
 above 10%, or a vehicle passage below 4.5 m free height. Inputs are not
 widened to make a course fit.
 
+[Modern Russian street finishes](street-finish.ts) distinguish the allocated
+carriageway from its full property width. Ordinary single lanes receive dusty
+asphalt; tight residential pairs use aged gray. Neither needs continuous edge
+or centre paint. A surveyed crossing still has its bars and short approach.
+Two through lanes of at least 3 m use a single 9 cm centre stripe, retaining
+edge treatment on open low-density roads and decks. Trunks, ramps and wider
+streets retain full stripes; only four or more lanes use paired dividers.
+This is visual classification, not a legal traffic determination. The highest
+order motor arm supplies a junction's shared asphalt; mixed corners do not add
+orphan edge lines. One seed selects aggregate by role, not by page or frame.
+The [skyline](skyline.ts) receives the same base pigments and dampening without
+adding paint draws. [Native probes](../../../tests/integration/vector/street-finishes.test.ts)
+cover all detail levels, mixed approaches, expected paint, support and transfer.
+
 Run `npm exec vitest run tests/unit/vector-urban.test.ts`. The
 [probes](../../../tests/unit/vector-urban.test.ts) trace the native
 optical triangles, test the through routes with and without the ramps,

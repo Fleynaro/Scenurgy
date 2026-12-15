@@ -1,3 +1,4 @@
+import type { DriveCut } from "../dropped-crossings";
 import { RouteSkin } from "../../core/skin";
 import { offset } from "../../core/index";
 import type { RoutePort } from "../../core/index";
@@ -32,10 +33,13 @@ function assemble(
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
   look?: RoadSurfaceLook,
+  cuts?: readonly DriveCut[],
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
   const plan = planNetwork(graph, common);
+  if (cuts?.length && (plan.spans.length !== 1 || graph.edges.length !== 1))
+    throw new RangeError("Drive openings require an isolated surveyed street course");
   const exposure = roadExposure(look);
   const eligible = exposure
     ? plan.spans.filter(({ edge }) => !edge.bridge && !edge.oneWay).length
@@ -68,6 +72,7 @@ function assemble(
       p,
       undefined,
       edge.bridge || edge.oneWay ? undefined : style,
+      cuts,
     );
     const first = skin.contact.length;
     row.build(!from.radius, !to.radius);
@@ -181,8 +186,9 @@ export function projectInterchange(
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
   look?: RoadSurfaceLook,
+  cuts?: readonly DriveCut[],
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look);
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts);
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

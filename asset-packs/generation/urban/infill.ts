@@ -1,4 +1,5 @@
 import { promenadeStock } from "./promenade-stock";
+import { courtyardAccess, type CourtGate } from "./court-access";
 import {
   periodAt,
   periodPermits,
@@ -133,7 +134,8 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
  * @returns Non-intersecting strips along an entrance. Keep clear space at
  * the door centre, and give a footway a separate civic/service margin. */
 function divide(lot: Parcel, input: PageInput): Slot[] {
-  const { id, at, yaw, width, depth, verge } = lot;
+  const { id, yaw, depth, verge } = lot;
+  let { at, width } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
   // Optional lots do not own the adjoining land. Skip a straddling
   // modern programme before offering any provider or proxy, including its
@@ -222,9 +224,24 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
     const club = clubhouse(lot, input.map.seed, options[0]);
     if (club) options.unshift(club);
   }
+  // Divide a first-class, full-depth access lease out of the street
+  // wall BEFORE locating lights, landscaping, landing or frontage stock.
+  // All normal and horizon owners make the same inventory decision.
+  if (local && lot.driveFront && options[0] === local && !park && !boundary && !landmark) {
+    const full: Slot = { id, at, width, depth, options, step };
+    const request = stockRequest(input, lot, full, local, lot.context);
+    const service = courtyardAccess(lot, local, request, input, step);
+    if (service) {
+      lot = service.adjusted;
+      at = lot.at;
+      width = lot.width;
+      options[0] = service.option;
+      slots.push(service.drive);
+    }
+  }
   // Pull a private facade back by reserving a symmetric 1.7 m garden
   // margin on both sides. Native and horizon projections keep one pivot.
-  if (!park) slots.push({ id, at, width, depth: boundary ? depth - 3.4 : depth, options, step });
+  if (!park) slots.unshift({ id, at, width, depth: boundary ? depth - 3.4 : depth, options, step });
   const layout = park ?? boundary;
   if (layout) slots.push(...gardenStock(lot, layout, input.map.seed, step));
   // A single pad connects the actual door to the sidewalk regardless of
@@ -422,6 +439,7 @@ function claim(lot: Parcel, slots: readonly Slot[]): Reservation {
  * @param input - Current page and class resolver.
  * @param surface - Bank cuts and graded land.
  * @param plan - Connected and retained physical street spans.
+ * @param drives - Local road-owner requests, based on the uncut plan.
  * @returns Realized native stock. Reserve full plots on all observers, but
  * only the owner resolves each slot. No neighbour requests are recursive.
  */
@@ -429,6 +447,7 @@ export async function infill(
   input: PageInput,
   surface: Surface,
   plan: ReturnType<typeof streets>,
+  drives = new Map<string, CourtGate["cut"][]>(),
 ): Promise<Parts> {
   const lots = frontages(plan, input, surface);
   const issues: Issue[] = [],
@@ -461,7 +480,15 @@ export async function infill(
     const local = touches(lot.bounds, input.bounds);
     const garden =
       input.lod !== 2 && lot.density >= 0.32 && lot.density <= 0.53 && touches(lot.bounds, halo);
-    const slots = local || garden ? (leases.get(lot.id) ?? divide(lot, input)) : [];
+    const roadOwner = lot.driveFront && inBounds(input.bounds, lot.driveFront.at);
+    const slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input)) : [];
+    if (roadOwner) for (const slot of slots) {
+      if (!slot.gate) continue;
+      const { road, cut } = slot.gate;
+      const bank = drives.get(road) ?? [];
+      bank.push(cut);
+      drives.set(road, bank);
+    }
     reservations.push(garden ? claim(lot, slots) : { id: lot.id, bounds: lot.bounds });
     if (!local) continue;
     // Natural ground remains the only terrain inside a spinney. The

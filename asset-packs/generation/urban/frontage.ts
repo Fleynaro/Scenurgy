@@ -1,4 +1,6 @@
 import { promenades } from "./promenade";
+import { servicedBy, type CourtGate } from "./court-access";
+import type { RoadPiece } from "./types";
 import { hillFronts } from "./hill";
 import type { TownGrain } from "../core/town-grain";
 import { ruralBearing } from "./medieval-rural-stock";
@@ -6,7 +8,7 @@ import { guildFronts } from "./guild";
 import { openUse } from "./garden";
 import { connectWalk, type WalkLink } from "./club";
 import { riverside, type Embankment } from "./riverside";
-import { waysides } from "./wayside";
+import { linkFronts, waysides } from "./wayside";
 import { estateGardens } from "./estate-garden";
 import { ribbon } from "./ribbon";
 import { vacantRibbonPockets } from "./ribbon-pocket";
@@ -28,10 +30,16 @@ type Plan = ReturnType<typeof streets>;
 export interface Parcel {
   /** Shared public verge, admitted only on a surviving native sidewalk. */
   readonly promenade?: { readonly start: boolean; readonly end: boolean };
+  /** Retained street for a potential service crossing. Not an approval. */
+  readonly driveFront?: RoadPiece;
+  /** Only present after a separate lease for the entire drive was admitted. */
+  readonly courtAccess?: CourtGate;
   /** Weak prior from the same signed town graph, never an authored axis. */
   readonly townGrain?: TownGrain;
   /** A civic walk can use this bank's measured retained sidewalk. */
   readonly estateFeeder?: true;
+  /** Compact frontage on a through road cutting across the grid. */
+  readonly linkHouse?: true;
   /** Unbuilt public land with one certified entrance, no building options. */
   readonly estateGarden?: true;
   /** An existing café on the same public walk as an approved beach link. */
@@ -272,7 +280,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   // Probe one additional lot diameter before adjudicating an oblique
   // parcel. Otherwise the rendering owner's neighbour could shrink the
   // very same property because a back-garden conflict was just out of view.
-  const halo = plan.fronts.size ? 64 : 32;
+  const links = linkFronts(plan.pieces, plan.towns, input);
+  const halo = plan.fronts.size || links.size ? 64 : 32;
   const demand = expand(input.bounds, halo);
   for (const d of plan.towns) {
     const source = d.zone.id;
@@ -531,7 +540,11 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               if (!bench) continue;
             }
             if (green && (!kerbReach || width < 14 || depth < 20)) continue;
+            const driveFront = builtUp && kerbReach && !relief && k + 1 === count &&
+              width >= 25 && depth >= 23
+              ? servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth) : undefined;
             (green ? greens : lots).push({
+              ...(driveFront && { driveFront }),
               ...(green && { green: true as const }),
               ...(bench && { bench }),
               id,
@@ -610,13 +623,13 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       p.context.tradition !== "rural-croft" ||
       ruralBearing(p, surface, input.contextAt),
   );
-  if (!plan.fronts.size) {
+  if (!plan.fronts.size && !links.size) {
     const placed = riverside(admitted, plan, input, surface);
     const occupied = placed.concat(vacantRibbonPockets(vacant,placed,input));
     return occupied.concat(promenades(occupied,plan,input,surface,clear));
   }
   const view = expand(input.bounds, 32);
-  const additions = waysides(admitted, plan.fronts, input, surface, clear, plan.estateFeeders);
+  const additions = waysides(admitted, plan.fronts, input, surface, clear, plan.estateFeeders, links);
   const placed = riverside(
     admitted.concat(additions).filter((p) => touches(view, p.bounds)),
     plan,

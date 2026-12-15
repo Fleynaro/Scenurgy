@@ -31,6 +31,11 @@ interface Face {
 function layer(item: Instance, mesh: ProjectedMesh): Kind | undefined {
   if (item.classId === "terrain" || item.classId === "water") return item.classId;
   if (item.classId === "cave" && mesh.part === "bank") return "terrain";
+  // A service slot carries more than one material. Keep the raised table
+  // and side walk on pedestrian contact; only the asphalt receives road grip.
+  // Do not call this routes:road: that would also seed traffic on a dead end.
+  if (item.classId === "public-paving" &&
+    (mesh.material === "service-lane" || mesh.material === "service-bay")) return "road";
   if (item.classId === "public-paving" || item.classId === "entry-apron") return "walk";
   if (mesh.material === "routes:road" || mesh.material === "routes:verge") return "road";
   if (mesh.material === "routes:walk") return "walk";

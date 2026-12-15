@@ -14,6 +14,8 @@ import { parseLocalId } from "@scenurgy/contracts";
 import type { ProjectedMesh, Context, XYZ, XZ, Values } from "../contracts";
 import { corners, offset, interpolate } from "./metric";
 import { allocate, finish } from "./projection";
+import { wetAsphalt } from "@scenurgy/routes-pack/roadway";
+import { regionalAsphalt } from "./street-finish";
 import { intervals } from "./network";
 import type { RoadPiece } from "./types";
 
@@ -621,13 +623,22 @@ export class Skyline {
   /** @param piece - Already trimmed native sockets and signed links.
    * @param context - Same era and technology axes as the street projection.
    * @param grade - Shared absolute terrain field for this survey.
+   * @param seed - Same world aggregate delivery as the native road.
    * Follow curved stations, raised crossings and grade, not a straight chord.
    * Keep the section's entire width at the detail seam. */
-  road(piece: RoadPiece, context: Context, grade?: StreetGrade) {
+  road(piece: RoadPiece, context: Context, grade?: StreetGrade, seed = 0) {
     const start = this.indices.length;
-    const recipe = finish(context);
+    const recipe = finish(context, piece.route, seed);
     const lifted = (p: XZ, y: number) => ({ ...p, y: y + (grade?.at(p) ?? 0) });
-    const asphalt = pigment(Number(recipe.pavement));
+    // ProjectInterchange applies weather only to assemblies with an
+    // ordinary ground arm and no reserved track. Keep remote paving in
+    // that same binder family when crossing into the native window.
+    const wet = context.wetness && regionalAsphalt(context) &&
+      !piece.route.tram?.length && !piece.route.links.some((e) => e.transitOnly) &&
+      piece.route.links.some((e) => !e.deck && e.use !== "ramp");
+    const asphalt = pigment(wet
+      ? wetAsphalt(Number(recipe.pavement), context.wetness ?? 0)
+      : Number(recipe.pavement));
     const pavement = pigment(Number(recipe.walkColor));
     for (const [k, edge] of piece.route.links.entries()) {
       const a = piece.route.nodes[edge.from],

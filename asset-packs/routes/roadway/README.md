@@ -62,7 +62,13 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 world seed, and the route's metre-space `world: {x,z,yaw}` pose (+Z rotated
 toward +X, in radians). Both zero or absent retain the original output;
 this does not change pinned gallery recipes. Share the seed and actual pose
-between owners of the same admitted route. Weather and road wear are not
+between owners of the same admitted route. Optional `paintReserve` (0–0.49 m)
+retains a lane-boundary exclusion when surface paint is narrowed or omitted;
+it cannot cancel the active geometry's wider exclusion. Optional `repairTone`
+(0–1) adjusts new patch value relative to damp asphalt, never placement,
+support, density or LOD. Both are independent of geography. See the
+[regional street regression](../../../tests/integration/vector/street-finishes.test.ts).
+Weather and road wear are not
 country presets. Concrete, graded planar transfer slabs, jointed courses,
 bridge bays and dedicated one-way arms receive no cuts. Where a graph has
 ordinary asphalt, their asphalt can share the same damp finish. The caller

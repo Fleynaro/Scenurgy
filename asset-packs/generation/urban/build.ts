@@ -1,3 +1,4 @@
+import type { CourtGate } from "./court-access";
 import { publicWay } from "./sidewalk";
 import { depotAsset } from "./depot";
 import type { Instance, Issue, PageInput, Parts, Surface } from "../contracts";
@@ -28,6 +29,10 @@ export async function buildUrban(
   const { pieces, paved, issues } = plan;
   const instances: Instance[] = [];
   const { pavement: reservations, layout } = publicWay(plan, input, surface);
+  // Lease crossings first. A rendered road on a neighbour's page cannot
+  // guess at a garage mouth from the local visible building instances.
+  const drives = new Map<string, CourtGate["cut"][]>();
+  const district = await infill(layout, surface, plan, drives);
   const dependencies = new Map<string, ReturnType<typeof owner>>();
   const visible = new Set<string>();
   for (const { id, run } of paved) {
@@ -39,7 +44,8 @@ export async function buildUrban(
       classId === "junction" && !plan.heritage.has(id)
         ? directTraffic(piece, input.contextAt(at), grade)
         : undefined;
-    const route = directed?.route ?? piece.route;
+    const cuts = drives.get(id);
+    const route = directed?.route ?? (cuts ? { ...piece.route, drives: cuts } : piece.route);
     if (directed)
       await realizeTraffic(
         input,
@@ -149,7 +155,6 @@ export async function buildUrban(
       dependencies.set(JSON.stringify(page), page);
     }
   }
-  const district = await infill(layout, surface, plan);
   instances.push(...district.instances);
   reservations.push(...district.reservations);
   issues.push(...district.issues);
