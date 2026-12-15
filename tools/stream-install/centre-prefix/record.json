@@ -1,0 +1,864 @@
+{
+  "pin": "52c3e2f89e6d8570aa42b0c9630760afb3dd0e04",
+  "scenario": {
+    "scenario": {
+      "name": "Hillside homes",
+      "x": "-2",
+      "z": "0",
+      "lod": "1",
+      "horizon": "0",
+      "radius": "0",
+      "count": 4
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "chromium": "134.0.6998.35",
+    "processes": {
+      "browser": 1,
+      "zygote": 2,
+      "network.mojom.networkservice": 1,
+      "gpu": 1,
+      "renderer": 1
+    },
+    "start": [
+      "-2:0",
+      "-186.2400,73.8283,84.4800",
+      "-0.081015,-0.954181,-0.288055",
+      900,
+      409
+    ],
+    "windows": [
+      {
+        "page": [
+          -2,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 6307384,
+        "workers": 2,
+        "triangles": 96525,
+        "classes": {
+          "grass": 282,
+          "shrub": 10,
+          "street-light": 5,
+          "house": 5,
+          "fence": 10,
+          "tree": 18,
+          "public-paving": 10,
+          "park-table": 1,
+          "road": 9,
+          "traffic-sign": 5,
+          "junction": 5,
+          "terrain": 1
+        },
+        "yards": 9,
+        "hash": 465427824
+      },
+      {
+        "page": [
+          -1,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 8160486,
+        "workers": 2,
+        "triangles": 146861,
+        "classes": {
+          "grass": 203,
+          "shrub": 7,
+          "park-table": 7,
+          "tree": 31,
+          "house": 11,
+          "fence": 20,
+          "street-light": 6,
+          "public-paving": 14,
+          "road": 5,
+          "traffic-sign": 4,
+          "junction": 2,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 356442862
+      },
+      {
+        "page": [
+          0,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 10916344,
+        "workers": 2,
+        "triangles": 167450,
+        "classes": {
+          "grass": 48,
+          "house": 15,
+          "park-table": 5,
+          "fence": 21,
+          "tree": 26,
+          "street-light": 9,
+          "public-paving": 19,
+          "shrub": 6,
+          "road": 9,
+          "traffic-sign": 3,
+          "traffic-signal": 2,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 19,
+        "hash": 785209493
+      },
+      {
+        "page": [
+          0,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 7981722,
+        "workers": 2,
+        "triangles": 105583,
+        "classes": {
+          "grass": 126,
+          "shrub": 6,
+          "house": 11,
+          "tree": 20,
+          "street-light": 4,
+          "public-paving": 14,
+          "park-table": 2,
+          "fence": 5,
+          "road": 7,
+          "traffic-signal": 2,
+          "traffic-sign": 3,
+          "junction": 3,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 1896048584
+      },
+      {
+        "page": [
+          1,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 9583568,
+        "workers": 2,
+        "triangles": 141745,
+        "classes": {
+          "grass": 50,
+          "shrub": 14,
+          "house": 13,
+          "fence": 16,
+          "tree": 26,
+          "street-light": 10,
+          "public-paving": 18,
+          "park-table": 2,
+          "road": 7,
+          "traffic-sign": 3,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 15,
+        "hash": 946936840
+      }
+    ],
+    "fenceViews": [
+      [
+        -128,
+        73.8283,
+        68.1
+      ],
+      [
+        0,
+        73.8283,
+        32.1
+      ],
+      [
+        114.1333,
+        73.8283,
+        0
+      ],
+      [
+        128,
+        73.8283,
+        -3.9
+      ]
+    ],
+    "fixedView": [
+      "1:-1",
+      900,
+      434,
+      "2f6025a4abb33ed3d2b154ed3f9738eac6959d31976a28806aaac17119fb8199"
+    ],
+    "bundle": [
+      "adf634add1a59df82858b459367320834c8aa9b775ef76dccf89bde92e91b86e",
+      "ad26c92721e15ba054eaf6a67819a937dfd2cba92794ce335577269019af2deb"
+    ]
+  },
+  "overall": {
+    "startup": 8106,
+    "initial": {
+      "workerRequest": 2892.1
+    },
+    "flight": 26999.5,
+    "pssMiB": 894.7,
+    "heapMiB": 103.5,
+    "rolesAtPeakMiB": {
+      "browser": 40.6,
+      "zygote": 18.3,
+      "network.mojom.networkservice": 25.4,
+      "gpu": 198.9,
+      "renderer": 611.5
+    },
+    "processes": 6,
+    "pssSamples": 97,
+    "hostLoad1m": [
+      0.68,
+      3.56,
+      3.44
+    ],
+    "tick": {
+      "n": 457,
+      "p50": 16.7,
+      "p95": 358.1,
+      "max": 1088.1
+    },
+    "wall": {
+      "n": 4,
+      "p50": 1585.7,
+      "p95": 2751.3,
+      "max": 2751.3
+    },
+    "stage": {
+      "n": 4,
+      "p50": 458.1,
+      "p95": 715.5,
+      "max": 715.5
+    },
+    "packetToSubmit": {
+      "n": 4,
+      "p50": 496.2,
+      "p95": 804.4,
+      "max": 804.4
+    },
+    "packetToGpu": {
+      "n": 4,
+      "p50": 807.4,
+      "p95": 1556.1,
+      "max": 1556.1
+    },
+    "clipped": {
+      "n": 4,
+      "p50": 1984.6,
+      "p95": 3488.6,
+      "max": 3488.6
+    },
+    "totals": {
+      "allocate": 1213.9,
+      "stage": 2109.9,
+      "pump": 1104.6,
+      "clipped": 9169.9
+    }
+  },
+  "totals": {
+    "centre": {
+      "wall": 5330.9,
+      "draw": 50.8,
+      "pump": 9.1,
+      "spare": 4.2,
+      "poll": 2.9,
+      "otherFrame": 21.8,
+      "betweenFrames": 5242.1,
+      "draws": 8
+    },
+    "owners": {
+      "wall": 1655.6,
+      "draw": 0.0,
+      "pump": 0.7,
+      "spare": 0.0,
+      "poll": 1.6,
+      "otherFrame": 18.2,
+      "betweenFrames": 1635.1,
+      "draws": 0
+    },
+    "delivery": {
+      "wall": 0.0,
+      "draw": 0.0,
+      "pump": 0.0,
+      "spare": 0.0,
+      "poll": 0.0,
+      "otherFrame": 0.0,
+      "betweenFrames": 0.0,
+      "draws": 0
+    },
+    "staging": {
+      "wall": 1213.9,
+      "draw": 0.0,
+      "pump": 259.2,
+      "spare": 406.4,
+      "poll": 0.9,
+      "otherFrame": 13.0,
+      "betweenFrames": 534.4,
+      "draws": 0
+    },
+    "drain": {
+      "wall": 49.8,
+      "draw": 0.0,
+      "pump": 0.1,
+      "spare": 0.4,
+      "poll": 0.0,
+      "otherFrame": 0.2,
+      "betweenFrames": 49.1,
+      "draws": 0
+    },
+    "warm": {
+      "wall": 846.2,
+      "draw": 0.0,
+      "pump": 181.3,
+      "spare": 260.0,
+      "poll": 0.7,
+      "otherFrame": 8.5,
+      "betweenFrames": 395.7,
+      "draws": 0
+    },
+    "publish": {
+      "wall": 74.9,
+      "draw": 0.0,
+      "pump": 0.2,
+      "spare": 0.0,
+      "poll": 0.0,
+      "otherFrame": 20.3,
+      "betweenFrames": 54.4,
+      "draws": 0
+    }
+  },
+  "phases": [
+    {
+      "centre": {
+        "wall": 2045.7,
+        "draw": 25.6,
+        "pump": 0.5,
+        "poll": 1.8,
+        "spare": 0.0,
+        "otherFrame": 8.4,
+        "betweenFrames": 2009.4,
+        "draws": 2,
+        "peakDraw": 20.7,
+        "peakPump": 0.1
+      },
+      "owners": {
+        "wall": 704.2,
+        "draw": 0.0,
+        "pump": 0.4,
+        "poll": 1.1,
+        "spare": 0.0,
+        "otherFrame": 11.7,
+        "betweenFrames": 691.0,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0.1
+      },
+      "delivery": {
+        "wall": 0.0,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 0.0,
+        "betweenFrames": 0.0,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "staging": {
+        "wall": 455.0,
+        "draw": 0.0,
+        "pump": 104.7,
+        "poll": 0.4,
+        "spare": 153.7,
+        "otherFrame": 6.9,
+        "betweenFrames": 189.3,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 13.5
+      },
+      "drain": {
+        "wall": 9.5,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.4,
+        "otherFrame": 0.1,
+        "betweenFrames": 9.0,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0.4
+      },
+      "warm": {
+        "wall": 251,
+        "draw": 0.0,
+        "pump": 54.7,
+        "poll": 0.6,
+        "spare": 82.7,
+        "otherFrame": 2.3,
+        "betweenFrames": 110.7,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 7.2
+      },
+      "publish": {
+        "wall": 24.1,
+        "draw": 0.0,
+        "pump": 0.2,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 9.0,
+        "betweenFrames": 14.9,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0.1
+      },
+      "firstPump": 16.6,
+      "epoch": 2,
+      "page": [
+        -1,
+        0
+      ],
+      "guardToCommit": 3492.1,
+      "lead": -2.9,
+      "clipped": 3488.6,
+      "maxOverlap": 15016550,
+      "slices": 80,
+      "workerReplies": 6,
+      "cacheHits": 0,
+      "serialSums": {
+        "compute": 2806.9,
+        "inbound": 33.1,
+        "service": 2964.2,
+        "outbound": 73.2,
+        "outgoingCall": 9.1
+      },
+      "maxOutbound": 11
+    },
+    {
+      "centre": {
+        "wall": 1665.8,
+        "draw": 12.4,
+        "pump": 0.3,
+        "poll": 0.5,
+        "spare": 0.0,
+        "otherFrame": 5.8,
+        "betweenFrames": 1646.8,
+        "draws": 2,
+        "peakDraw": 6.6,
+        "peakPump": 0.1
+      },
+      "owners": {
+        "wall": 267.7,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 2.0,
+        "betweenFrames": 265.7,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "delivery": {
+        "wall": 0.0,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 0.0,
+        "betweenFrames": 0.0,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "staging": {
+        "wall": 270.2,
+        "draw": 0.0,
+        "pump": 53.9,
+        "poll": 0.1,
+        "spare": 94.4,
+        "otherFrame": 1.8,
+        "betweenFrames": 120.0,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 6.6
+      },
+      "drain": {
+        "wall": 10.2,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 0.0,
+        "betweenFrames": 10.2,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "warm": {
+        "wall": 266.9,
+        "draw": 0.0,
+        "pump": 49.7,
+        "poll": 0.0,
+        "spare": 59.8,
+        "otherFrame": 1.6,
+        "betweenFrames": 155.8,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 6.5
+      },
+      "publish": {
+        "wall": 21.1,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 4.1,
+        "betweenFrames": 17.0,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "firstPump": 16.8,
+      "epoch": 3,
+      "page": [
+        0,
+        0
+      ],
+      "guardToCommit": 2502.5,
+      "lead": -0.8,
+      "clipped": 2501.7,
+      "maxOverlap": 19874752,
+      "slices": 58,
+      "workerReplies": 7,
+      "cacheHits": 0,
+      "serialSums": {
+        "compute": 2083.8,
+        "inbound": 1.9,
+        "service": 2155.9,
+        "outbound": 26.6,
+        "outgoingCall": 7.2
+      },
+      "maxOutbound": 14
+    },
+    {
+      "centre": {
+        "wall": 368.3,
+        "draw": 5.8,
+        "pump": 0.1,
+        "poll": 0.1,
+        "spare": 0.0,
+        "otherFrame": 2.0,
+        "betweenFrames": 360.3,
+        "draws": 2,
+        "peakDraw": 3.1,
+        "peakPump": 0.1
+      },
+      "owners": {
+        "wall": 349.0,
+        "draw": 0.0,
+        "pump": 0.2,
+        "poll": 0.2,
+        "spare": 0.0,
+        "otherFrame": 2.0,
+        "betweenFrames": 346.6,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0.1
+      },
+      "delivery": {
+        "wall": 0.0,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 0.0,
+        "betweenFrames": 0.0,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "staging": {
+        "wall": 272.8,
+        "draw": 0.0,
+        "pump": 59.6,
+        "poll": 0.4,
+        "spare": 83.7,
+        "otherFrame": 2.7,
+        "betweenFrames": 126.4,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 7.7
+      },
+      "drain": {
+        "wall": 16.8,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 0.1,
+        "betweenFrames": 16.7,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "warm": {
+        "wall": 168.5,
+        "draw": 0.0,
+        "pump": 40.6,
+        "poll": 0.0,
+        "spare": 58.5,
+        "otherFrame": 3.7,
+        "betweenFrames": 65.7,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 7.7
+      },
+      "publish": {
+        "wall": 19.9,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 4.6,
+        "betweenFrames": 15.3,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "firstPump": 6.8,
+      "epoch": 4,
+      "page": [
+        0,
+        -1
+      ],
+      "guardToCommit": 1195.8,
+      "lead": -0.8,
+      "clipped": 1195,
+      "maxOverlap": 18948270,
+      "slices": 50,
+      "workerReplies": 6,
+      "cacheHits": 0,
+      "serialSums": {
+        "compute": 921.1,
+        "inbound": 13.5,
+        "service": 1016.8,
+        "outbound": 34.8,
+        "outgoingCall": 6.5
+      },
+      "maxOutbound": 21
+    },
+    {
+      "centre": {
+        "wall": 1251.1,
+        "draw": 7.0,
+        "pump": 8.2,
+        "poll": 0.5,
+        "spare": 4.2,
+        "otherFrame": 5.6,
+        "betweenFrames": 1225.6,
+        "draws": 2,
+        "peakDraw": 3.6,
+        "peakPump": 2.0
+      },
+      "owners": {
+        "wall": 334.7,
+        "draw": 0.0,
+        "pump": 0.1,
+        "poll": 0.3,
+        "spare": 0.0,
+        "otherFrame": 2.5,
+        "betweenFrames": 331.8,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0.1
+      },
+      "delivery": {
+        "wall": 0.0,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 0.0,
+        "betweenFrames": 0.0,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "staging": {
+        "wall": 215.9,
+        "draw": 0.0,
+        "pump": 41.0,
+        "poll": 0.0,
+        "spare": 74.6,
+        "otherFrame": 1.6,
+        "betweenFrames": 98.7,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 6.9
+      },
+      "drain": {
+        "wall": 13.3,
+        "draw": 0.0,
+        "pump": 0.1,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 0.0,
+        "betweenFrames": 13.2,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0.1
+      },
+      "warm": {
+        "wall": 159.8,
+        "draw": 0.0,
+        "pump": 36.3,
+        "poll": 0.1,
+        "spare": 59.0,
+        "otherFrame": 0.9,
+        "betweenFrames": 63.5,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 6.6
+      },
+      "publish": {
+        "wall": 9.8,
+        "draw": 0.0,
+        "pump": 0.0,
+        "poll": 0.0,
+        "spare": 0.0,
+        "otherFrame": 2.6,
+        "betweenFrames": 7.2,
+        "draws": 0,
+        "peakDraw": 0,
+        "peakPump": 0
+      },
+      "firstPump": 13.1,
+      "epoch": 5,
+      "page": [
+        1,
+        -1
+      ],
+      "guardToCommit": 1984.9,
+      "lead": -0.3,
+      "clipped": 1984.6,
+      "maxOverlap": 17352188,
+      "slices": 46,
+      "workerReplies": 7,
+      "cacheHits": 0,
+      "serialSums": {
+        "compute": 1734.3,
+        "inbound": 2.3,
+        "service": 1825.1,
+        "outbound": 23.7,
+        "outgoingCall": 10.0
+      },
+      "maxOutbound": 27
+    }
+  ],
+  "centres": [
+    {
+      "id": 8,
+      "slot": 1,
+      "epoch": 2,
+      "crop": false,
+      "page": [
+        -1,
+        0
+      ],
+      "instances": 297,
+      "roundTrip": 2045.7,
+      "inbound": 3.1,
+      "service": 2022.3,
+      "compute": 1903.3,
+      "outgoingCall": 7.4,
+      "outbound": 20.3
+    },
+    {
+      "id": 14,
+      "slot": 1,
+      "epoch": 3,
+      "crop": false,
+      "page": [
+        0,
+        0
+      ],
+      "instances": 146,
+      "roundTrip": 1665.8,
+      "inbound": 0.9,
+      "service": 1650.6,
+      "compute": 1601.2,
+      "outgoingCall": 4.9,
+      "outbound": 14.3
+    },
+    {
+      "id": 21,
+      "slot": 1,
+      "epoch": 4,
+      "crop": false,
+      "page": [
+        0,
+        -1
+      ],
+      "instances": 184,
+      "roundTrip": 368.3,
+      "inbound": 0.4,
+      "service": 353.8,
+      "compute": 293,
+      "outgoingCall": 2.9,
+      "outbound": 14.1
+    },
+    {
+      "id": 27,
+      "slot": 1,
+      "epoch": 5,
+      "crop": false,
+      "page": [
+        1,
+        -1
+      ],
+      "instances": 142,
+      "roundTrip": 1251.1,
+      "inbound": 0.1,
+      "service": 1236.6,
+      "compute": 1171.7,
+      "outgoingCall": 8.1,
+      "outbound": 14.4
+    }
+  ],
+  "repliesIncludingInitial": 33
+}

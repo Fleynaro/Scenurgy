@@ -1,0 +1,552 @@
+{
+  "base": "52c3e2f89e6d8570aa42b0c9630760afb3dd0e04",
+  "tree": "c40a69f40c013bfcc071a242bb155529d77604f2",
+  "host": {
+    "start": "2026-12-15T06:33:03Z",
+    "end": "2026-12-15T06:33:44Z",
+    "load1": [
+      0.62,
+      3.44
+    ],
+    "hostStealPct": 10.2
+  },
+  "rows": [
+    {
+      "epoch": 2,
+      "page": [
+        -1,
+        0
+      ],
+      "centreInstances": 297,
+      "centreChargeBytes": 6305318,
+      "owners": 5,
+      "oldBytes": 6379096,
+      "overlap": 15016550,
+      "hold": 3488.6,
+      "admissionTagMs": 0.0,
+      "liveTagMs": 0.3,
+      "tailMs": 703.9,
+      "stageMs": 455.0,
+      "looseCeilingMs": 455.0,
+      "createSpanMs": 370.5,
+      "prefixCeilingMs": 370.5,
+      "callbacks": 43,
+      "clearEmpty": 43,
+      "activeBudget": 129,
+      "insideFrameMs": 13.2,
+      "draws": 0,
+      "retained": 0,
+      "mixed": {
+        "groups": 0,
+        "occurrences": 0,
+        "incomingBytes": 0,
+        "setupMs": 0,
+        "largestSetupMs": 0
+      },
+      "external": {
+        "groups": 122,
+        "occurrences": 122,
+        "incomingBytes": 1779728,
+        "setupMs": 40.1,
+        "largestSetupMs": 5.1
+      },
+      "central": {
+        "groups": 427,
+        "occurrences": 659,
+        "incomingBytes": 6857726,
+        "setupMs": 201.9,
+        "largestSetupMs": 12.3
+      },
+      "eligible": {
+        "groups": 427,
+        "occurrences": 659,
+        "incomingBytes": 6857726,
+        "setupMs": 201.9,
+        "largestSetupMs": 12.3
+      },
+      "newPrefix": {
+        "groups": 427,
+        "occurrences": 659,
+        "incomingBytes": 6857726,
+        "setupMs": 201.9,
+        "largestSetupMs": 12.3
+      },
+      "strictSubset": {
+        "groups": 190,
+        "occurrences": 344,
+        "incomingBytes": 3942212,
+        "setupMs": 133.3,
+        "largestSetupMs": 12.3
+      },
+      "strictPrefix": {
+        "groups": 4,
+        "occurrences": 140,
+        "incomingBytes": 201652,
+        "setupMs": 15.5,
+        "largestSetupMs": 12.3
+      },
+      "fit": {
+        "groups": 0,
+        "occurrences": 0,
+        "incomingBytes": 0,
+        "setupMs": 0,
+        "largestSetupMs": 0,
+        "blockedAt": {
+          "index": 0,
+          "setupMs": 12.3,
+          "bytes": 182068
+        }
+      },
+      "strictFit": {
+        "groups": 0,
+        "occurrences": 0,
+        "incomingBytes": 0,
+        "setupMs": 0,
+        "largestSetupMs": 0,
+        "blockedAt": {
+          "index": 0,
+          "setupMs": 12.3,
+          "bytes": 182068
+        }
+      },
+      "postBudgetFit": {
+        "groups": 297,
+        "occurrences": 517,
+        "incomingBytes": 5218734,
+        "setupMs": 163.6,
+        "largestSetupMs": 12.3,
+        "blockedAt": {
+          "index": 297,
+          "setupMs": 0.0,
+          "bytes": 648
+        }
+      },
+      "postBudgetStrictFit": {
+        "groups": 4,
+        "occurrences": 140,
+        "incomingBytes": 201652,
+        "setupMs": 15.5,
+        "largestSetupMs": 12.3
+      }
+    },
+    {
+      "epoch": 3,
+      "page": [
+        0,
+        0
+      ],
+      "centreInstances": 146,
+      "centreChargeBytes": 7767986,
+      "owners": 6,
+      "oldBytes": 8637454,
+      "overlap": 19874752,
+      "hold": 2501.7,
+      "admissionTagMs": 0.0,
+      "liveTagMs": 0.2,
+      "tailMs": 267.2,
+      "stageMs": 270.2,
+      "looseCeilingMs": 267.2,
+      "createSpanMs": 182.9,
+      "prefixCeilingMs": 182.9,
+      "callbacks": 17,
+      "clearEmpty": 17,
+      "activeBudget": 51,
+      "insideFrameMs": 2.0,
+      "draws": 0,
+      "retained": 0,
+      "mixed": {
+        "groups": 0,
+        "occurrences": 0,
+        "incomingBytes": 0,
+        "setupMs": 0,
+        "largestSetupMs": 0
+      },
+      "external": {
+        "groups": 207,
+        "occurrences": 207,
+        "incomingBytes": 2981996,
+        "setupMs": 39.4,
+        "largestSetupMs": 1.8
+      },
+      "central": {
+        "groups": 555,
+        "occurrences": 620,
+        "incomingBytes": 8255302,
+        "setupMs": 102.7,
+        "largestSetupMs": 2.7
+      },
+      "eligible": {
+        "groups": 555,
+        "occurrences": 620,
+        "incomingBytes": 8255302,
+        "setupMs": 102.7,
+        "largestSetupMs": 2.7
+      },
+      "newPrefix": {
+        "groups": 555,
+        "occurrences": 620,
+        "incomingBytes": 8255302,
+        "setupMs": 102.7,
+        "largestSetupMs": 2.7
+      },
+      "strictSubset": {
+        "groups": 212,
+        "occurrences": 236,
+        "incomingBytes": 4085592,
+        "setupMs": 60.0,
+        "largestSetupMs": 2.7
+      },
+      "strictPrefix": {
+        "groups": 4,
+        "occurrences": 21,
+        "incomingBytes": 194036,
+        "setupMs": 3.3,
+        "largestSetupMs": 2.7
+      },
+      "fit": {
+        "groups": 201,
+        "occurrences": 258,
+        "incomingBytes": 3944104,
+        "setupMs": 43.7,
+        "largestSetupMs": 2.7,
+        "blockedAt": {
+          "index": 201,
+          "setupMs": 1.5,
+          "bytes": 1944
+        }
+      },
+      "strictFit": {
+        "groups": 4,
+        "occurrences": 21,
+        "incomingBytes": 194036,
+        "setupMs": 3.3,
+        "largestSetupMs": 2.7
+      },
+      "postBudgetFit": {
+        "groups": 277,
+        "occurrences": 335,
+        "incomingBytes": 5038752,
+        "setupMs": 56.0,
+        "largestSetupMs": 2.7,
+        "blockedAt": {
+          "index": 277,
+          "setupMs": 0.6,
+          "bytes": 648
+        }
+      },
+      "postBudgetStrictFit": {
+        "groups": 4,
+        "occurrences": 21,
+        "incomingBytes": 194036,
+        "setupMs": 3.3,
+        "largestSetupMs": 2.7
+      }
+    },
+    {
+      "epoch": 4,
+      "page": [
+        0,
+        -1
+      ],
+      "centreInstances": 184,
+      "centreChargeBytes": 5194512,
+      "owners": 5,
+      "oldBytes": 11237298,
+      "overlap": 18948270,
+      "hold": 1195,
+      "admissionTagMs": 0.0,
+      "liveTagMs": 0.3,
+      "tailMs": 353.4,
+      "stageMs": 272.8,
+      "looseCeilingMs": 272.8,
+      "createSpanMs": 154.9,
+      "prefixCeilingMs": 154.9,
+      "callbacks": 21,
+      "clearEmpty": 21,
+      "activeBudget": 63,
+      "insideFrameMs": 2.4,
+      "draws": 0,
+      "retained": 0,
+      "mixed": {
+        "groups": 0,
+        "occurrences": 0,
+        "incomingBytes": 0,
+        "setupMs": 0,
+        "largestSetupMs": 0
+      },
+      "external": {
+        "groups": 184,
+        "occurrences": 184,
+        "incomingBytes": 2599108,
+        "setupMs": 55.5,
+        "largestSetupMs": 6.3
+      },
+      "central": {
+        "groups": 318,
+        "occurrences": 449,
+        "incomingBytes": 5111864,
+        "setupMs": 82.8,
+        "largestSetupMs": 3.4
+      },
+      "eligible": {
+        "groups": 318,
+        "occurrences": 449,
+        "incomingBytes": 5111864,
+        "setupMs": 82.8,
+        "largestSetupMs": 3.4
+      },
+      "newPrefix": {
+        "groups": 318,
+        "occurrences": 449,
+        "incomingBytes": 5111864,
+        "setupMs": 82.8,
+        "largestSetupMs": 3.4
+      },
+      "strictSubset": {
+        "groups": 130,
+        "occurrences": 223,
+        "incomingBytes": 3051284,
+        "setupMs": 62.9,
+        "largestSetupMs": 3.4
+      },
+      "strictPrefix": {
+        "groups": 4,
+        "occurrences": 89,
+        "incomingBytes": 198388,
+        "setupMs": 3.2,
+        "largestSetupMs": 2.5
+      },
+      "fit": {
+        "groups": 180,
+        "occurrences": 306,
+        "incomingBytes": 3344696,
+        "setupMs": 53.3,
+        "largestSetupMs": 2.9,
+        "blockedAt": {
+          "index": 180,
+          "setupMs": 0.7,
+          "bytes": 1296
+        }
+      },
+      "strictFit": {
+        "groups": 4,
+        "occurrences": 89,
+        "incomingBytes": 198388,
+        "setupMs": 3.2,
+        "largestSetupMs": 2.5
+      },
+      "postBudgetFit": {
+        "groups": 264,
+        "occurrences": 390,
+        "incomingBytes": 4449572,
+        "setupMs": 74.4,
+        "largestSetupMs": 2.9,
+        "blockedAt": {
+          "index": 264,
+          "setupMs": 0.0,
+          "bytes": 13416
+        }
+      },
+      "postBudgetStrictFit": {
+        "groups": 4,
+        "occurrences": 89,
+        "incomingBytes": 198388,
+        "setupMs": 3.2,
+        "largestSetupMs": 2.5
+      }
+    },
+    {
+      "epoch": 5,
+      "page": [
+        1,
+        -1
+      ],
+      "centreInstances": 142,
+      "centreChargeBytes": 6432516,
+      "owners": 6,
+      "oldBytes": 7710972,
+      "overlap": 17352188,
+      "hold": 1984.6,
+      "admissionTagMs": 0.0,
+      "liveTagMs": 0.3,
+      "tailMs": 334.3,
+      "stageMs": 215.9,
+      "looseCeilingMs": 215.9,
+      "createSpanMs": 137.3,
+      "prefixCeilingMs": 137.3,
+      "callbacks": 21,
+      "clearEmpty": 21,
+      "activeBudget": 63,
+      "insideFrameMs": 2.9,
+      "draws": 0,
+      "retained": 0,
+      "mixed": {
+        "groups": 0,
+        "occurrences": 0,
+        "incomingBytes": 0,
+        "setupMs": 0,
+        "largestSetupMs": 0
+      },
+      "external": {
+        "groups": 180,
+        "occurrences": 180,
+        "incomingBytes": 3016124,
+        "setupMs": 35.8,
+        "largestSetupMs": 2.1
+      },
+      "central": {
+        "groups": 456,
+        "occurrences": 540,
+        "incomingBytes": 6625092,
+        "setupMs": 74.2,
+        "largestSetupMs": 1.8
+      },
+      "eligible": {
+        "groups": 456,
+        "occurrences": 540,
+        "incomingBytes": 6625092,
+        "setupMs": 74.2,
+        "largestSetupMs": 1.8
+      },
+      "newPrefix": {
+        "groups": 456,
+        "occurrences": 540,
+        "incomingBytes": 6625092,
+        "setupMs": 74.2,
+        "largestSetupMs": 1.8
+      },
+      "strictSubset": {
+        "groups": 174,
+        "occurrences": 205,
+        "incomingBytes": 3400168,
+        "setupMs": 43.9,
+        "largestSetupMs": 1.8
+      },
+      "strictPrefix": {
+        "groups": 3,
+        "occurrences": 19,
+        "incomingBytes": 190172,
+        "setupMs": 1.8,
+        "largestSetupMs": 1.7
+      },
+      "fit": {
+        "groups": 310,
+        "occurrences": 387,
+        "incomingBytes": 4927482,
+        "setupMs": 57.2,
+        "largestSetupMs": 1.8,
+        "blockedAt": {
+          "index": 310,
+          "setupMs": 1.0,
+          "bytes": 15552
+        }
+      },
+      "strictFit": {
+        "groups": 3,
+        "occurrences": 19,
+        "incomingBytes": 190172,
+        "setupMs": 1.8,
+        "largestSetupMs": 1.7
+      },
+      "postBudgetFit": {
+        "groups": 402,
+        "occurrences": 480,
+        "incomingBytes": 5942440,
+        "setupMs": 67.4,
+        "largestSetupMs": 1.8,
+        "blockedAt": {
+          "index": 402,
+          "setupMs": 0,
+          "bytes": 9984
+        }
+      },
+      "postBudgetStrictFit": {
+        "groups": 3,
+        "occurrences": 19,
+        "incomingBytes": 190172,
+        "setupMs": 1.8,
+        "largestSetupMs": 1.7
+      }
+    }
+  ],
+  "totals": {
+    "hold": 9169.9,
+    "tailMs": 1658.8,
+    "stageMs": 1213.9,
+    "looseCeilingMs": 1210.9,
+    "createSpanMs": 845.6,
+    "prefixCeilingMs": 845.6,
+    "callbacks": 102,
+    "clearEmpty": 102,
+    "activeBudget": 306,
+    "insideFrameMs": 20.5,
+    "draws": 0,
+    "retained": 0,
+    "central": {
+      "groups": 1756,
+      "occurrences": 2268,
+      "incomingBytes": 26849984,
+      "setupMs": 461.6
+    },
+    "eligible": {
+      "groups": 1756,
+      "occurrences": 2268,
+      "incomingBytes": 26849984,
+      "setupMs": 461.6
+    },
+    "newPrefix": {
+      "groups": 1756,
+      "occurrences": 2268,
+      "incomingBytes": 26849984,
+      "setupMs": 461.6
+    },
+    "strictSubset": {
+      "groups": 706,
+      "occurrences": 1008,
+      "incomingBytes": 14479256,
+      "setupMs": 300.1
+    },
+    "strictPrefix": {
+      "groups": 15,
+      "occurrences": 269,
+      "incomingBytes": 784248,
+      "setupMs": 23.8
+    },
+    "fit": {
+      "groups": 691,
+      "occurrences": 951,
+      "incomingBytes": 12216282,
+      "setupMs": 154.2
+    },
+    "strictFit": {
+      "groups": 11,
+      "occurrences": 129,
+      "incomingBytes": 582596,
+      "setupMs": 8.3
+    },
+    "postBudgetFit": {
+      "groups": 1240,
+      "occurrences": 1722,
+      "incomingBytes": 20649498,
+      "setupMs": 361.4
+    },
+    "postBudgetStrictFit": {
+      "groups": 15,
+      "occurrences": 269,
+      "incomingBytes": 784248,
+      "setupMs": 23.8
+    },
+    "external": {
+      "groups": 693,
+      "occurrences": 693,
+      "incomingBytes": 10376956,
+      "setupMs": 170.8
+    },
+    "mixed": {
+      "groups": 0,
+      "occurrences": 0,
+      "incomingBytes": 0,
+      "setupMs": 0
+    }
+  }
+}
