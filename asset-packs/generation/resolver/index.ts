@@ -1,3 +1,4 @@
+import { periodLightProviders } from "./period-lights";
 import { ruralProviders } from "./rural";
 import type { Provider, Resolve } from "../contracts";
 import { masonryProviders } from "./masonry";
@@ -18,6 +19,7 @@ export const exteriorProviders: readonly Provider[] = [
   ...timberProviders,
   ...masonryProviders,
   ...ruralProviders,
+  ...periodLightProviders,
   ...vegetationProviders,
   ...furnishingProviders,
 ];

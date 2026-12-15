@@ -1,3 +1,4 @@
+import { periodAt, periodPermits, periodPriority, PERIOD_GATES } from "../period-sites";
 import type {
   Area,
   Bounds,
@@ -217,6 +218,22 @@ export async function raiseCircuits(input: PageInput, plans: Circuits): Promise<
   const instances: Parts["instances"][number][] = [],
     issues: Issue[] = [];
   const neighbours = new Map<string, ReturnType<typeof owner>>();
+  const lamps =
+    input.lod === 2
+      ? new Set<string>()
+      : periodPermits(
+          plans.structures.flatMap(({ piece, context }) =>
+            inBounds(input.bounds, piece.at) && piece.classId === "town-gatehouse"
+              ? [
+                  {
+                    id: piece.id,
+                    score: periodPriority(piece.id, piece.classId, context, input.map.seed),
+                  },
+                ]
+              : [],
+          ),
+          PERIOD_GATES,
+        );
   for (const { source, piece, context } of plans.structures) {
     const { id, classId, at, yaw, params, claim } = piece;
     if (!inBounds(input.bounds, at)) {
@@ -243,7 +260,7 @@ export async function raiseCircuits(input: PageInput, plans: Circuits): Promise<
       break;
     }
     const { providerId, meshes, contact } = r.asset;
-    instances.push({
+    const instance = {
       id,
       source,
       at,
@@ -254,7 +271,12 @@ export async function raiseCircuits(input: PageInput, plans: Circuits): Promise<
       context,
       params: r.asset.params,
       ...(contact && { contact }),
-    });
+    };
+    instances.push(instance);
+    if (lamps.has(id)) {
+      const lamp = await periodAt(input, instance);
+      if (lamp) instances.push(lamp);
+    }
   }
   return { instances, issues, reservations: [], dependencies: [...neighbours.values()] };
 }

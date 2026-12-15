@@ -211,3 +211,31 @@ when extending [infill](../asset-packs/generation/urban/infill.ts).
   ridge or field edge, aerial network and dusk. Critique repetition and scale.
   Reject baked lighting. Record visible triangles, draws, packet bytes
   (16 MiB limit), memory and P50/P95 travel delays on a matched route, not a device FPS claim.
+
+## Period lighting at existing street addresses
+
+The generation survey can fit a bracket on the stone below a timber
+frontage, use an accessible masonry facade or pier, or mount one
+beside a gateway pier. It uses the doorway or arch's actual projected
+opening. A plate must be wholly supported, outside the doorway interval
+and clear of projecting signs, shutters and awnings. No viable station
+means no lamp. There is no fallback pole or socket in empty space.
+
+Each signed host owner reserves up to seven street attachments and two
+gates before crop. Optional detail controls how many permits are issued;
+explicit zero suppresses them. A lamp follows the same owner and
+placement at Near/Mid. The factory does not include tiny hardware or
+flame anchors in Far/Horizon. An authored ground brazier keeps its own
+`lightMode` and `brightness`, including a dark override. An independent
+wall-lantern pin is refused with its source identifier: a point alone has
+no bearing surface. Cloth stalls, unlinked houses, paths and open fields
+do not gain guessed lights.
+
+An automatically mounted flame is dormant in its worker packet. The
+viewer adjusts the native flame and its shared local light with the time
+of day; the attachment itself retains its geometry. No emissive
+facade texture, modern electrical fittings, extra light per building,
+burn simulation, NPC or character physics is implied.
+
+See the [mount/owner checks](../tests/integration/vector/period-sites.test.ts)
+and [native stock](../asset-packs/indoor-props/README.md).

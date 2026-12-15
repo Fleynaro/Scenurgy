@@ -1,3 +1,10 @@
+import {
+  periodAt,
+  periodPermits,
+  periodPriority,
+  PERIOD_FRONTAGES,
+  type Permit,
+} from "./period-sites";
 import { ruralRow } from "./medieval-rural-stock";
 import { tradingRow } from "./trade";
 import { ribbonUse } from "./lodging";
@@ -396,11 +403,29 @@ export async function infill(
   // Adjacent owners see the same planting outline, even when the lot
   // itself is just across the seam. Do no extra work for skyline pages.
   const halo = expand(input.bounds, 7);
+  // Quotas see all owned addressing slots even when a cropped demand
+  // culls a façade later. No work in ordinary modern extents or Far.
+  const permits: Permit[] = [];
+  const historic = input.lod !== 2 && !!input.protectedLand;
+  const leases = new Map<string, readonly Slot[]>();
+  if (historic)
+    for (const lot of lots) {
+      if (lot.context.era !== "medieval" || !touches(lot.bounds, input.bounds)) continue;
+      const slots = divide(lot, input);
+      leases.set(lot.id, slots);
+      for (const slot of slots) {
+        const k = slot.options[0]?.classId;
+        if (!k || !inBounds(input.bounds, slot.at)) continue;
+        const score = periodPriority(slot.id, k, input.contextAt(slot.at), input.map.seed);
+        if (Number.isFinite(score)) permits.push({ id: slot.id, score });
+      }
+    }
+  const lamps = historic ? periodPermits(permits, PERIOD_FRONTAGES) : undefined;
   for (const lot of lots) {
     const local = touches(lot.bounds, input.bounds);
     const garden =
       input.lod !== 2 && lot.density >= 0.32 && lot.density <= 0.53 && touches(lot.bounds, halo);
-    const slots = local || garden ? divide(lot, input) : [];
+    const slots = local || garden ? (leases.get(lot.id) ?? divide(lot, input)) : [];
     reservations.push(garden ? claim(lot, slots) : { id: lot.id, bounds: lot.bounds });
     if (!local) continue;
     // Natural ground remains the only terrain inside a spinney. The
@@ -493,6 +518,10 @@ export async function infill(
           ...(contact ? { contact } : {}),
         };
         target.push(instance);
+        if (lamps?.has(id)) {
+          const lamp = await periodAt(input, instance);
+          if (lamp) target.push(lamp);
+        }
         if (kind === "public-paving" && providerId === "base.public-paving") {
           const turf = gardenGrass(lot, instance, input.map.seed, input.lod);
           if (turf) target.push({ ...turf, meshes: pool(turf.meshes) });

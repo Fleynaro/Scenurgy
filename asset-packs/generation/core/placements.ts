@@ -185,6 +185,18 @@ export async function placeRequired(
   for (const o of obligations) {
     if (signal?.aborted)
       return { placements: [], failures: [failure(o, "cancelled", "Placement was cancelled.")] };
+    // A free world point or quota has no wall normal or bearing plane.
+    // Only a resolved street host may commission its attached oil bracket.
+    if (o.need.classId === "wall-oil-lantern") {
+      failures.push(
+        failure(
+          o,
+          "unsupported",
+          "A wall oil lantern needs a verified facade; use a ground brazier for an independent placement.",
+        ),
+      );
+      continue;
+    }
     const params = exactParameters(compiled, o);
     if (params.issue) {
       failures.push({ obligation: o, issue: params.issue });
