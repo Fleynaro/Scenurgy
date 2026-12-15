@@ -1,0 +1,415 @@
+{
+  "base": "4926c14144b7ad8134206b82403d766071e5f3c4",
+  "tree": "9ec0363ef1321e86c515d95df55518bca99d9412",
+  "node": "v22.16.0",
+  "seed": 909,
+  "claims": "e6498b139fb49fd8ae0f1f4c69e755caa31d8fb56eea650c0aefc7f56e1af6db",
+  "frames": [
+    {
+      "center": {
+        "x": -2,
+        "z": 0
+      },
+      "instances": 361,
+      "bytes": 6307384,
+      "fingerprint": "ffb7ba1fc9c7bd04d4d52814acfd874831b75be3c9ef914d17dd1687de3ed552",
+      "central": {
+        "jobs": 1,
+        "raw": 343,
+        "emitted": 343,
+        "empty": 0,
+        "cache": {
+          "admitted": 29,
+          "hit": 119,
+          "miss": 29
+        },
+        "hits": {
+          "sameJob": 119
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {},
+        "plain": 33,
+        "reserved": 27
+      },
+      "external": {
+        "jobs": 6,
+        "raw": 45,
+        "emitted": 18,
+        "empty": 0,
+        "cache": {
+          "admitted": 10,
+          "hit": 3,
+          "miss": 10
+        },
+        "hits": {
+          "sameWindow": 3
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {},
+        "plain": 34,
+        "reserved": 6
+      }
+    },
+    {
+      "center": {
+        "x": -1,
+        "z": 0
+      },
+      "instances": 311,
+      "bytes": 8160486,
+      "fingerprint": "1e78daa1c0b830912d1725a2a67ab304c33ead5ef59b1bdcbd3adba51c800dc1",
+      "central": {
+        "jobs": 1,
+        "raw": 297,
+        "emitted": 297,
+        "empty": 0,
+        "cache": {
+          "admitted": 27,
+          "hit": 114,
+          "miss": 27
+        },
+        "hits": {
+          "priorWindow": 105,
+          "sameJob": 9
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {},
+        "plain": 37,
+        "reserved": 15
+      },
+      "external": {
+        "jobs": 5,
+        "raw": 42,
+        "emitted": 14,
+        "empty": 1,
+        "cache": {
+          "admitted": 3,
+          "hit": 9,
+          "miss": 3
+        },
+        "hits": {
+          "priorWindow": 9
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {},
+        "plain": 29,
+        "reserved": 0
+      }
+    },
+    {
+      "center": {
+        "x": 0,
+        "z": 0
+      },
+      "instances": 168,
+      "bytes": 10916344,
+      "fingerprint": "1af4bf157bc9aaa14dfae30ae0ce162723963a9a6ab020b01907c5f379cfc848",
+      "central": {
+        "jobs": 1,
+        "raw": 146,
+        "emitted": 146,
+        "empty": 0,
+        "cache": {
+          "admitted": 29,
+          "hit": 78,
+          "miss": 29
+        },
+        "hits": {
+          "priorWindow": 75,
+          "sameJob": 3
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {},
+        "plain": 45,
+        "reserved": 12
+      },
+      "external": {
+        "jobs": 6,
+        "raw": 48,
+        "emitted": 22,
+        "empty": 1,
+        "cache": {
+          "admitted": 8,
+          "hit": 8,
+          "miss": 8
+        },
+        "hits": {
+          "priorWindow": 8
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {
+          "shrub": 1,
+          "tree": 1
+        },
+        "plain": 31,
+        "reserved": 6
+      }
+    },
+    {
+      "center": {
+        "x": 0,
+        "z": -1
+      },
+      "instances": 204,
+      "bytes": 7981722,
+      "fingerprint": "6cfa44e042a19e2db41798a3ca37fc3c7e2c0543d147d596bf2cf2e8a44d108c",
+      "central": {
+        "jobs": 1,
+        "raw": 184,
+        "emitted": 184,
+        "empty": 0,
+        "cache": {
+          "admitted": 9,
+          "hit": 72,
+          "miss": 9
+        },
+        "hits": {
+          "priorWindow": 72
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {
+          "house": 1
+        },
+        "plain": 23,
+        "reserved": 0
+      },
+      "external": {
+        "jobs": 5,
+        "raw": 44,
+        "emitted": 20,
+        "empty": 1,
+        "cache": {
+          "admitted": 8,
+          "evicted": 9,
+          "hit": 2,
+          "miss": 8
+        },
+        "hits": {
+          "priorWindow": 2
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {
+          "house": 2,
+          "tree": 1
+        },
+        "plain": 34,
+        "reserved": 3
+      }
+    },
+    {
+      "center": {
+        "x": 1,
+        "z": -1
+      },
+      "instances": 164,
+      "bytes": 9583568,
+      "fingerprint": "d5a6d716d7309199ab75eb33eec443e6c2737405bc132ccb2dada8a4587822df",
+      "central": {
+        "jobs": 1,
+        "raw": 142,
+        "emitted": 142,
+        "empty": 0,
+        "cache": {
+          "admitted": 23,
+          "evicted": 21,
+          "hit": 75,
+          "miss": 23
+        },
+        "hits": {
+          "priorWindow": 73,
+          "sameJob": 2
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {},
+        "plain": 37,
+        "reserved": 12
+      },
+      "external": {
+        "jobs": 6,
+        "raw": 42,
+        "emitted": 22,
+        "empty": 1,
+        "cache": {
+          "admitted": 8,
+          "evicted": 4,
+          "hit": 3,
+          "miss": 8
+        },
+        "hits": {
+          "priorWindow": 2,
+          "sameWindow": 1
+        },
+        "afterEviction": {},
+        "coldHerePreviouslyAdmittedOnOtherWorker": {
+          "tree": 2
+        },
+        "plain": 30,
+        "reserved": 6
+      }
+    }
+  ],
+  "all": {
+    "jobs": 33,
+    "raw": 1333,
+    "emitted": 1208,
+    "empty": 4,
+    "cache": {
+      "admitted": 154,
+      "evicted": 34,
+      "hit": 483,
+      "miss": 154
+    },
+    "hits": {
+      "priorWindow": 346,
+      "sameJob": 133,
+      "sameWindow": 4
+    },
+    "afterEviction": {},
+    "coldHerePreviouslyAdmittedOnOtherWorker": {
+      "house": 3,
+      "shrub": 1,
+      "tree": 4
+    },
+    "plain": 333,
+    "reserved": 87
+  },
+  "central": {
+    "jobs": 5,
+    "raw": 1112,
+    "emitted": 1112,
+    "empty": 0,
+    "cache": {
+      "admitted": 117,
+      "evicted": 21,
+      "hit": 458,
+      "miss": 117
+    },
+    "hits": {
+      "priorWindow": 325,
+      "sameJob": 133
+    },
+    "afterEviction": {},
+    "coldHerePreviouslyAdmittedOnOtherWorker": {
+      "house": 1
+    },
+    "plain": 175,
+    "reserved": 66
+  },
+  "external": {
+    "jobs": 28,
+    "raw": 221,
+    "emitted": 96,
+    "empty": 4,
+    "cache": {
+      "admitted": 37,
+      "evicted": 13,
+      "hit": 25,
+      "miss": 37
+    },
+    "hits": {
+      "priorWindow": 21,
+      "sameWindow": 4
+    },
+    "afterEviction": {},
+    "coldHerePreviouslyAdmittedOnOtherWorker": {
+      "house": 2,
+      "shrub": 1,
+      "tree": 4
+    },
+    "plain": 158,
+    "reserved": 21
+  },
+  "externalClasses": {
+    "raw": {
+      "fence": 4,
+      "grass": 41,
+      "house": 30,
+      "junction": 65,
+      "park-table": 2,
+      "public-paving": 31,
+      "road": 32,
+      "shrub": 2,
+      "tree": 14
+    },
+    "visible": {
+      "fence": 3,
+      "grass": 26,
+      "house": 14,
+      "junction": 5,
+      "public-paving": 29,
+      "road": 16,
+      "tree": 3
+    }
+  },
+  "peakCacheBytesBySlot": [
+    16768216,
+    4453000
+  ],
+  "reservations": {
+    "shrub": {
+      "groups": 6,
+      "centralGroups": 5,
+      "projectionLods": {
+        "0": 6,
+        "1": 6,
+        "2": 6
+      },
+      "primaryLods": {
+        "1": 6
+      },
+      "primaryVertices": 2816,
+      "alternateVertices": 13294,
+      "aggregateReservationCharge": 1008524,
+      "maxGroupCharge": 214006,
+      "uniqueKeys": 5,
+      "uniquePrimaryParamDigests": 5,
+      "priorPrimaryDigestOnSameWorker": 0,
+      "widerThanPrimaryXZ": 6,
+      "uniqueXZBoundByAlternateLod": {
+        "0": 6
+      },
+      "exactAtlasDigests": 0,
+      "repeatedAlternateRgbaBytes": 0,
+      "primaryLinkedToAnyRaw": 6,
+      "primaryLinkedToAnySent": 5,
+      "sentOccurrences": 29,
+      "sentOccurrencesBuiltInAnotherJob": 20,
+      "sentOccurrencesBuiltInEarlierWindow": 20,
+      "neverLinkedToAnyRaw": 0,
+      "projectionAndBoundsProof": "2eaab0234f7c6ac47530c56b4364c13aba91c6789f2f6102a74125ff50f7ede5"
+    },
+    "tree": {
+      "groups": 23,
+      "centralGroups": 17,
+      "projectionLods": {
+        "0": 23,
+        "1": 23,
+        "2": 23
+      },
+      "primaryLods": {
+        "1": 23
+      },
+      "primaryVertices": 13562,
+      "alternateVertices": 54745,
+      "aggregateReservationCharge": 22534868,
+      "maxGroupCharge": 1033336,
+      "uniqueKeys": 18,
+      "uniquePrimaryParamDigests": 18,
+      "priorPrimaryDigestOnSameWorker": 0,
+      "widerThanPrimaryXZ": 23,
+      "uniqueXZBoundByAlternateLod": {
+        "0": 17,
+        "2": 13
+      },
+      "exactAtlasDigests": 3,
+      "repeatedAlternateRgbaBytes": 12058624,
+      "primaryLinkedToAnyRaw": 23,
+      "primaryLinkedToAnySent": 19,
+      "sentOccurrences": 121,
+      "sentOccurrencesBuiltInAnotherJob": 90,
+      "sentOccurrencesBuiltInEarlierWindow": 89,
+      "neverLinkedToAnyRaw": 0,
+      "projectionAndBoundsProof": "72651e949da73dda0d63f9d6e20ebfd2f91ca22c13bbae9d6868e51aa786cd0d"
+    }
+  }
+}
