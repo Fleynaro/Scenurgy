@@ -747,5 +747,50 @@ construction, validation and failed attempts. It is not a count of cache
 misses. First use can include lazy imports and compilation. These serial
 times are not browser handoff latencies.
 
-Before caching street plans, measure template hit rate, retained bytes and
-evictions for both buildings and street fixtures. No runtime policy changed.
+#### Template pressure experiment
+
+The native probe above now also counts **all** serial template lookups,
+not only the 321 lot requests. With 96 distinct keys in 1,349 lookups per
+pass, plain LRU was evicting a sequence of small fixtures to admit a single
+large template. On byte pressure only, the [candidate](../../../asset-packs/generation/resolver/cache.ts)
+drops the highest charged bytes × squared recency rank (newest = 0).
+Count pressure still uses LRU. The ceilings remain **16 MiB / 256** per
+resolver. No change to keys, parameters, generation, detail or draw distance.
+
+| Native pass | LRU hits / misses / evictions | Weighted hits / misses / evictions |
+| --- | ---: | ---: |
+| First | 1,252 / 97 / 16 | 1,253 / 96 / 8 |
+| Each of two repeats | 1,281 / 68 / 68 | 1,320 / 29 / 29 |
+
+At both repeats, the 29 remaining misses were buildings. All passes matched
+the 1,077-occurrence native checksum above. A separate payload check also
+matched 90 page results (nine pages, direct and reverse; Metropolis 735
+and 9355, Opposite banks 167, Highland grotto 817 and Seed only 372),
+including typed-array contents. Cache charge is **not** process memory:
+evicting a template does not release arrays still used by a scene.
+
+Browser: compare `d14a8614ac` and this policy, both with forecast on.
+Use `python3 tools/vector-flight/linux-pss.py node tools/vector-flight/probe.mjs --buffered --handoffs --peak-heap --warm`
+with a fresh output directory per run. Local minified esbuild bundles,
+Chromium 134 / SwiftShader, Buffered HD, Metropolis 321, geometry 2,
+extent 1, horizon 5. Four fresh-browser pairs, order AB BA BA AB (A = LRU).
+Same poses, 883,518 then 734,584 triangles, second 900 × 409 PNG SHA-256
+`226acab2087a87f884bf774feed84ce11af9944b58b627c903f0426c3534f613`.
+The separate saved-image verification is excluded.
+
+| Median | LRU | Weighted |
+| --- | ---: | ---: |
+| Generate → ready (s) | 12.492 | 12.650 |
+| Initial packet (s) | 6.692 | 6.595 |
+| First replacement request → packet (s) | 1.652 | 1.933 |
+| Flight start → first copy (s) | 4.028 | 4.142 |
+| Second replacement request → packet (s) | 1.736 | 1.068 |
+| Flight start → second copy (s) | 8.386 | 7.785 |
+| Movement clipped (s) | 2.674 | 2.166 |
+| Sampled peak browser PSS (MiB) | 1,311.2 | 1,307.1 |
+| Sampled peak JS heap (MiB) | 233.7 | 254.0 |
+
+The second copy and clipped time improved in every pair, **but the first
+replacement packet was slower in every pair**. These are route timings,
+not FPS or proof that boundary waits are gone. Keep this experimental:
+check first-handoff reuse and longer flights before adopting the policy.

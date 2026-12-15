@@ -25,10 +25,35 @@ export function charge(asset: Asset): number {
   return bytes;
 }
 
-/** @returns Job-local LRU, capped in both bytes and entries. A resident
+/** @param entries - Last touch order, oldest first. At most 256 items.
+ * @returns A stale, costly entry rather than sweeping many small templates
+ * out for the next one-off asset. Age is a rank, never elapsed time. Squared
+ * rank favours recency over size; equal charges give ordinary LRU order.
+ * The newest entry ranks last for eviction unless it alone fills the pool.
+ * A full scan only runs on byte pressure and allocates no ranking array. */
+function templateVictim(entries: ReadonlyMap<string, { bytes: number }>): string | undefined {
+  let victim: string | undefined;
+  let best = -1,
+    age = entries.size;
+  for (const [key, entry] of entries) {
+    age--;
+    const weight = age * age * entry.bytes;
+    if (weight > best) {
+      victim = key;
+      best = weight;
+    }
+  }
+  return victim;
+}
+
+/** @param observe - Optional test-only accounting after a change in residency.
+ * Reports charged bytes and entry count, never geometry or a key. No per-hit callback.
+ * @returns Job-local weighted LRU, capped in both bytes and entries. A resident
  * template remains owned by the caller's scene even after cache eviction.
  * Durable release of these arrays is for the scene/worker boundary, not us. */
-export function templateCache() {
+export function templateCache(
+  observe?: (event: "admit" | "evict" | "detached", totalBytes: number, count: number) => void,
+) {
   const entries = new Map<string, { result: Resolved; bytes: number }>();
   const pending = new Map<string, { job: Promise<Resolved>; signal: AbortSignal | undefined }>();
   let total = 0;
@@ -41,6 +66,7 @@ export function templateCache() {
         return old.result;
       }
       total -= old.bytes;
+      observe?.("detached", total, entries.size);
     }
     const existing = pending.get(key);
     if (existing && existing.signal === request.signal) {
@@ -58,13 +84,20 @@ export function templateCache() {
         charge(result.asset) + key.length * 2 + JSON.stringify(result.asset.params).length * 2;
       if (bytes <= LIMITS.pageBytes) {
         while (total + bytes > LIMITS.pageBytes || entries.size >= 256) {
-          const head = entries.entries().next();
-          if (head.done) break;
-          entries.delete(head.value[0]);
-          total -= head.value[1].bytes;
+          const keyToDrop =
+            total + bytes > LIMITS.pageBytes
+              ? templateVictim(entries)
+              : entries.keys().next().value;
+          if (keyToDrop === undefined) throw Error("Missing template eviction candidate");
+          const dropped = entries.get(keyToDrop);
+          if (!dropped) throw Error("Missing resident template");
+          entries.delete(keyToDrop);
+          total -= dropped.bytes;
+          observe?.("evict", total, entries.size);
         }
         entries.set(key, { result, bytes });
         total += bytes;
+        observe?.("admit", total, entries.size);
       }
       return result;
     } finally {

@@ -117,6 +117,44 @@ describe("Actual vector-world stock", () => {
       expect((await resolve(point)).asset).toBe(far.asset);
     }
   });
+  it("keeps compact stock through byte pressure and rebuilds a discarded crown identically", async () => {
+    const resolve = createResolver();
+    const template = async (classId: string, seed: number) => {
+      const result = await resolve({ ...request, classId, seed, lod: 2 });
+      if (result.issue) throw Error(result.issue.message);
+      return result.asset;
+    };
+    const small = await template("entry-apron", 1);
+    const first = await template("tree", 1);
+    // 72 distinct trees alone charge >16 MiB in atlases. This crosses
+    // only the byte ceiling; the first, inexpensive entry should outlive
+    // the older crowns, and touching a crown makes it recent again.
+    const recent = await template("tree", 2);
+    for (let i = 3; i <= 72; i++) {
+      await template("tree", i);
+      if (i % 10 === 0) expect(await template("tree", 2)).toBe(recent);
+    }
+    expect(await template("entry-apron", 1)).toBe(small);
+    const rebuilt = await template("tree", 1);
+    expect(rebuilt).not.toBe(first);
+    expect(rebuilt.meshes.map((m) => m.positions)).toEqual(first.meshes.map((m) => m.positions));
+    expect(rebuilt.meshes.map((m) => m.indices)).toEqual(first.meshes.map((m) => m.indices));
+  }, 20_000);
+  it("uses ordinary LRU under entry pressure and refreshes a touched key", async () => {
+    const resolve = createResolver();
+    const apron = async (seed: number) => {
+      const result = await resolve({ ...request, seed, classId: "entry-apron", lod: 2 });
+      if (result.issue) throw Error(result.issue.message);
+      return result.asset;
+    };
+    const first = await apron(1);
+    const second = await apron(2);
+    for (let i = 3; i <= 256; i++) await apron(i);
+    expect(await apron(1)).toBe(first);
+    await apron(257);
+    expect(await apron(1)).toBe(first);
+    expect(await apron(2)).not.toBe(second);
+  });
   it("shares an in-flight woodland atlas, not a transferred buffer", async () => {
     const resolve = createResolver();
     const input = { ...request, classId: "tree", lod: 2 as const };

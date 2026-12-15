@@ -17,6 +17,45 @@ const meter = vi.hoisted(() => {
     set: (sample) => {
       active = sample;
     },
+    // This probe is serial: no pending coalesced requests or cancellation.
+    // Count a miss only when the resolver actually has to invoke the provider registry.
+    cache: (create) => () => {
+      let retained = 0,
+        live = 0;
+      const resident = create((event, bytes, count) => {
+        retained = bytes;
+        live = count;
+        if (!active) return;
+        const m = active.cache;
+        m[event]++;
+        m.residentBytes = bytes;
+        m.entries = count;
+        m.peakBytes = Math.max(m.peakBytes, bytes);
+        m.peakEntries = Math.max(m.peakEntries, count);
+      });
+      return async (key, request, resolve) => {
+        if (!active) return resident(key, request, resolve);
+        const sample = active.cache;
+        if (!sample.keys.size) {
+          sample.peakBytes = sample.residentBytes = retained;
+          sample.peakEntries = sample.entries = live;
+        }
+        sample.keys.add(key);
+        let built = false;
+        const start = performance.now();
+        const result = await resident(key, request, (r) => {
+          built = true;
+          return resolve(r);
+        });
+        const elapsed = performance.now() - start;
+        if (built) {
+          sample.misses++;
+          sample.missMs += elapsed;
+          sample.byClass[request.classId] = (sample.byClass[request.classId] ?? 0) + 1;
+        } else sample.hits++;
+        return result;
+      };
+    },
     layout:
       (name, original) =>
       (...args) => {
@@ -41,6 +80,10 @@ const meter = vi.hoisted(() => {
         return original({ ...input, resolve }, ...args);
       },
   };
+});
+vi.mock("../../asset-packs/generation/resolver/cache", async (load) => {
+  const actual = await load();
+  return { ...actual, templateCache: meter.cache(actual.templateCache) };
 });
 vi.mock("../../asset-packs/generation/urban/network", async (load) => {
   const actual = await load();
@@ -88,6 +131,18 @@ test("profile the native Metropolis second window without changing its geometry"
   const rows = [];
   for (const pass of ["first", "repeat-1", "repeat-2"]) {
     const sample = Object.create(null);
+    sample.cache = {
+      keys: new Set(),
+      byClass: Object.create(null),
+      hits: 0,
+      misses: 0,
+      missMs: 0,
+      admit: 0,
+      evict: 0,
+      detached: 0,
+      peakBytes: 0,
+      peakEntries: 0,
+    };
     meter.set(sample);
     const result = await windowProbe(session).finally(() => meter.set(undefined));
     expect(sample.streets.calls).toBe(9);
@@ -97,7 +152,13 @@ test("profile the native Metropolis second window without changing its geometry"
       .sort(([, a], [, b]) => b.ms - a.ms);
     expect(stock.length).toBeGreaterThan(0);
     const stockMs = stock.reduce((total, [, item]) => total + item.ms, 0);
+    const { keys, ...cache } = sample.cache;
+    expect(cache.hits + cache.misses).toBeGreaterThan(0);
+    expect(cache.detached).toBe(0);
+    expect(cache.peakBytes).toBeLessThanOrEqual(16 * 1024 * 1024);
+    expect(cache.peakEntries).toBeLessThanOrEqual(256);
     rows.push({
+      cache: { ...cache, distinct: keys.size },
       pass,
       ...result,
       streets: sample.streets.ms,
