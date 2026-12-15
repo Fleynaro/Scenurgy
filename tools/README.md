@@ -16,3 +16,5 @@
 [World prompt authoring](world-prompt/README.md): server-only composition of the optional relay and the installed VectorMap catalog.
 
 [Models geometry audit](gallery-geometry-audit.ts) lists which installed cards expose geometry quality. Run `node node_modules/vite-node/vite-node.mjs tools/gallery-geometry-audit.ts`. This is an inventory, not visual acceptance.
+
+[Fitted fence survey](fence-survey/README.md) compares canonical byte accounting on native builds, generated Near packets and a two-worker Mid route. It is not a rendering benchmark.

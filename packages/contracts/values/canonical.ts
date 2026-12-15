@@ -58,7 +58,17 @@ class CanonicalWriter {
   private append(text: string, path: string): void {
     const remaining = this.limits.maxBytes - this.bytes;
     if (text.length > remaining) throw new ContractFault("BudgetExceeded", path, "Canonical byte budget exceeded");
-    const length = encoder.encode(text).byteLength;
+    // Constructor tables emit many tiny numeric, identifier and punctuation
+    // fragments. ASCII bytes and code units are identical; avoid allocating
+    // one Uint8Array per token. A non-ASCII code unit delegates the *whole*
+    // fragment to UTF-8, preserving surrogate pairs and replacement handling.
+    let length = text.length;
+    for (let i = 0; i < text.length; i++) {
+      if (text.charCodeAt(i) > 0x7f) {
+        length = encoder.encode(text).byteLength;
+        break;
+      }
+    }
     if (length > remaining) throw new ContractFault("BudgetExceeded", path, "Canonical byte budget exceeded");
     this.bytes += length;
     this.fragments.push(text);
