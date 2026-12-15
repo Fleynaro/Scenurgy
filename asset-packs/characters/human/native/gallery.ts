@@ -32,15 +32,6 @@ const omitted = new Set([
   "shoeColor",
   "trimColor",
   "fit",
-  "beard",
-  "moustache",
-  "beardLength",
-  "facePaint",
-  "paintSide",
-  "paintScale",
-  "paintHeight",
-  "paintColor",
-  "accentColor",
 ]);
 
 /** @param fields - Shared controls from the Human editor.
@@ -57,30 +48,6 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
         const { visibleWhen, ...control } = field;
         if (visibleWhen) return control;
       }
-      if (field.key === "hairColor")
-        return {
-          ...field,
-          visibleWhen: [
-            {
-              hair: [
-                "buzz",
-                "fade",
-                "undercut",
-                "quiff",
-                "fringe",
-                "crop",
-                "swept",
-                "bob",
-                "long",
-                "waves",
-                "braid",
-                "ponytail",
-                "bun",
-                "curly",
-              ],
-            },
-          ],
-        };
       return field;
     });
   const example = (name: string, description: string, patch: Partial<Species>): GalleryPreset => {
@@ -168,6 +135,67 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
       }),
       ...portraits.map((row) => example(...row)),
       ...forms.map((row) => example(...row)),
+      example("Walnut", "Short beard, brushed moustache, swept-back hair.", {
+        femininity: 0.08,
+        hair: "swept",
+        hairLength: 0.48,
+        hairColor: 0x482d20,
+        browColor: 0x442820,
+        eyeColor: 0x624b35,
+        eyeOpening: 0.34,
+        irisSize: 0.6,
+        skinColor: 0xbb8465,
+        lipColor: 0x9a6358,
+        beard: "boxed",
+        moustache: "chevron",
+        beardLength: 0.45,
+        topColor: 0x354e49,
+      }),
+      example("Frostline", "A pointed salt-and-pepper beard on a broad jaw.", {
+        femininity: 0.02,
+        hair: "crop",
+        hairColor: 0x99918a,
+        browColor: 0x61483e,
+        eyeColor: 0x61777d,
+        jawWidth: 0.7,
+        maturity: 0.85,
+        eyeOpening: 0.39,
+        irisSize: 0.63,
+        beard: "pointed",
+        moustache: "walrus",
+        beardLength: 0.82,
+        topColor: 0x444658,
+      }),
+      example("Procession", "Two pigments clipped to the cheeks and forehead.", {
+        femininity: 0.96,
+        hair: "bun",
+        hairColor: 0x2b1d1e,
+        browColor: 0x442620,
+        skinColor: 0x7b4936,
+        lipColor: 0x9c5351,
+        eyeColor: 0x422c22,
+        eyeOpening: 0.42,
+        irisSize: 0.6,
+        facePaint: "festival",
+        paintScale: 0.96,
+        paintColor: 0xffc872,
+        accentColor: 0x86efe9,
+        topColor: 0x2b5157,
+      }),
+      example("Marsh courier", "One cheek, two colours, mixed ancestry.", {
+        femininity: 0.73,
+        reef: 0.48,
+        woodElf: 0.45,
+        hair: "bald",
+        eyeOpening: 0.39,
+        irisSize: 0.68,
+        facePaint: "lightning",
+        paintSide: "left",
+        paintScale: 0.88,
+        paintColor: 0xdbc685,
+        accentColor: 0x492c25,
+        topColor: 0x354951,
+      }),
     ],
     async build(values) {
       const { lod, ...input } = values,

@@ -112,10 +112,30 @@ and whisker](../head/coat.ts) roots inherit the local facial actions.
 These remain humanoids, not a swap to animal skulls, paws or digitigrade
 skeletons. Coverage means 30 profile sliders and 28 additional trait
 controls, not exact visual parity with the separate procedural Species
-generator. The 43 presets have three LODs each. Tests check 909,880 Near
+generator. The 47 presets have three LODs each. Tests check 994,520 Near
 face orientations against the unedited source cages and exercise the tail
 links in Babylon with a walk pose. This detects inverted patches, not every
 possible self-intersection.
+
+## Native grooming and makeup
+
+| Walnut | Frostline | Procession | Marsh courier |
+| --- | --- | --- | --- |
+| ![Boxed beard](walnut.jpg) | ![Pointed beard](frostline.jpg) | ![Festival marks](procession.jpg) | ![Left cheek only](courier.jpg) |
+
+The [registration layer](groom.ts) reuses the same [haircut
+sweeps](../head/beard.ts) and [brush stencils](../head/paint.ts) as
+the standard card. Hair roots use radial probes around the neutral jaw.
+Each mark is clipped against the triangles of the drawn LOD. Both systems
+interpolate the original vertices' sparse facial actions; neither draws
+a second human face or casts rays during animation.
+
+Select a beard and an independent lip style, or leave the latter on Auto.
+Hair colour still applies on a bald head. The two pigments in each pattern can be
+retinted, shifted, scaled and limited to either cheek. Paint stays on the
+skin; a large moustache, fur or a face appendage can cover it. The beard
+is a swept surface, not individual simulated hairs. Extreme custom
+combinations may intersect, particularly around large tusks and whiskers.
 
 ## Original reference pass
 
@@ -178,7 +198,7 @@ as a geometric displacement of the underlying point.
 
 ## Scope and tradeoffs
 
-- The [card](gallery.ts) exposes 125 fields including LOD. It retains the
+- The [card](gallery.ts) exposes 134 fields including LOD. It retains the
   [body proportions](../body/parameters.ts), stature, muscle and fat, source
   blend, skin, hair and headwear, plus the [face controls](../head/parameters.ts).
   Eye size, spacing, tilt, lid opening/fold, jaw, chin, cheeks, nose width,
@@ -186,7 +206,7 @@ as a geometric displacement of the underlying point.
   itself. Iris size and brow thickness affect the fitted inserts.
 - Apparel is a close-fitting surface finish, not a simulated garment:
   tank/tee/long sleeves and shorts/trousers with independent colours. No
-  outerwear, gloves, footwear, tie, garment fit, beard, moustache, face paint,
+  outerwear, gloves, footwear, tie, garment fit,
   or third-party wardrobe in this experiment. Use the ordinary Human
   or Species for those. The neckline is simplified. Buzz cuts and bobs may
   cross the scalp or ears, especially with extreme skull and ear shapes.

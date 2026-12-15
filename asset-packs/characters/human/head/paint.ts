@@ -6,6 +6,20 @@ import { heights, widths } from "./shell";
 
 /** Frontal coordinates on the same nominal 230 mm head chart as the skin. */
 type UV = readonly [u: number, y: number];
+/** A different topology may register its own triangles in the same
+ * brush chart. The ordinary Human and Species keep the analytical grid. */
+export interface BrushCorner {
+  readonly uv: UV;
+  readonly at: V;
+  readonly motion: Readonly<Record<string, V>>;
+}
+export interface BrushSurface {
+  /** @param lod - Actual drawn level. @returns Its skin, not a proxy. */
+  triangles(lod: Level): readonly (readonly [BrushCorner, BrushCorner, BrushCorner])[];
+  /** @param chart - Stroke centre. @returns Anatomical attachment in metres. */
+  centre(chart: UV): V;
+}
+
 /** A clipped vertex carries its barycentric coordinates on the original
  * skin triangle. Interpolating positions alone would lose the smile. */
 type Sample = readonly [u: number, y: number, weights: V];
@@ -252,10 +266,18 @@ function clip(polygon: Sample[], a: UV, b: UV): Sample[] {
 /** @param m - Pigment batch. @param f - Shared neutral frame.
  * @param lod - Actual skin level. @param path - Counterclockwise contour.
  * @param depth - Forward separation in metres. Bare faces use 0.12 mm.
+ * @param registered - Optional correspondence to another skin topology.
  * Reproduce just the overlapping cells from front(), including the same
  * low-left to high-right diagonal. No hidden full-resolution shell is built.
  * Clipping in chart space also works for a very oblique cheek in profile. */
-export function project(m: Mesh, f: Face, lod: Level, path: readonly UV[], depth = 0.00012): void {
+export function project(
+  m: Mesh,
+  f: Face,
+  lod: Level,
+  path: readonly UV[],
+  depth = 0.00012,
+  registered?: BrushSurface,
+): void {
   const half = widths(lod),
     xs = [
       ...half
@@ -272,9 +294,10 @@ export function project(m: Mesh, f: Face, lod: Level, path: readonly UV[], depth
     bottom = Math.min(...vs),
     top = Math.max(...vs);
   /** @param a - First skin corner. @param b - Second. @param c - Third.
+   * @param actual - Three corresponding skin vertices, if registered.
    * Emit only the convex portion under the brush. Sparse deltas are linear,
    * so their barycentric combination remains attached at every jaw angle. */
-  function triangle(a: UV, b: UV, c: UV) {
+  function triangle(a: UV, b: UV, c: UV, actual?: readonly BrushCorner[]) {
     let poly: Sample[] = [
       [...a, [1, 0, 0]],
       [...b, [0, 1, 0]],
@@ -287,10 +310,12 @@ export function project(m: Mesh, f: Face, lod: Level, path: readonly UV[], depth
       if (poly.length < 3) return;
       prev = next;
     }
-    const corners = [a, b, c].map(([u, y]) => {
-      const at = f.skin(u, y);
-      return { at: f.pos(at), motion: expressions(f, at, u) };
-    });
+    const corners =
+      actual ??
+      [a, b, c].map(([u, y]) => {
+        const at = f.skin(u, y);
+        return { at: f.pos(at), motion: expressions(f, at, u) };
+      });
     const indices = poly.map(([, , weights]) => {
       const pos: [number, number, number] = [0, 0, depth];
       // A small +Z offset separates coplanar raster depths. Every point
@@ -315,6 +340,20 @@ export function project(m: Mesh, f: Face, lod: Level, path: readonly UV[], depth
       if (v !== undefined && w !== undefined) m.tri(start, v, w);
     }
   }
+  if (registered) {
+    for (const row of registered.triangles(lod)) {
+      const [a, b, c] = row;
+      if (
+        Math.max(a.uv[0], b.uv[0], c.uv[0]) <= lo ||
+        Math.min(a.uv[0], b.uv[0], c.uv[0]) >= hi ||
+        Math.max(a.uv[1], b.uv[1], c.uv[1]) <= bottom ||
+        Math.min(a.uv[1], b.uv[1], c.uv[1]) >= top
+      )
+        continue;
+      triangle(a.uv, b.uv, c.uv, row);
+    }
+    return;
+  }
   for (const [i, u] of xs.entries()) {
     const right = xs[i + 1];
     if (right === undefined || right <= lo || u >= hi) continue;
@@ -328,10 +367,11 @@ export function project(m: Mesh, f: Face, lod: Level, path: readonly UV[], depth
 }
 
 /** @param d - Inventory after the head shell. @param f - Character frame.
+ * @param registered - Optional source chart for a different skin topology.
  * A maximum half-height of 11 mm plus 3 mm of placement travel fits the
  * uninterrupted 60–90 mm cheek band at every LOD. The brow guide is 151
  * mm above the chin so that its marks never cross mobile eyelid patches. */
-export function facePaint(d: Draft, f: Face): void {
+export function facePaint(d: Draft, f: Face, registered?: BrushSurface): void {
   const p = f.p,
     strokes = stencil(p.facePaint);
   if (!strokes.length) return;
@@ -341,7 +381,12 @@ export function facePaint(d: Draft, f: Face): void {
     const name = side === 1 ? "left" : "right";
     if (p.paintSide !== "both" && p.paintSide !== name) continue;
     const parent = "paint." + name;
-    d.group(parent, "facePaint", "head", f.pos(f.skin(side * 42, 75 + lift)));
+    d.group(
+      parent,
+      "facePaint",
+      "head",
+      registered?.centre([side * 42, 75 + lift]) ?? f.pos(f.skin(side * 42, 75 + lift)),
+    );
     for (const stroke of strokes) {
       const x = stroke.brow ? 23 : 42,
         y = (stroke.brow ? 151 : 75) + lift;
@@ -356,7 +401,7 @@ export function facePaint(d: Draft, f: Face): void {
         parent + "." + stroke.id,
         "paintStroke",
         parent,
-        f.pos(f.skin(...centre)),
+        registered?.centre(centre) ?? f.pos(f.skin(...centre)),
         stroke.accent ? "accent" : "pigment",
         2,
         (m, lod) => {
@@ -364,7 +409,7 @@ export function facePaint(d: Draft, f: Face): void {
           // by another 0.28 mm without moving paint on unmarked faces.
           const t = f.traits;
           const raised = t && Math.max(t.stripes, t.spots, t.feline) >= 0.005;
-          project(m, f, lod, path, raised ? 0.0009 : undefined);
+          project(m, f, lod, path, registered ? 0.00028 : raised ? 0.0009 : undefined, registered);
         },
       );
     }

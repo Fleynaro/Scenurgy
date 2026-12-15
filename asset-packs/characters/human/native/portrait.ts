@@ -6,6 +6,7 @@ import { hairstyle } from "../head/hair";
 import { smooth, prefix, type Side, type Level } from "../body/frame";
 import { type Binding, atlas, read } from "./atlas";
 import { crown } from "../../species/crown";
+import { groom } from "./groom";
 import { Scalp } from "./attachment";
 import { canine } from "./detail";
 import type { Sculpt } from "./sculpt";
@@ -233,6 +234,7 @@ export function portrait(d: Draft, f: Portrait) {
     });
   }
   hairstyle(d, f);
+  groom(d, f);
   const { fit } = f;
   const centre = fit.head([0, 1559, 118 + fit.w * 7 + 30 * (fit.traits?.muzzle ?? 0)]);
   d.part("tongue", "tongue", "oralCavity", centre, "tongue", 2, (m, l) => {

@@ -492,3 +492,61 @@ it("has facial relief without a palette change and reuses the ruff and whisker s
     expect(far.has("whisker." + side + ".0")).toBe(false);
   }
 }, 15000);
+
+it("binds grooming to the live Studio head on all LODs without replacing the mouth", async () => {
+  // Exercise each preset-independent cut with varying length/body,
+  // including bare scalp and explicit lip choice, not just the defaults.
+  const pairs = [
+    ["none", "handlebar", "diamonds"],
+    ["stubble", "auto", "festival"],
+    ["goatee", "pencil", "chevrons"],
+    ["boxed", "walrus", "stars"],
+    ["full", "horseshoe", "lightning"],
+    ["pointed", "chevron", "stripes"],
+    ["chinstrap", "none", "stars"],
+    ["moustache", "auto", "festival"],
+  ] as const;
+  for (const [i, [beard, moustache, facePaint]] of pairs.entries()) {
+    const left = i % 2 === 0;
+    const recipe = {
+      ...read(card.presets, 0).values,
+      hair: "bald",
+      femininity: i % 2,
+      beard,
+      moustache,
+      facePaint,
+      paintSide: left ? "left" : "right",
+      beardLength: Math.round((i * 100) / 7) / 100,
+      mouthHeight: i % 2,
+      mouthWidth: 1 - (i % 2),
+      paintHeight: i % 2,
+      paintScale: 1 - (i % 2),
+    };
+    for (const lod of ["near", "mid", "far"]) {
+      const model = await card.build(checkedValues(card, { ...recipe, lod }));
+      const names = new Set(
+        model.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]),
+      );
+      expect(names.has("beard"), beard).toBe(beard !== "none" && beard !== "moustache");
+      expect(names.has("moustache"), moustache).toBe(moustache !== "none");
+      expect(names.has("upperLip")).toBe(true);
+      const marks = [...names].filter((name) => name.startsWith("paint."));
+      expect(marks.length, facePaint).toBeGreaterThan(0);
+      expect(marks.every((name) => name.startsWith(left ? "paint.left." : "paint.right."))).toBe(
+        true,
+      );
+      const dye = model.meshes.find((m) => m.material.endsWith(".pigment"));
+      expect(dye?.skin?.morphs.length, facePaint).toBeGreaterThan(0);
+      const facial = model.meshes.find(
+        (m) =>
+          m.part === "beard" ||
+          m.part === "moustache" ||
+          m.surfaces?.some((s) => s.part === "beard" || s.part === "moustache"),
+      );
+      expect(
+        facial?.skin?.morphs.some((row) => row.channel.startsWith("mouth")),
+        beard,
+      ).toBe(true);
+    }
+  }
+}, 60000);
