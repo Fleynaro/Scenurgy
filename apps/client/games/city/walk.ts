@@ -21,6 +21,8 @@ export interface WalkInput {
   readonly forward: number;
   readonly yaw: number;
   readonly running: boolean;
+  /** Smoothed commanded movement speed, before input and collision. */
+  readonly pace?: number;
   /** One rising edge, consumed this tick whether grounded or not. */
   readonly jump?: boolean;
 }
@@ -184,7 +186,12 @@ function lateral(
   dz: number,
 ): WalkPose | undefined {
   const { x, y, z, yaw, elevated } = from;
-  const p = support(ground, { x: x + dx, y: elevated?.ground ?? y, z: z + dz, yaw });
+  const p = support(ground, {
+    x: x + dx,
+    y: elevated?.ground ?? y,
+    z: z + dz,
+    yaw,
+  });
   if (!p || !elevated) return p;
   return { ...p, y: Math.max(y, p.y), elevated: { ...elevated, ground: p.y } };
 }
@@ -266,9 +273,16 @@ export function stepWalk(
   if (!(dt > 0 && dt <= 1 && Number.isFinite(magnitude + yaw)))
     return { ...pose, speed: 0, blocked: true };
   if (!magnitude && !input.jump && !pose.elevated)
-    return { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, speed: 0, blocked: false };
+    return {
+      x: pose.x,
+      y: pose.y,
+      z: pose.z,
+      yaw: pose.yaw,
+      speed: 0,
+      blocked: false,
+    };
   const heading = magnitude ? yaw + Math.atan2(right, forward) : pose.yaw;
-  const stride = input.running ? footSpeed.run : footSpeed.walk;
+  const stride = input.pace ?? (input.running ? footSpeed.run : footSpeed.walk);
   // Preserve the fixed 120 Hz solver's ordering for coarser callers in
   // flight. Grounded horizontal sweeps only subdivide to distinguish kerbs.
   const count =
@@ -331,7 +345,12 @@ export function stepWalk(
 function offset(at: WalkPose, right: number, along: number): WalkPose {
   const c = Math.cos(at.yaw),
     s = Math.sin(at.yaw);
-  return { x: at.x + right * c + along * s, z: at.z + along * c - right * s, y: at.y, yaw: at.yaw };
+  return {
+    x: at.x + right * c + along * s,
+    z: at.z + along * c - right * s,
+    y: at.y,
+    yaw: at.yaw,
+  };
 }
 
 /** @param a - Parking clearance. @param b - Solid occurrence.

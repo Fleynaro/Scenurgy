@@ -1,3 +1,4 @@
+import { easeUnit, jumpTiming, type JumpCue } from "./locomotion";
 import { footSpeed } from "./walk";
 import {
   compileLevelStride,
@@ -72,30 +73,59 @@ interface Stride {
   /** Full left-to-left period in metres for distance integration. */
   stride(speed: number): number;
   /** Blend both cycles at one shared fraction, not two unrelated footfalls. */
-  atPhase(phase: number, speed: number, seconds: number, air?: AirPose): Pose;
+  atPhase(phase: number, speed: number, seconds: number, air?: AirPose, cue?: JumpCue): Pose;
 }
 
-/** @param rig - Real performer. @param landing - Open the legs for contact.
- * @returns A weightless FK palette. The walker owns global Y: unlike a
- * scripted stunt, an interrupted jump can land on any supported height. */
-function airborne(rig: AssetRig, landing: boolean): Pose {
-  const flight = stance(rig)(0);
-  const rotations = flight.rotations.slice();
-  for (const [i, { id }] of rig.joints.entries()) {
-    const left = id.startsWith("left");
-    if (id.endsWith("Thigh")) rotations[i] = euler([landing ? -0.27 : left ? -0.92 : -0.49, 0, 0]);
-    else if (id.endsWith("Shin")) rotations[i] = euler([landing ? 0.55 : left ? 1.32 : 1.13, 0, 0]);
-    else if (id.endsWith("Foot")) rotations[i] = euler([landing ? -0.28 : -0.23, 0, 0]);
-    else if (id.endsWith("UpperArm"))
-      rotations[i] = euler([
-        landing ? 0.18 : left ? 0.46 : -0.8,
-        0,
-        (left ? 1 : -1) * (landing ? 0.63 : 0.28),
-      ]);
-    else if (id.endsWith("Forearm")) rotations[i] = euler([landing ? -0.35 : -0.88, 0, 0]);
-    else if (id === "spine") rotations[i] = euler([landing ? 0.07 : 0.19, 0, 0]);
-  }
-  return { ...flight, rotations };
+/** A support pose: fold both leg chains around the ankle rather than
+ * moving the physics body. Fit by leg length and compensate hip height so
+ * the shoes remain at the support plane. */
+function jumpSupport(
+  rig: AssetRig,
+  strength: number,
+  knee: number,
+  lean: number,
+  arms: number,
+): Pose {
+  const neutral = stance(rig)(0);
+  const span = (rig.stature ?? 1.73) * 0.477;
+  const fold = knee * strength;
+  const shift = span * (1 - Math.cos(fold / 2));
+  return {
+    ...neutral,
+    translations: rig.joints.map((j) => (j.parent === -1 ? [0, -shift, 0] : zero)),
+    rotations: rig.joints.map(({ id }, i) => {
+      const side = id.startsWith("left") ? 1 : -1;
+      if (id.endsWith("Thigh")) return euler([-fold * 0.5, 0, 0]);
+      if (id.endsWith("Shin")) return euler([fold, 0, 0]);
+      if (id.endsWith("Foot")) return euler([-fold * 0.5, 0, 0]);
+      if (id.endsWith("UpperArm")) return euler([arms * strength, 0, side * 0.13 * strength]);
+      if (id.endsWith("Forearm")) return euler([-0.36 * strength, 0, 0]);
+      if (id === "spine" || id === "chest") return euler([lean * strength * 0.5, 0, 0]);
+      return neutral.rotations[i] ?? rest;
+    }),
+  };
+}
+
+/** Airborne tuck settles into an extended absorption pose before contact.
+ * Vertical position remains owned by the collision solver, not captured root motion. */
+function airborne(rig: AssetRig, tuck: number, forward: number): Pose {
+  const neutral = stance(rig)(0);
+  return {
+    ...neutral,
+    rotations: rig.joints.map(({ id }, i) => {
+      const left = id.startsWith("left"),
+        side = left ? 1 : -1;
+      const split = (left ? 0.16 : -0.16) * forward * tuck;
+      if (id.endsWith("Thigh")) return euler([-0.22 - 0.48 * tuck + split, 0, 0]);
+      if (id.endsWith("Shin")) return euler([0.35 + 1.02 * tuck + split, 0, 0]);
+      if (id.endsWith("Foot")) return euler([-0.18 - 0.1 * tuck, 0, 0]);
+      if (id.endsWith("UpperArm"))
+        return euler([-0.27 - 0.27 * tuck + 0.12 * side * forward, 0, side * 0.32]);
+      if (id.endsWith("Forearm")) return euler([-0.31 - 0.49 * tuck, 0, 0]);
+      if (id === "spine") return euler([0.08 + 0.13 * tuck, 0, 0]);
+      return neutral.rotations[i] ?? rest;
+    }),
+  };
 }
 // Cloned parked cars share one performer. Reuse its solved cycles when a
 // handle is a few steps away, without retaining a retired scene's geometry.
@@ -132,15 +162,58 @@ export function compilePedestrian(rig: AssetRig): Stride {
     if (weight) return blend(walking, read(run), weight);
     return move === 1 ? walking : blend(idle(seconds), walking, move);
   }
-  const takeoff = airborne(rig, false),
-    landing = airborne(rig, true);
-  function atPhase(phase: number, speed: number, seconds: number, air?: AirPose): Pose {
-    if (air?.vy === undefined) return grounded(phase, speed, seconds);
-    // Blend against this same stride on touchdown, even if a car roof
-    // interrupts the descent or the player switched pace in the air.
-    const weight = ease(air.clearance ?? 0, 0, 0.44);
-    const pose = blend(takeoff, landing, ease(-air.vy, 0, 3.3));
-    return weight === 1 ? pose : blend(grounded(phase, speed, seconds), pose, weight);
+  function atPhase(
+    phase: number,
+    speed: number,
+    seconds: number,
+    air?: AirPose,
+    cue?: JumpCue,
+  ): Pose {
+    const walking = grounded(phase, speed, seconds);
+    if (air?.vy !== undefined) {
+      // Fast gameplay apex is deliberately above the measured reference.
+      // Shape blend follows actual velocity and floor/roof clearance.
+      const altitude = easeUnit((air.clearance ?? 0) / 0.43);
+      const tuck = easeUnit(1 - Math.abs(air.vy) / 5.4);
+      const forward = cue?.forward ?? easeUnit(speed / footSpeed.walk);
+      const entering =
+        air.vy >= 0
+          ? jumpSupport(
+              rig,
+              0.43,
+              1.63 - 0.17 * forward,
+              0.31 + 0.18 * forward,
+              -1.04 + 0.36 * forward,
+            )
+          : jumpSupport(rig, 0.36, 1.35 - 0.1 * forward, 0.28, -0.19);
+      return blend(entering, airborne(rig, tuck, forward), altitude);
+    }
+    if (!cue || cue.stage === "flight") return walking;
+    if (cue.stage === "prepare") {
+      // Most measured countermovement occurs before the push. Compress the
+      // timing for a keyboard action, while preserving the shape and a toe-off.
+      const t = cue.time / jumpTiming.prepare;
+      const load = t < 0.62 ? easeUnit(t / 0.62) : 1 - 0.57 * easeUnit((t - 0.62) / 0.38);
+      const pose = jumpSupport(
+        rig,
+        load,
+        1.63 - 0.17 * cue.forward,
+        0.31 + 0.18 * cue.forward,
+        0.59 + 0.36 * cue.forward - 1.63 * easeUnit((t - 0.36) / 0.64),
+      );
+      return blend(walking, pose, easeUnit(t * 4));
+    }
+    const t = cue.time;
+    const compression =
+      t <= jumpTiming.absorb
+        ? 0.36 + 0.64 * easeUnit(t / jumpTiming.absorb)
+        : 1 - easeUnit((t - jumpTiming.absorb) / jumpTiming.recover);
+    const resume = easeUnit((t - jumpTiming.absorb) / jumpTiming.recover);
+    return blend(
+      jumpSupport(rig, compression, 1.35 - 0.1 * cue.forward, 0.28, -0.19 + 0.24 * resume),
+      walking,
+      resume,
+    );
   }
   const sample = Object.assign(
     (distance: number, speed: number, seconds: number, air?: AirPose) =>
@@ -260,9 +333,21 @@ export function compileBoarding(
       let t = progress;
       if (!Number.isFinite(t)) throw RangeError("Invalid passage clock");
       if (t <= 0)
-        return { origin: outside, yaw: heading, size: 1, door: 0, pose: startPose ?? idle };
+        return {
+          origin: outside,
+          yaw: heading,
+          size: 1,
+          door: 0,
+          pose: startPose ?? idle,
+        };
       if (t >= 1)
-        return { origin: fitted.origin, yaw: 0, size: fitted.size, door: 0, pose: seated };
+        return {
+          origin: fitted.origin,
+          yaw: 0,
+          size: fitted.size,
+          door: 0,
+          pose: seated,
+        };
       const seconds = t * duration;
       // Insert extra time only into the walking windows; opening the door
       // and folding under the roof still take the same time on every car.
