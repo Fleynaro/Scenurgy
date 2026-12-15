@@ -178,8 +178,9 @@ resolution to keep the initial city view responsive. HD is available in Pause â†
 Use **WASD** or the arrows to walk, **Shift** to run, and mouse look or drag
 to aim the camera. **Space** (or **Jump** on touch) jumps once per press.
 Hold a direction to land on parked cars or low props; walk off to drop back
-to the street. Approach the driver-side door on foot and press **F**. The
-character opens it, turns and sits before the driving controls activate.
+to the street. Press **F** near either front door. From the passenger side,
+the character walks around a clear end first. Press **F** again or move to
+cancel the approach. The driver opens the door and sits before taking control.
 While driving **Space** is the handbrake. Stop and press **F** again to leave. If a wall, a neighbouring car or a
 drop blocks the door, move the car before exiting. Press **R** to reset
 the local group. The standard Test drive and its other vehicle classes

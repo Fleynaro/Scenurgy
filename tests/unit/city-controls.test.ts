@@ -88,7 +88,7 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
   const car = mountDriveVehicle(scene, body, vehicle);
   const eyes = new DriveCamera(camera, rig, car.eye);
   const pedals = new Pedals();
-  const city = streetPlay(
+  let city = streetPlay(
     scene,
     camera,
     road,
@@ -112,7 +112,9 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
     reset() {
       city.reset();
     },
-    interact: city.interact,
+    interact() {
+      city.interact();
+    },
   });
   const key = (code: string, down = true, repeat = false) =>
     canvas.dispatchEvent(
@@ -173,6 +175,83 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
     expect(city.prompt()).toBe("F · Enter car");
     expect(city.occupancy).toBe(0);
     expect(city.door).toBe(0);
+
+    // Repeat from the opposite mirror, against a pavement lip, without
+    // changing the installed wheel or pretending a passenger door is a seat.
+    city.reset();
+    city.dispose();
+    const hinge = vehicle.model.mechanisms?.controls
+      .find((c) => c.id === vehicle.boardingDoor)
+      ?.outputs.find((o) => o.kind === "hinge");
+    if (!hinge) throw Error("Missing door");
+    const sign = Math.sign(hinge.pivot[0]);
+    const c = Math.cos(spawn.yaw),
+      s = Math.sin(spawn.yaw);
+    const cross = (x: number, z: number) => sign * ((x - spawn.x) * c - (z - spawn.z) * s);
+    const xSide = -sign * (rig.halfWidth + 0.36),
+      zSide = hinge.pivot[2] - 0.08;
+    const pavement: DriveGround = {
+      sample(x, z) {
+        const raised = cross(x, z) < -rig.halfWidth - 0.34;
+        return { x, z, y: raised ? 0.16 : 0, nx: 0, ny: 1, nz: 0, kind: raised ? "walk" : "road" };
+      },
+      nearby() {},
+    };
+    const mirror = {
+      x: spawn.x + xSide * c + zSide * s,
+      z: spawn.z + zSide * c - xSide * s,
+      y: 0.16,
+      yaw: spawn.yaw + sign * 1.38,
+    };
+    city = streetPlay(
+      scene,
+      camera,
+      pavement,
+      [{ physics, spawn, vehicle, body, car, eyes }],
+      mirror,
+      pedals,
+      () => {},
+    );
+    const cameraObstacles = () => {
+      const ids: string[] = [];
+      city.presentation().nearby(spawn.x, spawn.z, 3, (block) => {
+        ids.push(block.id);
+      });
+      return ids;
+    };
+    expect(cameraObstacles()).toEqual(["city-parked-0"]);
+    expect(city.prompt()).toBe("F · Walk around and enter");
+    key("KeyF");
+    key("KeyF", false);
+    expect(city.prompt()).toBe("F · Cancel approach");
+    advance(5);
+    key("KeyF");
+    key("KeyF", false);
+    const stopped = city.position();
+    advance(12);
+    expect(city.position().x).toBeCloseTo(stopped.x);
+    expect(city.position().z).toBeCloseTo(stopped.z);
+    expect(city.mode).toBe("walking");
+    key("KeyF");
+    key("KeyF", false);
+    for (let i = 0; i < 450 && city.mode === "walking"; i++) {
+      const before = city.position();
+      advance(1);
+      const p = city.position();
+      // No straight line through the body; no instantaneous jump to the driver's side.
+      expect(Math.hypot(p.x - before.x, p.z - before.z)).toBeLessThan(0.046);
+      const z = (p.x - spawn.x) * s + (p.z - spawn.z) * c;
+      expect(
+        Math.max(Math.abs(cross(p.x, p.z)) - rig.halfWidth, Math.abs(z) - rig.halfLength),
+      ).toBeGreaterThan(0.3);
+    }
+    expect(city.mode).toBe("entering");
+    const atDoor = city.position();
+    expect(cross(atDoor.x, atDoor.z)).toBeGreaterThan(rig.halfWidth);
+    advance(440);
+    expect(city.mode).toBe("driving");
+    expect(cameraObstacles()).toEqual([]);
+    expect(city.occupancy).toBe(1);
   } finally {
     detach();
     vi.unstubAllGlobals();

@@ -29,13 +29,16 @@ test("locks relative mouse look, presents the mounted cockpit and pauses on capt
   expect(await canvas.evaluate((el) => document.pointerLockElement === el)).toBe(true);
   await page.keyboard.press("Home");
   await expect(canvas).toHaveAttribute("data-view", "0.0000,0.0000,1.0000");
-  // One viewport upward must not bottom out at a shallow chase angle.
+  // A long upward sweep now slides the camera towards the car. Reverse
+  // immediately to catch excess input accumulated behind the near stop.
   const height = await canvas.evaluate((el) => el.clientHeight);
   await move(0, -height);
-  await expect
-    .poll(async () => Number((await canvas.getAttribute("data-view"))?.split(",")[1]))
-    .toBeLessThan(-1.5);
-  await capture("chase-sky");
+  const tilt = async () => Number((await canvas.getAttribute("data-view"))?.split(",")[1]);
+  await expect.poll(tilt).toBeLessThan(-0.95);
+  const low = await tilt();
+  await capture("chase-ground-orbit");
+  await move(0, Math.ceil(height * 0.06));
+  await expect.poll(tilt).toBeGreaterThan(low + 0.1);
   await page.keyboard.press("Home");
   await expect(canvas).toHaveAttribute("data-view", "0.0000,0.0000,1.0000");
   await move(160, 0);

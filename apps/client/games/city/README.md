@@ -5,9 +5,13 @@ drive clock. [Runtime](runtime.ts) handles movement and the hand-off between
 the walking [avatar](avatar.ts) and one mounted driver. The [garage](garage.ts)
 places at most three cars at spawn. They do not respawn on a page change.
 
-- **F** at the driver's door starts the reversible [boarding clip](boarding.ts).
-  It measures distance to the actual door span in chassis space. The player
-  must stand on the correct side at road level, not on the roof or in flight.
+- **F** at either front door selects the closest car by its actual hinge
+  and latch. On the passenger side, the player first [walks around](door.ts)
+  the nearer clear end, then starts the normal [boarding clip](boarding.ts)
+  at the driver's side. Movement, jumping or pressing **F** again cancels the
+  approach. Blocked routes, a roof or midair cannot start the transfer.
+  The on-foot camera sees every parked car. Only a driver ignores their own
+  chassis in the chase-camera sweep.
   **F** exits at low speed when the driver's side is safe. **E** also works.
 - **Space** on foot, or **Jump** on touch, gives one jump per press. **Space**
   remains the handbrake in a vehicle. Blur, reset, pause and the switch

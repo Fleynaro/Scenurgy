@@ -57,7 +57,7 @@ export const cityGame: GameDescriptor = {
     "W A S D / arrows · Walk",
     "Shift · Run",
     "Space · Jump on foot",
-    "F · Enter or exit at the driver’s door",
+    "F · Enter at either front door or exit",
     "W A S D / Space · Drive or handbrake",
     "Mouse / drag · Look around",
     "C · Change driving view",

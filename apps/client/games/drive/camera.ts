@@ -12,7 +12,7 @@ const pitchLimit = (88 * Math.PI) / 180;
 /** A short swept camera boom, clipped in the same coordinates as the
  * wheels. No per-frame Babylon triangle picks across the whole city. */
 export class DriveCamera {
-  private range = 0;
+  private range = 1;
   private mode: 0 | 1 | 2 | 3 = 0;
   private readonly eye?: Vector3;
   private readonly chassis = Quaternion.Identity();
@@ -57,10 +57,11 @@ export class DriveCamera {
     this.delay = 1.25;
   }
   /** @param rest - Neutral depression in radians, positive towards the ground.
+   * @param low - Shallowest safe radial angle or the free-look limit, in radians.
    * @returns The requested pitch, local to the chassis only in Cockpit.
    * Discard excess motion at the pole so a single reverse pixel works. */
-  private pitch(rest: number) {
-    this.tilt = Math.max(-pitchLimit - rest, Math.min(pitchLimit - rest, this.tilt));
+  private pitch(rest: number, low = -pitchLimit) {
+    this.tilt = Math.max(low - rest, Math.min(pitchLimit - rest, this.tilt));
     return rest + this.tilt;
   }
 
@@ -81,7 +82,7 @@ export class DriveCamera {
     this.magnification = Math.max(0.61, Math.min(1.86, this.magnification * Math.exp(delta)));
     this.delay = 1.25;
   }
-  /** Signed orbit, pitch and requested distance scale for the host's
+  /** Signed orbit, pitch offset and requested distance scale for the host's
    * low-rate diagnostic readout, independent of wall shortening. */
   get view() {
     return this.presented.map((v) => v.toFixed(4)).join(",");
@@ -120,7 +121,7 @@ export class DriveCamera {
     this.reset();
   }
   reset() {
-    this.range = 0;
+    this.range = 1;
     this.delay = this.bearing = this.tilt = 0;
     this.magnification = 1;
     this.dragging = false;
@@ -209,52 +210,69 @@ export class DriveCamera {
       );
       this.look(angle, this.pitch(Math.max(-pitchLimit, Math.min(pitchLimit, 0.124 + p.pitch))));
     } else {
+      // Both third-person hosts use a physical orbit. Its pivot is at
+      // chest height on foot and in the upper body of a vehicle. Never
+      // rotate an independent gaze after the arm has reached the street.
       this.x = p.x;
-      this.y = p.y + h * 0.88;
+      this.y = p.y + h * 0.72;
       this.z = p.z;
       const base = high ? carSpan * 1.55 : carSpan * 3.12 + Math.min(2, Math.abs(p.speed) * 0.048),
         lift = high ? carSpan * 6.4 : h * 0.8 + carSpan * 0.53,
         distance = Math.hypot(base, lift) * this.magnification,
-        rest = Math.atan2(lift, base),
-        pitch = this.pitch(rest),
-        // The boom may only dip slightly below the pivot. The gaze keeps
-        // rotating even when the eye must stay above the street or a roof.
-        elevation = Math.max(-0.075, pitch),
+        bodyRadius = Math.hypot(l, w) + 0.18,
+        // Below the pivot, keep the eye outside the swept silhouette.
+        // Dropping the boom past contact reduces cos(angle), so the eye
+        // slides *towards* the subject without sinking into the surface.
+        // Reserve room for the subject, not just the pivot: at ground
+        // level the nearest bumper or the walker's feet otherwise fill
+        // the entire frame. Leave some orbit even at manual maximum zoom.
+        near = Math.max(
+          bodyRadius + 0.28,
+          Math.min(distance * 0.86, bodyRadius + Math.max(bodyRadius, h * 1.5)),
+        ),
+        low = -Math.acos(Math.min(1, near / distance)),
+        elevation = this.pitch(Math.atan2(lift, base), low),
         back = distance * Math.cos(elevation);
       this.dx = -viewX * back;
       this.dz = -viewZ * back;
-      this.dy = distance * Math.sin(elevation);
+      this.dy = distance * Math.sin(elevation) + this.kick;
+
+      // Project the arm onto the supporting deck *before* clipping it
+      // against walls. A hypothetical underground ray can miss a real wall.
+      // Follow successive support heights, not a submerged eye or a high
+      // overhead camera that might switch to the wrong bridge deck.
+      const steps = Math.max(1, Math.min(16, Math.ceil(back / 0.55)));
+      // With very long zoomed-out arms the capped sweep can span several
+      // metres per probe. Permit an uphill grade over that interval without
+      // asking for the topmost deck at every position.
+      const rise = Math.min(1.2, Math.max(0, (0.5 * back) / steps - 0.4));
+      let deck = p.y;
+      for (let i = 1; i <= steps; i++) {
+        const u = i / steps;
+        const floor = terrain.sample(p.x + this.dx * u, p.z + this.dz * u, deck + rise);
+        if (floor) deck = floor.y;
+        // A ridge at fraction u needs u times the endpoint lift. If a
+        // sample is unavailable, carry the last known deck across the gap.
+        this.dy = Math.max(this.dy, (deck + 0.24 - this.y) / u);
+      }
       this.limit = 1;
       terrain.nearby(this.x, this.z, back + 0.25, this.visit);
-      // Contract instantly, expand gradually. At a very tight wall use
-      // a higher eye directly above the vehicle, not a view inside its cabin.
-      this.range = this.range === 0 ? this.limit : Math.min(this.limit, this.range + dt * 1.8);
-      const reach = Math.max(0, this.range - 0.012);
-      // A shallow orbit may cross a ridge even when the endpoint is clear.
-      // Check a bounded number of local samples, not every mesh in the world.
-      // Keep a low eye available for side views; lift above the roof only
-      // when close enough to the rotated vehicle to risk entering it.
-      let y = this.y + this.dy * reach + this.kick;
-      const steps = Math.max(1, Math.min(8, Math.ceil((back * reach) / 1.5)));
-      for (let i = 1; i <= steps; i++) {
-        const u = i / steps,
-          r = reach * u;
-        const floor = terrain.sample(p.x + this.dx * r, p.z + this.dz * r, this.y + this.dy * r);
-        if (floor) y = Math.max(y, this.y + (floor.y + 0.45 - this.y) / u);
+      // The slab already includes eye clearance. Pull in immediately;
+      // ease out only when the obstacle moves clear of the sight line.
+      this.range = Math.min(this.limit, this.range + dt * 1.8);
+      const run = back * this.range;
+      let y = this.y + this.dy * this.range;
+      if (this.range < 1) {
+        // A shortened arm can stop on a kerb between the sweep samples.
+        const floor = terrain.sample(p.x + this.dx * this.range, p.z + this.dz * this.range, y);
+        if (floor) y = Math.max(y, floor.y + 0.24);
       }
-      const roof = Math.min(1, Math.max(0, (Math.hypot(l, w) + 1 - back * reach) / 0.9));
-      camera.position.set(
-        localX + this.dx * reach,
-        Math.max(y, p.y + 0.56 + (h + 0.12) * roof),
-        localZ + this.dz * reach,
-      );
-      // At rest retain the exact lead point, even with a shortened arm.
-      // Fade only its framing correction as we turn towards either pole;
-      // a nearby wall must not force a skyward gaze back onto the car.
-      const lead = high ? carSpan * 0.92 : carSpan * 0.28,
-        centered = Math.atan2(camera.position.y - (p.y + h * 0.58), back * reach + lead),
-        travel = Math.abs(this.tilt) / (pitchLimit - Math.sign(this.tilt) * rest);
-      this.look(angle, pitch + (centered - elevation) * (1 - travel));
+      // At a tight wall lift over the subject rather than going through
+      // it. The top-down view still has a well-defined yaw at zero reach.
+      const liftOver = Math.max(0, Math.min(1, (bodyRadius + 0.28 - run) / 0.28));
+      y += liftOver * Math.max(0, p.y + h + 0.45 - y);
+      camera.position.set(localX - viewX * run, y, localZ - viewZ * run);
+      this.look(angle, Math.min(pitchLimit, Math.atan2(y - this.y, run)));
     }
     // Input can run ahead of a saturated renderer. Publish the submitted
     // viewpoint, not a pointer command which has never reached Babylon.

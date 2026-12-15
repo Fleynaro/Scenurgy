@@ -13,7 +13,8 @@ import type { DrivePose, DriveSpawn } from "../drive/physics-contract";
 import { isDriverSeat, type DriveVehicle } from "../drive/vehicle";
 import { cityAvatar } from "./avatar";
 import { compileBoarding, compilePedestrian } from "./boarding";
-import { parkedBlock, walkingDecks, standAt, stepWalk, type WalkPose } from "./walk";
+import { distance, frontDoor, planApproach, type Approach } from "./door";
+import { footSpeed, parkedBlock, walkingDecks, standAt, stepWalk, type WalkPose } from "./walk";
 
 export type CityMode = "walking" | "entering" | "driving" | "exiting";
 
@@ -77,17 +78,23 @@ export function streetPlay(
     const door = vehicle.model.mechanisms?.controls.find(({ id }) => id === vehicle.boardingDoor);
     const hinge = door?.outputs.find((op) => op.kind === "hinge");
     if (!entry || !door || !hinge || hinge.kind !== "hinge") throw Error("Missing city entry port");
-    const side = entry.seat.support[0] < 0 ? -1 : 1;
+    const side = Math.sign(hinge.pivot[0]);
+    if (!side || side * entry.seat.support[0] <= 0) throw Error("Door opposite driver seat");
     const closure = vehicle.rig.deformation?.closures?.find(({ parts }) =>
       parts.some((part) => part === door.id || part.startsWith(door.id + ".")),
     );
+    const seatZ = entry.seat.support[2];
+    const centre = closure?.centre[2] ?? seatZ;
+    const half = closure?.half[2] ?? 0;
+    const latchZ = closure?.latch[2] ?? seatZ - 0.25;
     return {
       ...entry,
       hinge,
       side,
       sillX: hinge.pivot[0],
-      doorZ: closure?.centre[2] ?? entry.seat.support[2],
-      halfDoor: closure?.half[2] ?? 0,
+      rear: Math.min(centre - half, hinge.pivot[2], latchZ),
+      front: Math.max(centre + half, hinge.pivot[2], latchZ),
+      readyZ: Math.min(seatZ - 0.16, latchZ - 0.13),
       latch: closure?.latch,
     };
   });
@@ -105,6 +112,7 @@ export function streetPlay(
   let active = 0;
   let mode: CityMode = "walking";
   let transition: Transition | undefined;
+  let approach: Approach | undefined;
   // Derive immutable walking contacts only when a parked pose changes.
   // The unchanged outer collision box is still what another car hits.
   const blocks: GroundBlock[] = [];
@@ -118,13 +126,15 @@ export function streetPlay(
   }
   for (const [i, { physics, vehicle }] of fleet.entries()) park(i, physics.sample(), vehicle.rig);
 
-  const otherCars: DriveGround = {
+  // Share traffic solids with the camera. On foot the last selected car is
+  // just another obstacle; only the moving chassis excludes its own body.
+  const cityGround: DriveGround = {
     ...(ground.covers && { covers: ground.covers.bind(ground) }),
     sample: ground.sample.bind(ground),
     nearby(x, z, radius, visit) {
       ground.nearby(x, z, radius, visit);
       for (let i = 0; i < blocks.length; i++) {
-        if (i === active) continue;
+        if (mode === "driving" && i === active) continue;
         const block = blocks[i]!;
         if (
           Math.hypot(x - block.x, z - block.z) <=
@@ -135,9 +145,9 @@ export function streetPlay(
     },
   };
 
-  function candidate(): number | undefined {
+  function candidate() {
     if (walker.elevated) return;
-    let nearest: number | undefined,
+    let nearest: { index: number; passenger: boolean } | undefined,
       best = Infinity;
     for (let i = 0; i < fleet.length; i++) {
       const installed = fleet[i]!;
@@ -147,19 +157,12 @@ export function streetPlay(
         Math.hypot(installed.vehicle.rig.halfWidth, installed.vehicle.rig.halfLength) + 1.6
       )
         continue;
-      const door = seats[i]!;
-      const [x, y, z] = local(walker, here);
-      // Use the whole installed driver's leaf, including the latch, not a
-      // point in the middle of an arbitrarily long door.
-      const reach = Math.hypot(
-        x - door.sillX,
-        Math.max(0, Math.abs(z - door.doorZ) - door.halfDoor),
-      );
-      // Never drag a person across the hood or through the other side.
-      if (door.side * (x - door.sillX) < -0.1 || Math.abs(y) > 0.64 || reach > 1.48) continue;
-      if (reach < best) {
-        nearest = i;
-        best = reach;
+      const door = seats[i];
+      if (!door) continue;
+      const hit = frontDoor(local(walker, here), door);
+      if (hit && hit.reach < best) {
+        nearest = { index: i, passenger: hit.passenger };
+        best = hit.reach;
       }
     }
     return nearest;
@@ -172,21 +175,48 @@ export function streetPlay(
     const out = door.side * (vehicle.rig.halfWidth + 0.78);
     const yaw = car.yaw + (door.side * Math.PI) / 2;
     const remaining = blocks.filter((_, at) => at !== i);
-    const z = Math.min(door.seat.support[2] - 0.16, (door.latch?.[2] ?? door.doorZ) - 0.13);
+    const z = door.readyZ;
     const p = global([out, 0, z], car, yaw);
     return standAt(ground, p, remaining);
   }
 
   function interact(): boolean {
     if (transition || (mode === "walking" && walker.elevated)) return false;
-    const entering = mode === "walking";
-    const index = entering ? candidate() : active;
-    if (index === undefined) {
-      notify("Walk up to the driver-side door.");
+    if (approach) {
+      approach = undefined;
+      notify("");
+      return true;
+    }
+    if (mode === "driving") return transfer(active, false);
+    const nearby = candidate();
+    if (!nearby) {
+      notify("Stand next to either front door.");
       return false;
     }
-    const chosen = fleet[index]!;
-    const door = seats[index]!;
+    const { index, passenger } = nearby;
+    const car = blocks[index],
+      door = seats[index];
+    if (!car || !door) return false;
+    const points = planApproach(ground, walker, car, door, passenger, solids);
+    if (!points) {
+      notify(
+        passenger
+          ? "Passenger side. Both ways round are blocked. Try the opposite front door."
+          : "The approach to the driver's door is blocked. Move closer to the handle.",
+      );
+      return false;
+    }
+    if (!points.length) return transfer(index, true);
+    approach = { index, points, at: 0 };
+    pedals.clear();
+    notify("");
+    return true;
+  }
+
+  function transfer(index: number, entering: boolean) {
+    const chosen = fleet[index];
+    const door = seats[index];
+    if (!chosen || !door) return false;
     const pose = chosen.physics.sample();
     if (
       !entering &&
@@ -257,21 +287,32 @@ export function streetPlay(
 
   function step(dt: number) {
     if (transition) return true;
-    if (mode === "driving") return fleet[active]!.physics.step(dt, pedals.read(), otherCars);
+    if (mode === "driving") {
+      const car = fleet[active];
+      if (!car) throw Error("Missing active vehicle");
+      return car.physics.step(dt, pedals.read(), cityGround);
+    }
     const input = pedals.read();
-    const next = stepWalk(
-      ground,
-      walker,
-      {
-        right: input.steering,
-        forward: input.throttle,
-        running: pedals.sprinting,
-        jump: pedals.consumeJump(),
-        yaw: walkEye.heading(facing),
-      },
-      dt,
-      solids,
-    );
+    const jump = pedals.consumeJump();
+    // Remain a normal pedestrian throughout the detour. Movement, a jump or
+    // another F cancels it; the door animation begins only at the actual seat.
+    if (input.throttle || input.steering || jump || input.brake) approach = undefined;
+    const target = approach?.points[approach.at];
+    const drive = target
+      ? {
+          yaw: Math.atan2(target.x - walker.x, target.z - walker.z),
+          forward: Math.min(1, distance(walker, target) / (footSpeed.run * dt)),
+          right: 0,
+          running: true,
+        }
+      : {
+          right: input.steering,
+          forward: input.throttle,
+          running: pedals.sprinting,
+          jump,
+          yaw: walkEye.heading(facing),
+        };
+    const next = stepWalk(ground, walker, drive, dt, solids);
     // Integrate only actual distance in this tick's gait. Retiming all past
     // metres at sprint cadence would teleport the supporting foot on Shift.
     const travel = Math.hypot(next.x - walker.x, next.z - walker.z);
@@ -279,6 +320,16 @@ export function streetPlay(
     seconds += dt;
     speed = next.speed;
     walker = next;
+    if (approach && target) {
+      if (next.blocked || next.elevated) {
+        approach = undefined;
+        notify("The route to the driver's door is no longer clear.");
+      } else if (distance(next, target) <= 0.001 && ++approach.at === approach.points.length) {
+        const index = approach.index;
+        approach = undefined;
+        transfer(index, true);
+      }
+    }
     // A wall can stop horizontal travel, not gravity. Reserve a clock hold
     // for missing world support, never the side of the car being jumped on.
     return !next.waiting;
@@ -322,7 +373,7 @@ export function streetPlay(
       return mode === "driving" ? 1 : 0;
     },
     get nearDoor() {
-      return mode === "walking" ? candidate() : undefined;
+      return mode === "walking" ? (approach?.index ?? candidate()?.index) : undefined;
     },
     get door() {
       if (!transition) return 0;
@@ -330,14 +381,17 @@ export function streetPlay(
       return transition.clip.sample(transition.entering ? u : 1 - u).door;
     },
     eye: () => (mode === "driving" ? fleet[active]!.eyes : walkEye),
-    presentation: () => (mode === "driving" ? otherCars : ground),
+    presentation: () => cityGround,
     prompt() {
       if (transition) return undefined;
       if (mode === "driving") {
         const car = fleet[active];
         return car && Math.abs(car.physics.sample().speed) <= 0.5 ? "F · Exit car" : undefined;
       }
-      return candidate() === undefined ? undefined : "F · Enter car";
+      if (approach) return "F · Cancel approach";
+      const nearby = candidate();
+      if (nearby) return nearby.passenger ? "F · Walk around and enter" : "F · Enter car";
+      return undefined;
     },
     position() {
       if (mode === "driving") return fleet[active]!.physics.sample();
@@ -362,6 +416,7 @@ export function streetPlay(
       }
       mode = "walking";
       transition = undefined;
+      approach = undefined;
       active = 0;
       walker = start;
       facing = start.yaw;

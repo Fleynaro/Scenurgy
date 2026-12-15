@@ -33,7 +33,7 @@ function CitySetup({ game }: { readonly game: GameDescriptor }) {
       </header>
       <h1>{game.title}</h1>
       <p>
-        {game.description} Press F at the driver-side door of a stopped vehicle. Jump with Space on
+        {game.description} Press F near either front door of a stopped vehicle. Jump with Space on
         foot.
       </p>
       <button type="button" className="game-go" onClick={() => run(true)}>

@@ -223,7 +223,11 @@ export function DriveSession({
                   focus();
                 }}
               >
-                {mode === "driving" ? "Exit car" : "Enter car"}
+                {prompt === "F · Cancel approach"
+                  ? "Cancel approach"
+                  : mode === "driving"
+                    ? "Exit car"
+                    : "Enter car"}
               </button>
             )}
             <button
