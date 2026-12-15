@@ -39,6 +39,8 @@ export type Context = Readonly<{
   wetness?: number;
   /** Deliberate urban promenade on a dry riverbank, not a coast-wide default. */
   riverfront?: number;
+  /** Opt in on an authored field to survey paths between public sidewalks. */
+  parkPaths?: number;
   /** Local strength of industrial land use; omit for legacy stock. */
   industry?: number;
   /** Extent of pole-mounted lines on eligible local streets; zero suppresses them. */

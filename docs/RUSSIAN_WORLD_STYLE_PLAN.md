@@ -17,6 +17,7 @@ world; don't fork the road solver or import a second generator.
 | `snow` / `warmth` | Existing independent cover and climate controls. Winter examples set both ground cover and season; a temperate snow-free dormant season is also valid. |
 | `roadWear` / `wetness` | Independent 0–1 axes for maintenance and local moisture. The same region can have dry damaged roads, wet maintained roads, and puddles only on suitable depressions with wetness. A zero-valued local scope cancels the matching inherited setting. |
 | `riverfront` | Author a positive local strip over a suitable fresh-water bank; not a mode for every bank. |
+| `parkPaths` | Set a positive value on a designated field to allow short walks between nearby public sidewalks. A local zero vetoes inherited permission. Bare or farmed land keeps its original use. |
 | `overheadUtilities` | Bias eligible signed local spans, independently of the tram lines. Zero suppresses them. |
 | `industry` | Local industrial land-use strength for the surveyed compound stage, not a direct choice of factory or required presence. |
 

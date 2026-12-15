@@ -1,4 +1,5 @@
 import { promenades } from "./promenade";
+import { parkWalks } from "./park-walk";
 import { servicedBy, type CourtGate } from "./court-access";
 import type { RoadPiece } from "./types";
 import { hillFronts } from "./hill";
@@ -28,6 +29,8 @@ type Plan = ReturnType<typeof streets>;
 /** A parcel on a specific street, in metres. Reserve the whole verge as well
  * as the building. This keeps the entrance and furniture independent of LOD. */
 export interface Parcel {
+  /** A signed cut through an explicitly authored park, not a buildable lot. */
+  readonly parkWalk?: { readonly slots: readonly Slot[]; readonly footprint: readonly Bounds[] };
   /** Shared public verge, admitted only on a surviving native sidewalk. */
   readonly promenade?: {
     readonly start: boolean;
@@ -638,7 +641,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   if (!plan.fronts.size && !links.size) {
     const placed = riverside(admitted, plan, input, surface);
     const occupied = placed.concat(vacantRibbonPockets(vacant,placed,input));
-    return occupied.concat(promenades(occupied,plan,input,surface,clear));
+    const finished = occupied.concat(promenades(occupied, plan, input, surface, clear));
+    return finished.concat(parkWalks(finished, plan, input, surface));
   }
   const view = expand(input.bounds, 32);
   const additions = waysides(admitted, plan.fronts, input, surface, clear, plan.estateFeeders, links);
@@ -653,5 +657,6 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   const survey = admitted.concat(additions, placed.filter((p) => p.bank !== undefined));
   const estate = estateGardens(survey, plan.fronts, plan.estateFeeders, input, surface, clear);
   const occupied = placed.concat(estate, vacantRibbonPockets(vacant,survey.concat(estate),input));
-  return occupied.concat(promenades(occupied,plan,input,surface,clear));
+  const finished = occupied.concat(promenades(occupied, plan, input, surface, clear));
+  return finished.concat(parkWalks(finished, plan, input, surface));
 }

@@ -46,6 +46,7 @@ const AXES = [
   "roadWear",
   "wetness",
   "riverfront",
+  "parkPaths",
   "industry",
   "overheadUtilities",
   "urbanDetail",

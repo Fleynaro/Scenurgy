@@ -203,3 +203,16 @@ walks before drawing an end; a cut, bridge, streetcar or through-junction
 does not get a second surface. Both side walks continue around the raised
 kerb. It is an extension of the finished street, not a new edge in the
 street graph or a through route. Stay square where turning space is unsafe.
+
+### Park walks
+
+A positive `parkPaths` on an authored field opts into a surveyed park.
+Omission does not reinterpret a field by its name. Explicit zero on a local
+context, low-detail veto, protected ground, agriculture, hard claims, rail
+and water can all prevent the connection. A path connects two real road
+footways, never a road centre. The first and last short mouths may extend
+to their adjacent public sidewalks; the walk must otherwise lie inside
+its own park. Existing access and private lots keep priority. Seat bays
+are optional, separated from the accessible band and preferred only where
+the same ground and clearance checks can admit the complete widened course.
+Only its individual courses reserve planting space, not its full AABB.

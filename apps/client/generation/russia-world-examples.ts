@@ -84,7 +84,7 @@ const riverTown: VectorMap["features"] = [
       [365, 149],
       [310, 223],
     ],
-    { plantCover: 0.48 },
+    { plantCover: 0.48, cultivation: 0, parkPaths: 0.82 },
   ),
   // Positive on the west reach only. The polygon crosses the bank
   // so the paved margin does not fade out just short of the shore.
