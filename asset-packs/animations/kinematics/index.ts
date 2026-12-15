@@ -5,4 +5,4 @@ export { compileGait, footfall } from "./gait";
 export { compileLevelStride } from "./cycle";
 export { Kinematics } from "./solver";
 export { compileSeatedContact, compileWheelTransfer, type SeatedContact } from "./seated";
-export { compileFootwork } from "./footwork";
+export { compileFootwork, turnStride } from "./footwork";

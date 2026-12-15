@@ -14,7 +14,7 @@ import type { DrivePose, DriveSpawn } from "../drive/physics-contract";
 import { isDriverSeat, type DriveVehicle } from "../drive/vehicle";
 import { cityAvatar } from "./avatar";
 import { compileBoarding } from "./boarding";
-import { streetGait } from "./street-gait";
+import { streetGait, turnOnFoot } from "./street-gait";
 import { distance, frontDoor, planApproach, type Approach } from "./door";
 import { footSpeed, parkedBlock, walkingDecks, standAt, stepWalk, type WalkPose } from "./walk";
 
@@ -329,7 +329,8 @@ export function streetPlay(
           pace,
           yaw: walkEye.heading(facing),
         };
-    const next = stepWalk(ground, walker, drive, dt, solids);
+    const intent = target ? drive : turnOnFoot(walker, drive, dt);
+    const next = stepWalk(ground, walker, intent, dt, solids);
     speed = next.speed;
     jumping.landed(next.elevated?.vy !== undefined);
     pedestrian.step(walker, next, dt, jumping.cue, !!target);

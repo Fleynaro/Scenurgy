@@ -39,13 +39,14 @@ actual F interaction, handbraking and return to walking in one session.
 
 Holding or releasing Shift eases the commanded speed over 460 or 390 ms.
 [On-foot movement](street-gait.ts) blends the calibrated walk and run on a
-single phase advanced by the distance accepted by [collision](walk.ts).
+single phase. The clock advances by **accepted** travel or by the step arc of a
+pivot, whichever is greater. At a sharp reversal the actor changes support
+before leaving in the new direction instead of sliding backwards at top speed.
 The [contact pass](../../../../asset-packs/animations/kinematics/footwork.ts)
-corrects foot placement and body weight during **straight** pace changes.
-It uses absolute coordinates and changes only the applied palette. Idle
-starts, turning, boarding, large steps, unloaded chunks and jumps cancel
-this correction and use the ordinary sample. Steering, collision and the
-airborne solver remain independent.
+samples both feet once per accepted tick in absolute coordinates. It changes
+the local skinning palette only. [Collision and elevation](walk.ts) stay
+authoritative; door approaches use their own path. Idle, boarding, waiting for
+a chunk, and a jump release old anchors. No frame counter or Shift reset.
 
 Reproduce with `npx vitest run tests/integration/assets/stride-transfer.test.ts`
 and `npx vite-node tools/motion-calibration/transfer.ts`. The latter compares

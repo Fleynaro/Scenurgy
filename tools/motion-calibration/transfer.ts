@@ -2,7 +2,7 @@ import { type LocalPose, type MotionVec, composePoses } from "@scenurgy/asset-sd
 import { euler } from "@scenurgy/animations-pack/kinematics";
 import { compilePedestrian } from "../../apps/client/games/city/boarding";
 import { easeUnit, sprintBlend } from "../../apps/client/games/city/locomotion";
-import { streetGait } from "../../apps/client/games/city/street-gait";
+import { streetGait, turnOnFoot } from "../../apps/client/games/city/street-gait";
 import { stepWalk, type WalkPose } from "../../apps/client/games/city/walk";
 import type { DriveGround } from "../../apps/client/games/drive/contact";
 import { performer } from "../../apps/client/games/performer";
@@ -45,7 +45,7 @@ function world(at: WalkPose, pose: Frame) {
 }
 
 /** @param goal - Requested turn in degrees, zero selects a repeated Shift ramp.
- * @param revised - Compare straight-stride correction with the base palette.
+ * @param revised - Use the current footwork policy rather than the old instantaneous velocity.
  * @returns Diagnostics in absolute time, degrees and millimetres. A baseline
  * turning faster by changing velocity independently of facing is not a win. */
 function measure(goal: number, revised: boolean) {
@@ -71,7 +71,7 @@ function measure(goal: number, revised: boolean) {
     sprint = sprintBlend(sprint, running, dt);
     const pace = 1.65 + easeUnit(sprint) * 3.75;
     const input = { yaw: heading, forward: 1, right: 0, pace, running };
-    const next = stepWalk(flat, at, input, dt);
+    const next = stepWalk(flat, at, revised ? turnOnFoot(at, input, dt) : input, dt);
     const dx = next.x - at.x,
       dz = next.z - at.z;
     if (revised) {
@@ -123,7 +123,7 @@ function measure(goal: number, revised: boolean) {
 }
 
 for (const goal of [0, 45, -45, 90, -90, 180, -180]) {
-  const trial = goal ? "turn" + goal : "walkRunWalk";
+  const trial = goal ? "turn" + String(goal) : "walkRunWalk";
   process.stdout.write(
     JSON.stringify({ trial, before: measure(goal, false), after: measure(goal, true) }) + "\n",
   );
