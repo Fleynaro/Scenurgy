@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "near.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [4.99, 2.24, 3.42, 0, 0.88, 0.2, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "mid.jpg",
+      "context": true,
+      "values": {
+        "lod": 1
+      },
+      "camera": [4.99, 2.24, 3.42, 0, 0.88, 0.2, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "far.jpg",
+      "context": true,
+      "values": {
+        "lod": 2
+      },
+      "camera": [4.99, 2.24, 3.42, 0, 0.88, 0.2, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "station.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [1.31, 2.3, -1.57, 0, 1.05, -0.54, 0.63]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "steer.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [-1.45, 1.99, 0.57, 0, 1.18, -0.43, 0.63]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "back.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [-4.1, 2.86, -4.44, 0, 0.97, -0.4, 0.53]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 1,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "glacier.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [-5.75, 1.88, -0.98, 0, 0.91, -0.01, 0.54]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 2,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "ochre.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [5.37, 3.87, 2.83, 0, 0.99, 0.16, 0.56]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 3,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "slate.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [-5.65, 1.63, 1.68, 0, 0.77, 0.13, 0.57]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "front.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [0, 0.94, 6, 0, 0.94, 0, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "rear.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [0, 0.94, -6, 0, 0.94, 0, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "left.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [-6, 0.94, 0, 0, 0.94, 0, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "barc-speeder",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "file": "right.jpg",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [6, 0.94, 0, 0, 0.94, 0, 0.52]
+    }
+  ]
+}
