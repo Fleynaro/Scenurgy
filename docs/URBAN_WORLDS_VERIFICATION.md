@@ -83,3 +83,11 @@ The environment flag enables the opt-in tests; the
   is an instrumentation follow-up on that separate track. It explains why
   two stock attempts were excluded; neither a candidate flight nor a
   matched pair started, so it supplies no comparative timing result.
+
+Two later targeted fixes retain [beach shade silhouettes at the Horizon
+seam](https://github.com/Fleynaro/Scenurgy/commit/bc9939b31405c140dfd00a115fcd5230fa7ffcec)
+and [align distant house window rows and eaves to the native
+plinth](https://github.com/Fleynaro/Scenurgy/commit/e5bd99eed7bae2139913706bf5112cfe40efc771).
+The [horizontal aperture audit](URBAN_HORIZON_APERTURE_AUDIT.md) documents
+the remaining mismatch around entries and two candidate layouts; neither
+layout is implemented. These visual fixes do not establish flight performance.
