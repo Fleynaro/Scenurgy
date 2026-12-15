@@ -5,6 +5,7 @@ import { aggregate } from "./aggregate";
 import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
 import { fade, noise, outside, PITCH, STAGE } from "./fields";
+import { waterColumn } from "./water";
 import { snowCover } from "./season";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
@@ -198,42 +199,15 @@ class Water {
   constructor(
     private readonly origin: XZ,
     private readonly field: LandSurface,
+    private readonly normalY: (p: Knot) => number,
+    private readonly opening?: Bounds,
   ) {}
 
-  /** @param x - Global metres. @param z - Global metres.
-   * @param sea - Signed distance to the coast, not the nearest river bank.
-   * Writes linear pigment only. Turquoise shallows grade into open blue;
-   * the brighter strand marks where the viewer can break small wave crests. */
-  private column(x: number, z: number, sea: number): void {
-    const seed = this.field.landscape.seed;
-    const shelf = noise(seed ^ 781, x, z, 31);
-    const silt = noise(seed ^ 71, x, z, 112);
-    const shallow = fade(-sea - 4 + 4 * shelf, 41);
-    const swash = fade(-sea, 4.6);
-    const estuary = fade(sea, 15);
-    // The inland baseline matches the ordinary basin's sRGB material.
-    this.colors.push(
-      0.0044 * (1 - estuary) +
-        estuary * (0.005 + 0.042 * shallow + 0.18 * swash),
-      0.128 * (1 - estuary) +
-        estuary *
-          (0.088 +
-            0.011 * silt +
-            0.255 * shallow +
-            0.099 * swash +
-            0.022 * shelf),
-      0.199 * (1 - estuary) +
-        estuary *
-          (0.169 +
-            0.025 * silt +
-            0.186 * shallow +
-            0.083 * swash +
-            0.017 * shelf),
-      1,
-    );
-  }
-
-  private vertex(x: number, z: number, sea: number): number {
+  /** @param p - Wet endpoint. @param q - Bank endpoint, if clipped.
+   * @param t - Edge fraction measured from p. @returns One welded index. */
+  private vertex(p: Knot, q = p, t = 0): number {
+    const x = p.x + t * (q.x - p.x),
+      z = p.z + t * (q.z - p.z);
     const u = Math.fround(x - this.origin.x),
       v = Math.fround(z - this.origin.z);
     const key = String(u) + ":" + String(v);
@@ -243,7 +217,8 @@ class Water {
     this.weld.set(key, id);
     this.positions.push(u, STAGE, v);
     this.normals.push(0, 1, 0);
-    if (this.field.landscape.marine) this.column(x, z, sea);
+    if (this.field.landscape.marine)
+      waterColumn(this.colors, this.field, p, q, t, this.normalY, this.opening);
     return id;
   }
 
@@ -257,15 +232,9 @@ class Water {
         const wet = p.y < STAGE ? p : last,
           dry = wet === p ? last : p;
         const t = (STAGE - wet.y) / (dry.y - wet.y);
-        ring.push(
-          this.vertex(
-            wet.x + t * (dry.x - wet.x),
-            wet.z + t * (dry.z - wet.z),
-            wet.sea + t * (dry.sea - wet.sea),
-          ),
-        );
+        ring.push(this.vertex(wet, dry, t));
       }
-      if (p.y < STAGE) ring.push(this.vertex(p.x, p.z, p.sea));
+      if (p.y < STAGE) ring.push(this.vertex(p));
       last = p;
     }
     const first = Number(ring[0]);
@@ -319,13 +288,24 @@ export function surfaceMeshes(
   opening?: Bounds,
 ): Instance[] {
   const { min, max } = bounds;
-  const water = new Water(min, surface);
   const positions: number[] = [],
     normals: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
   const uv: number[] = [];
   const vertices = new Map<Knot, number>();
+  // Every clipped water face is emitted immediately after its ground
+  // triangle. Reuse those normals rather than probing extra terrain knots.
+  const water = new Water(
+    min,
+    surface,
+    (p) => {
+      const i = vertices.get(p);
+      if (i === undefined) throw Error("Water before terrain sample");
+      return Number(normals[3 * i + 1]);
+    },
+    opening,
+  );
   const stride = 16 * PITCH;
   const vertex = (s: Knot): number => {
     const old = vertices.get(s);

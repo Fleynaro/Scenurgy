@@ -160,7 +160,14 @@ surveyed land exists. A road between islands is a bridge demand, not fill.
 The inner strand eases onto a dry terrace (+1 m) at 10–20 m inland. The beach meets the normal +5 m datum at 28 m, inside the
 32 m placement allowance. [Terrain sampling](surface.ts) blends wet sediment into
 warm quartz, rejects ordinary forest cover in the wash zone and tints marine
-vertices by absolute shelf depth and local suspended sediment. The
+vertices by [effective optical depth](water.ts). A brighter quartz pocket,
+short wash below a headland and muted, protected channel all use the same
+clipped sheet. Return depends on the wet bed, its sampled normal and the
+same exposure fractions that drive the dry shore. In maps with a sea, the
+lake basin and river mouth retain a freshwater palette without marine foam;
+a river plume gradually yields to saltwater offshore. Beyond the inner
+4 m zipper, short optical bands fade rather than stretching over a 64 m
+apron cell. No new material, texture or geometry buffers. The
 [marine finish](../../../apps/client/generation/sea.ts) evaluates wind bands in
 the native PBR pass. Each completes an integer number of cycles per rebased
 128 m page; grazing angles pick up sky, and the high tier adds shorter ripples.
@@ -173,6 +180,8 @@ surface itself has no detachable props or damage behavior. Run
 `npm exec -- vitest run tests/integration/vector-terrain.test.ts -t 'Marine contours'`
 for wet/dry probes, literal and inferred polygons, crossing rivers, submerged
 cave rejection, and actual colour/height seams at the signed origin.
+[Water column tests](../../../tests/integration/vector/water-column.test.ts)
+also cover a fractional bank, signed horizon and apron seam and a packet budget.
 
 ### Inhabited coastline
 
