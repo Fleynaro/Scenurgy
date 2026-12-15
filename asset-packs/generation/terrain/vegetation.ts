@@ -25,6 +25,66 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const REACH = 20;
 const reserve: Record<Cover, number> = { tree: 12, shrub: 4, grass: 3, rock: 5, flower: 3 };
 
+// Exposed bedrock is not a random gallery of showcase minerals. Keep one
+// pale and one shaded grade per boulder size, varying burial rather than
+// sitting identical brightly oxidised lumps on a steep slope. These four
+// immutable recipes are shared between all candidates, not per-instance
+// material or mesh variations.
+const outcrop = [
+  {
+    width: 0.64,
+    depth: 0.47,
+    height: 0.38,
+    rubble: 5,
+    burial: 0.52,
+    base: 0x868078,
+    shade: 0x564f48,
+    seam: 0xb8b3a9,
+    patina: 0x75815c,
+    rust: 0x695d48,
+    oxide: 0.06,
+  },
+  {
+    width: 0.91,
+    depth: 0.61,
+    height: 0.48,
+    rubble: 3,
+    burial: 0.61,
+    base: 0x777674,
+    shade: 0x4c4c4e,
+    seam: 0x96978e,
+    patina: 0x69725c,
+    rust: 0x756451,
+    oxide: 0.07,
+  },
+  {
+    width: 1.83,
+    depth: 1.44,
+    height: 1.05,
+    rubble: 4,
+    burial: 0.71,
+    base: 0x8c847a,
+    shade: 0x57524a,
+    seam: 0xa59d92,
+    patina: 0x757a5a,
+    rust: 0x6d6356,
+    oxide: 0.09,
+  },
+  {
+    width: 2.28,
+    depth: 1.37,
+    height: 1.47,
+    rubble: 6,
+    burial: 0.74,
+    base: 0x706f6c,
+    shade: 0x4b4c4f,
+    seam: 0x9c9a93,
+    patina: 0x676f53,
+    rust: 0x695f54,
+    oxide: 0.05,
+  },
+] as const;
+
 /** Two overlapping *continuous* planting strata, each sampled on a jittered
  * lattice. Density thins the same population instead of resampling it. Wet
  * meadow, open field, understory and alpine rubble are competing sites, not
@@ -80,7 +140,13 @@ function choose(
   const slope = Math.hypot(dx, dz) / 2;
   if (slope > (canopy ? 0.58 : 1.4)) return;
   const roll = dice(seed, key + ":family");
-  const rock = clamp(0.04 + slope * 0.38 + (1 - fade(y - 27, 25)) * 0.48 + 0.08 * (1 - moisture));
+  const rock = clamp(
+    0.04 +
+      slope * 0.38 +
+      (1 - fade(y - 27, 25)) * 0.48 +
+      0.08 * (1 - moisture) +
+      (1 - fade(y - 56, 21)) * 0.52,
+  );
   const classId: Cover = canopy
     ? "tree"
     : slope > 0.44 || roll < rock
@@ -99,11 +165,23 @@ function choose(
   // Clusters share ancestry, not the same yaw. The finite seed palette lets
   // the resolver and renderer share expensive bark atlases between plants.
   const variation = dice(seed, key + ":morphology");
-  const cohort = canopy
+  let cohort = canopy
     ? Math.min(3, Math.floor((0.65 * variation + 0.35 * moisture) * 4))
     : Math.floor(variation * 2);
+  let params: Values | undefined;
+  if (classId === "rock" && (mask.mountain < 76 || slope > 0.43)) {
+    // Eroded material collects in aprons. A joint band exposes more large
+    // fragments there, with adjoining stretches left open between bands.
+    const seam = noise(seed ^ 1109, p.x + p.z * 0.48, p.z, 39);
+    if (dice(seed, key + ":talus") > 0.47 + 0.54 * seam) return;
+    const large = variation < 0.22 + 0.26 * seam;
+    const pale = noise(seed ^ 1213, p.x, p.z, 109) + 0.37 * (roll - 0.5) > 0;
+    cohort = (large ? 2 : 0) + (pale ? 0 : 1);
+    params = outcrop[cohort];
+  }
   return {
     classId,
+    ...(params && { params }),
     yaw: 2 * Math.PI * dice(seed, key + ":azimuth"),
     seed: 1 + Math.floor(dice(seed, JSON.stringify(["cover", classId, cohort])) * 999999),
   };

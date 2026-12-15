@@ -314,19 +314,35 @@ export class Landscape {
       const hills = noise(seed ^ 29, x, z, 66);
       const detail = noise(seed ^ 47, x, z, 18);
       const upland = fade(s.mountain, 84);
-      // The two warps bend the ridge axis independently. Raised crests and
-      // eroded side valleys cross rather than tracing the polygon boundary.
-      const wx = x + 44 * noise(seed ^ 31, x, z, 119);
-      const wz = z + 37 * noise(seed ^ 17, x, z, 143);
-      const ridge = 1 - Math.abs(noise(seed ^ 37, wx + wz * 0.4, wz, 82));
-      const spur = 1 - Math.abs(noise(seed ^ 79, wx, wz - wx * 0.6, 31));
+      let massif = 0;
+      if (upland > 0) {
+        // A large mountain ring can hold a spine with several shoulders.
+        // A small isolated hill should NOT climb to the same height just
+        // because the fine noise reaches its local maximum. Keep the long
+        // carrier well above the 64 m outer sample pitch; high-frequency
+        // detail shapes the flanks rather than placing the actual summits.
+        const wx = x + 44 * noise(seed ^ 31, x, z, 119);
+        const wz = z + 37 * noise(seed ^ 17, x, z, 143);
+        const ridge = 1 - Math.abs(noise(seed ^ 37, wx + wz * 0.4, wz, 82));
+        const spur = 1 - Math.abs(noise(seed ^ 79, wx, wz - wx * 0.6, 31));
+        const interior = 1 - fade(-s.mountain, 374);
+        // An oblique drainage divide and a longer modulation break up the
+        // apparent rim of identical conical hilltops. Absolute coordinates
+        // keep the same crest under every resident owner and apron.
+        const spine =
+          1 -
+          Math.abs(
+            noise(seed ^ 1013, wx * 0.72 - wz * 0.42, wz + wx * 0.38, 378),
+          );
+        const chain = 0.5 + 0.5 * noise(seed ^ 519, x, z, 527);
+        const uplift = (0.18 + 0.82 * chain) * spine ** 2;
+        const shoulder = 6 + 21 * ridge ** 3 + 6 * spur ** 2 + 2.4 * detail;
+        massif =
+          upland * (shoulder + interior * (16 + (166 + 26 * ridge) * uplift));
+      }
       const base = 12 + 6 * broad + 4 * hills + 1.1 * detail;
       const relief = mix(base, 7 + 2 * broad + hills, fade(s.field, 28));
-      height = mix(
-        relief + upland * (11 + 49 * ridge ** 3 + 9 * spur ** 2 + 3 * detail),
-        APRON,
-        paved,
-      );
+      height = mix(relief + massif, APRON, paved);
     }
     height += this.urbanLift(p, s);
     // 6 m > sqrt(2)*PITCH. Every triangle crossing the shoreline therefore

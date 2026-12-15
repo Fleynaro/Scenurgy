@@ -24,7 +24,6 @@ export function pigment(
     woodland = fade(p.forest, 14);
   const bed = fade(p.wet - 1, 5);
   const cliff = 1 - fade(slope - 0.38, 0.67);
-  const alpineSnow = fade(61 - p.y + 4 * zone, 13) * (1 - 0.75 * cliff);
   const lawn = 1 - 0.46 * woodland;
   const soil = [
     0.143 + 0.067 * field + 0.039 * zone,
@@ -38,9 +37,15 @@ export function pigment(
   const edge = Math.min(p.urban, p.settlement);
   const margin = edge > -13 && edge < 90;
   const context =
-    town || hasSeasonalSnow || p.field < 0 || margin
+    town || hasSeasonalSnow || p.field < 0 || margin || p.y > 80
       ? contextAt?.(p)
       : undefined;
+  // Eroded upper reaches lose their turf before the first snowfields.
+  // The high-altitude cap responds to the regional climate independently
+  // from explicit seasonal snow, which can still reach the valley floor.
+  const frost = 116 + 46 * (context?.warmth ?? 0.5);
+  const alpineSnow = fade(frost - p.y + 9 * zone, 25) * (1 - 0.82 * cliff);
+  const bedrock = Math.max(cliff, 0.87 * (1 - fade(p.y - 50 - 7 * zone, 44)));
   // Material only. Never flatten terrain, replace a water surface or
   // allocate a separate tile mesh for a crop or for each planting row.
   const farm = cultivation(seed, p, p, context?.cultivation);
@@ -122,7 +127,8 @@ export function pigment(
       planted * (1 - hedge) +
       Number([0.085, 0.174, 0.052][i]) * hedge * (1 + 0.24 * zone);
     const loam = marginSoil * (1 - bed) + Number(sediment[i]) * bed;
-    const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
+    const stone =
+      loam * (1 - bedrock) + Number(granite[i]) * bedrock * (1 + 0.21 * zone);
     const snow = Math.max(alpineSnow, dryCover);
     const land = (1 - snow) * stone + snow * Number(ice[i]);
     const beach = Number(quartz[i]) * (1 + 0.04 * zone);
