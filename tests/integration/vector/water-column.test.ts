@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openVectorGeneration, pageBounds, type VectorMap } from "@scenurgy/generation-pack";
 import { surfaceFor, surfaceMeshes } from "@scenurgy/generation-pack/terrain";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
@@ -106,6 +106,23 @@ describe("Clipped water | optical bed and foreshore", () => {
     const next = edge({ ...map, seed: map.seed + 1 });
     expect(next.map(([at]) => at)).toEqual(left.map(([at]) => at));
     expect(next).not.toEqual(left);
+  });
+
+  it("does not survey extra continental silhouettes in distant 64 m cells", () => {
+    const map = world(sea, cape, cliffs);
+    const field = surfaceFor(map);
+    const bounds = pageBounds({ x: -1, z: -1 });
+    const opening = pageBounds({ x: 1, z: 1 });
+    // Warm only the exact terrain lattice and its normal halo. The oblique
+    // clipped edges have not been probed. A second continental survey of
+    // those points would cost fifteen signed-distance queries per miss.
+    for (let x = -192; x <= 64; x += 64) for (let z = -192; z <= 64; z += 64) field.knot(x, z);
+    const survey = vi.spyOn(field.landscape, "survey");
+    const result = surfaceMeshes(bounds, field, () => false, undefined, undefined, true, opening);
+    expect(result.find((i) => i.classId === "water")?.meshes[0]?.positions.length).toBeGreaterThan(
+      0,
+    );
+    expect(survey).not.toHaveBeenCalled();
   });
 
   it("uses a single water mesh and keeps a mixed wet/dry native packet under 16 MiB", async () => {

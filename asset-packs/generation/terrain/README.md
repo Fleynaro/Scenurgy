@@ -165,9 +165,17 @@ short wash below a headland and muted, protected channel all use the same
 clipped sheet. Return depends on the wet bed, its sampled normal and the
 same exposure fractions that drive the dry shore. In maps with a sea, the
 lake basin and river mouth retain a freshwater palette without marine foam;
-a river plume gradually yields to saltwater offshore. Beyond the inner
-4 m zipper, short optical bands fade rather than stretching over a 64 m
-apron cell. No new material, texture or geometry buffers. The
+a river plume gradually yields to saltwater offshore. The existing vertex
+alpha channel keeps seawater and the wet lip at 0.86 and smoothly obscures
+the substrate between depths of 0.85 and 5.5 metres in freshwater. This
+keeps a distant untextured bed from showing through a deep lake. Standalone
+inland maps retain their original basin material and do not need RGBA.
+
+Beyond the inner 4 m zipper, short optical bands fade rather than stretching
+over a 64 m apron cell. Once fully filtered (36 m outside the populated
+square), a clipped edge reuses its endpoint bank samples instead of running
+another 24 m continental exposure stencil. The contour and bed vertices are
+unchanged. No new material, texture or geometry buffers. The
 [marine finish](../../../apps/client/generation/sea.ts) evaluates wind bands in
 the native PBR pass. Each completes an integer number of cycles per rebased
 128 m page; grazing angles pick up sky, and the high tier adds shorter ripples.

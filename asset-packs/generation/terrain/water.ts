@@ -50,10 +50,8 @@ export function waterColumn(
   // side of the sea contour. Dilute a mouth over tens of metres offshore.
   // Do not accidentally whiten a lake merely because its map has a sea.
   const salt = fade(sea, 10) * (1 - fade(fresh - 1, 11) * fade(-sea - 3, 38));
-  const film =
-    depth < 4 && opening
-      ? 0.135 + 0.865 * fade(outside({ x, z }, opening), 36)
-      : 1;
+  const beyond = depth < 4 && opening ? outside({ x, z }, opening) : 0;
+  const film = 0.135 + 0.865 * fade(beyond, 36);
   // A dark freshwater basin has a muted olive edge and a cool deep centre.
   // The coarse apron integrates rather than stretches the narrow wet band.
   const bar = salt < 1 ? fade(depth, 3.1 + 0.75 * plume) * film : 0;
@@ -77,9 +75,15 @@ export function waterColumn(
     // Only the first few metres can return the colour of the bed. Reuse
     // the same continental survey that selects beach, marsh or headland
     // on land, never scan polygons or neighbouring pages per fragment.
+    // A wide apron cell already surveyed its endpoint banks. A fresh
+    // 24 m exposure stencil per clipped remote vertex can re-query the
+    // entire coastline. Keep exact optics at the shared fine boundary,
+    // then use an existing bank endpoint in the optical far field.
     const bank =
-      (p === q ? p.bankProfile : undefined) ??
-      field.landscape.shoreline?.at({ x, z });
+      beyond >= 36
+        ? (p.bankProfile ?? q.bankProfile)
+        : ((p === q ? p.bankProfile : undefined) ??
+          field.landscape.shoreline?.at({ x, z }));
     const rock = bank?.rock ?? 0,
       mud = bank?.marsh ?? 0,
       sand = Math.max(0, 1 - rock - mud);
