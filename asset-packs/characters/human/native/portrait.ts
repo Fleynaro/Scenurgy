@@ -4,6 +4,7 @@ import { expressions } from "../head/expression";
 import { hairstyle } from "../head/hair";
 import { smooth, prefix, type Side, type Level } from "../body/frame";
 import { type Binding, atlas, read } from "./atlas";
+import { canine } from "./detail";
 import type { Sculpt } from "./sculpt";
 
 /** Adapt the existing groom chart and facial action vocabulary, never
@@ -82,9 +83,13 @@ function eye(d: Draft, f: Portrait, side: Side) {
     s = prefix(side),
     w = fit.w;
   const centre = 33 + 6 * (p.eyeSpacing - 0.5);
-  const radius = 12.65 * (1 + 0.14 * (p.eyeSize - 0.5));
+  // Expand the visible iris and eye socket together. No global eye size
+  // or iris pigment is inferred from a real person's complexion.
+  const orbit = fit.traits?.largeEyes ?? 0,
+    slit = fit.traits?.slit ?? 0;
+  const radius = 12.45 * (1 + 0.14 * (p.eyeSize - 0.5) + 0.24 * orbit);
   const y = 1644 + w,
-    z = 124.3 + 5.4 * w;
+    z = 124.1 + 5.4 * w - 2.3 * orbit;
   const at = fit.head([side * centre, y, z]);
   const a = fit.head([side * centre + radius, y + radius, z + radius]);
   const r: V = [a[0] - at[0], a[1] - at[1], a[2] - at[2]];
@@ -96,19 +101,21 @@ function eye(d: Draft, f: Portrait, side: Side) {
     d.part(s + (pupil ? "Pupil" : "Iris"), key, s + "Eye", at, key, 2, (m, l) => {
       const rings = ([5, 3, 2] as const)[l];
       const sections = ([32, 18, 10] as const)[l];
-      const extent = (4.95 + 1.8 * p.irisSize) * (pupil ? 0.42 : 1);
+      const extent =
+        Math.min(radius * 0.74, (5.45 + 2.14 * p.irisSize) * (1 + 0.57 * orbit)) *
+        (pupil ? 0.44 : 1);
       m.grid(
         sections,
         rings,
         (a, b) => {
           const t = a * 2 * Math.PI,
-            dx = extent * (1 - b) * Math.cos(t),
-            dy = extent * (1 - b) * Math.sin(t);
+            dx = extent * (1 - b) * Math.cos(t) * (pupil ? 1 - 0.72 * slit : 1),
+            dy = extent * (1 - b) * Math.sin(t) * (pupil ? 1 + 0.59 * slit : 1);
           const dz = Math.sqrt(radius * radius - dx * dx - dy * dy) + (pupil ? 0.36 : 0.19);
           const pos = fit.head([side * centre + dx, y + dy, z + dz]);
           const tone = pupil
             ? 1
-            : 0.55 + 0.29 * Math.sin(23 * t) * (1 - b) + 0.58 * Math.sin(b * Math.PI);
+            : 0.39 + 0.2 * Math.sin(23 * t) * (1 - b) + 0.8 * Math.sin(b * Math.PI);
           const targets: Record<string, V> = {};
           // Sample gaze on the same globe at the four cardinal endpoints.
           // Blend tucks the disk into a convex surface; compensate that small
@@ -119,7 +126,7 @@ function eye(d: Draft, f: Portrait, side: Side) {
             ["Up", 0, 2.8],
             ["Down", 0, -2.8],
           ] as const) {
-            const depth = Math.sqrt(radius ** 2 - (dx + u) ** 2 - (dy + v) ** 2);
+            const depth = Math.sqrt(Math.max(0, radius ** 2 - (dx + u) ** 2 - (dy + v) ** 2));
             targets["eyeLook" + action + (side > 0 ? "Left" : "Right")] = [
               (u * r[0]) / radius,
               (v * r[1]) / radius,
@@ -172,10 +179,13 @@ function eye(d: Draft, f: Portrait, side: Side) {
 /** @param d - Draw inventory with welded native mouth and inverted socket.
  * @param f - Motion chart for hair, eyes and oral accessories only. */
 export function portrait(d: Draft, f: Portrait) {
-  for (const side of [1, -1] as const) eye(d, f, side);
+  for (const side of [1, -1] as const) {
+    eye(d, f, side);
+    canine(d, f, side, f.fit.traits?.tusks ?? 0);
+  }
   hairstyle(d, f);
   const { fit } = f;
-  const centre = fit.head([0, 1559, 118 + fit.w * 7]);
+  const centre = fit.head([0, 1559, 118 + fit.w * 7 + 30 * (fit.traits?.muzzle ?? 0)]);
   d.part("tongue", "tongue", "oralCavity", centre, "tongue", 2, (m, l) => {
     const s = fit.scale * fit.headScale;
     m.ellipsoid(

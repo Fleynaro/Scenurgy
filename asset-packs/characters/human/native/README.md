@@ -8,6 +8,53 @@ Then try **Distance runner**, **Soft build** or **Sprinter** and the walk clip.
 This is a separately loaded Gallery comparison. The normal Human, Species,
 World installation and saved recipes do not switch to this mesh.
 
+## Edit the same head, not just its colour
+
+The six [portrait recipes](examples.ts) combine jaw, chin, cheek, eye, lid,
+nose and mouth controls. Pigment is independent. The tests also compare
+their actual face positions at identical height, body blend and skin colour.
+
+| Mira | Leon | Iris |
+| --- | --- | --- |
+| ![Rounded chin, full cheeks](mira.jpg) | ![Wide cheek planes, deeper jaw](leon.jpg) | ![Higher bridge, narrow jaw](iris.jpg) |
+| **Pavel** | **Asha** | **Emil** |
+| ![Square chin, compact eyes](pavel.jpg) | ![Projecting cheekbones](asha.jpg) | ![Wide temples, softer jaw](emil.jpg) |
+
+## Blend humanoid profiles
+
+The [supported controls](mix.ts) use the shared [Species resolver](../../species/parameters.ts).
+Mix six profiles continuously: unassigned weight stays human; totals over
+one are normalized. `bodyBlend` scales the inherited frame; `paletteBlend`
+scales the inherited pigments. Neither disables local face edits.
+Eleven trims adjust pointed ears, muzzle, brow, eye enlargement, slit
+pupils, cranium, spots, tusks, frame breadth, arm length and neck length.
+
+| High elf | Ash elf | Wood elf |
+| --- | --- | --- |
+| ![Swept ears](high-elf.jpg) | ![Slate skin and raised ears](ash-elf.jpg) | ![Freckled cheeks](wood-elf.jpg) |
+| **Orc** | **Stonekin** | **Glass grey** |
+| ![Lower tusks](orc.jpg) | ![Broad frame](stonekin.jpg) | ![Enlarged eye sockets and skull](grey.jpg) |
+| **Ash × orc (60:40)** | **Half-elf (50% human, manual colours)** | **Ash × orc walking** |
+| ![Combined mesh](ash-orc.jpg) | ![Colour inheritance off](half-elf.jpg) | ![Walk clip, phase 0.25](hybrid-walk.jpg) |
+
+The ear rim stretches from the original cage. Skull, sockets, lower face
+and body proportions shift in the same rest frame as the fitted rig.
+[Tusks](detail.ts) are extra surfaces attached to lower lip vertices 6956
+and 1823, not spikes baked into the original topology. Run
+`inspectNative({ ashElf: 0.6, orc: 0.4 })(6956)` to inspect the attachment
+and jaw motion. This is a humanoid subset: no tails, fur, animal heads,
+extra limbs or unlisted Species profiles. Other active traits are rejected,
+not silently replaced with a colour change.
+
+All 15 examples above are Chromium/Babylon HD Near captures, 720×405.
+The tests check the 19 presets at all three LODs and compare 402,040 Near
+face orientations against the corresponding unedited cages. This detects
+inverted surface patches, not every possible self-intersection.
+
+## Original reference pass
+
+These initial comparisons precede the eye, iris and upper lid refinements.
+
 | Studio · male | Studio · female |
 | --- | --- |
 | ![Male, native bind pose](male.jpg) | ![Female, native bind pose](female.jpg) |
@@ -65,7 +112,7 @@ as a geometric displacement of the underlying point.
 
 ## Scope and tradeoffs
 
-- The [card](gallery.ts) exposes 65 fields including LOD. It retains the
+- The [card](gallery.ts) exposes 84 fields including LOD. It retains the
   [body proportions](../body/parameters.ts), stature, muscle and fat, source
   blend, skin, hair and headwear, plus the [face controls](../head/parameters.ts).
   Eye size, spacing, tilt, lid opening/fold, jaw, chin, cheeks, nose width,
@@ -74,9 +121,9 @@ as a geometric displacement of the underlying point.
 - Apparel is a close-fitting surface finish, not a simulated garment:
   tank/tee/long sleeves and shorts/trousers with independent colours. No
   outerwear, gloves, footwear, tie, garment fit, beard, moustache, face paint,
-  Species blending or third-party wardrobe in this experiment. Use the
-  ordinary Human for these. No claim that all clothing, hair styles or
-  extreme facial poses are free of intersections.
+  or third-party wardrobe in this experiment. Use the ordinary Human
+  or Species for those. The neckline is simplified. Buzz cuts and bobs may
+  cross the scalp or ears, especially with extreme skull and ear shapes.
 - Chromium/Babylon HD, 720×405. The second visual pass replaced a stepped
   collar with the actual collar loop and a hard lip paint cut with a feathered
   pigment mask. Hair edges and exposed eye whites remain stylized. Mid/Far

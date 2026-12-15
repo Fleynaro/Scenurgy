@@ -6,6 +6,8 @@ import { faceChannels, defaults } from "@scenurgy/characters-pack";
 import gallery from "@scenurgy/characters-pack/gallery";
 import { studioStock } from "@scenurgy/characters-pack/studio-authoring";
 import { atlas, Sculpt, inspectNative } from "@scenurgy/characters-pack/studio-native";
+import { resolveSpecies, speciesParameters } from "@scenurgy/characters-pack/species";
+import { checkedValues, measure } from "../../apps/client/gallery/catalog";
 import { RigPlayer } from "../../apps/client/gallery/rendering/rig";
 import { expect, it } from "vitest";
 
@@ -91,13 +93,26 @@ it("retains closed oriented boundaries at every level without dropping a sculpt 
 
 // Compare the uploaded triangle streams to the actual CC0 records, not
 // another invocation of the code under test. Preserve cyclic orientation.
-it.each(["male", "female"] as const)(
-  "renders the unmodified %s cage and keeps paint seams closed through a genuine walk pose",
+/** @param input - A preset in Gallery transport form.
+ * @returns Its geometric driver without graphics settings. */
+function sculpt(input: (typeof card.presets)[number]["values"]) {
+  const { lod, ...recipe } = input;
+  if (!lod) throw Error("Missing LOD");
+  return new Sculpt(resolveSpecies(speciesParameters(recipe)));
+}
+
+it.each(["male", "female", "hybrid"] as const)(
+  "renders the %s cage and keeps paint seams closed through a genuine walk pose",
   async (sex) => {
-    const stock = studioStock(sex);
+    const preset = read(card.presets, sex === "male" ? 0 : sex === "female" ? 1 : 17);
+    const stock = studioStock(sex === "hybrid" ? "female" : sex);
+    const shape = sculpt(preset.values);
+    const cage =
+      sex === "hybrid"
+        ? new Float32Array(atlas().bindings.flatMap((v) => shape.position(v)))
+        : stock.positions;
     const lookup = new Map<string, number>();
-    for (let i = 0; i < stock.positions.length; i += 3)
-      lookup.set(stock.positions.subarray(i, i + 3).join(), i / 3);
+    for (let i = 0; i < cage.length; i += 3) lookup.set(cage.subarray(i, i + 3).join(), i / 3);
     expect(lookup.size).toBe(10582);
     const expected = new Set<number>();
     const encode = (a: number, b: number, c: number) => a * 2 ** 32 + b * 65536 + c;
@@ -105,7 +120,12 @@ it.each(["male", "female"] as const)(
       expected.add(
         encode(read(stock.indices, i), read(stock.indices, i + 1), read(stock.indices, i + 2)),
       );
-    const built = await card.build(read(card.presets, sex === "male" ? 0 : 1).values);
+    const built = await card.build(checkedValues(card, preset.values));
+    if (sex === "hybrid") {
+      const tusks = built.meshes.filter((m) => m.material.endsWith(".enamel"));
+      expect(tusks.length).toBeGreaterThan(0);
+      expect(tusks.every((m) => m.skin?.morphs.some((o) => o.channel === "jawOpen"))).toBe(true);
+    }
     const rig = built.rig;
     if (!rig) throw Error("Unrigged Studio mesh");
     expect(rig.joints.length).toBe(61);
@@ -188,8 +208,9 @@ it.each(card.presets)(
   async (preset) => {
     let previous = Infinity;
     for (const lod of ["near", "mid", "far"]) {
-      const model = await card.build({ ...preset.values, lod });
-      const triangles = model.meshes.reduce((count, m) => count + m.indices.length / 3, 0);
+      const model = await card.build(checkedValues(card, { ...preset.values, lod }));
+      const { triangles } = measure(model);
+      expect(model.rig?.channels).toHaveLength(52);
       expect(triangles).toBeLessThan(previous);
       expect(model.rig?.joints).toHaveLength(61);
       previous = triangles;
@@ -214,3 +235,85 @@ it("explains actual local slider effects separately from skinning and expression
   expect(inspect(lip.id).weights).toEqual([["head", 1]]);
   expect(() => inspect(-1)).toThrow();
 });
+
+it("keeps six portraits distinct even with the same base, stature and pigments", () => {
+  const landmarks = [8014, 7976, 7956, 1823, 6956];
+  const faces = card.presets.slice(5, 11).map(({ values }) => {
+    const fit = sculpt({
+      ...values,
+      femininity: 0.5,
+      height: 1.76,
+      skinColor: 0x995535,
+      eyeColor: 0x654429,
+    });
+    return landmarks.flatMap((id) => fit.position(read(atlas().bindings, id)));
+  });
+  expect(faces).toHaveLength(6);
+  for (const [i, a] of faces.entries())
+    for (const b of faces.slice(i + 1))
+      expect(Math.hypot(...a.map((x, j) => x - read(b, j)))).toBeGreaterThan(0.002);
+});
+
+it("blends native ear coordinates continuously without a hidden replacement ear", () => {
+  const tip = atlas().bindings.reduce((a, b) =>
+    (a.zones.helix ?? 0) > (b.zones.helix ?? 0) ? a : b,
+  );
+  const sample = (highElf: number, pointedEars = 0.5) =>
+    inspectNative({ highElf, pointedEars, bodyBlend: 0 })(tip.id);
+  const base = sample(0),
+    half = sample(0.5),
+    full = sample(1);
+  expect(full.position[1] - base.position[1]).toBeGreaterThan(0.02);
+  expect(half.position[1]).toBeCloseTo((base.position[1] + full.position[1]) / 2, 7);
+  expect(sample(1, 0).position).toEqual(base.position);
+  expect(half.sliders.map((s) => s.key)).toContain("pointedEars");
+  expect(() => inspectNative({ lynx: 0.5 })).toThrow();
+});
+
+it("normalizes overweight ancestry and decouples pigment from actual drawn geometry", async () => {
+  const preset = read(card.presets, 17).values;
+  const pair = (mix: number, paletteBlend: number) =>
+    card.build(checkedValues(card, { ...preset, ashElf: mix, orc: mix, paletteBlend }));
+  const a = await pair(0.5, 1),
+    b = await pair(0.9, 1),
+    c = await pair(0.5, 0);
+  expect(a.meshes.length).toBe(b.meshes.length);
+  expect(a.meshes.length).toBe(c.meshes.length);
+  for (const [i, m] of a.meshes.entries()) {
+    for (const candidate of [b, c]) {
+      const p = read(candidate.meshes, i).positions;
+      expect(p.length === m.positions.length && p.every((x, j) => x === m.positions[j])).toBe(true);
+    }
+  }
+  const dye = (model: typeof a) => model.meshes.map((m) => m.color);
+  expect(dye(a)).toEqual(dye(b));
+  expect(dye(a)).not.toEqual(dye(c));
+}, 20000);
+
+// Compare each face with the same point on the untreated male/female blend.
+// Testing only the index order would miss a folded eyelid under the brow.
+it("keeps all 19 edited Near cages facing their own source normals", () => {
+  const { bindings, faces } = atlas();
+  const cross = (a: readonly number[], b: readonly number[], c: readonly number[]) => {
+    const x = read(b, 0) - read(a, 0),
+      y = read(b, 1) - read(a, 1),
+      z = read(b, 2) - read(a, 2);
+    const i = read(c, 0) - read(a, 0),
+      j = read(c, 1) - read(a, 1),
+      k = read(c, 2) - read(a, 2);
+    return [y * k - z * j, z * i - x * k, x * j - y * i] as const;
+  };
+  for (const { name, values } of card.presets) {
+    const fit = sculpt(values);
+    const rest = bindings.map((v) => fit.reference(v)),
+      edited = bindings.map((v) => fit.position(v));
+    for (const {
+      corners: [a, b, c],
+      region,
+    } of faces(0)) {
+      const [x, y, z] = cross(read(rest, a), read(rest, b), read(rest, c)),
+        [i, j, k] = cross(read(edited, a), read(edited, b), read(edited, c));
+      if (!(x * i + y * j + z * k > 0)) throw Error([name, region, a, b, c].join("/"));
+    }
+  }
+}, 20000);

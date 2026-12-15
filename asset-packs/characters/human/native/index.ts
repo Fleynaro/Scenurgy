@@ -2,6 +2,9 @@ import { linkAssetProvider, type InstalledProvider } from "@scenurgy/asset-sdk";
 import type { PackPin } from "@scenurgy/contracts";
 import { HumanBuilder, decodeHuman } from "../builder";
 import { fields, parameters, operation, type Human } from "../parameters";
+import { decodeSpecies, SpeciesBuilder } from "../../species/builder";
+import { resolveSpecies, speciesOperation, type Species } from "../../species/parameters";
+import { nativeFields, nativeInput } from "./mix";
 import { nativeDraft } from "./surface";
 
 import { atlas, read } from "./atlas";
@@ -10,6 +13,18 @@ import { Portrait } from "./portrait";
 import { skin } from "./rig";
 
 export { atlas, Sculpt };
+
+/** @param pin - Independent comparison digest. @returns A Species worker
+ * that uses the identical ancestry resolver, with a direct cage as its draw. */
+export function linkNativeSpecies(pin: PackPin): InstalledProvider {
+  return linkAssetProvider({
+    pin,
+    id: speciesOperation,
+    params: nativeInput,
+    prepared: decodeSpecies,
+    create: () => new SpeciesBuilder(pin.digest, false, true, nativeDraft),
+  });
+}
 
 /** Gallery-only comparison edition. Keep the ordinary Human's validation,
  * sealed construction, transfer limits and native animation library, but
@@ -39,18 +54,18 @@ export function linkNative(pin: PackPin): InstalledProvider {
  * @param input - Human controls, e.g. { femininity: 1, asymmetry: 0 }.
  * @returns A lookup by source ID with rest data in mm, posed-space input in
  * metres, geometric slider travel, joint weights and facial action vectors. */
-export function inspectNative(input: Partial<Human> = {}) {
-  const p = parameters(input),
-    shape = new Sculpt(p),
+export function inspectNative(input: Partial<Species> = {}) {
+  const p = nativeInput(input),
+    shape = new Sculpt(resolveSpecies(p)),
     face = new Portrait(shape);
   const weights = skin(shape);
-  const ranges = fields.flatMap((field) => {
+  const ranges = [...fields, ...nativeFields].flatMap((field) => {
     if (field.kind !== "range" || field.display === "color") return [];
     return [
       {
         key: field.key,
-        lo: new Sculpt({ ...p, [field.key]: field.min }),
-        hi: new Sculpt({ ...p, [field.key]: field.max }),
+        lo: new Sculpt(resolveSpecies({ ...p, [field.key]: field.min })),
+        hi: new Sculpt(resolveSpecies({ ...p, [field.key]: field.max })),
       },
     ];
   });

@@ -104,7 +104,14 @@ export function nativeDraft(p: Human) {
       mapped.set(id, record);
     }
     const blush = p.complexion * ((v.zones.cheek ?? 0) + 0.55 * (v.zones.nose ?? 0));
-    const tint: V = [1 + 0.13 * blush, 1 - 0.14 * blush, 1 - 0.12 * blush];
+    // Pigment follows IDs rather than camera or animation time. The dark
+    // lash root is only the existing junction between socket and upper lid.
+    const lash =
+      v.groups.includes(17) && (v.groups.includes(2) || v.groups.includes(3)) && v.male[1] > 1643;
+    const freckles =
+      (f.traits?.spots ?? 0) * (v.zones.cheek ?? 0) * Math.max(0, Math.sin(id * 34.705)) ** 15;
+    const dye = (lash ? 0.54 : 1) * (1 - 0.82 * freckles);
+    const tint: V = [dye * (1 + 0.13 * blush), dye * (1 - 0.14 * blush), dye * (1 - 0.12 * blush)];
     const lip = (v.zones.vermilion ?? 0) * 0.6;
     const stain = (shift: number) => {
       const base = (p.skinColor >> shift) & 255;

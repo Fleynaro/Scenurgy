@@ -124,11 +124,22 @@ function masks([x, y, z]: V, groups: readonly number[]) {
     assign("head", smooth(1440, 1520, y));
     const front = smooth(73, 130, z);
     assign("ear", patch(82, 1622, 24, 48) * smooth(87, 53, z));
+    // Move the outer helix, not the temple behind it. The same source
+    // point has the same reach as the profile blend changes.
+    if (groups.includes(4) || groups.includes(5)) {
+      assign("helix", smooth(79, 96, u) * smooth(1606, 1651, y) * smooth(66, 37, z));
+    }
+    assign("muzzle", patch(0, 1563, 79, 78) * smooth(41, 127, z));
     assign("jaw", patch(43, 1558, 40, 51) * smooth(28, 93, z));
     assign("chin", patch(0, 1534, 49, 47) * front);
     assign("cheek", patch(45, 1601, 38, 49) * smooth(40, 105, z));
     assign("orbit", patch(32, 1645, 29, 26) * smooth(78, 117, z));
-    assign("brow", patch(32, 1664, 31, 18) * front);
+    assign(
+      "rim",
+      smooth(15, 9, Math.abs(y - 1645)) * smooth(17, 13, Math.abs(u - 34)) * smooth(105, 126, z),
+    );
+    // Protect the tightly folded eyelid crease when projecting a heavy brow.
+    assign("brow", patch(32, 1664, 31, 18) * front * smooth(1655, 1665, y));
     assign("nose", patch(0, 1615, 26, 39) * front);
     assign("bridge", patch(0, 1632, 20, 34) * front);
     assign("mouth", patch(0, 1572, 57, 27) * front);

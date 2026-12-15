@@ -43,7 +43,7 @@ export function bind(d: Draft, f: Sculpt) {
   for (const side of [1, -1] as const) {
     const name = prefix(side);
     const arm = (v: V): V => {
-      const [x, y, z] = along(f.shoulder, v, 1 + 0.2 * (p.armLength - 0.5));
+      const [x, y, z] = along(f.shoulder, v, 1 + f.reach);
       return f.metres(side * (x + f.span()), y + f.length(f.shoulder[1]), z);
     };
     const leg = ([x, y, z]: V) => axis(side * x, y, z);

@@ -1,11 +1,14 @@
 import type { V } from "../mesh";
 import { along, mix, smooth } from "../body/frame";
 import { defaults, type Human } from "../parameters";
+import { traitsOf, type Traits } from "../../species/traits";
 import type { Binding } from "./atlas";
 
 /** Millimetres throughout registration. Only the final position and sparse
  * expression vectors enter the SDK's metre coordinate system. */
 export class Sculpt {
+  readonly traits: Traits | undefined;
+  readonly reach: number;
   readonly scale: number;
   readonly headScale: number;
   readonly w: number;
@@ -20,6 +23,8 @@ export class Sculpt {
 
   /** @param p - Human's admitted proportion and pigment controls. */
   constructor(readonly p: Human) {
+    this.traits = traitsOf(p);
+    this.reach = 0.2 * (p.armLength - 0.5) + 0.115 * (this.traits?.longArms ?? 0);
     this.scale = p.height / 1760;
     this.headScale = 1 + 0.164 * (p.headSize - 0.5);
     this.w = p.femininity;
@@ -43,10 +48,14 @@ export class Sculpt {
    * @returns Deformed point in metres. */
   head([x, y, z]: V, weight = 1): V {
     const s = (this.headScale - 1) * weight;
+    // Share one cranial warp between scalp, eyes, ears and hair. The
+    // lower face and gaze centre are outside of the vault falloff.
+    const vault = (this.traits?.cranium ?? 0) * smooth(1659, 1760, y) * weight;
+    const lift = (this.traits?.longNeck ?? 0) * smooth(1456, 1530, y) * weight;
     return this.metres(
-      x * (1 + s + (this.p.faceWidth - 0.5) * 0.22 * weight),
-      y + (y - 1760) * s,
-      z + (z - 48) * (s + (this.p.faceDepth - 0.5) * 0.2 * weight),
+      x * (1 + s + 0.22 * vault + (this.p.faceWidth - 0.5) * 0.22 * weight),
+      y + (y - 1760) * s + 29 * vault + 31 * lift,
+      z + (z - 48) * (s + 0.22 * vault + (this.p.faceDepth - 0.5) * 0.2 * weight),
     );
   }
 
@@ -71,8 +80,14 @@ export class Sculpt {
         cheek = mask("cheek"),
         tip = mask("nose"),
         orbit = mask("orbit"),
-        ear = mask("ear");
+        ear = mask("ear"),
+        sweep = (this.traits?.pointedEars ?? 0) * mask("helix"),
+        expansion = (this.traits?.largeEyes ?? 0) * mask("orbit"),
+        snout = (this.traits?.muzzle ?? 0) * mask("muzzle"),
+        ridge = (this.traits?.brow ?? 0) * mask("brow");
       const dx =
+        s * (46 * sweep + (u - 33) * 0.34 * expansion) +
+        x * snout * 0.085 +
         x * (p.jawWidth - 0.5) * 0.3 * mask("jaw") +
         x * (p.chinWidth - 0.5) * 0.35 * chin +
         s * cheek * (10 * (p.cheekbones - 0.5) + 9 * (p.cheeks - 0.5)) +
@@ -81,7 +96,10 @@ export class Sculpt {
         s * ear * (12 * (p.earAngle - 0.5) + (u - 70) * 0.32 * (p.earSize - 0.5)) +
         x * mouth * 0.31 * (p.mouthWidth - 0.5);
       const dy =
-        -chin * 13 * (p.chinLength - 0.5) -
+        47 * sweep +
+        (y - 1644 - this.w) * 0.48 * expansion -
+        2.4 * ridge -
+        chin * 13 * (p.chinLength - 0.5) -
         tip * 10 * (p.noseLength - 0.5) +
         orbit *
           ((u - 33) * 0.26 * (p.eyeTilt - 0.5) +
@@ -93,6 +111,9 @@ export class Sculpt {
         ear * (y - 1622) * 0.35 * (p.earSize - 0.5) +
         mask("brow") * 5 * (p.browHeight - 0.5);
       const dz =
+        -20 * sweep +
+        33 * snout +
+        10 * ridge +
         chin * (p.chinProjection - 0.5) * 15 +
         cheek *
           (11 * (p.cheeks - 0.5) +
@@ -116,7 +137,9 @@ export class Sculpt {
       x *
         (hip * (0.24 * fat + 0.2 * (p.hipWidth - 0.5)) +
           waist * (0.43 * fat + 0.25 * (p.waistWidth - 0.5)) +
-          chest * (0.15 * fat + 0.09 * muscle + 0.075 * (p.chestSize - 0.5))) +
+          chest *
+            smooth(184, 126, u) *
+            (0.15 * fat + 0.09 * muscle + 0.075 * (p.chestSize - 0.5))) +
       s * shoulder * this.span();
     const dz =
       (z - 18) *
@@ -129,7 +152,7 @@ export class Sculpt {
       const thickness =
         (0.27 * fat + 0.32 * muscle + 0.29 * (p.armSize - 0.5)) *
         (mask("biceps") + 0.57 * mask("forearm"));
-      const stretch = 0.2 * (p.armLength - 0.5) * mask("arm");
+      const stretch = this.reach * mask("arm");
       const size = 0.26 * (p.handSize - 0.5) * mask("hand");
       const delta = (i: 0 | 1 | 2, value: number) =>
         (value - centre[i]) * thickness +
@@ -162,6 +185,7 @@ export class Sculpt {
   /** @returns Half-span adjustment for the shoulder, elbow, wrist and digits. */
   span() {
     return (
+      17 * (this.traits?.broadFrame ?? 0) +
       38 * (this.p.shoulderWidth - 0.5) +
       18 * (this.p.fat - defaults.fat) +
       14 * (this.p.muscle - defaults.muscle)

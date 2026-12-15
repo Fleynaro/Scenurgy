@@ -6,7 +6,11 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { withHeadControl } from "../../equipment/controls";
 import { palette } from "../materials";
-import { defaults, parameters, type Human } from "../parameters";
+import { parameters } from "../parameters";
+import { speciesDefaults, mixDefaults, type Species } from "../../species/parameters";
+import { speciesPalette } from "../../species/materials";
+import { nativeFields, nativeInput } from "./mix";
+import { portraits } from "./examples";
 
 // Unsupported cuts stay on the production card. Avoid displaying dead
 // sliders or silently rendering the old procedural body as a substitute.
@@ -34,7 +38,7 @@ const omitted = new Set([
 /** @param fields - Shared controls from the Human editor.
  * @returns An independent, lazy native topology experiment. */
 export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
-  const controls = fields
+  const controls = [...fields, ...nativeFields]
     .filter((field) => !omitted.has(field.key))
     .map((field) => {
       if (field.kind === "select" && (field.key === "top" || field.key === "bottom")) {
@@ -71,10 +75,10 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
         };
       return field;
     });
-  const example = (name: string, description: string, patch: Partial<Human>): GalleryPreset => {
+  const example = (name: string, description: string, patch: Partial<Species>): GalleryPreset => {
     const input: GalleryValues = {
       lod: "near",
-      ...defaults,
+      ...speciesDefaults,
       asymmetry: 0,
       bottom: "shorts",
       ...patch,
@@ -96,7 +100,7 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
     name: "Human · Studio mesh",
     category: "Characters",
     description:
-      "Experimental native Studio topology. Fit the body, edit the face and test imported proportions with Scenurgy motion. Fitted sportswear only.",
+      "Experimental native Studio topology. Edit faces, blend six humanoid profiles, and test Scenurgy motion. Fitted sportswear only.",
     tags: ["Human", "Studio", "Anatomy", "Native", "Rig", "Человек", "Персонаж"],
     fields: controls,
     rigged: true,
@@ -154,16 +158,37 @@ export function nativeCard(fields: readonly GalleryField[]): GalleryBuilder {
         skinColor: 0xa1684e,
         topColor: 0x854432,
       }),
+      ...portraits.map((row) => example(...row)),
     ],
     async build(values) {
       const { lod, ...input } = values,
         level = ["near", "mid", "far"].indexOf(String(lod));
       if (level < 0) throw Error("Invalid native detail");
-      const p = parameters({ ...input, shoes: "none" });
-      const [{ buildGalleryProvider }, { linkNative }] = await Promise.all([
+      const raw = nativeInput({ ...input, shoes: "none" });
+      const mixed = nativeFields.some(
+        ({ key }) =>
+          raw[key as keyof typeof mixDefaults] !== mixDefaults[key as keyof typeof mixDefaults],
+      );
+      const [{ buildGalleryProvider }, { linkNative, linkNativeSpecies }] = await Promise.all([
         import("@scenurgy/asset-sdk/gallery-provider"),
         import("./index"),
       ]);
+      if (mixed)
+        return withHeadControl(
+          await buildGalleryProvider(
+            { namespace: "characters", version: "0.0.2" },
+            linkNativeSpecies,
+            raw,
+            level,
+            1,
+            speciesPalette(raw, level),
+            undefined,
+            "assembly",
+          ),
+        );
+      const p = parameters(
+        Object.fromEntries(Object.entries(raw).filter(([key]) => !Object.hasOwn(mixDefaults, key))),
+      );
       return withHeadControl(
         await buildGalleryProvider(
           { namespace: "characters", version: "0.0.1" },
