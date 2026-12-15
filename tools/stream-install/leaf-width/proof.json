@@ -1,0 +1,58 @@
+{
+  "base": "4926c14144b7ad8134206b82403d766071e5f3c4",
+  "tree": "9ec0363ef1321e86c515d95df55518bca99d9412",
+  "node": "v22.16.0",
+  "claims": "e6498b139fb49fd8ae0f1f4c69e755caa31d8fb56eea650c0aefc7f56e1af6db",
+  "windows": [
+    {
+      "center": {
+        "x": -2,
+        "z": 0
+      },
+      "owners": 6,
+      "bytes": 6307384,
+      "instances": 361,
+      "fingerprint": "ffb7ba1fc9c7bd04d4d52814acfd874831b75be3c9ef914d17dd1687de3ed552"
+    },
+    {
+      "center": {
+        "x": -1,
+        "z": 0
+      },
+      "owners": 5,
+      "bytes": 8160486,
+      "instances": 311,
+      "fingerprint": "1e78daa1c0b830912d1725a2a67ab304c33ead5ef59b1bdcbd3adba51c800dc1"
+    },
+    {
+      "center": {
+        "x": 0,
+        "z": 0
+      },
+      "owners": 6,
+      "bytes": 10916344,
+      "instances": 168,
+      "fingerprint": "1af4bf157bc9aaa14dfae30ae0ce162723963a9a6ab020b01907c5f379cfc848"
+    },
+    {
+      "center": {
+        "x": 0,
+        "z": -1
+      },
+      "owners": 5,
+      "bytes": 7981722,
+      "instances": 204,
+      "fingerprint": "6cfa44e042a19e2db41798a3ca37fc3c7e2c0543d147d596bf2cf2e8a44d108c"
+    },
+    {
+      "center": {
+        "x": 1,
+        "z": -1
+      },
+      "owners": 6,
+      "bytes": 9583568,
+      "instances": 164,
+      "fingerprint": "d5a6d716d7309199ab75eb33eec443e6c2737405bc132ccb2dada8a4587822df"
+    }
+  ]
+}

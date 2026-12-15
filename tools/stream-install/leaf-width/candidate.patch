@@ -1,0 +1,9 @@
+--- a/asset-packs/nature/builders/tree/growth/atlas.ts
++++ b/asset-packs/nature/builders/tree/growth/atlas.ts
+@@ -84,0 +85,6 @@
++          // A tilted blade's axis-aligned box contains many pixels outside
++          // its full width. For admitted t, 4t(1−t) = 1−(2t−1)² ≤ 1.
++          // The growth grammar makes the exponent positive and the lobing
++          // multiplier ≤ 1. Reject only beyond that bound, leaving a tiny
++          // rounding margin and the original edge test for subpixel tips.
++          if (blade && across > 1 + 1e-10) continue;
