@@ -24,6 +24,23 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
   const { width, depth, centerScore, density, village, context } = lot;
   const use = pick("use"),
     h = pick("vertical");
+  // Live-work fronts use the ordinary apartment builder with fully resolved
+  // pedestrian floors. Avoid parking ramps and anonymous office towers in
+  // these narrow addresses on a transit corridor.
+  if (lot.ribbon)
+    return [
+      {
+        classId: "apartment",
+        params: {
+          width: 17 + Math.floor(11 * pick("bay")) / 10,
+          depth: 13,
+          floors: 2 + Math.floor(h * (2 + 3 * centerScore)),
+          footprint: use < 0.19 ? "soft" : "bar",
+          groundUse: use < 0.22 ? "hospitality" : use < 0.7 ? "retail" : "private",
+          balconies: 0.15 * pick("ledge"),
+        },
+      },
+    ];
   const weight = density * (0.24 + 0.76 * centerScore) * lot.urbanity;
   const mass = (floors: number) => Math.max(2, Math.round(2 + (floors - 2) * lot.urbanity));
   const house = {
@@ -100,8 +117,11 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
     const home = homestead(lot, input.map.seed, step);
     if (home) return home;
   }
+  const shop = lot.ribbon ? options[0]?.params?.groundUse : landmark?.params?.groundUse;
   const purpose =
-    landmark?.params?.groundUse === "lobby" ? "lobby" : groundUse(lot, primary, input.map.seed);
+    shop === "retail" || shop === "hospitality" || shop === "lobby" || shop === "private"
+      ? shop
+      : groundUse(lot, primary, input.map.seed);
   const boundary: Plan | undefined =
     step &&
     !park &&

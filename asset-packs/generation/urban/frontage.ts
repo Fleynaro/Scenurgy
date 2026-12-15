@@ -1,3 +1,4 @@
+import { ribbon } from "./ribbon";
 import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
 import { boundsOf, dice } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
@@ -34,6 +35,8 @@ export interface Parcel {
   readonly pavingWidth: number;
   /** Surveyed physical courses only on opted-in residential grades. */
   readonly bench?: Bench;
+  /** Infill opening onto an existing drawn street, never onto an upper deck. */
+  readonly ribbon?: true;
   readonly kerbReach: number;
   /** At-grade connections to a side street, paid for by terminal plots only. */
   readonly returns: readonly Slot[];
@@ -386,5 +389,6 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       }
     });
   }
+  lots.push(...ribbon(lots, plan.pieces, plan.towns, input, surface, clear));
   return lots;
 }
