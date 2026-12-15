@@ -2,7 +2,11 @@ import { chromium } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 const args = [process.argv.includes("--buffered") ? "buffered" : "base"];
-const handoffs = process.argv.includes("--handoffs");
+const handoffs = process.argv.includes("--handoffs=4")
+  ? 4
+  : process.argv.includes("--handoffs")
+    ? 2
+    : 0;
 const warm = process.argv.includes("--warm");
 const peakHeap = process.argv.includes("--peak-heap");
 if (warm && args[0] !== "buffered") throw Error("Forecast trials require --buffered.");
@@ -108,12 +112,12 @@ for (const mode of args) {
     await page.keyboard.down("d");
     let endpoint;
     if (handoffs) {
-      // End on the second completed swap, not after an arbitrary timer.
+      // End on the requested completed swap, not after an arbitrary timer.
       // The successor may already be loading. Capture after timing only.
       const capture = await page.waitForFunction(
-        () => {
+        (count) => {
           const profile = window.scenurgyFlight;
-          const commit = profile.rows.filter((r) => r.event === "commit")[1];
+          const commit = profile.rows.filter((r) => r.event === "commit")[count - 1];
           if (!commit || !profile.rows.some((r) => r.event === "blit" && r.epoch === commit.epoch))
             return false;
           window.sample = false;
@@ -140,8 +144,8 @@ for (const mode of args) {
             image: canvas.toDataURL("image/png"),
           };
         },
-        null,
-        { timeout: 65000 },
+        handoffs,
+        { timeout: handoffs === 4 ? 100000 : 65000 },
       );
       endpoint = await capture.jsonValue();
       await capture.dispose();

@@ -98,16 +98,7 @@ export function validateBuiltAsset(
       const index = prepared(recipe, limits.records);
       if (![1].includes(output.schemaVersion) || output.recipe !== recipe.digest)
         invalid("/recipe", "Built output does not match prepared recipe");
-      integer(output.level, "/level");
-      const level = recipe.construction.lods[output.level];
-      if (level === undefined) invalid("/level", "Unknown prepared level");
-      const result = checkGeometry(output.geometry, level, index, limits, output.rig);
-      const exact = output.level === 0 && recipe.construction.accuracy === "exact";
-      if (result.bounds !== undefined)
-        checkEmittedBounds(result.bounds, recipe.construction.bounds, exact);
-      else if (exact)
-        invalid("/geometry/bounds", "An exact reference envelope requires emitted geometry");
-      return result;
+      return measuredGeometry(recipe.construction, output, index, limits);
     },
     (report) => ({
       "scenurgy.asset.triangles": report.triangles,
@@ -115,6 +106,45 @@ export function validateBuiltAsset(
       "scenurgy.asset.vertices": report.vertices,
     }),
   );
+}
+
+/**
+ * Trusted in-process fixtures produce a single survey and its geometry together.
+ * There is no saved record to install or re-hash. Never use this for recipes
+ * received from another job: those still require validateBuiltAsset.
+ * @param construction - Native fixture's own complete checked-detail survey.
+ * @param output - Middle or far static geometry for that same survey.
+ * @returns Measured resources after the same construction, partition, bounds
+ * and per-tier checks and the standard preview budgets.
+ */
+export function validateStaticSurvey(
+  construction: PreparedAsset["construction"],
+  output: Pick<BuiltAsset, "geometry"> & { readonly level: 1 | 2 },
+) {
+  const limits = { records: 8192, bytes: 8 * 1024 * 1024, triangles: 50000 };
+  const index = checkConstruction(construction, limits.records);
+  const cap = construction.lods[output.level];
+  if (!cap || cap.maxBytes > limits.bytes || cap.maxTriangles > limits.triangles)
+    invalid("/level", "Static fixture exceeds the standard survey budget");
+  return measuredGeometry(construction, output, index, limits);
+}
+
+/** Keep geometry validation identical for immediate surveys and sealed recipes. */
+function measuredGeometry(
+  construction: PreparedAsset["construction"],
+  output: Pick<BuiltAsset, "geometry" | "level" | "rig">,
+  index: ReturnType<typeof checkConstruction>,
+  limits: Parameters<typeof checkGeometry>[3],
+) {
+  integer(output.level, "/level");
+  const level = construction.lods[output.level];
+  if (level === undefined) invalid("/level", "Unknown prepared level");
+  const result = checkGeometry(output.geometry, level, index, limits, output.rig);
+  const exact = output.level === 0 && construction.accuracy === "exact";
+  if (result.bounds !== undefined) checkEmittedBounds(result.bounds, construction.bounds, exact);
+  else if (exact)
+    invalid("/geometry/bounds", "An exact reference envelope requires emitted geometry");
+  return result;
 }
 
 /**

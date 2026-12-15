@@ -1,3 +1,8 @@
+import { fixtures as civicFixtures } from "@scenurgy/public-space-pack";
+import { fixtures as streetFixtures } from "@scenurgy/streetscape-pack";
+import { fixtures as transitFixtures } from "@scenurgy/transit-fixtures-pack";
+import { fixtures as serviceFixtures } from "@scenurgy/utilities-pack";
+import type { projectStaticFixture } from "@scenurgy/asset-sdk/gallery-provider";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { parseDurableId, parseLocalId } from "@scenurgy/contracts";
 import { makeBeveledBox } from "@scenurgy/base-pack";
@@ -49,11 +54,28 @@ function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
   return checkedGalleryValues(card, { ...values, ...r.params });
 }
 
+interface Fixture {
+  readonly id: string;
+  readonly native: {
+    buildNative(
+      edits: Values,
+      level: 1 | 2,
+      signal?: AbortSignal,
+    ): Parameters<typeof projectStaticFixture>[0];
+  };
+}
+
 /** @param namespace - Producer namespace. @param cards - Native ground fixtures.
+ * @param fixtures - Same-pack native surveys, joined once by component id.
  * @returns Registration-only adapters. Reusing stock does not invoke another layout. */
-function register(namespace: string, cards: readonly GalleryBuilder[]): Provider[] {
+function register(
+  namespace: string,
+  cards: readonly GalleryBuilder[],
+  fixtures: readonly Fixture[] = [],
+): Provider[] {
   return cards.map((card) => {
     const id = namespace + "." + card.id;
+    const survey = fixtures.find((item) => item.id === card.id)?.native;
     return {
       id,
       classes: card.id === "waiting-seats" ? ["bench", card.id] : [card.id],
@@ -67,6 +89,22 @@ function register(namespace: string, cards: readonly GalleryBuilder[]): Provider
             "unsupported",
             id + ": " + (error instanceof Error ? error.message : "invalid controls"),
           );
+        }
+        // World previews only consume static meshes. Use each producer's
+        // same-realm survey where available, not a second durable preview job.
+        // Near needs the full linked path; the saved World path is unchanged.
+        if (survey && (r.lod === 1 || r.lod === 2)) {
+          // Survey LOD is positional, not a builder edit. Keep the complete
+          // controls on the returned asset so it remains reproducible.
+          const { lod, ...edits } = values;
+          void lod;
+          const { projectStaticFixture } = await import("@scenurgy/asset-sdk/gallery-provider");
+          const meshes = projectStaticFixture(
+            survey.buildNative(edits, r.lod, r.signal),
+            r.lod,
+            id,
+          );
+          return assetResult(r, id, values, meshes, 0, undefined, card.contact);
         }
         const model = await card.build(values);
         return assetResult(r, id, values, model.meshes, 0, undefined, card.contact);
@@ -120,10 +158,10 @@ function apron(r: ResolveRequest) {
 }
 
 export const furnishingProviders: readonly Provider[] = [
-  ...register("streetscape", street),
-  ...register("public-space", civic),
+  ...register("streetscape", street, streetFixtures),
+  ...register("public-space", civic, civicFixtures),
   ...register("rural-stock", rural),
-  ...register("utilities", service),
-  ...register("transit-fixtures", transit),
+  ...register("utilities", service, serviceFixtures),
+  ...register("transit-fixtures", transit, transitFixtures),
   landing,
 ];

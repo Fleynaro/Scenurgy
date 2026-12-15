@@ -7,7 +7,7 @@ import type { BuiltAsset, GeometryBatch, SurfaceRange } from "./geometry";
 import type { InstalledProvider } from "./link";
 import type { GeometryQuality, PreparedAsset, ProviderData } from "./provider";
 import type { AssetValidationOptions } from "./validation";
-import { validateBuiltAsset } from "./validation";
+import { validateBuiltAsset, validateStaticSurvey } from "./validation";
 
 /** Worker-side swatch for a prepared appearance. RGB is packed sRGB8. */
 export interface GalleryFinish {
@@ -181,6 +181,34 @@ export function projectBuiltAsset(
   validateBuiltAsset(prepared, built, limits);
   const construction = prepared.construction;
   onConstruction?.(construction);
+  return projectCheckedGeometry(construction, built, finishes, prepared.provider);
+}
+
+/** @param survey - One worker-local construction, its actual emitted meshes and finishes.
+ * @param level - Requested static LOD. @param provider - Physical component id.
+ * @returns The same checked draw partition as a Gallery projection. No recipe,
+ * rig or preview-only interaction metadata is needed by a static layout. */
+export function projectStaticFixture(
+  survey: {
+    readonly construction: AssetConstruction;
+    readonly geometry: readonly GeometryBatch[];
+    readonly palette: Readonly<Record<string, GalleryFinish>>;
+  },
+  level: 1 | 2,
+  provider: string,
+): readonly GalleryMesh[] {
+  const built = { geometry: survey.geometry, level };
+  validateStaticSurvey(survey.construction, built);
+  return projectCheckedGeometry(survey.construction, built, survey.palette, provider).meshes;
+}
+
+/** Only called after survey, bounds, typed buffers and ownership were checked. */
+function projectCheckedGeometry(
+  construction: AssetConstruction,
+  built: Pick<BuiltAsset, "geometry" | "level" | "rig">,
+  finishes: Readonly<Record<string, GalleryFinish>>,
+  provider: string,
+): GalleryModel {
   const slots = new Map(construction.slots.map((slot) => [slot.id, slot]));
   const parts = new Map(construction.parts.map((part) => [part.id, part]));
   let parents: ReadonlyMap<string, string | undefined> | undefined;
@@ -277,7 +305,7 @@ export function projectBuiltAsset(
       });
     }),
     facts: {
-      Provider: prepared.provider,
+      Provider: provider,
       LOD: built.level,
       Parts: construction.parts.length,
       Attachments: construction.attachments.length,

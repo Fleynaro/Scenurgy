@@ -254,6 +254,8 @@ it("draws a shared finish once and retains each indexed owner across alternating
     mesh.surfaces.map((range, i) => ({
       ...range,
       part: i % 2 === 0 ? foot.id : sibling.id,
+      partType: i % 2 === 0 ? foot.type : sibling.type,
+      substance: i % 2 === 0 ? finish.substance : cap.substance,
     })),
   );
   expect((await preview("same")).meshes[0]?.part).toBe(foot.id);
