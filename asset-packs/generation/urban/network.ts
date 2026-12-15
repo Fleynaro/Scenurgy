@@ -3,7 +3,7 @@ import { streetAccess } from "./access";
 import type { Bounds, Issue, Reservation, Surface, XZ } from "../contracts";
 import { inBounds } from "../core";
 import { expand, touches } from "../core/spatial";
-import { districts, roadY, type Run, type SurveyInput } from "./district";
+import { districts, roadY, type Run, type District, type SurveyInput } from "./district";
 import { address, distance, heading, hits, interpolate, offset, relative, sweep } from "./metric";
 import { station, stitch, strokes, subdivide, turn } from "./strokes";
 import type { RoadPiece, RouteSpec, StreetLink, Sweep } from "./types";
@@ -333,8 +333,16 @@ export function streets(input: SurveyInput, surface: Surface) {
     if (n.radius > 0 && n.radius < 110 && inBounds(expand(area, n.radius + 15), n.p))
       pieces.push(hub(n, surface, tram, issues));
   }
-  for (const edge of edges)
-    if (hits(area, edge)) pieces.push(...runsFor(edge, nodes, surface, area, issues, tram));
+  // Do not infer parcel access from a route name, a raw diagonal or a
+  // missing grid edge. Only a surviving at-grade length can serve a door.
+  const fronts = new Map<RoadPiece, District>();
+  for (const edge of edges) {
+    if (!hits(area, edge)) continue;
+    const spans = runsFor(edge, nodes, surface, area, issues, tram);
+    pieces.push(...spans);
+    if (edge.frontage === "infill" && edge.district)
+      for (const piece of spans) fronts.set(piece, edge.district);
+  }
   if (pieces.length > 640) throw new RangeError("Active street work exceeds the page budget");
   const paved = pieces.flatMap((piece) =>
     intervals(piece)
@@ -342,7 +350,7 @@ export function streets(input: SurveyInput, surface: Surface) {
       .map((run) => ({ id: piece.id, run })),
   );
   for (const site of depots) paved.push(depotFootprint(site));
-  return { towns, kept, pieces, issues, paved, depots };
+  return { towns, kept, pieces, issues, paved, depots, fronts };
 }
 
 /** @param input - Bounded page atmosphere and obstacles. @param surface - Wet query.

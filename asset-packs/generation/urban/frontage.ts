@@ -1,3 +1,4 @@
+import { waysides } from "./wayside";
 import { ribbon } from "./ribbon";
 import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
 import { boundsOf, dice } from "../core";
@@ -146,7 +147,11 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   const lots: Parcel[] = [],
     greens: Parcel[] = [];
   // Wild roots are sampled up to 20 m beyond a page, with a 12 m crown setback.
-  const demand = expand(input.bounds, 32);
+  // Probe one additional lot diameter before adjudicating an oblique
+  // parcel. Otherwise the rendering owner's neighbour could shrink the
+  // very same property because a back-garden conflict was just out of view.
+  const halo = plan.fronts.size ? 64 : 32;
+  const demand = expand(input.bounds, halo);
   for (const d of plan.towns) {
     const source = d.zone.id;
     const village = d.pitch < 60;
@@ -160,7 +165,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       }
       return cols.get(address(source, "edge", i, j, h ? "east" : "north")) ?? 0;
     };
-    cells(d, input.bounds, 32, (i, j) => {
+    cells(d, input.bounds, halo, (i, j) => {
       const a = d.at(i, j),
         b = d.at(i + 1, j),
         c = d.at(i + 1, j + 1),
@@ -412,5 +417,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   // justification to displace even one legal door or access route.
   for (const plot of greens)
     if (!leases.some((l) => touches(l.bounds, plot.bounds))) lots.push(plot);
-  return lots;
+  if (!plan.fronts.size) return lots;
+  const view = expand(input.bounds, 32);
+  const additions = waysides(lots, plan.fronts, input, surface, clear);
+  return lots.filter((p) => touches(view, p.bounds)).concat(additions);
 }

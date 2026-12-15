@@ -144,3 +144,17 @@ Seasonal grass and flowering banks form one additional non-colliding
 draw, omitted at Far. [The signed garden test](../../../tests/integration/vector/suburb-grove.test.ts)
 checks the actual walking edge, clear strip, planted roots, exclusion
 priority, transport packet and native Near/Far identity.
+
+## Diagonal street plots
+
+A local corner cut can remove a regular front door. [Wayside surveys](wayside.ts)
+start from **finished**, at-grade runs offered by the street plan, not missing
+edges or inferred route names. Retain existing residential plots, quiet greens
+and through routes first. Compare the actual oriented property rectangles,
+including their paths. Survey at most one extra parcel diameter where needed,
+then trim back to the same outer scope. An adjoining owner must find exactly
+the same door, driveway and supporting terrace. Station footprints are
+14–18 m wide and 20–21 m deep plus 4.5 m to the curb. Existing land,
+water, relief and pin vetoes still take priority. [The corner test](../../../tests/integration/vector/suburb-wayside.test.ts)
+checks the actual trimmed road edge, a neighbouring observer, the packet
+budget and the same house in Near and Far.
