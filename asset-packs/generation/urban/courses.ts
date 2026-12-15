@@ -36,7 +36,8 @@ export function courses(p: Values) {
   const perimeter = 2 * (width + depth) * floors;
   let upper: Course, ground: Course, back: Course;
   let ends = 0,
-    limit = Infinity;
+    limit = Infinity,
+    plinth = 0;
   if ("sections" in p) {
     const a = p as Apartment;
     const tier = housingTier(perimeter / 3);
@@ -54,7 +55,11 @@ export function courses(p: Values) {
     if (compact) limit = 11;
     ends = 0.2;
   } else if ("plinth" in p) {
-    upper = ground = back = houseCourse(p as House, perimeter > 140);
+    const house = p as House;
+    upper = ground = back = houseCourse(house, perimeter > 140);
+    // Native apertures and eaves use the top of the founded wall band,
+    // not terrain grade, as the first storey's datum.
+    plinth = house.plinth;
     ends = 0.4;
   } else if ("bayPitch" in p) {
     upper = ground = back = industrialCourse(p as Industrial);
@@ -68,5 +73,7 @@ export function courses(p: Values) {
     ground: encode(ground, rise),
     back: encode(back, rise),
     glass: Number(p.glassColour ?? 0x36536b),
+    plinth,
+    baseV: plinth ? -plinth / rise : 0,
   };
 }

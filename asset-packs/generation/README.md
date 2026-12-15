@@ -66,6 +66,17 @@ window columns, or the upper floors shrink vertically. Solid stock uses
 unit widths; pages with no taper omit the channel entirely. See the
 [measured course tests](../../tests/unit/vector-window-courses.test.ts).
 
+In the ordinary house profile, `v=0` is the top of the native plinth.
+Its solid strip starts below that datum; clip repeated glazing at floor
+zero, including minified pixels that straddle the join. The old roof shape
+starts above the same set of storeys and their foundation. This reuses the
+existing facade UV and does not add a draw, floor, vertex attribute, or
+material. It aligns row elevations, not the horizontal joinery of an
+individual entrance or an interior contact. Other native facade profiles
+keep their old grade-relative charts. At extreme minification the common
+filter can also discard an old contribution from below floor zero on
+those profiles; there is no physical storey there.
+
 ### Medieval trade fronts
 
 Use `context: { era: "medieval", tradition: "timber-merchant" }` with

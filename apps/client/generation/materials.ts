@@ -99,7 +99,7 @@ class WindowCourses extends MaterialPluginBase {
         // parapets and other zero-UV faces free from glass at any distance.
         #define vAlbedoUV vec2(0.)
         #else
-        #define vAlbedoUV courseUV
+        #define vAlbedoUV vec2(courseUV.x,max(0.,courseUV.y))
         #endif
         #endif
       `,
@@ -109,8 +109,14 @@ class WindowCourses extends MaterialPluginBase {
         vec2 sizeBay = vec2(bay.x, max(0.,bay.z-bay.y));
         vec2 startBay = vec2((1.-bay.x)*.5, bay.y);
         vec2 pixelBay = max(fwidth(courseUV),vec2(.0001));
-        vec2 filledBay = (bayIntegral(courseUV+pixelBay*.5,startBay,sizeBay)
-                       -bayIntegral(courseUV-pixelBay*.5,startBay,sizeBay))/pixelBay;
+        vec2 bayLo = courseUV-pixelBay*.5;
+        vec2 bayHi = courseUV+pixelBay*.5;
+        // Foundation UVs precede floor zero. Integrate only visible rows,
+        // including a fragment whose footprint straddles the grade band.
+        bayLo.y = max(0.,bayLo.y);
+        bayHi.y = max(0.,bayHi.y);
+        vec2 filledBay = (bayIntegral(bayHi,startBay,sizeBay)
+                       -bayIntegral(bayLo,startBay,sizeBay))/pixelBay;
         // Retain some of the metal frames' contrast when a graphite wall
         // and the chosen smoke glass have almost identical pigments.
         vec3 glass = mix(vGlass, vec3(.03,.042,.054), .35);

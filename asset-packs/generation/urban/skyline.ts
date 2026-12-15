@@ -120,7 +120,10 @@ export class Skyline {
       for (let i = 0; i < 4; i++)
         this.profiles.push(profile?.upper ?? 0, ground ?? 0, profile?.glass ?? 0);
     }
-    this.uv.push(0, 0, u, 0, u, v, 0, v);
+    // Keep the existing quad and its linear metre scale. Negative V belongs
+    // to the solid foundation before the first floor; never repeat it there.
+    const baseV = profile?.baseV ?? 0;
+    this.uv.push(0, baseV, u, baseV, u, v, 0, v);
     this.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
 
@@ -462,7 +465,11 @@ export class Skyline {
       this.record(id, start);
       return;
     }
-    this.shell(at, yaw, width, depth, height, [top, top], wall, roof, floors, courses(p));
+    const profile = courses(p);
+    // The wall starts at grade, but the roof and nth window course must
+    // include the same plinth as native construction. Reuse the same faces.
+    const eave = height + (profile?.plinth ?? 0);
+    this.shell(at, yaw, width, depth, eave, [top, top], wall, roof, floors, profile);
     // A side driveway must end at the same garage in every view. Reuse
     // the house's anchor and native wing setback; never grow a second home.
     if (p.annex === "garage" || p.annex === "carport") {
@@ -489,7 +496,7 @@ export class Skyline {
       const ridge = p.roof === "gable" || p.roof === "hip" || p.roof === "auto";
       const h = Math.min(0.45 * depth, Math.max(1, (Number(p.pitch ?? 0.38) * depth) / 2));
       this.shell(
-        { ...at, y: at.y + height },
+        { ...at, y: at.y + eave },
         yaw,
         width * top,
         depth * top,
