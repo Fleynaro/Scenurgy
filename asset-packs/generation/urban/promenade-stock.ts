@@ -22,13 +22,16 @@ function crown(bright: boolean, radius: number): Values {
 }
 
 /** @param lot - Outside verge oriented with +Z towards a real sidewalk.
- * @param seed - World revision. @param rise - Exact sidewalk finished level.
+ * @param seed - World revision. @param sidewalk - Exact sidewalk finished level.
  * @returns One connected public width and a row of crowns. Reserve a clear
  * path across the whole length. Independent intervals share a kerb and a
  * station phase, never a page-local first or last tree. */
-export function promenadeStock(lot: Parcel, seed: number, rise: number): Slot[] {
+export function promenadeStock(lot: Parcel, seed: number, sidewalk: number): Slot[] {
   const { width, depth, id, corridor, block, station } = lot;
   if (!lot.promenade) return [];
+  // A bank path has no 23 cm sidewalk to meet. Fit the wooded side and
+  // seating to a low footway with an accessible lip against dry terrain.
+  const rise = lot.roadWidth === 0 ? 0.04 : sidewalk;
   const { start, end } = lot.promenade;
   const row = (key: string) => dice(seed, corridor + ":" + String(block) + ":" + key);
   const pick = (key: string) => dice(seed, id + ":" + key);
@@ -44,7 +47,7 @@ export function promenadeStock(lot: Parcel, seed: number, rise: number): Slot[] 
       width: w, depth: d, options, step: rise, streetside: "square" });
   // The second, shaded walking lane keeps 2.05 m clear even behind a
   // utility pole. The seat is INSIDE the widened bay, facing the street.
-  if (rest) add("bench", 0, 2.27, 2.62, 1.08, [{ classId: "bench", params: { places: 3 } }]);
+  if (rest) add("bench", 0, lot.roadWidth === 0 ? 1.77 : 2.27, 2.62, 1.08, [{ classId: "bench", params: { places: 3 } }]);
   const n = width >= 9.7 && detail >= 0.57 ? 2 : 1;
   const spacing = width / n;
   for (let j = 0; j < n; j++) {
@@ -72,7 +75,7 @@ export function promenadeStock(lot: Parcel, seed: number, rise: number): Slot[] 
       const high = side === 1 || (!side && pick("height") > 0.52);
       const shrub = { depth: 0.61, lean: 0, flowers: 0.01, berries: 0.04,
         height: high ? 1.12 : 0.86, radius: high ? 0.69 : 0.62, leaf: 0x48632e, fresh: 0x9bad51 };
-      add("privet." + String(side), side * 1.02, 0.33, 2, 1.84, [
+      add("privet." + String(side), side * 1.02, lot.roadWidth === 0 ? -0.17 : 0.33, 2, 1.84, [
         { classId: "shrub", params: shrub },
         { classId: "shrub", params: { ...shrub, radius: 0.52, lean: 0, forkLength: 0.31 } },
       ]);

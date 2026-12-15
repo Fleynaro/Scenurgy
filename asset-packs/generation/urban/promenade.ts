@@ -2,6 +2,7 @@ import type { Context, PageInput, Surface } from "../contracts";
 import { boundsOf, dice, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import { roadY } from "./district";
+import { riverPromenades } from "./river-promenade";
 import type { Parcel } from "./frontage";
 import { address, corners, distance, occupies, offset, sweep } from "./metric";
 import type { streets } from "./network";
@@ -120,6 +121,9 @@ export function promenades(
   const admitted = eligible.filter(p =>
     !rivals(expand(p.bounds, 0.2)).some(q =>
       q.id < p.id && q.corridor !== p.corridor && conflict(p, q)));
+  // The high bank is subordinate to the measured street network.
+  if (input.map.features.some(f => f.kind === "area" && (f.context?.riverfront ?? 0) > 0))
+    admitted.push(...riverPromenades([...plots, ...admitted], plan, input, surface, survey));
   // Round off a planting bank only at a real break in the uncut row.
   // A page seam is not an open end, including a seam through a tree.
   const live = new Set(admitted.map(p => p.id));

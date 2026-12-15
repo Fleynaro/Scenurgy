@@ -15,13 +15,16 @@ export function promenadePaving(r: ResolveRequest) {
   const { width, depth, rise, phase, rest, start, end } = r.params ?? {};
   if (Object.keys(r.params ?? {}).some(k => !["layout","width","depth","rise","phase","rest","start","end"].includes(k)) ||
       r.context?.region !== "russia" || (r.context.era !== undefined && r.context.era !== "modern") ||
-      r.strictEra === "medieval" || typeof width !== "number" || depth !== 10 || rise !== 0.23 ||
+      r.strictEra === "medieval" || typeof width !== "number" || depth !== 10 || (rise !== 0.23 && rise !== 0.04) ||
       typeof start !== "boolean" || typeof end !== "boolean" ||
       typeof rest !== "boolean" || typeof phase !== "number" || !Number.isFinite(width + phase) ||
       width < 7.9 || width > 12.00001)
     return rejection(r, "unsupported", "Invalid public tree-walk course");
   const stations: Station[] = [];
   const front = depth / 2;
+  // Transition to the native upper river terrace along the full length,
+  // without lifting a second kerb or reaching into the bank grading.
+  const bevel = rise === 0.04 ? 0.5 : 0;
   // Sample the same eight intervals even on Far: each crown, seat and
   // wheel support must keep its actual bearing; only fine turf is optional.
   for (let k = 0; k <= 8; k++) {
@@ -30,12 +33,12 @@ export function promenadePaving(r: ResolveRequest) {
     const swing = 2.53 + 0.48 * Math.sin(angle);
     // At ±1/4 width the bay leads back to the footway. It widens
     // only towards the planting strip, never towards the traffic lane.
-    const pad = rest ? 3.44 - Math.max(0, Math.abs(x) - width * 0.2) * 0.86 : 0;
+    const pad = rest ? 3.44 + bevel - Math.max(0, Math.abs(x) - width * 0.2) * 0.86 : 0;
     // An isolated corner must not look like a square decal: draw the
     // heel towards the paving in the final few metres. The transition
     // finishes before the nearest tree pit and never clips a through lane.
     const cut = Math.min(start ? k : 8, end ? 8 - k : 8);
-    const edge = front - Math.max(swing, pad);
+    const edge = front - Math.max(swing + bevel, pad);
     const bank = cut === 0 ? edge - 1.08 :
       cut === 1 ? -2.92 + 0.16 * Math.cos(angle) : -4.51 + 0.42 * Math.cos(angle);
     stations.push({ x, edge, bank });
@@ -47,7 +50,7 @@ export function promenadePaving(r: ResolveRequest) {
   // tangent; there is no hidden rectangle of pavers under the meadow.
   for (const green of [false, true]) {
     const p: number[] = [], uv: number[] = [], indices: number[] = [], normals: number[] = [];
-    const stride = green ? 3 : 2;
+    const stride = green || bevel ? 3 : 2;
     for (const [j, s] of stations.entries()) {
       const point = (z: number, y: number, grade = 0) => {
         p.push(s.x, y, z);
@@ -60,7 +63,8 @@ export function promenadePaving(r: ResolveRequest) {
         point(s.bank + 0.92, rise);
         point(s.bank, 0, rise / 0.92);
       } else {
-        point(front, rise);
+        if (bevel) point(front, 0, -rise / bevel);
+        point(front - bevel, rise);
         point(s.edge, rise);
       }
       if (!j) continue;
@@ -75,7 +79,7 @@ export function promenadePaving(r: ResolveRequest) {
       if (!(sign < 0 ? start : end)) continue;
       const s = stations[sign < 0 ? 0 : 8];
       if (!s) continue;
-      const from = green ? s.edge : front, to = green ? s.bank + 0.92 : s.edge;
+      const from = green ? s.edge : front - bevel, to = green ? s.bank + 0.92 : s.edge;
       const a = p.length / 3;
       const face = (y: number, z: number) => {
         p.push(s.x, y, z);
@@ -89,6 +93,9 @@ export function promenadePaving(r: ResolveRequest) {
       if (green) {
         face(0, s.bank);
         tri(2, 3, 4);
+      } else if (bevel) {
+        face(0, front);
+        tri(0, 4, 1);
       }
     }
     const part = parseLocalId(green ? "avenue-lawn" : "avenue-walk", "/paving");

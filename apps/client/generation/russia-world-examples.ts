@@ -123,7 +123,8 @@ const riverTown: VectorMap["features"] = [
     [-83, 6],
     [61, 18],
     [177, 11],
-    [299, 52],
+    // Leave both the boulevard bend and the downstream T-junction their full paved mouths.
+    [288, 52],
     [324, 51],
     [346, 51],
   ]),

@@ -339,3 +339,23 @@ later ambient vegetation; each individual root still has exactly one owner.
 checks trimmed road alignment, vetoes and actual indexed stock in a worker
 packet. A signed width is not an FPS claim or proof of a continuous park path
 between different blocks.
+
+### Developed high-bank walks
+
+[River approaches](river-promenade.ts) are a separate use of the same public
+walk kit. They require a **drawn** river, a positive **context polygon** with
+`riverfront`, and a modern Russian city or its existing graded fringe.
+A world default, a lake, or a road that merely looks parallel is not enough.
+Both banks are evaluated independently. The water-side toe is 23.75 metres
+from the river edge, beyond the 18 m terrace work and a full diagonal of
+the four-metre terrain grid. Its corresponding lower shelf must also be
+authorized. No terrain, bridge, stage or wet mask changes.
+
+The wet side has a 4 cm finish with a 50 cm bevel to the native grade, rather
+than the 23 cm street kerb. Keep the full clear walk behind the bevel, and
+move seating and privet with the lawn edge. Two or more adjacent panels
+make a stretch. Approaches, older parcels, rails, terrain and withdrawn
+permission can interrupt it. This does **not** claim a continuous loop, a
+road access at every end, or grade-separated stairs to the low terrace.
+The distant silhouette chooses the first fitting crown from the same
+ordered tree nursery as the detailed page; it does not reproduce paving.
