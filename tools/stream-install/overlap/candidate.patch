@@ -277,7 +277,7 @@
 +describe("single street-owner overlap", () => {
 +  function step<T>(entries: readonly T[], index: number): T {
 +    const result = entries[index];
-+    if (result === undefined) throw Error("Expected worker command #" + index);
++    if (result === undefined) throw Error("Expected worker command #" + String(index));
 +    return result;
 +  }
 +  const single = { ...request, radius: 0 as const, lod: 1 as const };
