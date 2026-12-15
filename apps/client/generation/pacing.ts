@@ -10,8 +10,13 @@ export class PresentationQueue {
   private fault = false;
   private slow = false;
 
-  /** @param gl - Public WebGL2 context of this canvas, absent on WebGL1. */
-  constructor(private readonly gl: WebGL2RenderingContext | null) {}
+  /** @param gl - Public WebGL2 context of this canvas, absent on WebGL1.
+   * @param onReady - Optional observer of successful polls, keyed by the
+   * submitting frame's timestamp. Not a compositor-present notification. */
+  constructor(
+    private readonly gl: WebGL2RenderingContext | null,
+    private readonly onReady?: (at: number) => void,
+  ) {}
 
   /** @param at - Monotonic frame time. Poll once per outstanding frame at
    * most, and return immediately on the first unfinished one. */
@@ -36,6 +41,7 @@ export class PresentationQueue {
       if (status === gl.TIMEOUT_EXPIRED) return;
       gl.deleteSync(frame.sync);
       this.frames.shift();
+      this.onReady?.(frame.at);
     }
   }
 

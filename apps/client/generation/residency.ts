@@ -1,3 +1,4 @@
+import { flightBench } from "./flight-bench";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import { LIMITS } from "@scenurgy/generation-pack/authoring";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -362,6 +363,7 @@ export class WindowStream {
     const stamp = this.ticket;
     const frame = await request;
     if (stamp !== this.ticket) throw new DOMException("Cancelled window", "AbortError");
+    flightBench?.window("packet", frame);
     return new Promise((resolve, reject) => {
       const fresh: Mesh[] = [];
       const origin = offset(frame.center);
@@ -441,6 +443,7 @@ export class WindowStream {
     if (this.pending?.needsDrain) {
       if (!clear) return;
       this.pending.needsDrain = false;
+      flightBench?.phase("warm", this.pending.frame.stats.epoch);
     }
     if (!this.retirement && (!this.pending || this.pending.ready)) return;
     const start = this.now();
@@ -463,10 +466,12 @@ export class WindowStream {
               pending.ready = step.value;
               pending.stats.overlapBytes = step.value.overlapBytes;
               pending.stats.elapsedMs = this.now() - pending.started;
+              flightBench?.phase("prepared", pending.frame.stats.epoch);
               pending.resolve(pending.frame);
               return;
             }
             if (step.value === "drain") {
+              flightBench?.phase("uploaded", pending.frame.stats.epoch);
               pending.needsDrain = true;
               return;
             }

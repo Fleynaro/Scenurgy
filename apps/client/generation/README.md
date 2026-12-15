@@ -440,3 +440,8 @@ survey cells per view and used at most 25,021,616 bytes for the survey
 (limit 25,165,824). SHA-256 fingerprints of the native, survey and apron
 metadata and typed-array contents matched all five untrimmed reference
 outputs. This is an admission check, not another frame-rate measurement.
+
+[Direct-rendering experiment](../../../tools/urban-flight/README.md) pairs
+identical city flights with stock or atomically configured new finishes.
+Only the injected benchmark selects the treatment; normal viewers keep
+the stock setup.

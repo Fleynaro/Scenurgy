@@ -1,3 +1,4 @@
+import { flightBench } from "./flight-bench";
 import type { Vec2, Vec3 } from "@scenurgy/contracts";
 import type { Page } from "@scenurgy/generation-pack";
 import { PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
@@ -65,6 +66,11 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     Math.min(upperZ, Math.max(lowerZ, z)),
   ];
   function observerGuard(point: Vec2): Vec2 {
+    const safe = admitted(point);
+    if (safe[0] !== point[0] || safe[1] !== point[1]) flightBench?.clip();
+    return safe;
+  }
+  function admitted(point: Vec2): Vec2 {
     const strip = radius && demand.runway?.();
     if (!strip || (!airborne && !inside(prior[0], prior[2]))) return guard(point);
     // A newly committed view may contain taller geometry. Never teleport
@@ -91,6 +97,7 @@ export function follow(eye: FlightEye, center: Page, radius: 0 | 1, demand: Dema
     cancel();
     blocked = key;
     reason = error instanceof Error ? error.message : "Could not extend this window.";
+    flightBench?.fail(reason);
     demand.notice("At edge · " + reason);
   };
   const request = (next: Page, early = false) => {

@@ -1,3 +1,4 @@
+import { flightBench } from "./flight-bench";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
@@ -58,6 +59,7 @@ export function present(
     const scene = new Scene(engine);
     const queue = new PresentationQueue(
       engine.webGLVersion >= 2 ? canvas.getContext("webgl2") : null,
+      flightBench?.gpuReady,
     );
     let presentable = true;
     const instrumentation = new SceneInstrumentation(scene);
@@ -93,10 +95,14 @@ export function present(
       stage.key.intensity *= sky.intensity;
       scene.clearColor = new Color4(...sky.color, 1);
     }
-    const create = surfaces(scene, q, () =>
-      sky ? Math.max(0, Math.min(1, 1 - sky.intensity)) : stage.night(),
+    const create = surfaces(
+      scene,
+      q,
+      () => (sky ? Math.max(0, Math.min(1, 1 - sky.intensity)) : stage.night()),
+      flightBench,
     );
     let lease = install(frame, create);
+    flightBench?.window("initial", frame, undefined, lease.triangles);
     const stream = new WindowStream(create, undefined, stage.shadows);
     const stars = (sky?.stars ?? []).map((part) => {
       const mesh = create(part);
@@ -175,6 +181,7 @@ export function present(
               canvas.dataset.earlyFacades = String(stream.stats.facades ?? 0);
               canvas.dataset.firstFacadeMs = stream.stats.firstFacadeMs?.toFixed(2) ?? "";
             }
+            flightBench?.window("commit", next, stream.stats, updated.triangles);
             session?.clearSelection();
             lease = updated;
             frame = next;
@@ -289,6 +296,7 @@ export function present(
         // next window needs its first shader queries, stop adding GPU debt.
         presentable = queue.available && !stream.needsDrain;
         if (session && !idle && flight.advance(presentable)) dirty = Math.max(dirty, 1);
+        if (session) flightBench?.tick();
         if (idle || !presentable || (session && !dirty && settled)) {
           if (session && !dirty && settled && queue.clear && stream.canUseSpareTime) spare.offer();
           return;
@@ -307,6 +315,7 @@ export function present(
           );
         scene.render();
         if (settled || firstReady) queue.submit(at);
+        flightBench?.render(at, frame.stats.epoch, session?.position());
         if (session) {
           // Logical and projected coordinates allow visual QA to distinguish
           // genuine travel from a reset or an apparent origin jump.

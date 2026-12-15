@@ -520,6 +520,13 @@ ground out to 4,992 m across. No survey object is published as native. The secto
 resident frame; peak process and GPU memory during swap and physical
 phone timings remain open.
 
+**2026-12-15, urban experiment.** The [controlled flight](../tools/urban-flight/README.md)
+records original queue completion polls, upload and preparation phases,
+and sampled Linux Chromium tree PSS on one fixed city build. The dense
+Metropolis pilot exceeded the flight time limit. A smaller paired route
+is not evidence of dense-case throughput, compositor timing or mobile
+memory. Keep stock material setup by default. P26 stays IN_PROGRESS.
+
 ### P27
 
 **Models selected a shared render batch instead of the clicked part · VERIFIED.**

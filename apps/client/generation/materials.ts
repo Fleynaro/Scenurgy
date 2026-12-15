@@ -1,3 +1,4 @@
+import type { FlightBench } from "./flight-bench";
 import { MarineFinish } from "./sea";
 import { hasVertexAlpha } from "./channels";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
@@ -126,6 +127,7 @@ export function surfaces(
   scene: Scene,
   quality: ReturnType<typeof sampling>,
   night: () => number = () => 0,
+  bench?: Pick<FlightBench, "atomic" | "finish">,
 ) {
   const textures = new Map<Uint8Array, RawTexture>();
   const finishes = new Map<string, PBRMaterial>();
@@ -209,49 +211,68 @@ export function surfaces(
     ].join("/");
     const cached = finishes.get(key);
     if (cached) return cached;
+    // The same shader and property order in both experiments. Time only
+    // distinct finishes, never a cache hit, and do not build a per-setter trace.
+    const start = bench ? performance.now() : 0;
     const material = new PBRMaterial(p.material, scene);
-    material.albedoColor = Color3.FromArray(p.color).toLinearSpace();
-    material.metallic = p.metallic ?? 0;
-    material.roughness = p.roughness ?? 0.7;
-    material.alpha = p.opacity ?? 1;
-    material.unlit = !!p.unlit || !!p.background;
-    material.disableDepthWrite = !!p.background;
-    material.emissiveColor = material.albedoColor.scale(p.emission ?? 0);
-    material.backFaceCulling = !!p.frontFacesOnly;
-    material.twoSidedLighting = !p.frontFacesOnly;
-    material.enableSpecularAntiAliasing = hd && derivatives;
-    if (image) {
-      material.albedoTexture = image;
-      if (p.courseWidth) new WindowCourses(material, !!p.courseProfile && derivatives);
-      if (map.emissionMask && p.emission) new ApertureEmission(material);
-      if (map.alpha) {
-        material.useAlphaFromAlbedoTexture = true;
-        material.transparencyMode =
-          map.alphaCutoff === undefined
-            ? Material.MATERIAL_ALPHABLEND
-            : Material.MATERIAL_ALPHATEST;
-        if (map.alphaCutoff !== undefined) material.alphaCutOff = map.alphaCutoff;
+    const created = bench ? performance.now() : 0;
+    const setup = () => {
+      material.albedoColor = Color3.FromArray(p.color).toLinearSpace();
+      material.metallic = p.metallic ?? 0;
+      material.roughness = p.roughness ?? 0.7;
+      material.alpha = p.opacity ?? 1;
+      material.unlit = !!p.unlit || !!p.background;
+      material.disableDepthWrite = !!p.background;
+      material.emissiveColor = material.albedoColor.scale(p.emission ?? 0);
+      material.backFaceCulling = !!p.frontFacesOnly;
+      material.twoSidedLighting = !p.frontFacesOnly;
+      material.enableSpecularAntiAliasing = hd && derivatives;
+      if (image) {
+        material.albedoTexture = image;
+        if (p.courseWidth) new WindowCourses(material, !!p.courseProfile && derivatives);
+        if (map.emissionMask && p.emission) new ApertureEmission(material);
+        if (map.alpha) {
+          material.useAlphaFromAlbedoTexture = true;
+          material.transparencyMode =
+            map.alphaCutoff === undefined
+              ? Material.MATERIAL_ALPHABLEND
+              : Material.MATERIAL_ALPHATEST;
+          if (map.alphaCutoff !== undefined) material.alphaCutOff = map.alphaCutoff;
+        }
+        if (
+          map.grain &&
+          map.repeatV &&
+          !map.alpha &&
+          !p.detail &&
+          !p.unlit &&
+          !p.emission &&
+          material.alpha === 1 &&
+          derivatives
+        )
+          register(material, new StockGrain(material, map.grain, hd));
       }
-      if (
-        map.grain &&
-        map.repeatV &&
-        !map.alpha &&
-        !p.detail &&
-        !p.unlit &&
-        !p.emission &&
-        material.alpha === 1 &&
-        derivatives
-      )
-        register(material, new StockGrain(material, map.grain, hd));
+      if (p.detail?.strength) register(material, new Microstructure(material, p.detail, hd));
+      if (p.material === "marine-water" && derivatives)
+        register(material, new MarineFinish(material, night, hd));
+      if (p.clearFinish) new ClearFinish(material, p.clearFinish);
+      const wear = bindWeathering(material, p, stock);
+      if (stock && derivatives)
+        register(
+          material,
+          new PhysicalSurface(material, stock, wear, quality.tier, p.stockStrength),
+        );
+      if (windows) register(material, new WindowSurface(material, quality.tier, night));
+    };
+    try {
+      // Scope batching to the new unbound material, never the active scene.
+      if (bench?.atomic) material.atomicMaterialsUpdate(setup);
+      else setup();
+    } catch (error) {
+      // No mesh owns this finish yet. Its textures may have other users.
+      material.dispose();
+      throw error;
     }
-    if (p.detail?.strength) register(material, new Microstructure(material, p.detail, hd));
-    if (p.material === "marine-water" && derivatives)
-      register(material, new MarineFinish(material, night, hd));
-    if (p.clearFinish) new ClearFinish(material, p.clearFinish);
-    const wear = bindWeathering(material, p, stock);
-    if (stock && derivatives)
-      register(material, new PhysicalSurface(material, stock, wear, quality.tier, p.stockStrength));
-    if (windows) register(material, new WindowSurface(material, quality.tier, night));
+    bench?.finish(scene.meshes.length, created - start, performance.now() - created);
     finishes.set(key, material);
     return material;
   }
