@@ -1,0 +1,90 @@
+# Urban Worlds: reference-led generation and acceptance
+
+[Vector World foundation](VECTOR_WORLD_GENERATION_PLAN.md) ·
+[World editor](../apps/client/generation/README.md) ·
+[Urban planner](../asset-packs/generation/urban/README.md)
+
+This is a delivery plan for `feature/urban-worlds`, based on the city
+generator already in main. Unchecked boxes are not shipped features.
+The reference is the way places and networks fit together, not a copy of
+Los Santos, an exact real city, brand signs or map textures.
+This pass does not spawn any cars, trams or people.
+
+## What makes these places different
+
+| Place | Reference observations | Buildable vocabulary and placement |
+| --- | --- | --- |
+| Hillside private sector | Sloping collectors, large trees, detached homes set back behind walls, driveways feeding gates and garages. [Los Angeles Historic Resources Survey](https://planning.lacity.gov/odocument/f588493f-d7df-43e2-82d9-1c5fb56758a7/NortheastLosAngeles_HistoricDistricts.pdf#page=177); [Seattle design photographs](https://www.seattle.gov/documents/Departments/SDCI/About/SeattleDesignGuidelines2013.pdf#page=1). | Two kinds of lot edge (planted/open or walled), detached and attached garage options, low houses with coherent roof families, individual drives, stairs or retaining walls, utility furniture, occasional pocket parks. |
+| Dense transit/commercial corridor | Rails embedded in the street; platforms, crossings, shelters and intersection overhead wiring. Billboard placement is concentrated at commercial nodes, not universal; below, businesses face continuous sidewalks. [Toronto King Street](https://www.toronto.ca/services-payments/streets-parking-transportation/transportation-projects/king-street-pilot/public-realm/). | Double or single rail, catenary and stops, street signs, ground-oriented mixed uses, fascia/rooftop/gantry billboards, pedestrian plazas and bands of amenities. |
+| Freeway edge and work sites | Separate local access roads and mainline; ramps form meaningful connections, with longitudinal grades and real landing points. The screenshot’s crane and fuel stop sit on different reachable parcels. [TxDOT Houston interchange render](https://www.txdot.gov/content/dam/project-sites/nhhip/docs/appendix-d-other-media.pdf#page=20). | Mainline/collector/local hierarchies, selected directional ramps, clearance and continuous supports, wayfinding and parapets. Choose an access-friendly fueling forecourt with canopy, pumps and shop; choose a separate fenced work parcel with crane, stock and incomplete structure. |
+| Bay islands | Narrow connected land masses, bridgeheads, seawalls, domestic lots with occasional taller waterfront buildings; water remains continuous around each island. [Miami-Dade Venetian Causeway aerial](https://www.miamidade.gov/resources/transportation_publicworks/documents/venetian-cswy-project-public-presentation.pdf#page=14). | Sketchable dry areas inside an authored water body, causeways, waterfront edges, varied land use; distinguish protected promenade/shoreline from bridge rights of way. |
+| Open coast | Wide beach strip behind surf, clear parallel walking and cycling space, pier and service access; recreation sits on the dry portion. [Santa Monica State Beach](https://parks.ca.gov/?page_id=624). | Distance-based shallow/deep water, wet/dry sand band, promenade, beach access, lifeguard structures, volleyball courts, service kiosks, shade and rinsing points. Shorefront buildings occupy dry frontage, never the beach travel strip. |
+| Parks and courtyards | Sports/quiet seating/shade/lawn behave as distinct, connected rooms. A busy perimeter can coexist with a clear lawn and accessible paths. [Bryant Park site map](https://www.nyc.gov/assets/lpc/downloads/pdf/presentation-materials/20250617/Bryant-Park.pdf#page=43). | Pocket park, planted courtyard, neighbourhood recreation and civic plaza: compose optional play/sport, shade, seating clusters, paths, planting, lighting, signage and amenities by size and public purpose. |
+
+## Checkpoints to complete in order
+
+- [x] Compare references and assign domain modules. Keep source links near
+  decisions and don't reuse photographs as meshes or textures.
+- [ ] **Baseline and profiles.** Record comparable eye-height, overhead and
+  flying cameras before changes. Ship editor presets for hillside housing,
+  island causeway, beachfront, rail boulevard, interchange/work corridor,
+  and dense mixed-use metro. Supply a held-out seed for each key world
+  type. All examples are editable vector inputs, not procedural special cases.
+- [ ] **Districts and edge.** Create recognizable low-rise streets with
+  sidewalks/driveways/front doors and heterogeneous but coherent setbacks,
+  styles, roof silhouettes and planting. Let ordinary development extend
+  beyond city polygons through bounded soft demand; never override an
+  explicit no-development intent. Plan access first, then parcels and
+  vegetation. Validate a core, transition and outer undisturbed area.
+- [ ] **Transport and signs.** Deliver varied, usable interchanges rather
+  than decorations at crossings; local and collector continuity, split
+  ramps with explicit endpoints, check slopes and clearance. Deliver
+  continuous tram curves through street, dedicated and elevated segments,
+  with stops where a pedestrian route actually reaches them. Apply road
+  signs/wayfinding to graph decisions; put advertising on suitable
+  frontages, not in travel lanes.
+- [ ] **Water and coast.** Support sea/bay and explicit dry city land within
+  it. Water must still occupy the gaps; a diffuse urban fringe cannot
+  create land out of water. Test island bridge ends and dry foundations at
+  multiple signed page seams. Build legible shore bands, beach material and
+  selected beach uses, while preserving paths and environmental exclusions.
+- [ ] **Landmarks and richer public realm.** Independent fuel station and
+  tower-crane assets with measurable variation. Integrate fenced reserved
+  work sites with different build stages, not empty yards with one prop.
+  Residential `unfinished` is a 0–1 construction control; 0 is complete.
+  Park/courtyard program varies with use, size and appearance context.
+  `urbanDetail` controls optional asset richness on a 0–1 axis, independent
+  of geometry LOD, material quality and density; do not reduce essential
+  circulation, stops or safety markings at the low end.
+- [ ] **Whole-city revision.** Judge at least three materially different
+  worlds and unedited viewpoints, not just the new assets. Log flaws and
+  rerender after changes. Repeat at new seeds and in more than one climate
+  or density. Keep documented limits and blockers open instead of calling
+  the visual work done after a close-up.
+
+## Release checks
+
+1. Every category above runs through the real editor and worker, not a
+   model-only demo. At least six selectable worlds with distinct land use
+   and road/water silhouettes; for the relevant test maps, at least three
+   recognisable types of neighbourhood per large city and a visibly distinct
+   street/parcel profile among housing, commerce and natural edges.
+2. Compare the same seed across direct page requests, out-of-order and
+   reversed requests, signed seams and LOD. Roads/rails, actual access and
+   land/water ownership do not jump as detail changes. Assert true road,
+   connection, building and asset placement evidence, not just counts.
+3. Exercise explicit no-development areas, water with no city land, low/
+   high `urbanDetail`, contrasting climate/density and unsupported
+   placements. No dwellings in water, floating ramps, facade decals in
+   roadways or unconnected public entrances.
+4. Keep budgets measurable: publish scene objects, triangles, batch and
+   transfer sizes for near/distant samples; measure a matched whole-city
+   flight against main, reporting P50/P95 delays and memory, not hardware
+   FPS from software Chromium. Use bounded geometry budgets and no baked
+   lighting. Record the baseline and every intentional budget trade-off.
+5. For each checkpoint retain real Babylon HD comparisons with stable
+   camera/seed: eye-height, block approach, skyline and aerial network
+   view, night/lighting where relevant. Include before/after on at least
+   one held-out location and an explicit critique of repetition, scale and
+   transitions. Share a selected set with the owner as work progresses,
+   not only when handing it over.
