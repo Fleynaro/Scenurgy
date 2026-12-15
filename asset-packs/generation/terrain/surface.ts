@@ -4,7 +4,7 @@ import { edgeCover, verges } from "./meadow";
 import { aggregate } from "./aggregate";
 import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
-import { fade, noise, PITCH, STAGE } from "./fields";
+import { fade, noise, outside, PITCH, STAGE } from "./fields";
 import { snowCover } from "./season";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
@@ -327,6 +327,23 @@ export function surfaceMeshes(
       indices.push(vertex(a), vertex(b), vertex(c));
       water.face(a, b, c);
     };
+    // Preserve the low-frequency crop pattern in a single apron mesh
+    // instead of averaging every distant holding into 64 m triangles.
+    // The finest optional ring extends only six coarse cells; even a
+    // 39x39-page apron of fields remains well below 16-bit indices.
+    const rates = new Map<Knot, number>();
+    const rate = (p: Knot) => {
+      if (p.field >= 0 || p.wet < 48 || !contextAt) return 1;
+      const old = rates.get(p);
+      if (old !== undefined) return old;
+      const n = contextAt(p).cultivation
+        ? outside(p, opening) <= 6 * stride
+          ? 4
+          : 2
+        : 1;
+      rates.set(p, n);
+      return n;
+    };
     for (let z = min.z; z < max.z; z += stride) {
       signal?.throwIfAborted();
       const innerZ = z >= opening.min.z && z < opening.max.z;
@@ -341,14 +358,36 @@ export function surfaceMeshes(
           b = surface.knot(x, z + stride),
           c = surface.knot(x + stride, z),
           d = surface.knot(x + stride, z + stride);
-        if (!(west || east || south || north)) {
+        const ra = rate(a),
+          rb = rate(b),
+          rc = rate(c),
+          rd = rate(d);
+        const regular = ra === rb && ra === rc && ra === rd;
+        if (regular && ra > 1 && !(west || east || south || north)) {
+          const delta = stride / ra;
+          for (let i = 0; i < ra; i++)
+            for (let j = 0; j < ra; j++) {
+              const px = x + i * delta,
+                pz = z + j * delta;
+              const w = surface.knot(px, pz),
+                n = surface.knot(px, pz + delta),
+                e = surface.knot(px + delta, pz + delta),
+                s = surface.knot(px + delta, pz);
+              emit(w, n, s);
+              emit(s, n, e);
+            }
+          continue;
+        }
+        if (regular && !(west || east || south || north)) {
           emit(a, b, c);
           emit(c, b, d);
           continue;
         }
         const center = surface.knot(x + stride / 2, z + stride / 2);
         const fan = (from: Knot, to: Knot, split: boolean) => {
-          const n = split ? stride / PITCH : 1;
+          // The two cells of a shared edge see the same endpoint
+          // rates, including at opposite sides of a diagonal boundary.
+          const n = split ? stride / PITCH : Math.max(rate(from), rate(to));
           let current = from;
           for (let i = 1; i <= n; i++) {
             const next = surface.knot(
