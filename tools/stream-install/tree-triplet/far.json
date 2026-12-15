@@ -1,0 +1,211 @@
+{
+  "base": "4926c14144b7ad8134206b82403d766071e5f3c4",
+  "tree": "9ec0363ef1321e86c515d95df55518bca99d9412",
+  "node": "v22.16.0",
+  "far": {
+    "matches": 18,
+    "bytes": 58290298,
+    "objects": 2272,
+    "maxBytes": 5118520,
+    "rows": [
+      {
+        "hints": [],
+        "density": 0.2,
+        "x": -2,
+        "z": 0,
+        "issues": [],
+        "objects": 116,
+        "fences": 7,
+        "bytes": 2381760,
+        "inventory": "1ab89aaaf65f08ed29c34b581fd15ca81ec1bc53595eaa184c0ef05de5267143"
+      },
+      {
+        "hints": [],
+        "density": 0.2,
+        "x": -1,
+        "z": 0,
+        "issues": [],
+        "objects": 134,
+        "fences": 7,
+        "bytes": 2232648,
+        "inventory": "8c4700d029e0c1b18454844f243040f71c45a2a784ddb5cb4b1b96bd2ba50677"
+      },
+      {
+        "hints": [],
+        "density": 0.2,
+        "x": 0,
+        "z": 0,
+        "issues": [],
+        "objects": 95,
+        "fences": 2,
+        "bytes": 2146946,
+        "inventory": "e06c2c2c462dc96df26855df41d585a5132f9f7b2cc7cfe3637206b181888dd9"
+      },
+      {
+        "hints": [],
+        "density": 0.2,
+        "x": 0,
+        "z": -1,
+        "issues": [],
+        "objects": 103,
+        "fences": 0,
+        "bytes": 2425756,
+        "inventory": "174e1af09f30ffafec2436ac13cb4c41ee8aeaded28fbb0dd896c64003f7bdb0"
+      },
+      {
+        "hints": [],
+        "density": 0.2,
+        "x": 1,
+        "z": -1,
+        "issues": [],
+        "objects": 85,
+        "fences": 2,
+        "bytes": 2229146,
+        "inventory": "ce7b8020131ff5f04c53132332ea13d297dbaef16a7749ebe77d6fdd203db852"
+      },
+      {
+        "hints": [],
+        "density": 0.2,
+        "x": 0,
+        "z": 1,
+        "issues": [],
+        "objects": 161,
+        "fences": 1,
+        "bytes": 791708,
+        "inventory": "9716be64d9e4e5f32b8186a1f14deaa20d588abc0d4b75973b0623c9e8a57e4f"
+      },
+      {
+        "hints": [],
+        "density": 0.48,
+        "x": -2,
+        "z": 0,
+        "issues": [],
+        "objects": 150,
+        "fences": 9,
+        "bytes": 2581744,
+        "inventory": "0f2b0dc23b0452ef2e8085da8a4e5a48a9d3cda9dd1b50c4204a49b1847199c2"
+      },
+      {
+        "hints": [],
+        "density": 0.48,
+        "x": -1,
+        "z": 0,
+        "issues": [],
+        "objects": 147,
+        "fences": 19,
+        "bytes": 3952020,
+        "inventory": "739181cd601fd29e1ada0c8b6d1fd361f8e7b128a2bfb32d5ed45ef75790aba7"
+      },
+      {
+        "hints": [],
+        "density": 0.48,
+        "x": 0,
+        "z": 0,
+        "issues": [],
+        "objects": 113,
+        "fences": 20,
+        "bytes": 5118520,
+        "inventory": "860d296080d0791b7b2c8f7fda7b5345ca4248540c1c28299faff92234447c99"
+      },
+      {
+        "hints": [],
+        "density": 0.48,
+        "x": 0,
+        "z": -1,
+        "issues": [],
+        "objects": 87,
+        "fences": 5,
+        "bytes": 3390228,
+        "inventory": "98fd0bb7bd782db78fe5d50e8f63c5c8aa292d2247aff36c0dc40b81b49a74fd"
+      },
+      {
+        "hints": [],
+        "density": 0.48,
+        "x": 1,
+        "z": -1,
+        "issues": [],
+        "objects": 112,
+        "fences": 16,
+        "bytes": 4132920,
+        "inventory": "2d5628e371825eb280b9e07d71a0a78cecd6e15edb85e1c0d329dbdf2096b678"
+      },
+      {
+        "hints": [],
+        "density": 0.48,
+        "x": 0,
+        "z": 1,
+        "issues": [],
+        "objects": 189,
+        "fences": 3,
+        "bytes": 2315408,
+        "inventory": "88be35cf7457a30ea6fb0cdba7c3243091ae4cf6a214ab80823fc9614576bd8d"
+      },
+      {
+        "hints": [],
+        "density": 0.84,
+        "x": -2,
+        "z": 0,
+        "issues": [],
+        "objects": 127,
+        "fences": 9,
+        "bytes": 3634372,
+        "inventory": "e786d892b4418f980fe5f8865a33b038093a84485652b096e498a4cad2bc7c14"
+      },
+      {
+        "hints": [],
+        "density": 0.84,
+        "x": -1,
+        "z": 0,
+        "issues": [],
+        "objects": 146,
+        "fences": 7,
+        "bytes": 4536786,
+        "inventory": "632c1b79ac10e97171b6bc10f1abd5668046e9fa9c38a5bbdbe713964b006849"
+      },
+      {
+        "hints": [],
+        "density": 0.84,
+        "x": 0,
+        "z": 0,
+        "issues": [],
+        "objects": 111,
+        "fences": 7,
+        "bytes": 4785874,
+        "inventory": "8fbdf970dacbb494e070cf294847e3cc28cd6da06ce85dce9fb6213e62048097"
+      },
+      {
+        "hints": [],
+        "density": 0.84,
+        "x": 0,
+        "z": -1,
+        "issues": [],
+        "objects": 88,
+        "fences": 0,
+        "bytes": 3833642,
+        "inventory": "61420c21762a65269c65f7fe0040988c2cd4d523772de9a7b05876b47a3d7777"
+      },
+      {
+        "hints": [],
+        "density": 0.84,
+        "x": 1,
+        "z": -1,
+        "issues": [],
+        "objects": 103,
+        "fences": 3,
+        "bytes": 4029854,
+        "inventory": "788ec13e436d5e6ecbfb144230455f03b2b5ece5adee1816d8466d037d5284ed"
+      },
+      {
+        "hints": [],
+        "density": 0.84,
+        "x": 0,
+        "z": 1,
+        "issues": [],
+        "objects": 205,
+        "fences": 5,
+        "bytes": 3770966,
+        "inventory": "48bd355c81560836cd1ba60d7d219ac80e19cf5a786a6007b799235ccc40e99d"
+      }
+    ]
+  }
+}

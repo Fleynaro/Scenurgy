@@ -1,0 +1,276 @@
+{
+  "base": "4926c14144b7ad8134206b82403d766071e5f3c4",
+  "tree": "9ec0363ef1321e86c515d95df55518bca99d9412",
+  "node": "v22.16.0",
+  "claims": "e6498b139fb49fd8ae0f1f4c69e755caa31d8fb56eea650c0aefc7f56e1af6db",
+  "timings": [
+    {
+      "trial": "A1",
+      "host": {
+        "from": "2026-12-15T06:23:03Z",
+        "until": "2026-12-15T06:23:12Z",
+        "cpuStealPercent": 6.17
+      },
+      "bootWall": 3404.03,
+      "bootCentre": 1670.3,
+      "bootCpu": 6775.02,
+      "warmCentreMs": [
+        1048.17,
+        1437.57,
+        242.77,
+        860.58
+      ],
+      "centreSum": 3589.09,
+      "centreP50": 860.58,
+      "centreP95": 1437.57,
+      "warmWallMs": [
+        1507.57,
+        1947.89,
+        596.56,
+        1334.43
+      ],
+      "warmSum": 5386.45,
+      "warmP50": 1334.43,
+      "warmP95": 1947.89,
+      "processCpu": 11649.67,
+      "ownerTails": 1746.3,
+      "pssMiB": 334.74,
+      "rssMiB": 334.78,
+      "idleMiB": 334.74,
+      "samples": 68,
+      "load": [
+        3.75,
+        3.75,
+        3.75,
+        3.75,
+        3.61
+      ],
+      "centreMedian": 954.38,
+      "wallMedian": 1421
+    },
+    {
+      "trial": "B1",
+      "host": {
+        "from": "2026-12-15T06:23:14Z",
+        "until": "2026-12-15T06:23:25Z",
+        "cpuStealPercent": 9.05
+      },
+      "bootWall": 2853.04,
+      "bootCentre": 1267.87,
+      "bootCpu": 6374.02,
+      "warmCentreMs": [
+        1238.88,
+        1523.96,
+        549.2,
+        998.35
+      ],
+      "centreSum": 4310.39,
+      "centreP50": 998.35,
+      "centreP95": 1523.96,
+      "warmWallMs": [
+        1868.56,
+        2297.49,
+        1165.55,
+        1560.11
+      ],
+      "warmSum": 6891.71,
+      "warmP50": 1560.11,
+      "warmP95": 2297.49,
+      "processCpu": 16115.8,
+      "ownerTails": 2465.03,
+      "pssMiB": 332.03,
+      "rssMiB": 332.06,
+      "idleMiB": 332.03,
+      "samples": 74,
+      "load": [
+        3.4,
+        3.4,
+        3.37,
+        3.37,
+        3.37
+      ],
+      "centreMedian": 1118.62,
+      "wallMedian": 1714.34
+    },
+    {
+      "trial": "B2",
+      "host": {
+        "from": "2026-12-15T06:23:27Z",
+        "until": "2026-12-15T06:23:36Z",
+        "cpuStealPercent": 7.45
+      },
+      "bootWall": 3811.62,
+      "bootCentre": 1815.65,
+      "bootCpu": 7860.64,
+      "warmCentreMs": [
+        795.63,
+        1086.05,
+        305.01,
+        826.51
+      ],
+      "centreSum": 3013.2,
+      "centreP50": 795.63,
+      "centreP95": 1086.05,
+      "warmWallMs": [
+        1230.9,
+        1611.07,
+        667.79,
+        1365.25
+      ],
+      "warmSum": 4875.01,
+      "warmP50": 1230.9,
+      "warmP95": 1611.07,
+      "processCpu": 11141.23,
+      "ownerTails": 1806.27,
+      "pssMiB": 333.29,
+      "rssMiB": 333.42,
+      "idleMiB": 333.29,
+      "samples": 66,
+      "load": [
+        3.24,
+        3.24,
+        3.24,
+        3.24,
+        3.22
+      ],
+      "centreMedian": 811.07,
+      "wallMedian": 1298.08
+    },
+    {
+      "trial": "A2",
+      "host": {
+        "from": "2026-12-15T06:23:38Z",
+        "until": "2026-12-15T06:23:49Z",
+        "cpuStealPercent": 7.32
+      },
+      "bootWall": 3306,
+      "bootCentre": 1565.64,
+      "bootCpu": 6830.54,
+      "warmCentreMs": [
+        1379.19,
+        1400.5,
+        279.22,
+        1041.05
+      ],
+      "centreSum": 4099.96,
+      "centreP50": 1041.05,
+      "centreP95": 1400.5,
+      "warmWallMs": [
+        1907.34,
+        1883.21,
+        644.41,
+        1539.9
+      ],
+      "warmSum": 5974.86,
+      "warmP50": 1539.9,
+      "warmP95": 1907.34,
+      "processCpu": 12883.73,
+      "ownerTails": 1813.99,
+      "pssMiB": 334.11,
+      "rssMiB": 334.48,
+      "idleMiB": 334.11,
+      "samples": 71,
+      "load": [
+        3.04,
+        3.04,
+        3.04,
+        3.04,
+        3.04
+      ],
+      "centreMedian": 1210.12,
+      "wallMedian": 1711.56
+    }
+  ],
+  "contrasts": {
+    "bootWall": {
+      "stockMedian": 3355.02,
+      "scopedMedian": 3332.33,
+      "changePercent": [
+        -16.19,
+        15.29
+      ],
+      "gapPoints": 31.48
+    },
+    "centreSum": {
+      "stockMedian": 3844.53,
+      "scopedMedian": 3661.8,
+      "changePercent": [
+        20.1,
+        -26.51
+      ],
+      "gapPoints": 46.61
+    },
+    "centreMedian": {
+      "stockMedian": 1082.25,
+      "scopedMedian": 964.85,
+      "changePercent": [
+        17.21,
+        -32.98
+      ],
+      "gapPoints": 50.19
+    },
+    "warmSum": {
+      "stockMedian": 5680.66,
+      "scopedMedian": 5883.36,
+      "changePercent": [
+        27.95,
+        -18.41
+      ],
+      "gapPoints": 46.36
+    },
+    "wallMedian": {
+      "stockMedian": 1566.28,
+      "scopedMedian": 1506.21,
+      "changePercent": [
+        20.64,
+        -24.16
+      ],
+      "gapPoints": 44.8
+    },
+    "warmP95": {
+      "stockMedian": 1927.62,
+      "scopedMedian": 1954.28,
+      "changePercent": [
+        17.95,
+        -15.53
+      ],
+      "gapPoints": 33.48
+    },
+    "processCpu": {
+      "stockMedian": 12266.7,
+      "scopedMedian": 13628.52,
+      "changePercent": [
+        38.34,
+        -13.52
+      ],
+      "gapPoints": 51.86
+    },
+    "pssMiB": {
+      "stockMedian": 334.43,
+      "scopedMedian": 332.66,
+      "changePercent": [
+        -0.81,
+        -0.25
+      ],
+      "gapPoints": 0.56
+    },
+    "rssMiB": {
+      "stockMedian": 334.63,
+      "scopedMedian": 332.74,
+      "changePercent": [
+        -0.81,
+        -0.32
+      ],
+      "gapPoints": 0.49
+    },
+    "idleMiB": {
+      "stockMedian": 334.43,
+      "scopedMedian": 332.66,
+      "changePercent": [
+        -0.81,
+        -0.25
+      ],
+      "gapPoints": 0.56
+    }
+  }
+}

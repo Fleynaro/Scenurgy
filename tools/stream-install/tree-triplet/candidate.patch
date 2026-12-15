@@ -1,0 +1,154 @@
+--- a/asset-packs/nature/builders/tree/growth/gallery.ts
++++ b/asset-packs/nature/builders/tree/growth/gallery.ts
+@@ -28,9 +28,56 @@
+   requested?: GalleryGeometryQuality,
+ ): GalleryModel {
++  return project(shape, level, atlasSide, requested, treeAtlas);
++}
++
++/** @returns A private woodland projection scope for one three-tier reservation.
++ * The tree mesh and UVs depend on detail, but the rasterizer reads only the
++ * checked numeric growth vector and the fixed 256px woodland resolution.
++ * Keep the first raw image private, even from callers who mutate or transfer
++ * the first model. Hand it off on the final matching projection so there are
++ * still exactly three backing allocations. Never share a writable buffer. */
++export function treeTriplet() {
++  let source: { shape: Growth; pixels: Uint8Array } | undefined;
++  let remaining = 3;
++  /** @param p - Owned frozen snapshot from growth(), not arbitrary input.
++   * @returns An independently transferable 256px image. On any change,
++   * drop the private source and resume ordinary per-projection rasterization. */
++  function raster(p: Growth) {
++    if (remaining <= 0) return treeAtlas(p, 256);
++    remaining--;
++    if (!source) source = { shape: p, pixels: treeAtlas(p, 256).pixels };
++    const { shape, pixels } = source;
++    // growth() rejects extra keys and always fills every field. Comparing the
++    // entire vector avoids an implicit list of current atlas dependencies.
++    for (const key of Object.keys(shape) as (keyof Growth)[]) {
++      if (!Object.is(shape[key], p[key])) {
++        source = undefined;
++        remaining = 0;
++        return treeAtlas(p, 256);
++      }
++    }
++    if (!remaining) source = undefined;
++    return { side: 256, pixels: remaining ? pixels.slice() : pixels };
++  }
++  return (shape: Growth, level: GrowthLevel) => project(shape, level, 256, undefined, raster);
++}
++
++/** @param shape - Candidate morphology, validated separately on every call.
++ * @param level - Native mesh resolution. @param atlasSide - Square image edge.
++ * @param requested - Optional inspection quality. @param raster - Image producer
++ * scoped to this call or one homogeneous three-tier woodland measurement.
++ * @returns A fresh native model with its own image, normals and UVs. */
++function project(
++  shape: Growth,
++  level: GrowthLevel,
++  atlasSide: 256 | 512,
++  requested: GalleryGeometryQuality | undefined,
++  raster: typeof treeAtlas,
++): GalleryModel {
+   const p = growth(shape);
+   const quality = inspectionQuality(level, requested ?? "standard");
+   const g = treeGeometry(p, level, quality);
+   if (g.mapping.kind !== "uv0" || !g.colors) throw Error("Missing bark and leaf chart");
+-  const { side, pixels } = treeAtlas(p, atlasSide);
++  const { side, pixels } = raster(p, atlasSide);
+   return {
+     meshes: [
+--- a/asset-packs/nature/builders/tree/growth/index.ts
++++ b/asset-packs/nature/builders/tree/growth/index.ts
+@@ -2,5 +2,5 @@
+ export type { Growth } from "./controls";
+ export { growthPresets } from "./presets";
+-export { BranchingTreeBuilder, treeModel } from "./gallery";
++export { BranchingTreeBuilder, treeModel, treeTriplet } from "./gallery";
+ export { treeAtlas, treeCutoff } from "./atlas";
+ export type { TreeAtlas } from "./atlas";
+--- a/asset-packs/generation/resolver/index.ts
++++ b/asset-packs/generation/resolver/index.ts
+@@ -1,5 +1,5 @@
+ import type { Provider, Resolve } from "../contracts";
+ import { buildingProviders } from "./buildings";
+-import { vegetationProviders } from "./vegetation";
++import { reservationScope, vegetationProviders } from "./vegetation";
+ import { furnishingProviders } from "./furnishings";
+ import { registry } from "./registry";
+@@ -26,5 +26,8 @@
+ ): Resolve {
+   const defaults = options.includeDefaults !== false;
+-  const resolve = registry(defaults ? [...exteriorProviders, ...providers] : providers);
++  const resolve = registry(
++    defaults ? [...exteriorProviders, ...providers] : providers,
++    reservationScope,
++  );
+   const foreign = new Set(providers.flatMap((provider) => provider.classes));
+   const cache = templateCache();
+--- a/asset-packs/generation/resolver/registry.ts
++++ b/asset-packs/generation/resolver/registry.ts
+@@ -6,4 +6,6 @@
+ /**
+  * @param providers - Installed catalog, immutable for one request.
++ * @param scope - Optional registration-local factory. It may share only
++ * private intermediates within one reservation; no result crosses tiers.
+  * @returns A resolver that only attempts compatible producers. Providers
+  * neither see other offers nor mutate a shared provisional placement.
+@@ -13,5 +15,8 @@
+  * reshuffle existing residents. An exact provider pin disables substitution.
+  */
+-export function registry(providers: readonly Provider[]): Resolve {
++export function registry(
++  providers: readonly Provider[],
++  scope?: (provider: Provider) => Provider,
++): Resolve {
+   const installed = new Set<string>(),
+     byClass = new Map<string, Provider[]>();
+@@ -37,5 +42,5 @@
+       const result =
+         request.reserveLods && provider.variableFootprint
+-          ? await reserve(provider, request)
++          ? await reserve(scope?.(provider) ?? provider, request)
+           : await attempt(provider, request);
+       if (result.asset) return result;
+--- a/asset-packs/generation/resolver/vegetation.ts
++++ b/asset-packs/generation/resolver/vegetation.ts
+@@ -5,4 +5,5 @@
+   growthPresets,
+   treeModel,
++  treeTriplet,
+   treePortrait,
+   type Growth,
+@@ -24,4 +25,13 @@
+   build: (r) => Promise.resolve(shape(r)),
+ };
++
++/** @param provider - Exact selected object, not a class name or ID.
++ * @returns One measurement-local producer. Third-party offers, even a
++ * replacement using the same ID, never enter the built-in tree path. */
++export function reservationScope(provider: Provider): Provider {
++  if (provider !== trees) return provider;
++  const project = treeTriplet();
++  return { ...provider, build: (r) => Promise.resolve(shape(r, project)) };
++}
+
+ // A stand needs a shared growing season. Derive nurseries from independent
+@@ -86,6 +96,8 @@
+ }
+
+-/** @param r - Admitted stock request. @returns One checked, worker-local representation. */
+-function shape(r: ResolveRequest) {
++/** @param r - Admitted stock request. @param project - Optional private tree
++ * triplet, discarded when this reservation ends or is abandoned.
++ * @returns One checked, worker-local representation. */
++function shape(r: ResolveRequest, project?: ReturnType<typeof treeTriplet>) {
+   const warmth = r.context?.warmth ?? 0.5;
+   if (!Number.isFinite(warmth) || warmth < 0 || warmth > 1)
+@@ -102,5 +114,5 @@
+   }
+   const level = ([2, 3, 4] as const)[r.lod];
+-  const model = treeModel(recipe, level, 256);
++  const model = project ? project(recipe, level) : treeModel(recipe, level, 256);
+   const checked = assetResult(r, "nature.branching-tree", recipe, model.meshes, 0, root);
+   // The trunk carries this template. The canopy is a clearance envelope,

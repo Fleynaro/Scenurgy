@@ -1,0 +1,22 @@
+{
+  "base": "4926c14144b7ad8134206b82403d766071e5f3c4",
+  "tree": "9ec0363ef1321e86c515d95df55518bca99d9412",
+  "node": "v22.16.0",
+  "local": {
+    "cases": 39,
+    "models": 117,
+    "rasters": 39,
+    "proof": "7c241143d2aa3954617ecb973866a1bbde5c41b3758aaa16f3057d558c07df46",
+    "mismatches": 3,
+    "reserved": [
+      "5ab3f81883d1f0f8873a8d544e6eac936a34747c05d748d8a8b3a1a6286cc496",
+      "220ab3a73f73a70ef496aa543538571d8767ad42ecef73839c370b5d4037753a",
+      "0fd3850ba8fe2559977e135e8516a9d00725819892ff0bd47c9e80199646874d"
+    ],
+    "replacement": [
+      1,
+      0,
+      2
+    ]
+  }
+}
