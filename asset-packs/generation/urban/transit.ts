@@ -203,7 +203,7 @@ export function hubCourses(
     const incoming = station(p) === station(track.reverseLength ? run.a : run.b);
     const chain =
       track.start +
-      distance(track.reverseLength ? run.b : (run.baseline?.a ?? run.a), p) +
+      distance(track.reverseLength ? (run.baseline?.b ?? run.b) : (run.baseline?.a ?? run.a), p) +
       (incoming ? -1 : 1) * Math.hypot(mouth.x, mouth.z);
     const group = pairs.get(track.id) ?? [];
     group.push({ mouth, chain, track, incoming });

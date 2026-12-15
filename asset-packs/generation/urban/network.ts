@@ -300,7 +300,21 @@ export function streets(input: SurveyInput, surface: Surface) {
   const { towns, runs, exchanges } = districts(input, surface, drawing);
   const { linked, kept } = stitch(drawing, towns, runs, input, surface);
   const { legs, taps } = streetAccess(input, linked, runs, kept, surface);
-  const edges = [...subdivide(input, linked, issues, taps), ...kept, ...legs];
+  const edges = subdivide(input, linked, issues, taps);
+  for (const run of kept) {
+    if (!run.tap) {
+      edges.push(run);
+      continue;
+    }
+    // Split only for pavement projection. Frontage and tram routing refer
+    // to the original collector, as with taps on an authored avenue.
+    const baseline = { id: run.id, a: run.a, b: run.b };
+    edges.push(
+      { ...run, ...sweep(run.a, run.tap, run.radius), baseline },
+      { ...run, ...sweep(run.tap, run.b, run.radius), baseline },
+    );
+  }
+  edges.push(...legs);
 
   const area = expand(input.bounds, 80);
   const { plan: tram, depots } = tramPlan(

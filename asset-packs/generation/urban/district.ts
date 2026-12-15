@@ -1,3 +1,4 @@
+import { weave } from "./weave";
 import { contour, precinct } from "./contour";
 import { fabric } from "./fabric";
 import type { Area, Bounds, PageInput, Surface, XZ } from "../contracts";
@@ -37,6 +38,10 @@ export interface Run extends Sweep {
   readonly hard?: boolean;
   /** Original, uncut address: remote junctions cannot reset a local span. */
   readonly baseline?: { readonly id: string; readonly a: XZ; readonly b: XZ };
+  /** Optional T-junction on a through street, not a new route stop. */
+  readonly tap?: XZ;
+  /** Optional building frontage on a surviving diagonal, not a claim to its shoulders. */
+  readonly frontage?: "infill";
   readonly socket?: boolean;
   readonly district?: District;
 }
@@ -144,8 +149,16 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
   // The city-wide collector pitch is intrinsic to the drawing. A remote
   // street page cannot tell whether a creek or protected building blocks
   // construction of the exchange; that decision must not move the lattice.
+  // A dense architectural quarter can be a civic destination rather
+  // than the right place to cut a central expressway. The drawing has
+  // precedence; an explicit through street is still a through street.
+  const civic = Math.max(
+    zone.context?.gothic ?? input.map.context?.gothic ?? 0,
+    zone.context?.royal ?? input.map.context?.royal ?? 0,
+  );
   const planned =
     large &&
+    civic < 0.54 &&
     density >= 0.58 &&
     size >= 480 &&
     boundary.every((p, i) => within(zone.points, p, boundary[(i + 1) % 4] ?? p, 1));
@@ -220,14 +233,23 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     const relaxed =
       fringe.reach && amp ? Math.min(1, fringe.gap(offset(center, yaw, x, z)) / pitch) : 0;
     const s = bend && amp ? bend(x, z) : offset(center, yaw, x, z);
+    // Stagger only minor four-court nodes. Every second row and column
+    // still coincide with the original collector poles. This shifts
+    // whole block corners, so frontages and kerbs see the same geometry.
+    const slope =
+      shaped && amp && i % 2 && j % 2 && Number.isInteger(i) && Number.isInteger(j)
+        ? Math.sin(phase + i * 0.49 + j * 0.51) * Math.min(1, Math.hypot(i, j) * 0.21)
+        : 0;
     const p = offset(
       s,
       yaw,
       amp *
-        ((0.127 + 0.074 * relaxed) * Math.sin(j * 0.71 + phase) +
+        (0.18 * slope +
+          (0.127 + 0.074 * relaxed) * Math.sin(j * 0.71 + phase) +
           0.084 * (rand("x:" + String(i) + ":" + String(j)) - 0.5)),
       amp *
-        ((0.105 + 0.062 * relaxed) * Math.cos(i * 0.91 + phase) +
+        (-0.12 * slope +
+          (0.105 + 0.062 * relaxed) * Math.cos(i * 0.91 + phase) +
           0.083 * (rand("z:" + String(i) + ":" + String(j)) - 0.5)),
     );
     return p;
@@ -357,9 +379,27 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
       }
     }
     const design = fabric(d, input, surface);
+    const first = runs.length;
+    function allowed(run: Run) {
+      const { a, b, width } = run;
+      if (!d.fringe.street(run)) return false;
+      if (
+        towns.some(
+          (t) =>
+            pointInPolygon(interpolate(a, b, 0.5), t.zone.points) ||
+            pointInPolygon(a, t.zone.points) ||
+            pointInPolygon(b, t.zone.points),
+        )
+      )
+        return false;
+      if (input.reservations.some((r) => hits(r.bounds, sweep(a, b, width / 2 + 1)))) return false;
+      return dry(surface, run);
+    }
+    const neighbourhood = weave(d, input, surface, roads, design, allowed);
     cells(d, input.bounds, 240, (i, j) => {
       if (internal(d, i, j)) return;
       const a = at(i, j);
+      neighbourhood?.inspect(i, j, a);
       const diagonal = design?.diagonal(i, j) ?? 0;
       for (const bearing of diagonal ? [0, 1, 2] : [0, 1]) {
         const horizontal = bearing === 0;
@@ -386,20 +426,15 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
           width,
           district: d,
         };
-        if (!touches(run.bounds, demand) || !d.fringe.street(run)) continue;
-        if (
-          towns.some(
-            (t) =>
-              pointInPolygon(interpolate(a, b, 0.5), t.zone.points) ||
-              pointInPolygon(a, t.zone.points) ||
-              pointInPolygon(b, t.zone.points),
-          )
-        )
-          continue;
-        if (input.reservations.some((r) => hits(r.bounds, sweep(a, b, width / 2 + 1)))) continue;
-        if (dry(surface, run)) runs.push(run);
+        if (touches(run.bounds, demand) && allowed(run)) runs.push(run);
       }
     });
+    if (neighbourhood?.swaps.size) {
+      const next = runs.splice(first);
+      neighbourhood.extend(next, runs);
+      for (const replacement of neighbourhood.swaps.values())
+        if (replacement && touches(replacement.bounds, demand)) runs.push(replacement);
+    }
     towns.push(d);
   }
   return { towns, runs, exchanges };

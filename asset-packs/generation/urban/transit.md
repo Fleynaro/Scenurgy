@@ -143,3 +143,47 @@ found identical SHA-256 signatures for roads, depot and issues. Only
 unwarped site positions and the district's constant coefficients are
 reused; samples of relief, water and context are still read in the local
 survey. As above, this measures neither scene rendering nor frame rate.
+
+### Neighbourhood connections
+
+A signed parcel address is not a mandate to pave four straight edges.
+Every candidate side street now competes with connections in its own
+two-by-two catchment. Civic districts favour tangential routes, ordinary
+centres may favour radial ones and low-density lanes can run into quiet
+courts. On slopes a diagonal is eligible only if elevation changes are
+appreciably smaller in that direction. Along water the local comparison
+uses signed shore distances; it cannot author a bridge or cross the bank.
+
+A replacement is admitted only when a surviving leg still reaches the
+previous endpoint, the original reservations and shore tests pass and
+there is physical room at both mouths. A redundant spur can be skipped
+only after checking the entire local perimeter. Where a diagonal would
+create another multi-arm junction, prefer a side-street bend or a set-back
+T with space for two radial trims. Such a mouth splits the native pavement
+but does **not** add a transit destination: the signed collector address,
+chainage in either direction and through service survive. Protected
+interchange sockets and explicit streets are not displaced.
+
+This remains a bounded urban graph. Clearances and access take priority
+over filling every block with diagonals. The central through grid can still
+be apparent in places, especially around fully protected interchange cores.
+
+The 57a06b1 paired modern-city check used no authored streets: a civic
+district next to a quieter one (619), a bounded bay (927), a hillside (334)
+and the protected pocket (992) from `vector-transport-wards.test.ts`.
+In the first three, three-arm junctions changed from 95/56/53 to
+175/83/139. A first attempt had 29/11/33 five- or six-arm junctions; the
+revised graph has 2/2/2. A full 12×12-page graph of each of those cities and
+of the central towns 39 and 231 gave one physical component in each survey.
+The central 980 m squares have four degree-one addresses combined: two depot
+gateways and two access streets. This is not a claim that no other region
+has dead ends. The conversion of rectangular frontages to oblique ones can
+leave unbuilt triangles; crossings and negative space take precedence.
+
+For the four-city processor protocol above (57a06b1, same surfaces and
+presets, alternating order) medians were 2.33 → 3.12 ms per query,
+4,787 → 4,843 physical pieces in 100 calls. There is a CPU cost for the
+additional connectivity checks. Across 162 separate network-only surveys
+(1–160, 231 and narrow 721) there were 49 closed services, 113 open, 11
+with a workshop and no reported street-fit issues. This is a coverage
+sample, not a request to build certain proportions in other settings.
