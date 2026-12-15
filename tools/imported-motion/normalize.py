@@ -140,8 +140,22 @@ def reference(source: str, s: Skeleton, t: Track, frame: int):
     canonical = R.from_rotvec([0, -heading(s,t)[frame], 0])
     aligned = canonical.apply(t.xyz[frame])
     stature = float(aligned[s.at("HeadEnd"), 1]) if source == ACCAD else 1.75
+    foot_rest = []
+    for side in SIDES:
+        foot_index = s.at(mapping[side+"Foot"])
+        toes = mapping[side+"Toes"]
+        toe_index = s.at(toes + "End" if source == ACCAD else toes)
+        ankle, toe = t.xyz[frame, [foot_index, toe_index]]
+        heel = ankle - .37*(toe - ankle)
+        # The BVH includes no skin or heel channel. Calibrate a virtual rear
+        # sole marker against the donor's own neutral forefoot floor; record
+        # no physical contact claim about this inferred landmark.
+        heel[1] = toe[1]
+        foot_rest.append((R.from_quat(t.quat[frame, foot_index]).inv().apply(heel-ankle),
+                          float(toe[1])))
     return {
         "roles": roles, "axes": direction_axes(source,s,aligned),
+        "footRest": foot_rest,
         "stature": round(stature, 6),
         "hipsHeight": float(aligned[s.at(mapping["hips"]), 1]),
     }, (canonical * R.from_quat(t.quat[frame, inds])), inds
@@ -180,7 +194,22 @@ def compile_clip(source, row, s, track, ref, neutral, inds, name, first, last):
             floor = np.quantile(toe[:,1],.15)
             planted = (speed < .42) & (toe[:,1] < floor + .04)
             contacts |= planted.astype(np.uint8) << side_i
-    packed = encode(rotations,32767) + encode(root_yaw[:,:3],1000) + encode(root_yaw[:,3],4096) + contacts.tobytes()
+    # A softly windowed stance-eligibility signal is separate from the
+    # stricter low-speed contact hints. This covers the captured landing
+    # compression even while the toe is rolling; it stays zero in flight.
+    sole_weights = np.zeros((n,2), dtype=np.uint8)
+    if key not in ("swim","tumble","crawl-short","jump-air"):
+        for i,side in enumerate(SIDES):
+            foot_index = s.at(MAPPING[source][side+"Foot"])
+            toe_name = MAPPING[source][side+"Toes"]
+            toe_index = s.at(toe_name + "End" if source == ACCAD else toe_name)
+            heel_local, donor_toe_y = ref["footRest"][i]
+            heel = t.xyz[:,foot_index] + R.from_quat(t.quat[:,foot_index]).apply(heel_local)
+            floor = 0 if source == ACCAD else donor_toe_y
+            height = np.minimum(t.xyz[:,toe_index,1],heel[:,1]) - floor
+            frac = np.clip((.085-height)/.06,0,1)
+            sole_weights[:,i] = np.rint(frac*frac*(3-2*frac)*255).astype(np.uint8)
+    packed = encode(rotations,32767) + encode(root_yaw[:,:3],1000) + encode(root_yaw[:,3],4096) + contacts.tobytes() + sole_weights.tobytes()
     desc = {
         "id": key, "label": label, "family": family, "mode": mode, "source": source,
         "member": name, "frames": n, "first": first, "last": last,
@@ -231,7 +260,7 @@ def main():
                     t = load(name)
                     desc, rows[key] = compile_clip(source,(key,label,family,mode),s,t,definition,q,inds,name,0,len(t.time)-1)
                     audit.append(desc)
-        definitions[source] = {k:v for k,v in definition.items() if k != "hipsHeight"}
+        definitions[source] = {k:v for k,v in definition.items() if k not in ("hipsHeight","footRest")}
         outputs[source] = rows
     if len({row["id"] for row in audit}) != len(audit):
         raise ValueError("Duplicate catalog ID")

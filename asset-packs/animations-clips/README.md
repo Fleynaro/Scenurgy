@@ -28,4 +28,36 @@ or input archive is included.
 - [The pinned input digests and reproducibility commands](../../tools/imported-motion/README.md)
   document the exact edition and the row-by-row provenance.
 
-This checkpoint contains the source data, conversion tool and credits only. It does not add a runtime preview.
+## Use
+
+After opening **Models → Animations Clips → Human · Imported Motion**, choose the
+clip, then start **Animate**. Choose body profile, stature, fat and muscle, and
+choose near/mid/far geometry independently of the selected motion. Preview travel
+is opt-in: an uploaded action has a finite path and rewinds when the generic
+viewer loops. Leave it off to inspect poses and stride. Full imported motions may
+be layered with an upper-body prop performance through the sequence API; a
+decorative foam prop and light cue do not create collision or gameplay effects.
+
+Call `retargetImported(rig, clipId)` for the actor's prepared rig. It returns
+a native `MotionClip`, source descriptor, sampled displacement and donor-contact
+hints. By default horizontal movement remains under simulation control. For turn
+simulations that already own their actor's yaw, use `facing: "controller"`.
+`buildSequence(rig, cues, overlays)` creates a pure absolute-time sampler with
+clamped one-shots, wrapped loops, crossfades, contact-phase matching across the
+two measured capture cycles and an optional chest-descendant layer. In-place
+visual blending is not a replacement for physical foot locks or a controller.
+The Models card enables a bounded local vertical calibration built once per
+sculpt using its actual weighted sole geometry. A short donor-phase envelope
+and smoothed fit release the correction in flight. It does not change captured
+horizontal trajectories, settle unrelated poses against scene geometry, or act
+as movement authority. SDK callers can opt in with
+`{ ground: captureSoles(rig, draws) }`.
+
+Current omissions are deliberate: no new root collision authority, live game
+migration, foot IK, source facial motion, capture props, or physics event replay.
+The preview tests do not establish alignment to a chair or surface outside the
+selected clip's own staging.
+
+Initial experiment base: GitHub main `05bae4de42e53b1a62ec257df75329fdce2993a8`;
+same tree `4d87fe99538057a421af599c00749d2b579cccc7` on managed Linux
+`f9fb52a84a4ec4cc48a30bde1028894374110df1`.
