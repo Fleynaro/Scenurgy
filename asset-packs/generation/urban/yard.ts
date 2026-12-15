@@ -21,7 +21,7 @@ export const halfPath = 1.13;
  * @param drive - Signed centre of the garage opening, zero for pedestrian access only.
  * @returns Disjoint tiles in pad-local metres. The passing walk stays unbroken;
  * vehicular access recurs at the kerb in the same alignment as its actual wing.
- * A planted strip is interrupted only by the lowered access, never a random gap. */
+ * The lowered drive or the front-gate path continues across the planted verge. */
 export function gardenTiles(
   width: number,
   depth: number,
@@ -48,6 +48,11 @@ export function gardenTiles(
   tile(-half, half, -end, front - garden, "lawn");
   tile(-halfPath, halfPath, front - garden, front, "path");
   tile(-half, half, front, front + clearWalk, "walk");
+  // A lone plot on a cut-through might have no neighbouring forecourt at
+  // either end. Without a driveway the gate still needs a paved route to
+  // the actual street sidewalk. Cut the swale; never cover it with a decal.
+  const crossing = drive ? 0 : Math.min(0.83, halfPath);
+  if (crossing) tile(-crossing, crossing, front + clearWalk, end, "path");
   for (const sign of [-1, 1]) {
     const lane = sign * drive > 0;
     const x = lane ? Math.abs(drive) : half;
@@ -60,10 +65,10 @@ export function gardenTiles(
     band(halfPath, inner, front - garden, front, "lawn");
     band(inner, outer, front - garden, front, "drive");
     band(outer, half, front - garden, front, "lawn");
-    band(0, inner, front + clearWalk, kerb, "swale");
+    band(crossing, inner, front + clearWalk, kerb, "swale");
     band(inner, outer, front + clearWalk, end, "drive");
     band(outer, half, front + clearWalk, kerb, "swale");
-    band(0, inner, kerb, end, "kerb");
+    band(crossing, inner, kerb, end, "kerb");
     band(outer, half, kerb, end, "kerb");
   }
   return strips;

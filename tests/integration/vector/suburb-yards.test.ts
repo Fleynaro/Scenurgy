@@ -57,6 +57,16 @@ describe("Garden streets", () => {
       if (!walk) throw Error("Missing through walk");
       expect(walk.x1 - walk.x0).toBeCloseTo(params.width);
       expect(walk.z1 - walk.z0).toBeCloseTo(1.9);
+      const kerbLink = rects.find(
+        (r) =>
+          r.name.startsWith(drive ? "drive" : "path") &&
+          r.x0 < drive &&
+          r.x1 > drive &&
+          Math.abs(r.z1 - params.depth / 2) < 0.001,
+      );
+      if (!kerbLink) throw Error("No continuous link to the public sidewalk");
+      expect(kerbLink.z0).toBeCloseTo(walk.z1, 4);
+      expect(kerbLink.x1 - kerbLink.x0).toBeGreaterThan(1.6);
       for (const invalid of [1, 20, Infinity]) {
         const refused = await resolve({ ...request, params: { ...params, drive: invalid } });
         expect(refused.issue?.code).toBe("unsupported");
