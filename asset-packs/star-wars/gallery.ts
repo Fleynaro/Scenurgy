@@ -37,6 +37,7 @@ import { barcGallery } from "./vehicles/ground/barc-speeder";
 import { aatGallery } from "./vehicles/ground/aat";
 import { mttGallery } from "./vehicles/ground/mtt";
 import { atAtGallery } from "./vehicles/ground/at-at";
+import { og9Gallery } from "./vehicles/ground/og-9";
 import { atTeGallery } from "./vehicles/ground/at-te";
 import { atStGallery } from "./vehicles/ground/at-st";
 import {
@@ -187,6 +188,7 @@ const cards: readonly GalleryBuilder[] = [
     profile: park === 100 ? "deck" : "orbit",
   })),
   ...onDeck([airframe(vultureDroidGallery, "vulture"), mttGallery, atAtGallery]),
+  ...onDeck([og9Gallery]),
   ...onDeck([atTeGallery, atStGallery]),
   juggernautGallery,
   ...onDeck([barcGallery]),

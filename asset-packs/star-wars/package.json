@@ -99,6 +99,7 @@
     "./vehicles/aat": "./vehicles/ground/aat/index.ts",
     "./vehicles/mtt": "./vehicles/ground/mtt/index.ts",
     "./vehicles/at-at": "./vehicles/ground/at-at/index.ts",
+    "./vehicles/og-9": "./vehicles/ground/og-9/index.ts",
     "./vehicles/at-te": "./vehicles/ground/at-te/index.ts",
     "./vehicles/at-st": "./vehicles/ground/at-st/index.ts",
     "./spacecraft/naboo-royal-starship": "./spacecraft/ships/naboo-royal-starship/index.ts",
