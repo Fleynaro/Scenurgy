@@ -224,24 +224,27 @@ interface Bay {
 }
 
 /** @param quarter - A separate rear quarter light fits on longer roofs.
+ * @param leading - Front hinge shared with the painted sheet.
  * @param quarterStart - Optional measured end of the D pillar.
+ * @param measured - Closing edge of the C pillar and door jamb.
  * @returns Side bays covering [0,1] without overlap. Wide buttresses take
  * 12% at the rear and a slim 7% at front, the B post straddles the door pin.
  * A compact side keeps a single rear pane. */
-function bays(quarter: boolean, quarterStart = 0.12): Bay[] {
+function bays(quarter: boolean, leading: number, quarterStart = 0.12, measured?: number): Bay[] {
+  const divider = measured === undefined ? 0.254 : measured - 0.032;
   const layout: Bay[] = [
     { key: quarter ? "pillarD" : "pillarC", a: 0, b: quarter ? quarterStart : 0.12, pillar: true },
   ];
   if (quarter)
     layout.push(
-      { key: "quarter", a: quarterStart, b: 0.254, pillar: false },
-      { key: "pillarC", a: 0.254, b: rearPost(quarter), pillar: true },
+      { key: "quarter", a: quarterStart, b: divider, pillar: false },
+      { key: "pillarC", a: divider, b: rearPost(quarter, measured), pillar: true },
     );
   layout.push(
-    { key: "rear", a: rearPost(quarter), b: 0.477, pillar: false },
+    { key: "rear", a: rearPost(quarter, measured), b: 0.477, pillar: false },
     { key: "pillarB", a: 0.477, b: 0.523, pillar: true },
-    { key: "front", a: 0.523, b: frontPost, pillar: false },
-    { key: "pillarA", a: frontPost, b: 1, pillar: true },
+    { key: "front", a: 0.523, b: leading, pillar: false },
+    { key: "pillarA", a: leading, b: 1, pillar: true },
   );
   return layout;
 }
@@ -300,7 +303,10 @@ function sideLight(car: Car, at: Canopy, parts: Bay[], side: number, articulated
     const centre = point((a + b) / 2, 0.5);
     const name = id + "." + key;
     if (pillar) {
-      const finish = key === "pillarB" || (key === "pillarC" && a > 0) ? "black" : "body";
+      const finish =
+        !car.d.survey?.paintedPillars && (key === "pillarB" || (key === "pillarC" && a > 0))
+          ? "black"
+          : "body";
       car.add(name, "RoofPillar", centre, [finish], (m) => {
         sheet(m, finish, normal, point, columns(m, bay), heights(m).slice(2, -2));
         // When both leaves open, the B post must still meet the chassis,
@@ -362,7 +368,7 @@ export function glazedShell(car: Car, articulated: boolean, mirror: typeof mirro
     at = glasshouse(car);
   // The second fixed upright must leave usable glass behind it. The shorter
   // of the belt and roof spans controls the available quarter-light length.
-  const parts = bays(hasQuarter(d), d.survey?.quarterStart);
+  const parts = bays(hasQuarter(d), frontPost(d), d.survey?.quarterStart, d.survey?.rearPost);
   const point: Patch = (u, t) => at(u, t, 1);
   const top: V = [0, 1, 0];
   const start = p.roof === "panorama" ? 0.12 : 0.5;

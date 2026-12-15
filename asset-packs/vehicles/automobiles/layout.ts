@@ -123,13 +123,22 @@ export interface CoachSurvey {
   readonly quarter: boolean;
   /** Start of an optional fixed quarter light along the greenhouse, 0..0.23. */
   readonly quarterStart?: number;
+  /** Measured rear door cut in greenhouse coordinates. Share with the pillar,
+   * card and mechanism, rather than moving only the painted seam. */
+  readonly rearPost?: number;
+  /** Scuttle-end jamb in the same coordinate system. */
+  readonly frontPost?: number;
+  /** Raise the exponent for a flat deck with a short rounded nose. */
+  readonly frontRoll?: number;
+  /** Carry the exterior enamel through fixed window posts. */
+  readonly paintedPillars?: boolean;
   /** A coachbuilder supplying its own full-height rear sheet (including
    * tailPanel and boot) also supplies the lower latch station and swing.
    * Absent on shelf lids, conventional short hatches and stock recipes. */
   readonly liftgate?: {
     /** Position above the apron foot in normalised bumper coordinates. */
     readonly sill: number;
-    /** Opening arc around the transverse roof pivot in radians. */
+    /** Opening arc around the transverse hatch or deck pivot in radians. */
     readonly radians: number;
   };
   /** Measured left side facing +Z. The original provider signs left as
@@ -210,7 +219,12 @@ export function layout(p: CarParameters, articulated = false, survey?: CoachSurv
   function shoulder(z: number): number {
     const u =
       z >= frontBase ? (z - frontBase) / (nose - frontBase) : (rearBase - z) / (rearBase - tail);
-    return waist(z) - 0.032 - (z >= frontBase ? dropFront : dropRear) * Math.max(0, u) ** 2.4;
+    return (
+      waist(z) -
+      0.032 -
+      (z >= frontBase ? dropFront : dropRear) *
+        Math.max(0, u) ** (z >= frontBase ? (survey?.frontRoll ?? 2.4) : 2.4)
+    );
   }
   const wheelLimit = Math.min(
     0.47,

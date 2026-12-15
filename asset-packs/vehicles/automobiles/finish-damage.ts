@@ -29,7 +29,7 @@ export function finishDamage(stock: readonly string[], car: Car): Finish {
       end + ".lightBar",
       ...(sign === 1
         ? ["front.leftFog", "front.rightFog", "front.leftIntake.fog", "front.rightIntake.fog"]
-        : []),
+        : ["boot.left", "boot.right", "boot.lightBar", "boot.spoiler.stop"]),
     ]) {
       const parts = stock.filter((part) => within(part, root));
       if (parts.length) assemblies.push({ kind: "lamp", parts, outward, yield: 0.23, lenses });

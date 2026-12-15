@@ -11,6 +11,8 @@ test("the driving garage selects each supported family and uses its own preset a
   for (const [id, label, maximum] of [
     ["russia/vaz-2105", "VAZ classics · 2104–2107", 3],
     ["russia/vaz-2108", "VAZ-2108 · Самара", 3],
+    ["russia/vaz-2110", "VAZ-2110 / 2111 / 2112", 3],
+    ["russia/vaz-2114", "VAZ-2114 / 2115 · Самара II", 3],
     ["vehicles/motorcycle", "Motorcycle", 2],
     ["vehicles/modular-truck", "Truck", 3],
     ["vehicles/passenger-bus", "Bus", 3],
@@ -48,6 +50,8 @@ test("the driving garage selects each supported family and uses its own preset a
 for (const [model, label] of [
   ["russia/vaz-2105", "VAZ classics · 2104–2107"],
   ["russia/vaz-2108", "VAZ-2108 · Самара"],
+  ["russia/vaz-2110", "VAZ-2110 / 2111 / 2112"],
+  ["russia/vaz-2114", "VAZ-2114 / 2115 · Самара II"],
   ["vehicles/motorcycle", "Motorcycle"],
   ["vehicles/modular-truck", "Truck"],
   ["vehicles/passenger-bus", "Bus"],
@@ -64,6 +68,10 @@ for (const [model, label] of [
     await page.getByLabel("Vehicle type", { exact: true }).selectOption(model);
     if (model === "russia/vaz-2105")
       await page.getByLabel(label, { exact: true }).selectOption({ label: "VAZ-2106 · шампань" });
+    if (model === "russia/vaz-2114")
+      await page
+        .getByLabel(label, { exact: true })
+        .selectOption({ label: "VAZ-2115 · серебристая" });
     if (model === "vehicles/motorcycle")
       await page.getByLabel(label, { exact: true }).selectOption({ label: "Gorse · Scrambler" });
     await page.getByRole("radio", { name: /^Field/u }).check();

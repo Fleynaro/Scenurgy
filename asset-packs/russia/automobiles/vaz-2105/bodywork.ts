@@ -15,7 +15,12 @@ import type { VazParameters } from "./parameters";
  * @param sign - Driver (+1) or passenger (-1). @param p - Mirror equipment.
  * @returns Nothing. The stock housing is almost rectangular, not a modern pod.
  * All three surfaces share the door's ownership prefix, including the stem. */
-export function doorMirror(car: Car, at: Canopy, sign: number, p: VazParameters) {
+export function doorMirror(
+  car: Car,
+  at: Canopy,
+  sign: number,
+  p: Pick<VazParameters, "mirrorPair" | "mirrors">,
+) {
   if (!car.isLeft(sign) && !p.mirrorPair) return;
   if (p.mirrors !== "factory") {
     mirrors(car, at, sign);

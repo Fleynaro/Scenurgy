@@ -104,6 +104,8 @@ it("assembles the applied Russia card rather than a generic car with a relabelle
 it.each([
   { model: "russia/vaz-2105" as const, closures: 6, wheelbase: 2.424 },
   { model: "russia/vaz-2108" as const, closures: 4, wheelbase: 2.46 },
+  { model: "russia/vaz-2110" as const, closures: 6, wheelbase: 2.492 },
+  { model: "russia/vaz-2114" as const, closures: 6, wheelbase: 2.46 },
 ])(
   "seats a full crew, operates the rack, damages and repairs $model",
   async ({ model, closures, wheelbase }) => {
@@ -200,7 +202,7 @@ it("retains the original City sedan’s own entry when its driver sits on the op
   );
 }, 15000);
 
-it.each(["russia/vaz-2105" as const, "russia/vaz-2108" as const])(
+it.each(["russia/vaz-2105" as const, "russia/vaz-2108" as const, "russia/vaz-2110" as const, "russia/vaz-2114" as const])(
   "uses the builder’s driver door and drives %s into a Havok obstacle",
   async (model) => {
     const preset = resolveRoadCard(model).presets[0];

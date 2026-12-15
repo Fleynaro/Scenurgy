@@ -19,16 +19,23 @@ export function beltStation(d: Layout, t: number): number {
 
 /** Shared stations in the normalized glasshouse drawing. The two rows meet
  * under the B pillar. The roof rail and the post itself stay on the body. */
-export const frontPost = 0.93;
-export const rearPost = (quarter: boolean) => (quarter ? 0.286 : 0.12);
+export const frontPost = (d: Layout) => d.survey?.frontPost ?? 0.93;
+export const rearPost = (quarter: boolean, measured = 0.286) => (quarter ? measured : 0.12);
 
 /** @param car - Validated body and side-door count.
  * @returns Physical door bays in panel order, from tail to nose. Interior
  * cards use that same order, not seat count or the current geometry LOD. */
 export function doorBays({ p, d }: Car) {
-  const front = { front: true, from: d.pillar, to: beltStation(d, frontPost) };
+  const front = { front: true, from: d.pillar, to: beltStation(d, frontPost(d)) };
   if (p.doors === "two") return [front];
-  return [{ front: false, from: beltStation(d, rearPost(hasQuarter(d))), to: d.pillar }, front];
+  return [
+    {
+      front: false,
+      from: beltStation(d, rearPost(hasQuarter(d), d.survey?.rearPost)),
+      to: d.pillar,
+    },
+    front,
+  ];
 }
 
 /** @param car - Body datums and physical side convention, +Z forward.

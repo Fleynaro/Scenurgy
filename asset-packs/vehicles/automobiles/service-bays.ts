@@ -418,7 +418,7 @@ export function carMechanisms(car: Car, meshes: readonly GalleryMesh[]): Mechani
       hinge(
         "boot",
         "trunk",
-        car.d.survey?.liftgate ? "Liftgate" : "Trunk",
+        hatch && car.d.survey?.liftgate ? "Liftgate" : "Trunk",
         hatch ? glasshouse(car)(0, 0, 1) : deck(car, -1, 0, closureLimits(car, -1).inner, -0.012),
         car.d.survey?.liftgate?.radians ?? (hatch ? 1.29 : 1.14),
         attached,

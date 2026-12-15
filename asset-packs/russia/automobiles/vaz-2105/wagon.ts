@@ -73,14 +73,21 @@ export function verticalTail(car: Car, side: string, s: number, y: number) {
   );
 }
 
+type LoadOptions = Pick<
+  VazParameters,
+  "bootLining" | "bootMat" | "spareWheel" | "toolkit" | "livery"
+> & { readonly rearWiper?: boolean };
+
 /** @param car - Measured wagon. @param p - Independent luggage options.
  * @returns Nothing. Build a whole rear aperture; the narrow ledge from the
  * backlight to the lower leaf belongs to the moving assembly, not the sill.
  * The rear opening therefore has no fixed boot well across the middle. */
-export function wagonCargo(car: Car, p: VazParameters) {
+export function wagonCargo(car: Car, p: LoadOptions) {
   const { d } = car;
   const pane = glasshouse(car);
-  const sill = wagonSurvey.liftgate.sill;
+  // The opening inherits the car's actual knee and moving sill; borrowing
+  // a different car's rake would leave gaps between its gate and lining.
+  const sill = d.survey?.liftgate?.sill ?? wagonSurvey.liftgate.sill;
   const span = 0.743;
   const lip = d.end(-1, 0, sill);
   const floor = lip[1] - 0.017;
@@ -89,7 +96,7 @@ export function wagonCargo(car: Car, p: VazParameters) {
   // The sill shares the new rake, but the floor still runs to the latch.
   const rear = lip[2] + 0.025;
   const paint: Paint = p.bootLining === "carpet" ? "dash" : "body";
-  const rake = wagonSurvey.rearRake / (d.end(-1, 0, 1)[1] - d.floor);
+  const rake = (d.survey?.rearRake ?? wagonSurvey.rearRake) / (d.end(-1, 0, 1)[1] - d.floor);
   const cap = (u: number, v: number): V => d.end(-1, u, v);
   const band = (m: Pen, lo: number, hi: number, draw: (a: number, b: number) => void) => {
     const count = m.level === 0 ? 12 : m.level === 1 ? 8 : 4;
@@ -117,35 +124,41 @@ export function wagonCargo(car: Car, p: VazParameters) {
   // Turn the jamb inwards around a fixed rubber rebate. Its top follows
   // the same diagonal as the liftgate shoulder, giving glass its full
   // width above the narrower aperture between the upright lamp towers.
-  car.add("bootSurround", "BootSurround", lip, ["body", "rubber", paint], (m) => {
-    band(m, -span, span, (a, b) => {
-      const edge = (u: number): V => [cap(u, sill)[0], floor, rear];
-      m.face("body", [0, 1, 0], cap(a, sill), cap(b, sill), edge(b), edge(a));
-    });
-    for (const s of [-1, 1]) {
-      const step = (v: number): V => {
-        const y = cap(s * span, v)[1];
-        return [s * 0.565, y, rear + (y - floor) * rake];
-      };
-      for (const [a, b] of [
-        [sill, 0.61],
-        [0.61, 0.82],
-        [0.82, 0.94],
-        [0.94, 1],
-      ] as const)
-        m.face(paint, [-s, 0, 0], cap(s * span, a), cap(s * span, b), step(b), step(a));
-      const shoulder = pane(s, 0, 0);
-      const post = cap(s * span, 1);
-      m.face("body", [0, 1, 0], shoulder, post, cap(s, 1), deck(car, -1, s, 0));
-      m.face(paint, [-s, 0, 0], shoulder, post, step(1));
-      if (m.level < 2) {
-        m.rod("rubber", cap(s * span, sill), post, 0.008, 6);
-        m.rod("rubber", post, shoulder, 0.008, 6);
+  car.add(
+    "bootSurround",
+    "BootSurround",
+    lip,
+    [...new Set<Paint>(["body", "rubber", paint])],
+    (m) => {
+      band(m, -span, span, (a, b) => {
+        const edge = (u: number): V => [cap(u, sill)[0], floor, rear];
+        m.face("body", [0, 1, 0], cap(a, sill), cap(b, sill), edge(b), edge(a));
+      });
+      for (const s of [-1, 1]) {
+        const step = (v: number): V => {
+          const y = cap(s * span, v)[1];
+          return [s * 0.565, y, rear + (y - floor) * rake];
+        };
+        for (const [a, b] of [
+          [sill, 0.61],
+          [0.61, 0.82],
+          [0.82, 0.94],
+          [0.94, 1],
+        ] as const)
+          m.face(paint, [-s, 0, 0], cap(s * span, a), cap(s * span, b), step(b), step(a));
+        const shoulder = pane(s, 0, 0);
+        const post = cap(s * span, 1);
+        m.face("body", [0, 1, 0], shoulder, post, cap(s, 1), deck(car, -1, s, 0));
+        m.face(paint, [-s, 0, 0], shoulder, post, step(1));
+        if (m.level < 2) {
+          m.rod("rubber", cap(s * span, sill), post, 0.008, 6);
+          m.rod("rubber", post, shoulder, 0.008, 6);
+        }
       }
-    }
-    if (m.level < 2) m.rod("rubber", cap(-span, sill), cap(span, sill), 0.008, 6);
-  });
-  car.add("boot", "Tailgate", cap(0, 0.7), ["body", paint], (m) => {
+      if (m.level < 2) m.rod("rubber", cap(-span, sill), cap(span, sill), 0.008, 6);
+    },
+  );
+  car.add("boot", "Tailgate", cap(0, 0.7), [...new Set<Paint>(["body", paint])], (m) => {
     const interior = (u: number, t: number): V => {
       const [x, y, z] = cap(u, t);
       return [x, y, z + 0.031];
@@ -180,17 +193,19 @@ export function wagonCargo(car: Car, p: VazParameters) {
       m.face("body", [s, 0, 0], pane(s, 0, 0), cap(s * span, 1), interior(s * span, 1));
   });
   const fabric = p.bootLining === "carpet" ? "seat" : "body";
-  doorHardware(car, fabric);
+  doorHardware(car, fabric, p.rearWiper ?? true);
   loadFloor(car, p, { floor, rear, stop, paint: fabric });
 }
 
 /** @param car - Measured rear opening. @param paint - Lining finish.
+ * @param wiper - Fit a blade to the moving glass.
  * @returns Nothing. Hinges, wiper and the lock are all children of the
  * movable sheet so that impact and manual poses use the same transform. */
-function doorHardware(car: Car, paint: Paint) {
+function doorHardware(car: Car, paint: Paint, wiper: boolean) {
   const pane = glasshouse(car);
   const [, y, z] = car.d.end(-1, 0, 0.837);
-  const slope = wagonSurvey.rearRake / (car.d.end(-1, 0, 1)[1] - car.d.floor);
+  const slope =
+    (car.d.survey?.rearRake ?? wagonSurvey.rearRake) / (car.d.end(-1, 0, 1)[1] - car.d.floor);
   const inside = (dy: number, depth: number): V => [0, y + dy, z + dy * slope + depth];
   car.add("boot.pull", "DoorHandle", [0, y, z - 0.029], ["black", "trim"], (m) => {
     m.box("black", [0, y, z - 0.019], [0.271, 0.048, 0.047]);
@@ -232,6 +247,7 @@ function doorHardware(car: Car, paint: Paint) {
       1,
     );
   }
+  if (!wiper) return;
   const pt = (u: number, h: number): V => {
     const [x, y, z] = pane(u, 0, h);
     return [x, y, z - 0.012];
@@ -257,13 +273,13 @@ function doorHardware(car: Car, paint: Paint) {
  * cards and arch humps continue to the bench, never across the open cabin. */
 function loadFloor(
   car: Car,
-  p: VazParameters,
+  p: LoadOptions,
   bay: { floor: number; rear: number; stop: number; paint: Paint },
 ) {
   const { floor, rear, stop, paint } = bay;
   const { d } = car;
   const length = stop - rear;
-  const rake = wagonSurvey.rearRake / (d.end(-1, 0, 1)[1] - d.floor);
+  const rake = (d.survey?.rearRake ?? wagonSurvey.rearRake) / (d.end(-1, 0, 1)[1] - d.floor);
   // Keep the luggage deck level and the back of the side liners inside
   // the fixed raked jamb. The front edges still terminate at the seat.
   const liner = (

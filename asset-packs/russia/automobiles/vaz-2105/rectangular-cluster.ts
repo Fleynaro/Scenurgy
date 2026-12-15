@@ -119,7 +119,7 @@ function printScale(m: Pen, centre: V, label: string) {
  * @param r - Gauge radius. @param angle - Static needle angle clockwise from vertical.
  * @returns Nothing. Paint the scale in the dial plane as two triangles per
  * mark rather than modelling every printed division as a tiny cylinder. */
-function dial(car: Car, name: string, x: number, y: number, r: number, angle: number) {
+export function dial(car: Car, name: string, x: number, y: number, r: number, angle: number) {
   const large = r > 0.04;
   car.add(
     cluster + "." + name,

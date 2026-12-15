@@ -41,9 +41,9 @@ export function impactClosures(manifest: MechanismManifest | undefined, car: Car
       half: [0.84 * d.half, 0.43 * car.p.height, 0.12 + sweep * 0.5],
       yield: 0.22,
       fold: lift ? 0 : 0.72,
-      // A full-height hatch latches at the bumper, not at the glass sill.
+      // A hatch or dropped lid latches on its rear face, not its top sheet.
       latch:
-        lift && d.survey?.liftgate
+        end < 0 && d.survey?.liftgate
           ? d.end(end, 0, d.survey.liftgate.sill)
           : deck(
               car,

@@ -13,7 +13,7 @@ import type { VazParameters } from "./parameters";
  * @returns Nothing. Stroke and pivot use the same axis as the drive and hand IK.
  * Every moving spoke, horn pad and rim surface has the same steering owner. */
 export function instruments(car: Car, p: VazParameters) {
-  const { hub, up, axis, radius, part } = steeringColumn(car);
+  const { hub, up, axis } = steeringColumn(car);
   const { belt } = car.d;
   const { floor } = previewCabinDatums(car.d);
   const wheel = (x: number, y: number, t: number): V => [
@@ -28,96 +28,7 @@ export function instruments(car: Car, p: VazParameters) {
     m.box("black", [0, height + 0.044, 0.853], [1.349, 0.044, 0.269]);
     m.rod("black", wheel(0, 0, 0.022), wheel(0, 0, 0.431), 0.047, 12);
   });
-  car.add(part, "SteeringWheel", hub, ["black", "dash", "trim"], (m) => {
-    const n = curveSamples(m, [18, 28, 44, 64], [10, 14, 18, 24], 10);
-    const tube = curveSamples(m, [5, 6, 8, 12], [4, 5, 6, 6], 4);
-    // A connected torus avoids disconnected mitres on a close cockpit shot.
-    const ring = (i: number, j: number): V => {
-      const a = (2 * Math.PI * i) / n,
-        b = (2 * Math.PI * j) / tube;
-      const r = radius + 0.012 * Math.cos(b);
-      return wheel(Math.cos(a) * r, Math.sin(a) * r, 0.012 * Math.sin(b));
-    };
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < tube; j++) {
-        const a = (2 * Math.PI * (i + 0.5)) / n,
-          b = (2 * Math.PI * (j + 0.5)) / tube;
-        const out: V = [
-          Math.cos(a) * Math.cos(b),
-          Math.sin(a) * Math.cos(b) * up[1] + Math.sin(b) * axis[1],
-          Math.sin(a) * Math.cos(b) * up[2] + Math.sin(b) * axis[2],
-        ];
-        m.face("black", out, ring(i, j), ring(i + 1, j), ring(i + 1, j + 1), ring(i, j + 1));
-      }
-    if (p.steeringSpokes === "bar") {
-      // Long polished horn bar on a wire wheel: keep the whole moulding,
-      // including its bright perimeter, in the live steering pivot.
-      const n = Math.max(
-        8,
-        Math.floor(curveSamples(m, [12, 20, 28, 36], [8, 12, 12, 16], 8) / 4) * 4,
-      );
-      loft(
-        m,
-        n,
-        false,
-        0.47,
-        (x, y, t) => wheel(x * radius * 0.97, y * 0.029 + Math.abs(x) * 0.012, t),
-        [-0.017, 0, "black"],
-        [
-          [-0.017, 0.87, "black"],
-          [-0.014, 0.89, "trim"],
-          [-0.012, 1, "trim"],
-          [0.008, 1, "black"],
-          [0.032, 0.86, "black"],
-          [0.034, 0, "black"],
-        ],
-      );
-      m.rod("trim", wheel(0, 0, -0.016), wheel(0, 0, -0.021), 0.019, n);
-      m.rod("black", wheel(0, 0, -0.021), wheel(0, 0, -0.023), 0.016, n);
-      return;
-    }
-    if (p.steeringSpokes === "padded") {
-      paddedHub(m, wheel);
-      return;
-    }
-    const sport = p.steeringSpokes === "sport";
-    for (const sign of [-1, 1]) {
-      m.rod(
-        sport ? "trim" : "black",
-        wheel(sign * 0.047, 0, 0.023),
-        wheel(sign * 0.158, 0.024, 0),
-        0.014,
-        8,
-      );
-      if (p.steeringSpokes === "four")
-        m.rod(
-          "black",
-          wheel(sign * 0.045, -0.012, 0.024),
-          wheel(sign * 0.131, -0.093, 0),
-          0.012,
-          8,
-        );
-    }
-    if (sport) m.rod("trim", wheel(0, -0.025, 0.021), wheel(0, -0.156, 0), 0.013, 7);
-    loft(
-      m,
-      Math.max(8, Math.floor(n / 4) * 4),
-      false,
-      sport ? 1 : 0.42,
-      (x, y, t) => wheel(x * (sport ? 0.042 : 0.086), y * 0.041, t),
-      [-0.021, 0, "dash"],
-      [
-        [-0.021, 0.87, "dash"],
-        [-0.011, 1, "black"],
-        [0.036, 0.96, "black"],
-        [0.051, 0, "black"],
-      ],
-    );
-    if (m.level === 0) {
-      m.rod("trim", wheel(0, 0, -0.022), wheel(0, 0, -0.024), 0.014, 18);
-      m.rod("black", wheel(0, 0, -0.024), wheel(0, 0, -0.025), 0.011, 18);
-    }
-  });
+  steeringRing(car, p);
   const cx = hub[0];
   if (p.gaugeLayout === "rectangular") rectangularCluster(car, p);
   else {
@@ -446,4 +357,108 @@ export function instruments(car: Car, p: VazParameters) {
       },
       0,
     );
+}
+
+/** @param car - Vehicle supplying the live column and arm IK hub.
+ * @param p - Spoke furniture. @returns Nothing.
+ * The dash shape is not a steering pivot: reuse the connected rim and
+ * horn pad independently of the cluster, visor or centre stack. */
+export function steeringRing(car: Car, p: Pick<VazParameters, "steeringSpokes">) {
+  const { hub, up, axis, part, radius } = steeringColumn(car);
+  const wheel = (x: number, y: number, t: number): V => [
+    hub[0] + x,
+    hub[1] + up[1] * y + axis[1] * t,
+    hub[2] + up[2] * y + axis[2] * t,
+  ];
+
+  car.add(part, "SteeringWheel", hub, ["black", "dash", "trim"], (m) => {
+    const n = curveSamples(m, [18, 28, 44, 64], [10, 14, 18, 24], 10);
+    const tube = curveSamples(m, [5, 6, 8, 12], [4, 5, 6, 6], 4);
+    // A connected torus avoids disconnected mitres on a close cockpit shot.
+    const ring = (i: number, j: number): V => {
+      const a = (2 * Math.PI * i) / n,
+        b = (2 * Math.PI * j) / tube;
+      const r = radius + 0.012 * Math.cos(b);
+      return wheel(Math.cos(a) * r, Math.sin(a) * r, 0.012 * Math.sin(b));
+    };
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < tube; j++) {
+        const a = (2 * Math.PI * (i + 0.5)) / n,
+          b = (2 * Math.PI * (j + 0.5)) / tube;
+        const out: V = [
+          Math.cos(a) * Math.cos(b),
+          Math.sin(a) * Math.cos(b) * up[1] + Math.sin(b) * axis[1],
+          Math.sin(a) * Math.cos(b) * up[2] + Math.sin(b) * axis[2],
+        ];
+        m.face("black", out, ring(i, j), ring(i + 1, j), ring(i + 1, j + 1), ring(i, j + 1));
+      }
+    if (p.steeringSpokes === "bar") {
+      // Long polished horn bar on a wire wheel: keep the whole moulding,
+      // including its bright perimeter, in the live steering pivot.
+      const n = Math.max(
+        8,
+        Math.floor(curveSamples(m, [12, 20, 28, 36], [8, 12, 12, 16], 8) / 4) * 4,
+      );
+      loft(
+        m,
+        n,
+        false,
+        0.47,
+        (x, y, t) => wheel(x * radius * 0.97, y * 0.029 + Math.abs(x) * 0.012, t),
+        [-0.017, 0, "black"],
+        [
+          [-0.017, 0.87, "black"],
+          [-0.014, 0.89, "trim"],
+          [-0.012, 1, "trim"],
+          [0.008, 1, "black"],
+          [0.032, 0.86, "black"],
+          [0.034, 0, "black"],
+        ],
+      );
+      m.rod("trim", wheel(0, 0, -0.016), wheel(0, 0, -0.021), 0.019, n);
+      m.rod("black", wheel(0, 0, -0.021), wheel(0, 0, -0.023), 0.016, n);
+      return;
+    }
+    if (p.steeringSpokes === "padded") {
+      paddedHub(m, wheel);
+      return;
+    }
+    const sport = p.steeringSpokes === "sport";
+    for (const sign of [-1, 1]) {
+      m.rod(
+        sport ? "trim" : "black",
+        wheel(sign * 0.047, 0, 0.023),
+        wheel(sign * 0.158, 0.024, 0),
+        0.014,
+        8,
+      );
+      if (p.steeringSpokes === "four")
+        m.rod(
+          "black",
+          wheel(sign * 0.045, -0.012, 0.024),
+          wheel(sign * 0.131, -0.093, 0),
+          0.012,
+          8,
+        );
+    }
+    if (sport) m.rod("trim", wheel(0, -0.025, 0.021), wheel(0, -0.156, 0), 0.013, 7);
+    loft(
+      m,
+      Math.max(8, Math.floor(n / 4) * 4),
+      false,
+      sport ? 1 : 0.42,
+      (x, y, t) => wheel(x * (sport ? 0.042 : 0.086), y * 0.041, t),
+      [-0.021, 0, "dash"],
+      [
+        [-0.021, 0.87, "dash"],
+        [-0.011, 1, "black"],
+        [0.036, 0.96, "black"],
+        [0.051, 0, "black"],
+      ],
+    );
+    if (m.level === 0) {
+      m.rod("trim", wheel(0, 0, -0.022), wheel(0, 0, -0.024), 0.014, 18);
+      m.rod("black", wheel(0, 0, -0.024), wheel(0, 0, -0.025), 0.011, 18);
+    }
+  });
 }

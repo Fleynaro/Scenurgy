@@ -16,6 +16,21 @@ import type { VazParameters } from "./parameters";
  * @returns Nothing. The backrest and support are measured from the same
  * station as the IK ports, including the 120 mm effective cushion thickness. */
 export function furnish(car: Car, p: VazParameters) {
+  seatsAndDoors(car, p);
+  instruments(car, p);
+}
+
+/** @param car - Live canopy and running-gear frame.
+ * @param p - Upholstery and trim only. @returns Nothing.
+ * The front fascia and instruments vary between bodies but all seating
+ * geometry must stay on the frames already used by passenger IK. */
+export function seatsAndDoors(
+  car: Car,
+  p: Pick<
+    VazParameters,
+    "doorCards" | "pleats" | "seatPattern" | "bolsters" | "headrests" | "floorMats"
+  >,
+) {
   const { d } = car,
     at = glasshouse(car);
   const { floor, seat } = previewCabinDatums(d),
@@ -342,5 +357,4 @@ export function furnish(car: Car, p: VazParameters) {
       );
     }
   }
-  instruments(car, p);
 }

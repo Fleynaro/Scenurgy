@@ -211,7 +211,10 @@ export function powerUnit(car: Car, p: VazParameters) {
 /** @param car - Well behind the passenger cell. @param p - Removable equipment.
  * @returns Nothing. A vertical spare and strapped tank occupy the two side
  * recesses. The luggage floor is pressed sheet steel under optional carpet. */
-export function luggage(car: Car, p: VazParameters) {
+export function luggage(
+  car: Car,
+  p: Pick<VazParameters, "bootLining" | "bootMat" | "spareWheel" | "toolkit">,
+) {
   const lined = p.bootLining === "carpet";
   const { roof, floor, z, half, length } = well(car, -1, 0.85, lined ? "seat" : "body");
   const h = roof - floor;

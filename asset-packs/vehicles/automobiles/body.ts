@@ -46,7 +46,7 @@ function cuts(car: Car, articulated: boolean) {
   const { d, p } = car;
   if (articulated) {
     const bays = doorBays(car);
-    return [d.tail, ...bays.map((bay) => bay.from), beltStation(d, frontPost), d.nose];
+    return [d.tail, ...bays.map((bay) => bay.from), beltStation(d, frontPost(d)), d.nose];
   }
   const a = d.rearBase + 0.19 * (d.pillar - d.rearBase);
   const b = d.frontBase - 0.08 * (d.frontBase - d.pillar);
