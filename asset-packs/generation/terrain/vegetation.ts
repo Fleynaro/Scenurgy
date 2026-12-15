@@ -185,7 +185,7 @@ function* volunteer(
   // before evaluating the edge habitat or sampling its 2–5 plant centres.
   if (roll(":tufts") > 0.31 * density + 0.12) return;
   const soil = field.landscape.survey(p);
-  const chance = verges(map.seed, { ...p, ...soil }, input.contextAt(p));
+  const chance = verges(map.seed, { ...p, ...soil }, input.contextAt(p), "volunteer");
   if (!chance || roll(":cover") >= chance) return;
   const count = 2 + Math.floor(roll(":span") * 4),
     heading = roll(":heading") * 2 * Math.PI;

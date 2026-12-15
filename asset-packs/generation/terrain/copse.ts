@@ -2,10 +2,10 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Bounds, Instance, PageInput, XZ } from "../contracts";
 import { boundsOf, dice, PAGE_SIZE } from "../core/index";
 import { foliageMap } from "../core/foliage";
-import { expand, pointBounds, touches } from "../core/spatial";
+import { expand, featureWidth, pointBounds, touches } from "../core/spatial";
 import type { Approach } from "./access";
 import { outside, type LandSurface } from "./fields";
-import { edgeCover, exposed } from "./meadow";
+import { edgeCover, exposed, island } from "./meadow";
 
 // 28/128 cells per metre on the signed world lattice. The largest bush
 // always stays inside the owner: border jitter + reach < half-pitch.
@@ -16,7 +16,7 @@ const cells = 28,
   reach = 2.04;
 type Shade = readonly [number, number, number];
 
-/** @param input - Owner projection. @returns At most 3 habitats × 5
+/** @param input - Owner projection. @returns At most 4 habitats × 5
  * slopes per owner. The same mesh object (not just identical arrays) is
  * required by the Babylon resident's thin-instance grouping. Slopes are
  * local +Z, so a yaw into the fall line also rotates the whole bed. */
@@ -82,7 +82,8 @@ function nursery(input: PageInput) {
     };
     // Low sprawling willow, upright dogwood and tawny sedge fill
     // different heights without multiplying the number of materials.
-    const bush = kind === 2;
+    const low = kind === 3;
+    const bush = kind === 2 || low;
     const grass: Shade = kind === 0 ? [0.23, 0.31, 0.062] : [0.17, 0.28, 0.069];
     const brush: Shade = [0.18, 0.32, 0.115];
     const n = bush ? 43 : kind === 1 ? 38 : 35;
@@ -91,7 +92,7 @@ function nursery(input: PageInput) {
         r = Math.sqrt(roll());
       const x = 1.48 * r * Math.cos(a),
         z = 1.13 * r * Math.sin(a);
-      const height = (kind === 0 ? 0.2 : 0.28) + roll() * 0.39;
+      const height = low ? 0.12 + roll() * 0.14 : (kind === 0 ? 0.2 : 0.28) + roll() * 0.39;
       const size = 0.18 + roll() * 0.14;
       const bearing = roll() * Math.PI,
         tile = roll() < 0.45 ? 0 : 1;
@@ -103,7 +104,7 @@ function nursery(input: PageInput) {
         const angle = j * 2.4;
         const x = Math.cos(angle) * 0.79,
           z = Math.sin(angle) * 0.45;
-        const height = 0.62 + roll() * 0.98;
+        const height = low ? 0.34 + roll() * 0.24 : 0.62 + roll() * 0.98;
         if (!near && j % 2) continue;
         fan(x, z, angle + Math.PI / 2, 0.65, height, brush, 3);
         fan(x * 0.64, z * 0.64, angle, 0.62, height * 0.87, [0.29, 0.39, 0.104], 2);
@@ -188,7 +189,18 @@ export function undergrowth(
     x: bounds.min.x + PAGE_SIZE / 2,
     z: bounds.min.z + PAGE_SIZE / 2,
   });
-  if (Math.min(center.urban, center.settlement) <= -13 - PAGE_SIZE / Math.SQRT2) return [];
+  if (
+    Math.min(center.urban, center.settlement) <= -13 - PAGE_SIZE / Math.SQRT2 &&
+    // Soil probes intentionally truncate their road halo at 96 m.
+    // A diagonal page can still see a principal street at its far tip.
+    !map.features.some(
+      (f) =>
+        f.kind === "line" &&
+        (f.role === "tram" || (f.role === "road" && featureWidth(f) >= 17)) &&
+        touches(boundsOf(f.points), expand(bounds, 35 + featureWidth(f) / 2)),
+    )
+  )
+    return [];
   const wander = (i: number) => (i === 0 || i === cells - 1 ? 0.44 : 3.18);
   const stock = nursery(input);
   const out: Instance[] = [];
@@ -210,9 +222,14 @@ export function undergrowth(
         continue;
       const survey = field.landscape.survey(p);
       const d = Math.min(survey.urban, survey.settlement);
-      if (d <= -13 || d >= 90) continue;
+      const interior = d <= -13;
+      if (d >= 90 || (interior && (survey.major >= 35 || survey.road <= 6.5))) continue;
       const context = input.contextAt(p);
-      const weight = edgeCover(map.seed, { ...p, ...survey }, context);
+      const weight = (interior ? island : edgeCover)(map.seed, { ...p, ...survey }, context);
+      // Nothing on kerbs, approaches, tram stops, existing courtyards or
+      // civic lots: their full signed reservations were tested above.
+      // Keep another 1.8 m clear around those uses before any understory.
+      if (interior && (!weight || blockers(expand(footprint, 1.8)).length)) continue;
       if (
         !weight ||
         roll("meadow") >=
@@ -223,8 +240,15 @@ export function undergrowth(
         continue;
       const grade = orient(p, field, roll("wind") * Math.PI * 2);
       if (!grade) continue;
-      const brush = roll("bush") < Math.min(0.68, weight * 1.5);
-      const kind = brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
+      // Interior beds get a separate low stock, not 1.6 m thorn
+      // bushes on the sight line. Their outermost grass tips remain
+      // below 60 cm. An open inspection route remains beside each plot.
+      // The inner swale carries only short grasses. Low shrubs sit
+      // farther back, never on the inspection/maintenance side. Keep the
+      // same planted parcel and the same inspection gaps on Mid.
+      const swale = interior && survey.major < 13;
+      const brush = !swale && roll("bush") < Math.min(0.68, weight * 1.5);
+      const kind = interior ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
       const meshes = stock(kind, grade.slope);
       out.push({
         id,
@@ -233,7 +257,7 @@ export function undergrowth(
         classId: "grass",
         providerId: "generation:edge-flora",
         meshes,
-        params: { brush },
+        params: { brush, ...(interior && { habitat: swale ? "swale" : "island" }) },
       });
     }
   }

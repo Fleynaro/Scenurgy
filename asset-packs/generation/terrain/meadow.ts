@@ -1,14 +1,58 @@
 import type { Context, XZ } from "../contracts";
 import { fade, noise, type Knot } from "./fields";
 
+type Site = XZ &
+  Pick<
+    Knot,
+    "road" | "sea" | "wet" | "urban" | "settlement" | "major" | "field"
+  >;
+
+/** @param seed - Planting district seed. @param p - Distances to the
+ * nearest physical kerb and principal route in world metres. @param context -
+ * Authored development. @returns A planted mineral-to-grass transition
+ * behind a main road, never a uniformly green strip along every kerb. */
+export function island(seed: number, p: Site, context?: Context): number {
+  if (
+    p.major >= 35 ||
+    p.road <= 6.5 ||
+    p.urban >= -13 ||
+    p.sea <= 35 ||
+    p.wet <= 4 ||
+    p.field <= 0 ||
+    context?.era === "medieval" ||
+    (context?.density ?? 0.6) < 0.52 ||
+    context?.urbanDetail === 0
+  )
+    return 0;
+  // A continuous public hard shoulder runs inside the first 6.5 m.
+  // Open cross-routes break the longer beds into non-uniform sections;
+  // do not lay a green strip across the whole town or around every road.
+  const clear = (1 - fade(p.road - 6.5, 4.5)) * fade(p.major - 21, 14);
+  const path = Math.abs(noise(seed ^ 8153, p.x, p.z, 36) - 0.15);
+  const openings = 1 - fade(path - 0.065, 0.12);
+  const rhythm =
+    noise(seed ^ 6817, p.x, p.z, 27) + 0.27 * noise(seed ^ 1281, p.x, p.z, 9);
+  return (
+    clear *
+    openings *
+    (0.23 + 0.75 * fade(0.49 - rhythm, 0.94)) *
+    (1 - fade(-p.urban - 13, 12)) *
+    (context?.urbanDetail ?? 1)
+  );
+}
+
 /** @param seed - Terrain seed. @param p - Same survey used for the land shade.
  * @param context - Local urban detail and global climate, if authored.
+ * @param channel - Painted ground follows both natural tufts and tended
+ * islands. A stock volunteer must not be requested again just because
+ * the ground beneath an already furnished shrub bed became greener.
  * @returns A continuous, signed, non-uniform habitat rather than new
  * reservations. Street and parcel claims always outrank volunteer planting. */
 export function verges(
   seed: number,
-  p: XZ & Pick<Knot, "road" | "sea" | "wet" | "urban" | "settlement">,
+  p: Site,
   context?: Context,
+  channel: "soil" | "volunteer" = "soil",
 ): number {
   if (
     p.road < 2.5 ||
@@ -23,11 +67,12 @@ export function verges(
   if (!town) return 0;
   const seedbed =
     noise(seed ^ 3153, p.x, p.z, 19) + 0.46 * noise(seed ^ 187, p.x, p.z, 7);
-  return (
+  return Math.max(
+    channel === "soil" ? island(seed, p, context) : 0,
     town *
-    (context?.urbanDetail ?? 1) *
-    (1 - fade(p.road - 2.5, 5)) *
-    Math.max(0.8 * shore, fade(0.24 - seedbed, 0.49))
+      (context?.urbanDetail ?? 1) *
+      (1 - fade(p.road - 2.5, 5)) *
+      Math.max(0.8 * shore, fade(0.24 - seedbed, 0.49)),
   );
 }
 
