@@ -12,7 +12,7 @@ import { allocate } from "./projection";
 import { roadY } from "./district";
 
 type Quad = readonly [XZ, XZ, XZ, XZ];
-type Clearance = (
+export type FrontageClearance = (
   d: District,
   q: Quad,
   loop: readonly XZ[],
@@ -66,11 +66,14 @@ export function waysides(
   fronts: ReadonlyMap<RoadPiece, District>,
   input: PageInput,
   surface: Surface,
-  clear: Clearance,
+  clear: FrontageClearance,
   estateFeeders: ReadonlySet<RoadPiece> = new Set(),
 ): Parcel[] {
   const nearby = spatialIndex(plots.map((p) => ({ bounds: p.bounds, value: p })));
   const demand = expand(input.bounds, 32);
+  // The public companion walk needs the actual earlier deeds on both
+  // sides of a page seam, even when the home itself is not in the viewport.
+  const estateSurvey = estateFeeders.size ? expand(input.bounds, 64) : demand;
   const choices: Parcel[] = [];
   const reclaimed = new Set<Parcel>();
   for (const [piece, d] of fronts) {
@@ -149,7 +152,7 @@ export function waysides(
           const center = offset(front, yaw, 0, -full / 2);
           const loop = corners(center, yaw, width, full),
             bounds = boundsOf(loop);
-          if (!touches(bounds, demand)) continue;
+          if (!touches(bounds, estate ? estateSurvey : demand)) continue;
           if (estate && (
             [...loop, center].some((p) => {
               const c = input.contextAt(p);
@@ -216,7 +219,7 @@ export function waysides(
             village: false,
             court: false,
             exposed: false,
-            ...(estate && { townGrain: "estate" as const }),
+            ...(estate && { townGrain: "estate" as const, estateFeeder: true as const }),
             ...(bench && { bench }),
           };
           if (nearby(expand(bounds, 0.2)).some((other) => conflict(lot, other))) continue;

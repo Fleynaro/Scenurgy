@@ -85,6 +85,19 @@ bay, never an entrance passage. Tight plots keep plain public paving.
 Play pairs use a separately reserved clear plot, not the carriageway.
 The walk is pedestrian access, not a simulated motor lane.
 
+A previously unleased void may acquire one small public garden alongside
+a recovered estate feeder. The two roads do not become a formal square:
+a narrow path starts at the measured outside edge of the retained
+sidewalk and ends in a small shaded turnout, leaving the rest of the
+ground unbuilt. The signed site must be entirely at grade, on dry land,
+clear of every earlier allocation (including play and river terraces),
+and inside the same contemporary housing district. No permissive fallback
+places vegetation or pavement on an isolated or protected pocket.
+The court is shaped by a few tall, unequal deciduous crowns and a wooden
+seat, following the approach-and-shade logic of real district renewals
+such as [Naberezhnye Chelny](https://nabchelny.ru/news/59568), rather than
+a decorative mirrored avenue. A smaller or divided lease is left as is.
+
 ## Verification
 
 Run `tests/integration/vector/regional-stock.test.ts` and

@@ -6,6 +6,7 @@ import { openUse } from "./garden";
 import { connectWalk, type WalkLink } from "./club";
 import { riverside, type Embankment } from "./riverside";
 import { waysides } from "./wayside";
+import { estateGardens } from "./estate-garden";
 import { ribbon } from "./ribbon";
 import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
 import { boundsOf, dice } from "../core";
@@ -25,6 +26,10 @@ type Plan = ReturnType<typeof streets>;
 export interface Parcel {
   /** Weak prior from the same signed town graph, never an authored axis. */
   readonly townGrain?: TownGrain;
+  /** A civic walk can use this bank's measured retained sidewalk. */
+  readonly estateFeeder?: true;
+  /** Unbuilt public land with one certified entrance, no building options. */
+  readonly estateGarden?: true;
   /** An existing café on the same public walk as an approved beach link. */
   readonly guestAccess?: boolean;
   /** Surveyed joint between lower and upper shelves or a graded row lease. */
@@ -571,10 +576,14 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   if (!plan.fronts.size) return riverside(admitted, plan, input, surface);
   const view = expand(input.bounds, 32);
   const additions = waysides(admitted, plan.fronts, input, surface, clear, plan.estateFeeders);
-  return riverside(
-    admitted.filter((p) => touches(view, p.bounds)).concat(additions),
+  const placed = riverside(
+    admitted.concat(additions).filter((p) => touches(view, p.bounds)),
     plan,
     input,
     surface,
   );
+  // Retain the full clearance survey but return only current-page land.
+  // Including river stock as a blocker preserves its prior priority.
+  const survey = admitted.concat(additions, placed.filter((p) => p.bank !== undefined));
+  return placed.concat(estateGardens(survey, plan.fronts, plan.estateFeeders, input, surface, clear));
 }
