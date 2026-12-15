@@ -13,7 +13,9 @@ export function plateMount(car: Car, end: number) {
   const w = Math.min(0.474, 0.536 * car.d.half, 0.92 * height);
   const h = w / 4.7;
   const row = car.d.survey?.plateFractions?.[end === 1 ? 0 : 1] ?? (end === 1 ? 0.429 : 0.47);
-  const [x, y, z] = p.at(0, row, 54);
+  // A recessed plate mounts against the stamped boss instead of
+  // projecting past its surrounding steel. The damage proxy follows.
+  const [x, y, z] = p.at(0, row, end < 0 && car.d.survey?.rearPress?.recess ? 16 : 54);
   return {
     x,
     y,

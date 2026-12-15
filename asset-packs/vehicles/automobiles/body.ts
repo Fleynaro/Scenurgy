@@ -1,6 +1,6 @@
 import { deck, painted, patch, run, side, stripe } from "./coachwork";
 import type { Car, V, Paint, Pen } from "./mesh";
-import { mix, clamp } from "./layout";
+import { mix, clamp, type Valance } from "./layout";
 import { previewCabinDatums } from "./layout";
 import {
   beltStation,
@@ -97,6 +97,17 @@ const heights = (level: number) =>
     : level === 1
       ? [0, 0.13, 0.26, 0.5, 0.72, 0.89, 1]
       : [0, 0.18, 0.57, 0.88, 1];
+/** @param m - Active tessellation. @param press - Optional hem and lamp rebate.
+ * @returns Normalised rows. Retain shared knots on the
+ * stationary quarter and the end sheet even when the rest simplifies. */
+function apronRows(m: Pen, press?: Valance) {
+  const rows = heights(m.level);
+  if (!press) return rows;
+  for (const row of press.recess ? [0.092, 0.32, 0.5, 0.556, 0.862, 0.926] : [0.092, 0.32])
+    if (!rows.some((v) => Math.abs(v - row) < 0.009)) rows.push(row);
+  return rows.sort((a, b) => a - b);
+}
+
 /** @param car - Current appearance. @param m - Representation.
  * @returns Shared X cuts across the end face, lid and closing belly pan.
  * Include the graphics edges to retain clean stripe widths at all levels. */
@@ -165,8 +176,9 @@ function lids(car: Car, end: number, service?: ServiceSettings) {
     cap(0, 0.5),
     ["body", "accent", "black"],
     (m) => {
+      const rows = apronRows(m, front ? d.survey?.frontPress : d.survey?.rearPress);
       pairs(widths(car, m), (x, r) => {
-        pairs(heights(m.level), (a, b) => {
+        pairs(rows, (a, b) => {
           const coat =
             painted(car, (x + r) / 2) || (p.livery === "lower" && b <= 0.3)
               ? "accent"
@@ -367,9 +379,13 @@ function panels(car: Car, sign: number, prefix: string, articulated: boolean) {
       ["body", "accent", "black", "rubber"],
       (m) => {
         const knots = spans(m);
+        const rows = apronRows(
+          m,
+          door ? undefined : front ? d.survey?.frontPress : d.survey?.rearPress,
+        );
         pairs(knots, (a, b) => {
           const center = (a + b) / 2;
-          pairs(heights(m.level), (l, r) => {
+          pairs(rows, (l, r) => {
             const x = vAt(a, l),
               y = vAt(a, r),
               u = vAt(b, l),
@@ -579,23 +595,38 @@ export function body(car: Car, service?: ServiceSettings) {
           if (r[1] - d.floor > 1e-6) m.face("void", n, at(a, d.floor), at(b, d.floor), r);
           return;
         }
-        const wrap = (z: number): V => [s * inner, d.floor, side(car, s, z, 0)[2]];
-        m.face("plastic", [0, -1, 0], wrap(a), wrap(b), side(car, s, b, 0), side(car, s, a, 0));
+        const l = side(car, s, a, 0),
+          r = side(car, s, b, 0);
+        const wrap = (p: V): V => [s * inner, p[1], p[2]];
+        m.face("plastic", [0, -1, 0], wrap(l), wrap(r), r, l);
       });
     }
-    const endZ = side(car, 1, d.nose, 0)[2];
-    m.face(
-      "plastic",
-      [0, -1, 0],
-      [-inner, d.floor, -endZ],
-      [inner, d.floor, -endZ],
-      [inner, d.floor, endZ],
-      [-inner, d.floor, endZ],
-    );
+    // Keep the flat cabin floor. Beyond the wheel wells the undertray
+    // rises with the sills, then closes against the rounded end sheet.
+    // The central and lateral strips use the same terminal chord so
+    // there is no horizontal pan poking through under a raised corner.
+    const plate = (a: V, b: V) => {
+      m.face(
+        "plastic",
+        [0, -1, 0],
+        [-inner, a[1], a[2]],
+        [inner, a[1], a[2]],
+        [inner, b[1], b[2]],
+        [-inner, b[1], b[2]],
+      );
+    };
+    const rear = side(car, 1, d.tail, 0),
+      front = side(car, 1, d.nose, 0);
+    const aft: V = d.survey?.rearPress ? [0, d.floor, d.rear - d.r - d.gap - 0.005] : rear;
+    const fore: V = d.survey?.frontPress ? [0, d.floor, d.front + d.r + d.gap + 0.005] : front;
+    if (d.survey?.rearPress) plate(rear, aft);
+    plate(aft, fore);
+    if (d.survey?.frontPress) plate(fore, front);
     // Fan the two curved end strips down to the straight belly. At the
     // outermost corner the two profiles meet so the last cell loses an edge.
     for (const end of [-1, 1]) {
-      const underside = (u: number): V => [d.end(end, u, 0)[0], d.floor, end * endZ];
+      const hem = end < 0 ? rear : front;
+      const underside = (u: number): V => [d.end(end, u, 0)[0], hem[1], hem[2]];
       const n: V = [0, -1, 0];
       pairs(widths(car, m), (u, r) => {
         if (u !== -1) m.face("plastic", n, underside(u), d.end(end, u, 0), underside(r));

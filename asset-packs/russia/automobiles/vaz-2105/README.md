@@ -25,7 +25,18 @@ the hinge; the lower return remains with the grille. Door mouldings and
 window dividers travel with their respective doors, and each wheel cover
 inherits its own hub's steer, roll and suspension motion.
 
+### VAZ-2105
+
+The front chin and rear apron roll inward below the bumpers. The outer
+wings meet those hems at both ends; the central floor rises with the wings
+outside the wheel openings. The [rectangular rear lamps](pressed-trim.ts)
+and registration plate sit in a common recess. This treatment follows
+the selected shell and lamp stock, not a preset ID. The optional splitter
+retains its low mounting sheet, and the estate keeps its own tailgate.
+
 ![Factory ruby car in the shared Babylon road studio](front.jpg)
+![Left rear view showing the turned apron, bumper returns and exhaust](2105-rear.jpg)
+![Right rear view of the Ochre saloon](2105-ochre.jpg)
 ![Left-hand driver compartment with both left doors open](saloon.jpg)
 ![Front-hinged bonnet opened with the Gallery control](engine.jpg)
 ![Boot open with spare and strapped tank](boot.jpg)
@@ -222,9 +233,9 @@ Its maximum geometry allowance is 84 bytes per triangle, from three separate
 position/normal vertices and three 32-bit indices. Actual painted groups use
 shared quad corners and 16-bit indices where possible.
 
-Original VAZ-2105 front, cabin and bare boot: Ruby, seed 2105, Near, Geometry Ultra, material HD, shared
+VAZ-2105 front, cabin and bare boot: Ruby, seed 2105, Near, Geometry Ultra, material HD, shared
 studio light at intensity 1 with context enabled. Babylon / Chromium 134
-SwiftShader at 1024 × 576. To reproduce, open the card as above. Keep all
+SwiftShader (original cabin frame at 1024 × 576). To reproduce, open the card as above. Keep all
 doors closed for the body. For the new engine view use a black cam cover,
 `strutBrace=true`, secondary #f0aa0d and **Interact → Hood** at 100%.
 Set both front and rear left doors to 100% for the cabin, or open only the
@@ -235,12 +246,15 @@ trunk for the luggage photograph. The camera tuple is eye XYZ, target XYZ (metre
 - Cabin: `[1.763, 1.153, -0.045, -0.153, 0.722, 0.159, 0.779]`.
 - Boot: `[0.965, 2.02, -2.869, 0, 0.73, -1.7, 0.541]`.
 
-The new images (engine and other three models) use the same stage, light,
-Near / Ultra geometry and HD materials, at 944 × 531. Source: live Models
-provider and Babylon framebuffer. Camera poses and overrides:
+All shots use the live Models provider and Babylon framebuffer with the
+same stage, Near / Ultra geometry and HD materials. Updated saloon exteriors
+and open boots use 1152 × 648; the engine, 2106/2107 interiors and estate
+retain their previous capture settings. Camera poses and overrides:
 
 | Preset | View | Eye, target, FOV | Additional interaction |
 |---|---|---|---|
+| Ruby | Left rear | `3.77 .595 -5.68; 0 .738 -.416; .401` | closed |
+| Ochre | Right rear | `-4.44 .46 -5.73; 0 .716 -.237; .364` | closed |
 | Ruby | Engine, see above | same as above | Hood 100% |
 | Шампань | Front | `4.14 1.931 5.626; 0 .72 .19; .489` | closed |
 | Шампань | Cockpit | `.125 1.152 -.071; .064 .86 .74; .925` | closed |
@@ -252,11 +266,14 @@ provider and Babylon framebuffer. Camera poses and overrides:
 | Универсал | Cargo | `.651 1.108 -3.012; 0 .874 -1.70; .805` | Trunk 100% |
 | All three | Rear | `4.514 1.86 -5.28; 0 .72 -.18; .424` | closed |
 
-Rendered triangle counts at these settings: 70,076 (Шампань), 63,734
-(Белая), 59,110 (Универсал), 61,568 (Ruby with brace). Motion domains
+Rendered triangle counts at these settings: 64,164 (stock Ruby),
+63,188 (Ochre), 71,092 (Шампань), 64,750 (Белая). Motion domains
 can share vertex buffers. Do not sum per-domain vertex counts as if
 each domain was a separate allocation. Texture residency, full GPU frame
 cost and mobile throughput were not measured.
 
+The [valance checks](../../../../tests/integration/assets/russia-valance.test.ts)
+compare actual fender, end sheet and undertray vertices across Near, Mid
+and Far. Separate rays verify the optics, plates, recess and spoiler.
 Run the focused provider fixtures with
-`npx vitest run tests/integration/assets/russia-vaz.test.ts tests/integration/assets/russia-vaz-cabin.test.ts tests/integration/assets/russia-vaz-engine.test.ts tests/integration/assets/russia-wagon.test.ts`.
+`npx vitest run tests/integration/assets/russia-vaz.test.ts tests/integration/assets/russia-vaz-cabin.test.ts tests/integration/assets/russia-vaz-engine.test.ts tests/integration/assets/russia-wagon.test.ts tests/integration/assets/russia-valance.test.ts`.

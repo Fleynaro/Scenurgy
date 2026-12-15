@@ -78,7 +78,15 @@ export function platform(p: VazParameters, seed: number) {
     pillar: -0.057,
     belt: 0.927 + lift,
     frontDrop: 0.074,
-    rearDrop: 0.071,
+    rearDrop: p.bodyStyle === "wagon" ? 0.071 : 0.035,
+    // The boot floor climbs behind the rear wheels. Only the rectangular
+    // light bank shares the deep transverse stamping with the rear plate.
+    ...(p.bodyStyle === "sedan" && {
+      // A fitted air dam replaces the factory chin. Keep its original
+      // sheet and mounts; do not shorten the optional spoiler itself.
+      ...(!p.splitter && { frontPress: { rise: 0.061, tuck: 0.038 } }),
+      rearPress: { rise: 0.102, tuck: 0.123, recess: p.tailLenses === "blocks" ? 0.031 : 0 },
+    }),
     quarter: false,
     leftX: 1,
     frontHinged: true,
@@ -87,7 +95,11 @@ export function platform(p: VazParameters, seed: number) {
     contrastBonnet: p.contrastBonnet,
     plateFractions: [
       p.bumperSection === "rolled" ? 0.13 : 0.165,
-      p.tailLenses === "inset" ? 0.665 : 0.681,
+      p.tailLenses === "inset"
+        ? 0.665
+        : p.bodyStyle === "sedan" && p.tailLenses === "blocks"
+          ? 0.636
+          : 0.681,
     ],
     ...(p.bodyStyle === "wagon" && wagonSurvey),
   });
