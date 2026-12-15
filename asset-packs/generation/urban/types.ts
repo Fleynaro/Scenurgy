@@ -25,6 +25,8 @@ export interface StreetLink {
   /** Trunk: through road. Ramp: one-way transfer from `from` to `to`.
    * Neither admits a sidewalk; an unmarked local street is not a ramp. */
   readonly use?: "trunk" | "ramp";
+  /** A surveyed crossing at this outward arm’s trimmed junction end. */
+  readonly crossing?: true;
   /** Signed change in heading along the arc, in degrees. */
   readonly bend?: number;
   /** Present only for a physically supported elevated run. */

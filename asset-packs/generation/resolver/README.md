@@ -23,3 +23,11 @@ For shapes with LOD-dependent footprints, declare `Provider.variableFootprint: t
 - [Exterior fittings](furnishings.ts) expose native IDs from [streetscape](../../streetscape/README.md) (including `bench` for waiting seats), [public space](../../public-space/README.md), [rural stock](../../rural-stock/README.md), [utilities](../../utilities/README.md) and [transit fixtures](../../transit-fixtures/README.md). Independent wear, polish, arch and emission controls respond only when declared. The 2 × 3 m `entry-apron` uses a native [settlement slab](../../settlement/infrastructure/entry-apron.ts) and [base](../../base/README.md) bevelled nosing. Physical placement remains the caller’s responsibility.
 
 [Catalog tests](../../../tests/unit/vector-catalog.test.ts) project every registered exterior offer at all tiers, compare native surfaces under style changes and check transferred-template recovery. Babylon and page-level evidence belongs to the generator’s integration tests. Per-offer success does not assert that every fixture is appropriate in every scene.
+
+Automatic frontage requests carry an optional [streetside role](streetside.ts):
+a local street, avenue, square, rural edge, boarding platform or junction.
+It selects a coherent family of materials and dimensions from stock, including
+continuous planked benches instead of waiting-room buckets. The role participates
+in template identity. Explicit stock parameters win; direct catalog requests
+without a street role retain their ordinary preset selection. The urban planner
+owns siting and clearance; this adapter only knows how to configure builders.

@@ -90,6 +90,9 @@ interface Survey {
   road: number;
   city: number;
   urban: number;
+  /** Signed distance tapered to the scale of each polygon before union. */
+  urbanity: number;
+  settlement: number;
   mountain: number;
   forest: number;
   field: number;
@@ -107,11 +110,21 @@ export class Landscape {
       .filter(
         (f): f is Area | Line => f.kind !== "point" && f.role !== "context" && f.role !== "cave",
       )
-      .map((f) => ({
-        f,
-        bounds: boundsOf(f.points),
-        margin: f.kind === "line" ? (f.width ?? (f.role === "road" ? 7 : 18)) / 2 : 0,
-      }));
+      .map((f) => {
+        const bounds = boundsOf(f.points);
+        // About one and a half blocks in a metropolis. Scale down at small
+        // sites so a compact centre is not all fringe. Never use page size.
+        const band = min(
+          146,
+          max(32, 0.23 * min(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)),
+        );
+        return {
+          f,
+          bounds,
+          band,
+          margin: f.kind === "line" ? (f.width ?? (f.role === "road" ? 7 : 18)) / 2 : 0,
+        };
+      });
   }
 
   /** @returns Signed metres for use in exact water/road queries and grading. */
@@ -120,10 +133,12 @@ export class Landscape {
       road = Infinity,
       city = Infinity,
       urban = Infinity,
+      settlement = Infinity,
+      urbanity = 0,
       mountain = Infinity,
       forest = Infinity,
       field = Infinity;
-    for (const { f, bounds, margin } of this.forms) {
+    for (const { f, bounds, margin, band } of this.forms) {
       const wetFeature = f.role === "lake" || f.role === "river";
       const lower = outside(p, bounds) - margin;
       // Interior polygons still require a winding test: zero distance to the
@@ -147,9 +162,14 @@ export class Landscape {
         case "district":
         case "city":
           urban = min(urban, d);
+          // Influence reaches a short way past the authored boundary.
+          // Terrain, voluntary infill and planting all read this same field.
+          // Mandatory pins and prescribed roads never pass through it.
+          urbanity = max(urbanity, fade(d + 0.82 * band, band));
           city = min(city, d);
           break;
         case "settlement":
+          settlement = min(settlement, d);
           city = min(city, d);
           break;
         case "road":
@@ -157,7 +177,7 @@ export class Landscape {
           break;
       }
     }
-    return { wet, road, city, urban, mountain, forest, field };
+    return { wet, road, city, urban, urbanity, settlement, mountain, forest, field };
   }
 
   /** @returns Metres above datum. Dry columns remain positive unless a wet
@@ -215,6 +235,8 @@ export class LandSurface implements Surface {
     readonly landscape: Landscape,
     readonly works: readonly Grading[] = [],
   ) {}
+
+  readonly urbanityAt = (p: XZ) => this.landscape.survey(p).urbanity;
 
   /** @param x - Global X on the four-metre lattice. @param z - Lattice Z.
    * @returns Float32-exact elevation reused by queries and native geometry. */

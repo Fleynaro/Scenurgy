@@ -46,6 +46,8 @@ export function createResolver(
       r.maxDepth,
       r.lod,
       r.reserveLods,
+      r.streetside,
+      r.frontage,
     ]);
     return cache(key, r, resolve);
   };

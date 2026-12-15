@@ -6,3 +6,12 @@ export { streetReservations, streets } from "./network";
 export { routeProviders } from "./provider";
 export { buildUrban } from "./build";
 export { Skyline } from "./skyline";
+
+/** Frontage and junction plans for checking clearances before building packets. */
+export { frontages } from "./frontage";
+export { clearWalk, doorHalfWidth, pockets } from "./pockets";
+export { directTraffic } from "./traffic";
+export { relative } from "./metric";
+export type { RoadPiece } from "./types";
+
+export { garden, openUse, groundUse, gardenStock, plans } from "./garden";

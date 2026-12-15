@@ -16,7 +16,7 @@ const controls = {
   places: count("Positions on spine", 4, 2, 10),
   vacancy: count("Unoccupied socket, 1-based (0 = none)", 0, 0, 10),
   width: range("Seat width", 0.45, 0.34, 0.74, 0.01, "m"),
-  gap: range("Side clearance", 0.11, 0.07, 0.38, 0.01, "m"),
+  gap: range("Side clearance (0 = continuous boards)", 0.11, 0, 0.38, 0.01, "m"),
   depth: range("Pan depth", 0.43, 0.31, 0.62, 0.01, "m"),
   height: range("Seat surface", 0.45, 0.36, 0.72, 0.01, "m"),
   lip: range("Waterfall drop", 0.051, 0, 0.11, 0.001, "m"),
@@ -85,9 +85,77 @@ class WaitingSeatsBuilder {
         );
       }
     }
+    // At zero gap a common seat deck and back run across adjacent sockets.
+    // Preserve individual access points and split the boards round a vacancy.
+    // Thin under-rails run to the edges, carrying even the outermost slats.
+    if (!p.gap) {
+      for (let first = 0; first < p.places; ) {
+        if (first + 1 === p.vacancy) {
+          first++;
+          continue;
+        }
+        const end = p.vacancy > first && p.vacancy <= p.places ? p.vacancy - 1 : p.places;
+        const group = "deck." + String(first);
+        const mid = ((first + end) * step) / 2 - total / 2;
+        const span = (end - first) * step - 0.06;
+        const pitch = p.depth / 5;
+        for (let j = 0; j < 5; j++)
+          w.box(
+            group,
+            "seat",
+            String(j),
+            p.shell,
+            [mid, y, (j - 2) * pitch],
+            [span, gauge, pitch * 0.88],
+          );
+        // Sweep in the YZ plane. Keeping the longitudinal axis at +X makes
+        // the slat width independent of recline, including an upright back.
+        const rear = (t: number, x: number, setback: number): V => [
+          x,
+          y + t * p.back,
+          -half - setback - t * p.back * Math.tan(degree),
+        ];
+        if (p.back)
+          for (let j = 0; j < p.slats; j++)
+            w.rod(
+              group,
+              "back",
+              String(j),
+              p.shell,
+              rear(j / p.slats, mid, 0),
+              rear((j + 1 - p.open) / p.slats, mid, 0),
+              [gauge / 2, span / 2],
+              { angle: -Math.PI / 2 },
+              false,
+            );
+        for (let i = first; i < end; i++) {
+          const x = (i + 0.5) * step - total / 2;
+          w.datum("chair." + String(i), [x, h, 0]);
+          w.box(
+            group,
+            "saddle",
+            String(i),
+            "metal",
+            [x, h - gauge - 0.032, -0.025],
+            [0.066, 0.064, p.depth + 0.05],
+          );
+          if (p.back)
+            w.rod(
+              group,
+              "stile",
+              String(i),
+              "metal",
+              [x, h - gauge - 0.04, -half - gauge * 0.64],
+              rear(0.92, x, gauge * 0.64),
+              0.022,
+            );
+        }
+        first = end;
+      }
+    }
     // Each bucket owns its shell. Add the radial fall at the very front
     // rather than tilting a flat rectangle into the centre rail.
-    for (let i = 0; i < p.places; i++) {
+    for (let i = 0; p.gap && i < p.places; i++) {
       if (i + 1 === p.vacancy) continue;
       const group = "chair." + String(i),
         x = (i + 0.5) * step - total / 2,
@@ -162,11 +230,11 @@ class WaitingSeatsBuilder {
         }
       }
     }
-    // Rest spacing is independent of chair occupancy. Keep the rail in
-    // the 70 mm minimum gap even for an end-to-end row of rests.
+    // A continuous deck has no inter-seat channel for the riser. End
+    // supports sit in the 30 mm recess and never puncture the planking.
     for (let j = 0; j <= p.places; j++) {
       const edge = j === 0 || j === p.places;
-      if (edge ? !p.armEnds : p.armStep === 0 || j % p.armStep !== 0) continue;
+      if (edge ? !p.armEnds : p.gap < 0.07 || p.armStep === 0 || j % p.armStep !== 0) continue;
       const group = "rest." + String(j),
         x = j * step - total / 2,
         top = h + p.armHeight;

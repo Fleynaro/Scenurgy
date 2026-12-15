@@ -4,3 +4,10 @@ export { compileBuilding, type BuildingSurvey } from "./construction";
 export { bookGate, publishBuildingMotion } from "./houses/gallery-motion";
 export { apertures, type WindowProgram } from "./surface";
 export { buildingDamage } from "./fracture";
+export {
+  apartmentCourse,
+  commercialCourse,
+  houseCourse,
+  industrialCourse,
+  housingTier,
+} from "./courses";

@@ -1,3 +1,4 @@
+import { treePortrait, growthPresets } from "@scenurgy/nature-pack/trees";
 import { describe, expect, it } from "vitest";
 import { Skyline } from "@scenurgy/generation-pack/urban";
 
@@ -16,7 +17,10 @@ describe("Measured facade courses", () => {
         // activation partway through a page must not shift adjacent streams.
         subject.building("plain", at, yaw, stock);
         subject.building("tower", at, yaw, { ...stock, taper });
-        subject.tree("park", at, yaw, 0.3);
+        const preset = growthPresets[0];
+        if (!preset) throw Error("Missing stock tree");
+        const tree = treePortrait(preset.values, false);
+        subject.tree("park", at, yaw, tree);
         const m = subject.finish();
         if (!m?.surfaceMap) throw Error("No surface chart");
         const {
@@ -25,10 +29,10 @@ describe("Measured facade courses", () => {
           courseWidth,
           surfaceMap: { uv },
         } = m;
-        expect(positions.length / 3).toBe(80);
-        expect(indices.length / 3).toBe(40);
+        expect(positions.length / 3).toBe(40 + tree.positions.length / 3);
+        expect(indices.length / 3).toBe(20 + tree.indices.length / 3);
         if (taper) {
-          expect(courseWidth?.length).toBe(80);
+          expect(courseWidth?.length).toBe(40 + tree.positions.length / 3);
           expect(courseWidth?.slice(0, 20).every((v) => v === 1)).toBe(true);
           expect(courseWidth?.slice(36).every((v) => v === 1)).toBe(true);
         } else expect(courseWidth).toBeUndefined();

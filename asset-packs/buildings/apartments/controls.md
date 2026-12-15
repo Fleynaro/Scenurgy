@@ -66,6 +66,7 @@ The 96 design fields apply identically to a gallery draft and an Asset SDK assig
 
 | Key             | Meaning              | Domain      | Default |
 | --------------- | -------------------- | ----------- | ------- |
+| `groundUse` | Ground floor use | auto, private, retail, hospitality, lobby, service | `auto` |
 | `glazing`       | Glazing ratio        | 0…1         | `0.53`  |
 | `rhythm`        | Window frequency     | 0…1         | `0.45`  |
 | `curtainWall`   | Curtain wall         | 0…1         | `0`     |

@@ -195,6 +195,36 @@ describe("Vector Worker admission and storage", () => {
     ).toThrow(/course widths/u);
   });
 
+  it("requires one pair of facade schedules and one glass pigment per projected vertex", () => {
+    const surfaceMap = {
+      width: 1,
+      height: 1,
+      rgba: new Uint8Array(4),
+      uv: new Float32Array(6),
+      repeatV: true as const,
+    };
+    const courseWidth = new Float32Array([1, 1, 1]);
+    const courseProfile = new Float32Array(9).fill(0x8033cc);
+    const packet = sample({ surfaceMap, courseWidth, courseProfile }).packet;
+    expect(buffers(readPacket(packet, stamp))).toContain(courseProfile.buffer);
+    for (const n of [0x1000000, -1, 0.5, NaN]) {
+      const broken = new Float32Array(courseProfile);
+      broken[1] = n;
+      expect(() =>
+        readPacket(sample({ surfaceMap, courseWidth, courseProfile: broken }).packet, stamp),
+      ).toThrow(/course profile/u);
+    }
+    expect(() =>
+      readPacket(
+        sample({ surfaceMap, courseWidth, courseProfile: new Float32Array(8) }).packet,
+        stamp,
+        "frame",
+      ),
+    ).toThrow(/stream length/u);
+    expect(() => readPacket(sample({ surfaceMap, courseProfile }).packet, stamp, "frame")).toThrow(
+      /course profile/u,
+    );
+  });
   it("bounds the allocation, not the visible view", () => {
     const tooLarge = new Float32Array(new ArrayBuffer(LIMITS.pageBytes + 4), 0, 9);
     const { packet } = sample({ positions: tooLarge });

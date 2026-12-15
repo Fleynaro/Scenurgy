@@ -4,6 +4,7 @@ import { expand, spatialIndex, touches } from "../core/spatial";
 import { cells, type District } from "./district";
 import { collectorWidth } from "./interchange";
 import { address, corners, distance, interpolate, occupies, offset, within } from "./metric";
+import { clearWalk, type Slot } from "./pockets";
 import type { streets } from "./network";
 
 type Plan = ReturnType<typeof streets>;
@@ -18,10 +19,22 @@ export interface Parcel {
   readonly width: number;
   readonly depth: number;
   readonly verge: number;
+  /** Full at-grade carriageway and both sidewalks. Zero is a pedestrian court. */
+  readonly roadWidth: number;
+  /** Position in the full, uncut row, including skipped and vacant parcels. */
+  readonly station: number;
+  readonly count: number;
+  /** Opposite fronts inherit the same corridor and block station. */
+  readonly corridor: string;
+  readonly block: number;
   /** Surveyed street apron. The building itself keeps its narrower plot. */
   readonly pavingWidth: number;
   readonly kerbReach: number;
+  /** At-grade connections to a side street, paid for by terminal plots only. */
+  readonly returns: readonly Slot[];
   readonly centerScore: number;
+  /** Envelope weight at the entrance; the same mask also grades ground and tree density. */
+  readonly urbanity: number;
   readonly density: number;
   readonly bounds: Bounds;
   readonly village: boolean;
@@ -84,6 +97,27 @@ function clearance(plan: Plan, input: PageInput, surface: Surface) {
   };
 }
 
+/** @param at - Surveyed midpoint of a plot's inner footway.
+ * @param heading - Outward frontage normal. @param sideSign - End of the walk.
+ * @param span - Admitted court width. @param edge - Actual side-road centreline.
+ * @param kerb - Side street envelope including its native sidewalk.
+ * @returns A trapezoidal return continuous along the entire skew kerb.
+ * Clipping each end separately avoids a triangular gap or a road overlap. */
+function meet(at: XZ, heading: number, sideSign: number, span: number, edge: Quad, kerb: number) {
+  const start = (z: number) => offset(at, heading, (sideSign * span) / 2, z);
+  const gap = (p: XZ) => side(edge[0], edge[1], p) - kerb / 2;
+  const rate = gap(start(0)) - gap(offset(start(0), heading, sideSign, 0));
+  if (rate < 0.85) return;
+  const a = start(-clearWalk / 2),
+    b = start(clearWalk / 2);
+  const na = gap(a) / rate,
+    nb = gap(b) / rate;
+  const width = Math.max(na, nb);
+  if (Math.min(na, nb) < 1 || width > 12) return;
+  const loop = [a, offset(a, heading, sideSign * na, 0), offset(b, heading, sideSign * nb, 0), b];
+  return { loop, at: offset(start(0), heading, (sideSign * width) / 2, 0), width, skew: nb - na };
+}
+
 /**
  * @param plan - Retained runs, rejected or displaced roads have no frontage.
  * @param input - Canonical addresses and local interest.
@@ -94,7 +128,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   const cols = new Map(plan.kept.map((r) => [r.id, r.width]));
   const clear = clearance(plan, input, surface);
   const lots: Parcel[] = [];
-  const demand = expand(input.bounds, 10);
+  // Wild roots are sampled up to 20 m beyond a page, with a 12 m crown setback.
+  const demand = expand(input.bounds, 32);
   for (const d of plan.towns) {
     const source = d.zone.id;
     const village = d.pitch < 60;
@@ -108,7 +143,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       }
       return cols.get(address(source, "edge", i, j, h ? "east" : "north")) ?? 0;
     };
-    cells(d, input.bounds, 24, (i, j) => {
+    cells(d, input.bounds, 32, (i, j) => {
       const a = d.at(i, j),
         b = d.at(i + 1, j),
         c = d.at(i + 1, j + 1),
@@ -161,9 +196,11 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
           const front = offset(start, yaw, 0, -kerb);
           const context = input.contextAt(front),
             density = context.density ?? d.density;
+          const urbanity = village ? 1 : (surface.urbanityAt?.(front) ?? 1);
           if (
             density <= 0 ||
-            dice(input.map.seed, id + ":occupation") > Math.min(1, density * 1.19)
+            dice(input.map.seed, id + ":occupation") >
+              Math.min(1, density * 1.19) * (0.41 + 0.59 * urbanity)
           )
             continue;
           const centerScore = Math.max(0, 1 - distance(front, d.center) / d.radius);
@@ -214,6 +251,36 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
                 break;
               }
             }
+            const returns: Slot[] = [];
+            // The side plot, not a junction proxy, owns each extension.
+            // Only use a retained, walkable side street: a nearby flyover
+            // doesn't count. Never extend over another lot or a hard pin.
+            if (!village && context.era !== "medieval" && court && (k === 0 || k === count - 1)) {
+              const boundary = offset(at, yaw, 0, depth / 2 + clearWalk / 2);
+              const left = axis === "s" ? west : axis === "n" ? east : axis === "w" ? north : south;
+              const right =
+                axis === "s" ? east : axis === "n" ? west : axis === "w" ? south : north;
+              for (const sign of [1, -1]) {
+                const widthAtSide = sign > 0 ? left : right;
+                if (widthAtSide < 8.8 || (sign > 0 ? k !== 0 : k !== count - 1)) continue;
+                const edge: Quad = sign > 0 ? [q[3], q[0], q[1], q[2]] : [q[1], q[2], q[3], q[0]];
+                const join = meet(boundary, yaw, sign, pavingWidth, edge, widthAtSide);
+                if (!join || !clear(d, edge, join.loop, boundsOf(join.loop), widthAtSide)) continue;
+                retained = boundsOf([retained.min, retained.max, ...join.loop]);
+                returns.push({
+                  id: id + ":return:" + String(sign),
+                  at: join.at,
+                  width: join.width,
+                  depth: clearWalk,
+                  options: [
+                    {
+                      classId: "public-paving",
+                      params: { width: join.width, depth: clearWalk, skew: join.skew, side: sign },
+                    },
+                  ],
+                });
+              }
+            }
             lots.push({
               id,
               source,
@@ -222,12 +289,21 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               yaw,
               density,
               centerScore,
+              urbanity,
               width,
               depth,
               verge,
+              roadWidth,
+              station: k,
+              count,
+              corridor: northSouth
+                ? address(source, "row", "east", j + Number(axis === "n"))
+                : address(source, "row", "north", i + Number(axis === "e")),
+              block: northSouth ? i : j,
               bounds: retained,
               pavingWidth,
               kerbReach,
+              returns,
               village,
               court,
               exposed: axial && Math.abs(j + 0.5) < 1,

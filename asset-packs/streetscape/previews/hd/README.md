@@ -2,7 +2,7 @@
 
 [Pack](../../README.md) · [Capture plan](plan.json)
 
-Status: **9 of 9 Gallery cards captured and visually inspected**, one recipe per card. These are native Babylon.js WebGL stills in Chromium 134 on Linux / SwiftShader, not reference art or CPU thumbnails. Inspection checks framing, readable material separation and visible defects on these views; it does not certify every preset, camera or device.
+Status: **11 of 11 Gallery cards captured and visually inspected**. The first nine use one recipe per card. The [two traffic cards](#traffic-cards) have a separate review of all twelve presets. These are native Babylon.js WebGL stills in Chromium 134 on Linux / SwiftShader, not reference art or CPU thumbnails. Inspection checks framing, readable material separation and visible defects on these views; it does not certify every preset, camera or device.
 
 The shared stage supplies context only. It contributes no collision, placement or semantic parts to the inspected object.
 
@@ -45,3 +45,17 @@ Eye XYZ, target XYZ and vertical FOV in radians at capture. The viewer used a ma
 | `cycle-rack` | `2.77123, 1.438, 2.48002, 0, 0.408764, 0, 0.58` | 32760 | 2048 | 0 |
 | `litter-bin` | `1.99414, 1.32062, 1.78459, 0, 0.58, 0, 0.58` | 32760 | 2048 | 0 |
 | `direction-post` | `4.51941, 3.01527, 3.77963, 0.0868231, 1.369, -0.187175, 0.58` | 32760 | 2048 | 0 |
+
+## Traffic cards
+
+[Eight road signs](../../traffic-sign/README.md) · [Four signals](../../traffic-signal/README.md) · [Traffic review plan](traffic.json)
+
+The second pass uses the public Gallery in Chromium 134 / Linux SwiftShader with HD materials, High inspection geometry and the landscape stage. The builders’ contact sheets are centre crops of the 896 × 504 frames (552 × 490 pixels, shown at 440 × 390). Recreate the original frames with:
+
+```sh
+SCENURGY_REVIEW_WIDTH=896 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs /tmp/review-traffic asset-packs/streetscape/previews/hd/traffic.json
+```
+
+Below, each row shows the rear at Near, then a Mid and a Far example. These keep the camera close for inspection. The Mid stop sign retains its lettering (1,312 triangles). The Far priority sign retains its three diamond fields (112 triangles). The amber signal at Mid has 1,728 triangles. The green signal at Far has 144 triangles and preserves its three circuit owners. These are different presets, not a time series.
+
+![Back plates, middle distance and low-cost distant representations of both fixtures](traffic-review.jpg)

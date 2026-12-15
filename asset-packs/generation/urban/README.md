@@ -138,3 +138,69 @@ Each portrait has its own occurrence run in the existing opaque skyline
 draw, so a foreground tree removes the entire matching silhouette. See
 [the sector tests](../../../tests/integration/vector/horizon.test.ts) for
 placement, tip heights, deterministic replay, mesh budgets and displacement.
+
+## Kerb service and pedestrian priority
+
+[Measured furnishing bays](pockets.ts) reserve 1.9 m along the facade plus
+an independent 4.4 m clear approach at the centre. The native pavement
+next to the road is additional. Stations follow signed corridor and plot
+addresses, not the order of accepted neighbours. Validate the rotated stock
+envelope after fitting. A tree socket and its tree survive or fail together.
+An optional bench faces the walking line; its bin occupies a separate bay.
+A commercial front can take cycle stands instead. A shelter only occurs on
+a served, flush collector frontage, with a road-facing bench and an upstream
+stop marker. This is a stop-spacing policy, not a timetable or a bus route.
+A small group may be split across owners. It must be unchanged on replay.
+
+[Junction control](traffic.ts) reads physical, at-grade incidents, not
+intersections inferred from a screen image. Major four-arm hubs with traffic
+demand use paired, opposing initial phases. Lesser controlled intersections
+use direction-specific priority, yield or pedestrian indications. The native
+route projection owns the zebra. A sign faces the incoming driver; no post is
+placed in the crossing. Skip ramps, flyovers, skew forks, and medieval streets.
+These are initial signal states, not a running traffic clock.
+
+[Integration probes](../../../tests/integration/vector/street-context.test.ts)
+measure bay separation and verify crossing geometry, exclusions, traffic
+orientation, and a platform straddling the 256 m page line in opposite load
+orders and at two levels of detail.
+
+## Ground use, connected plots and the city edge
+
+The signed distance to each drawn ring feeds one continuous
+[urbanity field](../terrain/fields.ts). Its shoulder scales with the actual
+district (32–146 m, including the soft outer margin); overlapping influences
+take their maximum. The terrain uses it to blend mineral yards into soil.
+The nursery reuses it for natural establishment in unreserved gaps. The
+frontage pass thins optional plots, favours homes and attenuates building
+heights towards the physical edge, including concave notches. All addresses
+are absolute. An explicit request, fixed footprint, water cut or surveyed
+road has precedence. Hard reservations are not resized or moved.
+
+[Ground programming](garden.ts) precedes infill. A viable collector, an
+active shopfront and a quiet residential court are different contexts. A
+ground-floor role travels into the building request, not the renderer.
+A quiet frontage may lose internal depth for a garden boundary, interrupted
+at the actual approach. A service gate leaves a broader gap. Public land
+takes a real plot out of the building supply, rather than attempting to
+decorate the same space after a tower has been built. A slender pocket
+connects to a seat bay, a tree walk has two paths joined at the end, a civic
+plaza has a clear perimeter around a destination, and a play court has a
+protected approach and benches facing the play space.
+
+The same cell partition cuts the [paving and planted beds](forecourt.ts)
+and places the native stock. The entrance strip and explicit paths contain
+no installations. The signed site address owns the design, the physical
+pivot owns each occurrence. This does not yet establish citywide pedestrian
+routing or service on roads which fail the at-grade frontage test. See the
+[site tests](../../../tests/integration/vector/gardens.test.ts) for contiguous
+walk widths, land balance, site exclusions, replay and boundary probes.
+
+Where a terminal pedestrian court meets a retained at-grade street, the
+end plot can also own a 1.9 m lateral walk. Intersect both outer corners
+independently with the surveyed sidewalk; the resulting tapered end meets
+the kerb without crossing it. Reject the whole return if it intersects a
+reservation, unsupported patch, second corridor, flyover or wet edge.
+The bare walking surface has no end kerb or bevel. At neighbourhood LOD
+the internal paving courses also omit hidden bevels, while the exposed
+kerb keeps its rounded edge. This is a geometry budget, not fewer plots.

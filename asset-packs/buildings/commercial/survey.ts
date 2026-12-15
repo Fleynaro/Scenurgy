@@ -35,7 +35,8 @@ export const wingTypes = {
 function attach(target: Draft, local: Draft, x: number) {
   const shift = ([u, y, z]: V): V => [u + x, y, z];
   placeGalleryMotion(target, local, [x, 0, 0]);
-  for (const [id, g] of local.groups) target.group(id, g.type, shift(g.position), g.parent);
+  for (const [id, g] of local.groups)
+    target.group(id, g.type, shift(g.position), g.parent, g.windowUse);
   for (const s of local.shapes)
     target.shapes.push(
       x ? { ...s, center: shift(s.center), ...(s.points && { points: s.points.map(shift) }) } : s,

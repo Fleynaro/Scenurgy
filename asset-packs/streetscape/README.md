@@ -15,6 +15,8 @@ Outdoor, surveyable fixtures; not a road planner, traffic simulator or substitut
 - [Cycle racks](cycle-rack/README.md) — individual bent hoops, staggered mounts, lower rails and locks’ attachment datums.
 - [Litter bins](litter-bin/README.md) — open mouths, lined polygonal baskets and optional rain hoods.
 - [Route posts](direction-post/README.md) — clocked pointers carrying two-sided route digits.
+- [Traffic signs](traffic-sign/README.md) — shaped panels, road markings and configurable posts.
+- [Traffic signals](traffic-signal/README.md) — three lensed aspects with live brightness, a phase mapping and selectable lane indications.
 - [Construction](construction/README.md) — validated inputs, static physics, supports, damage policy, material batching and LOD.
 
 - [Fence gate](fence/README.md) — an independently addressed gate preview with signed bidirectional swing.

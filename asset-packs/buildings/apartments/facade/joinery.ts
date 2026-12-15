@@ -1,3 +1,4 @@
+import { groundUse, room } from "../../courses";
 import { bookGate } from "../../houses/gallery-motion";
 import type { Finish } from "../../houses/draft";
 import type { Cut, Wall } from "./wall";
@@ -143,7 +144,24 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
   const historical = Math.max(p.medieval, p.alpine, p.russian, p.japanese, p.pagoda);
   const frame: Finish =
     historical > 0.5 ? "beam" : Math.max(p.modern, p.industrial, p.scifi) > 0.4 ? "dark" : "trim";
-  d.group(id, "Window", wall.at(u, y, n), owner ?? edge.id);
+  const use =
+    edge.floor === 0 ? groundUse(p.groundUse, edge.entrance !== undefined, "private") : "auto";
+  d.group(id, "Window", wall.at(u, y, n), owner ?? edge.id, room(use));
+  // The shallow fascia and its lower rail stay inside the existing canopy
+  // envelope. No decks, door swing or extra occupancy on the sidewalk.
+  const display = use === "retail" || use === "hospitality";
+  if (display) {
+    const rise = Math.min(0.27, wall.height - head + 0.09);
+    wall.box(
+      id,
+      "fascia",
+      "CladdingCourse",
+      use === "retail" ? "panel" : "trim",
+      [u, wall.height - rise / 2, 0.063],
+      [width, rise, 0.125],
+    );
+    wall.box(id, "lip", "Canopy", "accent", [u, wall.height - rise, 0.21], [width, 0.052, 0.42]);
+  }
   // Beyond a threshold of neglect, some lights disappear entirely. Board only a
   // subset of these holes. Use independent keys to keep unrelated samples stable.
   const missing = d.random(id + ".lost") < 0.5 * p.abandonment * p.abandonment;
@@ -166,7 +184,7 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
   // Keep a complete joinery outline at street distance. Thin interior rails recede first.
   const f = 0.05 + 0.035 * p.frameDepth,
     depth = 0.07 + 0.045 * p.frameDepth;
-  if (d.level < 2) {
+  if (d.level < 2 || display) {
     for (const s of [-1, 1]) {
       wall.box(id, "frame", "WindowFrame", frame, [u + (s * (width - f)) / 2, y, n], [f, h, depth]);
       wall.box(
@@ -198,7 +216,7 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
     // Every room boundary gets a deeper blade that remains visible even at a distance.
     // Intermediate dividers have no collision and can thin out before these main ribs.
     const main = i % perBay === 0;
-    if (!main && (d.level === 2 || (d.level === 1 && i % 2))) continue;
+    if (!main && !display && (d.level === 2 || (d.level === 1 && i % 2))) continue;
     const w = main ? Math.max(pier, f * (2.2 + 1.4 * p.brutalism)) : f * 0.76;
     const bay = Math.floor(i / perBay),
       t = (i % perBay) / perBay;
@@ -213,7 +231,7 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
       [w, main ? h : h - 2 * f, depth + rib],
     );
   }
-  if (d.level === 0 && Math.max(p.mullions, p.industrial, p.japanese) > 0.32) {
+  if (display || (d.level === 0 && Math.max(p.mullions, p.industrial, p.japanese) > 0.32)) {
     wall.box(
       id,
       tier ? "frame" : "rail",

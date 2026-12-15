@@ -29,18 +29,18 @@ export function pigment(
   // A contemporary block has mineral hardscape between buildings, not an
   // uninterrupted lawn. Earthier settlement yards and old streets blend
   // independently of the water, frost and vegetation masks.
-  const town = fade(p.city, 5);
+  const town = Math.max(p.urbanity, fade(p.settlement, 12));
   const context = town ? contextAt?.(p) : undefined;
   const modern = context?.era === "medieval" ? 0 : 1;
-  const urban = fade(p.urban, 5) * modern;
+  const urban = p.urbanity * modern;
   const aggregate = [0.27 + 0.036 * zone, 0.258 + 0.033 * zone, 0.235 + 0.031 * zone];
   const clay = [0.235 + 0.036 * grain, 0.171 + 0.028 * grain, 0.101 + 0.017 * grain];
   const sediment = [0.32, 0.257, 0.165],
     granite = [0.24, 0.226, 0.209],
     ice = [0.76, 0.82, 0.84];
   return soil.map((base, i) => {
-    const yard = Number(aggregate[i]) * urban + Number(clay[i]) * (1 - urban);
-    const topsoil = base * lawn * (1 - town) + yard * town;
+    const topsoil =
+      base * lawn * (1 - town) + Number(clay[i]) * (town - urban) + Number(aggregate[i]) * urban;
     const loam = topsoil * (1 - bed) + Number(sediment[i]) * bed;
     const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
     return ((1 - snow) * stone + snow * Number(ice[i])) * (1 + 0.15 * grain);

@@ -1,3 +1,4 @@
+import { groundUse, room } from "../../courses";
 import type { Finish } from "../../houses/draft";
 import type { Elevation, Opening } from "./wall";
 
@@ -45,7 +46,12 @@ export function glazing(wall: Elevation, cut: Opening, index: number): string {
   const { width, u, sill, head, margin } = cut;
   const h = head - sill,
     y = (head + sill) / 2;
-  const display = edge.floor === 0 && p.storefront > 0;
+  const use =
+    edge.floor === 0 ? groundUse(p.groundUse, edge.entrance !== undefined, "service") : "auto";
+  const display =
+    edge.floor === 0 &&
+    p.storefront > 0 &&
+    (use === "retail" || use === "hospitality" || use === "auto");
   const id = edge.id + ".w" + String(index);
   // A deeper recess leaves space for external casing. The 24 mm glass and the
   // 62–102 mm frame fit even inside a 180 mm bridge abutment with no projection.
@@ -61,7 +67,8 @@ export function glazing(wall: Elevation, cut: Opening, index: number): string {
   // A tall facade has a single cast surround, pane and gridded frame per span.
   // The frame itself owns its visual lengths in that case. The pane remains a
   // distinct optical target and its contact is never merged into the opaque wall.
-  if (!compact) d.group(id, display ? "ShopWindow" : "Window", wall.at(u, y, n), edge.id);
+  if (!compact)
+    d.group(id, display ? "ShopWindow" : "Window", wall.at(u, y, n), edge.id, room(use));
   const owner = compact ? edge.id : id;
   const prefix = compact ? "w" + String(index) + "." : "";
   const missing = d.random(id + ".break") < 0.58 * p.abandonment ** 2;
@@ -86,7 +93,8 @@ export function glazing(wall: Elevation, cut: Opening, index: number): string {
   }
   // A 3D perimeter at close range separates glass and the reveals. The lower
   // profiles remain visible under a display window, where the stall board is low.
-  if (d.level < 2)
+  const publicDisplay = display && use !== "auto";
+  if (d.level < 2 || publicDisplay)
     for (const side of [-1, 1]) {
       wall.box(
         owner,
@@ -119,7 +127,7 @@ export function glazing(wall: Elevation, cut: Opening, index: number): string {
     // Keep primary ribs and every other secondary extrusion at Medium. Index
     // the full grid so a surviving bar never moves when the others are omitted.
     const primary = i % bars === 0;
-    if (!primary && (d.level === 2 || (d.level === 1 && i % 2 === 1))) continue;
+    if (!primary && !publicDisplay && (d.level === 2 || (d.level === 1 && i % 2 === 1))) continue;
     const station =
       u -
       width / 2 +
@@ -136,7 +144,7 @@ export function glazing(wall: Elevation, cut: Opening, index: number): string {
       [w, primary ? h : h - 2 * f, depth + relief],
     );
   }
-  if (d.level === 0 && !arched(wall)) {
+  if ((d.level === 0 || publicDisplay) && !arched(wall)) {
     const rails = lattice
       ? Math.max(2, Math.round(h / 0.55))
       : Math.max(p.industrial, p.mullions, display ? p.storefront : 0) > 0.32

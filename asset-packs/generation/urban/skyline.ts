@@ -1,3 +1,4 @@
+import { courses } from "./courses";
 import type { treePortrait } from "@scenurgy/nature-pack/trees";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
@@ -37,6 +38,8 @@ export class Skyline {
   private readonly normals: number[] = [];
   private readonly uv: number[] = [];
   private widths?: number[];
+  // Allocate only if a real building appears; pure tree/road pages stay lean.
+  private profiles?: number[];
   private readonly indices: number[] = [];
   private readonly surfaces: Range[] = [];
   constructor(private readonly origin: XZ) {}
@@ -58,7 +61,18 @@ export class Skyline {
    * @param span - Top width divided by base width. Only the window grid
    * needs this projective coordinate; opaque stock gets the identity.
    * A flat face owns its vertices; the UI never recalculates normals. */
-  private face(a: XYZ, b: XYZ, c: XYZ, d: XYZ, color: Color, u = 0, v = 0, span = 1) {
+  private face(
+    a: XYZ,
+    b: XYZ,
+    c: XYZ,
+    d: XYZ,
+    color: Color,
+    u = 0,
+    v = 0,
+    span = 1,
+    profile?: ReturnType<typeof courses>,
+    front = false,
+  ) {
     const ax = b.x - a.x,
       ay = b.y - a.y,
       az = b.z - a.z;
@@ -80,8 +94,14 @@ export class Skyline {
     // Two triangles interpolate the same rectangular chart differently
     // on a trapezoid. Supply the ratio at their corners, not more triangles
     // per floor. Defer allocation entirely for pages without such a face.
-    if (span !== 1) this.widths ??= Array<number>(n).fill(1);
+    if (span !== 1 || profile) this.widths ??= Array<number>(n).fill(1);
     this.widths?.push(1, 1, span, span);
+    if (profile) this.profiles ??= Array<number>(n * 3).fill(0);
+    if (this.profiles) {
+      const ground = front ? profile?.ground : profile?.back;
+      for (let i = 0; i < 4; i++)
+        this.profiles.push(profile?.upper ?? 0, ground ?? 0, profile?.glass ?? 0);
+    }
     this.uv.push(0, 0, u, 0, u, v, 0, v);
     this.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
@@ -101,6 +121,7 @@ export class Skyline {
     wall: Color,
     roof: Color,
     floors = 0,
+    profile?: ReturnType<typeof courses>,
   ) {
     const base = corners(at, yaw, width, depth).map((p) => ({ ...p, y: at.y }));
     const cap = corners(at, yaw, width * top[0], depth * top[1]).map((p) => ({
@@ -120,9 +141,17 @@ export class Skyline {
           d,
           c,
           wall,
-          floors ? Math.max(1, Math.round((i % 2 ? depth : width) / 3.2)) : 0,
+          profile
+            ? i % 2
+              ? profile.depth
+              : profile.width
+            : floors
+              ? Math.max(1, Math.round((i % 2 ? depth : width) / 3.2))
+              : 0,
           floors,
           floors ? top[i % 2 ? 1 : 0] : 1,
+          profile,
+          i === 2, // +Z is the public face before occurrence yaw.
         );
     }
     const [a, b, c, d] = cap;
@@ -143,7 +172,7 @@ export class Skyline {
     const top = Math.max(0.48, 1 - Number(p.taper ?? 0));
     const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
       roof = pigment(Number(p.roofColour ?? 0x675b55));
-    this.shell(at, yaw, width, depth, height, [top, top], wall, roof, floors);
+    this.shell(at, yaw, width, depth, height, [top, top], wall, roof, floors, courses(p));
     if (p.roof !== "flat" && p.roof !== "none") {
       const ridge = p.roof === "gable" || p.roof === "hip" || p.roof === "auto";
       const h = Math.min(0.45 * depth, Math.max(1, (Number(p.pitch ?? 0.38) * depth) / 2));
@@ -188,6 +217,7 @@ export class Skyline {
       this.normals.push(c * nx + s * nz, Number(normal[i + 1]), -s * nx + c * nz);
       this.rgb.push(Number(color[j]), Number(color[j + 1]), Number(color[j + 2]), 1);
       this.widths?.push(1);
+      this.profiles?.push(0, 0, 0);
       this.uv.push(0, 0);
     }
     for (const i of tree.indices) this.indices.push(n + i);
@@ -256,6 +286,7 @@ export class Skyline {
         uv: new Float32Array(this.uv),
         repeatV: true,
       },
+      ...(this.profiles && { courseProfile: new Float32Array(this.profiles) }),
       ...(this.widths && { courseWidth: new Float32Array(this.widths) }),
       surfaces: this.surfaces,
     };

@@ -138,6 +138,16 @@ function checkMesh(mesh: ProjectedMesh, maps: GallerySurfaceMapBudget, full: boo
     if (!surfaceMap?.repeatV || (full && mesh.courseWidth.some((w) => !(w >= 0.25 && w <= 2))))
       invalid("facade course widths");
   }
+  if (mesh.courseProfile !== undefined) {
+    floats(mesh.courseProfile, 3 * vertices, false);
+    // A course is a normalized 24-bit triplet, decoded once per vertex.
+    // The main thread checks shapes only: the worker has scanned each scalar.
+    if (
+      !mesh.courseWidth ||
+      (full && mesh.courseProfile.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffffff))
+    )
+      invalid("facade course profile");
+  }
   if (flow !== undefined) floats(flow, galleryFlowStride(mesh.detail) * vertices, full);
   if (full) for (const i of indices) if (i >= vertices) invalid("index outside positions");
   if (surfaceMap !== undefined) {

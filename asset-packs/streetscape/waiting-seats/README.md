@@ -6,6 +6,8 @@ For a queue, quay or station, place the rail along local X, occupants facing +Z.
 
 The datum at each occupied place lies on the top of the pan. Join datums own the left and right ends of the tube. Mount count follows the maximum span in seats; each plinth requests separate fore and aft contacts. Set `back` to zero to build backless perches. Removing a one-based `vacancy` within the row removes the whole seat, but **not** the continuous rail or its armrests. This is a missing seat, not an accessible gap through the structure. Values past the last place remove nothing. For an open route, mount two separate banks and check clearance in the host.
 
+Set `gap` to zero for continuous longitudinal boards on a public promenade. The five seat planks and raked back use the shell stock. The carrier, datum at every occupied place and end rests remain; a vacancy splits the boards. Clearances below 70 mm omit interior rests because there is no space for their supports. Bucket-only lip and neck controls do not deform a common rail.
+
 Caps, collars and fasteners simplify before the shell. Vacancies, socket addresses and the support survey remain stable throughout.
 
 ## Parameters
@@ -18,7 +20,7 @@ The [builder](index.ts) owns these public values. Domains are inclusive; slash i
 | `places`    | Positions on spine                    | 2 … 10 / 1              | `4`       |
 | `vacancy`   | Unoccupied socket, 1-based (0 = none) | 0 … 10 / 1              | `0`       |
 | `width`     | Seat width                            | 0.34 … 0.74 m / 0.01    | `0.45`    |
-| `gap`       | Side clearance                        | 0.07 … 0.38 m / 0.01    | `0.11`    |
+| `gap`       | Side clearance                        | 0 … 0.38 m / 0.01    | `0.11`    |
 | `depth`     | Pan depth                             | 0.31 … 0.62 m / 0.01    | `0.43`    |
 | `height`    | Seat surface                          | 0.36 … 0.72 m / 0.01    | `0.45`    |
 | `lip`       | Waterfall drop                        | 0 … 0.11 m / 0.001      | `0.051`   |

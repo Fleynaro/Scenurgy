@@ -24,8 +24,20 @@ export interface Light {
  * A named profile fixes the outline without disabling independent depth,
  * sash density, colour, shade or ornament controls. */
 export function opening(e: Elevation, b: Bay, base: number, top: number): Light | undefined {
-  const p = e.hall.p,
-    span = b.hi - b.lo;
+  return industrialLight(e.hall.p, e.tier, b.lo, b.hi, base, top);
+}
+
+/** Pure dimensions of a glazed panel between two posts. The distant view
+ * uses the same ribbon and clerestory as the native workshop. */
+export function industrialLight(
+  p: Elevation["hall"]["p"],
+  tier: number,
+  lo: number,
+  hi: number,
+  base: number,
+  top: number,
+) {
+  const span = hi - lo;
   if (!p.glazing || span < 0.92) return;
   const style = p.windowSystem;
   const auto = style === "auto";
@@ -57,7 +69,7 @@ export function opening(e: Elevation, b: Bay, base: number, top: number): Light 
   );
   // At the largest tier the mullions and posts serve as the jambs of one
   // continuous ribbon. Keep real sill and head cuts even on an enormous hall.
-  const w = e.tier === 3 ? span : Math.min(span - 0.1, Math.max(0.58, span * ratio));
+  const w = tier === 3 ? span : Math.min(span - 0.1, Math.max(0.58, span * ratio));
   const width = round ? Math.min(w, h) : w,
     height = round ? width : h;
   const balance = 0.45 + 0.51 * p.clerestory;
@@ -67,7 +79,7 @@ export function opening(e: Elevation, b: Bay, base: number, top: number): Light 
     0.7 * p.reveal + 0.26 * p.brutalist + 0.14 * p.soviet + 0.18 * p.medieval,
   );
   const n = -0.054 - (p.wallThickness - 0.108) * recess;
-  return { u: (b.lo + b.hi) / 2, y, width, height, n, crown, point, round, ribbon };
+  return { u: (lo + hi) / 2, y, width, height, n, crown, point, round, ribbon };
 }
 
 /** @param e - Shared chart.

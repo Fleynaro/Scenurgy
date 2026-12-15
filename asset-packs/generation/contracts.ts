@@ -83,7 +83,12 @@ export type Lod = 0 | 1 | 2;
 /** Vector-only preview attribute. One positive, dimensionless span per
  * vertex corrects horizontal UV interpolation on trapezoidal walls.
  * Native stock keeps its ordinary SDK layout and never needs this stream. */
-export type ProjectedMesh = GalleryMesh & Readonly<{ courseWidth?: Float32Array }>;
+export type ProjectedMesh = GalleryMesh &
+  Readonly<{
+    courseWidth?: Float32Array;
+    /** Three packed 24-bit scalars per vertex: upper and street-level openings, then glass RGB. */
+    courseProfile?: Float32Array;
+  }>;
 export type Instance = Readonly<{
   id: string;
   classId: string;
@@ -115,6 +120,11 @@ export type ResolveRequest = Need &
     maxDepth?: number;
     route?: RouteSpec;
     reserveLods?: true;
+    /** Ground-level use from the land-use plan. Never a native facade preset. */
+    frontage?: "retail" | "hospitality" | "lobby" | "private" | "service";
+    /** Functional setting of an inferred fixture. Exact authored stock
+     * requests omit this and retain all gallery controls and alternatives. */
+    streetside?: "avenue" | "local" | "square" | "rural" | "platform" | "junction";
   }>;
 export type Asset = Readonly<{
   classId: string;
@@ -142,12 +152,18 @@ export type Provider = Readonly<{
 export type GroundBearing = Readonly<{ min: number; max: number }>;
 export type Surface = Readonly<{
   wetDistance: (p: XZ) => number;
+  /** Continuous urban mass under this address, before lot sampling. */
+  urbanityAt?: (p: XZ) => number;
   groundAt: (p: XZ) => number;
   waterAt: (p: XZ) => number | undefined;
   bearing?: (footprint: readonly XZ[]) => GroundBearing | undefined;
 }>;
 export type ContextAt = (p: XZ, floor?: number, inherited?: Context) => Context;
-export type Reservation = Readonly<{ id: string; bounds: Bounds; floor?: number }>;
+export type Reservation = Readonly<{
+  id: string;
+  bounds: Bounds;
+  floor?: number;
+}>;
 export type PageInput = Readonly<{
   map: VectorMap;
   page: Page;
