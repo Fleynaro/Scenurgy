@@ -2,7 +2,11 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import type { Scene } from "@babylonjs/core/scene";
-import type { Instance } from "@scenurgy/generation-pack";
+import {
+  periodLightPoint,
+  periodLightPower,
+} from "@scenurgy/indoor-props-pack/period-lights/profile";
+import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 
 type RGB = readonly [number, number, number];
 export type Lanthorn = Readonly<{
@@ -12,13 +16,63 @@ export type Lanthorn = Readonly<{
   height: number;
   color: RGB;
   emission: number;
+  period?: Readonly<{ range: number; intensity: number; dx: number; dz: number }>;
 }>;
 export const STREET_PRACTICALS = 2;
+/** One scene-wide night factor keeps the flame and its real spill in sync. */
+export const practicalDarkness = (darkness: number) =>
+  Math.min(1, Math.max(0, (darkness - 0.58) / 0.42));
 
-export function lampPoints(instances: readonly Instance[]): Lanthorn[] {
+export const PERIOD_LIGHT_PROVIDER = "indoor-props.period-light";
+
+export const periodFixture = (classId: string) =>
+  classId === "wall-oil-lantern" || classId === "sheltered-brazier";
+
+/** Use the native anchor only for the provider that certifies it. */
+export function periodLamp(i: Instance) {
+  return periodFixture(i.classId) && i.providerId === PERIOD_LIGHT_PROVIDER
+    ? periodLightPoint(i.params)
+    : undefined;
+}
+
+/** The native builder reserves the glow material batch for one circuit.
+ * Its anchor names one range; the wick tip and other linked ranges share it. */
+export function periodEmitter(mesh: ProjectedMesh, part: string) {
+  const ranges = mesh.surfaces;
+  return ranges?.length
+    ? mesh.material === "glow" && ranges.some((r) => r.part === part)
+    : mesh.part === part;
+}
+
+export function lampPoints(instances: readonly Instance[], darkness = 1): Lanthorn[] {
   const points: Lanthorn[] = [];
   for (const i of instances) {
-    if (i.classId !== "street-light") continue;
+    if (i.classId !== "street-light") {
+      const p = periodLamp(i);
+      if (!p || !i.meshes.some((mesh) => periodEmitter(mesh, p.part))) continue;
+      const power = periodLightPower(p.mode, darkness, p.brightness);
+      if (power <= 0) continue;
+      const cos = Math.cos(i.yaw),
+        sin = Math.sin(i.yaw);
+      // Tilt wall light out of the hosting surface. A low brazier starts
+      // almost at grade and still uses the same two-slot scene pool.
+      const outward = i.classId === "wall-oil-lantern" ? 0.38 : 0;
+      points.push({
+        x: i.at.x + p.x * cos + p.z * sin,
+        y: i.at.y + p.y,
+        z: i.at.z - p.x * sin + p.z * cos,
+        height: p.y,
+        color: [(p.color >>> 16) / 255, ((p.color >>> 8) & 255) / 255, (p.color & 255) / 255],
+        emission: p.emission * power,
+        period: {
+          range: p.range,
+          intensity: p.candela * power,
+          dx: outward * sin,
+          dz: outward * cos,
+        },
+      });
+      continue;
+    }
     const cos = Math.cos(i.yaw),
       sin = Math.sin(i.yaw);
     for (const p of i.meshes) {
@@ -81,7 +135,7 @@ export function streetPracticalLights(scene: Scene, darkness: number) {
   return {
     read(instances: readonly Instance[], current: readonly [number, number]) {
       origin = current;
-      points = lampPoints(instances);
+      points = lampPoints(instances, darkness);
       lastX = lastZ = lastY = Infinity;
     },
     follow(view: Vector3) {
@@ -97,6 +151,7 @@ export function streetPracticalLights(scene: Scene, darkness: number) {
         d1 = d0;
       for (const p of points) {
         const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+        if (p.period ? d > (p.period.range * 2.1) ** 2 : darkness <= 0) continue;
         if (d < d0) {
           b = a;
           d1 = d0;
@@ -116,6 +171,16 @@ export function streetPracticalLights(scene: Scene, darkness: number) {
         }
         light.position.set(p.x - origin[0], p.y, p.z - origin[1]);
         light.diffuse = Color3.FromArray(p.color).toLinearSpace();
+        light.direction.set(p.period?.dx ?? 0, -1, p.period?.dz ?? 0).normalize();
+        light.angle = p.period ? 2.55 : 1.8;
+        light.exponent = p.period ? 1 : 2;
+        if (p.period) {
+          light.range = p.period.range;
+          const distance = Math.hypot(x - p.x, z - p.z);
+          const edge = Math.max(0, Math.min(1, 2.1 - distance / p.period.range));
+          light.intensity = p.period.intensity * edge;
+          continue;
+        }
         light.range = Math.min(26, p.height * 2.5);
         const blend = Math.max(0, Math.min(1, (40 - Math.hypot(x - p.x, z - p.z)) / 12));
         // A compact glow lens can use low emissive radiance without implying a

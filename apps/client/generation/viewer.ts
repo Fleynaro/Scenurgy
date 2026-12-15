@@ -14,7 +14,7 @@ import type { ViewingQuality } from "../gallery/rendering/quality";
 import { createFlightView } from "../rendering/flight";
 import type { FlightSession } from "../rendering/flight";
 import { viewpoints } from "./cameras";
-import { streetPracticalLights } from "./street-lighting";
+import { periodFixture, practicalDarkness, streetPracticalLights } from "./street-lighting";
 import { surfaces } from "./materials";
 import type { FrameData, VectorGateway } from "./gateway";
 import { PresentationQueue, spareSlice } from "./pacing";
@@ -102,9 +102,16 @@ export function present(
       scene.clearColor = new Color4(...sky.color, 1);
     }
     const darkness = sky ? Math.max(0, Math.min(1, 1 - sky.intensity)) : 0;
+    // Authored always-on oil lamps can be present in a streamed page not
+    // mounted at start. All inferred lights are automatic; ordinary day
+    // scenes still avoid allocating the two practical lights entirely.
+    const authoredFire = frame.map.features.some(
+      (f) =>
+        f.kind === "point" && f.need?.params?.lightMode === "on" && periodFixture(f.need.classId),
+    );
     const practicals =
-      sky && darkness > 0.58 && frame.map.mode === "exterior"
-        ? streetPracticalLights(scene, (darkness - 0.58) / 0.42)
+      sky && frame.map.mode === "exterior" && (darkness > 0.58 || authoredFire)
+        ? streetPracticalLights(scene, practicalDarkness(darkness))
         : undefined;
     const create = surfaces(scene, q, () => (sky ? darkness : stage.night()), practicals ? 5 : 4);
     let lease = install(frame, create);

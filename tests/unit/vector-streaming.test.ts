@@ -183,7 +183,11 @@ describe("staged flight projection", () => {
         if (mesh.part === "later") throw Error("upload failed");
         return create(mesh);
       },
-      { sweep: create.sweep, setQuality: create.setQuality },
+      {
+        sweep: create.sweep,
+        setQuality: create.setQuality,
+        periodFlame: create.periodFlame,
+      },
     );
     const stream = new WindowStream(failing, now);
     const request = stream.prepare(Promise.resolve(next), old);

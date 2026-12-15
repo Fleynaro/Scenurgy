@@ -1,7 +1,9 @@
 import { MarineFinish } from "./sea";
 import { hasVertexAlpha } from "./channels";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
-import type { ProjectedMesh } from "@scenurgy/generation-pack";
+import { periodLightPower } from "@scenurgy/indoor-props-pack/period-lights/profile";
+import { periodEmitter, periodLamp, practicalDarkness } from "./street-lighting";
+import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import { Material } from "@babylonjs/core/Materials/material";
@@ -318,5 +320,27 @@ export function surfaces(
         yield;
       }
   }
-  return Object.assign(make, { sweep, setQuality });
+  // Upload only the native flame channel with a time-dependent material.
+  // Keep the transferred buffers immutable and preserve identities for a
+  // retained page; otherwise flying would re-upload the same flame meshes.
+  const flames = new WeakMap<ProjectedMesh, Map<number, ProjectedMesh>>();
+  function periodFlame(p: ProjectedMesh, instance: Instance): ProjectedMesh {
+    const source = periodLamp(instance);
+    if (!source || !periodEmitter(p, source.part)) return p;
+    const power = periodLightPower(source.mode, practicalDarkness(night()), source.brightness);
+    const emission = source.emission * power,
+      opacity = power > 0 ? 1 : 0;
+    if (p.emission === emission && p.opacity === opacity) return p;
+    let cache = flames.get(p);
+    if (!cache) {
+      cache = new Map();
+      flames.set(p, cache);
+    }
+    const prior = cache.get(emission);
+    if (prior) return prior;
+    const part = { ...p, emission, opacity, unlit: true };
+    cache.set(emission, part);
+    return part;
+  }
+  return Object.assign(make, { sweep, setQuality, periodFlame });
 }
