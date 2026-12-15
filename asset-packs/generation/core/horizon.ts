@@ -104,6 +104,16 @@ export function horizon(
               lot.yaw,
               tree,
             );
+          // The boulevard nursery deliberately retries smaller crowns.
+          // Preserve that native order only in signed modern Russian
+          // public walks. A failed tree may not reveal a non-tree offer.
+          else if (
+            lot.promenade && slot.streetside === "square" &&
+            option.context?.region === "russia" &&
+            (option.context.era === undefined || option.context.era === "modern") &&
+            options[options.indexOf(option) + 1]?.classId === "tree"
+          )
+            continue;
           break;
         }
         const values = skylineRecipe(option);
