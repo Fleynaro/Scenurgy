@@ -16,7 +16,7 @@ import type { FlightSession } from "../rendering/flight";
 import { viewpoints } from "./cameras";
 import { surfaces } from "./materials";
 import type { FrameData, VectorGateway } from "./gateway";
-import { PresentationQueue, spareSlice } from "./pacing";
+import { PresentationQueue, sampleThroughRelease, spareSlice } from "./pacing";
 import { follow } from "./follow";
 import { install, WindowStream, type UploadStats } from "./residency";
 import { pageKey } from "./window";
@@ -129,6 +129,7 @@ export function present(
       for (const mesh of stars) mesh.isVisible = !scene.clipPlane;
     });
     const singleLead = !frame.radius && !frame.horizon && frame.map.mode === "exterior";
+    const inputActive = sampleThroughRelease(singleLead);
     const flight = createFlightView<string>({
       manual: true,
       canvas,
@@ -282,7 +283,10 @@ export function present(
           Math.abs(camera.inertialRadiusOffset) +
           Math.abs(camera.inertialPanningX) +
           Math.abs(camera.inertialPanningY);
-        const idle = settled && !dirty && !moving && !flight.hasInput;
+        // Sample even on a dirty frame so a last key, movement pad or
+        // blur release still reaches follow() when the view becomes idle.
+        const activeInput = inputActive(flight.hasInput);
+        const idle = settled && !dirty && !moving && !activeInput;
         const at = performance.now();
         queue.poll(at);
         stream.pump(idle, queue.clear);

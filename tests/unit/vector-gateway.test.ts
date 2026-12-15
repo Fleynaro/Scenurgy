@@ -5,6 +5,8 @@ import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { PageWork } from "../../apps/client/generation/generation.worker";
 import { VectorGateway, type WindowRequest } from "../../apps/client/generation/gateway";
 import type { Packet, Stamp } from "../../apps/client/generation/packet";
+import { follow } from "../../apps/client/generation/follow";
+import { sampleThroughRelease } from "../../apps/client/generation/pacing";
 import { survey } from "../../apps/client/generation/horizon";
 import {
   intersects,
@@ -448,4 +450,50 @@ it("drops the hidden single window on speculative retirement without losing the 
   expect(live.instances[0]?.id).toBe("-2:1");
   gateway.cancel();
   expect((await gateway.generate(next, quiet)).stats.cacheHits).toBe(1);
+});
+
+it("delivers one idle sample, retires the active Single transport and ignores a late reply", async () => {
+  const sample = sampleThroughRelease(true);
+  const g = transport(1, reply, true);
+  const replacements: Page[] = [];
+  const range = follow({ position: [0, 8, 0], yaw: 0, pitch: 0 }, { x: 0, z: 0 }, 0, {
+    anticipate: true,
+    load: (center) => g.gateway.generate({ ...request, radius: 0, center }, quiet),
+    cancel: () => {
+      g.gateway.cancel(true);
+    },
+    replace: (frame) => replacements.push(frame.center),
+    notice: quiet,
+  });
+  let samples = 0;
+  const tick = (held: boolean, x: number) => {
+    if (!sample(held)) return;
+    samples++;
+    range.project([x, 8, 64], [held ? 4 : 0, 0]);
+  };
+  tick(false, 64);
+  tick(true, 68);
+  tick(true, 72);
+  expect(g.sent.map((work) => work.stamp.page)).toEqual([{ x: 1, z: 0 }]);
+  expect(g.retired()).toBe(0);
+  tick(false, 72);
+  for (let i = 0; i < 40; i++) tick(false, 72);
+  expect(samples).toBe(3);
+  expect(g.cancelled).toEqual([1]);
+  expect(g.retired()).toBe(1);
+  expect(g.sent).toHaveLength(1);
+  // The second request also releases the first transport's queued stale
+  // reply. It cannot attach to the replacement or revive the old lease.
+  const current = await g.gateway.generate(
+    { ...request, radius: 0, center: { x: 0, z: -1 } },
+    quiet,
+  );
+  expect(g.delivered).toEqual([2, 1]);
+  expect(current.instances[0]?.id).toBe("0:-1");
+  expect(range.guard([150, 64])).toEqual([128, 64]);
+  expect(range.status()).toBe("streaming");
+  expect(replacements).toHaveLength(0);
+  range.close();
+  const off = sampleThroughRelease(false);
+  expect([true, false, false].map(off)).toEqual([true, false, false]);
 });

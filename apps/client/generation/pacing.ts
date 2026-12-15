@@ -97,3 +97,17 @@ export function spareSlice(
     },
   };
 }
+
+/** A final zero-input sample lets Single flight revoke a speculative
+ * ticket even after the last moving frame consumed every dirty credit.
+ * No timer, permanent redraw, or reliance on a keyboard-only keyup.
+ * @param enabled - Restrict this policy to outdoor Single without a horizon.
+ * @returns Whether the existing clock should sample this tick. */
+export function sampleThroughRelease(enabled: boolean) {
+  let trailing = false;
+  return (pending: boolean) => {
+    const sample = pending || trailing;
+    trailing = enabled && pending;
+    return sample;
+  };
+}
