@@ -1,3 +1,4 @@
+import { quayAccessPaving } from "./quay-access-paving";
 import { promenadePaving } from "./promenade-paving";
 import { footingCourses, footingLayout } from "./parcel-ground";
 import { serviceDrive } from "./court-drive";
@@ -44,6 +45,7 @@ function courtTurf(amount: number, edge: boolean): readonly [number, number, num
  * @returns Native graded kerb and paving courses. They are disjoint strips
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
+  if (r.params?.layout === "quay-access") return quayAccessPaving(r);
   if (r.params?.layout === "promenade") return promenadePaving(r);
   if (r.params?.layout === restLayout) return panelRest(r);
   if (r.params?.layout === "service-drive")

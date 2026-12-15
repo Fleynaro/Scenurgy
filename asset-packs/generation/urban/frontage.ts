@@ -29,7 +29,14 @@ type Plan = ReturnType<typeof streets>;
  * as the building. This keeps the entrance and furniture independent of LOD. */
 export interface Parcel {
   /** Shared public verge, admitted only on a surviving native sidewalk. */
-  readonly promenade?: { readonly start: boolean; readonly end: boolean };
+  readonly promenade?: {
+    readonly start: boolean;
+    readonly end: boolean;
+    readonly gateStart?: true;
+    readonly gateEnd?: true;
+  };
+  /** Exact, dry public ramp from a river walk to a surviving sidewalk. */
+  readonly quayAccess?: Slot;
   /** Retained street for a potential service crossing. Not an approval. */
   readonly driveFront?: RoadPiece;
   /** This residential bank already reaches a certified native footway. */

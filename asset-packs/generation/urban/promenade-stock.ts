@@ -32,15 +32,16 @@ export function promenadeStock(lot: Parcel, seed: number, sidewalk: number): Slo
   // A bank path has no 23 cm sidewalk to meet. Fit the wooded side and
   // seating to a low footway with an accessible lip against dry terrain.
   const rise = lot.roadWidth === 0 ? 0.04 : sidewalk;
-  const { start, end } = lot.promenade;
+  const { start, end, gateStart, gateEnd } = lot.promenade;
+  const caps = lot.roadWidth === 0 ? { capStart: start && !gateStart, capEnd: end && !gateEnd } : {};
   const row = (key: string) => dice(seed, corridor + ":" + String(block) + ":" + key);
   const pick = (key: string) => dice(seed, id + ":" + key);
   const detail = lot.context.urbanDetail ?? 1;
-  const rest = (station + Math.floor(row("rest") * 4)) % 4 === 0 && detail >= 0.63;
+  const rest = ((caps.capStart || caps.capEnd) && detail >= 0.58) || (station + Math.floor(row("rest") * 4)) % 4 === 0 && detail >= 0.63;
   const phase = row("sweep") * 6 + station * 1.84;
   const out: Slot[] = [{
     id: id + ":width", at: lot.at, width, depth, step: 0,
-    options: [{ classId: "public-paving", params: { layout: "promenade", width, depth, rise, phase, rest, start, end } }],
+    options: [{ classId: "public-paving", params: { layout: "promenade", width, depth, rise, phase, rest, start, end, ...caps } }],
   }];
   const add = (name: string, x: number, z: number, w: number, d: number, options: Slot["options"]) =>
     out.push({ id: id + ":" + name, at: offset(lot.at, lot.yaw, x, z),

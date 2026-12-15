@@ -2,6 +2,7 @@ import type { Context, PageInput, Surface } from "../contracts";
 import { boundsOf, dice, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import { roadY } from "./district";
+import { quayAccess } from "./quay-access";
 import { riverPromenades } from "./river-promenade";
 import type { Parcel } from "./frontage";
 import { address, corners, distance, occupies, offset, sweep } from "./metric";
@@ -127,8 +128,11 @@ export function promenades(
   // Round off a planting bank only at a real break in the uncut row.
   // A page seam is not an open end, including a seam through a tree.
   const live = new Set(admitted.map(p => p.id));
-  return admitted.map(p => {
+  const runs: Parcel[] = admitted.map(p => {
     const gap = (i: number) => !live.has(address(p.source, "promenade", p.corridor, p.block, i));
     return { ...p, promenade: { start: gap(p.station - 1), end: gap(p.station + 1) } };
   });
+  const avenues = runs.filter(p => p.roadWidth > 0);
+  const banks = runs.filter(p => p.roadWidth === 0);
+  return banks.length ? avenues.concat(quayAccess([...plots, ...avenues], banks, plan, input, surface)) : runs;
 }

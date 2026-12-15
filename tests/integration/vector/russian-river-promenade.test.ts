@@ -12,6 +12,9 @@ import { prepareMap } from "../../../asset-packs/generation/core/prepare";
 import type { PageInput } from "../../../asset-packs/generation/contracts";
 import { corners, occupies, offset } from "../../../asset-packs/generation/urban/metric";
 import { expand, touches } from "../../../asset-packs/generation/core/spatial";
+import { accessCourses, type AccessCurve } from "../../../asset-packs/generation/urban/quay-access-paving";
+import { quayAccess } from "../../../asset-packs/generation/urban/quay-access";
+import { allocate } from "../../../asset-packs/generation/urban/projection";
 import { riverPromenades } from "../../../asset-packs/generation/urban/river-promenade";
 import { conflict } from "../../../asset-packs/generation/urban/wayside";
 /* eslint-enable no-restricted-imports */
@@ -60,7 +63,10 @@ it("continues an authored lower river terrace in fit, unoccupied upper reaches o
       expect(surface.wetDistance(toe)).toBeGreaterThanOrEqual(23.74);
       expect(lot.promenade?.start && lot.promenade.end).toBe(false);
       for (const other of lots)
-        if (other.corridor !== lot.corridor && touches(expand(lot.bounds, 0.2), other.bounds))
+        // Connector AABBs are not the curved physical pavement. Prove their
+        // real shape and exact permitted join independently below.
+        if (!other.quayAccess && other.corridor !== lot.corridor &&
+            touches(expand(lot.bounds, 0.2), other.bounds))
           expect(conflict(lot, other)).toBe(false);
       if (lot.promenade?.end) continue;
       const next = bank.find(q => q.block === lot.block && q.corridor === lot.corridor && q.station === lot.station + 1);
@@ -91,7 +97,7 @@ it("keeps native planted river paving on the urban shoulder with a continuous re
   const stamp = { page, lod, revision: 1, epoch: 1 } as const;
   expect(packetBytes(readPacket({ result, stamp, elapsedMs: 0 }, stamp))).toBeLessThanOrEqual(LIMITS.pageBytes);
   const bank = result.instances.filter(i => i.id.includes("upper-bank"));
-  const walks = bank.filter(i => i.classId === "public-paving");
+  const walks = bank.filter(i => i.classId === "public-paving" && i.params?.layout === "promenade");
   const trees = bank.filter(i => i.classId === "tree");
   expect(walks.length).toBeGreaterThanOrEqual(2);
   expect(trees.length).toBeGreaterThanOrEqual(walks.length);
@@ -101,10 +107,123 @@ it("keeps native planted river paving on the urban shoulder with a continuous re
     const strip = walk.meshes.find(m => m.part === "avenue-walk");
     if (!strip) throw Error("Missing walk surface");
     const p = strip.positions;
+    expect(walk.params).toBeDefined();
+    const { capStart, capEnd } = walk.params ?? {};
     for (let i = 0; i <= 8; i++) {
       expect(p[i * 9 + 1]).toBeCloseTo(0, 5);
       expect(p[i * 9 + 4]).toBeCloseTo(0.04, 5);
-      expect(Number(p[i * 9 + 5]) - Number(p[i * 9 + 8])).toBeGreaterThan(2.049);
+      const clear = Number(p[i * 9 + 5]) - Number(p[i * 9 + 8]);
+      if ((capStart && i < 2) || (capEnd && i > 6)) expect(clear).toBeGreaterThan(0.35);
+      else expect(clear).toBeGreaterThan(2.049);
     }
+  }
+}, 20_000);
+
+/** Positive overlapping ground, not an AABB hit or a shared joint. */
+function overlapArea(walk: readonly XZ[], property: readonly XZ[]) {
+  let shape = [...walk];
+  for (let j = 0; j < property.length; j++) {
+    const a = property[j], b = property[(j + 1) % property.length];
+    if (!a || !b || !shape.length) return 0;
+    const side = (p: XZ) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+    const cut: XZ[] = [];
+    for (let i = 0; i < shape.length; i++) {
+      const p = shape[i], q = shape[(i + 1) % shape.length];
+      if (!p || !q) continue;
+      const x = side(p), y = side(q);
+      if (x >= 0) cut.push(p);
+      if ((x >= 0) !== (y >= 0)) {
+        const f = x / (x - y);
+        cut.push({ x: p.x + f * (q.x - p.x), z: p.z + f * (q.z - p.z) });
+      }
+    }
+    shape = cut;
+  }
+  return Math.abs(shape.reduce((n, p, i) => {
+    const q = shape[(i + 1) % shape.length] ?? p;
+    return n + p.x * q.z - p.z * q.x;
+  }, 0)) / 2;
+}
+
+it("joins a signed high bank to an actual sidewalk, leaving unsupported ends closed", async () => {
+  const page = { x: 2, z: 0 }, lod = 1;
+  const { plan, layout, surface, lots } = survey(map, page);
+  const links = lots.filter(l => l.quayAccess && owner(l.at).x === page.x && owner(l.at).z === page.z);
+  const neighbours = [survey(map, { x: 2, z: -1 }), survey(map, { x: 2, z: 1 })];
+  const allLots = [...new Map([...lots, ...neighbours.flatMap(n => n.lots)].map(p => [p.id, p])).values()];
+  const jointOwner = neighbours.some(n => n.lots.some(p => links.some(l =>
+    l.id === p.id && JSON.stringify(l.quayAccess) === JSON.stringify(p.quayAccess))));
+  expect(jointOwner).toBe(true);
+  const banks = lots.filter(l => l.roadWidth === 0 && l.promenade);
+  expect(links.length).toBeGreaterThan(0);
+  const closed = banks.filter(p => (p.promenade?.start && !p.promenade.gateStart) ||
+    (p.promenade?.end && !p.promenade.gateEnd));
+  expect(closed.length).toBeGreaterThan(0);
+  const cleared = { ...layout, contextAt: (p: XZ) => ({ ...layout.contextAt(p), riverfront: 0 }) };
+  expect(quayAccess([], banks, plan, cleared, surface).some(p => p.quayAccess)).toBe(false);
+  const session = openVectorGeneration(map);
+  const result = await session.page({ page, lod });
+  expect(result.issues).toEqual([]);
+  for (const link of links) {
+    const instance = result.instances.find(i => i.id === link.id);
+    const mesh = instance?.meshes.find(m => m.part === "quay-accessible-ramp");
+    const args = link.quayAccess?.options[0]?.params;
+    if (!instance || !mesh || !args) throw Error("Missing native approach paving");
+    const curve: AccessCurve = [{ x: Number(args.ax), z: Number(args.az) },
+      { x: Number(args.bx), z: Number(args.bz) }, { x: Number(args.cx), z: Number(args.cz) },
+      { x: Number(args.dx), z: Number(args.dz) }];
+    const sections = accessCourses(curve);
+    expect(sections).toHaveLength(13);
+    const road = plan.pieces.find(p => p.id === link.corridor);
+    const span = road?.route.links[0];
+    if (!road || !span) throw Error("Missing native receiving span");
+    expect(Math.min(allocate(span).walkLeft ?? 0, allocate(span).walkRight ?? 0))
+      .toBeGreaterThanOrEqual(1.05);
+    const [first, last] = [sections[0], sections[12]];
+    if (!first || !last) throw Error("Missing two open joints");
+    const absolute = (p: XZ) => ({ x: p.x + link.at.x, z: p.z + link.at.z });
+    for (const p of [last.left, last.right])
+      expect(Math.abs(relative(road.at, road.yaw, absolute(p)).x)).toBeCloseTo(span.width / 2, 6);
+    const from = absolute(first);
+    const entrance = banks.find(b => {
+      const p = relative(b.at, b.yaw, from);
+      return Math.abs(p.z - 3.46) < 0.0001 &&
+        ((Math.abs(p.x - b.width / 2) < 0.0001 && b.promenade?.gateEnd) ||
+          (Math.abs(p.x + b.width / 2) < 0.0001 && b.promenade?.gateStart));
+    });
+    if (!entrance) throw Error("No measured promenade gate at the ramp start");
+    const sense = Math.sign(relative(entrance.at, entrance.yaw, from).x);
+    expect(instance.at.y).toBeCloseTo(5, 6);
+    expect(mesh.positions[1]).toBeCloseTo(0.04, 6);
+    expect(mesh.positions[12 * 18 + 1]).toBeCloseTo(0.23, 6);
+    for (const [i, a] of sections.entries()) {
+      const b = sections[i + 1];
+      if (!b) continue;
+      const quad = [a.left, a.right, b.right, b.left].map(absolute);
+      for (const p of quad) {
+        expect(surface.wetDistance(p)).toBeGreaterThanOrEqual(23.74);
+        expect(sense * relative(entrance.at, entrance.yaw, p).x).toBeGreaterThan(entrance.width / 2 - 1e-7);
+      }
+      expect(plan.paved.some(p => p.id !== road.id && occupies(quad, p.run))).toBe(false);
+      for (const other of allLots) {
+        if (other.id === link.id || !touches(link.bounds, other.bounds)) continue;
+        // An independently admitted second access cannot share this envelope.
+        expect(other.quayAccess).toBeUndefined();
+        const reach = other.verge + other.kerbReach;
+        const land = corners(offset(other.at, other.yaw, 0, reach / 2), other.yaw,
+          Math.max(other.width, other.pavingWidth), other.depth + reach);
+        // Includes the intended bank parcel. Its zero-area common joint
+        // is allowed, its walking or planted area may not be consumed.
+        expect(overlapArea(quad, land)).toBeLessThan(1e-7);
+      }
+    }
+  }
+  const capped = result.instances.filter(i => i.params?.capEnd || i.params?.capStart);
+  expect(capped.length).toBeGreaterThan(0);
+  for (const cap of capped) {
+    const mesh = cap.meshes.find(m => m.part === "avenue-walk");
+    if (!mesh) throw Error("Missing terminating walk");
+    if (cap.params?.capStart) expect(mesh.positions[2]).toBeCloseTo(4.18, 6);
+    if (cap.params?.capEnd) expect(mesh.positions[8 * 9 + 2]).toBeCloseTo(4.18, 6);
   }
 }, 20_000);

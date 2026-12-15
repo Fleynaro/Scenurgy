@@ -355,7 +355,18 @@ The wet side has a 4 cm finish with a 50 cm bevel to the native grade, rather
 than the 23 cm street kerb. Keep the full clear walk behind the bevel, and
 move seating and privet with the lawn edge. Two or more adjacent panels
 make a stretch. Approaches, older parcels, rails, terrain and withdrawn
-permission can interrupt it. This does **not** claim a continuous loop, a
-road access at every end, or grade-separated stairs to the low terrace.
+permission can interrupt it. A terminal [access ramp](quay-access.ts) can join a trimmed, unraised
+street sidewalk when every cross-section has dry bearing and is free of
+roads, rail and earlier claims. Its 1.92 m usable width remains outside the
+host road, while the finish rises continuously from 0.04 to 0.23 m.
+Terminal alternatives not certified to meet the street round into a
+turning bay on their own parcel instead. This does **not** claim a continuous
+loop, access at every end, or a grade-separated stair to the low terrace.
 The distant silhouette chooses the first fitting crown from the same
 ordered tree nursery as the detailed page; it does not reproduce paving.
+
+The only reservation exemption is the exact zero-area joint at the donor
+walk and the outside of the measured receiver kerb; no connector may
+consume a positive area of either. Clearance at other plots uses the
+sampled curves, not just their bounding boxes. Tests also compare both
+signed page observers of a shared approach, including neighbouring lots.

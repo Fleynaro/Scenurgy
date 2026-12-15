@@ -5,17 +5,20 @@ import { assetResult, rejection } from "../resolver/assets";
 import { lawnMap } from "./sward";
 
 /** A lateral sample of the continuous public easement, in local metres. */
-type Station = { x: number; edge: number; bank: number };
+type Station = { x: number; edge: number; bank: number; lip: number };
 
 /** @param r - A bounded interval on a signed street; +Z is the street edge.
  * @returns Disjoint through paving, soil, and a sloping heel. The walk is
  * flush against the sidewalk throughout; no elevated line crosses a gate.
  * Adjacent intervals sample a common wave at their shared edge. */
 export function promenadePaving(r: ResolveRequest) {
-  const { width, depth, rise, phase, rest, start, end } = r.params ?? {};
-  if (Object.keys(r.params ?? {}).some(k => !["layout","width","depth","rise","phase","rest","start","end"].includes(k)) ||
+  const { width, depth, rise, phase, rest, start, end, capStart, capEnd } = r.params ?? {};
+  if (Object.keys(r.params ?? {}).some(k => !["layout","width","depth","rise","phase","rest","start","end","capStart","capEnd"].includes(k)) ||
       r.context?.region !== "russia" || (r.context.era !== undefined && r.context.era !== "modern") ||
       r.strictEra === "medieval" || typeof width !== "number" || depth !== 10 || (rise !== 0.23 && rise !== 0.04) ||
+      ((capStart !== undefined || capEnd !== undefined) &&
+        (rise !== 0.04 || typeof capStart !== "boolean" || typeof capEnd !== "boolean" ||
+          (capStart && !start) || (capEnd && !end))) ||
       typeof start !== "boolean" || typeof end !== "boolean" ||
       typeof rest !== "boolean" || typeof phase !== "number" || !Number.isFinite(width + phase) ||
       width < 7.9 || width > 12.00001)
@@ -38,10 +41,15 @@ export function promenadePaving(r: ResolveRequest) {
     // heel towards the paving in the final few metres. The transition
     // finishes before the nearest tree pit and never clips a through lane.
     const cut = Math.min(start ? k : 8, end ? 8 - k : 8);
-    const edge = front - Math.max(swing + bevel, pad);
+    const tip = Math.min(capStart ? k : 8, capEnd ? 8 - k : 8);
+    // A dead end returns into a turning bay instead of drawing a
+    // square stripe over the meadow. No footprint or shore expansion.
+    const nose = tip === 0 ? 1 : tip === 1 ? 0.16 : 0;
+    const lip = front - 0.82 * nose;
+    const edge = front - Math.max(swing + bevel, pad, tip === 2 ? 3.38 : 0) + 0.86 * nose;
     const bank = cut === 0 ? edge - 1.08 :
       cut === 1 ? -2.92 + 0.16 * Math.cos(angle) : -4.51 + 0.42 * Math.cos(angle);
-    stations.push({ x, edge, bank });
+    stations.push({ x, edge, bank, lip });
   }
   const cover = r.context.snow ?? 0;
   const turf = [0.42 + cover * 0.42, 0.52 + cover * 0.355, 0.32 + cover * 0.58] as const;
@@ -63,8 +71,8 @@ export function promenadePaving(r: ResolveRequest) {
         point(s.bank + 0.92, rise);
         point(s.bank, 0, rise / 0.92);
       } else {
-        if (bevel) point(front, 0, -rise / bevel);
-        point(front - bevel, rise);
+        if (bevel) point(s.lip, 0, -rise / bevel);
+        point(s.lip - bevel, rise);
         point(s.edge, rise);
       }
       if (!j) continue;
@@ -79,7 +87,7 @@ export function promenadePaving(r: ResolveRequest) {
       if (!(sign < 0 ? start : end)) continue;
       const s = stations[sign < 0 ? 0 : 8];
       if (!s) continue;
-      const from = green ? s.edge : front - bevel, to = green ? s.bank + 0.92 : s.edge;
+      const from = green ? s.edge : s.lip - bevel, to = green ? s.bank + 0.92 : s.edge;
       const a = p.length / 3;
       const face = (y: number, z: number) => {
         p.push(s.x, y, z);
@@ -94,7 +102,7 @@ export function promenadePaving(r: ResolveRequest) {
         face(0, s.bank);
         tri(2, 3, 4);
       } else if (bevel) {
-        face(0, front);
+        face(0, s.lip);
         tri(0, 4, 1);
       }
     }
@@ -107,6 +115,7 @@ export function promenadePaving(r: ResolveRequest) {
       surfaces: [{ part, slot: part, firstIndex: 0, indexCount: indices.length }],
     });
   }
-  return assetResult(r, "base.public-paving", { layout: "promenade", width, depth, rise, phase, rest, start, end },
+  return assetResult(r, "base.public-paving", { layout: "promenade", width, depth, rise, phase, rest, start, end,
+      ...(capStart !== undefined && capEnd !== undefined && { capStart, capEnd }) },
     meshes, 0, { x: 0, y: 0, z: 0 });
 }

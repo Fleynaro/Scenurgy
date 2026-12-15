@@ -170,6 +170,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   lot = attributedSite(lot, input);
   // On a graded residential frontage only the measured house, attached
   // wing and their graded garden may occupy this reservation.
+  if (lot.quayAccess) return [lot.quayAccess];
   if (lot.promenade) return promenadeStock(lot, input.map.seed, pavementRise);
   if (lot.bank) return riverStock(lot, lot.bank, input.map.seed, pavementRise);
   if (lot.estateGarden) return estateGardenStock(lot, input.map.seed, pavementRise);
