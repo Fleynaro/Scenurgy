@@ -56,6 +56,18 @@ This pass does not spawn any cars, trams or people.
   `urbanDetail` controls optional asset richness on a 0–1 axis, independent
   of geometry LOD, material quality and density; do not reduce essential
   circulation, stops or safety markings at the low end.
+- [ ] **Architecture and active frontages.** Audit existing houses,
+  apartments, industrial and commercial builders: chosen recipe, purpose
+  and footprint by district/seed versus the range exposed by sliders and
+  presets. Extend genuinely missing production choices (e.g. museum and
+  civic landmarks, industrial silhouettes), not just thumbnail count.
+  The resolver must select suitable stock from the admitted land use and
+  actual fit. Measure change in the field on held-out maps. Doors, approaches,
+  steps, sheltered portals and accessible ground-floor entrances should
+  read distinctly for homes, museums, shops and restaurants. Put readable
+  storefront signs at genuine entrances, not on arbitrary facades. Use
+  sculptural figures/memorials from public-space as static focal points on
+  selected alleys, plazas and forecourts; never Buildings or NPCs.
 - [ ] **Whole-city revision.** Judge at least three materially different
   worlds and unedited viewpoints, not just the new assets. Log flaws and
   rerender after changes. Repeat at new seeds and in more than one climate
@@ -87,4 +99,6 @@ This pass does not spawn any cars, trams or people.
    view, night/lighting where relevant. Include before/after on at least
    one held-out location and an explicit critique of repetition, scale and
    transitions. Share a selected set with the owner as work progresses,
-   not only when handing it over.
+   not only when handing it over. Include an eye-level approach from the
+   [seed-99 seam fixture](../tests/integration/vector/street-context.test.ts)
+   through the waiting zone and to a real crossing where one is connected.
