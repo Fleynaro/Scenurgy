@@ -57,7 +57,16 @@ function assemble(
         continue;
       }
       const list = openings.get(node.id) ?? [];
-      list.push({ edge: edge.id, strips });
+      // A lane centre is not necessarily a median. Keep a proof only
+      // for an actual undivided two-way road with balanced traffic.
+      const through =
+        !edge.oneWay &&
+        !edge.bridge &&
+        !edge.bend &&
+        p.stripe > 0 &&
+        !(p.crossing & (end === "start" ? 1 : 2)) &&
+        Math.round(p.opposing * p.lanes) * 2 === p.lanes;
+      list.push({ edge: edge.id, strips, ...(through && { through: p }) });
       openings.set(node.id, list);
     }
     markings(row, edge.oneWay);

@@ -11,6 +11,7 @@ const tau = 2 * Math.PI;
 const up: Point = [0, 1, 0];
 /** A real clipped opening. All strips have separate addresses and surveyed widths. */
 export interface Mouth {
+  /** A centred divider actually reaching this mouth. */ readonly through?: RoadSettings;
   /** Stable source edge. */ readonly edge: string;
   /** All incident strips in a common frame. */ readonly strips: readonly RoutePort[];
 }
@@ -53,12 +54,29 @@ function outlet(node: PlannedNode, source: Mouth) {
     return { inner, outer: offset(core, side * (core.width / 2 + width)), width };
   };
   return {
+    core,
     source,
     sockets,
     left: corner(-1),
     right: corner(1),
     heading: bearing(sub(core.center, node.at)),
   };
+}
+/** @param mouths - Existing ends in outward radial order.
+ * @returns Two matching mouths of a simple bend, never a merge or crossing.
+ * Curved arcs and tight returns require a dedicated swept path. */
+function continuous(mouths: ReturnType<typeof outlet>[]) {
+  const [from, to] = mouths;
+  if (mouths.length !== 2 || !from || !to) return;
+  const p = from.source.through,
+    q = to.source.through;
+  if (!p || !q || p.stripe !== q.stripe || p.doubleLine !== q.doubleLine || p.lanes !== q.lanes)
+    return;
+  const a = from.core,
+    b = to.core;
+  const angleCos = a.right[0] * b.right[0] + a.right[2] * b.right[2];
+  if (angleCos > -0.5) return;
+  return { a, b, p, q, angleCos };
 }
 /** @param skin - Local assembly. @param node - Hub ownership and elevation.
  * @param mouths - Trimmed approaches. @param p - Shared wearing course.
@@ -77,6 +95,7 @@ export function addHub(
   cells: Cell[],
 ) {
   const arms = mouths.map((a) => outlet(node, a)).sort((a, b) => a.heading - b.heading);
+  const bend = continuous(arms);
   const id = "hub." + node.id;
   const first = skin.contact.length;
   const c = node.at;
@@ -119,7 +138,7 @@ export function addHub(
     skin.quad(corner + ".fascia", "base", down(a.outer), down(b.outer), rimB, rimA, true);
     // Visible, separate edge paint stays inside the asphalt rather than on
     // top of the raised band. Short corners receive a correspondingly fine line.
-    if (p.stripe && p.edgeLine) {
+    if (p.stripe && p.edgeLine && !(bend?.p.edgeLine && bend.q.edgeLine)) {
       const line = (x: Point, n: number) =>
         shift(shift(x, sub(c, x), n / Math.max(1, Math.hypot(...sub(c, x)))), up, 0.009);
       skin.quad(
@@ -159,6 +178,39 @@ export function addHub(
           : { inner: shift(c, axis, inside), outer: shift(c, axis, inside + width), width };
       fill(a.source.edge + "." + String(j), previous, next, false);
       previous = next;
+    }
+  }
+  if (bend) {
+    // A and B face out of the hub. Along A→B the lateral axes are
+    // therefore -A.right and +B.right. Their offset lines intersect at
+    // the common mitre below; a chord between the mouths cuts the bend.
+    const { a, b, angleCos, p: section } = bend;
+    const miter = scale(sub(b.right, a.right), 1 / (1 - angleCos));
+    const top = shift(c, up, 0.009);
+    // The outer paint follows the actual chord of the kerb, not the
+    // centre mitre. Its offsets include each end's physical shoulder.
+    if (section.edgeLine && bend.q.edgeLine)
+      for (const sign of [-1, 1]) {
+        const half = section.stripe / 2;
+        const x = sign * (a.width / 2 - section.shoulder - section.stripe * 0.65);
+        const y = sign * (b.width / 2 - bend.q.shoulder - section.stripe * 0.65);
+        skin.quad(
+          id + ".edge." + String(sign + 1),
+          "paint",
+          offset(a, -x + half, 0.009),
+          offset(b, y - half, 0.009),
+          offset(b, y + half, 0.009),
+          offset(a, -x - half, 0.009),
+        );
+      }
+    for (const sign of section.doubleLine ? [-1, 1] : [0]) {
+      const left = (sign * 0.9 - 0.5) * section.stripe,
+        right = left + section.stripe;
+      const u = shift(top, miter, left),
+        v = shift(top, miter, right);
+      const role = id + ".median." + String(sign + 1);
+      skin.quad(role, "divider", offset(a, -left, 0.009), u, v, offset(a, -right, 0.009));
+      skin.quad(role, "divider", u, offset(b, left, 0.009), offset(b, right, 0.009), v);
     }
   }
   const last = skin.contact.length;
