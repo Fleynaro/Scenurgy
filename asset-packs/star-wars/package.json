@@ -97,6 +97,7 @@
     "./vehicles/juggernaut": "./vehicles/ground/juggernaut/index.ts",
     "./vehicles/barc-speeder": "./vehicles/ground/barc-speeder/index.ts",
     "./vehicles/aat": "./vehicles/ground/aat/index.ts",
+    "./vehicles/ig-227": "./vehicles/ground/ig-227/index.ts",
     "./vehicles/mtt": "./vehicles/ground/mtt/index.ts",
     "./vehicles/at-at": "./vehicles/ground/at-at/index.ts",
     "./vehicles/og-9": "./vehicles/ground/og-9/index.ts",

@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "near.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [8.75, 6.59, 13, 0, 3.32, 0, 0.546]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": { "lod": 1 },
+      "camera": [8.75, 6.59, 13, 0, 3.32, 0, 0.546]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": { "lod": 2 },
+      "camera": [8.75, 6.59, 13, 0, 3.32, 0, 0.546]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "front.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [0, 3.4, 16, 0, 3.4, 0, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "left.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [-16, 3.4, 0, 0, 3.4, 0, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "right.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [16, 3.4, 0, 0, 3.4, 0, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "rear.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [0, 3.4, -16, 0, 3.4, 0, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "back.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [-9, 5.34, -12.24, 0, 3.3, 0, 0.55]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "steer.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [0.84, 4.44, 12.56, 0, 3.23, 0, 0.622]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "face.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [0.47, 3.025, 4.06, 0, 2.34, 0, 0.814]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 1,
+      "file": "dune.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [-5, 3.1, 12.89, 0, 3.21, 0, 0.603]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 0,
+      "file": "eco.jpg",
+      "quality": "eco",
+      "geometryQuality": "eco",
+      "context": true,
+      "values": {},
+      "camera": [8.75, 6.59, 13, 0, 3.32, 0, 0.546]
+    },
+    {
+      "pack": "star-wars",
+      "model": "ig-227",
+      "preset": 2,
+      "file": "patina.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {},
+      "camera": [11.66, 6.54, 8.62, 0, 3.31, 0, 0.559]
+    }
+  ]
+}
