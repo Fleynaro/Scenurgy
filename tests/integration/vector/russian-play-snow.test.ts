@@ -38,14 +38,28 @@ async function stock(context:Context,lod:Lod,layout="play") {
   return j.asset.meshes;
 }
 
-it("changes only planted play-yard pigments under Russian covered snow, across all three native LODs",async()=>{
+it("changes only planted play-yard and square pigments under Russian covered snow, across all three native LODs",async()=>{
   const controls=[];
   for(const lod of [0,1,2] as const) {
     const m=await stock(dry,lod), coldBare=await stock({...dry,snow:0,winter:1},lod),
       flurry=await stock({...dry,snow:0.34},lod), frosted=await stock(cold,lod),
       deep=await stock({...cold,snow:1},lod);
     expect(digest(coldBare)).toBe(digest(m));
-    expect(digest(frosted,true)).toBe(digest(m));
+    expect(digest(frosted,true)).toBe(digest(m,true));
+    // A square is not a play area, but its evergreen summer rectangle
+    // used to remain visible through the very same continuous snow cover.
+    const square = await stock(dry,lod,"square");
+    const white = await stock(cold,lod,"square");
+    expect(digest(white,true)).toBe(digest(square,true));
+    expect(square.filter(planted).length).toBeGreaterThan(3);
+    for (const soil of [...square,...m].filter(planted))
+      expect(soil.color).toEqual(baseline ? prior : [0.396,0.482,0.295]);
+    for (const soil of white.filter(planted)) {
+      if (baseline) expect(soil.color).toEqual(prior);
+      else expect(soil.color[0]).toBeGreaterThan(0.68);
+    }
+    for (const soil of (await stock({...cold,region:"american"},lod,"square")).filter(planted))
+      expect(soil.color).toEqual(prior);
     expect(digest(frosted.filter(m=>!planted(m)))).toBe(digest(m.filter(m=>!planted(m))));
     const leaves=frosted.filter(planted);
     expect(leaves.length).toBeGreaterThan(3);
@@ -62,8 +76,14 @@ it("changes only planted play-yard pigments under Russian covered snow, across a
     }
     for(const layout of ["play","walk","square","pocket"])
       for(const context of [{region:"american",era:"modern",snow:0.78,winter:1},cold,dry] as const) {
-        if(layout==="play"&&context===cold) continue;
         const control = await stock(context,lod,layout);
+        if(context.region==="russia") {
+          if(!baseline) for(const tile of control.filter(planted))
+            if(context===cold) expect(tile.color[0]).toBeGreaterThan(0.68);
+            else expect(tile.color).toEqual([0.396,0.482,0.295]);
+          continue;
+        }
+        for(const tile of control.filter(planted)) expect(tile.color).toEqual(prior);
         // Also guard reference topology: a shared colour tuple and two
         // equal tuples render identically but transfer different graphs.
         controls.push(createHash("sha256").update(serialize(control)).digest("hex"));

@@ -151,11 +151,13 @@ export function garden(plan: Plan, width: number, depth: number): Plot[] {
 
 /** @param spreads - Broad lime-like form or a more upright birch-like companion.
  * @param radius - Nursery envelope in metres, rounded to a native decimetre.
+ * @param plaza - A stockier crown for the open sides of a public court.
+ * Feeder gardens retain their surveyed tall pair and smaller fan spread.
  * @returns Two related leaf spans, not a bypass of the signed bed clearance:
  * both must still pass the resolver's measured all-LOD envelope check.
  * Keep these cohorts shared with the feeder walks so a single urban planting
  * campaign does not introduce a new material atlas per stem. */
-export function courtTrees(spreads: boolean, radius: number): Kind[] {
+export function courtTrees(spreads: boolean, radius: number, plaza = false): Kind[] {
   const shape = {
     // Same two trunk families, same anatomy and season channels.
     // A longer fan fills more of the existing low-detail boughs
@@ -169,6 +171,28 @@ export function courtTrees(spreads: boolean, radius: number): Kind[] {
     needle: 0, pinnate: 0, rootCount: 0, rootExposure: 0, lean: 0, windsweep: 0,
     whorl: 2, forks: 3, leafDensity: 0.86, irregularity: 0.46, cluster: 0.48, leafSize: 0.78,
   };
+  if (plaza) {
+    // Taller trunks did not help an eight-metre bed. Keep the widest
+    // scaffold just inside the bed instead, give it more branching tiers,
+    // and fill their gaps with large, broad native compound leaf sprays.
+    // Narrow pockets receive a shorter, pruned tree of the same habit.
+    const compact = {
+      ...shape,
+      depth: spreads ? 0.9 : 0.79, crownBase: spreads ? 0.3 : 0.36,
+      trunkRadius: spreads ? 0.21 : 0.17,
+      tiers: spreads ? 7 : 8, whorl: 4, forks: 2, lower: 0.18,
+      foliage: spreads ? 0x536e36 : 0x71873c,
+      irregularity: 0.24, branchDensity: 1, leafDensity: 1,
+      leafWidth: 0.96, leafSize: 1.65, leafPoint: 0.19,
+      lift: 0.39, bend: 0.14, droop: 0.15, forkSpread: 0.42, breakage: 0, infection: 0,
+    };
+    return [
+      { classId: "tree", params: { ...compact, height: spreads ? 7.8 : 9.2,
+        radius: Math.round(radius * 9) / 10, cluster: 1.12 } },
+      { classId: "tree", params: { ...compact, height: spreads ? 6.2 : 7.1,
+        radius: Math.round(radius * 7.1) / 10, cluster: 0.91 } },
+    ];
+  }
   return [
     { classId: "tree", params: { ...shape, cluster: spreads ? 0.76 : 0.57 } },
     { classId: "tree", params: shape },
@@ -472,7 +496,7 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
         if (localBed && target >= 4.15 && pick(key + ":opening:" + String(j)) < (plan === "play" ? 0.93 : 0.76)) {
           const broad = pick(key + ":habit:" + String(j)) < 0.64;
           const size = target >= 8 ? 2.5 : target >= 6 ? 1.9 : target >= 5 ? 1.5 : 1.2;
-          plant.push(...courtTrees(broad, size));
+          plant.push(...courtTrees(broad, size, true));
         } else if (target >= 3.1 && (plan === "walk" || pick(key + ":" + String(j)) > 0.23))
           plant.push({
             classId: "tree",

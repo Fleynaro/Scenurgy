@@ -282,13 +282,14 @@ export function windowBay(
     else e.face(id, id + ".frame", "WindowFrame", frame, x, t, pane + 0.022, a, b);
   };
   for (let i = 1; i < n; i++) rail(u + w * (i / n - 0.5), cy, f, h);
-  if (d.level === 2) return;
+  if (d.level === 2 && door) return;
+  for (const s of [-1, 1]) {
+    rail(u + (s * (w - f)) / 2, cy, f, h);
+    rail(u, cy + (s * (h - f)) / 2, w - 2 * f, f);
+  }
   if (shop || d.random(id + ".fan") < p.fanlights) rail(u, y + top - h * p.transom, w, f);
+  if (d.level === 2) return;
   if (!d.level) {
-    for (const s of [-1, 1]) {
-      rail(u + (s * (w - f)) / 2, cy, f, h);
-      rail(u, cy + (s * (h - f)) / 2, w - 2 * f, f);
-    }
     if (door)
       e.box(
         id,

@@ -109,3 +109,68 @@ it("keeps an optional side passage opposite its return and rejects malformed req
     expect((await resolve({ ...base, params: { ...params, ...bad } })).issue).toBeDefined();
   expect((await resolve({ ...base, params, context: { era: "medieval" } })).issue).toBeDefined();
 });
+
+it("keeps front paths intact at each tier and rejects mismatched rear / end releases", async () => {
+  const resolve = createResolver(routeProviders, { domain: "exterior" });
+  const base = { ...request, classId: "public-paving", providerId: "base.public-paving" };
+  const params = { width: 30, depth: 32.5, rise: 0.23, layout: "slab-court", garden: 5.4,
+    axes: 6.5, apron: 4.5 };
+  for (const lod of [0, 1, 2] as const) {
+    const original = await resolve({ ...base, lod, params });
+    const fit = await resolve({ ...base, lod, params: { ...params, span: 27.9, rear: 6.1 } });
+    if (original.issue || fit.issue) throw Error("Missing native panel court");
+    const { has } = measure(fit.asset.meshes);
+    expect(has(0, -15)).toBe(false);
+    expect(has(14.5, 0)).toBe(false);
+    expect(has(-13.9, -10.1)).toBe(true);
+    for (const [i, mesh] of fit.asset.meshes.entries()) {
+      if (mesh.part === "pad0") continue;
+      expect(mesh.positions).toEqual(original.asset.meshes[i]?.positions);
+      expect(mesh.indices).toEqual(original.asset.meshes[i]?.indices);
+    }
+  }
+  for (const bad of [{ span: 20 }, { rear: 6 }, { span: 8, rear: 4 },
+    { span: 24, rear: -0.1 }, { span: 33, rear: 6 }, { span: 22, rear: 24 }])
+    expect((await resolve({ ...base, params: { ...params, ...bad } })).issue).toBeDefined();
+});
+
+it("retains real panel support and grows shrubs only on reclaimed rear soil", async () => {
+  const map = russiaWorldExamples.find((e) => e.map.seed === 176)?.map;
+  if (!map) throw Error("Missing panel estate map");
+  const result = await openVectorGeneration(map).page({ page: { x: -1, z: -1 }, lod: 1 });
+  expect(result.issues).toEqual([]);
+  let released = 0, blades = 0, feet = 0;
+  for (const pad of result.instances) {
+    const p = pad.params;
+    if (p?.layout !== "slab-court" || typeof p.rear !== "number") continue;
+    const id = pad.id.slice(0, -":paving".length);
+    const block = result.instances.find((i) => i.id === id);
+    if (!block) throw Error("Do not estimate unsupported seats from remote addresses");
+    const shift = relative(pad.at, pad.yaw, block.at), top = measure(pad.meshes);
+    expect(["russia.khrushchyovka", "russia.brezhnevka"]).toContain(block.providerId);
+    released += Number(p.width) * Number(p.depth) - top.area;
+    for (const { indices, positions } of block.meshes) {
+      for (const i of indices) {
+        if (Math.abs(Number(positions[3 * i + 1]) + block.at.y - pad.at.y - 0.23) > 0.0001) continue;
+        if (!top.has(shift.x + Number(positions[3 * i]), shift.z + Number(positions[3 * i + 2])))
+          throw Error("Unseated native panel base");
+        feet++;
+      }
+    }
+    const growth = result.instances.find((i) => i.id === id + ":foundation-garden");
+    if (!growth) continue;
+    expect(growth.at).toEqual(pad.at);
+    expect(growth.contact).toBeUndefined();
+    const edge = -Number(p.depth) / 2;
+    for (const { positions } of growth.meshes)
+      for (let i = 0; i < positions.length; i += 3) {
+        const x = Number(positions[i]), z = Number(positions[i + 2]);
+        if (top.has(x, z) || z < edge || z > edge + p.rear)
+          throw Error("Shrub in a raised court or outside its signed lot");
+        blades++;
+      }
+  }
+  expect(released).toBeGreaterThan(10);
+  expect(blades).toBeGreaterThan(0);
+  expect(feet).toBeGreaterThan(0);
+}, 30_000);

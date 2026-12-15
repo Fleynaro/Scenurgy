@@ -1,10 +1,12 @@
 import type { RoadEdits, RoadLink } from "@scenurgy/routes-pack/roadway";
 import type { Context } from "../contracts";
 import { dice } from "../core";
-import type { StreetLink } from "./types";
+import type { RouteSpec, StreetLink } from "./types";
 
 type Section = NonNullable<RoadLink["section"]>;
 type Course = "service" | "residential" | "collector" | "arterial";
+type Arm = { span: StreetLink; section: Section };
+const rank = { service: 0, residential: 1, collector: 2, arterial: 3 } as const;
 
 /** @param context - Resolved owner context. @returns Whether ordinary modern
  * asphalt replaces the original road finish. Higher-tech concrete is explicit. */
@@ -50,23 +52,65 @@ export function streetPaint(context: Context, span: StreetLink, section: Section
 /** Two binder/aggregate families per programme, packed as sRGB8. A change
  * in road role is visible from the air, but not a per-segment random stripe. */
 const courses = {
-  service: [0x8a867f, 0x818282],
-  residential: [0x79756f, 0x707375],
-  collector: [0x686662, 0x606468],
-  arterial: [0x565654, 0x4f5459],
+  service: [0x7b7771, 0x747678],
+  residential: [0x6c6963, 0x65686a],
+  collector: [0x605e5b, 0x585e63],
+  arterial: [0x515352, 0x4b5056],
 } as const;
 
+/** @param route - A local set of signed sockets. @param arms - Their real
+ * cross-sections. @returns The wearing course of a matching through pair
+ * at a ground-level T. The minor arm can meet it at its own mouth without
+ * leaving a darker rectangular resurfacing band on the continuous road.
+ * Keep the dominant class at merges, rail junctions and four-arm squares. */
+function apronCourse(route: RouteSpec, arms: readonly Arm[]): Course | undefined {
+  const first = arms[0];
+  if (
+    arms.length !== 3 ||
+    !first ||
+    route.tram?.length ||
+    arms.some(({ span }) => span.bend || span.deck || span.transitOnly || span.use === "ramp")
+  )
+    return undefined;
+  const centre = [first.span.from, first.span.to].find((n) =>
+    arms.every(({ span }) => span.from === n || span.to === n),
+  );
+  const at = centre === undefined ? undefined : route.nodes[centre];
+  if (!at) return undefined;
+  const spokes = arms.flatMap(({ span, section }) => {
+    const end = route.nodes[span.from === centre ? span.to : span.from];
+    if (!end) return [];
+    const x = end.x - at.x,
+      z = end.z - at.z;
+    return [
+      { x, z, length: Math.hypot(x, z), width: span.width, role: streetCourse(span, section) },
+    ];
+  });
+  for (const [i, a] of spokes.entries())
+    for (const b of spokes.slice(i + 1))
+      if (
+        a.role === b.role &&
+        Math.abs(a.width - b.width) <= 0.6 &&
+        a.length > 0 &&
+        b.length > 0 &&
+        a.x * b.x + a.z * b.z <= -0.985 * a.length * b.length
+      )
+        return a.role;
+  return undefined;
+}
+
 /** @param context - Owner axes. @param seed - Common map seed across pages.
- * @param arms - Actual cross-sections. @returns One mixed delivery per road
- * assembly, including the apron. A mixed hub uses the highest-order street,
- * but each attached arm keeps its own paint and no spurious corner stripes. */
+ * @param route - The complete signed local assembly.
+ * @param arms - Actual cross-sections after lane allocation.
+ * @returns One wearing course for the assembly. Each attached arm keeps its
+ * own paint and the shared limits on corner stripes. */
 export function streetFinish(
   context: Context,
   seed: number,
-  arms: readonly { span: StreetLink; section: Section }[],
+  route: RouteSpec,
+  arms: readonly Arm[],
 ): RoadEdits {
-  const rank = { service: 0, residential: 1, collector: 2, arterial: 3 };
-  let course: Course = "service";
+  let dominant: Course = "service";
   let edges = true;
   for (const { span, section } of arms) {
     if (span.transitOnly) {
@@ -74,21 +118,22 @@ export function streetFinish(
       continue;
     }
     const role = streetCourse(span, section);
-    if (rank[role] > rank[course]) course = role;
+    if (rank[role] > rank[dominant]) dominant = role;
     if (!streetPaint(context, span, section).edgeLine) edges = false;
   }
+  const course = apronCourse(route, arms) ?? dominant;
   // Quantised deliveries avoid unbounded material keys on long flights.
   // Age lightens the binder, not illumination. Wet darkening and physical
   // rut placement stay in Routes; zero wear never creates repairs.
   const wear = context.roadWear ?? 0;
   const worn = wear >= 0.36;
   const warm = dice(seed, "road-aggregate:" + course) < 0.5;
-  const pavement = courses[course][warm ? 0 : 1] + (worn ? 0x090806 : 0);
+  const pavement = courses[course][warm ? 0 : 1] + (worn ? 0x050504 : 0);
   const quiet = course === "residential" || course === "service";
-  const chalk = course === "arterial" ? 0xe8e7dd : worn ? 0xbab9b1 : 0xd2d1c7;
+  const chalk = dominant === "arterial" ? 0xe8e7dd : worn ? 0xbab9b1 : 0xd2d1c7;
   return {
     pavement,
-    shoulderColor: pavement + (quiet ? 0x060503 : 0x0b0a08),
+    shoulderColor: pavement + (quiet ? 0x030302 : 0x070605),
     walkColor: warm ? 0xa5a095 : 0x9e9d99,
     curbColor: warm ? 0xaaa699 : 0xa8a8a4,
     // Lighter kerb faces, duller pavement. The original 15 cm mechanical
@@ -98,6 +143,6 @@ export function streetFinish(
     lineColor: chalk,
     medianColor: chalk,
     edgeLine: Number(edges),
-    stripe: course === "arterial" ? 0.13 : 0.09,
+    stripe: dominant === "arterial" ? 0.13 : 0.09,
   };
 }

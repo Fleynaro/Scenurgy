@@ -41,10 +41,15 @@ function sash(
   // A window without its central division reads as a black opening in
   // the street projection. Keep the exact same two- or three-light cut
   // with one quad per bar. The opaque glass remains one room chart.
-  const frame = (suffix: string, x: number, cy: number, width: number, height: number) => {
+  const frame = (suffix: string, x: number, cy: number, width: number, height: number, outer = false) => {
     const part = id + "." + suffix;
     if (!d.level) e.box(id, part, "WindowFrame", m, x, cy, z + 0.02, width, height, 0.072);
-    else e.face(id, part, "WindowFrame", m, x, cy, z + 0.012, width, height);
+    else {
+      // The street bevel hides the outer half of the replacement casing.
+      // Leave the resilient central bars at the pane, inside the reveal.
+      const depth = recessed && outer ? z * 0.5 : z + 0.012;
+      e.face(id, part, "WindowFrame", m, x, cy, depth, width, height);
+    }
   };
   const triple = !landing && !door && d.random(id + ".three") < p.triple;
   const split = u + w * (p.paneRatio - 0.5);
@@ -52,11 +57,14 @@ function sash(
     for (const side of [-1, 1])
       frame(side < 0 ? "leftBar" : "rightBar", u + (side * w) / 6, y, f, h);
   else frame("bar", split, y, f, h);
-  if (d.level) return;
+  // In the city the outside sash contour is the visual difference
+  // between a cast opening and a black hole. Skip only concealed doors.
+  if (d.level === 2 && door) return;
   for (const sign of [-1, 1]) {
-    frame(sign < 0 ? "left" : "right", u + (sign * (w - f)) / 2, y, f, h);
-    frame(sign < 0 ? "bottom" : "top", u, y + (sign * (h - f)) / 2, w - 2 * f, f);
+    frame(sign < 0 ? "left" : "right", u + (sign * (w - f)) / 2, y, f, h, true);
+    frame(sign < 0 ? "bottom" : "top", u, y + (sign * (h - f)) / 2, w - 2 * f, f, true);
   }
+  if (d.level) return;
   if (landing || d.random(id + ".vent") < p.transoms) {
     const span = landing ? w : triple ? w / 3 : p.paneRatio * w;
     frame("transom", u + (span - w) / 2, y + 0.21 * h, span, 0.73 * f);
@@ -137,7 +145,9 @@ function balcony(
     t + 0.07,
     true,
   );
-  if (covered)
+  if (covered && d.level === 2)
+    e.face(id, id + ".guard", "BalconyPanel", skin, u, base + h / 2, t, w - 0.026, h);
+  else if (covered)
     e.box(id, id + ".guard", "BalconyPanel", skin, u, base + h / 2, t - 0.025, w - 0.026, h, 0.05);
   else if (d.level < 2) {
     const skip = d.level ? 3 : 1;
@@ -155,13 +165,41 @@ function balcony(
         0.028,
       );
   }
-  e.box(id, id + ".rail", "Handrail", "rail", u, base + h, t - 0.025, w, 0.055, 0.06);
-  // Thin edge returns remain on the medium model. The far silhouette is
-  // carried by the slab, front treatment and the glazing on closed bays.
+  if (closed && d.level === 2)
+    e.face(id, id + ".rail", "Handrail", "rail", u, base + h, t + 0.005, w, 0.055);
+  else e.box(id, id + ".rail", "Handrail", "rail", u, base + h, t - 0.025, w, 0.055, 0.06);
+  const height = p.storeyHeight - 0.155 - h;
+  // Return both the infill and its upper lights to the actual facade.
+  // In an oblique city view a front-only screen reads as a floating sign.
+  // Exchange the unseen box faces for two properly wound side charts.
   for (const s of [-1, 1]) {
     const side = s < 0 ? "left" : "right",
       x = u + s * (w / 2 - 0.023);
-    if (d.level < 2) {
+    if (d.level === 2 && covered) {
+      const cheek = (glazed: boolean) => {
+        const start = glazed ? base + h : base,
+          end = start + (glazed ? height : h),
+          extent = glazed ? t - 0.054 : t,
+          outer = u + s * (w / 2 - (glazed ? 0.0325 : 0.013)),
+          left = s > 0 ? extent : 0,
+          right = extent - left;
+        d.face(
+          id + "." + side + (glazed ? "" : "Guard"),
+          glazed ? "BalconyGlazing" : "BalconyPanel",
+          glazed ? "tile" : skin,
+          [s * e.nz, 0, -s * e.nx],
+          [
+            e.at(outer, start, left),
+            e.at(outer, start, right),
+            e.at(outer, end, right),
+            e.at(outer, end, left),
+          ],
+          { parent: id },
+        );
+      };
+      cheek(false);
+      if (closed) cheek(true);
+    } else if (d.level < 2) {
       if (covered)
         e.box(
           id,
@@ -251,17 +289,18 @@ function balcony(
           0.018,
         );
   }
-  const height = p.storeyHeight - 0.155 - h;
   if (closed) {
     const mid = base + h + height / 2;
     if (d.level === 2) {
-      // Trade five faces of a 12 mm glass plate for visible joinery.
-      // Rails and side returns stay on named Near members; never put a
-      // second interior projection on this outer, transparent screen.
+      // All reduced charts keep the actual stock IDs. Never project
+      // another room onto tenant glazing in front of the apartment.
       e.face(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.054, w - 0.065, height);
-      for (let i = 1; i < p.lights; i++)
+      for (let i = 0; i <= p.lights; i++)
         e.face(id, id + ".mullion" + String(i), "WindowFrame", frame,
           u + (w - 0.06) * (i / p.lights - 0.5), mid, t - 0.008, 0.06, height);
+      e.face(id, id + ".head", "WindowFrame", frame, u, mid + (height - 0.065) / 2, t - 0.008, w, 0.065);
+      if (d.random(id + ".vent") < p.transoms)
+        e.face(id, id + ".light", "WindowFrame", frame, u, mid + height * 0.26, t - 0.011, w, 0.044);
     } else {
       e.box(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.06, w - 0.065, height, 0.012);
       for (const s of [-1, 1])

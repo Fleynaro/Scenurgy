@@ -81,10 +81,18 @@ type Course = {
 /** @param width - Width of pad. @param depth - Full length including apron.
  * @param apron - Public portion. @param garden - Setback to outermost toe.
  * @param axes - Distance to each entrance, zero for a single centred door.
+ * @param trim - Optional fitted width and rear release of the building seat.
  * @returns Interior-disjoint slabs in native pad metres. The 12 cm kerb
  * itself is cut at each real stair, never placed over a continuous decal. */
-export function panelTiles(width: number, depth: number, apron: number, garden: number, axes: number) {
+export function panelTiles(
+  width: number, depth: number, apron: number, garden: number, axes: number,
+  trim?: { span: number; rear: number },
+) {
   const plan = bays(width, axes);
+  const { span, rear } = trim ?? { span: width, rear: 0 };
+  if (!Number.isFinite(span + rear) ||
+      span < Math.max(6, 2 * (axes + half)) || span > width ||
+      rear < 0 || rear > (depth - apron) / 2 - 2) return;
   if (!plan || !Number.isFinite(apron + garden) || apron < 2.5 || apron > 7 ||
       garden < 1.5 || garden > (depth - apron) / 2 - 1) return;
   const row: Course[] = [];
@@ -94,7 +102,7 @@ export function panelTiles(width: number, depth: number, apron: number, garden: 
     row.push({ id: use + String(row.length), use, x: (left + right) / 2,
       z: (lo + hi) / 2, width: right - left, depth: hi - lo });
   }
-  add("pad", -width / 2, width / 2, -depth / 2, toe);
+  add("pad", -span / 2, span / 2, -depth / 2 + rear, toe);
   for (const { left, right, entrance } of plan) {
     if (entrance) add("walk", left, right, toe, lane);
     else {

@@ -187,6 +187,7 @@ const galleryStocks = [
   "polymer",
   "foam",
   "asphalt",
+  "rolled-asphalt",
   "paving",
   "gravel",
   "marking",

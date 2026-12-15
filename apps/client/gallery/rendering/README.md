@@ -52,7 +52,8 @@ for sheets where the shader should synthesize courses and joints. On geometry wi
 modelled joints use continuous `clay`, `stone`, `concrete`, `enamel` or `ceramic` instead.
 Other continuous options are `plaster`, `metal`, `glass`, `rubber`, `timber` (horizontal
 grain), `upright` (vertical grain), `polymer` (moulded dielectric), `foam` (open-cell),
-`asphalt`, `gravel` and `marking`. Optional `stockStrength` (0..1, default 1)
+`asphalt`, `rolled-asphalt` (muted binder with small graded aggregate),
+`gravel` and `marking`. Optional `stockStrength` (0..1, default 1)
 scales pigment, roughness and relief amplitudes, not joint layout or grain pitch.
 Zero skips the stock field; it never removes independent weathering or clear finish.
 Give the stripe,

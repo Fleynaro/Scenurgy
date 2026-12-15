@@ -20,19 +20,22 @@ import { assetResult, rejection } from "../resolver/assets";
 export const pavementRise = 0.23;
 
 const summerLawn = [0.21, 0.34, 0.112] as const;
+// Temperate urban turf shares a muted family with promenades and the
+// adjoining terrain, not the vivid green of a freshly rolled sports field.
+const courtLawn = [0.396, 0.482, 0.295] as const;
 
-/** After snowfall, only the soil courses of modern Russian play yards
+/** After snowfall, only the soil courses of modern Russian walks, courts and squares
  * retain winter pigment. The swept walk and active surface use their own
  * stock. No procedural masks, atlas bake, plane or provider dimension. */
-function playLawn(amount: number, edge: boolean): readonly [number, number, number] {
-  if (amount <= 0) return [...summerLawn];
+function courtTurf(amount: number, edge: boolean): readonly [number, number, number] {
+  if (amount <= 0) return [...courtLawn];
   // The narrow roadside border is relatively scoured. Keep some turf
   // character even when the undisturbed course holds deep snow.
   const cover = 0.89 * snowCover(amount, edge ? 0.56 : 0.51);
   return [
-    summerLawn[0] + cover * (0.82 - summerLawn[0]),
-    summerLawn[1] + cover * (0.86 - summerLawn[1]),
-    summerLawn[2] + cover * (0.87 - summerLawn[2]),
+    courtLawn[0] + cover * (0.82 - courtLawn[0]),
+    courtLawn[1] + cover * (0.86 - courtLawn[1]),
+    courtLawn[2] + cover * (0.87 - courtLawn[2]),
   ];
 }
 
@@ -70,7 +73,7 @@ function forecourt(r: ResolveRequest) {
   if (
     (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
-        !(court && (k === "garden" || k === "axes")) &&
+        !(court && (k === "garden" || k === "axes" || k === "span" || k === "rear")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     )) ||
@@ -227,18 +230,26 @@ function forecourt(r: ResolveRequest) {
     );
   }
   if (court) {
+    const { span, rear } = r.params ?? {};
+    if ((span !== undefined || rear !== undefined) &&
+        (typeof span !== "number" || typeof rear !== "number"))
+      return rejection(r, "conflict", "Panel support needs both width and rear offset");
+    const trim = typeof span === "number" && typeof rear === "number" ? { span, rear } : undefined;
     const tiles = typeof axes === "number" && typeof setback === "number"
-      ? panelTiles(width, depth, pull, setback, axes) : undefined;
+      ? panelTiles(width, depth, pull, setback, axes, trim) : undefined;
     if (!tiles || typeof axes !== "number" || typeof setback !== "number")
       return rejection(r, "conflict", "Entrance aprons do not fit this residential court");
     const snow = r.context?.snow ?? 0;
     const cost = r.context?.cost ?? 0.43;
     const wear = Math.min(1, 0.78 * (1 - cost) + (r.seed % 13) / 70);
     const grit = 0.31 + 0.12 * wear + 0.19 * snow;
+    const local = r.context?.region === "russia" &&
+      (r.context.era === undefined || r.context.era === "modern");
     for (const tile of tiles) {
       const colour: readonly [number, number, number] =
         tile.use === "grass"
-          ? [0.28 + 0.09 * wear + 0.48 * snow, 0.44 - 0.04 * wear + 0.45 * snow, 0.22 + 0.68 * snow]
+          ? local ? courtTurf(snow, false)
+          : [0.28 + 0.09 * wear + 0.48 * snow, 0.44 - 0.04 * wear + 0.45 * snow, 0.22 + 0.68 * snow]
           : tile.use === "kerb" ? [0.48, 0.49, 0.49]
           : tile.use === "asphalt" ? [grit, grit + 0.004, grit + 0.01]
           : tile.use === "walk" ? [0.56, 0.56, 0.53] : [0.51, 0.51, 0.5];
@@ -246,7 +257,7 @@ function forecourt(r: ResolveRequest) {
         tile.use === "kerb", tile.use === "grass");
     }
     return assetResult(r, "base.public-paving",
-      { width, depth, rise, layout: "slab-court", garden: setback, apron: pull, axes },
+      { width, depth, rise, layout: "slab-court", garden: setback, apron: pull, axes, ...trim },
       meshes, 0, { x: 0, y: 0, z: 0 });
   }
   if (home && typeof setback === "number" && typeof drive === "number") {
@@ -297,13 +308,15 @@ function forecourt(r: ResolveRequest) {
   }
   if (style) {
     const c = r.context;
-    const playSnow = style === "play" && c?.region === "russia" &&
-      (c.era === undefined || c.era === "modern") ? c.snow ?? 0 : 0;
+    const localLawn = style !== "service" && style !== "private" && c?.region === "russia" &&
+      (c.era === undefined || c.era === "modern");
     const plots = garden(style, width, depth - pull);
     for (const [i, p] of plots.entries()) {
       const planted = p.use === "lawn" || (p.use === "edge" && style !== "service");
       const colour = planted
-        ? playLawn(playSnow, p.use === "edge")
+        ? localLawn
+          ? courtTurf(c.snow ?? 0, p.use === "edge")
+          : ([...summerLawn] as const)
         : p.use === "focus" && style === "play"
           ? ([0.51, 0.33, 0.21] as const)
           : p.use === "rest"

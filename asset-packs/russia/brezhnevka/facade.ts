@@ -164,7 +164,8 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay) {
   );
   if (!d.level) e.box(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span, 0.012);
   else e.face(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span);
-  // Retain the clear-light rhythm in the city shell, not the full casing.
+  // PVC and older timber are legible around the lights even at city
+  // scale. Keep their narrow contours; only concealed leaf edges can go.
   const fresh = shop || d.random(win + ".replacement") < p.replacement;
   const frame: Finish = fresh ? "trim" : "wood",
     r = p.frame;
@@ -179,11 +180,12 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay) {
   const n = shop ? p.shopLights : !stair && d.random(win + ".triple") < p.triples ? 3 : 2;
   const fraction = n === 2 ? p.narrowLight : 1 / n;
   for (let k = 1; k < n; k++) bar("mullions", x + (fraction * k - 0.5) * width, mid, r, span);
-  if (d.level) return;
+  if (d.level === 2 && door) return;
   for (const s of [-1, 1]) {
     bar("frame", x + (s * (width - r)) / 2, mid, r, span);
     bar("frame", x, mid + (s * (span - r)) / 2, width - 2 * r, r);
   }
+  if (d.level) return;
   if (stair || shop || d.random(win + ".vent") < p.transoms) {
     const length = (stair || shop ? 1 : fraction) * width;
     bar("transom", x + (length - width) / 2, mid + 0.213 * span, length, r * 0.78);

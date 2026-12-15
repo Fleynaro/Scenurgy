@@ -2,13 +2,15 @@ import type { Instance, Lod } from "../contracts";
 import { dice } from "../core";
 import { foliageMap } from "../core/foliage";
 import type { Parcel } from "./frontage";
-import { garden } from "./garden";
+import { garden, type Plot } from "./garden";
+import { footingLayout } from "./parcel-ground";
 
 /**
  * @param lot - Signed civic parcel; not a second planning/occupancy pass.
  * @param paving - Native, ungraded slab including the pedestrian apron.
  * @param seed - World seed, independent of crop, page and camera.
  * @param lod - Keep the same crowns and primary fans at Mid; no Far draw.
+ * @param soil - Retained soil behind a fitted house, in the foundation frame.
  * @returns A single non-blocking understorey on physical lawn tiles. Never
  * combine this geometry with the pavement used for foot and tyre support.
  */
@@ -17,22 +19,24 @@ export function courtPlanting(
   paving: Instance,
   seed: number,
   lod: Lod,
+  soil?: readonly Plot[],
 ): Instance | undefined {
   const p = paving.params,
     c = paving.context ?? lot.context;
   if (
     lod === 2 ||
     lot.bench ||
-    paving.id !== lot.id + ":paving" ||
+    !p ||
+    paving.id !== lot.id + (p.layout === footingLayout ? ":footing" : ":paving") ||
     paving.providerId !== "base.public-paving" ||
-    (p?.layout !== "play" && p?.layout !== "square") ||
     c.region !== "russia" ||
     (c.era !== undefined && c.era !== "modern") ||
     c.density === 0 ||
     lot.context.density === 0
   )
     return;
-  const { width, depth, apron, rise } = p;
+  const { width, depth, rise } = p;
+  const apron = soil ? 0 : p.apron;
   if (
     typeof width !== "number" ||
     typeof depth !== "number" ||
@@ -51,14 +55,16 @@ export function courtPlanting(
     colors: number[] = [];
   const uv: number[] = [],
     indices: number[] = [];
-  const beds = garden(p.layout, width, depth - apron);
+  const beds = soil ?? (p.layout === "play" || p.layout === "square"
+    ? garden(p.layout, width, depth - apron) : []);
+  if (!beds.length) return;
   const key = lot.id + ":brush:";
   const civic = p.layout === "square";
   const managed =
     0.48 * (c.cost ?? 0.45) +
     0.22 * (c.centrality ?? lot.centerScore) +
     0.3 * dice(seed, lot.corridor + ":gardener");
-  const base = rise - 0.008;
+  const base = (soil ? 0 : rise) - 0.008;
   let shrubs = 0,
     fans = 0,
     patches = 0;
@@ -107,7 +113,8 @@ export function courtPlanting(
     // the long axis, so keep the woody border to one side of that line.
     if (
       bed.use !== "lawn" ||
-      !paving.meshes.some((m) => m.material === "garden-soil" && m.part === "lawn" + String(index))
+      (!soil && !paving.meshes.some((m) =>
+        m.material === "garden-soil" && m.part === "lawn" + String(index)))
     )
       continue;
     const along = bed.width > bed.depth;
@@ -190,9 +197,9 @@ export function courtPlanting(
   }
   if (!positions.length) return;
   return {
-    id: lot.id + ":court-planting",
+    id: lot.id + (soil ? ":foundation-garden" : ":court-planting"),
     classId: "grass",
-    providerId: "generation:court-planting",
+    providerId: soil ? "generation:foundation-garden" : "generation:court-planting",
     source: lot.source,
     at: paving.at,
     yaw: paving.yaw,

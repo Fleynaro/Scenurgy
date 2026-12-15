@@ -64,7 +64,9 @@ describe("regional asphalt, measured on native route buffers", () => {
         expect(current.contact).toEqual(original.contact);
         expect(current.ports).toEqual(original.ports);
         expect(bytes(current)).toBeLessThanOrEqual(bytes(original));
-        expect(layer(current, "road")?.stock).toBe("asphalt");
+        expect(layer(current, "road")?.stock).toBe("rolled-asphalt");
+        expect(layer(original, "road")?.stock).toBe("asphalt");
+        expect(luminance(current, "walk") - luminance(current)).toBeGreaterThan(0.13);
       }
     },
   );
@@ -98,6 +100,41 @@ describe("regional asphalt, measured on native route buffers", () => {
     expect(parts(through, ".forward.")).toEqual(parts(projectStreet(ramp, {}, 2), ".forward."));
   });
 
+  it("follows the matched straight through pair at a T, independent of storage direction", () => {
+    const tee: RouteSpec = {
+      nodes: [
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 0, z: 24 },
+        { x: 24, y: 0, z: 0 },
+        { x: 0, y: 0, z: -24 },
+      ],
+      links: [
+        { from: 0, to: 2, width: 17 },
+        { from: 1, to: 0, width: 8.8 },
+        { from: 0, to: 3, width: 8.8 },
+      ],
+    };
+    const native = (route: RouteSpec) => projectStreet(route, city, 1, undefined, address);
+    const joined = native(tee);
+    expect(parts(joined, "hub.n0.apron")).toHaveLength(1);
+    expect(parts(joined, ".edge")).toHaveLength(2);
+    expect(joined.contact).toEqual(projectStreet(tee, {}, 1).contact);
+    expect(layer(joined, "road")?.color).toEqual(layer(native(arm(8.8)), "road")?.color);
+    const reordered: RouteSpec = {
+      ...tee,
+      links: tee.links.map((span) => ({ ...span, from: span.to, to: span.from })).reverse(),
+    };
+    expect(layer(native(reordered), "road")?.color).toEqual(layer(joined, "road")?.color);
+    // A fork with no matching through pair may not borrow the lee arm's
+    // wearing course. Widen one arm to an explicitly through section.
+    const asym: RouteSpec = {
+      ...tee,
+      links: tee.links.map((span, n) => (n === 1 ? { ...span, width: 10.6 } : span)),
+    };
+    const fallback = native(asym);
+    expect(layer(fallback, "road")?.color).toEqual(layer(native(arm(17)), "road")?.color);
+  });
+
   it("keeps repairs below the old line reserve and the same real wheel depressions", () => {
     const wet = { roadWear: 1, wetness: 1 };
     const updated = projectStreet(arm(10), { ...city, ...wet }, 0, undefined, address);
@@ -105,6 +142,7 @@ describe("regional asphalt, measured on native route buffers", () => {
     expect(parts(updated, ".rut.").length).toBeGreaterThan(0);
     expect(updated.contact).toEqual(previous.contact);
     expect(layer(updated, "repair")?.positions).toEqual(layer(previous, "repair")?.positions);
+    expect(layer(updated, "repair")?.stock).toBe("rolled-asphalt");
     expect(luminance(updated, "repair")).toBeLessThan(luminance(updated) * 0.9);
     const mid = projectStreet(arm(10), { ...city, roadWear: 0.55 }, 1, undefined, address);
     expect(luminance(mid, "repair")).toBeLessThan(luminance(mid) * 0.9);

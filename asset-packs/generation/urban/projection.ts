@@ -204,8 +204,14 @@ export function finish(context: Context, route?: RouteSpec, seed = 0): RoadEdits
       (context.era ?? "modern") === "modern" && {
         medianColor: 0xf2f2e5,
       }),
-    ...(route && regionalAsphalt(context) &&
-      streetFinish(context, seed, route.links.map((span) => ({ span, section: allocate(span, context) })))),
+    ...(route &&
+      regionalAsphalt(context) &&
+      streetFinish(
+        context,
+        seed,
+        route,
+        route.links.map((span) => ({ span, section: allocate(span, context) })),
+      )),
     emission: age ? 0 : tech * 0.64,
     ...(age && { edgeLine: 0 }),
     reflectorPitch: 0,
@@ -333,6 +339,15 @@ export function projectStreet(
           : m.material === "routes:joint"
             ? { ...m, stock: "stone" as const }
             : m,
+      ),
+    }),
+    // Keep the physical namespace and the actual deformation mesh. Only
+    // change the viewing recipe for the asphalt and its resurfaced islands.
+    ...(regionalAsphalt(context) && {
+      meshes: native.meshes.map((m) =>
+        m.material === "routes:road" || m.material === "routes:repair"
+          ? { ...m, stock: "rolled-asphalt" as const }
+          : m,
       ),
     }),
     ports: route.links.some((l) => l.transitOnly) ? hubOutlets(route, native.ports) : native.ports,

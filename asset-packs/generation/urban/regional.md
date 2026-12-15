@@ -127,6 +127,16 @@ courts and non-residential uses keep their own programmes.
 Run `tests/integration/vector/russian-parcel-ground.test.ts` for the
 owner seam, actual indexed support under the long avenue return and
 mirrored service reservations at three levels of detail.
+
+An accepted walk-up or lift slab shares a different contract. Its
+[entrance courses](panel.ts) have an unchanged pedestrian face, but the
+rear and end walls keep only 55 cm beyond the measured native envelope.
+When its supplier is unresolved, or a neighbouring page owns the wall,
+the uncut bed remains conservative. No geometry is hidden by decals.
+The ground inside a return or behind a trimmed slab can host one
+seasonal, non-colliding group of shrubs and grasses. The open side
+of the wing and the surveyed walk to the drive stay unplanted.
+
 ## Occupied edges
 
 On a populated modern Russian main street, adjacent 4–7 floor masonry

@@ -25,6 +25,7 @@ const sample: GalleryMesh = {
 
 it("admits a finite vocabulary, never overriding authored or unlit surfaces", () => {
   expect(effectiveStock(sample)).toBe("stone");
+  expect(isGalleryStock("rolled-asphalt")).toBe(true);
   for (const bad of [null, "constructor", "__proto__", "brick()", "", []]) {
     expect(isGalleryStock(bad)).toBe(false);
     expect(() => measure({ meshes: [{ ...sample, stock: bad as GalleryStock }] })).toThrow();
@@ -86,7 +87,14 @@ it("keeps one effect per tier and coating, including returning to Eco on the sam
   try {
     const box = CreateBox("fixture", {}, scene);
     const programs = new Set<string>();
-    for (const stock of ["timber", "glass", "asphalt", "foam", "polymer"] as const) {
+    for (const stock of [
+      "timber",
+      "glass",
+      "asphalt",
+      "rolled-asphalt",
+      "foam",
+      "polymer",
+    ] as const) {
       for (const coated of [false, true]) {
         const m = new PBRMaterial(stock, scene);
         if (coated) new ClearFinish(m, 0.27);

@@ -6,6 +6,7 @@ import { level } from "./terrace";
 import { foliageMap } from "../core/foliage";
 import { gardenTiles } from "./yard";
 import { courtPlanting } from "./court-planting";
+import { footingLayout, residentialBeds } from "./parcel-ground";
 
 // Each page owns its bytes; a transferred packet must never detach this master.
 let master: Uint8Array | undefined;
@@ -61,6 +62,10 @@ export function gardenGrass(
 ): Instance | undefined {
   const p = paving.params;
   if (p?.layout === "play" || p?.layout === "square") return courtPlanting(lot, paving, seed, lod);
+  if (lod !== 2 && (p?.layout === footingLayout || p?.layout === "slab-court")) {
+    const beds = residentialBeds(p);
+    return beds.length ? courtPlanting(lot, paving, seed, lod, beds) : undefined;
+  }
   const detail = lot.context.urbanDetail ?? 1;
   const snow = lot.context.snow ?? 0;
   if (lod === 2 || !detail || snow >= 1 || p?.layout !== "garden-home") return;

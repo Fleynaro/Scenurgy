@@ -527,7 +527,8 @@ export async function infill(
         const porch = kind === "house" || kind === "tavern";
         const request = stockRequest(input, lot, slot, option, context);
         const result = await input.resolve(
-          kind === "public-paving" && id === lot.id + ":footing"
+          kind === "public-paving" && (id === lot.id + ":footing" ||
+            (id === lot.id + ":paving" && request.params?.layout === "slab-court"))
             ? fittedGround(request, dwelling) : request,
         );
         if (result.issue) {

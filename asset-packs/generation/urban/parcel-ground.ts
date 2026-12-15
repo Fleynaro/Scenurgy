@@ -1,5 +1,6 @@
 import type { Asset, ResolveRequest, Values } from "../contracts";
 import type { Parcel } from "./frontage";
+import type { Plot } from "./garden";
 import { offset } from "./metric";
 import { clearWalk, type Slot } from "./pockets";
 
@@ -38,6 +39,27 @@ export function residentialGround(
   ];
 }
 
+/** @param walk - Stair approaches already measured against a signed native offer.
+ * @param block - Only the actual, fitted primary on this page can give land
+ * back to the yard. A remote or alternative supplier keeps full support.
+ * @returns A rear release and a narrower bearing under the back of the
+ * block. Never move the paving anchor, stair toes, front lawn or footway. */
+function fittedPanel(walk: ResolveRequest, block?: Asset): ResolveRequest {
+  const { width, depth, apron } = walk.params ?? {};
+  const c = walk.context;
+  if (!block || block.frontYaw || block.anchor?.x || block.anchor?.z ||
+      (block.providerId !== "russia.khrushchyovka" && block.providerId !== "russia.brezhnevka") ||
+      c?.region !== "russia" || (c.era !== undefined && c.era !== "modern") ||
+      c.urbanDetail === 0 || c.density === 0 ||
+      typeof width !== "number" || typeof depth !== "number" || typeof apron !== "number") return walk;
+  // Use the envelope, including any stepped end section and balconies.
+  // The panel's origin is apron/2 behind the paving centre, never at a kerb.
+  const span = Math.min(width, 2 * Math.max(-block.min.x, block.max.x) + 1.1);
+  const rear = Math.max(0, (depth - apron) / 2 + block.min.z - 0.55);
+  if (rear < 0.2 && width - span < 0.2) return walk;
+  return { ...walk, params: { ...walk.params, span, rear } };
+}
+
 /** @param bed - The building portion only; the through walk is a separate lease.
  * @param native - The stock that actually passed mesh dimensions and local fit.
  * @returns The masonry supplier centres its own anchor on the bar + wing
@@ -45,6 +67,7 @@ export function residentialGround(
  * A substitute apartment uses its own conservative measured envelope;
  * unknown / failed alternatives never inherit a hole under their foundation. */
 export function fittedGround(bed: ResolveRequest, native?: Asset): ResolveRequest {
+  if (bed.params?.layout === "slab-court") return fittedPanel(bed, native);
   const { width, depth, rise, accessSide } = bed.params ?? {};
   if (typeof width !== "number" || typeof depth !== "number" || typeof rise !== "number") return bed;
   const bare = { ...bed, params: { width, depth, rise } };
@@ -118,4 +141,36 @@ export function footingCourses(p: Values) {
       facing < 0 ? width / 2 : inner, low, high);
   }
   return row;
+}
+
+/** @param p - Approved paving controls in its own unchanged frame.
+ * @returns Only contiguous soil behind a dwelling. Shrub roots sit below
+ * the curb, never in an entrance slot. Keep the narrow end setbacks and
+ * the open side opposite a wing traversable, even before a lane is added. */
+export function residentialBeds(p: Values): Plot[] {
+  const { span, depth, rear } = p;
+  if (typeof span !== "number" || typeof depth !== "number") return [];
+  let left = -span / 2, right = span / 2, bottom = -depth / 2, top: number;
+  if (p.layout === "slab-court" && typeof rear === "number") {
+    top = bottom + rear;
+  } else if (p.layout === footingLayout) {
+    const courses = footingCourses(p);
+    const bar = courses?.find((t) => t.id === "street-base");
+    if (!bar) return [];
+    top = bar.z - bar.depth / 2;
+    const path = courses?.find((t) => t.id === "court-walk");
+    if (path) bottom = path.z + path.depth / 2;
+    const wing = courses?.find((t) => t.id === "wing-base");
+    if (wing) {
+      if (wing.x < 0) left = wing.x + wing.width / 2;
+      else right = wing.x - wing.width / 2;
+    }
+  } else return [];
+  const width = right - left, run = top - bottom;
+  if (run < 1.8 || width < 4) return [];
+  const count = width > 16 ? 2 : 1;
+  return Array.from({ length: count }, (_, i) => ({
+    x: left + (i + 0.5) * width / count, z: (bottom + top) / 2,
+    width: width / count, depth: run, use: "lawn" as const,
+  }));
 }

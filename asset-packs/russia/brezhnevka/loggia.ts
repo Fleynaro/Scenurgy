@@ -98,7 +98,11 @@ export function loggia(e: Elevation, p: Brezhnevka, b: Bay, last: boolean) {
   if (!open) {
     // A standing seam is construction, not a painted stripe. Replacement
     // metal and painted board guards retain different exposed substrates.
-    e.box(id, id + ".guard", "Parapet", skin, u, base + guard / 2, front, run, guard, 0.091);
+    // An enclosed stack has solid cheeks, a sealed deck and a front
+    // screen. Spend the hidden guard faces on the visible upper frame.
+    if (enclosed && d.level === 2)
+      e.face(id, id + ".guard", "Parapet", skin, u, base + guard / 2, front + 0.0455, run, guard);
+    else e.box(id, id + ".guard", "Parapet", skin, u, base + guard / 2, front, run, guard, 0.091);
     if (!d.level && alternate)
       for (let i = 1; i < 7; i++)
         e.box(
@@ -140,9 +144,8 @@ export function loggia(e: Elevation, p: Brezhnevka, b: Bay, last: boolean) {
     e.face(id, id + ".screen", "BalconyGlazing", "tile", u, center, front, run, head);
   else e.box(id, id + ".screen", "BalconyGlazing", "tile", u, center, front, run, head, 0.012);
   const n = Math.max(2, p.lights + (d.random(id + ".joinery") < 0.38 ? -1 : 0));
-  // The two side cheeks already close the ends at Far.
-  const start = d.level === 2 ? 1 : 0;
-  for (let i = start; i <= n-start; i++) {
+  // The edge styles are part of the replacement joinery too.
+  for (let i = 0; i <= n; i++) {
     const x = u + (run - p.frame) * (i / n - 0.5);
     if (!d.level)
       e.box(
@@ -160,7 +163,12 @@ export function loggia(e: Elevation, p: Brezhnevka, b: Bay, last: boolean) {
     else
       e.face(id, id + ".mullions", "WindowFrame", frame, x, center, front + 0.016, p.frame, head);
   }
-  if (d.level) return;
+  if (d.level) {
+    e.face(id, id + ".header", "Lintel", frame, u, y + h - 0.038, front + 0.0465, run, 0.076);
+    if (d.random(id + ".vent") < p.ventilators)
+      e.face(id, id + ".fanlight", "WindowFrame", frame, u, y + h - 0.35, front + 0.0405, run, 0.048);
+    return;
+  }
   e.box(id, id + ".header", "Lintel", frame, u, y + h - 0.038, front, run, 0.076, 0.093);
   if (d.random(id + ".vent") < p.ventilators)
     e.box(id, id + ".fanlight", "WindowFrame", frame, u, y + h - 0.35, front, run, 0.048, 0.081);

@@ -72,9 +72,15 @@ or centre paint. A surveyed crossing still has its bars and short approach.
 Two through lanes of at least 3 m use a single 9 cm centre stripe, retaining
 edge treatment on open low-density roads and decks. Trunks, ramps and wider
 streets retain full stripes; only four or more lanes use paired dividers.
-This is visual classification, not a legal traffic determination. The highest
-order motor arm supplies a junction's shared asphalt; mixed corners do not add
-orphan edge lines. One seed selects aggregate by role, not by page or frame.
+This is visual classification, not a legal traffic determination. At a
+ground-level T, two nearly opposed mouths with matching section types keep
+their common wearing course through the apron, so the third arm cannot paint
+a rectangular patch across the through street. Other junctions use the
+highest-order motor arm. Mixed corners do not add orphan edge lines.
+One seed selects binder pigment by role, not by page or frame. Rolled asphalt's
+muted broad binder and smaller, filtered grit replace the coarse visual
+stock only on Russian modern road and repair faces. Neither LOD nor the
+material sampler changes route surfaces, ruts or tyre contact.
 The [skyline](skyline.ts) receives the same base pigments and dampening without
 adding paint draws. [Native probes](../../../tests/integration/vector/street-finishes.test.ts)
 cover all detail levels, mixed approaches, expected paint, support and transfer.
