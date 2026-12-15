@@ -1,5 +1,6 @@
 import { ribbonUse } from "./lodging";
 import { riverStock } from "./riverside";
+import { shareCourses } from "./courses-share";
 import { spinney, rough } from "./grove";
 import type {
   Instance,
@@ -452,7 +453,7 @@ export async function infill(
     if (planting.length === 2) instances.push(...planting);
   }
   return {
-    instances,
+    instances: input.lod === 2 ? instances : shareCourses(instances),
     issues,
     reservations,
     dependencies: [...required.values()],
