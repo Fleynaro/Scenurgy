@@ -1,6 +1,7 @@
 import { promenadePaving } from "./promenade-paving";
 import { footingCourses, footingLayout } from "./parcel-ground";
 import { serviceDrive } from "./court-drive";
+import { panelRest, restLayout } from "./pair-rest";
 import { panelTiles } from "./panel";
 import { recessLayout, ribbonRecess } from "./ribbon-recess";
 import { lawnMap } from "./sward";
@@ -44,6 +45,7 @@ function courtTurf(amount: number, edge: boolean): readonly [number, number, num
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
   if (r.params?.layout === "promenade") return promenadePaving(r);
+  if (r.params?.layout === restLayout) return panelRest(r);
   if (r.params?.layout === "service-drive")
     return serviceDrive(r, courtTurf(r.context?.snow ?? 0, false));
   if (r.params?.layout === recessLayout) return ribbonRecess(r);

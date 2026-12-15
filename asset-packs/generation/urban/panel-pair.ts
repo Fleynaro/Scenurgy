@@ -5,8 +5,8 @@ import { courtTrees } from "./garden";
 import type { Parcel } from "./frontage";
 import { corners, offset } from "./metric";
 import { clearWalk, type Kind, type Slot } from "./pockets";
+import { restDepth, restLayout, restProfile, restWidth, spineWidth } from "./pair-rest";
 
-const spineWidth = 2.75;
 const shellWidth = 13.4;
 const shellLength = 22.6;
 
@@ -50,6 +50,8 @@ export function panelPair(
   if (Math.abs(spineX) + 0.22 > outerGap) return;
   const gap = spineWidth / 2;
   const slots: Slot[] = [];
+  const backs: [number, number] = [0, 0];
+  const stop = back + 3.4;
   function piece(tag: string, x: number, z: number, w: number, d: number, options: readonly Kind[]) {
     if (w < 1 || d < 1) return;
     const pos = offset(at, yaw, x, z);
@@ -92,6 +94,9 @@ export function panelPair(
     const survey = regionalSkyline(stock);
     const doors = panelDoors(stock);
     if (!survey || !doors?.length || Math.abs(Number(survey.width) - span) > 0.00001) return;
+    // Use the *whole* certified section, not only its measured walls:
+    // the shell includes end cornices, projecting eaves and stair roofs.
+    backs[side === -1 ? 0 : 1] = z - shellLength / 2;
     slots.push(apartment);
     if (!paving("foundation" + String(side), x, z, bodyDepth + 0.38, span + 0.42))
       return;
@@ -117,6 +122,68 @@ export function panelPair(
         edge + 0.5 * crown, crown, crown,
         courtTrees(draw("tree") > 0.49, 0.37 * crown, true));
       if (t) slots.push(t);
+    }
+  }
+  // The only new ground lease is the measured 3.4 m tail of this very
+  // lot. Where a stagger delays the free side, the curve starts later.
+  // Keep the old lane and all door approaches exactly as surveyed.
+  const detail = lot.context.urbanDetail ?? 1;
+  if (detail < 0.55) return slots;
+  const z = stop - restDepth / 2;
+  const side = Math.abs(backs[0] - backs[1]) <= 0.01
+    ? (draw("rest-bank") < 0.5 ? -1 : 1)
+    : backs[0] > backs[1] ? -1 : 1;
+  const edge = backs[side === -1 ? 0 : 1];
+  const opening = Math.max(0, Math.ceil((stop - edge + 0.22) / restDepth * 100) / 100);
+  if (opening > 0.7) return slots;
+  const apron = piece("rest", spineX, z, restWidth, restDepth, [{
+    classId: "public-paving", params: { layout: restLayout, width: restWidth,
+      depth: restDepth, rise, side, opening },
+  }]);
+  if (!apron) return slots;
+  slots.push(apron);
+  // A compact bench occupies an off-axis bay if the true curved section
+  // admits all four corners. Otherwise grow a shaded court end instead
+  // of compensating for an unfit seat by narrowing the path throat.
+  const useSeat = opening < 0.4 && (drawerPrefersSeat() || Math.abs(backs[0] - backs[1]) > 2.8);
+  if (useSeat) {
+    // This is the whole bearing bay, not the depth of a seat pan. It
+    // must exceed the shared metre-scale claim threshold in piece().
+    // Include the two bracketing native rows: the boundary between
+    // their vertices is straight, so all four bay corners are supported.
+    const t = 0.6, d = 1.04, w = 1.92;
+    const floor = Math.floor(12 * (t - d / (2 * restDepth)));
+    const ceil = Math.ceil(12 * (t + d / (2 * restDepth)));
+    const intervals = Array.from({ length: ceil - floor + 1 },
+      (_, i) => restProfile((i + floor) / 12, side, opening));
+    const left = Math.max(...intervals.map(([l]) => l)) + 0.07,
+      right = Math.min(...intervals.map(([, r]) => r)) - 0.07;
+    if (right - left > w) {
+      const fit = piece("rest-seat", spineX + (left + right) / 2, stop - restDepth * t, w, d, [{
+        classId: "bench", params: { places: 3, gap: 0, width: 0.54, shell: "wood", armEnds: false, armStep: 0 },
+      }]);
+      if (fit) slots.push({ ...fit, step: rise, streetside: "square" });
+    }
+  }
+  function drawerPrefersSeat() {
+    return draw("rest-use") < 0.49 + 0.23 * (lot.context.cost ?? 0.43);
+  }
+  // The wider wall recess can receive a low native hedge. Stagger
+  // patches within the signed yard; don't put roots on the ground mesh.
+  const covered = (lot.context.winter ?? 0) > 0.45 || (lot.context.snow ?? 0) > 0.65;
+  if (!covered) {
+    const x = spineX + side * 3.23;
+    for (const [i, backset] of [0.83, 2.38].entries()) {
+      const bed = 1.33;
+      const root = stop - backset;
+      if (root + bed / 2 > edge - 0.13 || root - bed / 2 < back + 0.1) continue;
+      const shrub = piece("rest-border" + String(i), x + (i ? 0.26 * side : 0), root, bed, bed, [{
+        classId: "shrub", params: { height: (useSeat ? 0.59 : 0.83) + i * 0.08,
+          radius: 0.47, depth: 0.88, canes: 7, forks: 3, leaves: 8,
+          density: 0.9, flowers: draw("rest-bloom") > 0.71 ? 0.25 : 0.02, berries: 0,
+          leaf: i ? 0x647d42 : 0x466b37, fresh: i ? 0xbdc178 : 0x93a460 },
+      }]);
+      if (shrub) slots.push({ ...shrub, streetside: "square" });
     }
   }
   return slots;
