@@ -34,6 +34,7 @@ import { yWingGallery } from "./spacecraft/ships/y-wing";
 import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
 import { juggernautGallery } from "./vehicles/ground/juggernaut";
 import { barcGallery } from "./vehicles/ground/barc-speeder";
+import { aatGallery } from "./vehicles/ground/aat";
 import { mttGallery } from "./vehicles/ground/mtt";
 import { atAtGallery } from "./vehicles/ground/at-at";
 import { atTeGallery } from "./vehicles/ground/at-te";
@@ -189,6 +190,7 @@ const cards: readonly GalleryBuilder[] = [
   ...onDeck([atTeGallery, atStGallery]),
   juggernautGallery,
   ...onDeck([barcGallery]),
+  ...onDeck([aatGallery]),
   ...transferCorridorCards,
   ...turboliftGallery,
   ...quartersComponentCards,

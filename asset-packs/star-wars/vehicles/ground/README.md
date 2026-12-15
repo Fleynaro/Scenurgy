@@ -4,6 +4,8 @@
 
 The [BARC speeder bike](barc-speeder/README.md) carries a vacant riding station, working handlebars and an illuminated marker. [Survey credit](barc-speeder/NOTICE.md).
 
+The [AAT](aat/README.md) has a moving roof hatch and a two-level cutaway. [Artwork credit](aat/LICENSE.mesh.md).
+
 The [MTT](mtt/README.md) is an independently editable vehicle with a hinged cover and a sliding loading tray in Models. Hangar scenes use its parked, static deck placement.
 
 The [AT-AT](at-at/README.md) uses fitted mechanical axes, a skinned shell, a moving cockpit, a passenger section and editable quadruped motion. See its [separate artwork licence](at-at/LICENSE.mesh.md).

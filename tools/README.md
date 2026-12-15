@@ -22,6 +22,8 @@
 
 [Models geometry audit](gallery-geometry-audit.ts) lists which installed cards expose geometry quality. Run `node node_modules/vite-node/vite-node.mjs tools/gallery-geometry-audit.ts`. This is an inventory, not visual acceptance.
 
+The [AAT survey](aat-survey/README.md) extracts the user-supplied bind surface and cuts its roof aperture offline.
+
 The [AT-AT survey](at-at-remake/README.md) reconstructs a neutral bind pose from one posed polygon reference and verifies each original edge.
 
 [AT-TE rig survey](at-te-remake/README.md) isolates the six-leg model, skin and source animation for native Models playback.

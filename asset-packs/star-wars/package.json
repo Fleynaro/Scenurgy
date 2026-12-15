@@ -96,6 +96,7 @@
     "./spacecraft/vulture-droid": "./spacecraft/ships/vulture-droid/index.ts",
     "./vehicles/juggernaut": "./vehicles/ground/juggernaut/index.ts",
     "./vehicles/barc-speeder": "./vehicles/ground/barc-speeder/index.ts",
+    "./vehicles/aat": "./vehicles/ground/aat/index.ts",
     "./vehicles/mtt": "./vehicles/ground/mtt/index.ts",
     "./vehicles/at-at": "./vehicles/ground/at-at/index.ts",
     "./vehicles/at-te": "./vehicles/ground/at-te/index.ts",
