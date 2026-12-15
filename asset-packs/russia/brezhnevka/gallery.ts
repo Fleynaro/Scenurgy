@@ -309,6 +309,7 @@ async function build(values: GalleryValues, damage = false) {
     damage
       ? new Set(Array.from({ length: p.sections }, (_, i) => "section" + String(i + 1) + ".core"))
       : undefined,
+    p,
   );
 }
 const card: GalleryBuilder = {

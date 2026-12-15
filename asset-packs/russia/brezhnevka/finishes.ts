@@ -53,7 +53,7 @@ export function brezhnevkaPalette(p: Brezhnevka): Record<Finish, GalleryFinish> 
       rgb: old(rgb),
       stock,
       roughness: p.wallRoughness,
-      stockStrength: stock === "concrete" ? 0.36 : stock === "brick" ? 0.72 : 0.54,
+      stockStrength: stock === "concrete" ? 0.64 : stock === "brick" ? 0.98 : 0.68,
       weathering,
     };
   }
@@ -82,7 +82,7 @@ export function brezhnevkaPalette(p: Brezhnevka): Record<Finish, GalleryFinish> 
     floor: wall(p.balconyColour, "concrete"),
     mortar: wall(p.jointColour, "plaster"),
     glass: pane,
-    tile: { ...pane, opacity: 0.49 + 0.3 * p.haze },
+    tile: { ...pane, opacity: 0.32 + 0.37 * p.haze },
     wood: {
       rgb: old(p.timberColour),
       roughness: 0.55 + 0.25 * p.age,
@@ -99,7 +99,7 @@ export function brezhnevkaPalette(p: Brezhnevka): Record<Finish, GalleryFinish> 
     trim: sheet(p.frameColour),
     metal: sheet(0xa3a6a5, false),
     dark: sheet(p.entryColour),
-    panel: sheet(p.infillColour),
+    panel: { ...sheet(p.infillColour), clearFinish: 0.21 * (1 - p.oxidation) },
     accent: sheet(p.accentColour),
     rail: sheet(p.railColour, false),
     light: { rgb: 0xf6eedb, roughness: 0.5 },
@@ -113,14 +113,13 @@ export function pigment(d: Draft, p: Brezhnevka) {
   return (s: Shape) => {
     if (s.type === "ExteriorWall") {
       const repair = d.random(s.id + ".repair") < p.repairs;
-      return (
-        1 -
-        p.scatter * 0.23 * d.random(s.id + ".lot") -
-        (repair ? 0 : 0.29 * p.wear * d.random(s.id + ".erosion") ** 2)
-      );
+      const stock = s.finish === "beam" ? p.endFinish : p.finish;
+      const loss = repair ? 0 : 0.29 * p.wear * d.random(s.id + ".erosion") ** 2;
+      const variation = stock === "brick" ? 0.16 : stock === "plaster" ? 0.57 : 1;
+      return 1 - variation * (p.scatter * 0.26 * d.random(s.id + ".lot") + loss);
     }
     if (s.type === "WindowPane" || s.type === "BalconyGlazing")
-      return 1 - (0.21 + 0.26 * p.haze) * d.random(s.id + ".dust");
+      return 1 - (0.29 + 0.3 * p.haze) * d.random(s.id + ".dust");
     if (s.type === "Parapet" || s.type === "PanelFold")
       return 1 - 0.37 * p.age * d.random((s.options.parent ?? s.id) + ".lot");
     return 1;

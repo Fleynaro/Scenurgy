@@ -8,6 +8,7 @@ import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { mesh, slot } from "@scenurgy/buildings-pack/houses/mesh";
 import type { Draft, Finish, Shape } from "@scenurgy/buildings-pack/houses/draft";
+import { roofLots, type RoofLots } from "./roof-lots";
 import { parseSymbol } from "@scenurgy/contracts";
 
 /** @param name - Locally declared catalog symbol, independent of mesh order. */
@@ -25,6 +26,7 @@ export const paint = (role: Finish) => key("finish." + role);
  * @param facts - Builder's measured dimensions and counts.
  * @param tint - Optional paint lot multiplier in linear space. No illumination.
  * @param solidCores - Exact closed stock where occupied flats are intentionally unmodeled.
+ * @param roofing - Optional metal sheet or membrane installation lots.
  * @returns Ordered per-slot picks, not one Babylon draw for every opening.
  */
 export function project(
@@ -37,23 +39,28 @@ export function project(
   facts: Record<string, string | number>,
   tint?: (shape: Shape) => number,
   solidCores?: ReadonlySet<string>,
+  roofing?: RoofLots,
 ): GalleryModel {
   const owners = new Map(d.shapes.map((s) => [slot(s), s]));
   const aperture = apertures(d, destructible, program);
-  const meshes = mesh(d).map((batch): GalleryMesh => {
+  const rolls = roofing ? roofLots(d, roofing, palette.roof.stock === "asphalt") : undefined;
+  const meshes = mesh(d, undefined, rolls?.sections).map((batch): GalleryMesh => {
     let colors: Float32Array | undefined;
     const surfaces = batch.surfaces.map((r) => {
       const s = owners.get(r.slot);
       if (!s) throw Error("Unknown housing slot " + r.slot);
       const factor = tint?.(s) ?? 1;
-      if (factor !== 1) {
+      const lots = s.finish === "roof" ? rolls?.pigment.get(s) : undefined;
+      if (factor !== 1 || lots) {
+        const first = batch.indices[r.firstIndex] ?? 0;
         // Draft stock never shares vertices across owner ranges. Allocate this
         // stream only in batches that genuinely need per-occurrence variation.
         colors ??= new Float32Array((batch.positions.length / 3) * 4).fill(1);
         for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i++) {
           const index = batch.indices[i];
           if (index === undefined) throw Error("Invalid housing index");
-          colors[index * 4] = colors[index * 4 + 1] = colors[index * 4 + 2] = factor;
+          colors[index * 4] = colors[index * 4 + 1] = colors[index * 4 + 2] =
+            factor * (lots?.[index-first] ?? 1);
         }
       }
       return {

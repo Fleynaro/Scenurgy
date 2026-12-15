@@ -164,7 +164,7 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay) {
   );
   if (!d.level) e.box(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span, 0.012);
   else e.face(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span);
-  if (d.level === 2) return;
+  // Retain the clear-light rhythm in the city shell, not the full casing.
   const fresh = shop || d.random(win + ".replacement") < p.replacement;
   const frame: Finish = fresh ? "trim" : "wood",
     r = p.frame;

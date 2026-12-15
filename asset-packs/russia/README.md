@@ -6,6 +6,16 @@ Open **Models → Russia** and select a builder category. Each builder represent
 
 Sealed window panes use the [same aperture projection](../buildings/surface.ts) as Buildings. Shops and stair landings can override residential glazing on the same elevation; mixed-use Historic and Civic-commercial facades expose separate ground and upper occupancies. Broken lights, transparent hall glass and damage inspections do not receive fictional rooms.
 
+### Residential skins in Models and city views
+
+Walk-ups, lift slabs, Stalin-era blocks and historic houses share [roof installation lots](roof-lots.ts).
+The existing seed, age, repairs and wear controls vary felt or metal strips over each real slope;
+repairs cover a part of a strip, not an entire building. The walk-up metal roof uses its own
+`ribPitch`. Far groups adjacent widths into at most 22 runs per plane, Mid 44 and Near 88.
+No overlaid texture or extra roof draw is needed. The signed stock retains the
+plain structural skin. Intact and damage inspection share the same sheet boundaries. City walk-ups and lift slabs retain the vertical divisions in the glass;
+tenant enclosures use real transparent stock in front of the single apartment projection.
+
 ## Families
 
 - [Garages / Гаражи](garages/README.md): single welded cells and shared-wall rows with independent operable gates, repair lots, weathering and a cold approach survey.

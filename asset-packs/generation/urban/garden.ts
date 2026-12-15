@@ -149,6 +149,32 @@ export function garden(plan: Plan, width: number, depth: number): Plot[] {
   return out;
 }
 
+/** @param spreads - Broad lime-like form or a more upright birch-like companion.
+ * @param radius - Nursery envelope in metres, rounded to a native decimetre.
+ * @returns Two related leaf spans, not a bypass of the signed bed clearance:
+ * both must still pass the resolver's measured all-LOD envelope check.
+ * Keep these cohorts shared with the feeder walks so a single urban planting
+ * campaign does not introduce a new material atlas per stem. */
+export function courtTrees(spreads: boolean, radius: number): Kind[] {
+  const shape = {
+    // Same two trunk families, same anatomy and season channels.
+    // A longer fan fills more of the existing low-detail boughs
+    // without replacing them or increasing the number of cards.
+    height: spreads ? 10.5 : 12.2, radius, depth: spreads ? 0.88 : 0.71,
+    crownBase: spreads ? 0.37 : 0.48, peak: spreads ? 0.48 : 0.59,
+    leader: spreads ? 0.5 : 0.92, upper: spreads ? 0.51 : 0.74,
+    trunkRadius: spreads ? 0.29 : 0.19, tiers: spreads ? 6 : 7,
+    barkBands: spreads ? 0.08 : 0.72, pendant: spreads ? 0.15 : 0.31,
+    bark: spreads ? 0x6b6558 : 0xb8b7a5, foliage: spreads ? 0x537135 : 0x6e8037,
+    needle: 0, pinnate: 0, rootCount: 0, rootExposure: 0, lean: 0, windsweep: 0,
+    whorl: 2, forks: 3, leafDensity: 0.86, irregularity: 0.46, cluster: 0.48, leafSize: 0.78,
+  };
+  return [
+    { classId: "tree", params: { ...shape, cluster: spreads ? 0.76 : 0.57 } },
+    { classId: "tree", params: shape },
+  ];
+}
+
 /** @param lot - Metric lot; every occurrence is later owned by its pivot.
  * @param plan - Site partition. @param seed - Drawing seed. @param step - Grade.
  * @returns Tree sockets, benches, boundary segments and a single optional
@@ -158,6 +184,8 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
   const features = garden(plan, lot.pavingWidth, lot.depth);
   const pick = (tag: string) => dice(seed, lot.id + ":" + tag);
   const detail = lot.context.urbanDetail ?? 1;
+  const localBed = (plan === "play" || plan === "square") &&
+    regionalStock(lot.context)?.playPairs && detail >= 0.52 && lot.context.density !== 0;
   const sunny = (lot.context.warmth ?? 0.53) > 0.44;
   // Keep colour decisions common to an entire gathering place, while
   // number of seats, opening and shade belong to individual tables.
@@ -438,7 +466,14 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
           continue;
         }
         const plant: Kind[] = [];
-        if (target >= 3.1 && (plan === "walk" || pick(key + ":" + String(j)) > 0.23))
+        // Use already leased planting cells, never the play or gate envelope.
+        // A few deliberately low gaps keep the view across a civic island.
+        // Quantise the stock to share native meshes across neighbouring lots.
+        if (localBed && target >= 4.15 && pick(key + ":opening:" + String(j)) < (plan === "play" ? 0.93 : 0.76)) {
+          const broad = pick(key + ":habit:" + String(j)) < 0.64;
+          const size = target >= 8 ? 2.5 : target >= 6 ? 1.9 : target >= 5 ? 1.5 : 1.2;
+          plant.push(...courtTrees(broad, size));
+        } else if (target >= 3.1 && (plan === "walk" || pick(key + ":" + String(j)) > 0.23))
           plant.push({
             classId: "tree",
             params: {

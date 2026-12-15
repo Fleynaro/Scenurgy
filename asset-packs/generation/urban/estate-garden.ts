@@ -3,7 +3,7 @@ import { boundsOf, dice, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import type { District } from "./district";
 import type { Parcel } from "./frontage";
-import { openUse } from "./garden";
+import { courtTrees, openUse } from "./garden";
 import { address, corners, distance, offset, relative } from "./metric";
 import type { Slot } from "./pockets";
 import type { RoadPiece } from "./types";
@@ -154,26 +154,7 @@ export function estateGardenStock(lot: Parcel, seed: number, rise: number): Slot
     const radius = Math.min(spreads ? 2.8 : 2.1, habitable);
     if (radius < 1.2) continue;
     const jitter = (mark("offset " + String(i)) - 0.5) * 0.28;
-    const shape = {
-      // Same two trunk families, same anatomy and season channels.
-      // A longer fan fills more of the existing low-detail boughs
-      // without replacing them or increasing the number of cards.
-      height: spreads ? 10.5 : 12.2, radius, depth: spreads ? 0.88 : 0.71,
-      crownBase: spreads ? 0.37 : 0.48, peak: spreads ? 0.48 : 0.59,
-      leader: spreads ? 0.5 : 0.92, upper: spreads ? 0.51 : 0.74,
-      trunkRadius: spreads ? 0.29 : 0.19, tiers: spreads ? 6 : 7,
-      barkBands: spreads ? 0.08 : 0.72, pendant: spreads ? 0.15 : 0.31,
-      bark: spreads ? 0x6b6558 : 0xb8b7a5, foliage: spreads ? 0x537135 : 0x6e8037,
-      needle: 0, pinnate: 0, rootCount: 0, rootExposure: 0, lean: 0, windsweep: 0,
-      whorl: 2, forks: 3, leafDensity: 0.86, irregularity: 0.46, cluster: 0.48, leafSize: 0.78,
-    };
-    take("tree." + String(i), x + jitter, z, band - 0.3, 7.1, [
-      { classId: "tree", params: { ...shape, cluster: spreads ? 0.76 : 0.57 } },
-      // The placement resolver tests the leaves, not just the scalar
-      // radius. Keep a physically conservative native fallback at the
-      // exact same stem if any one representation breaches the bed.
-      { classId: "tree", params: shape },
-    ]);
+    take("tree." + String(i), x + jitter, z, band - 0.3, 7.1, courtTrees(spreads, radius));
   }
   // An occasional lower natural screen at the walk's far end forms the
   // third layer. It stays behind the seat and off the grade crossing.

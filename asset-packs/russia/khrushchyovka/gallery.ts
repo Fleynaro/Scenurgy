@@ -217,6 +217,7 @@ async function build(values: GalleryValues, damage = false, streetRelief = false
     },
     pigment(d, p),
     damage ? new Set(["occupied"]) : undefined,
+    p,
   );
   // Only installed lenses are controllable. Do not brighten the trim sharing
   // their source batch, adjacent entrances, or the canopy material. Damage

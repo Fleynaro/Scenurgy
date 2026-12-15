@@ -136,8 +136,11 @@ function crown(d: Draft, p: Block, width: number, top: number) {
       const z = (k % 2 === 0 ? -1 : 1) * p.depth * 0.128;
       const h = p.ventRise * (0.85 + 0.3 * d.random(id)),
         y = ridge - Math.abs(z) * Math.tan(a);
-      d.box(id, "Chimney", "brick", [x, y + (h - 0.29) / 2, z], [1.04, h + 0.29, 0.58], opt);
-      if (d.level < 2) {
+      // At distance collapse the narrow throat into the stack, retaining
+      // the projecting zinc cap and the same overall height.
+      const body = h + (d.level === 2 ? 0.113 : 0);
+      d.box(id, "Chimney", "brick", [x, y + (body - 0.29) / 2, z], [1.04, body + 0.29, 0.58], opt);
+      if (d.level < 2)
         d.box(
           id + ".throat",
           "VentilationSlot",
@@ -146,8 +149,7 @@ function crown(d: Draft, p: Block, width: number, top: number) {
           [0.92, 0.12, 0.49],
           opt,
         );
-        d.box(id + ".cap", "ChimneyCap", "metal", [x, y + h + 0.15, z], [1.26, 0.075, 0.74], opt);
-      }
+      d.box(id + ".cap", "ChimneyCap", "metal", [x, y + h + 0.15, z], [1.26, 0.075, 0.74], opt);
     }
     if (!d.level && d.random("aerial" + String(i)) < p.aerials) {
       const id = "roof.aerial" + String(i),

@@ -92,6 +92,16 @@ owner packet; UV, finish, dimensions, and independent shape are retained.
 The signed-page and yard checks cover clearance, driveway alignment,
 bearing and the native Near packet budget. Verify frame pacing separately.
 
+[Courtyard planting](court-planting.ts) also uses that batch route on admitted
+modern Russian play courts and civic squares. Follow the actual lawn courses,
+not the whole rectangle: leave the wide entry, seat bay, public ring, focus and
+fence strips untouched. Broad and upright nursery cohorts share the same native
+fit checks as [estate walks](estate-garden.ts). Side drifts are separate,
+non-blocking foliage; lower detail thins the grass without moving the canopy
+or relaying pavement. The same lobed shrubs survive Mid. Far drops understory;
+deep snow and leaf-off suppress it independently. See the
+[owner and geometry checks](../../../tests/integration/vector/russian-court-planting.test.ts).
+
 ## House-to-meadow transition
 
 At maintained edges a seed assigns short groups of roof finishes to

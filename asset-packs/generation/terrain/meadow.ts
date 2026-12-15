@@ -7,6 +7,45 @@ type Site = XZ &
     "road" | "sea" | "wet" | "urban" | "settlement" | "major" | "field"
   >;
 
+/** @param seed - Immutable map seed.
+ * @param p - Signed terrain distances at one absolute address.
+ * @param context - Effective district, never the whole-map style alone.
+ * @returns Shared mature grove, shrub and soil potential in the gaps of
+ * modern residential districts. This is not permission to occupy space:
+ * only the final street/lot clearance can grant a root. */
+export function groveCover(seed: number, p: Site, context?: Context): number {
+  if (
+    context?.region !== "russia" ||
+    (context.era !== undefined && context.era !== "modern") ||
+    (context.density ?? 0.63) < 0.54 ||
+    (context.industry ?? 0) >= 0.45 ||
+    context.urbanDetail === 0 ||
+    p.urban >= -13 ||
+    p.settlement <= 7 ||
+    p.road <= 7 ||
+    p.major <= 13 ||
+    p.sea <= 37 ||
+    p.wet <= 14 ||
+    p.field <= 6
+  )
+    return 0;
+  // Past the public shoulder, long irregular bands alternate with open
+  // ground. A second, smaller climate scale frays the edge of the grove.
+  // Do not let a change of season, LOD or page move the stems.
+  const belt =
+    noise(seed ^ 3787, p.x + 0.31 * p.z, p.z, 39) +
+    0.32 * noise(seed ^ 1087, p.x, p.z, 15);
+  const clear = (1 - fade(p.road - 7, 4)) * (1 - fade(-p.urban - 13, 10));
+  const civic =
+    (context.centrality ?? 0.28) * (0.54 + 0.3 * (context.cost ?? 0.4));
+  return (
+    clear *
+    (context.urbanDetail ?? 1) *
+    (1 - civic) *
+    (0.28 + 0.72 * fade(0.2 - belt, 1.09))
+  );
+}
+
 /** @param seed - Planting district seed. @param p - Distances to the
  * nearest physical kerb and principal route in world metres. @param context -
  * Authored development. @returns A planted mineral-to-grass transition
@@ -84,6 +123,7 @@ export function verges(
       : 0;
   return Math.max(
     gardens,
+    channel === "soil" ? groveCover(seed, p, context) : 0,
     channel === "soil" ? island(seed, p, context) : 0,
     town *
       (context?.urbanDetail ?? 1) *

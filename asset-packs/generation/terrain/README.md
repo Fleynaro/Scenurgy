@@ -363,3 +363,13 @@ No new role, town grade or hardscape follows from this setting. Existing
 terrain, water and reservation checks still apply. The same crown stream
 feeds nearby pages and distant silhouettes. Optional verge furniture and
 authored objects use their own controls.
+
+### Inter-block groves
+
+Modern Russian residential gaps use the ordinary signed planting stream, not
+a special overlay in one preset. Two reusable tree forms share seeded soil
+belts with the short grasses and scrub. Central hardscape is less eligible;
+industrial zones, fields and reservations are not planting grants. All three native
+tiers and the skyline use the same measured crown and a 20 cm buffer to
+public ways, gardens and leases. Winter keeps stems in place while leaf-off
+removes the foliage. Deep snow and winter suppress the new ground cover.

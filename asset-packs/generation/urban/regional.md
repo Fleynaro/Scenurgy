@@ -110,6 +110,24 @@ and footways and fixture bases clear. The ordinary fine lawn material,
 paving, housing and yard grades are unchanged. Winter, private gardens
 and Far remain on their existing stock.
 
+## Street bars and corner returns
+
+On a level modern Russian apartment frontage, the [ground partition](parcel-ground.ts)
+retains the measured verge and kerb as a continuous public walk. A second,
+disjoint foundation bed shares the main lease owner. It is cut only after
+the installed provider passes native fit. A single-section masonry block
+keeps a 55 cm splash strip around the street wall and its optional wing;
+a 3.3 m path follows the actual entrance axis to the walk. A reserved
+service bay can add its own 1.9 m pedestrian spur, not a driveway through
+the building. In all unbuilt portions the original soil remains visible.
+Ordinary apartment substitutes use their measured envelope; unknown
+alternatives keep the conservative bed. Private gardens, named panel
+courts and non-residential uses keep their own programmes.
+
+Run `tests/integration/vector/russian-parcel-ground.test.ts` for the
+owner seam, actual indexed support under the long avenue return and
+mirrored service reservations at three levels of detail.
+
 ## Verification
 
 Run `tests/integration/vector/regional-stock.test.ts` and

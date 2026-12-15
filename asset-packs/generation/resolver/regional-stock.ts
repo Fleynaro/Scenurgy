@@ -5,9 +5,13 @@ import { snowCover, snowyRoof } from "../terrain/season";
 const panel = [0xc7c2b5, 0xc1bec1, 0xcab99f, 0xbfb8a3, 0xd2cbba, 0xb6b2a8];
 const refaced = [0xeddcb8, 0xc3d1ce, 0xe3c4a8, 0xe5d8bf, 0xd7c9aa];
 const accents = [0x836a57, 0x8c4940, 0x77a0a3, 0xadb37c, 0xa98d6f, 0x6a8594];
-const masonry = [0xb96648, 0xc78065, 0xcdad83, 0x8f5744, 0xad7159];
+const masonry = [0xb96648, 0xc78065, 0xcdad83, 0x8f5744, 0xad7159, 0xd2c8ac, 0xc1b9a3];
 const plaster = [0xe4cba1, 0xd8aa8b, 0xe7d4b7, 0xb8c9bd, 0x9fbbca, 0xe4ba79];
 const roofs = [0x626365, 0x51575c, 0x5f6a6d, 0x655c59];
+
+// A few refurbished roofs retain painted standing-seam metal. Sample the
+// paint before snow cover; it may disappear under a continuous winter cap.
+const metal = [0x456d65, 0x45818a, 0x736257, 0x94574d, 0xb0b4b3, 0xa4a098];
 
 /** A physical programme independent of builder names. */
 export type Form =
@@ -40,7 +44,13 @@ export function design(r: ResolveRequest, form: Form): Values {
   const grime = Math.round((wear * 0.7 + age * 0.21) * 100) / 100;
   const maintenance = { wear, age, grime };
   const wet = snowCover(r.context?.snow ?? 0, 0.21 + 0.33 * sample("shedding"));
-  const roofColour = snowyRoof(pick("roofing", roofs), wet);
+  const dense = r.frontage !== undefined && r.context?.region === "russia" &&
+    (r.context.era === undefined || r.context.era === "modern") &&
+    (r.context.density ?? 0.9) > 0.53 && (r.context.urbanDetail ?? 1) > 0 &&
+    (r.context.industry ?? 0) < 0.45;
+  const painted = dense && (form === "historic-row" || form === "masonry-block") &&
+    sample("sheet-metal") < 0.45;
+  const roofColour = snowyRoof(pick("roofing", painted ? metal : roofs), wet);
   const brick = sample("stock") < 0.23;
   const restored = sample("repairs") < 0.09 + 0.64 * cost;
   const finish = brick ? "brick" : restored ? "plaster" : "concrete";
@@ -54,14 +64,36 @@ export function design(r: ResolveRequest, form: Form): Values {
     case "lift-slab": {
       const lift = form === "lift-slab";
       const coreWidth = lift ? 3.1 : 2.8;
-      const bayWidth = pitch(lift ? 3.2 : 3, "pitch");
+      let bayWidth = pitch(lift ? 3.2 : 3, "pitch");
       const available = w - 1.6;
       const double = available >= 2 * (coreWidth + 2 * bayWidth);
-      const sections = double && sample("stairs") < (available >= 2 * (coreWidth + 4 * bayWidth) ? 0.86 : 0.43) ? 2 : 1;
-      const bays = Math.min(
+      let sections = double && sample("stairs") < (available >= 2 * (coreWidth + 4 * bayWidth) ? 0.86 : 0.43) ? 2 : 1;
+      let bays = Math.min(
         4,
         Math.max(1, Math.floor((available / sections - coreWidth) / (2 * bayWidth))),
       );
+      if (dense) {
+        // Quantising a 30 m wall to two stairs before matching bay sizes
+        // can strand 10 m. Evaluate at most eight whole, achievable spans.
+        // Margins for stair landings/end returns remain untouched. A small
+        // supplier preference preserves typology when dimensions are close.
+        const nominal = bayWidth, preferred = sections;
+        let best = -Infinity;
+        for (const cores of [1, 2])
+          for (let flank = 1; flank <= 4; flank++) {
+            const room = (available / cores - coreWidth) / (2 * flank);
+            const module = Math.min(lift ? 3.9 : 3.7, Math.floor(room * 20 + 1e-8) / 20);
+            if (module < (lift ? 3 : 2.9)) continue;
+            const score = cores * (coreWidth + 2 * flank * module) -
+              Math.abs(module - nominal) * 1.6 + (cores === preferred ? 0.52 : 0);
+            if (score > best) {
+              best = score;
+              bays = flank;
+              sections = cores;
+              bayWidth = module;
+            }
+          }
+      }
       const rhythm = {
         ...maintenance, roofColour, finish, wallColour: facing, sections, bays, coreWidth,
         bayWidth: Number(bayWidth.toFixed(2)),
@@ -100,16 +132,18 @@ export function design(r: ResolveRequest, form: Form): Values {
       };
     }
     case "masonry-block": {
-      const bayWidth = Number(pitch(3.1, "pitch").toFixed(2));
+      const stockPitch = Number(pitch(3.1, "pitch").toFixed(2));
       const wall = pick("cover", brick ? masonry : plaster);
       // True masonry turns only. The wing is disjoint in plan from the
       // street bar and meets its pavilion at a closed party wall.
-      const turn = w >= 7 * bayWidth + 4 && d >= 24 && sample("bend") < 0.57;
-      const flankBays = turn ? 2 : Math.min(4, Math.max(1, Math.floor(((w - 3) / bayWidth - 1) / 2)));
+      const turn = w >= 7 * stockPitch + 4 && d >= 24 && sample("bend") < 0.57;
+      const flankBays = turn ? 2 : Math.min(4, Math.max(1, Math.floor(((w - 3) / stockPitch - 1) / 2)));
+      const span = turn ? 7 : 2 * flankBays + 1;
+      const bayWidth = dense ? Math.min(4, Math.max(stockPitch, Math.floor((w - 3) * 20 / span) / 20)) : stockPitch;
       const wingBays = turn ? Math.min(5, Math.floor((d - 16) / bayWidth)) : 0;
       return {
         ...maintenance, roofColour, sections: 1, bayWidth, flankBays,
-        depth: Math.min(11, Math.max(10, Math.floor(d - 6))),
+        depth: Math.min(dense && !turn ? 14.5 : 11, Math.max(10, Math.floor(d - 6))),
         floors: 4 + Math.floor(4 * height), plinth: 0.35,
         corner: turn ? (sample("side") < 0.5 ? "left" : "right") : "none",
         wingBays, pavilionBays: 2, extraFloors: 1,
@@ -123,12 +157,15 @@ export function design(r: ResolveRequest, form: Form): Values {
     case "historic-row":
     case "civic": {
       const office = form === "civic";
-      const bayWidth = Number(pitch(office ? 3.5 : 3.05, "pitch").toFixed(2));
+      const stockPitch = Number(pitch(office ? 3.5 : 3.05, "pitch").toFixed(2));
+      const bays = Math.max(3, Math.min(11, Math.floor((w - 3) / stockPitch)));
+      const bayWidth = dense ? Math.min(office ? 4.5 : 3.9, Math.max(stockPitch,
+        Math.floor((w - 2.5) * 20 / bays) / 20)) : stockPitch;
       const wall = pick("cover", brick ? masonry : office ? refaced : plaster);
       const shared = {
         ...maintenance, roofColour, bayWidth,
-        bays: Math.max(3, Math.min(11, Math.floor((w - 3) / bayWidth))),
-        depth: Math.max(11, Math.min(office ? 17 : 15, Math.floor(d - 7))),
+        bays,
+        depth: Math.max(11, Math.min((office ? 17 : 15) + (dense ? 3 : 0), Math.floor(d - 7))),
         plinth: 0.4, wallColour: wall, upperColour: wall,
         baseColour: pick("base", panel),
         streetUse: retail ? "retail" : "civic",

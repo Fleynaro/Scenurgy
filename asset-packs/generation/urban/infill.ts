@@ -1,3 +1,4 @@
+import { promenadeStock } from "./promenade-stock";
 import {
   periodAt,
   periodPermits,
@@ -6,6 +7,7 @@ import {
   type Permit,
 } from "./period-sites";
 import { garageYard } from "./garage";
+import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt } from "./panel";
 import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite } from "./regional";
@@ -18,6 +20,7 @@ import { spinney, rough } from "./grove";
 import { estateGardenStock } from "./estate-garden";
 import { ribbonPocketStock } from "./ribbon-pocket";
 import type {
+  Asset,
   Instance,
   Issue,
   PageInput,
@@ -164,6 +167,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   lot = attributedSite(lot, input);
   // On a graded residential frontage only the measured house, attached
   // wing and their graded garden may occupy this reservation.
+  if (lot.promenade) return promenadeStock(lot, input.map.seed, pavementRise);
   if (lot.bank) return riverStock(lot, lot.bank, input.map.seed, pavementRise);
   if (lot.estateGarden) return estateGardenStock(lot, input.map.seed, pavementRise);
   if (lot.ribbonPocket) return ribbonPocketStock(lot, input.map.seed, pavementRise);
@@ -236,11 +240,13 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
     // The road pad may be owned by another page. Compute from the same
     // uncut lot request here rather than searching current-page instances.
     const main = slots[0], offer = main?.options[0];
-    const court = !layout && main?.id === lot.id && offer?.providerId
-      ? panelCourt(lot, stockRequest(input, lot, main, offer, lot.context), input.map.seed, step)
-      : undefined;
+    const housing = !layout && main?.id === lot.id && offer && lot.context.region === "russia"
+      ? stockRequest(input, lot, main, offer, lot.context) : undefined;
+    const court = housing?.providerId ? panelCourt(lot, housing, input.map.seed, step) : undefined;
+    const ground = !court && housing ? residentialGround(lot, housing, step) : undefined;
     if (court) slots.push(...court.furniture);
-    slots.push({
+    if (ground) slots.push(...ground);
+    else slots.push({
       id: id + ":paving",
       at: offset(at, yaw, 0, depth * 0.5 + verge + lot.kerbReach - length * 0.5),
       width: w,
@@ -472,6 +478,7 @@ export async function infill(
     const planting: Instance[] = [];
     let panel: { instance: Instance; request: ResolveRequest } | undefined;
     let panelPaving: Instance | undefined;
+    let dwelling: Asset | undefined;
     for (const slot of slots) {
       const { at, id, width, depth, options } = slot;
       if (!inBounds(input.bounds, at)) {
@@ -492,7 +499,10 @@ export async function infill(
         const kind = option.classId;
         const porch = kind === "house" || kind === "tavern";
         const request = stockRequest(input, lot, slot, option, context);
-        const result = await input.resolve(request);
+        const result = await input.resolve(
+          kind === "public-paving" && id === lot.id + ":footing"
+            ? fittedGround(request, dwelling) : request,
+        );
         if (result.issue) {
           if (result.issue.code === "unsupported" || result.issue.code === "conflict") continue;
           issues.push({ ...result.issue, source: lot.source });
@@ -551,6 +561,7 @@ export async function infill(
           ...(contact ? { contact } : {}),
         };
         target.push(instance);
+        if (id === lot.id) dwelling = result.asset;
         if (input.lod !== 2 && context.region === "russia") {
           if (id === lot.id && (providerId === "russia.khrushchyovka" || providerId === "russia.brezhnevka"))
             panel = { instance, request };

@@ -38,7 +38,9 @@ function sash(
     const frame = recessed ? 2 * f : 0;
     e.face(id, id + ".pane", "WindowPane", "glass", u, y, z, w - frame, h - frame);
   }
-  if (d.level === 2) return;
+  // A window without its central division reads as a black opening in
+  // the street projection. Keep the exact same two- or three-light cut
+  // with one quad per bar. The opaque glass remains one room chart.
   const frame = (suffix: string, x: number, cy: number, width: number, height: number) => {
     const part = id + "." + suffix;
     if (!d.level) e.box(id, part, "WindowFrame", m, x, cy, z + 0.02, width, height, 0.072);
@@ -252,8 +254,16 @@ function balcony(
   const height = p.storeyHeight - 0.155 - h;
   if (closed) {
     const mid = base + h + height / 2;
-    e.box(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.06, w - 0.065, height, 0.012);
-    if (d.level < 2) {
+    if (d.level === 2) {
+      // Trade five faces of a 12 mm glass plate for visible joinery.
+      // Rails and side returns stay on named Near members; never put a
+      // second interior projection on this outer, transparent screen.
+      e.face(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.054, w - 0.065, height);
+      for (let i = 1; i < p.lights; i++)
+        e.face(id, id + ".mullion" + String(i), "WindowFrame", frame,
+          u + (w - 0.06) * (i / p.lights - 0.5), mid, t - 0.008, 0.06, height);
+    } else {
+      e.box(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.06, w - 0.065, height, 0.012);
       for (const s of [-1, 1])
         e.box(
           id,
@@ -475,7 +485,10 @@ export function bay(
   const { d } = e,
     y = p.plinth + floor * p.storeyHeight,
     h = p.storeyHeight;
-  const seam = end ? p.endSeam : p.seam,
+  // A continuous masonry bond replaces prefabricated sealant altogether.
+  // Do this per elevation: a brick return need not imply a brick frontage.
+  const brick = (end ? p.endFinish : p.finish) === "brick";
+  const seam = brick ? 0 : end ? p.endSeam : p.seam,
     role: Finish = end ? "beam" : stair ? "plaster" : "wall";
   const entrance = stair && floor === 0;
   const hasBalcony = stack && floor + 1 >= p.startFloor;

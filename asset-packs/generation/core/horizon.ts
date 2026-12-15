@@ -4,7 +4,8 @@ import { streetGrade } from "../urban/street-lift";
 import type { PageInput, Parts, XZ } from "../contracts";
 import { type surfaceFor, surfaceMeshes } from "../terrain";
 import { shoreSites } from "../terrain/beach";
-import { planting } from "../terrain/vegetation";
+import { spatialIndex, touches } from "./spatial";
+import { groveBounds, planting } from "../terrain/vegetation";
 import { streets } from "../urban";
 import { frontages } from "../urban/frontage";
 import { massingOptions } from "../urban/infill";
@@ -124,13 +125,19 @@ export function horizon(
       const values = skylineRecipe(p.request);
       if (values) batch(p.pivot).building(p.reservation.id, p.at, p.yaw, values);
     }
-  for (const { id, p, site, context } of planting({ ...input, reservations }, surface, true)) {
-    batch(p).tree(
-      id,
-      { ...p, y: surface.groundAt(p) },
-      site.yaw,
-      crowns(site.seed, context.warmth, undefined, treeSeasonContext(context)),
-    );
+  const blockers = spatialIndex(reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
+  for (const { id, p, site, context } of planting(
+    { ...input, reservations },
+    surface,
+    true,
+    blockers,
+  )) {
+    const tree = crowns(site.seed, context.warmth, site.params, treeSeasonContext(context));
+    if (site.params) {
+      const box = groveBounds(p, site.yaw, tree.width, tree.depth);
+      if (blockers(box).length || surface.works.some((w) => touches(box, w.bounds))) continue;
+    }
+    batch(p).tree(id, { ...p, y: surface.groundAt(p) }, site.yaw, tree);
   }
   // Both representations use the same strand invitations and exclusions.
   // Emit only supported shade silhouettes; booths, nets and terraces

@@ -5,7 +5,7 @@ import { foliageMap } from "../core/foliage";
 import { expand, featureWidth, pointBounds, touches } from "../core/spatial";
 import type { Approach } from "./access";
 import { fade, noise, outside, type LandSurface } from "./fields";
-import { edgeCover, exposed, island } from "./meadow";
+import { edgeCover, exposed, island, groveCover } from "./meadow";
 
 // 28/128 cells per metre on the signed world lattice. The largest bush
 // always stays inside the owner: border jitter + reach < half-pitch.
@@ -228,6 +228,8 @@ export function undergrowth(
   const gardens =
     gardenDensity(map.context?.density) ||
     map.features.some((f) => gardenDensity(f.context?.density));
+  const groves =
+    map.context?.region === "russia" || map.features.some((f) => f.context?.region === "russia");
   // A signed distance changes at most one metre per metre. Deep city
   // parcels can reject the whole lattice from just the central probe.
   const center = field.landscape.survey({
@@ -236,6 +238,7 @@ export function undergrowth(
   });
   if (
     !gardens &&
+    !groves &&
     Math.min(center.urban, center.settlement) <= -13 - PAGE_SIZE / Math.SQRT2 &&
     // Soil probes intentionally truncate their road halo at 96 m.
     // A diagonal page can still see a principal street at its far tip.
@@ -280,19 +283,29 @@ export function undergrowth(
         survey.wet > 4 &&
         survey.sea > 35 &&
         survey.field > 6;
-      if (!lawn && (refs.length || (interior && survey.major >= 35))) continue;
+      const gap = groves && interior && !refs.length && !survey.relief;
+      if (!lawn && (refs.length || (!gap && interior && survey.major >= 35))) continue;
       const context = input.contextAt(p);
-      const weight = lawn
-        ? meadow(map.seed, p, context, survey.forest <= 0 ? (context.plantCover ?? 0.77) : 0.77)
-        : (interior ? island : edgeCover)(map.seed, { ...p, ...survey }, context);
+      const grove =
+        gap && !(survey.forest <= 0 && context.plantCover === 0)
+          ? groveCover(map.seed, { ...p, ...survey }, context)
+          : 0;
+      // Broadleaf understorey disappears in deep snow or leaf-off. An
+      // explicit winter-zero keeps ordinary growing-season behaviour.
+      const weight = grove
+        ? grove * fade((context.winter ?? 0) - 0.2, 0.54) * fade((context.snow ?? 0) - 0.38, 0.32)
+        : lawn
+          ? meadow(map.seed, p, context, survey.forest <= 0 ? (context.plantCover ?? 0.77) : 0.77)
+          : (interior ? island : edgeCover)(map.seed, { ...p, ...survey }, context);
       // Nothing on kerbs, approaches, tram stops, existing courtyards or
       // civic lots: their full signed reservations were tested above.
-      // Keep another 1.8 m clear around those uses before any understory.
+      // In a screened grove low grass and short bushes can approach the
+      // edge. Keep tall woody stock well inside the existing 6.04 m limit.
       const crowded = (distance: number) => {
         const hits = blockers(expand(footprint, distance));
         return hits.length > 0 && !(lawn && beside?.(hits, p, reach + distance));
       };
-      if (interior && (!weight || crowded(1.8))) continue;
+      if (interior && (!weight || crowded(grove ? 0.45 : 1.8))) continue;
       if (
         !weight ||
         roll("meadow") >=
@@ -310,10 +323,12 @@ export function undergrowth(
       // farther back, never on the inspection/maintenance side. Keep the
       // same planted parcel and the same inspection gaps on Mid.
       const swale = interior && survey.major < 13;
-      const brush = !swale && roll("bush") < Math.min(0.68, weight * 1.5);
+      const brush =
+        !swale &&
+        roll("bush") < (grove ? Math.min(0.82, weight * 1.86) : Math.min(0.68, weight * 1.5));
       // Taller volunteer shrubs need a full six metres to the nearest
       // corner, porch or path; small gaps receive only low cut foliage.
-      const open = lawn && !crowded(4);
+      const open = (lawn || grove > 0) && !crowded(4);
       const kind = interior && !open ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
       const meshes = stock(kind, grade.slope);
       out.push({
@@ -325,7 +340,9 @@ export function undergrowth(
         meshes,
         params: {
           brush,
-          ...(interior && { habitat: lawn ? "meadow" : swale ? "swale" : "island" }),
+          ...(interior && {
+            habitat: grove ? "grove" : lawn ? "meadow" : swale ? "swale" : "island",
+          }),
         },
       });
     }

@@ -1,3 +1,5 @@
+import { promenadePaving } from "./promenade-paving";
+import { footingCourses, footingLayout } from "./parcel-ground";
 import { panelTiles } from "./panel";
 import { recessLayout, ribbonRecess } from "./ribbon-recess";
 import { lawnMap } from "./sward";
@@ -37,6 +39,7 @@ function playLawn(amount: number, edge: boolean): readonly [number, number, numb
  * @returns Native graded kerb and paving courses. They are disjoint strips
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
+  if (r.params?.layout === "promenade") return promenadePaving(r);
   if (r.params?.layout === recessLayout) return ribbonRecess(r);
   const {
     width,
@@ -55,6 +58,7 @@ function forecourt(r: ResolveRequest) {
   // driveway, garden or play layout is not a compatible paving profile.
   if (r.strictEra === "medieval" && layout !== undefined)
     return rejection(r, "conflict", "Medieval public paving requires bare stone courses.");
+  const footing = layout === footingLayout && r.params ? footingCourses(r.params) : undefined;
   const style = plans.find((n) => n === layout);
   const home = layout === "garden-home";
   const court = layout === "slab-court";
@@ -62,12 +66,12 @@ function forecourt(r: ResolveRequest) {
   const verge = layout === "verge";
   const pull = typeof apron === "number" ? apron : 0;
   if (
-    Object.keys(r.params ?? {}).some(
+    (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
         !(court && (k === "garden" || k === "axes")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
-    ) ||
+    )) ||
     (landing !== undefined && landing !== 2.65) ||
     (isolatedWalk !== undefined && isolatedWalk !== true) ||
     typeof width !== "number" ||
@@ -87,7 +91,7 @@ function forecourt(r: ResolveRequest) {
         !Number.isFinite(skew) ||
         Math.abs(skew) > Math.min(depth, width - 0.8))) ||
     (verge && apron !== undefined) ||
-    (!verge &&
+    (!footing && !verge &&
       (layout !== undefined || apron !== undefined) &&
       ((!style && !home && !court) ||
         (home &&
@@ -135,7 +139,7 @@ function forecourt(r: ResolveRequest) {
       materialScale: 1,
       // Internal courses meet on a shared plane. At neighbourhood LOD,
       // cutting a bevel along each hidden edge wastes most of a pad's faces.
-      radius: court || landing || side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
+      radius: footing || court || landing || side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
       steps: 1,
       pose: { position: [x, size[1] * 0.5, z], rotation: [0, 0, 0, 1] },
     });
@@ -181,6 +185,14 @@ function forecourt(r: ResolveRequest) {
       indices: block.indices,
       surfaces: block.surfaces.map((s) => ({ ...s, part: id })),
     });
+  }
+  if (footing && r.params) {
+    for (const tile of footing) {
+      const walk = tile.id.endsWith("-walk");
+      strip(tile.id, [tile.width, rise, tile.depth], tile.x, tile.z,
+        walk ? [0.52, 0.525, 0.49] : [0.41, 0.42, 0.395], false);
+    }
+    return assetResult(r, "base.public-paving", r.params, meshes, 0, { x: 0, y: 0, z: 0 });
   }
   if (typeof side === "number" && typeof skew === "number") {
     strip("return", [width, rise, depth], 0, 0, [0.59, 0.605, 0.606], false);

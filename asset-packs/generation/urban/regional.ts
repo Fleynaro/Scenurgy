@@ -62,6 +62,31 @@ function microdistrict(lot: Parcel, seed: number): Kind | undefined {
     // cathedral per block. Drawn landmarks have priority over this lease.
     if (main && corner && depth >= 24 && sale < 0.055 * core)
       return regionalOffer("parish");
+    // A single building campaign turns BOTH ends of a frontage inward.
+    // Stations advance toward local −X, so the first return belongs on
+    // +X. Each end still answers to its own district, kerb, landmarks and
+    // dimensional admission; a narrow neighbour never borrows this plot.
+    if (corner && lot.count > 1 && width >= 25 && depth >= 23 && urbanity >= 0.82 &&
+        density >= 0.6 && cost >= 0.3 && (lot.context.industry ?? 0) < 0.45 &&
+        (lot.context.urbanDetail ?? 1) > 0 && !lot.estateFeeder &&
+        sector("perimeter") < 0.12 + core * 0.28 + masonry) {
+      const modules = Math.min(10, Math.floor((width - 3) / 3.05));
+      const flankBays = modules >= 9 ? 3 : 2;
+      const pavilionBays = modules - (2 * flankBays + 1);
+      // Respect the builder's 5 cm bay module. Deduct the plinth
+      // entrance and projection margin before granting any rear wing.
+      const bayWidth = Math.min(3.95, Math.floor((width - 3) * 20 / modules) / 20);
+      const wingBays = Math.min(5, Math.floor((depth - 16) / bayWidth));
+      if (wingBays >= 2)
+        return {
+          ...regionalOffer("masonry-block"),
+          params: {
+            corner: lot.station === 0 ? "right" : "left",
+            flankBays, pavilionBays, bayWidth, wingBays, depth: 10.5,
+            floors: 4 + Math.floor(3 * sector("perimeter-height")) + Number(draw("attic") > 0.69),
+          },
+        };
+    }
     if (sale < 0.07 + 0.32 * core ** 2 + masonry + 0.12 * (lot.context.gothic ?? 0))
       return regionalOffer("historic-row");
     if (sale < (main ? 0.85 : 0.64) * inflection)

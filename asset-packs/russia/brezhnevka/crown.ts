@@ -168,8 +168,9 @@ export function crown(
         v = z + (i % 2 === 0 ? -0.22 : 0.2) * p.depth;
       const h = ridge - Math.abs(v - z) * Math.tan(angle) + p.ventRise + 0.13;
       const breadth = Math.min(0.95, step * 0.62);
-      d.box(name, "Chimney", "brick", [u, (h + datum) / 2, v], [breadth, h - datum, 0.61], opt);
-      if (d.level < 2) {
+      const body = h + (d.level === 2 ? 0.134 : 0);
+      d.box(name, "Chimney", "brick", [u, (body + datum) / 2, v], [breadth, body - datum, 0.61], opt);
+      if (d.level < 2)
         d.box(
           name + ".throat",
           "VentilationSlot",
@@ -178,15 +179,14 @@ export function crown(
           [breadth * 0.87, 0.14, 0.52],
           opt,
         );
-        d.box(
-          name + ".hood",
-          "ChimneyCap",
-          "metal",
-          [u, h + 0.188, v],
-          [breadth + 0.128, 0.108, 0.745],
-          opt,
-        );
-      }
+      d.box(
+        name + ".hood",
+        "ChimneyCap",
+        "metal",
+        [u, h + 0.188, v],
+        [breadth + 0.128, 0.108, 0.745],
+        opt,
+      );
     }
   if (d.level === 0 && d.random(id + ".mast") < p.masts) {
     const name = id + ".mast",

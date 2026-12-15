@@ -1,3 +1,4 @@
+import { promenades } from "./promenade";
 import { hillFronts } from "./hill";
 import type { TownGrain } from "../core/town-grain";
 import { ruralBearing } from "./medieval-rural-stock";
@@ -25,6 +26,8 @@ type Plan = ReturnType<typeof streets>;
 /** A parcel on a specific street, in metres. Reserve the whole verge as well
  * as the building. This keeps the entrance and furniture independent of LOD. */
 export interface Parcel {
+  /** Shared public verge, admitted only on a surviving native sidewalk. */
+  readonly promenade?: { readonly start: boolean; readonly end: boolean };
   /** Weak prior from the same signed town graph, never an authored axis. */
   readonly townGrain?: TownGrain;
   /** A civic walk can use this bank's measured retained sidewalk. */
@@ -85,6 +88,11 @@ export interface Parcel {
   readonly exposed: boolean;
 }
 type Quad = readonly [XZ, XZ, XZ, XZ];
+
+/** Width/depth deductions in metres. Bounded extra trials only for a
+ * dense, street-accessible row. All existing trims stay in their order. */
+const ordinaryCuts = [[0, 0], [3, 2], [8, 4], [5, 9], [11, 12], [15, 16]] as const;
+const perimeterCuts = [[0, 0], [0, 2], [0, 5], ...ordinaryCuts.slice(1)] as const;
 
 /** @param a - Street start. @param b - Street end.
  * @param p - Probe. @returns Signed perpendicular distance, positive inside. */
@@ -353,9 +361,24 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
           // of occupied addresses still falls smoothly all the way to zero.
           const fill = residential ? Math.min(0.94, density * 1.84) : density * 1.19;
           if (density <= 0) continue;
-          const green =
-            dice(input.map.seed, id + ":occupation") >
-            Math.min(1, Math.max(fill, density * 1.19)) * occupied;
+          const centerScore = Math.max(0, 1 - distance(front, d.center) / d.radius);
+          const core = context.centrality ?? centerScore;
+          // A sparse detached district buys a garden. In the denser belt,
+          // losing one lease in a two-door bank discards HALF the street.
+          // Recover a share of those incidental vacancies, not the land
+          // already set aside for a square, private road, ramp or garden.
+          const builtUp = !village && !court && !residential && !axial &&
+            outside <= 0 && urbanity >= 0.82 && core >= 0.2 && density > 0.53 &&
+            context.region === "russia" && (context.era === undefined || context.era === "modern") &&
+            (context.urbanDetail ?? 1) > 0 && (context.industry ?? 0) < 0.45;
+          const base = Math.min(1, Math.max(fill, density * 1.19));
+          const occupation = dice(input.map.seed, id + ":occupation");
+          const recovery = builtUp
+            ? Math.min(1, (density - 0.53) / 0.16) *
+              (0.37 + core * 0.46 + (roadWidth >= collectorWidth ? 0.13 : 0))
+            : 0;
+          const reclaimed = occupation > base * occupied && recovery > 0;
+          const green = occupation > (base + (1 - base) * recovery) * occupied;
           // An empty address INSIDE a residential row is not wilderness.
           // Still submit it to the complete clearance, veto and grade tests.
           // In the sparse fringe preserve the natural vegetation instead.
@@ -370,24 +393,21 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               axial)
           )
             continue;
-          const centerScore = Math.max(0, 1 - distance(front, d.center) / d.radius);
           // A skew or a nearby ramp can take only the back corners of a
           // plot. Try narrower and shallower contracts before leaving a gap.
           const depthLimit = Math.min(
             37,
             side(backRight, backLeft, front) - verge - (compact ? 5 : 0.6),
           );
-          for (const [trim, shrink] of [
-            [0, 0],
-            [3, 2],
-            [8, 4],
-            [5, 9],
-            [11, 12],
-            [15, 16],
-          ] as const) {
+          // A skew back line can clip only the last metre of a wing.
+          // For an urban street wall, try shortening that wing's depth
+          // BEFORE amputating whole entrance bays along the pavement.
+          // The next full quad check remains authoritative for every corner.
+          for (const [trim, shrink] of builtUp ? perimeterCuts : ordinaryCuts) {
             const width = Math.floor(spacing - 1.1 - trim),
               depth = Math.floor(depthLimit - shrink);
-            if (width < 12 || depth < 12) continue;
+            const wider = !trim && shrink > 0;
+            if (width < 12 || depth < 12 || ((wider || reclaimed) && (width < 16 || depth < 17))) continue;
             const at = offset(front, yaw, 0, -verge - depth / 2);
             const center = offset(front, yaw, 0, -(verge + depth) / 2);
             const loop = corners(center, yaw, width, verge + depth),
@@ -403,6 +423,19 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             )
               continue;
             if (!clear(d, q, loop, bounds)) continue;
+            if (wider || reclaimed) {
+              // Verify the WHOLE new lease inside the modern district. A
+              // high-density frontage cannot pull the last garden across a
+              // local policy boundary or onto a graded residential shelf.
+              const excluded = (p: XZ) => {
+                const c = input.contextAt(p);
+                return c.region !== "russia" || (c.era !== undefined && c.era !== "modern") ||
+                  (c.density ?? d.density) <= 0.53 || (c.centrality ?? centerScore) < 0.2 ||
+                  c.urbanDetail === 0 || (c.industry ?? 0) >= 0.45 ||
+                  (surface.urbanReliefAt?.(p) ?? 0) > 0;
+              };
+              if (excluded(at) || loop.some(excluded) || input.protectedLand?.(loop)) continue;
+            }
             let pavingWidth = width,
               kerbReach = 0,
               retained = bounds;
@@ -436,6 +469,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
                 break;
               }
             }
+            if ((wider || reclaimed) && !kerbReach) continue;
             const returns: Slot[] = [];
             // The side plot, not a junction proxy, owns each extension.
             // Only use a retained, walkable side street: a nearby flyover
@@ -578,7 +612,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   );
   if (!plan.fronts.size) {
     const placed = riverside(admitted, plan, input, surface);
-    return placed.concat(vacantRibbonPockets(vacant,placed,input));
+    const occupied = placed.concat(vacantRibbonPockets(vacant,placed,input));
+    return occupied.concat(promenades(occupied,plan,input,surface,clear));
   }
   const view = expand(input.bounds, 32);
   const additions = waysides(admitted, plan.fronts, input, surface, clear, plan.estateFeeders);
@@ -592,5 +627,6 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   // Including river stock as a blocker preserves its prior priority.
   const survey = admitted.concat(additions, placed.filter((p) => p.bank !== undefined));
   const estate = estateGardens(survey, plan.fronts, plan.estateFeeders, input, surface, clear);
-  return placed.concat(estate, vacantRibbonPockets(vacant,survey.concat(estate),input));
+  const occupied = placed.concat(estate, vacantRibbonPockets(vacant,survey.concat(estate),input));
+  return occupied.concat(promenades(occupied,plan,input,surface,clear));
 }

@@ -15,7 +15,7 @@ import { treeSeasonContext } from "../core/season";
 import type { Approach } from "./access";
 import { cultivation } from "./cultivation";
 import { undergrowth } from "./copse";
-import { edgeCover, verges, exposed } from "./meadow";
+import { edgeCover, verges, exposed, groveCover } from "./meadow";
 import { cuts, fade, noise, outside, type LandSurface } from "./fields";
 
 type Cover = "tree" | "shrub" | "grass" | "rock" | "flower";
@@ -91,6 +91,73 @@ const outcrop = [
     oxide: 0.05,
   },
 ] as const;
+
+// Mature linden and young, more slender poplar. Two growth templates
+// instead of unique bark atlases for every inter-building gap. The tree
+// provider owns crown construction, leaf-off, and the union of all LODs.
+const deciduous = {
+  lean: 0,
+  windsweep: 0,
+  rootCount: 0,
+  rootExposure: 0,
+  needle: 0,
+  pinnate: 0,
+  branchDensity: 1,
+  leafDensity: 1,
+  leafWidth: 0.93,
+  leafSize: 1.36,
+  irregularity: 0.34,
+  pendant: 0.09,
+  whorl: 3,
+  forks: 3,
+  autumn: 0,
+  infection: 0,
+  blossom: 0,
+  breakage: 0,
+};
+const lime = {
+  ...deciduous,
+  height: 13.5,
+  radius: 3.8,
+  depth: 0.91,
+  trunkRadius: 0.32,
+  crownBase: 0.24,
+  leader: 0.66,
+  upper: 0.47,
+  tiers: 8,
+  cluster: 1.04,
+  foliage: 0x52712e,
+  flush: 0xa4b652,
+  bark: 0x605747,
+};
+const poplar = {
+  ...deciduous,
+  height: 9.3,
+  radius: 2.3,
+  depth: 0.87,
+  trunkRadius: 0.19,
+  crownBase: 0.29,
+  leader: 0.94,
+  upper: 0.78,
+  tiers: 7,
+  cluster: 1.03,
+  foliage: 0x446835,
+  flush: 0x99ad64,
+  bark: 0x756c60,
+};
+
+/** @param p - Soil socket. @param yaw - Instance orientation.
+ * @param width - Half-width about the soil socket over all native LODs.
+ * @param depth - Corresponding half-depth.
+ * @returns Same conservative, symmetric crown on the resident and skyline.
+ * Leave a small daylight gap to the next surveyed easement. */
+export function groveBounds(p: XZ, yaw: number, width: number, depth: number) {
+  const c = Math.abs(Math.cos(yaw)),
+    s = Math.abs(Math.sin(yaw));
+  const x = width * c + depth * s + 0.2,
+    z = width * s + depth * c + 0.2;
+  return { min: { x: p.x - x, z: p.z - z }, max: { x: p.x + x, z: p.z + z } };
+}
 
 /** Two overlapping *continuous* planting strata, each sampled on a jittered
  * lattice. Density thins the same population instead of resampling it. Wet
@@ -403,6 +470,89 @@ function* volunteer(
   }
 }
 
+/** @param input - Same signed ownership as wilderness stock.
+ * @param field - Terrain and land-use masks. @param crowns - Owner only.
+ * @param blockers - Indexed building, right-of-way, pavement and yard leases.
+ * @returns Denser, irregular internal belts on the residual land. These
+ * replace no natural trees: the built core otherwise has no forest roots.
+ * Reject leased ground before asking for any local context or geometry. */
+function* groveSites(
+  input: PageInput,
+  field: LandSurface,
+  crowns: boolean,
+  blockers: (bounds: Bounds) => readonly string[],
+) {
+  const { map, bounds } = input;
+  if (
+    map.context?.region !== "russia" &&
+    !map.features.some((f) => f.context?.region === "russia")
+  )
+    return;
+  const area = crowns || input.crop ? bounds : expand(bounds, REACH);
+  if (
+    !map.features.some(
+      (f) =>
+        f.kind === "area" &&
+        (f.role === "city" || f.role === "district") &&
+        touches(boundsOf(f.points), area),
+    )
+  )
+    return;
+  // Smaller than the 8 m rural pitch. Min stem spacing = 1.80 m at the
+  // largest jitter; repeated gaps and aligned rows are not an urban grove.
+  const pitch = 5;
+  for (let z = Math.floor(area.min.z / pitch); z * pitch < area.max.z; z++) {
+    input.signal?.throwIfAborted();
+    for (let x = Math.floor(area.min.x / pitch); x * pitch < area.max.x; x++) {
+      const id = JSON.stringify(["plant", pitch, x, z]);
+      const p = {
+        x: pitch * (x + 0.18 + 0.64 * dice(map.seed, id + ":x")),
+        z: pitch * (z + 0.18 + 0.64 * dice(map.seed, id + ":z")),
+      };
+      if (
+        !inBounds(area, p) ||
+        (input.crop && outside(p, input.crop) > REACH) ||
+        blockers(expand(pointBounds(p), 2.6)).length
+      )
+        continue;
+      const context = input.contextAt(p);
+      if (context.region !== "russia") continue;
+      const mask = field.landscape.survey(p);
+      if (mask.relief || (mask.forest <= 0 && context.plantCover === 0))
+        continue;
+      const weight = groveCover(map.seed, { ...p, ...mask }, context);
+      if (
+        !weight ||
+        dice(map.seed, id + ":occupied") >= 1.45 * weight ||
+        field.waterAt(p) !== undefined
+      )
+        continue;
+      // Fit the mature cohort only where it has room to spread. Do not
+      // move a root or clip branches according to the requested LOD.
+      const belt = noise(map.seed ^ 5153, p.x, p.z, 31);
+      const young =
+        dice(map.seed, id + ":family") < 0.21 + 0.23 * belt ||
+        blockers(expand(pointBounds(p), 6.5)).length > 0;
+      const turn = dice(map.seed, id + ":azimuth");
+      // Rotate by a random quarter-turn with small deviations to avoid
+      // unnecessarily losing compact openings to a 45° envelope.
+      const site: Site = {
+        classId: "tree",
+        params: young ? poplar : lime,
+        yaw:
+          (Math.round(turn * 4) * Math.PI) / 2 +
+          (turn * 4 - Math.round(turn * 4)) * 0.22,
+        seed:
+          1 +
+          Math.floor(
+            dice(map.seed, young ? "grove:poplar" : "grove:lime") * 999999,
+          ),
+      };
+      yield { id, p, site, context };
+    }
+  }
+}
+
 /** @param input - Shared street and soil reservations.
  * @param field - Canonical terrain. @param crowns - Restrict distant views to owned canopy sites.
  * @param blockers - Index of the materialization-independent exclusions.
@@ -416,6 +566,7 @@ export function* planting(
   ),
 ) {
   const { map, bounds, signal } = input;
+  yield* groveSites(input, field, crowns, blockers);
   const urbanVerge =
     !crowns &&
     map.features.some(
@@ -518,6 +669,7 @@ export async function populate(
       classId: site.classId,
       seed: site.seed,
       ...(site.params ? { params: site.params } : {}),
+      ...(site.classId === "tree" && site.params ? { reserveLods: true } : {}),
       // Pass only woodland climate and explicit leaf-off. Weather and
       // unrelated district axes must not split the other stock recipes.
       ...(context.warmth === undefined && !season
@@ -547,7 +699,19 @@ export async function populate(
     }
     const asset = result.asset;
     const pose = placement(asset, p, field.groundAt(p), site.yaw);
-    if (blockers(pose.bounds).length) continue;
+    if (site.classId === "tree" && site.params) {
+      const box = groveBounds(
+        p,
+        site.yaw,
+        Math.max(Math.abs(asset.min.x), Math.abs(asset.max.x)),
+        Math.max(Math.abs(asset.min.z), Math.abs(asset.max.z)),
+      );
+      if (
+        blockers(box).length ||
+        field.works.some((w) => touches(box, w.bounds))
+      )
+        continue;
+    } else if (blockers(pose.bounds).length) continue;
     if (!inBounds(bounds, p)) {
       if (
         touches(bounds, pose.bounds) &&

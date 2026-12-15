@@ -51,8 +51,8 @@ export function palette(p: Block): Record<Finish, GalleryFinish> {
     stock,
     // Concrete should read as fine aggregate, not pronounced vertical
     // timber grain. Panel-scale patch contrast belongs in pigment().
-    stockStrength: stock === "concrete" ? 0.28 + 0.18 * p.wear : stock === "brick" ? 0.79 : 0.68,
-    weathering: stock === "concrete" ? weathering * 0.61 : weathering,
+    stockStrength: stock === "concrete" ? 0.47 + 0.26 * p.wear : stock === "brick" ? 0.98 : 0.79,
+    weathering: stock === "concrete" ? weathering * 0.78 : weathering,
   });
   const steel = (rgb: number, coat = false): GalleryFinish => ({
     rgb: mix(rgb, 0x80513c, p.rust * (coat ? 0.23 : 0.39)),
@@ -85,7 +85,7 @@ export function palette(p: Block): Record<Finish, GalleryFinish> {
     stone: wall(0xabaaa4, "concrete"),
     floor: wall(p.plinthColour, "concrete"),
     glass,
-    tile: { ...glass, opacity: 0.43 + 0.33 * p.glassHaze },
+    tile: { ...glass, opacity: 0.3 + 0.36 * p.glassHaze },
     roof:
       p.roofing === "metal"
         ? steel(p.roofColour)
@@ -94,7 +94,7 @@ export function palette(p: Block): Record<Finish, GalleryFinish> {
     light: steel(0xdab042, true),
     dark: steel(p.entryColour, true),
     accent: steel(p.alternateColour, true),
-    panel: steel(p.balconyColour, true),
+    panel: { ...steel(p.balconyColour, true), clearFinish: 0.25 * (1 - p.rust) },
     brick: wall(0xb18a68, "brick"),
     mortar: wall(p.jointColour, "plaster"),
     worn: wall(0x736d61, "plaster"),
@@ -109,11 +109,16 @@ export function pigment(d: Draft, p: Block) {
     if (s.type === "ExteriorWall" && s.id !== "occupied") {
       const replaced = d.random(s.id + ".patch") < p.repairs;
       const loss = d.random(s.id + ".erosion") ** 3 * p.wear * 0.26;
-      return 1 - p.mottling * 0.23 * d.random(s.id + ".lot") - (replaced ? 0 : loss);
+      // Whole-bay dark squares represent different pours, not individual
+      // brick lots. Keep mortar and clay continuous across the opening.
+      const stock = s.finish === "beam" ? p.endFinish : p.finish;
+      const variation = stock === "brick" ? 0.16 : stock === "plaster" ? 0.57 : 1;
+      return 1 - variation * (p.mottling * 0.24 * d.random(s.id + ".lot") + (replaced ? 0 : loss));
     }
     if (s.type === "BalconyPanel" || s.type === "PanelFold")
       return 1 - p.wear * 0.38 * d.random((s.options.parent ?? s.id) + ".coat");
-    if (s.type === "WindowPane") return 0.76 + 0.24 * d.random(s.id + ".dust");
+    if (s.type === "WindowPane" || s.type === "BalconyGlazing")
+      return 1 - (0.29 + 0.3 * p.glassHaze) * d.random(s.id + ".dust");
     return 1;
   };
 }

@@ -291,3 +291,31 @@ The inn reserves its side passage and rear yard. Detail zero removes optional
 booths, not the approach. The [distant projection](skyline.ts) follows each
 lease's measured frame, direction and ridge rather than filling the yard with
 one giant block. It omits low trading furniture.
+
+### Connected planted sidewalks
+
+[Promenade admission](promenade.ts) gives existing roads, property, industry,
+coastal reservations, surveyed park returns and authored exclusions first
+refusal. In a modern Russian residential or civic catchment, eligible level
+road intervals can widen their continuous footway into a small avenue.
+Population density below 0.54 or urban detail below 0.38 suppresses the
+programme; the public footway on the host road remains. This pass does not
+invent a crossing, connect arbitrary streets across unsurveyed property or
+take over a drawn river bank. Grades, tramways, narrow sidewalks, ramps and
+junction aprons are deliberately excluded. There is no requirement to add a
+promenade to every street.
+
+[Walk geometry](promenade-paving.ts) samples a common longitudinal station
+phase and turns the soil heel back only where the run really ends.
+The walking surface meets the outside street edge at the native kerb datum
+along its entire frontage, with 2.05 m of added clear width. A rest bay
+occupies the planted side, not the existing through lane.
+[Planting](promenade-stock.ts) uses measured native deciduous stock and
+shorter understory in warmer months, not a synthetic canopy. Climate and
+winter use the common tree resolver. One 32 m reservation halo excludes
+later ambient vegetation; each individual root still has exactly one owner.
+
+[Verification](../../../tests/integration/vector/russian-promenade.test.ts)
+checks trimmed road alignment, vetoes and actual indexed stock in a worker
+packet. A signed width is not an FPS claim or proof of a continuous park path
+between different blocks.

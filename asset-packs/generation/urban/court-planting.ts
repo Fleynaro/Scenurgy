@@ -1,0 +1,216 @@
+import type { Instance, Lod } from "../contracts";
+import { dice } from "../core";
+import { foliageMap } from "../core/foliage";
+import type { Parcel } from "./frontage";
+import { garden } from "./garden";
+
+/**
+ * @param lot - Signed civic parcel; not a second planning/occupancy pass.
+ * @param paving - Native, ungraded slab including the pedestrian apron.
+ * @param seed - World seed, independent of crop, page and camera.
+ * @param lod - Keep the same crowns and primary fans at Mid; no Far draw.
+ * @returns A single non-blocking understorey on physical lawn tiles. Never
+ * combine this geometry with the pavement used for foot and tyre support.
+ */
+export function courtPlanting(
+  lot: Parcel,
+  paving: Instance,
+  seed: number,
+  lod: Lod,
+): Instance | undefined {
+  const p = paving.params,
+    c = paving.context ?? lot.context;
+  if (
+    lod === 2 ||
+    lot.bench ||
+    paving.id !== lot.id + ":paving" ||
+    paving.providerId !== "base.public-paving" ||
+    (p?.layout !== "play" && p?.layout !== "square") ||
+    c.region !== "russia" ||
+    (c.era !== undefined && c.era !== "modern") ||
+    c.density === 0 ||
+    lot.context.density === 0
+  )
+    return;
+  const { width, depth, apron, rise } = p;
+  if (
+    typeof width !== "number" ||
+    typeof depth !== "number" ||
+    typeof apron !== "number" ||
+    typeof rise !== "number"
+  )
+    return;
+  const detail = Math.min(c.urbanDetail ?? 1, lot.context.urbanDetail ?? 1);
+  const snow = Math.max(c.snow ?? 0, lot.context.snow ?? 0);
+  const winter = Math.max(c.winter ?? 0, lot.context.winter ?? 0);
+  const vigour = detail * (1 - snow / 0.65) * (1 - winter / 0.8);
+  if (detail <= 0 || snow >= 0.65 || winter >= 0.8) return;
+
+  const positions: number[] = [],
+    normals: number[] = [],
+    colors: number[] = [];
+  const uv: number[] = [],
+    indices: number[] = [];
+  const beds = garden(p.layout, width, depth - apron);
+  const key = lot.id + ":brush:";
+  const civic = p.layout === "square";
+  const managed =
+    0.48 * (c.cost ?? 0.45) +
+    0.22 * (c.centrality ?? lot.centerScore) +
+    0.3 * dice(seed, lot.corridor + ":gardener");
+  const base = rise - 0.008;
+  let shrubs = 0,
+    fans = 0,
+    patches = 0;
+  // One meshed crown has an irregular shoulder and a soft incline to the
+  // tip. Both tiers share its silhouette, including an opaque overhead
+  // surface; an exclusively vertical alpha card vanishes from above.
+  function crown(x: number, z: number, radius: number, height: number, phase: number, hue: number) {
+    const first = positions.length / 3,
+      sides = 8;
+    const r = 0.063 + 0.1 * hue,
+      g = 0.184 + 0.094 * hue,
+      b = 0.047 + 0.018 * hue;
+    for (let i = 0; i < sides; i++) {
+      const angle = (i * Math.PI * 2) / sides + phase;
+      const dx = Math.cos(angle),
+        dz = Math.sin(angle);
+      const width = radius * (0.91 + 0.09 * Math.sin(3 * angle + phase));
+      const h = height * (0.66 + 0.14 * Math.cos(5 * angle - phase));
+      positions.push(
+        x + dx * width * 0.78,
+        base,
+        z + dz * width * 0.78,
+        x + dx * width,
+        base + h,
+        z + dz * width,
+      );
+      normals.push(dx, 0, dz, dx * 0.8, 0.6, dz * 0.8);
+      // Only the header of the shared foliage atlas contains opaque chips.
+      const u = 0.5 + dx * 0.31;
+      uv.push(u, 0.028, u, 0.128 + dz * 0.071);
+      const leaf = 1 + 0.15 * Math.cos(angle * 3);
+      colors.push(r, g, b, 1, r * leaf, g * leaf, b * leaf, 1);
+      const a = first + i * 2,
+        next = first + ((i + 1) % sides) * 2;
+      indices.push(a, a + 1, next, next, a + 1, next + 1, a + 1, first + 2 * sides, next + 1);
+    }
+    positions.push(x, base + height, z);
+    normals.push(0, 1, 0);
+    uv.push(0.5, 0.128);
+    colors.push(r * 1.05, g * 1.05, b, 1);
+    shrubs++;
+  }
+
+  for (const [index, bed] of beds.entries()) {
+    // Edge cells carry fences. Inside a lawn the tree sockets run down
+    // the long axis, so keep the woody border to one side of that line.
+    if (
+      bed.use !== "lawn" ||
+      !paving.meshes.some((m) => m.material === "garden-soil" && m.part === "lawn" + String(index))
+    )
+      continue;
+    const along = bed.width > bed.depth;
+    const run = along ? bed.width : bed.depth;
+    const span = along ? bed.depth : bed.width;
+    if (span < 1.35 || run < 3.6) continue;
+    let state = Math.floor(dice(seed, key + String(index)) * 4294967296);
+    const roll = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    const across = along ? bed.z : bed.x;
+    const side = (across === 0 ? 1 : Math.sign(across)) * (roll() < 0.76 ? 1 : -1);
+    const reach = Math.min(1.52, (span / 2 - 0.61) * 0.42);
+    const centre = 0.4 + (span / 2 - 0.61) * 0.5;
+    const length = Math.min(12, run * (0.46 + roll() * 0.42));
+    const start = (run - length) * (roll() - 0.5);
+    const phase = roll() * Math.PI * 2;
+    const full = span > 2.9 && roll() < vigour * (civic ? 0.9 : 1.3);
+    const hue = 0.13 + 0.62 * roll();
+    const height = (0.81 + 0.82 * roll()) * (1.06 - 0.28 * managed) * (1 - 0.62 * snow);
+    const lobes = Math.min(6, Math.ceil(length / Math.max(1.35, reach * 1.33)));
+    const project = (u: number, v: number) => ({
+      x: bed.x + (along ? u : v),
+      z: bed.z - apron / 2 + (along ? v : u),
+    });
+    // A meander shared by the shrub lobes and a wider drift of grass.
+    // Leave a central gap and vary the ends instead of tracing the lot.
+    const spine = (t: number) => side * (centre + reach * 0.18 * Math.sin(phase + t * 5.2));
+    if (full) {
+      patches++;
+      for (let i = 0; i < lobes; i++) {
+        const t = (i + 0.27 + 0.46 * roll()) / lobes;
+        const u = start + (t - 0.5) * length;
+        const radius = Math.min(run / 2 - 0.13 - Math.abs(u), reach * (0.69 + roll() * 0.31));
+        const at = project(u, spine(t));
+        const size =
+          Math.min(height, 1.54 * radius) *
+          (0.58 + 0.44 * Math.sin(t * Math.PI)) *
+          (0.76 + 0.38 * roll());
+        crown(at.x, at.z, radius, size, roll() * 6.28, hue + 0.23 * roll());
+      }
+    }
+    // At most 28 primary fans per bed. Tufts spill beyond each clump;
+    // trim by the support radius, never by clamping roots into a row.
+    const count = Math.min(56, Math.ceil(run * span * 0.88));
+    for (let i = 0; i < count; i++) {
+      const t = roll(),
+        lateral = roll(),
+        maturity = roll(),
+        chance = roll();
+      const angle = roll() * 6.28,
+        dye = roll();
+      if (chance > vigour || (lod === 1 && i % 2)) continue;
+      const u = i % 3 ? start + (t - 0.5) * length : (t - 0.5) * run;
+      const v = i % 3 ? spine(t) - side * reach * (0.57 + lateral * 1.29) : (lateral - 0.5) * span;
+      const tall = i % 3 && maturity > managed * 0.69;
+      const h = (tall ? 0.23 + 0.29 * maturity : 0.079 + 0.13 * maturity) * (1 - 0.59 * snow);
+      const half = tall ? 0.29 + 0.13 * dye : 0.18 + 0.11 * dye;
+      if (Math.abs(u) + half > run / 2 - 0.11 || Math.abs(v) + half > span / 2 - 0.11) continue;
+      const at = project(u, v);
+      const flower = tall && managed > 0.42 && dye < 0.23;
+      const tile = (flower ? 0.5 : 0) + (maturity > 0.5 ? 0.25 : 0);
+      const r = flower ? 0.84 : 0.1 + 0.041 * dye;
+      const g = flower ? 0.87 : 0.202 + 0.102 * dye;
+      const b = flower ? 0.81 : 0.047;
+      const j = positions.length / 3;
+      for (const sign of [-1, 1]) {
+        const x = at.x + sign * half * Math.cos(angle);
+        const z = at.z + sign * half * Math.sin(angle);
+        positions.push(x, base, z, x, base + h, z);
+        normals.push(0, 1, 0, 0, 1, 0);
+        colors.push(r, g, b, 1, r, g, b, 1);
+        const s = tile + (sign < 0 ? 0.002 : 0.248);
+        uv.push(s, 0.996, s, 0.286);
+      }
+      indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3, j + 2, j + 1, j, j + 3, j + 1, j + 2);
+      fans++;
+    }
+  }
+  if (!positions.length) return;
+  return {
+    id: lot.id + ":court-planting",
+    classId: "grass",
+    providerId: "generation:court-planting",
+    source: lot.source,
+    at: paving.at,
+    yaw: paving.yaw,
+    context: c,
+    params: { shrubs, fans, patches },
+    meshes: [
+      {
+        part: "understorey",
+        material: "garden-foliage",
+        color: [1, 1, 1],
+        roughness: 0.94,
+        frontFacesOnly: true,
+        positions: new Float32Array(positions),
+        normals: new Float32Array(normals),
+        colors: new Float32Array(colors),
+        indices: new Uint16Array(indices),
+        surfaceMap: foliageMap(uv),
+      },
+    ],
+  };
+}

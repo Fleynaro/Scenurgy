@@ -139,9 +139,10 @@ export function loggia(e: Elevation, p: Brezhnevka, b: Bay, last: boolean) {
   if (d.level === 2)
     e.face(id, id + ".screen", "BalconyGlazing", "tile", u, center, front, run, head);
   else e.box(id, id + ".screen", "BalconyGlazing", "tile", u, center, front, run, head, 0.012);
-  if (d.level === 2) return;
   const n = Math.max(2, p.lights + (d.random(id + ".joinery") < 0.38 ? -1 : 0));
-  for (let i = 0; i <= n; i++) {
+  // The two side cheeks already close the ends at Far.
+  const start = d.level === 2 ? 1 : 0;
+  for (let i = start; i <= n-start; i++) {
     const x = u + (run - p.frame) * (i / n - 0.5);
     if (!d.level)
       e.box(

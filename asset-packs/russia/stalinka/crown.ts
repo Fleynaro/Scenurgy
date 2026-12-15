@@ -243,21 +243,29 @@ export function roof(
         opt,
       );
   }
+  // A broad combined service stack and a single flue have different
+  // widths, but the fabricator and cap finish repeat across one property.
+  const paired = d.random("roof.flueCluster");
+  const hood = d.random("roof.hood") < 0.29 ? "stone" : "metal";
+  const masonry = d.random("roof.render") < 0.39 ? "wall" : "brick";
   for (let i = 0; i < p.chimneys; i++) {
     const k = id + ".stack" + String(i),
       dx = 1.7 * run * ((i + 0.5) / p.chimneys - 0.5),
       dz = (i % 2 ? 1 : -1) * span * 0.24;
     const height =
       p.chimneyRise + Math.min(hip ? run - Math.abs(dx) : span, span - Math.abs(dz)) * slope;
-    d.box(k, "Chimney", "brick", [x + dx, peak + height / 2, z + dz], [0.61, height, 0.66], opt);
-    if (d.level < 2)
-      d.box(
-        k + ".cap",
-        "ChimneyCap",
-        "stone",
-        [x + dx, peak + height + 0.075, z + dz],
-        [0.75, 0.15, 0.81],
-        opt,
-      );
+    // The caps may not overlap even on the narrowest corner drum.
+    const spacing = 1.7 * run / p.chimneys;
+    const breadth = Math.min(spacing*0.86-0.14,
+      0.55 + (d.random(k+".pair") < paired ? 0.58 : 0));
+    d.box(k, "Chimney", masonry, [x + dx, peak + height / 2, z + dz], [breadth, height, 0.66], opt);
+    d.box(
+      k + ".cap",
+      "ChimneyCap",
+      hood,
+      [x + dx, peak + height + 0.075, z + dz],
+      [breadth + 0.14, 0.15, 0.81],
+      opt,
+    );
   }
 }
