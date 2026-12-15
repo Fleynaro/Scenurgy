@@ -23,7 +23,8 @@ export function houseEdition(pin: Pick<PackPin, "namespace" | "version">) {
     (pin.version === "1.0.0" ||
       pin.version === "1.1.0" ||
       pin.version === "1.2.0" ||
-      pin.version === "1.3.0")
+      pin.version === "1.3.0" ||
+      pin.version === "1.4.0")
   )
     return { symbols: houses, extended: true };
   if (

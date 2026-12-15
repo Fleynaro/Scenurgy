@@ -17,6 +17,7 @@ it("keeps every commercial study editable, covering every use and both occupancy
     uses.add(data.purpose);
     modes.add(data.interior);
   }
-  expect(uses.size).toBe(13);
+  expect(uses.size).toBe(14);
+  expect(uses.has("sports")).toBe(true);
   expect(modes.size).toBe(2);
 });

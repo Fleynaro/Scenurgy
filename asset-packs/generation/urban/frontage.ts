@@ -1,3 +1,4 @@
+import { connectWalk, type WalkLink } from "./club";
 import { waysides } from "./wayside";
 import { ribbon } from "./ribbon";
 import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
@@ -16,6 +17,8 @@ type Plan = ReturnType<typeof streets>;
 /** A parcel on a specific street, in metres. Reserve the whole verge as well
  * as the building. This keeps the entrance and furniture independent of LOD. */
 export interface Parcel {
+  /** Shared kerb approach to an adjacent public walk. */
+  readonly recreation?: WalkLink;
   readonly id: string;
   readonly source: string;
   readonly context: Context;
@@ -220,6 +223,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
         // lies on the back of the block and has lateral access; adjacency to
         // a motorway never creates a false at-grade access point.
         const kerb = court ? 8.8 : roadWidth / 2 + 0.4;
+        const firstLot = lots.length;
         for (let k = 0; k < count; k++) {
           const id = address(source, "parcel", i, j, axis, k);
           const start = interpolate(u, v, (endClearance + spacing * (k + 0.5)) / len);
@@ -401,6 +405,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             break;
           }
         }
+        if (!village && !court && !residential)
+          connectWalk(lots, firstLot, spacing, input.map.seed);
       }
       if (northSouth) {
         if (first) row("s", south, a, b, c, e);

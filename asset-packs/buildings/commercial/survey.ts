@@ -1,3 +1,5 @@
+import { gymPlan } from "./gym";
+import { gymnasium } from "./athletics";
 import { marketPlan } from "./passage";
 import { tradingHall } from "./market";
 import { placeGalleryMotion } from "../houses/gallery-motion";
@@ -29,6 +31,7 @@ export const wingTypes = {
   exhibition: "ExhibitionHall",
   theatre: "TheatreWing",
   laboratory: "LaboratoryWing",
+  sports: "SportsHall",
 } as const satisfies Record<Commercial["purpose"], string>;
 
 /** @param target - Site draft. @param local - One complete tower before siting.
@@ -105,6 +108,8 @@ export function survey(
   exterior?: "upper-surface/v1",
   interactive = false,
 ) {
+  const gym = gymPlan(p);
+  if (gym) return gymnasium(p, seed, level, cut, interactive, gym);
   const plan = marketPlan(p);
   if (plan) return tradingHall(p, seed, level, cut, interactive, plan);
   const surface = exterior !== undefined && !p.interior && level === 1;

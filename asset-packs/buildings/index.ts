@@ -4,6 +4,7 @@ export {
   legacyBuildingsManifest1_0,
   legacyBuildingsManifest1_1,
   legacyBuildingsManifest1_2,
+  legacyBuildingsManifest1_3,
   legacyHousesManifest1_0,
   legacyHousesManifest1_1,
 } from "./worker-assets";

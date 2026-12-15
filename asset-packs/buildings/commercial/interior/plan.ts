@@ -52,6 +52,7 @@ const program = {
   exhibition: "open",
   theatre: "open",
   laboratory: "suites",
+  sports: "open",
 } as const satisfies Record<Commercial["purpose"], Exclude<Commercial["plan"], "auto">>;
 
 /** Minimum common inscribed rectangle in metres. The massing pass can reserve

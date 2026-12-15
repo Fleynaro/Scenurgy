@@ -8,9 +8,9 @@ export type { IndustrialRecipe } from "./builder";
 export type { Industrial } from "./parameters";
 
 /** @param pin - Edition admitted by the pack registry. @returns An isolated operation.
- * Only this edition includes industrial. Earlier worlds must retain their original inventory. */
+ * Industrial operations first appeared in 1.3. Earlier worlds must retain their original inventory. */
 export function linkIndustrial(pin: PackPin): InstalledProvider {
-  if (pin.namespace !== "buildings" || pin.version !== "1.3.0")
+  if (pin.namespace !== "buildings" || (pin.version !== "1.3.0" && pin.version !== "1.4.0"))
     throw new RangeError("Industrial operation missing from this edition");
   return linkAssetProvider({
     pin,

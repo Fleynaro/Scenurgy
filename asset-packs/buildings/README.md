@@ -10,7 +10,7 @@ Each intact sealed facade opening carries its [occupancy and a deterministic cha
 
 - [Houses](houses/README.md) builds private homes with optional wings and empty interiors. Open **Buildings → Houses** in the model library to try the [16 presets](houses/thumbnails.jpg).
 - [Apartment buildings](apartments/README.md) builds multi-unit housing from street blocks to twisting towers. Open **Buildings → Apartments** to edit the [36 presets](apartments/thumbnails.jpg) and inspect [empty floor plans](apartments/sections.jpg).
-- [Commercial buildings](commercial/README.md) builds offices, trading halls and public buildings with optional stepped podiums, skybridges and empty interiors. Open **Buildings → Commercial** for [36 presets](commercial/thumbnails.jpg), [111 controls](commercial/controls.md) and [floor sections](commercial/sections.jpg).
+- [Commercial buildings](commercial/README.md) builds offices, museums and public buildings, including open trading passages and neighbourhood sports halls. Open **Buildings → Commercial** for [40 presets](commercial/thumbnails.jpg), [125 controls](commercial/controls.md) and [floor sections](commercial/sections.jpg).
 - [Industrial buildings](industrial/README.md) builds mills, depots, hangars, factories and multi-hall plants. Open **Buildings → Industrial** for [36 presets](industrial/thumbnails.jpg), [127 controls](industrial/controls.md) and [floor sections](industrial/sections.jpg).
 
 The renderer-independent [architecture subpath](architecture.ts) shares the building survey compiler, pane identity, entrance mechanism and opt-in damage profiles with [regional housing](../russia/README.md). A caller may provide its own type and finish vocabulary; Buildings uses the original vocabulary by default.
@@ -30,6 +30,8 @@ Buildings 1.1 adds `buildings:ApartmentBuilding` with `buildings:apartments`. Th
 Buildings 1.2 publishes the `buildings:CommercialBuilding` type and `buildings:commercial` operation. Edition 1.1 retains both residential operations and their original catalog digest. The [commercial registry tests](../../tests/integration/assets/commercial.test.ts) cover catalog resolution and cold reconstruction.
 
 Buildings 1.3 adds `buildings:IndustrialBuilding` with `buildings:industrial`. The 1.2 edition retains its commercial and residential operations. Run `npm run test:builder -- --provider industrial` for cold reconstruction, openings, transfers and edition checks. See the [industrial review](industrial/verification.md) for three-level costs, captures and resource limits.
+
+Buildings 1.4 appends the parts for the open market passage and neighbourhood sports hall. These are public programmes of the commercial builder, not new operators. The [worker integration test](../../tests/integration/assets/buildings-urban-edition.test.ts) compares the original 1.3 industrial catalog against its published digest, then builds the new assemblies through the 1.4 operation.
 
 ## Use in a generated world
 

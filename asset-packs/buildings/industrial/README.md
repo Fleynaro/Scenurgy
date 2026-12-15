@@ -10,7 +10,7 @@ Start with **Belfry Mill** for timber construction, **South Weaving Shed** for r
 
 ## Request and replay
 
-Buildings 1.3.0 installs `buildings:industrial` with output `buildings:IndustrialBuilding`. Resolve the operation through the [installed registry](../index.ts). The [integration fixture](../../../tests/integration/assets/industrial-fixture.ts) shows the catalog pin, bounded scope, work and buffer limits, preparation and build calls. A fresh provider request accepts a sparse parameter record such as this one.
+Buildings 1.4.0 retains the industrial operation introduced in 1.3.0: `buildings:industrial` with output `buildings:IndustrialBuilding`. Resolve the operation through the [installed registry](../index.ts). The [integration fixture](../../../tests/integration/assets/industrial-fixture.ts) shows the catalog pin, bounded scope, work and buffer limits, preparation and build calls. A fresh provider request accepts a sparse parameter record such as this one.
 
 ```json
 {

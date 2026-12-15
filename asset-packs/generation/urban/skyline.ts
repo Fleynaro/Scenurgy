@@ -1,3 +1,4 @@
+import { gymPlan } from "@scenurgy/buildings-pack/commercial/gym";
 import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { StreetGrade } from "./street-lift";
 import { tramFrame } from "./transit";
@@ -175,6 +176,58 @@ export class Skyline {
     const top = Math.max(0.48, 1 - Number(p.taper ?? 0));
     const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
       roof = pigment(Number(p.roofColour ?? 0x675b55));
+    // Preserve the actual lower wing, entrance setback, high daylight
+    // strip and exact court profile without tessellating distant fixtures.
+    const gym = gymPlan(p);
+    if (gym) {
+      const { lobby, hall, section, sill } = gym;
+      const grey = pigment(Number(p.panelColour ?? 0x22434c)),
+        light = pigment(Number(p.glassColour ?? 0x476474));
+      const point = (x: number, y: number, z: number) => ({
+        ...offset(at, yaw, x, z),
+        y: at.y + y,
+      });
+      this.shell(
+        point(lobby.x, 0, lobby.z),
+        yaw,
+        lobby.width,
+        lobby.depth,
+        lobby.height,
+        [1, 1],
+        grey,
+        roof,
+        1,
+      );
+      this.shell(point(0, 0, hall.z), yaw, hall.width, hall.depth, sill, [1, 1], wall, wall);
+      this.shell(
+        point(0, sill, hall.z),
+        yaw,
+        hall.width,
+        hall.depth,
+        hall.height - sill - 0.08,
+        [1, 1],
+        light,
+        grey,
+      );
+      const back = hall.z - hall.depth / 2,
+        front = hall.z + hall.depth / 2;
+      for (let i = 1; i < section.length; i++) {
+        const a = section[i - 1],
+          b = section[i];
+        if (!a || !b) continue;
+        const l = point(a[0], a[1], back),
+          r = point(a[0], a[1], front),
+          u = point(b[0], b[1], front),
+          v = point(b[0], b[1], back);
+        this.face(l, r, u, v, !gym.vault && a[1] > b[1] ? light : roof);
+        const bottom = hall.height - 0.08;
+        const end = gym.vault ? light : grey;
+        this.face(point(a[0], bottom, front), point(b[0], bottom, front), u, r, end);
+        this.face(point(b[0], bottom, back), point(a[0], bottom, back), l, v, end);
+      }
+      this.record(id, start);
+      return;
+    }
     // Preserve the covered street, both open axes and the actual folded
     // silhouette even when one batched horizon page stands in for the kit.
     const hall = marketPlan(p);

@@ -9,6 +9,7 @@ import { gardenGrass } from "./sward";
 import { bed } from "./terrace";
 import { civicFrontage, isLandmark } from "./civic";
 import { siteUse } from "./worksites";
+import { clubhouse } from "./club";
 import { homestead } from "./homestead";
 import { pavementRise } from "./forecourt";
 import { offset, relative } from "./metric";
@@ -133,6 +134,19 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
       (purpose === "private" && pick("privacy") < 0.31 + 0.5 * (1 - lot.urbanity)))
       ? purpose
       : undefined;
+  // Sponsor only the central envelope. Never alter street furnishings,
+  // a private boundary or a separate owner's child slots on the page seam.
+  if (
+    lot.recreation &&
+    !park &&
+    !landmark &&
+    !boundary &&
+    options[0] &&
+    (purpose === "private" || purpose === "lobby")
+  ) {
+    const club = clubhouse(lot, input.map.seed, options[0]);
+    if (club) options.unshift(club);
+  }
   // Pull a private facade back by reserving a symmetric 1.7 m garden
   // margin on both sides. Native and horizon projections keep one pivot.
   if (!park) slots.push({ id, at, width, depth: boundary ? depth - 3.4 : depth, options, step });

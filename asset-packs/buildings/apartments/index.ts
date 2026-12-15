@@ -12,7 +12,10 @@ export type { Apartment } from "./parameters";
 export function linkApartment(pin: PackPin): InstalledProvider {
   if (
     pin.namespace !== "buildings" ||
-    (pin.version !== "1.1.0" && pin.version !== "1.2.0" && pin.version !== "1.3.0")
+    (pin.version !== "1.1.0" &&
+      pin.version !== "1.2.0" &&
+      pin.version !== "1.3.0" &&
+      pin.version !== "1.4.0")
   )
     throw new RangeError("Apartment operation missing from this edition");
   return linkAssetProvider({

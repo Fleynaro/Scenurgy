@@ -1,3 +1,4 @@
+import { gymPlan } from "@scenurgy/buildings-pack/commercial/gym";
 import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { Bounds, Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
@@ -100,6 +101,18 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
       for (const mesh of item.meshes) yield* bridge(item, mesh);
       return;
     case "commercial": {
+      // A shifted low wing leaves a real forecourt in the elbow. No
+      // invisible extension across the forecourt or under the awning.
+      const gym = item.providerId === "buildings.commercial" && item.params && gymPlan(item.params);
+      if (gym) {
+        for (const b of [gym.hall, gym.lobby]) {
+          const extent = new Envelope();
+          extent.include(b.x - b.width / 2, 0, b.z - b.depth / 2);
+          extent.include(b.x + b.width / 2, b === gym.hall ? gym.top : b.height, b.z + b.depth / 2);
+          yield extent.at(item, b === gym.hall ? item.id : JSON.stringify([item.id, "clubhouse"]));
+        }
+        return;
+      }
       // Use the same four trading banks as the builder. One bounding box
       // for an open shelter creates invisible walls across both streets.
       // The overhead proxy is above head level and admits normal walkers.

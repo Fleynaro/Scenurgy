@@ -23,6 +23,7 @@ const program = {
     "exhibition",
     "theatre",
     "laboratory",
+    "sports",
   ),
   width: range("Frontage per tower", 30, 22, 86, 0.1, "m"),
   depth: range("Depth per tower", 22, 18, 86, 0.1, "m"),
@@ -137,7 +138,15 @@ const market = {
   marketLoad: range("Stocked displays", 0.9),
 };
 
+const sports = {
+  sportRoof: choice("Court profile", "vault", "northlight"),
+  sportRise: range("Crown above court eaves", 2.55, 1, 5, 0.05, "m"),
+  highLights: range("Clerestory aperture", 0.66),
+  clubInset: range("Clubhouse frontage", 0.67, 0.5, 0.9),
+  clubOffset: range("Clubhouse bias along frontage", 0.6, -1, 1),
+};
 const schema = {
+  ...sports,
   ...market,
   ...program,
   ...campus,
@@ -204,6 +213,7 @@ export const defaults = decodeCommercial({});
 export const commercialFields: readonly GalleryField[] = Object.entries({
   "Use and dimensions": program,
   "Covered market": market,
+  "Sports hall": sports,
   "Wings and bridges": campus,
   "Storey profile": profile,
   "Style mix": styles,
@@ -220,10 +230,15 @@ export const commercialFields: readonly GalleryField[] = Object.entries({
       key,
       group,
       help: "Default " + String(initial),
-      ...(group === "Covered market"
+      ...(group === "Covered market" || group === "Sports hall"
         ? {
             visibleWhen: [
-              { purpose: ["market"], floors: [1], towers: [1], composition: ["linear"] },
+              {
+                purpose: [group === "Sports hall" ? "sports" : "market"],
+                floors: [1],
+                towers: [1],
+                composition: ["linear"],
+              },
             ],
           }
         : {}),

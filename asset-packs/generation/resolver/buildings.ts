@@ -441,6 +441,32 @@ function controls(r: ResolveRequest, stock: Stock): Values {
               roof: r.params.marketRoof === "monitor" ? "vault" : "flat",
             }
           : {}),
+        ...(purpose === "sports" && r.params?.floors === 1
+          ? {
+              footprint: "rectangle",
+              roof: r.params.sportRoof === "vault" ? "vault" : "flat",
+              taper: 0,
+              setbacks: 0,
+              antenna: 0,
+              plant: 0,
+              storeyHeight: 3.8 + 0.64 * sample("court-height"),
+              sportRise:
+                1.85 +
+                1.04 * sample("court-rise") +
+                Number(r.params.sportRoof === "vault") * 0.85,
+              glassColour: tint(0x3b6176, 0x72989c, sample("celestial")),
+              highLights: 0.31 + 0.58 * sample("sky"),
+              lighting: 0.56 + 0.4 * sample("sconce"),
+              cladding: sample("shell") < 0.54 ? "brick" : "concrete",
+              wallColour: tint(0xa76248, 0xdfd4ba, sample("cladding")),
+              trimColour: tint(0xf5d8af, 0xfff9ec, sample("trims")),
+              panelColour: tint(0x163448, 0x38505c, sample("screen")),
+              accentColour: sample("league") < 0.5 ? 0xd74b29 : 0x0d8396,
+              glazing: 0.5,
+              canopy: 0.64,
+              signage: 0.92,
+            }
+          : {}),
         ...publicHall(purpose, sample, common.depth, historic, warmth),
       };
       break;

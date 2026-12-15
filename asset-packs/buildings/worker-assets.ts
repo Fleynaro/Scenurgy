@@ -90,7 +90,10 @@ const additions = new Set([
   "ResidentialSection",
   "Storey",
   "FloorSlab",
-  ...apartmentWalls,
+  // The current apartment facade shares shop lettering with commercial
+  // frontages. These symbols first appeared in 1.2, in commercial order.
+  // Reusing them in 1.1 would mutate both historical manifests.
+  ...apartmentWalls.filter((type) => type !== "Sign" && type !== "SignLetter"),
   ...apartmentInterior,
   ...apartmentWings,
   ...crownTypes,
@@ -124,7 +127,7 @@ export const legacyBuildingsManifest1_1: typeof legacyBuildingsManifest1_0 = {
 // only once even when a roof and a stair both contain the same handrail.
 const housingSymbols = new Set(legacyBuildingsManifest1_1.symbols.map((s) => s.id));
 const publicTypes = new Set([
-  ...Object.values(commercialUses),
+  ...Object.values(commercialUses).filter((label) => label !== commercialUses.sports),
   "CommercialWing",
   "TerraceFascia",
   ...linkTypes,
@@ -165,6 +168,34 @@ const industrialTypes = new Set([
   ...industrialRoofs,
   ...serviceTypes,
   ...accessTypes,
+]);
+export const legacyBuildingsManifest1_3: typeof legacyBuildingsManifest1_0 = {
+  ...legacyBuildingsManifest1_2,
+  version: "1.3.0",
+  symbols: [
+    ...legacyBuildingsManifest1_2.symbols,
+    {
+      id: key("IndustrialBuilding"),
+      kind: "type",
+      label: "Industrial and technical building",
+      aliases: ["factory", "warehouse", "industrial hall", "hangar", "depot"],
+    },
+    {
+      id: key("industrial"),
+      kind: "provider",
+      label: "Industrial building builder",
+      outputs: [key("IndustrialBuilding")],
+    },
+    ...Array.from(industrialTypes)
+      .filter((label) => !installed.has(key(label)))
+      .map((label): SymbolDefinition => ({ id: key(label), kind: "type", label })),
+  ],
+};
+
+// Both new assemblies use the existing commercial operation. Only their
+// dedicated vocabulary is new: keep the original industrial digest linkable.
+const industrialSymbols = new Set(legacyBuildingsManifest1_3.symbols.map((s) => s.id));
+const neighbourhoodTypes = new Set([
   // The single-level commercial passage has its own addressable kit.
   "MarketBank",
   "MarketFloor",
@@ -194,26 +225,30 @@ const industrialTypes = new Set([
   "MarketRafter",
   "MarketStrut",
   "TrussWeb",
+  // The new commercial programmes belong to the current inventory only.
+  commercialUses.sports,
+  "CourtSlab",
+  "AthleticCladding",
+  "VaultEnd",
+  "Clerestory",
+  "CourtRib",
+  "Clubhouse",
+  "CourtMarking",
+  "BasketballHoop",
+  "Backboard",
+  "ExerciseHall",
+  "GymFacade",
+  "CourtRoof",
+  "RunMarker",
+  "ClubCrest",
 ]);
 export const buildingsManifest: typeof legacyBuildingsManifest1_0 = {
-  ...legacyBuildingsManifest1_2,
-  version: "1.3.0",
+  ...legacyBuildingsManifest1_3,
+  version: "1.4.0",
   symbols: [
-    ...legacyBuildingsManifest1_2.symbols,
-    {
-      id: key("IndustrialBuilding"),
-      kind: "type",
-      label: "Industrial and technical building",
-      aliases: ["factory", "warehouse", "industrial hall", "hangar", "depot"],
-    },
-    {
-      id: key("industrial"),
-      kind: "provider",
-      label: "Industrial building builder",
-      outputs: [key("IndustrialBuilding")],
-    },
-    ...Array.from(industrialTypes)
-      .filter((label) => !installed.has(key(label)))
+    ...legacyBuildingsManifest1_3.symbols,
+    ...Array.from(neighbourhoodTypes)
+      .filter((label) => !industrialSymbols.has(key(label)))
       .map((label): SymbolDefinition => ({ id: key(label), kind: "type", label })),
   ],
 };
@@ -230,15 +265,15 @@ const civic = async (pin: PackPin) => [
   ...(await housing(pin)),
   (await import("./commercial")).linkCommercial(pin),
 ];
+/** @param pin - Both editions since 1.3 include all four operations. */
+const industry = async (pin: PackPin) => [
+  ...(await civic(pin)),
+  (await import("./industrial")).linkIndustrial(pin),
+];
 export default {
-  current: {
-    manifest: buildingsManifest,
-    link: async (pin: PackPin) => [
-      ...(await civic(pin)),
-      (await import("./industrial")).linkIndustrial(pin),
-    ],
-  },
+  current: { manifest: buildingsManifest, link: industry },
   retained: [
+    { manifest: legacyBuildingsManifest1_3, link: industry },
     { manifest: legacyBuildingsManifest1_2, link: civic },
     { manifest: legacyBuildingsManifest1_1, link: housing },
     { manifest: legacyBuildingsManifest1_0, link },

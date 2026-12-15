@@ -2,7 +2,7 @@
 
 [Building guide](README.md) · [Input contract](parameters.ts) · [Presets](examples.ts)
 
-The 120 design fields below apply to Asset SDK parameters and gallery drafts. The range limits are inclusive. Slider steps are for editing. Counts, packed colours and booleans are discrete. The model translator uses the same keys and validates the complete draft after each patch.
+The 125 design fields below apply to Asset SDK parameters and gallery drafts. The range limits are inclusive. Slider steps are for editing. Counts, packed colours and booleans are discrete. The model translator uses the same keys and validates the complete draft after each patch.
 
 The gallery adds three fields under Representation. `lod` selects near, mid or far. `cutaway` takes a one-based floor from 1 to 120, or 0 for the exterior. `seed` takes an integer from 1 to 99,999. SDK callers select a numeric level and supply the world seed and feature identity separately. Never include these three gallery controls in construction parameters.
 
@@ -10,7 +10,7 @@ The gallery adds three fields under Representation. `lod` selects near, mid or f
 
 | Key             | Meaning               | Domain                                                                                                    | Editor step | Default  |
 | --------------- | --------------------- | --------------------------------------------------------------------------------------------------------- | ----------- | -------- |
-| `purpose`       | Building use          | office, bank, mall, shop, hotel, civic, museum, market, station, library, exhibition, theatre, laboratory | —           | `office` |
+| `purpose`       | Building use          | office, bank, mall, shop, hotel, civic, museum, market, station, library, exhibition, theatre, laboratory, sports | —           | `office` |
 | `width`         | Frontage per tower    | 22…86 m                                                                                                   | 0.1         | `30`     |
 | `depth`         | Depth per tower       | 18…86 m                                                                                                   | 0.1         | `22`     |
 | `floors`        | Storeys               | 1…120                                                                                                     | 1           | `3`      |
@@ -35,6 +35,18 @@ The inspector exposes these fields when `purpose = market`, `floors = 1`, `tower
 | `marketLoad` | Stocked displays | 0…1 | 0.01 | `0.9` |
 
 The [crossing plan](passage.ts) sets the number of bays from the available depth, allowing at least 2.25 m of frontage per bay. At Near with Interior enabled, set Cutaway storey to 1 to lift the canopy and inspect the circulation. Turning off Interior removes the entry ports but preserves the exposed street stock.
+
+## Sports hall
+
+Select `purpose = sports`, `floors = 1`, `towers = 1`, `composition = linear`. One double-height playing volume meets a one-storey club wing. Multi-storey and multi-wing programmes use the normal programmable campus instead. The clear door stays centred on the public walk even when the wing slides. The editor's Interior switch adds practice markings, backboards and rings in Near. A cut removes the sports roof without removing the adjoining entrance canopy.
+
+| Key | Meaning | Range | Step | Default |
+| --- | --- | --- | --- | --- |
+| `sportRoof` | Court profile | vault, northlight | — | `vault` |
+| `sportRise` | Crown above eaves | 1…5 m | 0.05 | `2.55` |
+| `highLights` | High daylight aperture | 0…1 | 0.01 | `0.66` |
+| `clubInset` | Fraction of court frontage used by the low wing | 0.5…0.9 | 0.01 | `0.67` |
+| `clubOffset` | Wing bias along local X | −1…1 | 0.01 | `0.6` |
 
 ## Wings and bridges
 
