@@ -3,6 +3,7 @@ import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 const n = 256,
   height = 128;
 let pixels: Uint8Array | undefined, scrub: Uint8Array | undefined;
+let leafSeed = 0;
 
 /** @returns Two clipped grass silhouettes and an opaque strip for the
  * clipped hedgerow. Roots run along the bottom, tips curve outwards;
@@ -15,53 +16,71 @@ function leaves(wild = false) {
     rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
     return rng / 4294967296;
   };
-  // Bleed neutral pigment behind transparent tips for clean mip edges.
-  for (let i = 0; i < n * height; i++) image.set([202, 216, 182, 0], i * 4);
-  // An opaque leaf chip. Its guard rows cover the minified edge as well.
-  for (let y = 0; y < 32; y++)
-    for (let x = 0; x < n; x++) {
-      const value = 154 + 48 * noise() + 11 * Math.sin(x / 3 + Math.sin(y / 2));
-      image.set([value - 4, value, value - 13, 255], 4 * (y * n + x));
-    }
-  for (let i = 0; i < 250; i++) {
-    const x = Math.floor(n * noise()),
-      y = Math.floor(32 * noise());
-    const tone = 149 + 96 * noise(),
-      tilt = noise() * 2 - 1;
-    for (let v = -2; v <= 2; v++)
-      for (let u = -4; u <= 4; u++) {
-        if ((u + tilt * v) ** 2 + 4 * v * v >= 17) continue;
-        const value = tone * (v === 0 ? 0.93 : 1);
-        image.set(
-          [value, value + 8, value - 12, 255],
-          4 * (((y + v + 32) % 32) * n + ((x + u + n) % n)),
-        );
-      }
+  // The two stocked sheets are immutable. Paint straight into the stream:
+  // an allocation per adjoining leaf pixel dominates cold worker start.
+  function stain(at: number, r: number, g: number, b: number, a = 255) {
+    image[at] = r;
+    image[at + 1] = g;
+    image[at + 2] = b;
+    image[at + 3] = a;
   }
-  for (let tile = 0; tile < 2; tile++) {
-    const count = tile === 0 ? 20 : 28;
-    for (let j = 0; j < count; j++) {
-      const side = noise() * 2 - 1;
-      const base = 31.5 + side * (tile === 0 ? 12 : 17);
-      const lean = side * (tile === 0 ? 15 : 10);
-      const h = Math.floor(87 * (0.44 + 0.56 * noise()) * (1 - 0.32 * Math.abs(side)));
-      const tint = 187 + 64 * noise(),
-        bow = noise() * 7 - 3.5;
-      const girth = 0.72 + 1.1 * noise();
-      for (let k = 0; k < h; k++) {
-        const t = k / h,
-          c = base + lean * t * t + bow * Math.sin(Math.PI * t);
-        const r = girth * (1 - 0.9 * t * t);
-        for (let x = Math.floor(c - r); x <= Math.ceil(c + r); x++) {
-          const cover = Math.min(1, r + 0.55 - Math.abs(x - c));
-          if (cover <= 0 || x < 1 || x >= 63) continue;
-          const q = 4 * ((127 - k) * n + x + tile * 64);
-          if (255 * cover < Number(image[q + 3])) continue;
-          const value = Math.min(248, tint * (0.92 + 0.08 * t + 0.04 * noise()));
-          image.set([value, value + 5, value - 19, 255 * cover], q);
+  const overlap = wild ? pixels : scrub;
+  if (overlap) {
+    // Both swatches share the hedge band and two grass tiles. Never alias
+    // their transferable outputs or consume the neighbour's flower RNG.
+    image.set(overlap.subarray(0, 32 * n * 4));
+    for (let y = 32; y < height; y++) {
+      image.set(overlap.subarray(y * n * 4, (y * n + 128) * 4), y * n * 4);
+      for (let x = 128; x < n; x++) stain((y * n + x) * 4, 202, 216, 182, 0);
+    }
+    rng = leafSeed;
+  } else {
+    // Bleed neutral pigment behind transparent tips for clean mip edges.
+    for (let i = 0; i < n * height; i++) stain(i * 4, 202, 216, 182, 0);
+    // An opaque leaf chip. Its guard rows cover the minified edge as well.
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < n; x++) {
+        const value = 154 + 48 * noise() + 11 * Math.sin(x / 3 + Math.sin(y / 2));
+        stain(4 * (y * n + x), value - 4, value, value - 13);
+      }
+    for (let i = 0; i < 250; i++) {
+      const x = Math.floor(n * noise()),
+        y = Math.floor(32 * noise());
+      const tone = 149 + 96 * noise(),
+        tilt = noise() * 2 - 1;
+      for (let v = -2; v <= 2; v++)
+        for (let u = -4; u <= 4; u++) {
+          if ((u + tilt * v) ** 2 + 4 * v * v >= 17) continue;
+          const value = tone * (v === 0 ? 0.93 : 1);
+          stain(4 * (((y + v + 32) % 32) * n + ((x + u + n) % n)), value, value + 8, value - 12);
+        }
+    }
+    for (let tile = 0; tile < 2; tile++) {
+      const count = tile === 0 ? 20 : 28;
+      for (let j = 0; j < count; j++) {
+        const side = noise() * 2 - 1;
+        const base = 31.5 + side * (tile === 0 ? 12 : 17);
+        const lean = side * (tile === 0 ? 15 : 10);
+        const h = Math.floor(87 * (0.44 + 0.56 * noise()) * (1 - 0.32 * Math.abs(side)));
+        const tint = 187 + 64 * noise(),
+          bow = noise() * 7 - 3.5;
+        const girth = 0.72 + 1.1 * noise();
+        for (let k = 0; k < h; k++) {
+          const t = k / h,
+            c = base + lean * t * t + bow * Math.sin(Math.PI * t);
+          const r = girth * (1 - 0.9 * t * t);
+          for (let x = Math.floor(c - r); x <= Math.ceil(c + r); x++) {
+            const cover = Math.min(1, r + 0.55 - Math.abs(x - c));
+            if (cover <= 0 || x < 1 || x >= 63) continue;
+            const q = 4 * ((127 - k) * n + x + tile * 64);
+            if (255 * cover < Number(image[q + 3])) continue;
+            const value = Math.min(248, tint * (0.92 + 0.08 * t + 0.04 * noise()));
+            stain(q, value, value + 5, value - 19, 255 * cover);
+          }
         }
       }
     }
+    leafSeed = rng;
   }
   // Two companion planting stocks share the same transparent layer,
   // but differ in inflorescences and leaf form. Paint real silhouettes,
@@ -71,7 +90,7 @@ function leaves(wild = false) {
       x = Math.round(x);
       y = Math.round(y);
       if (x < 1 || x >= 63 || y < 0 || y > 91) return;
-      image.set([r, g, b, 255], 4 * ((127 - y) * n + x + 128 + 64 * tile));
+      stain(4 * ((127 - y) * n + x + 128 + 64 * tile), r, g, b);
     }
     for (let j = 0; j < 26; j++) {
       const offset = noise() * 2 - 1;
@@ -99,7 +118,9 @@ function leaves(wild = false) {
         for (let k = 12; k < h; k += 5) {
           const t = k / h;
           const x = start + lean * t * t;
-          const angle = noise() * Math.PI;
+          const angle = noise() * Math.PI,
+            c = Math.cos(angle),
+            s = Math.sin(angle);
           const len = (6 + noise() * 7) * (1.28 - 0.36 * t);
           const tone = (128 + noise() * 94) * (0.75 + 0.25 * t);
           for (const sign of [-1, 1])
@@ -107,8 +128,8 @@ function leaves(wild = false) {
               const radius = (tile === 0 ? 0.86 : 2.18) * Math.sin((Math.PI * i) / len);
               for (let v = -radius; v <= radius; v += 0.8) {
                 dot(
-                  x + Math.cos(angle) * i * sign - v * Math.sin(angle),
-                  k + i * 0.56 + Math.sin(angle) * sign * i * 0.34 + v,
+                  x + c * i * sign - v * s,
+                  k + i * 0.56 + s * sign * i * 0.34 + v,
                   tone * 0.88,
                   tone + 14,
                   tone * 0.77,
