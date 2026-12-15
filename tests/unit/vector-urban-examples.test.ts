@@ -18,8 +18,10 @@ describe("Urban Worlds editor sketches", () => {
 
   it("keeps sea and tram exterior-only and preserves explicit zero context", () => {
     expect(palette.exterior.area).toContain("sea");
+    expect(palette.exterior.area).toContain("land");
     expect(palette.exterior.line).toContain("tram");
     expect(palette.interior.area).not.toContain("sea");
+    expect(palette.interior.area).not.toContain("land");
     expect(palette.interior.line).not.toContain("tram");
     const street = {
       kind: "line" as const,

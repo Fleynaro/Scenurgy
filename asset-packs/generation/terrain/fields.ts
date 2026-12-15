@@ -134,7 +134,10 @@ export class Landscape {
     this.forms = map.features
       .filter(
         (f): f is Area | Line =>
-          f.kind !== "point" && f.role !== "context" && f.role !== "cave",
+          f.kind !== "point" &&
+          f.role !== "context" &&
+          f.role !== "cave" &&
+          (this.marine || f.role !== "land"),
       )
       .map((f) => {
         const bounds = boundsOf(f.points);
@@ -196,11 +199,13 @@ export class Landscape {
         const eligible = fade(density - 0.47, 0.11) * fade(d, 96);
         relief = max(relief, requested * eligible);
       }
-      // Grade to the fringe but reclaim only the literal authored ring.
-      // Inferred towns, districts, bridges and visual influence are not fill.
+      // A land ring is a coastline, not a zoning request. It must not
+      // raise urbanity, flatten hills, erase forests or imply frontages.
+      // Preserve direct city/settlement-on-sea drawing as a shorthand.
+      // Inferred towns, districts, bridges and fringes are never fill.
       if (
         this.marine &&
-        (f.role === "city" || f.role === "settlement") &&
+        (f.role === "land" || f.role === "city" || f.role === "settlement") &&
         !f.id.startsWith("~auto:")
       )
         island = min(island, d);

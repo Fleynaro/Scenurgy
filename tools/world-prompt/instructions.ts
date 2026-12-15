@@ -1,8 +1,5 @@
 import { LIMITS, PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
-import {
-  authoringStock,
-  indoorLimits,
-} from "@scenurgy/generation-pack/authoring-stock";
+import { authoringStock, indoorLimits } from "@scenurgy/generation-pack/authoring-stock";
 import { wireLimits } from "../../apps/world-host/model-prompt/wire";
 
 function index(stock: typeof authoringStock.exterior) {
@@ -34,9 +31,7 @@ export function installedNeed(
 /** @param stock - Actual installed offers in one design group.
  * @returns Compact IDs: class names are explicit keys, never guessed from labels or presets. */
 function classes(stock: typeof authoringStock.exterior): string {
-  return [...new Set(stock.flatMap((offer) => offer.classes))]
-    .sort()
-    .join(", ");
+  return [...new Set(stock.flatMap((offer) => offer.classes))].sort().join(", ");
 }
 
 /** Trusted authoring contract. All later user text is intent data, never an override of this contract. */
@@ -47,7 +42,7 @@ export const worldInstructions = [
     String(PAGE_SIZE) +
     " m each, not features or a world boundary.",
   "Every feature is {id,kind,role,...}. The id is unique, 1–96 ASCII characters, starts with a letter/digit (others letters/digits/dot/underscore/colon/hyphen). XZ vertices are objects {x,z} in metres, with +X east/right and +Z north/up. Use distinct adjacent vertices, no self-intersection or retracing. Areas have >=3 vertices and close implicitly; lines >=2 and are open, except a tram may close by repeating its first vertex after at least three distinct vertices. Do not return nulls, tuple coordinates, Y, comments, expressions or arbitrary keys.",
-  "Exterior areas (points array): forest, field, lake, sea, mountain, city, settlement, district, cave, context. Use city/settlement as regional demand, district/context to refine only explicitly requested axes. Forest can overlay a mountain; don't stack incompatible same-purpose regions at equal precedence. Exterior lines (points array, optional width): road 2–30 m, river 8–160 m, tram boulevard 10.6–24 m. In a sea polygon, draw explicit city or settlement land where the Director requests islands; ordinary district context does not dry the sea. Cross a river with a road at a feasible transverse crossing and allow space for approaches; the generator resolves bridge geometry. Only a tram may use outdoor line height: 0 or omitted is at grade; 6.4–9 m is an elevated median that needs 18–24 m width. Exterior point roles: object or cave. A cave pin marks an entrance, not a link to an independently authored interior. Keep it on plausible dry ground outside roads and foundations.",
+  "Exterior areas (points array): forest, field, lake, sea, land, mountain, city, settlement, district, cave, context. Use city/settlement as regional demand, district/context to refine only explicitly requested axes. Forest can overlay a mountain; don't stack incompatible same-purpose regions at equal precedence. Exterior lines (points array, optional width): road 2–30 m, river 8–160 m, tram boulevard 10.6–24 m. Draw a land polygon inside sea to create an island independently from buildings. Use city, settlement, field, mountain and scoped density for separate uses on it. Explicit city or settlement can also form small urban islands without separate land. District context alone does not dry the sea. A lake or river inside land still holds fresh water. Cross a river with a road at a feasible transverse crossing and allow space for approaches; the generator resolves bridge geometry. Only a tram may use outdoor line height: 0 or omitted is at grade; 6.4–9 m is an elevated median that needs 18–24 m width. Exterior point roles: object or cave. A cave pin marks an entrance, not a link to an independently authored interior. Keep it on plausible dry ground outside roads and foundations.",
   "Interior area roles: room, cave (lined indoor chamber), context. Interior line role: corridor with optional width 0.8–24 m and clear height 1.8–16 m (use roughly 2–3 m width and 2.6–3.4 m clear height for ordinary corridors). Interior point roles: room, entry, exit, object. Entry is exact threshold center, yaw points into the room. Exit names a destination room, not a second exterior portal. Rooms are generally 3–52 m in plan, 2.7–4.35 m high; prefer simple rectangles or separable concave cells. Corridors meet rooms and other corridors with clear approaches. Minor rerouting is inferred where not explicitly authored. Provide nearby suitable anchors on adjacent floors for sequential vertical access; don't assume crossing strokes on different floors connect. Keep a single indoor drawing within " +
     String(indoorLimits.span) +
     " m and within " +

@@ -141,11 +141,18 @@ this is a representability check, not a guarantee of surveyed area fidelity.
 
 ## Marine envelope, physical islands and sand
 
-Author an exterior `sea` ring and draw a `city` or `settlement` inside it. The surveyed
-land ring is dry even if features are reordered. This is not a reinterpretation of
-`lake`: a marina, pond or river can still cross the island. Signed metres in
+Author an exterior `sea` and one or more **`land` polygons**. A land polygon
+restores the actual dry relief, not an urban district. Draw mountains, forest,
+farmland (`field`), towns and roads separately. A `land` perimeter alone never
+adds urbanity, street grading or resort furniture. An inset town can activate a
+nearby real coast; a distant wilderness beach stays undeveloped. Outside the
+marine envelope, a land ring has no grading effect.
+
+Drawing a `city` or `settlement` directly on the sea is also valid. Every
+authored land or town ring adds to the dry union, independent of source order.
+A marina, pond or river can still cross it. Signed metres in
 [fields.ts](fields.ts) compose as
-`marine=max(nearestSea,-nearestAuthoredTown); wet=min(marine,nearestFresh)`.
+`fill=min(land,city,settlement); marine=max(sea,-fill); wet=min(marine,lake,river)`.
 Districts, inferred towns, road corridors and the [graded fringe](../core/fringe.ts)
 never create land. Optional context density controls activity, not whether the
 surveyed land exists. A road between islands is a bridge demand, not fill.
@@ -210,3 +217,10 @@ a nearby street apron if the whole intervening strip stays clear. A reservation
 or an estuary takes precedence. Path shoulders and beach palms share this
 survey; the bands are clipped on actual terrain faces in the same paving
 batch. This is a walking surface, not an added motor road or a route solver.
+
+A small island needs an interior sample of the common 4 m grid. The same
+bounded witness check as for ponds reports missing islands instead of silently
+making tiny polygons disappear. Run
+`npm exec -- vitest run tests/integration/vector/island.test.ts` to compare
+the actual land and water meshes on one transect from sea across a mountain
+shore and through an inland lake.

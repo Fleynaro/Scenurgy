@@ -54,7 +54,14 @@ export function* bays(
     c = { x: (bounds.min.x + bounds.max.x) / 2, z: (bounds.min.z + bounds.max.z) / 2 };
   const reach = Math.hypot(bounds.max.x - c.x, bounds.max.z - c.z) + 112;
   for (const source of map.features) {
-    if (source.kind !== "area" || (source.role !== "sea" && !towns.includes(source))) continue;
+    // A town may be set back from its true island shore. Sample the
+    // land/water contact, not the hidden edge of its zoning polygon.
+    // The developed() check still excludes wilderness and empty coasts.
+    if (
+      source.kind !== "area" ||
+      (source.role !== "sea" && source.role !== "land" && !towns.includes(source))
+    )
+      continue;
     const tracePoints = trace(source.points);
     let station = 0,
       until = 23.5;

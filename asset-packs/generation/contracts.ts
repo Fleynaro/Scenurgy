@@ -46,6 +46,7 @@ export type Area = FeatureBase &
       | "field"
       | "lake"
       | "sea"
+      | "land"
       | "mountain"
       | "city"
       | "settlement"
@@ -85,13 +86,7 @@ export type VectorMap = Readonly<{
   features: readonly Feature[];
 }>;
 export type Issue = Readonly<{
-  code:
-    | "invalid"
-    | "conflict"
-    | "unsupported"
-    | "budget"
-    | "cancelled"
-    | "failed";
+  code: "invalid" | "conflict" | "unsupported" | "budget" | "cancelled" | "failed";
   message: string;
   source?: string;
   bounds?: Bounds;
@@ -141,13 +136,7 @@ export type ResolveRequest = Need &
     frontage?: "retail" | "hospitality" | "lobby" | "private" | "service";
     /** Functional setting of an inferred fixture. Exact authored stock
      * requests omit this and retain all gallery controls and alternatives. */
-    streetside?:
-      | "avenue"
-      | "local"
-      | "square"
-      | "rural"
-      | "platform"
-      | "junction";
+    streetside?: "avenue" | "local" | "square" | "rural" | "platform" | "junction";
   }>;
 export type Asset = Readonly<{
   classId: string;

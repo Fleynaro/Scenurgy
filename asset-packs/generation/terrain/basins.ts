@@ -7,10 +7,10 @@ import { cuts, PITCH } from "./fields";
 // long surveyed edge crosses a lattice knot at the far end of the map.
 const EPSILON = 1e-8;
 
-/** Look for one strictly submerged sample, not just a boundary contact.
+/** Look for one strictly interior sample, not just a boundary contact.
  * A horizontal notch can lie directly on the scanline. Exclude every such
  * edge and isolated tangency before accepting the first interior knot. */
-function submerged(f: Area, axis: "x" | "z", row: number): boolean {
+function hasInteriorSample(f: Area, axis: "x" | "z", row: number): boolean {
   const other = axis === "x" ? "z" : "x";
   const hits: number[] = [],
     shore: [number, number][] = [];
@@ -59,7 +59,7 @@ function crosses(f: Area, page: Bounds): boolean {
   );
 }
 
-/** Detect a whole pond that would otherwise vanish at the common pitch.
+/** Detect a whole pond or explicit landform that would otherwise vanish at the common pitch.
  * This is a witness on the author's actual polygon, independent of whether
  * a different lake or river already wets the page. Never scan the area of
  * a huge region. A thin outline that exhausts the survey is not proof of
@@ -67,9 +67,19 @@ function crosses(f: Area, page: Bounds): boolean {
 export function unresolvedBasins(map: VectorMap, page: Bounds, signal?: AbortSignal): Issue[] {
   const issues: Issue[] = [];
   for (const f of map.features) {
-    if ((f.role !== "lake" && f.role !== "sea") || f.id.startsWith("~auto:")) continue;
+    if ((f.role !== "lake" && f.role !== "sea" && f.role !== "land") || f.id.startsWith("~auto:"))
+      continue;
     const bounds = boundsOf(f.points);
     if (!touches(bounds, page) || !crosses(f, page)) continue;
+    // A tiny landmark can vanish just as a narrow pond does. A standalone
+    // land ring outside all seas requests no physical change: no warning.
+    if (
+      f.role === "land" &&
+      !map.features.some(
+        (s) => s.role === "sea" && touches(boundsOf(s.points), bounds) && crosses(s, bounds),
+      )
+    )
+      continue;
     signal?.throwIfAborted();
     const { min, max } = bounds;
     const axis = max.x - min.x < max.z - min.z ? "x" : "z";
@@ -83,7 +93,7 @@ export function unresolvedBasins(map: VectorMap, page: Bounds, signal?: AbortSig
       // whole span. Small ponds inspect every possible row exactly once.
       const step = (i + Math.floor(trials / 2)) % trials;
       const row = first + Math.round((step * (count - 1)) / Math.max(1, trials - 1));
-      if (submerged(f, axis, row * PITCH)) {
+      if (hasInteriorSample(f, axis, row * PITCH)) {
         found = true;
         break;
       }
@@ -98,7 +108,7 @@ export function unresolvedBasins(map: VectorMap, page: Bounds, signal?: AbortSig
           ? "No strictly interior 4m terrain sample in this " +
             f.role +
             "; enlarge or reposition the polygon."
-          : "Could not verify a wet 4m terrain sample in the " +
+          : "Could not verify an interior 4m terrain sample in the " +
             f.role +
             " survey budget; widen the polygon.",
       });
