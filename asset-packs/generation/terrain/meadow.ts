@@ -67,7 +67,23 @@ export function verges(
   if (!town) return 0;
   const seedbed =
     noise(seed ^ 3153, p.x, p.z, 19) + 0.46 * noise(seed ^ 187, p.x, p.z, 7);
+  // A city outline is not a single poured plaza. In moderately occupied
+  // garden districts the gaps left between real pads carry turf and clay,
+  // not downtown aggregate. This is only pigment: never author a tree or
+  // another walkable plane on a service strip, field or signed reservation.
+  const density = context?.density ?? 1;
+  const gardens =
+    channel === "soil" && p.urban < -8 && p.field > 0 && p.sea > 35
+      ? (1 - fade(density - 0.24, 0.08)) *
+        fade(density - 0.5, 0.06) *
+        (1 - fade(-p.urban - 8, 9)) *
+        (1 - fade(p.road - 4, 6)) *
+        (1 - fade(p.sea - 35, 8)) *
+        (0.68 + 0.27 * fade(0.45 - seedbed, 1)) *
+        (context?.urbanDetail ?? 1)
+      : 0;
   return Math.max(
+    gardens,
     channel === "soil" ? island(seed, p, context) : 0,
     town *
       (context?.urbanDetail ?? 1) *

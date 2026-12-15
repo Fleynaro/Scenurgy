@@ -37,6 +37,8 @@ export interface Parcel {
   readonly bench?: Bench;
   /** Infill opening onto an existing drawn street, never onto an upper deck. */
   readonly ribbon?: true;
+  /** Protected unbuilt land between low-density homes, not another house. */
+  readonly green?: true;
   readonly kerbReach: number;
   /** At-grade connections to a side street, paid for by terminal plots only. */
   readonly returns: readonly Slot[];
@@ -141,7 +143,8 @@ function meet(at: XZ, heading: number, sideSign: number, span: number, edge: Qua
 export function frontages(plan: Plan, input: PageInput, surface: Surface): Parcel[] {
   const cols = new Map(plan.kept.map((r) => [r.id, r.width]));
   const clear = clearance(plan, input, surface);
-  const lots: Parcel[] = [];
+  const lots: Parcel[] = [],
+    greens: Parcel[] = [];
   // Wild roots are sampled up to 20 m beyond a page, with a 12 m crown setback.
   const demand = expand(input.bounds, 32);
   for (const d of plan.towns) {
@@ -229,10 +232,22 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
           // every two buildings. Below neighbourhood densities the number
           // of occupied addresses still falls smoothly all the way to zero.
           const fill = residential ? Math.min(0.94, density * 1.84) : density * 1.19;
-          if (
-            density <= 0 ||
+          if (density <= 0) continue;
+          const green =
             dice(input.map.seed, id + ":occupation") >
-              Math.min(1, Math.max(fill, density * 1.19)) * occupied
+            Math.min(1, Math.max(fill, density * 1.19)) * occupied;
+          // An empty address INSIDE a residential row is not wilderness.
+          // Still submit it to the complete clearance, veto and grade tests.
+          // In the sparse fringe preserve the natural vegetation instead.
+          if (
+            green &&
+            (!residential ||
+              density < 0.32 ||
+              density > 0.53 ||
+              urbanity < 0.85 ||
+              outside > 0 ||
+              context.era === "medieval" ||
+              axial)
           )
             continue;
           const centerScore = Math.max(0, 1 - distance(front, d.center) / d.radius);
@@ -348,7 +363,9 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               );
               if (!bench) continue;
             }
-            lots.push({
+            if (green && (!kerbReach || width < 14 || depth < 20)) continue;
+            (green ? greens : lots).push({
+              ...(green && { green: true as const }),
               ...(bench && { bench }),
               id,
               source,
@@ -389,6 +406,11 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
       }
     });
   }
-  lots.push(...ribbon(lots, plan.pieces, plan.towns, input, surface, clear));
+  const leases = ribbon(lots, plan.pieces, plan.towns, input, surface, clear);
+  lots.push(...leases);
+  // Drawn corridors have first refusal; a planted interstice is never
+  // justification to displace even one legal door or access route.
+  for (const plot of greens)
+    if (!leases.some((l) => touches(l.bounds, plot.bounds))) lots.push(plot);
   return lots;
 }

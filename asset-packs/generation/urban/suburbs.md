@@ -130,3 +130,17 @@ opposite loading orders. Run these tests with
 clone costs use `SCENURGY_URBAN_COST=1` with the
 [matched route test](../../../tests/integration/vector/urban-cost.test.ts).
 These are packet checks, not measurements of device frame rate.
+
+## Unbuilt garden addresses
+
+A density choice can leave one unoccupied, otherwise buildable station
+inside a street of detached homes. The orientation-aware parcel solver
+rechecks the complete envelope, including grade, pins, exclusions and
+drawn road frontages. A rejected or protected site never becomes a public
+park. On the accepted spare site an [orchard or spinney](grove.ts) can
+keep the pedestrian return at the street while leaving the soil behind
+it unsealed. Native trees and shrubs use the local residential nursery.
+Seasonal grass and flowering banks form one additional non-colliding
+draw, omitted at Far. [The signed garden test](../../../tests/integration/vector/suburb-grove.test.ts)
+checks the actual walking edge, clear strip, planted roots, exclusion
+priority, transport packet and native Near/Far identity.

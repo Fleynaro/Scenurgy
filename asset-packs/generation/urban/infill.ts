@@ -1,3 +1,4 @@
+import { spinney, rough } from "./grove";
 import type { Instance, Issue, PageInput, Parts, ResolveRequest, Surface, XZ } from "../contracts";
 import { dice, inBounds, owner } from "../core";
 import { expand, pointBounds, touches } from "../core/spatial";
@@ -102,6 +103,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
   // On a graded residential frontage only the measured house, attached
   // wing and their graded garden may occupy this reservation.
+  if (lot.green) return spinney(lot, input.map.seed, pavementRise);
   if (lot.bench) return homestead(lot, input.map.seed, pavementRise) ?? [];
   const options = zoning(lot, pick);
   const slots: Slot[] = [];
@@ -265,6 +267,15 @@ export async function infill(
   const pool = streetAtlases();
   for (const lot of lots) {
     if (!touches(lot.bounds, input.bounds)) continue;
+    // Natural ground remains the only terrain inside a spinney. The
+    // planted layer shares the oriented plot, not the road's broad AABB.
+    if (lot.green && input.lod < 2 && !inBounds(input.bounds, lot.at)) {
+      const address = owner(lot.at);
+      required.set(JSON.stringify(address), address);
+    } else if (lot.green && (!input.crop || touches(input.crop, lot.bounds))) {
+      const brush = rough(lot, surface, input.map.seed, input.lod);
+      if (brush) instances.push({ ...brush, meshes: pool(brush.meshes) });
+    }
     // Soil and trunk use the same anchor, bounds, crop and page owner.
     // Resolve the soil first and commit it only if its tree fits too.
     const planting: Instance[] = [];

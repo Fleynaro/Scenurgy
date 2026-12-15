@@ -1,3 +1,4 @@
+import { orchardTree, berryBush } from "./grove";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
 import { level } from "./terrace";
@@ -187,25 +188,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       -depth / 2 + 1.06 + back * 0.5,
       width * 0.46,
       back - 0.32,
-      [
-        {
-          classId: "tree",
-          params: {
-            height: warm ? 6.8 : 7.3,
-            radius: crown,
-            depth: 0.87,
-            lean: 0,
-            windsweep: 0,
-            trunkRadius: 0.2,
-            crownBase: 0.29,
-            rootExposure: 0,
-            rootCount: 0,
-            bark: 0x685845,
-            leafDensity: 0.96,
-            foliage: warm ? 0x596f34 : 0x47632a,
-          },
-        },
-      ],
+      [orchardTree(warm, crown)],
     );
   }
   // Share the calm, ungraded space behind the eaves between a fruit
@@ -266,23 +249,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
             rootCount: 0,
           },
         });
-      plants.push({
-        classId: "shrub",
-        params: {
-          height: 0.82,
-          radius: 0.84,
-          depth: 0.79,
-          canes: 7,
-          forks: 3,
-          leaves: 8,
-          density: 0.95,
-          bladeLength: 156,
-          flowers: warm ? 0.12 : 0.33,
-          berries: 0,
-          lean: 0.04,
-          variation: 0.17,
-        },
-      });
+      plants.push(berryBush(warm));
       place("lawn-" + tag, x, depth / 2 - 0.74 - run / 2, span, run, plants);
     }
   }
