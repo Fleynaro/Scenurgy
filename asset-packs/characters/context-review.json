@@ -9,6 +9,12 @@
     },
     {
       "pack": "characters",
+      "model": "human-native",
+      "file": "human-native.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "characters",
       "model": "species",
       "file": "species.jpg",
       "quality": "hd"

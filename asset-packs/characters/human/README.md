@@ -12,6 +12,8 @@ The local frame uses metres, Y up, Z forward, positive X on the figure's left. P
 
 ## Local geometry
 
+To compare against intact source triangles, open [Human · Studio mesh](native/README.md). It has a separate Models card, not a replacement World installation. The rest of this page describes the ordinary Human.
+
 The active edition uses the [Blender Studio body and face fitting pipeline](base/README.md).
 Two independent source forms anchor the ends of the original morphology blend.
 See the [15 current full-body presets](../figures.jpg) and [their HD portraits](../portraits.jpg).

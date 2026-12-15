@@ -1,0 +1,138 @@
+import { Draft, type Mesh, type Skin, type V } from "../mesh";
+import { type Level } from "../body/frame";
+import type { Human } from "../parameters";
+import { atlas, read, type Triangle } from "./atlas";
+import { Sculpt } from "./sculpt";
+import { bind, skin } from "./rig";
+import { Portrait, portrait } from "./portrait";
+
+/** Classify by persistent face set, not by the final pose. Clothing is
+ * the fitted outer skin in this comparison: no duplicate body beneath it.
+ * @param id - Anatomical range. @param p - Independent wardrobe choices.
+ * @returns One supported finish for that anatomical occurrence. */
+function paint(id: string, p: Human) {
+  if (
+    id === "chest" ||
+    id === "waist" ||
+    (id.endsWith("UpperArm") && p.top !== "tank") ||
+    (id.endsWith("Forearm") && p.top === "longSleeve")
+  )
+    return "shirt";
+  if (id === "pelvis" || id.endsWith("Thigh") || (id.endsWith("Shin") && p.bottom === "trousers"))
+    return "pants";
+
+  if (id === "oralCavity") return "recess";
+  return "skin";
+}
+
+/** @param id - Independently pickable anatomical owner.
+ * @returns Shared Human vocabulary term and attachment parent. */
+function owner(id: string): readonly [string, string] {
+  if (id === "neck") return ["Neck", "torso"];
+  if (id === "pelvis") return ["Pelvis", "body"];
+  if (id === "waist") return ["Abdomen", "torso"];
+  if (id === "chest") return ["Chest", "torso"];
+  if (id === "nose") return ["nose", "head"];
+  if (id === "oralCavity") return ["mouth", "head"];
+  if (id.endsWith("Lip")) return ["lip", "head"];
+  if (id.endsWith("Ear")) return ["ear", "head"];
+  if (id.endsWith("Socket") || id.endsWith("Eyelid")) return ["eyelid", "head"];
+  for (const side of ["left", "right"]) {
+    if (!id.startsWith(side)) continue;
+    const name = id.slice(side.length);
+    if (name.startsWith("Foot.")) return [name.endsWith("pad") ? "Instep" : "Toe", side + "Foot"];
+    if (["Thumb", "Index", "Middle", "Ring", "Little"].includes(name))
+      return [name === "Thumb" ? "Thumb" : "Finger", side + "Hand"];
+    if (name === "Hand") return ["Hand", side + "Forearm"];
+    if (name === "Forearm") return ["Forearm", side + "UpperArm"];
+    if (name === "Foot") return ["Foot", side + "Shin"];
+    if (name === "Shin") return ["Shin", side + "Thigh"];
+    if (name === "Thigh" || name === "UpperArm") return [name, "body"];
+  }
+  return ["head", "head"];
+}
+
+type Regions = ReadonlyMap<string, readonly Triangle[]>;
+const partition = new Map<Level, Regions>();
+/** @param level - Requested representation. @returns Stable paint-independent
+ * triangle partition. A crease or garment never changes anatomical identity. */
+function regions(level: Level) {
+  const existing = partition.get(level);
+  if (existing) return existing;
+  const result = new Map<string, Triangle[]>();
+  for (const face of atlas().faces(level)) {
+    const triangles = result.get(face.region) ?? [];
+    triangles.push(face);
+    result.set(face.region, triangles);
+  }
+  partition.set(level, result);
+  return result;
+}
+
+/** @param p - Admitted Studio proportions, shared by declaration and render.
+ * @returns A single native skin on Scenurgy's hierarchy. The physical bind
+ * ports and joint order are the same for all three render budgets. */
+export function nativeDraft(p: Human) {
+  const d = new Draft(["hair", "brows"]),
+    f = new Sculpt(p),
+    face = new Portrait(f);
+  const { bindings } = atlas(),
+    joints = bind(d, f);
+  const at = (id: string): V => {
+    const pos = joints.get(id);
+    if (!pos) throw Error("Missing native joint " + id);
+    return pos;
+  };
+  d.group("body", "Body", null, at("hips"));
+  d.group("torso", "Torso", "body", at("chest"));
+  d.group("head", "head", "neck", at("head"));
+  let weights: readonly Skin[] | undefined;
+  const batches = new Map<Mesh, Map<number, number>>();
+  const mapped = new Map<number, { pos: V; offsets: Readonly<Record<string, V>> }>();
+  function vertex(m: Mesh, id: number): number {
+    let indices = batches.get(m);
+    if (!indices) {
+      indices = new Map();
+      batches.set(m, indices);
+    }
+    const found = indices.get(id);
+    if (found !== undefined) return found;
+    const v = read(bindings, id);
+    let record = mapped.get(id);
+    if (!record) {
+      record = { pos: f.position(v), offsets: face.actions(v) };
+      mapped.set(id, record);
+    }
+    const blush = p.complexion * ((v.zones.cheek ?? 0) + 0.55 * (v.zones.nose ?? 0));
+    const tint: V = [1 + 0.13 * blush, 1 - 0.14 * blush, 1 - 0.12 * blush];
+    const lip = (v.zones.vermilion ?? 0) * 0.6;
+    const stain = (shift: number) => {
+      const base = (p.skinColor >> shift) & 255;
+      const pigment = (p.lipColor >> shift) & 255;
+      return Math.min(2.7, ((12 + base + lip * (pigment - base)) / (12 + base)) ** 2.2);
+    };
+    const index = m.vertex(
+      record.pos,
+      read((weights ??= skin(f)), id),
+      record.offsets,
+      lip ? [stain(16), stain(8), stain(0)] : tint,
+    );
+    indices.set(id, index);
+    return index;
+  }
+  for (const [id, faces] of regions(0)) {
+    const [type, parent] = owner(id);
+    const last = regions(2).has(id) ? 2 : regions(1).has(id) ? 1 : 0;
+    const datum = joints.get(id) ?? f.position(read(bindings, read(faces, 0).corners[0]));
+    d.part(id, type, parent, datum, paint(id, p), last, (m, l) => {
+      const triangles = regions(l).get(id);
+      if (!triangles) throw Error("Incomplete native surface " + id);
+      for (const {
+        corners: [a, b, c],
+      } of triangles)
+        m.tri(vertex(m, a), vertex(m, b), vertex(m, c));
+    });
+  }
+  portrait(d, face);
+  return d;
+}

@@ -1,5 +1,6 @@
 import { stagedGallery } from "@scenurgy/asset-sdk";
 import { equipmentDefaults, equipmentOmitFields, withHeadControl } from "./equipment/controls";
+import { nativeCard } from "./human/native/gallery";
 import { speciesCard } from "./species/gallery";
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import { finish } from "./human/materials";
@@ -595,6 +596,7 @@ const cards = [
     },
   },
   speciesCard(editorFields),
+  nativeCard(editorFields),
 ] satisfies readonly GalleryBuilder[];
 
 // The same support and lighting travel with the body projection when the

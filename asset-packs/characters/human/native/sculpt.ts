@@ -1,0 +1,182 @@
+import type { V } from "../mesh";
+import { along, mix, smooth } from "../body/frame";
+import { defaults, type Human } from "../parameters";
+import type { Binding } from "./atlas";
+
+/** Millimetres throughout registration. Only the final position and sparse
+ * expression vectors enter the SDK's metre coordinate system. */
+export class Sculpt {
+  readonly scale: number;
+  readonly headScale: number;
+  readonly w: number;
+  // Paired centres of the Studio rings, NOT endpoints of an analytical
+  // cylinder. The native bones follow the two different A stances.
+  readonly shoulder: V;
+  readonly elbow: V;
+  readonly wrist: V;
+  readonly hip: V;
+  readonly knee: V;
+  readonly ankle: V;
+
+  /** @param p - Human's admitted proportion and pigment controls. */
+  constructor(readonly p: Human) {
+    this.scale = p.height / 1760;
+    this.headScale = 1 + 0.164 * (p.headSize - 0.5);
+    this.w = p.femininity;
+    this.shoulder = along([190, 1380, -6], [165, 1390, -10], this.w);
+    this.elbow = along([306, 1141, 0], [255, 1140, -30], this.w);
+    this.wrist = along([392, 924, 66], [368, 927, 27], this.w);
+    this.hip = along([95, 916, 6], [98, 928, 3], this.w);
+    this.knee = along([145, 472, -18], [117, 484, -7], this.w);
+    this.ankle = along([179, 72, -61], [129, 80, -46], this.w);
+  }
+
+  /** @param x - Lateral coordinate (mm). @param y - Vertical station.
+   * @param z - Depth (mm). @returns Asset metres in a right-handed frame. */
+  metres(x: number, y: number, z: number): V {
+    return [x * this.scale, y * this.scale, z * this.scale];
+  }
+
+  /** Scale around crown and the local head centre rather than a distant
+   * world origin. The neck blends the same adjustment used for its joints.
+   * @param v - Source point in millimetres. @param weight - Attachment.
+   * @returns Deformed point in metres. */
+  head([x, y, z]: V, weight = 1): V {
+    const s = (this.headScale - 1) * weight;
+    return this.metres(
+      x * (1 + s + (this.p.faceWidth - 0.5) * 0.22 * weight),
+      y + (y - 1760) * s,
+      z + (z - 48) * (s + (this.p.faceDepth - 0.5) * 0.2 * weight),
+    );
+  }
+
+  /** @param v - Vertex identity and sparse edit zones.
+   * @returns The unposed correspondence. Control deltas vanish at neutral. */
+  reference(v: Binding) {
+    return along(v.male, v.female, this.w);
+  }
+
+  /** @param v - Immutable reference-space metadata.
+   * @returns One unique adjusted position; incident triangles must reuse it. */
+  position(v: Binding): V {
+    const pos = this.reference(v),
+      { p } = this;
+    const [x, y, z] = pos,
+      u = Math.abs(x),
+      s = v.side;
+    const mask = (id: string) => v.zones[id] ?? 0;
+    if (y > 1455 && mask("head") > 0) {
+      const mouth = mask("mouth"),
+        chin = mask("chin"),
+        cheek = mask("cheek"),
+        tip = mask("nose"),
+        orbit = mask("orbit"),
+        ear = mask("ear");
+      const dx =
+        x * (p.jawWidth - 0.5) * 0.3 * mask("jaw") +
+        x * (p.chinWidth - 0.5) * 0.35 * chin +
+        s * cheek * (10 * (p.cheekbones - 0.5) + 9 * (p.cheeks - 0.5)) +
+        s * tip * (u * 0.45 * (p.noseWidth - 0.5) + 1.6 * p.asymmetry * s) +
+        s * orbit * (6 * (p.eyeSpacing - 0.5) + (u - 33) * 0.25 * (p.eyeSize - 0.5)) +
+        s * ear * (12 * (p.earAngle - 0.5) + (u - 70) * 0.32 * (p.earSize - 0.5)) +
+        x * mouth * 0.31 * (p.mouthWidth - 0.5);
+      const dy =
+        -chin * 13 * (p.chinLength - 0.5) -
+        tip * 10 * (p.noseLength - 0.5) +
+        orbit *
+          ((u - 33) * 0.26 * (p.eyeTilt - 0.5) +
+            (y - (1644 + this.w)) * 0.46 * (p.eyeOpening - 0.5)) +
+        mouth *
+          (7 * (p.mouthHeight - 0.5) +
+            s * 0.04 * u * p.asymmetry +
+            (y - 1572) * 0.3 * (p.lipVolume - 0.5)) +
+        ear * (y - 1622) * 0.35 * (p.earSize - 0.5) +
+        mask("brow") * 5 * (p.browHeight - 0.5);
+      const dz =
+        chin * (p.chinProjection - 0.5) * 15 +
+        cheek *
+          (11 * (p.cheeks - 0.5) +
+            6 * (p.cheekbones - 0.5) -
+            3 * (p.maturity - defaults.maturity) +
+            s * 1.5 * p.asymmetry) +
+        (p.noseTip - 0.5) * 13 * tip +
+        (p.noseBridge - 0.5) * 10 * mask("bridge") +
+        mouth * (p.lipVolume - 0.5) * 6 +
+        ear * ((z - 42) * 0.28 * (p.earSize - 0.5) - 7 * (p.earAngle - 0.5)) +
+        orbit * smooth(1644, 1654, y) * (p.lidFold - defaults.lidFold) * 2;
+      return this.head([x + dx + s * mask("shoulder") * this.span(), y + dy, z + dz], mask("head"));
+    }
+    const fat = p.fat - defaults.fat,
+      muscle = p.muscle - defaults.muscle;
+    const chest = mask("chest"),
+      waist = mask("abdomen"),
+      hip = mask("hip");
+    const shoulder = mask("shoulder") + mask("arm") * (1 - mask("shoulder"));
+    const dx =
+      x *
+        (hip * (0.24 * fat + 0.2 * (p.hipWidth - 0.5)) +
+          waist * (0.43 * fat + 0.25 * (p.waistWidth - 0.5)) +
+          chest * (0.15 * fat + 0.09 * muscle + 0.075 * (p.chestSize - 0.5))) +
+      s * shoulder * this.span();
+    const dz =
+      (z - 18) *
+      (hip * fat * 0.32 +
+        waist * fat * 0.54 +
+        chest * (0.21 * fat + 0.13 * muscle + 0.23 * (p.chestSize - 0.5) * smooth(-20, 105, z)));
+    const dy = this.length(y);
+    if (mask("arm") || mask("hand")) {
+      const centre = this.axis(y, this.shoulder, this.elbow, this.wrist);
+      const thickness =
+        (0.27 * fat + 0.32 * muscle + 0.29 * (p.armSize - 0.5)) *
+        (mask("biceps") + 0.57 * mask("forearm"));
+      const stretch = 0.2 * (p.armLength - 0.5) * mask("arm");
+      const size = 0.26 * (p.handSize - 0.5) * mask("hand");
+      const delta = (i: 0 | 1 | 2, value: number) =>
+        (value - centre[i]) * thickness +
+        (Math.max(0, 1 - mask("hand")) * (value - this.wrist[i]) +
+          this.wrist[i] -
+          this.shoulder[i]) *
+          stretch +
+        (value - this.wrist[i]) * size;
+      return this.metres(
+        x + dx + s * delta(0, u),
+        y + mix(dy, this.length(this.shoulder[1]), mask("arm")) + delta(1, y),
+        z + dz + delta(2, z),
+      );
+    }
+    if (mask("thigh") || mask("calf") || mask("foot")) {
+      const centre = this.axis(y, this.hip, this.knee, this.ankle);
+      const girth =
+        mask("thigh") * (0.29 * fat + 0.19 * muscle + 0.25 * (p.thighSize - 0.5)) +
+        mask("calf") * (0.2 * fat + 0.22 * muscle + 0.31 * (p.calfSize - 0.5));
+      const size = mask("foot") * 0.24 * (p.footSize - 0.5);
+      return this.metres(
+        x + dx + s * ((u - centre[0]) * girth + (u - this.ankle[0]) * size),
+        y + dy + y * size,
+        z + dz + (z - centre[2]) * girth + (z - this.ankle[2]) * size,
+      );
+    }
+    return this.metres(x + dx, y + dy, z + dz);
+  }
+
+  /** @returns Half-span adjustment for the shoulder, elbow, wrist and digits. */
+  span() {
+    return (
+      38 * (this.p.shoulderWidth - 0.5) +
+      18 * (this.p.fat - defaults.fat) +
+      14 * (this.p.muscle - defaults.muscle)
+    );
+  }
+  /** @param y - Source ordinate. @returns Leg length taken out of the trunk, not the head. */
+  length(y: number) {
+    return 110 * (this.p.legLength - 0.5) * smooth(40, 879, y) * smooth(1430, 900, y);
+  }
+
+  /** @param y - Segment station. @param a - Root. @param b - Bend.
+   * @param c - Tip. @returns Local edit centre; does not replace source outline. */
+  private axis(y: number, a: V, b: V, c: V) {
+    return y < b[1]
+      ? along(b, c, (b[1] - y) / (b[1] - c[1]))
+      : along(a, b, (a[1] - y) / (a[1] - b[1]));
+  }
+}
