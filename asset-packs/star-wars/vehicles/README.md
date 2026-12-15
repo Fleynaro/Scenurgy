@@ -20,4 +20,4 @@ Numbers below are measured on the displayed presets. The three triangle counts c
 
 | Model                                               | Preset           | Stage | Near / mid / far triangles | Near mesh bytes | Batches |
 | --------------------------------------------------- | ---------------- | ----- | -------------------------: | --------------: | ------: |
-| [MTT · Multi Troop Transport](ground/mtt/README.md) | Trade Federation | deck  |      7,984 / 4,584 / 2,896 |         467,760 |      11 |
+| [MTT · Multi Troop Transport](ground/mtt/README.md) | Trade Federation | deck  |      7,508 / 6,606 / 4,927 |         547,512 |      11 |

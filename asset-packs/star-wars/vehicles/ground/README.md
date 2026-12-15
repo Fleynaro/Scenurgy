@@ -2,4 +2,4 @@
 
 [Star Wars ground vehicles](../README.md)
 
-The [MTT](mtt/README.md) is an independently editable static vehicle. It can be inspected by itself or placed in a hangar scene without becoming part of the room geometry recipe.
+The [MTT](mtt/README.md) is an independently editable vehicle with a hinged cover and a sliding loading tray in Models. Hangar scenes use its parked, static deck placement.

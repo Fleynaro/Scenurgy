@@ -1,6 +1,12 @@
 import { identity } from "../../../shared/deck-vehicle/identity";
 /** Catalog-only declarations. Loading the pack must not eagerly tessellate a vehicle. */
 export const transport = identity("mtt", {
+  hinge: "Hatch bearing",
+  tray: "Loading platform",
+  cradle: "Loading guide rail",
+  throat: "Cargo recess",
+  stop: "Limit stop",
+  socket: "Panel fastener",
   bridge: "Dorsal housing",
   brow: "Upper brow",
   hatch: "Inclined front hatch",

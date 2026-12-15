@@ -1,201 +1,194 @@
-import type { Vec3 } from "@scenurgy/contracts";
-import { curve, side, shift, top, Y, Z, type Frame } from "../../../shared/deck-vehicle/skin";
-import { panel, type Kit } from "./sections";
+import { chart, sides, type Kit, type Quality, type Survey } from "./sections";
+type Printer = ReturnType<typeof chart>;
 
-/** @param m - Nominal hull. @param f - Flat top or chamfer tangent plane.
- * @param id - Stable address of one individual dark circular vent.
- * @param r - Radius constrained by both slot spacing and roof width.
- * These are closed surface reliefs, not actual openings into an interior. */
-function vent(m: Kit, f: Frame, id: string, r: number) {
-  m.partId(id, "porthole");
-  const n = m.lod === 0 ? 12 : m.lod === 1 ? 8 : 6;
-  if (m.lod < 2) m.ring("detail", f, [r * 1.17, r * 1.17, 0.006], [r, r, 0.041], n);
-  m.disc("joint", f, r, 0.042, n);
+/** The two slotted banks continue over the bevel, unlike a box stuck on
+ * the centreline. Each has a trim flange, a dark return and finer blades. */
+function vents(m: Kit, ref: Survey, fine: boolean) {
+  const roof = chart(
+    ref,
+    1,
+    1,
+    (key) => key === "hull.spine" || key.endsWith(".fairing") || key.endsWith(".skirt"),
+  );
+  const n = m.p.spineVents,
+    step = 6.65 / Math.max(1, n);
+  for (const [k, id] of sides) {
+    for (let j = 0; j < n; j++) {
+      const z = -12.84 + (j + 0.5) * step;
+      for (const [bank, station] of [
+        ["upper", 1.26],
+        ["lower", 3.42],
+      ] as const) {
+        m.partId("hull.spine." + id + "." + String(j) + "." + bank, "grille");
+        const x = k * station;
+        if (m.lod < 2) roof(m, "strut", [x, z], [1.08, 0.69 * step], 0.022);
+        roof(m, "joint", [x, z], [0.91, 0.58 * step], 0.038);
+        if (fine)
+          for (const t of [-0.17, 0, 0.17])
+            roof(m, "detail", [x, z + t * step], [0.88, 0.063 * step], 0.054);
+      }
+    }
+    if (!fine) continue;
+    m.partId("hull.spine." + id + ".border", "seam");
+    roof(m, "trim", [k * 2.32, -9.52], [0.07, 7.43]);
+    for (let j = 0; j < 5; j++)
+      roof(m, "gloss", [k * 2.32, -12.6 + 1.56 * j], [0.088, 0.16], 0.029);
+  }
 }
 
-/** @param m - Nominal vehicle. @param k - Hull side.
- * @param level - Side of the raised spine, measured above the deck.
- * The two recessed groups each contain a repeated run of small
- * rectangular wells. Their size follows cell count, and their IDs do
- * not depend on the material batching or on triangles at a given LOD. */
-function slots(m: Kit, k: number, level: number) {
-  const p = m.p,
-    id = (k < 0 ? "port" : "starboard") + ".skirt";
-  const y = level - p.recessHeight / 2 - 0.102;
-  m.partId(id + ".recess", "grille");
-  const f = side([k * 3.803, y, 0], k);
-  for (const [row, z] of [-12.83, -7.1].entries()) {
-    const name = id + ".vent." + String(row),
-      center = shift(f, z, 0);
-    m.partId(name, "grille");
-    m.box([k * 3.776, y, z], [0.156, p.recessHeight + 0.134, 4.46], "inset");
-    m.patch("detail", center, 4.32, p.recessHeight, 0.056);
-    const pitch = 4.15 / p.grilleCount;
-    for (let j = 0; j < p.grilleCount; j++) {
-      const slot = shift(center, (j + 0.5 - p.grilleCount / 2) * pitch, 0, 0.07);
-      m.partId(name + "." + String(j), "case");
-      if (m.lod === 0) m.patch("trim", slot, pitch * 0.852, p.recessHeight * 0.89);
-      m.patch("joint", slot, pitch * 0.67, p.recessHeight * 0.73, 0.014);
-      if (m.lod === 0)
-        m.patch(
-          "inset",
-          shift(slot, -pitch * 0.17, 0),
-          pitch * 0.086,
-          p.recessHeight * 0.53,
-          0.022,
-        );
+/** Inset inspection blocks on the long cheek above the articulated
+ * belly runners. The number of panels scales, not the physical span. */
+function access(m: Kit, id: string, paint: Printer, fine: boolean) {
+  const { p } = m;
+  m.partId(id + ".band", "rib");
+  paint(m, "trim", [p.seamZ, 5.17], [p.seamWidth, 4.72]);
+  if (m.lod === 2) return;
+  paint(m, "strut", [p.seamZ - p.seamWidth * 0.4, 5.17], [p.seamWidth * 0.071, 4.72], 0.029);
+  const dx = 2.25 / p.sideColumns,
+    dy = 1.36 / p.sideRows;
+  for (let i = 0; i < p.sideColumns; i++)
+    for (let j = 0; j < p.sideRows; j++) {
+      m.partId(id + ".panel." + String(i) + "." + String(j), "latch");
+      const x = -2.54 + dx * (i + 0.5),
+        y = 4.56 + dy * (j + 0.5);
+      paint(m, "inset", [x, y], [0.8 * dx, 0.76 * dy]);
+      if (fine) paint(m, "strut", [x, y + 0.19 * dy], [0.48 * dx, 0.09 * dy], 0.029);
+    }
+  for (let j = 0; j < p.sensorCount; j++) {
+    const x = 3.12 + ((j + 0.5) * 4.24) / p.sensorCount;
+    m.partId(id + ".porthole." + String(j), "porthole");
+    paint(m, "strut", [x, 6.84], [0.37, 0.29], 0.038);
+    paint(m, "window", [x, 6.84], [0.26, 0.18], 0.052);
+  }
+}
+
+/** Broad continuous side panels step over the original hard folds.
+ * The central stripe and window row are intentionally cut out of this
+ * drawing so the old sliders remain independent, including at max width.
+ * @param m - Active writer. @param id - Side. @param paint - Side projector.
+ * @param fine - Edge clips and seals are only worthwhile up close. */
+function platingCourses(m: Kit, id: string, paint: Printer, fine: boolean) {
+  if (m.lod === 2) return;
+  const p = m.p;
+  // Preserve a margin on either side of the movable service band.
+  const before = p.seamZ - p.seamWidth * 0.5 - 0.13,
+    after = p.seamZ + p.seamWidth * 0.5 + 0.13;
+  for (const [name, left, right] of [
+    ["waist", -0.08, before],
+    ["prow", after, 9.32],
+  ] as const) {
+    const wide = right - left;
+    const mid = (left + right) / 2;
+    m.partId(id + ".joint." + name, "seam");
+    paint(m, "detail", [mid, 6.29], [wide, 0.058], 0.016);
+    paint(m, "detail", [mid, 4.03], [wide, 0.044], 0.016);
+    const cells = name === "waist" ? Math.ceil(p.panelCount * 0.33) : Math.ceil(wide / 2.45);
+    for (let j = 0; j < cells; j++) {
+      const step = wide / cells;
+      const z = left + step * (j + 0.5);
+      m.partId(id + ".joint." + name + "." + String(j), "panel");
+      paint(m, "detail", [z - step * 0.5, 5.16], [0.036, 2.19], 0.018);
+      if (fine) {
+        paint(m, "strut", [z - step * 0.5 + 0.043, 5.16], [0.014, 2.16], 0.021);
+        paint(m, "trim", [z - 0.22 * step, 4.23], [0.24 * step, 0.098], 0.018);
+        paint(m, "gloss", [z - 0.22 * step, 4.25], [0.155 * step, 0.033], 0.029);
+        for (const y of [4.19, 6.14])
+          paint(m, "inset", [z + step * 0.35, y], [0.061, 0.065], 0.018);
+      }
     }
   }
-  for (const j of [0, 1]) {
-    m.partId(id + ".light." + String(j), "eye");
-    panel(
-      m,
-      side([k * 3.824, y - p.recessHeight / 2 - 0.392, -13.99 + 2.12 * j], k),
-      1.45,
-      0.504,
-      0.029,
-      "light",
+  // Separate maintenance recess on the lower level, below the hatch.
+  m.partId(id + ".joint.fender", "latch");
+  paint(m, "detail", [8.89, 3.59], [1.29, 0.45], 0.019);
+  if (fine)
+    for (let j = 0; j < 5; j++) paint(m, "inset", [8.47 + 0.21 * j, 3.59], [0.076, 0.35], 0.031);
+}
+
+/** Port/starboard service panels share a drawing but keep separate IDs.
+ * Neither the spacing nor the natural rake is guessed after deformation. */
+function skirt(m: Kit, id: string, paint: Printer, quality: Quality) {
+  const { p } = m;
+  const detail = m.lod === 0 && quality !== "eco";
+  for (let j = 0; j < p.lightCount; j++) {
+    m.partId(id + ".signal." + String(j), "eye");
+    const z = -13.12 + 1.36 * j;
+    paint(m, "joint", [z, 3.43], [0.96, 0.24], 0.031);
+    paint(m, "light", [z, 3.43], [0.85, 0.13], 0.046);
+  }
+  const cells = m.lod === 2 ? 2 : p.grilleCount;
+  for (const [j, z] of [-12.36, -7.4].entries()) {
+    m.partId(id + ".skirt.vent." + String(j), "frame");
+    paint(m, "trim", [z, 4.25], [3.14, p.recessHeight + 0.18], 0.028);
+    for (let i = 0; i < cells; i++) {
+      m.partId(id + ".skirt.vent." + String(j) + "." + String(i), "grille");
+      const x = z - 1.48 + ((i + 0.5) * 2.96) / cells;
+      paint(m, "joint", [x, 4.25], [2.49 / cells, p.recessHeight], 0.042);
+      if (detail)
+        paint(m, "strut", [x, 4.25 + p.recessHeight * 0.36], [2.43 / cells, 0.037], 0.057);
+    }
+  }
+  if (m.lod === 2) return;
+  m.partId(id + ".skirt.welt", "seam");
+  paint(m, "detail", [-6.64, 2.53], [14.11, 0.125]);
+  for (let j = 0; j < p.panelCount; j++) {
+    const z = -13.96 + ((j + 0.5) * 14.63) / p.panelCount;
+    m.partId(id + ".skirt.seam." + String(j), "seam");
+    paint(m, "trim", [z, 3.53], [0.055, 2.94], 0.021);
+    if (detail) {
+      paint(m, "strut", [z + 0.135, 2.36], [0.115, 0.56], 0.023);
+      paint(m, "inset", [z + 0.135, 2.36], [0.054, 0.36], 0.039);
+    }
+    if (quality === "ultra" && m.lod === 0) {
+      m.partId(id + ".skirt.bolts." + String(j), "socket");
+      for (let i = 0; i < 5; i++)
+        paint(m, "gloss", [z + 0.094, 2.78 + 0.21 * i], [0.052, 0.055], 0.062);
+    }
+  }
+}
+
+/** @param m - Active pass. @param ref - Fully fitted shell.
+ * @param quality - Geometry cost independent of texture and distance. */
+export function plating(m: Kit, ref: Survey, quality: Quality) {
+  const fine = m.lod === 0 && (quality === "high" || quality === "ultra");
+  vents(m, ref, fine);
+  const bridge = chart(ref, 2, 1, (k) => k === "tower.crest" || k === "tower" || k === "nose");
+  m.partId("tower.visor", "slit");
+  bridge(m, "joint", [0, 8.86], [2.76, m.p.visorHeight + 0.125]);
+  bridge(m, "window", [0, 8.86], [2.51, m.p.visorHeight], 0.033);
+  for (const [k, id] of sides) {
+    const side = chart(
+      ref,
+      0,
+      k,
+      (name) =>
+        name === "hull.stern" ||
+        name === "tower" ||
+        name === "tower.crest" ||
+        name === id + ".fairing" ||
+        name === id + ".skirt" ||
+        name === id + ".cheek" ||
+        name === "nose",
     );
-  }
-}
-
-/** @param m - Vehicle. A taller, flatter roof behind the rounded fore
- * housing is distinct from the two skirts. The service banks now follow
- * precisely the same planes as the spine's broad top and bevels. */
-export function spine(m: Kit) {
-  const { p } = m,
-    h = p.standHeight,
-    low = h + p.skirtRise - 0.33;
-  const shoulder = h + p.skirtRise + 0.912 + p.recessHeight;
-  const roof = shoulder + p.spineRise;
-  const w = 3.806,
-    t = 2.33;
-  // Each cross-section specifies Z, half-width, chamfer start height,
-  // half-width of the top and top height. Outermost side walls tuck
-  // through the deck stamping and run forward into the taller tower.
-  const rings = [
-    [-15.88, 3.3, shoulder - 0.42, 1.99, roof - 0.67],
-    [-15.17, w, shoulder, t, roof],
-    [-4.37, w, shoulder, t, roof],
-    [-3.29, w, shoulder, t, roof],
-    [-2.64, w, shoulder, t, roof],
-    [-0.08, 3.716, shoulder, 2.09, roof + 0.023],
-  ] as const;
-  const point = (s: (typeof rings)[number], k: number, corner: number): Vec3 => [
-    k * (corner === 2 ? s[3] : s[1]),
-    corner === 2 ? s[4] : corner === 1 ? s[2] : low,
-    s[0],
-  ];
-  m.partId("hull.spine", "shell");
-  for (const [i, b] of rings.entries()) {
-    const a = rings[i - 1];
-    if (a) {
-      const metal = i === 4 ? "trim" : i === 1 ? "detail" : "shell";
-      for (const k of [-1, 1])
-        for (const j of [0, 1]) {
-          m.face(
-            metal,
-            [k, j, 0],
-            point(a, k, j),
-            point(a, k, j + 1),
-            point(b, k, j + 1),
-            point(b, k, j),
-          );
-        }
-      m.face(metal, Y, point(a, -1, 2), point(a, 1, 2), point(b, 1, 2), point(b, -1, 2));
-    }
-    if (i === 0 || i === rings.length - 1) {
-      for (const j of [0, 1])
-        m.face(
-          j === 0 ? "trim" : "detail",
-          [0, 0, i === 0 ? -1 : 1],
-          point(b, -1, j),
-          point(b, 1, j),
-          point(b, 1, j + 1),
-          point(b, -1, j + 1),
-        );
-    }
-  }
-  m.box([0, (roof + low) / 2, -7.81], [2 * t, roof - low, 15.51], null, true);
-  m.box([0, (shoulder + low) / 2, -7.81], [2 * w, shoulder - low, 15.51], null, true);
-  const width = w - t,
-    d = Math.hypot(width, p.spineRise);
-  for (const k of [-1, 1]) {
-    const id = k < 0 ? "port" : "starboard";
-    const flat = top([k * 1.291, roof, -7.34]);
-    const bevel: Frame = {
-      o: [(k * (w + t)) / 2, (roof + shoulder) / 2, -7.34],
-      u: Z,
-      v: [(-k * width) / d, p.spineRise / d, 0],
-      n: [(k * p.spineRise) / d, width / d, 0],
-    };
-    for (let j = 0; j < p.spineVents; j++) {
-      const pitch = 5.145 / p.spineVents,
-        offset = (j + 0.5 - p.spineVents / 2) * pitch;
-      const r = Math.min(0.443, pitch * 0.376);
-      const index = "hull.spine." + id + "." + String(j);
-      vent(m, shift(flat, 0, offset - 0.14), index + ".upper", r);
-      vent(m, shift(bevel, offset + 0.38, 0), index + ".lower", r);
-    }
-    // Two worn edges over the real shoulder bevel and dark service
-    // bands echo the fluted cover farther up the transport. At far
-    // distance only the broad pressed-metal recess survives.
-    m.partId("hull.spine." + id + ".band", "rib");
-    m.patch("inset", shift(bevel, 4.37, 0), 0.519, d, 0.019);
-    if (m.lod !== 2) {
-      m.patch("strut", shift(bevel, 4.056, 0), 0.066, d, 0.017);
-      m.patch("detail", shift(bevel, -4.033, 0), 0.06, d, 0.015);
-      m.patch("trim", shift(flat, 0, -4.033), 2.058, 0.062, 0.015);
-    }
-    slots(m, k, shoulder);
-  }
-}
-
-/** @param m - Nominal vehicle. @param start - Start Z of crest band.
- * @param end - End Z of band. @param high - Unclipped top of the housing.
- * The near-black fluted strip follows the rounded superelliptic crest
- * instead of a flat grille floating in front of its curved cheeks. */
-export function straps(m: Kit, start: number, end: number, high: number) {
-  const p = m.p,
-    H = p.standHeight;
-  const w = p.crestWidth / 2 + 0.074,
-    r = (high + 0.023 - 7.1) / 2;
-  // Keep this small panel within the straight portion of the crest.
-  const sections = m.lod === 0 ? 12 : m.lod === 1 ? 7 : 4;
-  for (const k of [-1, 1]) {
-    const id = k < 0 ? "port" : "starboard";
-    m.partId("tower.crest." + id, "grille");
-    const at = (a: number, z: number, proud = 0): Vec3 => [
-      k * (w + proud) * curve(Math.cos(a), p.crestRound),
-      H + 7.1 + r + r * curve(Math.sin(a), p.crestRound),
-      z,
-    ];
-    const left = start + (end - start) * 0.041,
-      right = end - (end - start) * 0.041;
-    for (let j = 0; j < sections; j++) {
-      const a = -0.51 + (1.12 * j) / sections,
-        b = -0.51 + (1.12 * (j + 1)) / sections;
-      m.face(
-        j % 2 === 0 ? "dark" : "joint",
-        [k, Math.sin(a), 0],
-        at(a, left),
-        at(b, left),
-        at(b, right),
-        at(a, right),
+    access(m, id, side, fine);
+    skirt(m, id, side, quality);
+    platingCourses(m, id, side, fine);
+    m.partId("tower.visor." + id, "frame");
+    bridge(m, "strut", [k * 0.65, 8.86], [0.074, m.p.visorHeight + 0.125], 0.05);
+    if (m.lod === 2) continue;
+    for (let j = 0; j < m.p.cheekGrille; j++) {
+      m.partId(id + ".cheek.blade." + String(j), "grille");
+      side(
+        m,
+        "joint",
+        [10.6 + (1.28 * (j + 0.5)) / m.p.cheekGrille, 2.37],
+        [0.74 / m.p.cheekGrille, 0.6],
+        0.023,
       );
     }
-    m.partId(id + ".strap", "grille");
-    const base = side([k * 3.866, H + 5.621, p.seamZ], k);
-    m.patch("inset", base, p.seamWidth * 0.97, 3.868, 0.008);
-    m.patch("joint", base, p.seamWidth * 0.86, 3.745, 0.021);
-    for (let i = 0; i < sections; i++) {
-      m.patch(
-        "dark",
-        shift(base, 0, 3.64 * ((i + 0.5) / sections - 0.5)),
-        p.seamWidth * 0.81,
-        1.74 / sections,
-        0.04,
-      );
-    }
+    // Slender cap comb and maintenance stencil, following the curved roof.
+    m.partId("tower.crest." + id, "seam");
+    for (let i = 0; i < 5; i++) side(m, "detail", [0.47 + 1.84 * i, 9.45], [0.054, 1.9]);
+    side(m, "trim", [3.6, 8.72], [9.69, 0.12]);
+    if (fine) for (let j = 0; j < 9; j++) side(m, "inset", [0.67 + 0.275 * j, 9.22], [0.156, 0.44]);
   }
 }
