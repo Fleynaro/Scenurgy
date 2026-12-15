@@ -18,7 +18,7 @@ import waitingSeats from "./waiting-seats";
 import cycleRack from "./cycle-rack";
 import litterBin from "./litter-bin";
 import directionPost from "./direction-post";
-import trafficSign from "./traffic-sign";
+import trafficSign, { currentTrafficSign } from "./traffic-sign";
 import trafficSignal from "./traffic-signal";
 export { trafficSignalState, type SignalPhase } from "./traffic-signal/state";
 export { curbMount, type StreetFrame } from "./construction/frame";
@@ -29,7 +29,8 @@ const street12 = [...street11, waitingSeats, cycleRack, litterBin, directionPost
 const street13 = [...street12, trafficSign, trafficSignal];
 const street14 = [...street13, fillingStation, advertisingBoard, towerCrane, parkTable];
 const street15 = [...street14, beach];
-export const fixtures = [...street15, tramDepot];
+const street16 = [...street15, tramDepot];
+export const fixtures = street16.map((f) => (f === trafficSign ? currentTrafficSign : f));
 /** @param version - SDK edition, not a branch or mutable lock.
  * @param members - Installed providers. @param vocabulary - Exact stable
  * part-role order for this edition. Keep v1.0.0 byte-for-byte replayable. */
@@ -74,7 +75,7 @@ function edition(
 /** Hosts control installation, residency and world placement. Each retained
  * edition links its original operations, never an alias to a newer catalog. */
 export const streetscape = {
-  current: edition("1.6.0", fixtures, roles, stock),
+  current: edition("1.7.0", fixtures, roles, stock),
   retained: [
     edition(
       "1.0.0",
@@ -105,6 +106,7 @@ export const streetscape = {
     edition("1.3.0", street13, roles, stock),
     edition("1.4.0", street14, roles, stock),
     edition("1.5.0", street15, roles, stock),
+    edition("1.6.0", street16, roles, stock),
   ],
 } satisfies AssetProviderPack;
 export const streetscapeManifest = streetscape.current.manifest;

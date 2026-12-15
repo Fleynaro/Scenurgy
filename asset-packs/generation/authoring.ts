@@ -16,3 +16,4 @@ export type {
 export { LIMITS, PAGE_SIZE, owner, pageBounds, sectorBounds, apronBounds } from "./core/geometry";
 export { validateMap } from "./core/admission";
 export { featureWidth } from "./core/spatial";
+export { REGIONAL_STYLES, type RegionalStyle } from "./regions";

@@ -14,11 +14,13 @@ import { growthPresets } from "./presets";
 import { treeAtlas, treeCutoff } from "./atlas";
 import { treeGeometry, treeLevels } from "./build";
 import type { GrowthLevel } from "./build";
+import { projectTreeSeason, type TreeSeason } from "./season";
 
 /** @param shape - Editable morphology, independent of camera placement.
  * @param level - Requested provider detail.
  * @param atlasSide - Existing 256px woodland or 512px inspection atlas.
  * @param requested - Transient inspection geometry, independent of leaf map size.
+ * @param season - Optional reversible foliage and snow projection.
  * @returns A fresh, transferable
  * projection of the same SDK ranges and UV charts used for woodland stock. */
 export function treeModel(
@@ -26,13 +28,14 @@ export function treeModel(
   level: GrowthLevel,
   atlasSide: 256 | 512 = 512,
   requested?: GalleryGeometryQuality,
+  season?: TreeSeason,
 ): GalleryModel {
   const p = growth(shape);
   const quality = inspectionQuality(level, requested ?? "standard");
   const g = treeGeometry(p, level, quality);
   if (g.mapping.kind !== "uv0" || !g.colors) throw Error("Missing bark and leaf chart");
   const { side, pixels } = treeAtlas(p, atlasSide);
-  return {
+  const base: GalleryModel = {
     meshes: [
       {
         part: "tree",
@@ -64,6 +67,7 @@ export function treeModel(
       Seed: p.seed,
     },
   };
+  return season ? projectTreeSeason(base, p, season) : base;
 }
 
 /** A provider discovered like the rest of Nature. No species discriminator

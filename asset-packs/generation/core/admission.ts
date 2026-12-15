@@ -11,6 +11,7 @@ import type {
   XZ,
 } from "../contracts";
 import { LIMITS } from "./geometry";
+import { REGIONAL_STYLES } from "../regions";
 
 type Obj = Record<string, unknown>;
 type PointMM = Readonly<{ x: bigint; z: bigint }>;
@@ -37,15 +38,20 @@ const AXES = [
   "royal",
   "scifi",
   "cost",
+  "centrality",
   "density",
   "warmth",
   "snow",
+  "winter",
+  "roadWear",
+  "wetness",
   "urbanDetail",
   "urbanSpread",
   "urbanRelief",
   "cultivation",
   "plantCover",
 ];
+const REGIONS = REGIONAL_STYLES.map((style) => style.id);
 const LEGAL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/u;
 const LEGAL_CONTROL = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 
@@ -142,10 +148,12 @@ function values(value: unknown, source: string): Values {
 
 function context(value: unknown, source?: string): Context {
   const o = plain(value, "context", source);
-  keys(o, ["era", "tradition", ...AXES], source);
+  keys(o, ["era", "region", "tradition", ...AXES], source);
   const entries: [string, string | number][] = [];
   if (o.era !== undefined)
     entries.push(["era", select(o.era, ["medieval", "modern", "scifi"], "era", source)]);
+  if (o.region !== undefined)
+    entries.push(["region", select(o.region, REGIONS, "region", source)]);
   if (o.tradition !== undefined)
     entries.push([
       "tradition",

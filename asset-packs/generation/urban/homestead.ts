@@ -1,3 +1,4 @@
+import { cottage } from "./regional";
 import { orchardTree, berryBush } from "./grove";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
@@ -61,10 +62,11 @@ export function houseDepth(seed: number, id: string, depth: number) {
 /** @param lot - Approved, freely accessible frontage.
  * @param seed - Global drawing seed.
  * @param step - Common finished grade.
+ * @param local - Optional timber residence nominated for this private plot.
  * @returns A buildable detached garden home or no override on a shallow,
  * inaccessible, historic or urban plot. Keep the primary pivot unchanged
  * so even a garage across a page boundary belongs to its original owner. */
-export function homestead(lot: Parcel, seed: number, step: number): Slot[] | undefined {
+export function homestead(lot: Parcel, seed: number, step: number, local?: Kind): Slot[] | undefined {
   const { id, at, yaw, width, depth, context, verge, kerbReach } = lot;
   if (
     lot.village ||
@@ -99,7 +101,9 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
   // The native builder pivots on the main volume, not the asymmetric
   // envelope. Reserve the full wing plus 55 cm on either side for eaves.
   const wing = width >= 21 && pick("bay") > 0.5 ? 4.1 : 3.65;
-  const garage = width >= 9 + 2 * (wing + 0.55) && pick("garage") < 0.83;
+  const timber = !lot.bench && local?.classId === "house" && !!local.providerId;
+  const finishes = cottage(lot, seed);
+  const garage = !timber && width >= 9 + 2 * (wing + 0.55) && pick("garage") < 0.83;
   const hand = pick("hand") < 0.5 ? -1 : 1;
   const maxWidth = Math.min(15.2, width - 2 * (garage ? wing + 0.55 : 1.35));
   const main = Math.floor(90 + 10 * (maxWidth - 9) * (0.28 + 0.72 * pick("span"))) / 10;
@@ -131,6 +135,8 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       shutters: modern ? 0 : pick("shutter") ** 2,
       dormer: modern || warm ? 0 : pick("attic"),
       plinth: 0.12 + 0.24 * pick("base"),
+      ...finishes,
+      ...(finishes && { mediterranean: 0 }),
       annex: garage ? (warm && pick("cover") < 0.4 ? "carport" : "garage") : "none",
       annexSide: hand === 1 ? "right" : "left",
       annexWidth: wing,
@@ -138,8 +144,19 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       annexPitch: modern ? 0 : 0.24,
     },
   };
+  // Snow is a separate seasonal pass on the common house. Its pigment
+  // must be free to change, not treated as an author's exact paint pin:
+  // otherwise a settled snowfall could silently evict this whole lease.
+  if (finishes && context.snow && house.params) {
+    const pins = { ...house.params };
+    delete pins.roofColour;
+    house.params = pins;
+  }
   const slots: Slot[] = [
-    { id, at, width, depth, options: [house], step, ...(lot.bench && { y: lot.bench.deck }) },
+    { id, at, width, depth,
+      options: timber
+        ? [{ ...local, params: { ...local.params, depth: length, doorPosition: 0.5 } }, house]
+        : [house], step, ...(lot.bench && { y: lot.bench.deck }) },
     {
       id: id + ":paving",
       at: offset(at, yaw, 0, apron / 2),
@@ -214,7 +231,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       },
     ]);
   }
-  const fenced = pick("edge") < detail * (warm ? 0.73 : 0.48);
+  const fenced = pick("edge") < detail * (finishes ? 0.88 : warm ? 0.73 : 0.48);
   for (const s of [-1, 1]) {
     const tag = s < 0 ? "west" : "east";
     const inner = halfPath + 0.09;

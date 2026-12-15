@@ -15,6 +15,7 @@ import { skylineRecipe } from "../resolver/buildings";
 import type { RequiredPlan } from "./placements";
 import type { portraits } from "../resolver/vegetation";
 import { inBounds, owner, PAGE_SIZE, pageBounds } from "./geometry";
+import { treeSeasonContext } from "./season";
 
 /** @param input - Aligned 2x2 survey and the ordinary placement exclusions.
  * @param surface - The foreground land kernel. @param required - Once-per-map
@@ -88,7 +89,12 @@ export function horizon(
       signal?.throwIfAborted();
       for (const option of options) {
         if (option.classId === "tree") {
-          const tree = crowns(option.seed, option.context?.warmth, option.params);
+          const tree = crowns(
+            option.seed,
+            option.context?.warmth,
+            option.params,
+            treeSeasonContext(option.context),
+          );
           if (tree.width <= slot.width * 0.5 + 0.0001 && tree.depth <= slot.depth * 0.5 + 0.0001)
             batch(slot.at).tree(
               slot.id,
@@ -123,7 +129,7 @@ export function horizon(
       id,
       { ...p, y: surface.groundAt(p) },
       site.yaw,
-      crowns(site.seed, context.warmth),
+      crowns(site.seed, context.warmth, undefined, treeSeasonContext(context)),
     );
   }
   // Both representations use the same strand invitations and exclusions.
@@ -140,7 +146,7 @@ export function horizon(
           id,
           { ...p, y: surface.groundAt(p) },
           yaw,
-          crowns(seed, context.warmth, params),
+          crowns(seed, context.warmth, params, treeSeasonContext(context)),
         );
       else if (Number(params.shades) > 0) shades.push(site);
     }

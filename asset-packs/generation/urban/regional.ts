@@ -1,0 +1,155 @@
+import { privateHousePins } from "@scenurgy/russia-pack/urban/parameters";
+import type { Context, PageInput, VectorMap } from "../contracts";
+import { dice } from "../core/geometry";
+import { regionalOffer } from "../resolver/regional";
+import type { Parcel } from "./frontage";
+import type { Kind } from "./pockets";
+import { collectorWidth } from "./interchange";
+
+/** A policy nominates an envelope, not an asset or a palette. Generic
+ * zoning remains the fit fallback and owns all preserved civic programmes. */
+type DistrictPolicy = {
+  stock: (lot: Parcel, seed: number) => Kind | undefined;
+  cottage?: typeof privateHousePins;
+  playPairs?: boolean;
+};
+
+/**
+ * @param lot - Ground-tested frontage, including both banks of a block address.
+ * @param seed - Drawing seed, unrelated to camera, owner, or candidate order.
+ * @returns A programme for an ordinary serviced site, never an obligation.
+ *
+ * Nearby addresses were often built together. Pick the main housing campaign
+ * for both banks of two consecutive blocks, then let individual plots opt
+ * out. Changing the lot's finish must not re-roll its neighbours. Wealth
+ * biases renewal; location favours a retained older centre independently.
+ */
+function microdistrict(lot: Parcel, seed: number): Kind | undefined {
+  const { id, block, corridor, density, width, depth, centerScore: core, urbanity } = lot;
+  const draw = (key: string) => dice(seed, id + ":plot:" + key);
+  const sector = (key: string) =>
+    dice(seed, JSON.stringify([corridor, Math.floor(block / 2), key]));
+  const cost = lot.context.cost ?? 0.28 + 0.42 * sector("investment");
+  const main = lot.roadWidth >= collectorWidth;
+  const corner = lot.station === 0 || lot.station + 1 === lot.count;
+  // A market ribbon owns its pair of street thresholds, and a graded
+  // terrace accepts only the residence whose foundations it surveyed.
+  if (lot.ribbon || lot.bench || lot.green || lot.bank || lot.exposed) return;
+  if (lot.village || density <= 0.53 || urbanity < 0.59) {
+    if (lot.court) return;
+    if (width >= 12 && depth >= 15 && draw("timber") < 0.65 - 0.41 * cost)
+      return regionalOffer("timber-home");
+    // Leave corner services where the zoner put them; no detached
+    // residence between two transit platforms.
+    return;
+  }
+  if (!lot.kerbReach && !lot.returns.length && !lot.courtLink) return;
+  if (width < 15 || depth < 16) return;
+
+  const frontage = !lot.court && !!lot.kerbReach;
+  const inflection = 0.67 * core + 0.33 * cost;
+  const sale = draw("programme");
+  const renovated = 0.08 + cost * (0.25 + 0.19 * core);
+  if (frontage && core >= 0.46 && width >= 22 && depth >= 20) {
+    // An occasional small parish compound on the public edge, not a
+    // cathedral per block. Drawn landmarks have priority over this lease.
+    if (main && corner && depth >= 24 && sale < 0.055 * core)
+      return regionalOffer("parish");
+    if (sale < 0.07 + 0.32 * core ** 2 + 0.12 * (lot.context.gothic ?? 0))
+      return regionalOffer("historic-row");
+    if (sale < (main ? 0.85 : 0.64) * inflection)
+      return regionalOffer("civic");
+  }
+  const updated = draw("renewal");
+  if (frontage && updated < 0.07 + 0.39 * inflection ** 2 + 0.16 * cost && width >= 19)
+    return regionalOffer("masonry-block");
+  // Keep new mixed-use residences and workplaces in the common pack.
+  // Off-centre inexpensive wards keep a strong majority of older housing
+  // even if a tall commercial building could physically fit the ground.
+  if (updated > 1 - renovated && width >= 21 && depth >= 18)
+    return {
+      classId: "apartment",
+      params: {
+        floors: 5 + Math.floor((4 + 12 * density * core) * draw("storeys")),
+        footprint: "bar",
+        taper: 0,
+        twist: 0,
+        modern: 0.91,
+        roof: "flat",
+      },
+    };
+
+  const series = draw("independent") < 0.22 ? draw("series") : sector("series");
+  const elevator = 0.16 + 0.23 * density + 0.19 * cost + (main ? 0.09 : 0);
+  return regionalOffer(series < elevator && depth >= 17 ? "lift-slab" : "walk-up");
+}
+
+const policies: Partial<Record<NonNullable<Context["region"]>, DistrictPolicy>> = {
+  russia: { stock: microdistrict, cottage: privateHousePins, playPairs: true },
+};
+
+/** @param lot - Final site, not the road or closest worker.
+ * @param seed - Stable revision seed. @returns An optional first choice.
+ * An omitted era is the existing contemporary world; never infer this
+ * stock on deliberately historic or science-fiction ground. */
+export function localProgramme(lot: Parcel, seed: number): Kind | undefined {
+  return regionalStock(lot.context)?.stock(lot, seed);
+}
+
+/** @param c - Effective address after area masks and local overrides.
+ * @returns A present-day programme, never an implicit period conversion. */
+export function regionalStock(c: Context) {
+  return (c.era === "modern" || c.era === undefined) && c.region !== undefined
+    ? policies[c.region] : undefined;
+}
+
+// Non-regional maps keep their exact old path, even on a page seam where
+// asking for an extra address could itself report an unrelated conflict.
+const localMaps = new WeakMap<VectorMap, boolean>();
+/** @param lot - Planned street slot. @param input - This revision only.
+ * @returns The occupied address if a neighbouring area could override it. */
+export function attributedSite(lot: Parcel, input: PageInput) {
+  const map = input.map;
+  let active = localMaps.get(map);
+  if (active === undefined) {
+    const declared = (c?: Context) => !!c && (!!c.region || c.centrality !== undefined);
+    active = declared(map.context) || map.features.some((f) => declared(f.context));
+    localMaps.set(map, active);
+  }
+  return active ? regionalSite(lot, input.contextAt(lot.at), map.seed) : lot;
+}
+
+/** @param lot - Street frontage with reservation geometry kept intact.
+ * @param site - Address beneath the building, not its nearest junction.
+ * @param seed - Global revision. @returns Site-local service gradient.
+ * A dedicated core of zero is not "missing". Old low-rise pockets follow
+ * stable corridor blocks, never an independent lottery per parcel.
+ * Do not reduce an authored dense interior or turn an exposed ramp into
+ * a detached driveway. Local use intensity does not move the roads. */
+export function regionalSite(lot: Parcel, site: Context, seed: number): Parcel {
+  if (site.era !== undefined && site.era !== "modern")
+    return lot.context.region && lot.context.era !== "medieval" ? { ...lot, context: site } : lot;
+  if (!site.region && !lot.context.region && site.centrality === undefined) return lot;
+  const core = site.centrality ?? lot.centerScore;
+  const intensity = site.density ?? lot.density;
+  const edge = lot.urbanity < 0.75 || core < 0.15;
+  const district = dice(seed, JSON.stringify([lot.corridor, Math.floor(lot.block / 2), "garden-lanes"]));
+  const pockets = !lot.court && !lot.exposed && lot.roadWidth < collectorWidth &&
+    core < 0.49 && regionalStock(site)?.cottage &&
+    (edge || (intensity < 0.75 && district < (0.49 - core) * 0.58));
+  const low = pockets && (!edge || district < (lot.urbanity < 0.75 ? 0.85 : 0.29));
+  return {
+    ...lot, context: site, centerScore: core,
+    density: low ? Math.min(intensity, 0.47) : intensity,
+  };
+}
+
+/** @param lot - Serviced and site-tested private plot.
+ * @param seed - Drawing seed. @returns A sparse dwelling palette only;
+ * the footprint, gate, porch and garage still use the shared parcel survey. */
+export function cottage(lot: Parcel, seed: number) {
+  const recipe = regionalStock(lot.context)?.cottage;
+  if (!recipe) return;
+  const salt = Math.floor(dice(seed, lot.id + ":country-house") * 0xffffffff);
+  return recipe(lot.context, salt);
+}

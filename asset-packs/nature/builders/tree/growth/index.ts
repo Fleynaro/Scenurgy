@@ -17,3 +17,5 @@ export {
   treeCovered,
 } from "./forest";
 export { treePortrait } from "./skyline";
+export { projectTreeSeason, treeSeason } from "./season";
+export type { TreeSeason, TreeSeasonSample } from "./season";

@@ -13,6 +13,7 @@ Sealed window panes use the [same aperture projection](../buildings/surface.ts) 
 - [Khrushchyovka / Хрущёвка](khrushchyovka/README.md): walk-up sections, stair strips, projecting balconies, panel, plaster or masonry finishes, flat or pitched roofs.
 - [Brezhnevka / Брежневка](brezhnevka/README.md): taller lift blocks and towers with per-section offsets, projecting or recessed loggias, service roofs and shopfronts.
 - [Stalinka / Сталинка](stalinka/README.md): masonry and plaster facades with ornamental bays, cornices, articulated corners and pitched roofs.
+- [Russian private home / Частный дом](private-homes/README.md): modern brick/plaster cottages with editable roofs and native porches, reusing the first-party Houses builder.
 - [Izba / Деревянная изба](izba/README.md): crossed log tails, boarded timber or a masonry lower level, carved windows, shutters and editable roof settlement.
 - [Historic urban house / Исторический городской дом](historic/README.md): merchant mansions, long institutional fronts and apartment houses with curved lights, balconies, domed corner oriels and separate condition controls.
 - [Orthodox church / Православный храм](church/README.md): adjustable nave, apses, domes, belfries, arcades, stairways and connected compounds in **Sacred architecture**.
@@ -24,6 +25,10 @@ Sealed window panes use the [same aperture projection](../buildings/surface.ts) 
 - [Skyscrapers / Небоскрёбы](skyscrapers/README.md): one to three towers with curved, rotating or displaced floor plates, glass curtains, oval recesses, roof cuts, crowns and a shared podium in **Public and commercial buildings**.
 
 ## Integration boundary
+
+[Building-only urban stock](urban/README.md) exposes the native leaves,
+measured entrances and separable courtyard modules without loading the
+vehicle gallery. Scene siting and path links remain the world planner’s job.
 
 The [public package](index.ts) exports the operation catalog and typed providers. [Models discovery](gallery.ts) consumes editable cards separately. No site rule, archived world pin or vector generator is modified. Installing these providers in a simulation requires an explicit host registration and verified contracts; this pack does not silently populate cities.
 

@@ -5,6 +5,8 @@ import { collectorWidth } from "./interchange";
 import { offset } from "./metric";
 
 export interface Kind {
+  /** Optional typed offer selected by policy; explicit pins never join the global draw. */
+  providerId?: string;
   classId: string;
   params?: Values;
 }

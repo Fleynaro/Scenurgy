@@ -1,6 +1,7 @@
 import type { GalleryContactResponse, GalleryMesh } from "@scenurgy/asset-sdk";
 import type { HistoricLand } from "./core/era";
 import type { RouteSpec } from "./urban/types";
+import type { RegionalStyle } from "./regions";
 
 export type XZ = Readonly<{ x: number; z: number }>;
 export type XYZ = XZ & Readonly<{ y: number }>;
@@ -9,6 +10,10 @@ export type Page = XZ;
 export type Values = Readonly<Record<string, string | number | boolean>>;
 export type Context = Readonly<{
   era?: string;
+  /** Modern regional stock; absence preserves the original defaults. */
+  region?: RegionalStyle;
+  /** Zero is an explicit outskirts zone; omission lets the planner infer a centre. */
+  centrality?: number;
   /** Optional settlement profile, independent of chronological eligibility. */
   tradition?: string;
   gothic?: number;
@@ -18,6 +23,8 @@ export type Context = Readonly<{
   density?: number;
   /** Climate warmth: cold 0, temperate 0.5, hot 1. */
   warmth?: number;
+  /** Seasonal leaf-off intensity, independent of climate warmth and snow cover. */
+  winter?: number;
   /** Seasonal snow cover from absent to continuous, independent of warmth. */
   snow?: number;
   /** Optional streetscape and park dressing, from no optional fixtures to full detail. */
@@ -26,6 +33,10 @@ export type Context = Readonly<{
   urbanSpread?: number;
   /** Optional rolling terrain strength in suitable low-rise urban areas. */
   urbanRelief?: number;
+  /** Local surface maintenance: zero intact, one strong damage where supported. */
+  roadWear?: number;
+  /** Local wetness, independent of pre-existing wear and snowfall. */
+  wetness?: number;
   /** Arable coverage of field areas; zero leaves natural meadows. */
   cultivation?: number;
   /** Forest and field plants only. Omit to inherit density; zero clears
@@ -178,6 +189,9 @@ export type Provider = Readonly<{
    * permission to service restricted sites. Ordinary catalog previews are free. */
   eras?: readonly string[];
   variableFootprint?: true;
+  /** Contextual alternatives chosen by a compatible planned request or an
+   * explicit provider pin, never a generic stock pick. */
+  pinnedOnly?: true;
   build: (request: ResolveRequest) => Promise<Resolved>;
 }>;
 export type GroundBearing = Readonly<{ min: number; max: number }>;

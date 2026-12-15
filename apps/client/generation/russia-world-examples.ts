@@ -1,0 +1,253 @@
+import type { Area, Context, Line, VectorMap } from "@scenurgy/generation-pack";
+
+type Ring = readonly (readonly [number, number])[];
+const points = (path: Ring) => path.map(([x, z]) => ({ x, z }));
+
+/** Use the authored map seam and street graph, never a recipe-local override
+ * on the generated asset. The same plans exercise the normal editor and Worker. */
+function area(
+  id: string,
+  role: Area["role"],
+  shape: Ring,
+  context?: Context,
+): Area {
+  return {
+    id,
+    kind: "area",
+    role,
+    points: points(shape),
+    ...(context && { context }),
+  };
+}
+function road(id: string, width: number, path: Ring): Line {
+  return { id, kind: "line", role: "road", points: points(path), width };
+}
+function plan(
+  seed: number,
+  context: Context,
+  features: VectorMap["features"],
+): VectorMap {
+  return {
+    version: 1,
+    seed,
+    mode: "exterior",
+    context: { era: "modern", region: "russia", urbanDetail: 0.85, ...context },
+    features,
+  };
+}
+
+const riverTown: VectorMap["features"] = [
+  area("River-town", "city", [
+    [-397, -269],
+    [231, -302],
+    [342, -166],
+    [298, 304],
+    [-327, 358],
+    [-425, 138],
+  ]),
+  area(
+    "South-lanes",
+    "district",
+    [
+      [-318, -220],
+      [-38, -236],
+      [-21, -114],
+      [-300, -84],
+    ],
+    {
+      centrality: 0.12,
+      density: 0.27,
+      cost: 0.4,
+    },
+  ),
+  area(
+    "Upper-yard-pocket",
+    "district",
+    [
+      [118, 154],
+      [218, 144],
+      [246, 244],
+      [138, 259],
+    ],
+    {
+      centrality: 0.33,
+      density: 0.26,
+      cost: 0.56,
+    },
+  ),
+  area(
+    "River-park",
+    "field",
+    [
+      [297, -134],
+      [389, -135],
+      [365, 149],
+      [310, 223],
+    ],
+    { plantCover: 0.48 },
+  ),
+  {
+    kind: "line",
+    id: "Sikora-river",
+    role: "river",
+    width: 42,
+    points: points([
+      [442, -384],
+      [379, -229],
+      [410, -53],
+      [383, 97],
+      [418, 258],
+      [483, 427],
+    ]),
+  },
+  road("Main-boulevard", 15, [
+    [-358, 23],
+    [-224, 29],
+    [-83, 6],
+    [61, 18],
+    [177, 11],
+    [299, 52],
+  ]),
+  road("Station-street", 11, [
+    [-164, -255],
+    [-177, -119],
+    [-224, 29],
+    [-216, 144],
+    [-249, 280],
+  ]),
+  road("Central-street", 11, [
+    [92, -247],
+    [61, -108],
+    [61, 18],
+    [101, 104],
+    [138, 213],
+    [153, 291],
+  ]),
+  road("Upper-yard-access", 7, [
+    [101, 104],
+    [181, 124],
+    [233, 183],
+    [214, 248],
+  ]),
+  road("South-service", 6, [
+    [-164, -255],
+    [-220, -219],
+    [-242, -165],
+    [-177, -119],
+  ]),
+];
+
+const mixed: VectorMap["features"] = [
+  area("Border-towns", "city", [
+    [-530, -245],
+    [538, -233],
+    [487, 356],
+    [-483, 334],
+  ]),
+  area(
+    "American-bank",
+    "context",
+    [
+      [55, -265],
+      [550, -252],
+      [511, 372],
+      [63, 363],
+    ],
+    {
+      region: "american",
+      cost: 0.55,
+    },
+  ),
+  area(
+    "Historical-centre",
+    "district",
+    [
+      [-282, -67],
+      [-78, -81],
+      [-56, 107],
+      [-243, 130],
+    ],
+    {
+      centrality: 1,
+      cost: 0.79,
+    },
+  ),
+  area(
+    "Wet-workyards",
+    "context",
+    [
+      [-400, 137],
+      [-278, 141],
+      [-266, 235],
+      [-401, 229],
+    ],
+    {
+      wetness: 0.76,
+      roadWear: 0.72,
+    },
+  ),
+  area(
+    "Restored-centre",
+    "context",
+    [
+      [-231, -46],
+      [-122, -36],
+      [-115, 74],
+      [-224, 69],
+    ],
+    {
+      wetness: 0,
+      roadWear: 0,
+    },
+  ),
+  road("Cross-town", 14, [
+    [-478, 20],
+    [-294, 7],
+    [-129, 17],
+    [55, 33],
+    [203, 45],
+    [479, 46],
+  ]),
+  road("Russian-market-street", 10, [
+    [-166, -194],
+    [-129, 17],
+    [-137, 139],
+    [-171, 273],
+  ]),
+  road("Western-courts", 7, [
+    [-294, 7],
+    [-330, 123],
+    [-317, 223],
+    [-277, 286],
+  ]),
+  road("Eastern-collector", 12, [
+    [225, -186],
+    [203, 45],
+    [236, 149],
+    [220, 298],
+  ]),
+];
+
+export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
+  [
+    {
+      name: "Russian city · River town",
+      map: plan(23041, { cost: 0.4, density: 0.63, warmth: 0.42 }, riverTown),
+    },
+    {
+      name: "Russian city · River town in winter",
+      map: plan(
+        23041,
+        { cost: 0.4, density: 0.63, warmth: 0.42, snow: 0.78, winter: 1 },
+        riverTown,
+      ),
+    },
+    {
+      name: "Mixed city · American and Russian districts",
+      map: plan(
+        30691,
+        { cost: 0.28, density: 0.68, warmth: 0.47, wetness: 0, roadWear: 0.22 },
+        mixed,
+      ),
+    },
+  ];

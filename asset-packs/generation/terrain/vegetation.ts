@@ -11,6 +11,7 @@ import type {
 } from "../contracts";
 import { boundsOf, dice, inBounds, owner } from "../core/index";
 import { expand, pointBounds, spatialIndex, touches } from "../core/spatial";
+import { treeSeasonContext } from "../core/season";
 import type { Approach } from "./access";
 import { cultivation } from "./cultivation";
 import { undergrowth } from "./copse";
@@ -429,14 +430,22 @@ export async function populate(input: PageInput, field: LandSurface, access?: Ap
   );
   for (const { id, p, site, context } of planting(input, field, false, blockers)) {
     if (broken.has(site.classId) || access?.used(p, site.classId === "tree" ? 1.2 : 0.84)) continue;
+    const season = site.classId === "tree" ? treeSeasonContext(context) : undefined;
     const result = await input.resolve({
       id,
       classId: site.classId,
       seed: site.seed,
       ...(site.params ? { params: site.params } : {}),
-      // Only explicit climate affects physical shape. Other axes are
-      // recorded below; they must not defeat atlas/template sharing.
-      ...(context.warmth === undefined ? {} : { context: { warmth: context.warmth } }),
+      // Pass only woodland climate and explicit leaf-off. Weather and
+      // unrelated district axes must not split the other stock recipes.
+      ...(context.warmth === undefined && !season
+        ? {}
+        : {
+            context: {
+              ...(context.warmth === undefined ? {} : { warmth: context.warmth }),
+              ...season,
+            },
+          }),
       lod: input.lod,
       ...(signal ? { signal } : {}),
     });

@@ -1,3 +1,5 @@
+import { regionalProviders } from "./regional";
+export { panelDoors, regionalSkyline } from "./regional";
 import { periodLightProviders } from "./period-lights";
 import { ruralProviders } from "./rural";
 import type { Provider, Resolve } from "../contracts";
@@ -16,6 +18,7 @@ import { rejection } from "./assets";
 /** Registrations only. Importing this module does not build a single mesh. */
 export const exteriorProviders: readonly Provider[] = [
   ...buildingProviders,
+  ...regionalProviders,
   ...timberProviders,
   ...masonryProviders,
   ...ruralProviders,

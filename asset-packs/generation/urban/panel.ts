@@ -1,0 +1,108 @@
+import type { ResolveRequest, Values } from "../contracts";
+import { dice } from "../core/geometry";
+import { panelDoors } from "../resolver/regional";
+import type { Parcel } from "./frontage";
+import { offset } from "./metric";
+import { clearWalk, type Slot } from "./pockets";
+
+// A through pedestrian walk (the same 1.90 m on local streets and
+// pedestrian mews) and a 90 cm inside margin for handcart access.
+// This is never advertised as a motor road, nor does it invite traffic
+// to drive through a park or a courtyard wall.
+const shoulder = 0.9;
+const half = 1.2;
+const kerb = 0.12;
+
+type Bay = { left: number; right: number; entrance: boolean };
+
+/** @param width - Uncut and surveyed paving, not trimmed street stock.
+ * @param axes - Symmetric pair of stair cores, or zero for a single core.
+ * @returns A full partition of the available width into lawns and paths.
+ * Reject a request whose landing would need to be outside its tile. */
+function bays(width: number, axes: number): Bay[] | undefined {
+  if (!Number.isFinite(axes) || axes < 0 || (axes && axes < half + 0.2) ||
+      axes + half >= width / 2 - 0.2) return;
+  const plan: Bay[] = [];
+  let left = -width / 2;
+  for (const x of axes ? [-axes, axes] : [0]) {
+    plan.push({ left, right: x - half, entrance: false });
+    plan.push({ left: x - half, right: x + half, entrance: true });
+    left = x + half;
+  }
+  plan.push({ left, right: width / 2, entrance: false });
+  return plan;
+}
+
+/** @param lot - Fully retained, level residential site.
+ * @param r - Main building request, not a furnishing seed.
+ * @param seed - Drawing seed. @param step - Raised common level.
+ * @returns Parallel access and a completely separate optional rest bay.
+ * No button, sign or commuter seat can claim a piece of the entrance.
+ * Keep the standard clear apron on shallow or incompatible sites. */
+export function panelCourt(lot: Parcel, r: ResolveRequest, seed: number, step: number) {
+  const entries = panelDoors(r);
+  if (!entries?.length || entries.length > 2 || !entries[0]) return;
+  const axes = Math.abs(entries[0].approach[0]);
+  if ((entries.length === 1 && axes > 0.0001) || (entries.length === 2 &&
+      (axes === 0 || !entries[1] || Math.abs(entries[1].approach[0] - axes) > 0.0001))) return;
+  const plan = bays(lot.pavingWidth, axes);
+  if (!plan) return;
+  // Never place even shallow planting on top of an exterior tread.
+  // Staggered façades share a straight, continuous construction line.
+  const toe = Math.max(...entries.map((e) => e.approach[1]));
+  const garden = lot.depth / 2 - toe;
+  if (garden < 1.5) return;
+  const paving = {
+    layout: "slab-court", apron: lot.verge + lot.kerbReach,
+    garden, axes,
+  } satisfies Values;
+  const furniture: Slot[] = [];
+  const room = garden - shoulder - kerb;
+  const chance = (key: string) => dice(seed, lot.id + ":entrance:" + key);
+  const rest = (lot.context.urbanDetail ?? 1) * (0.46 + 0.46 * (lot.context.cost ?? 0.48));
+  const open = plan.filter((p) => !p.entrance && p.right - p.left >= 3.4);
+  const bay = open[Math.floor(chance("bay") * open.length)];
+  if (bay && room >= 1.72 && chance("seat") < rest) {
+    furniture.push({
+      id: lot.id + ":entrance-seat",
+      at: offset(lot.at, lot.yaw, (bay.left + bay.right) / 2, toe + room - 0.88),
+      width: 2.87, depth: 1.4, step, streetside: "square",
+      options: [{ classId: "bench" }],
+    });
+  }
+  return { paving, furniture };
+}
+
+type Course = {
+  id: string; width: number; depth: number; x: number; z: number;
+  use: "pad" | "walk" | "grass" | "kerb" | "asphalt";
+};
+
+/** @param width - Width of pad. @param depth - Full length including apron.
+ * @param apron - Public portion. @param garden - Setback to outermost toe.
+ * @param axes - Distance to each entrance, zero for a single centred door.
+ * @returns Interior-disjoint slabs in native pad metres. The 12 cm kerb
+ * itself is cut at each real stair, never placed over a continuous decal. */
+export function panelTiles(width: number, depth: number, apron: number, garden: number, axes: number) {
+  const plan = bays(width, axes);
+  if (!plan || !Number.isFinite(apron + garden) || apron < 2.5 || apron > 7 ||
+      garden < 1.5 || garden > (depth - apron) / 2 - 1) return;
+  const row: Course[] = [];
+  const front = depth / 2 - apron;
+  const toe = front - garden, lane = front - shoulder, walk = front + clearWalk;
+  function add(use: Course["use"], left: number, right: number, lo: number, hi: number) {
+    row.push({ id: use + String(row.length), use, x: (left + right) / 2,
+      z: (lo + hi) / 2, width: right - left, depth: hi - lo });
+  }
+  add("pad", -width / 2, width / 2, -depth / 2, toe);
+  for (const { left, right, entrance } of plan) {
+    if (entrance) add("walk", left, right, toe, lane);
+    else {
+      add("grass", left, right, toe, lane - kerb);
+      add("kerb", left, right, lane - kerb, lane);
+    }
+  }
+  add("asphalt", -width / 2, width / 2, lane, walk);
+  add("walk", -width / 2, width / 2, walk, depth / 2);
+  return row;
+}

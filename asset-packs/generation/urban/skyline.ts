@@ -484,6 +484,27 @@ export class Skyline {
     // The wall starts at grade, but the roof and nth window course must
     // include the same plinth as native construction. Reuse the same faces.
     const eave = height + (profile?.plinth ?? 0);
+    // A masonry corner occupies two additional, disjoint volumes. Retain
+    // the occupied arm and its taller pavilion, not their empty court.
+    if ("aperturePitch" in p && p.wingWidth && profile) {
+      const wing = Number(p.wingWidth), run = Number(p.wingDepth);
+      const axis = Number(p.wingSide) * (width + wing) / 2;
+      at = { ...offset(at, yaw, Number(p.shiftX), Number(p.shiftZ)), y: at.y };
+      const along = (span: number) => Math.max(1, Math.round(span / Number(p.aperturePitch)));
+      const tip = { ...profile, width: along(wing) };
+      const extra = Number(p.extraFloors);
+      this.shell({ ...offset(at, yaw, axis, 0), y: at.y }, yaw, wing, depth,
+        eave + extra * Number(p.storeyHeight), [1, 1], wall, roof, floors + extra, tip);
+      if (run > 0) this.shell({ ...offset(at, yaw, axis, -(depth + run) / 2), y: at.y },
+        yaw, wing, run, eave, [1, 1], wall, roof, floors, { ...tip, depth: along(run) });
+    }
+    if ("aperturePitch" in p && p.cap) {
+      const crown = pigment(Number(p.capColour)), span = 2 * Number(p.cap);
+      const rise = Number(p.drumHeight);
+      this.shell({ ...at, y: at.y + eave }, yaw, span, span, rise, [1, 1], wall, roof);
+      this.shell({ ...at, y: at.y + eave + rise }, yaw, span, span, Number(p.capHeight),
+        [0.15, 0.15], crown, crown);
+    }
     const entry = profile?.house && top === 1 ? this.entries?.add(profile.house, profile.width) : 0;
     this.shell(at, yaw, width, depth, eave, [top, top], wall, roof, floors, profile, entry);
     // A side driveway must end at the same garage in every view. Reuse

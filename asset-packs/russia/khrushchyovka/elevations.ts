@@ -1,3 +1,4 @@
+import { walkUpPorch } from "./site";
 import { bookGate } from "@scenurgy/buildings-pack/architecture";
 import type { Finish } from "@scenurgy/buildings-pack/houses/draft";
 import type { Block } from "./parameters";
@@ -339,20 +340,21 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
   const { d } = e,
     id = parent + ".entrance",
     w = p.doorWidth,
-    base = p.plinth;
+    base = p.plinth,
+    path = walkUpPorch(p);
   d.group(id, "Entrance", e.at(u, base), parent);
   const open = 1.5,
     from = d.shapes.length,
     leaf = id + ".door",
     handle = id + ".handle";
-  e.box(id, leaf, "EntranceDoor", "dark", u, base + 1.035, 0.028, w, 2.07, 0.06);
+  e.box(id, leaf, "EntranceDoor", "dark", u, base + 1.035, path.leaf, w, 2.07, 0.06);
   if (!d.level)
     e.box(id, handle, "DoorHandle", "metal", u + w * 0.34, base + 1, 0.09, 0.045, 0.24, 0.065);
   bookGate(d, [id], "Open entrance " + String(entranceNumber), 0, [
-    { from, pivot: e.at(u - w / 2, base, 0.028), radians: -open, parts: new Set([leaf, handle]) },
+    { from, pivot: e.at(u - w / 2, base, path.leaf), radians: -open, parts: new Set([leaf, handle]) },
   ]);
-  const cw = p.canopyWidth,
-    t = p.canopyDepth,
+  const cw = path.landingWidth,
+    t = path.landingDepth,
     rise = (p.canopySlope * Math.PI) / 180;
   e.box(
     id,
@@ -396,7 +398,7 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
         { parent: id },
       );
     }
-  const n = Math.ceil(base / p.stairRise);
+  const n = path.steps;
   for (let i = 1; i < n; i++) {
     const h = (base * (n - i)) / n;
     e.box(
@@ -406,10 +408,10 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
       "stone",
       u,
       h / 2,
-      t + (i - 0.5) * 0.29,
-      cw * 0.9,
+      t + (i - 0.5) * path.toe,
+      path.treadWidth,
       h,
-      0.29,
+      path.toe,
       true,
     );
   }

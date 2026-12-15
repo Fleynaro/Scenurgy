@@ -1,6 +1,7 @@
 import { bookGate } from "@scenurgy/buildings-pack/architecture";
 import type { Elevation } from "../elevation";
 import type { Brezhnevka } from "./parameters";
+import { liftPorch } from "./site";
 
 /** @param e - Entry elevation. @param p - Physical dimensions.
  * @param owner - Section identity. @param x - Entrance centre.
@@ -22,7 +23,8 @@ export function entrance(
     w = p.coreWidth,
     y = p.plinth,
     h = p.storeyHeight,
-    door = p.doorWidth;
+    door = p.doorWidth,
+    path = liftPorch(p);
   d.group(id, "Entrance", e.at(x, y, z), owner);
   const height = 2.15,
     lobby = 0.81;
@@ -66,7 +68,7 @@ export function entrance(
   const leaf = id + ".leaf",
     moving = new Set([leaf]),
     from = d.shapes.length;
-  e.box(id, leaf, "EntranceDoor", "dark", x, y + height / 2, z + 0.032, door, height, 0.064);
+  e.box(id, leaf, "EntranceDoor", "dark", x, y + height / 2, z + path.leaf, door, height, 0.064);
   if (d.level < 2) {
     const handle = leaf + ".handle",
       inset = leaf + ".panel";
@@ -91,8 +93,8 @@ export function entrance(
   bookGate(d, [owner, "entry"], "Entrance " + owner, 0, [
     { pivot: e.at(x - door / 2, y, z + 0.065), radians: -Math.PI / 2, from, parts: moving },
   ]);
-  const awning = w - 0.24,
-    landing = Math.max(p.porchDepth, door + 0.16),
+  const awning = path.landingWidth,
+    landing = path.landingDepth,
     roof = y + 2.39;
   e.box(
     id,
@@ -133,7 +135,7 @@ export function entrance(
   );
   // Work down from the exact uniform threshold rise; do not round each step
   // separately. The last riser bottoms out at grade even after a plinth edit.
-  const n = Math.ceil(y / p.steps),
+  const n = path.steps,
     rise = y / n;
   for (let i = 1; i < n; i++) {
     const top = (n - i) * rise;
@@ -144,10 +146,10 @@ export function entrance(
       "stone",
       x,
       top / 2,
-      z + landing + (i - 0.5) * 0.296,
+      z + landing + (i - 0.5) * path.toe,
       awning,
       top,
-      0.296,
+      path.toe,
       true,
     );
   }

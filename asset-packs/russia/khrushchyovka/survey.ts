@@ -3,6 +3,7 @@ import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import type { Block } from "./parameters";
 import { bay } from "./elevations";
 import { Elevation } from "../elevation";
+import { walkUpAxis, walkUpSectionWidth } from "./site";
 
 /** The roof is closed at both short ends. Pitch is roof-to-horizontal, in
  * degrees. Set the ridge height from the *wall* span; an overhang adds roof
@@ -191,7 +192,7 @@ function frontage(e: Elevation, p: Block, front: boolean, step: number, top: num
   const { d } = e,
     side = front ? "front" : "rear";
   for (let i = 0; i < p.sections; i++) {
-    const c = (i + 0.5 - p.sections / 2) * step,
+    const c = walkUpAxis(p, i, step),
       section = side + ".s" + String(i);
     d.group(section, "ResidentialSection", e.at(c, p.plinth), "building");
     for (let f = 0; f < p.floors; f++) {
@@ -341,7 +342,7 @@ export function survey(
   signal?: AbortSignal,
 ): BuildingSurvey {
   const d = new Draft(level, seed, interactive);
-  const step = p.bays * 2 * p.bayWidth + p.coreWidth,
+  const step = walkUpSectionWidth(p),
     width = p.sections * step;
   const height = p.storeyHeight * p.floors,
     top = p.plinth + height;

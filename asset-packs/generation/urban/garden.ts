@@ -1,3 +1,4 @@
+import { regionalStock } from "./regional";
 import type { ResolveRequest } from "../contracts";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
@@ -50,6 +51,10 @@ export function groundUse(lot: Parcel, use: string, seed: number): Ground {
 export function openUse(lot: Parcel, seed: number): Plan | undefined {
   if (lot.village || lot.context.era === "medieval") return;
   const pick = (tag: string) => dice(seed, lot.id + ":" + tag);
+  // A rear service court inside a detached-home enclave cannot become
+  // an isolated office or slab block. Keep these small spaces communal.
+  const local = regionalStock(lot.context);
+  const gardenCourt = local?.cottage && lot.court && lot.density <= 0.53;
   const slack = 1 - lot.urbanity;
   const inner = lot.court || lot.exposed;
   const eligible = inner || lot.kerbReach > 0;
@@ -60,14 +65,14 @@ export function openUse(lot: Parcel, seed: number): Plan | undefined {
         ? 0.84
         : 0.32
       : 0.037 + 0.19 * slack;
-  if (!eligible || pick("green-space") >= score) return;
+  if (!eligible || (!gardenCourt && pick("green-space") >= score)) return;
   if (lot.width < 21 || lot.depth < 19) return "pocket";
   const destinations = lot.centerScore * lot.density + (lot.roadWidth >= collectorWidth ? 0.24 : 0);
   if (
     (lot.court || lot.roadWidth < collectorWidth) &&
     !lot.exposed &&
     destinations < 0.65 &&
-    pick("active") < 0.5
+    pick("active") < (local?.playPairs ? 0.76 : 0.5)
   )
     return "play";
   if (destinations > 0.47 && pick("plaza") < 0.67) return "square";
@@ -315,6 +320,28 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
           },
           { classId: "memorial" },
         ]);
+        continue;
+      }
+      if (plan === "play" && regionalStock(lot.context)?.playPairs && w >= 6.4 && d >= 5.5 && detail >= 0.52) {
+        // Two separate equipment envelopes and no obstacle in the ring,
+        // side lawns or parent bench bays. Swing travel stays parallel
+        // to the centreline. Use coloured re-enamelled or faded steel from
+        // the common stock, not an unrelated catalogue showcase.
+        const maintained = pick("maintenance") < 0.27 + 0.59 * (lot.context.cost ?? 0.44);
+        const metal = maintained ? 0x32649b : 0x567480;
+        const trim = maintained ? 0xe6b33e : 0xb5995d;
+        const pad = maintained ? 0xc53b30 : 0x905547;
+        const finish = { frame: "metal", metal, trim, pad, wear: maintained ? 0.09 : 0.47 };
+        const x = (pick("swing-side") < 0.5 ? -1 : 1) * w * 0.268;
+        place("swing", c.x + x, c.z, 2.5, 4.8, [{
+          classId: "swing",
+          params: { ...finish, seats: 1, width: 0.53, gap: 0.52, height: 2.35, spread: 0.89,
+            back: 0.25, swing: 0, seatStock: maintained ? "pad" : "timber" },
+        }]);
+        place("dome", c.x - x, c.z - 0.33, 2.85, 2.85, [{
+          classId: "climbing-frame",
+          params: { ...finish, radius: 1.18, height: 1.54, sides: 8, tiers: 3, alternate: true },
+        }]);
         continue;
       }
       const civic =

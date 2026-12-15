@@ -6,6 +6,7 @@ import { opening, condenser, type Bay } from "./facade";
 import { loggia } from "./loggia";
 import { crown } from "./crown";
 import { entrance } from "./entrance";
+import { liftEntryFace, liftSection, liftSectionWidth } from "./site";
 
 /** Interior stock begins 3 m under each long wall datum. This covers even a
  * full 2.1 m loggia plus the 225 mm reveal without reaching through its pane.
@@ -30,7 +31,7 @@ function elevation(
     side = owner + (front ? ".front" : ".rear"),
     h = p.storeyHeight;
   const retail = front && p.annexDepth > 0;
-  const ground = retail ? p.annexDepth : front ? p.coreStep : 0;
+  const ground = front ? liftEntryFace(p) : 0;
   d.group(side, "Elevation", e.at(x, p.plinth), owner);
   if (front) entrance(e, p, side, x, ground, inner);
   if (retail) {
@@ -348,15 +349,14 @@ export function surveyBrezhnevka(
   if (!Number.isInteger(level) || level < 0 || level > 2)
     throw RangeError("Unknown Brezhnevka LOD");
   const d = new Draft(level, seed, interactive);
-  const width = p.coreWidth + 2 * p.bays * p.bayWidth,
+  const width = liftSectionWidth(p),
     height = p.floors * p.storeyHeight,
     top = p.plinth + height;
   const bearings: BuildingSurvey["bearings"][number][] = [];
   for (let i = 0; i < p.sections; i++) {
     signal?.throwIfAborted();
     const id = "section" + String(i + 1),
-      x = width * (i + 0.5 - p.sections / 2),
-      z = p.sections === 1 ? 0 : ((i % 2) - 0.5) * p.stagger;
+      { x, z } = liftSection(p, i, width);
     d.group(id, "ResidentialSection", [x, 0, z], "building");
     d.box(
       id + ".foundation",

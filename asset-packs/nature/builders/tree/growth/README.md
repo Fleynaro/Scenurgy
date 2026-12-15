@@ -149,3 +149,28 @@ Open-grown oak (first preset, LOD 0, one geometry draw and 398 visible parts) me
 7,880 / 8,620 / 11,470 / 13,840 triangles and 579,456 / 604,248 / 705,156 / 785,904
 geometry bytes respectively. These include UVs and exclude the unchanged 1 MiB atlas.
 These are mesh costs, not mobile performance figures.
+
+### Seasonal projection
+
+A world may supply independent fractions for **winter** (leaf drop) and
+**snow** (needle deposition). Warmth still selects a stable growth nursery;
+it is not a time-of-year control. Fractions are quantized to 1/16 for
+template reuse. Without an effective season the old model and survey path
+are unchanged. Winter without snow works. Direct Nature stocks can request snow independently; the
+world-generation adapter only enables tree seasons if the map supplies
+winter explicitly (including zero). That keeps older snow-only maps'
+tree geometry and colours unchanged, while letting new maps author early
+snow without broadleaf leaf loss. The temperate policy
+retains needle and frond habits; this is not a taxonomy of every species.
+
+projectTreeSeason takes one existing native stock build. It filters
+whole addressed leaf-spray ranges and compacts the indexed buffers, so
+fully bare trees have neither invisible leaf cards nor leaf shadows.
+Retained leaves keep their original stock addresses. Snow is sparse
+albedo on upward needle sprays; it uses the original alpha chart, adds
+no lit decal, mesh, or shadow, and never recolors bark. The resolver
+continues to reserve the measured ordinary stock at the same pivot.
+The winter survey uses the same recipe and signed owner with a small
+wood outline and at most two retained tinted sprays. It preserves the
+original admission envelope; it is not a full native silhouette, a
+new ring, or a promise of invisible detail transitions.

@@ -6,7 +6,9 @@
   "exports": {
     ".": "./index.ts",
     "./automobiles/gallery": "./automobiles/gallery.ts",
-    "./gallery": "./gallery.ts"
+    "./gallery": "./gallery.ts",
+    "./urban": "./urban/index.ts",
+    "./urban/parameters": "./urban/parameters.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",

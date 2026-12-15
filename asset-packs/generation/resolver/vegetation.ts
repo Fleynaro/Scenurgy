@@ -5,11 +5,15 @@ import {
   growthPresets,
   treeModel,
   treePortrait,
+  projectTreeSeason,
+  treeSeason,
   type Growth,
+  type TreeSeason,
 } from "@scenurgy/nature-pack/trees";
 import { grass, shrub, rock, rosette } from "@scenurgy/nature-pack/understory";
 import type { Provider, ResolveRequest, Values } from "../contracts";
 import { dice } from "../core/geometry";
+import { treeSeasonContext } from "../core/season";
 import { assetResult, rejection } from "./assets";
 
 const root = { x: 0, y: 0, z: 0 };
@@ -72,12 +76,18 @@ function treeRecipe(seed: number, pool: readonly Growth[], params?: Values) {
  * A continuous warmth field still has only three distinct nursery pools. */
 export function portraits() {
   const cache = new Map<string, ReturnType<typeof treePortrait>>();
-  return (seed: number, warmth = 0.5, params?: Values) => {
+  return (seed: number, warmth = 0.5, params?: Values, season?: TreeSeason) => {
     const pool = nursery(seed, warmth);
-    const key = JSON.stringify([seed, pool === temperate ? 0 : pool === cold ? 1 : 2, params]);
+    const sample = treeSeason(treeSeasonContext(season));
+    const key = JSON.stringify([
+      seed,
+      pool === temperate ? 0 : pool === cold ? 1 : 2,
+      params,
+      ...(sample ? [sample] : []),
+    ]);
     let portrait = cache.get(key);
     if (!portrait) {
-      portrait = treePortrait(treeRecipe(seed, pool, params), params !== undefined);
+      portrait = treePortrait(treeRecipe(seed, pool, params), params !== undefined, sample);
       const oldest = cache.keys().next().value;
       if (cache.size >= 64 && oldest !== undefined) cache.delete(oldest);
       cache.set(key, portrait);
@@ -91,6 +101,12 @@ function shape(r: ResolveRequest) {
   const warmth = r.context?.warmth ?? 0.5;
   if (!Number.isFinite(warmth) || warmth < 0 || warmth > 1)
     return rejection(r, "invalid", "Tree warmth must be between 0 and 1");
+  let season;
+  try {
+    season = treeSeason(treeSeasonContext(r.context));
+  } catch {
+    return rejection(r, "invalid", "Tree winter and snow must be between 0 and 1");
+  }
   let recipe;
   try {
     recipe = treeRecipe(r.seed, nursery(r.seed, warmth), r.params);
@@ -106,9 +122,13 @@ function shape(r: ResolveRequest) {
   const checked = assetResult(r, "nature.branching-tree", recipe, model.meshes, 0, root);
   // The trunk carries this template. The canopy is a clearance envelope,
   // not dozens of square metres of foundation requiring a level cliff.
-  return checked.asset
-    ? { asset: { ...checked.asset, bearingRadius: recipe.trunkRadius } }
-    : checked;
+  if (!checked.asset) return checked;
+  // The measured summer fit is the lease, even if leaf triangles disappear.
+  // Seasonal projection only removes/reindexes triangles or changes reflectance.
+  const visible = season ? projectTreeSeason(model, recipe, season) : model;
+  return {
+    asset: { ...checked.asset, meshes: visible.meshes, bearingRadius: recipe.trunkRadius },
+  };
 }
 
 /** @param classId - Request vocabulary. @param card - Actual native foliage or rock geometry.

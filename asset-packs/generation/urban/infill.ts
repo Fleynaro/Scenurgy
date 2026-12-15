@@ -5,6 +5,8 @@ import {
   PERIOD_FRONTAGES,
   type Permit,
 } from "./period-sites";
+import { panelCourt } from "./panel";
+import { attributedSite, localProgramme, regionalSite } from "./regional";
 import { ruralRow } from "./medieval-rural-stock";
 import { tradingRow } from "./trade";
 import { ribbonUse } from "./lodging";
@@ -152,12 +154,18 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
       ...pockets(lot, input.map.seed, options[0]?.classId ?? "house", 0),
     ];
   }
+  // Region is addressed by the building pivot. An authored American
+  // courtyard within a wider Russian city must not inherit its street.
+  lot = attributedSite(lot, input);
   // On a graded residential frontage only the measured house, attached
   // wing and their graded garden may occupy this reservation.
   if (lot.bank) return riverStock(lot, lot.bank, input.map.seed, pavementRise);
   if (lot.green) return spinney(lot, input.map.seed, pavementRise);
   if (lot.bench) return homestead(lot, input.map.seed, pavementRise) ?? [];
   const options = zoning(lot, pick);
+  const local = localProgramme(lot, input.map.seed);
+  if (local && (local.classId !== "house" || options[0]?.classId === "house"))
+    options.unshift(local);
   const slots: Slot[] = [];
   const park = openUse(lot, input.map.seed);
   const rural = lot.village;
@@ -168,7 +176,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const site = !landmark && !park && siteUse(lot, primary, input.map.seed, step);
   if (site) return site;
   if (!park && primary === "house" && step) {
-    const home = homestead(lot, input.map.seed, step);
+    const home = homestead(lot, input.map.seed, step, local);
     if (home) return home;
   }
   const shop = lot.ribbon ? options[0]?.params?.groundUse : landmark?.params?.groundUse;
@@ -179,6 +187,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const boundary: Plan | undefined =
     step &&
     !park &&
+    !options[0]?.providerId &&
     depth >= 22 &&
     width >= 17 &&
     (purpose === "service" ||
@@ -213,6 +222,13 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
       });
     const w = lot.pavingWidth;
     const length = verge + lot.kerbReach + depth;
+    // The road pad may be owned by another page. Compute from the same
+    // uncut lot request here rather than searching current-page instances.
+    const main = slots[0], offer = main?.options[0];
+    const court = !layout && main?.id === lot.id && offer?.providerId
+      ? panelCourt(lot, stockRequest(input, lot, main, offer, lot.context), input.map.seed, step)
+      : undefined;
+    if (court) slots.push(...court.furniture);
     slots.push({
       id: id + ":paving",
       at: offset(at, yaw, 0, depth * 0.5 + verge + lot.kerbReach - length * 0.5),
@@ -226,6 +242,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
             depth: length,
             rise: step,
             ...(layout && { layout, apron: verge + lot.kerbReach }),
+            ...court?.paving,
           },
         },
       ],
@@ -303,7 +320,7 @@ function stockRequest(
     // the same kit request on wider kerbs shares e.g. a tree atlas.
     // The measured, rotated envelope test below still applies to all.
     ...(id === lot.id && {
-      frontage: groundUse(lot, kind, input.map.seed),
+      frontage: groundUse(regionalSite(lot, context, input.map.seed), kind, input.map.seed),
       maxWidth: width,
       maxDepth: porch ? depth - 1 : depth,
     }),

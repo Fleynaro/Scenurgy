@@ -17,5 +17,6 @@ export { relative } from "./metric";
 export type { RoadPiece } from "./types";
 
 export { garden, openUse, groundUse, gardenStock, plans } from "./garden";
+export { panelTiles } from "./panel";
 export { siteUse } from "./worksites";
 export { stairRise } from "./hill";

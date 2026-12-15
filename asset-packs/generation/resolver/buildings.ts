@@ -1,3 +1,4 @@
+import { regionalSkyline } from "./regional";
 import { ruralRecipe } from "./rural";
 import { snowCover, snowyRoof } from "../terrain/season";
 import cards from "@scenurgy/buildings-pack/gallery";
@@ -697,6 +698,10 @@ export function skylineRecipe(request: ResolveRequest): Values | undefined {
     )
   )
     return;
+  if (request.providerId) {
+    const local = regionalSkyline(request);
+    if (local) return local;
+  }
   if (
     request.classId === "masonry-house" ||
     request.classId === "masonry-court" ||

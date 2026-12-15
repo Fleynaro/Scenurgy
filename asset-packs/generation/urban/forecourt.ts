@@ -1,3 +1,4 @@
+import { panelTiles } from "./panel";
 import { lawnMap } from "./sward";
 import { makeBeveledBox } from "@scenurgy/base-pack";
 import { parseLocalId } from "@scenurgy/contracts";
@@ -36,11 +37,14 @@ function forecourt(r: ResolveRequest) {
     return rejection(r, "conflict", "Medieval public paving requires bare stone courses.");
   const style = plans.find((n) => n === layout);
   const home = layout === "garden-home";
+  const court = layout === "slab-court";
+  const axes = r.params?.axes;
   const verge = layout === "verge";
   const pull = typeof apron === "number" ? apron : 0;
   if (
     Object.keys(r.params ?? {}).some(
       (k) =>
+        !(court && (k === "garden" || k === "axes")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     ) ||
@@ -65,7 +69,7 @@ function forecourt(r: ResolveRequest) {
     (verge && apron !== undefined) ||
     (!verge &&
       (layout !== undefined || apron !== undefined) &&
-      ((!style && !home) ||
+      ((!style && !home && !court) ||
         (home &&
           (typeof setback !== "number" ||
             typeof drive !== "number" ||
@@ -111,7 +115,7 @@ function forecourt(r: ResolveRequest) {
       materialScale: 1,
       // Internal courses meet on a shared plane. At neighbourhood LOD,
       // cutting a bevel along each hidden edge wastes most of a pad's faces.
-      radius: landing || side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
+      radius: court || landing || side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
       steps: 1,
       pose: { position: [x, size[1] * 0.5, z], rotation: [0, 0, 0, 1] },
     });
@@ -136,7 +140,7 @@ function forecourt(r: ResolveRequest) {
       for (let i = 0; i < block.positions.length; i += 3)
         uv.push(Number(block.positions[i]) / 3.2, Number(block.positions[i + 2]) / 3.2);
       // One local copy per bed assembly. Never retain a transferred texture.
-      if (!soil) soil = home || verge ? lawnMap(uv) : aggregate("soil", uv);
+      if (!soil) soil = home || verge || court ? lawnMap(uv) : aggregate("soil", uv);
       grass = { ...soil, uv: new Float32Array(uv) };
     }
     meshes.push({
@@ -187,6 +191,29 @@ function forecourt(r: ResolveRequest) {
       0,
       { x: 0, y: 0, z: 0 },
     );
+  }
+  if (court) {
+    const tiles = typeof axes === "number" && typeof setback === "number"
+      ? panelTiles(width, depth, pull, setback, axes) : undefined;
+    if (!tiles || typeof axes !== "number" || typeof setback !== "number")
+      return rejection(r, "conflict", "Entrance aprons do not fit this residential court");
+    const snow = r.context?.snow ?? 0;
+    const cost = r.context?.cost ?? 0.43;
+    const wear = Math.min(1, 0.78 * (1 - cost) + (r.seed % 13) / 70);
+    const grit = 0.31 + 0.12 * wear + 0.19 * snow;
+    for (const tile of tiles) {
+      const colour: readonly [number, number, number] =
+        tile.use === "grass"
+          ? [0.28 + 0.09 * wear + 0.48 * snow, 0.44 - 0.04 * wear + 0.45 * snow, 0.22 + 0.68 * snow]
+          : tile.use === "kerb" ? [0.48, 0.49, 0.49]
+          : tile.use === "asphalt" ? [grit, grit + 0.004, grit + 0.01]
+          : tile.use === "walk" ? [0.56, 0.56, 0.53] : [0.51, 0.51, 0.5];
+      strip(tile.id, [tile.width, rise, tile.depth], tile.x, tile.z, colour,
+        tile.use === "kerb", tile.use === "grass");
+    }
+    return assetResult(r, "base.public-paving",
+      { width, depth, rise, layout: "slab-court", garden: setback, apron: pull, axes },
+      meshes, 0, { x: 0, y: 0, z: 0 });
   }
   if (home && typeof setback === "number" && typeof drive === "number") {
     const snow = Number(r.context?.snow ?? 0);

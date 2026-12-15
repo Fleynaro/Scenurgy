@@ -1,6 +1,6 @@
 import { EnclosurePanel } from "./EnclosurePanel";
 import { useState } from "react";
-import { LIMITS } from "@scenurgy/generation-pack/authoring";
+import { LIMITS, REGIONAL_STYLES } from "@scenurgy/generation-pack/authoring";
 import type {
   Area,
   Context,
@@ -82,6 +82,10 @@ const axes = [
   "cultivation",
   "plantCover",
   "cost",
+  "centrality",
+  "winter",
+  "roadWear",
+  "wetness",
   "warmth",
   "snow",
   "gothic",
@@ -90,6 +94,11 @@ const axes = [
 ] as const;
 const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
   scifi: "Sci-fi",
+  cost: "Affluence / cost",
+  centrality: "Urban centre influence",
+  winter: "Winter leaf-off",
+  roadWear: "Road wear",
+  wetness: "Wetness",
   warmth: "Climate warmth",
   snow: "Snow cover",
   urbanDetail: "Urban detail",
@@ -120,6 +129,22 @@ export function Mix({
           <option value="medieval">Medieval</option>
           <option value="modern">Modern</option>
           <option value="scifi">Sci-fi</option>
+        </select>
+      </label>
+      <label>
+        Regional style
+        <select
+          value={value.region ?? ""}
+          onChange={(e) => {
+            onChange(change(value, "region", e.target.value || undefined));
+          }}
+        >
+          <option value="">Auto / inherit</option>
+          {REGIONAL_STYLES.map(({ id, label: name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
         </select>
       </label>
       <label>
