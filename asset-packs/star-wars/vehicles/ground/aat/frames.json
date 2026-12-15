@@ -114,6 +114,24 @@
       "values": {
         "lod": 2
       }
+    },
+    {
+      "pack": "star-wars",
+      "model": "aat",
+      "preset": 0,
+      "file": "lip.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "camera": [
+        3.55,
+        2.22,
+        7.84,
+        0,
+        0.89,
+        2.73,
+        0.63
+      ]
     }
   ]
 }

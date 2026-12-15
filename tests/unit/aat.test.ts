@@ -104,9 +104,13 @@ it("uses new pigment per transfer; coating resolution never selects another silh
     expect(plate.surfaceMap.width).toBe({ eco: 128, standard: 256, hd: 512, ultra: 1024 }[quality]);
     colors.add(sha(plate.surfaceMap.rgba));
     geometry.add(sha(plate.positions));
-    expect(new Set(out.meshes.flatMap((m) => (m.surfaceMap ? [m.surfaceMap.rgba] : []))).size).toBe(
-      1,
-    );
+    expect(
+      new Set(
+        out.meshes.flatMap((m) =>
+          m.stock === "enamel" && m.surfaceMap ? [m.surfaceMap.rgba] : [],
+        ),
+      ).size,
+    ).toBe(1);
   }
   expect(colors.size).toBe(4);
   expect(geometry.size).toBe(1);
@@ -292,4 +296,28 @@ it("keeps the painted chart continuous across edges within one selected part", a
   expect(paired).toBeGreaterThan(1000);
   expect(m.stage.lights).toHaveLength(2);
   expect(m.stage.lights?.[1]?.at[1]).toBeCloseTo(2.644 - 0.19905, 2);
+});
+
+it("uses a single exterior paint atlas, with directional dirt focused on the curved front lip", async () => {
+  const weathered = await buildAat({ dirt: 1 }, "hd"),
+    clean = await buildAat({ dirt: 0 }, "hd");
+  const atlas = weathered.meshes.find((m) => m.stock === "enamel")?.surfaceMap,
+    fresh = clean.meshes.find((m) => m.stock === "enamel")?.surfaceMap;
+  if (!atlas || !fresh) throw Error("Missing AAT paint");
+  expect(atlas.rgba).toHaveLength(fresh.rgba.length);
+  const half = atlas.width / 2,
+    span = half - 9;
+  const read = (x: number, z: number) => {
+    const i = Math.round(4 + ((x + 4) / 8) * span),
+      j = half + Math.round(4 + ((z + 5) / 10) * span);
+    const k = (j * atlas.width + i) * 4;
+    return (fresh.rgba[k] ?? NaN) - (atlas.rgba[k] ?? NaN);
+  };
+  expect(read(0, 4.74)).toBeGreaterThan(25);
+  expect(read(0, 0)).toBe(0);
+  for (const draw of weathered.meshes.filter((m) => m.stock === "enamel")) {
+    expect(draw.surfaceMap?.rgba).toBe(atlas.rgba);
+    expect(draw.surfaces?.every((r) => !r.part.startsWith("aat.cabin."))).toBe(true);
+  }
+  expect(sha(weathered.contact)).toBe(sha(clean.contact));
 });

@@ -88,7 +88,7 @@ export async function buildAat(
   const types = new Map(base.construction.parts.map((r) => [r.id, r.type]));
   const slots = new Map(base.construction.slots.map((r) => [r.id, r]));
   const coat = finishing(p, quality);
-  const meshes = base.meshes.map((draw) => {
+  const meshes = base.meshes.flatMap((draw) => {
     if (!draw.surfaces) throw Error("Unlabelled AAT mesh");
     const surfaces = draw.surfaces.map((r) => {
       const slot = slots.get(r.slot);
@@ -116,9 +116,11 @@ export async function buildAat(
         }
       : {}),
   };
-  const projected = joint.publish({ meshes, stage, facts: base.facts });
+  const facts = { ...base.facts, Draws: meshes.length };
+  const projected = joint.publish({ meshes, stage, facts });
   return {
     ...base,
+    facts,
     meshes,
     stage,
     ...(projected.mechanisms ? { mechanisms: projected.mechanisms } : {}),

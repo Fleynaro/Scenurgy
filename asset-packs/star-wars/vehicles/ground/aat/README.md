@@ -19,24 +19,26 @@ The four presets are starting values, not hard-coded shapes. **Blue slate** stre
 - Uniform display scale 0.2–2 and breadth, height and length multipliers 0.87–1.18, 0.92–1.16 and 0.90–1.14. The closed reference envelope is 7.800 × 4.634 × 9.769 m (X, Y, Z). +Y is up, +Z forward. The support plane is Y=0, centred under the visual bounds.
 - End angle 93–117° and travel time 0.35–2.5 s. These configure the live hinge, not the current pose. A single motion carries the original dome, skirt seal, link, grip, liner and studs. The sleeve and pivot cheeks remain fixed. The nominal throat is about 0.9 m across.
 - Pilot/observer cushion frame 0.36–0.53 m, armrests on/off, 3–9 wall frames and 2–9 columns of indicators. The two crew seats use 85% of that width.
-- Five independent tints, clear finish, scuffing, tonal variation, streaks, panel pitch (1.8–4.6 m), weathering seed and lamp brightness. [Enamel](finish.ts) uses seeded rows, chipped edges and oxide streaks with new per-part coordinates without split projection seams inside one panel. Canopy and observation instrument emitters supply the two local practical lights. The stepped passage has separate inset liners and small low-level lenses. Lighting is never drawn into the pigment.
+- Five independent tints, clear finish, scuffing, tonal variation, streaks, panel pitch (1.8–4.6 m), weathering seed and lamp brightness. [Enamel](enamel.ts) uses coherent seeded pigment, curved abrasion on the front lip and scattered exposed-metal flecks. It does not draw rectangular courses. Actual joins and trim geometry mark panel boundaries. The hatch, seats and cabin stay on their original shapes and interior finishes. Canopy and observation instrument emitters supply the two local practical lights. The stepped passage has separate inset liners and small low-level lenses. Lighting is never drawn into the pigment.
 - LOD 0/1/2 and sectional view off/on. The distances retain the deck mount, roof aperture, room arrangement and receiving floor. The static contact includes the fixed envelope and stepped deck, **not** the moving lid: closing it seals the visible geometry, not a dynamic physics barrier. There is no flight or driving integration.
 
 ## Geometry and verification
 
-The [shell](shell.ts) decodes only the needed visibility layers. Near restores small exterior relief, hatch studs and rolled upholstery. Each cushion is rounded against its inset core, including headrests and separate armrest pads, so the padded shape does not expand into the stair or hatch. Mid omits trim; Far preserves major silhouettes. The separate Eco device setting caps Near to Mid. At Near, Standard/High/Ultra use 32/48/64 segments for the new hatch surround. Material quality alone selects a 128/256/512/1024 px square RGBA swatch, shared across painted draws (64 KiB / 256 KiB / 1 MiB / 4 MiB before mips). Source normals are transformed with the inverse transpose. Back-facing corner normals use the actual polygon normal rather than crossing a sharp edge.
+The [shell](shell.ts) decodes only the needed visibility layers. Near restores small exterior relief, hatch studs and rolled upholstery. Each cushion is rounded against its inset core, including headrests and separate armrest pads, so the padded shape does not expand into the stair or hatch. Mid omits trim; Far preserves major silhouettes. The separate Eco device setting caps Near to Mid. At Near, Standard/High/Ultra use 32/48/64 segments for the new hatch surround. Material quality selects a 128/256/512/1024 px square RGBA atlas shared by exterior painted draws (64 KiB / 256 KiB / 1 MiB / 4 MiB before mips). The separate legacy cabin swatch is held only when at least one of its painted fittings is resident; exterior panels never sample it. Source normals are transformed with the inverse transpose. Back-facing corner normals use the actual polygon normal rather than crossing a sharp edge.
 
 The roof, left and right fairings, body, skirt and cabin have separate ownership. Its surface partition maps every face to the construction owner, part type and stock, including after Models separates the moving lid. The field of view and cutaway do not change the physical contact digest. This is a static display asset without a dedicated fracture simulation.
 
 ## Native review
 
+![Curved front lip, exterior enamel at HD](lip.jpg)
+
 | Distance | Triangles | Raw geometry bytes | Parts | Paint batches |
 | --- | ---: | ---: | ---: | ---: |
-| Near | 25,283 | 1,742,826 | 221 | 9 |
-| Mid | 16,023 | 1,154,466 | 163 | 9 |
-| Far | 9,447 | 705,762 | 107 | 8 |
+| Near | 25,283 | 1,742,826 | 221 | 11 |
+| Mid | 16,023 | 1,154,466 | 163 | 10 |
+| Far | 9,447 | 705,762 | 107 | 9 |
 
-Fixed recipe: Naboo ochre, seed 1103, Standard geometry. Raw counts come from the geometry test, exclude UV, material storage and the separate 8,145-triangle fixed proxy. On the featured HD frame (Ultra geometry), the same hull is 7.7999 × 4.6339 × 9.7679 m with 32,003 triangles, 79,929 vertices and 2,110,314 raw geometry bytes. Models measures 3,313,714 bytes including the partitioned arrays, UV and shared pixels. Deck presentation uses two local lights and one 512 px map (1,398,100 bytes with mips). The lead frame recorded 17 draw calls including presentation. This is Chromium WebGL2 with software rasterization, not a hardware or mobile FPS measurement.
+Fixed recipe: Naboo ochre, seed 1103, Standard geometry. Raw counts come from the geometry test, exclude UV, material storage and the separate 8,145-triangle fixed proxy. On the featured HD frame (Ultra geometry), the same hull is 7.7999 × 4.6339 × 9.7679 m with 32,003 triangles, 79,929 vertices and 2,110,314 raw geometry bytes. Models measures 4,665,026 bytes for the inspected arrays and both shared pixel buffers. Deck presentation uses two local lights and two 512 px maps (2,796,200 bytes total with mips). The lead frame recorded 19 draw calls including presentation. This is Chromium WebGL2 with software rasterization, not a hardware or mobile FPS measurement.
 
 | Closed | Open |
 | --- | --- |
@@ -46,7 +48,7 @@ Fixed recipe: Naboo ochre, seed 1103, Standard geometry. Raw counts come from th
 
 ![Lower crew cabin with padded seats, controls and canopy lights](pilot.jpg)
 
-The screenshots are actual Models provider output through the shared Babylon viewer, 1536 × 864, studio lighting on the deck. All five images use the polished build, Ultra geometry and HD material. Source contours remain faceted on the outer rim; changing the new liner resolution will not smooth the source. The sectional view exposes the inside of a single-sided exterior, not a complete architectural lining.
+The screenshots are actual Models provider output through the shared Babylon viewer, 1536 × 864, studio lighting on the deck. The current exterior lead and lip views use the revised paint, Ultra geometry and HD material. The retained hatch/section and cabin shots are from the previous paint review and document their unchanged shapes and movement. Source contours remain faceted on the outer rim; changing the new liner resolution will not smooth the source. The sectional view exposes the inside of a single-sided exterior, not a complete architectural lining.
 
 Run these from the repository root:
 
@@ -56,3 +58,5 @@ node tools/provider-fixtures/asset-review.mjs review-aat asset-packs/star-wars/v
 ```
 
 Use a fresh output directory. The [review plan](frames.json) reproduces the static presets and comparison views. The live open state is **not** an input field: for the open frame use the closed camera and move Roof hatch to its endpoint. For the section frame, use the Cabin section preset, its default camera and Open. The tests also exercise the real interaction partition and player: a 5 × 5 grid of vertical probes checks closure, clearance and closure again; three more rays reach the stair landing through the upper floor. Both ends of each picking range retain the physical part and substance at each distance. A separate test checks that equivalent positions retain the same enamel coordinates across a part's seams.
+
+The before/after paint gate rebuilt original and revised providers using the same camera and lighting. Ordered position/normal streams per surface slot matched exactly, as did the fixed contact mesh. The final wear samples the measured leading edge as a nonuniform reference band, so elongated deposits follow the skirt instead of a regular stamped course. The textured front lip adds no geometry or lighting data.

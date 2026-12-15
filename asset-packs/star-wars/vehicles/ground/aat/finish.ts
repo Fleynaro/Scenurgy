@@ -1,5 +1,6 @@
 import type { GalleryMesh, GalleryTextureQuality } from "@scenurgy/asset-sdk";
 import type { AatControls } from "./parameters";
+import { coordinates, paintAtlas } from "./enamel";
 
 /** @param i - Lattice column. @param j - Row. @param seed - Independent
  * pigment salt. @returns Unit noise, invariant to tessellation and traversal. */
@@ -11,10 +12,9 @@ function speck(i: number, j: number, seed: number) {
 }
 const unit = (a: number) => Math.min(1, Math.max(0, a));
 /** @param p - Palette/wear amplitudes. @param quality - Material resolution,
- * independent of triangle budget. @returns One tiled swatch for all enamel
- * draws. An offset every second row prevents a visible square grid; metal
- * shows through most often near joints. No light or cast shadows in albedo. */
-function enamel(p: AatControls, quality: GalleryTextureQuality) {
+ * independent of triangle budget. @returns Legacy projected cabin finish for the unchanged physical interior. No outer
+ * part is allowed to sample this regular texture. */
+function cabinPattern(p: AatControls, quality: GalleryTextureQuality) {
   const size = { eco: 128, standard: 256, hd: 512, ultra: 1024 }[quality];
   const rgba = new Uint8Array(size * size * 4);
   for (let j = 0; j < size; j++) {
@@ -79,30 +79,99 @@ function chart(mesh: GalleryMesh, p: AatControls) {
   }
   return uv;
 }
+type Range = NonNullable<GalleryMesh["surfaces"]>[number];
+const cabin = (range: Range) => range.part.startsWith("aat.cabin.");
+
+/** Compact one pre-existing paint domain by original index, preserving
+ * coordinates, normals and the ordered triangles and slots per owner.
+ * Only the two shared paints need this partition. No new facets, overlays,
+ * actors, shader systems or changes to the fixed geometry proxy. */
+function subset(m: GalleryMesh, runs: readonly Range[]): GalleryMesh {
+  const source = new Map<number, number>();
+  const positions: number[] = [],
+    normals: number[] = [];
+  const indices = new Uint16Array(runs.reduce((sum, r) => sum + r.indexCount, 0));
+  let i = 0;
+  const surfaces = runs.map((r) => {
+    const firstIndex = i;
+    for (let k = r.firstIndex; k < r.firstIndex + r.indexCount; k++) {
+      const index = m.indices[k];
+      if (index === undefined || !m.normals) throw Error("Missing AAT enamel source vertex");
+      let out = source.get(index);
+      if (out === undefined) {
+        out = source.size;
+        source.set(index, out);
+        const v = 3 * index;
+        positions.push(m.positions[v] ?? NaN, m.positions[v + 1] ?? NaN, m.positions[v + 2] ?? NaN);
+        normals.push(m.normals[v] ?? NaN, m.normals[v + 1] ?? NaN, m.normals[v + 2] ?? NaN);
+      }
+      indices[i++] = out;
+    }
+    return { ...r, firstIndex };
+  });
+  return {
+    ...m,
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    indices,
+    surfaces,
+  };
+}
 /** @param p - Absolute geometry scale and editable pigment. @param quality -
- * User material tier. @returns A pure per-draw decorator. No source
- * bitmap, UV island, AO, animation or embedded material is consulted. */
+ * User material tier. @returns A paint projection, preserving unpainted
+ * fittings and the exact old coating on interior parts. */
 export function finishing(p: AatControls, quality: GalleryTextureQuality) {
-  const paint = enamel(p, quality);
-  return (m: GalleryMesh): GalleryMesh => {
-    if (/\.(shell|trim|faded|detail|inset)$/.test(m.material))
-      return {
-        ...m,
-        metallic: 0.24,
-        roughness: 0.72 - 0.42 * p.gloss,
-        weathering: 0.38 * p.wear,
-        surfaceMap: { ...paint, uv: chart(m, p) },
-      };
+  const exterior = paintAtlas(p, quality);
+  let interior: ReturnType<typeof cabinPattern> | undefined;
+  return (m: GalleryMesh): readonly GalleryMesh[] => {
+    if (/\.(shell|trim|faded|detail|inset)$/.test(m.material)) {
+      const ranges = m.surfaces ?? [];
+      const inside = ranges.filter(cabin);
+      const outside = ranges.filter((r) => !cabin(r));
+      const draws: GalleryMesh[] = [];
+      if (outside.length) {
+        const body = inside.length ? subset(m, outside) : m;
+        const { uv, colors } = coordinates(body, p, exterior.width);
+        draws.push({
+          ...body,
+          color: [1, 1, 1],
+          colors,
+          metallic: 0.32,
+          roughness: 0.56 - 0.28 * p.gloss,
+          clearFinish: 0.17 + 0.41 * p.gloss,
+          stock: "enamel",
+          stockStrength: 0.31,
+          weathering: 0.19 * p.wear,
+          surfaceMap: { ...exterior, uv },
+        });
+      }
+      if (inside.length) {
+        const room = outside.length ? subset(m, inside) : m;
+        interior ??= cabinPattern(p, quality);
+        draws.push({
+          ...room,
+          metallic: 0.24,
+          roughness: 0.72 - 0.42 * p.gloss,
+          weathering: 0.38 * p.wear,
+          surfaceMap: { ...interior, uv: chart(room, p) },
+        });
+      }
+      return draws;
+    }
     if (/\.(strut|gloss)$/.test(m.material))
-      return {
-        ...m,
-        stock: "metal",
-        stockStrength: 0.55,
-        metallic: 0.38,
-        weathering: p.wear * 0.35,
-      };
+      return [
+        {
+          ...m,
+          stock: "metal",
+          stockStrength: 0.55,
+          metallic: 0.38,
+          weathering: p.wear * 0.35,
+        },
+      ];
     if (/\.(joint|dark)$/.test(m.material))
-      return { ...m, stock: "rubber", stockStrength: 0.31, metallic: 0, weathering: 0.17 * p.wear };
-    return m;
+      return [
+        { ...m, stock: "rubber", stockStrength: 0.31, metallic: 0, weathering: 0.17 * p.wear },
+      ];
+    return [m];
   };
 }
