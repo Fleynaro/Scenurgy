@@ -8,6 +8,12 @@ import {
   STAGE,
 } from "./fields";
 
+// Keep the draw in the same transparent pass, including pages whose
+// vertices all sit over deep water. Vertex alpha restores the original
+// 0.86 in salt water and on the wet lip of a freshwater bank.
+export const WATER_MAX = 0.998;
+const clearAlpha = 0.86 / WATER_MAX;
+
 /**
  * Relative optical depth, not a second bathymetric mesh. Linear return
  * from quartz shallows survives farther than from a dark rock slope.
@@ -54,8 +60,13 @@ export function waterColumn(
   const r = 0.009 + bar * 0.025,
     g = 0.077 + plume * 0.012 + bar * 0.059,
     b = 0.109 + plume * 0.018 + bar * 0.025;
+  // The bottom of a lake stops showing through with depth. In particular,
+  // the four-metre live soil and the coarser, untextured bed meet under
+  // water without exposing a rectangular change of substrate at six metres.
+  const alpha =
+    clearAlpha + (1 - clearAlpha) * (1 - salt) * (1 - fade(depth - 0.85, 4.65));
   if (salt === 0) {
-    target.push(r, g, b, 1);
+    target.push(r, g, b, alpha);
     return;
   }
 
@@ -101,6 +112,6 @@ export function waterColumn(
     r + salt * (red - r),
     g + salt * (green - g),
     b + salt * (blue - b),
-    1,
+    alpha,
   );
 }

@@ -5,7 +5,7 @@ import { aggregate } from "./aggregate";
 import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
 import { fade, noise, outside, PITCH, STAGE } from "./fields";
-import { waterColumn } from "./water";
+import { waterColumn, WATER_MAX } from "./water";
 import { snowCover } from "./season";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
@@ -263,7 +263,7 @@ class Water {
             roughness: 0.19,
             clearFinish: 0.72,
           }),
-      opacity: 0.86,
+      opacity: this.colors.length ? WATER_MAX : 0.86,
       positions: new Float32Array(this.positions),
       normals: new Float32Array(this.normals),
       indices: new Uint16Array(this.indices),
