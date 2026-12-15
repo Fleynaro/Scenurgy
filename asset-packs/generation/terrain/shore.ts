@@ -31,7 +31,10 @@ function trace(ring: readonly XZ[]) {
         v = b.z - a.z,
         dx = p.x - b.x,
         dz = p.z - b.z;
-      if (u * dx + v * dz > 0 && Math.abs(u * dz - v * dx) <= 0.0015 * Math.hypot(u + dx, v + dz))
+      if (
+        u * dx + v * dz > 0 &&
+        Math.abs(u * dz - v * dx) <= 0.0015 * Math.hypot(u + dx, v + dz)
+      )
         out.pop();
     }
     out.push(p);
@@ -51,7 +54,10 @@ export function* bays(
   towns: readonly Area[],
 ): Generator<Bay> {
   const { bounds, map } = input,
-    c = { x: (bounds.min.x + bounds.max.x) / 2, z: (bounds.min.z + bounds.max.z) / 2 };
+    c = {
+      x: (bounds.min.x + bounds.max.x) / 2,
+      z: (bounds.min.z + bounds.max.z) / 2,
+    };
   const reach = Math.hypot(bounds.max.x - c.x, bounds.max.z - c.z) + 112;
   for (const source of map.features) {
     // A town may be set back from its true island shore. Sample the
@@ -59,7 +65,9 @@ export function* bays(
     // The developed() check still excludes wilderness and empty coasts.
     if (
       source.kind !== "area" ||
-      (source.role !== "sea" && source.role !== "land" && !towns.includes(source))
+      (source.role !== "sea" &&
+        source.role !== "land" &&
+        !towns.includes(source))
     )
       continue;
     const tracePoints = trace(source.points);
@@ -73,7 +81,9 @@ export function* bays(
         length = Math.hypot(dx, dz);
       if (length === 0) continue;
       const short = length < 28;
-      const count = short ? Number(until < length) : Math.max(1, Math.round(length / 47));
+      const count = short
+        ? Number(until < length)
+        : Math.max(1, Math.round(length / 47));
       const start = until;
       until = short ? until + 47 * count - length : 23.5;
       if (!count) continue;
@@ -88,11 +98,22 @@ export function* bays(
       for (let k = first; k < last; k++) {
         input.signal?.throwIfAborted();
         const hub = JSON.stringify(["strand", source.id, index, k]);
-        const t = short ? start : (k + 0.46 + 0.08 * dice(map.seed, hub + ":along")) * pitch;
+        const t = short
+          ? start
+          : (k + 0.46 + 0.08 * dice(map.seed, hub + ":along")) * pitch;
         const x = a.x + t * u,
           z = a.z + t * v;
         if (Math.abs(field.seaDistance({ x, z })) > 0.07) continue;
-        const factor = field.seaDistance({ x: x - v * 3, z: z + u * 3 }) > 0 ? 1 : -1;
+        const factor =
+          field.seaDistance({ x: x - v * 3, z: z + u * 3 }) > 0 ? 1 : -1;
+        // Reject an entire tight or exposed bank before resolving
+        // furniture AND ramps. Never drop only the last item of a hub.
+        // The independent quay walk still follows the full developed edge.
+        const dry = field.landscape.shoreline?.at({
+          x: x - v * factor * 11,
+          z: z + u * factor * 11,
+        });
+        if (dry && dry.rock + dry.marsh > 0.54) continue;
         yield {
           x,
           z,

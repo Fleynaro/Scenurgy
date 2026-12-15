@@ -224,3 +224,42 @@ making tiny polygons disappear. Run
 `npm exec -- vitest run tests/integration/vector/island.test.ts` to compare
 the actual land and water meshes on one transect from sea across a mountain
 shore and through an inland lake.
+
+### Headland, channel and surf profiles
+
+The outer sea and every authored island remain literal. A shared 24 m
+absolute stencil measures lateral curvature near the projected waterline,
+the opposite bank across three 76 m / 154 m fetch rays and forest/mountain ownership.
+Exposed open strands favour quartz; constricted channels retain wet earth
+and marsh pigment; projecting capes and mountains expose mineral banks.
+These are geographic proxies, **not** a fluid solver. A whole unsuitable
+station is rejected before siting a beach or its ramp. A quay can still
+continue over a different substrate. Only undeveloped dry capes beyond
+the contact band and away from road approaches get a raised rock shelf.
+Neither the water mask nor the original ±6 m tidal grade is displaced.
+See [contour probes](../../../tests/integration/vector/littoral.test.ts).
+Visual references: [NPS on headlands and pocket beaches](https://www.nps.gov/articles/rocky-coast-landforms.htm)
+and [NOAA on vegetated bay edges](https://oceanservice.noaa.gov/facts/living-shoreline.html).
+The sampling distances above are game-scale choices, not survey standards.
+
+### Farmland and rural access
+
+An authored `field` is naturally open meadow unless the local context opts
+into `cultivation` (0–1). Soil and shelterbelts share warped metric parcel
+coordinates. The effect fades on steep slopes, at water and forest edges, on
+roads and near settlements. A density of zero still excludes voluntary trees.
+Planting a field does not create lots. The Sierra example separately requests
+two existing industrial stores and two homes via plain editable object pins.
+A short facing ray from a declared door plane may connect the gate to a
+nearby ground-level road. The two surface meshes at a page seam follow
+the same original triangles. Another road, a blocked pad, a stream, excessive
+slope or a wrong-way door rejects the whole optional gravel connection.
+It is a surface finish: it neither opens a new public traffic route nor
+changes the existing road, vehicle controller or building collision.
+
+The outer survey retains a single indexable terrain mesh. In opted-in dry
+crop zones the dry samples step down from 64 to 32 m and to 16 m near the
+inside of that coarse apron. Shared endpoint rates join neighbouring cells.
+The ordinary 4 m perimeter always wins on contact with resident pages. See
+[actual yards](../../../tests/integration/vector/cultivation.test.ts) and
+[worst-case field apron](../../../tests/integration/vector/crop-apron.test.ts).

@@ -77,6 +77,34 @@ export function pigment(
     p.sea < 36 ? fade(p.sea - 23 + 3 * zone, 9) * fade(p.sea - p.wet, 11) : 0;
   const dry = 1 - fade(p.wet - 0.8 + grain, 5.2);
   const quartz = [0.42 + dry * 0.44, 0.31 + dry * 0.42, 0.155 + dry * 0.33];
+  // A sheltered channel supports marsh growth above its narrow
+  // wet sediment line. Exposed rocky capes keep mineral colour down
+  // to the tide line. The same fractions gate complete beach stations.
+  const shale = [
+    0.163 + 0.037 * zone,
+    0.152 + 0.034 * zone,
+    0.135 + 0.031 * zone,
+  ];
+  const reeds = [
+    0.101 + 0.034 * zone,
+    0.184 + 0.037 * zone,
+    0.069 + 0.026 * zone,
+  ];
+  // Particle size changes quickly at the edge of a beach pocket. Blend
+  // all three fractions continuously, but avoid beige-stained green at
+  // the entire mouth of a shelter.
+  const strand = (p.bankProfile?.rock ?? 0) + (p.bankProfile?.marsh ?? 0);
+  const contact = strand > 0 ? (1 - fade(strand - 0.11, 0.58)) / strand : 0;
+  const rock = (p.bankProfile?.rock ?? 0) * contact;
+  const marsh = (p.bankProfile?.marsh ?? 0) * contact;
+  // The scale here is one to three physical terrain cells, not subpixel
+  // grain. Mineral seams strike across the tilted rock instead of tracing
+  // the authored polygon. They do not encode a light direction or shadow.
+  const vein =
+    rock > 0
+      ? Math.abs(noise(seed ^ 1801, p.x + p.z * 0.45, 1.3 * p.z + 2.5 * p.y, 8))
+      : 0;
+  const mineral = (0.56 + 0.44 * dry) * (0.64 + 0.94 * vein + 0.24 * grain);
   return soil.map((base, i) => {
     const topsoil =
       (farm && harvest
@@ -97,9 +125,14 @@ export function pigment(
     const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
     const snow = Math.max(alpineSnow, dryCover);
     const land = (1 - snow) * stone + snow * Number(ice[i]);
+    const beach = Number(quartz[i]) * (1 + 0.04 * zone);
+    const bankColour =
+      beach * (1 - rock - marsh) +
+      rock * Number(shale[i]) * mineral +
+      marsh * (Number(sediment[i]) * (1 - dry) * 0.73 + Number(reeds[i]) * dry);
     return (
       (land * (1 - sand * (1 - dryCover)) +
-        sand * (1 - dryCover) * Number(quartz[i]) * (1 + 0.04 * zone)) *
+        sand * (1 - dryCover) * bankColour) *
       (1 + (0.15 - 0.03 * sand) * grain)
     );
   });

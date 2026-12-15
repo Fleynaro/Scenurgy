@@ -1,3 +1,4 @@
+import { Littoral, type Bank } from "./littoral";
 import { featureWidth } from "../core/spatial";
 import { fringeReach } from "../core/fringe";
 import type { Area, Bounds, Line, Surface, VectorMap, XZ } from "../contracts";
@@ -119,6 +120,8 @@ export class Landscape {
   private readonly forms;
   /** Broad phase for beach planning; never infer beaches at a river or pond. */
   readonly marine: boolean;
+  /** Optional, local cache over the original signed contours, not a mesh. */
+  readonly shoreline: Littoral | undefined;
   readonly hasSeasonalSnow: boolean;
   readonly seed: number;
   private readonly relief: number;
@@ -128,6 +131,9 @@ export class Landscape {
     this.relief = map.context?.urbanRelief ?? 0;
     this.density = map.context?.density ?? 0.5;
     this.marine = map.features.some((f) => f.role === "sea");
+    this.shoreline = this.marine
+      ? new Littoral((p) => this.survey(p))
+      : undefined;
     this.hasSeasonalSnow =
       (map.context?.snow ?? 0) > 0 ||
       map.features.some((f) => (f.context?.snow ?? 0) > 0);
@@ -288,10 +294,17 @@ export class Landscape {
     );
   }
 
+  /** @param p - World address. @param s - Survey at the same address.
+   * @returns Local nearshore profile, only within the exposed band. */
+  shore(p: XZ, s: Survey) {
+    return s.sea >= -8 && s.sea < 36 && s.sea - s.wet <= 11
+      ? this.shoreline?.at(p)
+      : undefined;
+  }
   /** @returns Metres above datum. Dry columns remain positive unless a wet
    * source owns them. Grade after relief but before incision so a street
    * crossing the water cannot dam it or lift the lake. */
-  elevation(p: XZ, s: Survey): number {
+  elevation(p: XZ, s: Survey, bankProfile = this.shore(p, s)): number {
     const { x, z } = p,
       seed = this.seed;
     const paved = max(fade(s.road - 8, 26), fade(s.city - 6, 48));
@@ -347,13 +360,31 @@ export class Landscape {
           : s.wet < 10
             ? 1 - (10 - s.wet) ** 2 / 64
             : mix(1, APRON, 1 - fade(s.wet - 20, 8)) + crest;
-      return mix(inland, surf, marine * fade(s.sea - 28, 24));
+      // Leave a perfectly affine +/- 6 m contact zone. A remote cape
+      // rises before the former beach shelf, but never changes the sea
+      // datum, developed frontage or a surveyed road approach.
+      const lift =
+        bankProfile && bankProfile.rock > 0 && s.wet > 6 && s.wet < 28
+          ? bankProfile.rock *
+            (1 - fade(Math.min(s.urban, s.settlement) - 53, 22)) *
+            (1 - fade(s.road - 12, 13)) *
+            (1 - fade(s.wet - 6, 9)) *
+            fade(s.wet - 18, 10) *
+            (4.25 +
+              1.7 * noise(this.seed ^ 779, p.x, p.z, 16) +
+              3.25 *
+                Math.abs(
+                  noise(this.seed ^ 1801, p.x + p.z * 0.45, 1.3 * p.z, 8),
+                ))
+          : 0;
+      return mix(inland, surf + lift, marine * fade(s.sea - 28, 24));
     }
     return inland;
   }
 }
 
 export interface Knot extends Survey, XZ {
+  readonly bankProfile?: Bank;
   readonly y: number;
 }
 
@@ -393,7 +424,8 @@ export class LandSurface implements Surface {
     if (old) return old;
     const p = { x, z };
     const s = this.landscape.survey(p);
-    let y = this.landscape.elevation(p, s);
+    const bankProfile = this.landscape.shore(p, s);
+    let y = this.landscape.elevation(p, s, bankProfile);
     if (s.wet > 6)
       for (const work of this.works) {
         const gap = outside(p, work.bounds);
@@ -407,7 +439,12 @@ export class LandSurface implements Surface {
               : mix(altered, y, max(fade(s.road - 8, 12), fade(s.wet - 6, 8)));
         }
       }
-    const sample = { ...p, ...s, y: Math.fround(y) };
+    const sample: Knot = {
+      ...p,
+      ...s,
+      y: Math.fround(y),
+      ...(bankProfile && { bankProfile }),
+    };
     this.knots.set(key, sample);
     return sample;
   }
