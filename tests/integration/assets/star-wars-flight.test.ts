@@ -21,6 +21,7 @@ const cockpits = [
   "tie-interceptor",
   "tie-bomber",
   "lambda",
+  "lambda-remake",
   "slave-i",
   "laat-gunship",
 ];

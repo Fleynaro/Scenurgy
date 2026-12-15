@@ -13,6 +13,8 @@ are independent Models cards and SDK builds. Both accept the [same flight deck](
 
 The [Lambda-class T-4a Shuttle](lambda/README.md) has a fixed fin, two folding wings and a forward boarding stair between the flight deck and passenger bay.
 
+The separate [Lambda mesh remake](lambda-remake/README.md) is an experiment with independently articulated reference geometry and procedural finishes. The adapted geometry carries a [separate noncommercial, share-alike license](lambda-remake/LICENSE.mesh.md).
+
 The [T-65 X-wing](x-wing/README.md) has four adjustable S-foils, its own cockpit, and a well for an independent astromech.
 
 The [Slave I · Firespray-31](slave-i/README.md) lands on its skirt and has an optional fitted hold, transfer well and counter-rotating pilot station.

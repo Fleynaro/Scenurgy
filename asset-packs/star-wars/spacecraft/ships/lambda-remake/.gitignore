@@ -1,0 +1,5 @@
+# Raw authoring files are never required or tracked by the runtime experiment.
+*.glb
+*.gltf
+*.bin
+*.blend
