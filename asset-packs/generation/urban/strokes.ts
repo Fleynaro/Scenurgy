@@ -14,12 +14,8 @@ import {
   within,
 } from "./metric";
 
-/** Coalesce numerical copies of a computed intersection. A micrometre is
- * three orders of magnitude finer than the Director's admitted precision. */
-export const station = (p: XZ) =>
-  String(Math.round(p.x * 1e6)) + ":" + String(Math.round(p.z * 1e6));
-export const turn = (a: number, b: number) =>
-  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+import { station, trim, turn } from "./junction";
+export { station, turn };
 
 /** @param line - Admitted polyline. @returns Only genuinely necessary knots.
  * Half a millimetre of quantization noise is allowed for triangulated joins;
@@ -54,6 +50,20 @@ export function strokes(input: SurveyInput) {
     }
   }
   return runs;
+}
+
+/** Use the same clearance test to price a hub as to commit its arms: a
+ * rejected acute-angle side street must not inflate the required cut. */
+function clears(s: Run, r: Run) {
+  if (!touches(s.bounds, expand(r.bounds, 3))) return true;
+  for (const p of [s.a, s.b]) {
+    const joint = station(p);
+    if (joint !== station(r.a) && joint !== station(r.b)) continue;
+    const a = joint === station(r.a) ? r.b : r.a,
+      b = p === s.a ? s.b : s.a;
+    return turn(heading(p, a), heading(p, b)) > 1.01;
+  }
+  return !crosses(s, sweep(r.a, r.b, r.radius + 2.5));
 }
 
 /** @param a - One end of an incoming road. @param b - Earlier station.
@@ -103,7 +113,17 @@ function approach(
       const q = station(r.a) === station(p) ? r.b : r.a;
       return turn(heading(p, a), heading(p, q)) > 1.2 && !crosses(road, r);
     });
-    if (surviving) return { ...road, ...corridor, id: address(road.id, "approach", station(a)) };
+    if (!surviving) continue;
+    const fit = { ...road, ...corridor, id: address(road.id, "approach", station(a)) };
+    const kept = adj.filter((r) => clears(r, road) && clears(r, fit));
+    if (!kept.length) continue;
+    // A nominal distance alone cannot pay for two oblique cuts. Skip an
+    // optional outlet before it consumes the last 2 m of asphalt or causes
+    // the mandatory course to fail; never move the author's actual endpoint.
+    const mouths = trim([road, fit, ...kept]);
+    const at = (q: XZ) => mouths.get(station(q))?.radius ?? 0;
+    if (distance(a, p) - at(a) - at(p) < 2.01) continue;
+    return fit;
   }
   return undefined;
 }
@@ -141,19 +161,7 @@ export function stitch(
   }
   // The generated arms are snapped only at the chosen hub. A competing
   // nearly parallel arm would fold its inner sidewalk through the junction.
-  const kept = streets.filter((s) =>
-    linked.every((r) => {
-      if (!touches(s.bounds, expand(r.bounds, 3))) return true;
-      for (const p of [s.a, s.b]) {
-        const joint = station(p);
-        if (joint !== station(r.a) && joint !== station(r.b)) continue;
-        const a = joint === station(r.a) ? r.b : r.a,
-          b = p === s.a ? s.b : s.a;
-        return turn(heading(p, a), heading(p, b)) > 1.01;
-      }
-      return !crosses(s, sweep(r.a, r.b, r.radius + 2.5));
-    }),
-  );
+  const kept = streets.filter((s) => linked.every((r) => clears(s, r)));
   // Only one lateral/continuation span may follow a direct outlet from a
   // core. A reserve, sea inlet or a hard stroke can sever an entire outer
   // street. Drop that street rather than surrounding it with orphan yards.
