@@ -63,6 +63,9 @@ export type Area = FeatureBase &
       | "cave"
       | "context";
     points: readonly XZ[];
+    /** One named approach. Missing both contours opts into a surveyed pair.
+     * A draft may hold an unfinished selection, never a generated revision. */
+    enclosure?: Readonly<{ approach: string; outer?: string; inner?: string }>;
     required?: readonly (Need & Readonly<{ id: string; count?: number }>)[];
   }>;
 export type Line = FeatureBase &

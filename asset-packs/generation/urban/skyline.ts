@@ -1,3 +1,5 @@
+import { outline } from "./fortified/outline";
+import type { FortifiedPiece } from "./fortified/types";
 import { masonryAccess } from "../resolver/masonry";
 import { gymPlan } from "@scenurgy/buildings-pack/commercial/gym";
 import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
@@ -48,6 +50,15 @@ export class Skyline {
   private readonly indices: number[] = [];
   private readonly surfaces: Range[] = [];
   constructor(private readonly origin: XZ) {}
+
+  /** @param piece - Same signed owner and complete ID as the native passage. */
+  enclosure(piece: FortifiedPiece) {
+    const start = this.indices.length;
+    outline(piece, (a, b, c, d, color) => {
+      this.face(a, b, c, d, pigment(color));
+    });
+    this.record(piece.id, start);
+  }
 
   /** @param id - Deterministic native occurrence key.
    * @param start - Start of this run in the material's triangle list. */

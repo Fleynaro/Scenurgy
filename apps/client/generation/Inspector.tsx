@@ -1,3 +1,4 @@
+import { EnclosurePanel } from "./EnclosurePanel";
 import { useState } from "react";
 import { LIMITS } from "@scenurgy/generation-pack/authoring";
 import type {
@@ -449,6 +450,7 @@ function Quotas({
 
 /** One focused vertex at a time keeps large rings and imported maps editable on a handset. */
 export function Inspector({
+  features,
   feature,
   mode,
   vertex,
@@ -456,6 +458,7 @@ export function Inspector({
   remove,
 }: {
   feature: Feature;
+  features: readonly Feature[];
   mode: Mode;
   vertex: number;
   onChange: (value: Feature, vertex?: number) => void;
@@ -691,6 +694,9 @@ export function Inspector({
           }}
         />
       </details>
+      {mode==="exterior" && feature.kind==="area" && (
+        <EnclosurePanel area={feature} features={features} write={put} />
+      )}
       {feature.kind === "area" && (
         <Quotas feature={feature} mode={mode} set={put} />
       )}

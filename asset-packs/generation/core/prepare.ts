@@ -337,6 +337,7 @@ export type Prepared = Readonly<{
   featuresFor: (bounds: Bounds) => VectorMap;
   forPage: (page: Page) => VectorMap;
   protectedLand?: HistoricLand;
+  nonHistoricLand?: HistoricLand;
   obligations: readonly Obligation[];
   zoningIssues: (bounds: Bounds) => readonly Issue[];
 }>;
@@ -350,6 +351,11 @@ export function prepareMap(input: unknown): {
   if (!checked.map) return { issues: checked.issues };
   const canonical = checked.map;
   const zoning = completeDistricts(canonical);
+  const fixed = new Set(
+    canonical.features.flatMap((f) =>
+      f.kind === "area" && f.enclosure ? [f.enclosure.approach] : [],
+    ),
+  );
   const cityIndex = spatialIndex(
     zoning.features.flatMap((f) =>
       f.kind === "area" && (f.role === "city" || f.role === "settlement")
@@ -363,7 +369,7 @@ export function prepareMap(input: unknown): {
       : {
           ...canonical,
           features: zoning.features.map((f) => {
-            if (f.kind !== "line" || f.role !== "road") return f;
+            if (f.kind !== "line" || f.role !== "road" || fixed.has(f.id)) return f;
             const near = [
               ...new Set([
                 ...cityIndex(expand(pointBounds(f.points[0]!), 256)),
@@ -411,7 +417,7 @@ export function prepareMap(input: unknown): {
       });
     return first;
   }
-  const protectedLand = historicalLand(canonical, (areas, p) => {
+  const eraAt = (areas: readonly Area[], p: XZ) => {
     if (areas.length < 2) return areas[0];
     const rank = Math.max(...areas.map(layer));
     const local = areas.filter((a) => layer(a) === rank);
@@ -421,7 +427,9 @@ export function prepareMap(input: unknown): {
       "era",
       p,
     );
-  });
+  };
+  const protectedLand = historicalLand(canonical, eraAt);
+  const nonHistoricLand = fixed.size ? historicalLand(canonical, eraAt, true) : undefined;
   // A hard transit demand is one source, including the parts on distant
   // owners. Reject it before any observer publishes an orphan section.
   if (canonical.mode === "exterior") {
@@ -480,6 +488,7 @@ export function prepareMap(input: unknown): {
       featuresFor,
       forPage: (page) => featuresFor(pageBounds(page)),
       ...(protectedLand && { protectedLand }),
+      ...(nonHistoricLand && { nonHistoricLand }),
       obligations: requirements(canonical),
       zoningIssues: (bounds) => zoning.issues.filter((i) => !i.bounds || touches(i.bounds, bounds)),
     },

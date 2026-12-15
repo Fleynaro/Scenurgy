@@ -33,7 +33,8 @@ function cuts(loop: readonly XZ[], box: Bounds) {
 /** @param map - Immutable admitted drawing before settlement inference.
  * @param winner - Same containment, scope and priority as contextAt, restricted
  * to area-era values. A point/line is not permission to change the ground.
- * @returns No survey at all for an ordinary modern or indoor world.
+ * @param inverse - Inspect non-medieval ground instead, for walls that must fit wholly inside.
+ * @returns No survey for an indoor world or a drawing with no matching ground.
  *
  * Probe a vertical decomposition instead of an arbitrary sampling pitch.
  * Between successive vertex and edge-intersection X values, the order of
@@ -44,17 +45,19 @@ function cuts(loop: readonly XZ[], box: Bounds) {
 export function historicalLand(
   map: VectorMap,
   winner: (areas: readonly Area[], at: XZ) => Area | undefined,
+  inverse = false,
 ): HistoricLand | undefined {
-  const base = map.context?.era === "medieval" ? "world" : undefined;
+  const covers = (era: string | undefined) => (era === "medieval") !== inverse;
+  const base = covers(map.context?.era) ? "world" : undefined;
   if (map.mode !== "exterior") return;
   const regions = map.features.filter((a): a is Area => a.kind === "area" && !!a.context?.era);
-  if (!base && !regions.some((a) => a.context?.era === "medieval")) return;
+  if (!base && !regions.some((a) => covers(a.context?.era))) return;
   const nearby = spatialIndex(regions.map((value) => ({ value, bounds: featureBounds(value) })));
   return (loop) => {
     const box = boundsOf(loop);
     const regions = nearby(box).sort(compareId);
     if (!regions.length) return base;
-    if (!base && !regions.some((a) => a.context?.era === "medieval")) return;
+    if (!base && !regions.some((a) => covers(a.context?.era))) return;
     const fail = (): never => {
       throw new ContextConflict({
         code: "budget",
@@ -68,7 +71,7 @@ export function historicalLand(
         regions.filter((a) => pointInPolygon(p, a.points)),
         p,
       );
-      return a ? (a.context?.era === "medieval" ? a.id : undefined) : base;
+      return a ? (covers(a.context?.era) ? a.id : undefined) : base;
     };
     if (loop.length === 1 && loop[0]) return probe(loop[0]);
     const edges = regions.flatMap((a) => cuts(a.points, box));

@@ -141,6 +141,11 @@ export function stitch(
   surface: Surface,
 ) {
   const linked = [...base];
+  const fixed = new Set(
+    input.map.features.flatMap((f) =>
+      f.kind === "area" && f.enclosure ? [f.enclosure.approach] : [],
+    ),
+  );
   const ends = new Map<string, number>();
   for (const run of base)
     for (const p of [run.a, run.b]) ends.set(station(p), (ends.get(station(p)) ?? 0) + 1);
@@ -152,7 +157,7 @@ export function stitch(
       [run.a, run.b],
       [run.b, run.a],
     ] as const) {
-      if (ends.get(station(a)) !== 1 || !inBounds(area, a)) continue;
+      if (ends.get(station(a)) !== 1 || !inBounds(area, a) || fixed.has(run.source)) continue;
       const town = towns.find((t) => pointInPolygon(a, t.zone.points));
       if (!town) continue;
       // The simplifier legitimately removes straight-through knots. A lane
@@ -180,7 +185,10 @@ export function stitch(
   const laidOut = new Set(
     towns.filter(
       (town) =>
-        (town.zone.context?.tradition ?? input.map.context?.tradition) === "warm-masonry" &&
+        // Inter-wall reserves can strand an inferred outlet just outside
+        // either belt, regardless of the internal house tradition.
+        (!!town.zone.enclosure ||
+          (town.zone.context?.tradition ?? input.map.context?.tradition) === "warm-masonry") &&
         (town.zone.context?.era ?? input.map.context?.era) === "medieval" &&
         base.some(
           (line) =>

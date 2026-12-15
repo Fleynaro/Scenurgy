@@ -1,3 +1,4 @@
+import type { Circuits } from "../urban/fortified/lease";
 import { publicWay } from "../urban/sidewalk";
 import { streetGrade } from "../urban/street-lift";
 import type { PageInput, Parts, XZ } from "../contracts";
@@ -31,6 +32,7 @@ export function horizon(
   surface: ReturnType<typeof surfaceFor>,
   required: RequiredPlan,
   crowns: ReturnType<typeof portraits>,
+  circuits?: Circuits,
 ): Parts {
   const { bounds, signal, contextAt } = input;
   signal?.throwIfAborted();
@@ -54,6 +56,10 @@ export function horizon(
     }
     return b;
   };
+  if (circuits)
+    for (const { piece } of circuits.structures) {
+      if (inBounds(bounds, piece.at)) batch(piece.at).enclosure(piece);
+    }
   const grade = streetGrade(input.map, surface);
   for (const piece of network.pieces)
     if (inBounds(bounds, piece.at)) {

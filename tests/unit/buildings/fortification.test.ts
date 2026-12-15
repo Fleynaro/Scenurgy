@@ -229,3 +229,25 @@ it("rejects missing clearance, bad grade and invalid dimensions", () => {
   expect(() => fortificationAccess({ kind: "stair", length: 3, rise: 5 })).toThrow();
   expect(() => fortificationAccess({ kind: "tower", height: 8, rise: 0.1 })).toThrow();
 });
+
+it("leases only the public course: contact on both margins and no second bearer across the lane", () => {
+  const base = { kind: "gatehouse", passWidth: 4.5, height: 7.4, passHeight: 4.9 } as const;
+  for (const lod of near) {
+    const standalone = fortificationStock(base, lod);
+    const leased = fortificationStock({ ...base, throughWidth: 4.15 }, lod);
+    expect(leased.layout).toEqual(standalone.layout);
+    // Cross-section just below the walking surface. A ray down the street
+    // must hit the standalone stone sill, but not the through-road opening.
+    for (const x of [-2.07, -1, 0, 1, 2.07]) {
+      expect(ray(standalone.contact, x, -0.12)).toBeGreaterThan(0);
+      expect(ray(leased.contact, x, -0.12)).toBe(0);
+    }
+    for (const x of [-2.24, -2.08, 2.08, 2.24])
+      expect(ray(leased.contact, x, -0.12)).toBeGreaterThan(0);
+    expect(fortificationStock({ ...base, throughWidth: 4.15 }, 0).contact).toEqual(leased.contact);
+  }
+  for (const throughWidth of [0, NaN, 4.49, 4.6]) {
+    expect(() => fortificationStock({ ...base, throughWidth }, 0)).toThrow(RangeError);
+  }
+  expect(() => fortificationStock({ kind: "wall", throughWidth: 2.5 }, 0)).toThrow(RangeError);
+});

@@ -41,6 +41,31 @@ The focused integration witnesses measure both accessible holes, the
 actual arch crown block, its crossing wall-walk, turned approach, graded
 shoulder, stair, LOD-stable contacts and every measured mesh envelope.
 
+## The linked street, not duplicate paving
+
+The optional `throughWidth` applies only to a gate over a real centred
+transport surface. Omit it for a freestanding model: the complete
+`gate.threshold` continues to slope between both local Z portals.
+Use 2 m up to `passWidth - 0.10` m when installed; the two side courses
+are then at least 5 cm wide. The editor uses the narrower 2.5–6.35 m
+road range. Its opening adds 35 cm of clearance, leaving 17.5 cm of
+stone each side. East and west courses keep distinct surface parts and
+native collision ranges. The street owns the middle strip in every LOD.
+This replaces one six-face prism with two (+12 triangles; same trim
+batch), not a second support layer or a material depth bias.
+
+![The existing street between the two gate thresholds](road-sill.jpg)
+
+Native Babylon HD view from the approach, using the [seed 1024 fixture](../../../tests/integration/vector/enclosure-map.ts).
+Run the [stock contacts](../../../tests/unit/buildings/fortification.test.ts)
+and [signed route](../../../tests/integration/vector/enclosure.test.ts)
+tests with Vitest, then the [browser test](../../../tests/browser/enclosure.spec.ts)
+with `SCENURGY_URBAN_QA=1`. The close diagnostic eye is 6.9 m before the
+outer gate pivot, 0.48 m to its right, 1.54 m above its datum; look at
+local (0, 2.82, 10), vertical FOV 1.04 radians. This camera is not an
+editor control. The measurements verify contacts and surface coverage,
+not runtime player collisions, device frame rate or autonomous navigation.
+
 ## Babylon HD stock review
 
 ![Two contrasting wall belts and the stair below the outer corner tower](belts.jpg)

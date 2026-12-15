@@ -242,6 +242,51 @@ function array(value: unknown, cap: number, name: string, source?: string): read
 
 type Budget = { vertices: number; required: number };
 
+/** Resolve ids after sorting so references do not depend on stroke order. */
+function checkCircuits(drawing: readonly Feature[]) {
+  const installed = drawing.filter((f): f is Area => f.kind === "area" && !!f.enclosure);
+  if (!installed.length) return;
+  if (installed.length > 12)
+    refuse("At most twelve enclosed districts per map.", installed[12]?.id, "budget");
+  const byId = new Map(drawing.map((f) => [f.id, f]));
+  const used = new Set<string>();
+  for (const f of installed) {
+    const request = f.enclosure;
+    if (!request) continue;
+    const line = byId.get(request.approach);
+    if (line?.kind !== "line" || line.role !== "road")
+      refuse("Gate approach must name an existing road: " + request.approach, f.id);
+    if (used.has(line.id))
+      refuse("Two enclosures cannot claim the same gate approach.", f.id, "conflict");
+    used.add(line.id);
+    if (line.width === undefined || line.width < 2.5 || line.width > 6.35)
+      refuse("A gate needs a road 2.5–6.35 m wide: " + line.id, f.id);
+    if (request.outer && request.inner) {
+      if (request.outer === request.inner) refuse("The two walls need different contours.", f.id);
+      for (const key of [request.outer, request.inner]) {
+        const value = byId.get(key);
+        if (value?.kind !== "area" || value.role !== "context")
+          refuse("A wall contour must name a drawn Context area: " + key, f.id);
+      }
+    }
+  }
+}
+
+function enclosure(raw: unknown, source: string, role: Area["role"]) {
+  if (role !== "city" && role !== "district")
+    refuse("An enclosure belongs to a city or district.", source);
+  const o = plain(raw, "enclosure", source);
+  keys(o, ["approach", "outer", "inner"], source);
+  if ((o.outer === undefined) !== (o.inner === undefined))
+    refuse("Select both wall contours or leave both on Auto.", source);
+  return Object.freeze({
+    approach: id(o.approach, "approach", source),
+    ...(o.outer !== undefined
+      ? { outer: id(o.outer, "outer wall", source), inner: id(o.inner, "inner wall", source) }
+      : {}),
+  });
+}
+
 function features(raw: readonly unknown[], mode: VectorMap["mode"]): readonly Feature[] {
   const ids = new Set<string>();
   const budget: Budget = { vertices: 0, required: 0 };
@@ -355,7 +400,7 @@ function features(raw: readonly unknown[], mode: VectorMap["mode"]): readonly Fe
           };
           return Object.freeze(l);
         }
-        keys(o, [...BASE, "points", "required"], source);
+        keys(o, [...BASE, "points", "required", "enclosure"], source);
         const role = select(o.role, AREA, "area role", source);
         if (
           (mode === "interior" && !["room", "cave", "context"].includes(role)) ||
@@ -394,6 +439,7 @@ function features(raw: readonly unknown[], mode: VectorMap["mode"]): readonly Fe
           role,
           points,
           ...(required !== undefined ? { required } : {}),
+          ...(o.enclosure !== undefined ? { enclosure: enclosure(o.enclosure, source, role) } : {}),
         };
         return Object.freeze(a);
       })
@@ -423,6 +469,7 @@ export function validateMap(input: unknown): {
       features: features(array(o.features, LIMITS.features, "Features"), mode),
       ...(o.context !== undefined ? { context: context(o.context) } : {}),
     });
+    checkCircuits(map.features);
     if (new TextEncoder().encode(JSON.stringify(map)).byteLength > LIMITS.sourceBytes)
       refuse("Map source byte budget exceeded.", undefined, "budget");
     return { map, issues: [] };

@@ -29,6 +29,9 @@ export interface EnclosureSpec {
   /** Native doorway: full clear width and centre-of-arch clearance. */
   passWidth?: number;
   passHeight?: number;
+  /** Optional width of an existing, centred transport surface in the vault.
+   * Without it, this is a standalone gate with a complete stone threshold. */
+  throughWidth?: number;
   /** 0 is round spring, 1 is elongated arch, -1 is flattened. */
   crown?: number;
   radius?: number;
@@ -56,7 +59,9 @@ export interface EnclosureAccess {
   bounds: LocalBounds;
   ports: EnclosureSocket[];
 }
-export type EnclosureProfile = Readonly<Required<EnclosureSpec>>;
+export type EnclosureProfile = Readonly<
+  Required<Omit<EnclosureSpec, "throughWidth">> & Pick<EnclosureSpec, "throughWidth">
+>;
 const deg = Math.PI / 180;
 
 /** @param spec - Local metre recipe. @returns Fully admitted envelope.
@@ -90,6 +95,11 @@ export function fortificationProfile(spec: EnclosureSpec): EnclosureProfile {
   const crenel = n("crenel", 0.12, 1.2, outer ? 0.4 : 0.72);
   const bay = n("bay", 1.15, 4, outer ? 2.6 : 2.05);
   const passWidth = n("passWidth", 2.5, 7, 4.1);
+  // A transport lease must leave two actual courses alongside the street,
+  // never the entire floor removed or a hairline prism at the reveal.
+  const throughWidth = n("throughWidth", 0, passWidth - 0.1, 0);
+  if (spec.throughWidth !== undefined && (kind !== "gatehouse" || throughWidth < 2))
+    throw RangeError("A through-road needs a gatehouse and two masonry margins");
   const passHeight = n("passHeight", 2.65, 6.4, 4.6);
   const crown = n("crown", -1, 1, 0);
   const radius = n("radius", 3, 8, 4.5);
@@ -159,6 +169,7 @@ export function fortificationProfile(spec: EnclosureSpec): EnclosureProfile {
     bay,
     passWidth,
     passHeight,
+    ...(throughWidth > 0 && { throughWidth }),
     crown,
     radius,
     round,

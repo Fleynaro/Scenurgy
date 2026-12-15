@@ -1,8 +1,9 @@
-# Fortified composition: pre-integration contract
+# Fortified composition: whole-district survey and signed observers
 
 [Native stock](../../../buildings/fortification/README.md) defines the actual
-wall-walk, arches, collars and their contact triangles. This survey only fits
-and addresses those pieces. There is no city/editor registration yet.
+wall-walk, arches, collars and their contact triangles. The standalone survey fits and addresses
+those pieces. The [district lease](lease.ts) binds them to the existing
+Editor road, house stock, native owner and [distant silhouette](outline.ts).
 
 1. Give `planFortified` the **whole** buildable district polygon, its
    stable ID, seed, an occupied-reservations view and the same terrain
@@ -47,9 +48,38 @@ and addresses those pieces. There is no city/editor registration yet.
 This preflight accepts only 4–24 outline vertices per belt and one bounded
 public approach, with smaller probes along longitudinal and transverse grade.
 The bounds protect work from continental contours. Resolver failure never
-publishes half of an enclosure. The current city editor, paging layer and
-player physics are unchanged. Negative proofs intentionally cover blocked
+publishes half of an enclosure. Negative proofs intentionally cover blocked
 branches, wetlands and abrupt slope. The integration spec measures both
 native vaults at all render tiers, matches every adjoining walk and checks
 authored and inferred geometry under signed observer coordinates; the last
 check is a canonical owner rehearsal rather than a streamed UI test.
+
+## Link the editor drawing
+
+On a medieval City or District, choose **Enclosure → Gate approach**.
+Select a 2.5–6.35 m road entering both circuits once and perpendicularly.
+The approach and district must fit in an 860 m local survey. A maximum of
+twelve districts may opt in. Leave both contours on Auto, or draw two
+Context polygons and name both. Context axes still apply normally.
+For example, the property on the city in **Double-wall Borough** is:
+
+```json
+{ "enclosure": { "approach": "South-ascent", "outer": "Low-trace", "inner": "High-trace" } }
+```
+
+The approach belongs to this district alone. Removing the property
+disables the circuits; it does not delete the drawn street or context
+areas. Broken pairs, incompatible eras under the masonry, another road
+piercing the court, flood and fit conflicts report an issue instead of
+silently replacing an authored contour. The compact court reserve uses
+trapezoid bands, not one filled district rectangle. The planner does not
+infer motor traffic, actors or physics from these placement claims.
+
+The linked gate receives the declared public road width as
+`throughWidth`. Only the two shoulder strips are stone thresholds.
+The street must supply the opening's central support. Compare
+[production page tests](../../../../tests/integration/vector/enclosure.test.ts)
+and [editor smoke](../../../../tests/browser/enclosure.spec.ts) with the
+[independent survey](../../../../tests/integration/vector/medieval-fortified-plan.test.ts).
+The two signed examples and their limitations are described in
+[the settlement report](../../../../docs/MEDIEVAL_SETTLEMENTS_HANDOFF.md#fortified-town).

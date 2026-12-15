@@ -1,3 +1,4 @@
+import { walledBorough } from "./enclosure-example";
 import type { VectorMap, XZ } from "@scenurgy/generation-pack";
 import { ruralExample } from "./rural-examples";
 import { urbanExamples } from "./urban-examples";
@@ -346,5 +347,6 @@ export const examples: readonly { name: string; map: VectorMap }[] = [
     },
   },
   ruralExample,
+  {name:"Double-wall Borough",map:walledBorough()},
   ...urbanExamples,
 ];

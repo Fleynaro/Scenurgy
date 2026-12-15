@@ -116,13 +116,22 @@ export function gatehouse(d: Masonry) {
   solid("gate.jamb.west", -half, -hole, -p.foundation, endClear);
   solid("gate.jamb.east", hole, half, -p.foundation, endClear);
   // A ramped cobble threshold confronts native ground at both portals.
-  const deck = (y: number): Vec3[] => [
-    floor(-hole, 0, y),
-    floor(-hole, 1, y),
-    floor(hole, 1, y),
-    floor(hole, 0, y),
-  ];
-  d.prism("gate.threshold", "trim", deck(-0.27), deck(0));
+  // Do not stack a second contact or a coplanar trim face on the public
+  // road. The street owns the centre, two stone strips own the reveals.
+  function threshold(id: string, left: number, right: number) {
+    const deck = (y: number): Vec3[] => [
+      floor(left, 0, y),
+      floor(left, 1, y),
+      floor(right, 1, y),
+      floor(right, 0, y),
+    ];
+    d.prism(id, "trim", deck(-0.27), deck(0));
+  }
+  if (p.throughWidth !== undefined) {
+    const margin = p.throughWidth / 2;
+    threshold("gate.threshold.west", -hole, -margin);
+    threshold("gate.threshold.east", margin, hole);
+  } else threshold("gate.threshold", -hole, hole);
   const arches = 14;
   const arc = (i: number) => {
     const theta = Math.PI - (Math.PI * i) / arches;

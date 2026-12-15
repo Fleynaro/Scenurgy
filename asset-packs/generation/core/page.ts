@@ -1,3 +1,5 @@
+import { enclose, raiseCircuits, type Circuits } from "../urban/fortified/lease";
+import { fortificationProviders } from "../resolver/fortification";
 import type {
   Bounds,
   Instance,
@@ -120,9 +122,17 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   const { issues, prepared } = prepareMap(map);
   const survey = prepared ? prepareExcavations(prepared.map, prepared.featuresFor) : undefined;
   const defaults = options.includeDefaults ?? options.providers === undefined;
+  const enclosed = prepared?.map.features.some((f) => f.kind === "area" && !!f.enclosure);
+  let circuits: Circuits | undefined;
+  const claims = (bounds: Bounds) => circuits?.claims(bounds) ?? [];
   const crowns = portraits();
   const resolve = createResolver(
-    [...(defaults ? [...routeProviders, ...interiorProviders] : []), ...(options.providers ?? [])],
+    [
+      ...(defaults
+        ? [...routeProviders, ...interiorProviders, ...(enclosed ? fortificationProviders : [])]
+        : []),
+      ...(options.providers ?? []),
+    ],
     {
       includeDefaults: defaults,
       ...(prepared?.map.mode === "exterior" && { domain: "exterior" as const }),
@@ -163,7 +173,9 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       map,
       bounds: pageBounds(page),
       surface,
-      reservations: caveReservations(map, surface),
+      reservations: circuits
+        ? [...caveReservations(map, surface), ...claims(pageBounds(page))]
+        : caveReservations(map, surface),
     };
   }
   // One bounded vector query for the complete transit catchment. This
@@ -178,7 +190,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       map,
       bounds,
       surface,
-      reservations: [...caveReservations(map, surface), ...sites],
+      reservations: [...caveReservations(map, surface), ...sites, ...claims(bounds)],
     };
   }
   let prepass: ReturnType<typeof placeRequired> | undefined;
@@ -209,7 +221,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       if (!site) {
         const map = sampler.forPage(page);
         const surface = surfaceFor(map, survey);
-        const caves = caveReservations(map, surface);
+        const caves = [...caveReservations(map, surface), ...claims(pageBounds(page))];
         const footprint = {
           ...protection,
           map,
@@ -278,6 +290,20 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           ]);
         const map =
           job.horizon || job.apron ? prepared.featuresFor(bounds) : prepared.forPage(address);
+        // The whole approach and both contours must agree before any
+        // observer, required site, tree or street is allowed to claim land.
+        if (enclosed && !circuits) {
+          if (!defaults)
+            return bad(address, bounds, [
+              { code: "unsupported", message: "Enclosures require native exterior stock." },
+            ]);
+          circuits = enclose(prepared, (b) => {
+            const drawing = prepared.featuresFor(b),
+              land = surfaceFor(drawing, survey);
+            return { surface: land, obstacles: caveReservations(drawing, land) };
+          });
+        }
+        if (circuits?.issues.length) return bad(address, bounds, circuits.issues);
         const request = {
           page: address,
           map,
@@ -338,7 +364,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           if (local.length) return bad(address, bounds, local);
         }
         sites = committedPlan.placements.map((p) => p.reservation);
-        const reservations = [...caveReservations(map, surface), ...sites];
+        const reservations = [...caveReservations(map, surface), ...sites, ...claims(bounds)];
         if (job.horizon) {
           if (signal?.aborted) return stop();
           const level = horizon(
@@ -346,6 +372,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             surface,
             committedPlan,
             crowns,
+            circuits,
           );
           return packet(address, bounds, [level]);
         }
@@ -378,6 +405,11 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           surface,
         );
         if (signal?.aborted) return stop();
+        if (circuits) {
+          const walls = await raiseCircuits(input, circuits);
+          if (walls.issues.length) return bad(address, bounds, walls.issues);
+          return packet(address, bounds, [required, urban, terrain, walls]);
+        }
         return packet(address, bounds, [required, urban, terrain]);
       } catch (error) {
         if (signal?.aborted) return stop();

@@ -3,14 +3,15 @@
 [Urban Worlds, phase two](URBAN_WORLDS_PLAN.md#phase-two-medieval-settlements-and-era-boundaries) ·
 [Vector World](VECTOR_WORLD_GENERATION_PLAN.md)
 
-**Implemented exteriors: Timber Merchant Town and Warm Masonry Hilltown.** Select either under
+**Implemented exteriors:** Timber Merchant Town, Warm Masonry Hilltown,
+Medieval Croft Hamlet and Double-wall Borough. Select one under
 [Example](../apps/client/generation/examples.ts) in the vector editor.
 In the timber town, the fork and market route are editable lines, with a **single
 pinned inn** and a well at the fork. The adjoining frontages, leases,
 counters, awnings and other inns come from the seed and site. The inn
 has a side passage into the yard, not a simulated interior. The original
-stock audit below is dated `a6277e48`; fortification and rural stock are
-not yet integrated town presets in this snapshot. References demonstrate spatial
+stock audit below is dated `a6277e48`. The examples exercise different stages
+of completion; none simulates an entire settlement. References demonstrate spatial
 relationships, not a prescription to copy later restorations.
 
 ## What the author controls
@@ -18,8 +19,9 @@ relationships, not a prescription to copy later restorations.
 | Input | Current behaviour and scope |
 | --- | --- |
 | Existing `era`, Auto / inherit | Resolve each axis by scope and priority; equal-rank disagreements report their sources. An effective `medieval` sets eligibility before layout, provider scoring and fallback. Preserve unrelated modern maps. |
-| `tradition`: Auto / inherit, `timber-merchant`, `warm-masonry` | Independent of era. These two street and frontage layouts apply in effective medieval context only. Omission inherits; an unstyled medieval world retains ordinary period houses and inns. |
+| `tradition`: Auto / inherit, `timber-merchant`, `warm-masonry`, `rural-croft` | Independent of era. These street and frontage layouts apply in effective medieval context only. Omission inherits; an unstyled medieval world retains ordinary period houses and inns. |
 | Existing `city`, `district`, `settlement`, `road`, `field` and water features | Place town, neighbourhood, village, approach and working land separately. Reserve streets, gates, courts and water before parcel infill. A village is a settlement scale, not a fourth tradition. |
+| Optional `enclosure` on `city` or `district` | Separate from house tradition. One named public road; use both authored Context outlines or neither. Only medieval sites can host these circuits. |
 | Existing 0–1 axes | `density:0` prevents automatic development. `urbanDetail:0` removes optional dressing, not access. `cost`, `royal` and `gothic` bias eligible details only. `warmth`/`snow` affect cover, `cultivation` field use, `plantCover` growth. Zero is not Auto. |
 
 [Map validation](../asset-packs/generation/core/admission.ts) and the
@@ -123,6 +125,39 @@ records later restoration: do not standardise tower caps from today's skyline.
    separate stair reaches the intended wall walk and its joins are continuous.
    Reject a decorative arch backed by solid collision or a lot across a portal.
 
+The current [Double-wall Borough](../apps/client/generation/enclosure-example.ts)
+has an outer and an inner gate, not a simulated castle. In the inspector
+select **Upper-borough → Enclosure**. **South-ascent** enters from outside.
+The two **Context** polygons, **Low-trace** and **High-trace**, keep their
+authored vertices. A bend between their two perpendicular crossings offsets
+the views: the second opening is not visible from the first approach.
+There are eight roads, no pinned buildings. Seed 829, page 0:0,
+Near, HD, 3×3 and a three-page horizon reproduce the working window.
+Aerial and Street are the standard cameras. Diagnostic views are not presets.
+
+[Both contours on Auto](../tests/integration/vector/enclosure-map.ts)
+uses the same area with a straight approach, a cross street, seed 1024 and
+warm masonry. This second drawing is an import fixture rather than a
+second named preset. Merely deleting one contour must fail, not move the
+other gate. The [browser check](../tests/browser/enclosure.spec.ts)
+edits the references, deliberately selects the wrong approach, checks
+source selection, exports and imports the corrected map and runs both
+drawings through the worker. The [geometry check](../tests/integration/vector/enclosure.test.ts)
+covers owner seams, cropped apertures, 16 MiB per-packet limits and
+a continuous two-metre lane between both arches in the signed fixture.
+Five lateral tracks use a tangent curve at bends; the street and its
+original knots are not moved. Short detached inferred fragments are
+suppressed when an enclosure has an existing approach. Connected cul-de-sacs
+and explicit streets are not removed by this check.
+
+Only the stone margins are supplied by the gate in this composition. The
+street bears its own width. This avoids two coplanar floor meshes, tested
+at each LOD and through the [raw stock contacts](../tests/unit/buildings/fortification.test.ts).
+The lices remain deliberately clear, but broad areas look bare, long walls
+repeat their finish and the distant tree silhouette changes noticeably.
+No keep placement, occupied interiors, fitted stair to the wall walk,
+gameplay pathfinding or character physics is certified here.
+
 ### Rural control
 
 [Wharram Percy's surveyed remains](https://www.english-heritage.org.uk/visit/places/wharram-percy-deserted-medieval-village/history/description/)
@@ -134,6 +169,11 @@ buildings, a church and a millpond. The standing cottages are later additions.
 2. Keep a church or manor distinct from longhouses. A watermill needs a usable
    water edge and dry approach; remove the water in a paired case and reject
    a required watermill rather than substituting a windpump.
+
+[Medieval Croft Hamlet](../apps/client/generation/rural-examples.ts)
+uses a settlement and a lane, not manually planted buildings or troughs.
+Seeds 3301 and 7201 exercise the [plot and access tests](../tests/integration/vector/rural-approach.test.ts).
+The church, manor and mill remain separate reference targets.
 
 ## Original stock audit and outstanding composition work
 

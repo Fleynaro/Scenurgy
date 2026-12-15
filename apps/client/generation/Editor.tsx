@@ -653,6 +653,7 @@ export function Editor() {
               </button>
               <Inspector
                 key={selected.id}
+                features={map.features}
                 feature={selected}
                 mode={map.mode}
                 vertex={selection?.vertex ?? 0}
