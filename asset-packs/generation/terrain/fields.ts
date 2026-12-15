@@ -1,4 +1,5 @@
 import { Littoral, type Bank } from "./littoral";
+import { riverfrontFor, terraceHeight } from "./riverfront";
 import { featureWidth } from "../core/spatial";
 import { fringeReach } from "../core/fringe";
 import type { Area, Bounds, Line, Surface, VectorMap, XZ } from "../contracts";
@@ -98,6 +99,8 @@ interface Survey {
   sea: number;
   /** Independent fresh channels, including ones crossing dry islands. */
   fresh: number;
+  /** Optional authored-bank signal; absent on ordinary terrain. */
+  riverfront?: number;
   road: number;
   city: number;
   urban: number;
@@ -126,10 +129,12 @@ export class Landscape {
   readonly seed: number;
   private readonly relief: number;
   private readonly density: number;
+  private readonly embankment: ReturnType<typeof riverfrontFor>;
   constructor(map: VectorMap) {
     this.seed = map.seed;
     this.relief = map.context?.urbanRelief ?? 0;
     this.density = map.context?.density ?? 0.5;
+    this.embankment = riverfrontFor(map);
     this.marine = map.features.some((f) => f.role === "sea");
     this.shoreline = this.marine
       ? new Littoral((p) => this.survey(p))
@@ -169,7 +174,10 @@ export class Landscape {
 
   /** @returns Signed metres for use in exact water/road queries and grading. */
   survey(p: XZ): Survey {
-    let fresh = Infinity,
+    const embankment = this.embankment;
+    let river = Infinity,
+      lake = Infinity,
+      fresh = Infinity,
       sea = Infinity,
       island = Infinity,
       road = Infinity,
@@ -190,7 +198,9 @@ export class Landscape {
       if (
         lower > 0 &&
         lower >
-          (wetFeature ? fresh : f.role === "sea" ? sea : max(96, reach + 54))
+          (wetFeature
+            ? (embankment ? max(fresh, 36) : fresh)
+            : f.role === "sea" ? sea : max(96, reach + 54))
       )
         continue;
       const d = distance(p, f);
@@ -220,8 +230,12 @@ export class Landscape {
           sea = min(sea, d);
           break;
         case "river":
+          fresh = min(fresh, d);
+          if (embankment && !f.id.startsWith("~auto:")) river = min(river, d);
+          break;
         case "lake":
           fresh = min(fresh, d);
+          if (embankment) lake = min(lake, d);
           break;
         case "mountain":
           mountain = min(mountain, d);
@@ -255,9 +269,11 @@ export class Landscape {
     // Negative = water. Subtract the *union* of authored islands once,
     // then incise real rivers and lakes. Never depend on feature order.
     sea = max(sea, -island);
+    const work = river === fresh ? embankment?.(p, { river, lake, sea, road }) : undefined;
     return {
       wet: min(fresh, sea),
       fresh,
+      ...(work && { riverfront: work }),
       sea,
       road,
       city,
@@ -270,6 +286,10 @@ export class Landscape {
       forest,
       field,
     };
+  }
+
+  riverfrontAt(p: XZ): number {
+    return this.embankment ? (this.survey(p).riverfront ?? 0) : 0;
   }
 
   /** @param s - Survey at the same address as the ground sample.
@@ -395,7 +415,7 @@ export class Landscape {
           : 0;
       return mix(inland, surf + lift, marine * fade(s.sea - 28, 24));
     }
-    return inland;
+    return s.riverfront ? terraceHeight(inland, s.fresh, s.riverfront) : inland;
   }
 }
 
@@ -425,6 +445,8 @@ export class LandSurface implements Surface {
    * freshwater outlets remain independent obstacles. */
   readonly seaDistance = (p: XZ) => this.landscape.survey(p).sea;
   readonly urbanityAt = (p: XZ) => this.landscape.survey(p).urbanity;
+  /** Same surveyed station used by optional fixtures and the native bank. */
+  readonly riverfrontAt = (p: XZ) => this.landscape.riverfrontAt(p);
   readonly urbanReliefAt = (p: XZ) =>
     this.landscape.urbanRelief(this.landscape.survey(p));
   readonly urbanLiftAt = (p: XZ) =>

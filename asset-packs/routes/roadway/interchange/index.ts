@@ -5,6 +5,7 @@ import { addBridge, bridgePalette, bridgeSettings } from "../../bridges/index";
 import { roadPalette, roadSettings } from "../section";
 import type { RoadEdits } from "../section";
 import { Pavement } from "../paving";
+import { exposurePalette, roadExposure, type RoadSurfaceLook } from "../exposure";
 import { markings } from "../markings";
 import { planNetwork } from "./plan";
 import type { RoadNetwork } from "./plan";
@@ -30,11 +31,29 @@ function assemble(
   edits: RoadEdits = {},
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
+  look?: RoadSurfaceLook,
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
   const plan = planNetwork(graph, common);
-  const skin = new RouteSkin("network", lod, { ...roadPalette(common), ...bridgePalette() });
+  const exposure = roadExposure(look);
+  const eligible = exposure
+    ? plan.spans.filter(({ edge }) => !edge.bridge && !edge.oneWay).length
+    : 0;
+  // Bounded per assembly as well as per stand-alone piece. Distribute by
+  // admitted drawable arm count, never by render order, page or camera.
+  const style =
+    eligible && exposure
+      ? {
+          ...exposure,
+          rutLimit: Math.floor(exposure.rutLimit / eligible),
+          repairLimit: Math.floor(exposure.repairLimit / eligible),
+        }
+      : undefined;
+  const skin = new RouteSkin("network", lod, {
+    ...exposurePalette(roadPalette(common), style),
+    ...bridgePalette(),
+  });
   const cells: Cell[] = [],
     ports: RoutePort[] = [];
   const openings = new Map<string, Mouth[]>();
@@ -42,7 +61,14 @@ function assemble(
   for (const { edge, path, p, from, to, ports: ends } of plan.spans) {
     signal?.throwIfAborted();
     const id = "link." + edge.id;
-    const row = new Pavement(skin, id, path, p);
+    const row = new Pavement(
+      skin,
+      id,
+      path,
+      p,
+      undefined,
+      edge.bridge || edge.oneWay ? undefined : style,
+    );
     const first = skin.contact.length;
     row.build(!from.radius, !to.radius);
     const last = skin.contact.length;
@@ -154,8 +180,9 @@ export function projectInterchange(
   edits: RoadEdits = {},
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
+  look?: RoadSurfaceLook,
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal);
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look);
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

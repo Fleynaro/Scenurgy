@@ -1,3 +1,4 @@
+import { isGalleryPlumeOutlets } from "@scenurgy/asset-sdk";
 import {
   GallerySurfaceMapBudget,
   galleryFlowStride,
@@ -311,6 +312,7 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
       !point(item.at) ||
       !Number.isFinite(item.yaw) ||
       (item.contact !== undefined && !isGalleryContactResponse(item.contact)) ||
+      (item.outlets !== undefined && !isGalleryPlumeOutlets(item.outlets)) ||
       !Array.isArray(item.meshes) ||
       !item.meshes.length
     )

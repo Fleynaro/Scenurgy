@@ -12,6 +12,7 @@ type Post = {
   yaw: number;
   classId: "traffic-sign" | "traffic-signal";
   params: Values;
+  mirror?: true;
 };
 type Traffic = { route: RouteSpec; posts: Post[] };
 
@@ -83,6 +84,7 @@ export function directTraffic(
       at: { ...pin, y: at.y + 0.15 + (grade?.at(pin) ?? 0) },
       yaw: angle,
       classId: signal ? "traffic-signal" : "traffic-sign",
+      ...(symbol === "crosswalk" && (opposing[i] ?? -1) >= 0 && i > (opposing[i] ?? i) && { mirror: true as const }),
       params: signal ? { phase: priority ? "green" : "red", direction: "all" } : { symbol },
     });
     return { ...link, crossing: true as const };
@@ -104,7 +106,7 @@ export async function realizeTraffic(
   dependencies: Map<string, XZ>,
 ) {
   for (const post of traffic.posts) {
-    const { at, id, classId, params, yaw } = post;
+    const { at, id, classId, params, yaw, mirror } = post;
     const bounds = expand(pointBounds(at), 0.6);
     if (!inBounds(input.bounds, at)) {
       if (touches(input.bounds, bounds)) {
@@ -120,6 +122,10 @@ export async function realizeTraffic(
       classId,
       params,
       streetside: "junction",
+      ...(context.region === "russia" && {
+        streetDistrict: hub.source,
+        ...(mirror && { streetCrossingMirror: true as const }),
+      }),
       context,
       seed: input.map.seed,
       lod: input.lod,

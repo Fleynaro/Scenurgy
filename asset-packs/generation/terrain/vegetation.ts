@@ -24,7 +24,13 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x));
 /** Capacity for canopy overhang, distinct from root-to-water separation.
  * Also bounds the number of outside candidate centres visited for one page. */
 const REACH = 20;
-const reserve: Record<Cover, number> = { tree: 12, shrub: 4, grass: 3, rock: 5, flower: 3 };
+const reserve: Record<Cover, number> = {
+  tree: 12,
+  shrub: 4,
+  grass: 3,
+  rock: 5,
+  flower: 3,
+};
 
 // Exposed bedrock is not a random gallery of showcase minerals. Keep one
 // pale and one shaded grade per boulder size, varying burial rather than
@@ -105,6 +111,7 @@ function choose(
     mask.settlement <= 0 ||
     mask.road <= 2 ||
     mask.wet <= 0 ||
+    (mask.wet < 12.5 && (mask.riverfront ?? 0) >= 0.55) ||
     mask.sea < (canopy ? 36 : 29) ||
     field.waterAt(p) !== undefined
   )
@@ -119,13 +126,20 @@ function choose(
   const y = field.groundAt(p),
     grove = fade(mask.forest, 19),
     fieldEdge = fade(mask.field, 10);
-  const moisture = clamp(0.46 + 0.42 * noise(seed ^ 119, p.x, p.z, 56) + 0.4 * fade(mask.wet, 26));
+  const moisture = clamp(
+    0.46 + 0.42 * noise(seed ^ 119, p.x, p.z, 56) + 0.4 * fade(mask.wet, 26),
+  );
   const stand = clamp(
-    0.13 + 0.32 * noise(seed ^ 57, p.x, p.z, 83) + 0.76 * grove - 0.67 * fieldEdge * (1 - grove),
+    0.13 +
+      0.32 * noise(seed ^ 57, p.x, p.z, 83) +
+      0.76 * grove -
+      0.67 * fieldEdge * (1 - grove),
   );
   const soil = clamp(0.55 + 0.45 * noise(seed ^ 97, p.x, p.z, 19));
   const probability = canopy
-    ? (0.012 + stand * (0.58 + 0.25 * soil) + 0.15 * moisture * fade(mask.wet, 21)) *
+    ? (0.012 +
+        stand * (0.58 + 0.25 * soil) +
+        0.15 * moisture * fade(mask.wet, 21)) *
       (woodland && cover !== undefined ? fade(y - 54, 37) : fade(y - 39, 17))
     : 0.12 + 0.22 * soil + 0.12 * grove + 0.27 * fieldEdge;
   // A cultivated field is not a random meadow: keep full-grown trees on
@@ -147,8 +161,12 @@ function choose(
   const ticket = dice(seed, key + ":occupied");
   const ceiling = canopy ? plants : Math.max(plants, density);
   if (ticket >= (rate * ceiling * (1 - mask.urbanity) ** 2) / 0.63) return;
-  const dx = field.groundAt({ x: p.x + 1, z: p.z }) - field.groundAt({ x: p.x - 1, z: p.z });
-  const dz = field.groundAt({ x: p.x, z: p.z + 1 }) - field.groundAt({ x: p.x, z: p.z - 1 });
+  const dx =
+    field.groundAt({ x: p.x + 1, z: p.z }) -
+    field.groundAt({ x: p.x - 1, z: p.z });
+  const dz =
+    field.groundAt({ x: p.x, z: p.z + 1 }) -
+    field.groundAt({ x: p.x, z: p.z - 1 });
   const slope = Math.hypot(dx, dz) / 2;
   if (slope > (canopy ? 0.58 : 1.4)) return;
   const roll = dice(seed, key + ":family");
@@ -169,7 +187,11 @@ function choose(
           ? "shrub"
           : "grass";
   const actual = classId === "rock" ? density : plants;
-  if (actual < ceiling && ticket >= (rate * actual * (1 - mask.urbanity) ** 2) / 0.63) return;
+  if (
+    actual < ceiling &&
+    ticket >= (rate * actual * (1 - mask.urbanity) ** 2) / 0.63
+  )
+    return;
   if (
     mask.road < reserve[classId] + 2 ||
     mask.settlement < reserve[classId] ||
@@ -197,7 +219,11 @@ function choose(
     classId,
     ...(params && { params }),
     yaw: 2 * Math.PI * dice(seed, key + ":azimuth"),
-    seed: 1 + Math.floor(dice(seed, JSON.stringify(["cover", classId, cohort])) * 999999),
+    seed:
+      1 +
+      Math.floor(
+        dice(seed, JSON.stringify(["cover", classId, cohort])) * 999999,
+      ),
   };
 }
 
@@ -206,7 +232,11 @@ function choose(
 export function placement(a: Asset, p: XZ, y: number, yaw: number) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
-  const anchor = a.anchor ?? { x: (a.min.x + a.max.x) / 2, y: a.min.y, z: (a.min.z + a.max.z) / 2 };
+  const anchor = a.anchor ?? {
+    x: (a.min.x + a.max.x) / 2,
+    y: a.min.y,
+    z: (a.min.z + a.max.z) / 2,
+  };
   const at = {
     x: p.x - c * anchor.x - s * anchor.z,
     y: y - anchor.y,
@@ -277,7 +307,12 @@ function* volunteer(
   // before evaluating the edge habitat or sampling its 2–5 plant centres.
   if (roll(":tufts") > 0.31 * density + 0.12) return;
   const soil = field.landscape.survey(p);
-  const chance = verges(map.seed, { ...p, ...soil }, input.contextAt(p), "volunteer");
+  const chance = verges(
+    map.seed,
+    { ...p, ...soil },
+    input.contextAt(p),
+    "volunteer",
+  );
   if (!chance || roll(":cover") >= chance) return;
   const count = 2 + Math.floor(roll(":span") * 4),
     heading = roll(":heading") * 2 * Math.PI;
@@ -290,9 +325,18 @@ function* volunteer(
       x: p.x + 0.65 * Math.sqrt(k) * Math.sin(phase),
       z: p.z + 0.56 * Math.sqrt(k) * Math.cos(phase),
     };
-    if (input.crop && (!inBounds(input.bounds, root) || outside(root, input.crop) > 5)) continue;
+    if (
+      input.crop &&
+      (!inBounds(input.bounds, root) || outside(root, input.crop) > 5)
+    )
+      continue;
     const context = input.contextAt(root);
-    if (context.density === 0 || context.urbanDetail === 0 || context.era === "medieval") continue;
+    if (
+      context.density === 0 ||
+      context.urbanDetail === 0 ||
+      context.era === "medieval"
+    )
+      continue;
     const treelet = bush && k === 0,
       clearance = treelet ? 1.26 : 0.84;
     if (
@@ -309,7 +353,10 @@ function* volunteer(
       field.waterAt(root) !== undefined
     )
       continue;
-    if (!treelet && dice(map.seed, id + ":cover") >= exposed(map.seed, root, context.snow))
+    if (
+      !treelet &&
+      dice(map.seed, id + ":cover") >= exposed(map.seed, root, context.snow)
+    )
       continue;
     const form = roll(":variant" + String(k)) < 0.5 ? 0 : 1;
     const classId = treelet ? "shrub" : "grass";
@@ -343,7 +390,12 @@ function* volunteer(
         };
     const site: Site = {
       classId,
-      seed: 1 + Math.floor(dice(map.seed, JSON.stringify(["tuft", classId, form, dune])) * 999999),
+      seed:
+        1 +
+        Math.floor(
+          dice(map.seed, JSON.stringify(["tuft", classId, form, dune])) *
+            999999,
+        ),
       params,
       yaw: phase,
     };
@@ -359,19 +411,28 @@ export function* planting(
   input: PageInput,
   field: LandSurface,
   crowns: boolean,
-  blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r.id }))),
+  blockers = spatialIndex(
+    input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })),
+  ),
 ) {
   const { map, bounds, signal } = input;
   const urbanVerge =
     !crowns &&
-    map.features.some((f) => f.role === "city" || f.role === "district" || f.role === "settlement");
+    map.features.some(
+      (f) =>
+        f.role === "city" || f.role === "district" || f.role === "settlement",
+    );
   for (const canopy of crowns ? [true] : [true, false]) {
     const pitch = canopy ? 8 : 6;
     const margin = canopy ? REACH : 8;
     const area = crowns ? bounds : expand(bounds, margin);
     for (let z = Math.floor(area.min.z / pitch); z * pitch < area.max.z; z++) {
       signal?.throwIfAborted();
-      for (let x = Math.floor(area.min.x / pitch); x * pitch < area.max.x; x++) {
+      for (
+        let x = Math.floor(area.min.x / pitch);
+        x * pitch < area.max.x;
+        x++
+      ) {
         const id = JSON.stringify(["plant", pitch, x, z]);
         const p = {
           x: pitch * (x + 0.08 + 0.84 * dice(map.seed, id + ":x")),
@@ -394,7 +455,12 @@ export function* planting(
         if (!density && !context.plantCover) continue;
         const site = choose(p, map.seed, id, canopy, density, field, context);
         if (!site) {
-          if (density && urbanVerge && !canopy && (context.urbanDetail ?? 1) > 0)
+          if (
+            density &&
+            urbanVerge &&
+            !canopy &&
+            (context.urbanDetail ?? 1) > 0
+          )
             yield* volunteer(input, field, p, id, density, blockers);
           continue;
         }
@@ -418,19 +484,35 @@ export function* planting(
 
 /** @returns Half-open owned occurrences plus the owner addresses of actual
  * neighbouring overhangs. Neither visibility nor worker order selects seed. */
-export async function populate(input: PageInput, field: LandSurface, access?: Approach) {
+export async function populate(
+  input: PageInput,
+  field: LandSurface,
+  access?: Approach,
+) {
   const { map, bounds, signal } = input;
   const instances: Instance[] = [],
     issues: Issue[] = [],
     dependencies = new Map<string, Page>();
-  const blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
+  const blockers = spatialIndex(
+    input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })),
+  );
   const broken = new Set<string>();
   const authored = new Set(
     map.features.filter((f) => !f.id.startsWith("~auto:")).map((f) => f.role),
   );
-  for (const { id, p, site, context } of planting(input, field, false, blockers)) {
-    if (broken.has(site.classId) || access?.used(p, site.classId === "tree" ? 1.2 : 0.84)) continue;
-    const season = site.classId === "tree" ? treeSeasonContext(context) : undefined;
+  for (const { id, p, site, context } of planting(
+    input,
+    field,
+    false,
+    blockers,
+  )) {
+    if (
+      broken.has(site.classId) ||
+      access?.used(p, site.classId === "tree" ? 1.2 : 0.84)
+    )
+      continue;
+    const season =
+      site.classId === "tree" ? treeSeasonContext(context) : undefined;
     const result = await input.resolve({
       id,
       classId: site.classId,
@@ -442,7 +524,9 @@ export async function populate(input: PageInput, field: LandSurface, access?: Ap
         ? {}
         : {
             context: {
-              ...(context.warmth === undefined ? {} : { warmth: context.warmth }),
+              ...(context.warmth === undefined
+                ? {}
+                : { warmth: context.warmth }),
               ...season,
             },
           }),
@@ -456,7 +540,8 @@ export async function populate(input: PageInput, field: LandSurface, access?: Ap
       const requested =
         (site.classId === "tree" && authored.has("forest")) ||
         (site.classId === "grass" && authored.has("field"));
-      if (requested || result.issue.code !== "unsupported") issues.push(result.issue);
+      if (requested || result.issue.code !== "unsupported")
+        issues.push(result.issue);
       broken.add(site.classId);
       continue;
     }
@@ -464,7 +549,10 @@ export async function populate(input: PageInput, field: LandSurface, access?: Ap
     const pose = placement(asset, p, field.groundAt(p), site.yaw);
     if (blockers(pose.bounds).length) continue;
     if (!inBounds(bounds, p)) {
-      if (touches(bounds, pose.bounds) && reaches(asset, pose.at, site.yaw, bounds)) {
+      if (
+        touches(bounds, pose.bounds) &&
+        reaches(asset, pose.at, site.yaw, bounds)
+      ) {
         const home = owner(p);
         dependencies.set(JSON.stringify([home.x, home.z]), home);
       }

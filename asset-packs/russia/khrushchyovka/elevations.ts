@@ -1,3 +1,4 @@
+import { recessedPanel } from "./recess";
 import { walkUpPorch } from "./site";
 import { bookGate } from "@scenurgy/buildings-pack/architecture";
 import type { Finish } from "@scenurgy/buildings-pack/houses/draft";
@@ -18,6 +19,7 @@ function sash(
   h: number,
   landing: boolean,
   door: boolean,
+  recessed = false,
 ) {
   const { d } = e,
     id = parent + ".window",
@@ -25,12 +27,17 @@ function sash(
   // The reduced wall is a closed single slab. Bring its window proxy to
   // the front only in that representation; do not push a real glass pane
   // behind an opaque wall or project the room over the surrounding frame.
-  const z = d.level === 0 ? -p.reveal : 0.014;
+  const z = !d.level || recessed ? -p.reveal : 0.014;
   const f = p.frame,
     m: Finish = d.random(id + ".new") < p.replacement ? "trim" : "wood";
   d.group(id, "Window", e.at(u, y, z), parent, landing ? "landing" : undefined);
   if (d.level === 0) e.box(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h, 0.012);
-  else e.face(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h);
+  else {
+    // The native joinery overlaps the full pane in Near. For the thin
+    // section the only exposed pane is the matching clear rectangle.
+    const frame = recessed ? 2 * f : 0;
+    e.face(id, id + ".pane", "WindowPane", "glass", u, y, z, w - frame, h - frame);
+  }
   if (d.level === 2) return;
   const frame = (suffix: string, x: number, cy: number, width: number, height: number) => {
     const part = id + "." + suffix;
@@ -463,6 +470,7 @@ export function bay(
   blind = false,
   shift = 0,
   entranceNumber = 1,
+  streetReveal = false,
 ) {
   const { d } = e,
     y = p.plinth + floor * p.storeyHeight,
@@ -494,6 +502,22 @@ export function bay(
     e.at(u, y),
     parent.slice(0, parent.lastIndexOf(".")),
   );
+  // Keep the occupied core closed and the ordinary Far shell unchanged.
+  // A balcony assembly has a different sill and insulated leaf; this
+  // first street profile only simplifies ordinary windows and stair lights.
+  if (streetReveal && d.level === 2 && !end && !entrance && !hasBalcony && !blind) {
+    recessedPanel(
+      e,
+      parent,
+      role,
+      { x: u, y: y + h / 2, width, height: h },
+      { x: u + shift, y: bottom + ah / 2, width: aw, height: ah },
+      p.frame,
+      p.reveal,
+    );
+    sash(e, p, parent, u + shift, bottom, aw, ah, stair, false, true);
+    return;
+  }
   // Backing plane is recessed below the joint. Return walls stop at the
   // front/back liners so their internal faces do not z-fight at corners.
   const depth = end ? 0.28 : 0.29;

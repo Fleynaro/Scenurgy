@@ -86,6 +86,23 @@ const riverTown: VectorMap["features"] = [
     ],
     { plantCover: 0.48 },
   ),
+  // Positive on the west reach only. The polygon crosses the bank
+  // so the paved margin does not fade out just short of the shore.
+  area(
+    "West-quay",
+    "context",
+    [
+      [303, -232],
+      [395, -232],
+      [420, -55],
+      [398, 99],
+      [431, 228],
+      [332, 236],
+      [289, 99],
+      [309, -57],
+    ],
+    { riverfront: 1 },
+  ),
   {
     kind: "line",
     id: "Sikora-river",
@@ -107,6 +124,8 @@ const riverTown: VectorMap["features"] = [
     [61, 18],
     [177, 11],
     [299, 52],
+    [324, 51],
+    [346, 51],
   ]),
   road("Station-street", 11, [
     [-164, -255],
@@ -128,6 +147,12 @@ const riverTown: VectorMap["features"] = [
     [181, 124],
     [233, 183],
     [214, 248],
+  ]),
+  road("West-quay-road", 9, [
+    [321, -98],
+    [324, 51],
+    [319, 123],
+    [337, 216],
   ]),
   road("South-service", 6, [
     [-164, -255],

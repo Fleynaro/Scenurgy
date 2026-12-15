@@ -1,3 +1,5 @@
+import refinery from "./refinery/gallery";
+import thermal from "./thermal/gallery";
 import industrial from "./industrial/gallery";
 import commercial from "./commercial/gallery";
 import apartments from "./apartments/gallery";
@@ -16,9 +18,11 @@ const cards = [
   ...apartments,
   ...commercial,
   ...industrial,
+  ...refinery,
+  ...thermal,
 ] satisfies readonly GalleryBuilder[];
 
-// Bind the tier *before* entering withGalleryFracture. These four private
+// Bind the tier *before* entering withGalleryFracture. These private
 // surveys have a destructible path that needs the same intact stock as
 // the dry build; projecting onto a rebuilt Standard model would misaddress
 // every surface following an extrusion. No quality state on the card itself.

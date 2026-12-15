@@ -3,6 +3,7 @@ import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import type { Block } from "./parameters";
 import { bay } from "./elevations";
 import { Elevation } from "../elevation";
+import { streetRevealRows } from "./recess";
 import { walkUpAxis, walkUpSectionWidth } from "./site";
 
 /** The roof is closed at both short ends. Pitch is roof-to-horizontal, in
@@ -188,7 +189,14 @@ function crown(d: Draft, p: Block, width: number, top: number) {
 /** Repeated frontage. The bay number increases outwards from either side
  * of the stairwell. Balcony alignment is hashed by vertical stack, never by
  * floor. Feature-local strings keep other choices stable when a count changes. */
-function frontage(e: Elevation, p: Block, front: boolean, step: number, top: number) {
+function frontage(
+  e: Elevation,
+  p: Block,
+  front: boolean,
+  step: number,
+  top: number,
+  revealRows = 0,
+) {
   const { d } = e,
     side = front ? "front" : "rear";
   for (let i = 0; i < p.sections; i++) {
@@ -199,7 +207,8 @@ function frontage(e: Elevation, p: Block, front: boolean, step: number, top: num
       const row = section + ".f" + String(f + 1),
         y = p.plinth + p.storeyHeight * f;
       d.group(row, "Storey", e.at(c, y), section);
-      bay(e, p, row + ".core", c, p.coreWidth, f, front, false, false, false, 0, i + 1);
+      const reveal = f < revealRows;
+      bay(e, p, row + ".core", c, p.coreWidth, f, front, false, false, false, 0, i + 1, reveal);
       for (const sign of [-1, 1])
         for (let k = 0; k < p.bays; k++) {
           const name = (sign < 0 ? ".left" : ".right") + String(k + 1);
@@ -207,7 +216,7 @@ function frontage(e: Elevation, p: Block, front: boolean, step: number, top: num
           const stack =
             k % p.interval === p.offset % Math.min(p.bays, p.interval) &&
             d.random(section + name) < (front ? p.frontRate : p.rearRate);
-          bay(e, p, row + name, x, p.bayWidth, f, false, stack);
+          bay(e, p, row + name, x, p.bayWidth, f, false, stack, false, false, 0, 1, reveal);
           if (d.level === 0 && f === 0 && d.random(section + name + ".vent") < p.ventilation) {
             const id = section + name + ".vent",
               h = p.plinth * 0.31;
@@ -340,6 +349,7 @@ export function survey(
   level: number,
   interactive = false,
   signal?: AbortSignal,
+  streetRelief = false,
 ): BuildingSurvey {
   const d = new Draft(level, seed, interactive);
   const step = walkUpSectionWidth(p),
@@ -364,7 +374,8 @@ export function survey(
     [width - 0.56, height, p.depth - 0.58],
   );
   signal?.throwIfAborted();
-  frontage(new Elevation(d, 0, p.depth / 2), p, true, step, top);
+  const revealRows = level === 2 && streetRelief ? streetRevealRows(p) : 0;
+  frontage(new Elevation(d, 0, p.depth / 2), p, true, step, top, revealRows);
   frontage(new Elevation(d, Math.PI, p.depth / 2), p, false, step, top);
   signal?.throwIfAborted();
   endWall(new Elevation(d, Math.PI / 2, width / 2), p, "east");

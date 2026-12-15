@@ -1,3 +1,4 @@
+import { russianStreets } from "@scenurgy/streetscape-pack/russian";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { parseDurableId, parseLocalId } from "@scenurgy/contracts";
 import { makeBeveledBox } from "@scenurgy/base-pack";
@@ -24,7 +25,18 @@ function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
   const key = card.id;
   // Public-space layout uses the neutral construction baseline, never an
   // independently chosen showcase variant (quay, ruin, orbital terminal...).
-  const profile = streetFinish(r);
+  const regional =
+    r.streetside && r.streetDistrict && r.context?.region === "russia"
+      ? russianStreets({
+          region: "russia",
+          era: r.context.era ?? "modern",
+          districtId: r.streetDistrict,
+          seed: r.seed,
+          role: r.streetside === "avenue" ? "arterial" : r.streetside === "junction" ? "junction" : "local",
+          ...(r.streetCrossingMirror && { walkDirection: "mirrored" as const }),
+        }, { classId: r.classId, ...(r.params && { params: r.params }) }).params
+      : undefined;
+  const profile = { ...streetFinish(r), ...regional };
   const initial = Object.keys(profile).length
     ? card.presets[0]
     : card.presets[Math.floor(dice(r.seed, key + ":profile") * card.presets.length)];

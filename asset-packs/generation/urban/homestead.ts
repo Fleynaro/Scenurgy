@@ -1,3 +1,5 @@
+import { sideGarage } from "./garage";
+import type { ContextAt } from "../contracts";
 import { cottage } from "./regional";
 import { orchardTree, berryBush } from "./grove";
 import { dice } from "../core";
@@ -63,10 +65,11 @@ export function houseDepth(seed: number, id: string, depth: number) {
  * @param seed - Global drawing seed.
  * @param step - Common finished grade.
  * @param local - Optional timber residence nominated for this private plot.
+ * @param contextAt - Optional final regional check under a secondary building.
  * @returns A buildable detached garden home or no override on a shallow,
  * inaccessible, historic or urban plot. Keep the primary pivot unchanged
  * so even a garage across a page boundary belongs to its original owner. */
-export function homestead(lot: Parcel, seed: number, step: number, local?: Kind): Slot[] | undefined {
+export function homestead(lot: Parcel, seed: number, step: number, local?: Kind, contextAt?: ContextAt): Slot[] | undefined {
   const { id, at, yaw, width, depth, context, verge, kerbReach } = lot;
   if (
     lot.village ||
@@ -108,7 +111,11 @@ export function homestead(lot: Parcel, seed: number, step: number, local?: Kind)
   const maxWidth = Math.min(15.2, width - 2 * (garage ? wing + 0.55 : 1.35));
   const main = Math.floor(90 + 10 * (maxWidth - 9) * (0.28 + 0.72 * pick("span"))) / 10;
   const length = houseDepth(seed, id, depth);
-  const drive = garage ? (hand * (main + wing)) / 2 : 0;
+  const offer = finishes && !garage ? sideGarage(lot, seed, hand, main, length, step) : undefined;
+  const address = offer && contextAt?.(offer.slot.at);
+  const shed = offer && address?.region === context.region &&
+    (address?.era === "modern" || address?.era === undefined) ? offer : undefined;
+  const drive = shed?.drive ?? (garage ? (hand * (main + wing)) / 2 : 0);
   const apron = verge + kerbReach;
   const garden = (depth - length) / 2 + 0.5;
   const floors = pick("storeys") < (warm ? 0.44 : 0.3) ? 1 : 2;
@@ -153,7 +160,7 @@ export function homestead(lot: Parcel, seed: number, step: number, local?: Kind)
     house.params = pins;
   }
   const slots: Slot[] = [
-    { id, at, width, depth,
+    { id, at, width: shed?.room ?? width, depth,
       options: timber
         ? [{ ...local, params: { ...local.params, depth: length, doorPosition: 0.5 } }, house]
         : [house], step, ...(lot.bench && { y: lot.bench.deck }) },
@@ -180,6 +187,7 @@ export function homestead(lot: Parcel, seed: number, step: number, local?: Kind)
       ],
     },
   ];
+  if (shed) slots.push(shed.slot);
   const place = (tag: string, x: number, z: number, span: number, run: number, options: Kind[]) => {
     slots.push({
       id: id + ":" + tag,

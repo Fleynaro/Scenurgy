@@ -86,6 +86,9 @@ const axes = [
   "winter",
   "roadWear",
   "wetness",
+  "riverfront",
+  "industry",
+  "overheadUtilities",
   "warmth",
   "snow",
   "gothic",
@@ -99,6 +102,9 @@ const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
   winter: "Winter leaf-off",
   roadWear: "Road wear",
   wetness: "Wetness",
+  riverfront: "Urban riverfront",
+  industry: "Industrial land use",
+  overheadUtilities: "Overhead utilities",
   warmth: "Climate warmth",
   snow: "Snow cover",
   urbanDetail: "Urban detail",
@@ -719,7 +725,7 @@ export function Inspector({
           }}
         />
       </details>
-      {mode==="exterior" && feature.kind==="area" && (
+      {mode === "exterior" && feature.kind === "area" && (
         <EnclosurePanel area={feature} features={features} write={put} />
       )}
       {feature.kind === "area" && (

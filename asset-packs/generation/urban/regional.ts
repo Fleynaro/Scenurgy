@@ -12,6 +12,7 @@ type DistrictPolicy = {
   stock: (lot: Parcel, seed: number) => Kind | undefined;
   cottage?: typeof privateHousePins;
   playPairs?: boolean;
+  garages?: boolean;
 };
 
 /**
@@ -85,7 +86,7 @@ function microdistrict(lot: Parcel, seed: number): Kind | undefined {
 }
 
 const policies: Partial<Record<NonNullable<Context["region"]>, DistrictPolicy>> = {
-  russia: { stock: microdistrict, cottage: privateHousePins, playPairs: true },
+  russia: { stock: microdistrict, cottage: privateHousePins, playPairs: true, garages: true },
 };
 
 /** @param lot - Final site, not the road or closest worker.

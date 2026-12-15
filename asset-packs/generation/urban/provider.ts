@@ -30,6 +30,7 @@ export const routeProviders: readonly Provider[] = [
         request.context ?? {},
         request.lod,
         request.signal,
+        request,
       );
       const transit =
         route.tram && projectTram(route.tram, request.lod, request.context?.urbanDetail ?? 1);

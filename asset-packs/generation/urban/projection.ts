@@ -6,6 +6,7 @@ import {
   type RoadLink,
   type RoadNetwork,
   type RoadEdits,
+  type RoadSurfaceLook,
 } from "@scenurgy/routes-pack/roadway";
 import type { Context, Lod } from "../contracts";
 import type { RouteSpec, StreetLink } from "./types";
@@ -188,6 +189,13 @@ export function finish(context: Context): RoadEdits {
     roughness: 0.93 - 0.18 * value,
     wear: 0.42 * (1 - value),
     stripe: age ? 0 : 0.13,
+    // Ordinary permanently painted opposing lanes use the same white
+    // pigment as the routes' other permanent dividing lines in this style.
+    // This is a visual convention, not a temporary-marking or legal rule.
+    ...(context.region === "russia" &&
+      (context.era ?? "modern") === "modern" && {
+        medianColor: 0xf2f2e5,
+      }),
     emission: age ? 0 : tech * 0.64,
     ...(age && { edgeLine: 0 }),
     reflectorPitch: 0,
@@ -219,15 +227,57 @@ export function finish(context: Context): RoadEdits {
   };
 }
 
+/** The world owner passes an already admitted pose, never an object control
+ * or a signed-page index. Horizontal ownership is determined before lift. */
+interface StreetAppearanceAddress {
+  readonly seed: number;
+  readonly routeTransform?: RoadSurfaceLook["world"] & { readonly verticalPostfit?: true };
+}
+
+/** A trimmed assembly shares one material context evaluated on its real
+ * owner. Neither array/iteration order nor a far observer changes it. No
+ * cut runs under rails; there is no evidence of a safe flange interval. */
+function surfaceLook(
+  route: RouteSpec,
+  context: Context,
+  address?: StreetAppearanceAddress,
+): RoadSurfaceLook | undefined {
+  const roadWear = context.roadWear ?? 0,
+    wetness = context.wetness ?? 0;
+  const world = address?.routeTransform;
+  if (
+    !address ||
+    !world ||
+    (!roadWear && !wetness) ||
+    route.tram?.length ||
+    route.links.some((e) => e.transitOnly)
+  )
+    return;
+  return {
+    roadWear,
+    wetness,
+    seed: address.seed,
+    world,
+    ...(world.verticalPostfit && { pooling: false as const }),
+  };
+}
+
 /**
  * @param route - Worker-owned metre geometry. @param context - Surface controls.
  * @param lod - Native mesh detail, independent of physical clearance.
  * @param signal - Job cancellation before planning or mesh projection.
+ * @param address - Optional owner pose and map seed, needed only for local road conditions.
  * @returns Native meshes and measured clearance, contact, port and slope
  * evidence. The route pack checks actual clipped mouths and pier footprints.
  * No SDK seal, renderer or legacy World generation operation is invoked.
  */
-export function projectStreet(route: RouteSpec, context: Context, lod: Lod, signal?: AbortSignal) {
+export function projectStreet(
+  route: RouteSpec,
+  context: Context,
+  lod: Lod,
+  signal?: AbortSignal,
+  address?: StreetAppearanceAddress,
+) {
   signal?.throwIfAborted();
   if (route.links.length === 1 && route.links[0]?.transitOnly) return railDeck(route, lod, signal);
   const network = graph(route, context);
@@ -246,7 +296,13 @@ export function projectStreet(route: RouteSpec, context: Context, lod: Lod, sign
     const run = path.length - ((Math.abs(path.bend ?? 0) * Math.PI) / 180) * half;
     grade = Math.max(grade, (Math.abs(path.rise ?? 0) * 1.5) / run);
   }
-  const native = projectInterchange(network, edits, lod, signal);
+  const native = projectInterchange(
+    network,
+    edits,
+    lod,
+    signal,
+    surfaceLook(route, context, address),
+  );
   return {
     ...native,
     // The native observer assumes a concrete footway even for a stone

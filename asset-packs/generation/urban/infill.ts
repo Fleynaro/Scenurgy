@@ -5,6 +5,7 @@ import {
   PERIOD_FRONTAGES,
   type Permit,
 } from "./period-sites";
+import { garageYard } from "./garage";
 import { panelCourt } from "./panel";
 import { attributedSite, localProgramme, regionalSite } from "./regional";
 import { ruralRow } from "./medieval-rural-stock";
@@ -175,8 +176,12 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const primary = options[0]?.classId ?? "house";
   const site = !landmark && !park && siteUse(lot, primary, input.map.seed, step);
   if (site) return site;
+  if (!landmark && !park && local) {
+    const yard = garageYard(lot, input.map.seed, step);
+    if (yard) return yard;
+  }
   if (!park && primary === "house" && step) {
-    const home = homestead(lot, input.map.seed, step, local);
+    const home = homestead(lot, input.map.seed, step, local, input.contextAt);
     if (home) return home;
   }
   const shop = lot.ribbon ? options[0]?.params?.groundUse : landmark?.params?.groundUse;
@@ -312,6 +317,7 @@ function stockRequest(
     id,
     ...option,
     ...(slot.streetside && { streetside: slot.streetside }),
+    ...(slot.streetside && kind === "street-light" && context.region === "russia" && {streetDistrict:lot.source}),
     context,
     seed,
     lod: input.lod,
@@ -339,6 +345,7 @@ export function* massingOptions(lot: Parcel, input: PageInput) {
       first !== "tree" &&
       first !== "merchant-house" &&
       first !== "coaching-inn" &&
+      first !== "garage-row" &&
       first !== "byre"
     )
       continue;

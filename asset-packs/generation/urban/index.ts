@@ -18,5 +18,10 @@ export type { RoadPiece } from "./types";
 
 export { garden, openUse, groundUse, gardenStock, plans } from "./garden";
 export { panelTiles } from "./panel";
+export { garageYard, sideGarage } from "./garage";
 export { siteUse } from "./worksites";
 export { stairRise } from "./hill";
+export { planUtilities, wireGeometry } from "./utilities";
+export { chooseIndustry, type IndustryLease } from "./industry";
+
+export { industrialObligations } from "./industry-siting";

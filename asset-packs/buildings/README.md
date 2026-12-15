@@ -4,7 +4,7 @@
 
 The workspace `@scenurgy/buildings-pack` groups procedural building families. Each family owns its builder, parameters, tests, editor controls and preview images. Site planning, occupants, furniture and rendering remain separate.
 
-For the four gallery families each intact sealed facade opening carries its [occupancy and a deterministic chart](surface.ts). Commercial uses follow the `purpose` pin, not the preset name. Houses and apartments use residential rooms, and industrial panes use service spaces. This shared projection adds no meshes, physical rooms or colliders. Actual interiors, see-through glazing and damage inspections take precedence.
+For the main building families each intact sealed facade opening carries its [occupancy and a deterministic chart](surface.ts). Commercial uses follow the `purpose` pin, not the preset name. Houses and apartments use residential rooms, and industrial panes use service spaces. This shared projection adds no meshes, physical rooms or colliders. Actual interiors, see-through glazing and damage inspections take precedence.
 
 ## Families
 
@@ -14,6 +14,8 @@ For the four gallery families each intact sealed facade opening carries its [occ
 - [Apartment buildings](apartments/README.md) builds multi-unit housing from street blocks to twisting towers. Open **Buildings → Apartments** to edit the [36 presets](apartments/thumbnails.jpg) and inspect [empty floor plans](apartments/sections.jpg).
 - [Commercial buildings](commercial/README.md) builds offices, museums and public buildings, including open trading passages and neighbourhood sports halls. Open **Buildings → Commercial** for [40 presets](commercial/thumbnails.jpg), [125 controls](commercial/controls.md) and [floor sections](commercial/sections.jpg).
 - [Industrial buildings](industrial/README.md) builds mills, depots, hangars, factories and multi-hall plants. Open **Buildings → Industrial** for [36 presets](industrial/thumbnails.jpg), [127 controls](industrial/controls.md) and [floor sections](industrial/sections.jpg).
+- [Thermal station](thermal/README.md) assembles power halls, stack and cooling yards as an independent site.
+- [Refinery](refinery/README.md) combines process rows, vessel courts and separately mounted industrial halls around a service loop.
 
 The renderer-independent [architecture subpath](architecture.ts) shares the building survey compiler, pane identity, entrance mechanism and opt-in damage profiles with [regional housing](../russia/README.md). A caller may provide its own type and finish vocabulary; Buildings uses the original vocabulary by default.
 

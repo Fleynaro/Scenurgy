@@ -281,6 +281,20 @@ export class Skyline {
     const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
       roof = pigment(Number(p.roofColour ?? 0x675b55));
 
+    if (p.garageBays) {
+      this.shell(at, yaw, width, depth, height, [1, 1], wall, roof);
+      const count = Number(p.garageBays), finish = pigment(Number(p.gateColour));
+      for (let i = 0; i < count; i++) {
+        const mid = (i - (count - 1) / 2) * Number(p.garagePitch);
+        const dx = Number(p.gateWidth) / 2, rise = Number(p.gateHeight);
+        const gate = (side: number, up: number) => ({
+          ...offset(at, yaw, mid + side * dx, depth / 2 + 0.045), y: at.y + 0.04 + up,
+        });
+        this.face(gate(-1, 0), gate(1, 0), gate(1, rise), gate(-1, rise), finish);
+      }
+      this.record(id, start);
+      return;
+    }
     // The farm grant is not a solid village block. Keep the cart passage
     // open even on the horizon and give each surviving roof its own ridge.
     if (p.rural === true) {

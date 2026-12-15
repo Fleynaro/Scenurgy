@@ -10,6 +10,8 @@ import { stalinka, linkStalinka } from "./stalinka";
 export * from "./stalinka";
 import { izba, linkIzba } from "./izba";
 export * from "./izba";
+import { garages, linkGarages } from "./garages";
+export * from "./garages";
 
 import { historic, linkHistoric } from "./historic";
 export * from "./historic";
@@ -46,6 +48,7 @@ const families = [
   brezhnevka,
   stalinka,
   izba,
+  garages,
   historic,
   church,
   saintBasil,
@@ -105,6 +108,7 @@ export const russiaPack = {
       linkBrezhnevka(pin),
       linkStalinka(pin),
       linkIzba(pin),
+      linkGarages(pin),
       linkHistoric(pin),
       linkChurch(pin),
       linkSaintBasil(pin),

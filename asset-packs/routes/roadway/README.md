@@ -54,3 +54,40 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Roadway & sidewalks · Civic boulevard**
 
 ![Roadway & sidewalks, Civic boulevard, rendered in the asset inspector](../previews/hd/roadway.jpg)
+
+### Local asphalt condition (projected worlds)
+
+`projectRoadway` and `projectInterchange` accept an optional final
+`RoadSurfaceLook`: independent `roadWear` and `wetness` in [0, 1], an integer
+world seed, and the route's metre-space `world: {x,z,yaw}` pose (+Z rotated
+toward +X, in radians). Both zero or absent retain the original output;
+this does not change pinned gallery recipes. Share the seed and actual pose
+between owners of the same admitted route. Weather and road wear are not
+country presets. Concrete, graded planar transfer slabs, jointed courses,
+bridge bays and dedicated one-way arms receive no cuts. Where a graph has
+ordinary asphalt, their asphalt can share the same damp finish. The caller
+excludes tram-bearing corridors before requesting road conditions.
+
+For straight, unbanked asphalt, a hash of the signed world bay midpoint chooses
+occasional small, skewed repair islands and an independent subset of structural
+ruts. Rut centres stay off lane paint and clear of the full end/junction and
+zebra reserves. The normal-depth floor is at most 5.8 cm below its intact
+surface. It replaces the wearing triangles, retains the route's
+`routes:road` contact, and does not excavate terrain. For wet existing ruts
+the water plane is strictly below the lowest measured rim and clipped to the
+actual taper; no standing water on grades above 1.6%. Optical water/aggregate
+are not a second road support. Damp unworn asphalt only changes PBR colour
+and roughness; this is local preset exposure, not live rainfall or friction.
+
+Near shows the small repair and aggregate faces, Mid simplifies the repair
+perimeter, and Far removes these small optical overlays without removing
+rut contact or moving a puddle. Contents batch into at most three additional
+finish draws; the worst additional Near output per projected assembly is
+4,062 triangles (48 × 70 structural/optical rut delta + 78 × 9 repair), not
+draws per crack or puddle. Placement and all structural boundaries are
+unchanged with detail. Check the actual driven surface, cross-owner positions,
+protected bays, dry/wet and bounded output with:
+
+```sh
+npx vitest run tests/integration/vector/road-exposure.test.ts
+```

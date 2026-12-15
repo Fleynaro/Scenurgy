@@ -31,6 +31,9 @@ export type Obligation = Readonly<{
   floor?: number;
   points: readonly XZ[];
   area?: Area;
+  optional?: true;
+  /** One short surveyed apron between the compound gate and the outer kerb. */
+  approach?: Readonly<{ at: XZ; width: number; depth: number; yaw: number }>;
 }>;
 
 type WeightedTriangle = Readonly<{ a: XZ; b: XZ; c: XZ; sum: number }>;

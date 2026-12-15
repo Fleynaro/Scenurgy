@@ -1,6 +1,8 @@
 import { RouteSkin } from "../core/skin";
 import type { RoutePath } from "../core/index";
 import { Pavement } from "./paving";
+import { exposurePalette, roadExposure, type RoadSurfaceLook } from "./exposure";
+export type { RoadSurfaceLook } from "./exposure";
 import { markings } from "./markings";
 import { roadPalette, roadPorts, roadSettings } from "./section";
 import type { RoadEdits } from "./section";
@@ -31,15 +33,29 @@ function assemble(
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
   profile?: "vertical-planar",
+  look?: RoadSurfaceLook,
 ) {
   signal?.throwIfAborted();
   const p = roadSettings(edits),
     ports = roadPorts(path, p);
-  const skin = new RouteSkin("roadway", lod, roadPalette(p));
-  const road = new Pavement(skin, "run", path, p, profile === "vertical-planar" ? true : undefined);
+  const exposure = roadExposure(look);
+  const skin = new RouteSkin("roadway", lod, exposurePalette(roadPalette(p), exposure));
+  const road = new Pavement(
+    skin,
+    "run",
+    path,
+    p,
+    profile === "vertical-planar" ? true : undefined,
+    exposure,
+  );
   const damaged = road.build();
   markings(road);
-  return { skin, ports, damaged, inputs: { path, p, ...(profile && { profile }) } };
+  return {
+    skin,
+    ports,
+    damaged,
+    inputs: { path, p, ...(profile && { profile }) },
+  };
 }
 
 /** @param path - Native centre line and vertical profile, metres and degrees.
@@ -52,8 +68,9 @@ export function projectRoadway(
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
   profile?: "vertical-planar",
+  look?: RoadSurfaceLook,
 ) {
-  const { skin, ports, damaged } = assemble(path, edits, lod, signal, profile);
+  const { skin, ports, damaged } = assemble(path, edits, lod, signal, profile, look);
   return { ...skin.project(signal), ports, damaged };
 }
 

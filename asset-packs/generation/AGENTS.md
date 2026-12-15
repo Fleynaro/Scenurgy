@@ -17,3 +17,19 @@ Keep actual Babylon visual evidence and independent PBR/LOD controls. Follow the
 ## Game-facing control checklist
 
 - Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Separate admitted World events and player/controller state from procedural requests. Carry actual child links, capabilities and ports through instancing; never add an action merely because there is a recipe knob. Verify installed live behavior and distinguish it from recipe parameters.
+
+## Plausible variety and large sites
+
+- Treat a compound as a site with child builders, not a wider single-building recipe.
+  Keep power stations and refineries separate in programme, placement and controls.
+  Prefer existing building, infrastructure and asset-owned effects modules.
+- Generate only what can belong there: land use, scale of settlement, physical fit,
+  terrain, road access, adjacent uses and era all matter. Use a deterministic seed
+  only among eligible options; do not force one of each feature into every city.
+  A small town should not automatically acquire a refinery. An explicitly drawn
+  suitable industrial site is distinct from a random city embellishment.
+- Locale may influence stock, finishes and layouts. Do not fork the shared planner
+  or infer that a particular industry exists just because a country's style is set.
+- In reviews use more than one seed, include a negative small-settlement test, vary
+  site sizes, check both top-down and street-level views, and account for streamed
+  geometry and effects separately.

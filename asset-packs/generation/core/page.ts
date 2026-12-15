@@ -250,7 +250,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       }
       return { surface: site.surface, blocked: exact ? site.authored : site.allStreets() };
     }
-    const work = placeRequired(prepared, siteFor, resolve, signal);
+    const work = placeRequired(prepared, siteFor, resolve, signal, defaults);
     prepass = work;
     try {
       const result = await work;
@@ -407,7 +407,8 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             : { instances: [], dependencies: [], reservations: [], issues: [] };
         if (signal?.aborted) return stop();
         const terrain = await buildTerrain(
-          { ...input, reservations: [...input.reservations, ...urban.reservations] },
+          { ...input, reservations: [...input.reservations, ...urban.reservations,
+            ...required.reservations.filter(r=>r.id.endsWith(":service"))] },
           surface,
         );
         if (signal?.aborted) return stop();

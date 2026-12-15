@@ -1,3 +1,4 @@
+import { garageProvider, garageSilhouette } from "./regional-garage";
 import { ContractFault } from "@scenurgy/contracts";
 import {
   decodeBlock,
@@ -104,17 +105,20 @@ function provider(stock: Stock): Provider {
       if (width + wingWidth > (r.maxWidth ?? Infinity) ||
         Number(p.depth) + wingDepth > (r.maxDepth ?? Infinity))
         return rejection(r, "conflict", id + ": structural plan exceeds available space");
-      const card = stock.cards(await import("@scenurgy/russia-pack/urban"))[0];
+      const galleries = await import("@scenurgy/russia-pack/urban");
+      const card = stock.cards(galleries)[0];
       if (!card) return rejection(r, "failed", "Missing registered stock " + id);
       if (r.signal?.aborted) return rejection(r, "cancelled", "Cancelled before native survey");
       const seed = 1 + Math.floor(dice(r.seed, "building-variation") * 99999);
       try {
-        // LOD here is neighbourhood distance, not the individual Models
-        // inspector. Preserve a stable envelope and keep one panel schedule
-        // within the page budget even on a busy collector.
-        const { meshes } = await card.build({
-          ...p, seed, lod: "far", ...(form === "parish" && { destructible: false }),
-        });
+        // Keep the Far construction envelope for every lease. Only a
+        // local Medium/Near walk-up receives a bounded street-wall section;
+        // native Far, off-window stock and all other builders stay unchanged.
+        const { meshes } = form === "walk-up" && (r.lod === 0 || r.lod === 1)
+          ? await galleries.buildWalkUpStreet(p, seed)
+          : await card.build({
+              ...p, seed, lod: "far", ...(form === "parish" && { destructible: false }),
+            });
         return assetResult(r, id, p, meshes, 0, anchor);
       } catch (error) {
         if (error instanceof ContractFault && error.code === "BudgetExceeded")
@@ -125,12 +129,13 @@ function provider(stock: Stock): Provider {
   };
 }
 
-export const regionalProviders: readonly Provider[] = catalog.map(provider);
+export const regionalProviders: readonly Provider[] = [...catalog.map(provider), garageProvider];
 
 /** @param r - The same lease used by native realization, including exact pins.
  * @returns Minimal metre and colour inputs only. Never build geometry to
  * preview a distant address. A malformed hard pin does not invite substitution. */
 export function regionalSkyline(r: ResolveRequest): Values | undefined {
+  if (r.providerId === garageProvider.id) return garageSilhouette(r);
   const stock = r.providerId && byId.get(r.providerId);
   if (!stock || r.classId !== stock.classId || (r.context?.era !== undefined && r.context.era !== "modern")) return;
   let p: Values;

@@ -1,3 +1,4 @@
+import { ambientPlume } from "./ambient-plume";
 import {
   galleryFlowStride,
   galleryLensOwners,
@@ -218,6 +219,7 @@ export function createViewer(
   const emitterDraws = new Map<string, Mesh[]>();
   const practicalPower = new Map<string, number>();
   const water = new WaterBank();
+  const outletSmoke = ambientPlume(scene, 0);
   const dimmers = new EmissionBank();
   let flight: FlightLayer | undefined;
   let envelope: MotionEnvelope | undefined;
@@ -478,6 +480,7 @@ export function createViewer(
       pristine = false;
     }
     water.step(last ? (now - last) / 1000 : 0, marks);
+    outletSmoke.frame(now / 1000, stage.night());
     const activeFlight = flight?.tick(last ? Math.max(0, Math.min(now - last, 80)) / 1000 : 0);
     last = now;
     engine.beginFrame();
@@ -504,7 +507,7 @@ export function createViewer(
       camera.inertialPanningY
     ) {
       wake();
-    } else if (water.moving) {
+    } else if (water.moving || outletSmoke.active) {
       passiveWaterFrame = true;
       frame = requestAnimationFrame(paint);
     } else last = 0;
@@ -764,6 +767,7 @@ export function createViewer(
     interactions = undefined;
     dimmers.clear();
     water.clear();
+    outletSmoke.set([]);
     lenses.clear();
     emitterDraws.clear();
     practicalPower.clear();
@@ -972,7 +976,7 @@ export function createViewer(
     signal.throwIfAborted();
     // The manual painter consumes the pending wake, avoiding duplicate GPU work
     // while exporting a large sheet on an otherwise idle stage.
-    if (!flight && !options.rotate && !player?.playing && !interactions?.moving && !water.moving) {
+    if (!flight && !options.rotate && !player?.playing && !interactions?.moving && !water.moving && !outletSmoke.active) {
       cancelAnimationFrame(frame);
       frame = last = 0;
     }
@@ -1124,6 +1128,7 @@ export function createViewer(
           ),
         );
         water.install(model);
+        outletSmoke.set(model.outlets ?? []);
         dimmers.install(model.emissionControls);
         for (const effect of model.lightControls ?? [])
           for (const owner of galleryLensOwners(effect)) lenses.set(owner, effect);
@@ -1380,6 +1385,7 @@ export function createViewer(
       cancelAnimationFrame(frame);
       camera.detachControl();
       clearModel();
+      outletSmoke.dispose();
       instrumentation.dispose();
       stage.shadows.dispose();
       scene.dispose();

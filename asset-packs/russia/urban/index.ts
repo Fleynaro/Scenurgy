@@ -10,7 +10,7 @@ export {
   linkKhrushchyovka,
   type Block,
 } from "../khrushchyovka";
-export { default as khrushchyovkaCards } from "../khrushchyovka/gallery";
+export { default as khrushchyovkaCards, buildWalkUpStreet } from "../khrushchyovka/gallery";
 export {
   decodeBrezhnevka,
   surveyBrezhnevka,
@@ -29,6 +29,7 @@ export { decodeChurch, surveyChurch, church, linkChurch, type Church } from "../
 export { default as churchCards } from "../church/gallery";
 export { decodeIzba, surveyIzba, izba, linkIzba, type Izba } from "../izba";
 export { default as izbaCards } from "../izba/gallery";
+export { default as garageCards } from "../garages/gallery";
 export { measureHousing, type HousingRecipe, type PanelRecipe, type MeasuredHousing, type EntranceApproach, type PlanPoint, type PlanRect } from "./measure";
 export { planPanelCourt, type PanelCourtRequest, type PanelCourtPlan } from "./court";
 export { privateHousePins, type PrivateHouseContext } from "../private-homes/parameters";

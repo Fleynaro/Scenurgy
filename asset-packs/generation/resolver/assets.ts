@@ -1,7 +1,9 @@
 import {
   isGalleryContactResponse,
+  isGalleryPlumeOutlets,
   type GalleryContactResponse,
   type GalleryMesh,
+  type GalleryPlumeOutlet,
 } from "@scenurgy/asset-sdk";
 import type { Issue, ResolveRequest, Resolved, Values, XYZ } from "../contracts";
 
@@ -33,6 +35,7 @@ export function assetResult(
   frontYaw?: number,
   anchor?: XYZ,
   contact?: GalleryContactResponse,
+  outlets?: readonly GalleryPlumeOutlet[],
 ): Resolved {
   if (request.signal?.aborted) return rejection(request, "cancelled", "Asset build cancelled");
   const min = { x: Infinity, y: Infinity, z: Infinity };
@@ -41,6 +44,7 @@ export function assetResult(
     rejection(request, "failed", providerId + ": incomplete or invalid indexed geometry");
   if (!meshes.length || !Number.isFinite(frontYaw ?? 0)) return invalid();
   if (contact !== undefined && !isGalleryContactResponse(contact)) return invalid();
+  if (outlets !== undefined && !isGalleryPlumeOutlets(outlets)) return invalid();
   if (anchor && !Number.isFinite(anchor.x + anchor.y + anchor.z)) return invalid();
   for (const { positions, indices, normals, colors, part, material, color, surfaceMap } of meshes) {
     if (
@@ -95,6 +99,7 @@ export function assetResult(
       max,
       ...(anchor ? { anchor } : {}),
       ...(contact ? { contact } : {}),
+      ...(outlets?.length ? { outlets } : {}),
       ...(frontYaw !== undefined ? { frontYaw } : {}),
     },
   };

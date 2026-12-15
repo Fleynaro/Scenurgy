@@ -1,4 +1,4 @@
-import type { GalleryContactResponse, GalleryMesh } from "@scenurgy/asset-sdk";
+import type { GalleryContactResponse, GalleryMesh, GalleryPlumeOutlet } from "@scenurgy/asset-sdk";
 import type { HistoricLand } from "./core/era";
 import type { RouteSpec } from "./urban/types";
 import type { RegionalStyle } from "./regions";
@@ -37,6 +37,12 @@ export type Context = Readonly<{
   roadWear?: number;
   /** Local wetness, independent of pre-existing wear and snowfall. */
   wetness?: number;
+  /** Deliberate urban promenade on a dry riverbank, not a coast-wide default. */
+  riverfront?: number;
+  /** Local strength of industrial land use; omit for legacy stock. */
+  industry?: number;
+  /** Extent of pole-mounted lines on eligible local streets; zero suppresses them. */
+  overheadUtilities?: number;
   /** Arable coverage of field areas; zero leaves natural meadows. */
   cultivation?: number;
   /** Forest and field plants only. Omit to inherit density; zero clears
@@ -108,7 +114,13 @@ export type VectorMap = Readonly<{
   features: readonly Feature[];
 }>;
 export type Issue = Readonly<{
-  code: "invalid" | "conflict" | "unsupported" | "budget" | "cancelled" | "failed";
+  code:
+    | "invalid"
+    | "conflict"
+    | "unsupported"
+    | "budget"
+    | "cancelled"
+    | "failed";
   message: string;
   source?: string;
   bounds?: Bounds;
@@ -134,6 +146,7 @@ export type Instance = Readonly<{
   yaw: number;
   meshes: readonly ProjectedMesh[];
   contact?: GalleryContactResponse;
+  outlets?: readonly GalleryPlumeOutlet[];
   source?: string;
   params?: Values;
   context?: Context;
@@ -156,6 +169,13 @@ export type ResolveRequest = Need &
     maxWidth?: number;
     maxDepth?: number;
     route?: RouteSpec;
+    /** Absolute owner frame for deterministic local road exposure overlays. */
+    routeTransform?: Readonly<{
+      x: number;
+      z: number;
+      yaw: number;
+      verticalPostfit?: true;
+    }>;
     /** Resolver-owned construction limit. Never read from a vector Need. */
     strictEra?: "medieval";
     reserveLods?: true;
@@ -163,7 +183,16 @@ export type ResolveRequest = Need &
     frontage?: "retail" | "hospitality" | "lobby" | "private" | "service";
     /** Functional setting of an inferred fixture. Exact authored stock
      * requests omit this and retain all gallery controls and alternatives. */
-    streetside?: "avenue" | "local" | "square" | "rural" | "platform" | "junction";
+    streetside?:
+      | "avenue"
+      | "local"
+      | "square"
+      | "rural"
+      | "platform"
+      | "junction";
+    /** Procurement district and opposite crossing face for regional fittings. */
+    streetDistrict?: string;
+    streetCrossingMirror?: true;
   }>;
 export type Asset = Readonly<{
   classId: string;
@@ -171,6 +200,7 @@ export type Asset = Readonly<{
   params: Values;
   meshes: readonly GalleryMesh[];
   contact?: GalleryContactResponse;
+  outlets?: readonly GalleryPlumeOutlet[];
   min: XYZ;
   max: XYZ;
   frontYaw?: number;

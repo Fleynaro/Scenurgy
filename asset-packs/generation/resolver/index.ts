@@ -1,3 +1,4 @@
+import { industrialSiteProviders } from "./industry";
 import { regionalProviders } from "./regional";
 export { panelDoors, regionalSkyline } from "./regional";
 import { periodLightProviders } from "./period-lights";
@@ -19,6 +20,7 @@ import { rejection } from "./assets";
 export const exteriorProviders: readonly Provider[] = [
   ...buildingProviders,
   ...regionalProviders,
+  ...industrialSiteProviders,
   ...timberProviders,
   ...masonryProviders,
   ...ruralProviders,
@@ -66,6 +68,8 @@ export function createResolver(
       r.lod,
       r.reserveLods,
       r.streetside,
+      r.streetDistrict,
+      r.streetCrossingMirror,
       r.frontage,
     ]);
     return cache(key, r, resolve);

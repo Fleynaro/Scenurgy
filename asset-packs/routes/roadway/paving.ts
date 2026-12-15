@@ -4,6 +4,14 @@ import type { RouteSkin } from "../core/skin";
 import { prism, stations } from "../core/sweep";
 import { admitRoad, roadSection } from "./section";
 import type { RoadSettings } from "./section";
+import {
+  fillRutWater,
+  repair,
+  treatment,
+  wearInset,
+  type roadExposure,
+  type RutTreatment,
+} from "./exposure";
 
 /** @param head - Deterministic input. @param lane - Lane address.
  * @param bay - Section address. @param salt - Mutually independent purpose.
@@ -32,6 +40,8 @@ export class Pavement {
   readonly step: number;
   readonly bays: number;
   readonly damaged = new Set<number>();
+  private rutFits = 0;
+  private repairFits = 0;
   /** @param skin - Receiver. @param id - Edge address. @param path -
    * Finished alignment. @param p - Validated dimensions. @param verticalDepth -
    * Exact two-station planar slab with vertical, rather than normal, depth.
@@ -42,6 +52,7 @@ export class Pavement {
     readonly path: RoutePath,
     readonly p: RoadSettings,
     readonly verticalDepth?: true,
+    readonly exposure?: ReturnType<typeof roadExposure>,
   ) {
     admitRoad(path, p);
     if (
@@ -109,16 +120,22 @@ export class Pavement {
    * A damaged bay replaces its entire intact top, not a disk laid over it.
    * Connect a rectangular outer ring to a smaller irregular elliptical rim,
    * then erode inwards to the floor. The tyre and optical triangles coincide. */
-  crater(lane: number, i: number, x: number, name: string) {
+  crater(lane: number, i: number, x: number, name: string, look?: RutTreatment) {
     const p = this.p,
-      rand = (j: number) => noise(p.seed, lane, i, j);
+      rand = look?.random ?? ((j: number) => noise(p.seed, lane, i, j));
     const s0 = i * this.step,
       sw = this.step;
     const w = p.laneWidth,
-      cx = x + w * (0.36 + 0.28 * rand(7)),
+      inset = look ? wearInset(p) : 0,
+      cx = look
+        ? x + inset + (w - 2 * inset) * (0.36 + 0.28 * rand(7))
+        : x + w * (0.36 + 0.28 * rand(7)),
       cs = s0 + sw * (0.36 + 0.28 * rand(9));
-    const radius = Math.min(sw, w) * 0.29 * p.holeSize;
-    const depth = p.holeDepth * (0.55 + 0.45 * rand(8));
+    const suggested = Math.min(sw, w) * 0.29 * (look?.scale ?? p.holeSize);
+    const radius = look
+      ? Math.min(suggested, Math.min(cx - x - inset, x + w - cx - inset) * 0.94)
+      : suggested;
+    const depth = look?.depth ?? p.holeDepth * (0.55 + 0.45 * rand(8));
     const floor = this.point(cs, cx, -depth);
     const edge: Point[] = [],
       rim: Point[] = [],
@@ -138,7 +155,7 @@ export class Pavement {
       rim.push(this.point(cs + r * v, cx + r * u));
       base.push(this.point(cs + r * 0.58 * v, cx + r * 0.58 * u, -depth * 0.82));
     }
-    const id = name + ".pothole." + String(i);
+    const id = name + (look ? ".rut." : ".pothole.") + String(i);
     for (let k = 0; k < 8; k++) {
       const j = (k + 1) % 8;
       const a = edge[k],
@@ -149,10 +166,18 @@ export class Pavement {
         f = base[j];
       if (!a || !b || !c || !d || !e || !f) throw new RangeError("Incomplete erosion ring");
       this.skin.quad(name, "road", a, b, c, d, true);
-      this.skin.quad(id + ".rim", "chip", d, c, f, e, true);
-      this.skin.tri(id + ".basin", "chip", e, f, floor, true);
+      // Only legacy gallery holes use non-routing chip stock. Every
+      // real tyre witness of the installed depression remains routes:road.
+      this.skin.quad(id + ".rim", look ? "road" : "chip", d, c, f, e, true);
+      this.skin.tri(id + ".basin", look ? "road" : "chip", e, f, floor, true);
+      if (look && this.skin.lod < 2) {
+        const lift = (p: Point) => shift(p, [0, 1, 0], 0.0012);
+        this.skin.quad(id + ".aggregate", "fracture", lift(d), lift(c), lift(f), lift(e));
+        this.skin.tri(id + ".aggregate", "fracture", lift(e), lift(f), lift(floor));
+      }
     }
-    this.damaged.add(i);
+    if (look) fillRutWater(this, id + ".water", rim, base, floor, look);
+    else this.damaged.add(i);
   }
   /** @param lane - Zero-based running strip. Construct stable structural
    * surface first and append minor optical wear only on intact material. */
@@ -173,6 +198,18 @@ export class Pavement {
         this.crater(lane, i, l, name);
         continue;
       }
+      const exposure = this.exposure;
+      const style =
+        exposure &&
+        !reserved &&
+        treatment(this, exposure, i, l, skin.lod < 2 && this.repairFits < exposure.repairLimit);
+      // Only the structural rut counter can exhaust the physical budget.
+      // Far omits aggregate caps/repair islands; its tyre plane cannot change.
+      if (style && style.kind === "rut" && exposure && this.rutFits < exposure.rutLimit) {
+        this.crater(lane, i, l, name, style.rut);
+        this.rutFits++;
+        continue;
+      }
       const A = offset(a, l),
         B = offset(b, l),
         C = offset(b, r),
@@ -185,6 +222,10 @@ export class Pavement {
       )
         throw new RangeError("Folded lane surface");
       skin.quad(name, "road", A, B, C, D, true);
+      if (style && style.kind === "repair") {
+        repair(this, l, i, style.random, name + ".repair." + String(i));
+        this.repairFits++;
+      }
       if (skin.lod === 0 && !reserved && rand(1) < p.crackDensity) {
         const id = name + ".crack." + String(i);
         let x = l + p.laneWidth * (0.21 + 0.15 * rand(2)),

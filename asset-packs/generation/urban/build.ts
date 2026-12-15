@@ -9,6 +9,7 @@ import { streetGrade } from "./street-lift";
 import { streets } from "./network";
 import { infill } from "./infill";
 import { directTraffic, realizeTraffic } from "./traffic";
+import { planUtilities, realizeUtilities } from "./utilities";
 
 /**
  * @param input - Immutable worker request, owning rectangle and registry.
@@ -17,7 +18,10 @@ import { directTraffic, realizeTraffic } from "./traffic";
  * A requested page can intersect both of a route's far ends without ever
  * owning its centre; it reads the same demand, not a second private copy.
  */
-export async function buildUrban(input: PageInput & SurveyInput, surface: Surface): Promise<Parts> {
+export async function buildUrban(
+  input: PageInput & SurveyInput,
+  surface: Surface,
+): Promise<Parts> {
   input.signal?.throwIfAborted();
   const plan = streets(input, surface);
   const grade = streetGrade(input.map, surface);
@@ -36,7 +40,15 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
         ? directTraffic(piece, input.contextAt(at), grade)
         : undefined;
     const route = directed?.route ?? piece.route;
-    if (directed) await realizeTraffic(input, piece, directed, instances, issues, dependencies);
+    if (directed)
+      await realizeTraffic(
+        input,
+        piece,
+        directed,
+        instances,
+        issues,
+        dependencies,
+      );
     if (!inBounds(input.bounds, at)) {
       if (visible.has(id)) {
         const page = owner(at);
@@ -73,12 +85,24 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
     }
     input.signal?.throwIfAborted();
     const ambient = (input.streetContextAt ?? input.contextAt)(at);
-    const context = plan.heritage.has(id) ? { ...ambient, era: "medieval" } : ambient;
+    const context = plan.heritage.has(id)
+      ? { ...ambient, era: "medieval" }
+      : ambient;
     const result = await input.resolve({
       id,
       classId,
       seed: input.map.seed,
       route,
+      ...(context.roadWear || context.wetness
+        ? {
+            routeTransform: {
+              x: at.x,
+              z: at.z,
+              yaw,
+              ...(grade && { verticalPostfit: true as const }),
+            },
+          }
+        : {}),
       context,
       lod: input.lod,
       ...(input.signal && { signal: input.signal }),
@@ -88,6 +112,16 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
       issues.push(problem);
       continue;
     }
+    const overhead = !plan.heritage.has(id)
+      ? planUtilities(
+          piece,
+          input.map.seed,
+          input.streetContextAt ?? input.contextAt,
+          grade,
+        )
+      : undefined;
+    if (overhead)
+      instances.push(...(await realizeUtilities(input, piece, overhead)));
     const { providerId, meshes, params, contact } = result.asset;
     const fit = grade?.fit(piece, meshes);
     instances.push({
@@ -119,6 +153,12 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
   instances.push(...district.instances);
   reservations.push(...district.reservations);
   issues.push(...district.issues);
-  for (const page of district.dependencies) dependencies.set(JSON.stringify(page), page);
-  return { instances, reservations, dependencies: [...dependencies.values()], issues };
+  for (const page of district.dependencies)
+    dependencies.set(JSON.stringify(page), page);
+  return {
+    instances,
+    reservations,
+    dependencies: [...dependencies.values()],
+    issues,
+  };
 }

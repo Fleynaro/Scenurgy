@@ -180,7 +180,7 @@ const presets = [
 
 /** Build only the requested representation; material quality belongs to the
  * common Models renderer, not another builder-specific 2K selector. */
-async function build(values: GalleryValues, damage = false) {
+async function build(values: GalleryValues, damage = false, streetRelief = false) {
   const { seed, lod, ...pins } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -197,7 +197,7 @@ async function build(values: GalleryValues, damage = false) {
     import("./finishes"),
     import("../architecture"),
   ]);
-  const { d } = survey(p, seed, level, true);
+  const { d } = survey(p, seed, level, true, undefined, streetRelief);
   const model = project(
     d,
     substances(p),
@@ -237,6 +237,13 @@ async function build(values: GalleryValues, damage = false) {
     }));
   return emissionControls.length ? { ...model, emissionControls } : model;
 }
+/** Same Far construction envelope with a bounded street aperture section.
+ * Called only by the regional world projection, not by gallery controls
+ * or signed assets. Material quality never controls this geometry. */
+export function buildWalkUpStreet(pins: GalleryValues, seed: number) {
+  return build({ ...pins, seed, lod: "far" }, false, true);
+}
+
 const card: GalleryBuilder = {
   id: "khrushchyovka",
   name: "Khrushchyovka · Хрущёвка",

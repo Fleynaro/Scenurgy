@@ -1,3 +1,5 @@
+import { corners as streetCorners } from "../urban/metric";
+import { industrialObligations } from "../urban/industry-siting";
 import type {
   Asset,
   Bounds,
@@ -26,6 +28,7 @@ type RequiredPlacement = Readonly<{
   at: XYZ;
   yaw: number;
   reservation: Reservation;
+  service?: Readonly<{ reserve: Reservation; ground: number }>;
   asset: AssetEnvelope;
 }>;
 type Failed = Readonly<{ obligation: Obligation; issue: Issue }>;
@@ -173,14 +176,16 @@ export async function placeRequired(
   siteFor: Environment,
   resolve: Resolve,
   signal?: AbortSignal,
+  inferIndustry = true,
 ): Promise<RequiredPlan> {
-  if (!compiled.obligations.length) return emptyPlan;
+  const inferred = inferIndustry ? industrialObligations(compiled) : [];
+  if (!compiled.obligations.length && !inferred.length) return emptyPlan;
   const placements: RequiredPlacement[] = [];
   const failures: Failed[] = [];
   // Exact source pins have precedence over flexible quotas. The two groups
   // retain deterministic author identity ordering, never completion order.
-  const obligations = [...compiled.obligations].sort(
-    (a, b) => Number(!!a.area) - Number(!!b.area) || b.priority - a.priority || compareId(a, b),
+  const obligations = [...compiled.obligations, ...inferred].sort(
+    (a, b) => Number(!!a.optional) - Number(!!b.optional) || Number(!!a.area) - Number(!!b.area) || b.priority - a.priority || compareId(a, b),
   );
   for (const o of obligations) {
     if (signal?.aborted)
@@ -318,6 +323,19 @@ export async function placeRequired(
       if (profile.min < -1e-6 || profile.max - profile.min > 0.75) continue;
       const ground = asset.bearingRadius === undefined ? profile.max : surface.groundAt(point);
       const at = { ...where, y: ground - pivot.y };
+      let service: RequiredPlacement["service"];
+      if (o.approach) {
+        const stub = o.approach;
+        const loop = streetCorners(stub.at, stub.yaw, stub.width, stub.depth);
+        const y = surface.bearing?.(loop);
+        if (!y || y.min < -1e-6 || y.max - y.min > 0.2 || Math.abs(y.max - ground) > 0.2)
+          continue;
+        // Trim epsilon keeps the positive contact with the existing kerb
+        // without telling the street planner to remove the road itself.
+        const reserve = { id: o.id + ":service", bounds: boundsOf(loop) };
+        if (placements.some(p=>overlaps(p.reservation.bounds,reserve.bounds))) continue;
+        service = { reserve, ground: y.max };
+      }
       placements.push({
         obligation: o,
         pivot: point,
@@ -325,12 +343,13 @@ export async function placeRequired(
         at,
         yaw,
         reservation: { id: o.id, bounds },
+        ...(service && { service }),
         asset,
       });
       done = true;
       break;
     }
-    if (!done)
+    if (!done && !o.optional)
       failures.push(
         failure(
           o,
@@ -364,14 +383,14 @@ export async function projectRequired(
   const instances: Instance[] = [];
   const dependencies = new Map<string, XZ>();
   const issues = plan.failures.filter((f) => isLocal(bounds, f.obligation)).map((f) => f.issue);
-  const reservations = plan.placements
-    .filter((p) => touches(p.reservation.bounds, bounds))
-    .map((p) => p.reservation);
+  const reservations = plan.placements.flatMap((p) =>
+    [p.reservation, ...(p.service ? [p.service.reserve] : [])].filter(r=>touches(r.bounds,bounds)),
+  );
   for (const p of plan.placements) {
     if (signal?.aborted) break;
     const address = owner(p.pivot);
     if (address.x !== page.x || address.z !== page.z) {
-      if (overlaps(p.reservation.bounds, bounds))
+      if (overlaps(p.reservation.bounds, bounds) || (p.service && overlaps(p.service.reserve.bounds, bounds)))
         dependencies.set(JSON.stringify(address), address);
       continue;
     }
@@ -407,6 +426,25 @@ export async function projectRequired(
       });
       continue;
     }
+    if (p.service && p.obligation.approach) {
+      const { reserve, ground } = p.service;
+      const { at, yaw, width, depth } = p.obligation.approach;
+      const stub = await resolve({
+        id: reserve.id, classId: "public-paving", providerId: "base.public-paving",
+        seed: p.request.seed, lod, params: { width, depth, rise: 0.12 },
+        ...(p.request.context && { context: p.request.context }),
+        ...(signal && { signal }),
+      });
+      if (stub.issue) {
+        issues.push({ ...stub.issue, source: p.obligation.source });
+        continue;
+      }
+      instances.push({
+        id: reserve.id, source: p.obligation.source,
+        classId: stub.asset.classId, providerId: stub.asset.providerId,
+        at: { ...at, y: ground }, yaw, meshes: stub.asset.meshes, params: stub.asset.params,
+      });
+    }
     instances.push({
       id: p.reservation.id,
       classId: asset.classId,
@@ -415,6 +453,7 @@ export async function projectRequired(
       yaw: p.yaw,
       meshes: asset.meshes,
       ...(asset.contact ? { contact: asset.contact } : {}),
+      ...(lod < 2 && asset.outlets?.length ? { outlets: asset.outlets } : {}),
       source: p.obligation.source,
       params: asset.params,
       ...(p.request.context ? { context: p.request.context } : {}),
