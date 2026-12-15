@@ -93,10 +93,12 @@
     "./spacecraft/y-wing": "./spacecraft/ships/y-wing/index.ts",
     "./spacecraft/vulture-droid": "./spacecraft/ships/vulture-droid/index.ts",
     "./vehicles/mtt": "./vehicles/ground/mtt/index.ts",
+    "./vehicles/at-at": "./vehicles/ground/at-at/index.ts",
     "./spacecraft/naboo-royal-starship": "./spacecraft/ships/naboo-royal-starship/index.ts",
     "./spacecraft/naboo-n1-starfighter": "./spacecraft/ships/naboo-n1-starfighter/index.ts"
   },
   "dependencies": {
+    "@scenurgy/animations-pack": "0.1.0",
     "@scenurgy/asset-sdk": "0.1.0",
     "@scenurgy/contracts": "0.1.0",
     "@scenurgy/levels-pack": "0.1.0",

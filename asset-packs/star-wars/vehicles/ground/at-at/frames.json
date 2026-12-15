@@ -1,0 +1,4 @@
+{"version":1,"frames":[
+{"pack":"star-wars","model":"at-at","preset":0,"file":"near.jpg","quality":"hd","geometryQuality":"ultra","context":true,"camera":[32,9.28,34,0,11.4,4.3,0.65]},
+{"pack":"star-wars","model":"at-at","preset":1,"file":"bridge.jpg","quality":"hd","geometryQuality":"ultra","context":true,"camera":[4.65,17.98,12.86,0,16.43,14.1,0.54]},
+{"pack":"star-wars","model":"at-at","preset":1,"file":"deck.jpg","quality":"hd","geometryQuality":"ultra","context":true,"camera":[12.03,19.73,4.6,0,18.02,0,0.64]}]}

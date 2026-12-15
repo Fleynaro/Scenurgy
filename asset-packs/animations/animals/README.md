@@ -44,3 +44,14 @@ fixed-body stride for byte-compatible replay. Neither mode simulates terrain
 or autonomous travel. [Contact tests](../../../tests/integration/assets/animal-balance.test.ts)
 reconstruct the pose from the emitted local transforms, check planted soles
 and exercise layered poses, fades, different scales and reverse playback.
+
+## Rigid four-beat gait
+
+[Mechanical motion](mechanical.ts) accepts four full Hip → Knee → Ankle → Foot
+chains. It is selected by joint capabilities, not by a species or model check.
+It shares the animal motion editor, seekable layers and two-link solver.
+Its support point is the pad centre on the floor: stance anchors live on a
+virtual belt measured by integrated speed. Only the recovery leg interpolates
+between anchors. Every ankle counter-rotates to restore its sole's orientation.
+The [AT-AT](../../star-wars/vehicles/ground/at-at/README.md) also samples this
+motion in place for Models. Travel in a scene is a separate root transform.

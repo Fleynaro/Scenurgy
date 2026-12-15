@@ -1,3 +1,5 @@
+import { mechanicalWalker } from "./mechanical";
+export { walkerLegs } from "./mechanical";
 import { sprawl } from "./crocodilians";
 import { undulation } from "./snakes";
 import { birdFlight } from "./birds";
@@ -5,7 +7,7 @@ import type { AssetRig, MotionClip, RigJoint } from "@scenurgy/asset-sdk";
 import { AnimalMotion, type Locomotion } from "./score";
 import { quadruped } from "./quadrupeds";
 export { sprawl, undulation, birdFlight, quadruped, AnimalMotion, type Locomotion };
-export const animalMotions = [birdFlight, sprawl, undulation, quadruped].map(
+export const animalMotions = [birdFlight, sprawl, undulation, quadruped, mechanicalWalker()].map(
   (spec) => new AnimalMotion(spec),
 );
 /** @param program - Solver. @param rig - Actual rest lengths.
@@ -13,12 +15,17 @@ export const animalMotions = [birdFlight, sprawl, undulation, quadruped].map(
  * a v1 World recipe retains its original key count and fixed-body stride.
  * @returns Wrap-safe inspector clips from editable scores. Omit constant
  * tracks. Manual face coefficients remain separate from skeletal poses. */
-function clips(program: AnimalMotion, rig: AssetRig, presentation = false): MotionClip[] {
+function clips(
+  program: AnimalMotion,
+  rig: AssetRig,
+  presentation = false,
+  steps = 96,
+): MotionClip[] {
   return program.presets.slice(0, 3).map(({ id, name, request }) => {
     const score = program.compile(rig, request),
       // Extra gait samples bound native track interpolation drift at
       // stance transitions. Other gestures and legacy clips keep their cost.
-      samples = presentation && request.tracks.some((t) => t.kind === "gait") ? 96 : 32;
+      samples = presentation && request.tracks.some((t) => t.kind === "gait") ? steps : 32;
     // Stream to the final Float32 buffers rather than retaining 97 complete
     // FK poses plus a flattened JS number array for every key stream.
     const turns = rig.joints.map(() => new Float32Array(4 * (samples + 1)));
@@ -84,4 +91,17 @@ export function animalRig(
   };
   const retained = spec.registeredStride ? { ...spec, stride: spec.registeredStride } : spec;
   return { ...rig, clips: clips(new AnimalMotion(retained), rig) };
+}
+
+/** @param rig - Mechanical palette with no inherited animal face or tail.
+ * @param period - Seconds per pass. @param stride - Travel in statures.
+ * @param lift - Clearance in statures. @returns Native keys for Animate;
+ * the editor independently compiles editable scores through the same solver. */
+export function walkerClips(
+  rig: AssetRig,
+  period: number,
+  stride: number,
+  lift: number,
+): MotionClip[] {
+  return clips(new AnimalMotion(mechanicalWalker(period, stride, lift)), rig, true, 288);
 }

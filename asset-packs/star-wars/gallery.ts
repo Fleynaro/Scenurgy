@@ -32,6 +32,7 @@ import { lambdaGallery } from "./spacecraft/ships/lambda";
 import { yWingGallery } from "./spacecraft/ships/y-wing";
 import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
 import { mttGallery } from "./vehicles/ground/mtt";
+import { atAtGallery } from "./vehicles/ground/at-at";
 import {
   generalsQuartersGallery,
   quartersComponentCards,
@@ -176,7 +177,7 @@ const cards: readonly GalleryBuilder[] = [
   ...stagedGallery([airframe(torrentGallery, "torrent")], ({ park }) => ({
     profile: park === 100 ? "deck" : "orbit",
   })),
-  ...onDeck([airframe(vultureDroidGallery, "vulture"), mttGallery]),
+  ...onDeck([airframe(vultureDroidGallery, "vulture"), mttGallery, atAtGallery]),
   ...transferCorridorCards,
   ...turboliftGallery,
   ...quartersComponentCards,
