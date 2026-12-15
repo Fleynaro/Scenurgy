@@ -155,29 +155,67 @@ export class Sculpt {
     }
     const fat = p.fat - defaults.fat,
       muscle = p.muscle - defaults.muscle;
-    const chest = mask("chest"),
-      waist = mask("abdomen"),
-      hip = mask("hip");
+    // The two source bodies already have well-defined shoulders and limbs.
+    // The shorter travel below neutral must *remove* that definition; 0.0
+    // cannot be a scaled copy of a broad athletic frame.
+    const tone = muscle < 0 ? 1.55 * muscle : muscle;
+    const soft = fat < 0 ? 1.18 * fat : fat;
+    // Partition the trunk by height instead of adding the hip and waist
+    // masks. They overlap almost completely at the belt. The same field
+    // must continue through the top of the thighs, even on shared seams.
+    const aboveHip = smooth(855, 1060 + 42 * this.w, y);
+    const pelvis = smooth(475, 810, y) * (1 - aboveHip) * smooth(260, 202, u);
+    const trunk = smooth(0, 0.45, mask("abdomen") + mask("hip") + mask("chest"));
+    const waist = aboveHip * smooth(1260, 1105, y) * trunk;
+    const chest = mask("chest");
     const shoulder = mask("shoulder") + mask("arm") * (1 - mask("shoulder"));
+    // The male base contains two fully sculpted pectorals. Scaling depth
+    // alone retains the groove and the highlight even at zero muscle. Blend
+    // the front plate towards a continuous convex rib cage, stopping before
+    // the axilla and clavicle. Do this in rest space *before* sizing the chest.
+    const relaxed = smooth(defaults.muscle, 0.045, p.muscle);
+    const relief =
+      0.78 *
+      (1 - this.w) *
+      relaxed *
+      smooth(1140, 1220, y) *
+      smooth(1420, 1310, y) *
+      smooth(25, 105, z) *
+      smooth(178, 139, u);
+    const sternum = 137 - 0.00175 * x * x - 0.0014 * (y - 1215) ** 2;
+    const shell = mix(z, sternum, relief);
+    // Feather the outer deltoid into the upper arm as tone recedes. The
+    // shoulder pivot and bone length remain independent of tissue thickness.
+    const deltoid = relaxed * smooth(126, 244, u) * smooth(1185, 1340, y) * smooth(1485, 1400, y);
     const dx =
       x *
-        (hip * (0.24 * fat + 0.2 * (p.hipWidth - 0.5)) +
-          waist * (0.43 * fat + 0.25 * (p.waistWidth - 0.5)) +
+        (pelvis * (0.24 * soft + 0.18 * (p.hipWidth - 0.5)) +
+          waist * (0.43 * soft + 0.2 * (p.waistWidth - 0.5)) +
           chest *
-            smooth(184, 126, u) *
-            (0.15 * fat + 0.09 * muscle + 0.075 * (p.chestSize - 0.5))) +
-      s * shoulder * this.span();
+            smooth(187, 126, u) *
+            (0.15 * soft + 0.145 * tone + 0.075 * (p.chestSize - 0.5))) +
+      s * (shoulder * this.span() - 9 * deltoid * (1 - 0.75 * this.w));
+    // Fat is not a second muscle slider. Give the abdomen more projection
+    // towards the front than the back; keep the thorax and pelvis shallower.
+    const front = smooth(-22, 135, shell);
     const dz =
-      (z - 18) *
-      (hip * fat * 0.32 +
-        waist * fat * 0.54 +
-        chest * (0.21 * fat + 0.13 * muscle + 0.23 * (p.chestSize - 0.5) * smooth(-20, 105, z)));
+      shell -
+      z +
+      (shell - 18) *
+        (pelvis * soft * 0.28 +
+          waist * soft * 0.39 +
+          chest * (0.21 * soft + 0.13 * tone + 0.23 * (p.chestSize - 0.5) * front)) +
+      80 * front * Math.max(0, fat) * aboveHip * smooth(1290, 1035, y) * trunk;
     const dy = this.length(y);
     if (mask("arm") || mask("hand")) {
       const centre = this.axis(y, this.shoulder, this.elbow, this.wrist);
-      const thickness =
-        (0.27 * fat + 0.32 * muscle + 0.29 * (p.armSize - 0.5)) *
-        (mask("biceps") + 0.57 * mask("forearm"));
+      // Preserve the small shared axillary fold while changing the outside
+      // silhouette of the deltoid and both sides of the upper arm.
+      const arm = 0.25 * soft + 0.315 * tone + 0.26 * (p.armSize - 0.5);
+      // Three independently minimal girths can otherwise invert a narrow
+      // upper-arm triangle after decimation. Keep a soft, monotone limit.
+      const radius = arm >= -0.285 ? arm : -0.285 + 0.013 * Math.expm1((arm + 0.285) / 0.013);
+      const thickness = radius * (mask("biceps") * smooth(161, 225, u) + 0.73 * mask("forearm"));
       const stretch = this.reach * mask("arm");
       const size = 0.26 * (p.handSize - 0.5) * mask("hand");
       const delta = (i: 0 | 1 | 2, value: number) =>
@@ -196,11 +234,14 @@ export class Sculpt {
     if (mask("thigh") || mask("calf") || mask("foot")) {
       const centre = this.axis(y, this.hip, this.knee, this.ankle);
       const girth =
-        mask("thigh") * (0.29 * fat + 0.19 * muscle + 0.25 * (p.thighSize - 0.5)) +
-        mask("calf") * (0.2 * fat + 0.22 * muscle + 0.31 * (p.calfSize - 0.5));
+        mask("thigh") * (1 - pelvis) * (0.29 * soft + 0.2 * tone + 0.25 * (p.thighSize - 0.5)) +
+        mask("calf") * (0.19 * soft + 0.2 * tone + 0.29 * (p.calfSize - 0.5));
+      // The inside of each thigh runs into the symmetry plane. Never
+      // translate a shared centre-line point past the opposite leg.
+      const lateral = (u - centre[0]) * girth * smooth(0, 91, u);
       const size = mask("foot") * 0.24 * (p.footSize - 0.5);
       return this.metres(
-        x + dx + s * ((u - centre[0]) * girth + (u - this.ankle[0]) * size),
+        x + dx + s * (lateral + (u - this.ankle[0]) * size),
         y + dy + y * size,
         z + dz + (z - centre[2]) * girth + (z - this.ankle[2]) * size,
       );
@@ -214,7 +255,8 @@ export class Sculpt {
       17 * (this.traits?.broadFrame ?? 0) +
       38 * (this.p.shoulderWidth - 0.5) +
       18 * (this.p.fat - defaults.fat) +
-      14 * (this.p.muscle - defaults.muscle)
+      14 * (this.p.muscle - defaults.muscle) +
+      19 * Math.min(0, this.p.muscle - defaults.muscle)
     );
   }
   /** @param y - Source ordinate. @returns Leg length taken out of the trunk, not the head. */

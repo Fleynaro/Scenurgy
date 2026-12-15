@@ -10,6 +10,14 @@ it keeps the source triangles, edits individual vertices and animates
 them on Scenurgy’s skeleton. The [gallery](gallery.ts) offers **53 presets**
 and **143 fields**, including geometry detail and the species mixer.
 
+![Studio Human: lean, full and athletic builds on both frames, then five species examples](human/native/figures.jpg)
+
+[Figure sheet render settings](human/native/figures-plan.json) fix the camera and
+keep the body edits explicit for repeat comparisons. **Fat**, **Muscle** and
+**Arm size** are independent. Low muscle softens the chest and upper arm
+profile; higher fat adds abdominal volume instead of shoulder definition.
+Both examples retain the installed rig and the same animation controls.
+
 | Pearl grey | Walnut | Rider |
 | --- | --- | --- |
 | ![Dress shirt and fitted collar](human/native/pearl-grey.jpg) | ![Beard on the native face](human/native/walnut.jpg) | ![Zip jacket with articulated gloves](human/native/rider.jpg) |

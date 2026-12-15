@@ -83,3 +83,34 @@ it.each(["near", "mid", "far"])(
   },
   20000,
 );
+
+it("keeps the tie in front of the shirt across a deep shoulder fold", async () => {
+  const { points } = await garment("suit", {
+    fat: 0.95,
+    muscle: 0.81,
+    armSize: 0.87,
+    chestSize: 0.83,
+  });
+  // A sparse tie can straddle and disappear into a convex shirt fold
+  // even when each tie vertex individually has adequate clearance.
+  const meridian = (part: string) => {
+    const result = new Map<number, number>();
+    for (const { x, y, z } of points(part)) {
+      if (Math.abs(x) > 1e-6) continue;
+      result.set(y, Math.max(z, result.get(y) ?? -Infinity));
+    }
+    return [...result].sort(([a], [b]) => a - b);
+  };
+  const blade = meridian("top.tie");
+  const shirt = meridian("top.shirt").filter(([y]) => y > 1.33 && y < 1.397);
+  expect(shirt.length).toBeGreaterThan(3);
+  for (const [height, depth] of shirt) {
+    const i = blade.findIndex(([y]) => y >= height);
+    const lower = blade[i - 1],
+      upper = blade[i];
+    if (!lower || !upper) throw Error("Absent tie blade");
+    const v = (height - lower[0]) / (upper[0] - lower[0]);
+    const face = lower[1] + v * (upper[1] - lower[1]);
+    expect(face - depth).toBeGreaterThan(0.003);
+  }
+}, 10000);

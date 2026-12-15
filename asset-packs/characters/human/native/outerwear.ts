@@ -60,6 +60,16 @@ export function outerwear(f: Sculpt, lining: (f: Sculpt, v: Binding) => V) {
   const base: Station = [bottom, seat, hip.front + ease, hip.back + ease];
   const collar: Station = [1472, 95 - 7 * f.w, 107, 96];
   const blouson = bomber ? 12 : 0;
+  // At a deep chest the jacket can change gradient faster than a
+  // 20 mm tie segment. Register that break with the blade's station
+  // 560 before it can cut through the shirt. The lapel changes direction
+  // at 558. Only the break moves; hem, chest depth and ease are unchanged.
+  const shoulderFront = Math.max(139, 0.86 * chest.front);
+  const corner =
+    (shoulderFront - 115) / (1414 - 1364) - (chest.front - shoulderFront) / (1364 - 1298);
+  const crest = suit
+    ? mix(1364, mix(bottom, collar[0], 560 / 661), smooth(0.48, 0.82, corner))
+    : 1364;
   const rows: Station[] = [
     base,
     [bottom + start, seat, base[2], base[3]],
@@ -77,12 +87,7 @@ export function outerwear(f: Sculpt, lining: (f: Sculpt, v: Binding) => V) {
       0.93 * chest.back + ease,
     ],
     [1298, bust, chest.front + ease, chest.back + ease],
-    [
-      1364,
-      Math.max(bust, shoulder + 13),
-      Math.max(139, 0.86 * chest.front) + ease,
-      chest.back + ease,
-    ],
+    [crest, Math.max(bust, shoulder + 13), shoulderFront + ease, chest.back + ease],
     [1414, shoulder + 19, 115 + ease, 108 + ease],
     [1441, shoulder + 12, 100 + ease * 0.6, 96 + ease * 0.6],
     [1456, shoulder - 5, 99 + ease * 0.35, 92 + ease * 0.35],

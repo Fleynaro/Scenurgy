@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "pavel.png",
+      "preset": 8,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 14472645,
+        "fat": 0.02,
+        "muscle": 0.08,
+        "armSize": 0.22,
+        "shoulderWidth": 0.22,
+        "waistWidth": 0.31,
+        "chestSize": 0.28,
+        "hipWidth": 0.28,
+        "thighSize": 0.26,
+        "calfSize": 0.32,
+        "femininity": 0,
+        "topColor": 5928075
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "walnut.png",
+      "preset": 43,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 14472645,
+        "fat": 0.98,
+        "muscle": 0.19,
+        "armSize": 0.62,
+        "shoulderWidth": 0.5,
+        "waistWidth": 0.9,
+        "chestSize": 0.69,
+        "hipWidth": 0.76,
+        "thighSize": 0.7,
+        "calfSize": 0.67,
+        "cheeks": 0.79,
+        "femininity": 0,
+        "bottomColor": 4602167,
+        "topColor": 10180406
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "leon.png",
+      "preset": 6,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 3686485,
+        "fat": 0.14,
+        "muscle": 0.95,
+        "armSize": 0.83,
+        "shoulderWidth": 0.82,
+        "waistWidth": 0.42,
+        "chestSize": 0.79,
+        "thighSize": 0.74,
+        "calfSize": 0.72,
+        "femininity": 0,
+        "top": "tank",
+        "topColor": 4616293
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "frostline.png",
+      "preset": 44,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "boots",
+        "shoeColor": 4405293,
+        "fat": 0.48,
+        "muscle": 0.32,
+        "bottomColor": 7035207
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "field-kit.png",
+      "preset": 47,
+      "values": {
+        "lod": "near"
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "iris.png",
+      "preset": 7,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 14472645,
+        "fat": 0.02,
+        "muscle": 0.08,
+        "armSize": 0.22,
+        "shoulderWidth": 0.22,
+        "waistWidth": 0.31,
+        "chestSize": 0.28,
+        "hipWidth": 0.28,
+        "thighSize": 0.26,
+        "calfSize": 0.32,
+        "topColor": 4154992,
+        "bottomColor": 7430224
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "mira.png",
+      "preset": 5,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 14472645,
+        "fat": 0.98,
+        "muscle": 0.19,
+        "armSize": 0.62,
+        "shoulderWidth": 0.5,
+        "waistWidth": 0.9,
+        "chestSize": 0.69,
+        "hipWidth": 0.76,
+        "thighSize": 0.7,
+        "calfSize": 0.67,
+        "cheeks": 0.79,
+        "femininity": 1,
+        "topColor": 8403528,
+        "bottomColor": 3619914
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "asha.png",
+      "preset": 9,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 8144691,
+        "fat": 0.14,
+        "muscle": 0.95,
+        "armSize": 0.83,
+        "shoulderWidth": 0.82,
+        "waistWidth": 0.42,
+        "chestSize": 0.79,
+        "thighSize": 0.74,
+        "calfSize": 0.72,
+        "femininity": 1,
+        "top": "tank",
+        "topColor": 12486725
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "runner.png",
+      "preset": 48,
+      "values": {
+        "lod": "near"
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "procession.png",
+      "preset": 45,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 3483690,
+        "top": "longSleeve",
+        "bottomColor": 5324097
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.9,
+        3.22,
+        0,
+        0.9,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "suncrest.png",
+      "preset": 20,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 3354416,
+        "topColor": 5783654
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0.34,
+        1.019,
+        3.61,
+        0,
+        1.019,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "glass-grey.png",
+      "preset": 16,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 3287089,
+        "bottomColor": 5262944
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.75,
+        2.75,
+        0,
+        0.75,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "orc.png",
+      "preset": 14,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "boots",
+        "shoeColor": 4666402,
+        "bottomColor": 5458242
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        0,
+        0.99,
+        3.53,
+        0,
+        0.99,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "orchid.png",
+      "preset": 22,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 3287089,
+        "topColor": 4408937
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        -0.38,
+        0.94,
+        3.34,
+        0,
+        0.94,
+        0.03,
+        0.665
+      ]
+    },
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "snowcat.png",
+      "preset": 42,
+      "values": {
+        "lod": "near",
+        "bottom": "trousers",
+        "shoes": "sneakers",
+        "shoeColor": 5522738,
+        "bottomColor": 3553603,
+        "topColor": 3363690
+      },
+      "quality": "hd",
+      "context": false,
+      "camera": [
+        -0.75,
+        1,
+        3.58,
+        0,
+        1,
+        0.03,
+        0.665
+      ]
+    }
+  ]
+}
