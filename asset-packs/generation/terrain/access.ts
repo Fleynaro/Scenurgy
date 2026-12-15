@@ -4,7 +4,14 @@ import { expand, pointBounds, spatialIndex } from "../core/spatial";
 import { distance, type LandSurface } from "./fields";
 import { bays, offset, type Bay } from "./shore";
 
-type Landing = { depth: number; side: number; width: number };
+type Landing = {
+  depth: number;
+  side: number;
+  width: number;
+  /** Only the plateau at deck datum can receive seating. This is the
+   * original walking axis, not the offset centre of a side terrace. */
+  spine?: number;
+};
 export type Kerb = {
   point: XZ;
   nx: number;
@@ -154,6 +161,7 @@ export function approaches(input: PageInput, field: LandSurface): Approach {
   const towns = shoreTowns(input);
   if (!towns.length) return blank;
   const blockers = spatialIndex(input.reservations.map((r) => ({ bounds: r.bounds, value: r })));
+  const hasStreet = input.reservations.some((r) => r.sidewalk);
   const runs: Run[] = [];
   const ramp = (frame: Bay, a: Landing, b: Landing, kerb?: Kerb) => {
     const p = offset(frame, a.side, a.depth),
@@ -182,8 +190,21 @@ export function approaches(input: PageInput, field: LandSurface): Approach {
       continue;
     const a = { depth: 21.06, side: -heading * 0.67, width: 1.98 };
     const b = { depth: 30.8, side: bend, width: 1.85 };
-    const c = { depth: 33.65, side: bend, width: 3.7 };
-    const d = { depth: 36.35, side: bend, width: 3.7 };
+    // A long waterfront gets different ways to stop and look at the
+    // water: one projecting shoulder, broad paired bays, tapered gardens,
+    // or a modest lean-to. Never move the two actual walking sockets.
+    const type = dice(input.map.seed, frame.hub + ":lookout");
+    const wing = type < 0.27 ? 1.32 * frame.wing : type > 0.7 ? -0.61 * frame.wing : 0;
+    const width = type < 0.27 ? 4.24 : type < 0.52 ? 5.16 : type < 0.7 ? 3.54 : 3.86;
+    const free = Array.from({ length: 6 }, (_, k) => offset(frame, bend + wing, 32 + k)).every(
+      (p) =>
+        !blockers(expand(pointBounds(p), width + 0.65)).length &&
+        field.landscape.survey(p).road > width + 0.8,
+    );
+    const center = free ? bend + wing : bend;
+    const half = free ? width : 3.7;
+    const c = { depth: 33.65, side: center, width: half, spine: bend };
+    const d = { depth: type < 0.27 ? 37.55 : 36.35, side: center, width: half };
     const e = { depth: 39, side: bend, width: 1.22 };
     let clear = true;
     for (let m = 21; m <= 39; m += 1.5) {
@@ -204,11 +225,37 @@ export function approaches(input: PageInput, field: LandSurface): Approach {
     }
     if (!clear) continue;
     ramp(frame, a, b);
-    ramp(frame, b, c);
-    ramp(frame, c, d);
-    ramp(frame, d, e);
+    if (type > 0.27 && type < 0.7) {
+      // Taper using the same signed clipping field as the paving;
+      // no detached patches or overlaps at tile boundaries.
+      const lip = { depth: 31.9, side: center, width: b.width + 0.76 * (half - b.width) };
+      const heel = { depth: 37.55, side: center, width: e.width + 0.76 * (half - e.width) };
+      ramp(frame, b, lip);
+      ramp(frame, lip, c);
+      ramp(frame, c, d);
+      ramp(frame, d, heel);
+      ramp(frame, heel, e);
+    } else {
+      ramp(frame, b, c);
+      ramp(frame, c, d);
+      ramp(frame, d, e);
+    }
     // Stop at the public apron: a property, a forest, an estuary or a
     // lateral turn is not an invitation to draw a path through a façade.
+    // First ask the existing index whether there is even a public strip
+    // in the swept corridor. Natural shores and unsupported roads should
+    // pay no per-metre station cost for a claim they can never receive.
+    if (!hasStreet) continue;
+    const end = offset(frame, bend, 82),
+      start = offset(frame, bend, 40);
+    const search = expand(
+      {
+        min: { x: Math.min(start.x, end.x), z: Math.min(start.z, end.z) },
+        max: { x: Math.max(start.x, end.x), z: Math.max(start.z, end.z) },
+      },
+      1.24,
+    );
+    if (!blockers(search).some((r) => r.sidewalk)) continue;
     for (let m = 40; m <= 82; m++) {
       const p = offset(frame, bend, m),
         s = field.landscape.survey(p);

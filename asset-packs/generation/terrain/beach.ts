@@ -1,3 +1,4 @@
+import { lookouts } from "./lookout";
 import type {
   Area,
   Bounds,
@@ -447,5 +448,9 @@ export async function furnishBeach(
       context,
     });
   }
+  const deck = await lookouts(input, field, access, blockers);
+  instances.push(...deck.instances);
+  issues.push(...deck.issues);
+  for (const page of deck.dependencies) dependencies.set(JSON.stringify([page.x, page.z]), page);
   return result();
 }

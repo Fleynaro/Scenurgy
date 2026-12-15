@@ -240,6 +240,14 @@ skew outside edge, blending the last 5.5 m up to the sidewalk surface
 without painting the carriageway. The geometry and clearance checks are
 in [shore-stitch](../../../tests/integration/vector/shore-stitch.test.ts).
 
+A bay can have a one-sided lookout, a broad paired terrace, or
+a shorter tapered garden. The signed walk spine does not move when
+the shoulders change. [Fittings](lookout.ts) resolve native street
+assets on the flat plateau only: seaward benches, low planted backs,
+lighting and bins. Validate actual extents over all LODs and omit any
+fitting that would narrow the 2.54 m clear crossing or occupy a private
+claim. See [owner and geometry tests](../../../tests/integration/vector/shore-seat.test.ts).
+
 A small island needs an interior sample of the common 4 m grid. The same
 bounded witness check as for ponds reports missing islands instead of silently
 making tiny polygons disappear. Run
