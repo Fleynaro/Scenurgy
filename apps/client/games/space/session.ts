@@ -9,18 +9,28 @@ import { FixedClock } from "../clock";
 import { impactResidue } from "../impact-residue";
 import { RenderScale } from "../drive/render-scale";
 import { sliced } from "../drive/stream";
-import { SurfaceTravel, surfaceContact, worldContact, type ScreenContact } from "./surface-contact";
+import {
+  SurfaceTravel,
+  contactBudget,
+  surfaceContact,
+  worldContact,
+  type ScreenContact,
+} from "./surface-contact";
 import type { CutResult } from "./damage-stock";
 import { FlightCamera } from "./camera";
 import { bindFlight, FlightInputs } from "./controls";
 import { flightEffects } from "./effects";
 import { flightDetails } from "./flight-detail";
-import { DamageView } from "./damage-view";
+import { DamageView, localScar } from "./damage-view";
 import type { Fleet } from "./fleet.worker";
 import type { SpaceHandle, SpaceOptions } from "./host";
 import { mountFleet, type FlightMount } from "./mount";
-import { flightFormation, SpaceFlight, type SpaceEvent, type SpacePose } from "./physics";
-import { occurrence, Signals } from "./signals";
+import { battlePlanets } from "@scenurgy/star-wars-pack/spacecraft/battle-catalog";
+import { fleetLabels } from "./battle-roster";
+import { battleHud } from "./battle-hud";
+import { deployment } from "./battle-fleet";
+import { SpaceFlight, type SpaceEvent, type SpacePose } from "./physics";
+import { Signals } from "./signals";
 import { exhaustTarget, idleExhaust, spoolExhaust } from "./propulsion-light";
 
 /** @param canvas - The flight viewport. Its GL context belongs to this session.
@@ -33,21 +43,13 @@ export async function fly(
   fleet: Fleet,
 ): Promise<SpaceHandle> {
   const { request, signal } = options;
-  const { ships } = fleet,
+  const { ships, battle } = fleet,
     player = ships[0];
   if (!player) throw Error("Flight requires a player.");
-  const cues = new Signals(ships);
-  const formation = flightFormation(
-    ships.map(({ profile, center, half, hits }, i) => ({
-      id: occurrence(i),
-      profile,
-      center,
-      half,
-      hits,
-    })),
-    request.seed,
-  );
-  const names = ships.map((ship) => ship.profile.name);
+  const cues = new Signals(ships, !!battle);
+  const formation = deployment(ships, request.seed, battle);
+  const titles = ships.map((ship) => ship.profile.name);
+  const names = battle ? fleetLabels(titles) : titles;
   let target = -1;
   let emissionIndex = 0;
   const allEmitters = player.groups ?? [];
@@ -66,8 +68,22 @@ export async function fly(
   let cast: ((eyeAxis: SpaceEvent["direction"]) => ScreenContact | undefined) | undefined;
   let mounts: FlightMount[] = [];
   const showImpact = (event: SpaceEvent, sample: readonly SpacePose[]) => {
-    if (event.id !== formation[0]?.id) target = formation.findIndex((body) => body.id === event.id);
+    if (!event.exchange && event.id !== formation[0]?.id)
+      target = formation.findIndex((body) => body.id === event.id);
     cues.accept(event);
+    if (event.field) {
+      const index = formation.findIndex((body) => body.id === event.id);
+      const pose = sample[index],
+        ship = ships[index];
+      if (pose && ship) {
+        const {
+          point: [x, y, z],
+        } = localScar(event, pose, ship.center);
+        mounts[index]?.pulse?.({ x, y, z });
+      }
+      // No smoke, permanent cut or debris while a field absorbs this event.
+      return;
+    }
     if (event.kind === "bump") {
       const index = sample.findIndex((s) => s.id === event.id);
       damage?.accept(event, sample, mounts[index]?.lod);
@@ -90,6 +106,15 @@ export async function fly(
     formation,
     (e) => {
       if (e.kind === "launch") {
+        if (e.exchange) {
+          const source = ships[e.exchange.from];
+          if (source)
+            cues.accept(e, {
+              bolts: [{ start: e.position, end: e.end }],
+              style: source.profile.emission,
+            });
+          return;
+        }
         const emitter = currentEmitter();
         if (!emitter) return;
         const { rotation, position } = playerPose(physics.sample());
@@ -135,6 +160,7 @@ export async function fly(
       }
     },
     "surfaces",
+    battle,
   );
   signal.throwIfAborted();
   function playerPose(samples: ReturnType<typeof physics.sample>) {
@@ -150,6 +176,7 @@ export async function fly(
     const camera = new TargetCamera("Flight", Vector3.Zero(), scene);
     scene.activeCamera = camera;
     const scale = new RenderScale();
+    scale.select(request.resolution ?? "auto");
     const limits = () =>
       sampling(
         request.materials,
@@ -160,8 +187,9 @@ export async function fly(
       );
     const quality = limits();
     const environment = createStage(scene);
-    environment.environment(true, { profile: "orbit", floor: "none" }, quality);
-    environment.light("studio", 1.14);
+    const planet = battlePlanets.find((p) => p.id === request.planet);
+    environment.environment(true, { profile: "orbit", floor: "none" }, quality, planet?.surface);
+    environment.light("studio", battle ? 1.35 : 1.14);
     mounts = await sliced<FlightMount[]>(mountFleet(scene, quality, fleet), signal);
     signal.throwIfAborted();
     const detail = flightDetails(scene, quality, request, fleet, mounts, signal);
@@ -171,8 +199,12 @@ export async function fly(
       request,
       fleet,
       detail,
-      (index, site) => confirmed.push({ index, site }),
+      (index, site) => {
+        if (!battle) confirmed.push({ index, site });
+        else canvas.dataset.cutPart = site.part;
+      },
       (index, ray) => {
+        if (battle) return;
         // Rigid drawings have no solver revision. Only the currently mounted
         // surface may show a flash, never decrease integrity or mint a cut.
         const site = mounts[index]?.surfaces.pick(ray.origin, ray.direction, ray.reach);
@@ -182,7 +214,26 @@ export async function fly(
         options.onStatus("Hull damage unavailable · R to reset");
       },
     );
-    const arrive = (contact: ScreenContact) => damage?.enqueue(contact);
+    const arrive = (contact: ScreenContact) => {
+      if (!battle) {
+        damage?.enqueue(contact);
+        return;
+      }
+      const { index, ray } = contact;
+      if (battle.parts[index]?.ally || physics.verdict) return;
+      const sample = physics.sample()[index],
+        ship = ships[index];
+      if (!sample || sample.disabled || !ship) return;
+      // The participant can move and a previous cut may open a hole in
+      // transit. Check the surviving local geometry again on this exact tick.
+      const site = mounts[index]?.surfaces.pick(ray.origin, ray.direction, ray.reach);
+      if (!site) return;
+      const { position, direction } = worldContact(sample, ship.center, site.point, site.normal);
+      physics.confirm(index, position, direction);
+      // The game score already settled on the visible surface. An optional
+      // expensive visual revision can never cause a second health change.
+      if (!sample.shield && damage?.free) damage.enqueue(contact);
+    };
     // HUD projects this axis from the eye, not from the nose. Only check
     // indexed pages on accepted launch ticks, never every rendered frame.
     cast = (axis) => surfaceContact(physics.sample(), ships, mounts, camera.position, axis);
@@ -190,7 +241,9 @@ export async function fly(
     const eyes = new FlightCamera(camera, player.half, player.center, pilot?.eye);
     const input = new FlightInputs(),
       clock = new FixedClock();
-    const effects = flightEffects(scene);
+    const effects = flightEffects(scene, battle);
+    const overlay = battle && battleHud(canvas, battle, ships, request, names);
+    scene.onDisposeObservable.addOnce(() => overlay?.dispose());
     // A single envelope drives both hot metal and the detached plume.
     let engineLight = idleExhaust;
     smoke = impactResidue(scene);
@@ -203,6 +256,10 @@ export async function fly(
     const data = canvas.dataset;
     data.seat = String(!!pilot);
     data.player = player.profile.id;
+    data.planet = planet?.id ?? "default";
+    data.era = request.battle?.era ?? "practice";
+    data.faction = request.battle?.side ?? "";
+    data.cast = ships.map((s) => s.profile.id).join(",");
     data.bodies = String(ships.length);
     data.ready = "false";
     return await new Promise<SpaceHandle>((resolve, reject) => {
@@ -232,6 +289,17 @@ export async function fly(
         data.speedMps = pose.speed.toFixed(3);
         data.integrity = pose.integrity.toFixed(3);
         data.events = String(cues.events);
+        if (battle) {
+          data.npcTurns = String(cues.npcTurns);
+          data.fields = String(cues.fieldHits);
+          data.queued = String(physics.pending);
+          data.cues = String(cues.active.length);
+          data.verdict = physics.verdict ?? "";
+          data.shields = samples
+            .flatMap((s) => (s.shield === undefined ? [] : [s.shield.toFixed(3)]))
+            .join(",");
+          data.hulls = samples.map((s) => s.integrity.toFixed(3)).join(",");
+        }
         data.launches = String(cues.launches);
         data.hits = String(cues.hits);
         data.disabled = String(cues.disabled);
@@ -291,6 +359,7 @@ export async function fly(
           gestures.reset();
           resetTime();
           gestures.paused(value);
+          overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);
           hud(performance.now(), true);
         },
         cycleEmitter() {
@@ -319,6 +388,7 @@ export async function fly(
           damage?.reset();
           detail.reset();
           physics.reset();
+          for (const mount of mounts) mount.clearField?.();
           engineLight = idleExhaust;
           eyes.reset();
           resetTime();
@@ -420,7 +490,7 @@ export async function fly(
                   dt,
                   !sample.fire
                     ? sample
-                    : !group || inFlight.length >= (damage?.free ?? 0)
+                    : !group || inFlight.length >= (battle ? contactBudget : (damage?.free ?? 0))
                       ? { ...sample, fire: false }
                       : group.directions && group.directions.every((n) => n[2] <= 0.5)
                         ? { ...sample, visualOnly: true }
@@ -442,7 +512,8 @@ export async function fly(
           dirty = false;
           samples = physics.sample(enabled() ? Math.max(0, Math.min(1, clock.alpha)) : 1);
           const next = playerPose(samples);
-          if (next.disabled && !pose.disabled) options.onStatus("Hull disabled · R to reset");
+          if (!battle && next.disabled && !pose.disabled)
+            options.onStatus("Hull disabled · R to reset");
           pose = next;
           engineLight = spoolExhaust(
             engineLight,
@@ -456,7 +527,11 @@ export async function fly(
               mounts[i]?.frame(
                 sample,
                 pose.position,
-                i === 0 ? engineLight : idleExhaust,
+                i === 0
+                  ? engineLight
+                  : battle
+                    ? Math.min(0.82, idleExhaust + sample.speed / 130)
+                    : idleExhaust,
                 visualDt,
               );
           }
@@ -475,9 +550,11 @@ export async function fly(
             outlets?.length
               ? { outlets, pose, centre: player.center, power: engineLight }
               : undefined,
+            samples,
           );
           environment.visibility(camera.position, camera.maxZ, true, false);
           scene.render();
+          overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);
           queue.submit(at);
           if (!ready) {
             if (!scene.isReady()) return;

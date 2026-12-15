@@ -1,3 +1,4 @@
+import { dossierFor } from "./battle/ships";
 import xwing from "./ships/x-wing/flight";
 import torrent from "./ships/v19-torrent/flight";
 import ywing from "./ships/y-wing/flight";
@@ -61,10 +62,16 @@ const drawings: readonly FlightDrawing[] = [
   lucrehulk,
   arclight,
 ];
-const entries = new Map(drawings.map((d) => [d.profile.id, d]));
+// Attach the dossier once, before making either a menu DTO or a live flight
+// projection. No mutation of the underlying authoring cards or solver inputs.
+const installed = drawings.map((d) => {
+  const lore = dossierFor(d.profile.id);
+  return lore ? { ...d, profile: { ...d.profile, lore } } : d;
+});
+const entries = new Map(installed.map((d) => [d.profile.id, d]));
 if (entries.size !== drawings.length) throw Error("Duplicate flight profile");
 /** Menu DTOs carry no functions and can be cloned without the assembly graph. */
-export const flightProfiles: readonly FlightProfile[] = drawings.map((d) => d.profile);
+export const flightProfiles: readonly FlightProfile[] = installed.map((d) => d.profile);
 /** @param key - Qualified Gallery key. @returns True for an admitted launch. */
 export function supportsFlight(key: string) {
   return key.startsWith("star-wars/") && entries.has(key.slice("star-wars/".length));

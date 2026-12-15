@@ -15,16 +15,27 @@ export class Signals {
     radius: number;
     bolts?: readonly { start: SpaceEvent["position"]; end: SpaceEvent["position"] }[];
   }[] = [];
+  private readonly limit: number;
+  fieldHits = 0;
+  npcTurns = 0;
   events = 0;
   launches = 0;
   hits = 0;
   disabled = 0;
-  constructor(ships: readonly Pick<Hull, "profile" | "half">[]) {
+  constructor(ships: readonly Pick<Hull, "profile" | "half">[], fleet = false) {
+    this.limit = fleet ? 64 : 24;
     for (const [i, { profile, half }] of ships.entries())
       this.sources.set(occurrence(i), { profile, half });
   }
   clear() {
-    this.events = this.launches = this.hits = this.disabled = this.active.length = 0;
+    this.npcTurns =
+      this.fieldHits =
+      this.events =
+      this.launches =
+      this.hits =
+      this.disabled =
+      this.active.length =
+        0;
   }
   /** @param event - A transient presentation cue from the fixed clock. */
   accept(
@@ -41,10 +52,16 @@ export class Signals {
     if (event.kind === "launch") this.launches++;
     if (event.kind === "hit" || event.kind === "bump") this.hits++;
     if (event.kind === "disabled") this.disabled++;
-    if (this.active.length >= 24) this.active.shift();
+    if (event.field) this.fieldHits++;
+    if (event.kind === "launch" && event.exchange) this.npcTurns++;
+    if (this.active.length >= this.limit) {
+      // Preserve the rarer terminal dispersal over a routine spark.
+      const spare = this.active.findIndex((c) => c.event.kind !== "disabled");
+      this.active.splice(Math.max(0, spare), 1);
+    }
     const lifetime =
       event.kind === "launch"
-        ? Math.max(group ? 0.7 : 0.12, style.duration)
+        ? (event.exchange?.duration ?? Math.max(group ? 0.7 : 0.12, style.duration))
         : event.kind === "disabled"
           ? 1.55
           : 0.45;

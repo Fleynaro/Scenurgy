@@ -33,7 +33,7 @@ export const driveGame: GameDescriptor = {
 export const spaceGame: GameDescriptor = {
   id: "space",
   title: "Space flight",
-  description: "Choose a Star Wars spacecraft and explore an open practice arena.",
+  description: "Fly solo or lead a fighter into a two-fleet battle across five planetary orbits.",
   href: "/games.html?game=space",
   controls: [
     "W · Thrust",

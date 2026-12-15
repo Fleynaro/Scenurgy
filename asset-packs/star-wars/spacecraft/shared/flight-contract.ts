@@ -1,3 +1,4 @@
+import type { FlightLore } from "../battle/ships";
 import type { GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { frames } from "./fracture/frames";
@@ -13,6 +14,8 @@ export interface FlightEmission {
 /** Units are game metres, seconds, radians and relative weight. Never derive
  * handling from face count, paint, a display name or the current camera LOD. */
 export interface FlightProfile {
+  /** Set by the pack registry, never required on raw authoring drawings. */
+  readonly lore?: FlightLore;
   readonly id: string;
   readonly name: string;
   readonly cockpit: boolean;

@@ -2,6 +2,8 @@
 
 [Integration suite map](../README.md)
 
+[SpaceSim catalog](star-wars-battle-catalog.test.ts) cross-checks the installed flight dossiers, era eligibility, non-selectable proposals and bounded orbit resources. See the [fleet and world guide](../../../asset-packs/star-wars/spacecraft/battle/README.md).
+
 Independent mesh, registry, light-map and authored asset checks. This folder asserts both procedural measurements and the mapping from retained asset recipes to runtime handles.
 
 [Motorcycle registry checks](motorcycle.test.ts) verify cold replay, a left electric passenger outfit, three scaled tyre contacts, optional indexed optics and negative evidence. The [motorcycle gallery matrix](motorcycle-gallery.test.ts) compares 48 unpainted silhouettes, 144 typed builds and 128 additional field combinations. Run `npx vitest run tests/integration/assets/motorcycle*.test.ts`.

@@ -1,3 +1,6 @@
+import { battleLimit, debit, type Battle } from "./battle";
+import { BattleClock, mark, type Exchange } from "./battle-clock";
+import type { StageLanes } from "./battle-lanes";
 import { FlightSteering } from "./steering";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { clipFlash, Hull, sweep, type Contact } from "./contacts";
@@ -35,6 +38,8 @@ export interface SpacePose {
   /** Unwrapped local roll in radians. The camera filters only this twist. */
   readonly bank?: number;
   readonly speed: number;
+  /** Only a capital ship in the fleet game carries a field. */
+  readonly shield?: number;
   readonly integrity: number;
   readonly disabled: boolean;
 }
@@ -47,6 +52,9 @@ export interface SpaceEvent {
   readonly position: Vec3;
   readonly direction: Vec3;
   readonly end: Vec3;
+  /** A scripted turn, distinct from a player command. */
+  readonly exchange?: Exchange;
+  readonly field?: boolean;
 }
 
 const stepSeconds = 1 / 120;
@@ -76,6 +84,17 @@ class Ship extends Hull {
   private guided = false;
   private piloted = false;
   integrity = 1;
+  shield = 0;
+  capital = false;
+
+  /** @param lanes - NPC choreography only. @param i - Non-player occurrence.
+   * @param tick - Current fixed step. Rejoin the animation after a contact. */
+  stage(lanes: StageLanes, i: number, tick: number) {
+    this.spin.setAll(0);
+    lanes.pose(i, tick, this.velocity, this.rotation, this.position);
+    this.steering.stage(this.rotation);
+    this.orient();
+  }
 
   /** @param body - Validated occurrence geometry and optional gameplay tuning. */
   constructor(body: SpaceBody) {
@@ -181,6 +200,7 @@ class Ship extends Hull {
       velocity: plain(v),
       speed: v.length(),
       integrity: this.integrity,
+      ...(this.capital && { shield: this.shield }),
       disabled: this.integrity === 0,
     };
   }
@@ -228,19 +248,32 @@ export class SpaceFlight {
   private ships: Ship[] = [];
   private tick = 0;
   private nextFlash = 0;
+  private clock: BattleClock | undefined;
+
+  /** Only the game roster has a win condition. */
+  get verdict() {
+    return this.clock?.verdict;
+  }
+  /** Live exchanges await a fixed number of ticks, not a renderer callback. */
+  get pending() {
+    return this.clock?.pending ?? 0;
+  }
 
   /** @param bodies - Pilot first, then independently moving contacts.
    * @param onEvent - Optional post-step presentation callback.
    * @param contactMode - Rendered sessions resolve exact contacts out of
-   * band. Tests of unrendered primitive worlds may still use the boxes. */
+   * band. Tests of unrendered primitive worlds may still use the boxes.
+   * @param battle - Optional validated cast in the same occurrence order.
+   * No changes to the previous training rules without this argument. */
   constructor(
     bodies: readonly SpaceBody[],
     private readonly onEvent?: (event: SpaceEvent) => void,
     private readonly contactMode: "boxes" | "surfaces" = "boxes",
+    private readonly battle?: Battle,
   ) {
     if (
       !bodies.length ||
-      bodies.length > maxShips ||
+      bodies.length > (battle ? battleLimit : maxShips) ||
       new Set(bodies.map((b) => b.id)).size !== bodies.length
     )
       throw RangeError("Invalid flight occurrences");
@@ -259,6 +292,11 @@ export class SpaceFlight {
   /** Restore the owned, unmodified formation, including cue phase and damage. */
   reset(): void {
     this.ships = this.initial.map((s) => new Ship(s));
+    this.clock = this.battle ? new BattleClock(this.battle, this.initial) : undefined;
+    for (const [i, ship] of this.ships.entries()) {
+      ship.capital = !!this.battle?.parts[i]?.capital;
+      ship.shield = ship.capital ? 1 : 0;
+    }
     this.cooldown.clear();
     this.tick = this.nextFlash = 0;
     this.events.length = 0;
@@ -287,9 +325,11 @@ export class SpaceFlight {
       throw RangeError("Invalid flight step");
     const pilot = this.ships[0];
     if (!pilot) throw Error("Flight has no pilot");
+    this.clock?.lanes.advance(this.tick, this.ships);
     let slices = 1;
-    for (const ship of this.ships) {
-      ship.begin(ship === pilot && ship.integrity > 0 ? input : undefined);
+    for (const [i, ship] of this.ships.entries()) {
+      ship.begin(ship === pilot && ship.integrity > 0 && !this.verdict ? input : undefined);
+      if (i > 0 && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick);
       const sweepAngle = (ship.helm.length() + ship.spin.length()) * dt;
       slices = Math.max(slices, Math.min(4, Math.ceil(sweepAngle / 0.012)));
     }
@@ -297,7 +337,8 @@ export class SpaceFlight {
       for (const ship of this.ships) ship.turn(dt / slices);
       this.translate(dt / slices);
     }
-    if (pilot.integrity > 0 && input.fire && this.tick >= this.nextFlash)
+    this.clock?.step(this.tick, this.ships, this.announce, this.settle);
+    if (!this.verdict && pilot.integrity > 0 && input.fire && this.tick >= this.nextFlash)
       this.flash(pilot, input.visualOnly === true);
     this.tick++;
     if (this.events.length) {
@@ -306,6 +347,33 @@ export class SpaceFlight {
     }
   }
 
+  /** @param cue - New scripted beat, with positions only for the renderer. */
+  private readonly announce = (cue: Exchange) => {
+    const actor = this.ships[cue.from],
+      receiver = this.ships[cue.to];
+    const a = this.battle?.parts[cue.from],
+      b = this.battle?.parts[cue.to];
+    if (!actor || !receiver || !a || !b) return;
+    const position = plain(mark(actor, a.light ?? a.mark));
+    this.events.push({
+      kind: "launch",
+      id: actor.id,
+      position,
+      end: plain(mark(receiver, b.mark)),
+      direction: { x: 0, y: 1, z: 0 },
+      exchange: cue,
+    });
+  };
+  /** @param cue - Single score operation; neither missing a render frame nor
+   * presenting extra frames can make an action count twice. */
+  private readonly settle = (cue: Exchange) => {
+    const actor = this.ships[cue.to],
+      slot = this.battle?.parts[cue.to];
+    if (!actor?.integrity || !slot) return;
+    const point = mark(actor, slot.mark);
+    const normal = point.subtract(actor.position).normalize();
+    this.damage(actor, "hit", point, normal, cue.loss, cue);
+  };
   /** @param dt - Translate to the next contact in the interval, solve and repeat.
    * Bound the number of simultaneous contacts. Saturation keeps a safe partial
    * advance instead of teleporting through untested cells. */
@@ -314,6 +382,9 @@ export class SpaceFlight {
     for (let pass = 0; pass < 10 && remaining > 0; pass++) {
       let first: { a: Ship; b: Ship; contact: Contact } | undefined;
       for (const [i, a] of this.ships.entries()) {
+        // Wing lanes are animated set pieces, not an N² crowd solver.
+        // Keep the exact same swept contact with each player-facing body.
+        if (this.clock && i > 0) break;
         if (!a.integrity) continue;
         for (let j = i + 1; j < this.ships.length; j++) {
           const b = this.ships[j];
@@ -386,7 +457,8 @@ export class SpaceFlight {
    * No frame-bound mesh edits or state changes inside worker callbacks. */
   confirm(index: number, position: Vector3, normal: Vector3) {
     const body = this.ships[index];
-    if (this.contactMode !== "surfaces" || index < 1 || !body?.integrity) return;
+    if (this.contactMode !== "surfaces" || index < 1 || !body?.integrity || this.verdict) return;
+    if (this.battle?.parts[index]?.ally) return;
     this.surfaceLoss(body, position, normal);
   }
 
@@ -395,15 +467,39 @@ export class SpaceFlight {
     // game cues. The pack's mass is an authored relative class, not kg.
     const grade = Math.max(0, Math.log2(body.tuning.mass / 4));
     const durability = 1 + Math.min(20, grade * grade * 0.6);
-    this.damage(body, "hit", end, normal, 0.2 / durability);
+    // Battle damage has its own explicit shield and class instead of using
+    // mass a second time (which would make heavy profiles practically immortal).
+    this.damage(body, "hit", end, normal, this.battle ? 0.22 : 0.2 / durability);
   }
 
   /** @param ship - Affected occurrence. @param kind - Effect origin.
    * @param at - World contact. @param n - Outward surface direction.
-   * @param loss - Arcade fraction, not fracture energy. Disable once. */
-  private damage(ship: Ship, kind: "hit" | "bump", at: Vector3, n: Vector3, loss: number) {
+   * @param loss - Arcade fraction, not fracture energy. Disable once.
+   * @param exchange - Optional NPC turn, used to distinguish HUD feedback. */
+  private damage(
+    ship: Ship,
+    kind: "hit" | "bump",
+    at: Vector3,
+    n: Vector3,
+    loss: number,
+    exchange?: Exchange,
+  ) {
+    if (this.verdict || !ship.integrity) return;
+    const part = this.battle?.parts[this.ships.indexOf(ship)];
+    const charge = part && debit(part, ship.shield, loss);
+    if (charge) {
+      ship.shield = charge.shield;
+      loss = charge.hull;
+    }
     const position = plain(at);
-    const event = { id: ship.id, position, end: position, direction: plain(n) };
+    const event = {
+      id: ship.id,
+      position,
+      end: position,
+      direction: plain(n),
+      ...(charge?.field && { field: true }),
+      ...(exchange && { exchange }),
+    };
     ship.integrity = Math.max(0, ship.integrity - loss);
     if (ship.integrity < 1e-8) ship.integrity = 0;
     this.events.push({ ...event, kind });

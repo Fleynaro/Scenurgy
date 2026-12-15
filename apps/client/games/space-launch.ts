@@ -1,11 +1,8 @@
-import type {
-  GalleryGeometryQuality,
-  GalleryValues,
-} from "@scenurgy/asset-sdk";
-import {
-  isViewingQuality,
-  type ViewingQuality,
-} from "../gallery/rendering/quality";
+import type { GalleryGeometryQuality, GalleryValues } from "@scenurgy/asset-sdk";
+import { isViewingQuality, type ViewingQuality } from "../gallery/rendering/quality";
+import { battleOptions, planetId, roster, type BattleOptions } from "./space/battle-roster";
+import type { BattlePlanetId } from "@scenurgy/star-wars-pack/spacecraft/battle-catalog";
+import { resolutionModes, type ResolutionMode } from "./drive/graphics";
 import { spaceGame } from "./registry";
 
 export interface SpaceSelection {
@@ -20,6 +17,9 @@ export interface SpaceRequest {
   readonly quality: GalleryGeometryQuality;
   readonly materials: ViewingQuality;
   readonly seed: number;
+  readonly battle?: BattleOptions;
+  readonly planet?: BattlePlanetId;
+  readonly resolution?: ResolutionMode;
 }
 
 type Handoff = Pick<SpaceRequest, "pilot" | "quality">;
@@ -29,11 +29,7 @@ export const spaceGeometry = ["eco", "standard", "high", "ultra"] as const;
 export const spaceMaterials = ["eco", "standard", "hd", "ultra"] as const;
 
 function plain(value: unknown): value is Record<string, unknown> {
-  return (
-    !!value &&
-    typeof value === "object" &&
-    Object.getPrototypeOf(value) === Object.prototype
-  );
+  return !!value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
 }
 
 function geometry(value: unknown): value is GalleryGeometryQuality {
@@ -67,9 +63,7 @@ function scalarRecipe(fields: unknown): GalleryValues {
 export function admitSpaceSelection(data: unknown): SpaceSelection {
   if (
     !plain(data) ||
-    Object.keys(data).some(
-      (field) => !["model", "preset", "values"].includes(field),
-    )
+    Object.keys(data).some((field) => !["model", "preset", "values"].includes(field))
   )
     throw RangeError("Invalid spacecraft selection.");
   const { model, preset, values } = data;
@@ -77,8 +71,7 @@ export function admitSpaceSelection(data: unknown): SpaceSelection {
     typeof model !== "string" ||
     model.length > 96 ||
     !/^star-wars\/[a-z\d]+(?:-[a-z\d]+)*$/u.test(model) ||
-    (preset !== undefined &&
-      (typeof preset !== "string" || !preset || preset.length > 128))
+    (preset !== undefined && (typeof preset !== "string" || !preset || preset.length > 128))
   )
     throw RangeError("Invalid spacecraft identity or preset.");
   return {
@@ -93,7 +86,16 @@ export function admitSpaceRequest(data: unknown): SpaceRequest {
     !plain(data) ||
     Object.keys(data).some(
       (field) =>
-        !["pilot", "contacts", "quality", "materials", "seed"].includes(field),
+        ![
+          "pilot",
+          "contacts",
+          "quality",
+          "materials",
+          "seed",
+          "battle",
+          "planet",
+          "resolution",
+        ].includes(field),
     )
   )
     throw RangeError("Invalid space flight request.");
@@ -109,9 +111,20 @@ export function admitSpaceRequest(data: unknown): SpaceRequest {
     seed > 0xffff_ffff
   )
     throw RangeError("Invalid space scenario settings.");
+  const resolution = resolutionModes.find((r) => r === data.resolution);
+  if (data.resolution !== undefined && !resolution) throw RangeError("Unknown rendering scale.");
+  const player = admitSpaceSelection(pilot);
+  const battle = data.battle === undefined ? undefined : battleOptions(data.battle);
+  if (battle && contacts.length) throw RangeError("Fleet encounters own the entire roster.");
+  const cast = battle ? roster(battle, seed, player) : undefined;
   return {
-    pilot: admitSpaceSelection(pilot),
-    contacts: (contacts as unknown[]).map(admitSpaceSelection),
+    pilot: player,
+    ...(resolution && { resolution }),
+    ...(battle && { battle }),
+    ...(data.planet !== undefined && { planet: planetId(data.planet) }),
+    contacts: cast
+      ? cast.slice(1).map((p) => ({ model: "star-wars/" + p.id }))
+      : (contacts as unknown[]).map(admitSpaceSelection),
     quality,
     materials,
     seed,
@@ -121,9 +134,7 @@ export function admitSpaceRequest(data: unknown): SpaceRequest {
 function admitHandoff(value: unknown): Handoff {
   if (
     !plain(value) ||
-    Object.keys(value).some(
-      (field) => field !== "pilot" && field !== "quality",
-    ) ||
+    Object.keys(value).some((field) => field !== "pilot" && field !== "quality") ||
     !geometry(value.quality)
   )
     throw RangeError("Invalid hangar handoff.");
@@ -134,8 +145,7 @@ function admitHandoff(value: unknown): Handoff {
  * No live meshes, opener reference or persistent storage leave Models. */
 export function openSpace(value: Handoff): void {
   const wire = JSON.stringify(admitHandoff(value));
-  if (wire.length > wireLimit)
-    throw RangeError("Spacecraft selection is too large.");
+  if (wire.length > wireLimit) throw RangeError("Spacecraft selection is too large.");
   const href = new URL(spaceGame.href, window.location.origin).href;
   const tab = window.open("", "_blank");
   if (!tab) throw Error("Allow a new tab to open the hangar.");
@@ -153,7 +163,6 @@ export function readSpace(): Handoff | undefined {
   const wire = window.sessionStorage.getItem(key);
   if (wire === null) return undefined;
   window.sessionStorage.removeItem(key);
-  if (wire.length > wireLimit)
-    throw RangeError("Spacecraft selection is too large.");
+  if (wire.length > wireLimit) throw RangeError("Spacecraft selection is too large.");
   return admitHandoff(JSON.parse(wire));
 }

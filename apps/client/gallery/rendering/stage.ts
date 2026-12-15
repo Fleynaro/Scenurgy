@@ -12,6 +12,7 @@ import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { Scene } from "@babylonjs/core/scene";
 import type { GalleryStage } from "@scenurgy/asset-sdk";
 import type { sampling } from "./quality";
+import type { OrbitLook } from "./stars";
 import { skyCycle } from "./sky-cycle";
 import { contextHost, horizonTint } from "./context";
 import type { ModelBounds } from "./bounds";
@@ -267,11 +268,13 @@ export function createStage(scene: Scene) {
     night: () => roomNight,
     /** @param space - Legacy ungrounded projection, e.g. a supplied cosmos.
      * @param context - Optional admitted presentation; no pack names or roles.
-     * @param quality - Bounded host preferences, never a builder input. */
+     * @param quality - Bounded host preferences, never a builder input.
+     * @param orbit - Optional intrinsic palette for the implicit orbit horizon. */
     environment(
       space: boolean,
       context: GalleryStage | undefined,
       quality: ReturnType<typeof sampling>,
+      orbit?: OrbitLook,
     ) {
       // Older cards used presentation:"space" simply to remove the
       // receiver under thin interior floors. Keep their ungrounded geometry
@@ -299,7 +302,7 @@ export function createStage(scene: Scene) {
       }
       shadows.filteringQuality =
         quality.tier === "eco" ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
-      host.apply(context, quality.probe);
+      host.apply(context, quality.probe, orbit);
       // Four simultaneous lights is the default PBR shader budget. A second
       // authored practical displaces the studio edge rather than passing five.
       rim.setEnabled((context?.lights?.length ?? 0) < 2);

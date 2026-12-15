@@ -7,6 +7,7 @@
 - [City](city/README.md): a fixed Coruscant district, separate tower and civic rotunda workshops, terrain and Temple exterior.
 - [Ground vehicles](vehicles/README.md): separately configurable surface vehicles.
 - [Spacecraft](spacecraft/README.md): ship and station builders, plus their private exterior helpers.
+- [Fleet guide and orbital worlds](spacecraft/battle/README.md): era, faction, duty, flight eligibility, references and art controls.
 - [Equipment](equipment/README.md): independent wearable pieces and outfit presets.
 - [Levels](levels/README.md): architecture assembled from independent hall and walkway builders.
 - [Props](props/README.md): standalone interior objects such as the [console](props/console/README.md).

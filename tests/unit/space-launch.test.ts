@@ -1,9 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  games,
-  selectedGame,
-  spaceGame,
-} from "../../apps/client/games/registry";
+import { games, selectedGame, spaceGame } from "../../apps/client/games/registry";
 import {
   admitSpaceRequest,
   admitSpaceSelection,
@@ -21,8 +17,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("installs both games along independent routes", () => {
-  expect(games.map(({ id }) => id)).toEqual(["drive", "space"]);
+it("keeps fleet battles on the same route alongside both ground games", () => {
+  expect(games.map(({ id }) => id)).toEqual(["drive", "city", "space"]);
   expect(selectedGame("?game=space")).toBe(spaceGame);
   expect(() => selectedGame("?game=drive&game=space")).toThrow();
   expect(() => selectedGame("?game=custom-module")).toThrow();
@@ -32,10 +28,7 @@ it("bounds a space session recipe without sharing editable look data", () => {
   const values = { wings: 0.4 };
   const request = admitSpaceRequest({
     pilot: { ...selection, values },
-    contacts: [
-      { model: "star-wars/venator" },
-      { model: "star-wars/invisible-hand" },
-    ],
+    contacts: [{ model: "star-wars/venator" }, { model: "star-wars/invisible-hand" }],
     quality: "ultra",
     materials: "hd",
     seed: 0xffff_ffff,
@@ -87,14 +80,14 @@ it("sends a one-use recipe only to the fresh tab and closes on transfer error", 
   });
   openSpace({ pilot: selection, quality: "eco" });
   expect(tab.opener).toBeNull();
-  expect(tab.location.replace).toHaveBeenCalledWith(
-    "http://127.0.0.1:5173/games.html?game=space",
-  );
+  expect(tab.location.replace).toHaveBeenCalledWith("http://127.0.0.1:5173/games.html?game=space");
   expect(readSpace()).toEqual({ pilot: selection, quality: "eco" });
   expect(readSpace()).toBeUndefined();
   tab.location.replace.mockImplementationOnce(() => {
     throw Error("Not allowed");
   });
-  expect(() => openSpace({ pilot: selection, quality: "eco" })).toThrow();
+  expect(() => {
+    openSpace({ pilot: selection, quality: "eco" });
+  }).toThrow();
   expect(tab.close).toHaveBeenCalledTimes(1);
 });

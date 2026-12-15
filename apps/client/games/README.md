@@ -148,8 +148,11 @@ preview represents mobile or desktop GPU performance.
 
 ## Space flight
 
-Open **Games → Space flight**, pick a craft and optionally add one or two other
-ships. A compatible Models card can send its last applied look to **Space
+Open **Games → Space flight**. Choose **Fleet battle** for a seeded two-sided
+encounter, or **Free flight** to pick any craft and optionally add one or two
+practice ships. [Setup](BattleSetup.tsx) reads only installed roles from the
+[pack catalog](../../../asset-packs/star-wars/spacecraft/battle-catalog.ts).
+See [rules, graphics, tests and limits](space/README.md). A compatible Models card can send its last applied look to **Space
 flight** in a new tab. Setup changes do not alter the source card or create a
 saved World. Opening the hangar loads only the selected card and its already
 authored preview, never a Babylon scene for each option.

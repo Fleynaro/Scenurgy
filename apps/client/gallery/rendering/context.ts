@@ -14,7 +14,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { GalleryStage } from "@scenurgy/asset-sdk";
 import { cycleSky, skyCycle } from "./sky-cycle";
-import { createStars } from "./stars";
+import { createStars, type OrbitLook } from "./stars";
 import { mipBytes } from "./quality";
 
 const probeSize = 32;
@@ -146,6 +146,7 @@ function daylight(scene: Scene, key: DirectionalLight, phase?: number): Mesh {
  * @returns A bounded presentation lease. It knows neither gallery keys nor
  * geometry IDs, has no registration in the picking/asset list, and owns no RAF. */
 export function contextHost(scene: Scene, key: DirectionalLight) {
+  let currentOrbit: OrbitLook | undefined;
   let sky: Mesh | undefined,
     skyKind = "none",
     probe: RawCubeTexture | undefined;
@@ -161,8 +162,9 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
   }
   return {
     /** @param next - Admitted data for this projection, undefined for inspection.
-     * @param allowProbe - Disabled for economy sampling or unsupported hardware. */
-    apply(next: GalleryStage | undefined, allowProbe: boolean) {
+     * @param allowProbe - Disabled for economy sampling or unsupported hardware.
+     * @param orbit - Immutable optional horizon; ignored for explicitly bare stars. */
+    apply(next: GalleryStage | undefined, allowProbe: boolean, orbit?: OrbitLook) {
       hints = next;
       const profile = next?.profile;
       const environment =
@@ -174,13 +176,18 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
           : environment === "stars" && profile === "orbit" && next?.sky === undefined
             ? "orbit"
             : environment;
-      if (skyKind !== wantSky) {
+      // The same environment may be revisited with a different horizon.
+      // Retain the shared shell on ordinary updates, but never carry a stale
+      // planet across sessions or inject it into explicit stars-only views.
+      const nextOrbit = wantSky === "orbit" ? orbit : undefined;
+      if (skyKind !== wantSky || currentOrbit !== nextOrbit) {
+        currentOrbit = nextOrbit;
         sky?.dispose(false, true);
         sky =
           environment === "day"
             ? daylight(scene, key, phase)
             : environment === "stars"
-              ? createStars(scene, wantSky === "orbit", key)
+              ? createStars(scene, wantSky === "orbit", key, nextOrbit)
               : undefined;
         skyKind = wantSky;
       }

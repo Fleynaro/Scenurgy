@@ -32,6 +32,13 @@ export class FlightSteering {
     this.oldBank = this.bank;
   }
 
+  /** @param pose - Full scripted NPC orientation (bank already included).
+   * Previous frame is kept so the first transition from spawn also blends. */
+  stage(pose: Quaternion) {
+    this.heading.copyFrom(pose);
+    this.bank = 0;
+  }
+
   /** @param command - Screen-space angular demand, including independent bank.
    * @param arm - World-space projection direction.
    * @returns The same angular motion the physical hull will actually receive. */

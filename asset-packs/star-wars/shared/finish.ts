@@ -1,3 +1,4 @@
+import { dossierFor } from "../spacecraft/battle/ships";
 import { wireServiceCircuits } from "./circuits";
 import type {
   GalleryBuilder,
@@ -175,8 +176,12 @@ function result(value: ReturnType<GalleryBuilder["build"]>) {
 export function finishInspection(card: GalleryBuilder): GalleryBuilder {
   const inspection = card.buildInspection?.bind(card);
   const geometry = card.buildGeometry?.bind(card);
+  const lore = dossierFor(card.id);
   return {
     ...card,
+    // Registration and Models share the same identity. Preserve the author's
+    // feature list after the narrative description; other cards stay unchanged.
+    ...(lore ? { description: lore.description + " " + card.description } : {}),
     build(values) {
       return result(card.build(values));
     },

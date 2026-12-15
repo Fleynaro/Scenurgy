@@ -4,6 +4,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { GallerySurfaceIndex } from "@scenurgy/asset-runtime";
 import type { FlightLod } from "./flight-lod";
 import type { Scene } from "@babylonjs/core/scene";
+import { shieldLayer } from "./shield";
 import { EmissionBank } from "../../gallery/rendering/emission-bank";
 import type { sampling } from "../../gallery/rendering/quality";
 import { surfaces } from "../../generation/materials";
@@ -18,6 +19,9 @@ export interface FlightMount {
   frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number): void;
   /** Stage a complete hidden drawing. Calling frame again resumes presentation. */
   hide(): void;
+  /** Builder-local point on this occurrence's actual displayed hull. */
+  pulse?(local: Vec3): void;
+  clearField?(): void;
   dispose(): void;
 }
 
@@ -75,11 +79,13 @@ export function* mountHull(
     spin: Vector3;
   }[] = [];
   let age = 0;
+  let layer: ReturnType<typeof shieldLayer> | undefined;
   const radius = Math.hypot(...ship.half);
   // A cancelled upload can have live Babylon resources even though the
   // caller never received a binding. Sweep only this drawing's factories,
   // after removing its meshes; stage lighting and other hulls are shared.
   function retire() {
+    layer?.dispose();
     bank.clear();
     if (scene.isDisposed) return;
     root.dispose();
@@ -133,6 +139,16 @@ export function* mountHull(
       pilot,
       lod: ship.lod ?? "near",
       surfaces: index,
+      pulse(local) {
+        (layer ??= shieldLayer(
+          scene,
+          groups.map((g) => g.mesh),
+          radius,
+        )).pulse(local);
+      },
+      clearField() {
+        layer?.frame(0, true);
+      },
       hide() {
         root.setEnabled(false);
       },
@@ -141,6 +157,7 @@ export function* mountHull(
        * @param engineLight - Continuous presentation output; external hulls show idle.
        * @param dt - Presented simulation seconds. */
       frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number) {
+        layer?.frame(dt, pose.disabled);
         // An occupied player craft retires as one: never detach the pilot.
         // Remote hulls coast apart, retire, and are restored in place by R.
         if (pose.disabled || age > 0 || !root.isEnabled()) {

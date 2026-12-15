@@ -7,7 +7,8 @@
 ![X-wing from the occupied cockpit in Babylon](cockpit-preview.jpg)
 
 Captured from Games in Chromium, with Standard geometry and HD materials.
-Contact ships are inertial practice craft, not AI opponents. Damage is local
+In **Free flight**, contacts are inertial practice craft. In **Fleet battle**,
+two autonomous fleets share the stage with your fighter. Damage is local
 to the session. Disabled ships release rendered groups; reset and exit
 discard the local revisions.
 
@@ -42,7 +43,7 @@ do not change. The contact envelope serves body collisions. For forward hits, a 
 indexed query uses the sight axis through the active camera and the exact
 retained geometry of each displayed contact. Empty panels, bay openings and
 deleted surfaces do not stop a bolt merely because they are inside a physics
-box. A bounded edit worker checks the same segment against the latest surviving
+box. In Free flight, a bounded edit worker checks the same segment against the latest surviving
 surface before publishing a cut, then anchors the flash and smoke to the actual
 accepted local hit. The first cut freezes that occurrence's visual tier until
 Reset so a lower-detail arrival cannot restore removed stock. A rigid hull
@@ -56,7 +57,7 @@ validated visible emitter and do not fire a generic effect from the hull.
 Side banks use the model's visible orientation and are presentation-only
 in this practice arena. Forward cues use the visible sightline and the
 actual mounted triangle pages. An open gap does not register a hit. The
-worker rechecks the same segment on surviving stock. For editable surfaces,
+worker rechecks the same segment on surviving stock. In Free flight, for editable surfaces,
 impact and integrity change only after the resulting drawing is published.
 A rigid hull without fracture data may show a flash but never a fictitious
 cut. Travelling and queued presentations are bounded; an unavailable provider
@@ -80,3 +81,69 @@ X-wing flight, outlet and impact-residue gate. The separate
 [spool test](../../../../tests/browser/space-engine-light.spec.ts) drives the
 actual viewport through idle, throttle, boost and release. [Cut and pick gates](../../../../tests/integration/assets/space-cut.test.ts)
 exercise the same rear drive casing and adjacent empty space at all three LODs.
+
+## Fleet stage rules
+
+[Battle](battle.ts) and [the arcade clock](battle-clock.ts) provide an opt-in
+cast to [SpaceFlight](physics.ts). The training formation keeps its seven-body
+ceiling. A fleet game has a hard ceiling of 27 including the human pilot and
+two utility guests. Slots are occurrences, not model keys. A reset recreates
+the same scripted lanes, hull budgets and turns, including the initial phase.
+The clock samples a new animation segment every twelve fixed ticks, blends
+attitudes, and checks swept player contacts against each live vessel. NPCs do
+not solve pairwise collisions with other NPCs. Their looping tracks are set
+pieces; movement, pairing and score are independent of the camera and GPU.
+
+Only opposing tokens take turns. Interceptors have a short beat, bombers
+favour the capital cast, damaged actors slow their cadence, and utility
+visitors never take offensive turns. At most 24 simulated exchanges can
+be outstanding. Score is charged at the end of the visual beat. A capital's
+blue field absorbs the whole last contact before its hull can lose integrity;
+then each hit is worth at most 1.6% of that hull. A fleet loses when it has no
+capital vessels left or its player is disabled. The clock reports draws
+when both teams fall on the same beat. Check the
+[replay, reset, reachability and budget tests](../../../../tests/unit/space-battle.test.ts).
+
+### Playing and verifying the fleet variant
+
+In **Games → Space flight → Fleet battle**, choose the Republic or Empire
+period and one of its two factions. The [hangar](../BattleSetup.tsx) lists
+the available fighters, previews both fleets and keeps an eligible fighter's
+look from Models. The seed sets the initial cast and animation phases.
+The [roster](battle-roster.ts) requests 2–10 computer fighters and 1–2 large
+craft **per side**, plus an optional support visitor on each side. One pilot
+joins that roster. Standard is 17 ships. Field size spreads out the cast;
+difficulty changes the pressure on your faction without changing HUD scale.
+Switching to Free flight restores the unfiltered pilot selector.
+**Resolution** defaults to Adaptive. Choose 100% for a stable review image,
+or a lower fixed framebuffer scale for slower devices. This does not replace
+the independent material-quality or geometry settings.
+
+Green identifies allies; coral identifies rivals. The small bars follow
+individual hulls. The second, blue bar tracks a capital's remaining field.
+[Shield pulses](shield.ts) use a second pass over nearby pages of the original
+drawing with shared geometry, not a spherical mesh. A field event cannot
+enqueue a permanent cut or spawn hull residue. After the field breaks,
+accepted player impacts can trigger a local surface revision if supported
+and a worker slot is free. Score is not contingent on worker latency. NPC
+exchanges use cosmetic points sampled on the drawing, not additional edits.
+Disabled remote ships separate their existing material groups for 2.4 seconds;
+a bounded stream adds glints of hot angular fragments. There is no
+persistent debris simulation. An occupied craft retires as one.
+
+Choose Coruscant, Geonosis, Mustafar, Hoth or Scarif independently of era.
+These are creative matchups, not a canonical reconstruction. See the
+[pack notes](../../../../asset-packs/star-wars/spacecraft/battle/README.md).
+[Formation tests](../../../../tests/unit/space-formation.test.ts) cover
+faction admission, the full 27-body bound and field recycling.
+Run `npx playwright test tests/browser/space-battle.spec.ts --workers=1`
+for the [live games and Models entry paths](../../../../tests/browser/space-battle.spec.ts).
+
+The [stage lanes](battle-lanes.ts) distinguish quick crossings, broad gunship
+passes and slow support routes. At 10 Hz a bounded reservation pass selects
+alternate height tiers near crowded cards, easing rather than snapping between
+them. A badly damaged small craft briefly peels away and rejoins without
+healing; capitals remain in distant lanes. [Paired exchanges](battle-clock.ts)
+prefer fresh matchups and cap incoming player-facing turns. These are rules for
+game tokens; not navigation, vehicle interception or a continuous NPC
+collision solver.

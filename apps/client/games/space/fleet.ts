@@ -3,7 +3,9 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { bindMechanisms } from "../../gallery/interactions/partition";
 import type { SpaceRequest, SpaceSelection } from "../space-launch";
 import { contactLod, type FlightLod } from "./flight-lod";
-import { flightFormation, maxShips } from "./formation";
+import { castBattle, deployment } from "./battle-fleet";
+import { battleLimit, type Battle } from "./battle";
+import { maxShips } from "./formation";
 import { buildPilot, type Pilot } from "./pilot-asset";
 
 /** Render-only data. Never let a different tessellation replace simulation bounds. */
@@ -20,6 +22,7 @@ export type Hull = Pick<FlightAsset, "profile" | "half" | "center" | "pilot" | "
   };
 export interface Fleet {
   readonly ships: readonly Hull[];
+  readonly battle?: Battle;
   readonly pilot?: Pilot;
 }
 export interface DetailRequest {
@@ -63,30 +66,41 @@ export async function drawContact(request: DetailRequest) {
  * Run in the assembly worker. Only draw an upgrade where the camera needs it.
  */
 export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
-  if (request.contacts.length >= maxShips) throw RangeError("Choose up to six contacts.");
+  if (request.contacts.length >= (request.battle ? battleLimit : maxShips))
+    throw RangeError("Too many spacecraft.");
+  // A battle roster uses the same default look for repeated NPC drawings.
+  // Build and transfer immutable arrays only once; all mutable scores, detail
+  // revisions, materials and root transforms remain occurrence-local.
+  const far = new Map<string, Hull>();
   const ships: Hull[] = [];
   const { quality } = request;
   for (const [i, selection] of [request.pilot, ...request.contacts].entries()) {
     const lod = i === 0 ? "near" : "far";
+    const shared = i > 0 && request.battle ? far.get(selection.model) : undefined;
+    if (shared) {
+      ships.push(shared);
+      continue;
+    }
     const asset = await drawing({ selection, quality, lod });
     const { profile, center, half, hits, pilot } = asset;
     // Keep the same compact collision survey as before, regardless of
     // visual LOD. Only the player's frame has a mounted character.
-    ships.push({
+    const hull: Hull = {
       profile,
       center,
       half,
       hits,
       lod,
       ...appearance(asset),
-      ...(i === 0 && { groups: asset.groups, exhausts: asset.exhausts }),
+      ...((i === 0 || request.battle) && { groups: asset.groups }),
+      ...(i === 0 && { exhausts: asset.exhausts }),
       ...(i === 0 && pilot && { pilot }),
-    });
+    };
+    ships.push(hull);
+    if (i > 0 && request.battle) far.set(selection.model, hull);
   }
-  const formation = flightFormation(
-    ships.map((ship, i) => ({ ...ship, id: String(i) })),
-    request.seed,
-  );
+  const formation = deployment(ships, request.seed, castBattle(request, ships));
+  const cooked = new Map<string, Appearance>();
   for (const [slot, selection] of request.contacts.entries()) {
     const index = slot + 1,
       ship = ships[index],
@@ -96,8 +110,17 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
     // Spawn eye estimate only. The live view accounts for the boom, zoom and
     // actual viewport from the first frame, without ever moving these proxies.
     const lod = contactLod(Math.hypot(...ship.half), Math.hypot(x, y, z), 0.98);
-    if (lod !== "far")
-      ships[index] = { ...ship, ...(await drawContact({ selection, quality, lod })), lod };
+    if (lod !== "far") {
+      const key = selection.model + ":" + lod;
+      const visual = cooked.get(key) ?? (await drawContact({ selection, quality, lod }));
+      if (request.battle) cooked.set(key, visual);
+      ships[index] = { ...ship, ...visual, lod };
+    }
   }
-  return { ships, ...(ships[0]?.pilot && { pilot: await buildPilot(ships[0].pilot) }) };
+  const battle = castBattle(request, ships);
+  return {
+    ships,
+    ...(battle && { battle }),
+    ...(ships[0]?.pilot && { pilot: await buildPilot(ships[0].pilot) }),
+  };
 }
