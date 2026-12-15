@@ -92,6 +92,7 @@ function approach(
     const corridor = sweep(a, p, road.radius);
     if (input.reservations.some((r) => hits(r.bounds, corridor))) continue;
     if (!within(town.zone.points, a, p, 0.05)) continue;
+    if (!town.fringe.street(corridor)) continue;
     if (surface.wetDistance(interpolate(a, p, 0.5)) < road.radius + 7) continue;
     const adj = streets.filter(
       (r) =>
@@ -123,7 +124,9 @@ export function stitch(
   const ends = new Map<string, number>();
   for (const run of base)
     for (const p of [run.a, run.b]) ends.set(station(p), (ends.get(station(p)) ?? 0) + 1);
-  const area = expand(input.bounds, 205);
+  // A 135 m terminal branch may feed a hub whose approach trim is
+  // visible up to 105 m into the neighbour. Survey both on both pages.
+  const area = expand(input.bounds, 245);
   for (const run of base) {
     for (const [a, b] of [
       [run.a, run.b],
@@ -175,13 +178,19 @@ export function stitch(
 }
 
 /** @param input - Visible page. @param paths - Precise, full-length corridors.
+ * @param taps - Fitted street sockets on the uncut hard spans.
  * @param issues - Source-attributed mandatory failures. @returns Split
  * intervals at true same-grade joints. Distinct IDs cannot hide coincident
  * lanes; no link is made merely because two expanded boxes touch. */
-export function subdivide(input: SurveyInput, paths: readonly Run[], issues: Issue[]) {
+export function subdivide(
+  input: SurveyInput,
+  paths: readonly Run[],
+  issues: Issue[],
+  taps?: ReadonlyMap<Run, readonly number[]>,
+) {
   const spans: Run[] = [];
   for (const r of paths) {
-    const cuts = [0, 1];
+    const cuts = [0, 1, ...(taps?.get(r) ?? [])];
     const len = distance(r.a, r.b);
     for (const other of paths) {
       if (other === r || !touches(r.bounds, other.bounds)) continue;

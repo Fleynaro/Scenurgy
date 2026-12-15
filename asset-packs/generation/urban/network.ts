@@ -1,3 +1,4 @@
+import { streetAccess } from "./access";
 import type { Bounds, Issue, Reservation, Surface, XZ } from "../contracts";
 import { inBounds } from "../core";
 import { expand, touches } from "../core/spatial";
@@ -30,7 +31,14 @@ function trim(runs: readonly Run[]) {
     ] as const) {
       const id = station(p);
       const n: Junction = nodes.get(id) ?? { p, arms: [], radius: 0 };
-      n.arms.push({ run, toward, angle: heading(p, toward) });
+      // A far tap can be culled by one observer. Derive the bearing from
+      // the original chord, never its differently rounded local fragment.
+      const angle = run.baseline
+        ? p === run.a
+          ? heading(run.baseline.a, run.baseline.b)
+          : heading(run.baseline.b, run.baseline.a)
+        : heading(p, toward);
+      n.arms.push({ run, toward, angle });
       nodes.set(id, n);
     }
   }
@@ -290,7 +298,8 @@ export function streets(input: SurveyInput, surface: Surface) {
   const drawing = strokes(input);
   const { towns, runs, exchanges } = districts(input, surface, drawing);
   const { linked, kept } = stitch(drawing, towns, runs, input, surface);
-  const edges = [...subdivide(input, linked, issues), ...kept];
+  const { legs, taps } = streetAccess(input, linked, runs, kept, surface);
+  const edges = [...subdivide(input, linked, issues, taps), ...kept, ...legs];
   const nodes = trim(edges);
   const area = expand(input.bounds, 80);
   const tram = tramPlan(input, drawing, edges, expand(area, 110), issues);
