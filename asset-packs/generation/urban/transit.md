@@ -187,3 +187,36 @@ additional connectivity checks. Across 162 separate network-only surveys
 (1–160, 231 and narrow 721) there were 49 closed services, 113 open, 11
 with a workshop and no reported street-fit issues. This is a coverage
 sample, not a request to build certain proportions in other settings.
+
+### Crossing a river with one city service
+
+A city may have two well-connected dry collector networks and no way
+to use one service for both. Before choosing a dry loop or a line within a
+single component, the service survey can consider a through connection
+across a drawn river. It does not attach tracks to every generated bridge.
+
+* [River survey](river.ts) locates candidate mouths in the original
+  waterline's metre frame. Rail considers at most five sites in a fixed
+  district window, at a coarser pitch than local road crossings. Native
+  width, angle, low bank, reserve, lake, estuary and protected-stroke
+  constraints apply before accepting a mouth. Drawn services still take
+  precedence, and run without rerouting.
+* [Service reach](river-line.ts) requires distinct components of at least
+  five service nodes per side. Both banks must retain at least two traversed
+  collector legs, reach 156 metres inland and preserve actual hub geometry.
+  The search is bounded to six legs and 48 queue entries on either side.
+  A sharply folded connection is worse than keeping an ordinary dry route.
+* The four heads occupy ±0.8225 and ±2.2575 m. Evaluate the most restrictive
+  head against the 15 m minimum curvature radius of each trimmed quadratic.
+  Sample all track approaches at no more than 2 m intervals and reject
+  slopes over 4.5%. The rail support is the surveyed structural deck;
+  no second line of tram viaduct piers is projected through the road.
+* This is **mixed-running light rail** on a public crossing with sidewalks,
+  not a separate heavy railway or a moving-vehicle simulation. Its alignment
+  is committed before additional road sites are chosen. The local road
+  planner must yield instead of adding a duplicate parallel bridge.
+* [Integration checks](../../../tests/integration/vector/river-rail.test.ts)
+  follow a service from one inland terminal to the other, on both a
+  diagonal channel and a curved reach, checking station distances, opposing
+  bank service, four continuous head offsets and LOD geometry. Negative
+  maps keep the lakes, reserves and unsupported spans free of invented links.

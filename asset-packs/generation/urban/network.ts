@@ -272,16 +272,13 @@ function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
   edges.push(...legs);
 
   const area = expand(input.bounds, 80);
-  const { plan: tram, depots } = tramPlan(
-    input,
-    surface,
-    towns,
-    drawing,
-    edges,
-    expand(area, 110),
-    issues,
-  );
+  const {
+    plan: tram,
+    depots,
+    spans,
+  } = tramPlan(input, surface, towns, drawing, edges, expand(area, 110), issues);
   for (const d of depots) edges.push(d.siding);
+  edges.push(...spans);
   return { edges, towns, kept, exchanges, area, tram, depots };
 }
 
@@ -292,7 +289,7 @@ function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
 export function streets(input: SurveyInput, surface: Surface) {
   const issues: Issue[] = [];
   const { edges, towns, kept, exchanges, area, tram, depots } = bed(input, surface, issues);
-  if (towns.length) edges.push(...riverStreets(input, surface, bed, trim));
+  if (towns.length) edges.push(...riverStreets(input, surface, bed));
   const nodes = trim(edges);
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {

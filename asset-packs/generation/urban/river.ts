@@ -2,6 +2,7 @@ import type { Issue, Line, Surface, XZ } from "../contracts";
 import { inBounds, pointInPolygon, segmentDistance } from "../core";
 import { expand, featureWidth } from "../core/spatial";
 import type { Run, SurveyInput } from "./district";
+import { trim } from "./junction";
 import type { Depot } from "./depot";
 import { depotFootprint } from "./depot";
 import {
@@ -31,12 +32,11 @@ interface Survey {
   depots: readonly Depot[];
 }
 type Scan = (input: SurveyInput, surface: Surface, issues: Issue[]) => Survey;
-type Trim = (edges: readonly Run[]) => ReadonlyMap<string, { readonly radius: number }>;
 const cache = new WeakMap<object, Map<string, Run | null>>();
 
 // Arclength belongs to the original waterline, never to its clipped page.
 // Project only a local interval into pitch indices, even for a 200 km stroke.
-function berths(input: SurveyInput) {
+function berths(input: SurveyInput, interval = 365) {
   const c = interpolate(input.bounds.min, input.bounds.max, 0.5);
   const reach = distance(input.bounds.min, input.bounds.max) / 2 + 740;
   const sites: Berth[] = [];
@@ -46,7 +46,7 @@ function berths(input: SurveyInput) {
     if (width > 80 || line.context?.density === 0) continue;
     const total = line.points.reduce((s, b, i) => s + distance(line.points[i - 1] ?? b, b), 0);
     if (total < 90) continue;
-    const pitch = total / Math.max(1, Math.floor(total / 365));
+    const pitch = total / Math.max(1, Math.floor(total / interval));
     let start = 0;
     for (const [i, b] of line.points.entries()) {
       const a = line.points[i - 1];
@@ -162,7 +162,13 @@ function mouth(at: Joint, to: XZ) {
   return Math.PI - max + (at.edges.length === 1 ? 0.52 : 0);
 }
 
-function choose(input: SurveyInput, surface: Surface, site: Berth, scan: Scan, trim: Trim) {
+function choose(
+  input: SurveyInput,
+  surface: Surface,
+  site: Berth,
+  scan: Scan,
+  use?: { source: string; serves: (a: XZ, b: XZ) => boolean },
+) {
   const region = expand({ min: site.center, max: site.center }, 152);
   const view = input.transitAt?.(region);
   const local: SurveyInput = view
@@ -209,19 +215,25 @@ function choose(input: SurveyInput, surface: Surface, site: Berth, scan: Scan, t
     }
   }
   const survey = scan(local, s, []);
+  // A streetcar connection occupies a real corridor. Do not put a second
+  // bridge beside it simply because the highway survey ran afterwards.
+  if (
+    survey.edges.some((e) => e.overRiver && distance(site.center, interpolate(e.a, e.b, 0.5)) < 260)
+  )
+    return;
   const banks = joints(site, survey, s);
   let selected: Run | undefined,
     best = Infinity;
   for (const left of banks) {
     if (left.x >= 0) continue;
     const town = left.edges[0]?.district;
-    if (!town || town.pitch < 60) continue;
+    if (!town || town.pitch < 60 || (use && use.source !== town.zone.id)) continue;
     for (const right of banks) {
       if (right.x <= 0 || right.edges[0]?.district !== town) continue;
       const a = left.p,
         b = right.p,
         length = distance(a, b);
-      if (length > 238 || right.x - left.x < length * 0.8) continue;
+      if (length > 238 || right.x - left.x < length * 0.8 || (use && !use.serves(a, b))) continue;
       const l = mouth(left, b),
         r = mouth(right, a);
       if (l === undefined || r === undefined) continue;
@@ -230,7 +242,11 @@ function choose(input: SurveyInput, surface: Surface, site: Berth, scan: Scan, t
       if (cost >= best) continue;
       const width = Math.min(
         12,
-        Math.max(9.6, ...left.edges.map((e) => e.width), ...right.edges.map((e) => e.width)),
+        Math.max(
+          use ? 12 : 9.6,
+          ...left.edges.map((e) => e.width),
+          ...right.edges.map((e) => e.width),
+        ),
       );
       const band = sweep(a, b, width / 2 + 1.2);
       if (
@@ -257,7 +273,12 @@ function choose(input: SurveyInput, surface: Surface, site: Berth, scan: Scan, t
         wet = next;
       }
       if (incisions !== 1 || (count * length) / n > site.width * 1.35 + 4) continue;
-      const span = { source: town.zone.id, id: site.id, width, ...sweep(a, b, width / 2) };
+      const span = {
+        source: town.zone.id,
+        id: use ? address(site.id, "tram") : site.id,
+        width,
+        ...sweep(a, b, width / 2),
+      };
       // Dry lips must clear the actual cut hub, not the untrimmed centre.
       // Save those setbacks: another observer can omit the opposite hub.
       const nodes = trim([...survey.edges, span]);
@@ -279,10 +300,9 @@ function choose(input: SurveyInput, surface: Surface, site: Berth, scan: Scan, t
 
 /** @param input - Original map or a view of that immutable revision.
  * @param surface - Shared hydrology. @param scan - Same dry bed planner as road projection.
- * @param trim - Current junction clearance law.
  * @returns Inferred two-bank connections. A single site owns both bridgeheads,
  * so neighbouring pages never select their nearest bank independently. */
-export function riverStreets(input: SurveyInput, surface: Surface, scan: Scan, trim: Trim) {
+export function riverStreets(input: SurveyInput, surface: Surface, scan: Scan) {
   const out: Run[] = [];
   const sites = berths(input);
   if (!sites.length) return out;
@@ -306,7 +326,7 @@ export function riverStreets(input: SurveyInput, surface: Surface, scan: Scan, t
       continue;
     let span = memory.get(site.id);
     if (span === undefined) {
-      span = choose(input, surface, site, scan, trim) ?? null;
+      span = choose(input, surface, site, scan) ?? null;
       if (memory.size >= 48) {
         const first = memory.keys().next().value;
         if (first !== undefined) memory.delete(first);
@@ -316,4 +336,34 @@ export function riverStreets(input: SurveyInput, surface: Surface, scan: Scan, t
     if (span) out.push(span);
   }
   return out;
+}
+
+/** @param input - One canonical service district, independent of page crops.
+ * @param surface - Its common coast and reservations.
+ * @param source - Town whose dry stops can be served.
+ * @param edges - Existing retained streets and mandatory corridors.
+ * @param serves - Terminus eligibility on each bank.
+ * @returns Water crossings usable by a new service, without modifying
+ * the public road survey or recursively requesting a transit plan. */
+export function railwaySites(
+  input: SurveyInput,
+  surface: Surface,
+  source: string,
+  edges: readonly Run[],
+  serves: (a: XZ, b: XZ) => boolean,
+) {
+  const survey = { edges, tram: { has: () => false }, depots: [] };
+  const result: Run[] = [];
+  // Candidate mouths are on their own steel alignment and must both lie
+  // within the same survey. Neither can borrow a stop from an unloaded cell.
+  const c = interpolate(input.bounds.min, input.bounds.max, 0.5);
+  const shortlist = berths(input, 510)
+    .filter((site) => inBounds(input.bounds, site.center))
+    .sort((a, b) => distance(a.center, c) - distance(b.center, c))
+    .slice(0, 5);
+  for (const site of shortlist) {
+    const span = choose(input, surface, site, () => survey, { source, serves });
+    if (span) result.push(span);
+  }
+  return result;
 }

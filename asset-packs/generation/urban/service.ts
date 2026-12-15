@@ -1,3 +1,5 @@
+import { crossTown } from "./river-line";
+import { streetAccess } from "./access";
 import { hasService } from "./fabric";
 import type { Surface, XZ } from "../contracts";
 import { boundsOf, dice, inBounds, pointInPolygon } from "../core";
@@ -7,11 +9,11 @@ import { address, distance, heading, within } from "./metric";
 import { station, stitch, strokes, turn } from "./strokes";
 import { depotSite, type Depot } from "./depot";
 
-interface Stop extends XZ {
+export interface Stop extends XZ {
   score: number;
   links: Map<Stop, Run>;
 }
-interface Limb {
+export interface Limb {
   edge: Run;
   a: Stop;
   b: Stop;
@@ -21,6 +23,7 @@ interface Service {
   path: Limb[];
   closed: boolean;
   depot?: Depot;
+  bridge?: Run;
 }
 const compiled = new WeakMap<object, Map<string, Service | null>>();
 
@@ -192,6 +195,21 @@ function design(
       b = stop(r.b);
     a.links.set(b, r);
     b.links.set(a, r);
+  }
+  // A continuous trans-river line is competitive only if both approaches
+  // have passengers and a valid rail path. No fishing for a second path
+  // when the far shore, the chord or the service envelope is prohibited.
+  if (
+    stops.size >= 10 &&
+    map.features.some((f) => f.kind === "line" && f.role === "river" && !f.id.startsWith("~auto:"))
+  ) {
+    const { legs } = streetAccess(input, linked, runs, kept, surface);
+    const crossing = crossTown(input, surface, district.zone.id, stops, [
+      ...kept,
+      ...linked,
+      ...legs,
+    ]);
+    if (crossing) return { id, path: crossing.path, bridge: crossing.bridge, closed: false };
   }
   // Split by connectivity before scoring. A high-value but disconnected
   // pair of banks is not an excuse to invent an unplanned crossing.

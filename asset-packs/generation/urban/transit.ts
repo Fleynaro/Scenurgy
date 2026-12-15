@@ -110,7 +110,8 @@ export function tramPlan(
     }
   }
   const depots = routes.flatMap((s) => (s.depot && hits(area, s.depot.siding) ? [s.depot] : []));
-  for (const run of [...runs, ...depots.map((d) => d.siding)]) {
+  const spans = routes.flatMap((s) => (s.bridge && hits(area, s.bridge) ? [s.bridge] : []));
+  for (const run of [...runs, ...depots.map((d) => d.siding), ...spans]) {
     const base = run.baseline;
     if (base && originals.has(base.id)) {
       const approach = authored.get(run.source)?.get(station(base.a));
@@ -135,7 +136,7 @@ export function tramPlan(
       first: count.get(keyOf(r.a, t.id)) === 1,
       last: count.get(keyOf(r.b, t.id)) === 1,
     });
-  return { plan, depots };
+  return { plan, depots, spans };
 }
 
 /** @param track - Line station and metre controls. @param first - Start
