@@ -129,18 +129,19 @@ export class Sculpt {
     // lifts its cap, while padding simply rounds the neckline.
     // Local rounding of the transition on the padded shoulder, behind
     // the neckline as well as in front. The previous collar warp owns
-    // the neck circumference; this is a shallow (at most 5 mm) relief
-    // adjustment, ending below the neck/jaw junction at y=1498.
+    // the neck circumference; this is a shallow (at most 9 mm) relief
+    // adjustment, ending just below the measured neck ring at y=1510.
+    // Lower the inner ridge and slightly lift the far end; a single
+    // whole-shoulder tilt would also move the arm socket and the collar.
     const upperCrest =
-      this.padding > 0 && y > 1370 && y < 1498 && u < 170
-        ? -5 *
-          this.softened *
+      this.padding > 0 && y > 1370 && y < 1510 && u < 170
+        ? this.softened *
           this.padding *
-          smooth(1370, 1467, y) *
-          smooth(1498, 1467, y) *
-          smooth(42, 84, u) *
-          smooth(170, 99, u) *
-          smooth(104, 64, Math.abs(z - 7))
+          smooth(1370, 1458, y) *
+          smooth(1510, 1477, y) *
+          smooth(106, 65, Math.abs(z - 7)) *
+          (-9 * smooth(42, 84, u) * smooth(164, 103, u) +
+            2.5 * smooth(135, 155, u) * smooth(170, 152, u))
         : 0;
     const crest =
       upperCrest +
@@ -308,20 +309,37 @@ export class Sculpt {
             0.05 * smooth(612, 767, y) * smooth(893, 792, y))
         : 0;
     // Transfer a little of the lateral ridge directly below the armpit
-    // down the rib arc. Use a narrower path on the smaller frame, not
-    // a lower bust. No widening at the belt, armhole, or across the back.
+    // down the rib arc. On very slender figures the outer latissimus
+    // forms a second taper below the armhole; recess that side arc
+    // across its full height (1160–1365 mm), without hollowing the
+    // chest plate or pulling the inside of the separate upper arm.
+    // The additional edit follows slenderness, not lack of tone alone:
+    // a broad, softly padded figure should not acquire a pinched waist.
     const lateralRibs =
-      this.softened > 0 && y > 1108 && y < 1362
-        ? this.softened *
-          smooth(108 - 17 * this.w, 152 - 21 * this.w, u) *
+      this.softened > 0 && y > 1108 && y < 1365
+        ? smooth(105 - 16 * this.w, 151 - 21 * this.w, u) *
           smooth(215 - 25 * this.w, 178 - 24 * this.w, u) *
-          smooth(94, 61, z) *
-          (2.7 * smooth(1108, 1165, y) * smooth(1235, 1165, y) -
-            4 * smooth(1162, 1255, y) * smooth(1362, 1255, y))
+          smooth(104, 60, z) *
+          (2.7 * this.softened * smooth(1108, 1165, y) * smooth(1235, 1165, y) -
+            (4 * this.softened +
+              11.5 * slender * (1 - 0.26 * this.w) * smooth(0.4, 0.17, mask("arm"))) *
+              smooth(1162, 1254, y) *
+              smooth(1365, 1271, y))
+        : 0;
+    // A tiny soft-tissue adjustment, not a change of shoulder span:
+    // move both surfaces of the outer shoulder together at the cap,
+    // then return to the original forearm, hand and clavicle centres.
+    const leanShoulder =
+      slender > 0 && y > 1240 && y < 1480
+        ? 4.6 *
+          slender *
+          smooth(1240, 1378, y) *
+          smooth(1480, 1420, y) *
+          smooth(145 - 19 * this.w, 199 - 25 * this.w, u)
         : 0;
     const dx =
       lateralNeck +
-      s * lateralRibs +
+      s * (lateralRibs - leanShoulder) +
       x *
         (flank +
           pelvis * (0.24 * soft + 0.18 * (p.hipWidth - 0.5)) +
@@ -397,6 +415,18 @@ export class Sculpt {
             smooth(1470, 1393, y) *
             smooth(9, 45, side)
           : 0;
+      // Fill the shallow outer transition between the cap and the
+      // middle of the arm. Globe-wide shrink would keep its profile
+      // kink and sacrifice upper-arm volume. Four millimetres is the
+      // difference measured between adjacent Studio sections here.
+      const outerTransition =
+        armAllowance > 0 && y > 1234 && y < 1387
+          ? 4.6 *
+            armAllowance *
+            smooth(1234, 1315, y) *
+            smooth(1387, 1315, y) *
+            smooth(12, 45, side)
+          : 0;
       const sleeve =
         armAllowance > 0 && y > 1180 && y < 1470
           ? armAllowance *
@@ -416,7 +446,7 @@ export class Sculpt {
           stretch +
         (value - this.wrist[i]) * size;
       return this.metres(
-        x + dx + s * (delta(0, u) - 3.5 * cap),
+        x + dx + s * (delta(0, u) - 3.5 * cap + outerTransition),
         y + mix(dy, this.length(this.shoulder[1]), mask("arm")) + delta(1, y) + crest,
         z + dz + delta(2, z) + sleeve,
       );

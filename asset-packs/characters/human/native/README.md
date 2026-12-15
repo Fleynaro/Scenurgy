@@ -251,6 +251,13 @@ the slope of the upper trapezius without shrinking the neck. The
 correction is a shoulder/rib relief edit on both source frames, not a
 change to whole-body breadth, joint placement, animation, fabric or
 lighting. Lean trained and neutral surfaces keep their previous profile.
+
+A lighter frame keeps its lower rib width but recesses the side below each
+armpit and brings the outside of the deltoid in by a few millimetres.
+A fuller frame keeps its arm volume: a small outward correction at the
+deltoid transition removes its shallow notch. The trapezius correction
+lowers the inner slope and lifts the outer transition a little, without
+moving either the neck centre or the shoulder pivot.
 Fixed-size landmark sweeps check intermediate values and their local
 velocity; the two sliders still independently control body mass and tone.
 

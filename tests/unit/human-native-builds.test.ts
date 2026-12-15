@@ -290,3 +290,92 @@ it.each([0, 0.5, 1])(
     expect(Math.abs(trained.waist - slim.waist)).toBeLessThan(4);
   },
 );
+
+/** Intersect the positive-X side of the actual Near triangles in millimetres.
+ * @param body - Current rest geometry; normalized to Studio height.
+ * @returns Largest X at a horizontal station, or highest Y at fixed X.
+ * A region must be eligible at all three corners to exclude the arm/torso
+ * seam from the independent radial checks. */
+function contour(body: Sculpt) {
+  const { bindings, faces } = atlas();
+  const points = bindings.map((v): Point => {
+    const [x, y, z] = body.position(v);
+    return [x / body.scale, y / body.scale, z / body.scale];
+  });
+  return (plane: number, axis: 0 | 1, section: "arm" | "ribs" | "crest") => {
+    let edge = -Infinity;
+    for (const { corners, centre } of faces(0)) {
+      if (centre[0] < 0 || centre[1] < 1100 || centre[1] > 1513) continue;
+      if (
+        section !== "crest" &&
+        !corners.every((id) => {
+          const region = bindings[id]?.region;
+          return section === "arm"
+            ? region === "leftUpperArm" || region === "leftForearm"
+            : region === "chest" || region === "waist";
+        })
+      )
+        continue;
+      for (let i = 0; i < 3; i++) {
+        const a = points[corners[i] ?? -1],
+          b = points[corners[(i + 1) % 3] ?? -1];
+        if (!a || !b) throw Error("Missing contour vertex");
+        if (a[axis] < plane === b[axis] < plane) continue;
+        const t = (plane - a[axis]) / (b[axis] - a[axis]);
+        const depth = a[2] + (b[2] - a[2]) * t;
+        const ordinate = axis === 0 ? 1 : 0;
+        const cut = a[ordinate] + (b[ordinate] - a[ordinate]) * t;
+        if (section === "crest" && (cut >= 1510 || Math.abs(depth) >= 95)) continue;
+        edge = Math.max(edge, cut);
+      }
+    }
+    if (!Number.isFinite(edge)) throw Error("No contour at " + section + " / " + plane);
+    return edge;
+  };
+}
+
+it("takes the lean lat taper out below the armhole instead of moving the shoulder skeleton", () => {
+  const lean = new Sculpt({
+    ...defaults,
+    femininity: 0,
+    fat: 0.02,
+    muscle: 0.08,
+    chestSize: 0.28,
+    armSize: 0.22,
+    shoulderWidth: 0.22,
+    waistWidth: 0.31,
+    hipWidth: 0.28,
+  });
+  const cut = contour(lean);
+  // Use section ratios, not uniform narrowing that would remove the
+  // lower ribs too. The last silhouette was roughly 1.22 at this station.
+  const taper = cut(1260, 1, "ribs") / cut(1155, 1, "ribs");
+  expect(taper).toBeGreaterThan(1.08);
+  expect(taper).toBeLessThan(1.18);
+  // The cap has moved closer to the original acromion. The serialized
+  // joint reference and explicit shoulder control still own the rig.
+  expect(cut(1395, 1, "arm") - (lean.shoulder[0] + lean.span())).toBeLessThan(39);
+  expect(lean.shoulder).toEqual([190, 1380, -6]);
+});
+
+it("levels the padded neck transition and smooths the upper arm without removing its girth", () => {
+  const full = new Sculpt({
+    ...defaults,
+    femininity: 0,
+    fat: 0.98,
+    muscle: 0.19,
+    chestSize: 0.69,
+    armSize: 0.62,
+    waistWidth: 0.9,
+    hipWidth: 0.76,
+  });
+  const cut = contour(full);
+  expect(cut(112, 0, "crest") - cut(166, 0, "crest")).toBeLessThan(31.5);
+  const offset = (y: number) =>
+    cut(y, 1, "arm") - (239 * full.shoulder[0] + 116 * (1380 - y)) / 239;
+  // Compare the outer radius to interpolation of its proximal and
+  // distal rings. Compensation is local: the arm is still distinctly full.
+  const dip = (offset(1275) * 60 + offset(1380) * 45) / 105 - offset(1320);
+  expect(dip).toBeLessThan(4.9);
+  expect(cut(1230, 1, "arm") - cut(1230, 1, "ribs")).toBeGreaterThan(126);
+});
