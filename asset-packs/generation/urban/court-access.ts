@@ -19,13 +19,16 @@ export type CourtGate = {
  * @param heritage - Roads that must preserve their period finish.
  * @param station - Surveyed centreline station. @param yaw - Face of the house.
  * @param width - Both walks plus carriageway.
+ * @param maxWidth - Lower for a vehicle kerb cut; pedestrian-only access
+ * can use a wider retained footway without taking any of its carriageway.
  * @returns A single eligible piece with a real, level footway ≥ 1.4 m.
  * Its inner 15 cm kerb can descend across the walk without a vertical lip.
  * Never use a junction, ramp, tram, medieval lane or cut crossing. */
 export function servicedBy(
   pieces: readonly RoadPiece[], heritage: ReadonlySet<string>, station: XZ, yaw: number, width: number,
+  maxWidth = 11,
 ) {
-  if (width < 8.8 || width > 11) return;
+  if (width < 8.8 || width > maxWidth) return;
   return pieces.find((p) => {
     const { route, at } = p, l = route.links[0];
     if (p.classId !== "road" || route.links.length !== 1 || !l || l.width !== width ||

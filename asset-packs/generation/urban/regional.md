@@ -176,3 +176,21 @@ boundary, explicit zero, an independent season, and malformed hard pins.
 A cold skyline does not substitute for a packet or a rendered street.
 See [the review plan](../../../docs/RUSSIAN_WORLD_STYLE_PLAN.md) for the
 mixed and seasonal editor cases.
+
+### Inward housing pairs on the panel belt
+
+A long plot on a surveyed residential sidewalk can instead take two perpendicular
+stair blocks. Select a stable bank campaign and keep primary civic, retail, park,
+existing car access and exceptional terrain ahead of it. Admit two native stock
+envelopes and all their approaches or keep the previous individual street lot.
+One offset version exposes a deeper pocket at the entrance; neither version
+claims a car through route. Short spurs from the paved spine reach actual porch
+toes, using the same stock measurements for their owner and the horizon.
+
+Two independent town layouts preserve this connection: the Long Avenue (138)
+has offsets of ±2.3 m around the 2.75 m passing spine, whereas 176 has an aligned
+pair reached from a road owned by the western page. The native audit measured
+2,517 points on the through approaches at the sidewalk's 5.23 m elevation, plus
+the eight transverse stair approaches. Both may still be absent when the retained
+residential parcels are unsuitable (for example 101). This is a geometric
+verification of exterior walkways, not a claim about vehicle AI or interior access.

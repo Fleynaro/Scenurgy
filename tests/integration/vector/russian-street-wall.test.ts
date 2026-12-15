@@ -4,7 +4,7 @@ import {
 } from "@scenurgy/generation-pack";
 import { panelDoors, regionalSkyline } from "@scenurgy/generation-pack/providers";
 import { caveReservations, surfaceFor } from "@scenurgy/generation-pack/terrain";
-import { frontages, publicWay, relative, streets } from "@scenurgy/generation-pack/urban";
+import { frontages, publicWay, relative, routeProviders, streets } from "@scenurgy/generation-pack/urban";
 import { expect, it } from "vitest";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
@@ -205,3 +205,37 @@ function verifyService(rows: Instance[]) {
     }
   }
 }
+
+it("buries service edges without changing the warm or snow-covered support plane", async () => {
+  const provider = createResolver(routeProviders, { domain: "exterior" });
+  for (const lod of [0, 1, 2] as const) for (const side of [-1, 1] as const) {
+    const params = { layout: "service-drive", width: 5.6, depth: 32, rise: 0.23, apron: 4.5, side };
+    const request = { id: "service", seed: 138, lod, classId: "public-paving", providerId: "base.public-paving", params };
+    const warm = await provider({ ...request, context: { ...context, snow: 0 } });
+    const snow = await provider({ ...request, context: { ...context, snow: 1 } });
+    if (warm.issue || snow.issue) throw Error("Missing surveyed driveway");
+    const meshes = warm.asset.meshes;
+    expect(meshes).toHaveLength(4);
+    for (const [i, m] of meshes.entries()) {
+      expect(m.positions).toEqual(snow.asset.meshes[i]?.positions);
+      expect(m.indices).toEqual(snow.asset.meshes[i]?.indices);
+    }
+    const grass = meshes.find((m) => m.material === "service-verge");
+    if (!grass?.colors) throw Error("Missing earth-edge pigment");
+    expect(grass.colors.length).toBe(grass.positions.length * 4 / 3);
+    expect(grass.colors.every((v, i) => i % 4 !== 3 || v === 1)).toBe(true);
+    expect(Number(snow.asset.meshes.find((m) => m.material === "service-verge")?.color[0])).toBeGreaterThan(grass.color[0]);
+    const gate = { ...request, at: { x: 0, y: 5, z: 0 }, source: "test", yaw: 0.39, meshes } satisfies Instance;
+    const grid = new SurfaceGrid({ min: { x: -32, z: -32 }, max: { x: 32, z: 32 } });
+    for (const mesh of meshes) Array.from(grid.add(gate, mesh));
+    // A new sloping face would enter the contact grid and change the count.
+    expect(grid.faces).toBe(6 * (lod === 2 ? 4 : 8) + 10);
+    for (const [x, z, kind] of [[0, 15.8, "road"], [0, 12, "walk"], [0, 0, "road"], [-2.75 * side, -12.8, "road"]] as const) {
+      const at = worldPoint(gate, x, z);
+      const contact = grid.sample(at.x, at.z);
+      expect(contact?.kind).toBe(kind);
+      expect(contact?.y).toBeCloseTo(5.23, 5);
+    }
+    expect(grass.positions.some((v, i) => i % 3 === 1 && v < -0.11)).toBe(true);
+  }
+});

@@ -10,6 +10,7 @@ import {
 import { garageYard } from "./garage";
 import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt } from "./panel";
+import { panelPair } from "./panel-pair";
 import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite } from "./regional";
 import { ruralRow } from "./medieval-rural-stock";
@@ -201,6 +202,13 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
     shop === "retail" || shop === "hospitality" || shop === "lobby" || shop === "private"
       ? shop
       : groundUse(lot, primary, input.map.seed);
+  if (step && lot.panelPairFront && local && options[0] === local &&
+      !park && !landmark && purpose === "private" &&
+      (local.providerId === "russia.khrushchyovka" || local.providerId === "russia.brezhnevka")) {
+    const pair = panelPair(lot, input, step,
+      (slot, choice) => stockRequest(input, lot, slot, choice, input.contextAt(slot.at)));
+    if (pair) return pair;
+  }
   const boundary: Plan | undefined =
     step &&
     !park &&
@@ -354,6 +362,7 @@ function stockRequest(
     // Only buildings adapt their dimensions to the lot. Reusing
     // the same kit request on wider kerbs shares e.g. a tree atlas.
     // The measured, rotated envelope test below still applies to all.
+    ...(slot.perpendicular && { frontage: "private" as const, maxWidth: depth, maxDepth: width }),
     ...(id === lot.id && {
       frontage: groundUse(regionalSite(lot, context, input.map.seed), kind, input.map.seed),
       maxWidth: width,
@@ -371,6 +380,7 @@ export function* massingOptions(lot: Parcel, input: PageInput) {
     const first = slot.options[0]?.classId;
     if (
       slot.id !== lot.id &&
+      !slot.perpendicular &&
       first !== "tree" &&
       first !== "merchant-house" &&
       first !== "coaching-inn" &&

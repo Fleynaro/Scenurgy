@@ -44,7 +44,8 @@ function courtTurf(amount: number, edge: boolean): readonly [number, number, num
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
   if (r.params?.layout === "promenade") return promenadePaving(r);
-  if (r.params?.layout === "service-drive") return serviceDrive(r);
+  if (r.params?.layout === "service-drive")
+    return serviceDrive(r, courtTurf(r.context?.snow ?? 0, false));
   if (r.params?.layout === recessLayout) return ribbonRecess(r);
   const {
     width,

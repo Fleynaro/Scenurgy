@@ -115,7 +115,7 @@ export function horizon(
         batch(slot.at).building(
           slot.id,
           { ...base, y: slot.y ?? surface.groundAt(slot.at) + (slot.step ?? 0) },
-          lot.yaw,
+          lot.yaw + (slot.perpendicular ? slot.turn ?? 0 : 0),
           values,
         );
         break;

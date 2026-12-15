@@ -1,0 +1,123 @@
+import type { Context, PageInput, ResolveRequest } from "../contracts";
+import { dice } from "../core";
+import { panelDoors, regionalOffer, regionalSkyline } from "../resolver/regional";
+import { courtTrees } from "./garden";
+import type { Parcel } from "./frontage";
+import { corners, offset } from "./metric";
+import { clearWalk, type Kind, type Slot } from "./pockets";
+
+const spineWidth = 2.75;
+const shellWidth = 13.4;
+const shellLength = 22.6;
+
+function eligible(c: Context, lot: Parcel) {
+  return c.region === "russia" && (c.era === undefined || c.era === "modern") &&
+    (c.density ?? lot.density) >= 0.59 && c.urbanDetail !== 0 &&
+    (c.industry ?? 0) < 0.45 && (c.centrality ?? lot.centerScore) < 0.78;
+}
+
+/** @param lot - Admitted residential land and a retained grade-level walk.
+ * @param input - Exact authored site masks for this version.
+ * @param rise - Same deck elevation as the native sidewalk.
+ * @param request - The one stock transform also used for native and horizon.
+ * @returns Two facing, independently owned stair sections around a pedestrian
+ * lane. This layout replaces a single frontage only when both bars and every
+ * approach fit; it never dispatches a spare building behind a failed lease. */
+export function panelPair(
+  lot: Parcel,
+  input: PageInput,
+  rise: number,
+  request: (slot: Slot, kind: Kind) => ResolveRequest,
+): Slot[] | undefined {
+  const { id, at, yaw, width, pavingWidth, depth } = lot;
+  if (!lot.panelPairFront || width < 30.5 || depth < 28 ||
+      lot.court || lot.ribbon || lot.village ||
+      lot.bench || lot.exposed || lot.urbanity < 0.82 ||
+      lot.returns.length > 0 || !eligible(lot.context, lot)) return;
+  // This pattern belongs to panel neighbourhoods rather than every town
+  // centre. Different banks can share a campaign, never a house seed.
+  const seed = input.map.seed;
+  const draw = (tag: string) => dice(seed, id + ":paired-panel:" + tag);
+  const campaign = dice(seed, `${lot.corridor}:${String(lot.block)}:paired-panel`);
+  if (campaign > (lot.townGrain === "estate" ? 0.92 : 0.65) || draw("lease") > 0.84) return;
+  const front = depth / 2;
+  const back = -front;
+  const street = front + lot.verge + lot.kerbReach;
+  const mirror = draw("entry") > 0.5 ? 1 : -1;
+  const crooked = draw("stagger") > 0.47;
+  const spineX = mirror * Math.min(0.5, Math.max(0, (width - 30) / 4));
+  const outerGap = (width - 2 * shellWidth - spineWidth) / 2;
+  if (Math.abs(spineX) + 0.22 > outerGap) return;
+  const gap = spineWidth / 2;
+  const slots: Slot[] = [];
+  function piece(tag: string, x: number, z: number, w: number, d: number, options: readonly Kind[]) {
+    if (w < 1 || d < 1) return;
+    const pos = offset(at, yaw, x, z);
+    const border = corners(pos, yaw, w, d);
+    if ([pos, ...border].some((p) => !eligible(input.contextAt(p), lot)) ||
+        input.protectedLand?.(border)) return;
+    return { id: id + ":panel-court:" + tag, at: pos, width: w, depth: d, options } satisfies Slot;
+  }
+  function paving(tag: string, x: number, z: number, w: number, d: number) {
+    const p = piece(tag, x, z, w, d, [{ classId: "public-paving", params: { width: w, depth: d, rise } }]);
+    if (p) slots.push(p);
+    return !!p;
+  }
+  // Preserve the adjoining continuous street footway; the narrow T arm
+  // leaves soil for screen planting instead of infilling the whole lawn.
+  if (!paving("street", 0, street - clearWalk / 2, pavingWidth, clearWalk) ||
+      !paving("walk", spineX, (street - clearWalk + back + 3.4) / 2,
+        spineWidth, street - clearWalk - back - 3.4)) return;
+  for (const side of [-1, 1] as const) {
+    const lift = side === mirror && draw("height") > 0.21;
+    const pitch = lift ? 3.2 : 3.25;
+    const core = lift ? 3.05 : 2.85;
+    const bodyDepth = lift ? 10 : 9.4;
+    const span = 2 * (2 * pitch + core);
+    const building = {
+      ...regionalOffer(lift ? "lift-slab" : "walk-up"),
+      params: {
+        sections: 2, bays: 1, coreWidth: core, bayWidth: pitch,
+        depth: bodyDepth, floors: lift ? (draw("lift-storeys") > 0.54 ? 9 : 8) : 4 + Number(draw("old-storeys") > 0.27),
+        ...(lift ? { annexDepth: 0, stagger: 0, coreStep: -0.28, plinth: 0.44, porchDepth: 1.24 } : { plinth: 0.4, canopyDepth: 1.24 }),
+      },
+    } satisfies Kind;
+    const x = spineX + side * (gap + shellWidth / 2);
+    const z = crooked ? side * mirror * Math.min(2.3, (depth - shellLength) * 0.37) : 0;
+    const b = piece("block" + String(side), x, z, shellWidth, shellLength, [building]);
+    if (!b) return;
+    const turn = -side * Math.PI / 2;
+    const apartment: Slot = { ...b, turn, step: rise, perpendicular: true };
+    const stock = request(apartment, building);
+    const survey = regionalSkyline(stock);
+    const doors = panelDoors(stock);
+    if (!survey || !doors?.length || Math.abs(Number(survey.width) - span) > 0.00001) return;
+    slots.push(apartment);
+    if (!paving("foundation" + String(side), x, z, bodyDepth + 0.38, span + 0.42))
+      return;
+    for (const [i, door] of doors.entries()) {
+      // From the building wall (next to the raised base) to the spine.
+      // Lowest stair treads extend over this spur, never over a grass gap.
+      const toe = door.approach[1] - 0.55;
+      const inner = gap;
+      const outer = Math.abs(x - spineX) - bodyDepth / 2 - 0.19;
+      if (Math.abs(x - spineX) - toe < inner + 0.15 || outer - inner < 1)
+        return;
+      const axis = z + side * door.approach[0];
+      const w = Math.max(1.62, Math.min(2.25, door.stairWidth));
+      if (!paving("spur" + String(side) + "-" + String(i),
+        spineX + side * (inner + outer) / 2, axis, outer - inner, w)) return;
+    }
+    // Small in-ground groves occupy the frontage mouth, not the footway.
+    // Their local boughs cannot overhang the roofs or contact any porch.
+    const edge = z + span / 2 + 0.9;
+    const crown = Math.min(4.8, street - clearWalk - edge - 0.2);
+    if (crown >= 3.6) {
+      const t = piece("grove" + String(side), x + (draw("tree-shift") - 0.5) * 2.3,
+        edge + 0.5 * crown, crown, crown,
+        courtTrees(draw("tree") > 0.49, 0.37 * crown, true));
+      if (t) slots.push(t);
+    }
+  }
+  return slots;
+}

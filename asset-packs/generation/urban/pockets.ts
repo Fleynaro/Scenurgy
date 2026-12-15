@@ -26,6 +26,9 @@ export interface Slot {
   planting?: true;
   /** Relative to local +Z, which points out to the street. */
   turn?: number;
+  /** Across the plot, around the inward-facing paths of a housing pair.
+   * The native provider's longitudinal width is the plot's depth here. */
+  perpendicular?: true;
   streetside?: NonNullable<ResolveRequest["streetside"]>;
 }
 

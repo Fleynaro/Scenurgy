@@ -32,6 +32,8 @@ export interface Parcel {
   readonly promenade?: { readonly start: boolean; readonly end: boolean };
   /** Retained street for a potential service crossing. Not an approval. */
   readonly driveFront?: RoadPiece;
+  /** This residential bank already reaches a certified native footway. */
+  readonly panelPairFront?: true;
   /** Only present after a separate lease for the entire drive was admitted. */
   readonly courtAccess?: CourtGate;
   /** Weak prior from the same signed town graph, never an authored axis. */
@@ -543,8 +545,11 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             const driveFront = builtUp && kerbReach && !relief && k + 1 === count &&
               width >= 25 && depth >= 23
               ? servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth) : undefined;
+            const panelPairFront = builtUp && kerbReach && !relief && width >= 30.5 && depth >= 28
+              ? driveFront ?? servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth, 17.5) : undefined;
             (green ? greens : lots).push({
               ...(driveFront && { driveFront }),
+              ...(panelPairFront && { panelPairFront: true as const }),
               ...(green && { green: true as const }),
               ...(bench && { bench }),
               id,

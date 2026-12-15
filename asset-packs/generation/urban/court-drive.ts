@@ -10,7 +10,7 @@ import { clearWalk } from "./pockets";
  * around two verges and a full-depth 5.6 m × 6.4 m service head. The entire
  * profile meets adjacent door landings without a step in either direction.
  * This is a short reversing court, not a through road or a turning circle. */
-export function serviceDrive(r: ResolveRequest) {
+export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, number]) {
   const { width, depth, side, rise, apron } = r.params ?? {};
   if (r.strictEra === "medieval" || r.context?.era === "medieval" ||
     width !== 5.6 || rise !== 0.23 || typeof depth !== "number" || typeof apron !== "number" ||
@@ -50,22 +50,69 @@ export function serviceDrive(r: ResolveRequest) {
   tile(drive, threshold + clearWalk, end, -1.9, 1.9);
   tile(walk, threshold + clearWalk, end, -h, -1.9);
   tile(walk, threshold + clearWalk, end, 1.9, h);
+  // Bury the side of the raised court into the surveyed terrain, preserving the
+  // existing upper support mesh and pedestrian opening toward the rear wing.
+  const turfTop = green.p.length;
+  const skirtNormals: number[] = [];
+  const phase = (r.seed % 5987) / 953;
+  const mottle = (x: number, z: number) =>
+    0.61 * Math.sin(0.81 * z + 1.53 * x + phase) +
+    0.39 * Math.sin(2.17 * z - 0.77 * x - phase);
+  const toe = (x: number, z: number) => -0.125 + 0.014 * mottle(x, z);
+  function rim(x0: number, z0: number, x1: number, z1: number) {
+    const i = green.p.length / 3;
+    const dx = x1 - x0, dz = z1 - z0, run = Math.hypot(dx, dz);
+    green.p.push(x0, toe(x0, z0), z0, x0, deckRise, z0,
+      x1, deckRise, z1, x1, toe(x1, z1), z1);
+    green.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    for (let n = 0; n < 4; n++) skirtNormals.push(dz / run, 0, -dx / run);
+  }
+  function sides(a: number, b: number, passage = false) {
+    if (!passage || side === -1) rim(-h, b, -h, a);
+    if (!passage || side === 1) rim(h, a, h, b);
+  }
+  const connection = back + 3.2;
+  sides(back, connection - clearWalk / 2);
+  sides(connection - clearWalk / 2, connection + clearWalk / 2, true);
+  sides(connection + clearWalk / 2, back + 6.4);
+  rim(-h, back, h, back);
+  for (let i = 0; i < rows; i++) {
+    const z = (t: number) => back + 6.4 + (threshold - back - 6.4) * t;
+    sides(z(i / rows), z((i + 1) / rows));
+  }
   // Four materials total, independent of curve tessellation. No decals,
   // no grass alpha on the driving surface, no doubled triangles below it.
   function finish(b: Batch, name: string, paint: readonly [number, number, number]) {
     const part = parseLocalId(name, "/paving");
     const uv: number[] = [];
     const normals = new Float32Array(b.p.length);
+    const colors: number[] = [];
     for (let i = 0; i < b.p.length; i += 3) {
+      const x = Number(b.p[i]), y = Number(b.p[i + 1]), z = Number(b.p[i + 2]);
+      const skirt = b === green && i >= turfTop;
       normals[i + 1] = 1;
-      uv.push(Number(b.p[i]) / 3.2, Number(b.p[i + 2]) / 3.2);
+      uv.push(skirt && Math.abs(Number(skirtNormals[i - turfTop + 2])) < 0.5 ? z / 3.2 : x / 3.2,
+        skirt ? y / 1.2 : z / 3.2);
+      if (b !== green) continue;
+      const patch = mottle(x, z) * (1 - 0.76 * snow);
+      const edge = Math.max(0, 1 - (h - Math.abs(x)) / 0.51);
+      if (skirt) {
+        const base = (y === deckRise ? 0.17 : 0) + 0.055 * patch;
+        colors.push(0.62 + base, 0.39 + base, 0.53 + base, 1);
+      } else {
+        colors.push(0.94 + 0.04 * edge + 0.045 * patch,
+          0.86 + 0.09 * edge + 0.045 * patch,
+          0.89 + 0.06 * edge + 0.045 * patch, 1);
+      }
     }
+    if (b === green) normals.set(skirtNormals, turfTop);
     meshes.push({
       part, material: name,
       ...(b === green ? r.lod === 2 ? {} : { surfaceMap: lawnMap(uv) } :
         { stock: b === walk ? "paving" as const : "asphalt" as const }),
       color: paint, metallic: 0, roughness: 0.9, positions: new Float32Array(b.p), normals,
       indices: new Uint32Array(b.i),
+      ...(b === green ? { colors: new Float32Array(colors) } : {}),
       surfaces: [{ part, slot: part, firstIndex: 0, indexCount: b.i.length }],
     });
   }
@@ -74,7 +121,7 @@ export function serviceDrive(r: ResolveRequest) {
   finish(drive, "service-lane", [tone, tone - 0.01, tone - 0.03]);
   finish(head, "service-bay", [tone - 0.04, tone - 0.05, tone - 0.06]);
   finish(walk, "service-table", [0.63, 0.62, 0.59]);
-  finish(green, "service-verge", [0.3 + 0.5 * snow, 0.43 + 0.4 * snow, 0.23 + 0.63 * snow]);
+  finish(green, "service-verge", turf);
   return assetResult(r, "base.public-paving", {
     layout: "service-drive", width, depth, side, rise, apron,
   }, meshes, 0, { x: 0, y: 0, z: 0 });
