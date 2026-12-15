@@ -172,6 +172,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     const prompt = city?.prompt();
     if (city) {
       data.cityMode = city.mode;
+      data.cityFooting = city.footing;
       data.cityCar = String(city.mode === "walking" ? (city.nearDoor ?? -1) : city.active);
       data.occupants = String(city.occupancy);
       data.boardingDoor = city.door.toFixed(4);

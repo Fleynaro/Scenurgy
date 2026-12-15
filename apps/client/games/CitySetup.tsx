@@ -32,7 +32,10 @@ function CitySetup({ game }: { readonly game: GameDescriptor }) {
         <a href="/games.html">Back to Games</a>
       </header>
       <h1>{game.title}</h1>
-      <p>{game.description} Use E at the driver-side door of a stopped vehicle.</p>
+      <p>
+        {game.description} Press F at the driver-side door of a stopped vehicle. Jump with Space on
+        foot.
+      </p>
       <button type="button" className="game-go" onClick={() => run(true)}>
         Start city sandbox
       </button>

@@ -29,6 +29,15 @@ test("locks relative mouse look, presents the mounted cockpit and pauses on capt
   expect(await canvas.evaluate((el) => document.pointerLockElement === el)).toBe(true);
   await page.keyboard.press("Home");
   await expect(canvas).toHaveAttribute("data-view", "0.0000,0.0000,1.0000");
+  // One viewport upward must not bottom out at a shallow chase angle.
+  const height = await canvas.evaluate((el) => el.clientHeight);
+  await move(0, -height);
+  await expect
+    .poll(async () => Number((await canvas.getAttribute("data-view"))?.split(",")[1]))
+    .toBeLessThan(-1.5);
+  await capture("chase-sky");
+  await page.keyboard.press("Home");
+  await expect(canvas).toHaveAttribute("data-view", "0.0000,0.0000,1.0000");
   await move(160, 0);
   await expect.poll(bearing).toBeLessThan(-0.1);
   await page.keyboard.press("KeyC");

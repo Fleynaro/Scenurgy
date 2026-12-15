@@ -360,6 +360,10 @@
     margin-left: auto;
     font-size: 0.84rem;
   }
+  .game-touch[aria-label="Walking controls"] button {
+    width: clamp(40px, 13vw, 62px);
+    font-size: 0.84rem;
+  }
   .game-touch button:active {
     background: var(--accent);
     color: var(--accent-ink);

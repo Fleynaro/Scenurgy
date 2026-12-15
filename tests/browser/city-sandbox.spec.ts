@@ -28,6 +28,47 @@ test("walks and runs, boards a parked car, drives and exits in the same generate
   expect(Number(await canvas.getAttribute("data-parked-cars"))).toBeGreaterThan(1);
   const start = await canvas.getAttribute("data-position");
   await canvas.focus();
+  await expect(page.getByText("F · Enter car", { exact: true })).toBeVisible();
+  const elevation = async () => Number((await canvas.getAttribute("data-position"))?.split(",")[1]);
+  const groundY = await elevation();
+  const height = await canvas.evaluate((el) => el.clientHeight);
+  if (await canvas.evaluate((el) => document.pointerLockElement === el)) {
+    await canvas.dispatchEvent("mousemove", { movementX: 0, movementY: -height, buttons: 0 });
+  } else {
+    await page.mouse.move(120, height * 0.78);
+    await page.mouse.down();
+    await page.mouse.move(120, -height * 0.22, { steps: 5 });
+    await page.mouse.up();
+  }
+  await expect
+    .poll(async () => Number((await canvas.getAttribute("data-view"))?.split(",")[1]), {
+      timeout: 10_000,
+    })
+    .toBeLessThan(-1.5);
+  await page.keyboard.press("Home");
+  await expect(canvas).toHaveAttribute("data-view", "0.0000,0.0000,1.0000");
+
+  // The start faces the parked car. Use real keyboard events rather than
+  // moving the actor or altering the boxes from a test-only hook.
+  const footing = async () => canvas.getAttribute("data-city-footing");
+  await page.keyboard.down("KeyW");
+  try {
+    await page.keyboard.press("Space");
+    await expect.poll(footing, { intervals: [40], timeout: 10_000 }).toBe("air");
+    await expect.poll(footing, { intervals: [40], timeout: 12_000 }).toBe("raised");
+  } finally {
+    await page.keyboard.up("KeyW");
+  }
+  expect(await elevation()).toBeGreaterThan(groundY + 1.1);
+  await page.keyboard.press("KeyF");
+  await mode("walking");
+  await expect(canvas).toHaveAttribute("data-city-car", "-1");
+  await info.attach("city-roof", {
+    body: await canvas.screenshot({ type: "jpeg", quality: 90 }),
+    contentType: "image/jpeg",
+  });
+  await page.keyboard.press("KeyR");
+  await expect(canvas).toHaveAttribute("data-city-footing", "ground");
   await page.keyboard.down("KeyS");
   try {
     await expect.poll(speed, { timeout: 10_000 }).toBeGreaterThan(4);
@@ -47,7 +88,8 @@ test("walks and runs, boards a parked car, drives and exits in the same generate
 
   await page.keyboard.press("KeyR");
   await expect(canvas).not.toHaveAttribute("data-city-car", "-1");
-  await page.keyboard.press("KeyE");
+  await expect(page.getByText("F · Enter car", { exact: true })).toBeVisible();
+  await page.keyboard.press("KeyF");
   await mode("entering");
   await expect
     .poll(async () => Number(await canvas.getAttribute("data-boarding-door")))
@@ -69,7 +111,7 @@ test("walks and runs, boards a parked car, drives and exits in the same generate
   } finally {
     await page.keyboard.up("Space");
   }
-  await page.keyboard.press("KeyE");
+  await page.keyboard.press("KeyF");
   await mode("exiting");
   await mode("walking");
   await expect(canvas).toHaveAttribute("data-occupants", "0");

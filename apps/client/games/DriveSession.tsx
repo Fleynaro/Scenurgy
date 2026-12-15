@@ -23,6 +23,7 @@ const footKeys: readonly [Pedal, string, string][] = [
   ["reverse", "Walk backwards", "↓"],
   ["forward", "Walk forwards", "↑"],
   ["sprint", "Run", "Run"],
+  ["jump", "Jump", "Jump"],
 ];
 
 /** Hold and release through pointer capture; a second finger may steer

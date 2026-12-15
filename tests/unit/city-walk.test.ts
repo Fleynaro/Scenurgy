@@ -148,3 +148,67 @@ it("avoids an open junction and does not populate a different deck across a gap"
   }));
   expect(citySpawn(split, zero, [car, car])?.cars).toEqual([zero]);
 });
+
+const idle = { ...forward, forward: 0 };
+
+it("jumps to the same apex on different clocks, refuses a second press and lands at rest", () => {
+  const yard = ground();
+  const rising = stepWalk(yard, zero, { ...idle, jump: true }, 0.25);
+  expect(rising.y).toBeCloseTo(1.5);
+  const apex = stepWalk(yard, rising, { ...idle, jump: true }, 0.25);
+  expect(apex.y).toBeCloseTo(2);
+  expect(apex.elevated?.vy).toBeCloseTo(0);
+  const falling = stepWalk(yard, apex, { ...idle, jump: true }, 0.25);
+  expect(falling.y).toBeCloseTo(1.5);
+  const landed = stepWalk(yard, falling, idle, 0.3);
+  expect(landed.elevated).toBeUndefined();
+  expect(landed.y).toBe(0);
+  expect(stepWalk(yard, landed, { ...idle, jump: true }, 0.5).y).toBeCloseTo(apex.y);
+});
+
+it("lands on a rotated parked car, walks across the roof, falls off and can walk away", () => {
+  const yard = ground();
+  const at = { x: -17132, z: 23145, y: 0, yaw: -1.23 };
+  const solids = [parkedBlock("car", at, car)];
+  const toCar = { ...forward, yaw: at.yaw + Math.PI / 2 };
+  const start = { ...at, x: at.x - 1.75 * Math.cos(at.yaw), z: at.z + 1.75 * Math.sin(at.yaw) };
+  const roof = stepWalk(yard, start, { ...toCar, jump: true }, 0.9, solids);
+  expect(roof.y).toBe(car.height);
+  expect(roof.elevated?.vy).toBeUndefined();
+  const stopped = stepWalk(yard, roof, idle, 0.12, solids);
+  expect(stopped.y).toBe(car.height);
+  const edge = stepWalk(yard, stopped, toCar, 0.72, solids);
+  expect(edge.y).toBeLessThan(car.height);
+  expect(edge.y).toBeGreaterThan(0);
+  const down = stepWalk(yard, edge, idle, 0.8, solids);
+  expect(down.y).toBe(0);
+  expect(stepWalk(yard, down, toCar, 0.4, solids).speed).toBeGreaterThan(1.6);
+});
+
+it("lands on indexed street props, drops when support disappears and stops under overhangs", () => {
+  const bench = parkedBlock(
+    "bench",
+    { ...zero, z: 1.8 },
+    { ...car, halfLength: 0.8, height: 0.78 },
+  );
+  const seat = stepWalk(ground([bench]), zero, { ...forward, jump: true }, 1);
+  expect(seat.y).toBe(bench.yMax);
+  expect(stepWalk(ground(), seat, idle, 0.6).y).toBe(0);
+  const lintel = { ...bench, yMin: 2.1, yMax: 2.15, z: 0 };
+  const contact = stepWalk(ground([lintel]), zero, { ...idle, jump: true }, 0.04);
+  expect(contact.y).toBeLessThanOrEqual(0.25);
+  expect(stepWalk(ground([lintel]), contact, idle, 0.4).y).toBe(0);
+});
+
+it("keeps the same bridge datum and keeps falling while stalled at a missing page", () => {
+  const edge = ground([], (x, z, y = 0) =>
+    z >= 1 ? undefined : { ...plain(x, z), y: y > 0.5 ? 2 : 0 },
+  );
+  const peak = stepWalk(edge, zero, { ...forward, jump: true }, 0.5);
+  expect(peak.blocked).toBe(true);
+  expect(peak.waiting).toBeUndefined();
+  expect(peak.z).toBeLessThan(1);
+  const down = stepWalk(edge, peak, forward, 0.6);
+  expect(down.y).toBe(0);
+  expect(down.waiting).toBe(true);
+});

@@ -13,7 +13,7 @@ import type { DrivePose, DriveSpawn } from "../drive/physics-contract";
 import { isDriverSeat, type DriveVehicle } from "../drive/vehicle";
 import { cityAvatar } from "./avatar";
 import { compileBoarding, compilePedestrian } from "./boarding";
-import { parkedBlock, standAt, stepWalk, type WalkPose } from "./walk";
+import { parkedBlock, walkingDecks, standAt, stepWalk, type WalkPose } from "./walk";
 
 export type CityMode = "walking" | "entering" | "driving" | "exiting";
 
@@ -87,6 +87,7 @@ export function streetPlay(
       side,
       sillX: hinge.pivot[0],
       doorZ: closure?.centre[2] ?? entry.seat.support[2],
+      halfDoor: closure?.half[2] ?? 0,
       latch: closure?.latch,
     };
   });
@@ -104,9 +105,18 @@ export function streetPlay(
   let active = 0;
   let mode: CityMode = "walking";
   let transition: Transition | undefined;
-  const blocks: GroundBlock[] = fleet.map(({ physics, vehicle }, i) =>
-    parkedBlock("city-parked-" + i, physics.sample(), vehicle.rig),
-  );
+  // Derive immutable walking contacts only when a parked pose changes.
+  // The unchanged outer collision box is still what another car hits.
+  const blocks: GroundBlock[] = [];
+  const steps: GroundBlock[][] = [];
+  let solids: GroundBlock[] = [];
+  function park(index: number, pose: WalkPose, rig: DriveVehicle["rig"]) {
+    const block = parkedBlock(`city-parked-${index}`, pose, rig);
+    blocks[index] = block;
+    steps[index] = walkingDecks(block, rig);
+    solids = steps.flat();
+  }
+  for (const [i, { physics, vehicle }] of fleet.entries()) park(i, physics.sample(), vehicle.rig);
 
   const otherCars: DriveGround = {
     ...(ground.covers && { covers: ground.covers.bind(ground) }),
@@ -126,15 +136,25 @@ export function streetPlay(
   };
 
   function candidate(): number | undefined {
+    if (walker.elevated) return;
     let nearest: number | undefined,
       best = Infinity;
     for (let i = 0; i < fleet.length; i++) {
       const installed = fleet[i]!;
       const here = installed.physics.sample();
-      if (Math.hypot(walker.x - here.x, walker.z - here.z) > 3.5) continue;
+      if (
+        Math.hypot(walker.x - here.x, walker.z - here.z) >
+        Math.hypot(installed.vehicle.rig.halfWidth, installed.vehicle.rig.halfLength) + 1.6
+      )
+        continue;
       const door = seats[i]!;
       const [x, y, z] = local(walker, here);
-      const reach = Math.hypot(x - door.sillX, z - door.doorZ);
+      // Use the whole installed driver's leaf, including the latch, not a
+      // point in the middle of an arbitrarily long door.
+      const reach = Math.hypot(
+        x - door.sillX,
+        Math.max(0, Math.abs(z - door.doorZ) - door.halfDoor),
+      );
       // Never drag a person across the hood or through the other side.
       if (door.side * (x - door.sillX) < -0.1 || Math.abs(y) > 0.64 || reach > 1.48) continue;
       if (reach < best) {
@@ -158,7 +178,7 @@ export function streetPlay(
   }
 
   function interact(): boolean {
-    if (transition) return false;
+    if (transition || (mode === "walking" && walker.elevated)) return false;
     const entering = mode === "walking";
     const index = entering ? candidate() : active;
     if (index === undefined) {
@@ -194,7 +214,7 @@ export function streetPlay(
       pedestrian(walked, entering ? speed : 0, seconds),
     );
     chosen.physics.park();
-    blocks[index] = parkedBlock("city-parked-" + index, pose, chosen.vehicle.rig);
+    park(index, pose, chosen.vehicle.rig);
     chosen.eyes.chase();
     chosen.car.cockpit(false);
     chosen.car.driverVisible(false);
@@ -246,16 +266,19 @@ export function streetPlay(
         right: input.steering,
         forward: input.throttle,
         running: pedals.sprinting,
+        jump: pedals.consumeJump(),
         yaw: walkEye.heading(facing),
       },
       dt,
-      blocks,
+      solids,
     );
     walked += Math.hypot(next.x - walker.x, next.z - walker.z);
     seconds += dt;
     speed = next.speed;
     walker = next;
-    return !next.blocked;
+    // A wall can stop horizontal travel, not gravity. Reserve a clock hold
+    // for missing world support, never the side of the car being jumped on.
+    return !next.waiting;
   }
 
   function draw(origin: Vec2) {
@@ -278,7 +301,7 @@ export function streetPlay(
     avatar.root.position.set(walker.x - origin[0], walker.y, walker.z - origin[1]);
     avatar.root.rotation.y = walker.yaw;
     avatar.root.scaling.setAll(1);
-    avatar.solve(pedestrian(walked, speed, seconds));
+    avatar.solve(pedestrian(walked, speed, seconds, walker.elevated));
   }
 
   return {
@@ -287,6 +310,10 @@ export function streetPlay(
     },
     get mode() {
       return mode;
+    },
+    get footing() {
+      if (mode !== "walking") return "vehicle";
+      return !walker.elevated ? "ground" : walker.elevated.vy === undefined ? "raised" : "air";
     },
     get occupancy() {
       return mode === "driving" ? 1 : 0;
@@ -303,9 +330,11 @@ export function streetPlay(
     presentation: () => (mode === "driving" ? otherCars : ground),
     prompt() {
       if (transition) return undefined;
-      if (mode === "driving")
-        return Math.abs(fleet[active]!.physics.sample().speed) <= 0.5 ? "E · Exit car" : undefined;
-      return candidate() === undefined ? undefined : "E · Enter car";
+      if (mode === "driving") {
+        const car = fleet[active];
+        return car && Math.abs(car.physics.sample().speed) <= 0.5 ? "F · Exit car" : undefined;
+      }
+      return candidate() === undefined ? undefined : "F · Enter car";
     },
     position() {
       if (mode === "driving") return fleet[active]!.physics.sample();
@@ -322,7 +351,7 @@ export function streetPlay(
     reset() {
       for (const [i, { physics, car, spawn, vehicle }] of fleet.entries()) {
         physics.reset(spawn);
-        blocks[i] = parkedBlock("city-parked-" + i, spawn, vehicle.rig);
+        park(i, spawn, vehicle.rig);
         car.setDoor(0);
         car.cockpit(false);
         car.driverVisible(false);

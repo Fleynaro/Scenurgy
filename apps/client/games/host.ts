@@ -69,6 +69,7 @@ export async function startDrive(
       "vehicleModel",
       "occupants",
       "cityMode",
+      "cityFooting",
       "parkedCars",
       "cityCar",
       "boardingDoor",

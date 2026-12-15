@@ -3,6 +3,7 @@ import type { VehicleChassis } from "../fabrication/chassis";
 import { steeringColumn, seatPorts } from "./boarding";
 import { plateMount } from "./fascia";
 import { glasshouse } from "./cabin";
+import { deck } from "./coachwork";
 import type { Car } from "./mesh";
 import type { GalleryModel, GalleryMotionParent } from "@scenurgy/asset-sdk";
 import type { MechanismOutput } from "@scenurgy/asset-sdk/mechanisms";
@@ -121,10 +122,26 @@ export function carRunningGear(
     // Rotate about the actual column centreline, not the global Z axis.
     steer.push(...hinge([column.part], column.hub, column.axis, 2 * columnLock));
   }
+  // The vehicle crash envelope also covers the air over the bonnet. Walkers
+  // need a different shape. Sample the same glass stations as the body builder
+  // regardless of render detail, then clip the shoulders at each successive
+  // rise. Keep rigid contact after cosmetic dents and omit bolt-on roof trim.
+  const canopy = glasshouse(car);
+  const section = (h: number, top: number) => ({
+    rear: canopy(0, 0, h)[2],
+    front: canopy(0, 1, h)[2],
+    halfWidth: canopy(1, 0.5, h)[0],
+    top,
+  });
   const chassis: VehicleChassis = {
     halfWidth: d.half,
     halfLength: d.nose,
     height: car.p.height,
+    walkDecks: [
+      { rear: -d.nose, front: d.nose, halfWidth: d.half, top: deck(car, 1, 0, 0.5)[1] },
+      section(0.25, canopy(0, 0.5, 0.5)[1]),
+      section(0.85, car.p.height),
+    ],
     maxSteer: limit,
     wheels,
     finishDamage: finishDamage(stock, car),
@@ -151,7 +168,7 @@ export function carRunningGear(
       crushScale: 1.55,
       closures: impactClosures(model.mechanisms, car),
     },
-    seats: seatPorts(car, glasshouse(car), stock, columnLock),
+    seats: seatPorts(car, canopy, stock, columnLock),
   };
   return {
     chassis,

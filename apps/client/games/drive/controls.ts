@@ -1,6 +1,6 @@
 import type { DriveInput } from "./physics-contract";
 
-export type Action = "forward" | "reverse" | "left" | "right" | "brake" | "sprint";
+export type Action = "forward" | "reverse" | "left" | "right" | "brake" | "sprint" | "jump";
 
 const keys = new Map<string, Action>([
   ["KeyW", "forward"],
@@ -21,26 +21,41 @@ const keys = new Map<string, Action>([
 export class Pedals {
   private readonly down = new Set<string>();
   private readonly buttons = new Set<Action>();
+  // A press can begin and end between two solver ticks. Persist the edge,
+  // never the impulse: an airborne press must not survive until touchdown.
+  private jumpKey = false;
+  private jumpTouch = false;
   private readonly sample = { throttle: 0, steering: 0, handbrake: false, brake: 0 };
   /** @param code - Physical keyboard code. @param held - Press or release.
    * @returns Whether the event belongs to the game. */
   key(code: string, held: boolean): boolean {
     if (!keys.has(code)) return false;
+    if (code === "Space" && held && !this.down.has(code)) this.jumpKey = true;
     if (held) this.down.add(code);
     else this.down.delete(code);
     return true;
   }
   /** @param action - Touch button name. @param held - Down or lifted/cancelled. */
   press(action: Action, held: boolean) {
+    if (action === "jump" && held && !this.buttons.has(action)) this.jumpTouch = true;
     if (held) this.buttons.add(action);
     else this.buttons.delete(action);
   }
+  /** @returns One rising edge for the walking controller only. The vehicle
+   * still samples held Space as its handbrake until keyup. */
+  consumeJump() {
+    const jump = this.jumpKey || this.jumpTouch;
+    this.jumpKey = this.jumpTouch = false;
+    return jump;
+  }
   /** Stop accepting stale commands on blur, pauses and respawns. */
   clearKeys() {
+    this.jumpKey = false;
     this.down.clear();
   }
   clear() {
     this.clearKeys();
+    this.jumpTouch = false;
     this.buttons.clear();
   }
   private held(action: Action) {
@@ -91,14 +106,15 @@ export function bindControls(
         actions.paused())
     )
       return;
-    if (pedals.key(e.code, held)) {
+    // Ignore OS repeats even immediately after a mode switch cleared the keys.
+    if ((held && e.repeat && e.code === "Space") || pedals.key(e.code, held)) {
       e.preventDefault();
       return;
     }
     if (!held || e.repeat) return;
     if (e.code === "KeyR") actions.reset();
     else if (e.code === "KeyC") actions.cycleCamera();
-    else if (e.code === "KeyE" && actions.interact) actions.interact();
+    else if ((e.code === "KeyF" || e.code === "KeyE") && actions.interact) actions.interact();
     else return;
     e.preventDefault();
   }

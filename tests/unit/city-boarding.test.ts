@@ -155,3 +155,20 @@ it("approaches from a running pose and mirrors the leading leg for a right-hand 
   expect(at("rightFoot")[1]).toBeGreaterThan(at("leftFoot")[1] + 0.09);
   expect(clip.sample(1).origin[0]).toBeCloseTo(support[0]);
 });
+
+it("folds the knees in flight and blends back to the same gait on a high landing", () => {
+  const { rig } = sedan.actor;
+  const animate = compilePedestrian(rig);
+  const air = animate(0.3, 2.35, 0.4, { vy: 0, clearance: 1.9 });
+  const hover = markers(rig, { origin: [0, 0, 0], yaw: 0, size: 1, door: 0, pose: air });
+  const stand = markers(rig, {
+    origin: [0, 0, 0],
+    yaw: 0,
+    size: 1,
+    door: 0,
+    pose: animate(0, 0, 0),
+  });
+  expect(hover("leftFoot")[1]).toBeGreaterThan(stand("leftFoot")[1] + 0.1);
+  expect(hover("rightFoot")[1]).toBeGreaterThan(stand("rightFoot")[1] + 0.07);
+  expect(animate(1.4, 2.35, 0.72, { vy: -3.5, clearance: 0 })).toEqual(animate(1.4, 2.35, 0.72));
+});

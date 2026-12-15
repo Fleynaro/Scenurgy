@@ -1,8 +1,18 @@
+import type { VehicleChassis } from "@scenurgy/vehicles-pack/motion";
 import type { DriveGround, GroundBlock } from "../drive/contact";
 import { contactReach, type DriveRig, type DriveSpawn } from "../drive/physics-contract";
 
 /** Absolute sole (or parked rig origin) in metres; yaw turns +Z towards +X. */
-export type WalkPose = DriveSpawn;
+export type WalkPose = DriveSpawn & {
+  /** Only present off the street. Keep the underlying deck independent of
+   * vertical motion so the apex cannot switch the player's road to a bridge.
+   * Omitted vy means grounded on a solid. Zero vy can be mid-flight. */
+  readonly elevated?: {
+    readonly ground: number;
+    readonly vy?: number;
+    readonly clearance?: number;
+  };
+};
 export type CarSize = Pick<DriveRig, "halfWidth" | "halfLength" | "height">;
 
 /** Camera-relative axes in [-1,1]. The host owns keyboard handedness. */
@@ -11,11 +21,18 @@ export interface WalkInput {
   readonly forward: number;
   readonly yaw: number;
   readonly running: boolean;
+  /** One rising edge, consumed this tick whether grounded or not. */
+  readonly jump?: boolean;
 }
 
 const radius = 0.31,
   height = 1.85,
-  stepHeight = 0.27;
+  stepHeight = 0.27,
+  footRadius = 0.09,
+  // Arcade calibration in metres and seconds. Apex v²/(2g) = 2 m;
+  // enough for a saloon roof with one second of street-to-street airtime.
+  jumpSpeed = 8,
+  gravity = 16;
 const footSamples = [
   [-0.16, 0],
   [0.16, 0],
@@ -37,6 +54,28 @@ export function parkedBlock(id: string, pose: WalkPose, size: CarSize): GroundBl
     halfWidth: size.halfWidth,
     halfLength: size.halfLength,
   };
+}
+
+/** @param car - Full stationary vehicle collider. @param rig - Provider contacts.
+ * @returns Nested pedestrian supports in absolute metres, calculated on park
+ * rather than by picking render triangles at each simulation step. */
+export function walkingDecks(
+  car: GroundBlock,
+  rig: Pick<VehicleChassis, "walkDecks">,
+): GroundBlock[] {
+  if (!rig.walkDecks?.length) return [car];
+  return rig.walkDecks.map(({ rear, front, halfWidth, top }, index) => {
+    const centre = (rear + front) / 2;
+    return {
+      ...car,
+      id: `${car.id}:${index}`,
+      x: car.x + centre * Math.sin(car.yaw),
+      z: car.z + centre * Math.cos(car.yaw),
+      yMax: car.yMin + top,
+      halfWidth,
+      halfLength: (front - rear) / 2,
+    };
+  });
 }
 
 /** @param ground - Currently committed foreground. @param at - Previous deck reference.
@@ -96,6 +135,15 @@ function sweep(
     );
     if (leave <= 0 || enter > leave || enter > 1 || (first && first.t <= enter)) return;
     if (enter < 0) {
+      // When walking off a roof the shoulders still overlap its expanded
+      // slab after the feet clear the edge. Permit parallel or outward travel
+      // on the exposed side, never a static fit or a move through the wall.
+      if (
+        (vx || vz) &&
+        ((Math.abs(x) >= box.halfWidth + footRadius && x * vx >= -1e-12) ||
+          (Math.abs(z) >= box.halfLength + footRadius && z * vz >= -1e-12))
+      )
+        return;
       first = { t: 0, nx: 0, nz: 0 };
       return;
     }
@@ -122,6 +170,81 @@ export function standAt(
   return p && !sweep(ground, p, p, parked) ? p : undefined;
 }
 
+/** @param ground - Active road deck. @param from - Sole after the last sweep.
+ * @param dx - Global X step. @param dz - Global Z step.
+ * @returns Laterally displaced soles. Never enter water, a gap or unreleased
+ * terrain, even in the air. Terrain and block elevations are not interchangeable. */
+function lateral(
+  ground: DriveGround,
+  from: WalkPose,
+  dx: number,
+  dz: number,
+): WalkPose | undefined {
+  const { x, y, z, yaw, elevated } = from;
+  const p = support(ground, { x: x + dx, y: elevated?.ground ?? y, z: z + dz, yaw });
+  if (!p || !elevated) return p;
+  return { ...p, y: Math.max(y, p.y), elevated: { ...elevated, ground: p.y } };
+}
+
+/** @param ground - Same indexed solids used by the car controller.
+ * @param pose - Sole after horizontal travel. @param jump - One takeoff edge.
+ * @param dt - Physics seconds. @param parked - Fixed local vehicle supports.
+ * @returns Swept vertical contacts, including narrow props, platforms and
+ * their undersides. Re-evaluate a raised support even at zero input: walking
+ * off the edge or losing a prop must start a fall without another key. */
+function vertical(
+  ground: DriveGround,
+  pose: WalkPose,
+  jump: boolean,
+  dt: number,
+  parked: readonly GroundBlock[],
+): WalkPose {
+  const { x, y, z, yaw, elevated } = pose;
+  if (!elevated && !jump) return pose;
+  const road = elevated?.ground ?? y;
+  let floor = road,
+    ceiling = Infinity;
+  const visit = (box: GroundBlock) => {
+    const above = box.yMin >= y + height;
+    if (!above && (box.yMax > y + 0.02 || box.yMax <= floor)) return;
+    const c = Math.cos(box.yaw),
+      s = Math.sin(box.yaw);
+    // A shoulder near a low overhang hits it, but a shoulder brushing the
+    // edge of a bonnet isn't enough to hold the player in the air.
+    const r = above ? radius : footRadius;
+    if (
+      Math.abs((x - box.x) * c - (z - box.z) * s) >= box.halfWidth + r ||
+      Math.abs((x - box.x) * s + (z - box.z) * c) >= box.halfLength + r
+    )
+      return;
+    if (above) ceiling = Math.min(ceiling, box.yMin - height);
+    else floor = box.yMax;
+  };
+  ground.nearby(x, z, Math.SQRT2 * radius, visit);
+  for (const car of parked) visit(car);
+  const grounded = elevated?.vy === undefined && y <= floor + 1e-6;
+  const vy = jump && grounded ? jumpSpeed : (elevated?.vy ?? 0);
+  // Integrate constant gravity exactly over this step and clamp to the
+  // first crossed plane. Zeroing upward velocity allows an immediate fall.
+  const next = y + (vy - 0.5 * gravity * dt) * dt;
+  if (next <= floor)
+    return floor > road
+      ? { x, y: floor, z, yaw, elevated: { ground: road } }
+      : { x, y: road, z, yaw };
+  const sole = Math.min(next, ceiling);
+  return {
+    x,
+    y: sole,
+    z,
+    yaw,
+    elevated: {
+      ground: road,
+      vy: next >= ceiling ? 0 : vy - gravity * dt,
+      clearance: sole - floor,
+    },
+  };
+}
+
 /** @param ground - Same committed surface used by the vehicle.
  * @param pose - Previous feet, not interpolated render state. @param input - Camera axes.
  * @param dt - One fixed simulation step in seconds (at most one second).
@@ -134,26 +257,37 @@ export function stepWalk(
   input: WalkInput,
   dt: number,
   parked: readonly GroundBlock[] = [],
-): WalkPose & { speed: number; blocked: boolean } {
+): WalkPose & { speed: number; blocked: boolean; waiting?: boolean } {
   const { forward, right, yaw } = input;
   const magnitude = Math.hypot(forward, right);
   if (!(dt > 0 && dt <= 1 && Number.isFinite(magnitude + yaw)))
     return { ...pose, speed: 0, blocked: true };
-  if (!magnitude) return { ...pose, speed: 0, blocked: false };
-  const heading = yaw + Math.atan2(right, forward);
-  const distance = Math.min(1, magnitude) * (input.running ? 5.4 : 1.65) * dt;
-  // Collision is continuous. Only terrain height needs subdivision, to
-  // distinguish a kerb from walking off a bridge even on a coarse fixed clock.
-  const count = Math.ceil(distance / 0.14);
+  if (!magnitude && !input.jump && !pose.elevated)
+    return { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, speed: 0, blocked: false };
+  const heading = magnitude ? yaw + Math.atan2(right, forward) : pose.yaw;
+  const stride = input.running ? 5.4 : 1.65;
+  // Preserve the fixed 120 Hz solver's ordering for coarser callers in
+  // flight. Grounded horizontal sweeps only subdivide to distinguish kerbs.
+  const count =
+    pose.elevated || input.jump
+      ? Math.ceil(dt * 120)
+      : Math.max(1, Math.ceil((stride * dt) / 0.14));
+  const tick = dt / count;
   let at = pose,
+    waiting = false,
     blocked = false;
   for (let i = 0; i < count; i++) {
-    let dx = (Math.sin(heading) * distance) / count,
-      dz = (Math.cos(heading) * distance) / count;
-    for (let pass = 0; pass < 2; pass++) {
-      const next = support(ground, { x: at.x + dx, y: at.y, z: at.z + dz, yaw: at.yaw });
+    const jumping = i === 0 && input.jump === true;
+    // Carry a little forward motion on a walking takeoff. A running leap
+    // keeps its higher speed; neither forces motion without a direction.
+    const air = jumping || at.elevated?.vy !== undefined;
+    const distance = Math.min(1, magnitude) * (air ? Math.max(stride, 2.35) : stride) * tick;
+    let dx = Math.sin(heading) * distance,
+      dz = Math.cos(heading) * distance;
+    for (let pass = 0; distance && pass < 2; pass++) {
+      const next = lateral(ground, at, dx, dz);
       if (!next) {
-        blocked = true;
+        waiting = blocked = true;
         break;
       }
       const hit = sweep(ground, at, next, parked);
@@ -165,7 +299,7 @@ export function stepWalk(
       // Stop a fraction short of the slab so a tangential follow-up
       // cannot begin embedded. Recheck the slide against a second wall.
       const t = Math.max(0, hit.t - 0.0001);
-      const safe = support(ground, { x: at.x + t * dx, y: at.y, z: at.z + t * dz, yaw: at.yaw });
+      const safe = lateral(ground, at, t * dx, t * dz);
       if (!safe) break;
       at = safe;
       const closing = dx * hit.nx + dz * hit.nz;
@@ -174,6 +308,7 @@ export function stepWalk(
       dz = (dz - hit.nz * closing) * (1 - t);
       if (Math.hypot(dx, dz) < 1e-7) break;
     }
+    at = vertical(ground, at, jumping, tick, parked);
   }
   const turn = Math.atan2(Math.sin(heading - pose.yaw), Math.cos(heading - pose.yaw));
   return {
@@ -181,6 +316,8 @@ export function stepWalk(
     y: at.y,
     z: at.z,
     yaw: pose.yaw + Math.max(-dt * 12, Math.min(dt * 12, turn)),
+    ...(at.elevated && { elevated: at.elevated }),
+    ...(waiting && !at.elevated && { waiting: true }),
     speed: Math.hypot(at.x - pose.x, at.z - pose.z) / dt,
     blocked,
   };

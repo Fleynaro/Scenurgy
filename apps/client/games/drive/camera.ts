@@ -5,11 +5,13 @@ import type { DrivePose, DriveRig } from "./physics-contract";
 import type { Vec2 } from "@scenurgy/contracts";
 
 const modes = ["Chase", "Hood", "Overhead", "Cockpit"] as const;
+// Stay just off the world-up singularity: looking along a vertical ray
+// otherwise loses the yaw needed to walk or orbit without a 180° flip.
+const pitchLimit = (88 * Math.PI) / 180;
 
 /** A short swept camera boom, clipped in the same coordinates as the
  * wheels. No per-frame Babylon triangle picks across the whole city. */
 export class DriveCamera {
-  private readonly target = new Vector3();
   private range = 0;
   private mode: 0 | 1 | 2 | 3 = 0;
   private readonly eye?: Vector3;
@@ -49,10 +51,30 @@ export class DriveCamera {
         : this.mode === 1
           ? Math.max(-1.42, Math.min(1.42, angle))
           : Math.atan2(Math.sin(angle), Math.cos(angle));
-    const low = this.mode === 3 ? -1.22 : this.mode === 1 ? -0.8 : this.mode === 2 ? -1.2 : -0.43;
-    const high = this.mode === 3 ? 0.85 : this.mode === 1 ? 0.62 : this.mode === 2 ? 0.17 : 1.09;
-    this.tilt = Math.max(low, Math.min(high, this.tilt + dy * 2.3));
+    // Clamp the resulting sight line, not the input offset: the same
+    // motion starts at different angles on foot, in a truck or overhead.
+    this.tilt += dy * 2.3;
     this.delay = 1.25;
+  }
+  /** @param rest - Neutral depression in radians, positive towards the ground.
+   * @returns The requested pitch, local to the chassis only in Cockpit.
+   * Discard excess motion at the pole so a single reverse pixel works. */
+  private pitch(rest: number) {
+    this.tilt = Math.max(-pitchLimit - rest, Math.min(pitchLimit - rest, this.tilt));
+    return rest + this.tilt;
+  }
+
+  /** @param yaw - Planar heading in radians, +Z towards +X.
+   * @param pitch - Down-positive inclination. Set angles directly: at a
+   * side view Babylon setTarget can nudge a collision-tested camera along Z
+   * when the target has the same Z, skewing nearly vertical rays. */
+  private look(yaw: number, pitch: number) {
+    // TargetCamera declares a non-null quaternion but defaults to Euler
+    // rotation until a caller such as Cockpit actually supplies one.
+    const rotation = this.camera.rotationQuaternion;
+    if (rotation instanceof Quaternion)
+      Quaternion.RotationYawPitchRollToRef(yaw, pitch, 0, rotation);
+    else this.camera.rotation.set(pitch, yaw, 0);
   }
   /** @param delta - Log-distance change; positive moves out. */
   zoom(delta: number) {
@@ -175,7 +197,7 @@ export class DriveCamera {
       Quaternion.RotationYawPitchRollToRef(p.yaw, p.pitch, p.roll ?? 0, this.chassis);
       this.eye.rotateByQuaternionToRef(this.chassis, camera.position);
       camera.position.addInPlaceFromFloats(localX, p.y, localZ);
-      Quaternion.RotationYawPitchRollToRef(this.bearing, 0.34 + this.tilt, 0, this.gaze);
+      Quaternion.RotationYawPitchRollToRef(this.bearing, this.pitch(0.34), 0, this.gaze);
       this.chassis.multiplyToRef(this.gaze, this.orientation);
       camera.fov = Math.min(1.86, Math.PI * 0.5 * this.magnification);
     } else if (hood) {
@@ -185,13 +207,7 @@ export class DriveCamera {
         p.y + h * 0.97 + 0.15 - l * 0.76 * Math.sin(p.pitch) + this.kick,
         localZ + fwZ * l * 0.76,
       );
-      this.target
-        .copyFrom(camera.position)
-        .addInPlaceFromFloats(
-          viewX * 12,
-          -12 * Math.tan(Math.max(-1.25, Math.min(1.25, 0.124 + p.pitch + this.tilt))),
-          viewZ * 12,
-        );
+      this.look(angle, this.pitch(Math.max(-pitchLimit, Math.min(pitchLimit, 0.124 + p.pitch))));
     } else {
       this.x = p.x;
       this.y = p.y + h * 0.88;
@@ -199,7 +215,11 @@ export class DriveCamera {
       const base = high ? carSpan * 1.55 : carSpan * 3.12 + Math.min(2, Math.abs(p.speed) * 0.048),
         lift = high ? carSpan * 6.4 : h * 0.8 + carSpan * 0.53,
         distance = Math.hypot(base, lift) * this.magnification,
-        elevation = Math.max(-0.075, Math.min(1.5, Math.atan2(lift, base) + this.tilt)),
+        rest = Math.atan2(lift, base),
+        pitch = this.pitch(rest),
+        // The boom may only dip slightly below the pivot. The gaze keeps
+        // rotating even when the eye must stay above the street or a roof.
+        elevation = Math.max(-0.075, pitch),
         back = distance * Math.cos(elevation);
       this.dx = -viewX * back;
       this.dz = -viewZ * back;
@@ -228,10 +248,14 @@ export class DriveCamera {
         Math.max(y, p.y + 0.56 + (h + 0.12) * roof),
         localZ + this.dz * reach,
       );
-      const look = high ? carSpan * 0.92 : carSpan * 0.28;
-      this.target.set(localX + viewX * look, p.y + h * 0.58, localZ + viewZ * look);
+      // At rest retain the exact lead point, even with a shortened arm.
+      // Fade only its framing correction as we turn towards either pole;
+      // a nearby wall must not force a skyward gaze back onto the car.
+      const lead = high ? carSpan * 0.92 : carSpan * 0.28,
+        centered = Math.atan2(camera.position.y - (p.y + h * 0.58), back * reach + lead),
+        travel = Math.abs(this.tilt) / (pitchLimit - Math.sign(this.tilt) * rest);
+      this.look(angle, pitch + (centered - elevation) * (1 - travel));
     }
-    if (this.mode !== 3) camera.setTarget(this.target);
     // Input can run ahead of a saturated renderer. Publish the submitted
     // viewpoint, not a pointer command which has never reached Babylon.
     this.presented[0] = this.bearing;

@@ -60,7 +60,36 @@ function stance(rig: AssetRig) {
   };
 }
 
-type Stride = (distance: number, speed: number, seconds: number) => Pose;
+interface AirPose {
+  /** Vertical velocity in m/s; missing while on the street or a roof. */
+  readonly vy?: number;
+  /** Metres to the closest support beneath the soles. */
+  readonly clearance?: number;
+}
+type Stride = (distance: number, speed: number, seconds: number, air?: AirPose) => Pose;
+
+/** @param rig - Real performer. @param landing - Open the legs for contact.
+ * @returns A weightless FK palette. The walker owns global Y: unlike a
+ * scripted stunt, an interrupted jump can land on any supported height. */
+function airborne(rig: AssetRig, landing: boolean): Pose {
+  const flight = stance(rig)(0);
+  const rotations = flight.rotations.slice();
+  for (const [i, { id }] of rig.joints.entries()) {
+    const left = id.startsWith("left");
+    if (id.endsWith("Thigh")) rotations[i] = euler([landing ? -0.27 : left ? -0.92 : -0.49, 0, 0]);
+    else if (id.endsWith("Shin")) rotations[i] = euler([landing ? 0.55 : left ? 1.32 : 1.13, 0, 0]);
+    else if (id.endsWith("Foot")) rotations[i] = euler([landing ? -0.28 : -0.23, 0, 0]);
+    else if (id.endsWith("UpperArm"))
+      rotations[i] = euler([
+        landing ? 0.18 : left ? 0.46 : -0.8,
+        0,
+        (left ? 1 : -1) * (landing ? 0.63 : 0.28),
+      ]);
+    else if (id.endsWith("Forearm")) rotations[i] = euler([landing ? -0.35 : -0.88, 0, 0]);
+    else if (id === "spine") rotations[i] = euler([landing ? 0.07 : 0.19, 0, 0]);
+  }
+  return { ...flight, rotations };
+}
 // Cloned parked cars share one performer. Reuse its solved cycles when a
 // handle is a few steps away, without retaining a retired scene's geometry.
 const pedestrians = new WeakMap<AssetRig, Stride>();
@@ -123,8 +152,18 @@ export function compilePedestrian(rig: AssetRig): Stride {
         ? walking
         : blend(idle(seconds), walking, move);
   };
-  pedestrians.set(rig, sample);
-  return sample;
+  const takeoff = airborne(rig, false),
+    landing = airborne(rig, true);
+  const animate: Stride = (distance, speed, seconds, air) => {
+    if (air?.vy === undefined) return sample(distance, speed, seconds);
+    // Use measured clearance rather than a fixed-duration timer; a roof
+    // can interrupt the descent much sooner than a street-level landing.
+    const weight = ease(air.clearance ?? 0, 0, 0.44);
+    const pose = blend(takeoff, landing, ease(-air.vy, 0, 3.3));
+    return weight === 1 ? pose : blend(sample(distance, speed, seconds), pose, weight);
+  };
+  pedestrians.set(rig, animate);
+  return animate;
 }
 
 /** Door metadata uses the live hinge's full excursion, not damage's partial stroke. */

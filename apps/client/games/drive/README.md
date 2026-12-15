@@ -27,6 +27,10 @@ uses the seated driver's actual eye midpoint. Only that driver's head
 is hidden in this view. Hands, steering wheel and passengers stay in the
 same scene. A vehicle without an eye binding skips this mode. Hood is a
 separate camera above the nose. Chase and Overhead orbit through 360°.
+Move up to look at the sky or down at the ground, also on foot in City
+sandbox. The gaze stops 2° short of vertical to preserve heading (relative
+to the chassis in Cockpit). The camera arm stops above the street while
+the gaze continues upward; the subject can leave the frame deliberately.
 Use **Ctrl** + vertical left drag, **+ / −** or the wheel to zoom.
 **Home** recenters only the camera.
 
@@ -40,7 +44,9 @@ The [browser check](../../../../tests/browser/drive-camera.spec.ts) covers
 drag, wheel-free zoom, switching while focused and pause during a moving orbit.
 
 The [pointer-lock check](../../../../tests/browser/drive-eye.spec.ts) covers
-relative motion, the cockpit, browser unlock and resume on desktop Chromium.
+relative motion, skyward look, the cockpit, browser unlock and resume on desktop
+Chromium. [Pitch regressions](../../../../tests/unit/drive-pitch.test.ts)
+measure the actual Babylon view direction, ground clearance and heading.
 
 ## Frame budget
 

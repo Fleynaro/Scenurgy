@@ -50,6 +50,15 @@ export interface VehicleChassis {
   readonly halfWidth: number;
   readonly halfLength: number;
   readonly height: number;
+  /** Optional pedestrian bearing stock, in chassis metres. Each horizontal
+   * slab spans [rear,front] along Z, ±halfWidth on X, from the origin to
+   * its top. Separate from the outer contact shape used by road traffic. */
+  readonly walkDecks?: readonly {
+    readonly rear: number;
+    readonly front: number;
+    readonly halfWidth: number;
+    readonly top: number;
+  }[];
   /** Maximum front wheel angle from straight ahead, in radians. */
   readonly maxSteer: number;
   /** Present only on two-wheel inline rigs. Positive lean limit in radians. */

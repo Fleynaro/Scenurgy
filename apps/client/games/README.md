@@ -176,9 +176,11 @@ than overlapping obstacles. It starts with Standard materials and adaptive
 resolution to keep the initial city view responsive. HD is available in Pause → Graphics.
 
 Use **WASD** or the arrows to walk, **Shift** to run, and mouse look or drag
-to aim the camera. Approach the driver-side door and press **E**. The
+to aim the camera. **Space** (or **Jump** on touch) jumps once per press.
+Hold a direction to land on parked cars or low props; walk off to drop back
+to the street. Approach the driver-side door on foot and press **F**. The
 character opens it, turns and sits before the driving controls activate.
-Stop and press **E** again to leave. If a wall, a neighbouring car or a
+While driving **Space** is the handbrake. Stop and press **F** again to leave. If a wall, a neighbouring car or a
 drop blocks the door, move the car before exiting. Press **R** to reset
 the local group. The standard Test drive and its other vehicle classes
 are unchanged.
@@ -187,3 +189,6 @@ Stopped cars stay where you leave them, with separate driving state and
 visible damage. The one active car uses the existing Havok suspension
 and controls; the others act as stationary obstacles, not simulated
 traffic. There is no traffic AI, citywide vehicle placement or multiplayer.
+
+[City movement](city/README.md) describes the contact approximation, entry
+requirements and regression tests.
