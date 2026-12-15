@@ -40,6 +40,43 @@ const outdoor = new Set([
   "public-paving",
 ]);
 
+function lightHost(i: Instance): boolean {
+  return i.classId === "masonry-house" || i.classId === "masonry-loggia";
+}
+
+/** Automatic lamps are children of a marked native house or loggia.
+ * Allow no unrelated light, and keep the entrance and arcade clear. */
+function mountedMasonryLight(lamp: Instance, host: Instance | undefined): boolean {
+  if (
+    !host ||
+    host.providerId !== "buildings.masonry-town" ||
+    host.context?.era !== "medieval" ||
+    lamp.classId !== "wall-oil-lantern" ||
+    lamp.providerId !== "indoor-props.period-light" ||
+    lamp.context?.era !== "medieval" ||
+    lamp.params?.lightMode !== "auto" ||
+    lamp.source !== host.source ||
+    Math.abs(lamp.yaw - host.yaw) >= 0.0001 ||
+    Math.abs(lamp.at.y - host.at.y) >= 0.0001
+  )
+    return false;
+  const access = masonryAccess(host.params ?? {});
+  if (!access?.entrance) return false;
+  const { entrance } = access;
+  const local = relative(host.at, host.yaw, lamp.at);
+  if (Math.abs(local.z - entrance.z) > 0.0751) return false;
+  const lateral = Math.abs(local.x - entrance.x);
+  return host.classId === "masonry-loggia"
+    ? lateral >= access.routeWidth * 0.5 + 0.1299 &&
+        lateral <= access.routeWidth * 0.5 + 0.4701 &&
+        access.blocks.some(
+          (bearing) =>
+            Math.abs(bearing.x - local.x) < 0.0001 &&
+            Math.abs(bearing.z + bearing.depth * 0.5 - entrance.z) < 0.001,
+        )
+    : lateral >= 1.4399 && lateral <= 2.1701;
+}
+
 /** @param site - Native base frame, positive Z downhill.
  * @param items - Two signed owners. Include every visible obstruction, not
  * just the provider's nominal rectangles. Prepare a small ray bucket for
@@ -197,11 +234,16 @@ for (const seed of [342, 425])
           native.push(...result.instances);
           const leases = stock(result.instances);
           expect(leases.length).toBeGreaterThan(12);
-          expect(
-            result.instances
-              .filter((i) => !outdoor.has(i.classId) && !leases.includes(i))
-              .map((i) => i.classId),
-          ).toEqual([]);
+          const mounts = new Map(
+            leases.filter(lightHost).map((host) => [JSON.stringify(["period-light", host.id]), host]),
+          );
+          const unexpected = [];
+          for (const item of result.instances) {
+            if (outdoor.has(item.classId) || leases.includes(item)) continue;
+            if (mountedMasonryLight(item, mounts.get(item.id))) mounts.delete(item.id);
+            else unexpected.push([item.classId, item.providerId, item.id]);
+          }
+          expect(unexpected).toEqual([]);
           const rough = await run.page({ page, lod: 2 });
           expect(rough.issues).toEqual([]);
           far.push(...rough.instances);

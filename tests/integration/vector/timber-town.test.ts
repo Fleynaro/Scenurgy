@@ -75,6 +75,32 @@ const period = (i: Instance) => i.classId === "merchant-house" || i.classId === 
 const stock = (items: readonly Instance[]) =>
   items.filter((i) => period(i) || i.classId === "market-stall");
 
+/** The signed page owns a lamp through its wall host, not through a
+ * second claim at the fixture pivot. Do not admit arbitrary lighting. */
+function mountedTimberLight(lamp: Instance, host: Instance | undefined): boolean {
+  if (
+    !host ||
+    host.providerId !== "buildings.merchant" ||
+    host.context?.era !== "medieval" ||
+    lamp.classId !== "wall-oil-lantern" ||
+    lamp.providerId !== "indoor-props.period-light" ||
+    lamp.context?.era !== "medieval" ||
+    lamp.params?.lightMode !== "auto" ||
+    lamp.source !== host.source
+  )
+    return false;
+  const door = timberAccess(host.params ?? {})?.door;
+  if (!door) return false;
+  const site = relative(host.at, host.yaw, lamp.at);
+  return (
+    Math.abs(lamp.at.y - host.at.y) < 0.0001 &&
+    Math.abs(lamp.yaw - host.yaw) < 0.0001 &&
+    Math.abs(site.z - door.z) <= 0.0751 &&
+    Math.abs(site.x - door.x) >= 1.1799 &&
+    Math.abs(site.x - door.x) <= 2.1801
+  );
+}
+
 /** @param items - Actual Near page, not a synthetic lot candidate.
  * @returns Count of doors on complete, locally retained stretches.
  * A road within ten metres behind the house must not satisfy this check:
@@ -300,9 +326,16 @@ for (const seed of [1877, 4247])
             "stock-trough",
             "public-paving",
           ]);
-          expect(
-            result.instances.map((i) => i.classId).filter((id) => !legitimate.has(id)),
-          ).toEqual([]);
+          const mounts = new Map(
+            leases.filter(period).map((host) => [JSON.stringify(["period-light", host.id]), host]),
+          );
+          const unexpected = [];
+          for (const item of result.instances) {
+            if (legitimate.has(item.classId)) continue;
+            if (mountedTimberLight(item, mounts.get(item.id))) mounts.delete(item.id);
+            else unexpected.push([item.classId, item.providerId, item.id]);
+          }
+          expect(unexpected).toEqual([]);
           if (page === start) {
             expect(gardenPassages(result.instances)).toBeGreaterThan(0);
             expect(checkGuildRoutes(result.instances)).toBeGreaterThanOrEqual(10);
