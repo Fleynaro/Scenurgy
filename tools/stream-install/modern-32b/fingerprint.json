@@ -1,0 +1,270 @@
+{
+  "pin": "32b801df28fbd08f29b1a19fa1215463cb140627",
+  "tree": "513a0818c110e50699aa0ea98fe71090d4029a5d",
+  "seed": 909,
+  "mode": "Mid/Single/no-horizon",
+  "workers": 2,
+  "identical": true,
+  "bundles": {
+    "A": {
+      "js/flight.mjs": "9d93df4d018970123fc16fcb920a7a60113588daf742f22320072025a4710213",
+      "js/worker.mjs": "84841d005295e9cbb93f89101a1f896a93d6326caa08e6b808357e29c313da51"
+    },
+    "B": {
+      "js/flight.mjs": "9d93df4d018970123fc16fcb920a7a60113588daf742f22320072025a4710213",
+      "js/worker.mjs": "7aa5360bd9f5cd633ab86cb9e4cbbd7431519325ff1408bbd57f2d21ec7aa46b"
+    }
+  },
+  "windows": [
+    {
+      "center": {
+        "x": -2,
+        "z": 0
+      },
+      "cover": {
+        "min": {
+          "x": -256,
+          "z": 0
+        },
+        "max": {
+          "x": -128,
+          "z": 128
+        }
+      },
+      "bytes": 6307384,
+      "instances": 361,
+      "fingerprint": "ffb7ba1fc9c7bd04d4d52814acfd874831b75be3c9ef914d17dd1687de3ed552",
+      "centralBytes": 4005308,
+      "claims": [
+        {
+          "key": "-3:-1",
+          "bytes": 127346,
+          "instances": 1
+        },
+        {
+          "key": "-3:0",
+          "bytes": 439820,
+          "instances": 4
+        },
+        {
+          "key": "-3:1",
+          "bytes": 104040,
+          "instances": 1
+        },
+        {
+          "key": "-2:-1",
+          "bytes": 831308,
+          "instances": 6
+        },
+        {
+          "key": "-1:-1",
+          "bytes": 139074,
+          "instances": 1
+        },
+        {
+          "key": "-1:0",
+          "bytes": 660488,
+          "instances": 5
+        }
+      ]
+    },
+    {
+      "center": {
+        "x": -1,
+        "z": 0
+      },
+      "cover": {
+        "min": {
+          "x": -128,
+          "z": 0
+        },
+        "max": {
+          "x": 0,
+          "z": 128
+        }
+      },
+      "bytes": 8160486,
+      "instances": 311,
+      "fingerprint": "1e78daa1c0b830912d1725a2a67ab304c33ead5ef59b1bdcbd3adba51c800dc1",
+      "centralBytes": 6305122,
+      "claims": [
+        {
+          "key": "-2:0",
+          "bytes": 529926,
+          "instances": 4
+        },
+        {
+          "key": "-1:-1",
+          "bytes": 139074,
+          "instances": 1
+        },
+        {
+          "key": "-1:1",
+          "bytes": 56082,
+          "instances": 1
+        },
+        {
+          "key": "0:-1",
+          "bytes": 600,
+          "instances": 0
+        },
+        {
+          "key": "0:0",
+          "bytes": 1129486,
+          "instances": 8
+        }
+      ]
+    },
+    {
+      "center": {
+        "x": 0,
+        "z": 0
+      },
+      "cover": {
+        "min": {
+          "x": 0,
+          "z": 0
+        },
+        "max": {
+          "x": 128,
+          "z": 128
+        }
+      },
+      "bytes": 10916344,
+      "instances": 168,
+      "fingerprint": "1af4bf157bc9aaa14dfae30ae0ce162723963a9a6ab020b01907c5f379cfc848",
+      "centralBytes": 7767790,
+      "claims": [
+        {
+          "key": "-1:0",
+          "bytes": 817328,
+          "instances": 5
+        },
+        {
+          "key": "0:-1",
+          "bytes": 463748,
+          "instances": 3
+        },
+        {
+          "key": "0:1",
+          "bytes": 528900,
+          "instances": 4
+        },
+        {
+          "key": "1:-1",
+          "bytes": 600,
+          "instances": 0
+        },
+        {
+          "key": "1:0",
+          "bytes": 1052214,
+          "instances": 8
+        },
+        {
+          "key": "1:1",
+          "bytes": 285568,
+          "instances": 2
+        }
+      ]
+    },
+    {
+      "center": {
+        "x": 0,
+        "z": -1
+      },
+      "cover": {
+        "min": {
+          "x": 0,
+          "z": -128
+        },
+        "max": {
+          "x": 128,
+          "z": 0
+        }
+      },
+      "bytes": 7981722,
+      "instances": 204,
+      "fingerprint": "6cfa44e042a19e2db41798a3ca37fc3c7e2c0543d147d596bf2cf2e8a44d108c",
+      "centralBytes": 5194316,
+      "claims": [
+        {
+          "key": "-1:-1",
+          "bytes": 739704,
+          "instances": 6
+        },
+        {
+          "key": "0:-2",
+          "bytes": 1146348,
+          "instances": 7
+        },
+        {
+          "key": "0:0",
+          "bytes": 643354,
+          "instances": 5
+        },
+        {
+          "key": "1:-1",
+          "bytes": 257204,
+          "instances": 2
+        },
+        {
+          "key": "1:0",
+          "bytes": 600,
+          "instances": 0
+        }
+      ]
+    },
+    {
+      "center": {
+        "x": 1,
+        "z": -1
+      },
+      "cover": {
+        "min": {
+          "x": 128,
+          "z": -128
+        },
+        "max": {
+          "x": 256,
+          "z": 0
+        }
+      },
+      "bytes": 9583568,
+      "instances": 164,
+      "fingerprint": "d5a6d716d7309199ab75eb33eec443e6c2737405bc132ccb2dada8a4587822df",
+      "centralBytes": 6432320,
+      "claims": [
+        {
+          "key": "0:-1",
+          "bytes": 158636,
+          "instances": 1
+        },
+        {
+          "key": "1:-2",
+          "bytes": 963536,
+          "instances": 6
+        },
+        {
+          "key": "1:0",
+          "bytes": 1147768,
+          "instances": 6
+        },
+        {
+          "key": "2:-2",
+          "bytes": 600,
+          "instances": 0
+        },
+        {
+          "key": "2:-1",
+          "bytes": 714596,
+          "instances": 8
+        },
+        {
+          "key": "2:0",
+          "bytes": 165916,
+          "instances": 1
+        }
+      ]
+    }
+  ]
+}

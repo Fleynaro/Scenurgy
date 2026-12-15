@@ -1,0 +1,662 @@
+{
+  "pin": "32b801df28fbd08f29b1a19fa1215463cb140627",
+  "tree": "513a0818c110e50699aa0ea98fe71090d4029a5d",
+  "mode": "smoke",
+  "scenario": {
+    "scenario": {
+      "name": "Hillside homes",
+      "x": "-2",
+      "z": "0",
+      "lod": "1",
+      "horizon": "0",
+      "radius": "0",
+      "count": 4
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "chromium": "134.0.6998.35",
+    "processes": {
+      "browser": 1,
+      "zygote": 2,
+      "network.mojom.networkservice": 1,
+      "gpu": 1,
+      "renderer": 1
+    },
+    "start": [
+      "-2:0",
+      "-186.2400,73.8283,84.4800",
+      "-0.081015,-0.954181,-0.288055",
+      900,
+      409
+    ],
+    "windows": [
+      {
+        "page": [
+          -2,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 6307384,
+        "workers": 2,
+        "triangles": 96525,
+        "classes": {
+          "grass": 282,
+          "shrub": 10,
+          "street-light": 5,
+          "house": 5,
+          "fence": 10,
+          "tree": 18,
+          "public-paving": 10,
+          "park-table": 1,
+          "road": 9,
+          "traffic-sign": 5,
+          "junction": 5,
+          "terrain": 1
+        },
+        "yards": 9,
+        "hash": 465427824
+      },
+      {
+        "page": [
+          -1,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 8160486,
+        "workers": 2,
+        "triangles": 146861,
+        "classes": {
+          "grass": 203,
+          "shrub": 7,
+          "park-table": 7,
+          "tree": 31,
+          "house": 11,
+          "fence": 20,
+          "street-light": 6,
+          "public-paving": 14,
+          "road": 5,
+          "traffic-sign": 4,
+          "junction": 2,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 356442862
+      },
+      {
+        "page": [
+          0,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 10916344,
+        "workers": 2,
+        "triangles": 167450,
+        "classes": {
+          "grass": 48,
+          "house": 15,
+          "park-table": 5,
+          "fence": 21,
+          "tree": 26,
+          "street-light": 9,
+          "public-paving": 19,
+          "shrub": 6,
+          "road": 9,
+          "traffic-sign": 3,
+          "traffic-signal": 2,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 19,
+        "hash": 785209493
+      },
+      {
+        "page": [
+          0,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 7981722,
+        "workers": 2,
+        "triangles": 105583,
+        "classes": {
+          "grass": 126,
+          "shrub": 6,
+          "house": 11,
+          "tree": 20,
+          "street-light": 4,
+          "public-paving": 14,
+          "park-table": 2,
+          "fence": 5,
+          "road": 7,
+          "traffic-signal": 2,
+          "traffic-sign": 3,
+          "junction": 3,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 1896048584
+      },
+      {
+        "page": [
+          1,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 9583568,
+        "workers": 2,
+        "triangles": 141745,
+        "classes": {
+          "grass": 50,
+          "shrub": 14,
+          "house": 13,
+          "fence": 16,
+          "tree": 26,
+          "street-light": 10,
+          "public-paving": 18,
+          "park-table": 2,
+          "road": 7,
+          "traffic-sign": 3,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 15,
+        "hash": 946936840
+      }
+    ],
+    "fenceViews": [
+      [
+        -128,
+        73.8283,
+        68.1
+      ],
+      [
+        0,
+        73.8283,
+        32.1
+      ],
+      [
+        114.1333,
+        73.8283,
+        0
+      ],
+      [
+        128,
+        73.8283,
+        -3.9
+      ]
+    ],
+    "fixedView": [
+      "1:-1",
+      900,
+      434,
+      "2f6025a4abb33ed3d2b154ed3f9738eac6959d31976a28806aaac17119fb8199"
+    ]
+  },
+  "claims": [
+    {
+      "id": 1,
+      "epoch": 1,
+      "crop": false,
+      "page": [
+        -2,
+        0
+      ],
+      "instances": 343
+    },
+    {
+      "id": 2,
+      "epoch": 1,
+      "crop": true,
+      "page": [
+        -3,
+        -1
+      ],
+      "instances": 1
+    },
+    {
+      "id": 3,
+      "epoch": 1,
+      "crop": true,
+      "page": [
+        -3,
+        0
+      ],
+      "instances": 4
+    },
+    {
+      "id": 4,
+      "epoch": 1,
+      "crop": true,
+      "page": [
+        -3,
+        1
+      ],
+      "instances": 1
+    },
+    {
+      "id": 5,
+      "epoch": 1,
+      "crop": true,
+      "page": [
+        -2,
+        -1
+      ],
+      "instances": 6
+    },
+    {
+      "id": 6,
+      "epoch": 1,
+      "crop": true,
+      "page": [
+        -1,
+        -1
+      ],
+      "instances": 1
+    },
+    {
+      "id": 7,
+      "epoch": 1,
+      "crop": true,
+      "page": [
+        -1,
+        0
+      ],
+      "instances": 5
+    },
+    {
+      "id": 8,
+      "epoch": 2,
+      "crop": false,
+      "page": [
+        -1,
+        0
+      ],
+      "instances": 297
+    },
+    {
+      "id": 9,
+      "epoch": 2,
+      "crop": true,
+      "page": [
+        -2,
+        0
+      ],
+      "instances": 4
+    },
+    {
+      "id": 10,
+      "epoch": 2,
+      "crop": true,
+      "page": [
+        -1,
+        -1
+      ],
+      "instances": 1
+    },
+    {
+      "id": 11,
+      "epoch": 2,
+      "crop": true,
+      "page": [
+        -1,
+        1
+      ],
+      "instances": 1
+    },
+    {
+      "id": 12,
+      "epoch": 2,
+      "crop": true,
+      "page": [
+        0,
+        -1
+      ],
+      "instances": 0
+    },
+    {
+      "id": 13,
+      "epoch": 2,
+      "crop": true,
+      "page": [
+        0,
+        0
+      ],
+      "instances": 8
+    },
+    {
+      "id": 14,
+      "epoch": 3,
+      "crop": false,
+      "page": [
+        0,
+        0
+      ],
+      "instances": 146
+    },
+    {
+      "id": 15,
+      "epoch": 3,
+      "crop": true,
+      "page": [
+        -1,
+        0
+      ],
+      "instances": 5
+    },
+    {
+      "id": 16,
+      "epoch": 3,
+      "crop": true,
+      "page": [
+        0,
+        -1
+      ],
+      "instances": 3
+    },
+    {
+      "id": 17,
+      "epoch": 3,
+      "crop": true,
+      "page": [
+        0,
+        1
+      ],
+      "instances": 4
+    },
+    {
+      "id": 18,
+      "epoch": 3,
+      "crop": true,
+      "page": [
+        1,
+        -1
+      ],
+      "instances": 0
+    },
+    {
+      "id": 19,
+      "epoch": 3,
+      "crop": true,
+      "page": [
+        1,
+        0
+      ],
+      "instances": 8
+    },
+    {
+      "id": 20,
+      "epoch": 3,
+      "crop": true,
+      "page": [
+        1,
+        1
+      ],
+      "instances": 2
+    },
+    {
+      "id": 21,
+      "epoch": 4,
+      "crop": false,
+      "page": [
+        0,
+        -1
+      ],
+      "instances": 184
+    },
+    {
+      "id": 22,
+      "epoch": 4,
+      "crop": true,
+      "page": [
+        -1,
+        -1
+      ],
+      "instances": 6
+    },
+    {
+      "id": 23,
+      "epoch": 4,
+      "crop": true,
+      "page": [
+        0,
+        -2
+      ],
+      "instances": 7
+    },
+    {
+      "id": 24,
+      "epoch": 4,
+      "crop": true,
+      "page": [
+        0,
+        0
+      ],
+      "instances": 5
+    },
+    {
+      "id": 25,
+      "epoch": 4,
+      "crop": true,
+      "page": [
+        1,
+        -1
+      ],
+      "instances": 2
+    },
+    {
+      "id": 26,
+      "epoch": 4,
+      "crop": true,
+      "page": [
+        1,
+        0
+      ],
+      "instances": 0
+    },
+    {
+      "id": 27,
+      "epoch": 5,
+      "crop": false,
+      "page": [
+        1,
+        -1
+      ],
+      "instances": 142
+    },
+    {
+      "id": 28,
+      "epoch": 5,
+      "crop": true,
+      "page": [
+        0,
+        -1
+      ],
+      "instances": 1
+    },
+    {
+      "id": 29,
+      "epoch": 5,
+      "crop": true,
+      "page": [
+        1,
+        -2
+      ],
+      "instances": 6
+    },
+    {
+      "id": 30,
+      "epoch": 5,
+      "crop": true,
+      "page": [
+        1,
+        0
+      ],
+      "instances": 6
+    },
+    {
+      "id": 31,
+      "epoch": 5,
+      "crop": true,
+      "page": [
+        2,
+        -2
+      ],
+      "instances": 0
+    },
+    {
+      "id": 32,
+      "epoch": 5,
+      "crop": true,
+      "page": [
+        2,
+        -1
+      ],
+      "instances": 8
+    },
+    {
+      "id": 33,
+      "epoch": 5,
+      "crop": true,
+      "page": [
+        2,
+        0
+      ],
+      "instances": 1
+    }
+  ],
+  "trials": [
+    {
+      "name": "A0",
+      "bundle": [
+        "fc8bf2ce03ad3e67b8f58ed8c144cd25dbc9c7c37cb051d7fed9a4e30070e7d8",
+        "ee7259cc1c2653a25e8667f6c14d432809016dc98ab4977e8d6879521f88bbfa"
+      ],
+      "hostStealPct": 22.03,
+      "startupMs": 12939,
+      "gatewayMs": 5524,
+      "coldCentreMs": 3709.0,
+      "warmCentreMs": 8097.6,
+      "holdMs": [
+        3107.8,
+        7158.6,
+        1270.2,
+        3091.1
+      ],
+      "hold": {
+        "n": 4,
+        "p50": 3091.1,
+        "p95": 7158.6,
+        "max": 7158.6
+      },
+      "totalHoldMs": 14627.7,
+      "tick": {
+        "n": 672,
+        "p50": 16.6,
+        "p95": 419.8,
+        "max": 1320.1
+      },
+      "frame": {
+        "n": 671,
+        "p50": 16.7,
+        "p95": 420.1,
+        "max": 1327.1
+      },
+      "draw": {
+        "n": 46,
+        "p50": 546.5,
+        "p95": 2739.8,
+        "max": 6543.0
+      },
+      "flightToLastGpuMs": 38245.1,
+      "pssMiB": 811.4,
+      "rolesMiB": {
+        "browser": 40.8,
+        "zygote": 18.5,
+        "network.mojom.networkservice": 25.4,
+        "gpu": 206.5,
+        "renderer": 520.1
+      },
+      "slotHistory": [
+        "121111",
+        "12121",
+        "121112",
+        "12121",
+        "121121"
+      ],
+      "guardToCommitMs": [
+        3112.0,
+        7162.7,
+        1273.2,
+        3091.6
+      ]
+    }
+  ],
+  "status": "rejected-by-host-pressure",
+  "preflight": {
+    "admit": true,
+    "intervals": [
+      {
+        "busyPct": 1.2221737232649499,
+        "ioWaitPct": 0.13094718463553034,
+        "minAvailableMiB": 4309.14453125,
+        "seconds": 5.014651338999101,
+        "stealPct": 2.357049323439546
+      },
+      {
+        "busyPct": 0.7268722466960352,
+        "ioWaitPct": 0.022026431718061675,
+        "minAvailableMiB": 4306.6328125,
+        "seconds": 5.01850408899918,
+        "stealPct": 1.3215859030837005
+      },
+      {
+        "busyPct": 0.7262323943661971,
+        "ioWaitPct": 0.0,
+        "minAvailableMiB": 4306.6328125,
+        "seconds": 5.033465997999883,
+        "stealPct": 1.1223591549295775
+      }
+    ],
+    "mode": "before",
+    "reasons": []
+  },
+  "postflight": {
+    "admit": false,
+    "hostStealPct": [
+      22.03
+    ],
+    "mode": "after",
+    "reasons": [
+      "steal"
+    ]
+  }
+}

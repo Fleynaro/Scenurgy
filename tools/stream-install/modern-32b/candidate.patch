@@ -1,0 +1,80 @@
+--- a/packages/contracts/values/canonical.ts
++++ b/packages/contracts/values/canonical.ts
+@@ -46,0 +47 @@
++  private exact = false;
+@@ -50,0 +52,22 @@
++
++  /**
++   * A UTF-16 code unit encodes to at most three UTF-8 bytes. An astral pair
++   * takes four bytes for two units; lone surrogates become three-byte U+FFFD.
++   * Keep a conservative prefix while it fits. On the first uncertain fragment
++   * settle the prefix once, then charge exactly so the first fault and its JSON
++   * Pointer stay unchanged. Encode fragments separately, as joining them could
++   * turn two lone surrogates into a pair. No encoded buffers survive this call.
++   * @param units - UTF-16 length, before any potentially large allocation.
++   * @param width - One for a raw lower-bound check, three for an append.
++   * @returns Guaranteed capacity while conservative, exact capacity otherwise.
++   */
++  private remaining(units: number, width: 1 | 3): number {
++    const limit = this.limits.maxBytes;
++    // Compare by division before multiplying, even for a MAX_SAFE_INTEGER limit.
++    if (!this.exact && !(units <= Math.floor((limit - this.bytes) / width))) {
++      this.bytes = 0;
++      for (const prefix of this.fragments) this.bytes += encoder.encode(prefix).byteLength;
++      this.exact = true;
++    }
++    return limit - this.bytes;
++  }
+@@ -59 +82 @@
+-    const remaining = this.limits.maxBytes - this.bytes;
++    const remaining = this.remaining(text.length, 3);
+@@ -61 +84 @@
+-    const length = encoder.encode(text).byteLength;
++    const length = this.exact ? encoder.encode(text).byteLength : 3 * text.length;
+@@ -81 +104 @@
+-      if (typeof input === "string" && input.length > this.limits.maxBytes - this.bytes) {
++      if (typeof input === "string" && input.length > this.remaining(input.length, 1)) {
+@@ -170 +193 @@
+-      if (key.length > this.limits.maxBytes - this.bytes) {
++      if (key.length > this.remaining(key.length, 1)) {
+--- /dev/null
++++ b/tests/unit/canonical-bound.test.ts
+@@ -0,0 +1,38 @@
++import { createHash } from "node:crypto";
++import { expect, it } from "vitest";
++import { canonicalHash, canonicalJson, ContractFault, defaultInputLimits } from "@scenurgy/contracts";
++
++it("accepts the exact UTF-8 limit and preserves SHA-256 at both budget extremes", async () => {
++  for (const text of ["ascii", "é", "文", "🌍", "\ud800", "\udfff", "\u0000", "\u001f~\"/"]) {
++    const input = { [text]: [text, "tail", -0, 0.25] };
++    const expected = JSON.stringify(input);
++    const bytes = Buffer.byteLength(expected, "utf8");
++    const hash = createHash("sha256").update(expected, "utf8").digest("hex");
++    for (const maxBytes of [bytes, bytes + 1, Number.MAX_SAFE_INTEGER]) {
++      const limits = { ...defaultInputLimits, maxBytes };
++      expect(canonicalJson(input, limits)).toBe(expected);
++      expect(await canonicalHash(input, limits)).toBe(hash);
++    }
++    expect(() => canonicalJson(input, { ...defaultInputLimits, maxBytes: bytes - 1 })).toThrow(ContractFault);
++  }
++});
++
++it("charges the first overflowing value or delimiter at its original pointer, even after a failed write", () => {
++  const input = { "x/~": ["🌍", "文"] };
++  const expected = JSON.stringify(input);
++  const fragments = [
++    ["{", ""], ['"x/~":', "/x~1~0"], ["[", "/x~1~0"],
++    ['"🌍"', "/x~1~0/0"], [",", "/x~1~0"], ['"文"', "/x~1~0/1"], ["]", "/x~1~0"], ["}", ""],
++  ] as const;
++  let size = 0;
++  for (const [part, path] of fragments) {
++    const end = size + Buffer.byteLength(part, "utf8");
++    for (let maxBytes = Math.max(1, size); maxBytes < end; maxBytes++) {
++      try { canonicalJson(input, { ...defaultInputLimits, maxBytes }); throw new Error("Expected overflow"); }
++      catch (error) { expect(error).toMatchObject({ code: "BudgetExceeded", path, message: "Canonical byte budget exceeded" }); }
++      expect(canonicalJson(input)).toBe(expected);
++    }
++    size = end;
++  }
++  expect(size).toBe(Buffer.byteLength(expected));
++});
