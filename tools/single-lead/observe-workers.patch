@@ -1,0 +1,55 @@
+--- a/tools/urban-flight/probe.mjs
++++ b/tools/urban-flight/probe.mjs
+@@ -8 +8 @@
+-if (!["A", "B"].includes(variant)) throw Error("Choose A (stock) or B (atomic)");
++if (!["A", "C"].includes(variant)) throw Error("Choose A (stock) or C (single lead)");
+@@ -49 +49,36 @@
+-  await page.addInitScript(observe, { atomic: variant === "B", count: scenario.count });
++  // Listen for worker ownership and registry latency without changing
++  // the command, the transfer list, admission checks or the loader.
++  await page.addInitScript(() => {
++    const original = Worker.prototype.postMessage;
++    const pending = new WeakMap();
++    const samples = window.jobSamples = [];
++    let id = 0;
++    Worker.prototype.postMessage = function (...args) {
++      const cmd = args[0];
++      const stamp = cmd?.input?.stamp;
++      if (stamp?.page) {
++        let worker = pending.get(this);
++        if (!worker) {
++          const slot = ++id;
++          worker = { slot, tasks: new Map() };
++          pending.set(this, worker);
++          this.addEventListener("message", ({data}) => {
++            const t = worker.tasks.get(data.id);
++            if (!t) return;
++            t.at = performance.now();
++            t.workerMs = data.output?.elapsedMs;
++            t.instances = data.output?.result?.instances?.length;
++            t.kind = data.kind;
++            samples.push(t);
++            worker.tasks.delete(data.id);
++          }, true);
++        }
++        worker.tasks.set(cmd.id, {
++          slot: worker.slot, epoch: stamp.epoch, x: stamp.page.x, z: stamp.page.z,
++          crop: !!cmd.input.crop, sent: performance.now(),
++        });
++      }
++      return Reflect.apply(original, this, args);
++    };
++  });
++  await page.addInitScript(observe, { atomic: false, count: scenario.count });
+@@ -92 +127,7 @@
+-  await page.evaluate(() => window.scenurgyUrbanBench.start());
++  await page.evaluate(() => {
++    const bench=window.scenurgyUrbanBench;
++    const clip=bench.clip;
++    const clips=window.guardTimes=[];
++    bench.clip=()=>{clips.push(performance.now());clip()};
++    bench.start();
++  });
+@@ -144,0 +186,2 @@
++  writeFileSync(out + "/guards.json", JSON.stringify(await page.evaluate(() => window.guardTimes)));
++  writeFileSync(out + "/workers.json", JSON.stringify(await page.evaluate(() => window.jobSamples)));

@@ -16,3 +16,5 @@
 [World prompt authoring](world-prompt/README.md): server-only composition of the optional relay and the installed VectorMap catalog.
 
 [Models geometry audit](gallery-geometry-audit.ts) lists which installed cards expose geometry quality. Run `node node_modules/vite-node/vite-node.mjs tools/gallery-geometry-audit.ts`. This is an inventory, not visual acceptance.
+
+[Single-page flight lead](single-lead/README.md) compares the unchanged city and worker with one earlier neighbour request in a signed four-crossing browser route.

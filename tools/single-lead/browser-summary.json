@@ -1,0 +1,1258 @@
+{
+  "bundles": {
+    "A": [
+      "71e504f8ef50f353dea6fe4b643929a29d4758ec37e05ba28197bbf4d69963e7",
+      "a6ef0e18736ce5f0b1768e0a760b893d0f3115453e7bed968a634837990c7783"
+    ],
+    "C": [
+      "53125b492fc50d9aef2e739b0531bc5c282167e302c01bcbe1564ff6efd84d0a",
+      "a6ef0e18736ce5f0b1768e0a760b893d0f3115453e7bed968a634837990c7783"
+    ]
+  },
+  "fixture": {
+    "scenario": {
+      "name": "Hillside homes",
+      "x": "-2",
+      "z": "0",
+      "lod": "1",
+      "horizon": "0",
+      "radius": "0",
+      "count": 4
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+    "chromium": "134.0.6998.35",
+    "processes": {
+      "browser": 1,
+      "zygote": 2,
+      "network.mojom.networkservice": 1,
+      "gpu": 1,
+      "renderer": 1
+    },
+    "start": [
+      "-2:0",
+      "-186.2400,73.8087,84.4800",
+      "-0.081015,-0.954181,-0.288055",
+      900,
+      409
+    ],
+    "windows": [
+      {
+        "page": [
+          -2,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 6890302,
+        "workers": 2,
+        "triangles": 90619,
+        "classes": {
+          "grass": 93,
+          "shrub": 10,
+          "street-light": 6,
+          "house": 6,
+          "fence": 12,
+          "tree": 13,
+          "public-paving": 12,
+          "park-table": 2,
+          "road": 10,
+          "traffic-sign": 6,
+          "junction": 5,
+          "terrain": 1
+        },
+        "yards": 12,
+        "hash": 186687253
+      },
+      {
+        "page": [
+          -1,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 8347174,
+        "workers": 2,
+        "triangles": 132519,
+        "classes": {
+          "grass": 64,
+          "shrub": 5,
+          "park-table": 8,
+          "tree": 28,
+          "house": 11,
+          "fence": 20,
+          "street-light": 6,
+          "public-paving": 13,
+          "road": 5,
+          "traffic-sign": 4,
+          "junction": 2,
+          "terrain": 1
+        },
+        "yards": 13,
+        "hash": 1014983182
+      },
+      {
+        "page": [
+          0,
+          0
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 12028098,
+        "workers": 2,
+        "triangles": 175611,
+        "classes": {
+          "grass": 23,
+          "house": 16,
+          "park-table": 5,
+          "fence": 21,
+          "tree": 28,
+          "street-light": 10,
+          "public-paving": 19,
+          "shrub": 7,
+          "road": 10,
+          "traffic-sign": 4,
+          "traffic-signal": 2,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 19,
+        "hash": 94967737
+      },
+      {
+        "page": [
+          0,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 10351614,
+        "workers": 2,
+        "triangles": 137667,
+        "classes": {
+          "grass": 36,
+          "shrub": 5,
+          "house": 16,
+          "tree": 20,
+          "street-light": 4,
+          "public-paving": 18,
+          "park-table": 4,
+          "fence": 9,
+          "road": 8,
+          "traffic-signal": 2,
+          "traffic-sign": 4,
+          "junction": 3,
+          "terrain": 1
+        },
+        "yards": 18,
+        "hash": 2527329662
+      },
+      {
+        "page": [
+          1,
+          -1
+        ],
+        "seed": 909,
+        "focus": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "bytes": 10835322,
+        "workers": 2,
+        "triangles": 155800,
+        "classes": {
+          "house": 15,
+          "fence": 20,
+          "tree": 30,
+          "street-light": 9,
+          "public-paving": 21,
+          "grass": 21,
+          "park-table": 3,
+          "shrub": 6,
+          "road": 8,
+          "traffic-sign": 2,
+          "junction": 4,
+          "terrain": 1
+        },
+        "yards": 21,
+        "hash": 63937657
+      }
+    ],
+    "fenceViews": [
+      [
+        -128,
+        73.8087,
+        68.1
+      ],
+      [
+        0,
+        73.8087,
+        32.1
+      ],
+      [
+        114.1333,
+        73.8087,
+        0
+      ],
+      [
+        128,
+        73.8087,
+        -3.9
+      ]
+    ],
+    "fixedView": [
+      "1:-1",
+      900,
+      434,
+      "c0c1adba9a838a775c6d7e30e9ef219611cefac1b59b475f15e3b5709d51a1d8"
+    ]
+  },
+  "camera": {
+    "view": "Aerial",
+    "sourceFovRad": 0.73,
+    "viewport": [
+      900,
+      620
+    ]
+  },
+  "ownerDigest": "1b5373a2cfbb903c078a095555202f338bace8b5981af092b82315e4455a89b3",
+  "records": [
+    {
+      "id": "A2",
+      "startup": 12627,
+      "flight": 41422.9,
+      "totalHold": 13629.7,
+      "totalGuardToCommit": 13632.7,
+      "initialGateway": 3450.3,
+      "initialWorkerAggregate": 3518.1,
+      "workerReplies": 34,
+      "replySlots": [
+        1,
+        2
+      ],
+      "cacheHits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "peakOverlapBytes": 21469630,
+      "renderedToLastGpuTicks": 0,
+      "pssSamples": 145,
+      "preparation": {
+        "n": 4,
+        "p50": 800.7,
+        "p95": 1355.1,
+        "max": 1355.1
+      },
+      "clipped": {
+        "n": 4,
+        "p50": 3496.8,
+        "p95": 3911.5,
+        "max": 3911.5
+      },
+      "wall": {
+        "n": 4,
+        "p50": 2674.1,
+        "p95": 3343.5,
+        "max": 3343.5
+      },
+      "packetToGpu": {
+        "n": 4,
+        "p50": 1646.6,
+        "p95": 2019.4,
+        "max": 2019.4
+      },
+      "pssMiB": 755.8,
+      "rolesAtPeakMiB": {
+        "browser": 40.6,
+        "zygote": 17.8,
+        "network.mojom.networkservice": 25.2,
+        "gpu": 188,
+        "renderer": 484.3
+      },
+      "heapMiB": 88.6,
+      "hostLoad1m": [
+        9.23,
+        11.55,
+        11.02
+      ],
+      "tick": {
+        "n": 573,
+        "p50": 16.7,
+        "p95": 448.2,
+        "max": 1989
+      },
+      "phases": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 2529.8,
+          "centreRtt": 2620.1,
+          "ownerTail": 723.7,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 3343.5,
+          "aggregateWorker": 3486.3,
+          "cacheHits": 0,
+          "upload": 309.6,
+          "warm": 207.2,
+          "drain": 9,
+          "largestUpload": 981924,
+          "slices": 58,
+          "pumpWall": 273.6,
+          "peakSliceMs": 7.5,
+          "preview": 0,
+          "packetToCommit": 540.4,
+          "hold": 3883.6,
+          "requestLeadMs": -0.7,
+          "firstGuardToCommit": 3884.7,
+          "gatewayTail": {
+            "dispatch": 0.7,
+            "centre": 2620.1,
+            "owners": 723.7,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 3344.3,
+            "staging": 309.6,
+            "drainAndWarm": 216.2,
+            "publication": 14.6
+          },
+          "firstGuardToPacket": 3344.3,
+          "guardToPrepared": 3870.1,
+          "overlapBytes": 15488170,
+          "dispatchToCommit": 3884,
+          "preparationToCommit": 14.6,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.4,
+          "firstHoldToPacket": 3343.2
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 2289.7,
+          "centreRtt": 2401.3,
+          "ownerTail": 272.9,
+          "ownerCount": 6,
+          "empty": 0,
+          "gateway": 2674.1,
+          "aggregateWorker": 2791,
+          "cacheHits": 0,
+          "upload": 423.6,
+          "warm": 367.3,
+          "drain": 9.8,
+          "largestUpload": 1089176,
+          "slices": 83,
+          "pumpWall": 397.7,
+          "peakSliceMs": 8.3,
+          "preview": 0,
+          "packetToCommit": 822.7,
+          "hold": 3496.8,
+          "requestLeadMs": -0.5,
+          "firstGuardToCommit": 3497.4,
+          "gatewayTail": {
+            "dispatch": 0.5,
+            "centre": 2401.3,
+            "owners": 272.9,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 2674.7,
+            "staging": 423.6,
+            "drainAndWarm": 377.1,
+            "publication": 22
+          },
+          "firstGuardToPacket": 2674.7,
+          "guardToPrepared": 3475.4,
+          "overlapBytes": 20524450,
+          "dispatchToCommit": 3496.9,
+          "preparationToCommit": 22,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 2674.1
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 559.7,
+          "centreRtt": 617.3,
+          "ownerTail": 352.4,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 969.4,
+          "aggregateWorker": 1156.7,
+          "cacheHits": 0,
+          "upload": 569.9,
+          "warm": 773.7,
+          "drain": 11.5,
+          "largestUpload": 768240,
+          "slices": 113,
+          "pumpWall": 773.8,
+          "peakSliceMs": 76.6,
+          "preview": 0,
+          "packetToCommit": 1368.3,
+          "hold": 2337.8,
+          "requestLeadMs": -0.5,
+          "firstGuardToCommit": 2338.4,
+          "gatewayTail": {
+            "dispatch": 0.5,
+            "centre": 617.3,
+            "owners": 352.4,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 970.1,
+            "staging": 569.9,
+            "drainAndWarm": 785.2,
+            "publication": 13.2
+          },
+          "firstGuardToPacket": 970.1,
+          "guardToPrepared": 2325.2,
+          "overlapBytes": 21469630,
+          "dispatchToCommit": 2337.9,
+          "preparationToCommit": 13.2,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 969.5
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 2422,
+          "centreRtt": 2485.1,
+          "ownerTail": 438.7,
+          "ownerCount": 6,
+          "empty": 1,
+          "gateway": 2923.9,
+          "aggregateWorker": 3123.7,
+          "cacheHits": 0,
+          "upload": 716.9,
+          "warm": 233.4,
+          "drain": 17.4,
+          "largestUpload": 694236,
+          "slices": 76,
+          "pumpWall": 481.3,
+          "peakSliceMs": 77.2,
+          "preview": 0,
+          "packetToCommit": 987.9,
+          "hold": 3911.5,
+          "requestLeadMs": -0.6,
+          "firstGuardToCommit": 3912.2,
+          "gatewayTail": {
+            "dispatch": 0.6,
+            "centre": 2485.1,
+            "owners": 438.7,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 2924.3,
+            "staging": 716.9,
+            "drainAndWarm": 250.8,
+            "publication": 20.2
+          },
+          "firstGuardToPacket": 2924.3,
+          "guardToPrepared": 3892,
+          "overlapBytes": 20327408,
+          "dispatchToCommit": 3911.6,
+          "preparationToCommit": 20.2,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 2923.6
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "startup": 11778,
+      "flight": 32390.2,
+      "totalHold": 8333.5,
+      "totalGuardToCommit": 8334.1,
+      "initialGateway": 3692.5,
+      "initialWorkerAggregate": 3948.6,
+      "workerReplies": 34,
+      "replySlots": [
+        1,
+        2
+      ],
+      "cacheHits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "peakOverlapBytes": 21469630,
+      "renderedToLastGpuTicks": 0,
+      "pssSamples": 119,
+      "preparation": {
+        "n": 4,
+        "p50": 1467.8,
+        "p95": 4952.5,
+        "max": 4952.5
+      },
+      "clipped": {
+        "n": 4,
+        "p50": 1484.1,
+        "p95": 3855.6,
+        "max": 3855.6
+      },
+      "wall": {
+        "n": 4,
+        "p50": 2882,
+        "p95": 6704.9,
+        "max": 6704.9
+      },
+      "packetToGpu": {
+        "n": 4,
+        "p50": 2016.2,
+        "p95": 5538.9,
+        "max": 5538.9
+      },
+      "pssMiB": 851.8,
+      "rolesAtPeakMiB": {
+        "browser": 40.1,
+        "zygote": 18.4,
+        "network.mojom.networkservice": 25.2,
+        "gpu": 197.6,
+        "renderer": 570.5
+      },
+      "heapMiB": 101.5,
+      "hostLoad1m": [
+        9.78,
+        11.02,
+        10.34
+      ],
+      "tick": {
+        "n": 305,
+        "p50": 16.9,
+        "p95": 628.8,
+        "max": 1701.1
+      },
+      "phases": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 4175.4,
+          "centreRtt": 4439.3,
+          "ownerTail": 217.1,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 4656.7,
+          "aggregateWorker": 4563.9,
+          "cacheHits": 0,
+          "upload": 271.7,
+          "warm": 170.8,
+          "drain": 11.3,
+          "largestUpload": 983868,
+          "slices": 49,
+          "pumpWall": 220.4,
+          "peakSliceMs": 7,
+          "preview": 0,
+          "packetToCommit": 471.1,
+          "hold": 1484.1,
+          "requestLeadMs": 3642.9,
+          "firstGuardToCommit": 1484.5,
+          "gatewayTail": {
+            "dispatch": 0,
+            "centre": 796.4,
+            "owners": 217.1,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 1013.4,
+            "staging": 271.7,
+            "drainAndWarm": 182.1,
+            "publication": 17.3
+          },
+          "firstGuardToPacket": 1013.4,
+          "guardToPrepared": 1467.2,
+          "overlapBytes": 15488170,
+          "dispatchToCommit": 5127.4,
+          "preparationToCommit": 17.3,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 3643.3,
+          "firstHoldToPacket": 1013
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 2094,
+          "centreRtt": 3039.1,
+          "ownerTail": 3665.7,
+          "ownerCount": 6,
+          "empty": 0,
+          "gateway": 6704.9,
+          "aggregateWorker": 2854.9,
+          "cacheHits": 0,
+          "upload": 4572.8,
+          "warm": 366.8,
+          "drain": 12.9,
+          "largestUpload": 956252,
+          "slices": 86,
+          "pumpWall": 594.9,
+          "peakSliceMs": 112.1,
+          "preview": 0,
+          "packetToCommit": 4976.2,
+          "hold": 1957.6,
+          "requestLeadMs": 9723.2,
+          "firstGuardToCommit": 1957.7,
+          "gatewayTail": {
+            "dispatch": 0,
+            "centre": 0,
+            "owners": 0,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 0,
+            "staging": 1554.3,
+            "drainAndWarm": 379.7,
+            "publication": 23.7
+          },
+          "firstGuardToPacket": -3018.5,
+          "guardToPrepared": 1934,
+          "overlapBytes": 20524450,
+          "dispatchToCommit": 11680.9,
+          "preparationToCommit": 23.7,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 9723.3,
+          "firstHoldToPacket": -3018.6
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 808.2,
+          "centreRtt": 1184.2,
+          "ownerTail": 1316.9,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 2501,
+          "aggregateWorker": 1549.4,
+          "cacheHits": 0,
+          "upload": 2172.1,
+          "warm": 193.6,
+          "drain": 8.2,
+          "largestUpload": 602324,
+          "slices": 69,
+          "pumpWall": 339.9,
+          "peakSliceMs": 12.5,
+          "preview": 0,
+          "packetToCommit": 2385.8,
+          "hold": 1036.2,
+          "requestLeadMs": 3850.7,
+          "firstGuardToCommit": 1036.2,
+          "gatewayTail": {
+            "dispatch": 0,
+            "centre": 0,
+            "owners": 0,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 0,
+            "staging": 822.5,
+            "drainAndWarm": 201.8,
+            "publication": 11.9
+          },
+          "firstGuardToPacket": -1349.6,
+          "guardToPrepared": 1024.3,
+          "overlapBytes": 21469630,
+          "dispatchToCommit": 4886.9,
+          "preparationToCommit": 11.9,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 3850.7,
+          "firstHoldToPacket": -1349.6
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 2352.3,
+          "centreRtt": 2446.7,
+          "ownerTail": 435.8,
+          "ownerCount": 6,
+          "empty": 1,
+          "gateway": 2882,
+          "aggregateWorker": 3048.8,
+          "cacheHits": 0,
+          "upload": 1137.4,
+          "warm": 325.4,
+          "drain": 5,
+          "largestUpload": 818854,
+          "slices": 97,
+          "pumpWall": 726.8,
+          "peakSliceMs": 53.6,
+          "preview": 0,
+          "packetToCommit": 1481.8,
+          "hold": 3855.6,
+          "requestLeadMs": 508.5,
+          "firstGuardToCommit": 3855.7,
+          "gatewayTail": {
+            "dispatch": 0,
+            "centre": 1938.2,
+            "owners": 435.8,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 2373.9,
+            "staging": 1137.4,
+            "drainAndWarm": 330.4,
+            "publication": 14
+          },
+          "firstGuardToPacket": 2373.9,
+          "guardToPrepared": 3841.7,
+          "overlapBytes": 20327408,
+          "dispatchToCommit": 4364.2,
+          "preparationToCommit": 14,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 508.6,
+          "firstHoldToPacket": 2373.8
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "startup": 12811,
+      "flight": 43214.8,
+      "totalHold": 14029,
+      "totalGuardToCommit": 14030.5,
+      "initialGateway": 3622.3,
+      "initialWorkerAggregate": 3721.7,
+      "workerReplies": 34,
+      "replySlots": [
+        1,
+        2
+      ],
+      "cacheHits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "peakOverlapBytes": 21469630,
+      "renderedToLastGpuTicks": 0,
+      "pssSamples": 145,
+      "preparation": {
+        "n": 4,
+        "p50": 2549.1,
+        "p95": 5491.5,
+        "max": 5491.5
+      },
+      "clipped": {
+        "n": 4,
+        "p50": 2345.9,
+        "p95": 6382.2,
+        "max": 6382.2
+      },
+      "wall": {
+        "n": 4,
+        "p50": 4940.5,
+        "p95": 6686.6,
+        "max": 6686.6
+      },
+      "packetToGpu": {
+        "n": 4,
+        "p50": 3376.1,
+        "p95": 6110.8,
+        "max": 6110.8
+      },
+      "pssMiB": 753.9,
+      "rolesAtPeakMiB": {
+        "browser": 40.5,
+        "zygote": 18.4,
+        "network.mojom.networkservice": 25,
+        "gpu": 215.5,
+        "renderer": 454.5
+      },
+      "heapMiB": 103.5,
+      "hostLoad1m": [
+        8.48,
+        10.11,
+        10.11
+      ],
+      "tick": {
+        "n": 396,
+        "p50": 16.8,
+        "p95": 660.5,
+        "max": 1945.4
+      },
+      "phases": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 4167.1,
+          "centreRtt": 5058.1,
+          "ownerTail": 1088.1,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 6145.5,
+          "aggregateWorker": 6191.6,
+          "cacheHits": 0,
+          "upload": 246.8,
+          "warm": 151.8,
+          "drain": 7.3,
+          "largestUpload": 968728,
+          "slices": 48,
+          "pumpWall": 236.6,
+          "peakSliceMs": 9.7,
+          "preview": 0,
+          "packetToCommit": 425.8,
+          "hold": 3080.4,
+          "requestLeadMs": 3490.3,
+          "firstGuardToCommit": 3081.6,
+          "gatewayTail": {
+            "dispatch": 0,
+            "centre": 1567.8,
+            "owners": 1088.1,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 2655.8,
+            "staging": 246.8,
+            "drainAndWarm": 159.1,
+            "publication": 19.9
+          },
+          "firstGuardToPacket": 2655.8,
+          "guardToPrepared": 3061.7,
+          "overlapBytes": 15488170,
+          "dispatchToCommit": 6571.9,
+          "preparationToCommit": 19.9,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 3491.5,
+          "firstHoldToPacket": 2654.6
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 2832.2,
+          "centreRtt": 3590.6,
+          "ownerTail": 3099,
+          "ownerCount": 6,
+          "empty": 0,
+          "gateway": 6686.6,
+          "aggregateWorker": 3528.6,
+          "cacheHits": 0,
+          "upload": 2864.8,
+          "warm": 450.3,
+          "drain": 12.2,
+          "largestUpload": 648876,
+          "slices": 101,
+          "pumpWall": 487.3,
+          "peakSliceMs": 10.9,
+          "preview": 0,
+          "packetToCommit": 3349.4,
+          "hold": 2220.5,
+          "requestLeadMs": 7818.2,
+          "firstGuardToCommit": 2220.7,
+          "gatewayTail": {
+            "dispatch": 0,
+            "centre": 0,
+            "owners": 0,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 0,
+            "staging": 1736.1,
+            "drainAndWarm": 462.5,
+            "publication": 22.1
+          },
+          "firstGuardToPacket": -1128.7,
+          "guardToPrepared": 2198.6,
+          "overlapBytes": 20524450,
+          "dispatchToCommit": 10038.9,
+          "preparationToCommit": 22.1,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 7818.4,
+          "firstHoldToPacket": -1128.9
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 1379.8,
+          "centreRtt": 3033.4,
+          "ownerTail": 1907.4,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 4940.5,
+          "aggregateWorker": 2492.5,
+          "cacheHits": 0,
+          "upload": 5238.1,
+          "warm": 238.7,
+          "drain": 14.7,
+          "largestUpload": 670580,
+          "slices": 95,
+          "pumpWall": 1422.9,
+          "peakSliceMs": 969.9,
+          "preview": 0,
+          "packetToCommit": 5505.6,
+          "hold": 2345.9,
+          "requestLeadMs": 8100.3,
+          "firstGuardToCommit": 2346,
+          "gatewayTail": {
+            "dispatch": 0,
+            "centre": 0,
+            "owners": 0,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 0,
+            "staging": 2078.5,
+            "drainAndWarm": 253.4,
+            "publication": 14.1
+          },
+          "firstGuardToPacket": -3159.6,
+          "guardToPrepared": 2331.9,
+          "overlapBytes": 21469630,
+          "dispatchToCommit": 10446.3,
+          "preparationToCommit": 14.1,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 8100.4,
+          "firstHoldToPacket": -3159.7
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 3762.7,
+          "centreRtt": 3855.4,
+          "ownerTail": 596.3,
+          "ownerCount": 6,
+          "empty": 1,
+          "gateway": 4451.8,
+          "aggregateWorker": 4753,
+          "cacheHits": 0,
+          "upload": 2147.3,
+          "warm": 382.5,
+          "drain": 19.3,
+          "largestUpload": 908372,
+          "slices": 111,
+          "pumpWall": 1188.1,
+          "peakSliceMs": 162.8,
+          "preview": 0,
+          "packetToCommit": 2558.3,
+          "hold": 6382.2,
+          "requestLeadMs": 627.8,
+          "firstGuardToCommit": 6382.2,
+          "gatewayTail": {
+            "dispatch": 0,
+            "centre": 3227.6,
+            "owners": 596.3,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 3823.9,
+            "staging": 2147.3,
+            "drainAndWarm": 401.8,
+            "publication": 9.2
+          },
+          "firstGuardToPacket": 3823.9,
+          "guardToPrepared": 6373,
+          "overlapBytes": 20327408,
+          "dispatchToCommit": 7010,
+          "preparationToCommit": 9.2,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 627.8,
+          "firstHoldToPacket": 3823.9
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "startup": 11532,
+      "flight": 36398,
+      "totalHold": 13401.5,
+      "totalGuardToCommit": 13404.4,
+      "initialGateway": 5541.5,
+      "initialWorkerAggregate": 6452.2,
+      "workerReplies": 34,
+      "replySlots": [
+        1,
+        2
+      ],
+      "cacheHits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "peakOverlapBytes": 21469630,
+      "renderedToLastGpuTicks": 0,
+      "pssSamples": 133,
+      "preparation": {
+        "n": 4,
+        "p50": 677.1,
+        "p95": 2082.4,
+        "max": 2082.4
+      },
+      "clipped": {
+        "n": 4,
+        "p50": 2362.4,
+        "p95": 6038.1,
+        "max": 6038.1
+      },
+      "wall": {
+        "n": 4,
+        "p50": 1590.9,
+        "p95": 3923.6,
+        "max": 3923.6
+      },
+      "packetToGpu": {
+        "n": 4,
+        "p50": 1492.6,
+        "p95": 3180.8,
+        "max": 3180.8
+      },
+      "pssMiB": 842.4,
+      "rolesAtPeakMiB": {
+        "browser": 40.2,
+        "zygote": 18.3,
+        "network.mojom.networkservice": 25.2,
+        "gpu": 212.8,
+        "renderer": 546
+      },
+      "heapMiB": 86.7,
+      "hostLoad1m": [
+        9.66,
+        10.46,
+        9.17
+      ],
+      "tick": {
+        "n": 554,
+        "p50": 16.7,
+        "p95": 332.7,
+        "max": 1616.4
+      },
+      "phases": [
+        {
+          "page": [
+            -1,
+            0
+          ],
+          "centre": 3254.3,
+          "centreRtt": 3454.8,
+          "ownerTail": 469.2,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 3923.6,
+          "aggregateWorker": 4003.5,
+          "cacheHits": 0,
+          "upload": 1821.5,
+          "warm": 249.9,
+          "drain": 11,
+          "largestUpload": 554472,
+          "slices": 105,
+          "pumpWall": 1292.7,
+          "peakSliceMs": 289.6,
+          "preview": 0,
+          "packetToCommit": 2114.4,
+          "hold": 6038.1,
+          "requestLeadMs": -0.7,
+          "firstGuardToCommit": 6039,
+          "gatewayTail": {
+            "dispatch": 0.7,
+            "centre": 3454.8,
+            "owners": 469.2,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 3924.6,
+            "staging": 1821.5,
+            "drainAndWarm": 260.9,
+            "publication": 32
+          },
+          "firstGuardToPacket": 3924.6,
+          "guardToPrepared": 6007,
+          "overlapBytes": 15488170,
+          "dispatchToCommit": 6038.3,
+          "preparationToCommit": 32,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.2,
+          "firstHoldToPacket": 3923.7
+        },
+        {
+          "page": [
+            0,
+            0
+          ],
+          "centre": 1201.5,
+          "centreRtt": 1269.9,
+          "ownerTail": 323.4,
+          "ownerCount": 6,
+          "empty": 0,
+          "gateway": 1590.9,
+          "aggregateWorker": 1709,
+          "cacheHits": 0,
+          "upload": 498.8,
+          "warm": 233.3,
+          "drain": 16.6,
+          "largestUpload": 956528,
+          "slices": 69,
+          "pumpWall": 384.2,
+          "peakSliceMs": 33.4,
+          "preview": 0,
+          "packetToCommit": 770,
+          "hold": 2362.4,
+          "requestLeadMs": -0.6,
+          "firstGuardToCommit": 2363.1,
+          "gatewayTail": {
+            "dispatch": 0.6,
+            "centre": 1269.9,
+            "owners": 323.4,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 1593.1,
+            "staging": 498.8,
+            "drainAndWarm": 249.9,
+            "publication": 21.3
+          },
+          "firstGuardToPacket": 1593.1,
+          "guardToPrepared": 2341.8,
+          "overlapBytes": 20524450,
+          "dispatchToCommit": 2362.5,
+          "preparationToCommit": 21.3,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 1592.4
+        },
+        {
+          "page": [
+            0,
+            -1
+          ],
+          "centre": 530.7,
+          "centreRtt": 600.1,
+          "ownerTail": 273.8,
+          "ownerCount": 5,
+          "empty": 1,
+          "gateway": 873.5,
+          "aggregateWorker": 967,
+          "cacheHits": 0,
+          "upload": 308.6,
+          "warm": 269.1,
+          "drain": 14.8,
+          "largestUpload": 1061372,
+          "slices": 66,
+          "pumpWall": 316.2,
+          "peakSliceMs": 8.7,
+          "preview": 0,
+          "packetToCommit": 612.6,
+          "hold": 1486,
+          "requestLeadMs": -0.6,
+          "firstGuardToCommit": 1486.7,
+          "gatewayTail": {
+            "dispatch": 0.6,
+            "centre": 600.1,
+            "owners": 273.8,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 874.1,
+            "staging": 308.6,
+            "drainAndWarm": 283.9,
+            "publication": 20.1
+          },
+          "firstGuardToPacket": 874.1,
+          "guardToPrepared": 1466.6,
+          "overlapBytes": 21469630,
+          "dispatchToCommit": 1486.1,
+          "preparationToCommit": 20.1,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.1,
+          "firstHoldToPacket": 873.4
+        },
+        {
+          "page": [
+            1,
+            -1
+          ],
+          "centre": 2252.7,
+          "centreRtt": 2322,
+          "ownerTail": 491.2,
+          "ownerCount": 6,
+          "empty": 1,
+          "gateway": 2808.9,
+          "aggregateWorker": 3006.8,
+          "cacheHits": 0,
+          "upload": 404.2,
+          "warm": 265.2,
+          "drain": 7.7,
+          "largestUpload": 731248,
+          "slices": 77,
+          "pumpWall": 396.9,
+          "peakSliceMs": 12.6,
+          "preview": 0,
+          "packetToCommit": 702.1,
+          "hold": 3515,
+          "requestLeadMs": -0.4,
+          "firstGuardToCommit": 3515.6,
+          "gatewayTail": {
+            "dispatch": 0.4,
+            "centre": 2322,
+            "owners": 491.2,
+            "delivery": 0
+          },
+          "residual": {
+            "gateway": 2813.5,
+            "staging": 404.2,
+            "drainAndWarm": 272.9,
+            "publication": 25
+          },
+          "firstGuardToPacket": 2813.5,
+          "guardToPrepared": 3490.6,
+          "overlapBytes": 20327408,
+          "dispatchToCommit": 3515.2,
+          "preparationToCommit": 25,
+          "episodes": 1,
+          "firstHoldMinusDispatch": 0.2,
+          "firstHoldToPacket": 2812.9
+        }
+      ]
+    }
+  ]
+}
