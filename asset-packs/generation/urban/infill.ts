@@ -7,6 +7,7 @@ import {
 } from "./period-sites";
 import { garageYard } from "./garage";
 import { panelCourt } from "./panel";
+import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite } from "./regional";
 import { ruralRow } from "./medieval-rural-stock";
 import { tradingRow } from "./trade";
@@ -464,6 +465,8 @@ export async function infill(
     // Soil and trunk use the same anchor, bounds, crop and page owner.
     // Resolve the soil first and commit it only if its tree fits too.
     const planting: Instance[] = [];
+    let panel: { instance: Instance; request: ResolveRequest } | undefined;
+    let panelPaving: Instance | undefined;
     for (const slot of slots) {
       const { at, id, width, depth, options } = slot;
       if (!inBounds(input.bounds, at)) {
@@ -483,7 +486,8 @@ export async function infill(
       for (const option of options) {
         const kind = option.classId;
         const porch = kind === "house" || kind === "tavern";
-        const result = await input.resolve(stockRequest(input, lot, slot, option, context));
+        const request = stockRequest(input, lot, slot, option, context);
+        const result = await input.resolve(request);
         if (result.issue) {
           if (result.issue.code === "unsupported" || result.issue.code === "conflict") continue;
           issues.push({ ...result.issue, source: lot.source });
@@ -542,6 +546,12 @@ export async function infill(
           ...(contact ? { contact } : {}),
         };
         target.push(instance);
+        if (input.lod !== 2 && context.region === "russia") {
+          if (id === lot.id && (providerId === "russia.khrushchyovka" || providerId === "russia.brezhnevka"))
+            panel = { instance, request };
+          else if (kind === "public-paving" && id === lot.id + ":paving" && params.layout === "slab-court")
+            panelPaving = instance;
+        }
         if (lamps?.has(id)) {
           const lamp = await periodAt(input, instance);
           if (lamp) target.push(lamp);
@@ -554,6 +564,10 @@ export async function infill(
       }
     }
     if (planting.length === 2) instances.push(...planting);
+    if (panel && panelPaving) {
+      const lamp = await panelPathLight(input, lot, panel, panelPaving, slots);
+      if (lamp) instances.push(lamp);
+    }
   }
   return {
     // Exact worker crop can discard the longer stream a surviving prefix

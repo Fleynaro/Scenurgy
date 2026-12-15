@@ -10,7 +10,7 @@ import { observer } from "./cameras";
 import type { surfaces } from "./materials";
 import type { FrameData } from "./gateway";
 import { offset, surveyRunway } from "./follow";
-import { PERIOD_LIGHT_PROVIDER } from "./street-lighting";
+import { entryPathFixture, PERIOD_LIGHT_PROVIDER } from "./street-lighting";
 
 type Group = { part: ProjectedMesh; instances: Instance[] };
 type Binding = Map<AbstractMesh, Group>;
@@ -141,7 +141,8 @@ function* build(
   for (const item of [...frame.instances, ...backdrop])
     for (const native of item.meshes) {
       const part =
-        item.providerId === PERIOD_LIGHT_PROVIDER ? create.periodFlame(native, item) : native;
+        item.providerId === PERIOD_LIGHT_PROVIDER ? create.periodFlame(native, item)
+          : entryPathFixture(item) ? create.entryLens(native, item) : native;
       const previous = groups.get(part);
       if (previous) previous.push(item);
       else groups.set(part, [item]);

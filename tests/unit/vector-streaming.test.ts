@@ -187,6 +187,8 @@ describe("staged flight projection", () => {
         sweep: create.sweep,
         setQuality: create.setQuality,
         periodFlame: create.periodFlame,
+        entryLens: create.entryLens,
+        entryAtlasCount: create.entryAtlasCount,
       },
     );
     const stream = new WindowStream(failing, now);

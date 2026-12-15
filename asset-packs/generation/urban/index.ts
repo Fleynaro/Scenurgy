@@ -18,6 +18,7 @@ export type { RoadPiece } from "./types";
 
 export { garden, openUse, groundUse, gardenStock, plans } from "./garden";
 export { panelTiles } from "./panel";
+export { courtLightSites, panelPathLight } from "./panel-light";
 export { garageYard, sideGarage } from "./garage";
 export { siteUse } from "./worksites";
 export { stairRise } from "./hill";

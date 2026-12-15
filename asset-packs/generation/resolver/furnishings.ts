@@ -36,7 +36,12 @@ function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
           ...(r.streetCrossingMirror && { walkDirection: "mirrored" as const }),
         }, { classId: r.classId, ...(r.params && { params: r.params }) }).params
       : undefined;
-  const profile = { ...streetFinish(r), ...regional };
+  // Courtyard lights reuse all of the native street-light controls. The
+  // application type selects the night circuit, never a second mesher.
+  const site = r.classId === "entry-path-light"
+    ? { ...r, classId: "street-light", streetside: "square" as const }
+    : r;
+  const profile = { ...streetFinish(site), ...regional };
   const initial = Object.keys(profile).length
     ? card.presets[0]
     : card.presets[Math.floor(dice(r.seed, key + ":profile") * card.presets.length)];
@@ -84,7 +89,8 @@ function register(namespace: string, cards: readonly GalleryBuilder[]): Provider
     return {
       id,
       ...(period && { eras: ["medieval"] }),
-      classes: card.id === "waiting-seats" ? ["bench", card.id] : [card.id],
+      classes: card.id === "waiting-seats" ? ["bench", card.id]
+        : card.id === "street-light" ? [card.id, "entry-path-light"] : [card.id],
       async build(r) {
         let values: Values;
         try {

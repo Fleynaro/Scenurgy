@@ -2,7 +2,7 @@ import { MarineFinish } from "./sea";
 import { hasVertexAlpha } from "./channels";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { periodLightPower } from "@scenurgy/indoor-props-pack/period-lights/profile";
-import { periodEmitter, periodLamp, practicalDarkness } from "./street-lighting";
+import { entryPathFixture, periodEmitter, periodLamp, practicalDarkness } from "./street-lighting";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import {
   ENTRY_BYTES,
@@ -496,10 +496,31 @@ export function surfaces(
     cache.set(emission, part);
     return part;
   }
+  // Automatic courtyard lenses keep the same physical glass for picking
+  // during the day. Only their emission is switched; no opaque-wall glow,
+  // global exposure change or mutation of a retained packet is involved.
+  const dayLenses = new WeakMap<ProjectedMesh, Map<number, ProjectedMesh>>();
+  function entryLens(p: ProjectedMesh, instance: Instance): ProjectedMesh {
+    const full = p.emission ?? 0;
+    if (!entryPathFixture(instance) || full <= 0) return p;
+    const emission = full * practicalDarkness(night());
+    if (emission === full) return p;
+    let keys = dayLenses.get(p);
+    if (!keys) {
+      keys = new Map();
+      dayLenses.set(p, keys);
+    }
+    const previous = keys.get(emission);
+    if (previous) return previous;
+    const lens = { ...p, emission, ...(emission === 0 && { unlit: false }) };
+    keys.set(emission, lens);
+    return lens;
+  }
   return Object.assign(make, {
     sweep,
     setQuality,
     periodFlame,
+    entryLens,
     // Only used by opt-in diagnostics at an admitted frame, not per draw.
     entryAtlasCount: () => entryTextures.size,
   });
