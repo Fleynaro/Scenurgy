@@ -102,3 +102,37 @@ This pass does not spawn any cars, trams or people.
    not only when handing it over. Include an eye-level approach from the
    [seed-99 seam fixture](../tests/integration/vector/street-context.test.ts)
    through the waiting zone and to a real crossing where one is connected.
+
+## Phase two: medieval settlements and era boundaries
+
+Start implementation **only after the modern acceptance checks above**.
+Keep this phase on the same branch and leave the modern scenes unaffected.
+Historical photographs can show modern interventions; copy architectural
+relationships, not their present-day street lights, signs, cars or bikes.
+
+| Selectable design profile | What should distinguish it |
+| --- | --- |
+| Timber merchant town | Narrow varied plots; recognisable gable rhythms, timber upper stories over masonry bases, irregular cobbled lanes and an active market/inn front. Water trough or fountain where lanes or squares meet. [Rothenburg historical buildings](https://www.rothenburg.de/en/entdecken/sehenswuerdigkeiten/historische-gebaeude). |
+| Warm masonry hilltown | Connected terraces and steps, compact plaster and carved stone fronts, tile eaves, more shade and sheltered approaches, gates as real portals, palace/church skyline anchor where the plan supports it. [Olite old town and palace](https://www.visitnavarra.es/en/olite/). |
+| Fortified town | Enclosure follows terrain, with a deliberate gate-to-market route, continuous walkable ramparts where intended, a keep and sparse tall landmarks. Do not make every stone town a fortress. [Carcassonne, UNESCO](https://whc.unesco.org/pg.cfm?cid=31&id_site=345). |
+
+- [ ] **Admit by epoch and setting.** Apply era eligibility when choosing
+  the route, village blocks, furnishings and facade details, not as a
+  render filter. Treat era and architectural tradition as independent
+  axes. Keep defaults safe and explicit if a user imports a newer asset:
+  reject or flag the conflict rather than silently substituting it.
+- [ ] **Period-aware kit and layout.** Use materials and building forms
+  appropriate to the profile, dirt, gravel or stone routes, actual gates
+  and approaches, signs with pictorial/painted or wrought forms, wells,
+  markets, hearths and non-electric lamps. No asphalt traffic markings,
+  electrical street lights, gantries, trams, fuel stations or modern
+  billboards in strict medieval contexts, including in omitted mappings,
+  inheritance, fallbacks, neighbouring towns and Far LOD. No car or NPC spawns.
+- [ ] **Verify architecture as well as props.** Three editable starting
+  worlds, at least two materially distinct seeds per tradition. Compare
+  street-level portals, courtyard/market, ridge/field transition and aerial
+  enclosure/readable road hierarchy in real Babylon. Assert deterministic
+  identity and page seams, contextual exclusions and a positive sample for
+  each permitted asset family. Log distinctive silhouettes and repeated
+  assets, then revise the weak cases. Make eligibility extensible to later
+  periods; no demand to implement every era in this phase.
