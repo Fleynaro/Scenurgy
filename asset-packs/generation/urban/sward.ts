@@ -238,7 +238,19 @@ export function gardenGrass(
         [1.08, 0.76],
         [1, -0.12],
       ] as const) {
-        vertex(x, y + h * v, front + z * radius, 0, z, edge, value * (0.78 + v * 0.42));
+        // Ring samples need monotonically varying texture coordinates
+        // on a vertical side; repeating a top texel creates dark columns.
+        vertex(
+          x,
+          y + h * v,
+          front + z * radius,
+          0,
+          z,
+          edge,
+          value * (0.78 + v * 0.42),
+          0.125 + 0.75 * t,
+          0.042 + Math.max(v, 0) * 0.145,
+        );
       }
       if (j === 0 || j === n)
         for (let k = 1; k < 5; k++) {

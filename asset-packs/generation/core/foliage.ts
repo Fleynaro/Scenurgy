@@ -2,13 +2,13 @@ import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 
 const n = 256,
   height = 128;
-let pixels: Uint8Array | undefined;
+let pixels: Uint8Array | undefined, scrub: Uint8Array | undefined;
 
 /** @returns Two clipped grass silhouettes and an opaque strip for the
  * clipped hedgerow. Roots run along the bottom, tips curve outwards;
  * different blade lengths, cross-section and pigment break up the edge.
  * Coverage writes depth without giving a stalk its own mesh or collider. */
-function leaves() {
+function leaves(wild = false) {
   const image = new Uint8Array(n * height * 4);
   let rng = 3737;
   const noise = () => {
@@ -92,6 +92,32 @@ function leaves() {
           }
         }
       }
+      if (wild) {
+        // The wild stocks are woody stems and seed heads, not a repeating
+        // garden daisy. Rotate each pair of leaflets about its branch and
+        // reduce their diameter towards the end of the spray.
+        for (let k = 12; k < h; k += 5) {
+          const t = k / h;
+          const x = start + lean * t * t;
+          const angle = noise() * Math.PI;
+          const len = (6 + noise() * 7) * (1.28 - 0.36 * t);
+          const tone = (128 + noise() * 94) * (0.75 + 0.25 * t);
+          for (const sign of [-1, 1])
+            for (let i = 0; i < len; i++) {
+              const radius = (tile === 0 ? 0.86 : 2.18) * Math.sin((Math.PI * i) / len);
+              for (let v = -radius; v <= radius; v += 0.8) {
+                dot(
+                  x + Math.cos(angle) * i * sign - v * Math.sin(angle),
+                  k + i * 0.56 + Math.sin(angle) * sign * i * 0.34 + v,
+                  tone * 0.88,
+                  tone + 14,
+                  tone * 0.77,
+                );
+              }
+            }
+        }
+        continue;
+      }
       if (noise() < 0.36) continue;
       const tone = 170 + 84 * noise();
       const end = start + lean;
@@ -113,14 +139,15 @@ function leaves() {
 }
 
 /** @param uv - Each fan or flower bed occupies a quarter of the atlas; hedges use its header.
+ * @param wild - Substitute volunteers and leafy sprays for the two garden cultivars.
  * @returns A transferable view. Keep the master local: an evicted page
  * must not detach the foliage on a later page in this worker. */
-export function foliageMap(uv: number[]): GallerySurfaceMap {
-  pixels ??= leaves();
+export function foliageMap(uv: number[], wild = false): GallerySurfaceMap {
+  const source = wild ? (scrub ??= leaves(true)) : (pixels ??= leaves());
   return {
     width: n,
     height,
-    rgba: pixels.slice(),
+    rgba: source.slice(),
     uv: new Float32Array(uv),
     alpha: true,
     alphaCutoff: 0.32,

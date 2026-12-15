@@ -98,12 +98,27 @@ export function bed(
   return meshes.map((m) => {
     const p = m.positions.slice(),
       n = m.normals?.slice();
+    // Grass grows on the terrace, not down the vertical soil cut.
+    // Keep all support triangles and their IDs; remap only the skirt's
+    // pigment and project its UVs down the face instead of stretching
+    // the last texel of turf over the entire retaining wall.
+    const face = slab && m.material === "garden-soil" && n;
+    const colors = face ? new Float32Array((p.length / 3) * 4).fill(1) : undefined;
+    const uv = face ? m.surfaceMap?.uv.slice() : undefined;
     for (let i = 0; i < p.length; i += 3) {
       const u = x + Number(p[i]),
         v = z + Number(p[i + 2]),
         h = level(b, u, v);
       const original = Number(p[i + 1]);
       p[i + 1] = slab ? b.toe - y + (original / rise) * (h - b.toe) : original + h - y;
+      if (colors && n && Math.abs(Number(n[i + 1])) < 0.1) {
+        const top = original > rise / 2;
+        colors.set(top ? [0.97, 0.61, 1, 1] : [0.4, 0.24, 0.36, 1], (i / 3) * 4);
+        if (uv) {
+          uv[(i / 3) * 2] = (Math.abs(Number(n[i])) > 0.5 ? v : u) * 0.49;
+          uv[(i / 3) * 2 + 1] = Number(p[i + 1]) * 0.72;
+        }
+      }
       if (n && Math.abs(Number(n[i + 1])) > 0.95) {
         const dx = (level(b, u + 0.1, v) - level(b, u - 0.1, v)) * 5;
         const dz = (level(b, u, v + 0.1) - level(b, u, v - 0.1)) * 5;
@@ -113,6 +128,12 @@ export function bed(
         n[i + 2] = -sign * dz;
       }
     }
-    return { ...m, positions: p, ...(n && { normals: n }) };
+    return {
+      ...m,
+      positions: p,
+      ...(n && { normals: n }),
+      ...(colors && { colors }),
+      ...(uv && m.surfaceMap && { surfaceMap: { ...m.surfaceMap, uv } }),
+    };
   });
 }

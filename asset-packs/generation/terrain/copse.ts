@@ -7,11 +7,12 @@ import type { Approach } from "./access";
 import { outside, type LandSurface } from "./fields";
 import { edgeCover, exposed } from "./meadow";
 
-// 24/128 cells per metre on the signed world lattice. The largest bush
+// 28/128 cells per metre on the signed world lattice. The largest bush
 // always stays inside the owner: border jitter + reach < half-pitch.
 // Inside, drift can exceed a metre; avoid a telltale grid of identical shrubs.
 // Neither neighbouring page nor load order determines a plant's silhouette.
-const stride = PAGE_SIZE / 24,
+const cells = 28,
+  stride = PAGE_SIZE / cells,
   reach = 2.04;
 type Shade = readonly [number, number, number];
 
@@ -79,16 +80,18 @@ function nursery(input: PageInput) {
         start + 2,
       );
     };
+    // Low sprawling willow, upright dogwood and tawny sedge fill
+    // different heights without multiplying the number of materials.
     const bush = kind === 2;
     const grass: Shade = kind === 0 ? [0.23, 0.31, 0.062] : [0.17, 0.28, 0.069];
-    const brush: Shade = [0.39, 0.54, 0.24];
-    const n = bush ? 39 : kind === 1 ? 32 : 24;
+    const brush: Shade = [0.18, 0.32, 0.115];
+    const n = bush ? 43 : kind === 1 ? 38 : 35;
     for (let i = 0; i < n; i++) {
       const a = roll() * Math.PI * 2,
         r = Math.sqrt(roll());
       const x = 1.48 * r * Math.cos(a),
         z = 1.13 * r * Math.sin(a);
-      const height = (kind === 0 ? 0.19 : 0.29) + roll() * 0.34;
+      const height = (kind === 0 ? 0.2 : 0.28) + roll() * 0.39;
       const size = 0.18 + roll() * 0.14;
       const bearing = roll() * Math.PI,
         tile = roll() < 0.45 ? 0 : 1;
@@ -98,22 +101,22 @@ function nursery(input: PageInput) {
     if (bush) {
       for (let j = 0; j < 11; j++) {
         const angle = j * 2.4;
-        const x = Math.cos(angle) * 0.61,
-          z = Math.sin(angle) * 0.36;
-        const height = 0.75 + roll() * 0.66;
+        const x = Math.cos(angle) * 0.79,
+          z = Math.sin(angle) * 0.45;
+        const height = 0.62 + roll() * 0.98;
         if (!near && j % 2) continue;
-        fan(x, z, angle + Math.PI / 2, 0.57, height, brush, 3);
-        fan(x * 0.64, z * 0.64, angle, 0.42, height * 0.8, [0.095, 0.18, 0.038], 0);
+        fan(x, z, angle + Math.PI / 2, 0.65, height, brush, 3);
+        fan(x * 0.64, z * 0.64, angle, 0.62, height * 0.87, [0.29, 0.39, 0.104], 2);
       }
     }
     if (kind === 1) {
       for (let j = 0; j < 4; j++) {
         const x = roll() - 0.5,
           z = roll() - 0.5;
-        fan(x, z, j * 2.24, 0.45, 0.62, [0.64, 0.72, 0.52], 2);
+        fan(x, z, j * 2.24, 0.67, 0.55 + 0.18 * j, [0.39, 0.47, 0.173], 2);
       }
     }
-    swatch ??= foliageMap([]);
+    swatch ??= foliageMap([], true);
     const meshes: GalleryMesh[] = [
       {
         part: bush ? "scrub" : "grasses",
@@ -186,13 +189,13 @@ export function undergrowth(
     z: bounds.min.z + PAGE_SIZE / 2,
   });
   if (Math.min(center.urban, center.settlement) <= -13 - PAGE_SIZE / Math.SQRT2) return [];
-  const wander = (i: number) => (i === 0 || i === 23 ? 1.08 : 3.76);
+  const wander = (i: number) => (i === 0 || i === cells - 1 ? 0.44 : 3.18);
   const stock = nursery(input);
   const out: Instance[] = [];
-  for (let iz = 0; iz < 24; iz++) {
+  for (let iz = 0; iz < cells; iz++) {
     input.signal?.throwIfAborted();
-    for (let ix = 0; ix < 24; ix++) {
-      const id = JSON.stringify(["margin", input.page.x * 24 + ix, input.page.z * 24 + iz]);
+    for (let ix = 0; ix < cells; ix++) {
+      const id = JSON.stringify(["margin", input.page.x * cells + ix, input.page.z * cells + iz]);
       const roll = (k: string) => dice(map.seed, id + k);
       const p = {
         x: bounds.min.x + (ix + 0.5) * stride + (roll("x") - 0.5) * wander(ix),
@@ -210,7 +213,11 @@ export function undergrowth(
       if (d <= -13 || d >= 90) continue;
       const context = input.contextAt(p);
       const weight = edgeCover(map.seed, { ...p, ...survey }, context);
-      if (!weight || roll("meadow") >= Math.sqrt(weight) * exposed(map.seed, p, context.snow))
+      if (
+        !weight ||
+        roll("meadow") >=
+          Math.min(0.96, 1.24 * Math.pow(weight, 0.41)) * exposed(map.seed, p, context.snow)
+      )
         continue;
       if (field.waterAt(p) !== undefined || field.works.some((w) => outside(p, w.bounds) < reach))
         continue;
