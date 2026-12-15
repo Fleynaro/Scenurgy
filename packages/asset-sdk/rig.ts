@@ -10,12 +10,16 @@ export interface RigJoint {
   ];
 }
 
-/** Uniform samples include both endpoints. Interpolate rotations on the
+/** By default uniform samples include both endpoints. Interpolate rotations on the
  * shortest quaternion arc and translations linearly in parent space. */
 export interface JointTrack {
   /** Index into the same build's skeleton. */ readonly joint: number;
   /** Unit XYZW deltas from the bind orientation. */ readonly rotations: Float32Array;
-  /** Optional XYZ offsets in metres from local bind, one per rotation. */ readonly translations?: Float32Array;
+  /** Optional nonuniform seconds, one per rotation. No re-timing or resampling. */
+  readonly rotationTimes?: Float32Array;
+  /** Optional nonuniform seconds for independent translation samples. */
+  readonly translationTimes?: Float32Array;
+  /** Optional XYZ offsets in metres from local bind; one per rotation unless keyed separately. */ readonly translations?: Float32Array;
 }
 
 /** A repeatable movement. Untracked joints keep their bind transform. */

@@ -79,14 +79,21 @@ function deform(
  */
 function motion(skeleton: Skeleton, clip: MotionClip): AnimationGroup {
   const group = new AnimationGroup(clip.id, skeleton.getScene());
-  for (const { joint, rotations, translations } of clip.tracks) {
+  for (const { joint, rotations, translations, rotationTimes, translationTimes } of clip.tracks) {
     const bone = skeleton.bones[joint];
     if (!bone) {
       group.dispose();
       throw new RangeError("Motion target outside the skeleton.");
     }
     const count = rotations.length / 4;
-    const seconds = (index: number) => clip.duration * (index / (count - 1));
+    // Preserve exact source timestamps. The final float32 key represents
+    // clip.duration even if this number was authored at double precision.
+    const seconds = (index: number, times: Float32Array | undefined) =>
+      times
+        ? index === times.length - 1
+          ? clip.duration
+          : Number(times[index])
+        : clip.duration * (index / (count - 1));
     const turn = new Animation(
       bone.name,
       "rotationQuaternion",
@@ -95,7 +102,7 @@ function motion(skeleton: Skeleton, clip: MotionClip): AnimationGroup {
     );
     turn.setKeys(
       Array.from({ length: count }, (_, i) => ({
-        frame: seconds(i),
+        frame: seconds(i, rotationTimes),
         value: Quaternion.FromArray(rotations, 4 * i),
       })),
     );
@@ -104,8 +111,8 @@ function motion(skeleton: Skeleton, clip: MotionClip): AnimationGroup {
       const rest = bone.getRestMatrix().getTranslation();
       const move = new Animation(bone.name, "position", 1, Animation.ANIMATIONTYPE_VECTOR3);
       move.setKeys(
-        Array.from({ length: count }, (_, i) => ({
-          frame: seconds(i),
+        Array.from({ length: translationTimes?.length ?? count }, (_, i) => ({
+          frame: seconds(i, translationTimes),
           value: Vector3.FromArray(translations, 3 * i).addInPlace(rest),
         })),
       );

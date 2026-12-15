@@ -96,7 +96,13 @@ export function rigBuffers(
       if (!clip.tracks.length) invalid(path, "Motion clip has no tracks");
       charge(clip.tracks.length);
       const seen = new Set<number>();
-      for (const { joint, rotations, translations } of clip.tracks) {
+      for (const {
+        joint,
+        rotations,
+        translations,
+        rotationTimes,
+        translationTimes,
+      } of clip.tracks) {
         integer(joint, path);
         if (joint >= rig.joints.length || seen.has(joint))
           invalid(path, "Missing or repeated track joint");
@@ -104,7 +110,24 @@ export function rigBuffers(
         const frames = rotations.length / 4;
         integer(frames, path, 2);
         check(rotations, frames * 4);
-        if (translations) check(translations, frames * 3);
+        // Explicit clocks must span the same cycle as the rest of the
+        // group, but may use different spacing and independent key counts.
+        // Charge their transferable storage just like the samples themselves.
+        function clock(times: Float32Array, count: number) {
+          integer(count, path, 2);
+          check(times, count);
+          if (times[0] !== 0 || times[count - 1] !== Math.fround(clip.duration))
+            invalid(path, "Key clock must span the complete motion clip");
+          for (let i = 1; i < count; i++)
+            if (!((times[i] ?? NaN) > (times[i - 1] ?? NaN)))
+              invalid(path, "Key times must increase");
+        }
+        if (rotationTimes !== undefined) clock(rotationTimes, frames);
+        if (translationTimes !== undefined) {
+          if (!translations) invalid(path, "Key clock without translations");
+          clock(translationTimes, translations.length / 3);
+        }
+        if (translations) check(translations, (translationTimes?.length ?? frames) * 3);
         for (let k = 0; k < rotations.length; k += 4) {
           let squared = 0;
           for (let lane = 0; lane < 4; lane++) squared += (rotations[k + lane] ?? NaN) ** 2;
