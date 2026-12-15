@@ -1,3 +1,4 @@
+import { validGalleryStock } from "@scenurgy/asset-sdk";
 import { examples } from "@scenurgy/buildings-pack/apartments/examples";
 import { describe, expect, it } from "vitest";
 import { palette, substances } from "@scenurgy/buildings-pack/apartments/materials";
@@ -24,7 +25,13 @@ describe("apartment finishes", () => {
     }
     // Gothic grey (152,142,133) and blue steel (181,200,215), rounded once.
     const hybrid = decodeApartment({ gothic: 1, scifi: 1, cladding: "brick" });
-    expect(palette(hybrid)["buildings:finish.wall"]).toMatchObject({ rgb: 0xa7abae, metallic: 0 });
+    expect(palette(hybrid)["buildings:finish.wall"]).toMatchObject({
+      rgb: 0xa7abae,
+      metallic: 0,
+      stock: "brick",
+    });
+    // The recessed course has the wall's substance, not another entire bond.
+    expect(palette(hybrid)["buildings:finish.mortar"]?.stock).toBe("clay");
     expect(substances(hybrid)).toMatchObject({ wall: "brick", mortar: "brick", glass: "glass" });
     // Half Gothic and half neutral plaster (228,213,190).
     expect(palette(decodeApartment({ gothic: 0.5 }))["buildings:finish.wall"]?.rgb).toBe(0xbeb2a2);
@@ -79,18 +86,29 @@ describe("apartment finishes", () => {
       const appearances = palette(p);
       expect(Object.keys(appearances).sort()).toEqual(keys);
       expect(Object.keys(substances(p)).sort()).toEqual([...finishes].sort());
-      for (const { rgb, weatheringScale, ...unit } of Object.values(appearances)) {
+      for (const role of finishes) {
+        const sample = appearances["buildings:finish." + role];
+        if (!sample || !validGalleryStock(sample))
+          throw Error("Invalid substrate " + role + " at " + String(i));
+        // Stock is a named treatment, not a unit scalar. Only the diffuser
+        // and worn remnants have no underlying material to texture. Keep
+        // stockStrength (when present) under the same checks as roughness.
+        const { rgb, weatheringScale, stock, ...unit } = sample;
+        const bare = role === "light" || role === "worn";
+        if ((stock === undefined) !== bare)
+          throw Error("Unexpected substrate coverage for " + role + " at " + String(i));
         if (
           !Number.isInteger(rgb) ||
           rgb < 0 ||
           rgb > 0xffffff ||
           !weatheringScale ||
+          !Number.isFinite(weatheringScale) ||
           !(weatheringScale > 0) ||
           !Object.values(unit).every(
             (value) => typeof value === "number" && value >= 0 && value <= 1,
           )
         )
-          throw Error("Invalid PBR sample " + String(i));
+          throw Error("Invalid PBR sample " + String(i) + " for " + role);
       }
     }
   });
