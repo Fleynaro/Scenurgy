@@ -167,7 +167,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   // A single pad connects the actual door to the sidewalk regardless of
   // setbacks in the native facade. Public plazas share this level approach.
   if (step) {
-    for (const link of lot.returns)
+    for (const link of lot.courtLink ? [lot.courtLink] : lot.returns)
       slots.push({
         ...link,
         options: link.options.map((k) => ({ ...k, params: { ...k.params, rise: step } })),

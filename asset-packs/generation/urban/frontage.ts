@@ -1,3 +1,4 @@
+import { openUse } from "./garden";
 import { connectWalk, type WalkLink } from "./club";
 import { waysides } from "./wayside";
 import { ribbon } from "./ribbon";
@@ -50,6 +51,8 @@ export interface Parcel {
   readonly kerbReach: number;
   /** At-grade connections to a side street, paid for by terminal plots only. */
   readonly returns: readonly Slot[];
+  /** Within this public garden only: meet the neighbouring public through-walk. */
+  readonly courtLink?: Slot;
   readonly centerScore: number;
   /** Envelope weight at the entrance; the same mask also grades ground and tree density. */
   readonly urbanity: number;
@@ -140,6 +143,81 @@ function meet(at: XZ, heading: number, sideSign: number, span: number, edge: Qua
   if (Math.min(na, nb) < 1 || width > 12) return;
   const loop = [a, offset(a, heading, sideSign * na, 0), offset(b, heading, sideSign * nb, 0), b];
   return { loop, at: offset(start(0), heading, (sideSign * width) / 2, 0), width, skew: nb - na };
+}
+
+/** @param lots - Ordered candidates from one court bank, not across streets.
+ * @param start - Start of the current row. @param pitch - Signed station spacing.
+ * @param seed - Original seed selecting land use. @param surface - Actual elevations.
+ * @param available - Test the entire extension against the same vetoes as the site.
+ *
+ * A narrower garden may leave a short, unbuilt end of its own station
+ * between the entrance walk and the next sidewalk. Never infer permission
+ * to cross a missing neighbour. The adjacent through-walk must reach the
+ * boundary already, with a verified direct return to a retained street.
+ * Early exits keep this independent of detail, render order or snow.
+ */
+function joinGardens(
+  lots: Parcel[],
+  start: number,
+  pitch: number,
+  seed: number,
+  surface: Surface,
+  available: (loop: readonly XZ[], bounds: Bounds) => boolean,
+) {
+  const bearing = (p: Parcel) => surface.groundAt(offset(p.at, p.yaw, 0, p.verge / 2));
+  for (let i = start; i < lots.length; i++) {
+    const p = lots[i];
+    if (!p || p.returns.length || p.context.era === "medieval") continue;
+    const width = (pitch - p.pavingWidth) / 2;
+    if (width < 1 || width > 8 || !openUse(p, seed)) continue;
+    for (const side of [1, -1]) {
+      // Station numbers advance along the negative local X axis.
+      const j = i - side,
+        next = j >= start ? lots[j] : undefined;
+      if (
+        !next ||
+        next.station !== p.station - side ||
+        next.pavingWidth !== pitch ||
+        next.verge !== p.verge
+      )
+        continue;
+      const exit = next.returns.find((r) => r.options[0]?.params?.side === side);
+      if (!exit) continue;
+      const at = offset(
+        p.at,
+        p.yaw,
+        (side * (p.pavingWidth + width)) / 2,
+        (p.depth + clearWalk) / 2,
+      );
+      const loop = corners(at, p.yaw, width, clearWalk);
+      const extent = boundsOf(loop);
+      if (!available(loop, extent)) continue;
+      const y = surface.groundAt(at);
+      if (
+        Math.abs(bearing(p) - y) > 0.0001 ||
+        Math.abs(bearing(next) - y) > 0.0001 ||
+        Math.abs(surface.groundAt(exit.at) - y) > 0.0001 ||
+        loop.some((c) => Math.abs(surface.groundAt(c) - y) > 0.03) ||
+        surface.wetDistance(at) < 11 + Math.hypot(width, clearWalk) / 2 ||
+        (surface.seaDistance?.(at) ?? Infinity) < 32 + Math.hypot(width, clearWalk) / 2
+      )
+        continue;
+      lots[i] = {
+        ...p,
+        bounds: boundsOf([p.bounds.min, p.bounds.max, ...loop]),
+        courtLink: {
+          id: p.id + ":court-walk",
+          at,
+          width,
+          depth: clearWalk,
+          options: [
+            { classId: "public-paving", params: { width, depth: clearWalk, skew: 0, side } },
+          ],
+        },
+      };
+      break;
+    }
+  }
 }
 
 /**
@@ -285,7 +363,10 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             const center = offset(front, yaw, 0, -(verge + depth) / 2);
             const loop = corners(center, yaw, width, verge + depth),
               bounds = boundsOf(loop);
-            if (!touches(bounds, demand)) continue;
+            // A cut through one end of the bank must not hide a verified
+            // side exit on the other. Survey this one court completely,
+            // then crop its finished reservations back to the normal halo.
+            if (!court && !touches(bounds, demand)) continue;
             if (surface.wetDistance(center) < Math.hypot(width, depth + verge) * 0.5 + 11) continue;
             if (
               surface.seaDistance &&
@@ -407,6 +488,16 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               exposed: axial && Math.abs(j + 0.5) < 1,
             });
             break;
+          }
+        }
+        if (court && lots.length > firstLot) {
+          if (lots.length - firstLot >= 2)
+            joinGardens(lots, firstLot, spacing, input.map.seed, surface, (loop, bounds) =>
+              clear(d, q, loop, bounds),
+            );
+          for (let i = lots.length - 1; i >= firstLot; i--) {
+            const p = lots[i];
+            if (p && !touches(p.bounds, demand)) lots.splice(i, 1);
           }
         }
         if (!village && !court && !residential)
