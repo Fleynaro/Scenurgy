@@ -95,16 +95,28 @@ export function bed(
   slab: boolean,
   rise: number,
 ) {
+  // Paving is a continuous graded sheet. A fence instead keeps the stock
+  // normals of the rigid joinery, especially post caps: the ground ramp
+  // must not replace their bevel normals. Its feet still follow every
+  // survey sample. Identical runs now also share their entire normal
+  // stream, but not a single displaced position or semantic occurrence.
   return meshes.map((m) => {
     const p = m.positions.slice(),
-      n = m.normals?.slice();
+      n = slab ? m.normals?.slice() : m.normals;
     // Grass grows on the terrace, not down the vertical soil cut.
     // Keep all support triangles and their IDs; remap only the skirt's
     // pigment and project its UVs down the face instead of stretching
     // the last texel of turf over the entire retaining wall.
     const face = slab && m.material === "garden-soil" && n;
-    const colors = face ? new Float32Array((p.length / 3) * 4).fill(1) : undefined;
+    const colors = face ? new Float32Array((p.length / 3) * 4) : undefined;
     const uv = face ? m.surfaceMap?.uv.slice() : undefined;
+    // Linear vertex RGB multiplies the material. Using the grass pigment
+    // on a vertical facing would tint even a neutral stone green. Factor
+    // that pigment out and restore its exact linear value only on top.
+    if (colors) {
+      const crown = [...m.color.map((c) => Math.pow(c, 2.2)), 1];
+      for (let i = 0; i < colors.length; i += 4) colors.set(crown, i);
+    }
     for (let i = 0; i < p.length; i += 3) {
       const u = x + Number(p[i]),
         v = z + Number(p[i + 2]),
@@ -113,13 +125,13 @@ export function bed(
       p[i + 1] = slab ? b.toe - y + (original / rise) * (h - b.toe) : original + h - y;
       if (colors && n && Math.abs(Number(n[i + 1])) < 0.1) {
         const top = original > rise / 2;
-        colors.set(top ? [0.97, 0.61, 1, 1] : [0.4, 0.24, 0.36, 1], (i / 3) * 4);
+        colors.set(top ? [0.345, 0.319, 0.284, 1] : [0.192, 0.168, 0.147, 1], (i / 3) * 4);
         if (uv) {
           uv[(i / 3) * 2] = (Math.abs(Number(n[i])) > 0.5 ? v : u) * 0.49;
           uv[(i / 3) * 2 + 1] = Number(p[i + 1]) * 0.72;
         }
       }
-      if (n && Math.abs(Number(n[i + 1])) > 0.95) {
+      if (slab && n && Math.abs(Number(n[i + 1])) > 0.95) {
         const dx = (level(b, u + 0.1, v) - level(b, u - 0.1, v)) * 5;
         const dz = (level(b, u, v + 0.1) - level(b, u, v - 0.1)) * 5;
         const sign = Math.sign(Number(n[i + 1])) / Math.hypot(1, dx, dz);
@@ -132,7 +144,7 @@ export function bed(
       ...m,
       positions: p,
       ...(n && { normals: n }),
-      ...(colors && { colors }),
+      ...(colors && { colors, color: [1, 1, 1] as const }),
       ...(uv && m.surfaceMap && { surfaceMap: { ...m.surfaceMap, uv } }),
     };
   });

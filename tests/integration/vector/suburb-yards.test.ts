@@ -129,6 +129,13 @@ it("sets houses on measured level terraces and routes both walks and grass over 
   expect(packetBytes(readPacket({ stamp, result: near, elapsedMs: 0 }, stamp))).toBeLessThan(
     LIMITS.pageBytes - 1024 * 1024,
   );
+  const rails = near.instances
+    .filter((i) => i.classId === "fence" && i.id.includes(":front-"))
+    .flatMap((i) => i.meshes);
+  const normalRuns = new Set(rails.map((m) => m.normals?.buffer));
+  expect(normalRuns.has(undefined)).toBe(false);
+  expect(normalRuns.size).toBeLessThan(rails.length);
+  expect(new Set(rails.map((m) => m.positions.buffer)).size).toBeGreaterThan(normalRuns.size);
   const houses = near.instances.filter((i) => i.classId === "house");
   const dining = near.instances.filter((i) => i.id.endsWith(":dining"));
   expect(dining.length).toBeGreaterThan(0);
