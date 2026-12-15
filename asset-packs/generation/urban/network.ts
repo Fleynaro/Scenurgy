@@ -320,12 +320,16 @@ export function streets(input: SurveyInput, surface: Surface) {
   // Do not infer parcel access from a route name, a raw diagonal or a
   // missing grid edge. Only a surviving at-grade length can serve a door.
   const fronts = new Map<RoadPiece, District>();
+  const estateFeeders = new Set<RoadPiece>();
   for (const edge of edges) {
     if (!hits(area, edge)) continue;
     const spans = runsFor(edge, nodes, surface, area, issues, tram);
     pieces.push(...spans);
-    if (edge.frontage === "infill" && edge.district)
-      for (const piece of spans) fronts.set(piece, edge.district);
+    if (edge.frontage && edge.district)
+      for (const piece of spans) {
+        fronts.set(piece, edge.district);
+        if (edge.frontage === "estate-feeder") estateFeeders.add(piece);
+      }
   }
   if (pieces.length > 640) throw new RangeError("Active street work exceeds the page budget");
   // Elect one physical finish for a whole socket assembly in Near and
@@ -340,7 +344,7 @@ export function streets(input: SurveyInput, surface: Surface) {
     return runs.filter((run) => touches(run.bounds, area)).map((run) => ({ id: piece.id, run }));
   });
   for (const site of depots) paved.push(depotFootprint(site));
-  return { towns, kept, pieces, issues, paved, depots, fronts, heritage };
+  return { towns, kept, pieces, issues, paved, depots, fronts, estateFeeders, heritage };
 }
 
 /** @param input - Bounded page atmosphere and obstacles. @param surface - Wet query.

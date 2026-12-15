@@ -8,6 +8,8 @@ import { houseDepth } from "./homestead";
 import { address, corners, distance, offset, relative } from "./metric";
 import { surveyBench } from "./terrace";
 import type { RoadPiece } from "./types";
+import { allocate } from "./projection";
+import { roadY } from "./district";
 
 type Quad = readonly [XZ, XZ, XZ, XZ];
 type Clearance = (
@@ -65,11 +67,14 @@ export function waysides(
   input: PageInput,
   surface: Surface,
   clear: Clearance,
+  estateFeeders: ReadonlySet<RoadPiece> = new Set(),
 ): Parcel[] {
   const nearby = spatialIndex(plots.map((p) => ({ bounds: p.bounds, value: p })));
   const demand = expand(input.bounds, 32);
   const choices: Parcel[] = [];
+  const reclaimed = new Set<Parcel>();
   for (const [piece, d] of fronts) {
+    const estate = estateFeeders.has(piece);
     const { links, nodes, tram } = piece.route;
     const section = links[0],
       a = nodes[0],
@@ -87,13 +92,25 @@ export function waysides(
     )
       continue;
     const length = distance(a, b);
-    if (length < 23) continue;
+    if (length < (estate ? 34 : 23)) continue;
+    if (estate) {
+      const row = allocate(section);
+      // A compact public frontage still needs a real pavement on the
+      // retained native road. Reject a bridge, lifted run, or motorway
+      // course even if its old planar grid label had counted a sidewalk.
+      if (Math.abs(piece.at.y + a.y - roadY) > 0.0001 ||
+          Math.abs(piece.at.y + b.y - roadY) > 0.0001 ||
+          Math.min(row.walkLeft ?? 0, row.walkRight ?? 0) < 1.05) continue;
+    }
     // Sweep in driveway-size steps rather than cutting the span into
     // equal homes. A side street crossing a triangle may have only one
     // place deep enough for a front door and a legal route to it.
     const pitch = 5.5;
-    const spacing = 19;
-    const count = 1 + Math.floor((length - spacing) / pitch);
+    // A recovered feeder is not a substitute for two original rows.
+    // Admit at most one short centre lease on either side of its actual
+    // native span, using the same exact corner/site rules below.
+    const spacing = estate ? 24 : 19;
+    const count = estate ? 1 : 1 + Math.floor((length - spacing) / pitch);
     for (let k = 0; k < count; k++)
       for (const face of [-1, 1]) {
         const station = offset(piece.at, piece.yaw, 0, (k + 0.5 - count / 2) * pitch);
@@ -103,7 +120,13 @@ export function waysides(
         const context = input.contextAt(front);
         const density = context.density ?? d.density;
         const urbanity = surface.urbanityAt?.(front) ?? 1;
-        if (
+        if (estate) {
+          if (context.region !== "russia" ||
+              (context.era !== undefined && context.era !== "modern") ||
+              density < 0.54 || urbanity < 0.82 ||
+              (context.urbanDetail ?? 1) <= 0 || (context.industry ?? 0) >= 0.45 ||
+              !pointInPolygon(front, d.zone.points)) continue;
+        } else if (
           density < 0.32 ||
           density > 0.53 ||
           urbanity < 0.7 ||
@@ -111,24 +134,30 @@ export function waysides(
           !pointInPolygon(front, d.zone.points)
         )
           continue;
-        const id = address(d.zone.id, "wayside", piece.id, face, k);
-        if (dice(input.map.seed, id + ":occupied") > Math.min(0.94, density * 1.84) * urbanity)
+        const id = address(d.zone.id, estate ? "estate-feeder" : "wayside", piece.id, face, k);
+        if (!estate && dice(input.map.seed, id + ":occupied") > Math.min(0.94, density * 1.84) * urbanity)
           continue;
         const verge = 4.1,
           kerbReach = 0.4,
           apron = verge + kerbReach;
         // Every diagonal fits within 32 m. The opposite observer's existing
         // survey halo can see all prior deeds that might touch the new one.
-        for (const [width, depth] of [
-          [18, 21],
-          [16, 21],
-          [14, 20],
-        ] as const) {
+        const forms = estate ? [[22, 22], [20, 21], [17, 20]] as const
+          : [[18, 21], [16, 21], [14, 20]] as const;
+        for (const [width, depth] of forms) {
           const full = depth + apron;
           const center = offset(front, yaw, 0, -full / 2);
           const loop = corners(center, yaw, width, full),
             bounds = boundsOf(loop);
           if (!touches(bounds, demand)) continue;
+          if (estate && (
+            [...loop, center].some((p) => {
+              const c = input.contextAt(p);
+              return !pointInPolygon(p, d.zone.points) || c.region !== "russia" ||
+                (c.era !== undefined && c.era !== "modern") || (c.density ?? d.density) < 0.54 ||
+                c.urbanDetail === 0 || (c.industry ?? 0) >= 0.45 || (surface.urbanReliefAt?.(p) ?? 0) > 0;
+            }) || input.protectedLand?.(loop)
+          )) continue;
           const radius = Math.hypot(width, full) / 2;
           if (
             surface.wetDistance(center) < radius + 11 ||
@@ -187,10 +216,12 @@ export function waysides(
             village: false,
             court: false,
             exposed: false,
+            ...(estate && { townGrain: "estate" as const }),
             ...(bench && { bench }),
           };
           if (nearby(expand(bounds, 0.2)).some((other) => conflict(lot, other))) continue;
           choices.push(lot);
+          if (estate) reclaimed.add(lot);
           break;
         }
       }
@@ -200,7 +231,9 @@ export function waysides(
   return choices.filter(
     (p) =>
       !choices.some(
-        (o) => o.id < p.id && touches(expand(p.bounds, 0.2), o.bounds) && conflict(p, o),
+        (o) => (Number(reclaimed.has(o)) < Number(reclaimed.has(p)) ||
+          (reclaimed.has(o) === reclaimed.has(p) && o.id < p.id)) &&
+          touches(expand(p.bounds, 0.2), o.bounds) && conflict(p, o),
       ),
   );
 }

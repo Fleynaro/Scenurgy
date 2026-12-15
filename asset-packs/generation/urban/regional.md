@@ -50,6 +50,18 @@ architecture, era or zero-density veto. The three new editor examples use
 seeds 101, 176 and 138 with matching climate and cost controls and no drawn
 features. They are not replicas of named real towns.
 
+## Restored estate frontages
+
+A cross-town junction can remove a planned grid edge and restore only part
+of it as a shorter, straight feeder. The lost edge does not grant a whole
+row. In a seed-born Russian panel estate the retained, dry, trimmed road
+can instead support one modest lease per bank if it retains a continuous
+sidewalk, enough space after the junction, exact ground and a complete
+footway. Existing grid plots, planted reservations and ordinary diagonal
+frontages retain priority. Tram/deck sections, slopes and incompatible
+local area controls do not gain new access. This is ordinary street
+frontage, not a simulated driving right or a special-case park layout.
+
 ## Measured geometry
 
 [Programme dimensions](../resolver/regional-stock.ts) use whole stair

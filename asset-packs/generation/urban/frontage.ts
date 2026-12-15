@@ -570,7 +570,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
   );
   if (!plan.fronts.size) return riverside(admitted, plan, input, surface);
   const view = expand(input.bounds, 32);
-  const additions = waysides(admitted, plan.fronts, input, surface, clear);
+  const additions = waysides(admitted, plan.fronts, input, surface, clear, plan.estateFeeders);
   return riverside(
     admitted.filter((p) => touches(view, p.bounds)).concat(additions),
     plan,

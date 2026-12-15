@@ -89,8 +89,15 @@ export function streetAccess(
           continue;
         if (!stations.includes(hit.t)) stations.push(hit.t);
         taps.set(road, stations);
+        // A rejected grid chord cannot support its old full row. This
+        // shorter surviving connection can still present a real sidewalk
+        // after native junction trim. Keep its provenance separate from a
+        // bend redirect, motorway socket, bridge or protected corridor.
+        const estate = d.townGrain === "estate" && !street.frontage &&
+          !street.overRiver && !street.use && !street.transitOnly;
         legs.push({
           ...street,
+          ...(estate && { frontage: "estate-feeder" as const }),
           id: address(street.id, "feed", station(p)),
           ...sweep(p, point, street.radius),
           socket: true,

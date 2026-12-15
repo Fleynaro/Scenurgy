@@ -47,8 +47,9 @@ export interface Run extends Sweep {
   readonly baseline?: { readonly id: string; readonly a: XZ; readonly b: XZ };
   /** Optional T-junction on a through street, not a new route stop. */
   readonly tap?: XZ;
-  /** Optional building frontage on a surviving diagonal, not a claim to its shoulders. */
-  readonly frontage?: "infill";
+  /** Realized frontage on a surviving diagonal or recovered straight lane;
+   * neither grants a deed on the removed full grid chord. */
+  readonly frontage?: "infill" | "estate-feeder";
   readonly socket?: boolean;
   readonly district?: District;
 }
