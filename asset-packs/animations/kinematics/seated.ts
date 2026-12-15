@@ -10,9 +10,11 @@ import {
   clamp,
   arc,
   axis,
+  ease,
   euler,
   inverse,
   length,
+  mix,
   multiply,
   rest,
   scale,
@@ -21,6 +23,7 @@ import {
   unit,
   zero,
 } from "./geometry";
+import { compileGrip } from "./grip";
 import { solveLinks } from "./links";
 
 /** Seat target independent of any vehicle builder. Coordinates in local metres,
@@ -58,6 +61,21 @@ export interface SeatedContact {
     readonly up: V;
     readonly lock: number;
   };
+}
+
+/** One steering hand in the actual solved palette. Free hands and failed
+ * reaches are distinguishable even if both happen at the same steering angle. */
+interface HandContact {
+  /** Anatomical side, +X is left. */
+  readonly side: "left" | "right";
+  /** Knuckle miss to the current target, in vehicle metres. */
+  readonly residual: number;
+  /** Finger transfer weight from closed (0) to relaxed (1). */
+  readonly openness: number;
+  /** Retreat into the lap envelope, from 0 (wheel path) to 1 (rest). */
+  readonly retreat: number;
+  /** Only true on an intentional grip within one millimetre of its target. */
+  readonly held: boolean;
 }
 
 /** One contact path. The clock is actual, unwrapped column travel, not
@@ -246,11 +264,26 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
     // A wrist centred on the rim leaves the fingers hanging beyond it.
     // Register the root of the curled middle finger, slightly into the palm.
     const neutral = sub(joint(side + "Middle1").at, hand.at);
-    const offset: V = bar ? zero : [-sign * 0.017, 0, 0];
-    const grasp = add(neutral, offset);
-    return (angles: Q[], steering: number) => {
+    const offset: V = [-sign * 0.017, 0, 0];
+    const collar = wheel ? joint(side + "Shoulder") : undefined;
+    const roll = joints.get(side + "ForearmRoll"),
+      upperRoll = joints.get(side + "UpperArmRoll");
+    // A seat-local safe fallback: the wheel may be impossible even with
+    // full clavicle contribution. Keep the free hand above its own lap
+    // and inside the body’s reachable envelope, not stretched to the rim.
+    const restRequest = sub(add(hips, [sign * 0.146, 0.14, 0.236]), socket);
+    const restPalm = euler([-Math.PI / 2, -sign * 0.17, 0]);
+    const gripAt = collar
+      ? compileGrip(
+          chain,
+          sub(shoulder.at, collar.at),
+          neutral,
+          sub(joint(side + "Index1").at, joint(side + "Little1").at),
+        )
+      : undefined;
+    return (angles: Q[], steering: number, contacts: HandContact[]) => {
       let palm: V, turn: Q;
-      if (wheel) {
+      if (wheel && gripAt && collar) {
         const { angle, release } = handoff(sign, steering);
         const radial = add([sign * Math.cos(angle), 0, 0], scale(wheel.up, sign * Math.sin(angle)));
         // The leading hand reaches over the other wrist; the following
@@ -265,9 +298,46 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
         const lift = scale(towardDriver, (above ? 0.066 : 0.052) * release);
         palm = local(add(wheel.hub, add(lift, scale(radial, reach))));
         turn = multiply(tilt, euler([-Math.PI / 2, 0, angle]));
-        if (release > 0)
+        // Diverging pole preferences let the forearms cross at different
+        // heights. The column controls only the requested knuckle point;
+        // the measured anatomical frame supplies the attainable hand pose.
+        const over = clamp((-sign * wheel.lock * steering) / (Math.PI / 2));
+        const pole: V = [sign * (0.12 + over * 0.5), -1 + over, -0.38];
+        const request = sub(sub(palm, rotateVector(offset, turn)), socket);
+        const direct = gripAt(request, turn, pole);
+        // Stay on the native wheel path if it is attainable. Infeasible
+        // motions open the fingers and retreat smoothly, even if both
+        // hands have nowhere to grip. Report the *applied* point against
+        // the unsatisfied request, never a zero relative to the fallback.
+        const retreat = ease((direct.residual * size - 0.001) / 0.026);
+        const solution = retreat
+          ? gripAt(
+              mix(request, restRequest, retreat),
+              slerp(turn, restPalm, retreat),
+              mix(pole, [sign * 0.4, -1, -0.38], retreat),
+            )
+          : direct;
+        angles[collar.index] = solution.collar;
+        angles[shoulder.index] = solution.upper;
+        angles[elbow.index] = solution.elbow;
+        angles[hand.index] = solution.wrist;
+        if (roll) angles[roll.index] = solution.roll;
+        if (upperRoll) angles[upperRoll.index] = solution.upperRoll;
+        const residual = length(sub(request, solution.actual)) * size;
+        // A missed anchor cannot be advertised as a hold. Gradually relax
+        // over a finger-width of separation and reclose on regaining reach.
+        const openness = Math.max(release, retreat, ease(residual / 0.014));
+        if (openness > 0)
           for (const { index, closed, relaxed } of fingers)
-            angles[index] = slerp(closed, relaxed, release);
+            angles[index] = slerp(closed, relaxed, openness);
+        contacts.push({
+          side,
+          residual,
+          openness,
+          retreat,
+          held: release === 0 && retreat === 0 && residual <= 0.001,
+        });
+        return residual;
       } else if (bar) {
         palm = handles(sign, steering);
         const restPalm = euler([-Math.PI / 2, 0, 0]);
@@ -278,26 +348,8 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
         palm = add(hips, [sign * 0.146, 0.11, 0.282]);
         turn = euler([-Math.PI / 2, -sign * 0.17, 0]);
       }
-      let target = sub(palm, rotateVector(grasp, turn));
-      // Crossing with both elbow poles down would leave the palms
-      // correctly placed but the forearms passing through one another. Bring
-      // the upper pole to horizontal, never up across the horizon.
-      const over = wheel ? clamp((-sign * wheel.lock * steering) / (Math.PI / 2)) : 0;
-      const pole: V = [sign * (wheel ? 0.12 + over * 0.5 : 0.4), -1 + over, -0.38];
-      let result = solveLinks(chain, sub(target, socket), pole);
-      if (wheel) {
-        // Turning the entire palm rigidly with the column would kink
-        // the wrist at crossover. Roll part way toward the solved
-        // forearm, preserving the *same knuckle* in the wheel frame.
-        // A single second solve, never an unbounded iterative IK loop.
-        const forearm = sub(sub(target, socket), rotateVector(chain.upper, result.rotation));
-        const knuckle = sub(palm, rotateVector(offset, turn));
-        const heading = rotateVector(neutral, turn);
-        const roll = arc(unit(heading, zero), unit(forearm, zero));
-        turn = multiply(slerp(rest, roll, 0.45), turn);
-        target = sub(knuckle, rotateVector(neutral, turn));
-        result = solveLinks(chain, sub(target, socket), pole);
-      }
+      const target = sub(palm, rotateVector(bar ? neutral : add(neutral, offset), turn));
+      const result = solveLinks(chain, sub(target, socket), [sign * 0.4, -1, -0.38]);
       angles[shoulder.index] = saddle ? multiply(inverse(torso), result.rotation) : result.rotation;
       angles[elbow.index] = result.hinge;
       angles[hand.index] = multiply(inverse(multiply(result.rotation, result.hinge)), turn);
@@ -320,9 +372,10 @@ export function compileSeatedContact(rig: AssetRig, crown: number, seat: SeatedC
       if (!Number.isFinite(steering) || Math.abs(steering) > 1)
         throw RangeError("Invalid steering");
       const rotations = base.slice();
+      const contacts: HandContact[] = [];
       let residual = 0;
-      for (const arm of arms) residual = Math.max(residual, arm(rotations, steering));
-      return { rotations, translations, face, residual };
+      for (const arm of arms) residual = Math.max(residual, arm(rotations, steering, contacts));
+      return { rotations, translations, face, residual, contacts };
     },
   };
 }

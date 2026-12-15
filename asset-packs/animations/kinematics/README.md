@@ -92,4 +92,35 @@ Previously the opposite wrist could report success against the carrier’s earli
 
 ## Mounted occupants
 
-[compileSeatedContact](seated.ts) takes a human palette, measured crown and a seat expressed in the mount’s frame. Apply the returned origin and uniform size once, then sample with absolute signed steering. The two-link solver fits the footwell, keeps both soles level, and targets the wheel’s tilted circular rim at the roots of the curled fingers. The hand-over-hand path starts with both palms fixed to the rim, then alternates a lifted reach over the other wrist with a shorter return across the hub. The releasing fingers open and close with two grip layers. Elbow poles diverge before the forearms cross. The unwrapped column angle is the clock: reversing or replaying a command gives the same pose, including a partially released hand if stopped mid-transfer. At least one hand stays on the rim and both grip at the end stops. The maximum arm residual is in metres; this is not full finger collision, an entry/exit animation or force feedback. A passenger needs only one sample. [Integration checks](../../../tests/integration/assets/drive-occupants.test.ts) use real skins and a native scene.
+[compileSeatedContact](seated.ts) takes a human palette, measured crown and a seat expressed in the mount’s frame. Apply the returned origin and uniform size once, then sample with absolute signed steering. The two-link solver fits the footwell, keeps both soles level, and targets the wheel’s tilted circular rim at the roots of the curled fingers. The hand-over-hand path starts with both palms fixed to the rim, then alternates a lifted reach over the other wrist with a shorter return across the hub. The releasing fingers open and close with two grip layers. Elbow poles diverge before the forearms cross. The unwrapped column angle is the clock: reversing or replaying a command gives the same pose, including a partially released hand if stopped mid-transfer. For a reachable wheel at least one hand stays on the rim and both grip at the end stops. A custom wheel beyond either arm’s reach does not count as a grip. The maximum arm residual is in metres; this is not full finger collision, an entry/exit animation or force feedback. A passenger needs only one sample. [Integration checks](../../../tests/integration/assets/drive-occupants.test.ts) use real skins and a native scene.
+
+### Column contact and anatomical limits
+
+[Grip reach](grip.ts) is a two-pass arm solver for a point at the middle
+knuckle. A tilted wheel asks for an orientation, not a hard wrist rotation.
+First estimate the forearm with the hand straight. Define the wrist’s local
+axes from elbow, wrist and knuckle row. Project the request into those axes,
+share roll with the measured forearm and optional midpoint roll bone, and
+solve to the sum of the forearm and the limited palm offsets. This avoids
+sliding the selected knuckle merely because the wrist flexes. The collar
+can contribute up to 0.25 radians of protraction. Wrist flexion, deviation
+and forearm twist are limited to 0.65, 0.32 and 1.4 radians respectively.
+Elbow flexion is bounded to 0.085–2.57 radians and humeral elevation to 2.18.
+These are tunable animation envelopes, not medical data. When a preferred
+elbow is too high, choose an admissible point on the **same** reach circle.
+Lowering a solved shoulder after IK otherwise displaces its knuckles from
+a perfectly reachable rim.
+
+The absolute steering input still drives the native column and regrip clock.
+Each sampled wheel hand reports the actual knuckle residual (vehicle metres),
+finger opening and whether the grip is held. Infeasible targets release
+without stretching a limb and can reclose as reach returns. An infeasible
+hand retreats towards its own lap; the other hand remains on its normal
+wheel path if feasible. Free fingers follow the same blend as a planned
+handover. A retreat passes through the same bounded arm solver; its error
+still refers to the original wheel request, not the easier resting point. A planned transfer can have
+zero target error while off the rim. The passenger and handlebar paths
+do not claim steering-wheel contacts.
+
+Run the [anatomical sweep](../../../tests/integration/assets/steering-anatomy.test.ts)
+alongside the Babylon drive-occupant, heavy-drive and VAZ integration suites.

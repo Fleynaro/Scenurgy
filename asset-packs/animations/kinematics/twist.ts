@@ -6,7 +6,7 @@ import type { Skeleton } from "./skeleton";
  * @returns Signed axial component on the shortest arc. Projecting the
  * quaternion's vector part onto n isolates twist. A perpendicular half-turn
  * has no defined twist, so retain the neutral component at that singularity. */
-function twist(q: Q, n: V) {
+export function twist(q: Q, n: V) {
   const s = q[0] * n[0] + q[1] * n[1] + q[2] * n[2];
   if (Math.abs(s) + Math.abs(q[3]) < 1e-9) return 0;
   const sign = q[3] < 0 ? -1 : 1;
