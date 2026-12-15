@@ -51,13 +51,28 @@ export function spatialIndex<T>(entries: readonly Entry<T>[]): (query: Bounds) =
   };
 }
 
+/** @param feature - An admitted line. @returns Its specified envelope or
+ * the role's consistent authoring default, in metres. */
+export function featureWidth(feature: Extract<Feature, { kind: "line" }>): number {
+  return (
+    feature.width ??
+    (feature.role === "river"
+      ? 18
+      : feature.role === "road"
+        ? 7
+        : feature.role === "tram"
+          ? feature.height
+            ? 20
+            : 12
+          : 2.6)
+  );
+}
+
 export function featureBounds(feature: Feature): Bounds {
   if (feature.kind === "point") return { min: feature.at, max: feature.at };
   const spatial = boundsOf(feature.points);
   if (feature.kind !== "line") return spatial;
-  const width =
-    feature.width ?? (feature.role === "river" ? 18 : feature.role === "road" ? 7 : 2.6);
-  return expand(spatial, width / 2);
+  return expand(spatial, featureWidth(feature) / 2);
 }
 
 export const pointBounds = (p: XZ): Bounds => ({ min: p, max: p });

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import type { Feature, VectorMap, XZ } from "@scenurgy/generation-pack";
-import { LIMITS, owner, PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
+import { featureWidth, LIMITS, owner, PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
 import { Icon } from "../ui/Icon";
 import {
   createFeature,
@@ -388,12 +388,7 @@ export function Board({
                         <polyline
                           points={path(ps)}
                           fill="none"
-                          strokeWidth={Math.max(
-                            5,
-                            px *
-                              (feature.width ??
-                                (feature.role === "river" ? 18 : feature.role === "road" ? 7 : 3)),
-                          )}
+                          strokeWidth={Math.max(5, px * featureWidth(feature))}
                           strokeOpacity=".64"
                           strokeLinejoin="round"
                         />

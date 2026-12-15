@@ -18,6 +18,7 @@ const AREA = [
   "forest",
   "field",
   "lake",
+  "sea",
   "mountain",
   "city",
   "settlement",
@@ -26,11 +27,20 @@ const AREA = [
   "cave",
   "context",
 ] as const;
-const LINE = ["river", "road", "corridor"] as const;
+const LINE = ["river", "road", "tram", "corridor"] as const;
 const POINT = ["object", "cave", "room", "entry", "exit"] as const;
 const BASE = ["id", "kind", "role", "context", "priority", "floor"];
 const NEED = ["classId", "providerId", "params", "context", "yaw"];
-const AXES = ["gothic", "royal", "scifi", "cost", "density", "warmth"];
+const AXES = [
+  "gothic",
+  "royal",
+  "scifi",
+  "cost",
+  "density",
+  "warmth",
+  "urbanDetail",
+  "urbanSpread",
+];
 const LEGAL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/u;
 const LEGAL_CONTROL = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 
@@ -294,10 +304,17 @@ function features(raw: readonly unknown[], mode: VectorMap["mode"]): readonly Fe
           const role = select(o.role, LINE, "line role", source);
           if ((mode === "interior") !== (role === "corridor"))
             refuse("Line role does not apply to this mode.", source, "unsupported");
-          if (role !== "corridor" && o.height !== undefined)
-            refuse("Line height is corridor headroom only.", source, "unsupported");
+          if (role !== "corridor" && role !== "tram" && o.height !== undefined)
+            refuse("Line height applies only to corridors and trams.", source, "unsupported");
+          const elevated = role === "tram" && o.height !== undefined && o.height !== 0;
           const cap: readonly [number, number] =
-            role === "river" ? [8, 160] : role === "road" ? [2, 30] : [0.8, 24];
+            role === "river"
+              ? [8, 160]
+              : role === "road"
+                ? [2, 30]
+                : role === "tram"
+                  ? [elevated ? 18 : 10.6, 24]
+                  : [0.8, 24];
           const l: Line = {
             ...common,
             kind,
@@ -305,7 +322,14 @@ function features(raw: readonly unknown[], mode: VectorMap["mode"]): readonly Fe
             points,
             ...(o.width !== undefined ? { width: num(o.width, cap, "width", source) } : {}),
             ...(o.height !== undefined
-              ? { height: num(o.height, [1.8, 16], "height", source) }
+              ? {
+                  height: num(
+                    o.height,
+                    role === "tram" ? (elevated ? [6.4, 9] : [0, 0]) : [1.8, 16],
+                    "height",
+                    source,
+                  ),
+                }
               : {}),
           };
           return Object.freeze(l);

@@ -15,3 +15,4 @@ export type {
 } from "./contracts";
 export { LIMITS, PAGE_SIZE, owner, pageBounds, sectorBounds, apronBounds } from "./core/geometry";
 export { validateMap } from "./core/admission";
+export { featureWidth } from "./core/spatial";

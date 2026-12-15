@@ -1,3 +1,4 @@
+import { MarineFinish } from "./sea";
 import { hasVertexAlpha } from "./channels";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import type { ProjectedMesh } from "@scenurgy/generation-pack";
@@ -131,7 +132,7 @@ export function surfaces(
   let hd = highDetail(quality.tier);
   // Keep only the plugins owned by each live cache entry. Dropping a page
   // must release its shaders, even during a later graphics change.
-  type Detail = Microstructure | StockGrain | PhysicalSurface | WindowSurface;
+  type Detail = MarineFinish | Microstructure | StockGrain | PhysicalSurface | WindowSurface;
   const plugins = new WeakMap<PBRMaterial, Detail[]>();
   function register(material: PBRMaterial, detail: Detail) {
     const set = plugins.get(material);
@@ -181,6 +182,7 @@ export function surfaces(
     const stock = effectiveStock(p);
     const windows = derivatives && showsWindows(p);
     const key = [
+      p.material === "marine-water",
       stock,
       stock ? (p.stockStrength ?? 1) : "-",
       windows,
@@ -243,6 +245,8 @@ export function surfaces(
         register(material, new StockGrain(material, map.grain, hd));
     }
     if (p.detail?.strength) register(material, new Microstructure(material, p.detail, hd));
+    if (p.material === "marine-water" && derivatives)
+      register(material, new MarineFinish(material, night, hd));
     if (p.clearFinish) new ClearFinish(material, p.clearFinish);
     const wear = bindWeathering(material, p, stock);
     if (stock && derivatives)

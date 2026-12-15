@@ -182,7 +182,8 @@ export function macroFeatures(
           !authored.some(
             (f) =>
               ((f.kind === "line" && f.role === "river") ||
-                (f.kind === "area" && ["city", "settlement", "lake", "field"].includes(f.role))) &&
+                (f.kind === "area" &&
+                  ["city", "settlement", "lake", "sea", "field"].includes(f.role))) &&
               touches(featureBounds(f), featureBounds(path)),
           )
         ) {

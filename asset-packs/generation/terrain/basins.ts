@@ -67,7 +67,7 @@ function crosses(f: Area, page: Bounds): boolean {
 export function unresolvedBasins(map: VectorMap, page: Bounds, signal?: AbortSignal): Issue[] {
   const issues: Issue[] = [];
   for (const f of map.features) {
-    if (f.role !== "lake" || f.id.startsWith("~auto:")) continue;
+    if ((f.role !== "lake" && f.role !== "sea") || f.id.startsWith("~auto:")) continue;
     const bounds = boundsOf(f.points);
     if (!touches(bounds, page) || !crosses(f, page)) continue;
     signal?.throwIfAborted();
@@ -95,8 +95,12 @@ export function unresolvedBasins(map: VectorMap, page: Bounds, signal?: AbortSig
         bounds,
         code: exhaustive ? "unsupported" : "budget",
         message: exhaustive
-          ? "No strictly interior 4m terrain sample in this lake; enlarge or reposition the polygon."
-          : "Could not verify a wet 4m terrain sample in the lake survey budget; widen the polygon.",
+          ? "No strictly interior 4m terrain sample in this " +
+            f.role +
+            "; enlarge or reposition the polygon."
+          : "Could not verify a wet 4m terrain sample in the " +
+            f.role +
+            " survey budget; widen the polygon.",
       });
     }
   }

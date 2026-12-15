@@ -38,12 +38,22 @@ export function pigment(
   const sediment = [0.32, 0.257, 0.165],
     granite = [0.24, 0.226, 0.209],
     ice = [0.76, 0.82, 0.84];
+  // Absolute coordinates keep both sides of a page on the same tide mark.
+  // Dry quartz is warmer and brighter than saturated strand; both still
+  // borrow the terrain's mipmapped sediment grain instead of a decal.
+  const sand = p.sea < 36 ? fade(p.sea - 23 + 3 * zone, 9) * fade(p.sea - p.wet, 11) : 0;
+  const dry = 1 - fade(p.wet - 0.8 + grain, 5.2);
+  const quartz = [0.42 + dry * 0.44, 0.31 + dry * 0.42, 0.155 + dry * 0.33];
   return soil.map((base, i) => {
     const topsoil =
       base * lawn * (1 - town) + Number(clay[i]) * (town - urban) + Number(aggregate[i]) * urban;
     const loam = topsoil * (1 - bed) + Number(sediment[i]) * bed;
     const stone = loam * (1 - cliff) + Number(granite[i]) * cliff;
-    return ((1 - snow) * stone + snow * Number(ice[i])) * (1 + 0.15 * grain);
+    const land = (1 - snow) * stone + snow * Number(ice[i]);
+    return (
+      (land * (1 - sand) + sand * Number(quartz[i]) * (1 + 0.04 * zone)) *
+      (1 + (0.15 - 0.03 * sand) * grain)
+    );
   });
 }
 
@@ -81,9 +91,35 @@ class Water {
   private readonly normals: number[] = [];
   private readonly indices: number[] = [];
   private readonly weld = new Map<string, number>();
-  constructor(private readonly origin: XZ) {}
+  private readonly colors: number[] = [];
+  constructor(
+    private readonly origin: XZ,
+    private readonly field: LandSurface,
+  ) {}
 
-  private vertex(x: number, z: number): number {
+  /** @param x - Global metres. @param z - Global metres.
+   * @param sea - Signed distance to the coast, not the nearest river bank.
+   * Writes linear pigment only. Turquoise shallows grade into open blue;
+   * the brighter strand marks where the viewer can break small wave crests. */
+  private column(x: number, z: number, sea: number): void {
+    const seed = this.field.landscape.seed;
+    const shelf = noise(seed ^ 781, x, z, 31);
+    const silt = noise(seed ^ 71, x, z, 112);
+    const shallow = fade(-sea - 4 + 4 * shelf, 41);
+    const swash = fade(-sea, 4.6);
+    const estuary = fade(sea, 15);
+    // The inland baseline matches the ordinary basin's sRGB material.
+    this.colors.push(
+      0.0044 * (1 - estuary) + estuary * (0.005 + 0.042 * shallow + 0.18 * swash),
+      0.128 * (1 - estuary) +
+        estuary * (0.088 + 0.011 * silt + 0.255 * shallow + 0.099 * swash + 0.022 * shelf),
+      0.199 * (1 - estuary) +
+        estuary * (0.169 + 0.025 * silt + 0.186 * shallow + 0.083 * swash + 0.017 * shelf),
+      1,
+    );
+  }
+
+  private vertex(x: number, z: number, sea: number): number {
     const u = Math.fround(x - this.origin.x),
       v = Math.fround(z - this.origin.z);
     const key = String(u) + ":" + String(v);
@@ -93,6 +129,7 @@ class Water {
     this.weld.set(key, id);
     this.positions.push(u, STAGE, v);
     this.normals.push(0, 1, 0);
+    if (this.field.landscape.marine) this.column(x, z, sea);
     return id;
   }
 
@@ -106,9 +143,15 @@ class Water {
         const wet = p.y < STAGE ? p : last,
           dry = wet === p ? last : p;
         const t = (STAGE - wet.y) / (dry.y - wet.y);
-        ring.push(this.vertex(wet.x + t * (dry.x - wet.x), wet.z + t * (dry.z - wet.z)));
+        ring.push(
+          this.vertex(
+            wet.x + t * (dry.x - wet.x),
+            wet.z + t * (dry.z - wet.z),
+            wet.sea + t * (dry.sea - wet.sea),
+          ),
+        );
       }
-      if (p.y < STAGE) ring.push(this.vertex(p.x, p.z));
+      if (p.y < STAGE) ring.push(this.vertex(p.x, p.z, p.sea));
       last = p;
     }
     const first = Number(ring[0]);
@@ -124,10 +167,19 @@ class Water {
     if (!this.indices.length) return;
     return {
       part: "water",
-      material: "basin-water",
-      color: [0.085, 0.393, 0.48],
-      roughness: 0.19,
-      clearFinish: 0.72,
+      ...(this.colors.length
+        ? {
+            material: "marine-water",
+            color: [1, 1, 1] as const,
+            colors: new Float32Array(this.colors),
+            roughness: 0.22,
+          }
+        : {
+            material: "basin-water",
+            color: [0.085, 0.393, 0.48] as const,
+            roughness: 0.19,
+            clearFinish: 0.72,
+          }),
       opacity: 0.86,
       positions: new Float32Array(this.positions),
       normals: new Float32Array(this.normals),
@@ -153,7 +205,7 @@ export function surfaceMeshes(
   opening?: Bounds,
 ): Instance[] {
   const { min, max } = bounds;
-  const water = new Water(min);
+  const water = new Water(min, surface);
   const positions: number[] = [],
     normals: number[] = [],
     colors: number[] = [],

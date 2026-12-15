@@ -14,6 +14,10 @@ export type Context = Readonly<{
   cost?: number;
   density?: number;
   warmth?: number;
+  /** Optional streetscape and park dressing, from no optional fixtures to full detail. */
+  urbanDetail?: number;
+  /** How far automatic land use may extend beyond suitable city cores. */
+  urbanSpread?: number;
   [key: string]: number | string | undefined;
 }>;
 export type Need = Readonly<{
@@ -36,6 +40,7 @@ export type Area = FeatureBase &
       | "forest"
       | "field"
       | "lake"
+      | "sea"
       | "mountain"
       | "city"
       | "settlement"
@@ -49,9 +54,10 @@ export type Area = FeatureBase &
 export type Line = FeatureBase &
   Readonly<{
     kind: "line";
-    role: "river" | "road" | "corridor";
+    role: "river" | "road" | "tram" | "corridor";
     points: readonly XZ[];
     width?: number;
+    /** Corridor headroom, or tram deck height above terrain (0 = at grade). */
     height?: number;
   }>;
 export type Pin = FeatureBase &
@@ -152,6 +158,9 @@ export type Provider = Readonly<{
 export type GroundBearing = Readonly<{ min: number; max: number }>;
 export type Surface = Readonly<{
   wetDistance: (p: XZ) => number;
+  /** Marine shoreline distance in metres, positive on dry land and negative
+   * offshore; Infinity where no authored or derived marine shoreline applies. */
+  seaDistance?: (p: XZ) => number;
   /** Continuous urban mass under this address, before lot sampling. */
   urbanityAt?: (p: XZ) => number;
   groundAt: (p: XZ) => number;

@@ -29,6 +29,7 @@ function choose(
     mask.settlement <= 0 ||
     mask.road <= 2 ||
     mask.wet <= 0 ||
+    mask.sea < (canopy ? 36 : 29) ||
     field.waterAt(p) !== undefined
   )
     return;

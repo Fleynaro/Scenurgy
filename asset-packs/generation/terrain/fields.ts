@@ -1,3 +1,5 @@
+import { featureWidth } from "../core/spatial";
+import { fringeReach } from "../core/fringe";
 import type { Area, Bounds, Line, Surface, VectorMap, XZ } from "../contracts";
 import { boundsOf, pointInPolygon, segmentDistance } from "../core/index";
 
@@ -78,8 +80,7 @@ export function distance(p: XZ, feature: Area | Line): number {
     if (prev) closest = min(closest, segmentDistance(p, prev, v));
     prev = v;
   }
-  if (feature.kind === "line")
-    return closest - (feature.width ?? (feature.role === "road" ? 7 : 18)) / 2;
+  if (feature.kind === "line") return closest - featureWidth(feature) / 2;
   return pointInPolygon(p, points) ? -closest : closest;
 }
 
@@ -87,6 +88,10 @@ export function distance(p: XZ, feature: Area | Line): number {
  * newly wooded mountains must not cease to be mountains. */
 interface Survey {
   wet: number;
+  /** Signed saltwater distance after subtracting explicitly surveyed islands. */
+  sea: number;
+  /** Independent fresh channels, including ones crossing dry islands. */
+  fresh: number;
   road: number;
   city: number;
   urban: number;
@@ -103,9 +108,12 @@ interface Survey {
  * road length, even for a stroke joining opposite ends of the supported map. */
 export class Landscape {
   private readonly forms;
+  /** Broad phase for beach planning; never infer beaches at a river or pond. */
+  readonly marine: boolean;
   readonly seed: number;
   constructor(map: VectorMap) {
     this.seed = map.seed;
+    this.marine = map.features.some((f) => f.role === "sea");
     this.forms = map.features
       .filter(
         (f): f is Area | Line => f.kind !== "point" && f.role !== "context" && f.role !== "cave",
@@ -122,14 +130,17 @@ export class Landscape {
           f,
           bounds,
           band,
-          margin: f.kind === "line" ? (f.width ?? (f.role === "road" ? 7 : 18)) / 2 : 0,
+          reach: fringeReach(f, bounds, map.context),
+          margin: f.kind === "line" ? featureWidth(f) / 2 : 0,
         };
       });
   }
 
   /** @returns Signed metres for use in exact water/road queries and grading. */
   survey(p: XZ): Survey {
-    let wet = Infinity,
+    let fresh = Infinity,
+      sea = Infinity,
+      island = Infinity,
       road = Infinity,
       city = Infinity,
       urban = Infinity,
@@ -138,17 +149,29 @@ export class Landscape {
       mountain = Infinity,
       forest = Infinity,
       field = Infinity;
-    for (const { f, bounds, margin, band } of this.forms) {
+    for (const { f, bounds, margin, band, reach } of this.forms) {
       const wetFeature = f.role === "lake" || f.role === "river";
       const lower = outside(p, bounds) - margin;
       // Interior polygons still require a winding test: zero distance to the
       // box is NOT a lower bound on signed distance to an enclosing polygon.
-      if (lower > 0 && lower > (wetFeature ? wet : 96)) continue;
+      if (lower > 0 && lower > (wetFeature ? fresh : f.role === "sea" ? sea : max(96, reach + 54)))
+        continue;
       const d = distance(p, f);
+      // Grade to the fringe but reclaim only the literal authored ring.
+      // Inferred towns, districts, bridges and visual influence are not fill.
+      if (
+        this.marine &&
+        (f.role === "city" || f.role === "settlement") &&
+        !f.id.startsWith("~auto:")
+      )
+        island = min(island, d);
       switch (f.role) {
+        case "sea":
+          sea = min(sea, d);
+          break;
         case "river":
         case "lake":
-          wet = min(wet, d);
+          fresh = min(fresh, d);
           break;
         case "mountain":
           mountain = min(mountain, d);
@@ -166,18 +189,34 @@ export class Landscape {
           // Terrain, voluntary infill and planting all read this same field.
           // Mandatory pins and prescribed roads never pass through it.
           urbanity = max(urbanity, fade(d + 0.82 * band, band));
-          city = min(city, d);
+          city = min(city, d - reach);
           break;
         case "settlement":
           settlement = min(settlement, d);
           city = min(city, d);
           break;
+        case "tram":
         case "road":
           road = min(road, d);
           break;
       }
     }
-    return { wet, road, city, urban, urbanity, settlement, mountain, forest, field };
+    // Negative = water. Subtract the *union* of authored islands once,
+    // then incise real rivers and lakes. Never depend on feature order.
+    sea = max(sea, -island);
+    return {
+      wet: min(fresh, sea),
+      fresh,
+      sea,
+      road,
+      city,
+      urban,
+      urbanity,
+      settlement,
+      mountain,
+      forest,
+      field,
+    };
   }
 
   /** @returns Metres above datum. Dry columns remain positive unless a wet
@@ -209,9 +248,29 @@ export class Landscape {
     }
     // 6 m > sqrt(2)*PITCH. Every triangle crossing the shoreline therefore
     // interpolates exactly the same affine sign for bed, bank and wetDistance.
-    if (s.wet <= 6) return max(-6, 0.625 * s.wet);
     const bank = mix(APRON, height, 1 - fade(s.wet - 9, 36));
-    return s.wet >= 9 ? bank : mix(0.625 * s.wet, bank, 1 - fade(s.wet - 6, 3));
+    const inland =
+      s.wet <= 6
+        ? max(-6, 0.625 * s.wet)
+        : s.wet >= 9
+          ? bank
+          : mix(0.625 * s.wet, bank, 1 - fade(s.wet - 6, 3));
+    // The inner beach is gently sloped; ease into a level dry terrace for
+    // amenities and up to the building datum before the 32 m road setback.
+    // Blend marine influence at an estuary so the freshwater profile does
+    // not cliff or overtake the zero contour. Preserve the same first six
+    // metres on either side of an ordinary marine shoreline.
+    if (s.sea < 52) {
+      const marine = fade(max(0, s.sea - s.wet), 14);
+      const surf =
+        s.wet <= 6
+          ? max(-8, s.wet * 0.125)
+          : s.wet < 12
+            ? 1.125 - (12 - s.wet) ** 2 / 96
+            : mix(1.125, APRON, 1 - fade(s.wet - 18, 10));
+      return mix(inland, surf, marine * fade(s.sea - 28, 24));
+    }
+    return inland;
   }
 }
 
@@ -236,6 +295,9 @@ export class LandSurface implements Surface {
     readonly works: readonly Grading[] = [],
   ) {}
 
+  /** @param p - World metres. @returns Signed to the marine field only;
+   * freshwater outlets remain independent obstacles. */
+  readonly seaDistance = (p: XZ) => this.landscape.survey(p).sea;
   readonly urbanityAt = (p: XZ) => this.landscape.survey(p).urbanity;
 
   /** @param x - Global X on the four-metre lattice. @param z - Lattice Z.
@@ -290,5 +352,13 @@ export class LandSurface implements Surface {
     return this.interpolate(p, "y");
   };
   readonly waterAt = (p: XZ) => (this.interpolate(p, "y") < STAGE ? STAGE : undefined);
-  readonly wetDistance = (p: XZ) => this.interpolate(p, "wet");
+  readonly wetDistance = (p: XZ) => {
+    const d = this.interpolate(p, "wet");
+    // Where a saltwater and freshwater triangle meet, different slopes
+    // can move the piecewise-linear zero slightly. The physical sheet is
+    // authoritative for half-open membership at that junction.
+    if (!this.landscape.marine || Math.abs(d) > 6) return d;
+    const y = this.interpolate(p, "y");
+    return y === 0 ? 0 : Math.sign(y) * (Math.abs(d) || Math.abs(y));
+  };
 }

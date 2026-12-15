@@ -63,7 +63,21 @@ export function Numeric({
   );
 }
 
-const axes = ["density", "cost", "warmth", "gothic", "royal", "scifi"] as const;
+const axes = [
+  "density",
+  "urbanDetail",
+  "urbanSpread",
+  "cost",
+  "warmth",
+  "gothic",
+  "royal",
+  "scifi",
+] as const;
+const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
+  scifi: "Sci-fi",
+  urbanDetail: "Urban detail",
+  urbanSpread: "Urban spread",
+};
 /** Each local attribute inherits independently. Never normalize the axes into a style choice. */
 export function Mix({
   value = {},
@@ -90,7 +104,7 @@ export function Mix({
       </label>
       {axes.map((key) => {
         const level = value[key];
-        const title = key === "scifi" ? "Sci-fi" : label(key);
+        const title = axisLabels[key] ?? label(key);
         return (
           <div className="axis" key={key}>
             <span>{title}</span>
@@ -403,6 +417,7 @@ export function Inspector({
   const put = (value: Feature) => {
     onChange(value, index);
   };
+  const raisedTram = feature.kind === "line" && feature.role === "tram" && !!feature.height;
   const isRoom = feature.kind === "point" && ["room", "entry", "exit"].includes(feature.role);
   return (
     <>
@@ -504,12 +519,55 @@ export function Inspector({
         <Numeric
           name="Width (m)"
           value={feature.width}
-          min={feature.role === "river" ? 8 : feature.role === "road" ? 2 : 0.8}
+          min={
+            feature.role === "river"
+              ? 8
+              : feature.role === "road"
+                ? 2
+                : feature.role === "tram"
+                  ? raisedTram
+                    ? 18
+                    : 10.6
+                  : 0.8
+          }
           max={feature.role === "river" ? 160 : feature.role === "road" ? 30 : 24}
           write={(v) => {
             put(change(feature, "width", v));
           }}
         />
+      )}
+      {feature.kind === "line" && feature.role === "tram" && (
+        <>
+          <label>
+            Tram level
+            <select
+              value={raisedTram ? "elevated" : "street"}
+              onChange={(e) => {
+                const elevated = e.target.value === "elevated";
+                // An elevated median needs a wider road envelope for supporting
+                // columns and stop access. Never submit an invalid transient value.
+                put(
+                  elevated
+                    ? { ...feature, width: Math.max(18, feature.width ?? 20), height: 7 }
+                    : { ...feature, height: 0 },
+                );
+              }}
+            >
+              <option value="street">At grade</option>
+              <option value="elevated">Elevated</option>
+            </select>
+          </label>
+          {raisedTram && (
+            <Numeric
+              name="Tram deck above ground (m)"
+              value={feature.height}
+              min={6.4}
+              max={9}
+              hint="7"
+              write={(v) => put({ ...feature, height: v ?? 7 })}
+            />
+          )}
+        </>
       )}
       {feature.kind === "line" && feature.role === "corridor" && (
         <Numeric

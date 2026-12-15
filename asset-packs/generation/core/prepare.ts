@@ -12,7 +12,15 @@ import type {
 import { validateMap } from "./admission";
 import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
 import { completionReach, extendRoad, macroFeatures } from "./macro";
-import { compareId, expand, featureBounds, pointBounds, spatialIndex, touches } from "./spatial";
+import {
+  compareId,
+  expand,
+  featureBounds,
+  featureWidth,
+  pointBounds,
+  spatialIndex,
+  touches,
+} from "./spatial";
 
 export type Obligation = Readonly<{
   id: string;
@@ -311,10 +319,6 @@ export class ContextConflict extends Error {
     super(issue.message);
   }
 }
-function widthOf(feature: Extract<Feature, { kind: "line" }>): number {
-  return feature.width ?? (feature.role === "road" ? 7 : feature.role === "river" ? 18 : 2.6);
-}
-
 function contains(feature: Feature, point: XZ): boolean {
   switch (feature.kind) {
     case "area":
@@ -324,7 +328,9 @@ function contains(feature: Feature, point: XZ): boolean {
     case "line":
       return feature.points
         .slice(1)
-        .some((b, i) => segmentDistance(point, feature.points[i]!, b) <= widthOf(feature) * 0.5);
+        .some(
+          (b, i) => segmentDistance(point, feature.points[i]!, b) <= featureWidth(feature) * 0.5,
+        );
   }
 }
 

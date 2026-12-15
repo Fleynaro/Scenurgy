@@ -301,7 +301,10 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           reservations,
         };
         const urban =
-          defaults || map.features.some((f) => f.role === "road" && !f.id.startsWith("~auto:"))
+          defaults ||
+          map.features.some(
+            (f) => (f.role === "road" || f.role === "tram") && !f.id.startsWith("~auto:"),
+          )
             ? await buildUrban({ ...input, surveyAt }, surface)
             : { instances: [], dependencies: [], reservations: [], issues: [] };
         if (signal?.aborted) return stop();

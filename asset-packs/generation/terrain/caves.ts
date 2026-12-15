@@ -1,7 +1,7 @@
 import { gradedGallery } from "@scenurgy/nature-pack/landscape";
 import type { Area, Bounds, Issue, Line, Pin, Reservation, VectorMap, XZ } from "../contracts";
 import { boundsOf, dice, LIMITS, owner, pageBounds, pointInPolygon } from "../core/index";
-import { compareId } from "../core/spatial";
+import { compareId, featureWidth } from "../core/spatial";
 import { skirtHeight, stitch } from "./skirt";
 import { cuts, fade, Landscape, type LandSurface, noise, outside, PITCH } from "./fields";
 
@@ -166,17 +166,30 @@ function overlap(cave: Portal, others: readonly Portal[]): string | undefined {
   return;
 }
 
-function obstacle(map: VectorMap, cave: Portal, others: readonly Portal[]): string | undefined {
+function obstacle(
+  map: VectorMap,
+  cave: Portal,
+  others: readonly Portal[],
+  land: Landscape,
+): string | undefined {
   const occupied = overlap(cave, others);
   if (occupied) return occupied;
   for (const f of map.features) {
     if (f.kind === "point") {
       if (f.role === "object" && outside(f.at, cave.bounds) < 4) return f.id;
-    } else if (f.role === "road" || f.role === "river" || f.role === "lake") {
+    } else if (f.role === "sea") {
+      // The entire portal may be inside the sea polygon and still sit
+      // on an island. Probe the actual support stencil, not the wet AABB.
+      const { min, max } = cave.bounds;
+      for (let z = Math.floor(min.z / PITCH) * PITCH; z <= max.z + PITCH; z += PITCH)
+        for (let x = Math.floor(min.x / PITCH) * PITCH; x <= max.x + PITCH; x += PITCH)
+          if (land.survey({ x, z }).sea < 12) return f.id;
+    } else if (f.role === "road" || f.role === "tram" || f.role === "river" || f.role === "lake") {
       // Include width, half-cell diagonal/shoreline stencil and the smooth
       // apron margin. A downstream road cannot drive across a removed face.
-      const radius = f.kind === "line" ? (f.width ?? (f.role === "road" ? 7 : 18)) / 2 : 0;
-      if (meets(cave.bounds, f, radius + (f.role === "road" ? 8 : 6))) return f.id;
+      const radius = f.kind === "line" ? featureWidth(f) / 2 : 0;
+      if (meets(cave.bounds, f, radius + (f.role === "road" || f.role === "tram" ? 8 : 6)))
+        return f.id;
     }
   }
   return;
@@ -251,7 +264,7 @@ export function surveyCaves(
       const local = lookup?.(mouth);
       const candidate = new Portal(f, mouth, yaw, local?.land ?? land);
       if (f.kind === "area" && !candidate.fits(f)) continue;
-      blocker = obstacle(local?.map ?? map, candidate, portals);
+      blocker = obstacle(local?.map ?? map, candidate, portals, local?.land ?? land);
       blocker ??= overlap(candidate, occupied);
       if (blocker) continue;
       portals.push(candidate);

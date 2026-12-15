@@ -552,3 +552,103 @@ describe("Vector terrain | accountable small water bodies", () => {
     expect((await excavated(unverified, 0, -7)).issues).toEqual([]);
   });
 });
+
+describe("Marine contours | actual relief, submerged ground and datum", () => {
+  const sea: Feature = {
+    kind: "area",
+    role: "sea",
+    id: "Gulf",
+    points: [
+      { x: -512, z: -400 },
+      { x: 512, z: -400 },
+      { x: 512, z: 400 },
+      { x: -512, z: 400 },
+    ],
+  };
+  const city: Feature = {
+    kind: "area",
+    role: "city",
+    id: "Barrier",
+    points: [
+      { x: -212, z: 39 },
+      { x: 227, z: 61 },
+      { x: 278, z: 276 },
+      { x: -192, z: 227 },
+    ],
+  };
+
+  it("keeps independent river and pond cuts through true islands, not derived districts", () => {
+    const pond: Feature = {
+      kind: "area",
+      role: "lake",
+      id: "Basin",
+      points: [
+        { x: 37, z: 117 },
+        { x: 76, z: 117 },
+        { x: 76, z: 159 },
+        { x: 37, z: 159 },
+      ],
+    };
+    for (const features of [
+      [sea, city, pond, river],
+      [pond, river, city, sea],
+    ]) {
+      const field = surfaceFor(map(...features));
+      for (const [x, z, wet] of [
+        [-76, 120, false],
+        [65, 135, true],
+        [8, 59, true],
+        [0, 34, true],
+        [0, 92, false],
+      ] as const) {
+        expect(field.waterAt({ x, z }) === 0).toBe(wet);
+        expect(field.wetDistance({ x, z }) < 0).toBe(wet);
+      }
+      expect(field.seaDistance({ x: 65, z: 135 })).toBeGreaterThan(50);
+    }
+    for (const shape of [
+      { ...city, id: "~auto:district:west" },
+      { ...city, role: "district" as const },
+    ])
+      expect(surfaceFor(map(sea, shape)).waterAt({ x: 0, z: 96 })).toBe(0);
+    expect(surfaceFor(map(sea, { ...city, role: "settlement" })).groundAt({ x: 0, z: 96 })).toBe(5);
+  });
+
+  it("matches real water, pigmentation and normal seams across signed pages and LODs", async () => {
+    const left = await openVectorGeneration({ ...map(city, sea), context: { density: 0 } }).page({
+      page: { x: -1, z: 0 },
+      lod: 2,
+    });
+    const right = await openVectorGeneration({ ...map(sea, city), context: { density: 0 } }).page({
+      page: { x: 0, z: 0 },
+      lod: 0,
+    });
+    expect([...left.issues, ...right.issues]).toEqual([]);
+    for (const id of ["water", "terrain"]) {
+      const west = seam(mesh([...left.instances], id), 128);
+      const east = seam(mesh([...right.instances], id), 0);
+      expect(west.length).toBeGreaterThan(8);
+      expect(west).toEqual(east);
+    }
+    const water = mesh([...right.instances], "water"),
+      bed = mesh([...right.instances], "terrain");
+    expect(water.colors?.length).toBe((water.positions.length / 3) * 4);
+    expect(hits(water, { x: 17, z: 25 })).toContain(0);
+    expect(hits(water, { x: 17, z: 56 })).toEqual([]);
+    expect(hits(bed, { x: 17, z: 65 })[0]).toBeLessThan(2);
+    expect(hits(bed, { x: 17, z: 86 })[0]).toBe(5);
+    expect(hits(bed, { x: 17, z: 25 })[0]).toBeLessThan(-2);
+    expect(new Set(water.colors).size).toBeGreaterThan(40);
+  });
+  it("does not cut a tunnel under a submerged patch but allows one on reclaimed land", async () => {
+    const cave: Feature = {
+      kind: "point",
+      role: "cave",
+      id: "Portal",
+      at: { x: 35, z: 89 },
+      yaw: 0,
+    };
+    expect(surfaceFor(map(sea, cave)).issues[0]?.code).toBe("conflict");
+    expect(surfaceFor(map(sea, city, cave)).issues).toEqual([]);
+  });
+});

@@ -138,3 +138,32 @@ is inconclusive after 64 rows, it reports `budget`. Only pages crossed by
 the source region carry these issues. Another overlapping water feature
 cannot mask a missing pond. Smaller shoreline features can still be smoothed;
 this is a representability check, not a guarantee of surveyed area fidelity.
+
+## Marine envelope, physical islands and sand
+
+Author an exterior `sea` ring and draw a `city` or `settlement` inside it. The surveyed
+land ring is dry even if features are reordered. This is not a reinterpretation of
+`lake`: a marina, pond or river can still cross the island. Signed metres in
+[fields.ts](fields.ts) compose as
+`marine=max(nearestSea,-nearestAuthoredTown); wet=min(marine,nearestFresh)`.
+Districts, inferred towns, road corridors and the [graded fringe](../core/fringe.ts)
+never create land. Optional context density controls activity, not whether the
+surveyed land exists. A road between islands is a bridge demand, not fill.
+
+The inner strand rises 1:8 from the water and eases onto a dry terrace (1.125 m)
+at 12–18 m inland. The beach meets the normal +5 m datum at 28 m, inside the
+32 m placement allowance. [Terrain sampling](surface.ts) blends wet sediment into
+warm quartz, rejects ordinary forest cover in the wash zone and tints marine
+vertices by absolute shelf depth and local suspended sediment. The
+[marine finish](../../../apps/client/generation/sea.ts) evaluates wind bands in
+the native PBR pass. Each completes an integer number of cycles per rebased
+128 m page; grazing angles pick up sky, and the high tier adds shorter ripples.
+This is animated optical roughness and wash, not ocean dynamics, ray-traced
+reflections or physical tides. Without derivatives the depth colours remain.
+
+The same signed 4 m support grid as inland waters applies; very narrow islands
+or coves can be smoothed out, and the outer 64 m apron is a visual proxy. The
+surface itself has no detachable props or damage behavior. Run
+`npm exec -- vitest run tests/integration/vector-terrain.test.ts -t 'Marine contours'`
+for wet/dry probes, literal and inferred polygons, crossing rivers, submerged
+cave rejection, and actual colour/height seams at the signed origin.

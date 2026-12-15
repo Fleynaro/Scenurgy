@@ -1,4 +1,5 @@
 import type { VectorMap, XZ } from "@scenurgy/generation-pack";
+import { urbanExamples } from "./urban-examples";
 
 /** Coordinates only; each example travels through exactly the same worker path as a sketch. */
 const path = (...pairs: [number, number][]): XZ[] => pairs.map(([x, z]) => ({ x, z }));
@@ -116,4 +117,5 @@ export const examples: readonly { name: string; map: VectorMap }[] = [
   },
   { name: "Seed only · exterior", map: { version: 1, seed: 372, mode: "exterior", features: [] } },
   { name: "Seed only · interior", map: { version: 1, seed: 372, mode: "interior", features: [] } },
+  ...urbanExamples,
 ];
