@@ -1,0 +1,554 @@
+{
+  "base": "a3ac8af56739595dfd8b10547f0e4aec7260f53e",
+  "seed": 909,
+  "node": "v22.16.0",
+  "initialPss": 61273088,
+  "windows": [
+    {
+      "center": {
+        "x": -2,
+        "z": 0
+      },
+      "cover": {
+        "min": {
+          "x": -256,
+          "z": 0
+        },
+        "max": {
+          "x": -128,
+          "z": 128
+        }
+      },
+      "revision": 1,
+      "epoch": 1,
+      "instances": 173,
+      "owners": 6,
+      "bytes": 6211218,
+      "cacheHits": 0,
+      "wall": 4327.53,
+      "central": {
+        "bytes": 3893302,
+        "slot": 1,
+        "service": 2376.24,
+        "roundTrip": 2830.51
+      },
+      "ownerTail": 1488.46,
+      "missing": [],
+      "extra": [],
+      "claims": [
+        {
+          "key": "-3:-1",
+          "source": "street",
+          "headStart": 2067.77,
+          "at": 308.47,
+          "actualDispatch": 31.89,
+          "slot": 1,
+          "build": 103.56,
+          "roundTrip": 104.36,
+          "bytes": 127346,
+          "instances": 1
+        },
+        {
+          "key": "-3:0",
+          "source": "street",
+          "headStart": 2110.49,
+          "at": 265.75,
+          "actualDispatch": 33.16,
+          "slot": 2,
+          "build": 1008.79,
+          "roundTrip": 1462.04,
+          "bytes": 439820,
+          "instances": 4
+        },
+        {
+          "key": "-3:1",
+          "source": "street",
+          "headStart": 2037.92,
+          "at": 338.32,
+          "actualDispatch": 136.96,
+          "slot": 1,
+          "build": 39.53,
+          "roundTrip": 40.11,
+          "bytes": 104040,
+          "instances": 1
+        },
+        {
+          "key": "-2:-1",
+          "source": "street",
+          "headStart": 2067.76,
+          "at": 308.48,
+          "actualDispatch": 177.78,
+          "slot": 1,
+          "build": 125.06,
+          "roundTrip": 127.47,
+          "bytes": 839588,
+          "instances": 6
+        },
+        {
+          "key": "-1:-1",
+          "source": "street",
+          "headStart": 2037.96,
+          "at": 338.28,
+          "actualDispatch": 306.11,
+          "slot": 1,
+          "build": 109.91,
+          "roundTrip": 111.09,
+          "bytes": 139074,
+          "instances": 1
+        },
+        {
+          "key": "-1:0",
+          "source": "street",
+          "headStart": 2067.8,
+          "at": 308.44,
+          "actualDispatch": 418.5,
+          "slot": 1,
+          "build": 681.59,
+          "roundTrip": 688.86,
+          "bytes": 668048,
+          "instances": 5
+        }
+      ],
+      "pss": 273699840,
+      "peakRss": 277540864,
+      "load": 3.67,
+      "fingerprint": "2d4c7b36c0f03f4d40c35a3d0248e92bc31397e66c0aa9e376dec48028a68d1d"
+    },
+    {
+      "center": {
+        "x": -1,
+        "z": 0
+      },
+      "cover": {
+        "min": {
+          "x": -128,
+          "z": 0
+        },
+        "max": {
+          "x": 0,
+          "z": 128
+        }
+      },
+      "revision": 1,
+      "epoch": 2,
+      "instances": 171,
+      "owners": 5,
+      "bytes": 8168526,
+      "cacheHits": 0,
+      "wall": 1736.81,
+      "central": {
+        "bytes": 6336130,
+        "slot": 1,
+        "service": 1249.68,
+        "roundTrip": 1262.86
+      },
+      "ownerTail": 472.35,
+      "missing": [],
+      "extra": [],
+      "claims": [
+        {
+          "key": "-2:0",
+          "source": "street",
+          "headStart": 1224.89,
+          "at": 24.79,
+          "actualDispatch": 31.46,
+          "slot": 1,
+          "build": 139.07,
+          "roundTrip": 142.42,
+          "bytes": 543894,
+          "instances": 4
+        },
+        {
+          "key": "-1:-1",
+          "source": "street",
+          "headStart": 1214.76,
+          "at": 34.91,
+          "actualDispatch": 33.21,
+          "slot": 2,
+          "build": 164.77,
+          "roundTrip": 166.98,
+          "bytes": 139074,
+          "instances": 1
+        },
+        {
+          "key": "-1:1",
+          "source": "street",
+          "headStart": 1225.11,
+          "at": 24.57,
+          "actualDispatch": 176.99,
+          "slot": 1,
+          "build": 76.74,
+          "roundTrip": 77.61,
+          "bytes": 56082,
+          "instances": 1
+        },
+        {
+          "key": "0:-1",
+          "source": "slot",
+          "headStart": 520.4,
+          "at": 729.28,
+          "actualDispatch": 200.58,
+          "slot": 2,
+          "build": 124.54,
+          "roundTrip": 125.91,
+          "bytes": 600,
+          "instances": 0
+        },
+        {
+          "key": "0:0",
+          "source": "slot",
+          "headStart": 520.41,
+          "at": 729.27,
+          "actualDispatch": 255.03,
+          "slot": 1,
+          "build": 225.37,
+          "roundTrip": 228.34,
+          "bytes": 1092550,
+          "instances": 8
+        }
+      ],
+      "pss": 301052928,
+      "peakRss": 305197056,
+      "load": 3.67,
+      "fingerprint": "5d068b22895e115640d2a68be7a00e09b9820429f3b56dc011caff70228306c2"
+    },
+    {
+      "center": {
+        "x": 0,
+        "z": 0
+      },
+      "cover": {
+        "min": {
+          "x": 0,
+          "z": 0
+        },
+        "max": {
+          "x": 128,
+          "z": 128
+        }
+      },
+      "revision": 1,
+      "epoch": 3,
+      "instances": 147,
+      "owners": 6,
+      "bytes": 11089342,
+      "cacheHits": 0,
+      "wall": 1553.55,
+      "central": {
+        "bytes": 7955692,
+        "slot": 1,
+        "service": 1123.49,
+        "roundTrip": 1135.87
+      },
+      "ownerTail": 416.19,
+      "missing": [],
+      "extra": [],
+      "claims": [
+        {
+          "key": "-1:0",
+          "source": "street",
+          "headStart": 992.87,
+          "at": 130.62,
+          "actualDispatch": 37.26,
+          "slot": 1,
+          "build": 73.53,
+          "roundTrip": 75.23,
+          "bytes": 834608,
+          "instances": 5
+        },
+        {
+          "key": "0:-1",
+          "source": "street",
+          "headStart": 992.88,
+          "at": 130.61,
+          "actualDispatch": 37.45,
+          "slot": 2,
+          "build": 202.14,
+          "roundTrip": 208.54,
+          "bytes": 463748,
+          "instances": 3
+        },
+        {
+          "key": "0:1",
+          "source": "street",
+          "headStart": 965.59,
+          "at": 157.9,
+          "actualDispatch": 113.29,
+          "slot": 1,
+          "build": 67.64,
+          "roundTrip": 68.72,
+          "bytes": 537108,
+          "instances": 4
+        },
+        {
+          "key": "1:-1",
+          "source": "slot",
+          "headStart": 187.03,
+          "at": 936.46,
+          "actualDispatch": 182.52,
+          "slot": 1,
+          "build": 108.57,
+          "roundTrip": 108.94,
+          "bytes": 600,
+          "instances": 0
+        },
+        {
+          "key": "1:0",
+          "source": "street",
+          "headStart": 973.05,
+          "at": 150.44,
+          "actualDispatch": 246.56,
+          "slot": 2,
+          "build": 178.45,
+          "roundTrip": 181.44,
+          "bytes": 1011822,
+          "instances": 8
+        },
+        {
+          "key": "1:1",
+          "source": "slot",
+          "headStart": 115.6,
+          "at": 1007.89,
+          "actualDispatch": 291.63,
+          "slot": 1,
+          "build": 58.96,
+          "roundTrip": 59.5,
+          "bytes": 285568,
+          "instances": 2
+        }
+      ],
+      "pss": 328347648,
+      "peakRss": 332546048,
+      "load": 3.62,
+      "fingerprint": "2bc59c825d3d3cecdbdef912bd04f8d2d10bb448fb3488c34448804dcdf31edf"
+    },
+    {
+      "center": {
+        "x": 0,
+        "z": -1
+      },
+      "cover": {
+        "min": {
+          "x": 0,
+          "z": -128
+        },
+        "max": {
+          "x": 128,
+          "z": 0
+        }
+      },
+      "revision": 1,
+      "epoch": 4,
+      "instances": 115,
+      "owners": 5,
+      "bytes": 8004900,
+      "cacheHits": 0,
+      "wall": 594.6,
+      "central": {
+        "bytes": 5170850,
+        "slot": 1,
+        "service": 258.38,
+        "roundTrip": 265.17
+      },
+      "ownerTail": 328.5,
+      "missing": [],
+      "extra": [],
+      "claims": [
+        {
+          "key": "-1:-1",
+          "source": "street",
+          "headStart": 242.36,
+          "at": 16.03,
+          "actualDispatch": 14.82,
+          "slot": 1,
+          "build": 100.18,
+          "roundTrip": 101.93,
+          "bytes": 753456,
+          "instances": 6
+        },
+        {
+          "key": "0:-2",
+          "source": "street",
+          "headStart": 239.92,
+          "at": 18.47,
+          "actualDispatch": 14.9,
+          "slot": 2,
+          "build": 126.73,
+          "roundTrip": 139.23,
+          "bytes": 1178892,
+          "instances": 7
+        },
+        {
+          "key": "0:0",
+          "source": "street",
+          "headStart": 240.01,
+          "at": 18.37,
+          "actualDispatch": 117.56,
+          "slot": 1,
+          "build": 119.03,
+          "roundTrip": 120.3,
+          "bytes": 650914,
+          "instances": 5
+        },
+        {
+          "key": "1:-1",
+          "source": "slot",
+          "headStart": 49.37,
+          "at": 209.02,
+          "actualDispatch": 155.4,
+          "slot": 2,
+          "build": 147.83,
+          "roundTrip": 148.68,
+          "bytes": 249992,
+          "instances": 2
+        },
+        {
+          "key": "1:0",
+          "source": "slot",
+          "headStart": 49.38,
+          "at": 209.01,
+          "actualDispatch": 239.11,
+          "slot": 1,
+          "build": 95.41,
+          "roundTrip": 95.91,
+          "bytes": 600,
+          "instances": 0
+        }
+      ],
+      "pss": 360341504,
+      "peakRss": 364494848,
+      "load": 3.62,
+      "fingerprint": "d319e600bb86e508968db5d13eba41be0d96c11d3c890711c555dd40d5c77e8c"
+    },
+    {
+      "center": {
+        "x": 1,
+        "z": -1
+      },
+      "cover": {
+        "min": {
+          "x": 128,
+          "z": -128
+        },
+        "max": {
+          "x": 256,
+          "z": 0
+        }
+      },
+      "revision": 1,
+      "epoch": 5,
+      "instances": 145,
+      "owners": 6,
+      "bytes": 9778474,
+      "cacheHits": 0,
+      "wall": 1605.43,
+      "central": {
+        "bytes": 6558466,
+        "slot": 1,
+        "service": 966.22,
+        "roundTrip": 989.51
+      },
+      "ownerTail": 614.78,
+      "missing": [],
+      "extra": [],
+      "claims": [
+        {
+          "key": "0:-1",
+          "source": "street",
+          "headStart": 925,
+          "at": 41.22,
+          "actualDispatch": 41.55,
+          "slot": 1,
+          "build": 237.86,
+          "roundTrip": 243.44,
+          "bytes": 158636,
+          "instances": 1
+        },
+        {
+          "key": "1:-2",
+          "source": "street",
+          "headStart": 954.87,
+          "at": 11.35,
+          "actualDispatch": 41.87,
+          "slot": 2,
+          "build": 392.05,
+          "roundTrip": 400.23,
+          "bytes": 978152,
+          "instances": 6
+        },
+        {
+          "key": "1:0",
+          "source": "slot",
+          "headStart": 498.42,
+          "at": 467.8,
+          "actualDispatch": 285.76,
+          "slot": 1,
+          "build": 187.35,
+          "roundTrip": 190.23,
+          "bytes": 1202488,
+          "instances": 6
+        },
+        {
+          "key": "2:-2",
+          "source": "slot",
+          "headStart": 794.65,
+          "at": 171.57,
+          "actualDispatch": 448.96,
+          "slot": 2,
+          "build": 77.3,
+          "roundTrip": 82.6,
+          "bytes": 600,
+          "instances": 0
+        },
+        {
+          "key": "2:-1",
+          "source": "street",
+          "headStart": 954.86,
+          "at": 11.36,
+          "actualDispatch": 477.61,
+          "slot": 1,
+          "build": 158.52,
+          "roundTrip": 160.24,
+          "bytes": 714020,
+          "instances": 8
+        },
+        {
+          "key": "2:0",
+          "source": "green",
+          "headStart": 144.04,
+          "at": 822.18,
+          "actualDispatch": 531.96,
+          "slot": 2,
+          "build": 85.38,
+          "roundTrip": 86.06,
+          "bytes": 165916,
+          "instances": 1
+        }
+      ],
+      "pss": 414839808,
+      "peakRss": 420302848,
+      "load": 3.62,
+      "fingerprint": "a362487c4233466fcdae3aea0f90818e438de4fd356fc4594868dd5e985d9bcf"
+    }
+  ],
+  "workers": 2,
+  "peakWorkers": 2,
+  "peakRss": 420302848,
+  "warmPss": 414848000,
+  "peakPss": 414848000,
+  "samples": 74,
+  "flight": {
+    "owners": {
+      "count": 22,
+      "bytes": 11019320,
+      "instances": 78
+    },
+    "street": {
+      "count": 13,
+      "bytes": 8020406,
+      "instances": 59
+    },
+    "empty": 4,
+    "roomForIsolatedRTT": 20
+  }
+}
