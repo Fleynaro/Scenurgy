@@ -1,3 +1,4 @@
+import { depotFootprint } from "./depot";
 import { streetAccess } from "./access";
 import type { Bounds, Issue, Reservation, Surface, XZ } from "../contracts";
 import { inBounds } from "../core";
@@ -154,7 +155,7 @@ function runsFor(
   surface: Surface,
   area: Bounds,
   issues: Issue[],
-  tram: ReturnType<typeof tramPlan>,
+  tram: ReturnType<typeof tramPlan>["plan"],
 ) {
   const out: RoadPiece[] = [];
   const len = distance(run.a, run.b);
@@ -226,7 +227,7 @@ function runsFor(
 function hub(
   point: Junction,
   surface: Surface,
-  plan: ReturnType<typeof tramPlan>,
+  plan: ReturnType<typeof tramPlan>["plan"],
   issues: Issue[],
 ): RoadPiece {
   const { p, radius, arms } = point;
@@ -300,9 +301,19 @@ export function streets(input: SurveyInput, surface: Surface) {
   const { linked, kept } = stitch(drawing, towns, runs, input, surface);
   const { legs, taps } = streetAccess(input, linked, runs, kept, surface);
   const edges = [...subdivide(input, linked, issues, taps), ...kept, ...legs];
-  const nodes = trim(edges);
+
   const area = expand(input.bounds, 80);
-  const tram = tramPlan(input, drawing, edges, expand(area, 110), issues);
+  const { plan: tram, depots } = tramPlan(
+    input,
+    surface,
+    towns,
+    drawing,
+    edges,
+    expand(area, 110),
+    issues,
+  );
+  for (const d of depots) edges.push(d.siding);
+  const nodes = trim(edges);
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {
     if (n.radius > 0 && n.radius < 110 && inBounds(expand(area, n.radius + 15), n.p))
@@ -316,7 +327,8 @@ export function streets(input: SurveyInput, surface: Surface) {
       .filter((run) => touches(run.bounds, area))
       .map((run) => ({ id: piece.id, run })),
   );
-  return { towns, kept, pieces, issues, paved };
+  for (const site of depots) paved.push(depotFootprint(site));
+  return { towns, kept, pieces, issues, paved, depots };
 }
 
 /** @param input - Bounded page atmosphere and obstacles. @param surface - Wet query.

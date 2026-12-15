@@ -58,6 +58,15 @@ export function horizon(
       signal?.throwIfAborted();
       batch(piece.at).road(piece, contextAt(piece.at), grade);
     }
+  for (const site of network.depots)
+    if (inBounds(bounds, site.at))
+      batch(site.at).building(site.id, { ...site.at, y: 5.08 }, site.yaw, {
+        width: 26,
+        depth: 34,
+        wallHeight: 7.8,
+        wallColour: 0xa59985,
+        roofColour: 0x626566,
+      });
   for (const lot of lots)
     for (const { slot, options } of massingOptions(lot, input)) {
       signal?.throwIfAborted();

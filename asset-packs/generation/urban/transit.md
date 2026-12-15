@@ -3,11 +3,11 @@
 The renderer consumes the same surveyed street reservations at each distance; rail
 is a component of a route, not a second independent road layered over it.
 
-- Dense, sufficiently large modern districts can receive a circuit on every fourth
-  collector where all four sides fit within the district. The belts follow the
-  existing street survey rather than duplicating the carriageway. Explicit
-  routes take priority. Blocked corridors do not jump across obstacles.
-  This is street infrastructure only, with neither traffic nor pedestrians.
+- Automatic service is inferred from a bounded survey of the same *retained*
+  public collector streets used by ordinary road projection. It prefers
+  connected, high-demand districts; it may be closed or open. There is no
+  polar template. Authored tram lines override inference. No passengers,
+  simulated vehicle or timetable is part of the generator.
 - For an exact alignment, draw **one** line of role `tram`. It owns the entire
   street. A second road along the same axis is redundant. Coordinates are metres.
   Repeat the first point as the last to close a circuit. For a through line,
@@ -61,3 +61,75 @@ a live information feed.
 References: Toronto's [King Street public realm](https://www.toronto.ca/services-payments/streets-parking-transportation/transportation-projects/king-street-pilot/public-realm/)
 for stopping-space separation and the [Houston NHHIP aerial material](https://www.txdot.gov/content/dam/project-sites/nhhip/docs/appendix-d-other-media.pdf#page=20)
 for separated approaches. Geometry is original, not imported from the photos.
+
+## District fabric and service survey
+
+Every prospective intersection has one address. Broad shears over adjacent
+bands shift *all* incident streets and the corresponding parcel corners together.
+Near an inlet a symmetric, block-scale stencil uses signed shore distance;
+on a low-rise hillside the terrain gradient eases the approach around a crest.
+The dry-bed and protected-area checks run **after** the shift. Major nodes and
+the axes feeding an interchange remain fixed. Residential superblocks filter
+some secondary links in a common direction, creating T junctions. A cross-town
+avenue can run diagonally between existing nodes when there is enough space.
+The survey scores district activity, water and relief; no bypass is required
+if none of the competing alignments fits.
+
+An authored road or tram prevents a parallel inferred road from occupying the
+same ground. At ordinary wide-angle street crossings, retain only a feasible
+approach from a connected neighbour and split the receiving lane at its exact
+station. Reject a spur through a protected district, up a viaduct ramp, too
+near another mouth or into a wet bank. The authored line remains authoritative.
+
+Transit is surveyed lazily in signed 1,040 m catchments with a margin for
+junctions. Each generation session caches at most 48 positive or negative plans.
+A dense modern city can have multiple services. Search operates on genuine
+dry collectors after hard streets and protected land have taken precedence.
+Peel dead ends before seeking a circuit through distinct demand centres.
+When a return cannot be routed without retracing or crossing an obstacle,
+or the city is narrow, try an open line through the component. Short, sparse
+or disconnected fragments can have **no** service. An open line can also
+lack a shed: it needs an unused bearing, a 31 m approach, and flat, dry,
+unoccupied land for a 26 × 34 m building. Where admitted the builder faces its
+two doors toward the projected siding. The approach is not a second
+independent route; head spacing is ±1.54 m, gauge 1.435 m, rail tops 33 mm
+above the street. A real endpoint keeps its reversing switch; no stop plate
+is installed across the garage entrance.
+
+### Reproducible checks
+
+Run `tests/unit/vector-transport-service.test.ts` as well as the ring, rail,
+access and native street suites. The new tests exercise seeds 231 and 55 with
+different circuits, seed 39 with an open line and an actual depot instance on
+page (3, −4), a bay at 927, a density-zero protected area at 992, elongated
+city 721 and an intentionally sparse refusal. The bay is queried in reverse
+owner order and independent curve probes check protected land. This is
+transport infrastructure only, not vehicle routing or physical simulation.
+
+Historical **access-only** CPU check before district/service changes:
+482aa5332c54d43acfc84f4ffb3235d4f6788dd2 with the 1169 preset correction,
+compared to the street access change, 25 signed pages per city (x,z = −2…2)
+for seeds 418, 1169, 273 and 1807. Nine paired passes after two warm-ups:
+median process CPU per road-plan query 2.86 → 3.50 ms, 4,113 → 4,848 street
+pieces per 100 calls (about 18% more, including overlapping halos).
+This is a cost for extra connectivity, not an FPS result. It excludes native
+mesh builds, rendering and the newer transit survey.
+
+A second paired check (same scope, separate process; access-only vs.
+the additional service/contour survey) measured medians of 2.96 → 4.21 ms
+for 4,848 → 4,787 pieces per 100 queries. It is **not** free; keep planning
+off the render loop. The measurement uses the same LandSurface within a
+map and includes no asset providers or GPU calls. CPU timings vary under
+shared host load and are not a promise for any specific device.
+
+### Mixed compositor acceptance
+
+Run `SCENURGY_URBAN_COST=1 npx vitest run tests/integration/vector/urban-cost.test.ts`
+when changing either densities or route construction. The combined farm,
+suburban margin, copse, tram and contour pass (including the follow-on
+coordinate memoization) tested the **same** nine pages at LOD2 Horizon
+and LOD0 Near. All 18/18 fit the existing **16 MiB** wire cap with zero
+reported issues or rejections. The largest Near packet was Hillside homes
+(0,0): **16,056,670 bytes** (15.31 MiB), 294,644 triangles; only 720,546
+bytes remained. This is a sampled limit check, not an all-seeds guarantee.
+Do not increase the cap or remove dwellings to satisfy this measurement.

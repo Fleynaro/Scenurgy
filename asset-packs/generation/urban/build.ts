@@ -1,3 +1,4 @@
+import { depotAsset } from "./depot";
 import type { Instance, Issue, PageInput, Parts, Reservation, Surface } from "../contracts";
 import { inBounds, owner } from "../core";
 import { expand, touches } from "../core/spatial";
@@ -100,6 +101,16 @@ export async function buildUrban(input: PageInput & SurveyInput, surface: Surfac
       context,
       ...(contact ? { contact } : {}),
     });
+  }
+  for (const site of plan.depots) {
+    if (inBounds(input.bounds, site.at)) {
+      const result = await depotAsset(input, site);
+      if (result.issue) issues.push(result.issue);
+      else instances.push(result.instance);
+    } else if (visible.has(site.id)) {
+      const page = owner(site.at);
+      dependencies.set(JSON.stringify(page), page);
+    }
   }
   const district = await infill(input, surface, plan);
   instances.push(...district.instances);

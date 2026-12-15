@@ -1,5 +1,7 @@
+import { contour, precinct } from "./contour";
+import { fabric } from "./fabric";
 import type { Area, Bounds, PageInput, Surface, XZ } from "../contracts";
-import { boundsOf, dice, pointInPolygon } from "../core";
+import { boundsOf, dice, pointInPolygon, segmentDistance } from "../core";
 import { expand, touches } from "../core/spatial";
 import { collectorWidth, raisedCrossing, type Crossing } from "./interchange";
 import {
@@ -21,6 +23,8 @@ type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations">;
 export type SurveyInput = SurveyWindow & {
   /** Look up ground and source vectors at the owner's page. Never a generated
    * page: reading one observer must not enqueue or depend on another worker. */
+  /** Shared map revision for a bounded, lazy, non-recursive district survey. */
+  readonly transitAt?: (region: Bounds) => SurveyWindow & { readonly surface: Surface };
   readonly surveyAt?: (center: XZ) => SurveyWindow & { readonly surface: Surface };
 };
 export const roadY = 5.08;
@@ -45,6 +49,7 @@ export interface District {
   readonly radius: number;
   readonly density: number;
   readonly pitch: number;
+  readonly preserveCore?: boolean;
   readonly crossing?: Crossing;
   readonly at: (i: number, j: number) => XZ;
 }
@@ -133,7 +138,19 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     )
       crossing = candidate;
   }
+  const graded = (zone.context?.urbanRelief ?? input.map.context?.urbanRelief ?? 0) > 0;
+  const shaped = large && size >= 580 && density > 0;
+  const vertices = new Map<string, XZ>();
   function at(i: number, j: number) {
+    const k = String(i) + ":" + String(j);
+    let p = vertices.get(k);
+    if (!p) {
+      p = station(i, j);
+      vertices.set(k, p);
+    }
+    return p;
+  }
+  function station(i: number, j: number) {
     // At the interchange the last station before each socket is tangent to
     // its axis. Beyond that transition, locally perturbed block corners
     // share the same address in all four incident cells.
@@ -149,20 +166,38 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     // moving a node far enough to reorder the four corners of a block.
     const relaxed =
       fringe.reach && amp ? Math.min(1, fringe.gap(offset(center, yaw, x, z)) / pitch) : 0;
-    return offset(
-      center,
+    const s = shaped && amp ? precinct(rand, x, z, pitch, yaw, center) : offset(center, yaw, x, z);
+    const p = offset(
+      s,
       yaw,
-      x +
-        amp *
-          ((0.127 + 0.074 * relaxed) * Math.sin(j * 0.71 + phase) +
-            0.084 * (rand("x:" + String(i) + ":" + String(j)) - 0.5)),
-      z +
-        amp *
-          ((0.105 + 0.062 * relaxed) * Math.cos(i * 0.91 + phase) +
-            0.083 * (rand("z:" + String(i) + ":" + String(j)) - 0.5)),
+      amp *
+        ((0.127 + 0.074 * relaxed) * Math.sin(j * 0.71 + phase) +
+          0.084 * (rand("x:" + String(i) + ":" + String(j)) - 0.5)),
+      amp *
+        ((0.105 + 0.062 * relaxed) * Math.cos(i * 0.91 + phase) +
+          0.083 * (rand("z:" + String(i) + ":" + String(j)) - 0.5)),
     );
+    // Grade can deform the pavement vertically, but moving a feeder in
+    // plan moves its intersection with a drawn road, splitting the authored
+    // line into new spans. Preserve the full 135 m attachment search and
+    // its candidate mouths, not only the strip of pavement at the kerb.
+    const movable =
+      graded &&
+      !roads.some((r) => r.hard && segmentDistance(p, r.a, r.b) <= 135 + r.radius + pitch * 0.25);
+    return shaped && amp ? contour(surface, p, pitch, movable) : p;
   }
-  return { zone, fringe, center, yaw, radius, density, pitch, at, ...(crossing && { crossing }) };
+  return {
+    zone,
+    fringe,
+    center,
+    yaw,
+    radius,
+    density,
+    pitch,
+    at,
+    preserveCore: planned,
+    ...(crossing && { crossing }),
+  };
 }
 
 /** @param d - Signed grid. @param bounds - Requested area. @param margin - Local padding.
@@ -179,7 +214,7 @@ export function cells(
       relative(d.center, d.yaw, p),
     ),
   );
-  const spare = d.pitch >= 60 ? 1.7 : 1.2;
+  const spare = d.pitch >= 60 ? 2.45 : 1.2;
   for (
     let i = Math.ceil(b.min.x / d.pitch - spare);
     i <= Math.floor(b.max.x / d.pitch + spare);
@@ -275,21 +310,32 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
         });
       }
     }
+    const design = fabric(d, input, surface);
     cells(d, input.bounds, 240, (i, j) => {
       if (internal(d, i, j)) return;
       const a = at(i, j);
-      for (const horizontal of [true, false]) {
-        const m = i + Number(horizontal),
-          n = j + Number(!horizontal);
+      const diagonal = design?.diagonal(i, j) ?? 0;
+      for (const bearing of diagonal ? [0, 1, 2] : [0, 1]) {
+        const horizontal = bearing === 0;
+        const m = i + Number(bearing !== 1),
+          n = j + (bearing === 2 ? diagonal : Number(!horizontal));
+        const category = bearing === 2 ? 2 : design?.link(i, j, horizontal);
+        if (category === 0) continue;
         if (internal(d, m, n)) continue;
         // Narrow settlement streets and secondary service lanes carry
         // different stock from arterial collectors, not just thinner paint.
-        const major = (horizontal ? j : i) % 4 === 0;
+        const major = category !== undefined ? category > 1 : (horizontal ? j : i) % 4 === 0;
         const width = d.pitch < 60 ? (major ? 6.4 : 4.8) : major ? collectorWidth : 8.8;
         const b = at(m, n);
         const run = {
           source: zone.id,
-          id: address(zone.id, "edge", i, j, horizontal ? "east" : "north"),
+          id: address(
+            zone.id,
+            "edge",
+            i,
+            j,
+            bearing === 2 ? "boulevard" : horizontal ? "east" : "north",
+          ),
           ...sweep(a, b, width / 2),
           width,
           district: d,

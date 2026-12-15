@@ -205,6 +205,7 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
       for (const dir of [-1, 1]) {
         const x = dir * 1.54,
           key = terminal + String(dir) + ".";
+        if (track.garage) continue;
         steel.bar(
           key + "end",
           0x343b42,

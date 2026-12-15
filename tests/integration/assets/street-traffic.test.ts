@@ -1,17 +1,10 @@
 import { it, expect } from "vitest";
-import {
-  trafficSignalState,
-  fixtures,
-  streetscape,
-} from "@scenurgy/streetscape-pack";
+import { trafficSignalState, fixtures, streetscape } from "@scenurgy/streetscape-pack";
 import cards from "@scenurgy/streetscape-pack/gallery";
 import { createInteractionPlayer } from "../../../apps/client/gallery/interactions/player";
 import { bindMechanisms } from "../../../apps/client/gallery/interactions/partition";
 import { exteriorProviders } from "@scenurgy/generation-pack/providers";
-import {
-  validateGalleryOverlays,
-  type GalleryValues,
-} from "@scenurgy/asset-sdk";
+import { validateGalleryOverlays, type GalleryValues } from "@scenurgy/asset-sdk";
 
 function card(id: string) {
   const b = cards.find((c) => c.id === id);
@@ -20,28 +13,24 @@ function card(id: string) {
 }
 
 it("exports independent traffic fixtures without rewriting pinned street editions", () => {
-  expect(streetscape.current.manifest.version).toBe("1.5.0");
+  expect(streetscape.current.manifest.version).toBe("1.6.0");
+  const street15 = streetscape.retained[5]?.manifest;
+  expect(street15?.version).toBe("1.5.0");
+  expect(street15?.symbols.some((s) => s.id === "streetscape:kind.tram-depot")).toBe(false);
+  expect(
+    streetscape.current.manifest.symbols.some((s) => s.id === "streetscape:kind.tram-depot"),
+  ).toBe(true);
   const street14 = streetscape.retained[4]?.manifest;
   expect(street14?.version).toBe("1.4.0");
-  expect(
-    street14?.symbols.some((s) => s.id === "streetscape:kind.filling-station"),
-  ).toBe(true);
-  expect(street14?.symbols.some((s) => s.id === "streetscape:kind.beach")).toBe(
-    false,
+  expect(street14?.symbols.some((s) => s.id === "streetscape:kind.filling-station")).toBe(true);
+  expect(street14?.symbols.some((s) => s.id === "streetscape:kind.beach")).toBe(false);
+  expect(streetscape.current.manifest.symbols.some((s) => s.id === "streetscape:kind.beach")).toBe(
+    true,
   );
-  expect(
-    streetscape.current.manifest.symbols.some(
-      (s) => s.id === "streetscape:kind.beach",
-    ),
-  ).toBe(true);
   const prior = streetscape.retained[3]?.manifest;
   expect(prior?.version).toBe("1.3.0");
-  expect(
-    prior?.symbols.some((s) => s.id === "streetscape:kind.traffic-sign"),
-  ).toBe(true);
-  expect(
-    prior?.symbols.some((s) => s.id === "streetscape:kind.filling-station"),
-  ).toBe(false);
+  expect(prior?.symbols.some((s) => s.id === "streetscape:kind.traffic-sign")).toBe(true);
+  expect(prior?.symbols.some((s) => s.id === "streetscape:kind.filling-station")).toBe(false);
   expect(streetscape.retained[2]?.manifest.version).toBe("1.2.0");
   for (const old of streetscape.retained.slice(0, 3))
     expect(
@@ -61,18 +50,12 @@ it.each(["traffic-sign", "traffic-signal"])(
     for (const p of c.presets) {
       const prepared = fixture.mechanical.survey(
         fixture.mechanical.parse(
-          Object.fromEntries(
-            Object.entries(p.values).filter(([k]) => k !== "lod"),
-          ),
+          Object.fromEntries(Object.entries(p.values).filter(([k]) => k !== "lod")),
         ),
       ).construction;
       expect(prepared.supports[0]?.pose.position).toEqual([0, 0, 0]);
-      expect(prepared.attachments.some((a) => a.id === "mount.face")).toBe(
-        true,
-      );
-      expect(prepared.colliders.some((a) => a.part.includes(".glyph."))).toBe(
-        false,
-      );
+      expect(prepared.attachments.some((a) => a.id === "mount.face")).toBe(true);
+      expect(prepared.colliders.some((a) => a.part.includes(".glyph."))).toBe(false);
       expect(prepared.lods[2]?.maxTriangles).toBeLessThan(480);
       for (const lod of [0, 1, 2] as const) {
         const params: GalleryValues = Object.fromEntries(
@@ -112,8 +95,7 @@ it.each(["traffic-sign", "traffic-signal"])(
 it("changes speed glyphs without a new post or accidental backing ink", async () => {
   const c = card("traffic-sign");
   const draw = async (limit: number, lod: string) =>
-    (await c.build({ ...c.presets[0]?.values, symbol: "speed", limit, lod }))
-      .meshes;
+    (await c.build({ ...c.presets[0]?.values, symbol: "speed", limit, lod })).meshes;
   const low = await draw(20, "near"),
     high = await draw(110, "near");
   const pigment = low.find((m) => m.material === "streetscape:finish.ink");
@@ -127,17 +109,11 @@ it("changes speed glyphs without a new post or accidental backing ink", async ()
   expect(pigment.positions.length).not.toEqual(
     high.find((m) => m.material === pigment.material)?.positions.length,
   );
-  expect(
-    low.find((m) => m.material === "streetscape:finish.metal")?.positions,
-  ).toEqual(
+  expect(low.find((m) => m.material === "streetscape:finish.metal")?.positions).toEqual(
     high.find((m) => m.material === "streetscape:finish.metal")?.positions,
   );
-  expect(
-    (await draw(20, "far")).some((m) => m.material === pigment.material),
-  ).toBe(false);
-  await expect(
-    c.build({ ...c.presets[0]?.values, symbol: "speed", limit: 47 }),
-  ).rejects.toThrow();
+  expect((await draw(20, "far")).some((m) => m.material === pigment.material)).toBe(false);
+  await expect(c.build({ ...c.presets[0]?.values, symbol: "speed", limit: 47 })).rejects.toThrow();
 });
 
 it("keeps independent live, reversible lens circuits and an identical static indication across LOD", async () => {
@@ -171,25 +147,19 @@ it("keeps independent live, reversible lens circuits and an identical static ind
         expect(bank.initial).toBe(state[color]);
         expect(bank.parts).toEqual(["head." + color + ".diffuser.lens"]);
         expect(
-          raw.meshes.find((a) => a.material === "streetscape:finish." + color)
-            ?.emission,
+          raw.meshes.find((a) => a.material === "streetscape:finish." + color)?.emission,
         ).toBeCloseTo(2.3 * state[color]);
         player.target(bank, 0.45);
         player.advance(1);
         expect(player.read(bank).current).toBeCloseTo(0.45);
         for (const other of controls)
-          if (other !== bank)
-            expect(player.read(other).current).toBe(other.initial);
+          if (other !== bank) expect(player.read(other).current).toBe(other.initial);
         player.initial();
         player.advance(1);
         expect(player.read(bank).current).toBe(bank.initial);
       }
     }
   }
-  await expect(
-    c.build({ ...c.presets[0]?.values, phase: "purple" }),
-  ).rejects.toThrow();
-  expect(
-    (await c.build({ ...c.presets[0]?.values, green: 0 })).emissionControls,
-  ).toHaveLength(2);
+  await expect(c.build({ ...c.presets[0]?.values, phase: "purple" })).rejects.toThrow();
+  expect((await c.build({ ...c.presets[0]?.values, green: 0 })).emissionControls).toHaveLength(2);
 }, 10000);

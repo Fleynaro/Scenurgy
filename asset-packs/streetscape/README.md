@@ -6,6 +6,8 @@ Outdoor, surveyable fixtures; not a road planner, traffic simulator or substitut
 
 ## Inventory
 
+- [Tram workshops](tram-depot/README.md) — double-track portals and optional maintenance sidings.
+
 - [Tower cranes](tower-crane/README.md)
 - [Park café tables](park-table/README.md)
 - [Outdoor advertising](advertising-board/README.md)

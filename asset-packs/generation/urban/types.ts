@@ -80,6 +80,9 @@ export interface TramCourse {
   readonly hub?: true;
   /** Only true service ends get reversing crossovers. A page cut or
    * through junction is never a terminal. */
+  /** A terminal at the service bay keeps its crossover, but never places
+   * a buffer plate or passenger sign across the active rail door. */
+  readonly garage?: true;
   readonly terminalA?: true;
   readonly terminalB?: true;
   /** Both trimmed sockets use the hub origin as quadratic tangent control. */

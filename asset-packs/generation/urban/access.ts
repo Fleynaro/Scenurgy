@@ -76,6 +76,17 @@ export function streetAccess(
         )
           continue;
         const stations = taps.get(road) ?? [];
+        // Two diagonal candidates can reach the same carriageway from
+        // opposite sides. Reserve both flared mouths before adding either.
+        if (
+          stations.some(
+            (t) =>
+              t !== hit.t &&
+              Math.abs(t - hit.t) * distance(road.a, road.b) <
+                setback + 2.1 * Math.max(road.radius, street.radius) + 8,
+          )
+        )
+          continue;
         if (!stations.includes(hit.t)) stations.push(hit.t);
         taps.set(road, stations);
         legs.push({

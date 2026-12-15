@@ -4,6 +4,7 @@ import { roles, street11Roles } from "./construction/assembly";
 import { key } from "./construction/frame";
 import { stock, street12Stock } from "./construction/surface";
 import beach from "./beach";
+import tramDepot from "./tram-depot";
 import fillingStation from "./filling-station";
 import advertisingBoard from "./advertising-board";
 import towerCrane from "./tower-crane";
@@ -24,22 +25,11 @@ export { curbMount, type StreetFrame } from "./construction/frame";
 
 /** Discovery is data only: no worker starts, materials or meshes until demand. */
 const street11 = [fence, streetLight, planter, bollard, shelter];
-const street12 = [
-  ...street11,
-  waitingSeats,
-  cycleRack,
-  litterBin,
-  directionPost,
-];
+const street12 = [...street11, waitingSeats, cycleRack, litterBin, directionPost];
 const street13 = [...street12, trafficSign, trafficSignal];
-const street14 = [
-  ...street13,
-  fillingStation,
-  advertisingBoard,
-  towerCrane,
-  parkTable,
-];
-export const fixtures = [...street14, beach];
+const street14 = [...street13, fillingStation, advertisingBoard, towerCrane, parkTable];
+const street15 = [...street14, beach];
+export const fixtures = [...street15, tramDepot];
 /** @param version - SDK edition, not a branch or mutable lock.
  * @param members - Installed providers. @param vocabulary - Exact stable
  * part-role order for this edition. Keep v1.0.0 byte-for-byte replayable. */
@@ -84,7 +74,7 @@ function edition(
 /** Hosts control installation, residency and world placement. Each retained
  * edition links its original operations, never an alias to a newer catalog. */
 export const streetscape = {
-  current: edition("1.5.0", fixtures, roles, stock),
+  current: edition("1.6.0", fixtures, roles, stock),
   retained: [
     edition(
       "1.0.0",
@@ -114,6 +104,7 @@ export const streetscape = {
     edition("1.2.0", street12, roles),
     edition("1.3.0", street13, roles, stock),
     edition("1.4.0", street14, roles, stock),
+    edition("1.5.0", street15, roles, stock),
   ],
 } satisfies AssetProviderPack;
 export const streetscapeManifest = streetscape.current.manifest;

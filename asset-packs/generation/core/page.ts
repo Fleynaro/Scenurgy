@@ -136,6 +136,15 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     const surface = surfaceFor(map, survey);
     return { map, bounds: pageBounds(page), surface, reservations: caveReservations(map, surface) };
   }
+  // One bounded vector query for the complete transit catchment. This
+  // is not page() recursion and never resolves a model or waits on plan().
+  let sites: readonly Reservation[] = [];
+  function transitAt(bounds: Bounds) {
+    if (!prepared) throw new Error("Cannot survey an invalid drawing");
+    const map = prepared.featuresFor(bounds);
+    const surface = surfaceFor(map, survey);
+    return { map, bounds, surface, reservations: [...caveReservations(map, surface), ...sites] };
+  }
   let prepass: ReturnType<typeof placeRequired> | undefined;
   async function plan(signal?: AbortSignal): ReturnType<typeof placeRequired> {
     if (prepass) {
@@ -270,14 +279,12 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           ]);
         }
         const committedPlan = await plan(signal);
-        const reservations = [
-          ...caveReservations(map, surface),
-          ...committedPlan.placements.map((p) => p.reservation),
-        ];
+        sites = committedPlan.placements.map((p) => p.reservation);
+        const reservations = [...caveReservations(map, surface), ...sites];
         if (job.horizon) {
           if (signal?.aborted) return stop();
           const level = horizon(
-            { ...request, reservations, surveyAt },
+            { ...request, reservations, surveyAt, transitAt },
             surface,
             committedPlan,
             crowns,
@@ -305,7 +312,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           map.features.some(
             (f) => (f.role === "road" || f.role === "tram") && !f.id.startsWith("~auto:"),
           )
-            ? await buildUrban({ ...input, surveyAt }, surface)
+            ? await buildUrban({ ...input, surveyAt, transitAt }, surface)
             : { instances: [], dependencies: [], reservations: [], issues: [] };
         if (signal?.aborted) return stop();
         const terrain = await buildTerrain(

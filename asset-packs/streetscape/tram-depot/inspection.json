@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "streetscape",
+      "model": "tram-depot",
+      "file": "tram-depot-0.jpg",
+      "preset": 0,
+      "camera": [
+        -16,
+        8,
+        -39,
+        0,
+        3.5,
+        -4,
+        0.81
+      ],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tram-depot",
+      "file": "tram-depot-1.jpg",
+      "preset": 1,
+      "camera": [
+        13,
+        8,
+        -27,
+        0,
+        2.6,
+        -1,
+        0.82
+      ],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tram-depot",
+      "file": "tram-depot-2.jpg",
+      "preset": 2,
+      "camera": [
+        -27,
+        12,
+        -41,
+        0,
+        5,
+        -5,
+        0.88
+      ],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tram-depot",
+      "file": "tram-depot-3.jpg",
+      "preset": 3,
+      "camera": [
+        32,
+        19,
+        -60,
+        0,
+        5,
+        -10,
+        0.83
+      ],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "near"
+      }
+    }
+  ]
+}
