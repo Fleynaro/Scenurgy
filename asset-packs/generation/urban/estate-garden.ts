@@ -136,28 +136,44 @@ export function estateGardenStock(lot: Parcel, seed: number, rise: number): Slot
   take("seat", restX - deep * 0.44, restZ - 0.33, 1.08, 2.75,
     [{ classId: "bench", params: { gap: 0, shell: "wood", armEnds: false, places: 4, armStep: 0 } }],
     rise, deep * Math.PI / 2);
-  const band = lot.width / 2 - deep * axis - pathWidth / 2 - 0.35;
-  const x = axis + deep * (pathWidth / 2 + 0.18 + band / 2);
+  const widthOn = (side: number) => lot.width / 2 - side * axis - pathWidth / 2 - 0.35;
   const broad = mark("dominant crown") > 0.39;
-  const habitable = Math.floor((band - 0.9) * 3.4) / 10;
-  for (const [i, z] of [far + 4.25, Math.min(lot.depth / 2 - 4.3, 3.2)].entries()) {
+  // Two soil banks already flank the path; only the
+  // wider beds can place their more delicate companion on the other
+  // side. Use the unobstructed street half, away from the rear rest bay
+  // and understory. The path, open centre and seat stay exactly put.
+  const opposite = widthOn(-deep);
+  for (const [i, previousZ] of [far + 4.25, Math.min(lot.depth / 2 - 4.3, 3.2)].entries()) {
     const spreads = (i === 0) === broad;
+    const split = !spreads && opposite >= 5.45;
+    const side = split ? -deep : deep;
+    const band = widthOn(side);
+    const z = split ? lot.depth * 0.23 + (mark("companion depth") - 0.5) * 1.3 : previousZ;
+    const x = axis + side * (pathWidth / 2 + 0.18 + band / 2);
+    const habitable = Math.floor((band - 0.9) * 3.4) / 10;
     const radius = Math.min(spreads ? 2.8 : 2.1, habitable);
     if (radius < 1.2) continue;
     const jitter = (mark("offset " + String(i)) - 0.5) * 0.28;
-    take("tree." + String(i), x + jitter, z, band - 0.3, 7.1,
-      [{ classId: "tree", params: {
-        // Physical groups of broad dark bark and pale high leaders, not
-        // separate random presets. The highest branches start above 3 m.
-        height: spreads ? 10.5 : 12.2, radius, depth: spreads ? 0.88 : 0.71,
-        crownBase: spreads ? 0.37 : 0.48, peak: spreads ? 0.48 : 0.59,
-        leader: spreads ? 0.5 : 0.92, upper: spreads ? 0.51 : 0.74,
-        trunkRadius: spreads ? 0.29 : 0.19, tiers: spreads ? 6 : 7,
-        barkBands: spreads ? 0.08 : 0.72, pendant: spreads ? 0.15 : 0.31,
-        bark: spreads ? 0x6b6558 : 0xb8b7a5, foliage: spreads ? 0x537135 : 0x6e8037,
-        needle: 0, pinnate: 0, rootCount: 0, rootExposure: 0, lean: 0, windsweep: 0,
-        whorl: 2, forks: 3, leafDensity: 0.86, irregularity: 0.46, cluster: 0.48, leafSize: 0.78,
-      } }]);
+    const shape = {
+      // Same two trunk families, same anatomy and season channels.
+      // A longer fan fills more of the existing low-detail boughs
+      // without replacing them or increasing the number of cards.
+      height: spreads ? 10.5 : 12.2, radius, depth: spreads ? 0.88 : 0.71,
+      crownBase: spreads ? 0.37 : 0.48, peak: spreads ? 0.48 : 0.59,
+      leader: spreads ? 0.5 : 0.92, upper: spreads ? 0.51 : 0.74,
+      trunkRadius: spreads ? 0.29 : 0.19, tiers: spreads ? 6 : 7,
+      barkBands: spreads ? 0.08 : 0.72, pendant: spreads ? 0.15 : 0.31,
+      bark: spreads ? 0x6b6558 : 0xb8b7a5, foliage: spreads ? 0x537135 : 0x6e8037,
+      needle: 0, pinnate: 0, rootCount: 0, rootExposure: 0, lean: 0, windsweep: 0,
+      whorl: 2, forks: 3, leafDensity: 0.86, irregularity: 0.46, cluster: 0.48, leafSize: 0.78,
+    };
+    take("tree." + String(i), x + jitter, z, band - 0.3, 7.1, [
+      { classId: "tree", params: { ...shape, cluster: spreads ? 0.76 : 0.57 } },
+      // The placement resolver tests the leaves, not just the scalar
+      // radius. Keep a physically conservative native fallback at the
+      // exact same stem if any one representation breaches the bed.
+      { classId: "tree", params: shape },
+    ]);
   }
   // An occasional lower natural screen at the walk's far end forms the
   // third layer. It stays behind the seat and off the grade crossing.

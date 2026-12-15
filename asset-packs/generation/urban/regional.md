@@ -93,8 +93,12 @@ ground unbuilt. The signed site must be entirely at grade, on dry land,
 clear of every earlier allocation (including play and river terraces),
 and inside the same contemporary housing district. No permissive fallback
 places vegetation or pavement on an isolated or protected pocket.
-The court is shaped by a few tall, unequal deciduous crowns and a wooden
-seat, following the approach-and-shade logic of real district renewals
+The court is shaped by two tall, unequal deciduous crowns and a wooden
+seat. Wider surveys may seat the lighter companion across the path in an
+independent soil bay near the entrance without taking over the rest bay.
+The fuller crown uses longer native leaf sprays at the same count, with
+measured seasonal and LOD envelopes, never a baked shade patch. This
+follows the approach-and-shade logic of real district renewals
 such as [Naberezhnye Chelny](https://nabchelny.ru/news/59568), rather than
 a decorative mirrored avenue. A smaller or divided lease is left as is.
 
