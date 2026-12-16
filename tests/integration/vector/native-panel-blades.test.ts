@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { openVectorGeneration, type Instance } from "@scenurgy/generation-pack";
+import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { panelTiles, relative } from "@scenurgy/generation-pack/urban";
 import { russiaWorldExamples } from "../../../apps/client/generation/russia-world-examples";
-import { bladeGeometry, bladeRoots, groundOwners, TILE } from "../../../apps/client/generation/blade-plan";
+import { bladeGeometry, bladeRoots, groundOwners, TILE, MAX_BLADES } from "../../../apps/client/generation/blade-plan";
 
 // All three cameras are on native apartment courses, never on a duplicated
 // grass object. One landing, paired landings, four-to-nine floors, and
@@ -101,3 +102,99 @@ it("admits distinct panel positions in automatic estate 176 but not off-season o
   expect(roots).toBeGreaterThan(100);
   console.log("PanelGrass",JSON.stringify({seed:map.seed,sites:panel.length,roots}));
 });
+
+// In the hillside preset the signed pavement belongs to a :terrace,
+// not a :paving. The door path and below-grade footing are not grass.
+// Sample the actual projected faces with the independent drive grid.
+it("grounds sloping panel grass on the signed Kama terrace and nowhere across the entrance", async()=>{
+  const map = russiaWorldExamples.find(e=>e.map.seed===30691 && e.map.features.some(f=>f.id==="Kama"))?.map;
+  if(!map) throw Error("Missing hillside preset");
+  const page = {x:1,z:1};
+  const gen = openVectorGeneration(map);
+  let signature: string | undefined;
+  for (const lod of [1,0,2] as const) {
+    const {instances,issues} = await gen.page({page,lod});
+    expect(issues).toEqual([]);
+    const pad = instances.find(i=>i.id.endsWith(":terrace") && i.params?.layout==="slab-court" &&
+      Math.hypot(i.at.x-231.2696358,i.at.z-147.428398)<.002);
+    if(!pad) throw Error("Sloped frontage missing");
+    const owner=instances.find(i=>i.id+":terrace"===pad.id);
+    if(!owner) throw Error("House missing");
+    const sites=groundOwners(instances);
+    const s=sites.find(b=>b.owner===pad);
+    if(lod===2) {
+      expect(s).toBeUndefined();
+      continue;
+    }
+    if(!s || s.beds.some(b=>!b.slope?.length))throw Error("Missing signed grass course");
+    const grid=new SurfaceGrid({min:{x:0,z:0},max:{x:384,z:384}});
+    const pavement=new SurfaceGrid(grid.bounds);
+    for (const mesh of pad.meshes) {
+      const surface=mesh.material==="garden-soil"?grid:pavement;
+      Array.from(surface.add(pad,mesh));
+    }
+    // A crop that retains both the house and the terrace keeps exactly
+    // the same stems. Evicting just the dependency must keep none.
+    const crop={min:{x:211,z:127},max:{x:251,z:168}};
+    const cut=await gen.page({page,lod,crop});
+    expect(cut.issues).toEqual([]);
+    const partial=groundOwners(cut.instances);
+    const missing=instances.filter(i=>i!==owner);
+    const orphan=groundOwners(missing).filter(site=>site.owner===pad);
+    const tiles=new Set<string>();
+    const ids:string[]=[];
+    let feet=0,sloped=0,error=0,peak=0,highest=0;
+    let shot:{x:number;z:number;y:number;grade:number;count:number}|undefined;
+    for(const b of s.beds){
+      // Restrict work to occupied ground plus one tile on each side.
+      const u=(b.minX+b.maxX)*.5,v=(b.minZ+b.maxZ)*.5;
+      const c=Math.cos(pad.yaw),sn=Math.sin(pad.yaw);
+      const col=Math.floor((pad.at.x+c*u+sn*v)/TILE),row=Math.floor((pad.at.z-sn*u+c*v)/TILE);
+      for(let tx=col-1;tx<=col+1;tx++) for(let tz=row-1;tz<=row+1;tz++){
+        const tag=tx+":"+tz;
+        if(tiles.has(tag))continue;
+        tiles.add(tag);
+        if(bladeRoots(orphan,missing,map.seed,tx,tz).length)throw Error("Cropped house was replanted");
+        const all=bladeRoots(sites,instances,map.seed,tx,tz);
+        if(all.length*6>MAX_BLADES)throw Error("Active tile budget");
+        const roots=all.filter(r=>r.owner===pad.id);
+        const kept=bladeRoots(partial,cut.instances,map.seed,tx,tz).filter(r=>r.owner===pad.id);
+        if(JSON.stringify(roots)!==JSON.stringify(kept))throw Error("Cropped turf drift");
+        const g=bladeGeometry(roots,tx,tz);
+        for(const [j,r]of roots.entries()){
+          const grade=Math.hypot(r.gx??0,r.gz??0);
+          ids.push(r.seed+":"+r.x+":"+r.z);
+          if(grade>.005)sloped++;
+          peak=Math.max(peak,grade);
+          highest=Math.max(highest,r.height);
+          if(!shot || (grade+.001)*roots.length>(shot.grade+.001)*shot.count)
+            shot={x:r.x,z:r.z,y:r.y,grade,count:roots.length};
+          const t=16*j;
+          for(let k=0;k<g.positions.length;k+=3){
+            const a=Number(g.positions[k]),h=Number(g.positions[k+1]),d=Number(g.positions[k+2]);
+            const channel=(v:number)=>a*Number(g.transforms[t+v])+h*Number(g.transforms[t+4+v])+
+              d*Number(g.transforms[t+8+v])+Number(g.transforms[t+12+v]);
+            const x=tx*TILE+channel(0),z=tz*TILE+channel(2);
+            const at=grid.sample(x,z);
+            if(!at||pavement.sample(x,z))throw Error("Leaf crosses pavement or wall");
+            if(h===0){
+              error=Math.max(error,Math.abs(at.y-channel(1)-.002));
+              feet++;
+            }
+          }
+        }
+      }
+    }
+    console.log("GradeShoots",JSON.stringify({lod,yaw:pad.yaw,owner:owner.id,beds:s.beds.length,tufts:ids.length,tiles:tiles.size,feet,sloped,peak,highest,error,shot}));
+    expect(ids.length).toBeGreaterThan(70);
+    expect(sloped).toBeGreaterThan(10);
+    expect(feet).toBe(ids.length*12);
+    expect(error).toBeLessThan(.00195);
+    expect(highest).toBeLessThan(.15);
+    if(signature) expect(ids.sort().join("|")===signature).toBe(true);
+    else signature=ids.sort().join("|");
+    for(const stop of [{winter:1},{snow:.2},{plantCover:0},{region:"american" as const}]){
+      expect(groundOwners([{...pad,context:{...pad.context,...stop}}])).toEqual([]);
+    }
+  }
+},31000);

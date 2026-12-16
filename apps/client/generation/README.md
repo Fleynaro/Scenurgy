@@ -529,7 +529,14 @@ This redistributes the available six-leaf tufts inside the existing
 8 m tile limit; it adds no layer, texture, upload type or collision.
 
 Panel apartment lawns use the same cells and dispatch quota, not another
-scatter pass. Only a signed flat Russian slab court can opt in. Nearby
+scatter pass. Signed modern Russian slab courts can be flat (`:paving`)
+or graded (`:terrace`). The latter trace each shoot back to a real
+upward soil triangle before shearing the root fan onto its measured
+bearing. A retaining wall, orphaned bed, or cropped-away building never
+qualifies. For a graded example choose **Kama hillside gardens**, page
+**X 1, Z 1**, and bring the Standard camera down beside the entrance
+at x≈225, z≈143. The close-range blades have no separate collider.
+Nearby
 leaves are trimmed to 56% of the untended height, with a 4.3 cm floor; their horizontal extent
 still has to clear the kerb, landing, path, furniture and independent
 path-light bases. Existing lower-frequency foliage remains visible outside

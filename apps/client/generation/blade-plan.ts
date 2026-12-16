@@ -69,6 +69,13 @@ function plant(bed:Bed, site:Local, u:number, v:number, root:BladeRoot) {
   return;
 }
 
+// A sloping apartment frontage is a separate signed occurrence, with a
+// different dependency suffix from a flat court. Keep the bearing and
+// building association tied to this one test, not two separate guesses.
+function isTerrace(owner: Instance) {
+  return owner.params?.layout==="slab-court" && owner.id.endsWith(":terrace");
+}
+
 /** @param items - Only the admitted foreground, never distant stand-ins.
  * @returns Lightweight references; the actual masking is deferred until
  * the camera enters the vicinity. Respect local heat, winter and opt-outs. */
@@ -89,8 +96,8 @@ export function groundOwners(items: readonly Instance[]) {
     const layout=owner.params?.layout;
     if (owner.classId !== "public-paving" ||
         (layout!=="garden-home" && layout!=="slab-court")) continue;
-    // Flat, signed panel beds only. A sloped retaining platform is not a
-    // garden, even when its projection overlaps the outline of a plot.
+    // Only explicitly signed soil. A retaining platform or kerb isn't
+    // turf merely because it overlaps the plot in plan view.
     if (layout==="slab-court" && (owner.providerId!=="base.public-paving" ||
         owner.context?.region!=="russia" || (owner.context.era && owner.context.era!=="modern") ||
         owner.context.density===0)) continue;
@@ -98,7 +105,7 @@ export function groundOwners(items: readonly Instance[]) {
     if (!density || ctx?.winter || (ctx?.snow ?? 0) > 0) continue;
     const beds = owner.meshes.filter(m => m.groundProfile === "sod").map(mesh => {
       const bed: Bed = bounds(mesh);
-      if (layout==="garden-home" && owner.params?.landing) bed.slope=bearing(mesh);
+      if ((layout==="garden-home" && owner.params?.landing) || isTerrace(owner)) bed.slope=bearing(mesh);
       return bed;
     });
     if (!beds.length) continue;
@@ -121,7 +128,7 @@ function exclusions(site: Site, items: readonly Instance[]) {
   for (const mesh of owner.meshes) {
     if (mesh.material === "paving" || mesh.material === "paving-edge") site.walks.push(bounds(mesh));
   }
-  const buildingID = owner.id.slice(0, -":paving".length);
+  const buildingID = owner.id.slice(0, isTerrace(owner) ? -":terrace".length : -":paving".length);
   const root = buildingID + ":";
   const c = Math.cos(owner.yaw), s = Math.sin(owner.yaw);
   let house = false;
