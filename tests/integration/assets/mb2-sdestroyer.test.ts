@@ -8,6 +8,7 @@ import { ownsRecessWall, recessModule, recessPoint } from "../../../asset-packs/
 import { highSoffitModule, highSoffitPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/high-soffit";
 import { serviceCornerModule, serviceCornerPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/service-corner";
 import { boundServiceGrate, serviceGratePoint, serviceGratePreview } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/service-grate";
+import { dockRevealJoins, dockRevealModule, dockRevealPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/dock-reveal";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -1934,6 +1935,168 @@ describe("private SDestroyer modular structural survey", () => {
     expect(()=>boundServiceGrate(g,rect.slice(1))).toThrow(/match native deck/);
     expect(()=>boundServiceGrate(g,[...rect,rect[0]!])).toThrow(/match native deck/);
     expect(()=>boundServiceGrate({...g,bays:[g.bays[0],g.bays[0]]},rect)).toThrow(/Overlapping/);
+  });
+
+
+  it("joins the signed east low docking reveal to its actual floor, shoulders and open source cheeks", () => {
+    const l=surveyedLayout(), q=l.dockReveals?.[0]!;
+    expect(l.dockReveals).toHaveLength(1);
+    const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit, sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
+    const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
+    expect(q.at).toEqual([sx(4520),sy(8),sz(-4088)]);
+    const retained=l.walls.filter(w=>dockRevealJoins(q,w.plane,w.p,w.depth));
+    expect(retained.map(w=>w.id).sort()).toEqual([
+      "structure.wall.s3dvvc143ggty4.r1g3sg5ssjwkn6","structure.wall.s45ycufj9kmx8.rpojhtz18a3rn",
+      "structure.wall.s3gelwpigb5rzo.r1g3sg5ssjwkn6","structure.wall.s2i57hq3rl66w4.rpojhtz18a3rn",
+    ].sort());
+    for(const w of retained){
+      const reachesFascia=close(w.p[0],sx(4520));
+      expect(w.joins).toEqual(reachesFascia?{lowU:[sy(8),sy(96)],coveredTop:true}:{coveredTop:true});
+      expect(dockRevealJoins(q,{...w.plane,sign:w.plane.sign===1?-1:1},w.p,w.depth)).toBeUndefined();
+      expect(dockRevealJoins(q,w.plane,w.p,q.length+1)).toBeUndefined();
+      expect(dockRevealJoins(q,w.plane,[w.p[0],w.p[1],w.p[2],w.p[3]-.05,w.p[4],w.p[5]],w.depth)).toBeUndefined();
+      const overrun=w.p[1]+.25;
+      expect(dockRevealJoins(q,w.plane,[w.p[0],overrun,w.p[2],w.p[3],w.p[4],
+        sy(96)+(overrun-sx(4520))*1.25],w.depth)?.coveredTop).toBeUndefined();
+      expect(dockRevealJoins(q,{...w.plane,at:w.plane.at+.01},w.p,w.depth)).toBeUndefined();
+    }
+    const legacy=new Set(retained.map(w=>w.id));
+    const base=buildStructure({...l,dockReveals:[],walls:l.walls.map(w=>legacy.has(w.id)?{...w,joins:{}}:w)},2);
+    const near=buildStructure(l,0), mid=buildStructure(l,1), far=buildStructure(l,2);
+    expect(far.tri-base.tri).toBe(-4);
+    expect(far.tri).toBeLessThan(15000);
+    expect(far.contact.length-base.contact.length).toBe(-4*9);
+    expect(near.contact).toEqual(far.contact);
+    expect(mid.contact).toEqual(far.contact);
+    expect(far.ports).toEqual(base.ports);
+    expect(far.mechanisms).toEqual(base.mechanisms);
+    expect(far.lights).toEqual(base.lights);
+
+    type V=readonly [number,number,number];
+    type YZ=readonly [number,number];
+    const lo=[sx(4520),sy(8),sz(-4088)],hi=[sx(4648),sy(256),sz(-664)];
+    const boundsTouch=(f:V[])=>f[0]!.every((_,i)=>!f.every(v=>v[i]!<lo[i]!-1e-5)&&!f.every(v=>v[i]!>hi[i]!+1e-5));
+    const gather=(subject:typeof far)=>{
+      const out:{part:string;v:V[];n:V}[]=[];
+      for(const m of subject.meshes)for(const r of m.surfaces??[])for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+        const a=[0,1,2].map(j=>m.indices[i+j]!*3);
+        const p=a.map(k=>[m.positions[k]!,m.positions[k+1]!,m.positions[k+2]!] as const);
+        if(!boundsTouch(p))continue;
+        out.push({part:r.part,v:p,n:[m.normals?.[a[0]!]??0,m.normals?.[a[0]!+1]??0,m.normals?.[a[0]!+2]??0]});
+      }
+      return out;
+    };
+    const reify=(t:ReturnType<typeof gather>)=>t.filter(f=>f.part.startsWith(q.id+"."));
+    const measured=reify(gather(far));
+    expect(measured).toHaveLength(8);
+    expect(reify(gather(near))).toEqual(measured);
+    expect(reify(gather(mid))).toEqual(measured);
+    // Genuine source cheek faces stay byte-for-byte. Only the six
+    // covered backing caps transfer to the independent fascia/splay owner.
+    const old=gather(base), now=gather(far);
+    const signature=(v:V[])=>v.flat().join(",");
+    const removed=new Set<string>();
+    const surfaceArea=([a,b,c]:V[])=>{
+      const u=b!.map((x,i)=>x-a![i]!),v=c!.map((x,i)=>x-a![i]!);
+      return Math.hypot(u[1]!*v[2]!-u[2]!*v[1]!,u[2]!*v[0]!-u[0]!*v[2]!,u[0]!*v[1]!-u[1]!*v[0]!)/2;
+    };
+    for(const w of retained){
+      const front=(a:ReturnType<typeof gather>)=>a.filter(f=>f.part===w.id&&f.v.every(p=>close(p[2],w.plane.at)));
+      expect(front(now)).toEqual(front(old));
+      expect(front(old).length).toBeGreaterThan(0);
+      const caps=old.filter(f=>f.part===w.id&&f.v.every(p=>close(p[0],sx(4520)))&&close(f.n[0],-1));
+      expect(caps).toHaveLength(w.joins?.lowU?2:0);
+      const upper=old.filter(f=>f.part===w.id&&f.v.every(p=>close(p[1],sy(96)+(p[0]-sx(4520))*1.25))
+        &&close(f.n[0],-1/Math.hypot(1,.8))&&close(f.n[1],.8/Math.hypot(1,.8)));
+      expect(upper).toHaveLength(2);
+      expect(caps.reduce((s,t)=>s+surfaceArea(t.v),0)).toBeCloseTo(w.joins?.lowU?.length ? .132 : 0,5);
+      expect(upper.reduce((s,t)=>s+surfaceArea(t.v),0)).toBeCloseTo(w.joins?.lowU?.length ? .268931218 : .038418746,5);
+      for(const f of [...caps,...upper])removed.add(signature(f.v));
+    }
+    expect(removed.size).toBe(12);
+    const legacyContact:number[]=[];
+    for(let i=0;i<base.contact.length;i+=9){
+      const t=base.contact.slice(i,i+9);
+      if(!removed.has(t.join(",")))legacyContact.push(...t);
+    }
+    expect(legacyContact.length).toBe(base.contact.length-108);
+    expect(far.contact.slice(0,legacyContact.length)).toEqual(Float32Array.from(legacyContact));
+
+    function clip(t:YZ[],[a,b,c,d]:readonly[number,number,number,number]){
+      let g=t;
+      for(const [axis,edge,sign] of [[0,a,1],[0,b,-1],[1,c,1],[1,d,-1]] as const){
+        const out:YZ[]=[];
+        for(const [i,p] of g.entries()){
+          const n=g[(i+1)%g.length]!,u=(p[axis]-edge)*sign,v=(n[axis]-edge)*sign;
+          if(u>=0)out.push(p);
+          if((u>=0)!==(v>=0)){const r=u/(u-v);out.push([p[0]+r*(n[0]-p[0]),p[1]+r*(n[1]-p[1])]);}
+        }
+        g=out;
+      }
+      return Math.abs(g.reduce((s,[a,b],i)=>{const [u,v]=g[(i+1)%g.length]!;return s+a*v-b*u;},0))/2;
+    }
+    const model=[[8,96,0,"fascia"],[96,256,.8,"splay"]] as const;
+    const spans=[[-4088,-2900,"first"],[-2516,-664,"second"]] as const;
+    for(const t of [gather(near),gather(mid),gather(far)]) {
+      const area={fascia:0,splay:0};
+      for(const [a,b,k,part] of model)for(const [c,d,ordinal] of spans){
+        const restore=(y:number)=>sx(4520)+(y-sy(a))*k;
+        const witness=t.filter(t=>t.v.every(([x,y])=>close(x,restore(y))))
+          .map(t=>({...t,area:clip(t.v.map(([,y,z])=>[y,z]),
+            [Math.fround(sy(a)),Math.fround(sy(b)),Math.fround(sz(c)),Math.fround(sz(d))])}))
+          .filter(t=>t.area>1e-5);
+        expect(witness.map(t=>t.part)).toEqual(Array(2).fill(q.id+"."+part+"."+ordinal));
+        for(const s of witness){
+          expect(s.n.every((v,i)=>close(v,[-1/Math.hypot(1,k),k/Math.hypot(1,k),0][i]!))).toBe(true);
+          area[part]+=s.area*Math.hypot(1,k);
+        }
+      }
+      expect(area.fascia).toBeCloseTo(41.8,3);
+      expect(area.splay).toBeCloseTo(97.3274884,3);
+    }
+    const xOn=(t:V[],y:number,z:number)=>{
+      const [a,b,c]=t as [V,V,V],u=b[1]-a[1],v=b[2]-a[2],s=c[1]-a[1],r=c[2]-a[2],D=u*r-v*s;
+      if(Math.abs(D)<1e-7)return null;
+      const p=((y-a[1])*r-(z-a[2])*s)/D,q=(u*(z-a[2])-v*(y-a[1]))/D;
+      if(p<-1e-7||q<-1e-7||p+q>1+1e-7)return null;
+      return a[0]+p*(b[0]-a[0])+q*(c[0]-a[0]);
+    };
+    for(let z=-4084;z<-664;z+=16)for(const y of [12,41,75,93,99,112,144,175,208,236,250]){
+      const ts=measured.flatMap(f=>xOn(f.v,sy(y),sz(z))??[]);
+      const open=z>-2900&&z<-2516;
+      expect(ts.length>0).toBe(!open);
+      expect(ts.every(t=>close(t,sx(4520+Math.max(y-96,0)*.8)))).toBe(true);
+    }
+    // Independent original contact witnesses, not inferred from a portal.
+    const wall=(axis:0|2,at:number,sign:number,u:number,y:number)=>l.walls.some(w=>{
+      if(w.plane.axis!==axis||w.plane.sign!==sign||!close(w.plane.at,at)||u<w.p[0]-1e-6||u>w.p[1]+1e-6)return false;
+      const t=(u-w.p[0])/(w.p[1]-w.p[0]);
+      return y>=w.p[2]+t*(w.p[4]-w.p[2])-1e-6&&y<=w.p[3]+t*(w.p[5]-w.p[3])+1e-6;
+    });
+    for(const [a,b] of spans)for(const t of [.02,.15,.33,.55,.75,.96]){
+      const z=sz(a+t*(b-a));
+      expect(hasDeck(l,sx(4520),z,sy(8))).toBe(true);
+      expect(wall(0,sx(4648),-1,z,sy(256))).toBe(true);
+    }
+    for(const [z,sign] of [[-2900,1],[-2516,-1]])for(const x of [4520,4552,4616,4632,4644])
+      expect(wall(2,sz(z!),sign!,sx(x),sy(96+(x-4520)*1.25))).toBe(true);
+  });
+
+  it("reuses the dock reveal's opening and shoulder in independently rotated service-room profiles", () => {
+    const p=surveyedLayout().dockReveals![0]!, w=new Structure();
+    const a={...p,id:"structure.dock-reveal.testA",at:[2,1,4] as const,yaw:Math.PI/2,length:8,
+      opening:[1.5,4] as const,fasciaRise:.6,shoulderRun:.75,shoulderRise:1.25};
+    const b={...a,id:"structure.dock-reveal.testB",at:[9,0,-8] as const,yaw:Math.PI,opening:[2.5,5] as const};
+    expect(dockRevealPoint(a,[.75,1.85,6]).every((v,i)=>close(v,[8,2.85,3.25][i]!))).toBe(true);
+    expect(dockRevealPoint(b,[.75,1.85,6]).every((v,i)=>close(v,[8.25,1.85,-14][i]!))).toBe(true);
+    expect(dockRevealJoins(a,{axis:0,at:3.5,sign:1},[3.25,4,1,2.85,1,1.6],.12))
+      .toEqual({highU:[1,1.6],coveredTop:true});
+    expect(dockRevealJoins(b,{axis:2,at:-13,sign:1},[8.25,9,0,1.85,0,.6],.12))
+      .toEqual({highU:[0,.6],coveredTop:true});
+    dockRevealModule(w,a);dockRevealModule(w,b);
+    expect(w.draws().reduce((s,m)=>s+m.indices.length/3,0)).toBe(16);
+    expect(()=>dockRevealModule(new Structure(),{...a,opening:[2,2]})).toThrow(/Invalid dock reveal/);
+    expect(()=>dockRevealModule(new Structure(),{...a,opening:[2,9]})).toThrow(/Invalid dock reveal/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {
