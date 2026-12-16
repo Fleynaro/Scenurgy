@@ -71,7 +71,10 @@ import munificent from "./spacecraft/ships/munificent/gallery";
 import { lucrehulkGallery } from "./spacecraft/ships/lucrehulk";
 import { hmpGallery } from "./spacecraft/ships/hmp-droid-gunship";
 import { cr90Gallery } from "./spacecraft/ships/cr90";
+import { mc75Gallery } from "./spacecraft/ships/mc75";
+import { frigateGallery } from "./spacecraft/ships/nebulon-b/gallery";
 import { acclamatorGallery } from "./spacecraft/ships/acclamator";
+import { mc80Gallery } from "./spacecraft/ships/mon-cal";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
 import { jediLiftCards } from "./levels/jedi-temple/lift";
 import { jediAssemblyCards } from "./levels/jedi-temple/assembly";
@@ -119,7 +122,10 @@ const cards: readonly GalleryBuilder[] = [
       airframe(imperial, "imperial"),
       airframe(hmpGallery, "hmp"),
       airframe(cr90Gallery, "cr90"),
+      mc75Gallery,
+      frigateGallery,
       airframe(acclamatorGallery, "acclamator"),
+      mc80Gallery,
     ],
     { profile: "orbit" },
   ),
@@ -169,7 +175,9 @@ const cards: readonly GalleryBuilder[] = [
   ...stagedGallery([airframe(arrowGallery, "arrow")], ({ park }) => ({
     profile: park === 100 ? "deck" : "orbit",
   })),
-  ...retractable([airframe(eta2Gallery, "eta"), airframe(delta7Gallery, "delta")]),
+  // Models v9 is not the legacy procedural collision/fracture projection.
+  eta2Gallery,
+  ...retractable([airframe(delta7Gallery, "delta")]),
   airframe(tieFighterGallery, "fighter"),
   airframe(tieInterceptorGallery, "interceptor"),
   airframe(tieBomberGallery, "bomber"),

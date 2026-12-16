@@ -263,6 +263,8 @@ export function validGalleryOpticalBeam(value: unknown): value is GalleryOptical
 
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh extends GallerySurfaceSemantics {
+  /** Fixed analytic pigment field; allowed only on admitted rigid opaque surfaces. */
+  readonly analyticPaint?: import("./gallery-analytic-paint").GalleryAnalyticPaint;
   /** Optional local-metre stock. Authored maps and explicit detail (including
    * fracture sections) take precedence. Rigid lit geometry only. */
   readonly stock?: GalleryStock;

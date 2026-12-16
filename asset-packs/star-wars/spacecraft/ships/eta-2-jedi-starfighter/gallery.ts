@@ -1,3 +1,5 @@
+import { buildSourceEta } from "./source/compose";
+import { exactDefaults, exactSettings } from "./source/settings";
 import type { GalleryBuildContext, GalleryValues } from "@scenurgy/asset-sdk";
 import { boardCanopy, galleryArticulation, linkedLeaves } from "../../shared/articulation";
 import { actisHinge } from "./refit/foils";
@@ -31,7 +33,7 @@ const equipment = {
 };
 
 /** A preset is a sparse art direction decision, never a different shape compiler. */
-export const eta2Gallery = {
+export const eta2FlightGallery = {
   id: "eta-2-jedi-starfighter",
   name: "Eta-2 Jedi Starfighter",
   description:
@@ -212,3 +214,27 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
   );
   return withAstromech(motion.publish(aircraft), resident, mul(wellLip(p), k), k, level);
 }
+
+const { buildGeometry: legacyGeometry, ...modelsCard } = eta2FlightGallery;
+void legacyGeometry;
+const destructible = {
+  key: "destructible", label: "Destructible", group: "Simulation", kind: "toggle",
+} as const satisfies GalleryField;
+
+/** Actual pinned v9 Models appearance, separate from stable flight/World stock.
+ * Native Mesh LOD is the geometry control here, not an inherited no-op quality knob.
+ * Old settings may still import, but cannot silently request the unrelated old stock. */
+export const eta2Gallery: GalleryBuilder = {
+  ...modelsCard,
+  previousSettings: [
+    ...eta2FlightGallery.previousSettings,
+    {
+      fields: [...eta2FlightGallery.fields, destructible],
+      additions: {},
+      retired: ["destructible"],
+    },
+  ],
+  presets: eta2FlightGallery.presets.map((preset,index)=>
+    index===0 ? {...preset,values:exactDefaults} : preset),
+  build: (values)=>buildSourceEta(exactSettings(eta2FlightGallery.fields,values)),
+};

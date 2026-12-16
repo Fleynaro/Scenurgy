@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { eta2Gallery, eta2Anakin } from "@scenurgy/star-wars-pack/spacecraft/eta-2-jedi-starfighter";
+import { eta2FlightGallery as eta2Gallery, eta2Anakin } from "@scenurgy/star-wars-pack/spacecraft/eta-2-jedi-starfighter";
 import { first, interval } from "./live-geometry";
 
 it("renders larger shoulders, a narrowed forward waist and an open fork without moving a rotating hinge off the rim", async()=>{

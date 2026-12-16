@@ -68,6 +68,7 @@ export {
   type WindowRoom,
 } from "./gallery";
 export { galleryJson } from "./gallery-json";
+export { validGalleryAnalyticPaint, type GalleryAnalyticPaint } from "./gallery-analytic-paint";
 export { stagedGallery } from "./gallery-stage";
 export { withGalleryFracture } from "./gallery-fracture-card";
 export { galleryPracticals, galleryPracticalSurvey } from "./gallery-practicals";

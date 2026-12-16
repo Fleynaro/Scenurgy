@@ -21,7 +21,7 @@ import {
   linkEta2,
   eta2Anchors,
   eta2Design,
-  eta2Gallery,
+  eta2FlightGallery as eta2Gallery,
   eta2Provider,
   eta2Subject,
   eta2Anakin,

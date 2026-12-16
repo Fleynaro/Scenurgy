@@ -16,7 +16,9 @@ const drawing: FlightDrawing = {
     mass: 1.45,
     emission: { rgb: 0x89daff, shape: "streak", period: 0.15, duration: 0.105 },
   },
-  load: async () => (await import("./index")).eta2Gallery,
+  // Flight retains the proven seat, floor and camera ports of the previous provider.
+  // Models uses the v9 skin; it is not a substitute for those gameplay contracts.
+  load: async () => (await import("./gallery")).eta2FlightGallery,
   departure: { gear: false },
   cabin: {
     cushion: "seat",
