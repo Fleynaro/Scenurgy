@@ -7,6 +7,7 @@ import { upperPerimeterJoins, upperPerimeterModule, upperPerimeterPoint } from "
 import { ownsRecessWall, recessModule, recessPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/recess";
 import { highSoffitModule, highSoffitPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/high-soffit";
 import { serviceCornerModule, serviceCornerPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/service-corner";
+import { boundServiceGrate, serviceGratePoint, serviceGratePreview } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/service-grate";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -16,6 +17,7 @@ import {
   structuralContract,
 } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/semantic";
 import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import { GallerySurfaceMapBudget } from "@scenurgy/asset-sdk";
 import { matchPassageEndpoint } from "@scenurgy/levels-pack";
 import {
   alternateLayout,
@@ -1810,6 +1812,128 @@ describe("private SDestroyer modular structural survey", () => {
     expect(serviceCornerPoint(near!,[0,3,.95]).every((v,i)=>close(v,[-4,3,-1.05][i]!))).toBe(true);
     expect(serviceCornerPoint(far!,[1.3,3,0]).every((v,i)=>close(v,[2.7,3,2][i]!))).toBe(true);
     expect(()=>serviceCornerModule(new Structure(),{...room,returnLength:0})).toThrow(/Invalid service-corner/);
+  });
+
+
+  it("renders only the five original east grate bays with independent binary coverage and their existing static contact", () => {
+    const l=surveyedLayout(), g=l.serviceGrates![0]!;
+    expect(l.serviceGrates).toHaveLength(1);
+    const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit, sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
+    const src=[
+      [3792,4048,-5848,-4696],[4080,5232,-5400,-5144],
+      [4560,4752,-5880,-5432],[4560,4752,-5112,-4664],[5264,5832,-5848,-4696],
+    ] as const;
+    const seats=boundServiceGrate(g,l.floors);
+    expect(seats).toHaveLength(src.length);
+    const ids=new Set(seats.map(f=>f.id));
+    const ax=(f:typeof seats[number],a:typeof src[number])=>
+      close(f.y,0)&&f.p.every((v,i)=>close(v,[sx(a[0]),sx(a[1]),sz(a[2]),sz(a[3]),sz(a[2]),sz(a[3])][i]!));
+    for(const r of src)expect(seats.filter(s=>ax(s,r))).toHaveLength(1);
+    const bounds=[3760,5864,-5880,-4664].map((v,i)=>Math.fround((i<2?sx:sz)(v))) as [number,number,number,number];
+
+    type XZ=readonly [number,number];
+    type V=readonly [number,number,number];
+    const swept=(p:XZ[])=>Math.abs(p.reduce((r,a,i)=>{const b=p[(i+1)%p.length]!;return r+a[0]*b[1]-a[1]*b[0];},0))/2;
+    const clip=(p:XZ[],[a,b,c,d]:readonly [number,number,number,number])=>{
+      let q=p;
+      for(const [axis,t,sign] of [[0,a,1],[0,b,-1],[1,c,1],[1,d,-1]] as const){
+        const hit:XZ[]=[];
+        for(const [i,v] of q.entries()){
+          const w=q[(i+1)%q.length]!,g=(v[axis]-t)*sign,h=(w[axis]-t)*sign;
+          if(g>=0)hit.push(v);
+          if((g>=0)!==(h>=0)){const f=g/(g-h);hit.push([v[0]+f*(w[0]-v[0]),v[1]+f*(w[1]-v[1])]);}
+        }
+        q=hit;
+      }
+      return swept(q);
+    };
+    let first:Uint8Array|undefined;
+    for(const lod of [0,1,2] as const){
+      const old=buildStructure({...l,serviceGrates:[]},lod), after=buildStructure(l,lod);
+      expect(after.tri-old.tri).toBe(-34);
+      expect(after.contact).toEqual(old.contact);
+      expect(after.ports).toEqual(old.ports);
+      expect(after.mechanisms).toEqual(old.mechanisms);
+      expect(after.lights).toEqual(old.lights);
+      if(lod===2)expect(after.tri).toBeLessThan(15000);
+      const alpha=after.meshes.filter(m=>m.surfaceMap?.alpha);
+      expect(alpha).toHaveLength(1);
+      expect(old.meshes.some(m=>m.surfaceMap?.alpha)).toBe(false);
+      const mesh=alpha[0]!, tex=mesh.surfaceMap!;
+      expect(mesh.opacity).toBeUndefined();
+      expect(tex.alphaCutoff).toBe(.5);
+      expect(tex.repeatV).toBe(true);
+      expect(tex.rgba.length).toBe(16_384);
+      expect(new GallerySurfaceMapBudget().bytes(tex,mesh.positions.length/3)).toBe(16_384+tex.uv.byteLength);
+      expect(tex.uv.length).toBe(mesh.positions.length/3*2);
+      const opaque=tex.rgba.filter((_,i)=>i%4===3);
+      expect(opaque.every(v=>v===0||v===255)).toBe(true);
+      expect(opaque.filter(v=>v===255).length/opaque.length).toBeCloseTo(.568,2);
+      if(first)expect(tex.rgba).toEqual(first);
+      first=tex.rgba;
+      expect(new Set(mesh.surfaces?.map(s=>s.part))).toEqual(ids);
+      expect(mesh.indices.length/3).toBe(10);
+
+      let top=0,bottom=0;
+      const lowerFoot:XZ[][]=[];
+      const returnArea=new Map<string,number>();
+      for(const m of after.meshes)for(const s of m.surfaces??[])for(let k=s.firstIndex;k<s.firstIndex+s.indexCount;k+=3){
+        const idx=[0,1,2].map(j=>m.indices[k+j]!*3);
+        const t=idx.map(i=>[m.positions[i]!,m.positions[i+1]!,m.positions[i+2]!] as const);
+        const p=t.map(([x,,z])=>[x,z] as const), n=m.normals?.[idx[0]!+1];
+        if(ids.has(s.part)){
+          expect(m).toBe(mesh);
+          expect(t.every(v=>close(v[1],0))&&close(n??0,1)).toBe(true);
+          top+=swept(p);
+        }
+        if(!s.part.startsWith(g.id+".")){
+          if(m===mesh)continue;
+          if(t.every(v=>close(v[1],0)||close(v[1],-.12))&&Math.abs(n??0)>.999)
+            for(const [a,b,c,d] of src)
+              expect(clip(p,[Math.fround(sx(a)),Math.fround(sx(b)),Math.fround(sz(c)),Math.fround(sz(d))])).toBeLessThan(1e-5);
+          continue;
+        }
+        expect(m.surfaceMap).toBeUndefined();
+        if(s.part.includes(".rim.")){
+          expect(t.every(v=>close(v[1],-.5))&&close(n??0,1)).toBe(true);
+          bottom+=clip(p,bounds);lowerFoot.push(p);
+        } else {
+          expect(t.every(v=>close(v[1],-.5)||close(v[1],-.8))).toBe(true);
+          expect(close(n??1,0)).toBe(true);
+          const [a,b,c]=t as [V,V,V], dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+          const xu=c[0]-a[0],yu=c[1]-a[1],zu=c[2]-a[2];
+          const cross=[dy*zu-dz*yu,dz*xu-dx*zu,dx*yu-dy*xu];
+          const facing=s.part.endsWith(".near")?2:s.part.endsWith(".far")?2:0;
+          const sign=s.part.endsWith(".near")||s.part.endsWith(".west")?1:-1;
+          expect(close(m.normals?.[idx[0]!+facing]??0,sign)).toBe(true);
+          returnArea.set(s.part,(returnArea.get(s.part)??0)+Math.hypot(...cross)/2);
+        }
+      }
+      expect(top).toBeCloseTo(221.28,3);
+      expect(bottom).toBeCloseTo(32.56,3);
+      for(const [k,area] of [["near",7.77],["far",7.77],["west",4.32],["east",4.44]] as const)
+        expect(returnArea.get(g.id+".return."+k)).toBeCloseTo(area,3);
+      for(const p of lowerFoot)expect(clip(p,[Math.fround(sx(3792)),Math.fround(sx(5832)),Math.fround(sz(-5848)),Math.fround(sz(-4696))])).toBeLessThan(1e-5);
+      expect(lowerFoot).toHaveLength(8);
+    }
+  });
+
+  it("binds a rotated grating to exact independent floor instances and fails closed on partial ownership", () => {
+    const g={...surveyedLayout().serviceGrates![0]!,id:"structure.service-grate.reuse",at:[4,1,5] as const,
+      yaw:Math.PI/2,width:6,length:4,inset:.25,bays:[[-2,-1,-1,1],[.5,1.5,-1.2,1.2]] as const};
+    const rect=g.bays.map(([a,b,c,d],i)=>{
+      const [x,y,z]=serviceGratePoint(g,[a,0,c]),[u,,v]=serviceGratePoint(g,[b,0,d]);
+      return {id:"structure.deck.altGrid."+i,y,paint:"grate" as const,depth:.12,
+        p:[Math.min(x,u),Math.max(x,u),Math.min(z,v),Math.max(z,v),Math.min(z,v),Math.max(z,v)] as const};
+    });
+    const seats=boundServiceGrate(g,rect);
+    expect(seats).toEqual(rect);
+    const mesh=serviceGratePreview(g,seats);
+    expect(mesh.indices.length/3).toBe(4);
+    expect(mesh.surfaceMap?.alphaCutoff).toBe(.5);
+    expect(()=>boundServiceGrate(g,rect.slice(1))).toThrow(/match native deck/);
+    expect(()=>boundServiceGrate(g,[...rect,rect[0]!])).toThrow(/match native deck/);
+    expect(()=>boundServiceGrate({...g,bays:[g.bays[0],g.bays[0]]},rect)).toThrow(/Overlapping/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

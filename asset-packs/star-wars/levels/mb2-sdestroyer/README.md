@@ -140,6 +140,13 @@ not a claim that all vertical circulation or every wall is reconstructed.
   reusable profile rotates between corners. Its feet, heads and
   short returns contact existing floor, roof and walls without
   replacing any doorway, adding a cap or advertising a route.
+- [East service grating](service-grate.ts): five original upper deck
+  bays retain their exact floor IDs and original static contacts.
+  A reusable 64 by 64 procedural color-and-coverage map applies only
+  to those planes in the private Gallery. The four strips and signed
+  returns of the 32.56 square metre shallow lower perimeter leave the
+  inner sky opening exposed. No lower floor, imported map or UV,
+  baked light, new route or World transparency change is implied.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -245,6 +252,16 @@ and 14,802 Far overall. W45 shows the visible pair of full-height rear
 corner inserts and their ties in one real 1440 by 900 Near/HD frame
 (9 draws). The room remains partially furnished; this is not a
 complete room reconstruction or a traversal proof.
+
+W46 passed 45/45 numeric tests in 13.21 s, including all three LODs,
+exact signed grate and rim areas, binary coverage and original contacts,
+unchanged light/control data, no duplicate opaque owners, and
+independent reused orientation. W47 used one actual 1440 by 900 Near/HD
+view of the west portion of those bays (33,860 triangles, 12 draws,
+64px procedural map, 21,844 bytes including mips). Open grating and the
+nearby lower strip read without a fake lid; this one optical view does
+not establish whole-room completion, travel or render behavior at all
+distances. Far is 14,768 triangles.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named

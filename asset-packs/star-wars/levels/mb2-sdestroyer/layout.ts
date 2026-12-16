@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { boundServiceGrate, measuredServiceGrate, preserveGrateContact, serviceGratePreview, serviceGrateRim, type ServiceGrate } from "./service-grate";
 import { measuredServiceCorners, serviceCornerModule, type ServiceCorner } from "./service-corner";
 import { highSoffitModule, measuredHighSoffit, type HighSoffit } from "./high-soffit";
 import { measuredRecess, ownsRecessWall, recessModule, type Recess } from "./recess";
@@ -89,6 +90,7 @@ export type Layout = Readonly<{
   recesses?: readonly Recess[];
   highSoffits?: readonly HighSoffit[];
   serviceCorners?: readonly ServiceCorner[];
+  serviceGrates?: readonly ServiceGrate[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -369,6 +371,7 @@ export function surveyedLayout(): Layout {
     recesses: [recess],
     highSoffits: [measuredHighSoffit(metresPerUnit,surveyOrigin)],
     serviceCorners: measuredServiceCorners(metresPerUnit,surveyOrigin),
+    serviceGrates: [measuredServiceGrate(metresPerUnit,surveyOrigin)],
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -435,8 +438,13 @@ export function alternateLayout(): Layout {
 export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   if (lod !== 0 && lod !== 1 && lod !== 2) throw new RangeError("Unknown map representation");
   const w = new Structure();
+  const grids=(layout.serviceGrates??[]).map(g=>({g,seats:boundServiceGrate(g,layout.floors)}));
+  const grateIds=new Set(grids.flatMap(r=>r.seats.map(s=>s.id)));
+  if(grateIds.size!==grids.reduce((total,r)=>total+r.seats.length,0))throw new RangeError("Duplicate service grate ownership");
   for (const floor of layout.floors)
-    deckModule(w, floor.id, floor.p, floor.y, floor.paint, floor.depth);
+    if(grateIds.has(floor.id))preserveGrateContact(w,floor);
+    else deckModule(w, floor.id, floor.p, floor.y, floor.paint, floor.depth);
+  for(const {g} of grids)serviceGrateRim(w,g);
   for (const wall of layout.walls)
     wallModule(w, wall.id, wall.p, wall.plane, wall.paint, wall.depth, lod, wall.joins);
   for (const cowl of layout.cowls) cowlModule(w, cowl.id, cowl);
@@ -484,7 +492,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
     schemaVersion: 1,
     controls: controlled.map((m) => m.control),
   };
-  const meshes = [...w.draws(), ...controlled.flatMap((g) => g.meshes)],
+  const meshes = [...w.draws(), ...grids.map(({g,seats})=>serviceGratePreview(g,seats)), ...controlled.flatMap((g) => g.meshes)],
     tri = meshes.reduce((s, m) => s + m.indices.length / 3, 0);
   if (tri > 45_000) throw new RangeError("MB2 structural draw budget");
   return {

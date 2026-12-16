@@ -71,6 +71,8 @@ const roles = [
   "high-soffit-mount",
   "service-corner-face",
   "service-corner-return",
+  "service-grate-rim",
+  "service-grate-return",
   "light-standard",
   "light-standard-brace",
   "light-standard-housing",
@@ -143,6 +145,8 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "service-grate":
+      return p.includes("return") ? "service-grate-return" : "service-grate-rim";
     case "service-corner":
       return p.includes("bevel") ? "service-corner-face" : "service-corner-return";
     case "high-soffit":
