@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import type { GalleryEmissionControl, GalleryMesh } from "@scenurgy/asset-sdk";
 import { buildFlight, type FlightExhaust } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -158,3 +159,72 @@ it("keeps a bounded live plume and cleans up after recovery, loss of mount, and 
     trails.dispose();
   }finally{scene.dispose();engine.dispose();}
 });
+
+// The mount is sampled at the *end* of a presentation step. Inspect the
+// actual uniform stream, not just an emitter count: a plume can be alive
+// even while its newest sprite is buried inside or ahead of the fighter.
+for (const [model, lod] of [
+  ["x-wing", "near"],
+  ["tie-fighter", "far"],
+] as const) it("releases vapor at the current rotating " + model + " outlet before advection", async () => {
+  const raw = await buildFlight(model, { lod, geometry: "eco" });
+  const engine = new NullEngine(), scene = new Scene(engine);
+  const arrays = vi.spyOn(ShaderMaterial.prototype, "setArray4");
+  try {
+    const cam = new TargetCamera("flight", new Vector3(0, 3, -25), scene);
+    const trails = fighterDriveSmoke(scene);
+    const field = arrays.mock.calls.find(([key]) => key === "field")?.[1];
+    const flow = arrays.mock.calls.find(([key]) => key === "flow")?.[1];
+    if (!field || !flow) throw Error("Fighter vapor did not bind the position and flow streams");
+    const anchor = { x: 8100, y: -2800, z: 3900 };
+    const moving = {
+      ...pose, id: model + "-moving", position: anchor, integrity: .31,
+      velocity: { x: 100, y: 0, z: 0 }, speed: 100,
+      rotation: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
+    };
+    const failed = failedDriveMask(raw.profile, moving, raw.exhausts, 859);
+    const outlet = raw.exhausts.find((_, i) => failed & (1 << i));
+    if (!outlet) throw Error("Expected one real failed aperture");
+    const f = { outlets: raw.exhausts, pose: moving, centre: raw.center, power: .7, failed };
+    const { origin: lip, direction } = driveSocket(moving, outlet, raw.center);
+    // Compare smooth play, a slow frame and a stall beyond the visual cap.
+    for (const dt of [1 / 120, 1 / 60, 1 / 30, .125, .35]) {
+      trails.reset();
+      trails.frame([f], cam, anchor, dt);
+      expect(trails.active).toBe(1);
+      expect(field.slice(0, 3)).toEqual([lip.x - anchor.x, lip.y - anchor.y, lip.z - anchor.z]);
+
+      // Capture the released puff's speed from its assigned, stable noise seed.
+      // Moving the origin and pausing must not advance, emit or teleport it.
+      const seed = flow[3];
+      if (seed === undefined) throw Error("Unseeded vapor");
+      const v = vaporVelocity(moving, lip, direction, outlet.radius, seed);
+      const next = { ...anchor, x: anchor.x + 4 };
+      const frame = { ...f, pose: { ...moving, position: next } };
+      trails.frame([frame], cam, next, .04);
+      expect(trails.active).toBe(1);
+      expect(field[0]).toBeCloseTo(lip.x - next.x + v.x * .04, 8);
+      const paused = field.slice();
+      trails.frame([frame], cam, next, 0);
+      expect(field).toEqual(paused);
+
+      // At the next scheduled release the mount has turned. The old puff
+      // coasts independently; only the new one sees the current orientation.
+      const pivot = { ...next, z: next.z + 12 };
+      const turned = { ...moving, position: pivot, rotation: pose.rotation,
+        velocity: { x: 0, y: 0, z: 100 } };
+      const current = driveSocket(turned, outlet, raw.center).origin;
+      trails.frame([{ ...f, pose: turned }], cam, pivot, .12);
+      expect(trails.active).toBe(2);
+      expect(field.slice(4, 7)).toEqual([current.x - pivot.x, current.y - pivot.y, current.z - pivot.z]);
+      expect(field[0]).toBeCloseTo(lip.x - pivot.x + v.x * .16, 8);
+      expect(field[1]).toBeCloseTo(lip.y - pivot.y + v.y * .16, 8);
+      expect(field[2]).toBeCloseTo(lip.z - pivot.z + v.z * .16, 8);
+    }
+    trails.dispose();
+  } finally {
+    arrays.mockRestore();
+    scene.dispose();
+    engine.dispose();
+  }
+}, 20000);

@@ -146,6 +146,15 @@ export function fighterDriveSmoke(scene: Scene) {
       active.clear();
       for(const f of frames) if(f.failed&&!f.pose.disabled) active.add(f.pose.id);
       for(const id of drives.keys()) if(!active.has(id)) drives.delete(id);
+      // Mounts already represent the end of this step. Advance only existing
+      // vapor before sampling the current sockets; otherwise the first puff
+      // inherits a whole extra frame of motion, often inside a moving hull.
+      for(const p of stock){
+        if(p.age<0)continue;
+        p.age+=step;
+        if(!active.has(p.id))p.fade=Math.max(0,p.fade-step/0.95);
+        if(p.age>=p.span||p.fade<=0)p.age=-1;
+      }
       clock+=step;
       if(active.size&&step){
         let admitted=0;
@@ -175,9 +184,6 @@ export function fighterDriveSmoke(scene: Scene) {
         const p=stock[i];if(!p)continue;
         const n=i*4;life[n]=-1;life[n+3]=-1;
         if(p.age<0)continue;
-        p.age+=step;
-        if(!active.has(p.id))p.fade=Math.max(0,p.fade-step/0.95);
-        if(p.age>=p.span||p.fade<=0){p.age=-1;continue;}
         live++;
         const x=p.x-origin.x+p.vx*p.age,y=p.y-origin.y+p.vy*p.age,z=p.z-origin.z+p.vz*p.age;
         const limit=Math.min(camera.maxZ,3400);

@@ -16,5 +16,7 @@ take their surviving aperture positions from the mounted drawing.
 
 One bounded premultiplied draw uses filtered gray puffs and infrequent
 small hot cinders. Debris is not used. World positions stay Float64 until
-camera-origin subtraction, and older puffs coast independently of the
-ship. Recovery or a disappearing mount fades the tail; Reset removes it.
+camera-origin subtraction. Age existing vapor first: a new puff starts
+at the current mounted aperture with zero elapsed time, not one velocity
+step ahead of the ship. Older puffs coast independently of the ship.
+Recovery or a disappearing mount fades the tail; Reset removes it.
