@@ -18,6 +18,8 @@ const release = [shirt,jeans,boots,"wardrobe.ara-toigo-halter-midi","wardrobe.ar
   "wardrobe.ara-shoes03",
   "wardrobe.ara-shoes02",
   "wardrobe.ara-toigo-formal-trousers",
+  "wardrobe.ara-bangles",
+  "wardrobe.ara-gloves",
 ];
 const six = [
   [1.60,0.06,0.08,0], [1.74,0.46,0.50,0], [1.92,0.38,0.99,0],

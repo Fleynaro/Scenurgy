@@ -1,3 +1,5 @@
+import { leatherGloves } from "./imported/gloves";
+import { wristBangles } from "./imported/bangles";
 import {
   defineWearable,
   type GalleryField,
@@ -94,6 +96,8 @@ const providers = [
   smartOuterwear(controls),
   workwear(controls),
   formalTrousers(controls),
+  wristBangles(controls),
+  leatherGloves(controls),
 ] as const;
 
 export default providers;
