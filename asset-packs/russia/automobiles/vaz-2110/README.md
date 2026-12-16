@@ -4,7 +4,10 @@
 
 Open **Models → Russia → Automobiles → VAZ-2110 / 2111 / 2112**. Choose the silver car, then change **Rear body** with the rest of the settings untouched. The rear overhang, roof, quarter windows, boot aperture, load floor and moving sheet metal change together. Select a preset instead to reproduce all its trim and handling choices. **Drive** uses the edited card `russia/vaz-2110`; it is not an alias for a generic sedan.
 
+The checked-in preview images predate the new sheet-metal geometry.
 ![Silver 2110 with the narrow intake and pressed steel rims](front.jpg)
+
+The silver production preset and **2110 · индиго** use the same measured four-door shell. [Source and transformations](SOURCE.md). Body contours, lamp outlines, the rear aperture and rolled returns use real panel triangles. The stock configuration removes the tuning-specific high-contrast skirts, lowered stance and aero wheel covers. All equipment, the mechanical frame, doors and independent damage owners remain editable. No external model or texture is fetched at runtime.
 
 ## Measured construction
 
@@ -30,7 +33,7 @@ The supplied three-view drawing and photographs guide the silhouette, lamps, two
 
 - The dashboard includes a hooded instrument binnacle, gauge ticks, centre vents, heater controls, clock, radio, pedals, glovebox and steering wheel. The wheel is live. Instruments and heater details are decorative, not a telemetry display or climate simulation.
 - The transverse power unit shares service stock with Samara. The bonnet lifts away from a fixed engine, transaxle, battery, air cleaner, hoses and loom. The strut brace, ignition leads, cover, intake and battery cap are editable. No engine internals are simulated.
-- The door controls move their own glass, interior panels and mirrors. On the 2111 and 2112 the rear glass, central reflector and reversing lamps rise with the hatch; the outer lamps, bumper, cargo and shelf stay attached to the frame. On the 2112 the optional wing rises with the hatch. The wiper is an installed fitting, not a separate sweep control.
+- The door controls move their own glass, interior panels and mirrors. On the 2110 the rolled lid, centre reflex panel, reversing lenses, lock, trim script and any fitted wing pivot below the fixed glass. On the 2111 and 2112 the rear glass, central reflector and reversing lamps rise with the hatch; the outer lamps, bumper, cargo and shelf stay attached to the frame. On the 2112 the optional wing rises with the hatch. The wiper is an installed fitting, not a separate sweep control.
 - Driver plus three passenger anchors, steering, suspension, wheel rotation and two equal front traction shares feed the common **Drive** runtime. The handling values are tunable game parameters, not a measured vehicle dynamics model.
 - **Models → Destructible** (off by default) adds shared material-aware fracture data. The fixed chassis, closure panels, lamps, bumpers and wheels also use the separate driving impact contract. The Drive checks cover an obstacle strike, steering, suspension, local damage and reset; they do not prove every tuning combination or collision.
 - Near/Mid/Far select distance detail; Eco/Standard/High/Ultra geometry controls round stock at close range. The renderer owns the independent Eco/Standard/HD/Ultra HD material tier, including paint, filtered cloth and metal. Fine flutes, instrument marks, fittings and cargo details drop at lower budgets. These pictures are Babylon WebGL2, Near, Ultra geometry and HD materials. They are not measurements of mobile performance.
@@ -40,11 +43,11 @@ The supplied three-view drawing and photographs guide the silhouette, lamps, two
 
 ## Presets
 
-![Eight editable Gallery starting points](thumbnails.jpg)
+![Twelve editable Gallery starting points](thumbnails.jpg)
 
-Top row: 2110 silver, 2111 wagon, 2112 hatchback, 2110 16V trim. Bottom row: a two-door coupe project, raised estate, lowered GT hatchback and taxi. The coupe is a custom two-door sedan, not a fourth surveyed body. All eight are data assignments in [gallery.ts](gallery.ts).
+Top row: 2110 silver, 2111 wagon, 2112 hatchback, 2110 16V trim. Middle row: a two-door coupe project, raised estate, lowered GT hatchback and taxi. Bottom row: the indigo conversion, early steel-wheel saloon, track saloon and winter hatch. The coupe is a custom two-door sedan, not a fourth surveyed body. All twelve are data assignments in [gallery.ts](gallery.ts).
 
-Stripe width needs a striped livery. The chrome or black window perimeter replaces painted posts. Wheel vents and spokes use the selected wheel stock. Flared arches replace the plain rear return. Lamp temperature applies to installed lamps, wing height to a fitted spoiler, and the roof-load setting adds equipment independently of the roof panel. A shelf can screen the spare and tools; disable it to inspect them. Seed changes serial detail, not the dimensional survey.
+Stripe width needs a striped livery. The chrome or black window perimeter replaces painted posts. Wheel vents and spokes use the selected wheel stock. Flared arches replace the plain rear return. Rear arch drop lowers the visible outboard sheet, not the suspension tunnel. Zero exposes the full opening. The rocker drop and valance drop are independent of suspension height. A matching valance follows the bumper, not the paint of the door. Plate pocket rounding shapes the moulding even when the plates themselves are removed. Vent size applies only to stamped steel. Shoulder crease zero removes the pressed highlight. Rear badges are decorative relief, not lettering from a texture. Lamp temperature applies to installed lamps, wing height to a fitted spoiler, and the roof-load setting adds equipment independently of the roof panel. A shelf can screen the spare and tools; disable it to inspect them. Seed changes serial detail, not the dimensional survey.
 
 ## Controls
 
@@ -71,32 +74,41 @@ The first preset supplies these defaults. Colours are opaque sRGB (six hex digit
 | `mirrors`        | Mirrors           | normal   | normal, sport, retro                                               |
 | `handles`        | Door handles      | flush    | flush, pull, chrome, hidden                                        |
 | `waistStrip`     | Belt protector    | rubber   | rubber, painted, none                                              |
-| `sideSkirts`     | Rocker extensions | standard | standard, painted, carbon                                          |
+| `sideSkirts`     | Rocker extensions | standard | standard, painted, carbon, contrast                                |
+| `shoulderCrease` | Shoulder crease   | 0.58     | 0 … 1, step 0.01                                                   |
+| `rearArchDrop`   | Rear arch drop    | 102      | 0 … 138 mm, step 2                                                 |
+| `rockerDepth`    | Rocker drop       | 0        | 0 … 50 mm, step 2                                                  |
 | `flares`         | Wheel lip         | plain    | plain, painted, rugged, bolted                                     |
 | `mudFlaps`       | Mud guards        | off      | off, on                                                            |
 
 ### Fascia and aero
 
-| Key              | Meaning               | Initial   | Allowed                          |
-| ---------------- | --------------------- | --------- | -------------------------------- |
-| `headlamps`      | Front optics          | block     | block, projector, twinRound      |
-| `indicators`     | Front corners         | clear     | clear, amber                     |
-| `bonnetGrille`   | Upper grille          | letterbox | letterbox, mesh, fins            |
-| `grilleBars`     | Upper grille bars     | 13        | 3 … 21, step 1                   |
-| `bonnetBadge`    | Oval emblem           | on        | off, on                          |
-| `hoodDetail`     | Bonnet stamping       | plain     | plain, vents, scoop, powerBulge  |
-| `bumperTrim`     | Bumper finish         | painted   | painted, black, contrast         |
-| `intakeDividers` | Lower grille dividers | 2         | 0 … 6, step 1                    |
-| `splitter`       | Chin spoiler          | off       | off, on                          |
-| `fogLights`      | Fog lamps             | off       | off, on                          |
-| `powered`        | Headlights at start   | off       | off, on                          |
-| `temperature`    | Headlamp colour       | daylight  | daylight, halogen, ice, amber    |
-| `tailStrip`      | Rear reflector finish | ruby      | ruby, smoked, painted            |
-| `spoiler`        | Rear wing             | none      | none, lip, wing, track           |
-| `spoilerHeight`  | Wing height (%)       | 41        | 0 … 100, step 1                  |
-| `rearWiper`      | Backlight wiper       | off       | off, on                          |
-| `exhaust`        | Silencer outlets      | single    | single, dual, centre, quad, none |
-| `plate`          | Number plates         | on        | off, on                          |
+| Key              | Meaning                                    | Initial   | Allowed                             |
+| ---------------- | ------------------------------------------ | --------- | ----------------------------------- |
+| `headlamps`      | Front optics                               | block     | block, projector, twinRound         |
+| `indicators`     | Front corners                              | clear     | clear, amber                        |
+| `bonnetGrille`   | Upper grille                               | letterbox | letterbox, mesh, fins               |
+| `grilleBars`     | Upper grille bars                          | 13        | 3 … 21, step 1                      |
+| `bonnetBadge`    | Oval emblem                                | on        | off, on                             |
+| `hoodDetail`     | Bonnet stamping                            | plain     | plain, vents, scoop, powerBulge     |
+| `bumperTrim`     | Bumper finish                              | painted   | painted, black, contrast            |
+| `apron`          | Lower valance                              | matching  | matching, painted, contrast, carbon |
+| `apronDrop`      | Valance drop                               | 0         | 0 … 50 mm, step 2                   |
+| `plateCove`      | Plate pocket rounding                      | 0.78      | 0 … 1, step 0.01                    |
+| `intakeDividers` | Lower grille dividers                      | 1         | 0 … 6, step 1                       |
+| `splitter`       | Chin spoiler                               | off       | off, on                             |
+| `fogLights`      | Fog lamps                                  | off       | off, on                             |
+| `powered`        | Headlights at start                        | off       | off, on                             |
+| `temperature`    | Headlamp colour                            | daylight  | daylight, halogen, ice, amber       |
+| `valveBadge`     | 16V script (4-door 2110 with rear badging) | off       | off, on                             |
+| `towLoop`        | Front recovery eye (4-door 2110)           | off       | off, on                             |
+| `bootBadges`     | Rear metal script                          | on        | off, on                             |
+| `tailStrip`      | Rear reflector finish                      | ruby      | ruby, smoked, painted               |
+| `spoiler`        | Rear wing                                  | none      | none, lip, wing, track              |
+| `spoilerHeight`  | Wing height (%)                            | 41        | 0 … 100, step 1                     |
+| `rearWiper`      | Backlight wiper                            | off       | off, on                             |
+| `exhaust`        | Silencer outlets                           | single    | single, dual, centre, quad, none    |
+| `plate`          | Number plates                              | on        | off, on                             |
 
 ### Wheels and stance
 
@@ -110,6 +122,7 @@ The first preset supplies these defaults. Colours are opaque sRGB (six hex digit
 | `rimStyle`     | Wheel design          | steel    | steel, star, split, turbine, aero, mesh         |
 | `rimInches`    | Rim size              | 14       | 13 … 17 in, step 1                              |
 | `spokes`       | Vent / spoke count    | 7        | 4 … 9, step 1                                   |
+| `ventSize`     | Stamped rim vent size | 0.82     | 0 … 1, step 0.01                                |
 | `rimFinish`    | Rim finish            | alloy    | alloy, graphite, black, bronze, white, contrast |
 | `brakes`       | Brake discs           | standard | standard, sport, ceramic                        |
 | `caliperColor` | Calipers              | #656561  | #000000 … #ffffff                               |
@@ -173,4 +186,4 @@ The first preset supplies these defaults. Colours are opaque sRGB (six hex digit
 npx vitest run --maxWorkers=1 --minWorkers=1 tests/integration/assets/russia-vaz tests/integration/assets/russia-samara.test.ts tests/integration/assets/drive-vaz.test.ts
 ```
 
-The family suite checks all eight presets at three distances, real plate ends, mirror extents, axle tracks, four contact stations, ownership of hinged hardware, free combinations, independent material circuits and opt-in fracture creation. Drive integration uses the first preset for the actual Havok collision check; the three stock rear structures also build with all four crew positions.
+The family suite checks all twelve presets at three distances, real plate ends, mirror extents, axle tracks, four contact stations, ownership of hinged hardware, free combinations, independent material circuits and opt-in fracture creation. Drive integration uses the first preset for the actual Havok collision check; the three stock rear structures also build with all four crew positions.

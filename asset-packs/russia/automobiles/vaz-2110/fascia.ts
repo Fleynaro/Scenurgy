@@ -1,169 +1,13 @@
 import {
   curveSamples,
   side,
-  numberPlate,
   type Car,
   type Pen,
   type V,
   type Paint,
 } from "@scenurgy/vehicles-pack/automobiles/coachbuilder";
 import type { TenParameters } from "./parameters";
-import { bumperDepth } from "./survey";
-
-/** @param car - Surveyed body. @param p - Moulding options.
- * @param end - Nose +1, tail -1. @returns Nothing.
- * Moulded bumpers carry a real recessed plate and wrap to the wheel houses.
- * Ten control stations define the angle of the return, not a generic cuboid.
- * The middle of each cheek, not the plate or tuning strip, sets overall length. */
-function bumper(car: Car, p: TenParameters, end: number) {
-  const { d } = car,
-    f = end === 1,
-    root = f ? "front" : "rear",
-    tip = d.nose + bumperDepth;
-  const skin: Paint =
-    p.bumperTrim === "painted" ? "body" : p.bumperTrim === "black" ? "plastic" : "accent";
-  const stop = Math.abs(f ? d.front : d.rear) + d.r + d.gap + 0.024;
-  const height = f ? 0.359 : 0.357;
-  const recess = f ? 0.018 : 0.04 + (d.survey?.rearRake ?? 0) * 0.17;
-  // A centre notch leaves the registration readable even on the curved tail.
-  const arc = [
-    [0, tip - recess],
-    [0.237, tip - recess],
-    [0.272, tip - recess * 0.76],
-    [0.308, tip],
-    [0.55, tip - 0.005],
-    [0.675, tip - 0.016],
-    [0.77, tip - 0.05],
-    [0.816, tip - 0.095],
-    [0.839, tip - 0.163],
-    [0.84, stop],
-  ] as const;
-  const levels = [
-    [-0.008, 0.067],
-    [0.026, 0.041],
-    [0.116, 0.012],
-    [0.136, 0.007],
-    [0.205, 0],
-    [0.265, 0.001],
-    [height - 0.043, 0.011],
-    [height - 0.009, 0.029],
-    [height, 0.054],
-    [height - 0.014, 0.157],
-  ] as const;
-  car.add(
-    root,
-    "Bumper",
-    [0, d.floor + 0.19, end * tip],
-    [...new Set<Paint>([skin, "rubber"])],
-    (m) => {
-      for (const s of [-1, 1])
-        for (let i = 1; i < arc.length; i++) {
-          const a = arc[i - 1],
-            b = arc[i];
-          if (!a || !b) continue;
-          const point = ([x, z]: typeof a, [y, t]: (typeof levels)[number]): V => {
-            const r = Math.min(1, Math.max(0, (x - 0.657) / 0.18));
-            const roll = Math.max(0, Math.min(1, (z - stop) / 0.205));
-            return [s * (x - r * t * 0.54), d.floor + y, end * (z - t * roll)];
-          };
-          for (let j = 1; j < levels.length; j++) {
-            const lo = levels[j - 1],
-              hi = levels[j];
-            if (!lo || !hi) continue;
-            const n: V =
-              j === levels.length - 1 ? [0, 1, 0] : [s * (a[1] - b[1]), 0, end * (b[0] - a[0])];
-            const a0 = point(a, lo),
-              b0 = point(b, lo),
-              a1 = point(a, hi),
-              b1 = point(b, hi);
-            // Average tangents of the measured stations, not the faces. A
-            // glossy moulding should roll around the wing, but still break
-            // cleanly at the inward return and the plate recess.
-            const normal = (v: V): V => {
-              const k = v === a0 || v === a1 ? i - 1 : i;
-              const l = v === a0 || v === b0 ? j - 1 : j;
-              const left = arc[Math.max(0, k - 1)],
-                right = arc[Math.min(k + 1, arc.length - 1)];
-              const below = levels[Math.max(0, l - 1)],
-                above = levels[Math.min(l + 1, levels.length - 1)];
-              const r = arc[k],
-                t = levels[l];
-              if (!left || !right || !below || !above || !r || !t) return n;
-              const [x0, , z0] = point(left, t),
-                [x1, , z1] = point(right, t);
-              const [u0, h0, w0] = point(r, below),
-                [u1, h1, w1] = point(r, above);
-              const dx = x1 - x0,
-                dz = z1 - z0,
-                dy = h1 - h0,
-                dir = s * end;
-              return [-dir * dz * dy, dir * (dz * (u1 - u0) - dx * (w1 - w0)), dir * dx * dy];
-            };
-            m.face(skin, n, a0, b0, b1, a1, j === levels.length - 1 ? undefined : normal);
-          }
-          const low = levels[0];
-          const lower = (v: typeof a): V => [
-            s * v[0] * 0.886,
-            d.floor + 0.005,
-            end * (v[1] - 0.15),
-          ];
-          m.face("rubber", [0, -1, 0], point(a, low), point(b, low), lower(b), lower(a));
-        }
-    },
-  );
-  if (p.plate) numberPlate(car, end, root);
-  if (!f) return;
-  const pt = (x: number, y: number, depth: number): V => [x, d.floor + y, tip - depth];
-  car.add("front.inlet", "RadiatorGrille", pt(0, 0.088, 0.026), ["void", "gunmetal", skin], (m) => {
-    m.face(
-      "void",
-      [0, 0, 1],
-      pt(-0.284, 0.038, 0.044),
-      pt(0.284, 0.038, 0.044),
-      pt(0.307, 0.142, 0.004),
-      pt(-0.307, 0.142, 0.004),
-    );
-    if (!m.level)
-      for (let i = 1; i < 4; i++)
-        m.box("gunmetal", pt(0, 0.039 + 0.023 * i, 0.042 - i * 0.009), [0.565, 0.005, 0.009]);
-    for (let i = 0; i < p.intakeDividers; i++)
-      m.box(
-        skin,
-        pt(((i + 1) / (p.intakeDividers + 1) - 0.5) * 0.59, 0.091, 0.034),
-        [0.024, 0.112, 0.026],
-        0.33,
-      );
-  });
-  if (p.splitter)
-    car.add("front.splitter", "Splitter", pt(0, -0.022, 0.035), ["carbon"], (m) => {
-      m.box("carbon", pt(0, -0.014, 0.071), [1.47, 0.032, 0.174]);
-    });
-  for (const s of [-1, 1]) {
-    const which = car.isLeft(s) ? "left" : "right";
-    const x = s * 0.509;
-    car.add(
-      "front." + which + "Duct",
-      "RadiatorGrille",
-      pt(x, 0.096, 0.021),
-      ["void", "plastic"],
-      (m) => {
-        m.box("plastic", pt(x, 0.096, 0.035), [0.168, 0.111, 0.033], 0.269);
-        m.box("void", pt(x, 0.096, 0.019), [0.139, 0.089, 0.009], 0.269);
-      },
-    );
-    if (p.fogLights)
-      car.add(
-        "front." + which + "Fog",
-        "FogLamp",
-        pt(x, 0.094, 0.009),
-        ["fog", "reflector"],
-        (m) => {
-          m.box("reflector", pt(x, 0.094, 0.016), [0.121, 0.068, 0.012], 0.24);
-          m.box("fog", pt(x, 0.094, 0.011), [0.109, 0.056, 0.009], 0.24);
-        },
-      );
-  }
-}
+import { bumper } from "./bumpers";
 
 type Panel = (u: number, v: number, mm: number) => V;
 /** @param m - Drawing cursor. @param finish - Intrinsic stock.
@@ -221,7 +65,7 @@ function returnLens(
   const point = (i: number, t: number): V => {
     const frac = i / rows;
     const v = front ? 0.713 + 0.268 * t : 0.532 + 0.239 * t;
-    const reach = (front ? 0.23 : 0.203) - Math.abs(t - 0.5) * 0.012;
+    const reach = (front ? 0.206 + 0.035 * t : 0.204) - Math.abs(t - 0.5) * 0.012;
     // Sculpt the wing edge against the same rolling section as the
     // optical face. Keep y constant while the bonnet rises toward the cowl.
     if (i < 0) return at(s * (front ? 0.981 : 0.993), t, relief * 1000);
@@ -229,7 +73,7 @@ function returnLens(
     // the lens on a separate knot outside this chord, not through it.
     if (!i) {
       const [x, y, z] = d.end(end, s, v, relief);
-      return [x + s * (relief + 0.003), y, z + (front ? 0.018 * (1 - t) : 0)];
+      return [x + s * (relief + 0.003), y, z + (front ? 0.032 * (1 - t) : 0)];
     }
     const y = d.floor + (d.shoulder(end * d.nose) - d.floor) * v;
     const z = end * (d.nose - reach * frac);
@@ -239,7 +83,17 @@ function returnLens(
   };
   for (let i = 0; i <= rows; i++) {
     const n: V = [s, 0, end * (i === 0 ? 1.2 : i === 1 ? 0.13 : 0.017)];
-    m.face(paint, n, point(i - 1, start), point(i, start), point(i, finish), point(i - 1, finish));
+    const a = point(i - 1, start),
+      b = point(i, start),
+      c = point(i, finish),
+      e = point(i - 1, finish);
+    // The glass rolls off the face into the fender. Avoid rendering
+    // different flat colour swatches on each side of the same lens.
+    m.face(paint, n, a, b, c, e, (v) => {
+      const k = v === a || v === e ? i - 1 : i;
+      const angle = k < 0 ? 1.15 : 0.48 * (1 - k / rows);
+      return [s * Math.cos(angle), 0.14, end * Math.sin(angle)];
+    });
   }
 }
 
@@ -248,8 +102,8 @@ function returnLens(
  * Inclined corners, twin reflectors and turn signals share a single rake. */
 function mask(car: Car, p: TenParameters) {
   const at: Panel = (u, v, mm) => {
-    const [x, y, z] = car.d.end(1, u * (1 - 0.052 * v), 0.713 + 0.268 * v, mm / 1000);
-    return [x, y, z + 0.018 * (1 - v)];
+    const [x, y, z] = car.d.end(1, u * (1 - 0.041 * v), 0.713 + 0.268 * v, mm / 1000);
+    return [x, y, z + 0.032 * (1 - v)];
   };
   car.add(
     "front.grille",
@@ -257,7 +111,7 @@ function mask(car: Car, p: TenParameters) {
     at(0, 0.43, 9),
     ["void", "rubber", "body", "gunmetal"],
     (m) => {
-      const top = p.bonnetGrille === "letterbox" ? 0.371 : 0.913;
+      const top = p.bonnetGrille === "letterbox" ? 0.429 : 0.913;
       band(m, "rubber", at, 1, -0.369, 0.369, 0.028, 0.975, 5);
       band(m, "body", at, 1, -0.359, 0.359, 0.051, 0.947, 7);
       band(m, "void", at, 1, -0.322, 0.322, 0.159, top, 10);
@@ -377,19 +231,20 @@ function mask(car: Car, p: TenParameters) {
       id + ".indicator",
       "Indicator",
       at(s * 0.848, 0.5, 10),
-      [...new Set<Paint>(["rubber", signal, "amber"])],
+      [...new Set<Paint>(["rubber", signal, "amber", "white"])],
       (m) => {
         returnLens(car, m, s, 1, "rubber", 0.032, 0.986, 0.007, at);
         returnLens(car, m, s, 1, signal, 0.095, 0.925, 0.011, at);
-        if (!m.level && signal !== "amber")
-          returnLens(car, m, s, 1, "amber", 0.45, 0.515, 0.014, at);
+
         band(m, "rubber", at, 1, s * 0.76, s * 0.981, 0.032, 0.986, 7);
         band(m, signal, at, 1, s * 0.771, s * 0.966, 0.095, 0.925, 11);
-        if (signal !== "amber") band(m, "amber", at, 1, s * 0.806, s * 0.846, 0.34, 0.57, 12);
+        if (signal !== "amber") band(m, "amber", at, 1, s * 0.807, s * 0.833, 0.427, 0.551, 12);
         if (!m.level)
           for (let j = 0; j < 7; j++) {
             const u = 0.12 + j * 0.105;
-            band(m, signal, at, 1, s * 0.776, s * 0.959, u, u + 0.036, 12.6);
+            const flute = signal === "reflector" ? "white" : signal;
+            band(m, flute, at, 1, s * 0.776, s * 0.959, u, u + 0.024, 12.6);
+            returnLens(car, m, s, 1, flute, u, u + 0.024, 0.013, at);
           }
       },
     );
@@ -401,21 +256,56 @@ function mask(car: Car, p: TenParameters) {
  * reversing lenses from the fixed, independently breakable outer lamps. */
 function tail(car: Car, p: TenParameters) {
   const { d } = car,
-    root = d.survey?.liftgate ? "boot" : "rear";
+    root = "boot";
   const at: Panel = (u, v, mm) => d.end(-1, u * (1 - v * 0.026), 0.532 + 0.239 * v, mm / 1000);
   const finish: Paint = p.tailStrip === "ruby" ? "red" : p.tailStrip === "smoked" ? "lens" : "body";
   car.add(root + ".reflex", "ReflexPanel", at(0, 0.5, 0), ["rubber", finish], (m) => {
     band(m, "rubber", at, -1, -0.548, 0.548, 0, 1, 10);
     band(m, finish, at, -1, -0.541, 0.541, 0.038, 0.964, 14);
     if (!m.level)
-      for (let i = 1; i < 9; i++) {
-        const l = i * 0.105;
-        band(m, "rubber", at, -1, -0.532, 0.532, l, l + 0.007, 15);
+      for (let i = 1; i < 6; i++) {
+        const l = i * 0.159;
+        band(m, finish, at, -1, -0.532, 0.532, l, l + 0.025, 15.5);
       }
   });
+  const cap: Panel = (u, t, mm) => d.end(-1, u, t, mm / 1000);
+  if (p.bodyStyle === "sedan") {
+    const lock = (mm: number) => cap(0, 0.84, mm);
+    car.add(
+      "boot.lock",
+      "DoorHandle",
+      lock(7),
+      ["plastic", "chrome", "rubber"],
+      (m) => {
+        const k = curveSamples(m, [6, 8, 12, 18], [6, 6, 8, 10], 6);
+        m.rod("plastic", lock(0), lock(11), 0.021, k);
+        m.rod("chrome", lock(10), lock(13), 0.014, k);
+        if (!m.level) m.box("rubber", lock(14), [0.003, 0.012, 0.002]);
+      },
+      1,
+    );
+  }
   for (const s of [-1, 1]) {
-    const label = car.isLeft(s) ? "left" : "right",
-      id = "rear." + label;
+    const label = car.isLeft(s) ? "left" : "right";
+    if (p.bootBadges)
+      car.add(
+        "boot." + label + "Badge",
+        "Emblem",
+        cap(s * 0.46, 0.861, 8),
+        ["plastic", "chrome"],
+        (m) => {
+          // Bright raised plaques with individual relief blocks, not a
+          // texture containing somebody else's registration or logo.
+          band(m, "plastic", cap, -1, s * 0.323, s * 0.627, 0.839, 0.878, 7);
+          const count = s > 0 ? 8 : 6;
+          for (let i = 0; i < count; i++) {
+            const a = 0.332 + (i * 0.282) / count;
+            band(m, "chrome", cap, -1, s * a, s * (a + 0.222 / count), 0.845, 0.872, 9);
+          }
+        },
+        1,
+      );
+    const id = "rear." + label;
     car.add(id, "TailLamp", at(s * 0.877, 0.5, 12), ["rubber", "red"], (m) => {
       returnLens(car, m, s, -1, "rubber", 0, 1, 0.009, at);
       returnLens(car, m, s, -1, "red", 0.046, 0.956, 0.014, at);
@@ -439,11 +329,19 @@ function tail(car: Car, p: TenParameters) {
       root + "." + label + "Reverse",
       "ReverseLamp",
       at(s * 0.646, 0.5, 15),
-      ["red", "rubber", "reflector"],
+      ["red", "rubber", "reflector", "white"],
       (m) => {
         band(m, "rubber", at, -1, s * 0.548, s * 0.742, 0, 1, 11);
         band(m, "red", at, -1, s * 0.555, s * 0.734, 0.047, 0.948, 14);
-        band(m, "reflector", at, -1, s * 0.591, s * 0.708, 0.177, 0.893, 16);
+        // The white wedge tapers inwards at the top and follows
+        // the moving segment. Its large end sits at the lower edge.
+        const lens: Panel = (u, v, mm) =>
+          at(s * (0.615 + 0.042 * v + (0.103 - 0.041 * v) * u), v, mm);
+        band(m, "rubber", lens, -1, -0.06, 1.06, 0.11, 0.93, 16);
+        band(m, "white", lens, -1, 0, 1, 0.15, 0.89, 18.2);
+        if (!m.level)
+          for (let j = 1; j < 5; j++)
+            band(m, "reflector", lens, -1, 0.07, 0.96, 0.15 + j * 0.141, 0.179 + j * 0.141, 19);
       },
     );
     if (p.exhaust !== "none" && (s > 0 || p.exhaust === "dual" || p.exhaust === "quad")) {

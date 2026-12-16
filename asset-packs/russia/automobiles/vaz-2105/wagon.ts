@@ -76,7 +76,7 @@ export function verticalTail(car: Car, side: string, s: number, y: number) {
 type LoadOptions = Pick<
   VazParameters,
   "bootLining" | "bootMat" | "spareWheel" | "toolkit" | "livery"
-> & { readonly rearWiper?: boolean };
+> & { readonly rearWiper?: boolean; readonly recessedCorners?: boolean };
 
 /** @param car - Measured wagon. @param p - Independent luggage options.
  * @returns Nothing. Build a whole rear aperture; the narrow ledge from the
@@ -87,8 +87,20 @@ export function wagonCargo(car: Car, p: LoadOptions) {
   const pane = glasshouse(car);
   // The opening inherits the car's actual knee and moving sill; borrowing
   // a different car's rake would leave gaps between its gate and lining.
+  // A wraparound saloon lid shares the aperture below the glass, but
+  // pivots on the short deck. Form its outer face along the original
+  // deck crown rather than spanning the boot with a straight chord.
+  const saloon = car.p.body === "sedan";
   const sill = d.survey?.liftgate?.sill ?? wagonSurvey.liftgate.sill;
   const span = 0.743;
+  const rail = (u: number, t: number, under = false): V => {
+    if (saloon) {
+      const f = 0.046 + 0.954 * t;
+      const [x, y, z] = deck(car, -1, u * (0.91 + (span - 0.91) * t), f);
+      return under ? [x, y - 0.016 * (1 - t), z + 0.031 * t] : [x, y, z];
+    }
+    return pane(u, 0, 0);
+  };
   const lip = d.end(-1, 0, sill);
   const floor = lip[1] - 0.017;
   const row = seatStation(car, pane, true, true);
@@ -146,54 +158,123 @@ export function wagonCargo(car: Car, p: LoadOptions) {
           [0.94, 1],
         ] as const)
           m.face(paint, [-s, 0, 0], cap(s * span, a), cap(s * span, b), step(b), step(a));
-        const shoulder = pane(s, 0, 0);
+        const shoulder = rail(s, 0);
         const post = cap(s * span, 1);
-        m.face("body", [0, 1, 0], shoulder, post, cap(s, 1), deck(car, -1, s, 0));
+        if (saloon) {
+          const nr = m.level === 0 ? 10 : 5;
+          for (let i = 0; i < nr; i++) {
+            const t = i / nr,
+              v = (i + 1) / nr;
+            m.face(
+              "body",
+              [0, 1, 0],
+              rail(s, t),
+              rail(s, v),
+              deck(car, -1, s, 0.046 + 0.954 * v),
+              deck(car, -1, s, 0.046 + 0.954 * t),
+            );
+            if (m.level < 2) m.rod("rubber", rail(s, t), rail(s, v), 0.0035, 5);
+          }
+        } else m.face("body", [0, 1, 0], shoulder, post, cap(s, 1), deck(car, -1, s, 0));
         m.face(paint, [-s, 0, 0], shoulder, post, step(1));
         if (m.level < 2) {
           m.rod("rubber", cap(s * span, sill), post, 0.008, 6);
-          m.rod("rubber", post, shoulder, 0.008, 6);
+          if (!saloon) m.rod("rubber", post, shoulder, 0.008, 6);
         }
       }
+      if (saloon)
+        band(m, -1, 1, (a, b) => {
+          m.face(
+            "body",
+            [0, 1, 0],
+            deck(car, -1, a, 0),
+            deck(car, -1, b, 0),
+            deck(car, -1, b, 0.046),
+            deck(car, -1, a, 0.046),
+          );
+        });
       if (m.level < 2) m.rod("rubber", cap(-span, sill), cap(span, sill), 0.008, 6);
     },
   );
-  car.add("boot", "Tailgate", cap(0, 0.7), [...new Set<Paint>(["body", paint])], (m) => {
-    const interior = (u: number, t: number): V => {
-      const [x, y, z] = cap(u, t);
-      return [x, y, z + 0.031];
-    };
-    band(m, -span, span, (a, b) => {
-      const normal: V = [0, 0, -1];
-      for (const [l, h] of [
-        [sill, 0.61],
-        [0.61, 0.82],
-        [0.82, 0.94],
-        [0.94, 1],
-      ] as const) {
-        m.face("body", normal, cap(a, l), cap(b, l), cap(b, h), cap(a, h));
-        m.face(paint, [0, 0, 1], interior(a, l), interior(b, l), interior(b, h), interior(a, h));
-        for (const e of [-span, span])
-          if (Math.min(Math.abs(e - a), Math.abs(e - b)) < 1e-7)
+  car.add(
+    "boot",
+    saloon ? "BootLid" : "Tailgate",
+    cap(0, 0.7),
+    [...new Set<Paint>(["body", paint])],
+    (m) => {
+      const interior = (u: number, t: number): V => {
+        const [x, y, z] = cap(u, t);
+        return [x, y, z + 0.031];
+      };
+      band(m, -span, span, (a, b) => {
+        const normal: V = [0, 0, -1];
+        for (const [l, h] of [
+          [sill, 0.61],
+          [0.61, 0.82],
+          [0.82, 0.94],
+          [0.94, 1],
+        ] as const) {
+          m.face("body", normal, cap(a, l), cap(b, l), cap(b, h), cap(a, h));
+          m.face(paint, [0, 0, 1], interior(a, l), interior(b, l), interior(b, h), interior(a, h));
+          for (const e of [-span, span])
+            if (Math.min(Math.abs(e - a), Math.abs(e - b)) < 1e-7)
+              m.face(
+                "body",
+                [Math.sign(e), 0, 0],
+                cap(e, l),
+                cap(e, h),
+                interior(e, h),
+                interior(e, l),
+              );
+        }
+        const l = a / span,
+          r = b / span;
+        if (saloon) {
+          const rows = m.level === 0 ? 10 : 5;
+          for (let i = 0; i < rows; i++) {
+            const t = i / rows,
+              v = (i + 1) / rows;
+            m.face("body", [0, 1, 0], rail(l, t), rail(r, t), rail(r, v), rail(l, v));
             m.face(
-              "body",
-              [Math.sign(e), 0, 0],
-              cap(e, l),
-              cap(e, h),
-              interior(e, h),
-              interior(e, l),
+              paint,
+              [0, -1, 0],
+              rail(l, t, true),
+              rail(r, t, true),
+              rail(r, v, true),
+              rail(l, v, true),
             );
-      }
-      const rail = (u: number) => pane(u / span, 0, 0);
-      m.face("body", [0, 1, 0], rail(a), rail(b), cap(b, 1), cap(a, 1));
-      m.face(paint, [0, -1, 0], rail(a), rail(b), interior(b, 1), interior(a, 1));
-      m.face("body", [0, -1, 0], cap(a, sill), cap(b, sill), interior(b, sill), interior(a, sill));
-    });
-    for (const s of [-1, 1])
-      m.face("body", [s, 0, 0], pane(s, 0, 0), cap(s * span, 1), interior(s * span, 1));
-  });
+            for (const s of [-1, 1])
+              if (Math.min(Math.abs(l - s), Math.abs(r - s)) < 1e-7)
+                m.face(
+                  "body",
+                  [s, 0, 0],
+                  rail(s, t),
+                  rail(s, v),
+                  rail(s, v, true),
+                  rail(s, t, true),
+                );
+          }
+          m.face("body", [0, 0, 1], rail(l, 0), rail(r, 0), rail(r, 0, true), rail(l, 0, true));
+        } else {
+          m.face("body", [0, 1, 0], rail(l, 0), rail(r, 0), cap(b, 1), cap(a, 1));
+          m.face(paint, [0, -1, 0], rail(l, 0), rail(r, 0), interior(b, 1), interior(a, 1));
+        }
+        m.face(
+          "body",
+          [0, -1, 0],
+          cap(a, sill),
+          cap(b, sill),
+          interior(b, sill),
+          interior(a, sill),
+        );
+      });
+      if (!saloon)
+        for (const s of [-1, 1])
+          m.face("body", [s, 0, 0], pane(s, 0, 0), cap(s * span, 1), interior(s * span, 1));
+    },
+  );
   const fabric = p.bootLining === "carpet" ? "seat" : "body";
-  doorHardware(car, fabric, p.rearWiper ?? true);
+  if (!saloon) doorHardware(car, fabric, p.rearWiper ?? true);
   loadFloor(car, p, { floor, rear, stop, paint: fabric });
 }
 
@@ -279,6 +360,13 @@ function loadFloor(
   const { floor, rear, stop, paint } = bay;
   const { d } = car;
   const length = stop - rear;
+  // A radiused rear recedes much farther at the outer ends of the
+  // carpet cards than at the lock. Read the actual cap, never the badge
+  // or nominal bumper length. Keep the centre of the load floor flush
+  // to the rubber sill and its outer shoulders behind the return.
+  const corner = p.recessedCorners
+    ? Math.max(0, d.end(-1, 0.95, d.survey?.liftgate?.sill ?? 0.5)[2] + 0.018 - rear)
+    : 0;
   const rake = (d.survey?.rearRake ?? wagonSurvey.rearRake) / (d.end(-1, 0, 1)[1] - d.floor);
   // Keep the luggage deck level and the back of the side liners inside
   // the fixed raked jamb. The front edges still terminate at the seat.
@@ -293,7 +381,7 @@ function loadFloor(
   ) => {
     const at = (side: number, top: boolean, front: boolean): V => {
       const y = top ? hi : lo;
-      return [x + side * width * 0.5, y, front ? stop : rear + depth + (y - floor) * rake];
+      return [x + side * width * 0.5, y, front ? stop : rear + depth + corner + (y - floor) * rake];
     };
     for (const s of [-1, 1])
       m.face(
@@ -326,7 +414,8 @@ function loadFloor(
   const mid = (rear + stop) / 2;
   const end = d.rear - (d.r + d.gap) - 0.02;
   car.add("cargoWell", "CargoWell", [0, floor, mid], [paint, "plastic", "trim"], (m) => {
-    m.box(paint, [0, floor - 0.019, mid], [1.35, 0.038, length]);
+    m.box(paint, [0, floor - 0.019, mid + corner / 2], [1.35, 0.038, length - corner]);
+    if (corner > 0) m.box(paint, [0, floor - 0.019, rear + corner / 2], [1.088, 0.038, corner]);
     m.box("plastic", [0, floor - 0.11, stop - 0.013], [1.255, 0.21, 0.026]);
     m.box("trim", [0, floor + 0.008, rear + 0.015], [1.122, 0.014, 0.03]);
     for (const s of [-1, 1]) {

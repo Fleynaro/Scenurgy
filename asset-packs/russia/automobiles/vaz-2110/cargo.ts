@@ -4,7 +4,6 @@ import {
   type Car,
   type V,
 } from "@scenurgy/vehicles-pack/automobiles/coachbuilder";
-import { luggage } from "../vaz-2105/service";
 import { wagonCargo } from "../vaz-2105/wagon";
 import type { TenParameters } from "./parameters";
 
@@ -14,28 +13,25 @@ import type { TenParameters } from "./parameters";
  * glass and hatch hardware must not be drawn into a stationary boot well. */
 export function tenCargo(car: Car, p: TenParameters) {
   const { d } = car,
-    glass = glasshouse(car),
-    liftgate = !!d.survey?.liftgate;
-  if (liftgate) wagonCargo(car, p);
-  else {
-    luggage(car, p);
-    if (p.rearWiper) {
-      const pt = (s: number, t: number): V => {
-        const [x, y, z] = glass(s, 0, t);
-        return [x, y + 0.007, z - 0.007];
-      };
-      car.add(
-        "cabin.backlight.wiper",
-        "Wiper",
-        pt(0, 0.054),
-        ["rubber", "plastic"],
-        (m) => {
-          m.rod("plastic", glass(0, 0, 0.055), pt(0.37, 0.158), 0.008);
-          m.rod("rubber", pt(0.06, 0.158), pt(0.71, 0.158), 0.007);
-        },
-        1,
-      );
-    }
+    glass = glasshouse(car);
+  wagonCargo(car, { ...p, recessedCorners: true });
+  // The rear blade is a child of the fixed glass, never the hinged boot.
+  if (p.bodyStyle === "sedan" && p.rearWiper) {
+    const pt = (s: number, t: number): V => {
+      const [x, y, z] = glass(s, 0, t);
+      return [x, y + 0.007, z - 0.007];
+    };
+    car.add(
+      "cabin.backlight.wiper",
+      "Wiper",
+      pt(0, 0.054),
+      ["rubber", "plastic"],
+      (m) => {
+        m.rod("plastic", glass(0, 0, 0.055), pt(0.37, 0.158), 0.008);
+        m.rod("rubber", pt(0.06, 0.158), pt(0.71, 0.158), 0.007);
+      },
+      1,
+    );
   }
   if (p.parcelShelf) {
     const rear = d.rearBase + 0.033,

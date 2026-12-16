@@ -9,6 +9,7 @@ import {
   type Paint,
 } from "@scenurgy/vehicles-pack/automobiles/coachbuilder";
 import type { TenParameters } from "./parameters";
+import { pressings } from "./pressings";
 import { hardpoints } from "./survey";
 
 /** @param car - Body frame. @param pane - Live side glazing.
@@ -69,25 +70,29 @@ export function tenMirror(car: Car, pane: Canopy, s: number) {
 }
 
 /** @param car - Surveyed fender. @param s - Flank sign.
- * @param prefix - Semantic side. @returns Nothing.
+ * @param prefix - Semantic side. @param p - Wheel lip settings. @returns Nothing.
  * The stamped quarter drops over the tyre crown. Keep the full hidden
  * wheel well for spring travel, but return the visible outer sheet only
  * through the free space outboard of the sidewall. Raised wheel lips use
  * their own exposed shape instead of putting two incompatible lips here. */
-function wheelSpat(car: Car, s: number, prefix: string) {
+function wheelSpat(car: Car, s: number, prefix: string, p: TenParameters) {
   const d = car.d;
-  if (car.p.flares !== "plain") return;
+  if (car.p.flares !== "plain" || p.rearArchDrop === 0) return;
   const z = d.rear,
     radius = d.r + d.gap;
   const outer = (d.survey?.tracks?.[1] ?? 2 * d.track) / 2 + d.tyre * 0.53;
-  const reach = radius * 0.88;
+  const reach = radius * 0.965;
   const at = (q: number, t: number): V => {
     const station = z + q * reach;
     const high = d.r + Math.sqrt(radius ** 2 - (station - z) ** 2) + 0.011;
-    const drop = (0.114 + 0.4 * (d.floor - 0.209)) * (1 - q ** 4);
+    // Blend a flattened, softly radiused crown into the legs of the
+    // original aperture, without pinching the hidden suspension well.
+    const cap = d.r + radius - p.rearArchDrop / 1000;
+    const flat = cap - 0.081 * q ** 4;
+    const drop = Math.max(0.0005, high - flat) * (1 - Math.abs(q) ** 12);
     const y = high - drop * t;
     const fraction = (y - d.floor) / (d.shoulder(station) - d.floor);
-    const x = Math.max(outer + 0.009, d.flank(station, fraction) - 0.002 + 0.006 * t);
+    const x = Math.max(outer + 0.009, d.flank(station, fraction) + 0.0035);
     return [s * x, y, station];
   };
   car.add(prefix + "Quarter.return", "QuarterPanel", at(0, 0.5), ["body", "rubber"], (m) => {
@@ -103,9 +108,19 @@ function wheelSpat(car: Car, s: number, prefix: string) {
         r = at(a, 1),
         u = at(b, 0),
         v = at(b, 1);
-      if (i === 0) m.face("body", [s, 0, 0], p, v, u);
-      else if (i === n - 1) m.face("body", [s, 0, 0], p, r, u);
-      else m.face("body", [s, 0, 0], p, r, v, u);
+      // Match the surrounding stamped panel analytically. Using a flat
+      // face normal here printed the old semicircle through the paint.
+      const slope = ([, y, station]: V): V => {
+        const height = d.shoulder(station) - d.floor;
+        const f = (y - d.floor) / height;
+        const dxdy =
+          (d.flank(station, f + 0.0001) - d.flank(station, f - 0.0001)) / (0.0002 * height);
+        const dxdz = (d.flank(station + 0.001, f) - d.flank(station - 0.001, f)) / 0.002;
+        return [s, -dxdy, -dxdz];
+      };
+      if (i === 0) m.face("body", [s, 0, 0], p, v, u, undefined, slope);
+      else if (i === n - 1) m.face("body", [s, 0, 0], p, r, u, undefined, slope);
+      else m.face("body", [s, 0, 0], p, r, v, u, slope);
       m.face("rubber", [s, -1, 0], r, lip(a), lip(b), v);
     }
   });
@@ -118,19 +133,36 @@ export function tenTrim(car: Car, p: TenParameters) {
   const { d } = car;
   for (const s of [-1, 1]) {
     const prefix = car.isLeft(s) ? "left" : "right";
-    wheelSpat(car, s, prefix);
+    wheelSpat(car, s, prefix, p);
+    // The fixed inboard splash shield hides the engine bay and carpet
+    // beyond each tyre. Leave steering and spring travel in front of it.
+    for (const axle of [d.front, d.rear]) {
+      const id = prefix + (axle > 0 ? "FrontWell" : "RearWell") + ".shield";
+      const x = s * (d.track - d.tyre * 0.65);
+      car.add(id, "WheelWell", [x, d.r, axle], ["void"], (m) => {
+        const n = m.level === 0 ? 16 : 8;
+        const point = (i: number): V => [
+          x,
+          d.r + (d.r + d.gap) * Math.sin((i * Math.PI) / n),
+          axle + (d.r + d.gap) * Math.cos((i * Math.PI) / n),
+        ];
+        for (let i = 0; i < n; i++)
+          m.face("void", [s, 0, 0], [x, d.r, axle], point(i), point(i + 1));
+      });
+    }
+    pressings(car, p, s, prefix);
     if (p.waistStrip !== "none")
       for (const bay of doorBays(car)) {
         const id = prefix + (bay.front ? "FrontDoor" : "RearDoor") + ".moulding";
         const coat: Paint = p.waistStrip === "painted" ? "body" : "rubber";
-        const lo = Math.max(bay.from + 0.014, d.rear + d.r + d.gap - 0.018),
-          hi = bay.to - 0.014;
+        const lo = Math.max(bay.from + 0.005, d.rear + d.r + d.gap - 0.018),
+          hi = bay.to - 0.005;
         const point = (t: number, v: number): V =>
           side(
             car,
             s,
             lo + (hi - lo) * t,
-            0.535 + v * 0.029 * (0.54 + Math.min(0.46, t * 6, (1 - t) * 6)),
+            0.535 + v * 0.029 * (0.76 + Math.min(0.24, t * 8, (1 - t) * 8)),
             0.007 + 0.006 * (1 - v * v),
           );
         car.add(id, "SideMoulding", point(0.5, 0), [coat], (m) => {
@@ -143,8 +175,8 @@ export function tenTrim(car: Car, p: TenParameters) {
           }
         });
       }
-    const z = d.front - 0.346;
-    const at = side(car, s, z, 0.765, 0.003);
+    const z = d.front - 0.388;
+    const at = side(car, s, z, 0.701, 0.003);
     car.add(
       prefix + "Fender." + prefix + "Repeater",
       "Indicator",

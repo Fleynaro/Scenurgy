@@ -16,6 +16,7 @@ import { tenFascia } from "./fascia";
 import { tenCockpit } from "./cockpit";
 import { gateWing } from "./gate-wing";
 import { tenCargo } from "./cargo";
+import { stampedShell } from "./stamped-shell";
 
 /** @param p - Adjustable body, running gear and trim. @param seed - Decorative serial.
  * @returns One coordinate frame used by both the renderer and the simulator. */
@@ -31,13 +32,13 @@ export function platform(p: TenParameters, seed: number) {
     ...defaults,
     body: p.bodyStyle,
     doors: p.sideDoors,
-    handles: p.handles,
+    handles: p.handles === "flush" ? "hidden" : p.handles,
     length: length - 2 * bumperDepth,
     width,
     height,
     clearance: 209 + p.ride,
-    boxiness: 57,
-    roofNarrowing: 38,
+    boxiness: 42,
+    roofNarrowing: 26,
     aggression: 8,
     era: 35,
     haunch: 5,
@@ -66,14 +67,16 @@ export function platform(p: TenParameters, seed: number) {
     rimFinish: p.rimFinish,
     rimSize: (p.rimInches * 2540) / p.diameter,
     hoodDetail: p.hoodDetail,
-    sideSkirts: p.sideSkirts,
-    spoiler: p.bodyStyle === "hatchback" ? "none" : p.spoiler,
+    // The ten uses sculpted return sections rather than the generic sill box.
+    sideSkirts: "standard",
+    spoiler: p.bodyStyle === "wagon" ? p.spoiler : "none",
     spoilerHeight: p.spoilerHeight,
     exhaust: p.exhaust,
   };
   return new Car(shape, seed, true, {
     ...survey,
-    frontRoll: 1.42,
+    frontRoll: 1.58,
+    stampedVent: 0.415 - p.ventSize * 0.205,
     paintedPillars: p.windowTrim === "body",
     contrastBonnet: p.contrastBonnet,
   });
@@ -92,5 +95,6 @@ export function assemble(p: TenParameters, seed: number) {
   tenCargo(car, p);
   gateWing(car, p);
   tenFascia(car, p);
+  stampedShell(car, p);
   return car;
 }

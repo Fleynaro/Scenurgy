@@ -13,7 +13,8 @@ export const hardpoints = {
   cowl: 1230,
   header: 1885,
   pillar: 2310,
-  waist: 944,
+  // The glass foot is measured at the cowl, not at the raised C-post.
+  waist: 910,
 } as const;
 
 /** Allow room for an independently deformable bumper at each end, in metres. */
@@ -98,8 +99,10 @@ export function drawings(
     roofRear: z(section.cantEnd),
     pillar: z(pillar),
     belt: (m.waist + ride) / 1000,
-    waistRise: section.waistRise / 1000,
-    frontDrop: 0.172,
+    // Recover the full 34 mm at the backlight. Bonnet and rear light
+    // assemblies keep their original height while the cabin gains glass.
+    waistRise: (section.waistRise + 34) / 1000,
+    frontDrop: 0.138,
     rearDrop: section.drop / 1000,
     rearRake: section.rake / 1000,
     radius: diameter / 2000,
@@ -109,11 +112,10 @@ export function drawings(
     quarter: true,
     quarterStart: section.quarter,
     frontHinged: false,
-    stampedVent: 0.392,
     plateFractions: [0.447, 0.277],
-    ...(shell !== "sedan" && {
-      liftgate: { sill: 0.514, radians: shell === "wagon" ? 1.76 : 1.17 },
-    }),
+    // The sedan has a folded lid *including* the light panel. Unlike the
+    // two fifth doors it hinges below the fixed backlight, not at the roof.
+    liftgate: { sill: 0.514, radians: shell === "wagon" ? 1.76 : shell === "sedan" ? 1.31 : 1.17 },
   };
   return { length, width: m.width / 1000, height: (section.height + ride) / 1000, survey };
 }
