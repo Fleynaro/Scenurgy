@@ -71,7 +71,9 @@ import munificent from "./spacecraft/ships/munificent/gallery";
 import { lucrehulkGallery } from "./spacecraft/ships/lucrehulk";
 import { hmpGallery } from "./spacecraft/ships/hmp-droid-gunship";
 import { cr90Gallery } from "./spacecraft/ships/cr90";
+import { mc75Gallery } from "./spacecraft/ships/mc75";
 import { acclamatorGallery } from "./spacecraft/ships/acclamator";
+import { mc80Gallery } from "./spacecraft/ships/mon-cal";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
 import { jediLiftCards } from "./levels/jedi-temple/lift";
 import { jediAssemblyCards } from "./levels/jedi-temple/assembly";
@@ -119,7 +121,9 @@ const cards: readonly GalleryBuilder[] = [
       airframe(imperial, "imperial"),
       airframe(hmpGallery, "hmp"),
       airframe(cr90Gallery, "cr90"),
+      mc75Gallery,
       airframe(acclamatorGallery, "acclamator"),
+      mc80Gallery,
     ],
     { profile: "orbit" },
   ),
