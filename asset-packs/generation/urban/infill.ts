@@ -366,6 +366,7 @@ function stockRequest(
     // the same kit request on wider kerbs shares e.g. a tree atlas.
     // The measured, rotated envelope test below still applies to all.
     ...(slot.perpendicular && { frontage: "private" as const, maxWidth: depth, maxDepth: width }),
+    ...(slot.horizonMass && { frontage: "private" as const, maxWidth: width, maxDepth: depth }),
     ...(id === lot.id && {
       frontage: groundUse(regionalSite(lot, context, input.map.seed), kind, input.map.seed),
       maxWidth: width,
@@ -384,6 +385,7 @@ export function* massingOptions(lot: Parcel, input: PageInput) {
     if (
       slot.id !== lot.id &&
       !slot.perpendicular &&
+      !slot.horizonMass &&
       first !== "tree" &&
       first !== "merchant-house" &&
       first !== "coaching-inn" &&

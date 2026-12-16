@@ -29,6 +29,9 @@ export interface Slot {
   /** Across the plot, around the inward-facing paths of a housing pair.
    * The native provider's longitudinal width is the plot's depth here. */
   perpendicular?: true;
+  /** A separate inherited building in a compound, with an ordinary
+   * width/depth envelope and a signed approach-facing yaw. */
+  horizonMass?: true;
   /** Short private stair spur, not the shared court walk or public street. */
   entrySpur?: true;
   streetside?: NonNullable<ResolveRequest["streetside"]>;

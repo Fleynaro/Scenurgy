@@ -6,6 +6,7 @@ import type { Parcel } from "./frontage";
 import { corners, offset } from "./metric";
 import { clearWalk, type Kind, type Slot } from "./pockets";
 import { restDepth, restLayout, restProfile, restWidth, spineWidth } from "./pair-rest";
+import { cornerPanelCourt } from "./panel-corner";
 
 const shellWidth = 13.4;
 const shellLength = 22.6;
@@ -39,7 +40,8 @@ export function panelPair(
   const seed = input.map.seed;
   const draw = (tag: string) => dice(seed, id + ":paired-panel:" + tag);
   const campaign = dice(seed, `${lot.corridor}:${String(lot.block)}:paired-panel`);
-  if (campaign > (lot.townGrain === "estate" ? 0.92 : 0.65) || draw("lease") > 0.84) return;
+  if (campaign > (lot.townGrain === "estate" ? 0.92 : 0.65) || draw("lease") > 0.84)
+    return cornerPanelCourt(lot, input, rise, request);
   const front = depth / 2;
   const back = -front;
   const street = front + lot.verge + lot.kerbReach;
