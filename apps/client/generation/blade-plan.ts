@@ -1,10 +1,12 @@
+import { PAGE_SIZE } from "@scenurgy/generation-pack/authoring";
+import { fields, soilPlane, type Field } from "./blade-soil";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 
 export const TILE = 8;
 export const MAX_BLADES = 4608;
 type Bed = { minX: number; maxX: number; minZ: number; maxZ: number; y: number };
-type Site = {owner: Instance; beds: Bed[]; avoid: Bed[]; walks: Bed[]; fences: Bed[]; radius: number; density: number};
-export type BladeRoot = { owner: string; x: number; z: number; y: number; seed: number; height: number };
+type Site = {field?: Field; owner: Instance; beds: Bed[]; avoid: Bed[]; walks: Bed[]; fences: Bed[]; radius: number; density: number};
+export type BladeRoot = { gx?: number; gz?: number; owner: string; x: number; z: number; y: number; seed: number; height: number };
 
 // No page-local random stream. The same geographic cell keeps its exact
 // placements after a camera rebase or when neighbouring owners evict.
@@ -33,7 +35,18 @@ function bounds(mesh: ProjectedMesh) {
  * the camera enters the vicinity. Respect local heat, winter and opt-outs. */
 export function groundOwners(items: readonly Instance[]) {
   const sites: Site[] = [];
+  let atlas: ReturnType<typeof fields> | undefined;
   for (const owner of items) {
+    const shoots=Number(owner.params?.shoots);
+    if (owner.classId==="grass" && owner.providerId==="generation:edge-flora" &&
+        owner.params?.brush===false && shoots>0 && shoots<=1) {
+      atlas ??= fields(items);
+      const tx=Math.floor(owner.at.x/PAGE_SIZE)*PAGE_SIZE;
+      const tz=Math.floor(owner.at.z/PAGE_SIZE)*PAGE_SIZE;
+      const field=atlas.get(tx+":"+tz);
+      if (field) sites.push({owner,beds:[],avoid:[],walks:[],fences:[],density:shoots,radius:1.87,field});
+      continue;
+    }
     const layout=owner.params?.layout;
     if (owner.classId !== "public-paving" ||
         (layout!=="garden-home" && layout!=="slab-court")) continue;
@@ -225,7 +238,7 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
   const x0 = tx * TILE, z0 = tz * TILE;
   const local = sites.filter(s => Math.hypot(s.owner.at.x-x0-TILE/2, s.owner.at.z-z0-TILE/2)
     <= s.radius + TILE * Math.SQRT1_2 + .14).map(site => {
-    exclusions(site, items);
+    if (!site.field) exclusions(site, items);
     return {...site, c: Math.cos(site.owner.yaw), s: Math.sin(site.owner.yaw)};
   });
   const roots: BladeRoot[] = [];
@@ -242,6 +255,20 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
       const { owner, beds, c, s, density } = candidate;
       if (die >= density) continue;
       const dx = x-owner.at.x, dz = z-owner.at.z;
+      if (candidate.field) {
+        // Respect the signed 2.04 m native envelope even at its outermost
+        // tip. The growth falloff is intentionally patchy, not another
+        // uniformly planted square around each grass card.
+        const reach = (dx*dx+dz*dz)/(candidate.radius*candidate.radius);
+        if (reach>=1) continue;
+        const exposed = saturate((1-reach)*1.8);
+        const height = grow(candidate,dx,dz,x,z,seed,die/(density*exposed),id);
+        if (height<=0) continue;
+        const top=soilPlane(candidate.field,x,z);
+        if (!top) continue;
+        roots.push({x,z,...top,seed:id,owner:owner.id,height});
+        break;
+      }
       const u = c * dx - s * dz, v = s * dx + c * dz;
       let bed: Bed | undefined;
       for(const b of beds) if (covers(b,u,v,0)) { bed=b; break; }
@@ -297,6 +324,12 @@ export function bladeGeometry(roots: BladeRoot[], tx: number, tz: number) {
     transforms[t+6]=.009*Math.cos(wind);
     transforms[t+8]=s;
     transforms[t+10]=c;
+    // Transform the full root fan, not only its pivot. Heights are
+    // measured vertically from the real inclined terrain triangle.
+    if (tuft.gx!==undefined && tuft.gz!==undefined) {
+      transforms[t+1]=c*tuft.gx-s*tuft.gz;
+      transforms[t+9]=s*tuft.gx+c*tuft.gz;
+    }
     transforms[t+12]=tuft.x-tx*TILE;
     transforms[t+13]=tuft.y-.002;
     transforms[t+14]=tuft.z-tz*TILE;

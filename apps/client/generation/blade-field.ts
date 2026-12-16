@@ -88,8 +88,9 @@ export function bladeField(scene: Scene, initial: ViewingQuality, wake?: () => v
     const high = new Vector3(-Infinity,-Infinity,-Infinity);
     for(const root of roots) {
       const x=root.x-tx*TILE, z=root.z-tz*TILE;
-      low.minimizeInPlaceFromFloats(x-.135,root.y-.004,z-.135);
-      high.maximizeInPlaceFromFloats(x+.135,root.y+1.23*root.height,z+.135);
+      const pad = root.gx===undefined ? 0 : .044; // .135 m × maximum grade of .32
+      low.minimizeInPlaceFromFloats(x-.135,root.y-.004-pad,z-.135);
+      high.maximizeInPlaceFromFloats(x+.135,root.y+pad+1.23*root.height,z+.135);
     }
     mesh.doNotSyncBoundingInfo=true;
     mesh.thinInstanceSetBuffer("matrix",data.transforms,16,true);

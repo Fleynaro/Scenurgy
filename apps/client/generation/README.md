@@ -536,3 +536,31 @@ path-light bases. Existing lower-frequency foliage remains visible outside
 the immediate camera halo. [Native checks](../../../tests/integration/vector/native-panel-blades.test.ts)
 reconstruct leaf positions beside real one- and two-entrance apartments
 and exercise a second automatic city, winter and district opt-outs.
+
+### Detail at an inhabited Russian town's wooded or open margin
+
+The existing undergrowth planner can grant a small, optional permit to
+an unblocked grass root. This requires dry clearance, growing weather,
+modern Russian context, positive vegetation and urban detail, and no
+active reservation, shrub or admitted approach. Its label costs 20 bytes
+of packet metadata by the resident CPU estimator, not another mesh.
+The same nine-cell foreground quota is shared with the nearby gardens.
+No global scattering over terrain is enabled.
+
+[Native soil](blade-soil.ts) indexes the original 4 m ground faces only
+when an authorised patch reaches the camera. A missing or
+excessively steep floor cannot support shoots. The complete root fan lies
+within the existing 2.04 m undergrowth reservation and follows the
+measured transverse and longitudinal gradients; its visual foot sinks
+2 mm below the shared contact plane. It neither participates in physics
+nor changes the surface sampler. [Checks](../../../tests/integration/vector/native-verge-blades.test.ts)
+compare the actual submitted roots against the separate drive grid.
+
+The authored foothill case (30691, owner 2,1; **not** the gallery
+preset with the same seed) compares a normal town's 92 m outer grading
+with a compact town's 9.2 m grading (`urbanSpread: 0.08`). The inspected
+tiles have 33 / 111 permissions, or +660 / +2,220 B per page. The steepest
+sampled supporting plane in the compact case rises 31.78 cm/m; anything
+above 32 cm/m is skipped. Mid and Near share the same placement list.
+This is a dry bank check, not evidence of dense grass across the whole
+terrain or a measurement of GPU frame rate.

@@ -331,6 +331,14 @@ export function undergrowth(
       const open = (lawn || grove > 0) && !crowded(4);
       const kind = interior && !open ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
       const meshes = stock(kind, grade.slope);
+      // A small detail permit for the active viewer only. Keep the same
+      // habitat and geographic envelope as the authored undergrowth, not
+      // an extra scatter pass over every field, path or house. Cropped
+      // drive-side lawns and water margins never grant this permit.
+      const shoots = !brush && !refs.length && context.region === "russia" &&
+        (!context.era || context.era === "modern") && !context.winter && !context.snow &&
+        survey.wet > 3 && survey.sea > 5 && survey.field > 3 && survey.road > 3
+        ? Math.min(context.urbanDetail ?? 1, context.plantCover ?? 1) : 0;
       out.push({
         id,
         at: { ...p, y: grade.y },
@@ -340,6 +348,7 @@ export function undergrowth(
         meshes,
         params: {
           brush,
+          ...(shoots > 0 && {shoots}),
           ...(interior && {
             habitat: grove ? "grove" : lawn ? "meadow" : swale ? "swale" : "island",
           }),
