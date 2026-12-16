@@ -22,7 +22,7 @@ type Range = NonNullable<GalleryMesh["surfaces"]>[number];
  * @param part - Owner of a moving draw, or the inspector group of the fixed remainder.
  * @returns Compact streams. Two triangles sharing a vertex across a hinge get
  * independent coordinates, but still refer to the same texture atlas. */
-function subset(source: GalleryMesh, ranges: readonly Range[], part: string): GalleryMesh {
+export function sliceDrawRanges(source: GalleryMesh, ranges: readonly Range[], part: string): GalleryMesh {
   const lookup = new Map<number, number>();
   const indices = new Uint32Array(ranges.reduce((total, r) => total + r.indexCount, 0));
   let offset = 0;
@@ -187,7 +187,7 @@ export function bindMechanisms(model: GalleryModel): GalleryModel {
         // separate hinge. Keep the dry pose and draw order even when arming.
         const first = ranges[0];
         const part = owner && first ? (first.sourcePart ?? first.part) : mesh.part;
-        meshes.push(groups.size === 1 ? { ...mesh, part } : subset(mesh, ranges, part));
+        meshes.push(groups.size === 1 ? { ...mesh, part } : sliceDrawRanges(mesh, ranges, part));
       }
   }
   return { ...model, meshes };

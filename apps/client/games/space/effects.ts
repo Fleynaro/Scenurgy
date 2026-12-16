@@ -46,6 +46,8 @@ export interface ExhaustFrame {
   readonly pose: SpacePose;
   readonly centre: readonly [number, number, number];
   readonly power: number;
+  /** Presentation-only mask in the installed outlet's native slot order. */
+  readonly failed?: number;
 }
 const maxOutlets = 20;
 
@@ -150,7 +152,7 @@ export function flightEffects(scene: Scene, battle?: Battle, hulls = 1) {
       const matrix = camera.getWorldMatrix().m;
       Vector3.FromArrayToRef(matrix, 0, u);
       Vector3.FromArrayToRef(matrix, 4, v);
-      for (const { outlets, pose, centre, power } of engines) {
+      for (const { outlets, pose, centre, power, failed = 0 } of engines) {
         if (pose.disabled || !outlets.length) continue;
         const offsetX = pose.position.x - origin.x;
         const offsetY = pose.position.y - origin.y;
@@ -159,7 +161,7 @@ export function flightEffects(scene: Scene, battle?: Battle, hulls = 1) {
         engineRotation.set(x, y, z, w);
         for (let i = 0; i < Math.min(maxOutlets, outlets.length); i++) {
           const outlet = outlets[i];
-          if (!outlet) continue;
+          if (!outlet || (failed & (1 << i))) continue;
           const [ox, oy, oz] = outlet.position;
           const radius = outlet.radius;
           p.set(ox - centre[0], oy - centre[1], oz - centre[2]);

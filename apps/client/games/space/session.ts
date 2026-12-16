@@ -25,6 +25,8 @@ import { FlightCamera } from "./camera";
 import { bindFlight, FlightInputs } from "./controls";
 import { flightEffects, type ExhaustFrame } from "./effects";
 import { flightDetails } from "./flight-detail";
+import { failedDriveMask } from "./drive-smoke/policy";
+import { fighterDriveSmoke } from "./drive-smoke/view";
 import { DamageView, localScar } from "./damage-view";
 import type { Fleet } from "./fleet.worker";
 import type { SpaceHandle, SpaceOptions } from "./host";
@@ -271,6 +273,7 @@ export async function fly(
     // Each occurrence owns one envelope shared by hot materials and its
     // independent outlet plumes. A duplicate model can move at another speed.
     const engineFrames: ExhaustFrame[] = [];
+    const fighterSmoke = fighterDriveSmoke(scene);
     smoke = impactResidue(scene);
     const sightPoint = new Vector3(),
       sightRotation = Quaternion.Identity();
@@ -441,6 +444,7 @@ export async function fly(
           delete data.cutPart;
           lastImpact = undefined;
           smoke?.reset();
+          fighterSmoke.reset();
           damage?.reset();
           detail.reset();
           physics.reset();
@@ -481,6 +485,7 @@ export async function fly(
         director?.rig.clear();
         queue.dispose();
         effects.dispose();
+        fighterSmoke.dispose();
         smoke?.dispose();
         damage?.dispose();
         detail.dispose();
@@ -576,6 +581,8 @@ export async function fly(
           pose = next;
           engineFrames.length = 0;
           let litMoving = 0;
+          const failedCraft: string[] = [];
+          const darkLensCraft: string[] = [];
           for (let i = 0; i < mounts.length; i++) {
             const sample = samples[i], ship = ships[i], mount = mounts[i];
             if (!sample || !ship || !mount) continue;
@@ -588,10 +595,13 @@ export async function fly(
             const power = sample.disabled ? 0
               : spoolExhaust(engineLight[i] ?? idleExhaust, target, visualDt);
             engineLight[i] = power;
-            mount.frame(sample, pose.position, power, visualDt);
             const outlets = mount.exhausts;
+            const failed = failedDriveMask(ship.profile, sample, outlets, request.seed, battle?.parts[i]?.capital);
+            mount.frame(sample, pose.position, power, visualDt, failed);
             if (!sample.disabled && outlets?.length) {
-              engineFrames.push({ outlets, pose: sample, centre: ship.center, power });
+              engineFrames.push({ outlets, pose: sample, centre: ship.center, power, ...(failed && { failed }) });
+              if (failed) failedCraft.push(i + ":" + failed);
+              if (mount.darkLensMask) darkLensCraft.push(i + ":" + mount.darkLensMask);
               if (sample.speed > 0.035 && power > idleExhaust) litMoving++;
             }
           }
@@ -621,6 +631,12 @@ export async function fly(
           }
           detail.frame(samples, pose.position, camera);
           smoke?.frame(camera, pose.position, visualDt);
+          fighterSmoke.frame(engineFrames, camera, pose.position, visualDt);
+          data.fighterSmoke = String(fighterSmoke.active);
+          data.fighterVaporVisible = String(fighterSmoke.visible);
+          data.fighterSparks = String(fighterSmoke.sparks);
+          data.failedOutlets = failedCraft.join(",");
+          data.darkLensOutlets = darkLensCraft.join(",");
           visualDt = 0;
           data.exhausts = String(mounts[0]?.exhausts?.length ?? 0);
           data.residue = String(smoke?.active ?? 0);

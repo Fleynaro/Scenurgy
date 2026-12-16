@@ -11,6 +11,7 @@ import type { sampling } from "../../gallery/rendering/quality";
 import { surfaces } from "../../generation/materials";
 import type { Fleet, Hull } from "./fleet";
 import { mountPilot } from "./pilot";
+import { driveLenses, type LensDraw } from "./drive-smoke/lens";
 import type { SpacePose, Vec3 } from "./physics";
 
 export interface FlightMount {
@@ -21,8 +22,10 @@ export interface FlightMount {
   readonly lod: FlightLod;
   readonly surfaces: GallerySurfaceIndex;
   readonly exhausts?: Hull["exhausts"];
+  readonly darkLensMask?: number;
+
   readonly pilot: ReturnType<typeof mountPilot> | undefined;
-  frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number): void;
+  frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number, failed?: number): void;
   /** Stage a complete hidden drawing. Calling frame again resumes presentation. */
   hide(): void;
   /** Builder-local point on this occurrence's actual displayed hull. */
@@ -113,57 +116,68 @@ export function* mountHull(
   }
   try {
     bank.install(ship.engines);
-    for (const source of ship.meshes) {
-      const circuit = bank.forMesh(source);
-      const key = bank.key(circuit, source) ?? "";
-      let make = factories.get(key);
-      if (!make) {
-        make = surfaces(scene, quality);
-        factories.set(key, make);
-      }
-      if (!occupied) index.add(source);
-      const mesh = make(source);
-      mesh.parent = hull;
-      mesh.isPickable = false;
-      const direction = mesh.getBoundingInfo().boundingBox.center.add(hull.position);
-      const angle = groups.length * 2.39996;
-      if (direction.lengthSquared() < 0.02 * radius * radius)
-        direction.set(Math.cos(angle), Math.sin(angle), Math.sin(angle * 2.2));
-      direction.normalize().scaleInPlace(radius * (0.26 + 0.045 * (groups.length % 6)));
-      groups.push({
-        mesh,
-        direction,
-        spin: new Vector3(Math.sin(angle), Math.cos(angle), Math.sin(angle * 1.8)).scaleInPlace(
-          0.35,
-        ),
-      });
-      const material = mesh.material;
-      if (material instanceof PBRMaterial) {
-        if (circuit) bank.attach(circuit, source, material);
-        else if (material.alpha === 1 && !material.unlit && !paint.has(material))
-          paint.set(material, material.albedoColor.clone());
-        else if (
-          eye &&
-          material.alpha > 0 &&
-          material.alpha < 1 &&
-          !material.unlit &&
-          !source.emission &&
-          !source.surfaceMap?.alpha &&
-          !source.opticalBeam &&
-          !source.scatteringShell
-        ) {
-          const box = mesh.getBoundingInfo().boundingBox;
-          const nearest = Vector3.Clamp(eye, box.minimum, box.maximum);
-          if (Vector3.DistanceSquared(eye, nearest) <= reach * reach)
-            panes.set(material, material.alpha);
+    let installedLenses = 0;
+    const fighter = ship.profile.lore?.role === "fighter" && ship.exhausts?.length;
+    for (const template of ship.meshes) {
+      const control = bank.forMesh(template);
+      const draws: readonly LensDraw[] = fighter && control && ship.exhausts
+        ? driveLenses(template, control, ship.exhausts) : [{ mesh: template }];
+      for (const { mesh: source, outlet } of draws) {
+        const circuit = bank.forMesh(source);
+        const key = JSON.stringify([bank.key(circuit, source), outlet]);
+        let make = factories.get(key);
+        if (!make) {
+          make = surfaces(scene, quality);
+          factories.set(key, make);
         }
+        if (!occupied) index.add(source);
+        const mesh = make(source);
+        mesh.parent = hull;
+        mesh.isPickable = false;
+        const direction = mesh.getBoundingInfo().boundingBox.center.add(hull.position);
+        const angle = groups.length * 2.39996;
+        if (direction.lengthSquared() < 0.02 * radius * radius)
+          direction.set(Math.cos(angle), Math.sin(angle), Math.sin(angle * 2.2));
+        direction.normalize().scaleInPlace(radius * (0.26 + 0.045 * (groups.length % 6)));
+        groups.push({
+          mesh,
+          direction,
+          spin: new Vector3(Math.sin(angle), Math.cos(angle), Math.sin(angle * 1.8)).scaleInPlace(
+            0.35,
+          ),
+        });
+        const material = mesh.material;
+        if (material instanceof PBRMaterial) {
+          if (circuit) {
+            bank.attach(circuit, source, material, outlet);
+            if (outlet !== undefined) installedLenses |= 1 << outlet;
+          }
+          else if (material.alpha === 1 && !material.unlit && !paint.has(material))
+            paint.set(material, material.albedoColor.clone());
+          else if (
+            eye &&
+            material.alpha > 0 &&
+            material.alpha < 1 &&
+            !material.unlit &&
+            !source.emission &&
+            !source.surfaceMap?.alpha &&
+            !source.opticalBeam &&
+            !source.scatteringShell
+          ) {
+            const box = mesh.getBoundingInfo().boundingBox;
+            const nearest = Vector3.Clamp(eye, box.minimum, box.maximum);
+            if (Vector3.DistanceSquared(eye, nearest) <= reach * reach)
+              panes.set(material, material.alpha);
+          }
+        }
+        yield source.positions.byteLength + source.indices.byteLength;
       }
-      yield source.positions.byteLength + source.indices.byteLength;
     }
     const pilot = occupied && station && crew ? mountPilot(scene, hull, station, crew, panes) : undefined;
     const engines = ship.engines;
     let previousPower = -1,
-      previousHealth = 1;
+      previousHealth = 1,
+      previousFailed = 0;
     return {
       pilot,
       ...(!occupied && station && {
@@ -177,6 +191,7 @@ export function* mountHull(
       }),
       lod: ship.lod ?? "near",
       surfaces: index,
+      get darkLensMask() { return previousFailed & installedLenses; },
       ...(ship.exhausts && { exhausts: ship.exhausts }),
       pulse(local) {
         (layer ??= shieldLayer(
@@ -195,7 +210,7 @@ export function* mountHull(
        * @param origin - Rebase before sending positions to the GPU.
        * @param engineLight - Occurrence-local spool envelope used by both outlet meshes and plumes.
        * @param dt - Presented simulation seconds. */
-      frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number) {
+      frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number, failed = 0) {
         layer?.frame(dt, pose.disabled);
         // An occupied player craft retires as one: never detach the pilot.
         // Remote hulls coast apart, retire, and are restored in place by R.
@@ -229,9 +244,10 @@ export function* mountHull(
           // it is not a throttle threshold and does not drive the plume.
           256 * engineLight * (0.45 + 0.55 * integrity),
         );
-        if (power !== previousPower) {
-          for (const c of engines) bank.set(c, power / 256);
+        if (power !== previousPower || failed !== previousFailed) {
+          for (const c of engines) bank.set(c, power / 256, failed);
           previousPower = power;
+          previousFailed = failed;
         }
       },
       dispose() {
