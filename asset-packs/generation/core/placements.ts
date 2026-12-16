@@ -1,6 +1,7 @@
 import { corners as streetCorners } from "../urban/metric";
 import { industrialObligations } from "../urban/industry-siting";
 import { stadiumObligations } from "../urban/venue-siting";
+import { russianVenue, stadiumEntry, type VenueStreet } from "../urban/venue-access";
 import type {
   Asset,
   Bounds,
@@ -380,6 +381,7 @@ export async function projectRequired(
   lod: Lod,
   resolve: Resolve,
   signal?: AbortSignal,
+  entrance?: Readonly<{ ground: Surface; road: VenueStreet; admit: (walk: readonly XZ[]) => boolean }>,
 ) {
   const instances: Instance[] = [];
   const dependencies = new Map<string, XZ>();
@@ -429,22 +431,38 @@ export async function projectRequired(
     }
     if (p.service && p.obligation.approach) {
       const { reserve, ground } = p.service;
-      const { at, yaw, width, depth } = p.obligation.approach;
-      const stub = await resolve({
-        id: reserve.id, classId: "public-paving", providerId: "base.public-paving",
-        seed: p.request.seed, lod, params: { width, depth, rise: 0.12 },
-        ...(p.request.context && { context: p.request.context }),
-        ...(signal && { signal }),
-      });
-      if (stub.issue) {
-        issues.push({ ...stub.issue, source: p.obligation.source });
-        continue;
-      }
-      instances.push({
+      const approach = p.obligation.approach;
+      const { at, yaw, width, depth } = approach;
+      const venue = entrance && approach.stadiumStreet && p.obligation.optional &&
+        p.obligation.streetPriority === "before-local-layout" && asset.providerId === "buildings.stadium" &&
+        russianVenue(p.request.context) ? await entrance.road(approach, lod) : undefined;
+      const fitted = venue && entrance && stadiumEntry(
+        approach, { at: p.at, yaw: p.yaw, meshes: asset.meshes }, venue,
+        entrance.ground, reserve.bounds, ground, entrance.admit,
+      );
+      if (fitted) instances.push({
         id: reserve.id, source: p.obligation.source,
-        classId: stub.asset.classId, providerId: stub.asset.providerId,
-        at: { ...at, y: ground }, yaw, meshes: stub.asset.meshes, params: stub.asset.params,
+        classId: "public-paving", providerId: "base.public-paving",
+        at: { ...at, y: ground }, yaw, meshes: fitted.meshes,
+        params: { width, depth, rise: fitted.rise, fittedVenue: true },
       });
+      else {
+        const stub = await resolve({
+          id: reserve.id, classId: "public-paving", providerId: "base.public-paving",
+          seed: p.request.seed, lod, params: { width, depth, rise: 0.12 },
+          ...(p.request.context && { context: p.request.context }),
+          ...(signal && { signal }),
+        });
+        if (stub.issue) {
+          issues.push({ ...stub.issue, source: p.obligation.source });
+          continue;
+        }
+        instances.push({
+          id: reserve.id, source: p.obligation.source,
+          classId: stub.asset.classId, providerId: stub.asset.providerId,
+          at: { ...at, y: ground }, yaw, meshes: stub.asset.meshes, params: stub.asset.params,
+        });
+      }
     }
     instances.push({
       id: p.reservation.id,

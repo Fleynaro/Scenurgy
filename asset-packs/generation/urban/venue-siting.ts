@@ -5,6 +5,7 @@ import { boundsOf, dice, pointInPolygon } from "../core/geometry";
 import type { Obligation, Prepared } from "../core/prepare";
 import { compareId, expand, featureBounds, featureWidth, spatialIndex } from "../core/spatial";
 import { corners, heading, offset } from "./metric";
+import { russianVenue } from "./venue-access";
 
 const surveyLimit = 18;
 const maxCities = 20;
@@ -83,7 +84,10 @@ export function stadiumObligations(world: Prepared): Obligation[] {
         streetPriority: "before-local-layout",
         need: { classId: "stadium", providerId: "buildings.stadium", params, yaw: row.yaw },
         points: [at], area: town,
-        approach: { at: apron, width: 4, depth: entryDepth, yaw: row.yaw },
+        approach: {
+          at: apron, width: 4, depth: entryDepth, yaw: row.yaw,
+          ...(russianVenue(contextAt(apron)) && { stadiumStreet: { id: row.road.id, width: featureWidth(row.road) } }),
+        },
       });
       break;
     }

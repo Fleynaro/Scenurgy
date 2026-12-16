@@ -35,7 +35,11 @@ export type Obligation = Readonly<{
   /** A site on a surveyed authored road must be set before local neighbourhood infill. */
   streetPriority?: "before-local-layout";
   /** One short surveyed apron between the compound gate and the outer kerb. */
-  approach?: Readonly<{ at: XZ; width: number; depth: number; yaw: number }>;
+  approach?: Readonly<{
+    at: XZ; width: number; depth: number; yaw: number;
+    /** Original authored corridor for a fitted automatic venue only. */
+    stadiumStreet?: Readonly<{ id: string; width: number }>;
+  }>;
 }>;
 
 type WeightedTriangle = Readonly<{ a: XZ; b: XZ; c: XZ; sum: number }>;

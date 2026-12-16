@@ -23,7 +23,10 @@ import {
   surfaceFor,
   surfaceMeshes,
 } from "../terrain";
-import { buildUrban, routeProviders, streetReservations } from "../urban";
+import { buildUrban, routeProviders, streetReservations, streets } from "../urban";
+import { offset } from "../urban/metric";
+import { streetGrade } from "../urban/street-lift";
+import { russianVenue, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
 import { portraits } from "../resolver/vegetation";
 import { horizon } from "./horizon";
 import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds } from "./geometry";
@@ -390,6 +393,42 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           );
           return packet(address, bounds, [level]);
         }
+        // Build only the signed host road at a venue entrance. It may be
+        // owned by a different page than the stands. Both observer and
+        // owner's survey must select the same ungraded authored span.
+        const venueRoad: VenueStreet = async (apron, lod) => {
+          const host = apron.stadiumStreet;
+          if (!host) return;
+          function inspect(point: XZ) {
+            const source = surveyAt(point);
+            if (streetGrade(source.map, source.surface)) return;
+            const input: PageInput = {
+              page: owner(point), map: source.map, bounds: source.bounds, lod, resolve,
+              contextAt: request.contextAt, ...protection,
+              reservations: [...source.reservations, ...sites],
+              ...(signal && { signal }),
+            };
+            const routes = streets({ ...input, surveyAt, transitAt }, source.surface);
+            const p = venueStreetPiece(apron, routes.pieces);
+            return p && !routes.heritage.has(p.id) ? p : undefined;
+          }
+          const centre = offset(apron.at, apron.yaw, 0, (apron.depth + host.width) / 2);
+          const read = inspect(centre);
+          if (!read) return;
+          const piece = inspect(read.at);
+          if (!piece || read.id !== piece.id || JSON.stringify(read.route) !== JSON.stringify(piece.route) ||
+              read.yaw !== piece.yaw || read.at.y !== piece.at.y) return;
+          const context = (protection.streetContextAt ?? request.contextAt)(piece.at);
+          if (!russianVenue(context)) return;
+          const road = await resolve({
+            id: piece.id, classId: "road", seed: map.seed, route: piece.route, context, lod,
+            ...(context.roadWear || context.wetness ? { routeTransform: { x: piece.at.x, z: piece.at.z, yaw: piece.yaw } } : {}),
+            ...(signal && { signal }),
+          });
+          if (road.asset?.providerId === "routes:network")
+            return { at: piece.at, yaw: piece.yaw, meshes: road.asset.meshes };
+          return undefined;
+        };
         const required = await projectRequired(
           committedPlan,
           address,
@@ -397,6 +436,10 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           job.lod,
           resolve,
           signal,
+          defaults ? {
+            ground: surface, road: venueRoad,
+            admit: (walk) => walk.every(p => russianVenue(request.contextAt(p))) && !prepared.protectedLand?.(walk),
+          } : undefined,
         );
         if (signal?.aborted) return stop();
         const input: PageInput = {
