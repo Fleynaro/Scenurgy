@@ -6,6 +6,8 @@
 
 **Design invariant.** Compute every plane from the same eave, ridge and run. A wider frontage can turn the hip ridge ninety degrees. A square footprint collapses it to a point without duplicate corners. The end walls and longitudinal courses must still meet the same planes. Independent challenges include a near-square hip, a deep narrow timber gable with a modern metal finish, and a flat roof with medieval trim. Explicit shape takes precedence over style suggestions. No window, dormer or gable is inferred from a preset name.
 
+**Streaming.** [The pure roof section](section.ts) computes the same wall plate, deck rise, overhang, gauge and ridge endpoints as the construction pass. Compact regional cottage requests use it to preserve the direction and length of the main ridge in the distant skyline without building the detailed house. The non-interactive silhouette closes the eaves but does not model dormer cuts, attic windows, chimney caps, hardware or damage. The three physical levels still belong to the provider. The projected sheet option suppresses individual courses and folds at street scale, not the underlying roof or its apertures.
+
 The visual targets are the owner's examples of rolled tiles, broad bargeboards, framed loft glazing, weathered gable boards, a small shed dormer and a pale parapet with dark coping. They inform the section profiles and proportions. Images are not textures, model data or verification evidence.
 
 ## Inputs and construction

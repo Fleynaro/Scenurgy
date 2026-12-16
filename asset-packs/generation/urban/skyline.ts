@@ -1,3 +1,4 @@
+import { houseRoofSection } from "@scenurgy/buildings-pack/architecture";
 import { shadePortrait, SHADES_PER_OWNER } from "../terrain/shore-silhouette";
 import { outline } from "./fortified/outline";
 import type { FortifiedPiece } from "./fortified/types";
@@ -202,9 +203,10 @@ export class Skyline {
 
   /** @param id - Stable frontage or pin. @param at - Approved site in metres.
    * @param yaw - Frontage orientation. @param p - Actual native controls.
+   * @param sheetCourses - Inline compact-street stock asks for its native roof section.
    * Uses the provider's dimensions, heights, tint, shoulder and roof rather
    * than extruding a generic rectangle to a new random height on each visit. */
-  building(id: string, at: XYZ, yaw: number, p: Values) {
+  building(id: string, at: XYZ, yaw: number, p: Values, sheetCourses = false) {
     const start = this.indices.length;
     const width = Number(p.width),
       depth = Number(p.depth);
@@ -549,7 +551,31 @@ export class Skyline {
         );
       }
     }
-    if (p.roof !== "flat" && p.roof !== "none") {
+    if (sheetCourses && profile?.house) {
+      const roofFrame = houseRoofSection(profile.house);
+      if (roofFrame.form !== "flat") {
+        // The wall still ends at the upper course: do not stretch its windows
+        // to meet a raised roof. A continuous return from the wall head to
+        // the eave closes the underside even when observed from below.
+        const { x, z, rx, rz, gauge, peak } = roofFrame;
+        const ring = (sx: number, sz: number, y: number) =>
+          corners(at, yaw, 2 * sx, 2 * sz).map(p => ({ ...p, y: at.y + y }));
+        const base = ring(width / 2, depth / 2, eave);
+        const edge = ring(x, z, roofFrame.eave + gauge);
+        const cap = ring(rx, rz, peak + gauge);
+        // The same corner order as shell(): +Z is edge 2, so gable ends
+        // lie on even edges. Sharing an apex reference emits one triangle
+        // rather than a degenerate quad on a collapsed ridge or a hip end.
+        for (let i = 0; i < 4; ++i) {
+          const j = (i + 1) % 4;
+          const a = base[i], b = base[j], u = edge[i], v = edge[j], h = cap[i], k = cap[j];
+          if (!a || !b || !u || !v || !h || !k) continue;
+          this.face(b, a, u, v, roof);
+          const end = i % 2 === 0;
+          this.face(v, u, h, (end ? rx : rz) === 0 ? h : k, end && !roofFrame.hipped ? wall : roof);
+        }
+      }
+    } else if (p.roof !== "flat" && p.roof !== "none") {
       const ridge = p.roof === "gable" || p.roof === "hip" || p.roof === "auto";
       const h = Math.min(0.45 * depth, Math.max(1, (Number(p.pitch ?? 0.38) * depth) / 2));
       this.shell(

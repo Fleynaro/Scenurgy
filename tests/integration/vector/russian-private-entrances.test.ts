@@ -250,3 +250,76 @@ it("shares the door and ridge, not the relief cache entry, with the same manual 
     expect(projected.asset.anchor).toEqual(original.asset.anchor);
   }
 });
+
+/** Read submitted roof-sheet vertices, not a class flag or a reconstructed
+ * nominal roof. Compare their world-space positions across the two different
+ * rotations: building-local Near/Far and page-local batched Horizon. */
+function points(item: Instance, include: (part: string) => boolean) {
+  const values = [];
+  for (const mesh of item.meshes) {
+    for (const range of mesh.surfaces ?? []) {
+      if (!include(range.part)) continue;
+      for (let j = range.firstIndex; j < range.firstIndex + range.indexCount; ++j) {
+        const v = Number(mesh.indices[j]) * 3;
+        const xz = stamp(item, Number(mesh.positions[v]), Number(mesh.positions[v + 2]));
+        const i = Number(mesh.indices[j]) * 4;
+        const rgb = mesh.colors?.subarray(i, i + 3);
+        values.push({ ...xz, y: item.at.y + Number(mesh.positions[v + 1]), rgb });
+      }
+    }
+  }
+  return values;
+}
+
+/** A dormer can split a native slope along its length. Only the four
+ * outside deck corners and top ridge ends constrain its distant silhouette. */
+async function compareRoof(seed: number, snow: number) {
+  const map = district(seed);
+  const run = openVectorGeneration({ ...map, context: { ...map.context, snow, winter: snow } });
+  let houses = 0, peaks = 0, delta = 0, bytes = 0, tris = 0;
+  const roofShapes = new Set<string>();
+  for (const x of [0, -1]) {
+    const page = { x, z: 0 };
+    const source = await run.page({ page, lod: 2 });
+    const distant = { x: 2 * x, z: 0 };
+    const horizon = await run.page({ page: distant, lod: 2, horizon: true });
+    expect(source.issues).toEqual([]);
+    expect(horizon.issues).toEqual([]);
+    const mark = { page: distant, lod: 2 as const, horizon: true as const, revision: 1, epoch: 1 };
+    const size = packetBytes(readPacket({ result: horizon, stamp: mark, elapsedMs: 0 }, mark));
+    expect(size).toBeLessThan(1.5 * 1024 * 1024);
+    bytes += size;
+    for (const home of source.instances) {
+      if (home.providerId !== "buildings.houses" || home.classId !== "house") continue;
+      const local = points(home, key => key.startsWith("roof.") && key.endsWith(".deck"));
+      const remote = horizon.instances.flatMap(b => points(b, key => key === home.id));
+      if (!remote.length || !local.length) throw Error("Unmatched roof " + home.id);
+      const eave = Math.min(...local.map(v => v.y)), top = Math.max(...local.map(v => v.y));
+      expect(top - eave).toBeGreaterThan(0.8);
+      const projected = Math.max(...remote.map(v => v.y));
+      const tint = Number(home.params?.roofColour);
+      const roofMatches = remote.some(p => p.y === projected && p.rgb &&
+        [16, 8, 0].every((shift, channel) =>
+          Math.abs((((tint >>> shift) & 255) / 255) ** 2.2 - Number(p.rgb?.[channel])) < 1e-6));
+      expect(roofMatches).toBe(true);
+      const ends = local.filter(p => p.y === top || p.y === eave);
+      roofShapes.add(String(home.params?.roof));
+      for (const v of ends) {
+        delta = Math.max(delta, Math.min(...remote.map(t => Math.hypot(t.x-v.x, t.z-v.z, t.y-v.y))));
+        peaks++;
+      }
+      delta = Math.max(delta, Math.abs(top - projected));
+      houses++;
+      tris += remote.length / 3;
+    }
+  }
+  console.log("RidgeProof", JSON.stringify({ seed, snow, houses, peaks, delta, bytes, tris }));
+  expect(roofShapes).toEqual(new Set(["hip", "gable"]));
+  expect(houses).toBe(seed === 138 ? 14 : 7);
+  expect(delta).toBeLessThan(0.001);
+}
+
+it("keeps the eaves and the direction of real compact roof ridges in the skyline", async () => {
+  await compareRoof(138, 0);
+  await compareRoof(909, 1);
+}, 30000);

@@ -127,6 +127,7 @@ export function horizon(
           { ...base, y: slot.y ?? surface.groundAt(slot.at) + (slot.step ?? 0) },
           lot.yaw + (slot.perpendicular || slot.horizonMass ? slot.turn ?? 0 : 0),
           values,
+          option.sheetCourses,
         );
         break;
       }
