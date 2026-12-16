@@ -120,7 +120,24 @@ export function television(
         const side = battle.parts[shot.subject];
         const teamName = side ? (side.ally ? left : right) : orbit;
         caption.dataset.side = side ? (side.ally ? "a" : "b") : "";
-        change(tag, shot.angle + "  /  " + (shot.other >= 0 ? orbit : teamName));
+        const story = shot.story;
+        const label = story?.beat === "On board"
+          ? (story.reaction ? "Cockpit · Reaction" : "Cockpit")
+          : story?.beat ?? shot.angle;
+        change(tag, label + "  /  " + (story ? teamName : shot.other >= 0 ? orbit : teamName));
+        // Stable occurrence identities for accessible inspection and browser
+        // regression, even when the reverse swaps the foreground performer.
+        if (story) {
+          caption.dataset.pair = String(story.from) + ":" + String(story.to);
+          caption.dataset.chapter = String(story.started);
+          caption.dataset.beat = story.beat;
+          caption.dataset.subject = String(shot.subject);
+        } else if (caption.dataset.pair !== undefined) {
+          delete caption.dataset.pair;
+          delete caption.dataset.chapter;
+          delete caption.dataset.beat;
+          delete caption.dataset.subject;
+        }
         change(
           title,
           (names[shot.subject] ?? "Fleet overview") +
