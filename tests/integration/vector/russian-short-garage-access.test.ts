@@ -7,6 +7,8 @@ import * as frontage from "../../../asset-packs/generation/urban/frontage";
 import { formerGarageGarden, garageCourt, opposedGarageCourt } from "../../../asset-packs/generation/urban/garage-court";
 import { garageYard } from "../../../asset-packs/generation/urban/garage";
 import { offset, relative } from "../../../asset-packs/generation/urban/metric";
+import * as courtyard from "../../../asset-packs/generation/urban/court-access";
+import { projectStreet } from "../../../asset-packs/generation/urban/projection";
 
 const sites = [
   { page: { x: 0, z: 1 }, address: [-2, 2, "s", 1], x: 40.54783597, z: 184.22173338,
@@ -21,8 +23,9 @@ for (const site of sites) it("backfills a former public five-door garage without
   const map = sample.map;
   const world = openVectorGeneration(map);
   const spy = vi.spyOn(frontage, "frontages");
+  const courtSpy = vi.spyOn(courtyard, "courtyardAccess");
   const id = JSON.stringify(["streets", "~auto:0:0:region", "parcel", ...site.address]);
-  const lod = 1;
+  const lod = 1 as const;
   try {
     const result = await world.page({ page: site.page, lod });
     expect(result.issues).toEqual([]);
@@ -151,11 +154,43 @@ for (const site of sites) it("backfills a former public five-door garage without
           .map(k => relative(opening, drive.yaw, offset(feeder.at, feeder.yaw, Number(m.positions[3 * k]), Number(m.positions[3 * k + 2]))))
           .filter(p => Math.abs(p.x) <= 2.001 && Math.abs(p.z) < 0.002)));
       expect(liveRamp.length).toBeGreaterThan(0);
+
+      // Use the live Stalinka request selected by this very native page.
+      // Change only the signed sidewalk profile of its already-surveyed
+      // receiver. This is not a second fabricated building, route or cut.
+      const slot = courtSpy.mock.calls.findIndex(([lease]) => lease.id === serviceId);
+      const signed = courtSpy.mock.results[slot]?.value?.drive.gate;
+      const request = courtSpy.mock.calls[slot];
+      if (!request || !signed) throw Error("Missing live Stalinka reservation");
+      const [lease, offer, building, city, rise] = request;
+      const road = lease.driveFront;
+      const link = road?.route.links[0];
+      if (!road || !link || road.id !== signed.road) throw Error("Native frontage receiver unknown");
+      const context = (city.streetContextAt ?? city.contextAt)(road.at);
+      for (const [receiving, other, expectCut] of [
+        [1.4, 0, true],  // Same receiving socket, though the opposite sidewalk disappears.
+        [0, 1.4, false], // The other bank's sidewalk cannot receive this opening.
+        [1.2, 1.4, false], // Too short for a lowered curb.
+      ] as const) {
+        const walks: readonly [number, number] = signed.cut.side < 0 ? [receiving, other] : [other, receiving];
+        const fixtureRoute = { ...road.route, links: [{ ...link, walks }] };
+        const fixture = { ...lease, driveFront: { ...road, route: fixtureRoute } };
+        const proposal = courtyard.courtyardAccess(fixture, offer, building, city, rise);
+        const cut = proposal?.drive.gate?.cut;
+        const actual = projectStreet({ ...fixtureRoute, drives: cut ? [cut] : [] }, context, 1);
+        expect(actual.ports.filter(p => p.surface === "road" && p.profile?.lanes === 2)).toHaveLength(2);
+        expect(actual.meshes.some(m => (m.surfaces ?? []).some(p => p.part.includes("drive-ramp")))).toBe(expectCut);
+        if (expectCut) {
+          expect(cut).toEqual(signed.cut);
+          expect(actual.ports.filter(p => p.surface === "walk")).toHaveLength(2);
+        } else expect(proposal).toBeUndefined();
+      }
     }
     console.log("RETIRED SHORT GARAGE", site.door, id, { owner: site.page, garden: planted.length, reach,
       parcel: [lot.width, lot.depth, lot.roadWidth], density: lot.density, core: lot.centerScore,
       formerRoad: oldCut.road, bytes });
   } finally {
+    courtSpy.mockRestore();
     spy.mockRestore();
   }
 }, 20_000);

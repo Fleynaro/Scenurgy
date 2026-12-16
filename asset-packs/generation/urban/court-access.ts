@@ -6,6 +6,7 @@ import { planUtilities } from "./utilities";
 import { roadY } from "./district";
 import type { Parcel } from "./frontage";
 import type { RoadPiece } from "./types";
+import { allocate } from "./projection";
 
 const allowance = 5.6;
 export type CourtGate = {
@@ -21,8 +22,9 @@ export type CourtGate = {
  * @param width - Both walks plus carriageway.
  * @param maxWidth - Lower for a vehicle kerb cut; pedestrian-only access
  * can use a wider retained footway without taking any of its carriageway.
- * @returns A single eligible piece with a real, level footway ≥ 1.4 m.
- * Its inner 15 cm kerb can descend across the walk without a vertical lip.
+ * @returns A retained level street suitable for measuring the mouth.
+ * This station test does not certify the receiving bank. An actual kerb cut
+ * must independently check that side's projected sidewalk, not its opposite.
  * Never use a junction, ramp, tram, medieval lane or cut crossing. */
 export function servicedBy(
   pieces: readonly RoadPiece[], heritage: ReadonlySet<string>, station: XZ, yaw: number, width: number,
@@ -71,7 +73,15 @@ export function courtyardAccess(
     // The 32 m observer halo must include the entire decision on
     // the road owner's page even when the drive itself is next door.
     Math.abs(q.z) > 27 || Math.min(q.z - a.z, b.z - q.z) < 6) return;
-  const posts = planUtilities(road, input.map.seed, input.streetContextAt ?? input.contextAt);
+  // Signed sidewalk profiles may keep only one bank. The elevation of
+  // the internal table is valid only at an actual receiving footway;
+  // a missing or too narrow bank must not register a fake kerb ramp.
+  const bank = q.x < 0 ? -1 : 1;
+  const streetContextAt = input.streetContextAt ?? input.contextAt;
+  const walking = allocate(section, streetContextAt(road.at));
+  const receiving = bank < 0 ? walking.walkLeft : walking.walkRight;
+  if ((receiving ?? 0) < 1.4) return;
+  const posts = planUtilities(road, input.map.seed, streetContextAt);
   if (posts?.posts.some((p) => distance(p, q) < 3.1)) return;
   const at = offset(lot.at, lot.yaw, -side * allowance / 2, 0);
   for (const p of [at, lane, mouth, road.at]) {
@@ -81,7 +91,7 @@ export function courtyardAccess(
         (c.industry ?? 0) >= 0.45) return;
   }
   const gate: CourtGate = {
-    side, road: road.id, cut: { station: q.z - a.z, side: q.x > 0 ? 1 : -1 },
+    side, road: road.id, cut: { station: q.z - a.z, side: bank },
   };
   // A narrower side parcel still closes the corners. Resetting width
   // alone could silently change an automatic return to a straight slab.
