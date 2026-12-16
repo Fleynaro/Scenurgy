@@ -6,6 +6,7 @@ import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
 import { hangarShoulderJoins, hangarShoulderModule, measuredHangarShoulder, type HangarShoulder } from "./hangar-shoulder";
 import { hangarStripModule, measuredHangarStrips, type HangarStrip } from "./hangar-strip";
+import { aftHangarFixtureJoins, aftHangarFixtureModule, measuredAftHangarFixtures, type AftHangarFixture } from "./hangar-aft-fixture";
 import { dockRevealJoins, dockRevealModule, measuredEastDockReveal, type DockReveal } from "./dock-reveal";
 import { boundServiceGrate, measuredServiceGrate, preserveGrateContact, serviceGratePreview, serviceGrateRim, type ServiceGrate } from "./service-grate";
 import { measuredServiceCorners, serviceCornerModule, type ServiceCorner } from "./service-corner";
@@ -97,6 +98,7 @@ export type Layout = Readonly<{
   dockReveals?: readonly DockReveal[];
   hangarShoulders?: readonly HangarShoulder[];
   hangarStrips?: readonly HangarStrip[];
+  hangarAftFixtures?: readonly AftHangarFixture[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -386,6 +388,7 @@ export function surveyedLayout(): Layout {
     dockReveals: [eastDock],
     hangarShoulders: [westHangarShoulder],
     hangarStrips: measuredHangarStrips(metresPerUnit, surveyOrigin),
+    hangarAftFixtures: measuredAftHangarFixtures(metresPerUnit, surveyOrigin),
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -459,8 +462,15 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
     if(grateIds.has(floor.id))preserveGrateContact(w,floor);
     else deckModule(w, floor.id, floor.p, floor.y, floor.paint, floor.depth);
   for(const {g} of grids)serviceGrateRim(w,g);
-  for (const wall of layout.walls)
-    wallModule(w, wall.id, wall.p, wall.plane, wall.paint, wall.depth, lod, wall.joins);
+  const aft=layout.hangarAftFixtures??[];
+  for (const wall of layout.walls){
+    // Bind only installed fixtures. Removing an assembly restores its
+    // prior closed rib stock without changing the surveyed wall table.
+    const seat=aft.reduce<PanelJoins|undefined>((got,f)=>
+      got??aftHangarFixtureJoins(f,wall.plane,wall.p,wall.depth),undefined);
+    wallModule(w, wall.id, wall.p, wall.plane, wall.paint, wall.depth, lod,
+      seat?{...wall.joins,...seat}:wall.joins);
+  }
   for (const cowl of layout.cowls) cowlModule(w, cowl.id, cowl);
   for (const ramp of layout.ramps) rampModule(w, ramp.id, ramp, lod);
   for (const g of layout.gates)
@@ -498,6 +508,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const p of layout.dockReveals ?? []) dockRevealModule(w, p);
   for (const p of layout.hangarShoulders ?? []) hangarShoulderModule(w, p);
   for (const p of layout.hangarStrips ?? []) hangarStripModule(w, p);
+  for (const p of aft) aftHangarFixtureModule(w, p);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye
     ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])

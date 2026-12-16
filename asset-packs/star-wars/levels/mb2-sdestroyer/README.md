@@ -156,13 +156,19 @@ not a claim that all vertical circulation or every wall is reconstructed.
   with a 0.30 m recess to the 0.30 m self-lit lens. Independent length,
   aperture, lens width, descent and orientation define geometry only;
   there is no generated end cap, copied optical texture, baked light or
-  additional dynamic light. The two differently profiled aft positions
-  are not included. W54a passed 50/50 structural tests: all eight lenses
+  additional dynamic light. W54a passed 50/50 structural tests: all eight lenses
   and their bevels cover 323.655 square metres, with 48 extra triangles
   and a single added draw. W55 shows the five west strips in the same
   1440-by-900 Near/HD camera as W53; the three central strips are outside
   the frame. The two preview lights and pixels below the rims match W53.
   This confirms self-emission and seating, not lighting the whole hangar.
+- [One-sided aft fixtures](hangar-aft-fixture.ts): two 33.60 m light
+  strips with one source bevel each and four visible end seats. The
+  seats project 0.80 m from the wall and carry only the surveyed front
+  and self-lit side return. The opposite lens edge stays open. Do not
+  add a second bevel, floor, back, end cap or cast light. Shared ship
+  geometry keeps its own surfaces, except the covered synthetic rib end
+  caps ceded to the four bearing fronts. Native verification pending.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and

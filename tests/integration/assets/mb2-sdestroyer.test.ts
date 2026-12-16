@@ -11,6 +11,7 @@ import { boundServiceGrate, serviceGratePoint, serviceGratePreview } from "../..
 import { dockRevealJoins, dockRevealModule, dockRevealPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/dock-reveal";
 import { hangarShoulderJoins, hangarShoulderModule, hangarShoulderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-shoulder";
 import { hangarStripModule } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-strip";
+import { aftHangarFixtureJoins, aftHangarFixtureModule } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-aft-fixture";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -37,6 +38,7 @@ import {
 import {
   Structure,
   wallModule,
+  type Profile,
 } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/modules";
 import type { Layout } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
 
@@ -2140,7 +2142,7 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("joins the full asymmetric west hangar shoulder with sole face ownership on all LODs", () => {
-    const l={...surveyedLayout(),hangarStrips:[]}, q=l.hangarShoulders![0]!;
+    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[]}, q=l.hangarShoulders![0]!;
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
@@ -2291,7 +2293,7 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("fits only the eight measured two-sided light troughs to their actual ribs at every LOD", async () => {
-    const l=surveyedLayout();
+    const l={...surveyedLayout(),hangarAftFixtures:[]};
     const bare={...l,hangarStrips:[]};
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
@@ -2426,6 +2428,147 @@ describe("private SDestroyer modular structural survey", () => {
       expect(entries[i+2]===entries[i+5]&&entries[i+2]===entries[i+8]).toBe(false);
     expect(()=>hangarStripModule(new Structure(),{...o,lens:o.opening})).toThrow(/Invalid hangar strip section/);
     expect(()=>hangarStripModule(new Structure(),{...o,drop:0})).toThrow(/Invalid hangar strip section/);
+  });
+
+  it("installs only the signed aft one-sided lights with their original four open bearings", async () => {
+    const l=surveyedLayout(), bare={...l,hangarAftFixtures:[]};
+    const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit, sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
+    const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
+    type V=readonly[number,number,number];
+    const P=(x:number,y:number,z:number):V=>[sx(x),sy(y),sz(z)];
+    const contactKey=(verts:number[])=>verts.join(",");
+    const known=[[2100,2124,2148,2068,2260],[2564,2588,2612,2452,2644]] as const;
+    expect(l.hangarAftFixtures).toHaveLength(2);
+    let far:ReturnType<typeof buildStructure>|undefined;
+    for(const lod of [2,0,1] as const){
+      const built=buildStructure(l,lod,[0,1.65,0]), prior=buildStructure(bare,lod,[0,1.65,0]);
+      expect(built.tri-prior.tri).toBe(16);
+      const key=(m:(typeof built.meshes)[number])=>[m.part,m.material,m.surfaces?.[0]?.part];
+      const isGlow=(m:(typeof built.meshes)[number])=>m.part==="structure"&&m.material==="star-wars:mb2-structure-light";
+      const added=lod===2 ? 1 : 0;
+      expect(built.meshes).toHaveLength(prior.meshes.length+added);
+      expect(prior.meshes.filter(isGlow)).toHaveLength(1-added);
+      const glowing=built.meshes.filter(isGlow);
+      expect(glowing).toHaveLength(1);
+      const ends=l.hangarAftFixtures!.flatMap(f=>[".west.return",".east.return"].map(s=>f.strip.id+s));
+      const lit=glowing[0]!.surfaces?.filter(r=>r.part.startsWith("structure.hangar-aft-fixture."));
+      expect(lit?.map(r=>r.part)).toEqual(ends);
+      expect(lit?.every(r=>r.indexCount===6)).toBe(true);
+      if(added)expect(glowing[0]!.surfaces).toHaveLength(4);
+      const sameOrder=added?built.meshes.filter(m=>!isGlow(m)):built.meshes;
+      expect(sameOrder.map(key)).toEqual(prior.meshes.map(key));
+      const changed=new Set(["star-wars:mb2-structure-bulkhead","star-wars:mb2-structure-light",
+        "star-wars:mb2-structure-hangar-strip"]);
+      for(const [j,old] of prior.meshes.entries()){
+        if(old.part==="structure"&&changed.has(old.material))continue;
+        const now=sameOrder[j]!;
+        for(const k of ["positions","normals","indices"] as const){
+          const a=old[k],b=now[k];
+          expect(b?.length).toBe(a?.length);
+          expect(b?.constructor).toBe(a?.constructor);
+          if(a)expect(a.every((q,i)=>Object.is(q,b?.[i]))).toBe(true);
+        }
+        expect(now.surfaces).toEqual(old.surfaces);
+        expect(now.surfaceMap).toEqual(old.surfaceMap);
+      }
+      expect(built.ports).toEqual(prior.ports);
+      expect(built.mechanisms).toEqual(prior.mechanisms);
+      expect(built.lights).toEqual(prior.lights);
+      expect(built.tri).toBeLessThan(lod===2?15000:35000);
+      if(far)expect(built.contact).toEqual(far.contact); else far=built;
+
+      const geom=(meshes:typeof built.meshes,id:string)=>{
+        const faces:{p:number[];n:number[]}[]=[];
+        for(const m of meshes)for(const r of m.surfaces??[])if(r.part===id){
+          for(let index=r.firstIndex;index<r.firstIndex+r.indexCount;index+=3){
+            const iii=[0,1,2].map(a=>3*m.indices[index+a]!);
+            faces.push({p:iii.flatMap(i=>Array.from(m.positions.slice(i,i+3))),n:Array.from(m.normals!.slice(iii[0],iii[0]!+3))});
+          }
+        }
+        return faces;
+      };
+      const count=built.meshes.flatMap(m=>m.surfaces??[]).filter(r=>r.part.startsWith("structure.hangar-aft-fixture."));
+      expect(count).toHaveLength(12);
+      const oldCaps=new Set<string>(), change:number[]=[];
+      let signedArea=0;
+      for(const [i,[outer,a,b,s0,s1]] of known.entries()){
+        const f=l.hangarAftFixtures![i]!;
+        const X=[1920,4608] as const, lo=704, top=1472;
+        const faces=[
+          [".splay.left",[P(X[0],1432,outer),P(X[1],1432,outer),P(X[1],1408,a),P(X[0],1408,a)],[0,-Math.SQRT1_2,-Math.SQRT1_2]],
+          [".lens",[P(X[0],1408,a),P(X[1],1408,a),P(X[1],1408,b),P(X[0],1408,b)],[0,-1,0]],
+          [".west.bearing",[P(X[0],lo,s0),P(X[0],top,s0),P(X[0],top,s1),P(X[0],lo,s1)],[1,0,0]],
+          [".east.bearing",[P(X[1],lo,s1),P(X[1],top,s1),P(X[1],top,s0),P(X[1],lo,s0)],[-1,0,0]],
+          [".west.return",[P(1856,lo,s0),P(1856,top,s0),P(X[0],top,s0),P(X[0],lo,s0)],[0,0,-1]],
+          [".east.return",[P(X[1],lo,s0),P(X[1],top,s0),P(4672,top,s0),P(4672,lo,s0)],[0,0,-1]],
+        ] as const;
+        for(const [suffix,[v0,v1,v2,v3],n] of faces){
+          const got=geom(built.meshes,f.strip.id+suffix);
+          expect(got).toHaveLength(2);
+          expect(got.flatMap(g=>g.p)).toEqual([v0,v1,v2,v0,v2,v3].flat().map(Math.fround));
+          expect(got.every(g=>g.n.every((q,i)=>close(q,n[i]!)))).toBe(true);
+          for(const {p} of got){
+            change.push(...p);
+            const u=p.slice(3,6).map((v,i)=>v-p[i]!),v=p.slice(6,9).map((v,i)=>v-p[i]!);
+            signedArea+=Math.hypot(u[1]!*v[2]!-u[2]!*v[1]!,u[2]!*v[0]!-u[0]!*v[2]!,u[0]!*v[1]!-u[1]!*v[0]!)/2;
+          }
+        }
+        const hits=l.walls.filter(w=>aftHangarFixtureJoins(f,w.plane,w.p,w.depth));
+        expect(hits).toHaveLength(1);
+        const w=hits[0]!;
+        expect(w.plane.axis).toBe(2);
+        expect(close(w.plane.at,sz(outer))).toBe(true);
+        for(const cap of [[sx(X[0]),-1],[sx(X[1]),1]] as const){
+          const test=(e:{p:number[];n:number[]})=>e.p.every((q,k)=>k%3!==0||close(q,cap[0]))&&close(e.n[0]!,cap[1]);
+          const old=geom(prior.meshes,w.id).filter(test);
+          expect(old).toHaveLength(2);
+          expect(geom(built.meshes,w.id).filter(test)).toHaveLength(0);
+          for(const t of old)oldCaps.add(contactKey(t.p));
+        }
+        const ordinary=geom(prior.meshes,w.id).filter(p=>!oldCaps.has(contactKey(p.p)));
+        expect(geom(built.meshes,w.id)).toEqual(ordinary);
+        const topBearing=(axis:number,x:number,n:number)=>l.walls.filter(w=>w.plane.axis===axis
+          && w.plane.sign===n && close(w.plane.at,sx(x)) && w.p[0]<sz(s0) && w.p[1]>sz(s1)
+          && w.p[2]<sy(lo) && close(w.p[3],sy(top)) && w.p[4]<sy(lo) && close(w.p[5],sy(top)));
+        for(const [x,sign] of [[1856,1],[4672,-1]] as const){
+          const existing=topBearing(0,x,sign);
+          expect(existing).toHaveLength(1);
+          // The entire outer return edge lies on the current envelope
+          // plane, between the original deck and roof, not in midair.
+          const faces=geom(built.meshes,existing[0]!.id).filter(t=>close(t.n[0]!,sign));
+          expect(faces.length).toBeGreaterThan(0);
+          expect(faces.some(t=>t.p.some((value,j)=>j%3===0&&close(value,sx(x))))).toBe(true);
+        }
+        const material=(part:string)=>built.meshes.find(m=>m.surfaces?.some(s=>s.part===f.strip.id+part))!;
+        expect(material(".lens").material).toBe("star-wars:mb2-structure-hangar-strip");
+        expect(material(".west.return").material).toBe("star-wars:mb2-structure-light");
+        expect(material(".east.bearing").emission??0).toBe(0);
+      }
+      expect(signedArea).toBeCloseTo(171.550545418,3);
+      expect(oldCaps.size).toBe(8);
+      const keep=[];
+      for(let j=0;j<prior.contact.length;j+=9){const t=Array.from(prior.contact.slice(j,j+9));if(!oldCaps.has(contactKey(t)))keep.push(...t);}
+      expect(keep.length).toBe(prior.contact.length-72);
+      expect(built.contact).toEqual(Float32Array.from([...keep,...change]));
+    }
+    const proof=await structuralContract(l,far!.meshes,far!.contact,far!.ports,2);
+    for(const [name,n] of [["hangar-aft-bearing",4],["hangar-aft-emissive-return",4],["hangar-aft-lens",2],["hangar-aft-splay",2]] as const)
+      expect(proof.construction.parts.filter(p=>p.type.endsWith("."+name))).toHaveLength(n);
+  });
+
+  it("reuses a quarter-turned one-sided fixture without granting uncovered rib caps", () => {
+    const f=surveyedLayout().hangarAftFixtures![0]!;
+    const test={...f,strip:{...f.strip,id:"structure.hangar-aft-fixture.rotated",at:[0,1,0] as const,yaw:Math.PI/2,
+      length:4,opening:.75,lens:.24,drop:.3},seat:{...f.seat,lowerV:-.6,upperV:1,below:.55,above:.3,backset:.25}};
+    const w=new Structure();
+    aftHangarFixtureModule(w,test);
+    const ports:Profile=[-4,0,1,1.3,1,1.3], plane={axis:0,at:-.375,sign:-1} as const;
+    expect(aftHangarFixtureJoins(test,plane,ports,.11)).toEqual({lowU:[1,1.3],highU:[1,1.3]});
+    for(const [p,o,d] of [[plane,[-3.9,0,1,1.3,1,1.3],.11],[plane,ports,1.5],[{...plane,sign:1},ports,.11],[plane,[-4,0,1,1.35,1,1.3],.11]] as const)
+      expect(aftHangarFixtureJoins(test,p,o,d)).toBeUndefined();
+    expect(w.contact).toHaveLength(12*9);
+    expect(w.draws().flatMap(m=>m.surfaces??[]).map(r=>r.part).some(p=>p.endsWith(".splay.right"))).toBe(false);
+    expect(()=>aftHangarFixtureModule(new Structure(),{...test,seat:{...test.seat,upperV:.11}})).toThrow(/Invalid one-sided hangar bearing/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

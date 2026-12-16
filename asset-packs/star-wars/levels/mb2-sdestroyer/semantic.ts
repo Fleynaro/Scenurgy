@@ -79,6 +79,10 @@ const roles = [
   "hangar-shoulder-mount",
   "hangar-strip-splay",
   "hangar-strip-lens",
+  "hangar-aft-bearing",
+  "hangar-aft-emissive-return",
+  "hangar-aft-lens",
+  "hangar-aft-splay",
   "dock-fascia",
   "dock-splay",
   "light-standard",
@@ -157,6 +161,9 @@ function roleOf(id: string): Role {
       return p.includes("bevel") ? "hangar-shoulder-bevel" : p.includes("mount") ? "hangar-shoulder-mount" : "hangar-shoulder-lip";
     case "hangar-strip":
       return p.includes("lens") ? "hangar-strip-lens" : "hangar-strip-splay";
+    case "hangar-aft-fixture":
+      return p.includes("lens") ? "hangar-aft-lens" : p.includes("bearing")
+        ? "hangar-aft-bearing" : p.includes("return") ? "hangar-aft-emissive-return" : "hangar-aft-splay";
     case "dock-reveal":
       return p.includes("splay") ? "dock-splay" : "dock-fascia";
     case "service-grate":

@@ -18,14 +18,17 @@ export type HangarStrip = Readonly<{
   face: Paint;
 }>;
 
-export function hangarStripModule(w: Structure, o: HangarStrip) {
+export function hangarStripPoint(o:HangarStrip,[u,y,v]:Vec3):Vec3 {
+  const c=Math.cos(o.yaw),s=Math.sin(o.yaw);
+  return [o.at[0]+c*u+s*v,o.at[1]+y,o.at[2]-s*u+c*v];
+}
+
+export function hangarStripModule(w: Structure, o: HangarStrip, profile:"both"|"left-only"="both") {
   const { at, yaw, length, opening, lens, drop } = o;
   if (![...at, yaw, length, opening, lens, drop].every(Number.isFinite) ||
       !(length > 0 && opening > lens && lens > 0 && drop > 0))
     throw new RangeError("Invalid hangar strip section");
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  const p = (u: number, y: number, v: number): Vec3 =>
-    [at[0] + c * u + s * v, at[1] + y, at[2] - s * u + c * v];
+  const p = (u:number,y:number,v:number) => hangarStripPoint(o,[u,y,v]);
   const quad = (suffix: string, paint: Paint, a: Vec3, b: Vec3, c: Vec3, d: Vec3) => {
     const id = o.id + "." + suffix;
     w.stockFace(id, paint, a, b, c);
@@ -36,13 +39,12 @@ export function hangarStripModule(w: Structure, o: HangarStrip) {
   const right0 = p(0, -drop, window), right1 = p(length, -drop, window);
   // Matching corners share exact vertices instead of separate inset slabs.
   quad("splay.left", o.surround, p(0, 0, -aperture), p(length, 0, -aperture), left1, left0);
-  quad("splay.right", o.surround, right0, right1, p(length, 0, aperture), p(0, 0, aperture));
+  if(profile==="both")quad("splay.right", o.surround, right0, right1, p(length, 0, aperture), p(0, 0, aperture));
   quad("lens", o.face, left0, left1, right1, right0);
 }
 
-/** Only the two-sided source sections physically fitted to the visible
- * west and central roof ribs. The two positive-Z aft fittings have a
- * different section; do not extend this assembly to either of them. */
+/** The continuous two-sided roof bays. One-sided light and end-bearing
+ * assemblies are resolved separately in hangar-aft-fixture.ts. */
 export function measuredHangarStrips(scale: number, origin: Vec3): readonly HangarStrip[] {
   const m = (n: number) => n * scale;
   return ([
