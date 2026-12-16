@@ -129,10 +129,6 @@ export function directTraffic(
     if (!arm) throw Error("Missing radial leg");
     const priority = i === through || opposing[i] === through;
     const angle = yaw + arm.angle;
-    // Approaching traffic travels against the outward local +Z vector,
-    // so its right kerb is local -X. The flange stays entirely on the
-    // sidewalk and outside the painted zebra's transverse walking line.
-    const pin = offset(at, angle, -arm.width / 2 + 0.18, arm.distance - 0.34);
     const symbol = major
       ? priority
         ? "priority"
@@ -140,11 +136,23 @@ export function directTraffic(
       : !priority && links.length === 3
         ? "yield"
         : "crosswalk";
-    const bank = stagger?.banks[i];
-    // With the approach viewed outwards, an incoming driver's right kerb
-    // is this arm's left bank. Do not drop the flange onto a missing bank
-    // and do not paint a zebra whose other end is an unwalkable shoulder.
-    if (!stagger || (bank?.walkLeft ?? 0) >= 0.5)
+    // A one-sided local street can lead to the hub without being a
+    // pedestrian crossing. Match the native lowered-kerb minimum at BOTH
+    // ends. Unsurveyed approaches here are >= 8.8 m with two >= 1.4 m walks.
+    const bank = stagger?.banks[i] ?? (link.walks && allocate(link, context));
+    const left = bank?.walkLeft ?? 0, right = bank?.walkRight ?? 0;
+    const crossing = (!stagger || i === stagger.minor) &&
+      (!bank || Math.min(left, right) >= 1.25);
+    // Incoming drivers travel against the outward +Z axis. Prefer their
+    // right kerb (-X); the same priority/signal may use the other surveyed
+    // walk, not a floating base over asphalt. Keep the 0.5 m support rule
+    // and the stricter incoming-only survey at the acute corner of a skew T.
+    const incoming = !bank || left >= 0.5;
+    const opposite = !stagger && right >= 0.5;
+    if ((incoming || opposite) && (symbol !== "crosswalk" || crossing)) {
+      // Inset the base 18 cm from the outer edge, 34 cm inside the socket.
+      // Moving it across the street never reverses the driver's sight line.
+      const pin = offset(at, angle, (incoming ? -1 : 1) * (arm.width / 2 - 0.18), arm.distance - 0.34);
       posts.push({
         id: address(piece.id, "indication", link.to),
         at: { ...pin, y: at.y + 0.15 + (grade?.at(pin) ?? 0) },
@@ -153,12 +161,8 @@ export function directTraffic(
         ...(symbol === "crosswalk" && (opposing[i] ?? -1) >= 0 && i > (opposing[i] ?? i) && { mirror: true as const }),
         params: signal ? { phase: priority ? "green" : "red", direction: "all" } : { symbol },
       });
-    // Match the native dropped-kerb eligibility; a 1.2 m bank would
-    // otherwise receive paint but still present the full kerb at road level.
-    if (stagger &&
-        (i !== stagger.minor || (bank?.walkLeft ?? 0) < 1.25 || (bank?.walkRight ?? 0) < 1.25))
-      return link;
-    return { ...link, crossing: true as const };
+    }
+    return crossing ? { ...link, crossing: true as const } : link;
   });
   const hasCrossing = amended.some((link) => link.crossing);
   if (!posts.length && !hasCrossing) return;

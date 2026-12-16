@@ -253,6 +253,14 @@ route projection owns the zebra. A sign faces the incoming driver; no post is
 placed in the crossing. Skip ramps, flyovers, skew forks, and medieval streets.
 These are initial signal states, not a running traffic clock.
 
+For ordinary T and four-arm junctions, test each signed approach separately.
+An automatic zebra and its pedestrian indication need **two** walking banks
+of at least 1.25 m, the native landing threshold. A one-sided street keeps
+its continuous raised walk. Priority, yield and signal posts still face
+incoming traffic, using the opposite walk if only it has 0.5 m of support.
+No pavement is added to hold a sign. Both regional styles use this rule;
+paired approaches and unsigned sections keep their original treatment.
+
 A constrained **staggered T** keeps its ordinary surveyed three-arm
 paving. On Russian and American level streets, a 60–75° local feeder
 on a nearly straight, matched four-lane pair may have its zebra on the
