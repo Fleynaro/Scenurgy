@@ -85,7 +85,7 @@ function forecourt(r: ResolveRequest) {
     (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
         !(court && (k === "garden" || k === "axes" || k === "span" || k === "rear" ||
-          k === "walkLeft" || k === "walkRight" || k === "frontWalk")) &&
+          k === "walkLeft" || k === "walkRight" || k === "frontWalk" || k === "restSide")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk" || k === "gardenEnd")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     )) ||
@@ -243,7 +243,9 @@ function forecourt(r: ResolveRequest) {
     );
   }
   if (court) {
-    const { span, rear, walkLeft, walkRight, frontWalk } = r.params ?? {};
+    const { span, rear, walkLeft, walkRight, frontWalk, restSide } = r.params ?? {};
+    if (restSide !== undefined && (frontWalk === undefined || (restSide !== 1 && restSide !== -1)))
+      return rejection(r, "conflict", "A rest bay requires an outer side of a signed footway");
     if (frontWalk !== undefined && (typeof frontWalk !== "number" ||
         typeof walkLeft !== "number" || typeof walkRight !== "number" ||
         r.context?.region !== "russia" || (r.context.era !== undefined && r.context.era !== "modern")))
@@ -254,8 +256,8 @@ function forecourt(r: ResolveRequest) {
     if ((span !== undefined || rear !== undefined) &&
         (typeof span !== "number" || typeof rear !== "number"))
       return rejection(r, "conflict", "Panel support needs both width and rear offset");
-    const trim = typeof span === "number" && typeof rear === "number"
-      ? { span, rear, ...(typeof frontWalk === "number" && { frontWalk }), ...(typeof walkLeft === "number" && typeof walkRight === "number" &&
+    const trim: Parameters<typeof panelTiles>[5] = typeof span === "number" && typeof rear === "number"
+      ? { span, rear, ...(typeof restSide === "number" && { restSide }), ...(typeof frontWalk === "number" && { frontWalk }), ...(typeof walkLeft === "number" && typeof walkRight === "number" &&
           { walkLeft, walkRight }) } : undefined;
     const tiles = typeof axes === "number" && typeof setback === "number"
       ? panelTiles(width, depth, pull, setback, axes, trim) : undefined;
@@ -274,6 +276,7 @@ function forecourt(r: ResolveRequest) {
           : tile.use === "grass"
           ? local ? courtTurf(snow, false)
           : [0.28 + 0.09 * wear + 0.48 * snow, 0.44 - 0.04 * wear + 0.45 * snow, 0.22 + 0.68 * snow]
+          : tile.use === "rest" ? [0.49, 0.465, 0.425]
           : tile.use === "kerb" ? [0.48, 0.49, 0.49]
           : tile.use === "asphalt" ? [grit, grit + 0.004, grit + 0.01]
           : tile.use === "walk" ? [0.56, 0.56, 0.53] : [0.51, 0.51, 0.5];

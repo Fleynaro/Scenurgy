@@ -121,7 +121,9 @@ function inspect(map: VectorMap, rows: readonly Instance[], at: XZ, lod: Lod) {
       recovered += (Math.max(...a) - Math.min(...a)) * (Math.max(...b) - Math.min(...b));
   }
   expect(recovered).toBeGreaterThan(1);
-  expect(recovered).toBeCloseTo((right - left - Number(b.sections) * 2.4) *
+  const layBy = p.restSide ? 3.5 * 1.95 : 0;
+  expect(pad.meshes.filter(m => m.part.startsWith("rest"))).toHaveLength(layBy ? 1 : 0);
+  expect(recovered + layBy).toBeCloseTo((right - left - Number(b.sections) * 2.4) *
     (Number(p.depth) / 2 - start - publicWidth), 3);
   console.log("TerraceVerge", JSON.stringify({ id: pad.id, lod, publicWidth, recovered }));
   const runs = Math.ceil((right - left) / 0.12);

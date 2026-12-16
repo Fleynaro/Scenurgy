@@ -73,9 +73,13 @@ export function panelCourt(lot: Parcel, r: ResolveRequest, seed: number, step: n
   return { paving, furniture };
 }
 
+// Compact lay-by at an *outer* stair only. The 60 cm grass shoulder
+// and the 1.15 m open strip ahead are not part of the clear public walk.
+export const restBay = { width: 3.5, depth: 1.95, wing: 4.1, release: 3.1, half } as const;
+
 type Course = {
   id: string; width: number; depth: number; x: number; z: number;
-  use: "pad" | "walk" | "grass" | "kerb" | "asphalt";
+  use: "pad" | "walk" | "grass" | "kerb" | "asphalt" | "rest";
   entrySpur?: true;
 };
 
@@ -87,7 +91,7 @@ type Course = {
  * itself is cut at each real stair, never placed over a continuous decal. */
 export function panelTiles(
   width: number, depth: number, apron: number, garden: number, axes: number,
-  trim?: { span: number; rear: number; walkLeft?: number; walkRight?: number; frontWalk?: number },
+  trim?: { span: number; rear: number; walkLeft?: number; walkRight?: number; frontWalk?: number; restSide?: -1 | 1 },
 ) {
   const plan = bays(width, axes);
   const { span, rear } = trim ?? { span: width, rear: 0 };
@@ -106,6 +110,10 @@ export function panelTiles(
   const reach = trim?.frontWalk;
   if (reach !== undefined && (trim?.walkLeft === undefined || trim.walkRight === undefined ||
       !Number.isFinite(reach) || reach < clearWalk || reach > apron + shoulder - 0.95)) return;
+  const side = trim?.restSide;
+  if (side !== undefined && (reach === undefined || (side !== 1 && side !== -1) ||
+      (side > 0 ? rightEdge : leftEdge) - axes - half < restBay.wing ||
+      apron + shoulder - reach < restBay.release)) return;
   const row: Course[] = [];
   const front = depth / 2 - apron;
   const toe = front - garden, lane = front - shoulder, walk = front + clearWalk;
@@ -129,7 +137,14 @@ export function panelTiles(
       // Both stair bays fit inside the trimmed ends (validated above).
       // Only the outer lawns can narrow at a signed junction return.
       const a = Math.max(left, -leftEdge), b = Math.min(right, rightEdge);
-      add(entrance ? "walk" : "grass", a, b, lane, join, entrance || undefined);
+      if (side && !entrance && (side > 0 ? right === width / 2 : left === -width / 2)) {
+        // The spur and the new side turn meet for their full 1.95 m;
+        // no second slab, step, rim or blind pathway lies on top.
+        const start = side > 0 ? a : b - restBay.width, end = start + restBay.width;
+        add("rest", start, end, lane, lane + restBay.depth);
+        add("grass", start, end, lane + restBay.depth, join);
+        add("grass", side > 0 ? end : a, side > 0 ? b : start, lane, join);
+      } else add(entrance ? "walk" : "grass", a, b, lane, join, entrance || undefined);
     }
     add("walk", -leftEdge, rightEdge, join, depth / 2);
     return row;

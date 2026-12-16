@@ -486,3 +486,25 @@ original paved layout. This rule does not repurpose a driving lane, change
 a private gate or alter an ordinary flat panel court. [Contact tests](../../../tests/integration/vector/russian-panel-grade.test.ts)
 sample both edges of each spur and the public join against the actual
 road or junction, including an adjacent page owner.
+
+### Rest turns beside a surveyed apartment entrance
+
+[The landing rule](landing-rest.ts) nominates at most one middle address
+per side of a block before clipping by page. A rejected address stays
+empty. In particular, an authored park path network, zero plant cover,
+a mixed-style boundary cutting the bay, a direct land reservation,
+or insufficient sightline/grade can leave a whole row without a bench.
+
+A free width of at least 4.10 m **beside** the outer stair path and a
+released depth of at least 3.10 m are required. The actual occupied turn
+measures only 3.50 × 1.95 m. It replaces a corner of the lower verge;
+the full 2.40 m entrance route, public walk and upstream tree socket
+stay in place. A continuous wood seat and sometimes a separate bin
+share the native paving plane. The seat faces the public walk, not the
+nearest window. The front strip stays planted rather than extending the
+turn out to the street. Neither a vehicle bay nor an extra door is implied.
+
+[Native contact tests](../../../tests/integration/vector/russian-terrace-rest.test.ts)
+check the real foot and access triangles at three LODs, not the nominal
+seat box. A seat may have a different **page** owner than the terrace;
+its stable address remains the same.

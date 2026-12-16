@@ -5,6 +5,7 @@ import type { Parcel } from "./frontage";
 import { corners, offset, distance, relative } from "./metric";
 import { directTraffic } from "./traffic";
 import type { RoadPiece } from "./types";
+import { landingRest } from "./landing-rest";
 import { terraceTree } from "./terrace-tree";
 import { panelTiles, shoulder } from "./panel";
 import { clearWalk, type Slot } from "./pockets";
@@ -126,7 +127,9 @@ export function panelTerrace(lot: Parcel, input: PageInput, surface: Surface, ri
   // This pedestrian frontage has no vehicular kerb cut. Preserve the
   // common signed lip even on the wider avenue; return only surplus
   // asphalt-like shoulders to grass. Keep the tree on its original bed.
-  const verge = plantedEdge ? { frontWalk: clearWalk + (lot.roadWidth > 10 ? 0.45 : 0) } : {};
+  const frontWalk = clearWalk + (lot.roadWidth > 10 ? 0.45 : 0);
+  const rest = plantedEdge && landingRest(lot, input, bench, axes, ends, frontWalk);
+  const verge = plantedEdge ? { frontWalk, ...(rest && { restSide: rest.side }) } : {};
   const terraceCourt: Slot[] = [
     { id, at, width, depth, options: [building], y: bench.deck },
     { id: id + ":terrace", at: center, width: span, depth: depth + apron,
@@ -136,5 +139,6 @@ export function panelTerrace(lot: Parcel, input: PageInput, surface: Surface, ri
   ];
   const tree = terraceTree(lot, input, bench, tiles, apron);
   if (tree) terraceCourt.push(tree);
+  if (rest) terraceCourt.push(...rest.slots);
   return { ...lot, bench, terraceCourt };
 }
