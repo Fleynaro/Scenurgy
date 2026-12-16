@@ -277,6 +277,28 @@ const staggeredMarket: VectorMap["features"] = [
   ]),
 ];
 
+// A deliberate service reserve outside the housing contour, at the far end
+// of the drawn streetcar line. Edit the zone to Mixed to remove only the yard.
+const tramServiceYard = plan(1467, { density: 0.78, urbanRelief: 0 }, [
+  area("Depot-banks", "city", [
+    [-742, -653], [-171, -726], [679, -661], [774, 132], [519, 714], [-614, 758],
+  ]),
+  { id: "Meander", kind: "line", role: "river", width: 49, points: points([
+    [-390, -900], [-234, -486], [-104, -287], [125, 331], [290, 610], [458, 926],
+  ]) },
+  { id: "Quayside-line", kind: "line", role: "tram", width: 12, points: points([
+    [-550, -280], [-185, -217], [227, -153], [881, -105],
+  ]) },
+  // Authored ground preparation for a transport campus, not another town:
+  // a zero-density settlement supplies its existing bed without any infill.
+  area("Service-ground", "settlement", [
+    [838, -177], [1036, -164], [1033, -19], [840, -33],
+  ], { density: 0, urbanRelief: 0 }),
+  area("East-service-yard", "context", [
+    [853, -156], [1007, -147], [1007, -38], [853, -51],
+  ], { landUse: "service" }),
+  road("Workshop-access", 9, [[851, -156], [1005, -146]]),
+]);
 export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
   [
     {
@@ -382,4 +404,5 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
         ], { density: 0.42, urbanRelief: 1 }),
       ]),
     },
+    { name: "Russian city · Tram service yard", map: tramServiceYard },
   ];

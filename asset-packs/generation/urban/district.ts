@@ -24,7 +24,7 @@ import { townGrain, type TownGrain } from "../core/town-grain";
 import { clearsStreet, strokes } from "./strokes";
 import { station, trim } from "./junction";
 
-type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand">;
+type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand" | "landUseCovers">;
 export type SurveyInput = SurveyWindow & {
   readonly contextAt?: PageInput["contextAt"];
   /** Look up ground and source vectors at the owner's page. Never a generated

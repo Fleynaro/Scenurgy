@@ -235,3 +235,26 @@ across a drawn river. It does not attach tracks to every generated bridge.
   diagonal channel and a curved reach, checking station distances, opposing
   bank service, four continuous head offsets and LOD geometry. Negative
   maps keep the lakes, reserves and unsupported spans free of invented links.
+
+### Opt-in service yard at an authored tram terminus
+
+In the Editor preset **Russian city · Tram service yard**, an ordinary
+authored tram crosses the river. Its last end meets an explicitly painted
+**Context** area with Land use **Service**, outside the housing contour.
+Industrial land may host the same stock when the full reserve fits. The
+independent Workshop-access road is not a tram turnout. This drawing also
+authors a separate zero-density Settlement apron to grade the undeveloped
+grounds without adding houses or default streets. Land-use paint itself
+never flattens hills. An existing naturally flat site needs no extra apron.
+
+A flat drawn end with exactly one real approach may continue for 31 m on a
+same-width **rail-only** lead. The planner certifies the yard, a 10 m buffer
+around the shed, the whole lead, the complete dry bank and the absence of any
+other street or reserved structure. The additional lead is not a boarding stop
+or a motor road, and the original public roadway, its lane widths, the river
+bridge and its rail gauge are not rebuilt. The scope is one authored terminus,
+not automatic industrial-city routing. Painting the area Mixed, painting a
+Residential notch across the approaches, or connecting a motor road to the
+same terminal leaves the existing authored route alone and omits the depot.
+A district that actually adds a motor outlet consequently does not become a
+depot just because its tag says Service.

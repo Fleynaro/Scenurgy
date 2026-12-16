@@ -1,4 +1,5 @@
 import type { Bounds, Issue, XZ, Surface } from "../contracts";
+import { authoredDepots } from "./authored-depot";
 import { services } from "./service";
 import type { District, Run, SurveyInput } from "./district";
 import { distance, hits, interpolate } from "./metric";
@@ -75,6 +76,18 @@ export function tramPlan(
   const count = new Map<string, number>();
   const keyOf = (p: XZ, service: string) => service + "@" + station(p);
   const automatic = new Map<string, Approach>();
+  const acceptedAuthored = authoredDepots(input, surface, runs).filter(site => {
+    const anchor = authored.get(site.line)?.get(station(site.siding.a));
+    if (!anchor || !hits(area, site.siding)) return false;
+    const lead = site.siding;
+    automatic.set(lead.id, {
+      ...anchor,
+      garage: true,
+      start: anchor.length,
+      length: anchor.length + distance(lead.a, lead.b),
+    });
+    return true;
+  });
   const routes = services(input, surface, towns);
   for (const service of routes) {
     let start = 0;
@@ -109,7 +122,10 @@ export function tramPlan(
       start += metres;
     }
   }
-  const depots = routes.flatMap((s) => (s.depot && hits(area, s.depot.siding) ? [s.depot] : []));
+  const depots = [
+    ...acceptedAuthored,
+    ...routes.flatMap((s) => (s.depot && hits(area, s.depot.siding) ? [s.depot] : [])),
+  ];
   const spans = routes.flatMap((s) => (s.bridge && hits(area, s.bridge) ? [s.bridge] : []));
   for (const run of [...runs, ...depots.map((d) => d.siding), ...spans]) {
     const base = run.baseline;
