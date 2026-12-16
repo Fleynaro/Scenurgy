@@ -34,6 +34,8 @@ export { survey, thresholds, liftTable, glazedRows, smallerLights, datum } from 
 export { facade, platform } from "./registers";
 export { portal } from "./portal";
 export { cupola, hipRoof, garden, landmarks } from "./landmarks";
+export { soffit, pavilion } from "./vaults";
+export { sentinel } from "./statuary";
 export { lay, raise, climb, install } from "./courses";
 export {
   districts,

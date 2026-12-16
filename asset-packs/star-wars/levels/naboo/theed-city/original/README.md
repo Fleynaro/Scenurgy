@@ -73,3 +73,26 @@ from outside the engine. A district boundary does not clip shared walls.
 - Open-gate clearance scans use actual contact triangles. Approximate
   visibility from one side of a gate, a socket pair, or a projected pavement
   match must never be reported as a full game traversal.
+
+## Fine silhouette pass
+
+Material resolution and mesh detail are independent. Select **Near**
+and **High** or **Ultra** geometry in Models to examine:
+
+- [Pavilion linings](vaults.ts). Each of the two eight-sided rotundas has
+  alternating wide axial and narrow diagonal openings. Elliptical soffits
+  spring from the upper masonry with separate bevels and two visible returns.
+  The original step-cut supports, doorway clearance and pier positions stay
+  fixed at all levels. The standalone soffit uses local dimensions in metres.
+- [Bronze sculpture](statuary.ts). The guard material groups in the reference
+  mark nine ornamental stations. The robe, folded sleeves and cowl are new
+  fluted profile sweeps with analytic station tangents, not extracted statues.
+  The two flanks of a bridge look towards one another.
+- The [dome](landmarks.ts), lamps, marble columns, [weirs](dressing.ts)
+  and clipped greenery. Curvature controls the silhouette, the stock response
+  still depends on the live lighting and chosen material quality. A separate
+  collision sampling count applies to the column and fountain supports.
+
+For numerical comparisons, keep the scale and near/far choice fixed, and
+pin the camera. Changing the sky phase, LOD and geometry budget together
+obscures the source of silhouette changes.

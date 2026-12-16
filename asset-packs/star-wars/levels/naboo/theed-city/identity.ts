@@ -51,6 +51,7 @@ const roles = [
   "seam",
   "spire",
   "finial",
+  "statuary",
   "reveal",
   "crossbar",
   "pane",

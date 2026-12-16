@@ -137,6 +137,15 @@ export function cheek(
     [f.p(0, 0, z), f.p(run, 0, z), f.p(run, b, z), f.p(0, a, z)] as const;
   k.prism(id, "stringer", "wall", section(-depth), section(0), true);
   if (k.c.lod === 2) return;
+  if (!k.c.lod && k.detail > 1) {
+    // The reference stair has short stepped brick returns on the very
+    // same plane as the continuous stringer. Dress the two cheeks just
+    // inside the coping overhang, leaving the structural section alone.
+    const skin = Math.min(0.016, depth * 0.08);
+    const [a0, b0, c0, d0] = section(-depth - skin);
+    k.face(id + ".outer", "flank", "wall", d0, c0, b0, a0);
+    k.face(id + ".inner", "flank", "wall", ...section(skin));
+  }
   const fascia = (z: number) =>
     [f.p(0, a - 0.08, z), f.p(run, b - 0.08, z), f.p(run, b, z), f.p(0, a, z)] as const;
   k.prism(id + ".cap", "coping", "rib", fascia(-depth - 0.025), fascia(0.025));

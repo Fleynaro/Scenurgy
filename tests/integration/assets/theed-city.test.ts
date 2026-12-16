@@ -314,3 +314,30 @@ it("keeps active hill supports, surveyed hall closure and live mineral response"
   expect(clear.model.meshes.every((m) => !m.surfaceMap)).toBe(true);
   expect(clear.construction.colliders).toEqual(r.construction.colliders);
 }, 12000);
+
+it("rounds the Near court without changing controls or the mobile collision cage", async () => {
+  const a = await buildOriginal({ lod: 2 }, "eco");
+  expect(a.facts.Triangles).toBe(142650);
+  for (const q of ["high", "ultra"] as const) {
+    const b = await buildOriginal({ lod: 0 }, q);
+    expect(b.construction.colliders).toEqual(a.construction.colliders);
+    expect(b.plan.sockets).toEqual(a.plan.sockets);
+    expect(b.model.meshes).toHaveLength(16);
+    const parts = b.construction.parts.map((v) => String(v.id));
+    expect(parts.filter((n) => n.endsWith(".soffit") && n.startsWith("basins.drum"))).toHaveLength(
+      16,
+    );
+    expect(parts.filter((n) => n.includes(".obelisk") && n.endsWith(".hood"))).toHaveLength(9);
+    console.log("Registered refined", q, b.facts);
+    if (q === "ultra") await assertValid(b);
+  }
+}, 20000);
+
+it("checks the map budget even at both physical scales with every moving panel", async () => {
+  for (const units of [30, 56]) {
+    const a = await buildOriginal({ units, relief: 5, projection: 0.45, grit: 0 }, "ultra");
+    console.log("Registered extreme", units, a.facts);
+    expect(a.facts.Triangles).toBeLessThanOrEqual(budget.maxTriangles);
+    expect(a.model.mechanisms?.controls).toHaveLength(15);
+  }
+}, 12000);

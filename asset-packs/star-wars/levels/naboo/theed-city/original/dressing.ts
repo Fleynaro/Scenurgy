@@ -80,6 +80,7 @@ export function terminals(k: Mason, c: OriginalControls) {
 /** A compact colonnade stock. Its drum, taper and astragal share a
  * support envelope; extra collars are decoration only. */
 export function colonnette(k: Mason, f: Jig, id: string, r: number, h: number) {
+  const fine = !k.c.lod && k.detail > 1;
   k.lathe(
     f,
     id + ".body",
@@ -95,6 +96,7 @@ export function colonnette(k: Mason, f: Jig, id: string, r: number, h: number) {
     ],
     8,
     true,
+    fine ? (k.detail > 1.6 ? 16 : 12) : undefined,
   );
   if (k.c.lod !== 2)
     for (const [j, y] of [0.11, 0.84].entries())
@@ -108,19 +110,38 @@ export function colonnette(k: Mason, f: Jig, id: string, r: number, h: number) {
           [h * (y + 0.025), r * 1.02],
         ],
         Math.max(8, k.count >> 1),
+        false,
+        fine ? (k.detail > 1.6 ? 16 : 12) : undefined,
       );
 }
 /** Five low plumes and a continuous falling veil. The crests depend on
  * the measured span. Foam is material, not baked brightness. */
 export function spring(k: Mason, f: Jig, id: string, r: number, h: number) {
+  const fine = !k.c.lod && k.detail > 1;
   const n = k.c.lod === 2 ? 10 : k.count * 2;
+  // The true surface is a five-lobed paraboloid. Both the falling
+  // derivative and the derivative of the crest affect its live highlight.
+  const normal = (j: number, a: number) => {
+    const t = (tau * (j % n)) / n,
+      phi = t - f.yaw,
+      s = 1 + 0.035 * Math.cos(5 * t);
+    const radial = 2 * h * a;
+    const tangent = (0.175 * radial * a * Math.sin(5 * t)) / (a * s + 0.022);
+    const y = r * s,
+      L = Math.hypot(radial, tangent, y);
+    return [
+      (radial * Math.cos(phi) - tangent * Math.sin(phi)) / L,
+      y / L,
+      (radial * Math.sin(phi) + tangent * Math.cos(phi)) / L,
+    ] as const;
+  };
   for (let i = 0; i < n; i++) {
     const sample = (j: number, a: number) => {
       const t = (tau * (j % n)) / n;
       const d = r * (a * (1 + 0.035 * Math.cos(t * 5)) + 0.022);
       return f.p(d * Math.cos(t), h * (1 - a * a), d * Math.sin(t));
     };
-    const rows = k.c.lod === 2 ? 2 : 6;
+    const rows = k.c.lod === 2 ? 2 : fine ? 8 : 6;
     for (let j = 0; j < rows; j++) {
       const s = j / rows,
         e = (j + 1) / rows;
@@ -132,6 +153,8 @@ export function spring(k: Mason, f: Jig, id: string, r: number, h: number) {
         sample(i + 1, s),
         sample(i + 1, e),
         sample(i, e),
+        false,
+        fine ? [normal(i, s), normal(i + 1, s), normal(i + 1, e), normal(i, e)] : undefined,
       );
     }
   }
@@ -148,5 +171,6 @@ export function spring(k: Mason, f: Jig, id: string, r: number, h: number) {
     ],
     12,
     true,
+    fine ? (k.detail > 1.6 ? 20 : 16) : undefined,
   );
 }

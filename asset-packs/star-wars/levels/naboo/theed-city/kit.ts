@@ -238,7 +238,8 @@ export class Mason<P extends Architecture = Architecture> {
     this.prism(name, role, paint, at(z0), at(z1), solid);
   }
   /** Surface of revolution about +Y. Adjacent rings share their sampled
-   * endpoints, not separate caps. Blind bores are not empty boxes. */
+   * endpoints, not separate caps. A refined preview can turn more flutes
+   * than the collision cage; the cage stays byte-identical at every LOD. */
   lathe(
     f: Jig,
     name: string,
@@ -247,48 +248,57 @@ export class Mason<P extends Architecture = Architecture> {
     profile: readonly (readonly [number, number])[],
     n = this.count,
     solid = false,
+    refinement?: number,
   ) {
     const start = profile.at(0),
       end = profile.at(-1);
     if (!start || !end || profile.length < 2) throw RangeError("Missing profile");
-    for (let i = 0; i < n; i++) {
-      const point = (j: number, [y, r]: readonly [number, number]) =>
-        f.p(r * Math.cos(((j % n) * tau) / n), y, r * Math.sin(((j % n) * tau) / n));
-      let previous = start;
-      for (const next of profile.slice(1)) {
-        this.face(
-          name,
-          role,
-          paint,
-          point(i, previous),
-          point(i, next),
-          point(i + 1, next),
-          point(i + 1, previous),
-          solid,
-        );
-        previous = next;
+    const smooth = refinement !== undefined;
+    const emit = (segments: number, cage: boolean) => {
+      const angles = Array.from({ length: segments }, (_, i) => (i * tau) / segments);
+      const point = (j: number, [y, r]: readonly [number, number]) => {
+        const t = Number(angles[j % segments]);
+        return f.p(r * Math.cos(t), y, r * Math.sin(t));
+      };
+      const band = (a: Vec3, b: Vec3, c: Vec3, d?: Vec3, lighting?: Quad) => {
+        if (cage) {
+          this.contacts.push(...a, ...b, ...c);
+          if (d) this.contacts.push(...a, ...c, ...d);
+        } else this.face(name, role, paint, a, b, c, d, solid && !smooth, lighting);
+      };
+      for (let i = 0; i < segments; i++) {
+        let previous = start;
+        for (const next of profile.slice(1)) {
+          // The projected flank normal is (dy, -dr). Rotate it to the
+          // meridian, but never average across a moulding or a flat cap.
+          let lighting: Quad | undefined;
+          if (smooth && !cage) {
+            const dy = next[0] - previous[0],
+              dr = next[1] - previous[1],
+              inv = 1 / Math.hypot(dy, dr);
+            const normal = (j: number): Vec3 => {
+              const t = Number(angles[j % segments]) - f.yaw;
+              return [dy * inv * Math.cos(t), -dr * inv, dy * inv * Math.sin(t)];
+            };
+            const a = normal(i),
+              b = normal(i + 1);
+            lighting = [a, a, b, b];
+          }
+          band(
+            point(i, previous),
+            point(i, next),
+            point(i + 1, next),
+            point(i + 1, previous),
+            lighting,
+          );
+          previous = next;
+        }
+        band(f.p(0, start[0], 0), point(i, start), point(i + 1, start));
+        band(f.p(0, end[0], 0), point(i + 1, end), point(i, end));
       }
-      this.face(
-        name,
-        role,
-        paint,
-        f.p(0, start[0], 0),
-        point(i, start),
-        point(i + 1, start),
-        undefined,
-        solid,
-      );
-      this.face(
-        name,
-        role,
-        paint,
-        f.p(0, end[0], 0),
-        point(i + 1, end),
-        point(i, end),
-        undefined,
-        solid,
-      );
-    }
+    };
+    if (solid && smooth) emit(n, true);
+    emit(refinement ?? n, false);
   }
   /** Buffers belong only to this request. No mutable atlas, no remote I/O.
    * Occupancy excludes light, cloth, water and the movable leaves. */
@@ -362,7 +372,7 @@ export class Mason<P extends Architecture = Architecture> {
       bytes > budget.maxBytes ||
       this.parts.length + this.slots.length + ports.length > budget.maxRecords
     )
-      throw RangeError("Theed budget exhausted");
+      throw RangeError("Theed budget exhausted: " + triangles + " triangles, " + bytes + " bytes");
     const facts = {
       LOD: this.c.lod,
       Modules: this.plan.pieces.length,

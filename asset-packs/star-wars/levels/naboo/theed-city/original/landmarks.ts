@@ -2,6 +2,8 @@ import { survey, datum } from "./survey";
 import type { OriginalControls } from "./controls";
 import { Jig, tau, type Mason } from "../kit";
 import { colonnette, spring } from "./dressing";
+import { sentinel } from "./statuary";
+import { pavilion } from "./vaults";
 import { variation } from "../controls";
 import type { District, Landmarks, Feature } from "./schema";
 
@@ -16,9 +18,35 @@ export function cupola(
   h: number,
   d: number,
   lantern: boolean,
+  sourceWidth = Math.max(w, d) * datum.units,
 ) {
-  const seg = Math.max(8, Math.ceil((k.c.lod ? 8 * k.detail : 14 + 9 * k.detail) / 2) * 2);
-  const bands = k.c.lod === 2 ? 3 : k.c.lod === 1 ? 4 : Math.max(5, Math.round(6 * k.detail));
+  // Increase silhouette samples, not the apparent number of metal
+  // panels. A doubled mesh density must not halve the standing seams.
+  const refine = !k.c.lod && k.detail > 1;
+  const tier = k.detail > 1.6;
+  const large = sourceWidth >= 800;
+  const seg = refine
+    ? tier
+      ? large
+        ? 48
+        : 36
+      : large
+        ? 36
+        : 32
+    : Math.max(8, Math.ceil((k.c.lod ? 8 * k.detail : 14 + 9 * k.detail) / 2) * 2);
+  const bands = refine
+    ? tier
+      ? large
+        ? 12
+        : 10
+      : large
+        ? 10
+        : 9
+    : k.c.lod === 2
+      ? 3
+      : k.c.lod === 1
+        ? 4
+        : Math.max(5, Math.round(6 * k.detail));
   const node = (j: number, t: number, e = 0) => {
     const a = (tau * (j % seg)) / seg,
       b = 1.45 * t,
@@ -56,7 +84,7 @@ export function cupola(
         false,
         [normal(i, a), normal(i, b), normal(i + 1, b), normal(i + 1, a)],
       );
-      if (!k.c.lod && i % 2 === 0 && w > 6) {
+      if (!k.c.lod && i % (refine ? 4 : 2) === 0 && w > 6) {
         const delta = (0.014 * seg) / Math.max(w, d);
         k.face(
           id + ".seam",
@@ -98,6 +126,8 @@ export function cupola(
         [h + 1.04, 0.018],
       ],
       8,
+      false,
+      refine ? (tier ? 12 : 10) : undefined,
     );
   }
 }
@@ -131,6 +161,7 @@ export function garden(
   tree: boolean,
   seed: number,
 ) {
+  const refined = !k.c.lod && k.detail > 1;
   const r = Math.max(0.24, Math.max(w, d) * 0.48),
     base = tree ? h * 0.48 : 0;
   if (tree)
@@ -144,6 +175,8 @@ export function garden(
         [h * 0.58, 0.057 * r],
       ],
       6,
+      false,
+      refined ? 8 : undefined,
     );
   k.lathe(
     f,
@@ -156,6 +189,8 @@ export function garden(
       [h, 0.14 * r],
     ],
     k.c.lod === 2 ? 5 : 8,
+    false,
+    refined ? 10 : undefined,
   );
   if (!k.c.lod)
     for (let j = 0; j < 5; j++) {
@@ -176,12 +211,16 @@ export function garden(
           [(h - base) * 0.55, 0.052],
         ],
         5,
+        false,
+        refined ? 5 : undefined,
       );
     }
 }
 /** Low-triangle civic ornaments. Position and extent belong to the
  * survey, the manufacturing profile belongs to this independent kit. */
 export function landmarks(k: Mason, c: OriginalControls, district: District, data: Landmarks) {
+  const refine = !k.c.lod && k.detail > 1;
+  const full = k.detail > 1.6;
   const g = data[district];
   if (!g) return;
   for (const tag of Object.keys(g) as Feature[]) {
@@ -195,7 +234,9 @@ export function landmarks(k: Mason, c: OriginalControls, district: District, dat
         id = district + "." + tag + j;
       switch (tag) {
         case "drum":
-          cupola(k, f, id, w, h * c.dome, d, !!c.crown);
+          cupola(k, f, id, w, h * c.dome, d, !!c.crown, Math.max(W, D));
+          if (district === "basins")
+            pavilion(k, survey(x, 0, z, 0, datum.units / u), id, u, c.projection);
           break;
         case "roof":
           hipRoof(k, f, id, w, h * c.dome, d);
@@ -215,6 +256,8 @@ export function landmarks(k: Mason, c: OriginalControls, district: District, dat
               [h * 0.92, a * 0.38],
             ],
             6,
+            false,
+            refine ? (full ? 10 : 8) : undefined,
           );
           k.lathe(
             f,
@@ -226,6 +269,8 @@ export function landmarks(k: Mason, c: OriginalControls, district: District, dat
               [h, a * 0.28],
             ],
             6,
+            false,
+            refine ? (full ? 10 : 8) : undefined,
           );
           k.lathe(
             f,
@@ -237,6 +282,8 @@ export function landmarks(k: Mason, c: OriginalControls, district: District, dat
               [h * 0.09, a * 0.54],
             ],
             6,
+            false,
+            refine ? (full ? 10 : 8) : undefined,
           );
           break;
         }
@@ -253,7 +300,15 @@ export function landmarks(k: Mason, c: OriginalControls, district: District, dat
               [0.24 * h, a * 0.78],
             ],
             8,
+            false,
+            refine ? (full ? 16 : 12) : undefined,
           );
+          if (refine) {
+            // Both file variants share a 62 × 84 × 200 bounding box.
+            const bearing = district === "westGallery" ? Math.PI / 2 : z < -250 ? 0 : Math.PI;
+            sentinel(k, f, id, w, h, d, bearing);
+            break;
+          }
           k.lathe(
             f,
             id + ".figure",
