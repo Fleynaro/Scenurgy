@@ -11,6 +11,8 @@ import {
   PERIOD_FRONTAGES,
   type Permit,
 } from "./period-sites";
+import { courtPlanting } from "./court-planting";
+import { fuelBeds } from "./fuel-yard";
 import { fuelAccess, type FuelSurvey } from "./fuel-access";
 import { garageCourt } from "./garage-court";
 import { garageYard } from "./garage";
@@ -618,7 +620,12 @@ export async function infill(
         // A gathering place is not a separate soil biome. Carry only its
         // planted courses into the neighbourhood tint and UV frame. The
         // safety surface, fountain island, gates and wall courses stay put.
-        const sharedSoil = nativeSoil && (layout === "slab-court" || layout === "play" ||
+        // Limit service planting to a measured level driveway with a real
+        // pedestrian crossing. Unserved sites and quays keep their own verge.
+        const station = nativeSoil && layout === "verge" && id.startsWith(lot.id + ":lawn:") &&
+          slots[0]?.options[0]?.classId === "filling-station" &&
+          slots.some(s => s.gate && s.options[0]?.params?.layout === "fuel-crossing");
+        const sharedSoil = nativeSoil && (station || layout === "slab-court" || layout === "play" ||
           layout === "square" || layout === "walk" || layout === "pocket");
         // Supply the same terrain phase BEFORE grading the top and
         // exposing any real cut; only private yards get a rolled bank.
@@ -682,7 +689,9 @@ export async function infill(
         }
         if (kind === "public-paving" && providerId === "base.public-paving") {
           const turf = panelBorders(lot, instance, slots, input) ??
-            (layout === "walk" ? loopPlanting(lot, instance, input) :
+            (station && input.lod !== 2 && !lot.bench
+              ? courtPlanting(lot, instance, input.map.seed, input.lod, undefined, fuelBeds(lot, slot, slots, input, surface))
+              : layout === "walk" ? loopPlanting(lot, instance, input) :
               gardenGrass(lot, instance, input.map.seed, input.lod));
           if (turf) target.push({ ...turf, meshes: pool(turf.meshes) });
         }

@@ -11,7 +11,7 @@ import { footingLayout } from "./parcel-ground";
  * @param seed - World seed, independent of crop, page and camera.
  * @param lod - Keep the same crowns and primary fans at Mid; no Far draw.
  * @param soil - Retained soil behind a fitted house, in the foundation frame.
- * @param drifts - Narrow offsets in the same certified curved median, not independent plots.
+ * @param drifts - Narrow offsets in the certified median or station lawn, not independent plots.
  * @returns A single non-blocking understorey on physical lawn tiles. Never
  * combine this geometry with the pavement used for foot and tyre support.
  */
@@ -25,13 +25,14 @@ export function courtPlanting(
 ): Instance | undefined {
   const p = paving.params,
     c = paving.context ?? lot.context;
+  const station = !!drifts && p?.layout === "verge" && paving.id.startsWith(lot.id + ":lawn:");
   const wing = soil && (paving.id === lot.id + ":panel-court:walk" ||
     paving.id === lot.id + ":corner-court:walk");
   if (
     lod === 2 ||
     lot.bench ||
     !p ||
-    (!wing && paving.id !== lot.id + (p.layout === footingLayout ? ":footing" : ":paving")) ||
+    (!station && !wing && paving.id !== lot.id + (p.layout === footingLayout ? ":footing" : ":paving")) ||
     paving.providerId !== "base.public-paving" ||
     c.region !== "russia" ||
     (c.era !== undefined && c.era !== "modern") ||
@@ -40,7 +41,7 @@ export function courtPlanting(
   )
     return;
   const { width, depth, rise } = p;
-  const apron = soil ? 0 : p.apron;
+  const apron = soil || station ? 0 : p.apron;
   if (
     typeof width !== "number" ||
     typeof depth !== "number" ||
@@ -48,7 +49,8 @@ export function courtPlanting(
     typeof rise !== "number"
   )
     return;
-  const detail = Math.min(c.urbanDetail ?? 1, lot.context.urbanDetail ?? 1);
+  const detail = Math.min(c.urbanDetail ?? 1, lot.context.urbanDetail ?? 1) *
+    (station ? Math.min(c.plantCover ?? 1, lot.context.plantCover ?? 1) : 1);
   const snow = Math.max(c.snow ?? 0, lot.context.snow ?? 0);
   const winter = Math.max(c.winter ?? 0, lot.context.winter ?? 0);
   const vigour = detail * (1 - snow / 0.65) * (1 - winter / 0.8);
@@ -63,7 +65,7 @@ export function courtPlanting(
   const beds = soil ?? drifts ?? (p.layout === "play" || p.layout === "square"
     ? garden(p.layout, width, depth - apron) : []);
   if (!beds.length) return;
-  const key = lot.id + ":brush:";
+  const key = (station ? paving.id : lot.id) + ":brush:";
   const civic = p.layout === "square";
   const managed =
     0.48 * (c.cost ?? 0.45) +
@@ -122,7 +124,7 @@ export function courtPlanting(
     if (
       bed.use !== "lawn" ||
       (!soil && !paving.meshes.some((m) =>
-        m.material === "garden-soil" && m.part === "lawn" + String(drifts ? 4 : index)))
+        m.material === "garden-soil" && m.part === (station ? "lawn" : "lawn" + String(drifts ? 4 : index))))
     )
       continue;
     const along = bed.width > bed.depth;
@@ -223,9 +225,9 @@ export function courtPlanting(
   }
   if (!positions.length) return;
   return {
-    id: wing ? paving.id + "-beds" : lot.id + (soil ? ":foundation-garden" : ":court-planting"),
+    id: wing || station ? paving.id + "-beds" : lot.id + (soil ? ":foundation-garden" : ":court-planting"),
     classId: "grass",
-    providerId: wing ? "generation:panel-garden" : soil ? "generation:foundation-garden" : "generation:court-planting",
+    providerId: station ? "generation:station-garden" : wing ? "generation:panel-garden" : soil ? "generation:foundation-garden" : "generation:court-planting",
     source: lot.source,
     at: paving.at,
     yaw: paving.yaw,
