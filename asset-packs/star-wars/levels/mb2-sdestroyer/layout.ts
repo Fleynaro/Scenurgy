@@ -1,6 +1,8 @@
 import { passageAttachment, type Socket } from "@scenurgy/levels-pack";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
+import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
 import { deckSupport, measuredSupports, type DeckSupport } from "./supports";
 import { surveyedCeilings } from "./ceilings";
@@ -16,6 +18,7 @@ import {
   type RampSpec,
   type Detail,
   type Paint,
+  type PanelJoins,
   type Plane,
   type Profile,
 } from "./modules";
@@ -43,14 +46,17 @@ export const surveyOrigin = [3552, 8, -2008] as const;
 /** Floor or wall module stock placement in finished metres. */
 export type Panel = Readonly<{ id: string; p: Profile; paint: Paint; depth: number }>;
 export type Floor = Panel & Readonly<{ y: number }>;
-export type Wall = Panel & Readonly<{ plane: Plane }>;
+export type Wall = Panel & Readonly<{ plane: Plane; joins?: PanelJoins }>;
 export type Gate = Readonly<{
   id: string;
   at: Vec3;
   axis: 0 | 2;
   width: number;
   height: number;
+  /** Depth of the stock door and its native attachment mouths. */
   depth: number;
+  /** Optional depth of the structural surround, independent of the doors. */
+  surroundDepth?: number;
 }>;
 export type Ramp = RampSpec & Readonly<{ id: string }>;
 export type Layout = Readonly<{
@@ -61,6 +67,8 @@ export type Layout = Readonly<{
   cowls: readonly Ramp[];
   systems?: Systems;
   cargo?: readonly CargoCase[];
+  consoles?: readonly Console[];
+  plinths?: readonly Plinth[];
   junction?: Junction;
   rigged?: ReadonlySet<string>;
   roof?: readonly import("./systems").Soffit[];
@@ -161,6 +169,24 @@ function voidFrom(p: Profile, u0: number, u1: number, v0: number, v1: number): P
   });
 }
 
+/** The original 0161 facades surround the opening at +/−12 source units.
+ * Do not extrude a second visible jamb/soffit from these panel edges; keep
+ * all the bearings above and beyond the opening itself. */
+function revealJoins(gates: readonly Gate[], plane: Plane, p: Profile): PanelJoins | undefined {
+  for (const g of gates) {
+    if (!g.surroundDepth || plane.axis !== g.axis) continue;
+    const close = (x: number, y: number) => Math.abs(x - y) < 1e-7;
+    if (!close(Math.abs(plane.at - g.at[g.axis]), g.surroundDepth / 2)) continue;
+    const u = g.at[g.axis === 0 ? 2 : 0], a = u - g.width / 2, b = u + g.width / 2;
+    const bottom = g.at[1], head = bottom + g.height, cut = [bottom, head] as const;
+    if (close(p[1], a) && p[4] < head) return { highU: cut };
+    if (close(p[0], b) && p[2] < head) return { lowU: cut };
+    if (p[0] >= a - 1e-7 && p[1] <= b + 1e-7 && close(p[2], head) && close(p[4], head))
+      return { coveredBottom: true };
+  }
+  return undefined;
+}
+
 /** Build the measured structural pass, not a complete reconstruction. Two
  * broad original floor gaps underneath gates are floor sills here, spanning
  * exactly the original stock depth and not touching the adjacent deck faces. */
@@ -173,6 +199,7 @@ export function surveyedLayout(): Layout {
     width: unit(width),
     height: nominalGateHeight,
     depth: unit(depth),
+    ...(n === 161 ? { surroundDepth: unit(24) } : {}),
   }));
   const floors: Floor[] = decks.map(([y, paint, ...p]) => ({
     id: "structure.deck.p" + surveyPartKey([y, paint, ...p]),
@@ -238,17 +265,14 @@ export function surveyedLayout(): Layout {
     return pieces
       .map(recoverSurveyProfile)
       .filter(positive)
-      .map((p) => ({
-        id:
-          "structure.wall.s" +
-          surveyPartKey([axis, sign, h, paint, ...row]) +
-          ".r" +
-          surveyPartKey(p),
-        p,
-        plane,
-        depth: stockDepth,
-        paint: paint === 0 ? "bulkhead" : "frame",
-      }));
+      .map((p): Wall => {
+        const joins = revealJoins(gates, plane, p);
+        return {
+          id: "structure.wall.s" + surveyPartKey([axis, sign, h, paint, ...row]) + ".r" + surveyPartKey(p),
+          p, plane, depth: stockDepth, paint: paint === 0 ? "bulkhead" : "frame",
+          ...(joins ? { joins } : {}),
+        };
+      });
   });
   // Two continuous inclines per bay. The material split at Z=-3944
   // changes pitch, not topology. Upper and lower coordinates were measured
@@ -304,6 +328,8 @@ export function surveyedLayout(): Layout {
     cowls,
     systems: measuredSystems(metresPerUnit, surveyOrigin),
     cargo: measuredCargo(metresPerUnit, surveyOrigin),
+    consoles: measuredEastConsoles(metresPerUnit, surveyOrigin),
+    plinths: [measuredEastPlinth(metresPerUnit, surveyOrigin)],
     junction: measuredJunction(metresPerUnit, surveyOrigin),
     roof: surveyedCeilings(metresPerUnit, surveyOrigin),
     posts: measuredSupports(metresPerUnit, surveyOrigin),
@@ -376,7 +402,7 @@ export function buildStructure(layout: Layout, lod: Detail) {
   for (const floor of layout.floors)
     deckModule(w, floor.id, floor.p, floor.y, floor.paint, floor.depth);
   for (const wall of layout.walls)
-    wallModule(w, wall.id, wall.p, wall.plane, wall.paint, wall.depth, lod);
+    wallModule(w, wall.id, wall.p, wall.plane, wall.paint, wall.depth, lod, wall.joins);
   for (const cowl of layout.cowls) cowlModule(w, cowl.id, cowl);
   for (const ramp of layout.ramps) rampModule(w, ramp.id, ramp, lod);
   for (const g of layout.gates)
@@ -390,6 +416,7 @@ export function buildStructure(layout: Layout, lod: Detail) {
       g.height,
       g.depth,
       lod,
+      g.surroundDepth,
     );
   if (layout.systems) {
     soffitModule(w, layout.systems.soffit);
@@ -397,6 +424,8 @@ export function buildStructure(layout: Layout, lod: Detail) {
     cofferModule(w, layout.systems.coffer, lod);
   }
   for (const c of layout.cargo ?? []) cargoModule(w, c, lod);
+  for (const c of layout.consoles ?? []) consoleModule(w, c, lod);
+  for (const p of layout.plinths ?? []) plinthModule(w, p);
   if (layout.junction) junctionModule(w, layout.junction, lod);
   for (const c of layout.roof ?? []) soffitModule(w, c);
   for (const p of layout.posts ?? []) deckSupport(w, p);

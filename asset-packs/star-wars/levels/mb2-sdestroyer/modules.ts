@@ -59,6 +59,9 @@ const stock = {
     stock: "metal",
     stockStrength: 0.25,
   },
+  "ledge-cap": { color: [0.31, 0.35, 0.40], roughness: 0.61, metallic: 0.49, stock: "metal", stockStrength: 0.27 },
+  "panel-glass": { color: [0.025, 0.065, 0.075], roughness: 0.32, metallic: 0.15 },
+  "panel-pixel": { color: [0.24, 0.76, 0.60], roughness: 0.48, metallic: 0, emission: 0.77 },
   "gate-leaf": {
     color: [0.36, 0.42, 0.48],
     roughness: 0.53,
@@ -102,6 +105,13 @@ const difference = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] -
 
 /** Owns batches and a detail-independent structural contact stream.
  * Parts retain IDs even though PBR stock is shared across unrelated modules. */
+export type PanelJoins = Readonly<{
+  /** Exclude only the covered segment of a side return, not the facade itself. */
+  lowU?: readonly [number, number];
+  highU?: readonly [number, number];
+  coveredBottom?: boolean;
+}>;
+
 export class Structure {
   private readonly batches = new Map<Paint, Batch>();
   readonly contact: number[] = [];
@@ -200,6 +210,7 @@ export class Structure {
     depth: number,
     flip: boolean,
     solid = true,
+    joins?: PanelJoins,
   ) {
     const [u, v, p0, p1, q0, q1] = p;
     if (!(v > u && p0 <= p1 && q0 <= q1 && depth > 0) || !p.every(Number.isFinite)) {
@@ -217,10 +228,18 @@ export class Structure {
     };
     q(F[0], F[1], F[2], F[3]);
     q(B[3], B[2], B[1], B[0]);
-    q(F[1], F[0], B[0], B[1]);
-    q(F[2], F[1], B[1], B[2]);
+    if (!joins?.coveredBottom) q(F[1], F[0], B[0], B[1]);
+    const exposed = (lo: number, hi: number, cut?: readonly [number, number]) => {
+      const spans: readonly (readonly [number, number])[] = cut
+        ? [[lo, Math.min(hi, cut[0])], [Math.max(lo, cut[1]), hi]]
+        : [[lo, hi]];
+      return spans.filter(([start, end]) => end - start > 1e-8);
+    };
+    for (const [lo, hi] of exposed(q0, q1, joins?.highU))
+      q(lift(v, hi, 0), lift(v, lo, 0), lift(v, lo, depth), lift(v, hi, depth));
     q(F[3], F[2], B[2], B[3]);
-    q(F[0], F[3], B[3], B[0]);
+    for (const [lo, hi] of exposed(p0, p1, joins?.lowU))
+      q(lift(u, lo, 0), lift(u, hi, 0), lift(u, hi, depth), lift(u, lo, depth));
   }
 
   /** Convert only the requested representation into owned transferable draw arrays. */
@@ -271,8 +290,9 @@ export function wallModule(
   paint: Paint,
   depth: number,
   lod: Detail,
+  joins?: PanelJoins,
 ) {
-  w.prism(id, paint, p, wallLift(plane), depth, flipped(plane));
+  w.prism(id, paint, p, wallLift(plane), depth, flipped(plane), true, joins);
   if (lod === 2) return;
   const [a, b, lowA, hiA, lowB, hiB] = p;
   const low = Math.max(lowA, lowB),
@@ -325,11 +345,34 @@ export function gateModule(
   height: number,
   depth: number,
   lod: Detail,
+  surroundDepth?: number,
 ) {
   const half = width / 2,
     edge = gateMargin.jamb,
     head = atY + height;
   const rect = (a: number, b: number, c: number, d: number): Profile => [a, b, c, d, c, d];
+  if (surroundDepth !== undefined) {
+    if (!(surroundDepth >= depth && depth > 0)) throw new RangeError("Invalid portal reveal depth");
+    // A measured deep reveal has one inward face per jamb and at the soffit.
+    // The adjacent panels supply the facades; do not add translucent seals,
+    // extruded end caps or a second soffit on this same surface.
+    const point = wallLift(q);
+    const d = surroundDepth / 2, l = u - half, r = u + half;
+    const face = (suffix: string, paint: Paint, a: Vec3, b: Vec3, c: Vec3, e: Vec3) => {
+      const owner = id + "." + suffix;
+      if (flipped(q)) {
+        w.stockFace(owner, paint, a, c, b);
+        w.stockFace(owner, paint, a, e, c);
+      } else {
+        w.stockFace(owner, paint, a, b, c);
+        w.stockFace(owner, paint, a, c, e);
+      }
+    };
+    face("left", "frame", point(l, atY, -d), point(l, atY, d), point(l, head, d), point(l, head, -d));
+    face("right", "frame", point(r, atY, d), point(r, atY, -d), point(r, head, -d), point(r, head, d));
+    face("header", "bulkhead", point(l, head, -d), point(l, head, d), point(r, head, d), point(r, head, -d));
+    return;
+  }
   const plane: Plane = { ...q, at: q.at + (q.sign * depth) / 2 };
   const put = (key: string, p: Profile, material: Paint, inset = 0, solid = true) =>
     w.prism(

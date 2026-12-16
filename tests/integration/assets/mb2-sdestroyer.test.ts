@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
 import { surveyOrigin } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
@@ -583,6 +584,167 @@ describe("private SDestroyer modular structural survey", () => {
     expect(x.construction.attachments).toHaveLength(6);
     expect(x.construction.lods[1]?.exactParts.length).toBeGreaterThan(10);
   });
+  it("keeps the two surveyed east instruments seated, correctly faced, and ornament-only",async()=>{
+    const l=surveyedLayout(),near=buildStructure(l,0),far=buildStructure(l,2), s=l.consoles ?? [];
+    expect(s.map(c=>c.id.split(".").at(-1))).toEqual(["s0143","s0144"]);
+    for(const [i,o] of s.entries()){
+      const x=i===0?4900:4968,z=i===0?-3604:-3328;
+      expect(o.at[0]).toBeCloseTo((x-surveyOrigin[0])*metresPerUnit,11);
+      expect(o.at[2]).toBeCloseTo((z-surveyOrigin[2])*metresPerUnit,11);
+      expect(o.yaw).toBeCloseTo((i===0?-1:1)*Math.PI/4,11);
+      expect(o.faces).toHaveLength(i===0?4:1);
+      expect(near.mechanisms.controls.some(c=>c.outputs.some(p=>p.part.startsWith(o.id)))).toBe(false);
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const p=consoleFrame(o,[a*.42*o.width,0,b*.42*o.length]);
+        expect(hasDeck(l,p[0],p[2],o.at[1])).toBe(true);
+      }
+      let bound=0;
+      const c=Math.cos(o.yaw), d=Math.sin(o.yaw);
+      for(const m of near.meshes)for(const r of m.surfaces??[]){
+        if(!r.part.startsWith(o.id+"."))continue;
+        for(let k=r.firstIndex;k<r.firstIndex+r.indexCount;k++){
+          const vi=3*(m.indices[k]??NaN),x=(m.positions[vi]??NaN)-o.at[0],z=(m.positions[vi+2]??NaN)-o.at[2];
+          const y=(m.positions[vi+1]??NaN)-o.at[1],u=c*x-d*z,w=d*x+c*z;
+          if(!(Math.abs(u)<=o.width*.5+.001 && Math.abs(w)<=o.length*.5+.001 && y>=-.00001&&y<=o.height+.00001))
+            throw new Error("Instrument exceeds its measured stock envelope: "+r.part);
+          bound++;
+        }
+      }
+      expect(bound).toBeGreaterThan(60);
+      for(const f of o.faces){
+        const panel=o.id+".instrument."+f.id+".glass", m=near.meshes.find(m=>m.surfaces?.some(s=>s.part===panel));
+        const r=m?.surfaces?.find(s=>s.part===panel),vi=3*(m?.indices[r?.firstIndex??-1]??NaN),normal=m?.normals?.subarray(vi,vi+3);
+        if(!normal||normal.length!==3)throw Error("No visible panel front");
+        const X=1,Y=-f.slopeY,Z=-f.slopeZ,dn=Math.hypot(X,Y,Z),expected=[(c*X+d*Z)/dn,Y/dn,(-d*X+c*Z)/dn];
+        expect(expected.reduce((sum,k,j)=>sum+k*normal[j]!,0)).toBeGreaterThan(.999);
+      }
+    }
+    const appearance=(p:string)=>near.meshes.reduce((n,m)=>n+(m.surfaces??[]).filter(r=>r.part.startsWith("structure.console.")&&r.part.includes(p)).length,0);
+    expect(appearance(".switch.")).toBeGreaterThan(0);
+    expect(far.meshes.some(m=>m.surfaces?.some(s=>s.part.startsWith("structure.console.")&&s.part.includes(".switch.")))).toBe(false);
+    expect(near.contact).toEqual(far.contact);
+    const signed=await structuralContract(l,near.meshes,near.contact,near.ports,0);
+    expect(signed.construction.parts.filter(p=>p.type.endsWith(".console-display-cover"))).toHaveLength(5);
+  });
+
+  it("protects an unobstructed 1.6 metre high approach across 0161",()=>{
+    const l=surveyedLayout(),g=l.gates.find(g=>g.id.endsWith("0161"))!,m=buildStructure(l,2);
+    expect(g.axis).toBe(2);
+    for(const i of [-.8,-.5,0,.5,.8])for(const j of [-.4,-.2,0,.2,.4]) {
+      expect(hasDeck(l,g.at[0]+i,g.at[2]+j,0)||hasDeck(l,g.at[0]+i,g.at[2]+j,.05)).toBe(true);
+    }
+    for(const i of [-.8,-.5,0,.5,.8]){
+      const x=g.at[0]+i,y=1.6;
+      for(let k=0;k<m.contact.length;k+=9){
+        const ax=m.contact[k]!,ay=m.contact[k+1]!,az=m.contact[k+2]!;
+        const ux=m.contact[k+3]!-ax,uy=m.contact[k+4]!-ay,uz=m.contact[k+5]!-az;
+        const vx=m.contact[k+6]!-ax,vy=m.contact[k+7]!-ay,vz=m.contact[k+8]!-az;
+        const D=ux*vy-uy*vx;if(Math.abs(D)<1e-7)continue;
+        const a=((x-ax)*vy-(y-ay)*vx)/D,b=(ux*(y-ay)-uy*(x-ax))/D;
+        if(a<-1e-7||b<-1e-7||a+b>1+1e-7)continue;
+        const z=az+a*uz+b*vz;
+        if(Math.abs(z-g.at[2])<.4)throw new Error("Solid stock cuts the 0161 approach");
+      }
+    }
+  });
+
+
+  it("gives the exact deep 0161 jambs and soffit one owner on all three LODs", () => {
+    const l = surveyedLayout(), portal = l.gates.find((g) => g.id.endsWith("d0161"))!;
+    const [x, y, z] = portal.at, half = portal.width / 2, rise = portal.height, depth = 0.3;
+    expect(portal.surroundDepth).toBeCloseTo(depth, 10);
+    expect(portal.depth).toBeCloseTo(0.2, 10);
+    expect(sockets(portal, -1).at[2]).toBeCloseTo(z - 0.1, 10);
+    expect(sockets(portal, 1).at[2]).toBeCloseTo(z + 0.1, 10);
+    expect(l.walls.filter((w) => w.joins?.coveredBottom)).toHaveLength(2);
+    expect(l.walls.filter((w) => w.joins?.lowU || w.joins?.highU)).toHaveLength(4);
+    type P2 = readonly [number, number];
+    const clippedArea = (start: P2[], bounds: readonly [number, number, number, number]) => {
+      let poly = start;
+      for (const [axis, edge, sign] of [[0, bounds[0], 1], [0, bounds[1], -1], [1, bounds[2], 1], [1, bounds[3], -1]] as const) {
+        const clip: P2[] = [];
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+          const aSide = (a[axis] - edge) * sign, bSide = (b[axis] - edge) * sign;
+          if (aSide >= 0) clip.push(a);
+          if ((aSide >= 0) !== (bSide >= 0)) {
+            const k = aSide / (aSide - bSide);
+            clip.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+          }
+        }
+        poly = clip;
+      }
+      return Math.abs(poly.reduce((a, v, i, p) => {
+        const b = p[(i + 1) % p.length]!;
+        return a + v[0] * b[1] - v[1] * b[0];
+      }, 0)) / 2;
+    };
+    for (const lod of [0, 1, 2] as const) {
+      const built = buildStructure(l, lod);
+      for (const [axis, plane, along, min, max, part, area, normal] of [
+        [0, x-half, 1, y, y+rise, "left", 0.75, 1],
+        [0, x+half, 1, y, y+rise, "right", 0.75, -1],
+        [1, y+rise, 0, x-half, x+half, "header", 0.72, -1],
+      ] as const) {
+        const patches: { part: string; a: number }[] = [];
+        for (const m of built.meshes)
+          for (const r of m.surfaces ?? [])
+            for (let k = r.firstIndex; k < r.firstIndex + r.indexCount; k += 3) {
+              const [a, b, c] = [3 * m.indices[k]!, 3 * m.indices[k + 1]!, 3 * m.indices[k + 2]!] as const;
+              if (![a, b, c].every((i) => close(m.positions[i + axis]!, plane))) continue;
+              const q = [a, b, c].map((i): P2 => [m.positions[i + along]!, m.positions[i + 2]!]);
+              const hit = clippedArea(q, [min, max, z - depth / 2, z + depth / 2]);
+              if (hit < 1e-5) continue;
+              patches.push({ part: r.part, a: hit });
+              if (r.part === portal.id + "." + part) expect(m.normals?.[a + axis]).toBeCloseTo(normal, 5);
+            }
+        expect(new Set(patches.map((p) => p.part))).toEqual(new Set([portal.id + "." + part]));
+        expect(patches.reduce((a, b) => a + b.a, 0)).toBeCloseTo(area, 4);
+      }
+    }
+  });
+
+  it("puts the documented 0.70 m east plinth and its tapered miter on the original floor", () => {
+    const l = surveyedLayout(), p = l.plinths?.[0]!;
+    const near = buildStructure(l, 0), far = buildStructure(l, 2);
+    const x = (v: number) => (v - surveyOrigin[0]) * metresPerUnit;
+    const z = (v: number) => (v - surveyOrigin[2]) * metresPerUnit;
+    expect(p.height).toBeCloseTo(0.7, 9);
+    expect(p.rim[4]).toEqual([x(4848), z(-3424)]);
+    expect(p.rim[5]).toEqual([x(5224), z(-3048)]);
+    expect(p.rim[5]![0] - p.rim[4]![0]).toBeCloseTo(p.rim[5]![1] - p.rim[4]![1], 10);
+    expect(hasDeck(l, x(4768), z(-3456), 0)).toBe(false);
+    expect(near.contact).toEqual(far.contact);
+    let caps = 0, risers = 0, topArea = 0;
+    for (const [a, b, c, d, e, f] of p.caps) {
+      const posX = (a + b) / 2, posZ = (c + d + e + f) / 4;
+      expect(hasDeck(l, posX, posZ, 0), "unsupported plinth cap").toBe(true);
+    }
+    for (const m of near.meshes)
+      for (const r of m.surfaces ?? []) {
+        if (!r.part.startsWith(p.id + ".")) continue;
+        for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i += 3) {
+          const [a, b, c] = [3 * m.indices[i]!, 3 * m.indices[i + 1]!, 3 * m.indices[i + 2]!] as const;
+          const height = [a, b, c].map((n) => m.positions[n + 1]!);
+          if (r.part.includes(".cap.")) {
+            caps++;
+            expect(height.every((v) => close(v, 0.7))).toBe(true);
+            expect(m.normals?.[a + 1]).toBeCloseTo(1, 6);
+            const area = ((m.positions[b + 2]! - m.positions[a + 2]!) * (m.positions[c]! - m.positions[a]!)
+              - (m.positions[b]! - m.positions[a]!) * (m.positions[c + 2]! - m.positions[a + 2]!)) / 2;
+            expect(area).toBeGreaterThan(0);
+            topArea += area;
+          } else {
+            risers++;
+            expect(close(Math.min(...height), 0) && close(Math.max(...height), 0.7)).toBe(true);
+          }
+        }
+      }
+    expect(caps).toBe(8);
+    expect(risers).toBe(14);
+    expect(topArea).toBeCloseTo(27552 * metresPerUnit ** 2, 4);
+  });
+
   it("provides opposing native square passage ports independent of LOD", () => {
     const l = surveyedLayout(),
       g = l.gates[1]!,

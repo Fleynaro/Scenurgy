@@ -64,6 +64,15 @@ not a claim that all vertical circulation or every wall is reconstructed.
   preview showed the actual closure of 0270; dynamic World collision,
   persistent actions, and a controller for the other 11 openings remain
   out of scope.
+- [East consoles](east-console.ts) and [plinth](east-plinth.ts): two
+  measured console chassis with four and one independently angled
+  optical panels. The same deck supports both and the 0161 approach
+  stays clear. The original 0.70 m high plinth has separate reusable
+  cap and riser faces, a real 45-degree miter and one stock edge, not
+  a trench or a step across the approach. The portal has a 0.30 m
+  wall reveal with one inward face at each jamb and under the soffit;
+  the native 0.20 m door datum/ports and 2.40 m opening do not change.
+  No controller is added for this opening.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -82,9 +91,18 @@ test run was numeric only. A private W09 HD inspection showed the cargo
 room, and later W11/W13 native previews showed the elbow and actual
 closing state. These previews are review evidence, not a final art signoff.
 
+W15 passed 21/21 tests, including scoped console contact and 0161 clearance.
+W17 passed all 23 targeted tests in 4.58 s. It added combined ownership,
+orientation and finished area checks across all three LODs (0.750 m²
+per jamb, 0.720 m² soffit), as well as exact plinth miter, cap area and
+floor contact. W18 compared the same camera and lighting against W16 in
+Babylon 1440×900 Near/HD. The jamb no longer draws two overlapping
+surfaces; the plinth reads as stock with a real upper edge. The section
+remains sparsely furnished and is not production art approval.
+
 Still absent: full sloped shell and all upper volumes, a verified access
 route to the upper walks, physical perforated gratings, 14 of 17 named
-cargo entities, six source usable entities and seven source static
-props. Real collision while opening/closing is not implemented. No claim
+cargo entities, six source usable entities and five of seven source
+static props. Real collision while opening/closing is not implemented. No claim
 of complete scene fidelity, production visuals, physical mobile
 performance or redistributability follows from this checkpoint.

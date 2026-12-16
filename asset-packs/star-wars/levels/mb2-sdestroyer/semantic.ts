@@ -21,7 +21,10 @@ const kinds = {
   sill: "coated-steel",
   bulkhead: "coated-steel",
   frame: "alloy",
+  "ledge-cap": "alloy",
   "gate-leaf": "coated-steel",
+  "panel-glass": "display-cover",
+  "panel-pixel": "diffuser",
   "cargo-olive": "coated-steel",
   "cargo-charcoal": "coated-steel",
   conduit: "alloy",
@@ -42,6 +45,8 @@ const roles = [
   "marker",
   "mechanical-indicator",
   "gate-sill",
+  "ledge-body",
+  "ledge-cap",
   "coffer-rim",
   "coffer-lens",
   "support-foot",
@@ -51,6 +56,12 @@ const roles = [
   "pipe-run",
   "pipe-coupling",
   "pipe-hanger",
+  "console-chassis",
+  "console-panel-case",
+  "console-coating",
+  "console-display-cover",
+  "console-light-element",
+  "console-switch",
   "cargo-body",
   "cargo-lid",
   "cargo-skid",
@@ -104,6 +115,8 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "plinth":
+      return p.includes("cap") ? "ledge-cap" : "ledge-body";
     case "gate":
       if (p.length === 3) return "gate";
       if (p.includes("leaf")) return "gate-leaf";
@@ -129,6 +142,12 @@ function roleOf(id: string): Role {
           : p.includes("tie")
             ? "support-tie"
             : "support-bearing";
+    case "console":
+      if(p.includes("glass"))return "console-display-cover";
+      if(p.includes("plate"))return "console-coating";
+      if(p.includes("switch"))return "console-switch";
+      if(p.includes("column"))return "console-light-element";
+      return p.includes("instrument")?"console-panel-case":"console-chassis";
     case "cargo":
       if (p.includes("skid")) return "cargo-skid";
       if (p.includes("lid")) return "cargo-lid";
