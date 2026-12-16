@@ -116,7 +116,8 @@ export function* mountHull(
     }
   }
   try {
-    bank.install(ship.engines);
+    const indicators = ship.stationLights ?? [];
+    bank.install(indicators.length ? [...ship.engines, ...indicators.map((s) => s.circuit)] : ship.engines);
     let installedLenses = 0;
     const fighter = ship.profile.lore?.role === "fighter" && ship.exhausts?.length;
     for (const template of ship.meshes) {
@@ -249,6 +250,8 @@ export function* mountHull(
           256 * engineLight * (0.45 + 0.55 * integrity),
         );
         const changed = lights?.update(pose.offline);
+        if (changed && lights)
+          for (const station of indicators) bank.set(station.circuit, lights.indicator(station));
         if (changed || power !== previousPower || failed !== previousFailed) {
           for (const c of engines) bank.set(c, lights?.brightness(c, power / 256) ?? power / 256, failed);
           previousPower = power;

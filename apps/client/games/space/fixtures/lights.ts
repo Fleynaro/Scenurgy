@@ -2,6 +2,62 @@ import { bindMechanisms } from "../../../gallery/interactions/partition";
 import type { GalleryMesh, GalleryEmissionControl } from "@scenurgy/asset-sdk";
 import type { FlightExhaust, FlightFixture } from "@scenurgy/star-wars-pack/spacecraft/flight";
 
+/** One optical circuit of one station. Its wire owner can be a fine
+ * child on one LOD and the rigid root on another. */
+export interface StationLight {
+  readonly root: string;
+  readonly circuit: GalleryEmissionControl;
+}
+
+type DisplayLabel = Pick<FlightFixture, "id" | "kind" | "indicators">;
+
+/** @param meshes - Original or retained indexed stock.
+ * @param labels - Artist-owned election of independent indicators.
+ * @returns Binding to existing material only. A destroyed strip is never
+ * invented by the root's continued presence or by a neighboring light. */
+function stationCircuits(
+  meshes: readonly GalleryMesh[],
+  labels: readonly DisplayLabel[] | undefined,
+): StationLight[] {
+  const owners = new Map<string, string>();
+  for (const f of labels ?? []) {
+    if (f.kind !== "station") continue;
+    for (const part of f.indicators ?? []) owners.set(part, f.id);
+  }
+  if (!owners.size) return [];
+  const present = new Map<string, Set<string>>();
+  for (const mesh of meshes) {
+    if (mesh.background || mesh.skin || mesh.unlit || !(mesh.emission && mesh.emission > 0)) continue;
+    const visit = (part: string, count: number) => {
+      if (count < 3 || !owners.has(part)) return;
+      const materials = present.get(part) ?? new Set<string>();
+      materials.add(mesh.material);
+      present.set(part, materials);
+    };
+    if (mesh.surfaces?.length)
+      for (const range of mesh.surfaces) visit(range.sourcePart ?? range.part, range.indexCount);
+    else visit(mesh.part, mesh.indices.length);
+  }
+  return [...owners].flatMap(([part, root]) => {
+    const materials = present.get(part);
+    if (!materials) return [];
+    return [{
+      root,
+      circuit: {
+        id: "indicator",
+        path: ["fixtureIndicators", root, part],
+        kind: "emission" as const,
+        label: root + " status",
+        parts: [part],
+        materials: [...materials],
+        initial: 1,
+        durationTicks: 1,
+        coldReflectance: 0.16,
+      },
+    }];
+  });
+}
+
 /** @param circuits - Only the surviving rated lighting circuits of this drawing.
  * @param labels - Original asset bindings. Missing parts are never recreated.
  * @returns Independent material domains for opt-in engine owners. Keep the
@@ -46,13 +102,17 @@ export function litOutlets(
 export function lightDrawing(
   source: readonly GalleryMesh[],
   controls: readonly GalleryEmissionControl[],
-  labels?: readonly Pick<FlightFixture, "id" | "kind">[],
+  labels?: readonly DisplayLabel[],
 ) {
   const engines = driveCircuits(controls, labels);
-  const meshes = engines.length
-    ? bindMechanisms({ meshes: source, emissionControls: engines }).meshes
+  const stationLights = stationCircuits(source, labels);
+  const emissionControls = stationLights.length
+    ? [...engines, ...stationLights.map((s) => s.circuit)]
+    : engines;
+  const meshes = emissionControls.length
+    ? bindMechanisms({ meshes: source, emissionControls }).meshes
     : source;
-  return { meshes, engines };
+  return { meshes, engines, stationLights };
 }
 
 /** One display revision of one occurrence. Rebinding after an LOD change
@@ -73,6 +133,12 @@ export class FixtureLights {
     this.disabled = disabled;
     this.outlets = litOutlets(this.original, disabled);
     return true;
+  }
+
+  /** @param station - Its color is independent of the ship's propulsion.
+   * @returns One existing indicator's rated level or zero when it is dark. */
+  indicator({ root, circuit }: StationLight): number {
+    return this.disabled?.includes(root) ? 0 : circuit.initial;
   }
 
   /** @param circuit - A pre-partitioned rated domain. Never shut down a group.

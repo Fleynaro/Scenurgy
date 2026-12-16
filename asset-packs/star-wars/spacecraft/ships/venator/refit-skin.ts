@@ -15,7 +15,7 @@ export function stationZ(index: number) {
 
 /** A cradle rides its own drum; the sliding trim rides that cradle. The
  * mechanical and fracture drawings consume the very same child addresses.
- * These two small extras are omitted in the fleet proxy. */
+ * At Far, the same addresses own the short housing and its cheeks. */
 function shoulderChildren<T>(body: T) {
   type Member = `${ShoulderId}${"Tilt" | "Slide"}`;
   const members: Partial<Record<Member, readonly [T, ShoulderId | Member]>> = {};
@@ -28,7 +28,6 @@ function shoulderChildren<T>(body: T) {
   }
   return members as Required<typeof members>;
 }
-export const fineShoulderParts = new Set(Object.keys(shoulderChildren(null)));
 
 /** @param body - Class or stock of a rigid head.
  * @param lamp - Class or stock of the neighbouring light.

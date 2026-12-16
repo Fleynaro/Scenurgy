@@ -9,7 +9,13 @@ export const venatorFixtures: readonly FixtureBinding[] = [
   ...(["port", "starboard"] as const).flatMap((side) =>
     stations.map((station) => {
       const id: ShoulderId = `${side}Turret${station}`;
-      return { id, kind: "station" as const, members: [id + "Tilt", id + "Slide"] };
+      return {
+        id,
+        kind: "station" as const,
+        members: [id + "Tilt", id + "Slide"],
+        // The fine drawing and the Far housing both own their authentic strip.
+        indicators: [id + "Tilt"],
+      };
     }),
   ),
 ];

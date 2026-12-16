@@ -10,6 +10,9 @@ export interface FixtureBinding {
   readonly kind: "drive" | "station";
   /** Additional pickable part names, never guessed by prefix or proximity. */
   readonly members?: readonly string[];
+  /** Exact active indicator stock owners, including a cheaper drawing's proxy.
+   * Only surviving luminous material on these owners is allowed to dim. */
+  readonly indicators?: readonly string[];
 }
 
 export interface FlightFixture extends FixtureBinding {

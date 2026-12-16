@@ -1,7 +1,7 @@
 import { buildContactShell, type ContactShell } from "./contact-shell";
 import { buildFlight, type FlightAsset } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { lightDrawing } from "./fixtures/lights";
+import { lightDrawing, type StationLight } from "./fixtures/lights";
 import type { SpaceRequest, SpaceSelection } from "../space-launch";
 import { contactLod, type FlightLod } from "./flight-lod";
 import { castBattle, deployment } from "./battle-fleet";
@@ -15,6 +15,8 @@ export interface Appearance {
   readonly station?: FlightAsset["pilot"];
   readonly meshes: readonly GalleryMesh[];
   readonly engines: FlightAsset["engines"];
+  /** Already partitioned, only for the installed visual revision. */
+  readonly stationLights?: readonly StationLight[];
   readonly exhausts?: FlightAsset["exhausts"];
 }
 

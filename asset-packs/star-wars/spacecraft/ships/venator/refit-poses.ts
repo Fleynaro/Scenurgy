@@ -34,12 +34,12 @@ export function shoulderPoses(model: GalleryModel, p: GalleryValues): GalleryMod
           },
         ],
       });
-      // The fleet proxy is one box plus its stripe. Never fabricate a moving
-      // insert, advertise an invisible action or change that proxy's topology.
-      if (p.lod === "far") continue;
       const tilt = head + "Tilt",
         slide = head + "Slide";
       links.push({ part: tilt, parent: head }, { part: slide, parent: tilt });
+      // Carry the Far proxy housing and cheeks with the base. Do not
+      // advertise fine-grained motions on that compact drawing.
+      if (p.lod === "far") continue;
       controls.push(
         {
           path,
