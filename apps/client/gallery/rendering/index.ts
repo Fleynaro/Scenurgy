@@ -31,6 +31,7 @@ import { framingRadius } from "../../assets/preview/framing";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
 import { ScatteringShell } from "./scattering-shell";
+import { OpticalBeam } from "./optical-beam";
 import { ClearFinish, ApertureEmission } from "./clear-finish";
 import { showsWindows, windowChart } from "./window-chart";
 import { WindowSurface } from "./window-surface";
@@ -319,6 +320,7 @@ export function createViewer(
       source.detail?.strength ?? 0,
       source.detail?.nap ?? "-",
       !!source.frontFacesOnly,
+      source.opticalBeam ? JSON.stringify(source.opticalBeam) : "-",
       source.scatteringShell?.thickness ?? "-",
       source.scatteringShell?.density ?? "-",
       !!source.unlit,
@@ -381,6 +383,7 @@ export function createViewer(
       // transparent sheets two-sided and keep their existing finish unchanged.
       if (source.scatteringShell)
         new ScatteringShell(result, source.scatteringShell, stage.key, camera);
+      if (source.opticalBeam) new OpticalBeam(result, source.opticalBeam, camera, source.color);
       result.wireframe = options.wireframe;
       // Part highlighting never changes lamp output or the source surface's finish.
       result.emissiveColor = result.albedoColor.scale(source.emission ?? 0);
@@ -1146,7 +1149,7 @@ export function createViewer(
               mesh.alwaysSelectAsActiveMesh = true;
               backdrop.push(mesh);
             } else mesh.renderingGroupId = 1;
-          } else if (water.domain(ownerOf(source)) === undefined)
+          } else if (!source.opticalBeam && water.domain(ownerOf(source)) === undefined)
             stage.shadows.addShadowCaster(mesh);
         }
         if (

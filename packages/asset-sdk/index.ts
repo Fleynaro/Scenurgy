@@ -62,6 +62,8 @@ export {
   isGalleryStock,
   isWindowRoom,
   validGalleryStock,
+  validGalleryOpticalBeam,
+  type GalleryOpticalBeam,
   type GalleryStock,
   type WindowRoom,
 } from "./gallery";

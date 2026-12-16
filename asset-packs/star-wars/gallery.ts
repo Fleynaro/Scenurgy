@@ -16,6 +16,7 @@ import hangarDeck, { hangarDeckCards } from "./levels/invisible-hand/main-hangar
 import { mainHangarSceneGallery } from "./levels/invisible-hand/main-hangar-scene";
 import { hangarEquipmentCards } from "./props/invisible-hand/hangar-equipment";
 import { droidGallery } from "./props/droids";
+import { lightsaberGallery } from "./props/lightsabers";
 import { nimbusGallery } from "./spacecraft/ships/alpha3-vwing";
 import { arrowGallery } from "./spacecraft/ships/a-wing";
 import { delta7Gallery } from "./spacecraft/ships/delta-7";
@@ -161,6 +162,7 @@ const cards: readonly GalleryBuilder[] = [
   ...hangarDeckCards,
   ...onDeck(hangarEquipmentCards(starWarsManifest)),
   ...onDeck(droidGallery(starWarsManifest)),
+  lightsaberGallery,
   ...stagedGallery([airframe(nimbusGallery, "nimbus")], ({ park }) => ({
     profile: park === 100 ? "deck" : "orbit",
   })),

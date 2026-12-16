@@ -6,6 +6,7 @@ const keys = new Set([
   "preset",
   "file",
   "camera",
+  "light",
   "quality",
   "geometryQuality",
   "context",
@@ -35,6 +36,7 @@ export function readReviewPlan(raw) {
       preset = 0,
       file,
       camera,
+      light,
       quality = "standard",
       geometryQuality,
       context = true,
@@ -54,7 +56,8 @@ export function readReviewPlan(raw) {
       !["eco", "standard", "hd", "ultra"].includes(quality) ||
       (geometryQuality !== undefined &&
         !["eco", "standard", "high", "ultra"].includes(geometryQuality)) ||
-      typeof context !== "boolean"
+      typeof context !== "boolean" ||
+      (light !== undefined && !["studio", "day", "night"].includes(light))
     )
       throw fail();
     if (
@@ -91,6 +94,7 @@ export function readReviewPlan(raw) {
       preset,
       file,
       camera,
+      ...(light !== undefined && { light }),
       quality,
       ...(geometryQuality !== undefined && { geometryQuality }),
       context,

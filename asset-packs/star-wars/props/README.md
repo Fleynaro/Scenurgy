@@ -2,6 +2,8 @@
 
 [Star Wars pack](../README.md)
 
+[Lightsabers](lightsabers/README.md) is a single editable Models card for full, double and detached hilts. It includes owner presets, optical blade controls and a close-up view of the exposed joint.
+
 The [console](console/README.md) has an independent Models card and provider. Its geometry, parameters, materials and physical bounds are configured without constructing any level or spacecraft. Its display and switches are visual markings, not connected systems.
 
 The [Theed Palace furnishing kit](theed-palace/README.md) supplies independent throne, council desk, high-back chair, urn, robed statue and wall light builders. Floor supports and wall mounts are stable interfaces, not implicit placement offsets. The interior and palace cards may compose the props without baking them into the shell.

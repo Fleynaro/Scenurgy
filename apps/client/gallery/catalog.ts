@@ -4,6 +4,7 @@ import {
   galleryFlowStride,
   isWindowRoom,
   validGalleryStock,
+  validGalleryOpticalBeam,
   rigBuffers,
 } from "@scenurgy/asset-sdk";
 import { measureModel } from "./rendering/bounds";
@@ -326,6 +327,13 @@ export function measure(model: GalleryModel, ultra = false): Summary {
         shell.density > 1)
     )
       throw Error("Invalid scattering shell.");
+    const beam: unknown = mesh.opticalBeam;
+    if (
+      beam !== undefined &&
+      (!validGalleryOpticalBeam(beam) || mesh.skin || mesh.background || mesh.scatteringShell ||
+        mesh.surfaceMap || !mesh.frontFacesOnly)
+    )
+      throw Error("Invalid optical beam.");
     const { detail, flow } = mesh;
     if (
       (detail &&

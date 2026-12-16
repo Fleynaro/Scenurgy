@@ -37,6 +37,7 @@
     "./levels/theed-power-core": "./levels/naboo/theed-palace/power-core/index.ts",
     "./levels/walkway": "./levels/walkway/index.ts",
     "./props/console": "./props/console/index.ts",
+    "./props/lightsabers": "./props/lightsabers/index.ts",
     "./levels/naboo-hangar": "./levels/naboo/theed-palace/hangar/index.ts",
     "./levels/invisible-hand/generals-quarters": "./levels/invisible-hand/generals-quarters/index.ts",
     "./levels/invisible-hand/observation-route": "./levels/invisible-hand/observation-route/index.ts",

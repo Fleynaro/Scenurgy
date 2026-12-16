@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "file": "maul.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [0.2, 0.44, 2.44, 0, 0, 0, 0.56]
+    },
+    {
+      "file": "maul-day.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": false,
+      "values": {
+        "lod": 0
+      },
+      "camera": [0.2, 0.44, 2.44, 0, 0, 0, 0.56],
+      "light": "day"
+    },
+    {
+      "file": "maul-night.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": false,
+      "values": {
+        "lod": 0
+      },
+      "camera": [0.2, 0.44, 2.44, 0, 0, 0, 0.56],
+      "light": "night"
+    },
+    {
+      "file": "maul-tip.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [1.92, 0.03, 0.14, 1.08, 0, 0, 0.54]
+    },
+    {
+      "file": "twin.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "link": false,
+        "secondColour": 4718408,
+        "colour": 16458635,
+        "bladeLength": 46,
+        "secondLength": 39,
+        "gap": 78
+      }
+    },
+    {
+      "file": "mace-purple.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 17,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "file": "mace-yellow.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 17,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "colour": 16764716
+      }
+    }
+  ]
+}

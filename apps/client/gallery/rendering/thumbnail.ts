@@ -1,3 +1,4 @@
+import { beamAt, beamCurve } from "./beam-profile";
 import type { GalleryMesh, GalleryModel, GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import { scatteringOpacity } from "./scattering-profile";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
@@ -256,6 +257,47 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
   }
 }
 
+/** @param frame - Transparent card and its opaque Z pass. @param mesh - Authored beam draw.
+ * @param project - Same orthographic projection as the hilt. @param scale - Pixels/metre.
+ * This is display-only coverage; the enclosing faces never enter thumbnail sorting. */
+function filament(
+  frame: Frame,
+  mesh: GalleryMesh,
+  project: (point: NonNullable<GalleryMesh["opticalBeam"]>["start"]) => readonly [number, number, number],
+  scale: number,
+): void {
+  const p = mesh.opticalBeam;
+  if (!p) return;
+  const [x0, y0, z0] = project(p.start), [x1, y1, z1] = project(p.end);
+  const ux = x1 - x0, uy = y1 - y0, len = Math.hypot(ux, uy);
+  const r = p.radius * scale;
+  const gap = Math.max(1, (beamCurve.extentBase + beamCurve.extentGrow * p.bloom) * r);
+  const w = frame.width, h = frame.height;
+  for (let y = Math.max(0, Math.floor(Math.min(y0, y1) - gap)); y < Math.min(h, Math.ceil(Math.max(y0, y1) + gap)); y++) {
+    for (let x = Math.max(0, Math.floor(Math.min(x0, x1) - gap)); x < Math.min(w, Math.ceil(Math.max(x0, x1) + gap)); x++) {
+      const dx = x + 0.5 - x0, dy = y + 0.5 - y0;
+      const along = len > 0.0001 ? (dx * ux + dy * uy) / len : 0;
+      const t = len > 0.0001 ? Math.max(0, Math.min(1, along / len)) : z1 > z0 ? 1 : 0;
+      const i = y * w + x;
+      if (z0 + t * (z1 - z0) <= component(frame.depth, i)) continue;
+      const tail = (len - along) / r;
+      if (len > 0.5 && p.tip === "flat" && tail < -0.24) continue;
+      const taper = p.tip === "needle" ? 0.16 + 0.84 * Math.max(0, Math.min(1, tail / 3)) : 1;
+      const d = Math.hypot(dx - t * ux, dy - t * uy) / (r * taper);
+      const light = beamAt(d, p.bloom, p.white);
+      if (light.alpha < 0.001) continue;
+      const at = i * 4;
+      const under = component(frame.rgba, at + 3) / 255;
+      const alpha = light.alpha + under * (1 - light.alpha);
+      for (let j = 0; j < 3; j++) {
+        const glow = 255 * (light.white + (1 - light.white) * component(mesh.color, j));
+        frame.rgba[at + j] = Math.min(255, (glow * light.alpha + component(frame.rgba, at + j) * under) / alpha);
+      }
+      frame.rgba[at + 3] = 255 * alpha;
+    }
+  }
+}
+
 /** @param model - Immutable worker-owned geometry. The closure borrows the arrays until the sheet is complete.
  * @returns A synchronous frame renderer. Angle is azimuth offset in radians; dimensions are pixels
  * (1–1024 per axis). Every call returns new tightly packed, unpremultiplied RGBA bytes for transfer.
@@ -316,6 +358,7 @@ export function createThumbnail(
     const translucent: { draw: Draw; face: number; depth: number }[] = [];
     for (const draw of draws) {
       const { mesh, vertices: v } = draw;
+      if (mesh.opticalBeam) continue;
       for (let i = 0; i < mesh.positions.length / 3; i++) {
         const x = component(mesh.positions, 3 * i) - center[0],
           y = component(mesh.positions, 3 * i + 1) - center[1],
@@ -360,6 +403,14 @@ export function createThumbnail(
     }
     translucent.sort((a, b) => a.depth - b.depth);
     for (const { draw, face } of translucent) triangle(frame, draw, face);
+    for (const { mesh } of draws) {
+      if (!mesh.opticalBeam) continue;
+      filament(frame, mesh, ([px, py, pz]) => {
+        const x = px - center[0], y = py - center[1], z = pz - center[2];
+        const radial = x * cos + z * sin;
+        return [ox + (x * sin - z * cos) * scale, oy - (y * horizon - radial * sky) * scale, radial * horizon + y * sky];
+      }, scale);
+    }
     return frame.rgba;
   };
 }

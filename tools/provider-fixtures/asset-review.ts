@@ -20,6 +20,7 @@ interface Frame {
   readonly quality: "eco" | "standard" | "hd" | "ultra";
   readonly geometryQuality?: GalleryGeometryQuality;
   readonly context: boolean;
+  readonly light?: "studio" | "day" | "night";
   readonly values?: GalleryValues;
   readonly camera?: readonly [number, number, number, number, number, number, number];
 }
@@ -84,7 +85,7 @@ export async function capture(request: Frame) {
     );
     const summary = measure(built, sourceQuality === "ultra");
     const options = {
-      light: "studio",
+      light: request.light ?? "studio",
       rotate: false,
       grid: false,
       wireframe: false,

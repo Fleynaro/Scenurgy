@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "file": "maul.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0
+      },
+      "camera": [0.2, 0.44, 2.44, 0, 0, 0, 0.56]
+    },
+    {
+      "file": "maul-off.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false
+      },
+      "camera": [0.065, 0.105, 0.594, 0, 0, 0, 0.55]
+    },
+    {
+      "file": "maul-a.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 18,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false
+      },
+      "camera": [0.303, 0.092, 0.245, 0.052, 0, 0, 0.48]
+    },
+    {
+      "file": "maul-b.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 19,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false
+      },
+      "camera": [-0.303, 0.092, 0.245, -0.052, 0, 0, 0.48]
+    },
+    {
+      "file": "maul-rear.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false,
+        "gap": 115
+      },
+      "camera": [-0.545, 0.17, -0.515, 0, 0, 0, 0.54]
+    },
+    {
+      "file": "twin.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "link": false,
+        "secondColour": 4304871,
+        "colour": 16458635,
+        "bladeLength": 46,
+        "secondLength": 39,
+        "gap": 78
+      }
+    },
+    {
+      "file": "luke.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false
+      },
+      "camera": [0.077, 0.062, 0.327, 0, 0, 0, 0.52]
+    },
+    {
+      "file": "luke-rotj.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 3,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false
+      },
+      "camera": [-0.065, 0.101, 0.325, 0, 0, 0, 0.52]
+    },
+    {
+      "file": "windu.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 17,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false
+      },
+      "camera": [-0.066, 0.073, 0.302, 0, 0, 0, 0.54]
+    },
+    {
+      "file": "kenobi.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 4,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false
+      },
+      "camera": [0.083, 0.066, 0.322, 0, 0, 0, 0.55]
+    },
+    {
+      "file": "sidious.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 14,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0,
+        "light": false
+      },
+      "camera": [-0.048, 0.06, 0.264, 0, 0, 0, 0.57]
+    },
+    {
+      "file": "maul-mid.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 1,
+        "light": false
+      },
+      "camera": [0.065, 0.105, 0.594, 0, 0, 0, 0.55]
+    },
+    {
+      "file": "maul-far.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 10,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 2,
+        "light": false
+      },
+      "camera": [0.065, 0.105, 0.594, 0, 0, 0, 0.55]
+    },
+    {
+      "file": "luke-blue.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "file": "mace-purple.jpg",
+      "pack": "star-wars",
+      "model": "lightsabers",
+      "preset": 17,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true,
+      "values": {
+        "lod": 0
+      }
+    }
+  ]
+}

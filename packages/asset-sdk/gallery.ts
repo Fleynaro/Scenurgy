@@ -1,4 +1,4 @@
-import type { QualifiedSymbol } from "@scenurgy/contracts";
+import type { QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
 import type { GalleryEmissionControl, GalleryMotionParent } from "./gallery-overlays";
 import type { GalleryWater } from "./gallery-water";
 import type { GalleryLightControl } from "./gallery-light-controls";
@@ -228,6 +228,39 @@ export function isWindowRoom(value: unknown): value is WindowRoom {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10;
 }
 
+/** Display-only additive filament in a rigid, convex coverage mesh.
+ * Endpoints are local metres, each inside the coverage bounds with room for
+ * feather. Radius describes the optical core, not the bounding primitive. */
+export interface GalleryOpticalBeam {
+  readonly start: Vec3;
+  readonly end: Vec3;
+  readonly radius: number;
+  readonly white: number;
+  readonly bloom: number;
+  readonly tip: "rounded" | "needle" | "flat";
+}
+
+/** @param value - Optional structured-cloned appearance metadata. */
+export function validGalleryOpticalBeam(value: unknown): value is GalleryOpticalBeam {
+  const point = (v: unknown): v is Vec3 =>
+    Array.isArray(v) &&
+    v.length === 3 &&
+    v.every((x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= 16);
+  const interval = (v: unknown, lo: number, hi: number) =>
+    typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const x = value as Partial<GalleryOpticalBeam>;
+  return (
+    point(x.start) &&
+    point(x.end) &&
+    Math.hypot(x.end[0] - x.start[0], x.end[1] - x.start[1], x.end[2] - x.start[2]) >= 0.005 &&
+    interval(x.radius, 0.001, 0.1) &&
+    interval(x.white, 0, 1) &&
+    interval(x.bloom, 0, 1) &&
+    (x.tip === "rounded" || x.tip === "needle" || x.tip === "flat")
+  );
+}
+
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh extends GallerySurfaceSemantics {
   /** Optional local-metre stock. Authored maps and explicit detail (including
@@ -246,6 +279,8 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
   /** Opt out of seeing the reverse of a coverage layer. This is a raster
    * option only: it neither asserts closure nor changes any physical proxy. */
   readonly frontFacesOnly?: true;
+  /** Compact optical recipe; no textures, lamps or gameplay behaviour. */
+  readonly opticalBeam?: GalleryOpticalBeam;
   /** Display-only emission with linear vertex colour, independent of preview lighting. */
   readonly unlit?: boolean;
   /** Camera-relative rendering; not pickable and excluded from framing. */
