@@ -6,6 +6,7 @@ import type { SpaceRequest } from "../space-launch";
 import { assembleOnce } from "../worker-assembly";
 import type { Appearance, DetailRequest, Fleet } from "./fleet";
 import type { DetailResponse } from "./fleet.worker";
+import { pilotSlot } from "./battle";
 import { contactLod, type FlightLod } from "./flight-lod";
 import { mountHull, type FlightMount } from "./mount";
 import type { SpacePose, Vec3 } from "./physics";
@@ -65,8 +66,9 @@ export function flightDetails(
   build = prepare,
   power: (index: number) => number = () => 0,
 ): FlightDetails {
+  const occupied = pilotSlot(fleet.battle);
   const slots: Slot[] = fleet.ships.map((ship, index) => {
-    const shown = ship.lod ?? (index === 0 ? "near" : "far");
+    const shown = ship.lod ?? (index === occupied ? "near" : "far");
     return {
       index,
       radius: Math.hypot(...ship.half),
@@ -89,7 +91,7 @@ export function flightDetails(
   async function install(slot: Slot, lod: FlightLod, scar?: readonly GalleryMesh[]) {
     const { index } = slot;
     const ship = fleet.ships[index],
-      selection = request.contacts[index - 1];
+      selection = index === 0 ? request.pilot : request.contacts[index - 1];
     if (closed || !ship || !selection || samples[index]?.disabled) return false;
     slot.job?.abort();
     const job = new AbortController();
@@ -105,7 +107,7 @@ export function flightDetails(
       // Slicing keeps uploads off the simulation tick. The candidate is hidden
       // through every yield; retain the old drawing until all meshes arrive.
       pending = await sliced(
-        mountHull(scene, quality, { ...ship, ...visual, lod }, index),
+        mountHull(scene, quality, { ...ship, ...visual, lod }, index, undefined, false),
         job.signal,
       );
       const pose = samples[index],
@@ -162,7 +164,7 @@ export function flightDetails(
     labels: () => slots.map((s) => s.shown).join(","),
     replace(index, meshes, lod = "near") {
       const slot = slots[index];
-      return index > 0 && slot && meshes.length
+      return index !== occupied && slot && meshes.length
         ? install(slot, lod, meshes)
         : Promise.resolve(false);
     },
@@ -173,7 +175,8 @@ export function flightDetails(
       let next: Slot | undefined;
       for (const slot of slots) {
         const pose = samples[slot.index];
-        if (!slot.index || !pose) continue;
+        if (slot.index === occupied || !pose) continue;
+        if (fleet.battle?.observe && fleet.ships[slot.index]?.station) continue;
         if (pose.disabled) {
           slot.job?.abort();
           continue;

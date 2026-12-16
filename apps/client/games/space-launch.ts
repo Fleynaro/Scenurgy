@@ -113,12 +113,16 @@ export function admitSpaceRequest(data: unknown): SpaceRequest {
     throw RangeError("Invalid space scenario settings.");
   const resolution = resolutionModes.find((r) => r === data.resolution);
   if (data.resolution !== undefined && !resolution) throw RangeError("Unknown rendering scale.");
-  const player = admitSpaceSelection(pilot);
   const battle = data.battle === undefined ? undefined : battleOptions(data.battle);
   if (battle && contacts.length) throw RangeError("Fleet encounters own the entire roster.");
+  if (battle?.observe && pilot !== undefined) throw RangeError("An observer cannot supply a pilot.");
+  const player = battle?.observe ? undefined : admitSpaceSelection(pilot);
   const cast = battle ? roster(battle, seed, player) : undefined;
+  // Wire compatibility only: carry the first NPC drawing here, not an extra ship.
+  const first = player ?? (cast?.[0] && { model: "star-wars/" + cast[0].id });
+  if (!first) throw RangeError("Empty fleet.");
   return {
-    pilot: player,
+    pilot: first,
     ...(resolution && { resolution }),
     ...(battle && { battle }),
     ...(data.planet !== undefined && { planet: planetId(data.planet) }),

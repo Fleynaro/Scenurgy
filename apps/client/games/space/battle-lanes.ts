@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { draw, tracks, utility, type Battle, type Track } from "./battle";
+import { pilotSlot, draw, tracks, utility, type Battle, type Track } from "./battle";
 import type { SpaceBody } from "./formation";
 
 /** Play-space reservation interval; physics still advances its own fixed ticks. */
@@ -91,7 +91,7 @@ export class StageLanes {
     if (tick % laneTicks !== 0) return;
     this.occupied.length = 0;
     const t = (tick + laneTicks) / 120;
-    for (let i = 1; i < this.cast.length; i++) {
+    for (let i = pilotSlot(this.battle) === undefined ? 0 : 1; i < this.cast.length; i++) {
       const l = this.cast[i],
         part = this.battle.parts[i],
         score = actors[i]?.integrity;

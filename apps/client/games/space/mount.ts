@@ -4,6 +4,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { GallerySurfaceIndex } from "@scenurgy/asset-runtime";
 import type { FlightLod } from "./flight-lod";
 import type { Scene } from "@babylonjs/core/scene";
+import { pilotSlot } from "./battle";
 import { shieldLayer } from "./shield";
 import { EmissionBank } from "../../gallery/rendering/emission-bank";
 import type { sampling } from "../../gallery/rendering/quality";
@@ -13,6 +14,10 @@ import { mountPilot } from "./pilot";
 import type { SpacePose, Vec3 } from "./physics";
 
 export interface FlightMount {
+  readonly cabin?: {
+    readonly eye: readonly [number,number,number];
+    inside(active: boolean): void;
+  };
   readonly lod: FlightLod;
   readonly surfaces: GallerySurfaceIndex;
   readonly exhausts?: Hull["exhausts"];
@@ -38,7 +43,7 @@ export function* mountFleet(
 ): Generator<number, FlightMount[]> {
   const mounted: FlightMount[] = [];
   for (const [i, ship] of fleet.ships.entries()) {
-    mounted.push(yield* mountHull(scene, quality, ship, i, fleet.pilot));
+    mounted.push(yield* mountHull(scene, quality, ship, i, fleet.pilot, i === pilotSlot(fleet.battle)));
   }
   return mounted;
 }
@@ -47,6 +52,7 @@ export function* mountFleet(
  * @param quality - Fixed material settings, independent of distance.
  * @param ship - Visual streams in the original body's authoring frame.
  * @param i - Stable occurrence index, not an asset ID.
+ * @param occupied - Not inferred from occurrence order in unpiloted battles.
  * @param crew - Only a player's initial assembly may carry a character.
  * @returns A hidden candidate; frame() makes the entire hull visible atomically.
  * @yields Estimated bytes after each indivisible upload.
@@ -57,6 +63,7 @@ export function* mountHull(
   ship: Hull,
   i: number,
   crew?: Fleet["pilot"],
+  occupied = i === 0,
 ): Generator<number, FlightMount> {
   const root = new TransformNode("flight." + String(i), scene);
   root.setEnabled(false);
@@ -72,10 +79,10 @@ export function* mountHull(
   // with different integrity or separate engine buses.
   const factories = new Map<string, ReturnType<typeof surfaces>>();
   const paint = new Map<PBRMaterial, typeof scene.ambientColor>();
-  // Only the occupied hull has a first-person view. Compare the eye to
+  // A live seat or an empty broadcast station. Compare the eye to
   // local bounds before pivot correction. A seat-to-eye height is a
   // vehicle-relative clearance, not a model name or an absolute radius.
-  const station = i === 0 && crew ? ship.pilot : undefined;
+  const station = occupied && crew ? ship.pilot : ship.station;
   const eye = station && Vector3.FromArray(station.eye);
   const reach = station ? station.eye[1] - station.seat[1] : 0;
   const panes = new Map<PBRMaterial, number>();
@@ -114,7 +121,7 @@ export function* mountHull(
         make = surfaces(scene, quality);
         factories.set(key, make);
       }
-      if (i > 0) index.add(source);
+      if (!occupied) index.add(source);
       const mesh = make(source);
       mesh.parent = hull;
       mesh.isPickable = false;
@@ -153,12 +160,21 @@ export function* mountHull(
       }
       yield source.positions.byteLength + source.indices.byteLength;
     }
-    const pilot = station && crew ? mountPilot(scene, hull, station, crew, panes) : undefined;
+    const pilot = occupied && station && crew ? mountPilot(scene, hull, station, crew, panes) : undefined;
     const engines = ship.engines;
     let previousPower = -1,
       previousHealth = 1;
     return {
       pilot,
+      ...(!occupied && station && {
+        cabin: {
+          eye:station.eye,
+          inside(active: boolean) {
+            for (const [glass, exterior] of panes)
+              glass.alpha = active ? Math.min(0.16, 1 - (1 - exterior) ** 0.2) : exterior;
+          },
+        },
+      }),
       lod: ship.lod ?? "near",
       surfaces: index,
       ...(ship.exhausts && { exhausts: ship.exhausts }),
@@ -185,12 +201,12 @@ export function* mountHull(
         // Remote hulls coast apart, retire, and are restored in place by R.
         if (pose.disabled || age > 0 || !root.isEnabled()) {
           age = pose.disabled ? Math.min(2.4, age + dt) : 0;
-          if (age >= 2.4 || (i === 0 && pose.disabled)) {
+          if (age >= 2.4 || (occupied && pose.disabled)) {
             if (root.isEnabled()) root.setEnabled(false);
             return;
           }
           if (!root.isEnabled()) root.setEnabled(true);
-          if (i !== 0) {
+          if (!occupied) {
             for (const { mesh, direction, spin } of groups) {
               direction.scaleToRef(age, mesh.position);
               spin.scaleToRef(age, mesh.rotation);

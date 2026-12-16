@@ -4,6 +4,7 @@ import { releaseDriveLock, requestDriveLock } from "./drive/lock";
 import type { SpaceAction, SpaceHandle } from "./space/host";
 import type { GameDescriptor } from "./registry";
 import type { SpaceRequest } from "./space-launch";
+import { broadcastHints } from "./space/broadcast/keys";
 import { flightHints } from "./space/scheme";
 
 const touchCommands: readonly [SpaceAction, string, string][] = [
@@ -71,7 +72,8 @@ export function SpaceSession({
   request: SpaceRequest;
   back: () => void;
 }) {
-  const hints = flightHints();
+  const observe = request.battle?.observe;
+  const hints = observe ? broadcastHints : flightHints();
   const canvas = useRef<HTMLCanvasElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
   const drive = useRef<HTMLDivElement>(null);
@@ -100,7 +102,7 @@ export function SpaceSession({
     const { signal } = stop;
     let running: SpaceHandle | undefined;
     focus();
-    requestDriveLock(target);
+    if (!observe) requestDriveLock(target);
     void import("./space/host")
       .then(async ({ startSpace }) => {
         signal.throwIfAborted();
@@ -109,6 +111,9 @@ export function SpaceSession({
           signal,
           onStatus(message) {
             if (!signal.aborted) progress(message);
+          },
+          onObservePause(value) {
+            if (!signal.aborted) setPaused(value);
           },
           onFrame(data) {
             if (signal.aborted) return;
@@ -178,7 +183,7 @@ export function SpaceSession({
       stop.abort();
       running?.dispose();
     };
-  }, [request]);
+  }, [request, observe]);
 
   useEffect(() => {
     if (paused) continueButton.current?.focus({ preventScroll: true });
@@ -188,7 +193,7 @@ export function SpaceSession({
     if (!handle) return;
     focus();
     const target = canvas.current;
-    if (target) requestDriveLock(target);
+    if (target && !observe) requestDriveLock(target);
     handle.pause(false);
   }
 
@@ -216,31 +221,31 @@ export function SpaceSession({
       type="button"
       disabled={disabled}
       onClick={action}
-      title={title === "Camera" ? "Change view (V or C)" : title === "Pause" ? "Pause and show controls (Esc)" : title}
-      aria-keyshortcuts={title === "Camera" ? "V C" : title === "Pause" ? "Escape" : undefined}
+      title={title === "Camera" || title === "Next shot" ? "Change view (V or C)" : title === "Pause" ? "Pause and show controls (Esc)" : title}
+      aria-keyshortcuts={title === "Camera" || title === "Next shot" ? "V C" : title === "Pause" ? "Escape" : undefined}
     >
       {glyph}
       {title}
     </button>
   );
   return (
-    <main className="drive-session space-session" aria-label={game.title}>
+    <main className="drive-session space-session" data-observe={observe} aria-label={game.title}>
       <canvas
         ref={canvas}
         tabIndex={0}
         aria-label="Space flight viewport"
         aria-describedby="space-hints"
       />
-      <div className="drive-tools" aria-label="Flight controls">
+      <div className="drive-tools" aria-label={observe ? "Broadcast controls" : "Flight controls"}>
         {control("Exit", <Icon name="back" size={17} />, back)}
         {control(
-          "Camera",
+          observe ? "Next shot" : "Camera",
           <Icon name="camera" size={17} />,
           () => {
             handle?.cycleCamera();
             if (!paused) focus();
           },
-          !handle,
+          !handle || paused,
         )}
         {control(
           "Reset",
@@ -272,6 +277,7 @@ export function SpaceSession({
       )}
       {handle && (
         <>
+          {!observe && <>
           <div className="game-instruments">
             <strong>
               <span ref={speed}>0</span> m/s
@@ -304,11 +310,12 @@ export function SpaceSession({
               <circle cx="19" cy="19" r="1.5" />
             </svg>
           </div>
+          </>}
           {paused ? (
             <section className="drive-note drive-pause" aria-labelledby="space-paused">
               <h2 id="space-paused">Paused</h2>
               <details className="space-controls-notes">
-                <summary>Flight controls</summary>
+                <summary>{observe ? "Broadcast controls" : "Flight controls"}</summary>
                 <ul>
                   {hints.map((hint) => (
                     <li key={hint}>{hint}</li>
@@ -316,11 +323,11 @@ export function SpaceSession({
                 </ul>
               </details>
               <button type="button" ref={continueButton} className="game-go" onClick={resume}>
-                Continue flight
+                {observe ? "Continue broadcast" : "Continue flight"}
               </button>
             </section>
           ) : (
-            <TouchFlight handle={handle} />
+            !observe && <TouchFlight handle={handle} />
           )}
         </>
       )}

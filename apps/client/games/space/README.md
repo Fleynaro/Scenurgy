@@ -12,6 +12,11 @@ two autonomous fleets share the stage with your fighter. Damage is local
 to the session. Disabled ships release rendered groups; reset and exit
 discard the local revisions.
 
+In [**Observe**](broadcast/README.md) the same battle runs without a player.
+**Watch battle** starts the live broadcast; **V / C** or **Next shot** cuts
+to the next view. The two numbers are surviving craft; the blue and team-color
+bars show capital shield and hull reserves. Escape pauses and R restarts.
+
 ## Flight controls and detail
 
 Classic is the only layout. **Hold W** to accelerate, **S or Space** to

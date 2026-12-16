@@ -68,7 +68,7 @@ export function castBattle(request: SpaceRequest, hulls: readonly Hull[]): Battl
       }),
     };
   });
-  return { parts, seed, difficulty: battle.difficulty, scale: battle.scale };
+  return { parts, seed, ...(battle.observe && {observe:true}), difficulty: battle.difficulty, scale: battle.scale };
 }
 
 /** @param ships - Player first. @param seed - Same salt as the worker.

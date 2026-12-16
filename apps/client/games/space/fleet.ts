@@ -5,12 +5,14 @@ import { bindMechanisms } from "../../gallery/interactions/partition";
 import type { SpaceRequest, SpaceSelection } from "../space-launch";
 import { contactLod, type FlightLod } from "./flight-lod";
 import { castBattle, deployment } from "./battle-fleet";
-import { battleLimit, type Battle } from "./battle";
+import { battleLimit, pilotSlot, utility, type Battle } from "./battle";
 import { maxShips } from "./formation";
 import { buildPilot, type Pilot } from "./pilot-asset";
 
 /** Render-only data. Never let a different tessellation replace simulation bounds. */
 export interface Appearance {
+  /** Exact builder-local seat marker. No character, hull survey or controls. */
+  readonly station?: FlightAsset["pilot"];
   readonly meshes: readonly GalleryMesh[];
   readonly engines: FlightAsset["engines"];
   readonly exhausts?: FlightAsset["exhausts"];
@@ -59,7 +61,8 @@ function appearance({ model, engines, exhausts }: FlightAsset): Appearance {
 
 /** @param request - One new band for one occurrence. @returns No new rigid proxy. */
 export async function drawContact(request: DetailRequest) {
-  return appearance(await drawing(request));
+  const asset = await drawing(request);
+  return { ...appearance(asset), ...(request.lod === "near" && asset.pilot && { station:asset.pilot }) };
 }
 
 /** @param request - Player first, followed by independently placed contacts.
@@ -76,9 +79,10 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
   const far = new Map<string, Hull>();
   const ships: Hull[] = [];
   const { quality } = request;
+  const occupied = pilotSlot(request.battle);
   for (const [i, selection] of [request.pilot, ...request.contacts].entries()) {
-    const lod = i === 0 ? "near" : "far";
-    const shared = i > 0 && request.battle ? far.get(selection.model) : undefined;
+    const lod = i === occupied ? "near" : "far";
+    const shared = i !== occupied && request.battle ? far.get(selection.model) : undefined;
     if (shared) {
       ships.push(shared);
       continue;
@@ -87,7 +91,7 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
     const { profile, center, half, hits, pilot } = asset;
     // The player renders Near but all large-body contact stock is authored Far.
     const large = request.contacts.length > 0 && Math.max(...half) >= 64;
-    const survey = large && i === 0 ? await drawing({ selection, quality, lod: "far" }) : asset;
+    const survey = large && i === occupied ? await drawing({ selection, quality, lod: "far" }) : asset;
     // Keep the same compact collision survey as before, regardless of
     // visual LOD. Only the player's frame has a mounted character.
     const hull: Hull = {
@@ -98,27 +102,36 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
       hits,
       lod,
       ...appearance(asset),
-      ...((i === 0 || request.battle) && { groups: asset.groups }),
-      ...(i === 0 && pilot && { pilot }),
+      ...((i === occupied || request.battle) && { groups: asset.groups }),
+      ...(i === occupied && pilot && { pilot }),
     };
     ships.push(hull);
-    if (i > 0 && request.battle) far.set(selection.model, hull);
+    if (i !== occupied && request.battle) far.set(selection.model, hull);
   }
-  const formation = deployment(ships, request.seed, castBattle(request, ships));
+  const plan = castBattle(request, ships);
+  const formation = deployment(ships, request.seed, plan);
+  // One real, unoccupied station per side is ready at the first cut. Never
+  // invent a viewpoint in a droid hull or put every NPC on the Near budget.
+  const stations = new Set<boolean>();
   const cooked = new Map<string, Appearance>();
-  for (const [slot, selection] of request.contacts.entries()) {
-    const index = slot + 1,
-      ship = ships[index],
+  for (const [index, selection] of [request.pilot,...request.contacts].entries()) {
+    if (index === occupied) continue;
+    const ship = ships[index],
       pose = formation[index];
     if (!ship || !pose) throw Error("Missing flight contact.");
     const { x, y, z } = pose.position;
     // Spawn eye estimate only. The live view accounts for the boom, zoom and
     // actual viewport from the first frame, without ever moving these proxies.
-    const lod = contactLod(Math.hypot(...ship.half), Math.hypot(x, y, z), 0.98);
+    const part = plan?.parts[index];
+    const standby = plan?.observe && part && !part.capital && !utility(part.duty)
+      && ship.profile.cockpit && !stations.has(part.ally);
+    const lod = standby ? "near" : plan?.observe ? "far" :
+      contactLod(Math.hypot(...ship.half), Math.hypot(x, y, z), 0.98);
     if (lod !== "far") {
       const key = selection.model + ":" + lod;
       const visual = cooked.get(key) ?? (await drawContact({ selection, quality, lod }));
       if (request.battle) cooked.set(key, visual);
+      if (standby && visual.station) stations.add(part.ally);
       ships[index] = { ...ship, ...visual, lod };
     }
   }

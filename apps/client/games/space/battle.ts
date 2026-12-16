@@ -3,7 +3,7 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { FormationAsset, SpaceBody, Vec3 } from "./formation";
 
 /** All numbers below are arcade presentation conventions, not lore measurements.
- * The first member belongs to the player. Each side may add two large vessels,
+ * One optional player plus two fleets. Each side may add two large vessels,
  * ten wing members and one utility visitor. */
 export const battleLimit = 27;
 export type Duty =
@@ -34,7 +34,13 @@ export interface Part {
   readonly light?: Vec3;
 }
 
+/** Slot zero is an ordinary fleet member when both sides are automated.
+ * The transport still names the first drawing "pilot" for backwards compatibility. */
+export function pilotSlot(game?: {readonly observe?:boolean}): 0|undefined {
+  return game?.observe ? undefined : 0;
+}
 export interface Battle {
+  readonly observe?: boolean;
   readonly parts: readonly Part[];
   readonly seed: number;
   readonly scale: number;
@@ -122,7 +128,7 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
   return ships.map((ship, i) => {
     const part = battle.parts[i];
     if (!part) throw Error("Missing fleet role.");
-    if (!i) return () => ({ position: Vector3.Zero(), velocity: Vector3.Zero(), rotation: Quaternion.Identity() });
+    if (i === pilotSlot(battle)) return () => ({ position: Vector3.Zero(), velocity: Vector3.Zero(), rotation: Quaternion.Identity() });
     const side = part.ally ? -1 : 1;
     const { half } = ship,
       r = Math.hypot(half.x, half.y, half.z);

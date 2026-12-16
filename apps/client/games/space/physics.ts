@@ -1,4 +1,4 @@
-import { battleLimit, debit, type Battle } from "./battle";
+import { pilotSlot, battleLimit, debit, type Battle } from "./battle";
 import { BattleClock, mark, type Exchange } from "./battle-clock";
 import type { StageLanes } from "./battle-lanes";
 import { FlightSteering } from "./steering";
@@ -295,6 +295,9 @@ export class SpaceFlight {
   private readonly events: SpaceEvent[] = [];
   private readonly cooldown = new Map<string, number>();
   private ships: Ship[] = [];
+  private pilot: Ship | undefined;
+  /** Match time advances only with the actual fixed clock. */
+  get elapsed() { return this.tick / 120; }
   private tick = 0;
   private nextFlash = 0;
   private clock: BattleClock | undefined;
@@ -342,6 +345,8 @@ export class SpaceFlight {
   /** Restore the owned, unmodified formation, including cue phase and damage. */
   reset(): void {
     this.ships = this.initial.map((s) => new Ship(s));
+    const index = pilotSlot(this.battle);
+    this.pilot = index === undefined ? undefined : this.ships[index];
     this.clock = this.battle ? new BattleClock(this.battle, this.initial) : undefined;
     for (const [i, ship] of this.ships.entries()) {
       ship.capital = !!this.battle?.parts[i]?.capital;
@@ -354,14 +359,14 @@ export class SpaceFlight {
 
   /** Pause discards unpublished pilot steering, not physical motion or charge. */
   clearSteering() {
-    this.ships[0]?.clearSteering();
+    this.pilot?.clearSteering();
   }
 
   /** @param alpha - Display fraction from the host's fixed clock.
    * @returns Poses in input order, including retired bodies for display cleanup. */
   sample(alpha = 1): readonly SpacePose[] {
     if (!(alpha >= 0 && alpha <= 1)) throw RangeError("Invalid space interpolation");
-    return this.ships.map((s, i) => s.sample(alpha, i === 0));
+    return this.ships.map((s) => s.sample(alpha, s === this.pilot));
   }
 
   /** @param dt - Exactly 1/120 s. @param input - Held local controls.
@@ -380,13 +385,12 @@ export class SpaceFlight {
       typeof input.fire !== "boolean"
     )
       throw RangeError("Invalid flight step");
-    const pilot = this.ships[0];
-    if (!pilot) throw Error("Flight has no pilot");
+    const pilot = this.pilot;
     this.clock?.lanes.advance(this.tick, this.ships);
     let slices = 1;
     for (const [i, ship] of this.ships.entries()) {
       ship.begin(ship === pilot && ship.integrity > 0 && !this.verdict ? input : undefined);
-      if (i > 0 && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick);
+      if (ship !== pilot && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick);
       const sweepAngle = (ship.helm.length() + ship.spin.length() + Math.abs(ship.autoBankRate)) * dt;
       slices = Math.max(slices, Math.min(4, Math.ceil(sweepAngle / 0.012)));
     }
@@ -395,7 +399,7 @@ export class SpaceFlight {
       this.translate(dt / slices);
     }
     this.clock?.step(this.tick, this.ships, this.announce, this.settle);
-    if (!this.verdict && pilot.integrity > 0 && input.fire && this.tick >= this.nextFlash)
+    if (pilot && !this.verdict && pilot.integrity > 0 && input.fire && this.tick >= this.nextFlash)
       this.flash(pilot, input.visualOnly === true);
     this.tick++;
     if (this.events.length) {
@@ -441,7 +445,7 @@ export class SpaceFlight {
       for (const [i, a] of this.ships.entries()) {
         // Wing lanes are animated set pieces, not an N² crowd solver.
         // Keep the exact same swept contact with each player-facing body.
-        if (this.clock && i > 0) break;
+        if (this.clock && a !== this.pilot) break;
         if (!a.integrity) continue;
         for (let j = i + 1; j < this.ships.length; j++) {
           const b = this.ships[j];
@@ -514,7 +518,7 @@ export class SpaceFlight {
    * No frame-bound mesh edits or state changes inside worker callbacks. */
   confirm(index: number, position: Vector3, normal: Vector3) {
     const body = this.ships[index];
-    if (this.contactMode !== "surfaces" || index < 1 || !body?.integrity || this.verdict) return;
+    if (!this.pilot || this.contactMode !== "surfaces" || index < 1 || !body?.integrity || this.verdict) return;
     if (this.battle?.parts[index]?.ally) return;
     this.surfaceLoss(body, position, normal);
   }

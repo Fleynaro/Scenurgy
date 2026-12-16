@@ -148,7 +148,7 @@ preview represents mobile or desktop GPU performance.
 
 ## Space flight
 
-Open **Games → Space flight**. Choose **Fleet battle** for a seeded two-sided
+Open **Games → Space flight**. Choose [**Observe**](space/broadcast/README.md) for a live broadcast without a player, **Fleet battle** for a seeded two-sided
 encounter, or **Free flight** to pick any craft and optionally add one or two
 practice ships. [Setup](BattleSetup.tsx) reads only installed roles from the
 [pack catalog](../../../asset-packs/star-wars/spacecraft/battle-catalog.ts).
