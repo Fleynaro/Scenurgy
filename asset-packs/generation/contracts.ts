@@ -8,6 +8,11 @@ export type XYZ = XZ & Readonly<{ y: number }>;
 export type Bounds = Readonly<{ min: XZ; max: XZ }>;
 export type Page = XZ;
 export type Values = Readonly<Record<string, string | number | boolean>>;
+/** Ground programmes independent of density, architectural style and asset materials. */
+export const LAND_USES = ["mixed", "residential", "industrial", "service"] as const;
+export type LandUse = (typeof LAND_USES)[number];
+export type LandUseQuery = (polygon: readonly XZ[], uses: readonly LandUse[]) => boolean;
+
 export type Context = Readonly<{
   era?: string;
   /** Modern regional stock; absence preserves the original defaults. */
@@ -41,7 +46,9 @@ export type Context = Readonly<{
   riverfront?: number;
   /** Opt in on an authored field to survey paths between public sidewalks. */
   parkPaths?: number;
-  /** Local strength of industrial land use; omit for legacy stock. */
+  /** Explicit exterior land programme; omission inherits, and mixed resets an exclusive parent. */
+  landUse?: LandUse;
+  /** Industrial activity intensity; independent of exclusive land use. */
   industry?: number;
   /** Extent of pole-mounted lines on eligible local streets; zero suppresses them. */
   overheadUtilities?: number;
@@ -92,6 +99,9 @@ export type Area = FeatureBase &
     enclosure?: Readonly<{ approach: string; outer?: string; inner?: string }>;
     required?: readonly (Need & Readonly<{ id: string; count?: number }>)[];
   }>;
+/** Drawn exterior contours which can assign a land programme. */
+export const LAND_USE_AREAS: readonly Area["role"][] = ["city", "settlement", "district", "context"];
+
 export type Line = FeatureBase &
   Readonly<{
     kind: "line";
@@ -282,6 +292,10 @@ export type PageInput = Readonly<{
   signal?: AbortSignal;
   /** Spatial hard limit, tested over the whole occupied shape. */
   protectedLand?: HistoricLand;
+  /** True when a nonzero part of the footprint has an effective requested land use. */
+  landUseOverlap?: LandUseQuery;
+  /** True only when the entire footprint has one of the effective requested uses. */
+  landUseCovers?: LandUseQuery;
   /** Only supplied on drawings where a street must keep the same socket
    * layout across different historical and contemporary surface finishes. */
   streetContextAt?: ContextAt;

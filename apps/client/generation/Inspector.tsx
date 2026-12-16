@@ -1,10 +1,11 @@
 import { EnclosurePanel } from "./EnclosurePanel";
 import { useState } from "react";
-import { LIMITS, REGIONAL_STYLES } from "@scenurgy/generation-pack/authoring";
+import { LAND_USE_AREAS, LAND_USES, LIMITS, REGIONAL_STYLES } from "@scenurgy/generation-pack/authoring";
 import type {
   Area,
   Context,
   Feature,
+  LandUse,
   Need,
   Values,
 } from "@scenurgy/generation-pack";
@@ -107,7 +108,7 @@ const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
   wetness: "Wetness",
   riverfront: "Urban riverfront",
   parkPaths: "Park paths (field opt-in)",
-  industry: "Industrial land use",
+  industry: "Industrial activity intensity",
   overheadUtilities: "Overhead utilities",
   walkLeftDemand: "Local walk · left (Russia)",
   walkRightDemand: "Local walk · right (Russia)",
@@ -119,13 +120,23 @@ const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
   cultivation: "Field cultivation",
   plantCover: "Natural plant cover",
 };
+const landUseLabels: Record<LandUse, string> = {
+  mixed: "Mixed / default stock",
+  residential: "Residential",
+  industrial: "Industrial",
+  service: "Transport & workshops",
+};
+
 /** Each local attribute inherits independently. Never normalize the axes into a style choice. */
 export function Mix({
   value = {},
   onChange,
+  landUse = false,
 }: {
   value: Context | undefined;
   onChange: (context: Context) => void;
+  /** An exterior global or drawable ground scope, not an object/line style. */
+  landUse?: boolean;
 }) {
   return (
     <div className="mix">
@@ -173,6 +184,21 @@ export function Mix({
           <option value="rural-croft">Croft hamlet (medieval)</option>
         </select>
       </label>
+      {landUse && (
+        <label title="Auto inherits the wider plan; Mixed explicitly cancels an exclusive district.">
+          District land use
+          <select
+            value={value.landUse ?? ""}
+            onChange={(e) => {
+              const selected = LAND_USES.find((use) => use === e.currentTarget.value);
+              onChange(change(value, "landUse", selected));
+            }}
+          >
+            <option value="">Auto / inherit</option>
+            {LAND_USES.map((use) => <option key={use} value={use}>{landUseLabels[use]}</option>)}
+          </select>
+        </label>
+      )}
       {axes.map((key) => {
         const level = value[key];
         const title = axisLabels[key] ?? label(key);
@@ -726,6 +752,7 @@ export function Inspector({
         />
         <Mix
           value={feature.context}
+          landUse={mode === "exterior" && feature.kind === "area" && LAND_USE_AREAS.includes(feature.role)}
           onChange={(context) => {
             put({ ...feature, context });
           }}

@@ -674,6 +674,7 @@ export function Editor({ horizonEntries = false }: { readonly horizonEntries?: b
               </p>
               <Mix
                 value={map.context}
+                landUse={map.mode === "exterior"}
                 onChange={(context) => {
                   apply({ ...map, context });
                 }}

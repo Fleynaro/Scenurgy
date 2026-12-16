@@ -5,6 +5,7 @@ export type {
   Feature,
   Issue,
   Line,
+  LandUse,
   Need,
   Page,
   Pin,
@@ -14,6 +15,7 @@ export type {
   XZ,
 } from "./contracts";
 export { LIMITS, PAGE_SIZE, owner, pageBounds, sectorBounds, apronBounds } from "./core/geometry";
+export { LAND_USE_AREAS, LAND_USES } from "./contracts";
 export { validateMap } from "./core/admission";
 export { featureWidth } from "./core/spatial";
 export { REGIONAL_STYLES, type RegionalStyle } from "./regions";

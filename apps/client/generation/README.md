@@ -68,6 +68,38 @@ server-side; do not put API keys in client code.
   imports do not replace the draft. Keep a file before leaving the page;
   the map file does not include rendered geometry, camera pose or runtime checkpoints.
 
+### District land use
+
+Draw a City, Settlement, District or Context area in an exterior plan. Select
+**Local context → District land use**. The Global context sets the exterior fallback.
+
+| Mode | Meaning |
+| --- | --- |
+| Auto / inherit | No field is saved. The wider authored value, if any, still applies. |
+| Mixed / default stock | Explicit neutral override. Normal generation applies here even inside an exclusive parent. |
+| Residential | A residential district, not an automatic depot reserve. |
+| Industrial | A land programme for non-domestic stock, not an instruction to place a refinery. |
+| Transport & workshops | A service district where compatible transport or workshop sites may be surveyed. The label does not guarantee a depot. |
+
+The JSON field is `context.landUse` with values `mixed`, `residential`, `industrial`
+or `service`. No `auto` token is stored. The existing `industry` number (Industrial
+activity intensity), density and materials remain separate. Existing files are
+unchanged when this field is absent. Points, roads, water outlines and indoor
+contexts cannot change the land programme.
+
+A higher-priority or narrower applicable district can change the result. Unresolved
+equal-rank disagreements are conflicts, not an authoring-order tie break. Site
+admission checks the physical footprint against the winning contours, including
+small interior exceptions that the footprint corners would miss. Sharing a boundary
+is not an overlap.
+
+This control is read by participating automatic residential and transit placement
+rules. It is not a universal exclusion rule for every labelled facility and does not
+rewrite explicit object pins, the road geometry, water, slopes or the dedicated
+industrial-intensity eligibility for thermal/refinery sites. A permitted transport
+site must still fit and connect safely; unfit ground can stay undeveloped.
+See the [authoring and footprint regressions](../../../tests/integration/vector/urban-land-use.test.ts).
+
 ## Generate and inspect
 
 **Generate** requests the dashed area from a dedicated pool of one or two

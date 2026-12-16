@@ -159,6 +159,8 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     );
   const protection = {
     ...(prepared?.protectedLand && { protectedLand: prepared.protectedLand }),
+    ...(prepared?.landUseOverlap && { landUseOverlap: prepared.landUseOverlap }),
+    ...(prepared?.landUseCovers && { landUseCovers: prepared.landUseCovers }),
     ...(mixed && {
       streetContextAt(p: XZ) {
         const local = { ...prepared.contextAt(p) };

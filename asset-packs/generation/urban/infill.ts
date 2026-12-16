@@ -1,4 +1,5 @@
 import type { ParishLease } from "./parish/court";
+import { design } from "../resolver/regional-stock";
 import { groveShade, loopPlanting } from "./grove-shade";
 import { groveLoop } from "./grove-loop";
 import { featherGarden, panelEdges } from "./garden-edge";
@@ -36,6 +37,7 @@ import type {
   Asset,
   Instance,
   Issue,
+  LandUse,
   PageInput,
   Parts,
   Reservation,
@@ -146,11 +148,64 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
   return choices;
 }
 
+const dwellingFreeUses = ["industrial", "service"] as const satisfies readonly LandUse[];
+
+/** A native catalogue class does not alone describe a household: the
+ * historic shop row can have homes upstairs, or be civic on both levels.
+ * @param lot - Signed parent address. @param slot - Its surveyed building offer.
+ * @param candidate - One unbuilt stock option. @param input - The same request
+ * context, origin and seed as native construction.
+ * @returns Whether this option would allocate a dwelling. */
+function forHousehold(lot: Parcel, slot: Slot, candidate: Kind, input: PageInput) {
+  if (candidate.classId === "house" || candidate.classId === "apartment" ||
+      candidate.classId === "merchant-house" || candidate.classId === "masonry-house")
+    return true;
+  const upper = candidate.params?.upperUse;
+  if (upper !== undefined) return upper === "residential";
+  if (candidate.providerId !== "russia.historic") return false;
+  const request = stockRequest(input, lot, slot, candidate, input.contextAt(slot.at));
+  return design(request, "historic-row").upperUse === "residential";
+}
+
+/** Automatic household ensembles are indivisible. A rejected house must
+ * leave behind neither its side garage, path, fence nor a cut in the
+ * public sidewalk. Slot rectangles are in the same frame used in the
+ * rotated native envelope test, so roofs and wings fit within them too.
+ * Do not evict manually placed objects: they do not go through divide().
+ * @param lot - Complete owner plot. @param input - Uncropped land-use query.
+ * @param survey - Adjacent streets and existing access already measured.
+ * @param skipCivic - Retry the unmodified baseline after failed civic stock.
+ * @returns Only whole automatic programmes admitted before road cuts. */
+function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false): Slot[] {
+  const slots = planFrontage(lot, input, survey, skipCivic);
+  const overlap = input.landUseOverlap;
+  if (!overlap || !slots.length) return slots;
+  const choices = slots.flatMap(slot => {
+    const homes = slot.options.filter(offer => forHousehold(lot, slot, offer, input));
+    return homes.length ? [{ slot, homes }] : [];
+  });
+  if (!choices.length) return slots;
+  const blocked = (at: XZ, width: number, depth: number) =>
+    overlap(corners(at, lot.yaw, width, depth), dwellingFreeUses);
+  const parcelBlocked = blocked(lot.at, lot.width, lot.depth);
+  const household = choices.some(({ slot, homes }) =>
+    homes.some(home => home === slot.options[0]));
+  if (household && (parcelBlocked || slots.some(slot => blocked(slot.at, slot.width, slot.depth))))
+    return [];
+  // A compatible primary shop/civic offer keeps its plot; a failed native
+  // fit cannot resurrect a prohibited residential fallback on that plot.
+  const filtered = new Map(choices.flatMap(({slot, homes}) =>
+    parcelBlocked || blocked(slot.at, slot.width, slot.depth)
+      ? [[slot, { ...slot, options: slot.options.filter(offer => !homes.includes(offer)) }] as const]
+      : []));
+  return filtered.size ? slots.map(slot => filtered.get(slot) ?? slot) : slots;
+}
+
 /** @param lot - Unobstructed land from kerb to rear yard.
  * @param input - Immutable drawing and seed.
  * @returns Non-intersecting strips along an entrance. Keep clear space at
  * the door centre, and give a footway a separate civic/service margin. */
-function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false): Slot[] {
+function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false): Slot[] {
   const { id, yaw, depth, verge } = lot;
   let { at, width } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);

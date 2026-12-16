@@ -10,6 +10,7 @@ import type {
   VectorMap,
   XZ,
 } from "../contracts";
+import { LAND_USE_AREAS, LAND_USES } from "../contracts";
 import { LIMITS } from "./geometry";
 import { REGIONAL_STYLES } from "../regions";
 
@@ -163,10 +164,16 @@ function values(value: unknown, source: string): Values {
   return Object.freeze(Object.fromEntries(entries));
 }
 
-function context(value: unknown, source?: string): Context {
+/** Decode the independent axes. Only exterior world/ground contours can zone land. */
+function context(value: unknown, source?: string, allowLandUse = false): Context {
   const o = plain(value, "context", source);
-  keys(o, ["era", "region", "tradition", ...AXES], source);
+  keys(o, ["era", "region", "tradition", "landUse", ...AXES], source);
   const entries: [string, string | number][] = [];
+  if (o.landUse !== undefined) {
+    if (!allowLandUse)
+      refuse("Land use applies only to exterior world or city, settlement, district and context areas.", source, "unsupported");
+    entries.push(["landUse", select(o.landUse, LAND_USES, "land use", source)]);
+  }
   if (o.era !== undefined)
     entries.push([
       "era",
@@ -372,6 +379,9 @@ function features(
         const source = id(o.id, "feature id");
         if (ids.has(source)) refuse("Duplicate feature id.", source);
         ids.add(source);
+        const kind = select(o.kind, ["area", "line", "point"], "feature kind", source);
+        const areaRole = kind === "area" ? select(o.role, AREA, "area role", source) : undefined;
+        const landScope = mode === "exterior" && areaRole !== undefined && LAND_USE_AREAS.includes(areaRole);
         const common = {
           id: source,
           ...(o.priority !== undefined
@@ -386,7 +396,7 @@ function features(
               }
             : {}),
           ...(o.context !== undefined
-            ? { context: context(o.context, source) }
+            ? { context: context(o.context, source, landScope) }
             : {}),
           ...(o.floor !== undefined
             ? {
@@ -402,12 +412,6 @@ function features(
         };
         if (o.floor !== undefined && mode === "exterior")
           refuse("Floor only applies in interior mode.", source, "unsupported");
-        const kind = select(
-          o.kind,
-          ["area", "line", "point"],
-          "feature kind",
-          source,
-        );
         if (kind === "point") {
           if (++budget.vertices > LIMITS.vertices)
             refuse("Map vertex budget exceeded.", source, "budget");
@@ -542,7 +546,8 @@ function features(
           return Object.freeze(l);
         }
         keys(o, [...BASE, "points", "required", "enclosure"], source);
-        const role = select(o.role, AREA, "area role", source);
+        if (areaRole === undefined) refuse("Missing exterior area role.", source);
+        const role = areaRole;
         if (
           (mode === "interior" &&
             !["room", "cave", "context"].includes(role)) ||
@@ -630,7 +635,7 @@ export function validateMap(input: unknown): {
         true,
       ),
       features: features(array(o.features, LIMITS.features, "Features"), mode),
-      ...(o.context !== undefined ? { context: context(o.context) } : {}),
+      ...(o.context !== undefined ? { context: context(o.context, undefined, mode === "exterior") } : {}),
     });
     checkCircuits(map.features);
     if (
