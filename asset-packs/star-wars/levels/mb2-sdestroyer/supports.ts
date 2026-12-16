@@ -1,5 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import { Structure, type Profile } from "./modules";
+import { Structure, type Plane, type Profile } from "./modules";
 
 /** Reusable structural tie from finished ground to a suspended deck.
  * All section dimensions are metres and independently editable. This is
@@ -50,6 +50,31 @@ export function measuredSupports(scale: number, origin: Vec3): readonly DeckSupp
       ],
     };
   });
+}
+
+/** The two long side faces of each upright, in original axis-plane
+ * coordinates. A generic wall prism can be delegated only if its entire
+ * exposed face and backing are contained in this structural stock. */
+export function uprightFacadeOwners(o: DeckSupport): readonly { plane: Plane; profile: Profile }[] {
+  const t=[Math.cos(o.yaw),-Math.sin(o.yaw)] as const;
+  const axis=Math.abs(t[0])>1-1e-10 && Math.abs(t[1])<1e-10 ? 0
+    : Math.abs(t[1])>1-1e-10 && Math.abs(t[0])<1e-10 ? 2 : undefined;
+  if(axis===undefined)return [];
+  const d=t[axis===0?0:1], along=o.at[axis===0?2:0], radius=o.postDepth/2;
+  const h0=o.at[1]+o.footRise, h1=o.at[1]+o.deckUnderside-o.capThickness;
+  const profile:Profile=[along-radius,along+radius,h0,h1,h0,h1];
+  return ([-1,1] as const).flatMap(p=>([-1,1] as const).map(side=>{
+    const u=(p*o.postSeparation+side*o.postWidth)/2;
+    const plane:Plane={axis,at:o.at[axis]+d*u,sign:d*side>0?1:-1};
+    return {plane,profile};
+  }));
+}
+
+export function ownsUprightWall(post: DeckSupport, plane: Plane, profile: Profile, depth: number): boolean {
+  if(!(depth>0 && depth<=post.postWidth))return false;
+  const same=(a:number,b:number)=>Math.abs(a-b)<1e-8;
+  return uprightFacadeOwners(post).some(w=>w.plane.axis===plane.axis && w.plane.sign===plane.sign
+    && same(w.plane.at,plane.at) && w.profile.every((v,i)=>same(v,profile[i]!)));
 }
 
 /** Direct concrete/metal structural contact; cap does not alter corridor

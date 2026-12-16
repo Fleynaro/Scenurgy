@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ladderModule, ladderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/ladders";
 import { budgetLevelPracticals, factoryLightModule, factoryLightPoint, factoryPractical } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/factory-lights";
+import { ownsUprightWall, uprightFacadeOwners } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/supports";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -1036,6 +1037,58 @@ describe("private SDestroyer modular structural survey", () => {
     const w=new Structure();
     factoryLightModule(w,{...p[0]!,id:"structure.factory-light.alternate",at:[2,1,3],yaw:0},0);
     expect(w.draws().some(d=>d.surfaces?.some(s=>s.part.endsWith(".lens.upper")))).toBe(true);
+  });
+
+  it("owns each of 20 full-height catwalk upright faces only once",()=>{
+    const l=surveyedLayout(), posts=l.posts ?? [];
+    const n=buildStructure(l,0), f=buildStructure(l,2);
+    expect(n.contact).toEqual(f.contact);
+    const all=n.meshes; let checked=0, exposedArea=0;
+    for(const p of posts){
+      const c=Math.cos(p.yaw), s=Math.sin(p.yaw);
+      const [x,y,z]=p.at, lo=p.footRise, hi=p.deckUnderside-p.capThickness, vRadius=p.postDepth/2;
+      const toLocal=(pos:Float32Array,i:number)=>{
+        const a=pos[i]!-x,b=pos[i+2]!-z;
+        return [c*a-s*b,pos[i+1]!-y,s*a+c*b] as const;
+      };
+      for(const part of [-1,1] as const)for(const side of [-1,1] as const){
+        const u=(part*p.postSeparation+side*p.postWidth)/2;
+        const id=p.id+".upright."+ (part<0?"a":"b");
+        const claims:{id:string;area:number;normal:number}[]=[];
+        for(const m of all)for(const r of m.surfaces??[])for(let k=r.firstIndex;k<r.firstIndex+r.indexCount;k+=3){
+          const v=[0,1,2].map(j=>3*m.indices[k+j]!) as [number,number,number];
+          const ps=v.map(i=>toLocal(m.positions,i));
+          if(!ps.every(([a,h,b])=>close(a,u)&&h>=lo-1e-5&&h<=hi+1e-5&&Math.abs(b)<=vRadius+1e-5))continue;
+          // Short perpendicular internal ties join the upright. The duplicate
+          // wall owner, by contrast, spans the entire surveyed outer face.
+          if(!close(Math.max(...ps.map(q=>q[1]))-Math.min(...ps.map(q=>q[1])),hi-lo))continue;
+          const [A,B,C]=ps as [typeof ps[number],typeof ps[number],typeof ps[number]];
+          const a=Math.abs((B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1]))/2;
+          if(a<1e-8)continue;
+          claims.push({id:r.part,area:a,normal:c*m.normals![v[0]]!-s*m.normals![v[0]+2]!});
+        }
+        expect(claims.map(q=>q.id)).toEqual([id,id]);
+        expect(claims.every(q=>close(q.normal,side))).toBe(true);
+        const a=claims.reduce((sum,q)=>sum+q.area,0);
+        expect(a).toBeCloseTo((hi-lo)*p.postDepth,4);
+        checked++;
+        exposedArea+=a;
+      }
+    }
+    expect(checked).toBe(20);
+    expect(exposedArea).toBeCloseTo(20.8,4);
+    const redundant=posts.flatMap(uprightFacadeOwners).map((o,i)=>({
+      id:"structure.wall.redundant.s"+i, plane:o.plane, p:o.profile, paint:"bulkhead" as const, depth:0.12,
+    }));
+    expect(redundant).toHaveLength(20);
+    expect(l.walls.every(w=>!posts.some(p=>ownsUprightWall(p,w.plane,w.p,w.depth)))).toBe(true);
+    for(const o of posts)for(const q of uprightFacadeOwners(o)){
+      expect(ownsUprightWall(o,q.plane,q.profile,.12)).toBe(true);
+      expect(ownsUprightWall(o,q.plane,q.profile,o.postWidth+.001)).toBe(false);
+    }
+    const comparative=buildStructure({...l,walls:[...l.walls,...redundant]},2);
+    expect(comparative.tri-f.tri).toBe(240);
+    expect(f.tri).toBeLessThan(15_000);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

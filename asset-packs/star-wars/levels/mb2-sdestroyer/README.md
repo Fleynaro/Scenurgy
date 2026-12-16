@@ -51,6 +51,10 @@ not a claim that all vertical circulation or every wall is reconstructed.
   of 0.76 square metres is owned by the existing service-room ceiling.
   The additional union area is 5,385.305 square metres. A support is not
   a climbing surface or a proof of access; no stairs or lift are inferred.
+  The paired uprights own the 20 full-height side faces also present in
+  the axial survey. The wall adapter only removes exact signed copies
+  whose complete backing lies within the support. It does not change
+  the loaded outline, the deck/foot contact or the joints around them.
 - [Catwalk ladders](ladders.ts): the L-walk has two original end ladders;
   the straight walk has one on the east end and none on the west.
   Each is a reusable passive assembly of two seated feet, two shaped
@@ -140,6 +144,13 @@ the existing Far cap, and bounded lighting without a change to the
 default service-room inspection. W26 showed all four standards and two
 actual pools in one 1440×900 Near/HD hangar capture (34,280 triangles,
 25 draws); there were no additional fill or atmosphere passes.
+
+W27 passed 31/31 numeric tests in 7.04 s. It verified exclusive ownership
+of 20.8 square metres of visible support faces and a 240-triangle
+reduction against a recreated duplicate fixture. W28 used the exact
+W26 camera and lighting: the two visible catwalk support columns stop
+showing cross-hatched faces and the two light pools remain; Near falls
+from 34,280 to 34,040 triangles at the same 25 draws.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named

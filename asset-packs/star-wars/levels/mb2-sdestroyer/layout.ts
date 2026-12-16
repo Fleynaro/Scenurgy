@@ -7,7 +7,7 @@ import { surveyPartKey } from "./semantic";
 import { budgetLevelPracticals, factoryLightModule, factoryPractical, measuredFactoryLights, type FactoryLight } from "./factory-lights";
 import { catwalkGuardModule, measuredCatwalkGuards, type CatwalkGuard } from "./catwalk-guards";
 import { ladderModule, measuredCatwalkLadders, type Ladder } from "./ladders";
-import { deckSupport, measuredSupports, type DeckSupport } from "./supports";
+import { deckSupport, measuredSupports, ownsUprightWall, type DeckSupport } from "./supports";
 import { surveyedCeilings } from "./ceilings";
 import { splitOpening } from "./doors";
 import {
@@ -226,13 +226,19 @@ export function surveyedLayout(): Layout {
       depth: stockDepth,
     });
   }
+  const posts = measuredSupports(metresPerUnit, surveyOrigin);
   const stock: Wall[] = walls.flatMap(([axis, sign, h, paint, ...row]) => {
     const plane: Plane = {
       axis: axis === 0 ? 0 : 2,
       at: unit(h, axis === 0 ? ox : oz),
       sign: sign > 0 ? 1 : -1,
     };
-    let pieces = [profile(row, plane.axis === 0 ? oz : ox, oy)];
+    const front = profile(row, plane.axis === 0 ? oz : ox, oy);
+    // The axial survey includes the long faces of the five paired supports.
+    // When the typed upright owns an exact, same-facing face and contains
+    // the entire wall backing, do not mount a second coplanar moulding.
+    if (posts.some((p) => ownsUprightWall(p, plane, front, stockDepth))) return [];
+    let pieces = [front];
     for (const g of gates) {
       const y = g.at[1],
         centre = g.at[g.axis === 0 ? 2 : 0];
@@ -338,7 +344,7 @@ export function surveyedLayout(): Layout {
     plinths: [measuredEastPlinth(metresPerUnit, surveyOrigin)],
     junction: measuredJunction(metresPerUnit, surveyOrigin),
     roof: surveyedCeilings(metresPerUnit, surveyOrigin),
-    posts: measuredSupports(metresPerUnit, surveyOrigin),
+    posts,
     ladders: measuredCatwalkLadders(metresPerUnit, surveyOrigin),
     guards: measuredCatwalkGuards(metresPerUnit, surveyOrigin),
     factoryLights: measuredFactoryLights(metresPerUnit, surveyOrigin),
