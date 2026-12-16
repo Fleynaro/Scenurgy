@@ -613,3 +613,76 @@ it("ties uphill apartment beds to native crowns rather than the graded ramp", as
     expect(peak).toBeLessThan(0.000001);
   }
 }, 28000);
+
+// Public gardens have paved internal destinations, not a homogeneous soil
+// plane. Check the admitted site itself, not a dimension-only prototype.
+for (const [seed, snow] of [[101, 0], [176, 0.78]] as const)
+  it("ties civic lawns to the real terrain while retaining public routes, seed " + String(seed), async () => {
+    const source = russiaWorldExamples.find(e => e.map.seed === seed)?.map;
+    if (!source) throw Error("Missing ordinary Russian city");
+    const map = snow ? { ...source, context: { ...source.context, winter: 1, snow } } : source;
+    const run = openVectorGeneration(map);
+    const page = { x: 0, z: 0 };
+    for (const lod of [1, 0, 2] as const) {
+      const result = await run.page({ page, lod });
+      expect(result.issues).toEqual([]);
+      const stamp = { page, lod, epoch: 1, revision: 1 };
+      const bytes = packetBytes(readPacket({ stamp, result, elapsedMs: 0 }, stamp));
+      expect(bytes).toBeLessThanOrEqual(LIMITS.pageBytes);
+      const soil = nativeSoil(result.instances);
+      const shared = new Set<Uint8Array>(), layouts = new Set<string>();
+      let vertices = 0, peak = 0, solid = 0, focus = 0, gates = 0;
+      for (const site of result.instances) {
+        const { params } = site;
+        if (site.classId !== "public-paving" || !params ||
+          (params.layout !== "play" && params.layout !== "square" &&
+           params.layout !== "pocket" && params.layout !== "walk")) continue;
+        layouts.add(params.layout);
+        const raw = await pavingProvider.build({ id: site.id, seed, classId: site.classId, params,
+          ...(site.context && { context: site.context }), lod });
+        if (!raw.asset) throw Error("Missing original open garden " + site.id);
+        expect(site.meshes.length).toBe(raw.asset.meshes.length);
+        for (const [index, m] of site.meshes.entries()) {
+          const stock = raw.asset.meshes[index];
+          if (!stock) throw Error("Unplanned extra geometry");
+          if (m.material !== "garden-soil") {
+            expect(m).toEqual(stock);
+            solid++;
+            if (m.part.startsWith("focus")) focus++;
+            if (m.part.startsWith("gate")) gates++;
+            continue;
+          }
+          expect(m.positions).toEqual(stock.positions);
+          expect(m.normals).toEqual(stock.normals);
+          expect(m.indices).toEqual(stock.indices);
+          expect(m.surfaces).toEqual(stock.surfaces);
+          if (!m.colors) throw Error("Missing public soil");
+          if (lod === 2) {
+            expect(m.surfaceMap).toBeUndefined();
+            expect(m.groundProfile).toBeUndefined();
+            expect(m.color).toEqual(aggregateTint("soil"));
+            continue;
+          }
+          if (!m.surfaceMap || m.groundProfile !== "sod") throw Error("Missing terrain stock");
+          shared.add(m.surfaceMap.rgba);
+          for (let j = 0; j < m.positions.length; j += 3) {
+            const p = offset(site.at, site.yaw, Number(m.positions[j]), Number(m.positions[j + 2]));
+            const c = soil(p);
+            if (!c) continue;
+            for (const k of [0, 1, 2] as const)
+              peak = Math.max(peak, Math.abs(Number(m.colors[j / 3 * 4 + k]) - c[k]));
+            vertices++;
+          }
+        }
+      }
+      console.log("CivicSoil", JSON.stringify({ seed, snow, lod, plots: [...layouts], solid,
+        focus, gates, vertices, peak, bytes, shared: shared.size }));
+      expect(solid).toBeGreaterThan(3);
+      expect(focus).toBeGreaterThan(0);
+      expect(gates).toBeGreaterThan(0);
+      if (seed === 101) expect(layouts.has("square")).toBe(true);
+      expect(shared.size).toBe(lod === 2 ? 0 : 1);
+      if (lod < 2) expect(vertices).toBeGreaterThan(48);
+      expect(peak).toBeLessThan(0.000001);
+    }
+  }, 28000);

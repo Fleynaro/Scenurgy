@@ -508,3 +508,17 @@ turn out to the street. Neither a vehicle bay nor an extra door is implied.
 check the real foot and access triangles at three LODs, not the nominal
 seat box. A seat may have a different **page** owner than the terrace;
 its stable address remains the same.
+
+### Civic gardens, squares and play grounds
+
+A modern Russian public garden inherits the surrounding soil across its
+planted strips. Vertex colours sample the actual two triangles beneath
+that point, including seasonal cover. Near and Mid use the terrain's 4 m
+map phase; Far retains vertex pigment without an image map. The native
+provider still has its own fallback finish outside a surveyed world.
+
+This applies only to the soil of `play`, `square`, `pocket` and `walk`.
+The cut under one of these lots and the swept paths, safety surface,
+rest areas and approaches remain physical. The parcel is still a land
+reservation, not a visible boundary drawn on the lawn. See the
+[site checks](../../../tests/integration/vector/russian-yard-margin.test.ts).

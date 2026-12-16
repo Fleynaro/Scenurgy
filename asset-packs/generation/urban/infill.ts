@@ -602,13 +602,17 @@ export async function infill(
           continue;
         const target = slot.planting ? planting : instances;
         const settle = lot.bench && (kind === "public-paving" || kind === "fence");
-        // The grading pass bypasses both flat lawn branches below. Feed
-        // their crowns the same terrain phase BEFORE grading the top and
-        // exposing the cut. Open apartment paths still use the supplied
-        // walks, steps and lane; only private yards get a rolled bank.
-        const crown = settle && (params.layout === "garden-home" || params.layout === "slab-court") &&
-            providerId === "base.public-paving" &&
-            context.region === "russia" && (context.era === undefined || context.era === "modern")
+        const { layout } = params;
+        const nativeSoil = providerId === "base.public-paving" &&
+          context.region === "russia" && (context.era === undefined || context.era === "modern");
+        // A gathering place is not a separate soil biome. Carry only its
+        // planted courses into the neighbourhood tint and UV frame. The
+        // safety surface, fountain island, gates and wall courses stay put.
+        const sharedSoil = nativeSoil && (layout === "slab-court" || layout === "play" ||
+          layout === "square" || layout === "walk" || layout === "pocket");
+        // Supply the same terrain phase BEFORE grading the top and
+        // exposing any real cut; only private yards get a rolled bank.
+        const crown = settle && (sharedSoil || (nativeSoil && layout === "garden-home"))
           ? panelEdges(meshes, pivot, yaw, input, surface)
           : meshes;
         const metric = relative(lot.at, lot.yaw, pivot);
@@ -633,11 +637,9 @@ export async function infill(
                     ? sodBanks(surface, lot.at, lot.yaw, lot.bench, lot.depth)
                     : undefined,
                 )
-              : params.layout === "garden-home" && providerId === "base.public-paving" &&
-                  context.region === "russia" && (context.era === undefined || context.era === "modern")
+              : nativeSoil && layout === "garden-home"
                 ? featherGarden(meshes, pivot, yaw, input, surface, Number(params.width), Number(params.depth))
-                : params.layout === "slab-court" && providerId === "base.public-paving" &&
-                    context.region === "russia" && (context.era === undefined || context.era === "modern")
+                : sharedSoil
                   ? panelEdges(meshes, pivot, yaw, input, surface)
                   : slot.entrySpur && clearQuarterEntry(context) && providerId === "base.public-paving"
                     ? meshes.map(m => ({ ...m, color: quarterEntryColour(context, request.seed, lot.id) }))
