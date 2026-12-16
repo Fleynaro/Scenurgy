@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { measuredServiceCorners, serviceCornerModule, type ServiceCorner } from "./service-corner";
 import { highSoffitModule, measuredHighSoffit, type HighSoffit } from "./high-soffit";
 import { measuredRecess, ownsRecessWall, recessModule, type Recess } from "./recess";
 import { measuredUpperPerimeter, upperPerimeterJoins, upperPerimeterModule, type UpperPerimeter } from "./upper-perimeter";
@@ -87,6 +88,7 @@ export type Layout = Readonly<{
   upperPerimeters?: readonly UpperPerimeter[];
   recesses?: readonly Recess[];
   highSoffits?: readonly HighSoffit[];
+  serviceCorners?: readonly ServiceCorner[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -366,6 +368,7 @@ export function surveyedLayout(): Layout {
     upperPerimeters: [highBay],
     recesses: [recess],
     highSoffits: [measuredHighSoffit(metresPerUnit,surveyOrigin)],
+    serviceCorners: measuredServiceCorners(metresPerUnit,surveyOrigin),
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -469,6 +472,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const p of layout.upperPerimeters ?? []) upperPerimeterModule(w, p);
   for (const p of layout.recesses ?? []) recessModule(w, p);
   for (const p of layout.highSoffits ?? []) highSoffitModule(w, p);
+  for (const p of layout.serviceCorners ?? []) serviceCornerModule(w, p);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye
     ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])

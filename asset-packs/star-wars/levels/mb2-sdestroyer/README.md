@@ -134,6 +134,12 @@ not a claim that all vertical circulation or every wall is reconstructed.
   procedural coatings. Their relative cool greys use measured aggregate
   source albedos only; no source image, UV, colour array or baked lighting
   is required by the builder.
+- [West service-hall corner inserts](service-corner.ts): four original
+  8.70 m full-height angled faces, each with a measured 2.80 m run
+  along both axes and two 0.40 m axial returns. The same symmetric
+  reusable profile rotates between corners. Its feet, heads and
+  short returns contact existing floor, roof and walls without
+  replacing any doorway, adding a cap or advertising a route.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -231,6 +237,14 @@ Near/HD views keep the same two preview lights, exposure and framing.
 The ceiling assembly reads as attached in W43; unaffected ceiling and
 wall pixel witnesses remain the same. The three distinct finishes
 raise visible draws from 9 to 12 without an added triangle or bitmap.
+
+W44 passed 43/43 numeric checks in 10.58 s, including twelve signed
+faces, sole ownership in every LOD, original bearings and a separate
+two-orientation annex. Those inserts add 24 triangles, with 33,894 Near
+and 14,802 Far overall. W45 shows the visible pair of full-height rear
+corner inserts and their ties in one real 1440 by 900 Near/HD frame
+(9 draws). The room remains partially furnished; this is not a
+complete room reconstruction or a traversal proof.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named

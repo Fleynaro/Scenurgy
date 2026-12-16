@@ -6,6 +6,7 @@ import { westSillModule, westSillPoint, westSillStations } from "../../../asset-
 import { upperPerimeterJoins, upperPerimeterModule, upperPerimeterPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/upper-perimeter";
 import { ownsRecessWall, recessModule, recessPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/recess";
 import { highSoffitModule, highSoffitPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/high-soffit";
+import { serviceCornerModule, serviceCornerPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/service-corner";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -1690,6 +1691,125 @@ describe("private SDestroyer modular structural survey", () => {
       expect(luma[2]!/luma[0]!).toBeGreaterThan(0.86);
       expect(luma[2]!/luma[0]!).toBeLessThan(0.93);
     }
+  });
+
+
+  it("seats all four original service corners at twelve exclusive signed faces with original floor and wall support", () => {
+    const l=surveyedLayout(), c=l.serviceCorners!;
+    expect(c).toHaveLength(4);
+    const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit, sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
+    const y0=0,y1=8.7, old=buildStructure({...l,serviceCorners:[]},2);
+    const near=buildStructure(l,0), mid=buildStructure(l,1), far=buildStructure(l,2);
+    expect(far.tri-old.tri).toBe(24);
+    expect(far.tri).toBeLessThan(15000);
+    expect(far.contact.length-old.contact.length).toBe(24*9);
+    expect(near.contact).toEqual(far.contact);
+    expect(mid.contact).toEqual(far.contact);
+    expect(far.ports).toEqual(old.ports);
+    expect(far.mechanisms).toEqual(old.mechanisms);
+    expect(far.lights).toEqual(old.lights);
+
+    type XZ=readonly [number,number];
+    type V=readonly [number,number,number];
+    const source=[
+      [[1024,-5776],[1056,-5776],[1280,-6000],[1280,-6032]],
+      [[1960,-6032],[1960,-6000],[2184,-5776],[2216,-5776]],
+      [[2216,-4424],[2184,-4424],[1960,-4200],[1960,-4168]],
+      [[1280,-4168],[1280,-4200],[1056,-4424],[1024,-4424]],
+    ] as const;
+    const parts=(s:typeof far)=>{
+      const g:{part:string;n:V;v:V[]}[]=[];
+      for(const m of s.meshes)for(const r of m.surfaces??[])for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+        const t=[0,1,2].map(j=>3*m.indices[i+j]!);
+        g.push({part:r.part,n:[m.normals![t[0]!]!,m.normals![t[0]!+1]!,m.normals![t[0]!+2]!],
+          v:t.map(k=>[m.positions[k]!,m.positions[k+1]!,m.positions[k+2]!] as const)});
+      }
+      return g;
+    };
+    const all=[parts(near),parts(mid),parts(far)];
+    const cornerOnly=(items:ReturnType<typeof parts>)=>items.filter(t=>t.part.startsWith("structure.service-corner."));
+    const fresh=cornerOnly(all[2]!);
+    expect(fresh).toHaveLength(24);
+    expect(cornerOnly(all[0]!)).toEqual(fresh);
+    expect(cornerOnly(all[1]!)).toEqual(fresh);
+    // Exact projected overlap against each independent source segment. An
+    // edge touch at a wall or at another face is not a second owner.
+    const clipped=(p:XZ[],w:number)=>{
+      let g=p;
+      for(const [axis,r,sign] of [[0,0,1],[0,w,-1],[1,y0,1],[1,y1,-1]] as const){
+        const b:XZ[]=[];
+        for(const [i,a] of g.entries()){
+          const q=g[(i+1)%g.length]!,e=(a[axis]-r)*sign,f=(q[axis]-r)*sign;
+          if(e>=0)b.push(a);
+          if((e>=0)!==(f>=0)){const t=e/(e-f);b.push([a[0]+t*(q[0]-a[0]),a[1]+t*(q[1]-a[1])]);}
+        }
+        g=b;
+      }
+      return Math.abs(g.reduce((s,[u,v],i)=>{const [a,b]=g[(i+1)%g.length]!;return s+u*b-v*a;},0))/2;
+    };
+    for(const [i,stations] of source.entries()){
+      const corners=c[i]!;
+      const ids=["return-u","bevel","return-v"] as const;
+      for(const [j,id] of ids.entries()){
+        const [ax,az]=stations[j]!, [bx,bz]=stations[j+1]!;
+        const x=sx(ax),z=sz(az),u=sx(bx)-x,v=sz(bz)-z,len=Math.hypot(u,v);
+        const ux=u/len, uz=v/len, nx=-uz,nz=ux;
+        const owner=corners.id+"."+id, intersect=(tris:ReturnType<typeof parts>)=>tris
+          .filter(t=>t.v.every(([a,,b])=>close((a-x)*nx+(b-z)*nz,0)))
+          .map(t=>({...t,a:clipped(t.v.map(([a,y,b])=>[(a-x)*ux+(b-z)*uz,y ]),len)}))
+          .filter(t=>t.a>1e-5);
+        for(const tris of all)expect(intersect(tris).map(t=>t.part)).toEqual([owner,owner]);
+        const projected=intersect(all[2]!);
+        expect(projected.every(t=>close(t.n[0],nx)&&close(t.n[1],0)&&close(t.n[2],nz))).toBe(true);
+        expect(projected.reduce((s,t)=>s+t.a,0)).toBeCloseTo(len*y1,3);
+        const cornersSeen=new Set(projected.flatMap(t=>t.v.map(([a,y,b])=>
+          [Math.round(a/metresPerUnit+surveyOrigin[0]),Math.round(y/metresPerUnit+8),Math.round(b/metresPerUnit+surveyOrigin[2])].join(","))));
+        for(const [xx,zz] of [[ax,az],[bx,bz]])for(const yy of [8,704])
+          expect(cornersSeen.has([xx,yy,zz].join(","))).toBe(true);
+        expect(cornersSeen.size).toBe(4);
+        for(const t of [.125,.375,.625,.875]){
+          const a=x+u*t,b=z+v*t;
+          expect(hasDeck(l,a,b,y0)).toBe(true);
+          expect(l.roof?.some(r=>close(r.y,y1)&&r.p[0]<=a+1e-8&&r.p[1]>=a-1e-8&&
+            r.p[2]<=b+1e-8&&r.p[3]>=b-1e-8&&close(r.p[2],r.p[4])&&close(r.p[3],r.p[5]))).toBe(true);
+        }
+      }
+      for(const [xx,zz] of [stations[0],stations[3]]){
+        const axis=(xx===1024||xx===2216)?0:2;
+        const plane=axis===0?sx(xx):sz(zz),along=axis===0?sz(zz):sx(xx);
+        const sign=(axis===0?xx===1024:zz===-6032)?1:-1;
+        expect(l.walls.some(w=>{
+          if(w.plane.axis!==axis||w.plane.sign!==sign||!close(w.plane.at,plane)||along<w.p[0]-1e-6||along>w.p[1]+1e-6)return false;
+          const f=(along-w.p[0])/(w.p[1]-w.p[0]);
+          return close(w.p[2]+(w.p[4]-w.p[2])*f,y0)&&close(w.p[3]+(w.p[5]-w.p[3])*f,y1);
+        })).toBe(true);
+      }
+    }
+  });
+
+  it("reuses corner stock in a shorter annex on two different orientations", () => {
+    const room=surveyedLayout().serviceCorners![0]!;
+    const t:Layout={
+      floors:[{id:"structure.deck.annex",p:[-4,4,-2,2,-2,2],y:0,paint:"plate",depth:.12}],
+      walls:[
+        {id:"structure.wall.annexW",plane:{axis:0,at:-4,sign:1},p:[-2,2,0,3,0,3],paint:"bulkhead",depth:.12},
+        {id:"structure.wall.annexE",plane:{axis:0,at:4,sign:-1},p:[-2,2,0,3,0,3],paint:"bulkhead",depth:.12},
+        {id:"structure.wall.annexN",plane:{axis:2,at:-2,sign:1},p:[-4,4,0,3,0,3],paint:"bulkhead",depth:.12},
+        {id:"structure.wall.annexS",plane:{axis:2,at:2,sign:-1},p:[-4,4,0,3,0,3],paint:"bulkhead",depth:.12},
+      ],
+      roof:[{id:"structure.ceiling.annex",p:[-4,4,-2,2,-2,2],y:3,thickness:.2}],
+      serviceCorners:[
+        {...room,id:"structure.service-corner.annexA",at:[-4,0,-2],yaw:0,returnLength:.2,bevelRun:.75,height:3},
+        {...room,id:"structure.service-corner.annexB",at:[4,0,2],yaw:Math.PI,returnLength:.3,bevelRun:1,height:3},
+      ],
+      gates:[],ramps:[],cowls:[],
+    };
+    const a=buildStructure(t,2),b=buildStructure({...t,serviceCorners:[]},2);
+    expect(a.tri-b.tri).toBe(12);
+    const [near,far]=t.serviceCorners!;
+    expect(serviceCornerPoint(near!,[0,3,.95]).every((v,i)=>close(v,[-4,3,-1.05][i]!))).toBe(true);
+    expect(serviceCornerPoint(far!,[1.3,3,0]).every((v,i)=>close(v,[2.7,3,2][i]!))).toBe(true);
+    expect(()=>serviceCornerModule(new Structure(),{...room,returnLength:0})).toThrow(/Invalid service-corner/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {
