@@ -22,4 +22,7 @@
 - [Wide-sole shoes on six wearers](ara-shoes02/README.md)
 - [Toigo straight formal trousers](ara-toigo-formal-trousers/README.md)
 
+- [Right wrist bangles](ara-bangles/README.md) — original Ara three-loop wrist export.
+- [Leather gloves](ara-gloves/README.md) — original Ara two-hand leather export.
+
 All proxy sheets use the same six builds and fixed scale. [Exact frame data](../../../../tools/ara-wardrobe/review-matrix.json).

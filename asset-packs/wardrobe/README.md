@@ -51,6 +51,17 @@ The procedure creates no extra rendered garment. Rebuild the signed
 source with `python3 -B tools/ara-wardrobe/workwear.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`.
 See [the comparison and receipt](imported/reviews/ara-work-bib/README.md).
 
+## Wrist accessories
+
+- [Right wrist bangles](imported/reviews/ara-bangles/README.md) keep the original three-loop cut.
+- [Leather gloves](imported/reviews/ara-gloves/README.md) use the original two-hand cut as one removable item.
+
+Both use the signed Ara exports as fitting stock and procedural finish
+controls. They occupy separate channels but are alternative exposed-wrist
+looks: Models replaces one explicitly rather than stacking both. Neither
+is added to the starter outfit. The linked sheets show the same six
+body profiles and two recorded movement frames for each piece.
+
 ## Fit comparison and source evidence
 
 See [the same-item comparison READMEs](imported/reviews/README.md).
