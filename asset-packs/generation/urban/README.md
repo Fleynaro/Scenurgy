@@ -370,3 +370,20 @@ walk and the outside of the measured receiver kerb; no connector may
 consume a positive area of either. Clearance at other plots uses the
 sampled curves, not just their bounding boxes. Tests also compare both
 signed page observers of a shared approach, including neighbouring lots.
+
+### Soil continuity at Russian panel-block entrances
+
+The signed entrance plan is still a load-bearing strip assembly: kerb, lane,
+public walk, stair connections and the building pad. Only the planting bays
+between the connections receive the [underlying terrain finish](garden-edge.ts).
+Their vertices sample the two actual land triangles at the four-metre pitch.
+Near and Mid reuse one page-local pigment sheet with matching world phase;
+Far only carries the corresponding average tint and vertex colours. This
+does not change support heights or contacts, remove an entrance path, or
+paint over a plinth. Engineered graded platforms retain their own solver.
+
+[Panel sward](../../../tests/integration/vector/russian-panel-sward.test.ts)
+checks the native provider against installed courses. The [river-town
+check](../../../tests/integration/vector/russian-yard-margin.test.ts)
+also compares the five-storey entrance beds to independent summer and winter
+terrain vertices. This is not an overhaul of all public or industrial yards.

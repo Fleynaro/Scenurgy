@@ -9,6 +9,7 @@ import { russiaWorldExamples } from "../../../apps/client/generation/russia-worl
 import type { Parcel } from "../../../asset-packs/generation/urban/frontage";
 import { panelBanks, panelBankU, panelSward } from "../../../asset-packs/generation/urban/panel-sward";
 import { dice } from "../../../asset-packs/generation/core";
+import { aggregate } from "../../../asset-packs/generation/terrain/aggregate";
 import { lawnMap } from "../../../asset-packs/generation/urban/sward";
 import { offset } from "../../../asset-packs/generation/urban/metric";
 /* eslint-enable no-restricted-imports */
@@ -144,12 +145,23 @@ describe("real planted courses of Russian panel courtyards", () => {
         for (const [index, mesh] of pad.meshes.entries()) {
           const stock = original.asset.meshes[index];
           if (!stock) throw Error("Missing native course");
-          expect(mesh).toEqual(stock);
-          if (mesh.material === "garden-soil") {
-            expect(mesh.surfaceMap?.repeatV).toBe(true);
-            expect(mesh.surfaceMap?.grain).toBe(0.7);
-            expect(mesh.surfaceMap?.rgba).toEqual(lawnMap([]).rgba);
+          if (stock.material !== "garden-soil") {
+            expect(mesh).toEqual(stock);
+            continue;
           }
+          // The provider's own swatch remains untouched. When installed
+          // only the turf gets world coordinates and current soil colours.
+          expect(stock.surfaceMap?.repeatV).toBe(true);
+          expect(stock.surfaceMap?.grain).toBe(0.7);
+          expect(stock.surfaceMap?.rgba).toEqual(lawnMap([]).rgba);
+          const uv = mesh.surfaceMap?.uv;
+          if (!uv) throw Error("Missing terrain coordinates");
+          expect(uv.length).toBe(stock.positions.length / 3 * 2);
+          expect(mesh.colors?.length).toBe(stock.positions.length / 3 * 4);
+          expect(mesh).toEqual({
+            ...stock, groundProfile: "sod", color: [1, 1, 1], colors: mesh.colors,
+            roughness: 0.94, metallic: 0, surfaceMap: aggregate("soil", [...uv]),
+          });
         }
         expect(owner(layer.at)).toEqual(page);
         proveSward(layer, pad, 48);

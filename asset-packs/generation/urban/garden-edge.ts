@@ -1,8 +1,8 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { PageInput, ProjectedMesh, Surface, XZ } from "../contracts";
-import { aggregateTint } from "../terrain/aggregate";
+import { aggregate, aggregateTint } from "../terrain/aggregate";
 import { fade, LandSurface, noise, PITCH, type Knot } from "../terrain/fields";
-import { soilSample } from "../terrain/surface";
+import { soilSample, soilUV } from "../terrain/surface";
 import { offset } from "./metric";
 
 type RGB = readonly [number, number, number];
@@ -23,13 +23,21 @@ function parcelPigment(field: LandSurface, input: PageInput) {
     cache.set(knot, sample);
     return sample;
   };
-  return (p: XZ): RGB => {
+  return (p: XZ, uv?: number[]): RGB => {
     const x = PITCH * Math.floor(p.x / PITCH), z = PITCH * Math.floor(p.z / PITCH);
     const u = (p.x - x) / PITCH, v = (p.z - z) / PITCH;
     const flip = u + v > 1;
     const a = flip ? read(x + PITCH, z + PITCH) : read(x, z);
     const b = read(x + PITCH, z), c = read(x, z + PITCH);
     const dx = flip ? 1 - v : u, dz = flip ? 1 - u : v;
+    if (uv) {
+      // Use raw terrain knots, not a raised apron/drive contact. Their
+      // height distortion is part of the shared pigment coordinates.
+      const aY = field.knot(flip ? x + PITCH : x, flip ? z + PITCH : z).y;
+      const y = aY + (field.knot(x + PITCH, z).y - aY) * dx +
+        (field.knot(x, z + PITCH).y - aY) * dz;
+      soilUV(uv, input.bounds.min, { ...p, y });
+    }
     const mix = (i: "r" | "g" | "b") => a[i] + (b[i] - a[i]) * dx + (c[i] - a[i]) * dz;
     return [mix("r"), mix("g"), mix("b")];
   };
@@ -106,5 +114,33 @@ export function featherGarden(
     return { ...m, color: white, metallic: 0, roughness: 0.94 - 0.16 * wet * season,
       groundProfile: "sod" as const,
       surfaceMap: { width: n, height: n, rgba: pixels, uv, repeatV: true as const, grain: 0.71 } };
+  });
+}
+
+/** @param meshes - Signed panel courses around actual entry paths.
+ * @param at - Native paving pivot. @param yaw - Its road-relative heading.
+ * @param input - Admitted owner and season. @param surface - Underlying land.
+ * @returns Match the exposed edge to its soil without cutting away the
+ * 23 cm bearing slab. Only narrow planting strips adopt terrain pigment.
+ * Reuse one repeatable 4 m soil stock per page across every entrance.
+ * Plinths, treads, entrances, the asphalt lane and kerbs are untouched. */
+export function panelEdges(
+  meshes: readonly GalleryMesh[], at: XZ, yaw: number, input: PageInput, surface: Surface,
+): readonly ProjectedMesh[] {
+  if (!(surface instanceof LandSurface)) return meshes;
+  const sample = parcelPigment(surface, input);
+  const distant = input.lod === 2;
+  const stock = distant ? undefined : aggregate("soil", []);
+  return meshes.map(m => {
+    if (m.material !== "garden-soil") return m;
+    const colors = new Float32Array(m.positions.length / 3 * 4);
+    const uv: number[] = [];
+    for (let i = 0; i < m.positions.length; i += 3) {
+      const point = offset(at, yaw, Number(m.positions[i]), Number(m.positions[i + 2]));
+      const pigment = sample(point, stock ? uv : undefined);
+      colors.set([pigment[0], pigment[1], pigment[2], 1], i / 3 * 4);
+    }
+    return { ...m, colors, metallic: 0, roughness: 0.94, color: distant ? aggregateTint("soil") : white,
+      ...(stock && { groundProfile: "sod" as const, surfaceMap: { ...stock, uv: new Float32Array(uv) } }) };
   });
 }

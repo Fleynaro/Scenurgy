@@ -129,3 +129,62 @@ for (const winter of [false, true]) it("ties real river-town gardens to local so
     if (!winter) expect(summer).toBeGreaterThan(0);
   }
 }, 28000);
+
+// The signed five-storey panel across from the paired timber houses, plus
+// every other installed entrance bed in its owner cell. Reconstruct exact
+// pigment from the independent terrain stream, including the second triangle.
+for (const winter of [false, true]) it("ties panel borders to native soil; winter=" + String(winter), async () => {
+  const map = russiaWorldExamples.find(e => e.map.seed === 23041 && !!e.map.context?.winter === winter)?.map;
+  if (!map) throw Error("Missing river town");
+  const run = openVectorGeneration(map);
+  for (const lod of [1, 0, 2] as const) {
+    const page = { x: 1, z: -1 };
+    const result = await run.page({ page, lod });
+    expect(result.issues).toEqual([]);
+    const stamp = { page, lod, epoch: 1, revision: 1 };
+    const bytes = packetBytes(readPacket({ stamp, result, elapsedMs: 0 }, stamp));
+    expect(bytes).toBeLessThanOrEqual(LIMITS.pageBytes);
+    const items = result.instances;
+    const soil = nativeSoil(items);
+    const plots = items.filter(i => i.classId === "public-paving" && i.params?.layout === "slab-court");
+    const address = plots.find(p => Math.abs(p.at.x - 242.0392444) < .001 && Math.abs(p.at.z + 26.1891417) < .001);
+    if (!address) throw Error("Expected signed forecourt");
+    expect(address.meshes.filter(m => m.material === "garden-soil")).toHaveLength(2);
+    const stock = new Set<Uint8Array>();
+    let checks = 0, peak = 0, phase = 0;
+    for (const pad of plots) for(const m of pad.meshes) {
+      if (m.material !== "garden-soil") {
+        expect(m.groundProfile).toBeUndefined();
+        continue;
+      }
+      if (!m.colors) throw Error("Missing terrain pigment");
+      if (lod === 2) {
+        expect(m.color).toEqual(aggregateTint("soil"));
+        expect(m.surfaceMap).toBeUndefined();
+        expect(m.groundProfile).toBeUndefined();
+        continue;
+      }
+      if (!m.surfaceMap || m.groundProfile !== "sod") throw Error("Missing soil transfer");
+      stock.add(m.surfaceMap.rgba);
+      for (let n = 0; n < m.positions.length / 3; n++) {
+        const p = offset(pad.at, pad.yaw, Number(m.positions[3*n]), Number(m.positions[3*n+2]));
+        const actual = soil(p);
+        if (!actual) continue;
+        for (const k of [0, 1, 2] as const) peak = Math.max(peak, Math.abs(actual[k] - Number(m.colors[4*n+k])));
+        if (pad === address) {
+          // This panel stands on the authored flat 5 m bank. Ignore the
+          // 23 cm support step here: its curb must never shift the map.
+          phase = Math.max(phase, Math.abs(Number(m.surfaceMap.uv[2*n]) - (p.x - 128 + .14*5)/4),
+            Math.abs(Number(m.surfaceMap.uv[2*n+1]) - (p.z + 128 + .21*5)/4));
+          checks++;
+        }
+      }
+    }
+    console.log("PanelSoil", JSON.stringify({lod, winter, checks, peak, phase, bytes, courts: plots.length}));
+    expect(stock.size).toBe(lod === 2 ? 0 : 1);
+    if (lod === 2) continue;
+    expect(checks).toBeGreaterThanOrEqual(12);
+    expect(peak).toBeLessThan(0.000001);
+    expect(phase).toBeLessThan(0.00001);
+  }
+}, 25000);
