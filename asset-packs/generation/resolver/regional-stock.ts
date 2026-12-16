@@ -163,7 +163,7 @@ export function design(r: ResolveRequest, form: Form): Values {
       const span = turn ? 7 : 2 * flankBays + 1;
       const bayWidth = dense ? Math.min(4, Math.max(stockPitch, Math.floor((w - 3) * 20 / span) / 20)) : stockPitch;
       const wingBays = turn ? Math.min(5, Math.floor((d - 16) / bayWidth)) : 0;
-      return {
+      const stock = {
         ...maintenance, roofColour, sections: 1, bayWidth, flankBays,
         depth: Math.min(dense && !turn ? 14.5 : 11, Math.max(10, Math.floor(d - 6))),
         floors: 4 + Math.floor(4 * height), plinth: 0.35,
@@ -179,6 +179,26 @@ export function design(r: ResolveRequest, form: Form): Values {
         orderSpacing: sample("colonnade") < 0.55 ? 2 : 0,
         portico: sample("order") < 0.4 ? 0.74 : 0,
       };
+      if (!dense || r.maxWidth === undefined || r.maxDepth === undefined ||
+          r.params?.chimneys !== undefined) return stock;
+
+      // Nominal roof services follow the occupied street block,
+      // not the maintenance/wealth sample. The low-rise stock shares two
+      // riser banks; taller stock may divide those services into three.
+      // A corner/return repeats the supply programme on a shorter run.
+      // Check the actual authored override for that run before assigning
+      // the count, because a fitted wing can be narrower than the street.
+      const intent = { ...stock, ...r.params };
+      const module = Number(intent.bayWidth), floors = Number(intent.floors);
+      const front = (2 * Number(intent.flankBays) + 1) * Number(intent.sections) * module;
+      const bearing = intent.corner === "none" ? front : Math.min(front, module * Number(intent.pavilionBays));
+      if (!Number.isFinite(bearing + floors) || bearing <= 0 || floors <= 0) return stock;
+
+      // Stalinka places the stack axes in the inner 85% of a roof. Its
+      // largest hood is 1.27 m wide. At 1.55 m between axes the caps
+      // stay separated, and the existing inset keeps the outer ones on deck.
+      const capacity = Math.floor(0.85 * bearing / 1.55);
+      return { ...stock, chimneys: Math.min(capacity, floors >= 5 ? 3 : 2) };
     }
     case "historic-row":
     case "civic": {

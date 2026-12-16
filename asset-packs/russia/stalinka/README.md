@@ -65,6 +65,27 @@ Babylon / headless Chromium (software GL), **Ochre corner pavilion** seed 5356, 
 
 With geometry locked to Near, **Ochre ashlar · arched entry** seed 872 yielded 50,878 triangles, 3,077,700 geometry bytes and 16 model draws at each of the four material tiers. The Eco run rendered at 1365 × 768; Standard through Ultra HD at 1536 × 864. Geometry bytes are not total runtime memory: they exclude JS metadata, shaders, shared textures and render targets. These measurements are not frame-time claims.
 
+## Automatic Russian city roof services
+
+The modern Russian city resolver may select a roof-stack schedule for an
+automatically fitted urban masonry block. Shorter blocks (up to four storeys)
+prefer two service stacks per active roof section; taller blocks prefer three.
+The shortest active section can reduce that count so the existing hood and
+station spacing fit. This is a building-size decision, not a wealth or
+material variant. It leaves an explicitly authored count alone and does not
+affect the Models defaults or the existing roof shape, entrances or court.
+
+The native seed-176 Mid comparison shows two adjacent hip-roofed L blocks:
+the five-storey block keeps three stacks per roof section, while its
+four-storey neighbour uses two instead of three. Near, Mid and Far check actual
+roof triangles under the stacks and keep the upper shell and circulation
+unchanged. The seed-101 held-out rectangle and winter/authoring controls are
+covered by the same targeted fixture:
+
+```sh
+npx vitest run tests/integration/vector/russian-stalinka-roof-services.test.ts
+```
+
 ## Reproduce
 
 ```sh
