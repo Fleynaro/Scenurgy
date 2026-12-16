@@ -7,7 +7,7 @@ import { directTraffic } from "./traffic";
 import type { RoadPiece } from "./types";
 import { terraceTree } from "./terrace-tree";
 import { panelTiles, shoulder } from "./panel";
-import type { Slot } from "./pockets";
+import { clearWalk, type Slot } from "./pockets";
 import { attributedSite, localProgramme } from "./regional";
 import { level, surveyBench } from "./terrace";
 
@@ -80,8 +80,10 @@ export function panelTerrace(lot: Parcel, input: PageInput, surface: Surface, ri
   const center = offset(at, yaw, 0, apron / 2);
   const footprint = corners(center, yaw, span, depth + apron);
   if (input.protectedLand?.(footprint)) return;
+  let plantedEdge = true;
   for (const p of [center, at, ...footprint]) {
     const c = input.contextAt(p);
+    if (c.plantCover === 0 || c.parkPaths !== undefined) plantedEdge = false;
     if (c.region !== "russia" || (c.era !== undefined && c.era !== "modern") ||
         c.urbanDetail === 0 || (c.density ?? candidate.density) <= 0.53 || (c.industry ?? 0) >= 0.45)
       return;
@@ -121,11 +123,15 @@ export function panelTerrace(lot: Parcel, input: PageInput, surface: Surface, ri
     const edge = surface.groundAt(offset(at, yaw, x, bench.street)) + rise;
     if (Math.abs(edge - level(bench, x, bench.street)) > 0.036) return;
   }
+  // This pedestrian frontage has no vehicular kerb cut. Preserve the
+  // common signed lip even on the wider avenue; return only surplus
+  // asphalt-like shoulders to grass. Keep the tree on its original bed.
+  const verge = plantedEdge ? { frontWalk: clearWalk + (lot.roadWidth > 10 ? 0.45 : 0) } : {};
   const terraceCourt: Slot[] = [
     { id, at, width, depth, options: [building], y: bench.deck },
     { id: id + ":terrace", at: center, width: span, depth: depth + apron,
       options: [{ classId: "public-paving", params: {
-        layout: "slab-court", width: span, depth: depth + apron, rise, apron, garden, axes, ...trim,
+        layout: "slab-court", width: span, depth: depth + apron, rise, apron, garden, axes, ...trim, ...verge,
       }}] },
   ];
   const tree = terraceTree(lot, input, bench, tiles, apron);

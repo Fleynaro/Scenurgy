@@ -448,8 +448,8 @@ reservation. Ownership uses the unsliced street, not the visible page.
 
 The terraced apartment court uses the same terrain-colour lattice as
 the flat court. Apply it before grading, not after: only the grass tops
-carry that colour; cut faces retain stone. The street apron, entrance steps,
-lane, walking paths and house-bearing deck keep their original vertices.
+carry that colour; cut faces retain stone. The pigment pass does not change
+the surface or the vertices of any paths, steps or building pads.
 Near and Mid share the soil swatch; Far retains only its mean tint.
 Test camera: **Russian city · Kama hillside gardens**, Page X 1, Z 1;
 look east at the apartment beds around (231.27, 147.43).
@@ -470,3 +470,19 @@ Horizon stem centres, and exercise winter loss of foliage and an explicit
 zero-plant control. In the same Kama case, inspect the upright by
 (226.40, 140.51). This planting is specific to graded apartment fronts;
 it does not extend flat courts or populate empty parcels indiscriminately.
+
+### Planted edges at graded apartment entrances
+
+[Panel terraces](panel-terrace.ts) on a surveyed modern Russian street
+have a pedestrian connection, **not** a driveway. Where planting is
+allowed, the optional `frontWalk` reserves 1.90 m along the public edge
+(2.35 m on streets over 10 m wide). Keep each 2.40 m spur centred on
+the real stair, right through to that walk. Return only the surplus on
+either side to grass. Maintain the same grade break and trimmed ends at
+skew junctions; do not extend over a corner or add a kerb across a spur.
+
+An explicit zero `plantCover` or authored `parkPaths` setting keeps the
+original paved layout. This rule does not repurpose a driving lane, change
+a private gate or alter an ordinary flat panel court. [Contact tests](../../../tests/integration/vector/russian-panel-grade.test.ts)
+sample both edges of each spur and the public join against the actual
+road or junction, including an adjacent page owner.

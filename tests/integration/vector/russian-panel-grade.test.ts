@@ -103,9 +103,34 @@ function inspect(map: VectorMap, rows: readonly Instance[], at: XZ, lod: Lod) {
   const left = Math.min(...lip), right = Math.max(...lip);
   expect(left).toBeCloseTo(-Number(p.walkLeft ?? Number(p.width) / 2), 4);
   expect(right).toBeCloseTo(Number(p.walkRight ?? Number(p.width) / 2), 4);
+  // Area is measured from the emitted strips. Only the surplus on
+  // either side of the complete 2.4 m spurs can become planted verge.
+  const publicWidth = Number(p.frontWalk);
+  expect(publicWidth).toBeGreaterThanOrEqual(1.9);
+  const start = Number(p.depth) / 2 - Number(p.apron) - 0.9;
+  let recovered = 0;
+  for (const m of pad.meshes) {
+    if (m.part.startsWith("asphalt")) throw Error("Blind parallel lane");
+    if (m.material !== "garden-soil") continue;
+    const a: number[] = [], b: number[] = [];
+    for (let j = 0; j < m.positions.length; j += 3) {
+      a.push(Number(m.positions[j]));
+      b.push(Number(m.positions[j + 2]));
+    }
+    if (Math.min(...b) >= start - 0.0001)
+      recovered += (Math.max(...a) - Math.min(...a)) * (Math.max(...b) - Math.min(...b));
+  }
+  expect(recovered).toBeGreaterThan(1);
+  expect(recovered).toBeCloseTo((right - left - Number(b.sections) * 2.4) *
+    (Number(p.depth) / 2 - start - publicWidth), 3);
+  console.log("TerraceVerge", JSON.stringify({ id: pad.id, lod, publicWidth, recovered }));
   const runs = Math.ceil((right - left) / 0.12);
   for (let t = 0; t <= runs; t++) {
     const x = left + 0.04 + (right - left - 0.08) * t / runs;
+    for (const t of [0.5, publicWidth - 0.04]) {
+      const q = world(building, x, street - t);
+      if (grid.sample(q.x, q.z)?.kind !== "walk") throw Error("Pinched public walk");
+    }
     const a = world(building, x, street - 0.04);
     const b = world(building, x, street + 0.04);
     const inside = grid.sample(a.x, a.z), outside = grid.sample(b.x, b.z);
@@ -121,6 +146,12 @@ function inspect(map: VectorMap, rows: readonly Instance[], at: XZ, lod: Lod) {
   for (const door of doors) {
     const [axis, toe] = door.approach;
     expect(toe).toBeCloseTo(top, 4);
+    for (const shift of [-1.18, 1.18]) {
+      for (let z = toe + 0.02; z < street; z += 0.065) {
+        const q = world(building, axis + shift, z);
+        if (grid.sample(q.x, q.z)?.kind !== "walk") throw Error("Pinched stair path");
+      }
+    }
     for (const lane of [-0.79, 0, 0.79]) {
       let previous = building.at.y;
       for (let z = toe - 0.29; z <= street + 0.58; z += 0.065) {

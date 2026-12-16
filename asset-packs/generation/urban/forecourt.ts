@@ -85,7 +85,7 @@ function forecourt(r: ResolveRequest) {
     (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
         !(court && (k === "garden" || k === "axes" || k === "span" || k === "rear" ||
-          k === "walkLeft" || k === "walkRight")) &&
+          k === "walkLeft" || k === "walkRight" || k === "frontWalk")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk" || k === "gardenEnd")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     )) ||
@@ -243,7 +243,11 @@ function forecourt(r: ResolveRequest) {
     );
   }
   if (court) {
-    const { span, rear, walkLeft, walkRight } = r.params ?? {};
+    const { span, rear, walkLeft, walkRight, frontWalk } = r.params ?? {};
+    if (frontWalk !== undefined && (typeof frontWalk !== "number" ||
+        typeof walkLeft !== "number" || typeof walkRight !== "number" ||
+        r.context?.region !== "russia" || (r.context.era !== undefined && r.context.era !== "modern")))
+      return rejection(r, "conflict", "A planted verge requires a surveyed Russian apartment walk");
     if ((walkLeft !== undefined || walkRight !== undefined) &&
         (typeof walkLeft !== "number" || typeof walkRight !== "number" || span === undefined))
       return rejection(r, "conflict", "A graded street must supply both ends and a fitted seat");
@@ -251,7 +255,7 @@ function forecourt(r: ResolveRequest) {
         (typeof span !== "number" || typeof rear !== "number"))
       return rejection(r, "conflict", "Panel support needs both width and rear offset");
     const trim = typeof span === "number" && typeof rear === "number"
-      ? { span, rear, ...(typeof walkLeft === "number" && typeof walkRight === "number" &&
+      ? { span, rear, ...(typeof frontWalk === "number" && { frontWalk }), ...(typeof walkLeft === "number" && typeof walkRight === "number" &&
           { walkLeft, walkRight }) } : undefined;
     const tiles = typeof axes === "number" && typeof setback === "number"
       ? panelTiles(width, depth, pull, setback, axes, trim) : undefined;

@@ -87,7 +87,7 @@ type Course = {
  * itself is cut at each real stair, never placed over a continuous decal. */
 export function panelTiles(
   width: number, depth: number, apron: number, garden: number, axes: number,
-  trim?: { span: number; rear: number; walkLeft?: number; walkRight?: number },
+  trim?: { span: number; rear: number; walkLeft?: number; walkRight?: number; frontWalk?: number },
 ) {
   const plan = bays(width, axes);
   const { span, rear } = trim ?? { span: width, rear: 0 };
@@ -100,6 +100,12 @@ export function panelTiles(
   // Both independent approach strips retain their complete clear width.
   if (!Number.isFinite(leftEdge + rightEdge) || Math.min(leftEdge, rightEdge) < axes + half + 0.2 ||
       Math.max(leftEdge, rightEdge) > width / 2) return;
+  // A measured terrace can keep a public through walk on its street edge
+  // instead of a second blind, asphalt-like band behind it. The accessible
+  // lip and every door spur remain full width, including skew junctions.
+  const reach = trim?.frontWalk;
+  if (reach !== undefined && (trim?.walkLeft === undefined || trim.walkRight === undefined ||
+      !Number.isFinite(reach) || reach < clearWalk || reach > apron + shoulder - 0.95)) return;
   const row: Course[] = [];
   const front = depth / 2 - apron;
   const toe = front - garden, lane = front - shoulder, walk = front + clearWalk;
@@ -112,8 +118,21 @@ export function panelTiles(
     if (entrance) add("walk", left, right, toe, lane, true);
     else {
       add("grass", left, right, toe, lane - kerb);
-      add("kerb", left, right, lane - kerb, lane);
+      // Keep the original grade break at the exact station. On a soft
+      // verge this 12 cm cap is sod instead of a kerb between two lawns.
+      add(reach === undefined ? "kerb" : "grass", left, right, lane - kerb, lane);
     }
+  }
+  if (reach !== undefined) {
+    const join = depth / 2 - reach;
+    for (const { left, right, entrance } of plan) {
+      // Both stair bays fit inside the trimmed ends (validated above).
+      // Only the outer lawns can narrow at a signed junction return.
+      const a = Math.max(left, -leftEdge), b = Math.min(right, rightEdge);
+      add(entrance ? "walk" : "grass", a, b, lane, join, entrance || undefined);
+    }
+    add("walk", -leftEdge, rightEdge, join, depth / 2);
+    return row;
   }
   add("asphalt", -leftEdge, rightEdge, lane, walk);
   add("walk", -leftEdge, rightEdge, walk, depth / 2);
