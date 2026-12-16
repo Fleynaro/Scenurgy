@@ -12,6 +12,7 @@ const touchCommands: readonly [SpaceAction, string, string][] = [
   ["rollLeft", "Roll left", "↶"],
   ["rollRight", "Roll right", "↷"],
   ["boost", "Hold to boost", "⇈"],
+  ["autoRoll", "Hold for powered roll", "⟳"],
   ["fire", "Fire fictional blaster", "Fire"],
 ];
 
@@ -111,8 +112,9 @@ export function SpaceSession({
           },
           onFrame(data) {
             if (signal.aborted) return;
-            if (speed.current) speed.current.textContent = String(Math.round(data.speed));
-            const { mode, throttle: pedal, charge: energy } = data.drive;
+            if (speed.current) speed.current.textContent = data.speed > 0 && data.speed < 3
+              ? Math.max(0.1, data.speed).toFixed(1) : String(Math.round(data.speed));
+            const { mode, throttle: pedal, charge: energy, autoRoll } = data.drive;
             const gas = Math.round(pedal * 100) + "%", reserve = Math.ceil(energy * 100) + "%";
             drive.current?.style.setProperty("--pedal", gas);
             drive.current?.style.setProperty("--reserve", reserve);
@@ -120,8 +122,9 @@ export function SpaceSession({
             if (charge.current) charge.current.textContent = reserve;
             boostMeter.current?.setAttribute("aria-valuenow", String(Math.ceil(energy * 100)));
             if (phase.current) {
-              phase.current.textContent = data.health > 0 ? mode : "disabled";
-              phase.current.dataset.mode = mode;
+              phase.current.textContent = data.health <= 0 ? "disabled" : autoRoll
+                ? mode === "boost" ? "boost + roll" : "powered roll" : mode;
+              phase.current.dataset.mode = autoRoll ? "boost" : mode;
             }
             if (health.current) health.current.textContent = String(Math.round(data.health * 100));
             if (camera.current) camera.current.textContent = data.camera;

@@ -297,6 +297,9 @@ export async function fly(
         data.throttle = pose.drive.throttle.toFixed(4);
         data.boostCharge = pose.drive.charge.toFixed(4);
         data.driveMode = pose.disabled ? "disabled" : pose.drive.mode;
+        data.autoRoll = String(pose.drive.autoRoll);
+        data.hullBank = (pose.bank ?? 0).toFixed(5);
+        data.screenBank = eyes.screenBank.toFixed(5);
         data.integrity = pose.integrity.toFixed(3);
         data.events = String(cues.events);
         if (battle) {

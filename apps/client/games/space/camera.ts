@@ -113,7 +113,7 @@ export class FlightCamera {
   }
   /** @param pose - Interpolated vehicle orientation. The ship is the GL
    * origin even after a very long flight. @param dt - Presented seconds. */
-  frame(pose: Pick<SpacePose, "rotation" | "speed" | "steering" | "bank">, dt: number) {
+  frame(pose: Pick<SpacePose, "rotation" | "speed" | "steering" | "bank" | "viewBank">, dt: number) {
     if (!this.held && (this.bearing || this.tilt)) {
       // Releasing free look hands the mouse back to steering even at rest.
       // Return without snapping or waiting for the ship to build speed.
@@ -130,9 +130,10 @@ export class FlightCamera {
     const inside = this.mode === "Cockpit" && this.eye;
     const chase = this.mode === "Chase";
     // A one-axis follower cannot change the forward vector. Use unwrapped
-    // bank from the pilot, not Euler extraction or shortest-path smoothing
-    // across ±π. A cockpit remains rigidly connected to its pilot.
-    const bank = pose.bank ?? 0;
+    // manual bank from the pilot, not Euler extraction or a shortest-angle
+    // reconstruction. Fast powered roll never enters this screen frame,
+    // including local mouse axes; the occupied seat still moves with its hull.
+    const bank = pose.viewBank ?? pose.bank ?? 0;
     this.presentedBank = this.roll.track(bank, dt, 15, this.fresh || !chase);
     this.twist.set(0, 0, Math.sin(this.presentedBank * 0.5), Math.cos(this.presentedBank * 0.5));
     this.scratch.multiplyToRef(this.twist, this.scratch);

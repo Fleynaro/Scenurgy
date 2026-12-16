@@ -5,7 +5,7 @@ import { fly } from "./session";
 import type { DriveReadout } from "./flight-motion";
 import type { FlightScheme } from "./scheme";
 export type SpaceAction =
-  | "forward" | "rollLeft" | "rollRight" | "boost" | "brake" | "fire";
+  | "forward" | "rollLeft" | "rollRight" | "boost" | "autoRoll" | "brake" | "fire";
 export interface SpaceHandle {
   pause(value: boolean): void;
   reset(): void;

@@ -166,7 +166,8 @@ Mouse or viewport drag steers. **Hold W** to accelerate, release to coast,
 and **hold S or Space** to brake to zero. **Hold Shift** for boost. The HUD
 shows its reserve, which refills automatically after release. At true rest,
 steering briefly applies gentle forward thrust before the ship can turn.
-**A/D** roll,
+**A/D** roll slowly; hold **Alt** for faster powered roll with a level camera
+and higher reserve drain.
 **Z** free look, **V/C** change view and **R** resets. **Esc** releases the
 mouse and pauses; Continue can capture it again. Use **F** for the fictional
 arcade visual pulse.

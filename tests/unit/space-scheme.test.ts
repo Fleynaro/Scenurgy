@@ -104,3 +104,14 @@ it("drops held controls on pause, clears pointer motion and keeps A/D independen
   keys.clear();
   expect(keys.sample(dt)).toMatchObject({ throttle: 0, boost: false, brake: false, roll: 0, yaw: 0, pitch: 0 });
 });
+
+it("accepts Alt as a separate held input, including alongside brake or boost", () => {
+  const keys = new FlightInputs();
+  keys.key("AltLeft", true);
+  keys.key("ShiftLeft", true);
+  expect(keys.sample()).toMatchObject({ autoRoll: true, boost: true, throttle: 0 });
+  keys.key("KeyS", true);
+  expect(keys.sample()).toMatchObject({ autoRoll: true, boost: false, boostHeld: true, brake: true });
+  keys.key("AltLeft", false);
+  expect(keys.sample().autoRoll).toBe(false);
+});

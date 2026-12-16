@@ -53,7 +53,7 @@ it("settles at true zero, prevents a stationary spin, and nudges forward only on
   expect(crawl.speed).toBeGreaterThan(0.3);
   expect(crawl.speed).toBeLessThanOrEqual(2);
   expect(crawl.drive).toMatchObject({ throttle: 0, charge: stopped.drive?.charge, mode: "cruise" });
-  expect(Math.abs(crawl.bank ?? 0)).toBeGreaterThan(0.45);
+  expect(Math.abs(crawl.bank ?? 0)).toBeGreaterThan(0.25);
   const coasting = run(120);
   expect(coasting.speed).toBeCloseTo(crawl.speed, 8);
   expect(run(240, { brake: true }).speed).toBe(0);
@@ -132,4 +132,49 @@ it("moves every capital in a four-hull cast and respects profile bounds during r
     expect(p.speed).toBeLessThan(15);
     expect(Math.abs(p.position.x - (initial[i] ?? 0))).toBeGreaterThan(10);
   }
+});
+
+it("uses the shared reserve for fast body-only roll without imposing a camera spin", () => {
+  const dt = 1 / 120;
+  const drive = (velocity = 50) => new SpaceFlight([{
+    id: "probe", position: origin, half: { x: 2, y: 1, z: 3 }, profile: quick,
+    velocity: { x: 0, y: 0, z: velocity },
+  }]);
+  function play(world: SpaceFlight, steps: number, input: Partial<SpaceInput>) {
+    for (let tick = 0; tick < steps; tick++) world.step(dt, { ...idle, ...input });
+    const pose = world.sample()[0];
+    if (!pose) throw Error("Missing model pose");
+    return pose;
+  }
+  const slow = play(drive(), 120, { roll: -1 });
+  expect(Math.abs(slow.bank ?? 0)).toBeGreaterThan(0.55);
+  expect(Math.abs(slow.bank ?? 0)).toBeLessThan(0.76);
+  expect(slow.viewBank).toBeCloseTo(slow.bank ?? NaN, 10);
+  expect(slow.drive?.charge).toBe(1);
+  const rapid = drive();
+  const fast = play(rapid, 120, { autoRoll: true });
+  expect(Math.abs(fast.bank ?? 0)).toBeGreaterThan(5 * Math.abs(slow.bank ?? 0));
+  expect(fast.viewBank).toBe(0);
+  expect(fast.speed).toBeCloseTo(50, 8);
+  expect(fast.drive).toMatchObject({ autoRoll: true, throttle: 0 });
+  expect(fast.drive?.charge).toBeCloseTo(0.75, 9);
+  const boost = play(drive(), 120, { boost: true });
+  const combined = play(drive(), 120, { boost: true, autoRoll: true });
+  expect(boost.drive?.charge).toBeCloseTo(0.875, 9);
+  expect(combined.drive?.charge).toBeCloseTo(0.625, 9);
+  expect(combined.speed).toBeCloseTo(boost.speed, 8);
+  expect(combined.viewBank).toBe(0);
+  const spent = play(rapid, 400, { autoRoll: true });
+  expect(spent.drive?.charge).toBe(0);
+  const stillHeld = play(rapid, 300, { autoRoll: true });
+  expect(stillHeld.bank).toBe(spent.bank);
+  expect(stillHeld.viewBank).toBe(0);
+  expect(stillHeld.drive?.charge).toBe(0);
+  const unheld = play(rapid, 170, {});
+  expect(unheld.bank).toBe(spent.bank);
+  expect(unheld.drive?.charge).toBeGreaterThan(0);
+  const stopped = play(drive(0), 300, { autoRoll: true });
+  expect(stopped.drive).toMatchObject({ autoRoll: false, charge: 1, throttle: 0 });
+  expect(stopped.bank).toBe(0);
+  expect(stopped.speed).toBe(0);
 });

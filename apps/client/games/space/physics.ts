@@ -39,6 +39,8 @@ export interface SpacePose {
   /** Unwrapped local roll in radians. The camera filters only this twist. */
   readonly bank?: number;
   readonly speed: number;
+  /** Unwrapped manual bank only. Powered roll affects the body, not the camera. */
+  readonly viewBank?: number;
   /** Only the pilot exposes throttle and a boost reservoir. */
   readonly drive?: Readonly<DriveReadout>;
   /** Only a capital ship in the fleet game carries a field. */
@@ -79,6 +81,9 @@ class Ship extends Hull {
   readonly invInertia: number;
   readonly spin = Vector3.Zero();
   readonly helm = Vector3.Zero();
+  /** World angular contribution of powered local +Z bank in radians/s. */
+  autoBankRate = 0;
+  private autoDirection = 1;
   readonly previousPosition = this.position.clone();
   readonly previousVelocity = this.velocity.clone();
   private readonly steering = new FlightSteering(this.axes[2], this.rotation);
@@ -145,6 +150,7 @@ class Ship extends Hull {
     this.guided = this.piloted = !!input;
     if (!input) {
       this.helm.setAll(0);
+      this.autoBankRate = 0;
       return;
     }
     const { turnRate } = this.tuning;
@@ -159,8 +165,15 @@ class Ship extends Hull {
         this.pendingTurn, this.helm, signed(input.pitch), signed(input.yaw),
         turnRate, 1, stepSeconds,
       );
-      // A bank never borrows turn authority from pitch or yaw.
-      this.helm.z += (turnRate * signed(input.roll) - this.helm.z) * -Math.expm1(-16 * stepSeconds);
+      const manual = signed(input.roll);
+      const gain = -Math.expm1(-16 * stepSeconds);
+      // Only the slow stick bank feeds the camera. With Alt, A/D can
+      // choose the physical direction without adding a second, visible roll.
+      const stick = drive.autoRoll ? 0 : turnRate * 0.36 * manual;
+      this.helm.z += (stick - this.helm.z) * gain;
+      if (drive.autoRoll && manual) this.autoDirection = Math.sign(manual);
+      const powered = this.autoDirection * Math.min(5.6, turnRate * 2.2);
+      this.autoBankRate = drive.autoRoll ? this.autoBankRate + (powered - this.autoBankRate) * gain : 0;
     }
 
     this.steering.drive(this.helm, stepSeconds, drive.speed, this.velocity);
@@ -170,6 +183,8 @@ class Ship extends Hull {
   clearSteering() {
     this.pendingTurn.setAll(0);
     this.helm.setAll(0);
+    this.autoBankRate = 0;
+    this.drive.autoRoll = false;
     this.drive.assistLeft = 0;
   }
 
@@ -188,13 +203,14 @@ class Ship extends Hull {
   /** @param arm - Cross product of the world contact offset and normal.
    * @returns The angular part of contact speed, including commanded turns. */
   spinAt(arm: Vector3) {
-    return Vector3.Dot(this.spin, arm) + this.steering.contribution(this.helm, arm);
+    return Vector3.Dot(this.spin, arm) + this.steering.contribution(this.helm, arm) +
+      this.autoBankRate * Vector3.Dot(this.axes[2], arm);
   }
 
   /** @param dt - One angular substep; inertial spin remains in world space. */
   turn(dt: number) {
-    if (this.spin.lengthSquared() > 1e-16 || this.helm.lengthSquared() > 1e-14) {
-      this.steering.turn(this.rotation, this.helm, this.spin, dt);
+    if (this.autoBankRate || this.spin.lengthSquared() > 1e-16 || this.helm.lengthSquared() > 1e-14) {
+      this.steering.turn(this.rotation, this.helm, this.spin, dt, this.autoBankRate);
       this.orient();
     }
   }
@@ -221,7 +237,7 @@ class Ship extends Hull {
       speed: v.length(),
       ...(pilot && { drive: {
         throttle: this.drive.throttle, charge: this.drive.charge,
-        mode: this.drive.mode,
+        mode: this.drive.mode, autoRoll: this.drive.autoRoll,
       } }),
       integrity: this.integrity,
       ...(this.capital && { shield: this.shield }),
@@ -350,6 +366,8 @@ export class SpaceFlight {
       !Number.isFinite(input.roll) ||
       typeof input.brake !== "boolean" ||
       typeof input.boost !== "boolean" ||
+      (input.boostHeld !== undefined && typeof input.boostHeld !== "boolean") ||
+      (input.autoRoll !== undefined && typeof input.autoRoll !== "boolean") ||
       typeof input.fire !== "boolean"
     )
       throw RangeError("Invalid flight step");
@@ -360,7 +378,7 @@ export class SpaceFlight {
     for (const [i, ship] of this.ships.entries()) {
       ship.begin(ship === pilot && ship.integrity > 0 && !this.verdict ? input : undefined);
       if (i > 0 && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick);
-      const sweepAngle = (ship.helm.length() + ship.spin.length()) * dt;
+      const sweepAngle = (ship.helm.length() + ship.spin.length() + Math.abs(ship.autoBankRate)) * dt;
       slices = Math.max(slices, Math.min(4, Math.ceil(sweepAngle / 0.012)));
     }
     for (let i = 0; i < slices; i++) {

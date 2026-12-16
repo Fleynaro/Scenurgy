@@ -4,8 +4,15 @@ import type { SpaceAction, SpaceHandle } from "./host";
 import type { FlightCamera } from "./camera";
 import type { SpaceInput } from "./physics";
 
-import { classicKeys } from "./scheme";
+import { classicKeys, type FlightScheme } from "./scheme";
 
+// Prevent browser Alt shortcuts; accept only the manoeuvre bindings that
+// have meaning during a held roll. Focus guarding still leaves normal
+// browser shortcuts alone when the user is outside the flight viewport.
+const manoeuvre = new Set<string>([
+  "KeyW", "KeyA", "KeyD", "KeyF", "KeyB", "KeyC", "KeyV", classicKeys.look,
+  ...classicKeys.brake, ...classicKeys.boost,
+]);
 const mapping = new Map<string, SpaceAction>([
   ["KeyW", "forward"],
   // Roll around local +Z; keep mouse pitch and yaw active during a bank.
@@ -17,11 +24,15 @@ const mapping = new Map<string, SpaceAction>([
 /** Never reuse a pedal release for a touch or captured pointer. In a
  * right-handed +Z-forward camera, screen left is the model's +X. */
 export class FlightInputs {
+  /** @param _legacyScheme - Accepted for old callers; always Classic now. */
+  constructor(_legacyScheme?: FlightScheme) {}
+
   get lookKey() {
     return classicKeys.look;
   }
   private action(code: string): SpaceAction | undefined {
     for (const key of classicKeys.boost) if (key === code) return "boost";
+    for (const key of classicKeys.autoRoll) if (key === code) return "autoRoll";
     for (const key of classicKeys.brake) if (key === code) return "brake";
     return mapping.get(code);
   }
@@ -90,6 +101,10 @@ export class FlightInputs {
     for (const key of this.physical) if (this.action(key) === action) return true;
     return false;
   }
+  /** @returns Whether the powered roll button is physically or virtually held. */
+  get rolling() {
+    return this.held("autoRoll");
+  }
   /** @param dt - Admitted simulation seconds; omit to peek without consuming input.
    * @param turnRate - This hull's maximum radians/second, matching Ship.begin.
    * @returns Borrowed input, valid until the next call. */
@@ -98,7 +113,9 @@ export class FlightInputs {
     s.brake = this.held("brake");
     // Keep the held boost key visible to the reserve even while braking.
     // Holding brake must not accidentally make the gauge start charging.
-    s.boost = this.held("boost");
+    s.boostHeld = this.held("boost");
+    s.boost = !s.brake && s.boostHeld;
+    s.autoRoll = this.rolling;
     s.throttle = Number(!s.brake && this.held("forward"));
     s.yaw = s.pitch = 0;
     s.roll = Number(this.held("rollRight")) - Number(this.held("rollLeft"));
@@ -170,9 +187,12 @@ export function bindFlight(
       (doc.activeElement === canvas ||
         doc.activeElement === doc.body ||
         doc.activeElement === null);
-    if (down && (!active || e.ctrlKey || e.metaKey || e.altKey || e.isComposing)) return;
+    const altButton = classicKeys.autoRoll.some((code) => code === e.code);
+    const manoeuvring = input.rolling && manoeuvre.has(e.code);
+    if (down && (!active || e.ctrlKey || e.metaKey || e.isComposing ||
+      (e.altKey && !altButton && !manoeuvring))) return;
     if (down && e.repeat) {
-      if (e.code === "Space") e.preventDefault();
+      if (e.code === "Space" || altButton || manoeuvring) e.preventDefault();
       return;
     }
     if (e.code === input.lookKey) {

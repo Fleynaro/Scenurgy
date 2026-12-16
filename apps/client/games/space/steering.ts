@@ -10,6 +10,8 @@ export class FlightSteering {
   private readonly axis = Vector3.Zero();
   private bank: number;
   private oldBank: number;
+  private manualBank: number;
+  private oldManualBank: number;
 
   /** @param nose - Initial unscaled +Z.
    * @param hull - May already be rolled. A pole has no unique yaw: pick
@@ -23,20 +25,21 @@ export class FlightSteering {
     );
     this.previous = this.heading.clone();
     const twist = this.heading.conjugate().multiply(hull);
-    this.oldBank = this.bank = 2 * Math.atan2(twist.z, twist.w);
+    this.oldManualBank = this.manualBank = this.oldBank = this.bank = 2 * Math.atan2(twist.z, twist.w);
   }
 
   /** Snapshot once per admitted tick, never between angular substeps. */
   begin() {
     this.previous.copyFrom(this.heading);
     this.oldBank = this.bank;
+    this.oldManualBank = this.manualBank;
   }
 
   /** @param pose - Full scripted NPC orientation (bank already included).
    * Previous frame is kept so the first transition from spawn also blends. */
   stage(pose: Quaternion) {
     this.heading.copyFrom(pose);
-    this.bank = 0;
+    this.manualBank = this.bank = 0;
   }
 
   /** @param command - Screen-space angular demand, including independent bank.
@@ -77,8 +80,9 @@ export class FlightSteering {
   /** @param hull - Output body attitude.
    * @param command - Smoothed screen pitch/yaw and signed bank rates.
    * @param spin - Inertial motion from previous contacts.
-   * @param dt - Substep seconds; no per-frame allocations. */
-  turn(hull: Quaternion, command: Vector3, spin: Vector3, dt: number) {
+   * @param dt - Substep seconds; no per-frame allocations.
+   * @param autoBank - Additional body-only longitudinal spin in radians/s. */
+  turn(hull: Quaternion, command: Vector3, spin: Vector3, dt: number, autoBank = 0) {
     const angle = spin.length();
     if (angle > 1e-8) {
       // A contact rotates the whole free-floating reference. It is not a
@@ -89,7 +93,8 @@ export class FlightSteering {
     }
     if (this.swing(command, dt)) this.heading.multiplyToRef(this.delta, this.heading);
     this.heading.normalize();
-    this.bank += command.z * dt;
+    this.manualBank += command.z * dt;
+    this.bank += (command.z + autoBank) * dt;
     this.compose(this.heading, this.bank, hull);
   }
 
@@ -103,6 +108,7 @@ export class FlightSteering {
     const { x, y, z, w } = this.delta;
     return {
       bank,
+      viewBank: this.oldManualBank + (this.manualBank - this.oldManualBank) * t,
       steering: { x: steering.x, y: steering.y, z: steering.z, w: steering.w },
       rotation: { x, y, z, w },
     };

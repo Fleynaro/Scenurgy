@@ -15,7 +15,8 @@ discard the local revisions.
 ## Flight controls and detail
 
 Classic is the only layout. **Hold W** to accelerate, **S or Space** to
-brake, **Shift** to boost, **A/D** to roll and **Z** for free look. Mouse or
+brake, **Shift** to boost, **A/D** to roll slowly, **Alt** for fast powered
+roll, and **Z** for free look. Mouse or
 drag steers pitch and yaw. On touch, hold the equivalent accelerator, brake
 or boost pad. Old layout preferences are ignored and cleared on hangar entry
 when storage is available; they never change a running session.
@@ -28,6 +29,12 @@ when storage is available; they never change a running session.
   0.6-second cooldown. Full refill takes 12 seconds beyond that wait.
   Holding depleted Shift neither recharges nor restarts boost. These
   durations are sandbox tuning, not performance specifications.
+- With forward speed, Alt spends the same reserve faster (four seconds
+  from full in isolation); holding Alt and Shift spends both rates. Alt
+  neither commands thrust nor changes pitch/yaw, does not work at rest or
+  while braking, and cannot recharge the reserve while held. A/D can set
+  the roll direction. The hull and occupied seat bank, but the screen follows
+  only manual roll: no horizon jump on Alt release or shifted mouse axes.
 - At true zero a fresh pitch/yaw gesture gives a single forward assist of
   up to 0.18 seconds, capped at 2 m/s (also limited to 2.5% of cruise).
   The hull steers only with positive drive speed; roll and free look alone

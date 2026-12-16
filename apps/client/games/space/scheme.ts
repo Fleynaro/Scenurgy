@@ -2,6 +2,7 @@
 export type FlightScheme = "legacy" | "squadrons";
 export const classicKeys = {
   boost: ["ShiftLeft", "ShiftRight"],
+  autoRoll: ["AltLeft", "AltRight"],
   brake: ["KeyS", "Space"],
   look: "KeyZ",
 } as const;
@@ -21,7 +22,8 @@ export function clearRetiredFlightScheme() {
 export function flightHints() {
   return [
     "W · Accelerate · release to coast",
-    "A D · Roll",
+    "A D · Slow roll",
+    "Hold Alt · Powered roll, steady view · uses boost reserve",
     "S / Space · Brake to a stop",
     "Hold Shift · Boost · release to recharge",
     "Mouse / drag · Steer · hold Z for free look · Home to recenter",

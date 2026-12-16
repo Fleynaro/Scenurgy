@@ -6,14 +6,20 @@ import type { FlightTuning } from "./formation";
 export interface DriveCommand {
   readonly throttle: number;
   readonly brake: boolean;
-  /** Held boost, not a press or a toggle. */
+  /** Accepted forward boost after resolving brake priority. */
   readonly boost: boolean;
+  /** Physical Shift/pad state for recharge, even when brake inhibits boost. */
+  readonly boostHeld?: boolean;
+  /** Held powered roll; consumes reserve without requesting forward thrust. */
+  readonly autoRoll?: boolean;
 }
 
 /** Solver-owned display values. Charge is a fraction of the hull's reserve. */
 export interface DriveReadout {
   throttle: number;
   charge: number;
+  /** Whether reserve is currently powering the longitudinal roll. */
+  autoRoll: boolean;
   mode: "boost" | "braking" | "thrust" | "assist" | "cruise" | "stopped";
 }
 
@@ -29,12 +35,13 @@ const atRest = 0.035;
 const powerRate = 14;
 const brakeRate = 8.5;
 const boostSeconds = 8;
+const rollSeconds = 4;
 const boostCooldown = 0.6;
 const chargeSeconds = 12;
 
 /** @returns A stationary Classic drive with an immediately usable reserve. */
 export function createDrive(): DriveState {
-  return { speed: 0, spool: 0, throttle: 0, charge: 1, mode: "stopped", rechargeDelay: 0, assistLeft: 0 };
+  return { speed: 0, spool: 0, throttle: 0, charge: 1, autoRoll: false, mode: "stopped", rechargeDelay: 0, assistLeft: 0 };
 }
 
 /** @param drive - Mutable state for one piloted hull.
@@ -48,12 +55,16 @@ export function driveTick(
 ) {
   const braking = input.brake || input.throttle < 0;
   const boosting = !braking && input.boost && drive.charge > 0;
+  drive.autoRoll = !braking && !!input.autoRoll && drive.speed > 0 && drive.charge > 0;
   const pedal = braking ? 0 : Math.max(0, Math.min(1, input.throttle));
-  if (boosting) {
-    drive.charge = Math.max(0, drive.charge - dt / boostSeconds);
+  const spend = (boosting ? dt / boostSeconds : 0) + (drive.autoRoll ? dt / rollSeconds : 0);
+  if (spend) {
+    // Both powered motions draw from the same finite gauge. Alt alone has
+    // a faster drain than forward boost, but spends no axial thrust.
+    drive.charge = Math.max(0, drive.charge - spend);
     if (drive.charge < 1e-10) drive.charge = 0;
     drive.rechargeDelay = boostCooldown;
-  } else if (!input.boost) {
+  } else if (!(input.boostHeld ?? input.boost) && !input.autoRoll) {
     const wait = Math.min(dt, drive.rechargeDelay);
     drive.rechargeDelay -= wait;
     drive.charge = Math.min(1, drive.charge + (dt - wait) / chargeSeconds);
