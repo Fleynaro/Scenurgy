@@ -97,7 +97,9 @@ export async function fly(
       const i = formation.findIndex((body) => body.id === event.id);
       const hull = ships[i];
       const burst = event.kind === "disabled";
-      if (hull)
+      // Capital flashes alone do not prove a hole. A real edited mount owns
+      // its attached effects, while the terminal effect keeps its own cue.
+      if (hull && (burst || hull.profile.lore?.role !== "capital"))
         smoke?.emit({
           position: event.position,
           direction: event.direction,
@@ -327,6 +329,8 @@ export async function fly(
         data.cuts = String(damage?.cuts ?? 0);
         data.cutStatus = damage?.status ?? "";
         data.fragments = String(damage?.fragments ?? 0);
+        data.breachVents = String(damage?.vents ?? 0);
+        data.breachClouds = String(damage?.breachClouds ?? 0);
         data.fps = fps.toFixed(1);
         data.paused = String(paused);
         if (director) {

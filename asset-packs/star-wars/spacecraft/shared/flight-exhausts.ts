@@ -187,3 +187,32 @@ export function projectExhausts(
   }
   return visible;
 }
+
+/** Rebuild lights and optical outlets from retained *rated* surfaces only.
+ * A surviving painted engine housing is not evidence that its lamp/nozzle
+ * remains. Reuse the same source ranges, slots and layout as the normal LOD. */
+export function retainedFlightDrives(
+  meshes: readonly GalleryMesh[],
+  authored: readonly GalleryEmissionControl[],
+  shape?: ExhaustShape,
+) {
+  const ownership = new Map(authored.flatMap((engine) =>
+    engine.parts.map((part) => [part, engine] as const)));
+  const live = new Set<string>();
+  for (const mesh of meshes) {
+    if (mesh.background || !mesh.indices.length) continue;
+    const retain = (part: string, slot?: string) => {
+      const engine = ownership.get(part);
+      if (engine && !live.has(part) && emissionRating(engine, mesh, slot)) live.add(part);
+    };
+    if (mesh.surfaces?.length) {
+      for (const s of mesh.surfaces)
+        if (s.indexCount) retain(s.sourcePart ?? s.part, s.slot);
+    } else retain(mesh.part);
+  }
+  const engines = authored.flatMap((engine) => {
+    const parts = engine.parts.filter((p) => live.has(p));
+    return parts.length ? [{ ...engine, parts }] : [];
+  });
+  return { engines, exhausts: projectExhausts(meshes, engines, shape) };
+}

@@ -1,5 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { bindMechanisms } from "../../gallery/interactions/partition";
 import type { sampling } from "../../gallery/rendering/quality";
 import { sliced } from "../drive/stream";
 import type { SpaceRequest } from "../space-launch";
@@ -10,6 +11,8 @@ import { pilotSlot } from "./battle";
 import { contactLod, type FlightLod } from "./flight-lod";
 import { mountHull, type FlightMount } from "./mount";
 import type { SpacePose, Vec3 } from "./physics";
+
+type Drives = Pick<Appearance, "engines" | "exhausts">;
 
 /** Each slot belongs to an occurrence; duplicate hulls never share damage or lamps. */
 interface Slot {
@@ -31,7 +34,7 @@ export interface FlightDetails {
   labels(): string;
   /** @param index - Contact occurrence. @param meshes - Edited provider streams. @param lod - Actual sampled drawing.
    * @returns True only when published; false for a stale or terminal revision. */
-  replace(index: number, meshes: readonly GalleryMesh[], lod?: FlightLod): Promise<boolean>;
+  replace(index: number, meshes: readonly GalleryMesh[], lod?: FlightLod, drives?: Drives): Promise<boolean>;
   reset(): void;
   dispose(): void;
 }
@@ -88,7 +91,8 @@ export function flightDetails(
    * uncut Far after damage would resurrect destroyed parts.
    * @returns Whether an entire new drawing replaced the former drawing.
    */
-  async function install(slot: Slot, lod: FlightLod, scar?: readonly GalleryMesh[]) {
+  async function install(slot: Slot, lod: FlightLod,
+    scar?: { readonly meshes: readonly GalleryMesh[]; readonly drives: Drives }) {
     const { index } = slot;
     const ship = fleet.ships[index],
       selection = index === 0 ? request.pilot : request.contacts[index - 1];
@@ -100,7 +104,9 @@ export function flightDetails(
     let pending: FlightMount | undefined;
     try {
       const visual: Appearance = scar
-        ? { meshes: scar, engines: [], exhausts: [] }
+        ? { ...scar.drives, meshes: scar.drives.engines.length
+              ? bindMechanisms({ meshes: scar.meshes, emissionControls: scar.drives.engines }).meshes
+              : scar.meshes }
         : await build({ selection, lod, quality: request.quality }, job.signal);
       job.signal.throwIfAborted();
       if (!visual.meshes.length) return false;
@@ -162,10 +168,10 @@ export function flightDetails(
     reset,
     dispose,
     labels: () => slots.map((s) => s.shown).join(","),
-    replace(index, meshes, lod = "near") {
+    replace(index, meshes, lod = "near", drives = { engines: [] }) {
       const slot = slots[index];
       return index !== occupied && slot && meshes.length
-        ? install(slot, lod, meshes)
+        ? install(slot, lod, { meshes, drives })
         : Promise.resolve(false);
     },
     frame(poses, base, camera) {

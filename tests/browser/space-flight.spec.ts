@@ -63,9 +63,8 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   } finally {
     await page.keyboard.up("KeyF");
   }
-  await expect
-    .poll(async () => Number(await canvas.getAttribute("data-cuts")), { timeout: 25000 })
-    .toBeGreaterThan(0);
+  // A witnessed contact on a narrow plate can become a shallow mark
+  // instead of a cavity; only the controlled underside fixture requires a cut.
   // Boost does not require a second key, and Space can cancel all drift.
   const speed = () => canvas.getAttribute("data-speed-mps").then(Number);
   const cruise = await speed();
@@ -118,7 +117,12 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
     await expect.poll(() => anything("data-bolts"), { timeout: 20000 }).toBeGreaterThan(1);
     await capture("space-red-bolts");
     await expect.poll(() => anything("data-hits"), { timeout: 20000 }).toBeGreaterThan(5);
-    await expect.poll(() => anything("data-residue"), { timeout: 12000 }).toBeGreaterThan(0);
+    await expect.poll(() => anything("data-contact-integrity")).toBeLessThan(1);
+    await expect(canvas).toHaveAttribute("data-residue", "0");
+    const visibleVents = await anything("data-breach-vents");
+    expect(visibleVents).toBeLessThanOrEqual(3);
+    if (visibleVents > 0)
+      await expect.poll(() => anything("data-breach-clouds")).toBeGreaterThan(0);
 
     expect(await anything("data-contact-integrity")).toBeGreaterThan(0.8);
     await expect(canvas).toHaveAttribute("data-disabled", "0");

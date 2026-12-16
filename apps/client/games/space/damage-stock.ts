@@ -4,10 +4,12 @@ import {
   type FractureShard,
 } from "@scenurgy/asset-runtime";
 import type { GalleryGeometryQuality, GalleryMesh } from "@scenurgy/asset-sdk";
-import { buildFlight } from "@scenurgy/star-wars-pack/spacecraft/flight";
+import { buildFlight, retainedFlightDrives, type FlightAsset } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import type { FlightLod } from "./flight-lod";
 import type { LocalView } from "./surface-contact";
 import type { SpaceSelection } from "../space-launch";
+import { markCapital } from "./breach/plate";
+import { witnessAperture, type Aperture } from "./breach/aperture";
 
 type Point = readonly [number, number, number];
 
@@ -26,14 +28,20 @@ export type Scar = {
   | { readonly bump: false; readonly ray: LocalView }
 );
 
+type Site = { point: Point; normal: Point; part: string };
+
 /** First revision includes stock. Later packets update only changed slots;
  * a zero-index mesh removes a draw without shifting future slot numbers. */
 export type CutResult =
   | { status: "miss" | "unavailable" | "static" }
+  | { status: "scorch"; site: Site; size: number }
   | {
       status: "cut";
       lod: FlightLod;
-      site: { point: Point; normal: Point; part: string };
+      site: Site;
+      aperture?: Aperture;
+      visibleApertures?: readonly Aperture[];
+      drives: ReturnType<typeof retainedFlightDrives>;
       draws: readonly { index: number; mesh: GalleryMesh }[];
       pieces: readonly FractureShard[];
     };
@@ -93,7 +101,14 @@ function sampleBump(
  * Each remote hull has an independent revision. Occurrence, not profile,
  * identifies stock: the same drawing may be in formation twice. */
 export class DamageStock {
-  private readonly live = new Map<number, { stock: GalleryDamageSession; lod: FlightLod }>();
+  private readonly live = new Map<number, {
+    stock: GalleryDamageSession;
+    lod: FlightLod;
+    capital: boolean;
+    holes: Aperture[];
+    engines: FlightAsset["engines"];
+    exhaustShape?: FlightAsset["exhaustShape"];
+  }>();
   private readonly sent = new Set<number>();
 
   /** @param cue - One serialized remote contact.
@@ -101,11 +116,13 @@ export class DamageStock {
    * All detached stock is already absent from the durable revision. */
   async edit(cue: Scar): Promise<CutResult> {
     const { index, selection } = cue;
-    const active = this.live.get(index);
-    const lod = active?.lod ?? (cue.bump ? (cue.lod ?? "near") : cue.ray.lod);
-    let stock = active?.stock;
-    if (!stock) {
-      const { model } = await buildFlight(selection.model.slice("star-wars/".length), {
+    let active = this.live.get(index);
+    const requested = cue.bump ? (cue.lod ?? "near") : cue.ray.lod;
+    const lod = this.sent.has(index) && active ? active.lod : requested;
+    // A previously unmarked occurrence can still change optical detail.
+    // Only the first installed cavity pins the surviving stock and its cut history.
+    if (!active || active.lod !== lod) {
+      const { model, profile, engines, exhaustShape } = await buildFlight(selection.model.slice("star-wars/".length), {
         lod,
         geometry: lod === "far" ? "eco" : cue.geometry,
         damage: true,
@@ -113,8 +130,11 @@ export class DamageStock {
         ...(selection.values && { values: selection.values }),
       });
       if (!model.fracture) return { status: "static" };
-      stock = createGalleryDamageSession(model);
+      active = { stock: createGalleryDamageSession(model), lod,
+        capital: profile.lore?.role === "capital", holes: [], engines, exhaustShape };
+      this.live.set(index, active);
     }
+    const { stock, capital, holes } = active;
     // Re-test the very same segment, not a neighbouring face. A queued
     // cue can arrive after the preceding edit has opened a gap. In that
     // case even the nearest surviving rim must not acquire a mark.
@@ -122,15 +142,26 @@ export class DamageStock {
       ? sampleBump(stock, cue)
       : stock.pick(cue.ray.origin, cue.ray.direction, cue.ray.reach);
     if (!site) return { status: "miss" };
-    // Keep these abstract presentation presets independent of health loss.
-    // Both paths use the builder's actual lining, support and material chart.
-    const change = cue.bump ? stock.impact(site, 0.65, 1.15) : stock.impact(site, 0.82, 1.1);
+    // This purely optical branch does not set a different hit result,
+    // loss value or score. A valid native contact may retain its hull.
+    const mark = capital && !cue.bump ? markCapital(holes, stock, site) : undefined;
+    const change = mark?.change ??
+      (cue.bump ? stock.impact(site, 0.65, 1.15) : stock.impact(site, 0.82, 1.1));
+    const local = { point: site.point, normal: site.normal, part: site.part };
+    if (mark && change.reason === "restricted")
+      return { status: "scorch", site: local, size: change.radius * 0.52 };
     if (!change.changed.length) return { status: "miss" };
     const draws = this.sent.has(index)
       ? change.changed
       : stock.meshes.map((mesh, index) => ({ index, mesh }));
-    if (!active) this.live.set(index, { stock, lod });
     this.sent.add(index);
+    if (capital && cue.bump) {
+      const current = holes.flatMap((hole) => {
+        const stillOpen = witnessAperture(stock, hole, hole.brush);
+        return stillOpen ? [stillOpen] : [];
+      });
+      holes.splice(0, holes.length, ...current);
+    }
     const pieces: FractureShard[] = [];
     for (const section of change.detached ?? []) {
       // Only render whole released groups with shared angular motion. Large
@@ -154,8 +185,11 @@ export class DamageStock {
     return {
       status: "cut",
       lod,
-      site: { point: site.point, normal: site.normal, part: site.part },
+      site: local,
+      ...(mark?.aperture && { aperture: mark.aperture }),
+      ...(capital && { visibleApertures: [...holes] }),
       draws,
+      drives: retainedFlightDrives(stock.meshes, active.engines, active.exhaustShape),
       pieces,
     };
   }

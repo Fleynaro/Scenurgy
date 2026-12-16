@@ -9,10 +9,12 @@ import type { SpaceEvent, SpacePose, Vec3 } from "./physics";
 import type { FlightLod } from "./flight-lod";
 import { contactBudget, type ScreenContact, type LocalView } from "./surface-contact";
 import type { CutResult, Scar } from "./damage-stock";
+import { BreachView } from "./breach/view";
 
 type Draw = ReturnType<typeof surfaces>;
 type Display = {
-  replace(index: number, meshes: readonly GalleryMesh[], lod?: FlightLod): Promise<boolean>;
+  replace(index: number, meshes: readonly GalleryMesh[], lod: FlightLod,
+    drives: Extract<CutResult, { status: "cut" }>["drives"]): Promise<boolean>;
 };
 type Point = readonly [number, number, number];
 
@@ -71,6 +73,7 @@ export class DamageView {
   private readonly queue: Scar[] = [];
   private readonly revisions = new Map<number, GalleryMesh[]>();
   private readonly make: Draw;
+  private readonly breaches: BreachView;
   private readonly waiting: ReturnType<typeof chip>[] = [];
   private readonly live: Particle[] = [];
   private samples: readonly SpacePose[] = [];
@@ -81,7 +84,7 @@ export class DamageView {
    * @param request - Selection including overrides, not a default lookalike.
    * @param fleet - Stable occurrence pivots across all LOD swaps.
    * @param display - Owner of atomic, cancellable replacement uploads.
-   * @param approved - Only a committed visual revision can consume integrity.
+   * @param approved - A displayed edit or a retained native contact; not a speculative proxy.
    * @param onStatic - Recheck a known rigid visual with no fracture metadata.
    * @param onFailure - Report an unavailable edit instead of swallowing it. */
   constructor(
@@ -98,11 +101,15 @@ export class DamageView {
     private readonly onFailure?: () => void,
   ) {
     this.make = surfaces(scene, quality);
+    this.breaches = new BreachView(scene);
   }
 
   get fragments() {
     return this.live.length;
   }
+
+  get vents() { return this.breaches.clock.active; }
+  get breachClouds() { return this.breaches.clouds; }
 
   /** Bound accepted cues, including those already travelling on screen.
    * A busy worker throttles new visuals instead of swallowing their edits. */
@@ -215,6 +222,11 @@ export class DamageView {
       return;
     }
     this.status = "miss";
+    if (result.status === "scorch" && this.samples[i] && !this.samples[i]?.disabled) {
+      this.status = "scorch";
+      this.breaches.scorch(i, result.site, result.size);
+      if (!cue.bump) this.approved?.(i, result.site);
+    }
     if (result.status === "cut" && !this.samples[i]?.disabled) {
       const stock = this.revisions.get(i) ?? [];
       for (const { index, mesh } of result.draws) stock[index] = mesh;
@@ -224,6 +236,7 @@ export class DamageView {
         i,
         stock.filter((m) => m.indices.length > 0),
         result.lod,
+        result.drives,
       );
       if (worker !== this.worker) return;
       const pose = this.samples[i],
@@ -231,6 +244,7 @@ export class DamageView {
       if (displayed && pose && !pose.disabled && ship) {
         this.status = "cut";
         this.cuts++;
+        if (result.visibleApertures) this.breaches.clock.sync(i, result.visibleApertures);
         if (!cue.bump) this.approved?.(i, result.site);
         // Never displace a live piece to admit an effect. Whole sections
         // must keep all their draws; skip an oversubscribed effect instead.
@@ -247,6 +261,7 @@ export class DamageView {
    * @param dt - Presented elapsed seconds (zero while paused). */
   frame(samples: readonly SpacePose[], origin: Vec3, dt: number) {
     this.samples = samples;
+    this.breaches.frame(samples, this.fleet.ships, origin, dt);
     if (!this.live.length && !this.waiting.length && !this.sweep) return;
     // Sweep takes a snapshot of texture users. Do not continue an older
     // snapshot across a new upload which can reclaim one of its finishes.
@@ -294,6 +309,7 @@ export class DamageView {
     this.revisions.clear();
     this.queue.length = this.waiting.length = this.cuts = 0;
     this.samples = [];
+    this.breaches.reset();
     for (const { mesh } of this.live) mesh.dispose();
     this.live.length = 0;
     this.sweep = undefined;
@@ -306,5 +322,6 @@ export class DamageView {
   /** Called before scene teardown. */
   dispose() {
     this.reset();
+    this.breaches.dispose();
   }
 }

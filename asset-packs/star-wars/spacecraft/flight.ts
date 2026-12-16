@@ -13,8 +13,8 @@ import { astromechDefaults } from "./shared/astromech-well";
 import { flightDrawing } from "./flight-catalog";
 import { projectedFlashes } from "./shared/flight-flashes";
 import { projectExhausts, type FlightExhaust } from "./shared/flight-exhausts";
-export type { FlightExhaust } from "./shared/flight-exhausts";
-import type { FlightGroup } from "./shared/flight-contract";
+export { retainedFlightDrives, type FlightExhaust } from "./shared/flight-exhausts";
+import type { ExhaustShape, FlightGroup } from "./shared/flight-contract";
 export type { FlightGroup } from "./shared/flight-contract";
 import { surveyFlight, type FlightBounds } from "./shared/flight-survey";
 import type { FlightProfile, PilotStation } from "./shared/flight-contract";
@@ -44,6 +44,8 @@ export interface FlightAsset extends FlightBounds {
   readonly pilot?: PilotStation;
   readonly exhausts: readonly FlightExhaust[];
   readonly engines: readonly GalleryEmissionControl[];
+  /** Exact authored profile for rebuilding surviving outlets after a cut. */
+  readonly exhaustShape?: ExhaustShape;
   readonly hits: readonly FlightBounds[];
 }
 /** @param id - Bare builder ID, not a module path.
@@ -124,6 +126,7 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
   // to the throttle. Dormant or absent circuits produce no substitute mesh.
   const engines =
     model.emissionControls?.filter((e) => e.path?.length === 1 && e.path[0] === "engines") ?? [];
+  const exhaustShape = drawing.exhaust?.(values);
   return {
     profile: drawing.profile,
     groups: projectedFlashes(model.meshes, drawing.flashes?.(values), drawing.profile.emission),
@@ -131,7 +134,8 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
     center,
     half,
     hits,
-    exhausts: projectExhausts(model.meshes, engines, drawing.exhaust?.(values)),
+    exhausts: projectExhausts(model.meshes, engines, exhaustShape),
+    ...(exhaustShape && { exhaustShape }),
     engines,
     ...(pilot && {
       pilot: {

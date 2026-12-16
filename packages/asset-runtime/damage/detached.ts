@@ -72,8 +72,8 @@ function free(
 /** @param input - Two phases of a private geometry transaction.
  * @param hit - Query event. @param force - Normalized visual intensity.
  * @param revision - Local serial for deterministic spin.
- * @returns Detached stock; also removes that stock from unpublished next
- * draws. A refusal leaves the caller's previous revision untouched. */
+ * @returns Detached visual groups and the actual separated structural face
+ * count before visual filtering. Only the unpublished next draws are changed. */
 export function separate(
   input: SeparationInput,
   hit: FractureHit,
@@ -139,6 +139,9 @@ export function separate(
     next[draw] = project(m, groups.get(0) ?? [], empty, none);
     for (const [id, list] of groups) if (id) append(id, draw, project(m, list, empty, none));
   }
+  // Distinguish structural triangles removed by the graph from reassigning
+  // an old cosmetic lining. The publication guard runs before the renderer.
+  const releasedFaces = total;
   for (const [id, mesh] of sections) append(id, input.stockCount, mesh);
   // Explicit support loss is independent of a cut through connected stock.
   // Reuse the surviving subset of a dropped assembly, excluding the actual
@@ -170,14 +173,14 @@ export function separate(
     .filter((p) => p.area >= scale * scale * (sites ? 0.000025 : 0.001))
     .sort((a, b) => b.area - a.area)
     .slice(0, 8);
-  if (!sites) return selected.map((p) => free(p, hit, scale, force, random));
+  if (!sites) return { releasedFaces, detached: selected.map((p) => free(p, hit, scale, force, random)) };
   const levels = new Map<Piece, number>();
   for (const [id, level] of sites.floors) {
     const piece = pieces.get(id);
     if (piece) levels.set(piece, level);
   }
-  return selected.map((p) => {
+  return { releasedFaces, detached: selected.map((p) => {
     const supportY = levels.get(p);
     return { ...free(p, hit, scale, force, random), ...(supportY !== undefined && { supportY }) };
-  });
+  }) };
 }

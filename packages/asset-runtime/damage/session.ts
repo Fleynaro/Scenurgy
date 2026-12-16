@@ -14,7 +14,7 @@ import { project, SectionStock } from "./projection";
 import { carve, recessPerimeter, stampAt, type Cut, type Stamp } from "./section";
 import { envelope, Release } from "./support";
 import { nearest, overlaps, survey } from "./survey";
-import type { FractureDelta, FractureHit, GalleryDamageSession } from "./types";
+import type { FractureDelta, FractureHit, FracturePolicy, GalleryDamageSession } from "./types";
 
 /** The latest chart is reusable only until another operation changes the
  * session revision. Earlier sites keep small pressure hints, never meshes. */
@@ -135,7 +135,12 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     }
     return result;
   }
-  function impact(hit: FractureHit, intensity: number, radiusScale = 1): FractureDelta {
+  /** @param hit - Measured current native contact.
+   * @param intensity - Abstract visual depth [0,1].
+   * @param radiusScale - Relative footprint, not a gameplay quantity.
+   * @param policy - Optional local proof required before installing the prepared revision.
+   * @returns Only committed draw deltas; a retained assembly is unchanged. */
+  function impact(hit: FractureHit, intensity: number, radiusScale = 1, policy?: FracturePolicy): FractureDelta {
     validate(hit, intensity);
     if (!(radiusScale >= 0.25 && radiusScale <= 2)) throw new RangeError("Invalid fracture extent");
     if (intensity === 0) return { debris: [], changed: [], radius: 0, removed: 0 };
@@ -180,6 +185,9 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
         for (let i = page.first; i < page.end; i += 3) {
           const cut = carve(mesh, i, stamp);
           if (!cut) continue;
+          // A repeated presentation mark still needs a physical triangle.
+          // Prove one original carve and stop before publishing any work.
+          if (policy?.contactOnly) return restricted(radius);
           // A giant coincident stack may split into many strips per face.
           // Bound scratch space during clipping, not only final GPU vertices.
           corners += cut.inside.length;
@@ -199,6 +207,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       }
     }
     release.propagate(profiles, dependents);
+    if (policy?.retainAssembly && release.dropped.size) return restricted(radius);
     const perimeter = primary.recessDepth === undefined ? undefined : recessPerimeter(drafts);
     const stock = new SectionStock(recipe.section?.pitch, materialChart),
       ejecta = new Ejecta(revision + 1, hit, radius, intensity);
@@ -235,13 +244,13 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     // A protected cosmetic recess edits one non-releasing owner and
     // always keeps its backing. It cannot change a carrier load path.
     const needsAssembly = (assembly || fixtures.size > 0) && primary.recessDepth === undefined;
-    if (!needsAssembly && !next[stockCount]) return publish(next, result);
+    if (!needsAssembly && !next[stockCount]) return publish(next, result, policy);
     const current = next.map((m, i) => (meshes[i] === m ? at(pages, i) : survey(m, profiles)));
     if (!needsAssembly) {
       bindLining({ current, stockCount, profiles, scale, next, anchoredBacking }, new Map());
-      return publish(next, result);
+      return publish(next, result, policy);
     }
-    const detached = separate(
+    const { detached, releasedFaces } = separate(
       {
         original: meshes,
         pages,
@@ -259,9 +268,20 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       intensity,
       revision + 1,
     );
-    return publish(next, detached.length ? { ...result, detached } : result);
+    // releasedFaces is measured before sorting/discarding small debris,
+    // independent of the number of rendered section groups.
+    if (policy?.retainAssembly && releasedFaces) return restricted(radius);
+    return publish(next, detached.length ? { ...result, detached } : result, policy);
   }
-  function publish(next: GalleryMesh[], result: Omit<FractureDelta, "changed">): FractureDelta {
+  /** @param radius - Rejected visual footprint. @returns No change to old stock. */
+  function restricted(radius: number): FractureDelta {
+    return { changed: [], debris: [], radius, removed: 0, reason: "restricted" };
+  }
+  /** @param next - Complete but unpublished revision.
+   * @param result - Drawing-only impact/deform evidence.
+   * @param policy - Observer permitted to reject this private revision.
+   * @returns The authoritative changed draw stream. */
+  function publish(next: GalleryMesh[], result: Omit<FractureDelta, "changed">, policy?: FracturePolicy): FractureDelta {
     const updated = [...pages];
     const changed: { index: number; mesh: GalleryMesh }[] = [];
     let faces = 0,
@@ -277,6 +297,11 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     }
     // Atomic publication: refusal leaves the previous revision usable.
     if (!changed.length) return { ...result, changed };
+    if (policy?.admit && !policy.admit({
+      radius: result.radius,
+      removed: result.removed,
+      pick: (origin, direction, distance) => nearest(next, updated, origin, direction, distance ?? Infinity),
+    })) return restricted(result.radius);
     const survivor = envelope(updated, stockCount);
     windows?.commit(next, meshes, result.debris, result.detached);
     parts = survivor;
