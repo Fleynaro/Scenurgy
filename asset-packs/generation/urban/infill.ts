@@ -34,7 +34,7 @@ import type {
   Surface,
   XZ,
 } from "../contracts";
-import { dice, inBounds, owner } from "../core";
+import { boundsOf, dice, inBounds, owner } from "../core";
 import { expand, pointBounds, touches } from "../core/spatial";
 import { frontages, type Parcel } from "./frontage";
 import { gardenStock, groundUse, openUse, type Plan } from "./garden";
@@ -549,7 +549,11 @@ export async function infill(
       // The same clearance test below rejects any slot protrusion > 0.1 mm.
       // Its circumcircle includes asymmetric anchors at any frontage yaw.
       const outsideCrop = input.crop &&
-        !touches(input.crop, expand(pointBounds(at), Math.hypot(width, depth) / 2 + 0.001));
+        !touches(input.crop, slot.tightCrop
+          // A 7 m by 32 cm front panel cannot occupy its old broad
+          // circumcircle. The admitted slot already bounds every post.
+          ? expand(boundsOf(corners(at, lot.yaw, width, depth)), 0.001)
+          : expand(pointBounds(at), Math.hypot(width, depth) / 2 + 0.001));
       // A path mouth alone may touch the next page. Resolve the house
       // to certify its threshold but do not publish its invisible meshes.
       if (input.crop && outsideCrop &&

@@ -1,3 +1,4 @@
+import { gardenWall } from "./garden-wall";
 import { sideGarage } from "./garage";
 import type { ContextAt } from "../contracts";
 import { cottage } from "./regional";
@@ -16,43 +17,6 @@ const siding = [0x9fafa4, 0xd9cbab, 0x97acbf, 0xa09d93, 0xae7d6a, 0xdbddd4];
 const tile = [0x974c36, 0x8d573b, 0x8b4733, 0xa7603a, 0x6d4736];
 const weathered = [0x6d645b, 0x70594c, 0x766951, 0x544e4a, 0x605246];
 const slate = [0x535a62, 0x605952, 0x485560, 0x684d44, 0x524f4a];
-
-/** @param span - Width remaining after both gate exclusions.
- * @param wood - Regionally typical paling or masonry with railings.
- * @param low - Lower wall where residents have preserved a view.
- * @returns A fitted run. The opening is a physical omission, not a
- * transparent or collision-bearing "open" panel across a path. */
-function gardenWall(span: number, wood: boolean, low: boolean): Kind {
-  const bays = Math.min(5, Math.max(1, Math.ceil((span - 0.31) / 3.5)));
-  const pitch = Math.min(3.8, Math.floor(((span - 0.31) * 20) / bays) / 20);
-  return {
-    classId: "fence",
-    params: {
-      survey: "[]",
-      corner: 0,
-      rise: 0,
-      gate: false,
-      opening: 0,
-      bays,
-      pitch,
-      height: low ? 0.79 : 1.1,
-      postStock: wood ? "wood" : "stone",
-      picketStock: wood ? "wood" : "metal",
-      railStock: wood ? "wood" : "metal",
-      plinth: wood ? 0.1 : low ? 0.29 : 0.43,
-      courses: wood ? 1 : 2,
-      blocks: 3,
-      pointed: 0,
-      arch: 0,
-      pickets: wood ? 9 : 7,
-      fill: wood ? 0.48 : 0.19,
-      trimRings: false,
-      medallions: 0,
-      damage: 0,
-      braces: false,
-    },
-  };
-}
 
 /** @param seed - World drawing seed. @param id - Uncut site key.
  * @param depth - Private plot depth. @returns Shared front wall for

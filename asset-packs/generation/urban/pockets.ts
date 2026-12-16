@@ -2,6 +2,7 @@ import type { CourtGate } from "./court-access";
 import type { ResolveRequest, Values, XZ } from "../contracts";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
+import { villageWall } from "./garden-wall";
 import { collectorWidth } from "./interchange";
 import { offset } from "./metric";
 
@@ -34,6 +35,9 @@ export interface Slot {
   horizonMass?: true;
   /** Short private stair spur, not the shared court walk or public street. */
   entrySpur?: true;
+  /** A long, narrow lot-local slot whose broad circle often crosses a
+   * page seam even when no actual panel can be visible. */
+  tightCrop?: true;
   streetside?: NonNullable<ResolveRequest["streetside"]>;
 }
 
@@ -78,11 +82,13 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     lift = 0,
     platform = false,
   ) => {
+    const panelRun = tag === "gate-west" || tag === "gate-east";
     result.push({
       id: id + ":" + tag,
       at: offset(at, yaw, x, depth / 2 + clearWalk + band / 2),
       width: span,
-      depth: band,
+      depth: panelRun ? 0.32 : band,
+      ...(panelRun && { tightCrop: true as const }),
       options,
       step: step + lift,
       turn,
@@ -169,6 +175,32 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
       place("water", -side * inner, half, [
         { classId: band >= 3 && pick("shaft") < 0.28 ? "draw-well" : "stock-trough" },
       ]);
+    return result;
+  }
+  if (
+    rural && lot.gateRise && use === "house" &&
+    lot.context.region === "russia" && (lot.context.urbanDetail ?? 1) > 0 &&
+    (lot.context.era === undefined || lot.context.era === "modern")
+  ) {
+    // A surveyed compact front has a single pedestrian axis. Keep the
+    // 1.90 m setback, then place two matched runs across the private
+    // frontage. In this narrow strip a public seat and bin would compete
+    // with the opening. Skip both runs together on a chosen open garden.
+    const detail = lot.context.urbanDetail ?? 1;
+    if (pick("front:enclosed") < detail * 0.87) {
+      const wood = pick("front:stock") < 0.59 - (lot.context.cost ?? 0.45) * 0.39;
+      const halfOpening = 1.01;
+      // Keep the original shrub in a neighbouring, non-overlapping
+      // 2.7 m pocket when the private frontage is wide enough. The
+      // shorter boards still mirror each other across the gate.
+      const shoulder = width >= 18 && pick("hedge") < detail * 0.75 ? 2.7 : 0;
+      const span = width / 2 - halfOpening - 0.14 - shoulder;
+      const finish = 0.68 * dice(seed, corridor + ":yard") + 0.32 * pick("front:tint");
+      const wall = villageWall(span, wood, finish);
+      if (shoulder) plant(side * (width / 2 - 0.14 - shoulder / 2), shoulder - 0.1);
+      for (const dir of [-1, 1])
+        place(dir < 0 ? "gate-west" : "gate-east", dir * (halfOpening + span / 2), span, [wall]);
+    } else if (pick("hedge") < detail * 0.75) plant(side * inner, half);
     return result;
   }
   if (rural) {
