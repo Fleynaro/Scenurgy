@@ -72,6 +72,7 @@ import { lucrehulkGallery } from "./spacecraft/ships/lucrehulk";
 import { hmpGallery } from "./spacecraft/ships/hmp-droid-gunship";
 import { cr90Gallery } from "./spacecraft/ships/cr90";
 import { mc75Gallery } from "./spacecraft/ships/mc75";
+import { frigateGallery } from "./spacecraft/ships/nebulon-b/gallery";
 import { acclamatorGallery } from "./spacecraft/ships/acclamator";
 import { mc80Gallery } from "./spacecraft/ships/mon-cal";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
@@ -122,6 +123,7 @@ const cards: readonly GalleryBuilder[] = [
       airframe(hmpGallery, "hmp"),
       airframe(cr90Gallery, "cr90"),
       mc75Gallery,
+      frigateGallery,
       airframe(acclamatorGallery, "acclamator"),
       mc80Gallery,
     ],
