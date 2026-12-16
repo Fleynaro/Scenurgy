@@ -1,3 +1,4 @@
+import { Eta2Paint } from "./eta2-paint";
 import {
   galleryFlowStride,
   galleryLensOwners,
@@ -284,6 +285,7 @@ export function createViewer(
    * @returns A shared scene-local PBR material, unaffected by any part selection.
    */
   function material(source: GalleryMesh): PBRMaterial {
+    const analytic=source.analyticPaint;
     const map = source.surfaceMap && surfaceMap(source.surfaceMap);
     const grain =
       source.surfaceMap?.repeatV &&
@@ -305,6 +307,7 @@ export function createViewer(
       dimmers.key(circuit, source) ?? "-",
       lens?.light ?? "-",
       grain,
+      analytic ? JSON.stringify(analytic) : "-",
       stock ?? "-",
       stock ? (source.stockStrength ?? 1) : "-",
       windows,
@@ -332,6 +335,7 @@ export function createViewer(
     let result = finishes.get(key);
     if (!result) {
       result = new PBRMaterial(source.material, scene);
+      if(analytic&&engine.getCaps().standardDerivatives)new Eta2Paint(result,analytic);
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
       if (map) {
         result.albedoTexture = map.texture;

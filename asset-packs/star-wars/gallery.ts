@@ -173,7 +173,9 @@ const cards: readonly GalleryBuilder[] = [
   ...stagedGallery([airframe(arrowGallery, "arrow")], ({ park }) => ({
     profile: park === 100 ? "deck" : "orbit",
   })),
-  ...retractable([airframe(eta2Gallery, "eta"), airframe(delta7Gallery, "delta")]),
+  // Models v9 is not the legacy procedural collision/fracture projection.
+  eta2Gallery,
+  ...retractable([airframe(delta7Gallery, "delta")]),
   airframe(tieFighterGallery, "fighter"),
   airframe(tieInterceptorGallery, "interceptor"),
   airframe(tieBomberGallery, "bomber"),

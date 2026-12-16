@@ -5,6 +5,7 @@ import {
   isWindowRoom,
   validGalleryStock,
   validGalleryOpticalBeam,
+  validGalleryAnalyticPaint,
   rigBuffers,
 } from "@scenurgy/asset-sdk";
 import { measureModel } from "./rendering/bounds";
@@ -306,6 +307,10 @@ export function measure(model: GalleryModel, ultra = false): Summary {
       (mesh.background && (model.presentation !== "space" || mesh.skin))
     )
       throw Error("Invalid gallery display channel.");
+    if (mesh.analyticPaint !== undefined && (!validGalleryAnalyticPaint(mesh.analyticPaint) ||
+      mesh.skin || mesh.background || mesh.unlit || mesh.surfaceMap ||
+      (mesh.opacity ?? 1) !== 1 || mesh.scatteringShell || mesh.opticalBeam))
+      throw Error("Invalid analytical paint domain.");
     const shell: unknown = mesh.scatteringShell;
     if (
       shell !== undefined &&

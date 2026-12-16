@@ -1,5 +1,10 @@
 # Eta-2 Jedi Starfighter
 
+> **Models now defaults to the [source-geometry v9 edition](source/README.md).**
+> The original images and structural notes below document the retained
+> procedural design. SpaceSim continues using its established geometry,
+> cockpit ports and gameplay contracts; it does not use the v9 Models mesh.
+
 [Spacecraft](../../README.md) · [Refit internals](refit/README.md) · [Controls](#editor)
 
 ![Eta-2 Actis with four radiator leaves deployed and the R2 shoulder mount · Babylon HD](hd-flight.jpg)
