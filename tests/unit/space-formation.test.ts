@@ -55,16 +55,38 @@ describe("fleet admission", () => {
         }
       }
   });
-  it("launches two capital hulls per side and nineteen occurrences by default", () => {
+  it("launches eight fighters and two capital hulls per side with or without a pilot", () => {
+    expect(defaultRules.fighters).toBe(8);
     expect(defaultRules.capitals).toBe(2);
     for (const era of ["republic", "empire"] as const) {
       const sides = eras[era];
       const pilot = { model: "star-wars/" + (era === "republic" ? "arc-170" : "x-wing") };
-      const cast = roster({ ...defaultRules, era, side: sides[0] }, basic.seed, pilot);
-      expect(cast).toHaveLength(19);
-      for (const side of sides)
-        expect(cast.filter((p) => p.side === side && p.role === "capital")).toHaveLength(2);
+      const rules = { ...defaultRules, era, side: sides[0] };
+      const cast = roster(rules, basic.seed, pilot);
+      const observed = roster({ ...rules, observe: true }, basic.seed);
+      expect(cast).toHaveLength(23);
+      expect(observed).toHaveLength(22);
+      expect(cast.slice(1)).toEqual(observed);
+      for (const side of sides) {
+        const wing = observed.filter((p) => p.side === side && p.role === "fighter");
+        expect(wing).toHaveLength(8);
+        expect(observed.filter((p) => p.side === side && p.role === "capital")).toHaveLength(2);
+        const count = { republic: 5, separatists: 2, empire: 3, rebels: 3 }[side];
+        expect(new Set(wing.slice(0, count).map((p) => p.id)).size).toBe(count);
+        expect(new Set(wing.map((p) => p.id)).size).toBe(count);
+      }
     }
+  });
+  it("keeps the previous compact wing and seven-fighter intermediate budget", () => {
+    const republic = (fighters: number) =>
+      roster({ ...defaultRules, fighters, observe: true }, 321)
+        .filter((p) => p.side === "republic" && p.role === "fighter").map((p) => p.id);
+    const compact = republic(6), middle = republic(7), standard = republic(8);
+    expect(compact).toHaveLength(6);
+    expect(compact.slice(3)).toEqual(compact.slice(0, 3));
+    expect(standard.slice(0, 3)).toEqual(compact.slice(0, 3));
+    expect(new Set(middle).size).toBe(4);
+    expect(new Set(republic(2)).size).toBe(2);
   });
   it("respects seed variation and keeps candidate-only entries out of the game", () => {
     const out = Array.from({ length: 12 }, (_, seed) =>

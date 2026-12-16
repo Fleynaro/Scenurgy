@@ -162,9 +162,15 @@ period and one of its two factions. The [hangar](../BattleSetup.tsx) lists
 the available fighters, previews both fleets and keeps an eligible fighter's
 look from Models. The seed sets the initial cast and animation phases.
 The [roster](battle-roster.ts) requests 2–10 computer fighters and 1–2 large
-craft **per side**, plus an optional support visitor on each side. One pilot
-joins that roster. Standard is 19 ships, including two moving capital craft per side. Field size spreads out the cast;
-difficulty changes the pressure on your faction without changing HUD scale.
+craft **per side**, plus an optional support visitor on each side. Standard has
+eight computer fighters and two moving capital craft per side: 23 ships in Fleet
+battle including you, or 22 in Observe. For lighter rendering, the Fighters per
+side menu retains six (Compact, the previous lineup) or two (Performance).
+Larger wings introduce up to five installed fighter models per side before
+repeating a drawing; smaller wings keep the old three-model limit. Actual
+variety depends on the era and faction. The live preview lists both the total
+ships and distinct models. Field size spreads out the cast; difficulty changes
+the pressure on your faction without changing HUD scale.
 Switching to Free flight restores the unfiltered pilot selector.
 **Resolution** defaults to Adaptive. Choose 100% for a stable review image,
 or a lower fixed framebuffer scale for slower devices. This does not replace

@@ -52,7 +52,7 @@ export const eras: Record<BattleEra, readonly [BattleSide, BattleSide]> = {
 export const defaultRules: BattleOptions = {
   era: "republic",
   side: "republic",
-  fighters: 6,
+  fighters: 8,
   capitals: 2,
   support: true,
   scale: 1,
@@ -108,7 +108,8 @@ export function battleOptions(value: unknown): BattleOptions {
  * @param pilot - First occurrence, with the user's own selected look.
  * @returns Installed profiles in stable slot order. The first large craft
  * always has an active role; a support capital can join in the second row.
- * Limit distinct wing drawings per side so more bodies need no new cooks. */
+ * Compact wings keep their three-model cooking budget. Larger wings use
+ * more eligible silhouettes before any of them repeats. */
 export function roster(options: BattleOptions, seed: number, pilot?: SpaceSelection): BattleShip[] {
   const { era, side, fighters, capitals, support } = options;
   const player = pilotRoster.find(
@@ -129,7 +130,12 @@ export function roster(options: BattleOptions, seed: number, pilot?: SpaceSelect
       const sorted = [...list.slice(first), ...list.slice(0, first)];
       if (role === "capital")
         sorted.sort((a, b) => Number(utility(a.duty)) - Number(utility(b.duty)));
-      const span = Math.min(role === "fighter" ? 3 : 2, sorted.length);
+      // A lower unit count still implies the old variety and assembly cost.
+      // Larger wings unlock at most one additional source for each added
+      // slot (seven → four, eight to ten → five), never a promised class
+      // without a qualified drawing in this faction.
+      const budget = role === "fighter" ? 3 + Math.min(2, Math.max(0, n - 6)) : 2;
+      const span = Math.min(budget, sorted.length);
       for (let j = 0; j < n; j++) {
         const next = sorted[j % span];
         if (!next) throw RangeError("This fleet is missing an installed " + role + ".");
