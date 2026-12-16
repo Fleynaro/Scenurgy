@@ -4,7 +4,6 @@ import type { SpaceBody } from "./formation";
 
 /** Play-space reservation interval; physics still advances its own fixed ticks. */
 export const laneTicks = 12;
-const cadence = 120 / laneTicks;
 const slots = [0, 1, -1, 2, -2, 3, -3] as const;
 const ease = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
@@ -158,18 +157,17 @@ export class StageLanes {
     }
   }
 
-  /** @param i - NPC slot. @param tick - Fixed tick. @param velocity - Output
-   * linear pose follower. @param rotation - Output drawing attitude.
-   * @param position - Actual token position, including a possible player bump.
-   * Rejoin over multiple ticks; never teleport between presentation bands. */
-  pose(i: number, tick: number, velocity: Vector3, rotation: Quaternion, position: Vector3) {
+  /** @param i - NPC slot. @param tick - Fixed tick.
+   * @param point - Interpolated stage point, in metres.
+   * @param tangent - Output raw centreline velocity in m/s, excluding scripted
+   * tier changes. The route follower corrects the displaced point gradually.
+   * @param attitude - Output authored attitude, including visible bank. */
+  sample(i: number, tick: number, point: Vector3, tangent: Vector3, attitude: Quaternion) {
     const l = this.cast[i];
-    if (!l) return;
+    if (!l) throw RangeError("Invalid stage slot");
     const t = ((tick % laneTicks) + 1) / laneTicks;
-    Vector3.LerpToRef(l.start.position, l.end.position, t, velocity);
-    velocity.subtractInPlace(position).scaleInPlace(120);
-    const max = Math.max(10, Vector3.Distance(l.start.position, l.end.position) * (cadence + 2));
-    if (velocity.lengthSquared() > max * max) velocity.normalize().scaleInPlace(max);
-    Quaternion.SlerpToRef(l.start.rotation, l.end.rotation, t, rotation);
+    Vector3.LerpToRef(l.start.position, l.end.position, t, point);
+    Vector3.LerpToRef(l.start.velocity, l.end.velocity, t, tangent);
+    Quaternion.SlerpToRef(l.start.rotation, l.end.rotation, t, attitude);
   }
 }

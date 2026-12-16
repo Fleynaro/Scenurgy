@@ -2,9 +2,10 @@ import { battleLimit, debit, type Battle } from "./battle";
 import { BattleClock, mark, type Exchange } from "./battle-clock";
 import type { StageLanes } from "./battle-lanes";
 import { FlightSteering } from "./steering";
+import { StageFlight } from "./stage-flight";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
-  createDrive, driveTick, followAttitude, followVelocity, steerTick,
+  createDrive, driveTick, steerTick,
   type DriveCommand, type DriveReadout,
 } from "./flight-motion";
 import { clipFlash, Hull, sweep, type Contact } from "./contacts";
@@ -89,31 +90,34 @@ class Ship extends Hull {
   private readonly steering = new FlightSteering(this.axes[2], this.rotation);
   private readonly pendingTurn = Vector3.Zero();
   private readonly drive = createDrive();
-  private readonly stageVelocity = Vector3.Zero();
-  private readonly stageDelta = Vector3.Zero();
-  private readonly stageRotation = Quaternion.Identity();
+  private stagePilot: {
+    readonly motion: StageFlight;
+    readonly point: Vector3;
+    readonly tangent: Vector3;
+    readonly bank: Quaternion;
+  } | undefined;
+  private staged = false;
+  private stageWasAligned = false;
   private guided = false;
   private piloted = false;
   integrity = 1;
   shield = 0;
   capital = false;
 
-  /** @param lanes - NPC choreography only. @param i - Non-player occurrence.
-   * @param tick - Current fixed step. Rejoin the animation after a contact. */
+  /** @param lanes - Authored NPC stage only. @param i - Non-player occurrence.
+   * @param tick - Current fixed step. Never read the pose of another ship. */
   stage(lanes: StageLanes, i: number, tick: number) {
-    this.spin.setAll(0);
-    lanes.pose(i, tick, this.stageVelocity, this.stageRotation, this.position);
-    // Fast and heavy craft share mechanics, but use different follow rates.
-    // Authored profile caps remain applicable outside the normal choreography.
-    const { thrust, turnRate } = this.tuning;
-    const response = this.capital ? 3.6 : 7;
-    followVelocity(
-      this.velocity, this.stageVelocity, this.stageDelta, thrust * (this.capital ? 0.38 : 0.86),
-      response, stepSeconds,
-    );
-    followAttitude(
-      this.rotation, this.stageRotation, turnRate * (this.capital ? 0.19 : 0.72),
-      response, stepSeconds,
+    const { motion, point, tangent, bank } = this.stagePilot ??= {
+      motion: new StageFlight(),
+      point: Vector3.Zero(),
+      tangent: Vector3.Zero(),
+      bank: Quaternion.Identity(),
+    };
+    this.staged = true;
+    lanes.sample(i, tick, point, tangent, bank);
+    motion.step(
+      point.subtractInPlace(this.position), tangent, bank, this.rotation,
+      this.velocity, this.spin, this.tuning, this.capital, stepSeconds,
     );
     this.steering.stage(this.rotation);
     this.orient();
@@ -140,12 +144,14 @@ class Ship extends Hull {
     this.invInertia = (this.invMass * 2.5) / Math.max(0.01, this.radius * this.radius);
   }
 
-  /** @param input - Only the live player has forward-only drive. Contacts
-   * and disabled hulls coast and tumble under the same collision solver. */
+  /** @param input - Local player commands; fleet actors stage separately.
+   * Contacts and disabled hulls can coast and tumble under the same solver. */
   begin(input?: SpaceInput) {
     this.previousPosition.copyFrom(this.position);
     this.previousVelocity.copyFrom(this.velocity);
     this.steering.begin();
+    this.stageWasAligned = this.staged && this.stagePilot?.motion.aligned === true && this.spin.lengthSquared() === 0;
+    this.staged = false;
     const uninterrupted = this.guided;
     this.guided = this.piloted = !!input;
     if (!input) {
@@ -193,6 +199,7 @@ class Ship extends Hull {
    * instead of acquiring a permanent turn rate after clipping a wing. */
   impact() {
     this.guided = false;
+    if (this.staged) this.stagePilot?.motion.contact(this.velocity, this.axes[2]);
     if (this.piloted) {
       this.spin.setAll(0);
       this.clearSteering();
@@ -221,11 +228,13 @@ class Ship extends Hull {
   sample(t: number, pilot = false): SpacePose {
     const frame = this.steering.sample(t);
     const v = Vector3.Lerp(this.previousVelocity, this.velocity, t);
-    if (this.guided) {
+    const stagedForward = this.staged && this.stageWasAligned && this.stagePilot?.motion.aligned && this.spin.lengthSquared() === 0;
+    if (this.guided || stagedForward) {
       // A display sample may lie between ticks. Interpolating world
       // components would bend its travel away from the interpolated nose.
       const from = this.previousVelocity.length();
-      const speed = from + (this.drive.speed - from) * t;
+      const to = stagedForward ? this.velocity.length() : this.drive.speed;
+      const speed = from + (to - from) * t;
       const { x, y, z, w } = frame.steering;
       v.set(2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)).scaleInPlace(speed);
     }

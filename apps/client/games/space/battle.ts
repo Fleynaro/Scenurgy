@@ -1,3 +1,4 @@
+import { stageTurnRate } from "./stage-flight";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { FormationAsset, SpaceBody, Vec3 } from "./formation";
 
@@ -91,6 +92,8 @@ export function acting(part: Part) {
 /** Sample of one continuous animated track. Rotation is around local +Z forward. */
 interface Key {
   readonly position: Vector3;
+  /** Time derivative of the authored centreline in metres/second. */
+  readonly velocity: Vector3;
   readonly rotation: Quaternion;
 }
 export type Track = (seconds: number) => Key;
@@ -111,45 +114,80 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
   )
     throw RangeError("Invalid fleet stage.");
   const capitalSlots = [0, 0];
+  const capitalBack = [0, 0];
+  const palette = Math.floor(draw(battle.seed, 0, -21) * 3);
+  let capitalOrdinal = 0;
   const spreadVisitor = 155;
   let lanes = 0;
   return ships.map((ship, i) => {
     const part = battle.parts[i];
     if (!part) throw Error("Missing fleet role.");
-    if (!i) return () => ({ position: Vector3.Zero(), rotation: Quaternion.Identity() });
+    if (!i) return () => ({ position: Vector3.Zero(), velocity: Vector3.Zero(), rotation: Quaternion.Identity() });
     const side = part.ally ? -1 : 1;
     const { half } = ship,
       r = Math.hypot(half.x, half.y, half.z);
     const tempo = acting(part).pace * (ship.profile?.speedLimit ?? 250);
+    const turn = stageTurnRate(ship.profile?.turnRate ?? 1.45, part.capital);
     const phase = draw(battle.seed, i, -2) * 2 * Math.PI;
     const scale = battle.scale;
     if (part.capital) {
       const row = part.ally ? (capitalSlots[0] ?? 0) : (capitalSlots[1] ?? 0);
       capitalSlots[part.ally ? 0 : 1] = row + 1;
-      // Keep spans approximately equal on screen despite the different authored
-      // sizes of a corvette and a command ship. Offset the second row vertically.
+      // Three authored shape families. Rotate the palette across seeds, not
+      // by giving every ship an identical oval with a different starting phase.
+      const family = (capitalOrdinal++ + palette) % 3;
       const span = Math.max(420, r * 2.8);
       const depth = (span + 490) * scale * (1 + row * 0.53);
-      const travel = Math.min(depth * 0.118, 160);
-      const drift = Math.max(3.7, Math.min(11.5, tempo * 2));
-      // Enter almost broadside and make a long, shallow arc. The salt
-      // changes its position and curvature, not the consistency of the pose.
+      const width = Math.min(depth * 0.118, 160) * (0.86 + draw(battle.seed, i, -12) * 0.28);
+      const aspect = (family === 1 ? 0.58 : family === 2 ? 0.67 : 0.91) +
+        (draw(battle.seed, i, -20) - 0.5) * 0.07;
+      const bend = family === 2 ? 0.10 : family === 1 ? 0.042 : 0;
+      const rise = family === 2 ? 0.051 : family === 1 ? 0.018 : 0.008;
+      const grade = family === 2 ? 0.08 : family === 1 ? -0.12 : 0.025;
+      const axis = side * (family - 1) * 0.4 + (draw(battle.seed, i, -13) - 0.5) * 0.31;
+      const ca = Math.cos(axis), sa = Math.sin(axis);
+
+      // Reserve a conservative rectangle plus the actual hull sphere on
+      // each side. On the same side depth bands do not overlap even when
+      // different ship sizes and loop phases combine over long sessions.
+      const extentU = width * (1 + bend);
+      const extentV = width * aspect;
+      const halfX = Math.abs(ca) * extentU + Math.abs(sa) * extentV + r;
+      const halfZ = Math.abs(sa) * extentU + Math.abs(ca) * extentV + r;
+      const margin = 45 * scale;
+      const originX = side * Math.max(halfX + margin, depth * (row ? 0.62 : 0.395));
+      const slot = part.ally ? 0 : 1;
+      const originZ = Math.max(depth, (capitalBack[slot] ?? 0) + halfZ + margin);
+      capitalBack[slot] = originZ + halfZ;
+
+      // Upper bounds on first and second derivatives from the harmonics;
+      // lower bound on horizontal tangent from an ellipse minus the second
+      // harmonic. Hitting the tightest point must not demand excess yaw.
+      const minTangent = aspect - 2 * bend;
+      const maxTangent = Math.hypot(1 + 2 * bend, Math.abs(grade) + 2 * rise);
+      const maxCurvature = Math.hypot(1 + 4 * bend, Math.abs(grade) + 4 * rise) / minTangent;
+      const pace = Math.min(11.5, Math.max(3.7, tempo * 2));
+      const rate = Math.min(pace / (width * maxTangent), turn * 0.76 / maxCurvature);
       const opening = (side > 0 ? Math.PI : 0) + Math.sin(phase) * 0.5;
       return (t) => {
-        const a = opening + (t * drift) / travel;
+        const a = opening + t * rate;
         const sin = Math.sin(a), cos = Math.cos(a);
-        // Facing is tangent to the drawn path; the heavy hull never appears
-        // to slide backwards while continuing to face the same direction.
-        const z = -0.56 * sin;
-        const y = -0.14 * sin;
+        const echo = 2 * a + phase;
+        const u = width * (sin + bend * Math.sin(echo));
+        const v = width * aspect * cos;
+        const du = width * (cos + 2 * bend * Math.cos(echo)) * rate;
+        const dv = -width * aspect * sin * rate;
+        const dx = ca * du + sa * dv, dz = -sa * du + ca * dv;
+        const dy = width * (-grade * sin + 2 * rise * Math.cos(echo)) * rate;
         return {
           position: new Vector3(
-            side * depth * (row ? 0.62 : 0.395) + sin * travel,
-            depth * (row ? -0.245 : 0.092) + cos * travel * 0.14,
-            depth + cos * travel * 0.56,
+            originX + ca * u + sa * v,
+            depth * (row ? -0.245 : 0.092) + width * (grade * cos + rise * Math.sin(echo)),
+            originZ - sa * u + ca * v,
           ),
+          velocity: new Vector3(dx, dy, dz),
           rotation: Quaternion.RotationYawPitchRoll(
-            Math.atan2(cos, z), Math.atan2(-y, Math.hypot(cos, z)), side * 0.052,
+            Math.atan2(dx, dz), Math.atan2(-dy, Math.hypot(dx, dz)), side * 0.052,
           ),
         };
       };
@@ -166,7 +204,9 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
     const rise = civilian ? 7 : quick ? 23 : broad ? 10 : 16;
     const leeway = civilian ? 0.58 : quick ? 0.78 : broad ? 0.61 : 0.72;
     const agility = civilian ? 0.38 : quick ? 1.14 : broad ? 0.64 : 1;
-    const cycle = tempo / width;
+    // A high-speed authoring preset must not create a tighter lane than
+    // this performer can physically follow. Reserve steering for tier changes.
+    const cycle = Math.min(tempo / width, turn * leeway * 0.78);
     const bias = (((lane * 7) % 19) - 9) * 4.3;
     return (t) => {
       const a = phase + t * cycle;
@@ -181,6 +221,7 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
           (bias + rise * Math.sin(a * 2 + phase)) * scale,
           depth + width * leeway * cos,
         ),
+        velocity: new Vector3(dx * cycle, dy * cycle, dz * cycle),
         rotation: Quaternion.RotationYawPitchRoll(
           Math.atan2(dx, dz), Math.atan2(-dy, Math.hypot(dx, dz)),
           side * agility * (0.34 + 0.36 * sin),

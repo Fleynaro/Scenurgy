@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { battleFormation, type Battle } from "../../apps/client/games/space/battle";
 import { SpaceFlight, flightFormation, type SpaceInput } from "../../apps/client/games/space/physics";
-import { createDrive, driveTick, followAttitude, followVelocity } from "../../apps/client/games/space/flight-motion";
+import { createDrive, driveTick, followAttitude } from "../../apps/client/games/space/flight-motion";
 
 const dt = 1 / 120;
 const idle: SpaceInput = {
@@ -74,11 +74,6 @@ it("limits even a discontinuous stage pose request by profile, including a yaw w
   driveTick(stop, { throttle: -1, boost: true, brake: false }, quick, dt);
   expect(stop.speed).toBeGreaterThan(0);
   expect(stop.speed).toBeLessThan(80);
-  const stressed = Vector3.Zero(), nimble = Vector3.Zero(), tmp = Vector3.Zero();
-  followVelocity(stressed, new Vector3(20, 0, 20), tmp, heavy.thrust * 0.38, 3.6, dt);
-  followVelocity(nimble, new Vector3(20, 0, 20), tmp, quick.thrust * 0.86, 7, dt);
-  expect(stressed.length()).toBeCloseTo(heavy.thrust * 0.38 * dt, 10);
-  expect(nimble.length()).toBeGreaterThan(stressed.length() * 5);
   const prior = Quaternion.RotationYawPitchRoll(Math.PI - 0.1, 0, 0);
   const before = prior.clone();
   const next = Quaternion.RotationYawPitchRoll(-Math.PI + 0.1, 0, 0);
@@ -108,7 +103,7 @@ it("moves every capital in a four-hull cast and respects profile bounds during r
     return first;
   });
   const sim = new SpaceFlight(bodies, undefined, "surfaces", battle);
-  const initial = sim.sample().map(({ position }) => position.x);
+  const initial = sim.sample().map(({ position }) => position);
   let previous = sim.sample();
   for (let i = 0; i < 600; i++) {
     sim.step(dt, idle);
@@ -120,7 +115,7 @@ it("moves every capital in a four-hull cast and respects profile bounds during r
       const dot = Math.abs(x*b.x + y*b.y + z*b.z + w*b.w);
       const angular = 2 * Math.acos(Math.min(1, dot)) / dt;
       const grade = part.capital ? heavy : quick;
-      expect(angular).toBeLessThanOrEqual(grade.turnRate * (part.capital ? 0.19 : 0.72) + 1e-5);
+      expect(angular).toBeLessThanOrEqual(grade.turnRate * (part.capital ? 0.34 : 0.72) + 1e-5);
       expect(Math.abs(pose.speed - old.speed)).toBeLessThanOrEqual(grade.thrust * (part.capital ? 0.38 : 0.86) * dt + 1e-6);
     }
     previous = next;
@@ -130,7 +125,9 @@ it("moves every capital in a four-hull cast and respects profile bounds during r
     if (!p) throw Error("Expected a capital pose");
     expect(p.speed).toBeGreaterThan(1.5);
     expect(p.speed).toBeLessThan(15);
-    expect(Math.abs(p.position.x - (initial[i] ?? 0))).toBeGreaterThan(10);
+    const from = initial[i];
+    if (!from) throw Error("Missing initial capital pose");
+    expect(Math.hypot(p.position.x - from.x, p.position.y - from.y, p.position.z - from.z)).toBeGreaterThan(10);
   }
 });
 

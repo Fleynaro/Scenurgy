@@ -114,11 +114,20 @@ ceiling. A fleet game has a hard ceiling of 27 including the human pilot and
 two utility guests. Slots are occurrences, not model keys. A reset recreates
 the same scripted lanes, hull budgets and turns, including the initial phase.
 The clock samples a new animation segment every twelve fixed ticks.
-NPCs follow those poses with bounded translational acceleration and
-shortest-arc angular rates from the authored ship profile. The playable
-craft still checks swept contacts against each live vessel. NPCs do
-not solve pairwise collisions with other NPCs. Their looping tracks are set
-pieces; movement, pairing and score are independent of the camera and GPU.
+The [stage drive](stage-flight.ts) follows the authored lane tangent plus a
+bounded correction toward the reserved lane point. The hull turns with a
+bounded shortest arc and normal thrust is always along its own +Z; slowing
+for a large course change avoids a sideways dash across the stage. Capital cards cycle through three seeded families: broad curved arcs, narrow
+inclined loops and asymmetric rising loops. Actual lane extents, including
+each hull radius and margin, keep opposing ships on separate sides and
+same-side rows in non-overlapping depth bands. The analytic tangent and
+bounded curvature limit cruise and turning for each hull profile, instead
+of requiring a large ship to snap around the sharp end of a loop.
+A swept bump can temporarily add sideways velocity and spin. Both decay
+instead of being erased by the next lane update. The player still checks
+swept contacts against each live vessel; NPCs do not solve pairwise contact
+with other NPCs. Their looping tracks are set pieces; movement, pairing and
+score remain independent of the camera and GPU.
 
 Only opposing tokens take turns. Interceptors have a short beat, bombers
 favour the capital cast, damaged actors slow their cadence, and utility

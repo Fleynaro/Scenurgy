@@ -130,27 +130,6 @@ export function steerTick(
   if (backlog > rate * 0.3) pending.scaleInPlace((rate * 0.3) / backlog);
 }
 
-/** @param velocity - Current game velocity, including motion after a bump.
- * @param target - Current desired sample of a fictional stage animation.
- * @param scratch - Owned vector; neither input is captured.
- * @param accel - Role- and profile-specific change bound, m/s².
- * @param response - Exponential follow rate.
- * @param dt - Fixed seconds.
- * Velocity never snaps at an animation tier or a direction change. */
-export function followVelocity(
-  velocity: Vector3,
-  target: Vector3,
-  scratch: Vector3,
-  accel: number,
-  response: number,
-  dt: number,
-): void {
-  target.subtractToRef(velocity, scratch);
-  const distance = scratch.length();
-  if (distance < 1e-9) return;
-  scratch.scaleAndAddToRef(Math.min(-Math.expm1(-response * dt), accel * dt / distance), velocity);
-}
-
 /** @param pose - Current normalized attitude. @param target - Stage draft
  * orientation, not an input to flight scoring. @param maxRate - Radians/s.
  * @param response - Exponential follow rate. @param dt - Fixed seconds.
